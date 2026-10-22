@@ -23,9 +23,13 @@
   const mobileReader = el('div', 'mobile-book-reader');
   mobileBookHome.append(mobileReader);
   const slip = $('#subscription'), slipHome = $('#slip-home'), subscribe = $('#subscribe');
-  const mouth = el('div', 'slip-mouth');
-  mouth.setAttribute('aria-hidden','true'); mouth.inert = true;
-  document.body.append(mouth);
+  const intro = $('.subscribe-intro'), introHome = $('.intro-home');
+  const discovery = el('div', 'discovery-page');
+  const extraLeaf = el('div', 'discovery-leaf');
+  const extraFront = el('div', 'discovery-front'), extraBack = el('div', 'discovery-back');
+  extraLeaf.append(extraFront,extraBack);
+  [discovery,extraLeaf].forEach(n=>{n.setAttribute('aria-hidden','true');n.inert=true;subscribe.prepend(n);});
+  let extraSource = null;
   let readingDistance = 0, slipStart = 0, slipEnd = 0, mobileBase = 1450;
   let compactChoice = 0;
   const pocketBook = el('div', 'static-pocket-book');
@@ -226,7 +230,9 @@
     if (compact && spreads.clientWidth && spreads.scrollLeft > 0) compactChoice = genre;
     compact = compactQuery.matches;
     slip.removeAttribute('style'); slipHome.style.height = '';
-    mouth.hidden = true;
+    discovery.hidden = extraLeaf.hidden = true; extraSource = null;
+    intro.removeAttribute('style'); intro.removeAttribute('aria-hidden'); introHome.style.height='';
+    [...intro.children].forEach(n=>n.removeAttribute('style'));
     activate(slip,true);
     document.body.classList.toggle('static',staticMode);
     document.body.classList.toggle('compact',compact);
@@ -538,7 +544,8 @@
   $('#edit-preview').addEventListener('click',()=>{$('#registration').hidden=true;$('#subscription-status').textContent='可调整地点与时段，再预览；尚未创建任何订阅。';$('#place').focus();scheduleScene();});
   $('#stop-preview').addEventListener('click',()=>{$('#registration').hidden=true;$('#registration-text').textContent='';$('#subscription-status').textContent='已停止本次预览。没有真实订阅需要取消，也不会发送消息。';$('button[type="submit"]',form).focus();scheduleScene();});
 
-  // The canonical form is also the moving paper: no snapshot, copied controls or state handoff.
+  // The canonical form is the complete loose sheet, covered by one extra leaf.
+  // All phases use the same native-scroll q in both directions; no clipped slit.
   function renderSlip(){
     mobileReader.style.transform='none';
     slipEnd = subscribe.offsetTop;
@@ -548,36 +555,54 @@
     subscribe.dataset.extractionStart=String(slipStart);
     subscribe.dataset.extractionEnd=String(slipEnd);
     const available = compact ? progress===1 : progress>=.935;
+    const turn=ease(range(q,.04,.34)), lift=ease(range(q,.46,.62));
+    const travel=ease(range(q,.62,compact?.82:.90));
+    const settle=compact?ease(range(q,.82,.96)):travel;
     const ready = q===1;
     subscribe.classList.toggle('slip-ready',ready);
-    // Normal flow is the final handoff; the placeholder's measured size prevents a jump.
+    subscribe.dataset.leafTurn=turn.toFixed(5);
+    subscribe.dataset.slipLift=lift.toFixed(5);
+    subscribe.dataset.slipSettle=settle.toFixed(5);
+    // Reserve both final columns before fixing either object, preserving layout.
     slipHome.style.height=`${slip.offsetHeight}px`;
+    intro.removeAttribute('style');
+    introHome.style.height=`${intro.offsetHeight}px`;
+    const introRect=intro.getBoundingClientRect();
+    const introY=introRect.top+scrollY-slipEnd;
+    if(!ready)intro.style.cssText=`position:fixed;left:${introRect.left}px;top:${introY}px;width:${introRect.width}px;z-index:4;`;
+    intro.setAttribute('aria-hidden',String(!ready));
+    [...intro.children].forEach((n,i)=>{
+      const entrance=ease(range(q,compact?.82+i*.025:.66+i*.04,compact?.88+i*.035:.79+i*.055));
+      n.style.opacity=String(entrance);
+      n.style.transform=`translateY(${(1-entrance)*18}px)`;
+    });
+    discovery.hidden=extraLeaf.hidden=!available||ready;
     if(ready){
-      slip.removeAttribute('style'); activate(slip,true); mouth.hidden=true;
+      slip.removeAttribute('style'); activate(slip,true);
     }else{
       activate(slip,false);
       const page=$$('.spread')[compact ? compactChoice : 2].lastElementChild;
       const r=page.getBoundingClientRect(), home=slipHome.getBoundingClientRect();
-      const width=home.width, height=parseFloat(getComputedStyle(slip).height);
-      const scale=compact?.54:.48;
-      const peek=43, edge=r.bottom-42;
-      const sx=r.right-width*scale-(compact?16:28), sy=edge-peek;
-      const pull=ease(range(q,.04,.56)), settle=ease(range(q,.56,.88));
-      const clearY=sy-(height*scale-peek+16);
+      const width=home.width, height=slip.offsetHeight;
+      // Fit every edge of the whole paper onto the real page, including a saved preview.
+      const scale=Math.min((r.width-48)/width,(r.height-52)/height,.76);
+      const sx=r.left+(r.width-width*scale)/2, sy=r.top+(r.height-height*scale)/2;
       const targetY=home.top+scrollY-slipEnd;
-      const x=mix(sx,home.left,settle), y=mix(mix(sy,clearY,pull),targetY,settle);
-      const s=mix(scale,1,settle);
-      slip.style.cssText=`position:fixed;left:0;top:0;width:${width}px;margin:0;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${s});visibility:${available?'visible':'hidden'};z-index:76;`;
-      // The lower part stays behind the real page's paper sleeve until it clears the lip.
-      const hidden = Math.max(0,height-(edge-y)/s);
-      slip.style.clipPath=`inset(-40px -45px ${hidden}px -45px)`;
-      slip.style.setProperty('--slip-lift',String(pull));
-      mouth.hidden=!available || pull===1;
-      mouth.style.cssText=`left:${sx-5}px;top:${edge}px;width:${width*scale+10}px;`;
+      const x=mix(sx+lift*12,home.left,travel);
+      const liftedY=compact?mix(sy,Math.max(128,sy-32),lift):sy-lift*74;
+      const y=mix(liftedY,targetY+(compact?14:0),travel)-(compact?14*settle:0);
+      const s=mix(scale*(1+lift*.07),1,travel), rotation=-2.5*lift*(1-travel);
+      slip.style.cssText=`position:fixed;left:0;top:0;width:${width}px;margin:0;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${s}) rotate(${rotation}deg);visibility:${available?'visible':'hidden'};z-index:2;--slip-lift:${lift};`;
+      if(extraSource!==page){
+        extraFront.replaceChildren(cloneInert(page)); extraSource=page;
+      }
+      const leave=travel*(compact?-innerHeight*1.1:innerHeight);
+      const surface=`left:${r.left}px;top:${r.top+leave}px;width:${r.width}px;height:${r.height}px;`;
+      discovery.style.cssText=surface;
+      extraLeaf.style.cssText=surface+`transform:perspective(1800px) rotateY(${-180*turn}deg);--leaf-shade:${Math.sin(Math.PI*turn)};`;
     }
-    const leave=ease(range(q,.56,.88));
-    if(compact)mobileReader.style.transform=`translateY(${leave*(mobileBase+innerHeight)}px)`;
-    else book.style.transform+=` translateY(${leave*innerHeight}px)`;
+    if(compact)mobileReader.style.transform=`translateY(${-travel*innerHeight*1.1}px)`;
+    else book.style.transform+=` translateY(${travel*innerHeight}px)`;
     if(q>0){activate(book,false);activate(bookNav,false);bookNav.style.visibility='hidden';}
     $('#scroll-caption').style.visibility=q>0?'hidden':'visible';
   }

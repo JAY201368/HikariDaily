@@ -60,3 +60,9 @@
 
 - Main accepted the full photography-purpose mapping and physical path corrections after independent syntax/local/solar/object/watch checks and source/visual review. Earlier Astra artifacts remain attributed; fresh Sol/high takeover fixed the concrete modal overlap and completed final regression/evidence. No worker proceeds to T07; use a new Sol/high worker.
 - Current calculated fixture event times and independent PM10 remain local prototype contracts; production APIs/services and public asset rights are unaffected.
+
+## 2026-10-22 — T07 accepted; local visual milestone complete
+
+- Main independently accepted the additional leaf/full loose canonical slip and pre-handoff intro entrance, preserving mobile genre/native reading and form state/focus/safety. Sol/high task worker is retired; all8 local visual task cards are complete.
+- Compact tall handbook exits upward while the paper travels; this prevents earlier pages re-entering beneath the intro and stays reversible. Final placeholders preserve both intro/form geometry across fixed-to-flow handoff. No production/services or new asset generation.
+- Start snapshot and each accepted task have separate local Git checkpoints. Pre-existing unrelated README/spec/temp/.DS_Store remain outside commits.

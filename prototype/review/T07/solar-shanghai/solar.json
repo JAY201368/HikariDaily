@@ -1,0 +1,112 @@
+{
+  "checks": 120,
+  "timezone": "Asia/Shanghai",
+  "references": [
+    [
+      0,
+      14.065,
+      -68.563
+    ],
+    [
+      6,
+      101.592,
+      -1.018
+    ],
+    [
+      9,
+      130.994,
+      33.486
+    ],
+    [
+      12,
+      187.648,
+      47.955
+    ],
+    [
+      16,
+      247.444,
+      14.91
+    ],
+    [
+      17,
+      255.87,
+      2.729
+    ],
+    [
+      18,
+      263.524,
+      -9.891
+    ],
+    [
+      23,
+      334.09,
+      -67.542
+    ]
+  ],
+  "events": [
+    {
+      "event": "dawn",
+      "minutes": 336.3151081317119,
+      "display": "05:36",
+      "upstreamMinusRootSeconds": 58.093512097287885
+    },
+    {
+      "event": "blueEnd",
+      "minutes": 345.79670291121147,
+      "display": "05:46",
+      "upstreamMinusRootSeconds": 58.197825327310966
+    },
+    {
+      "event": "sunrise",
+      "minutes": 360.88364113569696,
+      "display": "06:01",
+      "upstreamMinusRootSeconds": 57.981531858183644
+    },
+    {
+      "event": "goldEnd",
+      "minutes": 393.832203110469,
+      "display": "06:34",
+      "upstreamMinusRootSeconds": 57.06781337186271
+    },
+    {
+      "event": "goldStart",
+      "minutes": 1004.1585667828986,
+      "display": "16:44",
+      "upstreamMinusRootSeconds": 60.48599302608409
+    },
+    {
+      "event": "sunset",
+      "minutes": 1037.0919762962512,
+      "display": "17:17",
+      "upstreamMinusRootSeconds": 61.4814222249197
+    },
+    {
+      "event": "blueStart",
+      "minutes": 1052.1705540627954,
+      "display": "17:32",
+      "upstreamMinusRootSeconds": 61.76675623227766
+    },
+    {
+      "event": "dusk",
+      "minutes": 1061.6463532650596,
+      "display": "17:42",
+      "upstreamMinusRootSeconds": 62.21880409642836
+    }
+  ],
+  "old": {
+    "sunrise": "06:00",
+    "sunset": "17:16",
+    "morningBlue": "05:35—05:44",
+    "morningGold": "05:44—06:41",
+    "eveningGold": "16:35—17:32",
+    "eveningBlue": "17:32—17:41"
+  },
+  "current": {
+    "sunrise": "06:01",
+    "sunset": "17:17",
+    "morningBlue": "05:36—05:46",
+    "morningGold": "05:46—06:34",
+    "eveningGold": "16:44—17:32",
+    "eveningBlue": "17:32—17:42"
+  }
+}
