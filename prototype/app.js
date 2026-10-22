@@ -183,7 +183,7 @@
       const spread = el('article','spread'); spread.dataset.genre = i;
       spread.setAttribute('aria-label',`${g.name}，当天摄影建议`);
       const left = el('section','book-page');
-      const running = el('div','page-running'); running.append(el('span','','候光 / 外拍手册'),el('span','','上海 · 10.21'));
+      const running = el('div','page-running'); running.append(el('span','','逐光 / 外拍手册'),el('span','','上海 · 10.21'));
       left.append(running);
       const heading = el('div','genre-heading'); heading.append(el('b','',`0${i+1}`));
       const title = el('div'); title.append(el('h2','',g.name),el('span','',g.english)); heading.append(title); left.append(heading,el('h3','',g.title));
