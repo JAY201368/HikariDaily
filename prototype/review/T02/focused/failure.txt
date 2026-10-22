@@ -1,0 +1,13 @@
+AssertionError [ERR_ASSERTION]: 1440x960: full-size clone dimensions and both worn crease layers match canonical DOM
+    at ok (/Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-folds.cjs:14:31)
+    at safety (/Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-folds.cjs:56:3)
+    at async run (/Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-folds.cjs:111:7)
+{
+  "pixels": [],
+  "results": [
+    "1440x960: replicas inert, aria-hidden, ID-free and no tab stops",
+    "1440x960: no panel borders or panel box shadows"
+  ],
+  "errors": [],
+  "external": []
+}

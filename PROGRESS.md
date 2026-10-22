@@ -1,0 +1,37 @@
+# Progress
+
+## Completed
+- T06 accepted 2026-10-22: generated photoreal bag/devices, registered source-pixel masks, physical same-watch lift/travel/reverse, updated pocket anchors. Main independently reviewed desktop/mobile and passed all eight syntax/local26/watch346; worker folds80/aggregate186/slip256 passed. Evidence prototype/review/T06/VERIFICATION.md.
+- T05 accepted 2026-10-22: blank textured fold/static backs. Main independently inspected screenshots and passed syntax/local26/folds80.
+- T01 accepted 2026-10-21: independent offline visual prototype and VISUAL_DESIGN.md; tactile devices, editorial newspaper/handbook, fixture and non-sending form.
+- T02 accepted 2026-10-22: shallow original fibrous crease axes already present in flat paper; no sudden quadrant borders, aligned surfaces and local angle-dependent hinge shading. Initial Astra worker hit quota before handoff; main independently inspected artifacts and passed local17/folds70/browser185. Evidence prototype/review/T02/VERIFICATION.md.
+- T03 accepted 2026-10-22: roomy layered leather backpack, staggered pockets/instruments with fictional housing lettering, 24h chained pocket-watch pointer/touch/keyboard input, updated paper/book anchors. Fresh Sol/high worker per user routing, main independently reviewed and passed local26/watch246/browser185. Evidence prototype/review/T03/VERIFICATION.md.
+- T04 accepted 2026-10-22: canonical subscription slip peeks from actual page sleeve, pulls clear and settles reversibly; preserves input/preview/current compact genre across scrolling/reflow/mode changes. Separate fresh Sol/high worker. Main independently reviewed and reran final gate: all eight JS/CJS syntax checks, local26, slip256, aggregate186, watch246, folds70 passed, zero page errors or HTTP(S) requests. Independent outputs /tmp/hikari-t04-main-{slip,browser,watch,folds}; durable evidence prototype/review/T04/VERIFICATION.md.
+
+## Current State
+- Open prototype/index.html directly; no install/build/network needed. Root README links current preview/design/evidence. T01–T06 accepted. User inserted T06A design-confirmation gate; T07 unstarted. No production application or live services implemented.
+- Latest user routing for T02–T04 is spec-worker-sol-high. T02's earlier actual Astra execution remains recorded historically. T03 and T04 configured openai-codex/gpt-6.1-sol / high; environment metadata is not independent runtime attestation. No worker reused across task IDs.
+- References, requirements/spec and pre-existing user changes preserved. Root README additions preserve earlier user's changes.
+
+## Known Issues
+- Latest user screenshots identify T06 intermediate newspaper penetration/incorrect mouth entry and handbook apparently behind/outside bag; historical passing endpoint/interaction checks did not establish physical correctness of these frames. Added T06A mouth-alignment/contact-mask/inner-book corrections, standalone unchained dial and retro-instrument refinement to proposal and task acceptance. Not implemented pending overall design confirmation.
+- Fixed Shanghai 2026-10-21 fixture; no real weather/location/solar computation/deployment/WeChat sending validated. Pressure/radiation are prototype auxiliaries only.
+- Provided asset licenses and inherited historical device references unverified; local review only. T03 SVG/procedural backpack art is preserved historically; T06 replaces the visible material with generated photoreal assets. These are generated illustrations with photographic appearance, not documentary photographs.
+- Chrome desktop and actual Chrome touch emulation tested, not physical phones/Safari/Firefox/screen readers/performance certification. Reverse continuity sampled and visually reviewed, not every-frame video proof. Mobile fine LCD/engraving has readable index and enlarged explanation alternatives.
+- T03/T04 initial modal-focus timeouts were retained honestly. T04 diagnosed a delayed native close callback stealing subsequent intentional focus, added a narrow guard and deterministic regression. Three worker aggregate reruns and main's final run passed. Earlier failed drafts are historical, not final pass evidence.
+
+## Next Recommended Task
+- Await explicit user confirmation of amended T06A_DESIGN.md mapping, retro styling, newspaper mouth-entry, no-chain dial and inner handbook placement. No T06A asset generation or product implementation yet. After confirmation dispatch fresh dedicated T06A worker; complete and accept T06A before starting T07.
+
+## Historical worker handoff — T05 (subsequently accepted) — 2026-10-22
+- Fresh dedicated `worker`, inherited model/thinking with no explicit override or independent runtime attestation; no delegation or later-task work. Worker-time status was unaccepted; main subsequently accepted as recorded above. No worker changed task boxes.
+- Removed printed reverse headlines/body/mini-lines from both folding backs and shared static pocket paper. Warm-white texture, original faint wear, front content, fold geometry/timing and other scenes retained. Changed `prototype/app.js`, `prototype/styles.css`, `prototype/check-folds.cjs`; new evidence/report under `prototype/review/T05/`.
+- `node --check prototype/app.js` and `node --check prototype/check-folds.cjs`: pass. `node prototype/check-local.cjs`: pass (26 references + fixture regressions). Env-configured `node prototype/check-folds.cjs`: 80 checks pass, Chrome 155.0.8059.85, desktop1440/1920/mobile390/manual-static/reduced, zero page errors/HTTP(S) requests. Captured forward/reverse midpoints and visually inspected exposed blank backs and static pocket paper. Exact commands/evidence/limits: `prototype/review/T05/VERIFICATION.md`.
+- Offline fixture/browser evidence only; no production or real-device validation. Aggregate/watch/slip suites left for main combined gate. No blockers or production-contract impact.
+
+## Historical worker handoff — T06 (subsequently accepted) — 2026-10-22
+- Fresh dedicated `worker`; model/thinking inherited from parent, no override or independent runtime model attestation; no delegation/later task. Worker-time status was unaccepted; main subsequently accepted as recorded above. No worker changed task boxes.
+- Integrated parent's five selected built-in imagegen outputs unchanged. Registered binary-alpha mid/front layers retain original 1359×1157 canvas and all selected source RGBA pixels. Cohesive housings retain DOM LCDs, actual image engravings without duplication, accessible model/owner and missing pressure HIKARI FIELD. Repositioned paper/book/static anchors to real pockets.
+- Same opaque watch starts partially behind bag lip, lifts fully clear, then travels/grows to final control position; chain follows, reverse uses same formulas. Canonical watch sits outside hidden control group, inert until stable. Layer promotion happens after complete front-surface clearance. No T07 form/intro work.
+- Final eight syntax checks and local26 pass; Chrome155 watch346, folds80, aggregate186, slip256 all pass, zero errors/external requests. Desktop1440/1920/mobile390 touch, scaled1150, manual-static/reduced screenshots and forward/reverse watch/book keys visually inspected. Exact commands, changed files, acceptance evidence, prompts/provenance and truthful draft failures: `prototype/review/T06/VERIFICATION.md`.
+- Offline prototype only, no production/service/dependency impact. Pixel registration and browser fixtures do not clear public asset rights or validate production weather/services. Main subsequently accepted as recorded above.

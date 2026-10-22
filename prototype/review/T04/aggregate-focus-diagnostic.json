@@ -1,0 +1,9 @@
+{
+  "hour": 9,
+  "device": "pressure",
+  "scrollY": 3974,
+  "progress": "0.4600",
+  "dialogOpen": false,
+  "active": "<button class=\"device wind-device\" type=\"button\" data-device=\"wind\" aria-label=\"风温湿仪，09:00，平均风 2.4 m/s，温度 19 摄氏度，湿度 64%，打开说明\"><img src=\"assets/weather-meter.webp\" alt=\"\"><span class=\"housing-mark maker\">HIKARI FIELD</span><span class=\"housing-mark model\">HF–96 · H.K.</span><span class=\"lcd wind-lcd\"><small>WIND · m/s</small><strong data-value=\"wind\">2.4</strong><span><b data-value=\"temperature\">19</b>°C <b data-value=\"humidity\">64</b>%</span></span></button>",
+  "bagInert": false
+}

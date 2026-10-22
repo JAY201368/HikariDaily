@@ -1,0 +1,61 @@
+locator.evaluate: Error: strict mode violation: locator('.fold-panel.right') resolved to 2 elements:
+    1) <div class="fold-panel right">…</div> aka locator('.fold-panel.right').first()
+    2) <div class="fold-panel right">…</div> aka locator('.fold-row.lower > .fold-panel.right')
+
+Call log:
+[2m  - waiting for locator('.fold-panel.right')[22m
+
+    at run (/Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-folds.cjs:156:50)
+{
+  "pixels": [
+    {
+      "viewport": "1440x960",
+      "comparisons": [
+        {
+          "name": "paper-interior",
+          "meanAbsoluteChannelDelta": 0.45352196367728026,
+          "fractionPixelsOver8": 0,
+          "max": 3
+        },
+        {
+          "name": "vertical-crease",
+          "meanAbsoluteChannelDelta": 0.5236992945326279,
+          "fractionPixelsOver8": 0,
+          "max": 3
+        },
+        {
+          "name": "horizontal-crease",
+          "meanAbsoluteChannelDelta": 0.41308243727598565,
+          "fractionPixelsOver8": 0,
+          "max": 3
+        }
+      ]
+    }
+  ],
+  "results": [
+    "1440x960: replicas inert, aria-hidden, ID-free and no tab stops",
+    "1440x960: no panel borders or panel box shadows",
+    "1440x960: full-size clone dimensions and both worn crease layers match canonical DOM",
+    "1440x960: zero-angle paper-interior registration (mean <1/255; every channel delta <=4/255)",
+    "1440x960: zero-angle vertical-crease registration (mean <1/255; every channel delta <=4/255)",
+    "1440x960: zero-angle horizontal-crease registration (mean <1/255; every channel delta <=4/255)",
+    "1440x960: first midpoint deepens only vertical hinge",
+    "1440x960: second midpoint deepens only horizontal hinge",
+    "1440x960: completed folds release contact shading",
+    "1440x960: reverse state matches at 0.46",
+    "1440x960: reverse state matches at 0.365",
+    "1440x960: reverse state matches at 0.3",
+    "1440x960: reverse state matches at 0.28",
+    "1440x960: reverse state matches at 0.26",
+    "1440x960: reverse state matches at 0.24",
+    "1440x960: reverse state matches at 0.22",
+    "1440x960: reverse state matches at 0.2",
+    "1440x960: reverse state matches at 0.18",
+    "1440x960: reverse state matches at 0.16",
+    "1440x960: reverse state matches at 0.141",
+    "1440x960: reverse state matches at 0.14",
+    "1440x960: reverse state matches at 0.139"
+  ],
+  "errors": [],
+  "external": []
+}

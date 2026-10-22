@@ -1,0 +1,65 @@
+[
+  {
+    "file": "prototype/assets/backpack-photo-v2.png",
+    "size": [
+      1359,
+      1157
+    ],
+    "mode": "RGBA",
+    "sha256": "d6e895b0bb8f2d4013ab7b7125d235cf9d4da0cffc6ca4d195b1461dd98c4271"
+  },
+  {
+    "file": "prototype/assets/backpack-photo-mid.png",
+    "size": [
+      1359,
+      1157
+    ],
+    "mode": "RGBA",
+    "sha256": "83c866fc36a6d883e6c99f81d1b21f82ef625f0c815a1e956d6c9f659db14485"
+  },
+  {
+    "file": "prototype/assets/backpack-photo-front.png",
+    "size": [
+      1359,
+      1157
+    ],
+    "mode": "RGBA",
+    "sha256": "96ffaee30f95f96fcf56192c38b88f7c1cffca49aeef161a5421c789e6f87633"
+  },
+  {
+    "file": "prototype/assets/wind-photo-v2.png",
+    "size": [
+      899,
+      1750
+    ],
+    "mode": "RGBA",
+    "sha256": "b8792609638fc192784796f141fc0cfd65ff6c06b5621a0b02e0f9e15a571e11"
+  },
+  {
+    "file": "prototype/assets/pressure-photo-v2.png",
+    "size": [
+      910,
+      1728
+    ],
+    "mode": "RGBA",
+    "sha256": "4b44f04f959881f7470a497e4d7cb2804cf87b94a48ad4bb3efe4e99b65030b1"
+  },
+  {
+    "file": "prototype/assets/solar-photo-v2.png",
+    "size": [
+      1005,
+      1565
+    ],
+    "mode": "RGBA",
+    "sha256": "7a6d512d30057a10a434b6d0f0818428094fa0ccb29c8f3605271da6bf3f9a94"
+  },
+  {
+    "file": "prototype/assets/gps-photo-v2.png",
+    "size": [
+      949,
+      1657
+    ],
+    "mode": "RGBA",
+    "sha256": "468734b9ca3e7bfcfaf40e593f36c13a9c0a7e14d65d7d5b0fb6bbcc233c92a9"
+  }
+]

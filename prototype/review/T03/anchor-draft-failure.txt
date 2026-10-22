@@ -1,0 +1,103 @@
+AssertionError [ERR_ASSERTION]: 1440x960: book static/animated pocket anchor agrees within 1px
+    at ok (/Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-watch.cjs:14:30)
+    at staticAnchors (/Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-watch.cjs:72:40)
+    at async run (/Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-watch.cjs:126:28)
+{
+  "results": [
+    "1440x960: all watch/state controls rendered, unclipped and unobstructed",
+    "1440x960: all four LCD centers remain whole-device click targets",
+    "1440x960: solar LCD clears lower foreground lip",
+    "1440x960: no old hour control relic",
+    "1440x960 pointer: 00 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 01 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 02 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 03 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 04 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 05 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 06 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 07 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 08 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 09 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 10 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 11 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 12 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 13 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 14 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 15 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 16 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 17 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 18 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 19 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 20 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 21 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 22 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960 pointer: 23 LCDs/labels/annotation/exact time/hand share state",
+    "1440x960: End selects 23",
+    "1440x960: right wraps 23→00",
+    "1440x960: left wraps 00→23",
+    "1440x960: Home then down wraps 00→23",
+    "1440x960: up wraps 23→00",
+    "1440x960: visible previous wraps to 23",
+    "1440x960: visible next wraps to 00",
+    "1440x960: captured drag/outside release selects 18 and cleans up",
+    "1440x960: later hover cannot change released state",
+    "1440x960: lostpointercapture cleanup",
+    "1440x960: pivot press has no fabricated angle",
+    "1440x960: wind has original maker/model/owner housing marks",
+    "1440x960: wind enlarged clone retains marks without duplicate active IDs",
+    "1440x960: pressure has original maker/model/owner housing marks",
+    "1440x960: pressure enlarged clone retains marks without duplicate active IDs",
+    "1440x960: solar has original maker/model/owner housing marks",
+    "1440x960: solar enlarged clone retains marks without duplicate active IDs",
+    "1440x960: gps has original maker/model/owner housing marks",
+    "1440x960: gps enlarged clone retains marks without duplicate active IDs",
+    "1440x960: reverse pocket geometry at 0.75",
+    "1440x960: reverse pocket geometry at 0.7",
+    "1440x960: reverse pocket geometry at 0.68",
+    "1440x960: reverse pocket geometry at 0.65",
+    "1440x960: reverse pocket geometry at 0.63",
+    "1440x960: reverse pocket geometry at 0.61",
+    "1440x960: reverse pocket geometry at 0.59",
+    "1440x960: reverse pocket geometry at 0.57",
+    "1440x960: reverse pocket geometry at 0.46",
+    "1440x960: reverse pocket geometry at 0.39",
+    "1440x960: reverse pocket geometry at 0.365",
+    "1440x960: reverse pocket geometry at 0.34",
+    "1440x960: reverse pocket geometry at 0.3"
+  ],
+  "samples": [
+    {
+      "label": "1440x960",
+      "animated": {
+        "book": {
+          "x": 607.1465454101562,
+          "y": 365,
+          "w": 145.9478759765625,
+          "h": 183.32763671875
+        },
+        "paper": {
+          "x": 164.92098999023438,
+          "y": 537.0294189453125,
+          "w": 235.24703979492188,
+          "h": 159.63189697265625
+        }
+      },
+      "static": {
+        "book": {
+          "x": 616.4161376953125,
+          "y": 358.7262878417969,
+          "w": 146.167724609375,
+          "h": 183.54739379882812
+        },
+        "paper": {
+          "x": 165,
+          "y": 537,
+          "w": 235.20001220703125,
+          "h": 159.5999755859375
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "external": []
+}
