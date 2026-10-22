@@ -1,0 +1,90 @@
+# HikariDaily 正式应用架构
+
+2026-10-22 建立。权威输入：[requirement.md](requirement.md)、[spec.md](spec.md)；本文件落实规格，不覆盖产品目标。原型档案不属于当前工作流。实现进度只见 TASKS / PROGRESS，不以本文的计划措辞声明已实现。
+
+## 目标、阶段与边界
+
+第一阶段交付中国大陆地点当天的 24 小时摄影天气简报，以及原型确定的报纸双折入包、仪表选时、抽册翻页。顺序为 A 基础与数据验证、B 真实内容闭环、C 物件体验、D 异常与发布准备；每阶段主 agent 独立验收后本地 Git 提交，必要时单任务也可提交。
+
+第二阶段才做微信身份、订阅设置存储、发送、定时任务；不建账户、数据库、Cron、任意日期或任意坐标查询。尾声纸单只说明未来能力，不采集真实订阅。开发、构建和发布准备在本次授权内；公开部署、push、付费服务和未经确认的素材发布不在本地提交授权内。
+
+质量顺序：真实与风险 > 可读与可访问 > 装饰。预报、天文计算、启发式推断明确分开；不生成实测曝光值，不将 AQI 换算为能见度。
+
+## 技术与模块
+
+采用规格指定 Next.js App Router / React / TypeScript strict / Zod / CSS Modules / Motion / SunCalc **1.9.0** / Vitest / Playwright / pnpm。T01 从官方文档与包注册表核实并锁定兼容稳定版本（包括 packageManager），记录 Node 支持区间与实际运行版本；不能将文档当前版本当作 registry 存在性证明。生产使用 Node LTS。应用独立放在根 `src/`、`public/`、`tests/`，保留 `prototype/` 原样可运行。
+
+```text
+浏览器 URL/place/genre ── 同源页面与 Route Handlers
+  ↓ SSR 直接复用，不 HTTP 请求自己
+server/briefing-service → location provider → cached source adapters
+  → domain/normalization → domain/solar → domain/photography → Briefing
+  → newspaper / bag + instruments / handbook（同一份数据）
+```
+
+- `src/domain/` 和 `src/content/` 为纯函数／静态中文内容，不引入 React、Next、server 或网络。显式注入 `now`，不读取墙上时钟。
+- `src/server/` 为 server-only 边界，固定 HTTPS 主机、请求参数与超时，不接受客户端 URL。HTTP 响应必须 Zod 校验。
+- `src/components/` 只消费已生成结论，不在浏览器重算摄影规则或访问气象源。
+- `src/app/api/` 只校验输入、调用服务、返回统一信封；SSR 与 API 使用相同组装器。
+- `prototype/` 的数据／globals／计算代码不能成为正式运行依赖。可移植布局与原创 CSS/SVG，正式素材放 `public/` 并记录来源；参考衍生图可用于本地对照，但发布门禁必须拦住未核实素材。
+
+## 领域契约
+
+严格继承 spec §5 的 `Genre`、`Metric`、`Location`、`Source`、`Hour`、`Opportunity`、`Briefing`；TS 类型由对应 Zod schema 推导。`Metric` 缺失必为 null，未知不是 0；状态优先 missing > stale > conflict > ok；其他问题仍保留 notes / alternatives。`hours` 固定 24 个连续北京时间小时格。
+
+补齐规格摘要中的类型，供任务共享，字段名由 T02 固化到 schema：
+
+- WeatherMetricName：`temperature, humidity, weatherCode, precipitation, precipitationProbability, windSpeed, windGust, windFrom, cloudTotal, cloudLow, cloudMid, cloudHigh, visibility`。单位固定 °C / % / mm / m/s / 北0顺时针° / m；空气为 μg/m³ 和 US_EPA 指数。
+- LightAssessment：`phase`（night/blue/golden/day/unknown），`character`（direct/diffuse/variable/unknown），`altitude, azimuth` 为 number|null，`description, reasons[], limitations[], sourceIds[]`。
+- RiskNote：`code`（thunderstorm/heavy-rain/strong-wind/air-quality），`start,end,message,sourceIds[]`；非官方预警。前三类排除常规户外推荐，AQI 单独提示限制。
+- SolarEvents：`sunrise,sunset` 为 ISO|null，`morningBlue,morningGolden,eveningGolden,eveningBlue` 为 `{start,end}|null`，`notes[]`。无法求得时保留原因。
+- Summary：`headline, changes[], opportunities[], limitations[]`，`temperatureRange:{min,max,coveredHours,totalHours:24}`（min/max 可 null）。
+- RecommendedWindow：`start,end,status`（past/current/future），`reasons[],reasonCodes[],limitations[],sourceIds[]`。评分只在内部生成，不作为概率展示。
+- GenreAdvice：`genre, allWindows[], recommendedWindows[], timing, light, opportunities[], limitations[], alternatives[], film:{type,sensitivity,reason,caveat}`。type 为通用胶片类别，sensitivity 为低/中/较高感；文案缺失时有条件性解释。
+- 所有公开 ISO 都带时区；日期为 YYYY-MM-DD。`schemaVersion=1`，`rulesVersion=photo-rules-v0.1`。
+
+内部源边界：`SourceSnapshot` 含 `source:Source`、目标地点／日期、标准化每小时 weather/air 值、每字段 notes 与语义信息。T04 建立并记录具体内部类型；此为服务端内部接口，不改变公开 Briefing。所有有效源保留各自风险输入，即使主值优先采用 Open-Meteo。不同分层云定义不得拼接。源异常使用稳定代码，不把响应栈带到浏览器。
+
+## 时间、归一化与推断不变量
+
+- 产品永远 Asia/Shanghai。创建目标日的 UTC 起点／终点，按 epoch 配对，不按数组下标拼源；两天请求只用次日00补前日23时累计。
+- Open-Meteo precipitation / precipitationProbability / windGust 为时间戳前一小时；MET next_1_hours 为后一小时。没有真实小时累计不可拆六小时数据。瞬时字段使用小时起点。
+- 校验坐标、单位、数组长度、排序、范围。坏值 null 并备注；未知天气代码缺失。无多源平均；主源缺失才逐字段回退；分歧阈值严格 spec §4.3。
+- SunCalc 在北京时间中午求事件；初始化只一次注册 −4°。蓝调−6到−4、金调−4到+6；方位 `(rad*180/π+180)%360`。无效、跨日、顺序异常事件 null。不使用地点海拔作离地观察高度。
+- 光照、风险、候选切片、三题材权重、2h合并、15min剩余、50分门槛、最多3个推荐、晚霞五级及限级严格 spec §6。已过窗口保留回看但不当未来推荐。
+- 晚霞仅用主源同一定义的完整分层云、能见度和日落小时降水；缺失 unknown，不是1级；有冲突或旧数据最多3级。输出本地条件、未验证西向远方云场等限制，不展示百分比。
+- Briefing 状态：气象与空气均无有效值 unavailable；否则用了旧值 stale；否则源失败/影响分析的缺失 partial；其余 ready。禁用 MET 视为 partial 并解释不能完成交叉检查。
+
+## 地点、公开 HTTP 与客户端状态
+
+保持 spec §3、§5.2：`GET /api/locations?q=` 去空白2–40字符，最多10项中国大陆 city/district，中文行政上下文；合法类别映射明确测试，非大陆和普通村落不能冒作区县。ID `geonames:<positive integer>`，坐标仅由服务端ID解析。无结果200空数组。
+
+`GET /api/briefing?place=` 当天三题材同一 Briefing。统一 `{data,error}`，error 为 `{code,message}`；200 正常/部分/旧，400参数，404不支持地点，503地点服务失败或全部气象不可用。503允许 data 为 unavailable Briefing 保留星历。输入参数仅允许固定契约，不开放 URL/date/coords/fields。
+
+SSR 动态组装，URL `/?place=…&genre=landscape|portrait|street`；非法 genre 默认 landscape。无地点显示选择入口，无假天气。地点/题材写URL，可本地保存；URL优先于保存值。所选小时和滚动进度不发新气象请求。切换地点中止旧请求并以请求代次防止迟到响应污染，清空小时状态。前台15min检查、隐藏暂停、恢复检查、北京时间零点换日，手动重试不绕过缓存。
+
+## 缓存、并发与失败
+
+源请求并行每路4s，聚合6s；不在单请求立即重试。地名24h，气象15min重验证，过期失败最多使用 fetchedAt距今≤3h且覆盖目标时段的源。命中不能刷新 fetchedAt；issuedAt未知null。键包括适配版本、源/模型、四位小数坐标、日期、变量、时区；规则结论不持久缓存，每次重新按 now 计算。
+
+使用 Next共享 Data Cache；业务层再次执行年龄/有效范围检查。MET 遵守 Expires / Last-Modified / If-Modified-Since，429遵守 Retry-After；跨实例额度保护在发布时验证。不能用进程 Map 冒充共享缓存或配额保证。缓存不可用明确降级和日志。运行配置仅服务端：`MET_NO_USER_AGENT`（缺少真实可联系身份则禁用）、各源启用开关，以及显式非生产 fixture 模式。确切变量名在 T05 写 `.env.example` 并同步文档。任何生产 fixture 尝试必须拒绝或明确禁用，不静默回退。
+
+## 视觉与可访问
+
+最终参考是 docs/DESIGN_REFERENCE.md 与 prototype/；保留暖白纸报刊、写实棕皮包与错层遮挡、风温湿仪、太阳方位仪、条件测光表、六项记录卡、无链24h表盘和黄色手册。数据是 DOM，不能烘焙到图片。使用基于实际内容测量的稳定阅读区间，禁止截断长地点／故障文案或缩小字体硬塞。
+
+单一可逆时间轴：报纸阅读 → 两个独立折叠 → 对准袋口下放（只遮跨口部分）→ 仪表阅读/表盘先提清袋口再位移 → 手册先抽清再移动放大展开 → 三题材翻页 → 额外页发现完整纸单、抬起落定。每阶段可停留、逆向回看。Motion/CSS只平滑视觉，不拦原生滚轮与竖向触摸。48rem分界；宽屏滚动翻页、窄屏原生横滑scroll snap并可纵读，按钮/键盘均可达。
+
+正文保持语义顺序，装饰副本 inert / aria-hidden、去重复ID，不让折后或过渡内容获焦。reduced-motion及用户静态阅读取消固定场景与3D，全部内容可读并保留地点/小时/题材切换。详情对话框 Escape关闭且归还焦点。字体、纹理本地或系统字体，不依赖第三方CDN。
+
+## 安全、部署、许可与可观测性
+
+固定适配器 HTTPS allowlist、输入长度/ID/国家校验、React安全文本输出；不使用用户字符串 innerHTML。无 secrets 到 NEXT_PUBLIC，无真实身份到fixture/日志。日志仅请求ID、耗时、源状态、稳定错误码。配置检查不得打印完整联系方式或凭证。
+
+发布目标Vercel Node Serverless，无数据库/Cron。生产构建不需要真实上游联网。实际发布前核实用途/免费条款、MET真实标识、平台共享缓存/限流、素材授权，以及真实大陆电脑/手机网页/API/字体/纹理可达。没有相应环境不声称通过；提供逐项证据清单。初始查阅官方文档只证明查阅当时约束，不能替代用途许可或覆盖验证。
+
+## 验证与追踪
+
+T01建立并实测 `pnpm dev` / `typecheck` / `lint` / `test` / `test:e2e` / `build` / `start`，后续复用；未落地之前只是计划。单元/契约：时间、源累计、null/单位、回退/冲突/风险、缓存、五城市太阳、三题材与五级。E2E宽窄各一加减少动效：搜索→URL→24h→题材→来源→竞态/异常→折叠/逆向→翻页。截图放临时目录，仓库仅保留小型证据说明；fixture显式标注，只验证契约不验证真实来源许可、全国覆盖或准确率。
+
+覆盖：R01=T02/03/04/07/08/11，R02=T04/05/07/12，R03-04=T04/06/07/08/09，R05-09=T02/06/07/09，E01-05=T09/10/11，A01=T08-11，A03=T01/05/12，Q01-04贯穿T02-12。A02明确第二阶段，未完成不影响核心实现，但不得宣称已发送订阅。

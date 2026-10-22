@@ -1,0 +1,195 @@
+# 正式应用任务 DAG
+
+## 协作与验收
+
+使用全新的生产 T01–T12，与 docs/archive/visual-prototype 的同号历史卡无关。每卡一个全新隔离 worker，最多一个实施worker；不递归委派，不复用到其他ID。主agent维护权威文档、验收与阶段本地Git提交；worker仅在指定范围编码、记录待验收证据，不勾选、不commit。接口变化先主agent更新架构与受影响卡。依赖须已验收且有证据。
+
+## 依赖
+
+```mermaid
+flowchart TD
+T01 --> T02
+T02 --> T03
+T02 --> T04
+T04 --> T05
+T02 --> T06
+T05 --> T07
+T06 --> T07
+T03 --> T07
+T07 --> T08
+T08 --> T09
+T09 --> T10
+T10 --> T11
+T11 --> T12
+```
+
+## A：基础与数据验证（T01–T04）
+
+### [ ] T01 — 可复现正式应用骨架
+
+**Dependencies:** None
+**Worker:** spec-worker-sol-medium
+**Routing rationale:** 工具链与框架集成边界明确，需要核对兼容版本和可复现构建。
+**Scope:** 根package/lock/config、src/app基础入口、测试配置、tests基础、.env.example基础、README及docs/DEVELOPMENT命令节。保留原型与用户文件，不实现气象和物件。
+**Acceptance:**
+
+- 锁定官方registry真实可用的兼容稳定版本，SunCalc固定1.9.0；pnpm与Node要求明确。TypeScript strict，Zod、Motion、Vitest、Playwright就绪。
+- 首页中文刊名、未选地点提示和真实的开发状态，无假天气；基础宽窄浏览器smoke。
+- 标准dev/typecheck/lint/test/test:e2e/build/start可重复运行；不依赖外部字体或上游API构建。
+- 提供依赖版本、实际命令、构建和测试证据，.gitignore排除测试产物。
+**Verification:** `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`；启动/停止说明。
+
+### [ ] T02 — 领域契约、北京时间与太阳计算
+
+**Dependencies:** T01
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 公开schema、跨日和星历角度对全链路正确性影响大。
+**Scope:** src/domain/types、schemas/time/solar，tests/unit及显式标注的领域fixture。按架构补齐完整Briefing及其嵌套schema；不实现上游与摄影排序。
+**Acceptance:**
+
+- spec §5与架构补充结构一一对应；TS从Zod推导，missing-null、24h和ISO等约束有失败样例。
+- UTC机器仍生成北京时间24连续小时，跨日正确；无域内隐式clock/network。
+- SunCalc1.9.0一次注册、五城市固定日星历、事件顺序/日期、方位转换、无效事件均有测试。
+**Verification:** `TZ=UTC pnpm test`, `TZ=Asia/Shanghai pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`。
+
+### [ ] T03 — 中国大陆地点搜索与解析
+
+**Dependencies:** T02
+**Worker:** spec-worker-sol-medium
+**Routing rationale:** 稳定契约下的地名适配与参数校验，需行政上下文和服务范围测试。
+**Scope:** src/server/providers/geocoding、地点缓存接口、src/app/api/locations、tests/contracts地点样例，docs/data-sources.md地点部分。不建天气或选择器UI。
+**Acceptance:**
+
+- 固定Open-Meteo地名API，中文CN、24h缓存、2–40字符、最多10项、geonames ID解析，非大陆/村落/不明层级被过滤，保留城市回退说明和GeoNames署名。
+- 200空/结果，400无效，404解析不存在，503源故障信封一致；输入不开放URL/坐标代理，安全文本。
+- 海淀、同名异地、五常用城市、区县不可查等固定契约样例；实时检查独立记录，未运行不当通过。
+**Verification:** `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`；独立真实地名请求检查并记录环境限制。
+
+### [ ] T04 — 多源适配与小时归一化
+
+**Dependencies:** T02
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 前/后一小时累计、分层云与逐源风险需要严格语义处理。
+**Scope:** src/server/providers/{open-meteo,met-norway,air-quality}、共享固定主机fetch工具、src/domain/normalization、源内部schema、tests/contracts与fixture、docs/data-sources.md。不实现共享缓存调度/Briefing服务。
+**Acceptance:**
+
+- 主GFS、MET complete、CAMS global全部Zod校验；单位、范围、未知码、字段缺失null；固定endpoint和4s可取消请求。
+- Open-Meteo前一小时累计/阵风/概率正确移位，MET next_1_hours向后，次日00只补23时；保留24格、metadata、插值和US_EPA。
+- 主源逐字段回退、阈值冲突、云层不混用，保留备用源风险输入；主源缺分层即不拼晚霞。
+- MET缺真实User-Agent明确disabled；许可/字段/覆盖官方检查及独立实时检查的结果和限制如实记录，不伪造联系信息。
+**Verification:** `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`；独立live source脚本或明确跳过原因。
+
+## B：真实内容闭环（T05–T08）
+
+### [ ] T05 — 共享源缓存与受控聚合
+
+**Dependencies:** T04
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 缓存时效、跨实例契约、429与并发取消是服务正确性边界。
+**Scope:** src/server/cache、source-loader/config、测试、.env.example、运行配置说明。不生成摄影结论或完整Briefing。
+**Acceptance:**
+
+- Next共享Data Cache封装，完整版本化键；15min重验证，复用不改fetchedAt；失效失败≤3h且目标范围覆盖才能stale，超限missing。
+- 三源并行4s/聚合6s，不立即重试；MET Expires/条件请求/304，429 Retry-After行为有可控clock契约测试。缓存不可用的降级和跨实例配额限制明确。
+- 服务端源开关、MET身份校验；fixture显式非生产且无静默回退；日志不泄露联系方式/内部异常。
+**Verification:** `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`。
+
+### [ ] T06 — 摄影规则与三题材中文建议
+
+**Dependencies:** T02
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 规则切片、风险优先、排序与晚霞限级存在高耦合正确性要求。
+**Scope:** src/domain/photography、src/content、规则测试。仅纯函数，输入now/源风险/主分层明确；不拉网络或改UI。
+**Acceptance:**
+
+- spec §6所有阈值、分量、三题材权重、原因集合合并≤2h、最低分排序、裁剪/15min/最多3项/50门槛实现并测试。
+- 每有效来源风险先判，备用危险不能被主值覆盖；缺必要值不排名，AQI未知不称安全。
+- 晚霞五级含spec八组基准、unknown、旧/分歧限3和无云/遮挡/雨限2，固定限制和版本号；光照不输出EV/lux。
+- 三题材有各自时机、光线、画面、限制、替代、通用胶片；概览风险先行且过去未来时态正确。
+**Verification:** `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`。
+
+### [ ] T07 — 同一简报服务贯通 SSR 与 API
+
+**Dependencies:** T03, T05, T06
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 多模块组装与错误状态需保持公开契约和实时日期一致。
+**Scope:** src/server/briefing-service、src/app/api/briefing、src/app/page、基础可读简报组件与服务测试；可编写可控fixture注入。不做复杂场景动效。
+**Acceptance:**
+
+- 服务显式now解析地点、取源、归一化、星历、规则与24h，输出schema验证通过，SSR/API直接共用；规则结论不整页缓存。
+- 200 ready/partial/stale，400/404/503信封，全部气象无值503并保留太阳事件；MET disabled可见；不以星历代天气。
+- 正常文档顺序呈现概览、小时、太阳、晚霞、三题材、来源和缺失；无地点不假数据；fixture醒目标注。
+- 同地点/日期内容一致，API不接受任意日期/坐标/URL代理；含未来消息摘要复用函数但无发送。
+**Verification:** `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`，SSR/API契约及全部失败检查。
+
+### [ ] T08 — 地点、小时、题材与刷新状态
+
+**Dependencies:** T07
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 请求竞态、跨日、可见性与URL状态需要跨组件时序验证。
+**Scope:** 地点选择器、hour-strip、题材导航、客户端刷新控制及E2E；沿用可读内容不做物件动画。
+**Acceptance:**
+
+- 300ms防抖、一字不请求、行政上下文、无结果城市提示；URL优先/本地记忆，genre非法默认。
+- 切地点取消并丢弃旧响应，清小时；选小时不重取天气、只更新小时读数；题材不重算结论。
+- 前台15min、隐藏暂停/恢复检查、北京时间零点换日、手动重试经过同缓存；加载/部分/旧/整体失败不混入假值。
+- 键盘/触摸可操作，来源详情显示预报/计算/推断及参考AQI和CAMS口径。
+**Verification:** `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm test:e2e`, `pnpm build`。
+
+## C：完整物件体验（T09–T10）
+
+### [ ] T09 — 报纸、皮包仪表与黄色手册
+
+**Dependencies:** T08
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 原型视觉移植和可变长度真实数据的可读布局复杂。
+**Scope:** src/components/{newspaper,bag,instruments,handbook,source-notes}、CSS Modules、public本地物件与素材出处、视觉E2E。此卡先完成静态完整阅读，不改领域规则。
+**Acceptance:**
+
+- 按DESIGN_REFERENCE和原型复现报刊层次、真实包体分层、三器材+记录卡、无链24h表、黄手册；文字为DOM，器材LCD不溢出；未核实资产保留出处并列发布门禁。
+- 同一Briefing映射所有物件，24h表盘触摸/箭头/Home/End/±1、详情Escape与还焦；太阳方位计算含义明确，不冒充朝向。
+- 宽/窄静态、长地点/缺失/故障均无核心文字截断；三题材各自内容，手册按钮及窄屏原生横滑；未来订阅纸单不保存或发送。
+- 本地字体/纹理，核心内容不等装饰下载；逐项视觉截图评审。
+**Verification:** `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`；宽窄截图人工审查。
+
+### [ ] T10 — 可逆双折入包与抽册翻页
+
+**Dependencies:** T09
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 几何遮挡与可逆场景有复杂视觉风险，首次不派Astra。
+**Scope:** 场景时间轴、折叠/收纳/表盘/手册/纸单动效、阅读模式和场景E2E。不改数据服务/摄影规则。
+**Acceptance:**
+
+- 两次独立折叠后缩放对准主仓下放，只有跨袋口部分遮挡；表盘/手册先完全提清再移位，手册放大展开；三题材桌面滚动翻页，手机原生横滑。
+- 额外翻页发现完整纸单，抬起移动放大落定，尾声分组进入且交接正常流前完整；全程可逆，有稳定阅读区间，适应内容长度。
+- 不接管原生滚动；装饰副本inert/隐藏/无重复ID；过渡控件不获焦。减少动效/用户静态模式保留全部内容和操作。
+- 宽窄关键帧及反向路径截图/几何/浏览器检查，不能用淡出换景代替关键动作。
+**Verification:** `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`；主agent检查完整正反路径。
+
+## D：异常与发布准备（T11–T12）
+
+### [ ] T11 — 全链路回归与真实来源证据
+
+**Dependencies:** T10
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 异常状态、跨日竞态与领域到物件一致性是跨模块验收。
+**Scope:** 端到端fixture场景、回归修复、live检查工具、docs/verification.md。不改变已定公共契约；发现变更先报告。
+**Acceptance:**
+
+- spec §9矩阵覆盖至自动/人工/外部待验三类，宽窄+减少动效搜索/选时/翻册/来源/异常/旧/冲突/全部失败/跨日/迟到响应有证据。
+- 五城市及典型区域实时请求独立于fixture记录来源字段、地点粒度、时效、覆盖、限制；MET缺contact不能伪造；无法联网不宣称通过。
+- 检查核心值/来源/时间一致、无客户端上游网络/秘密、无假实况或伪概率、原型仍独立。
+**Verification:** `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`，live验证独立报告。
+
+### [ ] T12 — Serverless发布准备与交付门禁
+
+**Dependencies:** T11
+**Worker:** spec-worker-sol-medium
+**Routing rationale:** 部署配置和许可/运行文档按稳定边界收尾，外部验证明确分开。
+**Scope:** 最小Vercel/Node配置、环境自检、来源/素材/依赖许可清单、README/运行及发布验收说明。禁止push、公开部署、付费开通或虚构外部验收。
+**Acceptance:**
+
+- 锁文件安装/生产构建/本地start及同源API可运行；无数据库/Cron，配置/停服/回滚说明明确，生产拒绝fixture。
+- 列明免费用途、真实MET标识、素材权利、共享缓存与额度、实际大陆电脑/手机访问门禁；已验证与待用户/环境验证分开。
+- 全任务/文档一致，交付可审查本地成果。公开部署需后续明确授权及相关门禁证据；不得把本卡通过称为已上线或全国覆盖验证通过。
+**Verification:** `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`，`pnpm start` smoke，workflow validator及diff/链接检查。
