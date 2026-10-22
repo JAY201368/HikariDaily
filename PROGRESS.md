@@ -59,3 +59,9 @@
 - Changed prototype/app.js, styles.css, index.html, check-slip.cjs, prototype README/provenance; new review/T07 evidence/report. Final syntax11/local27/solar120 in UTC and Asia/Shanghai/focused571/aggregate186/watch346/folds80/objects594 all pass. Chrome155.0.8059.85, Nodev24.3.0; all final browser error/request arrays empty. Original input/state/focus/resize/touch/text/07:00/12:00 checks retained, new full-sheet/leaf/intro/long-preview fit assertions added.
 - Visually inspected desktop1440/1920/mobile390 discovery/turn/rest/lift/travel/intro/settle/reverse and reduced/static. Initial successful visual probe exposed compact header/intro overlap and earlier-page re-entry; corrected before final checks, draft images retained. Full scope, each acceptance evidence, exact timing/commands, files and limitations in prototype/review/T07/VERIFICATION.md. Runtime/check sources frozen; main notified browser suites complete for independent review.
 - No production API/migration/service/dependency or asset-generation impact. Local fixture/Chrome evidence only; public asset rights, real devices/other browsers/services remain unverified. No known T07 implementation blocker; awaiting main acceptance.
+
+## Main-dialog screenshot follow-up — 2026-10-22
+
+- User explicitly requested direct main-agent correction and will manually review. Adjusted desktop summary spacing below the24h detail link; compact detail link now stays under the dial controls in its own left column.
+- Fitted wind/direction/light lettering to LCD-relative sizes in scene and expanded details; corrected classic light-meter screen geometry for the actual image's contain-fit bounds. No fixtures, hour state, animation paths or image assets changed.
+- User visual review remains pending as requested; no new browser/screenshot suite run or visual-pass claim.

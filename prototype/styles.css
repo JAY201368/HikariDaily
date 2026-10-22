@@ -168,7 +168,7 @@ body.static .subscribe-section{margin-top:0;pointer-events:auto}
   .mobile-book-home .book-nav[aria-hidden="true"]{visibility:hidden!important}
 }
 /* T06A: same photographic pack; objects now serve photographic decisions. */
-.wind-lcd{left:25.5%;top:46.6%;width:48%;height:16.2%}.wind-lcd strong{font-size:24px}.wind-lcd>span{font-size:7px;line-height:1.25}.wind-lcd small{font-size:6px}
+.wind-lcd{left:26%;top:47%;width:48%;height:15.6%}.wind-lcd strong{font-size:24px}.wind-lcd>span{font-size:7px;line-height:1.25}.wind-lcd small{font-size:6px}
 .direction-device{left:350px;top:305px;width:148px;height:187px;transform:rotate(-5deg);z-index:30}
 .direction-lcd{left:19%;top:64%;width:58%;height:15%;font-size:9px;line-height:1.5}
 .sun-dial{position:absolute;left:15.7%;top:7.6%;width:63%;height:46.5%;border-radius:50%;color:#4e402b;pointer-events:none;background:repeating-conic-gradient(from 0deg,#615038 0deg 1deg,transparent 1deg 15deg);mask:none}
@@ -177,14 +177,14 @@ body.static .subscribe-section{margin-top:0;pointer-events:auto}
 .sun-dial small{position:absolute;left:28%;top:65%;font:4px var(--sans);letter-spacing:.1em}
 .sun-hand{position:absolute;inset:15% 48% 15%;z-index:2;transform:rotate(var(--sun-angle));transform-origin:center;background:linear-gradient(#943b2d 0 50%,#74674d 50%);clip-path:polygon(50% 0,100% 25%,65% 50%,90% 100%,10% 100%,35% 50%,0 25%)}
 .light-device{left:470px;top:350px;width:150px;height:183px;transform:rotate(5deg);z-index:30}
-.light-lcd{left:20%;top:39%;width:60%;height:28%;gap:5px}.light-lcd strong{font:12px var(--sans)}.light-lcd>span{font:9px var(--sans)}.light-lcd small{font:5px var(--sans)}
+.light-lcd{left:24.8%;top:39.4%;width:48.8%;height:17.6%;gap:5px}.light-lcd strong{font:12px var(--sans)}.light-lcd>span{font:9px var(--sans)}.light-lcd small{font:5px var(--sans)}
 .weather-card{left:370px;top:160px;width:125px;height:155px;padding:10px 9px 7px;transform:rotate(5deg);z-index:20;background:var(--paper-image);background-size:auto,400px;border:1px solid #b4a58b;border-radius:2px;color:#2c3d45;box-shadow:inset 0 -12px 16px #483d2520,1px 2px 0 #c3b89f;font:7px/1.5 var(--sans);text-align:left}
 .card-heading{display:block;border-bottom:2px solid #6c6250;font:700 13px var(--serif);padding-bottom:4px;color:#39362d}.card-heading small{display:block;font:5px var(--mono);letter-spacing:.1em;margin-top:2px}.card-hour{display:block;margin:5px 0;font-size:6px}.card-grid.lcd{position:static;display:grid;grid-template-columns:1fr 1fr;color:#2c3d45;text-align:left;font:6px/1.6 var(--sans);gap:0;pointer-events:none}.card-grid>span{border-top:1px solid #8c81604d;padding:3px 0}.card-grid b{display:block;font:8px/1.4 var(--mono)}.card-grid em{font-style:normal}.card-source{display:block;margin-top:5px;font:5px/1.5 var(--sans);color:#625d51}
 .unused-book-divider{background-image:url('assets/backpack-photo-mid.png');z-index:36;clip-path:polygon(48% 33%,74% 33%,74% 53%,48% 53%)}
 .static-pocket-book{left:495px;top:285px;width:87.4px;height:115.9px;transform:rotate(3deg);z-index:24}.static-pocket-book>.cover-front{transform:scale(.19)}
 .static-pocket-paper{left:260px;top:465px;transform:scale(.3392857142857143)}
 body.static .book-divider{display:none}.static .bag-mid{z-index:25}
-.reading-index{top:548px;font-size:10.5px;line-height:1.65}.reading-index p+p{padding-top:4px}.reading-index #hour-note{font-size:9.5px;line-height:1.6}.state-line{top:758px}
+.reading-index{top:580px;font-size:10.5px;line-height:1.65}.reading-index p+p{padding-top:4px}.reading-index #hour-note{font-size:9.5px;line-height:1.6}.state-line{top:758px}
 .device-detail{grid-template-columns:260px minmax(0,1fr);gap:28px}
 .detail-art{min-width:0;align-self:start}
 .detail-art .direction-device{width:215px;height:272px}.detail-art .light-device{width:210px;height:256px}.detail-art .weather-card{width:230px;height:auto;min-height:260px;padding:16px;transform:none!important}.detail-art .direction-lcd{font-size:13px}.detail-art .sun-dial i{font-size:12px}.detail-art .sun-dial small{font-size:7px}.detail-art .light-lcd strong{font-size:17px}.detail-art .light-lcd>span{font-size:13px}.detail-art .light-lcd small{font-size:8px}.detail-art .card-heading{font-size:22px}.detail-art .card-heading small,.detail-art .card-hour{font-size:10px}.detail-art .card-grid{font-size:11px}.detail-art .card-grid b{font-size:13px}.detail-art .card-grid>span{padding:6px 0}.detail-art .card-source{font-size:9px}
@@ -196,7 +196,7 @@ body.static .book-divider{display:none}.static .bag-mid{z-index:25}
  .static-pocket-book{left:230px;top:168px;width:44.8px;height:77px;transform:rotate(3deg)}.static-pocket-book>.cover-front{transform:scale(.14)}
  .static-pocket-paper{top:276px}
  .reading-index{left:176px;top:410px;font-size:9px;line-height:1.6;padding-left:9px}.reading-index #hour-note{font-size:8px;line-height:1.5}.reading-index p+p{padding-top:3px}.state-line{top:638px}
- .hour-details{top:194px}
+ .hour-details{left:0;top:198px;width:140px;min-height:24px;text-align:center}
  body.static .bag-scene{height:790px}
  .detail-art .direction-device{width:190px;height:240px}.detail-art .light-device{width:190px;height:232px}
  .device-detail{grid-template-columns:minmax(0,1fr);gap:5px}
@@ -205,3 +205,16 @@ body.static .book-divider{display:none}.static .bag-mid{z-index:25}
 }
 
 @media(max-width:1099px),(max-height:819px){.reading-index{font-size:10.5px;line-height:1.55}.reading-index #hour-note{display:none}}
+
+/* Screen lettering scales with each actual LCD, including enlarged details. */
+.device .wind-lcd,.device .direction-lcd,.device .light-lcd{container-type:inline-size;overflow:hidden}
+.device .wind-lcd>*,.device .direction-lcd>*,.device .light-lcd>*{flex-shrink:0;max-width:100%;white-space:nowrap}
+.device .wind-lcd{gap:0}
+.device .wind-lcd small{font-size:8cqw;line-height:1.1}
+.device .wind-lcd strong{font-size:30cqw;line-height:1}
+.device .wind-lcd>span{font-size:10cqw;line-height:1.1}
+.device .direction-lcd>span{font-size:11cqw;line-height:1.2}
+.device .light-lcd{gap:0}
+.device .light-lcd strong{font-size:13cqw;line-height:1.1}
+.device .light-lcd>span{font-size:10cqw;line-height:1.1;margin-block:1.5cqw}
+.device .light-lcd small{font-size:5.5cqw;line-height:1.1}
