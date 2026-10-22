@@ -1,6 +1,7 @@
 # Progress
 
 ## Completed
+- T06A accepted 2026-10-22: photographic-purpose wind/solar/light/card mapping, independent PM10, consistent local solar events, standalone dial and corrected main-mouth paper/inner-book paths. Main syntax11/local27/solar120×2/objects594/watch346 passed with visual review; fresh Sol/high takeover fixed enlarged card overlap and passed all final suites. Evidence prototype/review/T06A/VERIFICATION.md.
 - T06 accepted 2026-10-22: generated photoreal bag/devices, registered source-pixel masks, physical same-watch lift/travel/reverse, updated pocket anchors. Main independently reviewed desktop/mobile and passed all eight syntax/local26/watch346; worker folds80/aggregate186/slip256 passed. Evidence prototype/review/T06/VERIFICATION.md.
 - T05 accepted 2026-10-22: blank textured fold/static backs. Main independently inspected screenshots and passed syntax/local26/folds80.
 - T01 accepted 2026-10-21: independent offline visual prototype and VISUAL_DESIGN.md; tactile devices, editorial newspaper/handbook, fixture and non-sending form.
@@ -9,19 +10,19 @@
 - T04 accepted 2026-10-22: canonical subscription slip peeks from actual page sleeve, pulls clear and settles reversibly; preserves input/preview/current compact genre across scrolling/reflow/mode changes. Separate fresh Sol/high worker. Main independently reviewed and reran final gate: all eight JS/CJS syntax checks, local26, slip256, aggregate186, watch246, folds70 passed, zero page errors or HTTP(S) requests. Independent outputs /tmp/hikari-t04-main-{slip,browser,watch,folds}; durable evidence prototype/review/T04/VERIFICATION.md.
 
 ## Current State
-- Open prototype/index.html directly; no install/build/network needed. Root README links current preview/design/evidence. T01–T06 accepted. User inserted T06A design-confirmation gate; T07 unstarted. No production application or live services implemented.
+- Open prototype/index.html directly; no install/build/network needed. Root README links current preview/design/evidence. T01–T06A accepted. T07 unstarted and dependency-ready. No production application or live services implemented.
 - Latest user routing for T02–T04 is spec-worker-sol-high. T02's earlier actual Astra execution remains recorded historically. T03 and T04 configured openai-codex/gpt-6.1-sol / high; environment metadata is not independent runtime attestation. No worker reused across task IDs.
 - References, requirements/spec and pre-existing user changes preserved. Root README additions preserve earlier user's changes.
 
 ## Known Issues
-- Latest user screenshots identify T06 intermediate newspaper penetration/incorrect mouth entry and handbook apparently behind/outside bag; historical passing endpoint/interaction checks did not establish physical correctness of these frames. Added T06A mouth-alignment/contact-mask/inner-book corrections, standalone unchained dial and retro-instrument refinement to proposal and task acceptance. Not implemented pending overall design confirmation.
-- Fixed Shanghai 2026-10-21 fixture; no real weather/location/solar computation/deployment/WeChat sending validated. Pressure/radiation are prototype auxiliaries only.
+- T06A corrects the screenshot-identified paper/book paths, with dense mouth-entry/lift sampling and visual review. These checks remain calibrated scene evidence, not a general collision simulation or every-frame proof. T07 loose-slip discovery and intro animation remain pending.
+- Fixed Shanghai 2026-10-21 fixture; local solar calculation/stages verified against a deterministic upstream reference, not astronomical-accuracy certification. No real weather/location/deployment/WeChat sending validated. Old pressure/radiation/GPS assets remain historical only.
 - Provided asset licenses and inherited historical device references unverified; local review only. T03 SVG/procedural backpack art is preserved historically; T06 replaces the visible material with generated photoreal assets. These are generated illustrations with photographic appearance, not documentary photographs.
 - Chrome desktop and actual Chrome touch emulation tested, not physical phones/Safari/Firefox/screen readers/performance certification. Reverse continuity sampled and visually reviewed, not every-frame video proof. Mobile fine LCD/engraving has readable index and enlarged explanation alternatives.
 - T03/T04 initial modal-focus timeouts were retained honestly. T04 diagnosed a delayed native close callback stealing subsequent intentional focus, added a narrow guard and deterministic regression. Three worker aggregate reruns and main's final run passed. Earlier failed drafts are historical, not final pass evidence.
 
 ## Next Recommended Task
-- Await explicit user confirmation of amended T06A_DESIGN.md mapping, retro styling, newspaper mouth-entry, no-chain dial and inner handbook placement. No T06A asset generation or product implementation yet. After confirmation dispatch fresh dedicated T06A worker; complete and accept T06A before starting T07.
+- Execute T07 with a separate fresh spec-worker-sol-high / gpt-6.1-sol / high worker under the updated routing rule; independent acceptance and Git commit follow. Start snapshot 0176f3f; unrelated README/spec/temp/.DS_Store remain outside commits.
 
 ## Historical worker handoff — T05 (subsequently accepted) — 2026-10-22
 - Fresh dedicated `worker`, inherited model/thinking with no explicit override or independent runtime attestation; no delegation or later-task work. Worker-time status was unaccepted; main subsequently accepted as recorded above. No worker changed task boxes.
@@ -35,3 +36,17 @@
 - Same opaque watch starts partially behind bag lip, lifts fully clear, then travels/grows to final control position; chain follows, reverse uses same formulas. Canonical watch sits outside hidden control group, inert until stable. Layer promotion happens after complete front-surface clearance. No T07 form/intro work.
 - Final eight syntax checks and local26 pass; Chrome155 watch346, folds80, aggregate186, slip256 all pass, zero errors/external requests. Desktop1440/1920/mobile390 touch, scaled1150, manual-static/reduced screenshots and forward/reverse watch/book keys visually inspected. Exact commands, changed files, acceptance evidence, prompts/provenance and truthful draft failures: `prototype/review/T06/VERIFICATION.md`.
 - Offline prototype only, no production/service/dependency impact. Pixel registration and browser fixtures do not clear public asset rights or validate production weather/services. Main subsequently accepted as recorded above.
+
+## Historical T06A interrupted attempt / Sol takeover — subsequently accepted, 2026-10-22
+
+- Initial fresh Astra/medium attempt produced the three generated instrument housings (plus light cutout revision), native weather card, independent PM10 fixture, local solar-only calculation and revised main-mouth paper/book paths. No T07 work. User then changed routing to Sol-only first dispatch and explicitly requested Sol takeover; Astra attempt errored on usage quota and was retired. No effective reasoning/runtime-model attestation is claimed.
+- Main independently passed all 11 JS/CJS syntax checks, local27, solar120 in both UTC and Asia/Shanghai; reviewed stable desktop/mobile and paper/book keyframes. Worker artifacts contain watch346, folds80, browser186, slip256 and objects252 passes alongside retained failed drafts; these are not final acceptance.
+- Concrete failed acceptance: prototype/review/T06A/objects-final/1440x960-detail-weather.jpg shows enlarged card extending into text column by about26px and fixed-height source overflow. Astra acknowledged but did not finish correction before interruption. Fresh Sol/high scope: fix modal layout, add rendered no-overlap/contained-source checks, complete provenance/README/VERIFICATION and rerun final checks. Preserve inherited implementation/assets.
+
+## Historical T06A Sol takeover handoff — subsequently accepted, 2026-10-22
+
+- Configured fresh dedicated `spec-worker-sol-high` / `gpt-6.1-sol` / `high`, per user's explicit takeover routing. No independent serving-model/effective-thinking metadata available; previous Astra work remains historically attributed. No delegation, commit, task checkbox edit or T07 work.
+- Preserved inherited T06A housings/solar/PM10/mapping and paper/book/watch paths. Fixed enlarged weather-card overlap:260px desktop art column,230px content-height card, compact content-height art row and shadow clearance. Corrected initialHTML solar-event placeholders to runtime calculated values; updated prototype README/provenance. Root README/spec/temp/reference assets preserved.
+- Final sequential checks: all11 top-level JS/CJS syntax plus2 nested reference scripts pass; local27; solar120 in UTC and Asia/Shanghai; direct full upstream32; objects594; watch346; folds80; browser186; slip256. Chrome155.0.8059.85, Nodev24.3.0; all final browser error/request arrays empty. Objects adds rendered3-viewport modal bounds/art-shadow separation/source containment and24h×3-viewports carrier/index/expanded-copy agreement. Original concrete overlap screenshot now covered by assertions.
+- Visually inspected stable desktop/mobile, dense paper fit/contact and inner-book lift keys, all four enlarged devices, fixed1440/1920/mobile cards and static/reduced layouts. Runtime/check sources frozen and main notified for independent review. Full acceptance-by-criterion evidence, exact commands, reconciled solar times, historical draft failures, floating-tolerance probe and limitations: `prototype/review/T06A/VERIFICATION.md`.
+- No production API/migration/build/service/sensor/geolocation/subscription impacts. Offline fixture/Chrome evidence only; public asset rights and real-device/production validation remain unverified. No T06A blocker identified; work awaits main acceptance. T07 remains unstarted.

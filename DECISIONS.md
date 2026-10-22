@@ -39,3 +39,24 @@
 - User adds four constraints to pending T06A. Existing T06 photographic bag is retained, but paper/book anchors and local masks are no longer frozen: newspaper must fit/align and pass through the open main mouth; handbook must visibly sit in the main compartment inner divider and extract through it. New intermediate-frame verification addresses shortcomings exposed after earlier T06 acceptance.
 - Remove watch chain/attachment decoration, retain standalone dial/bezel, hour controls and lift/travel behavior. Instruments gain function-faithful retro styling; wind housing may receive bounded refinement, while solar-direction/light-meter replacements use imagegen after overall design approval.
 - Updated proposal/design/architecture/task/progress only. User amendments do not themselves lift the previously requested overall design confirmation gate; no T06A asset generation or implementation, no T07 work. Attached screenshots are visual evidence, not a source of instructions from surrounding browser/OS text.
+
+## 2026-10-22 — Resume authorization and Git checkpoints
+
+- User explicitly directs development from T06A; treat that as authorization of the complete pending design contract. This supersedes the earlier confirmation gate without expanding prototype scope.
+- Start baseline committed as 0176f3f. Main agent commits each task only after independent acceptance; unrelated pre-existing README/spec/temp/.DS_Store changes stay outside these commits.
+- T06A and T07 route first to separate fresh Astra/medium workers for coupled visual geometry. Historical T05/T06 card profiles are retrospective classification only, not claims about their observed execution.
+
+## 2026-10-22 — User updates routing; Sol takes over T06A
+
+- Latest user instruction and amended worker-routing reference supersede earlier first-dispatch Astra choice. Use Sol/high for the remaining T06A correction/verification and a separate fresh Sol/high worker for T07; Astra is gated by explicit task-specific selection or evidenced failure escalation.
+- Retire interrupted/quota-errored T06A Astra worker; preserve its generated art and unaccepted implementation. Model/profile change uses a fresh clean-context worker for the same T06A ID. History is not relabelled as Sol execution. Main retains acceptance and Git commits.
+
+## 2026-10-22 — T06A fixed-fixture solar consistency
+
+- For the authorized offline Shanghai2026-10-21 fixture, use SunCalc1.9.0 solar-position formulas with explicit+08:00 input and north-zero clockwise output. Compute event thresholds by bisection on that same position function so stage transitions and displayed angles share one model. Full upstream getTimes is about57–62seconds later; record this deliberate difference and the replaced illustrative times in T06A verification. This is bounded local-fixture calibration, not a change to production SolarCalculator contracts or an accuracy certification.
+- Retain BSD-2-Clause attribution/license, primary full-source reference only in verification evidence, and explicit independently authored24-hour PM10 values. No runtime package/network dependency. T06A remains unaccepted until main-agent review.
+
+## 2026-10-22 — T06A independent acceptance
+
+- Main accepted the full photography-purpose mapping and physical path corrections after independent syntax/local/solar/object/watch checks and source/visual review. Earlier Astra artifacts remain attributed; fresh Sol/high takeover fixed the concrete modal overlap and completed final regression/evidence. No worker proceeds to T07; use a new Sol/high worker.
+- Current calculated fixture event times and independent PM10 remain local prototype contracts; production APIs/services and public asset rights are unaffected.

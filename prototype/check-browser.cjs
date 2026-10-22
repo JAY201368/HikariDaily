@@ -44,17 +44,15 @@ async function run(){
       const values=await desktop.evaluate(h=>{const d=window.HIKARI.hours[h];return {actual:document.querySelector('.wind-device [data-value="wind"]').textContent,expected:String(d.wind),label:document.querySelector('.wind-device').getAttribute('aria-label'),time:d.time};},hour);
       ok(values.actual===values.expected&&values.label.includes(values.time),`Hour ${String(hour).padStart(2,'0')}: LCD and accessible label match fixture`);
       const expected=await desktop.evaluate(h=>{
-        const d=window.HIKARI.hours[h], before=window.HIKARI.hours[h-3];
-        const delta=before ? Number((d.pressure-before.pressure).toFixed(1)) : null;
-        return {note:d.note, trend:delta===null?'—':delta<0?'↘':delta>0?'↗':'→',
-          comparison:before?`${before.time} ${before.pressure.toFixed(1)} → ${d.time} ${d.pressure.toFixed(1)} hPa；差值（所选减起点）${delta>0?'+':''}${delta.toFixed(1)} hPa`:'暂无完整三小时区间（不借用前一日数据）'};
+        const d=window.HIKARI.hours[h];
+        return {note:d.note,angle:d.azimuth.toFixed(1),comparison:`${d.azimuth.toFixed(1)}° / ${d.altitude.toFixed(1)}°`,stage:window.HIKARI_SOLAR.stage(d.altitude,h*60)};
       },hour);
       ok(await desktop.locator('#hour-note').textContent()===expected.note,`Hour ${hour}: annotation matches selected fixture`);
-      ok(await desktop.locator('.devices .pressure-device [data-value="pressure-trend"]').textContent()===expected.trend,`Hour ${hour}: pressure trend matches actual endpoints or unknown`);
-      await desktop.locator('.devices [data-device="pressure"]').click();
-      ok((await desktop.locator('#detail-body').textContent()).includes(expected.comparison),`Hour ${hour}: pressure modal uses rounded endpoint difference and source times`);
-      if(hour===0)await snapshot(desktop,'desktop-predawn-pressure');
-      if(hour===6)await snapshot(desktop,'desktop-pressure-rounded');
+      ok(await desktop.locator('.devices [data-value="azimuth"]').textContent()===expected.angle,`Hour ${hour}: computed direction matches selected instant`);
+      await desktop.locator('.devices [data-device="direction"]').click();
+      const solarDetail=await desktop.locator('#detail-body').textContent();
+      ok(solarDetail.includes(expected.comparison)&&solarDetail.includes(expected.stage),`Hour ${hour}: direction modal matches angle and stage`);
+      if(hour===0||hour===6)await snapshot(desktop,`desktop-solar-${hour}`);
       await desktop.locator('#close-detail').click();
     }
     // A native close queues its close event after synchronous focus restoration.
@@ -62,13 +60,13 @@ async function run(){
     await desktop.evaluate(()=>{
       document.querySelector('.devices [data-device="wind"]').click();
       document.querySelector('#detail').close();
-      document.querySelector('.devices [data-device="pressure"]').focus();
+      document.querySelector('.devices [data-device="direction"]').focus();
     });
     await desktop.waitForTimeout(100);
-    ok(await desktop.locator('.devices [data-device="pressure"]').evaluate(n=>n===document.activeElement),'Queued modal close preserves a subsequent intentional instrument focus');
+    ok(await desktop.locator('.devices [data-device="direction"]').evaluate(n=>n===document.activeElement),'Queued modal close preserves a subsequent intentional instrument focus');
     for(const hour of [9,16,18]){
       await chooseHour(desktop,hour);
-      for(const device of ['wind','pressure','solar','gps']){
+      for(const device of ['wind','direction','light','weather']){
         const button=desktop.locator(`.devices [data-device="${device}"]`);
         await button.focus();await desktop.keyboard.press('Enter');
         ok(await desktop.locator('#detail').evaluate(d=>d.open),`${hour}:00 ${device}: keyboard opens modal`);
@@ -139,7 +137,7 @@ async function run(){
     ok(await reduced.locator('body').evaluate(n=>n.classList.contains('static')),'Reduced motion selects complete static reading');
     ok(await reduced.locator('#spreads>.spread').evaluateAll(ns=>ns.every(n=>getComputedStyle(n).display!=='none'&&!n.inert)),'Reduced motion exposes all three spreads');
     await snapshot(reduced,'reduced-newspaper');await reduced.locator('nav [data-nav="bag"]').click();await snapshot(reduced,'reduced-bag');
-    await chooseHour(reduced,9);await reduced.locator('.devices [data-device="solar"]').click();ok((await reduced.locator('#detail-body').textContent()).includes('09:00'),'Reduced motion preserves hour and modal interaction');await reduced.keyboard.press('Escape');
+    await chooseHour(reduced,9);await reduced.locator('.devices [data-device="light"]').click();ok((await reduced.locator('#detail-body').textContent()).includes('09:00'),'Reduced motion preserves hour and modal interaction');await reduced.keyboard.press('Escape');
     await reduced.locator('nav [data-nav="book"]').click();await snapshot(reduced,'reduced-handbook');
     ok(await reduced.locator('#spreads>.spread .book-page').evaluateAll(ns=>ns.every(n=>n.lastElementChild.previousElementSibling.getBoundingClientRect().bottom<n.lastElementChild.getBoundingClientRect().top)),'All six reduced-motion pages clear their printed footers');
     await desktop.locator('#motion-toggle').click();ok(await desktop.locator('body').evaluate(n=>n.classList.contains('static')),'Manual static toggle restores sequential reading');

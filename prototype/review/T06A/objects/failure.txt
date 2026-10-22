@@ -1,0 +1,1737 @@
+AssertionError [ERR_ASSERTION]: 1920x958: entire book clears inner opening before travel/layer handoff
+    at ok (/Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-objects.cjs:5:68)
+    at /Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-objects.cjs:15:141
+{
+  "errors": [],
+  "external": [],
+  "samples": [
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.3,
+      "paper": {
+        "x": -0.1903110122680664,
+        "y": -675.2761936837416,
+        "w": 951.4903628540038,
+        "h": 646.6880581406485
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80143928066127,
+        "w": 158.57142791748046,
+        "h": 204.71304270010174
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(0px, 0px) scale(1) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.325,
+      "paper": {
+        "x": 220.69140998840334,
+        "y": 77.04770074732163,
+        "w": 637.1586769866943,
+        "h": 433.05001938763786
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80144462585446,
+        "w": 158.57142791748046,
+        "h": 204.71306107464957
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(130px, 180px) scale(0.669643) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.34,
+      "paper": {
+        "x": 396.0216640090942,
+        "y": 413.22940323773554,
+        "w": 387.6501568222046,
+        "h": 263.469667412253
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(233.191px, 322.879px) scale(0.407414) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.3499,
+      "paper": {
+        "x": 441.5659249877929,
+        "y": 476.39172174790326,
+        "w": 322.83715209960934,
+        "h": 219.4189843570485
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(259.996px, 359.994px) scale(0.339296) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.35,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 476.40153552784636,
+        "w": 322.82709480285644,
+        "h": 219.41207836375514
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 360px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.3501,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 476.40600105734427,
+        "w": 322.82709480285644,
+        "h": 219.41207836375514
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 360.003px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.355,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 484.0119401370778,
+        "w": 322.82709480285644,
+        "h": 219.41197451423199
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 364.472px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.36,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 504.08958385691926,
+        "w": 322.82709480285644,
+        "h": 219.41197451423199
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 376.27px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.365,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 533.2312139623306,
+        "w": 322.82709480285644,
+        "h": 219.41207836375514
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 393.394px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.37,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 565.9018066406251,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 412.591px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.375,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 598.5530313828413,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 431.777px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.38,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 627.054948425293,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 448.525px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.385,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 647.2773583804859,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 460.408px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.39,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.57,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.575,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 345.0752458460191,
+        "w": 158.57142791748046,
+        "h": 204.71306107464957
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 282.81px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.58,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 334.6077850790585,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 276.658px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.585,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 318.3570482141832,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 267.107px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.59,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 296.7432623470531,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 254.404px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.595,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 271.7248737110811,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 239.7px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.6,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 243.82242804134594,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 223.301px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.605,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 213.99222367230584,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 205.769px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.61,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 183.1956475650563,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 187.669px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.615,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 151.68100392958698,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 169.147px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.62,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 121.8593152214499,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 151.62px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.625,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 93.96712469213148,
+        "w": 158.57142791748046,
+        "h": 204.71298318750718
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 135.227px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.63,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 68.96400193607106,
+        "w": 158.57142791748046,
+        "h": 204.71298318750718
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 120.532px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.635,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 47.80962039723116,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 108.099px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.64,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 31.145406655704274,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 98.305px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.645,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 20.70707568000345,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 92.1701px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.65,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 17.014705882352942,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "world",
+      "bookTransform": "translate(495px, 90px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.6501,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5782234191895,
+        "y": 17.0141866347369,
+        "w": 158.58221099853515,
+        "h": 204.7268730612362
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "world",
+      "bookTransform": "translate(495.001px, 89.9997px) scale(0.190013) rotate(2.99995deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.68,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.1366902968463,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 898.6916285705568,
+        "y": -229.9997709162095,
+        "w": 571.7759834289551,
+        "h": 751.6084318273207
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "world",
+      "bookTransform": "translate(537.077px, 77.0533px) scale(0.71434) rotate(1.058deg) translateY(0px)",
+      "paperTransform": "translate(260px, 597.23px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.3,
+      "paper": {
+        "x": -0.18917049407958986,
+        "y": -674.2518566355986,
+        "w": 951.4887039184571,
+        "h": 646.6870257658117
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(0.000671104px, 0.000929221px) scale(0.999998) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.325,
+      "paper": {
+        "x": 220.46081794738768,
+        "y": 76.52401356416591,
+        "w": 637.4867314910889,
+        "h": 433.27303623872643
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(129.864px, 179.812px) scale(0.669988) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.34,
+      "paper": {
+        "x": 395.1564772796631,
+        "y": 412.0280979156494,
+        "w": 388.881346206665,
+        "h": 264.3064868702608
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80144462585446,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(232.682px, 322.174px) scale(0.408708) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.3499,
+      "paper": {
+        "x": 441.5696575927734,
+        "y": 476.39670652501724,
+        "w": 322.83196792602536,
+        "h": 219.41545347325942
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(259.998px, 359.997px) scale(0.339291) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.35,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 476.4019509259392,
+        "w": 322.82709480285644,
+        "h": 219.41207836375514
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 360px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.3501,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 476.40911654304057,
+        "w": 322.82709480285644,
+        "h": 219.41207836375514
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 360.004px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.355,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 484.1443482791676,
+        "w": 322.82709480285644,
+        "h": 219.41207836375514
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 364.55px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.36,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 504.36852367625517,
+        "w": 322.82709480285644,
+        "h": 219.41197451423199
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 376.434px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.365,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 532.9183672736673,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 393.21px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.37,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 565.637821152631,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 412.436px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.375,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 598.3707754696117,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 431.67px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.38,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 626.9611723058365,
+        "w": 322.82709480285644,
+        "h": 219.41213028851678
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 448.47px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.385,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 647.2530575920554,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 460.394px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.39,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.57,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.575,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 345.01568814445943,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 282.775px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.58,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 334.4699767617618,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 276.577px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.585,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 318.1256714764763,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 266.971px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.59,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 296.9491440268124,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 254.525px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.595,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 271.90520840813133,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 239.806px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.6,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 243.95686124913834,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 223.38px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.605,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 214.07052621280448,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 205.815px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.61,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 183.21091344496784,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 187.678px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.615,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 151.6316234813017,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 169.118px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.62,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 121.75042899636662,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 151.556px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.625,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 93.81228505302877,
+        "w": 158.57142791748046,
+        "h": 204.71298318750718
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 135.136px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.63,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 68.7802661671358,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 120.424px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.635,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 47.620770039277915,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 107.988px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.64,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 31.296507711971508,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 98.3938px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.645,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 20.773072052001954,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 92.2089px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.65,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 17.014861656637752,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 90.0001px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    }
+  ]
+}

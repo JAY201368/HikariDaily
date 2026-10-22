@@ -84,6 +84,8 @@ Serial order T05 → T06 → T06A → T07; each gets one fresh dedicated worker.
 
 ### [x] T05 — Blank newsprint backs on both folds
 **Dependencies:** T02
+**Worker:** spec-worker-luna-max
+**Routing rationale:** Bounded reverse-paper surface correction. This is retrospective classification only; the historical worker actually inherited configuration as recorded below.
 **Scope:** Only reverse paper surfaces, including static pocket replica, in prototype/; preserve front content, worn creases and timeline.
 **Acceptance:** No invented printed headlines/body/mini-lines on fold backs; warm-white paper texture and faint wear retained. Both folds/reverse/mobile/static remain coherent. Capture desktop/mobile midpoints and run syntax/local/focused fold checks; update narrow assertions only when they encode removed reverse content.
 **Verification:** Syntax of changed JS/CJS; local check; check-folds.cjs with screenshots. Document evidence in prototype/review/T05/VERIFICATION.md.
@@ -93,6 +95,8 @@ Serial order T05 → T06 → T06A → T07; each gets one fresh dedicated worker.
 
 ### [x] T06 — Photoreal backpack and instruments, physically extracted watch
 **Dependencies:** T05, T03
+**Worker:** spec-worker-astra-medium
+**Routing rationale:** Photoreal layered occlusion and reversible extraction geometry. Retrospective classification only; actual historical inherited worker configuration remains recorded below.
 **Scope:** prototype/ bag/device art and layered occlusion, reversible watch extraction; update scene anchors only as needed. Use imagegen skill/built-in generator for photoreal replacement art, preserve local originals and document exact prompts/provenance. Main may supply generated source art.
 **Acceptance:** Bag reads as worn physical leather object with seams, volumetric folds, natural hide/light; four instruments visually cohere and keep legible DOM LCDs/housing marks/full-object interaction. Generated art is locally copied with provenance. Same watch starts visibly within bag, lifts clear then travels continuously to final reading position before stable bag interval, reverse returns; chain follows, no pop or fade-only reveal. Paper/book masks align on desktop/mobile/static. All 24 hours, touch/keyboard, missing/data/modal behavior retained. Desktop1440/1920/mobile390/reduced screenshots and forward/reverse watch keyframes visually inspected; syntax/local/watch/folds/aggregate checks pass or failures truthfully recorded.
 **Verification:** Existing documented local/browser tooling, focused extraction samples and evidence prototype/review/T06/VERIFICATION.md. Record imagegen tool mode, prompts and output paths.
@@ -100,9 +104,11 @@ Serial order T05 → T06 → T06A → T07; each gets one fresh dedicated worker.
 
 **Completion — 2026-10-22:** Main accepted after independent desktop/mobile stable/lift/travel screenshot and alpha-mask source review; all eight syntax checks, local26, watch346 passed independently (/tmp/hikari-t06-main-watch). Worker additionally passed folds80/aggregate186/slip256, zero errors/HTTP(S). Five built-in imagegen assets locally persisted with exact prompts, registered pixel-preserving masks, reversible same-watch extraction and updated pocket anchors. Fresh dedicated worker; inherited model/thinking, no override or independent runtime attestation. Full handoff prototype/review/T06/VERIFICATION.md. User then inserted T06A; T07 remains unstarted.
 
-### [ ] T06A — Photography-purpose objects aligned with spec §7.2
+### [x] T06A — Photography-purpose objects aligned with spec §7.2
 **Dependencies:** T06
-**Status:** DESIGN PROPOSAL ONLY — awaiting explicit user confirmation of T06A_DESIGN.md. No replacement image generation or implementation before confirmation.
+**Worker:** spec-worker-sol-high
+**Routing rationale:** User explicitly requires Sol takeover of remaining T06A work under the updated routing policy. A fresh Sol/high worker will finish the modal-overlap correction, verify the inherited fixed-date solar/state/geometry implementation and produce the handoff. Earlier Astra/medium artifacts remain historical, unaccepted evidence.
+**Status:** ACCEPTED — 2026-10-22 after independent main review; T07 is now ready.
 **Scope:** Preserve accepted photoreal backpack appearance and same 24-hour watch selection/extraction mechanics; remove chain/attachment decoration, correct paper/book pocket paths and anchors. Retain wind instrument functional structure with bounded retro appearance refinement. Replace pressure object with solar-direction instrument; radiation object with classic light-meter interpretation object; GPS object with in-bag paper weather record card. Design/information contract in T06A_DESIGN.md governs implementation after approval.
 **Acceptance:**
 - Newspaper completes both folds, fits and aligns over the real open main-compartment mouth before descending into its front inner divider. Only portions crossing the lip are occluded; no passage through side walls/front leather or rectangular cutout through airborne paper. Reverse path and static/mobile endpoints agree. Densely inspect alignment/lip-crossing/mask boundaries, not only final rectangles.
@@ -119,8 +125,12 @@ Serial order T05 → T06 → T06A → T07; each gets one fresh dedicated worker.
 **Verification:** All JS/CJS syntax; local-reference and exactly24h fixture consistency/missing checks; adapt focused object/watch and aggregate checks to authorized mapping (retain watch mechanics and unchanged scene contracts); folds/slip regressions. Verify solar direction conventions/night/edge cases/selected hours with documented deterministic reference. Record exact prompts/provenance for two new instrument housings and bounded wind-instrument refinement; card native CSS/DOM, screenshots and commands in prototype/review/T06A/VERIFICATION.md.
 **Exclusions:** No changes before design confirmation; no replacement of accepted bag appearance or watch hour semantics beyond the explicit chain removal/pocket-path corrections, T07 leaf/intro, real services/sensors/geolocation, real subscription, production spec/API changes. Fresh dedicated implementation worker only after approval; root docs main-owned.
 
+**Completion — 2026-10-22:** Main accepted mapping, standalone dial, main-mouth newspaper entry and inner-divider handbook after source/desktop/mobile/static/modal/keyframe review. Independently passed syntax11, local27, solar120 in both UTC/Asia-Shanghai, objects594 and watch346 (independent /tmp/hikari-t06a-main-*). Fresh Sol/high takeover completed the concrete enlarged-card overlap fix and final worker objects594/watch346/folds80/browser186/slip256 plus upstream32; all final error/request arrays empty. Earlier Astra/medium attempt and quota interruption retain historical attribution, no worker reused for a later task. Solar times reconciled across carriers; independent PM10 fixture and local BSD2 solar subset documented. Evidence prototype/review/T06A/VERIFICATION.md. Offline fixture only, no production contract/service change.
+
 ### [ ] T07 — Turn a page to discover loose slip, animate final text
 **Dependencies:** T06A, T04
+**Worker:** spec-worker-sol-high
+**Routing rationale:** Extra leaf, reversible loose-paper lift and responsive measured handoff have coupled visual/state correctness risk; start at Sol/high under the updated non-Astra first-dispatch ceiling.
 **Scope:** prototype/ additional reversible leaf and loose subscription slip discovery/extraction, final intro entrance. Replace sleeve/lip geometry and its tests; preserve existing genre reading positions, canonical form and native scrolling.
 **Acceptance:** After genre reading, continued scrolling visibly turns an additional page and reveals full loose slip lying between pages; no slit/sleeve or apparent emerging from cut page. Slip then lifts clear and moves/scales to final form. Mobile same current genre and natural vertical reading; reverse continuous. Intro groups fade/translate in during settling, fully present before normal-flow handoff, no visibility pop. Single canonical form/state/focus safety/07:00/12:00/text safety/static/reduced intact. Desktop1440/1920/mobile390 plus reduced, discover/turn/lift/settle/reverse screenshots visually inspected. Syntax/local/focused slip/aggregate and watch/fold regressions pass; update exact tests for new authorized geometry without weakening retained invariants.
 **Verification:** Document canonical focused check command and exact timing in prototype README; evidence prototype/review/T07/VERIFICATION.md.

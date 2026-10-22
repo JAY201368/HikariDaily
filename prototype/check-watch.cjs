@@ -25,7 +25,7 @@ async function current(page) { return Number(await hourDial(page).getAttribute('
 async function sync(page,h,label) {
   ok(await page.evaluate(h=>{
     const d=window.HIKARI.hours[h], q=s=>document.querySelector(s), dial=q('#hour-dial');
-    return ['wind','temperature','humidity','pressure','radiation'].every(k=>q(`.devices [data-value="${k}"]`).textContent===String(d[k])) &&
+    return ['wind','gust','temperature','humidity','cloud','rain','visibility','aqi','pm25','pm10'].every(k=>q(`.devices [data-value="${k}"]`).textContent===String(d[k])) &&
       [...document.querySelectorAll('.selected-time')].every(n=>n.textContent===d.time) &&
       [...document.querySelectorAll('.devices [data-device]')].every(n=>n.getAttribute('aria-label').includes(d.time)) &&
       dial.getAttribute('aria-valuenow')===String(h) && dial.getAttribute('aria-valuetext').includes(d.time) &&
@@ -48,17 +48,17 @@ async function controls(page,label) {
   })),`${label}: all four LCD centers remain whole-device click targets`);
   ok(await page.evaluate(()=>{
     const q=s=>document.querySelector(s), front=q('.bag-back').getBoundingClientRect();
-    const solar=q('.devices .solar-lcd').getBoundingClientRect();
+    const solar=q('.devices .light-lcd').getBoundingClientRect();
     // Front main lip starts around 494 / 680 of the authored surface; allow its slight curve.
     return solar.bottom < front.top+front.height*(735/1157);
   }),`${label}: solar LCD clears lower foreground lip`);
   ok(await page.evaluate(()=>{
     const q=s=>document.querySelector(s), stored=q(document.body.classList.contains('static')?'.static-pocket-paper':'#folding .lower-back');
-    return q('.devices .pressure-lcd').getBoundingClientRect().bottom < stored.getBoundingClientRect().top;
-  }),`${label}: pressure LCD including trend clears stored newspaper`);
+    return q('.devices .direction-lcd').getBoundingClientRect().bottom < stored.getBoundingClientRect().top;
+  }),`${label}: direction LCD clears stored newspaper`);
 }
 async function geometry(page) {
-  return page.evaluate(()=>Object.fromEntries(['#paper-object','#handbook','#book-cover','#instruments','#bag-front','.bag-mid','.pocket-watch','.watch-case','.watch-chain'].map(s=>{
+  return page.evaluate(()=>Object.fromEntries(['#paper-object','#handbook','#book-cover','#instruments','#bag-front','.bag-mid','.pocket-watch','.watch-case'].map(s=>{
     const n=document.querySelector(s),r=n.getBoundingClientRect();return [s,{transform:getComputedStyle(n).transform,x:r.x,y:r.y,w:r.width,h:r.height}];
   })));
 }
@@ -87,10 +87,10 @@ async function extraction(page,label,compact) {
     await seek(page,p);
     const sample=await page.evaluate(()=>{
       const q=s=>document.querySelector(s),w=q('.pocket-watch'),c=q('.watch-case'),bag=q('#instruments'),r=c.getBoundingClientRect(),b=bag.getBoundingClientRect(),art=q('.bag-back').getBoundingClientRect(),scale=art.width/(document.body.classList.contains('compact')?410:800);
-      return {same:w===window.t06Watch,visible:getComputedStyle(w).visibility,opacity:getComputedStyle(w).opacity,inert:w.inert,lift:Number(w.dataset.lift),travel:Number(w.dataset.travel),transform:w.style.transform,case:{x:(r.x-b.x)/scale,y:(r.y-b.y)/scale,w:r.width/scale,h:r.height/scale},lip:(art.top-b.top)/scale+art.height/scale*(735/1157),chain:getComputedStyle(q('.watch-chain')).transform};
+      return {same:w===window.t06Watch,visible:getComputedStyle(w).visibility,opacity:getComputedStyle(w).opacity,inert:w.inert,lift:Number(w.dataset.lift),travel:Number(w.dataset.travel),transform:w.style.transform,case:{x:(r.x-b.x)/scale,y:(r.y-b.y)/scale,w:r.width/scale,h:r.height/scale},lip:(art.top-b.top)/scale+art.height/scale*(735/1157),noChain:!q('.watch-chain,.watch-bow,.watch-crown')};
     });
     samples.push({label,p,...sample});forward.set(p,sample);
-    ok(sample.same&&sample.visible==='visible'&&sample.opacity==='1',`${label}: same fully opaque watch rendered at ${p}`);
+    ok(sample.noChain&&sample.same&&sample.visible==='visible'&&sample.opacity==='1',`${label}: same fully opaque watch rendered at ${p}`);
     if(p===start)ok(sample.case.y<sample.lip&&sample.case.y+sample.case.h>sample.lip,`${label}: stored watch straddles physical foreground lip`);
     if(p===clear)ok(sample.lift===1&&sample.travel===0&&sample.case.y+sample.case.h<sample.lip,`${label}: case lifts completely clear before horizontal travel`);
     if(p===end+.0001)ok(sample.travel===1&&!sample.inert,`${label}: final watch settled and operable before stable interval`);
@@ -99,7 +99,7 @@ async function extraction(page,label,compact) {
   }
   for(const p of [...frames].reverse()){
     await seek(page,p);const before=forward.get(p),g=await page.locator('.pocket-watch').evaluate(n=>({transform:n.style.transform,lift:Number(n.dataset.lift),travel:Number(n.dataset.travel)}));
-    assert.equal(g.transform,before.transform);assert.equal(g.lift,before.lift);assert.equal(g.travel,before.travel);results.push(`${label}: reverse watch/chain position agrees at ${p}`);
+    assert.equal(g.transform,before.transform);assert.equal(g.lift,before.lift);assert.equal(g.travel,before.travel);results.push(`${label}: reverse watch position agrees at ${p}`);
     if([start,(start+clear)/2,(clear+end)/2,end].includes(p))await shot(page,`${label}-watch-reverse-${p.toFixed(5)}`);
   }
   for(const boundary of [start,clear,end]){
@@ -144,10 +144,11 @@ async function run() {
       await inputChecks(page,label);await extraction(page,label,false);
       await shot(page,`${label}-backpack-watch`);
       await page.locator('.pocket-watch').screenshot({path:path.join(review,`${label}-watch-detail.jpg`),type:'jpeg',quality:92});
-      for(const device of ['wind','pressure','solar','gps']) {
-        const source=await page.locator(`.devices [data-device="${device}"]`).evaluate(n=>({src:n.querySelector('img').getAttribute('src'),maker:n.dataset.maker,model:n.dataset.model,owner:n.dataset.owner,marks:[...n.querySelectorAll('.housing-mark')].map(m=>m.textContent),label:n.getAttribute('aria-label')}));
-        ok(source.src===`assets/${device}-photo-v2.png` && source.maker==='HIKARI FIELD' && source.model && source.owner==='H.K.' && source.label.includes(source.model),`${label}: ${device} photoreal housing and accessible maker/model/owner`);
-        ok(source.marks.length===(device==='pressure'?1:0) && (device!=='pressure'||source.marks[0]==='HIKARI FIELD'),`${label}: ${device} engraving not duplicated; pressure missing maker retained`);
+      for(const device of ['wind','direction','light','weather']) {
+        const source=await page.locator(`.devices [data-device="${device}"]`).evaluate(n=>({src:n.querySelector('img')?.getAttribute('src')||null,maker:n.dataset.maker,model:n.dataset.model,owner:n.dataset.owner,marks:[...n.querySelectorAll('.housing-mark')].map(m=>m.textContent),label:n.getAttribute('aria-label')}));
+        const expectedAssets={wind:'assets/wind-photo-v3.png',direction:'assets/solar-direction-v1.png',light:'assets/light-meter-v2.png',weather:null};
+        ok(source.src===expectedAssets[device] && source.model && source.owner==='H.K.' && source.label.includes(source.model),`${label}: ${device} approved housing/DOM card and accessible identity`);
+        ok(source.marks.length===0,`${label}: ${device} no duplicate housing engravings`);
         await page.locator(`.devices [data-device="${device}"]`).click();
         assert.deepEqual(await page.locator('#detail .housing-mark').allTextContents(),source.marks);
         ok((await page.locator('#detail-body').textContent()).includes(source.model) && (await page.locator('#detail-body').textContent()).includes(source.owner),`${label}: ${device} detail retains model/owner description`);
@@ -205,7 +206,7 @@ async function run() {
     ok(await mobile.locator('.scene-title').evaluate(n=>n.getBoundingClientRect().top>=93),'Reduced mobile bag heading clears fixed chapter header');
     await shot(mobile,'390x844-reduced-bag');
     await chooseHour(mobile,9);await sync(mobile,9,'Reduced mobile');
-    await mobile.locator('.devices [data-device="solar"]').click();await shot(mobile,'390x844-reduced-solar-detail');await mobile.keyboard.press('Escape');
+    await mobile.locator('.devices [data-device="light"]').click();await shot(mobile,'390x844-reduced-solar-detail');await mobile.keyboard.press('Escape');
     ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Reduced mobile no horizontal page overflow');
     const reduced=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});monitor(reduced);await reduced.goto(url);await reduced.locator('nav [data-nav="bag"]').click();await controls(reduced,'Reduced desktop');await shot(reduced,'1440x960-reduced-bag');
     ok(errors.length===0,'No page errors');ok(external.length===0,'No HTTP(S) requests');

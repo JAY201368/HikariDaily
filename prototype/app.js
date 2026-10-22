@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const F = window.HIKARI;
+  const F = window.HIKARI, S = window.HIKARI_SOLAR;
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
@@ -56,11 +56,8 @@
   function metric(value, suffix = '') { return value === null || value === undefined ? '—' : `${value}${suffix}`; }
   function selected() {
     const row = { ...F.hours[hour] };
-    if (state === 'missing') { row.wind = null; row.gust = null; row.radiation = null; row.visibility = null; row.low = null; }
+    if (state === 'missing') { row.wind = null; row.gust = null; row.cloud = null; row.pm10 = null; row.visibility = null; row.low = null; }
     return row;
-  }
-  function pressureChange(h) {
-    return h < 3 ? null : Number((F.hours[h].pressure - F.hours[h - 3].pressure).toFixed(1));
   }
   function opportunity() {
     if (state === 'missing') return '暂无法判断';
@@ -68,7 +65,7 @@
     return '4 / 5 · 较高';
   }
   function stateNote() {
-    if (state === 'missing') return '缺失演示：风、日射、能见度与低云暂无数据；晚霞必要输入不足。';
+    if (state === 'missing') return '缺失演示：风、总云、PM10、能见度与低云暂无数据（PM2.5 独立保留）；晚霞必要输入不足。';
     if (state === 'stale') return '旧数据演示：最后获取 13:00，相对样例 15:20 已旧 2 小时 20 分；晚霞限至三级。';
     if (state === 'conflict') return `来源分歧演示：${F.hours[hour].time} 总云 A ${F.hours[hour].cloud}% / B ${Math.max(0,F.hours[hour].cloud-35)}%；不平均。日落小时 A 65% / B 30%，晚霞限至三级。`;
     return '固定样例 15:20 更新；无真实请求。';
@@ -132,14 +129,19 @@
   function renderReadings() {
     const d = selected();
     text('.selected-time',d.time);
-    ['wind','temperature','humidity','pressure','radiation'].forEach(k => text(`[data-value="${k}"]`,metric(d[k])));
-    const pressureDelta = pressureChange(hour);
-    text('[data-value="pressure-trend"]',pressureDelta === null ? '—' : pressureDelta < 0 ? '↘' : pressureDelta > 0 ? '↗' : '→');
+    ['wind','gust','temperature','humidity','cloud','rain','visibility','aqi','pm25','pm10'].forEach(k => text(`[data-value="${k}"]`,metric(d[k])));
+    ['azimuth','altitude'].forEach(k=>text(`[data-value="${k}"]`,d[k].toFixed(1)));
+    text('[data-value="stage"]',S.stage(d.altitude,hour*60));
+    text('[data-value="light"]',S.light(d.altitude,d.cloud));
+    text('.card-source',`天气预报样例 · AQI: US EPA / CAMS · ${state==='stale'?'13:00 旧样例':'15:20 样例更新'}`);
+    $$('.sun-dial').forEach(n=>n.style.setProperty('--sun-angle',`${d.azimuth}deg`));
     text('.opportunity',opportunity());
     const reasons = state === 'missing' ? '日落小时能见度与低云缺失；保留天文时刻，不以最低等级代替未知。' : state === 'stale' ? '日落依据使用 13:00 取得的旧样例；原条件四级，时效限制后为三级。' : state === 'conflict' ? '日落小时总云样例 A 65% / B 30%，差异 35 个百分点；保留分歧，限至三级。' : '日落小时低云 50%、中云 50%、高云 20%；能见度 15 km，小时降水 0 mm。';
     text('.sunset-reason',reasons);
     $('#weather-index').textContent = `${d.time} · ${d.temperature}°C / 湿度 ${d.humidity}% · 风 ${metric(d.wind,' m/s')}，阵风 ${metric(d.gust,' m/s')}`;
-    $('#condition-index').textContent = `云 ${d.cloud}% · 雨 ${d.rain} mm · 能见度 ${metric(d.visibility,' km')} · AQI ${d.aqi}（US EPA / CAMS）`;
+    $('#condition-index').textContent = `云 ${metric(d.cloud,'%')} · 雨 ${metric(d.rain,' mm')} · 能见度 ${metric(d.visibility,' km')} · 参考 AQI ${metric(d.aqi)}（US EPA / CAMS）；PM2.5 ${metric(d.pm25)} / PM10 ${metric(d.pm10)} μg/m³`;
+    $('#solar-index').textContent = `计算太阳：${d.azimuth.toFixed(1)}° / 高度 ${d.altitude.toFixed(1)}° · ${S.stage(d.altitude,hour*60)}。北0°顺时针；非设备朝向。`;
+    $('#light-index').textContent = `${S.light(d.altitude,d.cloud)} · 非现场测光。蓝调−6°至−4° / 金调−4°至+6°；云可遮挡光效。`;
     $('#hour-note').textContent = d.note;
     $('#state-note').textContent = stateNote();
     dial.setAttribute('aria-valuenow', String(hour));
@@ -152,9 +154,9 @@
     });
     const labels = {
       wind:`风温湿仪，${d.time}，平均风 ${metric(d.wind,' m/s')}，温度 ${d.temperature} 摄氏度，湿度 ${d.humidity}%，打开说明`,
-      pressure:`腕上气压计，${d.time}，海平面气压 ${d.pressure} hPa，原型辅助夹具，打开说明`,
-      solar:`分体式日射仪，${d.time}，${metric(d.radiation,' W/m²')}，原型辅助夹具，打开说明`,
-      gps:`手持导航器，上海参考点，10 月 21 日 ${d.time}，日出 06:00，日落 17:16，非用户定位，打开说明`
+      direction:`太阳方位仪，${d.time}，计算方位 ${d.azimuth.toFixed(1)} 度，高度 ${d.altitude.toFixed(1)} 度，${S.stage(d.altitude,hour*60)}，非设备朝向，打开说明`,
+      light:`经典测光表意象，${d.time}，${S.light(d.altitude,d.cloud)}，${S.stage(d.altitude,hour*60)}，预报解释，打开说明`,
+      weather:`气象记录卡，${d.time}，云 ${metric(d.cloud,'%')}，雨 ${metric(d.rain,' mm')}，能见度 ${metric(d.visibility,' km')}，参考 AQI ${metric(d.aqi)} US EPA CAMS，PM2.5 ${metric(d.pm25)}，PM10 ${metric(d.pm10)} 微克每立方米，打开说明`
     };
     $$('[data-device]').forEach(b => b.setAttribute('aria-label',`${labels[b.dataset.device]}，${b.dataset.maker} ${b.dataset.model}，主人刻字 ${b.dataset.owner}`));
     if ($('#detail').open && activeDetail) renderDetail(activeDetail);
@@ -258,13 +260,15 @@
     if (staticMode) {
       bag.append(watch);activate(watch,true);
       const paperBounds = newspaper.getBoundingClientRect();
-      pocketPaper.style.left = `${compact ? 196 + (360 - paperBounds.width) / 2 : 183}px`;
+      pocketPaper.style.left = `${compact ? 220 : 260}px`;
+      pocketPaper.style.transform = compact ? `rotate(90deg) scale(${220/paperBounds.height})` : 'scale(.3392857142857143)';
       pocketPaper.style.width = `${(compact ? paperBounds.width : 1120) / 2}px`;
       pocketPaper.style.height = `${(compact ? paperBounds.height : 760) / 2}px`;
       paperObject.style.clipPath='none';paperObject.style.left='0px';
       book.style.width='100%'; book.style.height='auto'; spreads.style.display=''; spreads.style.width='';
       $('#book-block').style.overflow='visible';
-      paperObject.style.visibility='visible';front.style.visibility='visible';bag.style.transform='none';
+      paperObject.style.visibility='visible';
+      paperObject.style.zIndex='30';front.style.visibility='visible';bag.style.transform='none';
       $$('.spread').forEach(n=>{n.style.display='grid';n.style.clipPath='none';activate(n,true);});
       spreads.style.clipPath='none'; cover.style.display='none';
       bookNav.style.visibility='visible'; $('#world').style.transform='none';
@@ -285,15 +289,15 @@
     return clamp((scrollY - journey.offsetTop) / readingDistance);
   }
   function scenePosition(p) {
+    // Fold completely, then fit and align above the open main compartment.
+    // Only the separate final descent can cross the actual front leather lip.
     if (compact) {
-      const startY = 640 - paperHeight;
-      const fold1 = range(p,.035,.13), fold2 = range(p,.13,.22), insert = ease(range(p,.22,.34));
-      const shrink = ease(range(p,.035,.22));
-      const s = mix(mix(1,.24,shrink),.13,insert);
-      return { fold1,fold2,x:mix(0,196,insert),y:mix(mix(startY,52,shrink),268,insert),scale:s };
+      const shrink=ease(range(p,.035,.22)), align=ease(range(p,.22,.29)), descend=ease(range(p,.29,.34));
+      const storedScale=220/paperHeight, paperLeft=($('#world').clientWidth-newspaper.getBoundingClientRect().width)/2;
+      return {fold1:range(p,.035,.13),fold2:range(p,.13,.22),x:mix(0,220-paperLeft,align),y:mix(mix(640-paperHeight,52,shrink),230,align)+46*descend,scale:mix(mix(1,.24,shrink),storedScale,align),rotation:90*align,aligned:align===1};
     }
-    const insert = ease(range(p,.30,.39));
-    return {fold1:range(p,.14,.22),fold2:range(p,.22,.30),x:mix(0,183,insert),y:mix(0,478,insert),scale:mix(1,.42,insert)};
+    const align=ease(range(p,.30,.35)),descend=ease(range(p,.35,.39));
+    return {fold1:range(p,.14,.22),fold2:range(p,.22,.30),x:mix(0,260,align),y:mix(0,360,align)+105*descend,scale:mix(1,190/560,align),rotation:0,aligned:align===1};
   }
   function renderScene() {
     framePending = false;
@@ -301,14 +305,16 @@
     const p = currentProgress();progress=p;
     $('#stage').dataset.progress=p.toFixed(4);
     const geo = scenePosition(p);
-    const exit = ease(range(p,compact?.63:.66,compact?.79:.75));
+    const exit = ease(range(p,compact?.69:.66,compact?.79:.75));
     const bagEnter = compact ? mix(650,0,ease(range(p,.04,.29))) : mix(900,0,ease(range(p,.24,.34)));
     const bagY = bagEnter + exit*(compact?740:1050);
     bag.style.transform=`translateY(${bagY}px)`;front.style.transform=`translateY(${bagY}px)`;
     const paperY = geo.y + exit*(compact?740:1050);
     paperObject.style.clipPath = 'none';
-    paperObject.style.transform=`translate(${geo.x}px,${paperY}px) scale(${geo.scale}) rotate(${compact ? 90*ease(range(p,.22,.34)) : 0}deg)`;
+    paperObject.style.transform=`translate(${geo.x}px,${paperY}px) scale(${geo.scale}) rotate(${geo.rotation}deg)`;
     paperObject.style.visibility='visible';
+    paperObject.style.zIndex=geo.aligned?'30':'45';
+    paperObject.dataset.aligned=String(geo.aligned);
     const foldingNow = compact || p > .14;
     const paperReading = p <= (compact ? .035 : .14);
     newspaper.style.visibility=paperReading?'visible':'hidden';
@@ -344,19 +350,20 @@
     const extract= ease(range(p,compact?.59:.57,compact?.69:.65));
     const travel= ease(range(p,compact?.69:.65,compact?.77:.70));
     const open=range(p,compact?.77:.70,compact?.87:.75);
-    const initial = compact ? {x:310,y:180,s:.14,r:6} : {x:655,y:310,s:.21,r:6};
-    const clearY = compact ? 65 : 75;
+    const initial = compact ? {x:230,y:168,s:.14,r:3} : {x:495,y:285,s:.19,r:3};
+    const clearY = compact ? 58 : 90;
     const bx=mix(initial.x,compact?20:560,travel), by=mix(mix(initial.y,clearY,extract),compact?34:70,travel);
     const bs=mix(initial.s,1,travel), br=mix(initial.r,0,travel);
+    if(extract<1){if(book.parentElement!==bag)bag.append(book);}else if(!compact||p<1){if(book.parentElement!==$('#world'))$('#world').append(book);}
     if (compact) {
       // The exact book DOM moves to the normal reading host only once the opening finishes.
       if (p<1) {
-        if(book.parentElement!==$('#world')) $('#world').append(book,bookNav);
+        if(extract===1&&book.parentElement!==$('#world')) $('#world').append(book); if(bookNav.parentElement!==$('#world'))$('#world').append(bookNav);
         const settle = ease(range(p,.87,1));
         const handoffX = mobileBookHome.getBoundingClientRect().left + 16 - $('#world').getBoundingClientRect().left;
         book.style.width = `${mix(320, mobileBookHome.clientWidth - 32, settle)}px`;
         spreads.style.width = '100%';
-        book.style.transform=`translate(${mix(bx,handoffX,settle)}px,${by + (p<.59?bagEnter:0)}px) scale(${bs}) rotate(${br}deg)`;
+        book.style.transform=`translate(${mix(bx,handoffX,settle)}px,${by}px) scale(${bs}) rotate(${br}deg)`;
         book.style.height='550px';
         bookNav.style.visibility='hidden';activate(book,false);activate(bookNav,false);
         spreads.style.display='block';spreads.style.clipPath='none';
@@ -373,10 +380,10 @@
         $$('.spread').forEach(n=>{n.style.display='grid';n.style.clipPath='none';activate(n,true);});
         activate(book,true);activate(bookNav,true);bookNav.style.visibility='visible';
       }
-      book.style.zIndex=extract===1?'55':'35';
+      book.style.zIndex=extract===1?'55':'24';
     } else {
-      book.style.transform=`translate(${bx}px,${by+(p<.57?bagEnter:0)}px) scale(${bs}) rotate(${br}deg)`;
-      book.style.zIndex=extract===1?'55':'35';
+      book.style.transform=`translate(${bx}px,${by}px) scale(${bs}) rotate(${br}deg)`;
+      book.style.zIndex=extract===1?'55':'24';
       cover.style.transform=`rotateY(${-180*open}deg)`;
       cover.style.display=open===1?'none':'block';
       spreads.style.clipPath=open===1?'none':'inset(0 0 0 50%)';
@@ -444,9 +451,9 @@
 
   const detailMeta = {
     wind:{title:'叶轮式风温湿仪',note:'风让衣摆、枝叶与支撑都进入画面。',source:'风温湿为同一小时的模型预报夹具，不是本机传感器。平均风与阵风分开，不能互相替代。',limit:'阵风可能影响高位支撑与发丝；现场情况优先。',history:'造型线索来自所提供参考稿中的早期便携叶轮仪（1996 年起的家族）。年代未重新核验。'},
-    pressure:{title:'腕上气压计',note:'看趋势，不把气压当作晴雨开关。',source:'海平面气压，单位 hPa。本轮原型辅助夹具，不属于生产 API 契约；不是手腕所在地现场读数。',limit:'短时变化不等于晴雨预报；趋势箭头仅比较同日三小时前与所选小时的固定样例，不表示现场测量。',history:'造型线索来自参考稿的 1998 年户外腕表类型；不冒称历史实物照片。'},
-    solar:{title:'分体式日射仪',note:'读能量，不替你决定曝光。',source:'水平面短波辐射能量读数，单位 W/m²。本轮原型辅助夹具，不是测光结果或生产接口字段。',limit:'不转换为 lux、EV、光圈或快门。云隙与受光面变化须现场观察。',history:'造型线索来自参考稿的 1996 年分体读表与传感器类型；年代未重新核验。'},
-    gps:{title:'黄黑手持导航器',note:'一个参考点，一天的太阳时段。',source:'上海城市参考点 31.23°N / 121.47°E；本页不访问定位权限，不代表用户 GPS 位置或卫星锁定。',limit:'太阳样例不含地形与建筑遮挡；所选小时不会改变日出日落。',history:'造型线索来自参考稿的 1999 年手持导航器类型；示意资产没有真实可见商标。'}
+    direction:{title:'计算太阳方位仪',note:'读太阳在天空的位置，先看现场遮挡。',source:'上海 31.23°N / 121.47°E，2026-10-21，北京时间整点。本地 SunCalc 1.9.0 太阳位置公式；不是设备实时朝向，不访问传感器或定位。',limit:'北为0°，顺时针；高度以地平线为0°，负值表示在地平线下。事件使用同一公式的高度阈值求根，显示到分钟；不含建筑地形遮挡。',history:'原创虚构太阳方向器材；角度计算与天气预报独立。'},
+    light:{title:'经典测光表 · 光照解释',note:'先判断直射、漫射或变化光，再在现场看光。',source:'依据同小时总云量与计算太阳阶段作条件性解释，不是现场测光。云≤25%且太阳在地平线上：可能直射；云≥75%：可能漫射；其余为变化光。云缺失时光照未知，保留已知太阳阶段。',limit:'蓝调采用太阳高度−6°至−4°，可关注暮色层次；金调−4°至+6°，可关注低角度侧光。云层可能遮挡预期效果；负高度没有太阳直射，夜间不生成自然光窗口。',history:'原创经典受光罩与手持表意象；不提供照度、能量、色温或相机曝光参数。'},
+    weather:{title:'袋内气象记录卡',note:'把天气、空气与能见度分别记录。',source:'手工固定天气与空气预报样例；参考 AQI 为 US EPA / CAMS 口径，模型小时序列含插值语境，非中国官方站点实况。PM2.5、PM10 单位 μg/m³；PM10 是独立编写的24小时演示数组，不从其他数值反推。',limit:'降水为该小时段累计 mm，能见度为 km。缺失逐项保留，不变成零，不从 AQI 推导能见度或空气安全。',history:'原生 DOM 纸卡；所有读数与摘要、详情共用同一小时。'}
   };
   function renderDetail(kind){
     const content=el('div','dialog-content');
@@ -458,26 +465,22 @@
       const column=el('div');title.textContent=meta.title;
       column.append(el('p','note',`${copy.dataset.maker} · ${copy.dataset.model} · 主人刻字 ${copy.dataset.owner}`));
       column.append(el('p','eyebrow',`${F.date} · 上海 · ${d.time} / ${state==='ok'?'完整样例':$('#data-state').selectedOptions[0].textContent}`),title);
-      const value=kind==='wind'?`${metric(d.wind,' m/s')} · ${d.temperature}°C` :kind==='pressure'?`${d.pressure} hPa` :kind==='solar'?metric(d.radiation,' W/m²'):'31.23°N / 121.47°E';
+      const value=kind==='wind'?`${metric(d.wind,' m/s')} · ${d.temperature}°C` :kind==='direction'?`${d.azimuth.toFixed(1)}° / ${d.altitude.toFixed(1)}°` :kind==='light'?S.light(d.altitude,d.cloud):`云 ${metric(d.cloud,'%')} / 雨 ${metric(d.rain,' mm')}`;
       column.append(el('div','detail-reading',value),el('p','',meta.note));
       if(kind==='wind')column.append(el('p','',`湿度 ${d.humidity}% · 阵风 ${metric(d.gust,' m/s')}。${d.note}`));
-      if(kind==='pressure'){
-        const delta = pressureChange(hour), before = F.hours[hour - 3];
-        const comparison = delta === null ? '暂无完整三小时区间（不借用前一日数据）' : `${before.time} ${before.pressure.toFixed(1)} → ${d.time} ${d.pressure.toFixed(1)} hPa；差值（所选减起点）${delta > 0 ? '+' : ''}${delta.toFixed(1)} hPa`;
-        column.append(el('p','',`样例前三小时变化：${comparison}。不是独立天气结论。`));
-      }
-      if(kind==='gps')column.append(el('p','',`所选 ${d.time} · 日出 ${F.sunrise} / 日落 ${F.sunset}。${d.note}`));
+      if(kind==='direction'||kind==='light')column.append(el('p','',`${S.stage(d.altitude,hour*60)} · 日出 ${F.sunrise} / 日落 ${F.sunset}；早蓝调 ${F.morningBlue}，早金调 ${F.morningGold}；晚金调 ${F.eveningGold}，晚蓝调 ${F.eveningBlue}。`));
+      if(kind==='weather')column.append(el('p','',`能见度 ${metric(d.visibility,' km')} · 参考 AQI ${metric(d.aqi)}（US EPA / CAMS） · PM2.5 ${metric(d.pm25,' μg/m³')} · PM10 ${metric(d.pm10,' μg/m³')}。`));
       column.append(el('p','detail-factors',meta.source),el('p','',meta.limit),el('p','note',stateNote()),el('p','note',meta.history));content.append(art,column);
     }else if(kind==='sunset'){
-      title.textContent=`日落 17:16 · ${opportunity()}`;content.append(title,el('p','','五个由低到高的机会等级；未知独立于最低一级。它们是启发式条件判断，不是校准概率。'));
+      title.textContent=`日落 ${F.sunset} · ${opportunity()}`;content.append(title,el('p','','五个由低到高的机会等级；未知独立于最低一级。它们是启发式条件判断，不是校准概率。'));
       const levels=el('div','levels');F.levels.forEach((label,i)=>{const n=el('div');n.append(el('b','',String(i+1)),el('span','',label));levels.append(n);});content.append(levels);
       content.append(el('p','',$('.sunset-reason').textContent),el('p','','完整样例条件分 70，对应四级。旧数据或日落来源显著分歧限至三级；缺失必要分层云、能见度或降水则暂无法判断。'),el('p','','很低：已知条件多不利；偏低：支持较少；一般：支持与限制并存；较高：多个本地条件有利；很高：本地组合较理想，仍非保证。'),el('p','note','只关联当日日落窗口，不随所选仪表小时改变。仅基于本地预报条件，未验证西向远方云场与现场遮挡。样例基准时刻是 15:20，而非系统现在。'));
     }else if(kind==='hours'){
       title.textContent='24 小时 · 同一天的变化';content.append(title,el('p','note',`${F.date} · 北京时间 · 所选 ${d.time}。小时选择不改写全天概览。${stateNote()}`));
       const wrap=el('div','table-overflow');wrap.tabIndex=0;wrap.setAttribute('aria-label','完整逐时表，可横向滚动');const table=el('table','dialog-table'),head=el('thead'),tr=el('tr');['时','°C','风 m/s','云 %','雨 mm','能见 km'].forEach(v=>tr.append(el('th','',v)));head.append(tr);table.append(head);const tbody=el('tbody');
-      F.hours.forEach(r=>{const row=el('tr');[r.time,r.temperature,state==='missing'?'—':r.wind,r.cloud,r.rain,state==='missing'?'—':r.visibility].forEach(v=>row.append(el('td','',String(v))));tbody.append(row);});table.append(tbody);wrap.append(table);content.append(wrap,el('p','note','瞬时量表示小时起点参考；降水表示该小时段累计。固定夹具不验证任何真实服务、时效或覆盖。'));
+      F.hours.forEach(r=>{const row=el('tr');[r.time,r.temperature,state==='missing'?'—':r.wind,state==='missing'?'—':r.cloud,r.rain,state==='missing'?'—':r.visibility].forEach(v=>row.append(el('td','',String(v))));tbody.append(row);});table.append(tbody);wrap.append(table);content.append(wrap,el('p','note','瞬时量表示小时起点参考；降水表示该小时段累计。固定夹具不验证任何真实服务、时效或覆盖。'));
     }else{
-      title.textContent='这是一份离线样刊';content.append(title,el('p','','固定地点：上海城市参考点。固定日期：2026-10-21。样例更新时间：15:20，北京时间。没有实时天气、远程请求、遥测或位置采集。'),el('p','','天气与空气数字是手工固定夹具；不是实际获取的服务响应。空气参考采用美国 EPA / CAMS 口径，小时序列可含插值，不标中国“优良”等级。能见度单列，不从 AQI 推导。'),el('p','','太阳时间是固定天文样例，不在本页执行星历计算。摄影建议是当天的条件性说明；气压与日射仅为原型附加字段。'),el('p','','背包及器材外壳为本轮 imagegen 生成或依据本地参考素材编辑的实物质感图；读数为 DOM。纸纹与江岸图来自用户参考，手册图解为原创 SVG/CSS。历史造型线索沿用参考稿，未核验原厂档案。'),el('p','note','素材许可尚未核实：仅供本地设计评审，公开发布前必须确认或替换。文件来源逐项见 prototype/assets/PROVENANCE.md。'));
+      title.textContent='这是一份离线样刊';content.append(title,el('p','','固定地点：上海城市参考点。固定日期：2026-10-21。样例更新时间：15:20，北京时间。没有实时天气、远程请求、遥测或位置采集。'),el('p','','天气与空气数字是手工固定夹具；不是实际获取的服务响应。空气参考采用美国 EPA / CAMS 口径，小时序列可含插值，不标中国“优良”等级。能见度单列，不从 AQI 推导。'),el('p','','太阳角度使用本地 SunCalc 1.9.0 太阳位置公式，事件由相同公式求阈值交点；固定上海、日期、北京时间，无设备朝向或定位。摄影与光照是条件性解释，不是现场测光。'),el('p','','背包及器材外壳为本轮 imagegen 生成或依据本地参考素材编辑的实物质感图；读数为 DOM。纸纹与江岸图来自用户参考，手册图解为原创 SVG/CSS。历史造型线索沿用参考稿，未核验原厂档案。'),el('p','note','素材许可尚未核实：仅供本地设计评审，公开发布前必须确认或替换。文件来源逐项见 prototype/assets/PROVENANCE.md。'));
     }
     $('#detail-body').replaceChildren(content);
   }
@@ -579,6 +582,7 @@
     $('#scroll-caption').style.visibility=q>0?'hidden':'visible';
   }
 
+  $$('[data-event]').forEach(n=>{n.textContent=n.dataset.event==='riseSet'?`${F.sunrise} / ${F.sunset}`:F[n.dataset.event];});
   renderHours();renderBook();renderReadings();setupMode();
   // Re-measure after local images and system font layout, without a network dependency.
   addEventListener('load',()=>{if(!staticMode){buildFolds();renderScene();}});

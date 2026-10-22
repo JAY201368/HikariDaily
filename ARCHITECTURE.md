@@ -8,7 +8,7 @@ Deliver a static offline `prototype/index.html` with local CSS/JS/assets, direct
 
 ## Modules / flow
 
-`prototype/data.js`: one 2026-10-21 Shanghai fixture, exactly 24 hourly records, solar events, genre advice and five-level sunset assessment. Prototype-only pressure/radiation auxiliary values do NOT extend production API contracts. Explicit fixed demonstration identity visible at all times.
+`prototype/data.js`: one 2026-10-21 Shanghai fixture, exactly 24 hourly records, solar events, genre advice and five-level sunset assessment. Current objects use explicit independent PM10 fixtures and local calculated solar angles/events (solar.js); earlier pressure/radiation auxiliaries are historical only. No production API contracts extend. Explicit fixed demonstration identity visible at all times.
 
 `prototype/index.html`, `styles.css`, `app.js` (additional local modules allowed): semantic newspaper → leather bag/instruments → handbook → subscription preview. All scenes use the same fixture. The selected hour affects instrument/condition readouts, NOT daily overview, day advice or sunset event. Shared fixture state drives details and accessible labels too. Never randomize simulated sensor readings. Reduced motion renders complete normal reading order.
 
@@ -22,7 +22,7 @@ Newspaper/handbook content uses real DOM text. Instruments use reference tactile
 
 ## Information / safety
 
-Air: reference AQI US EPA / CAMS, separate visibility. Sunset: 1–5 levels + independent unknown, reasons and local-only limitation, never percent. No unmeasured EV/lux/exposure, real visible branding or film product names. Pressure/radiation are labelled fixture auxiliaries. Data state controls demonstrate missing, stale, conflict without claiming network behavior. Missing inputs invalidate dependent sunset conclusions rather than mapping to low opportunity.
+Air: reference AQI US EPA / CAMS, separate visibility. Sunset: 1–5 levels + independent unknown, reasons and local-only limitation, never percent. No unmeasured EV/lux/exposure, real visible branding or film product names. Current light is a conditional weather/solar explanation; no measured exposure values. Data state controls demonstrate missing, stale, conflict without claiming network behavior. Missing inputs invalidate dependent sunset conclusions rather than mapping to low opportunity.
 
 Subscription asks a place and only 07:00 / 12:00 Asia/Shanghai; form shows demonstration registration, editing and stopping with no actual subscription, QR or identity collection. User strings inserted as text, not executable HTML. No external requests or persisted personal information necessary.
 
@@ -53,3 +53,11 @@ The user explicitly inserted a design-confirmation gate after accepted T06 and b
 ### T06A added physical/visual constraints — user screenshot amendment, awaiting overall confirmation
 
 Latest user instruction overrides preservation of T06 paper/book anchors and watch chain: after two folds, fit/align the paper above the actual open main-compartment mouth, then descend through it into a front inner divider. Occlusion begins only at real contact, never by intersecting side leather. Keep handbook in the main compartment's right-rear inner divider, visibly related to lining/pocket depth and within bag silhouette; lift clear through that opening before travel/opening. Registered mask/anchor changes are authorized within T06A after overall confirmation. Remove chain/attachment decoration, retain standalone interactive dial/bezel and same lift-travel/hour semantics. Instruments gain intentional function-faithful retro photographic styling, including bounded wind-housing refinement. Screenshot evidence reveals T06 intermediate penetration/book-placement limitations despite its historical test pass; new acceptance explicitly covers intermediate mouth alignment, contact masking, reverse and static/mobile parity. No T06A generation/code yet; T07 remains unstarted.
+
+## 2026-10-22 T06A execution authorization
+
+The user explicitly requested continuation from T06A, satisfying the prior overall design-confirmation gate. T06A_DESIGN.md and the complete T06A task card are now authorized implementation contracts, superseding earlier pending-confirmation wording. The current mapping becomes wind/gust/temperature/humidity, calculated solar direction/altitude, interpreted light/solar stage, and weather record card (cloud/rain/visibility/reference AQI/PM2.5/PM10); historical pressure/radiation/GPS assets and evidence remain. Main-compartment mouth-aligned newspaper entry, inner-divider handbook and unchained dial corrections are authorized. No production contract changes. T07 follows independent T06A acceptance.
+
+## T06A accepted current implementation — 2026-10-22
+
+The authorized mapping and physical corrections above are implemented and independently accepted. solar.js locally adapts the SunCalc1.9.0 solar-only equations with BSD2 attribution; explicit Beijing epoch and same-position threshold roots keep event/stage/angle coherence. This solver is deliberately fixed to Shanghai2026-10-21; it is not the production SolarCalculator. Hand-authored24h PM10 is independent, missing values remain separate. Instrument details must reserve physical art/shadow space and contain card source text. T07 remains the next isolated task.

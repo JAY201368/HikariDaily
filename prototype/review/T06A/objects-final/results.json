@@ -1,0 +1,3062 @@
+{
+  "checks": 252,
+  "browser": "155.0.8059.85",
+  "results": [
+    "1440x960 0.35: fitted before occlusion layer",
+    "1440x960 0.35: paper within central open-mouth side margins",
+    "1440x960 0.35: both folds complete",
+    "1440x960 0.3501: fitted before occlusion layer",
+    "1440x960 0.3501: paper within central open-mouth side margins",
+    "1440x960 0.3501: both folds complete",
+    "1440x960 0.355: fitted before occlusion layer",
+    "1440x960 0.355: paper within central open-mouth side margins",
+    "1440x960 0.355: both folds complete",
+    "1440x960 0.36: fitted before occlusion layer",
+    "1440x960 0.36: paper within central open-mouth side margins",
+    "1440x960 0.36: both folds complete",
+    "1440x960 0.365: fitted before occlusion layer",
+    "1440x960 0.365: paper within central open-mouth side margins",
+    "1440x960 0.365: both folds complete",
+    "1440x960 0.37: fitted before occlusion layer",
+    "1440x960 0.37: paper within central open-mouth side margins",
+    "1440x960 0.37: both folds complete",
+    "1440x960 0.375: fitted before occlusion layer",
+    "1440x960 0.375: paper within central open-mouth side margins",
+    "1440x960 0.375: both folds complete",
+    "1440x960 0.38: fitted before occlusion layer",
+    "1440x960 0.38: paper within central open-mouth side margins",
+    "1440x960 0.38: both folds complete",
+    "1440x960 0.385: fitted before occlusion layer",
+    "1440x960 0.385: paper within central open-mouth side margins",
+    "1440x960 0.385: both folds complete",
+    "1440x960 0.39: fitted before occlusion layer",
+    "1440x960 0.39: paper within central open-mouth side margins",
+    "1440x960 0.39: both folds complete",
+    "1440x960: stored paper straddles real lip",
+    "1440x960 paper 0.39: reverse same geometry and layer",
+    "1440x960 paper 0.385: reverse same geometry and layer",
+    "1440x960 paper 0.38: reverse same geometry and layer",
+    "1440x960 paper 0.375: reverse same geometry and layer",
+    "1440x960 paper 0.37: reverse same geometry and layer",
+    "1440x960 paper 0.365: reverse same geometry and layer",
+    "1440x960 paper 0.36: reverse same geometry and layer",
+    "1440x960 paper 0.355: reverse same geometry and layer",
+    "1440x960 paper 0.3501: reverse same geometry and layer",
+    "1440x960 paper 0.35: reverse same geometry and layer",
+    "1440x960 paper 0.3499: reverse same geometry and layer",
+    "1440x960 paper 0.34: reverse same geometry and layer",
+    "1440x960 paper 0.325: reverse same geometry and layer",
+    "1440x960 paper 0.3: reverse same geometry and layer",
+    "1440x960 0.57: same book within lining/pocket layer stack",
+    "1440x960 0.575: same book within lining/pocket layer stack",
+    "1440x960 0.58: same book within lining/pocket layer stack",
+    "1440x960 0.585: same book within lining/pocket layer stack",
+    "1440x960 0.59: same book within lining/pocket layer stack",
+    "1440x960 0.595: same book within lining/pocket layer stack",
+    "1440x960 0.6: same book within lining/pocket layer stack",
+    "1440x960 0.605: same book within lining/pocket layer stack",
+    "1440x960 0.61: same book within lining/pocket layer stack",
+    "1440x960 0.615: same book within lining/pocket layer stack",
+    "1440x960 0.62: same book within lining/pocket layer stack",
+    "1440x960 0.625: same book within lining/pocket layer stack",
+    "1440x960 0.63: same book within lining/pocket layer stack",
+    "1440x960 0.635: same book within lining/pocket layer stack",
+    "1440x960 0.64: same book within lining/pocket layer stack",
+    "1440x960 0.645: same book within lining/pocket layer stack",
+    "1440x960: entire book clears inner opening before travel/layer handoff",
+    "1440x960 book 0.68: reverse same geometry and layer",
+    "1440x960 book 0.6501: reverse same geometry and layer",
+    "1440x960 book 0.65: reverse same geometry and layer",
+    "1440x960 book 0.645: reverse same geometry and layer",
+    "1440x960 book 0.64: reverse same geometry and layer",
+    "1440x960 book 0.635: reverse same geometry and layer",
+    "1440x960 book 0.63: reverse same geometry and layer",
+    "1440x960 book 0.625: reverse same geometry and layer",
+    "1440x960 book 0.62: reverse same geometry and layer",
+    "1440x960 book 0.615: reverse same geometry and layer",
+    "1440x960 book 0.61: reverse same geometry and layer",
+    "1440x960 book 0.605: reverse same geometry and layer",
+    "1440x960 book 0.6: reverse same geometry and layer",
+    "1440x960 book 0.595: reverse same geometry and layer",
+    "1440x960 book 0.59: reverse same geometry and layer",
+    "1440x960 book 0.585: reverse same geometry and layer",
+    "1440x960 book 0.58: reverse same geometry and layer",
+    "1440x960 book 0.575: reverse same geometry and layer",
+    "1440x960 book 0.57: reverse same geometry and layer",
+    "1440x960: independent missing PM10/cloud; known PM2.5 and solar stage retained",
+    "1440x960: old objects and chain absent",
+    "1920x958 0.35: fitted before occlusion layer",
+    "1920x958 0.35: paper within central open-mouth side margins",
+    "1920x958 0.35: both folds complete",
+    "1920x958 0.3501: fitted before occlusion layer",
+    "1920x958 0.3501: paper within central open-mouth side margins",
+    "1920x958 0.3501: both folds complete",
+    "1920x958 0.355: fitted before occlusion layer",
+    "1920x958 0.355: paper within central open-mouth side margins",
+    "1920x958 0.355: both folds complete",
+    "1920x958 0.36: fitted before occlusion layer",
+    "1920x958 0.36: paper within central open-mouth side margins",
+    "1920x958 0.36: both folds complete",
+    "1920x958 0.365: fitted before occlusion layer",
+    "1920x958 0.365: paper within central open-mouth side margins",
+    "1920x958 0.365: both folds complete",
+    "1920x958 0.37: fitted before occlusion layer",
+    "1920x958 0.37: paper within central open-mouth side margins",
+    "1920x958 0.37: both folds complete",
+    "1920x958 0.375: fitted before occlusion layer",
+    "1920x958 0.375: paper within central open-mouth side margins",
+    "1920x958 0.375: both folds complete",
+    "1920x958 0.38: fitted before occlusion layer",
+    "1920x958 0.38: paper within central open-mouth side margins",
+    "1920x958 0.38: both folds complete",
+    "1920x958 0.385: fitted before occlusion layer",
+    "1920x958 0.385: paper within central open-mouth side margins",
+    "1920x958 0.385: both folds complete",
+    "1920x958 0.39: fitted before occlusion layer",
+    "1920x958 0.39: paper within central open-mouth side margins",
+    "1920x958 0.39: both folds complete",
+    "1920x958: stored paper straddles real lip",
+    "1920x958 paper 0.39: reverse same geometry and layer",
+    "1920x958 paper 0.385: reverse same geometry and layer",
+    "1920x958 paper 0.38: reverse same geometry and layer",
+    "1920x958 paper 0.375: reverse same geometry and layer",
+    "1920x958 paper 0.37: reverse same geometry and layer",
+    "1920x958 paper 0.365: reverse same geometry and layer",
+    "1920x958 paper 0.36: reverse same geometry and layer",
+    "1920x958 paper 0.355: reverse same geometry and layer",
+    "1920x958 paper 0.3501: reverse same geometry and layer",
+    "1920x958 paper 0.35: reverse same geometry and layer",
+    "1920x958 paper 0.3499: reverse same geometry and layer",
+    "1920x958 paper 0.34: reverse same geometry and layer",
+    "1920x958 paper 0.325: reverse same geometry and layer",
+    "1920x958 paper 0.3: reverse same geometry and layer",
+    "1920x958 0.57: same book within lining/pocket layer stack",
+    "1920x958 0.575: same book within lining/pocket layer stack",
+    "1920x958 0.58: same book within lining/pocket layer stack",
+    "1920x958 0.585: same book within lining/pocket layer stack",
+    "1920x958 0.59: same book within lining/pocket layer stack",
+    "1920x958 0.595: same book within lining/pocket layer stack",
+    "1920x958 0.6: same book within lining/pocket layer stack",
+    "1920x958 0.605: same book within lining/pocket layer stack",
+    "1920x958 0.61: same book within lining/pocket layer stack",
+    "1920x958 0.615: same book within lining/pocket layer stack",
+    "1920x958 0.62: same book within lining/pocket layer stack",
+    "1920x958 0.625: same book within lining/pocket layer stack",
+    "1920x958 0.63: same book within lining/pocket layer stack",
+    "1920x958 0.635: same book within lining/pocket layer stack",
+    "1920x958 0.64: same book within lining/pocket layer stack",
+    "1920x958 0.645: same book within lining/pocket layer stack",
+    "1920x958: entire book clears inner opening before travel/layer handoff",
+    "1920x958 book 0.68: reverse same geometry and layer",
+    "1920x958 book 0.6501: reverse same geometry and layer",
+    "1920x958 book 0.65: reverse same geometry and layer",
+    "1920x958 book 0.645: reverse same geometry and layer",
+    "1920x958 book 0.64: reverse same geometry and layer",
+    "1920x958 book 0.635: reverse same geometry and layer",
+    "1920x958 book 0.63: reverse same geometry and layer",
+    "1920x958 book 0.625: reverse same geometry and layer",
+    "1920x958 book 0.62: reverse same geometry and layer",
+    "1920x958 book 0.615: reverse same geometry and layer",
+    "1920x958 book 0.61: reverse same geometry and layer",
+    "1920x958 book 0.605: reverse same geometry and layer",
+    "1920x958 book 0.6: reverse same geometry and layer",
+    "1920x958 book 0.595: reverse same geometry and layer",
+    "1920x958 book 0.59: reverse same geometry and layer",
+    "1920x958 book 0.585: reverse same geometry and layer",
+    "1920x958 book 0.58: reverse same geometry and layer",
+    "1920x958 book 0.575: reverse same geometry and layer",
+    "1920x958 book 0.57: reverse same geometry and layer",
+    "1920x958: independent missing PM10/cloud; known PM2.5 and solar stage retained",
+    "1920x958: old objects and chain absent",
+    "390x844 0.2901: fitted before occlusion layer",
+    "390x844 0.2901: paper within central open-mouth side margins",
+    "390x844 0.2901: both folds complete",
+    "390x844 0.295: fitted before occlusion layer",
+    "390x844 0.295: paper within central open-mouth side margins",
+    "390x844 0.295: both folds complete",
+    "390x844 0.3: fitted before occlusion layer",
+    "390x844 0.3: paper within central open-mouth side margins",
+    "390x844 0.3: both folds complete",
+    "390x844 0.305: fitted before occlusion layer",
+    "390x844 0.305: paper within central open-mouth side margins",
+    "390x844 0.305: both folds complete",
+    "390x844 0.31: fitted before occlusion layer",
+    "390x844 0.31: paper within central open-mouth side margins",
+    "390x844 0.31: both folds complete",
+    "390x844 0.315: fitted before occlusion layer",
+    "390x844 0.315: paper within central open-mouth side margins",
+    "390x844 0.315: both folds complete",
+    "390x844 0.32: fitted before occlusion layer",
+    "390x844 0.32: paper within central open-mouth side margins",
+    "390x844 0.32: both folds complete",
+    "390x844 0.325: fitted before occlusion layer",
+    "390x844 0.325: paper within central open-mouth side margins",
+    "390x844 0.325: both folds complete",
+    "390x844 0.33: fitted before occlusion layer",
+    "390x844 0.33: paper within central open-mouth side margins",
+    "390x844 0.33: both folds complete",
+    "390x844 0.34: fitted before occlusion layer",
+    "390x844 0.34: paper within central open-mouth side margins",
+    "390x844 0.34: both folds complete",
+    "390x844: stored paper straddles real lip",
+    "390x844 paper 0.34: reverse same geometry and layer",
+    "390x844 paper 0.33: reverse same geometry and layer",
+    "390x844 paper 0.325: reverse same geometry and layer",
+    "390x844 paper 0.32: reverse same geometry and layer",
+    "390x844 paper 0.315: reverse same geometry and layer",
+    "390x844 paper 0.31: reverse same geometry and layer",
+    "390x844 paper 0.305: reverse same geometry and layer",
+    "390x844 paper 0.3: reverse same geometry and layer",
+    "390x844 paper 0.295: reverse same geometry and layer",
+    "390x844 paper 0.2901: reverse same geometry and layer",
+    "390x844 paper 0.29: reverse same geometry and layer",
+    "390x844 paper 0.2899: reverse same geometry and layer",
+    "390x844 paper 0.28: reverse same geometry and layer",
+    "390x844 paper 0.25: reverse same geometry and layer",
+    "390x844 paper 0.22: reverse same geometry and layer",
+    "390x844 0.59: same book within lining/pocket layer stack",
+    "390x844 0.59625: same book within lining/pocket layer stack",
+    "390x844 0.6024999999999999: same book within lining/pocket layer stack",
+    "390x844 0.60875: same book within lining/pocket layer stack",
+    "390x844 0.615: same book within lining/pocket layer stack",
+    "390x844 0.62125: same book within lining/pocket layer stack",
+    "390x844 0.6275: same book within lining/pocket layer stack",
+    "390x844 0.6337499999999999: same book within lining/pocket layer stack",
+    "390x844 0.6399999999999999: same book within lining/pocket layer stack",
+    "390x844 0.64625: same book within lining/pocket layer stack",
+    "390x844 0.6525: same book within lining/pocket layer stack",
+    "390x844 0.65875: same book within lining/pocket layer stack",
+    "390x844 0.6649999999999999: same book within lining/pocket layer stack",
+    "390x844 0.6712499999999999: same book within lining/pocket layer stack",
+    "390x844 0.6775: same book within lining/pocket layer stack",
+    "390x844 0.68375: same book within lining/pocket layer stack",
+    "390x844: entire book clears inner opening before travel/layer handoff",
+    "390x844 book 0.73: reverse same geometry and layer",
+    "390x844 book 0.6900999999999999: reverse same geometry and layer",
+    "390x844 book 0.69: reverse same geometry and layer",
+    "390x844 book 0.68375: reverse same geometry and layer",
+    "390x844 book 0.6775: reverse same geometry and layer",
+    "390x844 book 0.6712499999999999: reverse same geometry and layer",
+    "390x844 book 0.6649999999999999: reverse same geometry and layer",
+    "390x844 book 0.65875: reverse same geometry and layer",
+    "390x844 book 0.6525: reverse same geometry and layer",
+    "390x844 book 0.64625: reverse same geometry and layer",
+    "390x844 book 0.6399999999999999: reverse same geometry and layer",
+    "390x844 book 0.6337499999999999: reverse same geometry and layer",
+    "390x844 book 0.6275: reverse same geometry and layer",
+    "390x844 book 0.62125: reverse same geometry and layer",
+    "390x844 book 0.615: reverse same geometry and layer",
+    "390x844 book 0.60875: reverse same geometry and layer",
+    "390x844 book 0.6024999999999999: reverse same geometry and layer",
+    "390x844 book 0.59625: reverse same geometry and layer",
+    "390x844 book 0.59: reverse same geometry and layer",
+    "390x844: independent missing PM10/cloud; known PM2.5 and solar stage retained",
+    "390x844: old objects and chain absent",
+    "No page errors",
+    "No external requests"
+  ],
+  "samples": [
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.3,
+      "actualProgress": 0.3,
+      "paper": {
+        "x": -0.1903110122680664,
+        "y": -675.2761936837416,
+        "w": 951.4903628540038,
+        "h": 646.6880581406485
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80143928066127,
+        "w": 158.57142791748046,
+        "h": 204.71304270010174
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(0px, 0px) scale(1) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.325,
+      "actualProgress": 0.325,
+      "paper": {
+        "x": 220.69140998840334,
+        "y": 77.04770074732163,
+        "w": 637.1586769866943,
+        "h": 433.05001938763786
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80144462585446,
+        "w": 158.57142791748046,
+        "h": 204.71306107464957
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(130px, 180px) scale(0.669643) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.34,
+      "actualProgress": 0.3400462962962963,
+      "paper": {
+        "x": 396.0216640090942,
+        "y": 413.22940323773554,
+        "w": 387.6501568222046,
+        "h": 263.469667412253
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(233.191px, 322.879px) scale(0.407414) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.3499,
+      "actualProgress": 0.34988425925925926,
+      "paper": {
+        "x": 441.5659249877929,
+        "y": 476.39172174790326,
+        "w": 322.83715209960934,
+        "h": 219.4189843570485
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(259.996px, 359.994px) scale(0.339296) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.35,
+      "actualProgress": 0.35,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 476.40153552784636,
+        "w": 322.82709480285644,
+        "h": 219.41207836375514
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 360px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.3501,
+      "actualProgress": 0.35011574074074076,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 476.40600105734427,
+        "w": 322.82709480285644,
+        "h": 219.41207836375514
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 360.003px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.355,
+      "actualProgress": 0.35497685185185185,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 484.0119401370778,
+        "w": 322.82709480285644,
+        "h": 219.41197451423199
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 364.472px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.36,
+      "actualProgress": 0.3599537037037037,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 504.08958385691926,
+        "w": 322.82709480285644,
+        "h": 219.41197451423199
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 376.27px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.365,
+      "actualProgress": 0.3650462962962963,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 533.2312139623306,
+        "w": 322.82709480285644,
+        "h": 219.41207836375514
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 393.394px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.37,
+      "actualProgress": 0.37002314814814813,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 565.9018066406251,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 412.591px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.375,
+      "actualProgress": 0.375,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 598.5530313828413,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 431.777px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.38,
+      "actualProgress": 0.37997685185185187,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 627.054948425293,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 448.525px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.385,
+      "actualProgress": 0.3849537037037037,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 647.2773583804859,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 460.408px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "paper",
+      "p": 0.39,
+      "actualProgress": 0.3900462962962963,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.57,
+      "actualProgress": 0.5700231481481481,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.575,
+      "actualProgress": 0.575,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 345.0752458460191,
+        "w": 158.57142791748046,
+        "h": 204.71306107464957
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 282.81px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.58,
+      "actualProgress": 0.5799768518518519,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 334.6077850790585,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 276.658px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.585,
+      "actualProgress": 0.5849537037037037,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 318.3570482141832,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 267.107px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.59,
+      "actualProgress": 0.5900462962962963,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 296.7432623470531,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 254.404px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.595,
+      "actualProgress": 0.5950231481481482,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 271.7248737110811,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 239.7px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.6,
+      "actualProgress": 0.6,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 243.82242804134594,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 223.301px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.605,
+      "actualProgress": 0.6049768518518519,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 213.99222367230584,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 205.769px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.61,
+      "actualProgress": 0.6099537037037037,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 183.1956475650563,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 187.669px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.615,
+      "actualProgress": 0.6150462962962963,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 151.68100392958698,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 169.147px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.62,
+      "actualProgress": 0.6200231481481482,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 121.8593152214499,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 151.62px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.625,
+      "actualProgress": 0.625,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 93.96712469213148,
+        "w": 158.57142791748046,
+        "h": 204.71298318750718
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 135.227px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.63,
+      "actualProgress": 0.6299768518518518,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 68.96400193607106,
+        "w": 158.57142791748046,
+        "h": 204.71298318750718
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 120.532px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.635,
+      "actualProgress": 0.6349537037037037,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 47.80962039723116,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 108.099px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.64,
+      "actualProgress": 0.6400462962962963,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 31.145406655704274,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 98.305px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.645,
+      "actualProgress": 0.6450231481481481,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 20.70707568000345,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 92.1701px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.65,
+      "actualProgress": 0.65,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 17.014705882352942,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "world",
+      "bookTransform": "translate(495px, 90px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.6501,
+      "actualProgress": 0.6501157407407407,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5782234191895,
+        "y": 17.0141866347369,
+        "w": 158.58221099853515,
+        "h": 204.7268730612362
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "world",
+      "bookTransform": "translate(495.001px, 89.9997px) scale(0.190013) rotate(2.99995deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1440x960",
+      "kind": "book",
+      "p": 0.68,
+      "actualProgress": 0.6799768518518519,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.1366902968463,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 898.6916285705568,
+        "y": -229.9997709162095,
+        "w": 571.7759834289551,
+        "h": 751.6084318273207
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "world",
+      "bookTransform": "translate(537.077px, 77.0533px) scale(0.71434) rotate(1.058deg) translateY(0px)",
+      "paperTransform": "translate(260px, 597.23px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.3,
+      "actualProgress": 0.30004639294827185,
+      "paper": {
+        "x": -0.18917049407958986,
+        "y": -674.2518566355986,
+        "w": 951.4887039184571,
+        "h": 646.6870257658117
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(0.000671104px, 0.000929221px) scale(0.999998) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.325,
+      "actualProgress": 0.32498260264439804,
+      "paper": {
+        "x": 220.46081794738768,
+        "y": 76.52401356416591,
+        "w": 637.4867314910889,
+        "h": 433.27303623872643
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(129.864px, 179.812px) scale(0.669988) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.34,
+      "actualProgress": 0.3399443284620738,
+      "paper": {
+        "x": 395.1564772796631,
+        "y": 412.0280979156494,
+        "w": 388.881346206665,
+        "h": 264.3064868702608
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80144462585446,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(232.682px, 322.174px) scale(0.408708) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.3499,
+      "actualProgress": 0.34991881234052424,
+      "paper": {
+        "x": 441.5696575927734,
+        "y": 476.39670652501724,
+        "w": 322.83196792602536,
+        "h": 219.41545347325942
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(259.998px, 359.997px) scale(0.339291) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.35,
+      "actualProgress": 0.3500347947112039,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 476.4019509259392,
+        "w": 322.82709480285644,
+        "h": 219.41207836375514
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 360px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.3501,
+      "actualProgress": 0.3501507770818836,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 476.40911654304057,
+        "w": 322.82709480285644,
+        "h": 219.41207836375514
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 360.004px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.355,
+      "actualProgress": 0.35502203665042914,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 484.1443482791676,
+        "w": 322.82709480285644,
+        "h": 219.41207836375514
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 364.55px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.36,
+      "actualProgress": 0.36000927858965437,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 504.36852367625517,
+        "w": 322.82709480285644,
+        "h": 219.41197451423199
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 376.434px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.365,
+      "actualProgress": 0.3649965205288796,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 532.9183672736673,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 393.21px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.37,
+      "actualProgress": 0.3699837624681048,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 565.637821152631,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 412.436px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.375,
+      "actualProgress": 0.3749710044073301,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 598.3707754696117,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 431.67px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.38,
+      "actualProgress": 0.37995824634655534,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 626.9611723058365,
+        "w": 322.82709480285644,
+        "h": 219.41213028851678
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 448.47px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.385,
+      "actualProgress": 0.38494548828578057,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 647.2530575920554,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 460.394px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "paper",
+      "p": 0.39,
+      "actualProgress": 0.39004871259568547,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.57,
+      "actualProgress": 0.5700533518905126,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 348.80147058823525,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 285px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.575,
+      "actualProgress": 0.5750405938297379,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 345.01568814445943,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 282.775px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.58,
+      "actualProgress": 0.5800278357689631,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 334.4699767617618,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 276.577px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.585,
+      "actualProgress": 0.5850150777081884,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 318.1256714764763,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 266.971px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.59,
+      "actualProgress": 0.5900023196474136,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 296.9491440268124,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 254.525px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.595,
+      "actualProgress": 0.5949895615866388,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 271.90520840813133,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 239.806px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.6,
+      "actualProgress": 0.599976803525864,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 243.95686124913834,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 223.38px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.605,
+      "actualProgress": 0.6049640454650893,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 214.07052621280448,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 205.815px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.61,
+      "actualProgress": 0.6099512874043146,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 183.21091344496784,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 187.678px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.615,
+      "actualProgress": 0.6150545117142194,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 151.6316234813017,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 169.118px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.62,
+      "actualProgress": 0.6200417536534447,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 121.75042899636662,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 151.556px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.625,
+      "actualProgress": 0.6250289955926699,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 93.81228505302877,
+        "w": 158.57142791748046,
+        "h": 204.71298318750718
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 135.136px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.63,
+      "actualProgress": 0.6300162375318952,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 68.7802661671358,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 120.424px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.635,
+      "actualProgress": 0.6350034794711203,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 47.620770039277915,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 107.988px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.64,
+      "actualProgress": 0.6399907214103456,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 31.296507711971508,
+        "w": 158.57142791748046,
+        "h": 204.71295722512636
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 98.3938px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.645,
+      "actualProgress": 0.6449779633495709,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 20.773072052001954,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 92.2089px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.65,
+      "actualProgress": 0.6499652052887961,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5770829010011,
+        "y": 17.014861656637752,
+        "w": 158.57142791748046,
+        "h": 204.713009149888
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(495px, 90.0001px) scale(0.19) rotate(3deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.6501,
+      "actualProgress": 0.6500811876594758,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.0917234532973,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 830.5785344696045,
+        "y": 17.014368371402515,
+        "w": 158.5764047241211,
+        "h": 204.71942185794606
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "world",
+      "bookTransform": "translate(495.001px, 89.9998px) scale(0.190006) rotate(2.99998deg) translateY(0px)",
+      "paperTransform": "translate(260px, 465px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "1920x958",
+      "kind": "book",
+      "p": 0.68,
+      "actualProgress": 0.6800046392948272,
+      "paper": {
+        "x": 441.5730791473389,
+        "y": 655.1367941463694,
+        "w": 322.82709480285644,
+        "h": 219.41202643899356
+      },
+      "book": {
+        "x": 898.79862991333,
+        "y": -230.59880092845245,
+        "w": 572.2641252136231,
+        "h": 752.2673570520737
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "world",
+      "bookTransform": "translate(537.129px, 77.0373px) scale(0.714988) rotate(1.0556deg) translateY(0px)",
+      "paperTransform": "translate(260px, 597.566px) scale(0.339286) rotate(0deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.22,
+      "actualProgress": 0.22006551435740174,
+      "paper": {
+        "x": 86.0596428219865,
+        "y": -445.50163801020835,
+        "w": 142.4289987889732,
+        "h": 986.5554756153605
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(0.000575137px, 52.0005px) scale(0.24) rotate(0.000236358deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.25,
+      "actualProgress": 0.25003484806244775,
+      "paper": {
+        "x": -57.46709524015101,
+        "y": 51.88008097972897,
+        "w": 516.9927474975585,
+        "h": 666.0602442387016
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(86.3556px, 122.189px) scale(0.180402) rotate(35.4886deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.28,
+      "actualProgress": 0.28000418176749375,
+      "paper": {
+        "x": 374.4186424255371,
+        "y": 514.9014375049038,
+        "w": 402.51655978691286,
+        "h": 92.273695476428
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(206.878px, 220.148px) scale(0.0972237) rotate(85.0185deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.2899,
+      "actualProgress": 0.2899358795650962,
+      "paper": {
+        "x": 447.42811766833796,
+        "y": 557.6887581823888,
+        "w": 364.68218279582703,
+        "h": 52.81776618683869
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(218.999px, 230px) scale(0.0888584) rotate(89.9998deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.29,
+      "actualProgress": 0.2899358795650962,
+      "paper": {
+        "x": 447.42811766833796,
+        "y": 557.6887581823888,
+        "w": 364.68218279582703,
+        "h": 52.81776618683869
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "45",
+      "aligned": "false",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(218.999px, 230px) scale(0.0888584) rotate(89.9998deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.2901,
+      "actualProgress": 0.2901101198773348,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 557.6928108467091,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 230.001px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.295,
+      "actualProgress": 0.29498884862001673,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 561.9491215491056,
+        "w": 364.6803873015613,
+        "h": 52.81624643771857
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 231.282px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.3,
+      "actualProgress": 0.30004181767493726,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 573.6992138461711,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 234.821px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.305,
+      "actualProgress": 0.3049205464176192,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 590.3787643892351,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 239.844px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.31,
+      "actualProgress": 0.30997351547253976,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 611.3413732192096,
+        "w": 364.6803873015613,
+        "h": 52.81624643771857
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 246.157px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.315,
+      "actualProgress": 0.3150264845274603,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 634.1858367263159,
+        "w": 364.6803873015613,
+        "h": 52.81624643771857
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 253.037px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.32,
+      "actualProgress": 0.3200794535823808,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 657.0204725224455,
+        "w": 364.6803873015613,
+        "h": 52.81624643771857
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 259.913px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.325,
+      "actualProgress": 0.32495818232506274,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 677.283794123952,
+        "w": 364.6803873015613,
+        "h": 52.81624643771857
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 266.015px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.33,
+      "actualProgress": 0.33001115137998327,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 694.5853273235742,
+        "w": 364.6803873015613,
+        "h": 52.81624643771857
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 271.226px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "paper",
+      "p": 0.34,
+      "actualProgress": 0.3399428491775857,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4379317120807,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.59,
+      "actualProgress": 0.5899776972400335,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 351.91391678622665,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 168px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.59625,
+      "actualProgress": 0.5962503484806245,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 347.81221522764974,
+        "w": 161.64966374839224,
+        "h": 263.06928190781366
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 166.765px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.6024999999999999,
+      "actualProgress": 0.6025229997212155,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 336.16688430326394,
+        "w": 161.64966374839224,
+        "h": 263.06928190781366
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 163.257px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.60875,
+      "actualProgress": 0.6087956509618065,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 318.0593774869418,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 157.803px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.615,
+      "actualProgress": 0.6150683022023976,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 294.5715535189876,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 150.728px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.62125,
+      "actualProgress": 0.62116671313075,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 267.60502381509485,
+        "w": 161.64966374839224,
+        "h": 263.06928190781366
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 142.605px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.6275,
+      "actualProgress": 0.627439364371341,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 236.6755963055954,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 133.289px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.6337499999999999,
+      "actualProgress": 0.633712015611932,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 203.580526299935,
+        "w": 161.64966374839224,
+        "h": 263.06928190781366
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 123.32px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.6399999999999999,
+      "actualProgress": 0.639984666852523,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 169.40106463876995,
+        "w": 161.64966374839224,
+        "h": 263.06928190781366
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 113.025px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.64625,
+      "actualProgress": 0.646257318093114,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 135.21901940410072,
+        "w": 161.64966374839224,
+        "h": 263.0693325661176
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 102.729px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.6525,
+      "actualProgress": 0.6525299693337051,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 102.1158947281037,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 92.7583px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.65875,
+      "actualProgress": 0.6588026205742961,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 71.17329605956331,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 83.4381px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.6649999999999999,
+      "actualProgress": 0.6650752718148871,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 43.47282884726395,
+        "w": 161.64966374839224,
+        "h": 263.06928190781366
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 75.0944px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.6712499999999999,
+      "actualProgress": 0.6711736827432395,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 20.677301261825235,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 68.2282px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.6775,
+      "actualProgress": 0.6774463339838305,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": 2.5410205288289096,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 62.7654px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.68375,
+      "actualProgress": 0.6837189852244215,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": -9.138555409063397,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 59.2474px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.69,
+      "actualProgress": 0.6899916364650126,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8741909492306,
+        "y": -13.279770444763273,
+        "w": 161.64966374839224,
+        "h": 263.06938322442164
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "instruments",
+      "bookTransform": "translate(230px, 58px) scale(0.14) rotate(3deg)",
+      "paperTransform": "translate(219px, 276px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.6900999999999999,
+      "actualProgress": 0.6901658767772512,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.4385396117289,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 831.8643283750953,
+        "y": -13.301046932444851,
+        "w": 161.66225749690358,
+        "h": 263.09005181245516
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "world",
+      "bookTransform": "translate(229.997px, 57.9997px) scale(0.140011) rotate(2.99996deg)",
+      "paperTransform": "translate(219px, 276.006px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    },
+    {
+      "label": "390x844",
+      "kind": "book",
+      "p": 0.73,
+      "actualProgress": 0.7300669082798996,
+      "paper": {
+        "x": 447.4314810590047,
+        "y": 710.6119936446377,
+        "w": 364.6803873015613,
+        "h": 52.81614512111056
+      },
+      "book": {
+        "x": 469.1372618140244,
+        "y": -920.3653862623436,
+        "w": 632.711745992521,
+        "h": 1058.258252268371
+      },
+      "paperZ": "30",
+      "aligned": "true",
+      "bookParent": "world",
+      "bookTransform": "translate(124.737px, 45.9699px) scale(0.571079) rotate(1.49624deg)",
+      "paperTransform": "translate(219px, 537.193px) scale(0.088858) rotate(90deg)",
+      "folds": [
+        "rotateY(-180deg)",
+        "rotateX(180deg)",
+        "rotateY(-180deg)"
+      ]
+    }
+  ],
+  "errors": [],
+  "external": []
+}

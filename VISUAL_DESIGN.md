@@ -180,3 +180,11 @@
 - 三件仪器以精致的复古摄影野外器材为方向：深色壳体、局部旧镍／暖黄铜、灰绿显示窗／暖白读盘、合理滚花旋钮和压印铭文。风温湿仪可外观精修，保留叶轮风道与按键；太阳方位仪、经典测光表保留功能可信结构，不添加无依据的曝光刻度／读数。
 
 以上覆盖本文件较早段落中的“链条／前袋路径／原右侧夹层／风温湿仪外形冻结”等冲突细节；实施仍以待确认的 T06A_DESIGN.md 为完整契约。T06 历史资产和证据保留。
+
+## 2026-10-22 T06A execution authorization
+
+The user explicitly requested continuation from T06A, satisfying the prior overall design-confirmation gate. T06A_DESIGN.md and the complete T06A task card are now authorized implementation contracts, superseding earlier pending-confirmation wording. The current mapping becomes wind/gust/temperature/humidity, calculated solar direction/altitude, interpreted light/solar stage, and weather record card (cloud/rain/visibility/reference AQI/PM2.5/PM10); historical pressure/radiation/GPS assets and evidence remain. Main-compartment mouth-aligned newspaper entry, inner-divider handbook and unchained dial corrections are authorized. No production contract changes. T07 follows independent T06A acceptance.
+
+## T06A 验收后的当前状态 — 2026-10-22
+
+四物件映射、无链表盘、报纸主仓入袋和手册内夹层抽取已按完整提案实施并验收。太阳固定样例统一为日出06:01、日落17:17、早蓝05:36—05:46、早金05:46—06:34、晚金16:44—17:32、晚蓝17:32—17:42；以 prototype/data.js 和本地 solar.js 为共同来源。T07 的额外翻页、完整夹单发现与尾声文字动效仍待独立实施。

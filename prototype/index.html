@@ -5,7 +5,7 @@
   <meta name="theme-color" content="#e7dfcf">
   <title>候光日报 · HikariDaily 离线视觉原型</title>
   <link rel="stylesheet" href="styles.css">
-  <script src="data.js" defer></script><script src="app.js" defer></script>
+  <script src="solar.js" defer></script><script src="data.js" defer></script><script src="app.js" defer></script>
 </head>
 <body class="static">
 <a class="skip" href="#newspaper">跳到日报内容</a>
@@ -25,7 +25,7 @@
             <div class="masthead">
               <div class="ear">摄影天气专刊<br><strong>上海</strong><span>城市参考点 · 非现场实测</span></div>
               <div class="mast-title"><h1>候光日报</h1><p>THE HIKARI DAILY · 读天空，再出发</p></div>
-              <div class="ear right">傍晚的片刻<strong>17:16</strong><span>日落 · 北京时间</span></div>
+              <div class="ear right">傍晚的片刻<strong data-event="sunset">17:17</strong><span>日落 · 北京时间</span></div>
             </div>
             <div class="dateline"><span>2026 年 10 月 21 日 · 星期三</span><span>样例更新 15:20 · Asia/Shanghai</span><b>第 001 号 / 离线设计样刊</b></div>
             <header class="headline"><p class="eyebrow">今日提要 / 云隙、侧光与晚归的理由</p><h2>午后云隙见光，傍晚值得留一会儿</h2><p>中高云为霞色留下一种可能；低云与西侧遮挡，仍需到现场再看。</p></header>
@@ -36,11 +36,11 @@
                 <p class="sunset-reason">日落小时低云 50%、中云 50%、高云 20%；能见度 15 km，小时降水 0 mm。</p>
                 <p class="note">仅看本地预报条件；未验证西向远方云场与现场遮挡。高等级不是必见保证。</p>
               </section>
-              <section class="weather-column"><h3 class="column-title">天气与出发</h3><div class="daily-temp">14<span>—</span>22<small>°C</small></div><p class="weather-name">晴转多云</p><p>午后风约 3—4 m/s。样例无雨，出发前仍需复核。</p><h3 class="column-title second">三种拍法</h3><dl class="genre-summary"><dt>风光 <span>16:35—17:32</span></dt><dd>等低角度光与云层。</dd><dt>人像 <span>15:30—16:30</span></dt><dd>先柔光，后侧逆光。</dd><dt>街拍 <span>14:00—16:00</span></dt><dd>找变化光的明暗边界。</dd></dl><button type="button" class="text-button" data-nav="book">翻开当天手册 →</button></section>
+              <section class="weather-column"><h3 class="column-title">天气与出发</h3><div class="daily-temp">14<span>—</span>22<small>°C</small></div><p class="weather-name">晴转多云</p><p>午后风约 3—4 m/s。样例无雨，出发前仍需复核。</p><h3 class="column-title second">三种拍法</h3><dl class="genre-summary"><dt>风光 <span data-event="eveningGold">16:44—17:32</span></dt><dd>等低角度光与云层。</dd><dt>人像 <span>15:30—16:30</span></dt><dd>先柔光，后侧逆光。</dd><dt>街拍 <span>14:00—16:00</span></dt><dd>找变化光的明暗边界。</dd></dl><button type="button" class="text-button" data-nav="book">翻开当天手册 →</button></section>
               <section class="hour-column"><h3 class="column-title">逐时摘录</h3><table class="hour-table"><thead><tr><th>时</th><th>°C</th><th>云%</th><th>雨mm</th></tr></thead><tbody id="news-hours"></tbody></table><p class="note">24 小时见明细。降水按小时段累计。</p><button class="text-button" type="button" data-detail="hours">完整逐时表 ↗</button></section>
-              <section class="almanac-column"><h3 class="column-title">天文历</h3><dl class="almanac"><dt>日出 / 日落</dt><dd>06:00 / 17:16</dd><dt>早蓝调 <small>已过*</small></dt><dd>05:35—05:44</dd><dt>早金调 <small>已过*</small></dt><dd>05:44—06:41</dd><dt>晚金调</dt><dd>16:35—17:32</dd><dt>晚蓝调</dt><dd>17:32—17:41</dd></dl><p class="note">* 相对样例 15:20。时段不保证可见光效。</p><h3 class="column-title second">空气 ≠ 能见度</h3><div class="air-summary"><strong>58</strong><span>参考 AQI<br>美国 EPA 口径</span></div><p class="note">16 时样例：PM2.5 15 μg/m³；能见度 18 km。CAMS 模型小时序列口径（含插值），非中国官方 AQI。</p></section>
+              <section class="almanac-column"><h3 class="column-title">天文历</h3><dl class="almanac"><dt>日出 / 日落</dt><dd data-event="riseSet">06:01 / 17:17</dd><dt>早蓝调 <small>已过*</small></dt><dd data-event="morningBlue">05:36—05:46</dd><dt>早金调 <small>已过*</small></dt><dd data-event="morningGold">05:46—06:34</dd><dt>晚金调</dt><dd data-event="eveningGold">16:44—17:32</dd><dt>晚蓝调</dt><dd data-event="eveningBlue">17:32—17:42</dd></dl><p class="note">* 相对样例 15:20。时段不保证可见光效。</p><h3 class="column-title second">空气 ≠ 能见度</h3><div class="air-summary"><strong>58</strong><span>参考 AQI<br>美国 EPA 口径</span></div><p class="note">16 时样例：PM2.5 15 μg/m³；能见度 18 km。CAMS 模型小时序列口径（含插值），非中国官方 AQI。</p></section>
             </div>
-            <footer class="paper-footer"><span>天气：预报夹具 / 太阳：固定天文样例 / 摄影：规则解释</span><button type="button" class="text-button" data-detail="sources">数据与出处 ↗</button><button type="button" class="text-button" data-nav="bag">折好日报，打开皮包 ↓</button></footer>
+            <footer class="paper-footer"><span>天气：预报夹具 / 太阳：本地天文计算 / 摄影：规则解释</span><button type="button" class="text-button" data-detail="sources">数据与出处 ↗</button><button type="button" class="text-button" data-nav="bag">折好日报，打开皮包 ↓</button></footer>
           </article>
           <div id="folding" class="folding" aria-hidden="true" inert></div>
         </div>
@@ -48,15 +48,13 @@
           <header class="scene-title"><div><span class="eyebrow">02 / 随身气象</span><h2>把天气带在身边。</h2></div><p><b class="selected-time">16:00</b> · 模型预报演示<br><span>点一件器材，读懂一个条件。</span></p></header>
           <div class="bag-art bag-back" aria-hidden="true"></div>
           <div class="devices">
-            <button class="device wind-device" type="button" data-device="wind" data-model="HF-96" data-maker="HIKARI FIELD" data-owner="H.K."><img src="assets/wind-photo-v2.png" alt=""><span class="lcd wind-lcd"><small>WIND · m/s</small><strong data-value="wind">3.4</strong><span><b data-value="temperature">20</b>°C <b data-value="humidity">65</b>%</span></span></button>
-            <button class="device pressure-device" type="button" data-device="pressure" data-model="HP-98" data-maker="HIKARI FIELD" data-owner="H.K."><img src="assets/pressure-photo-v2.png" alt=""><span class="housing-mark maker">HIKARI FIELD</span><span class="lcd pressure-lcd"><small>SEA · hPa</small><strong data-value="pressure">1014.4</strong><span data-value="pressure-trend" aria-hidden="true">↘</span></span></button>
-            <button class="device solar-device" type="button" data-device="solar" data-model="SR-250" data-maker="HIKARI FIELD" data-owner="H.K."><img src="assets/solar-photo-v2.png" alt=""><span class="lcd solar-lcd"><strong data-value="radiation">180</strong><small>W/m²</small></span></button>
-            <button class="device gps-device" type="button" data-device="gps" data-model="HN-99" data-maker="HIKARI FIELD" data-owner="H.K."><img src="assets/gps-photo-v2.png" alt=""><span class="lcd gps-lcd"><small>SHANGHAI<br>10.21 / <b class="selected-time">16:00</b></small><strong>31.23°N<br>121.47°E</strong><span>日出 06:00<br>日落 17:16</span></span></button>
+            <button class="device wind-device" type="button" data-device="wind" data-model="HF-96" data-maker="HIKARI FIELD" data-owner="H.K."><img src="assets/wind-photo-v3.png" alt=""><span class="lcd wind-lcd"><small>平均风 · m/s</small><strong data-value="wind">3.4</strong><span>阵风 <b data-value="gust">6.2</b> m/s</span><span><b data-value="temperature">20</b>°C / <b data-value="humidity">65</b>%</span></span></button>
+            <button class="device direction-device" type="button" data-device="direction" data-model="SD-21" data-maker="HIKARI FIELD" data-owner="H.K."><img src="assets/solar-direction-v1.png" alt=""><span class="sun-dial" aria-hidden="true"><i class="north">N</i><i class="east">E</i><i class="south">S</i><i class="west">W</i><span class="sun-hand"></span><small>计算太阳</small></span><span class="lcd direction-lcd"><span>方位 <b data-value="azimuth"></b>°</span><span>高度 <b data-value="altitude"></b>°</span></span></button>
+            <button class="device light-device" type="button" data-device="light" data-model="LM-21" data-maker="HIKARI FIELD" data-owner="H.K."><img src="assets/light-meter-v2.png" alt=""><span class="lcd light-lcd"><strong data-value="light"></strong><span data-value="stage"></span><small>预报解释 · 非现场测光</small></span></button>
+            <button class="device weather-card" type="button" data-device="weather" data-model="WC-21" data-maker="候光记录" data-owner="H.K."><span class="card-heading">气象记录 <small>SHANGHAI / 10.21</small></span><span class="card-hour"><b class="selected-time">16:00</b> 北京时间 · 固定样例</span><span class="lcd card-grid"><span>总云量 <b><em data-value="cloud"></em> %</b></span><span>小时降水 <b><em data-value="rain"></em> mm</b></span><span>能见度 <b><em data-value="visibility"></em> km</b></span><span>参考 AQI <b data-value="aqi"></b></span><span>PM2.5 <b><em data-value="pm25"></em> μg/m³</b></span><span>PM10 <b><em data-value="pm10"></em> μg/m³</b></span></span><span class="card-source">天气预报样例 · AQI: US EPA / CAMS<br>模型小时序列口径 / 15:20 更新</span></button>
           </div>
           <div class="bag-art bag-mid" aria-hidden="true"></div>
           <div class="pocket-watch">
-              <svg class="watch-chain" viewBox="0 0 400 210" aria-hidden="true"><defs><linearGradient id="chain-brass" x2="0.5" y2="1"><stop stop-color="#d6bf8e"/><stop offset=".45" stop-color="#725536"/><stop offset=".7" stop-color="#c7aa71"/><stop offset="1" stop-color="#634a2d"/></linearGradient></defs><path d="M12 68C25 186 96 214 150 158S249 22 340 64" fill="none" stroke="#3e3022" stroke-width="7" stroke-dasharray="3 2"/><path d="M12 66C25 184 96 212 150 156S249 20 340 62" fill="none" stroke="url(#chain-brass)" stroke-width="5" stroke-dasharray="3 2"/><path d="M12 65C25 183 96 211 150 155S249 19 340 61" fill="none" stroke="#e4d1a9" stroke-opacity=".65" stroke-width="1.5" stroke-dasharray="2 3"/></svg>
-              <div class="watch-bow" aria-hidden="true"></div><div class="watch-crown" aria-hidden="true"></div>
               <div class="watch-case">
                 <div id="hour-dial" class="hour-dial" role="slider" tabindex="0" aria-label="拨针选择样例小时，北京时间" aria-describedby="watch-help" aria-valuemin="0" aria-valuemax="23" aria-valuenow="16" aria-valuetext="16:00，北京时间，固定演示">
                   <svg class="dial-marks" viewBox="0 0 240 240" aria-hidden="true"></svg>
@@ -69,7 +67,7 @@
               <button type="button" class="text-button hour-details" data-detail="hours">24 小时明细 ↗</button>
             </div>
           <div class="bag-controls">
-            <div class="reading-index" aria-live="polite"><p id="weather-index"></p><p id="condition-index"></p><p id="hour-note"></p></div>
+            <div class="reading-index" aria-live="polite"><p id="weather-index"></p><p id="condition-index"></p><p id="solar-index"></p><p id="light-index"></p><p id="hour-note"></p></div>
             <div class="state-line"><label for="data-state">夹具状态</label><select id="data-state"><option value="ok">完整样例</option><option value="missing">缺失演示</option><option value="stale">旧数据演示</option><option value="conflict">来源分歧演示</option></select><span id="state-note">固定样例 15:20 更新；无真实请求。</span></div>
           </div>
         </section>

@@ -1,0 +1,4 @@
+AssertionError [ERR_ASSERTION]: T04-1440 0: sleeve lip tracks actual page edge within 1px
+    at ok (/Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-slip.cjs:13:28)
+    at keyframes (/Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-slip.cjs:60:14)
+    at async run (/Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-slip.cjs:103:7)

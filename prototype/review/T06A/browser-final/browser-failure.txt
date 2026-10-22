@@ -1,0 +1,3 @@
+AssertionError [ERR_ASSERTION]: No browser page errors (3)
+    at ok (/Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-browser.cjs:16:28)
+    at run (/Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-browser.cjs:147:5)
