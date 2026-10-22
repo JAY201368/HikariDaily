@@ -13,6 +13,7 @@ T02 --> T03
 T02 --> T04
 T04 --> T05
 T02 --> T06
+T04 --> T06
 T05 --> T07
 T06 --> T07
 T03 --> T07
@@ -89,22 +90,24 @@ T11 --> T12
 
 ## B：真实内容闭环（T05–T08）
 
-### [ ] T05 — 共享源缓存与受控聚合
+### [x] T05 — 共享源缓存与受控聚合
 
 **Dependencies:** T04
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 缓存时效、跨实例契约、429与并发取消是服务正确性边界。
-**Scope:** src/server/cache、source-loader/config、测试、.env.example、运行配置说明。不生成摄影结论或完整Briefing。
+**Scope:** src/server/cache、source-loader/config、测试、.env.example、运行配置说明、精确锁定的@vercel/functions适配依赖。不生成摄影结论或完整Briefing。
 **Acceptance:**
 
-- Next共享Data Cache封装，完整版本化键；15min重验证，复用不改fetchedAt；失效失败≤3h且目标范围覆盖才能stale，超限missing。
-- 三源并行4s/聚合6s，不立即重试；MET Expires/条件请求/304，429 Retry-After行为有可控clock契约测试。缓存不可用的降级和跨实例配额限制明确。
+- 平台共享读写缓存封装（官方Vercel Runtime Cache适配，可替换业务边界），完整版本化键；15min重验证，复用不改fetchedAt；失效失败≤3h且目标范围覆盖才能stale，超限missing。
+- 三源并行4s/聚合6s，不立即重试；MET Expires/条件请求/304，429 Retry-After行为有可控clock契约测试。缓存不可用的显式降级、MET fail-closed和跨实例配额限制明确，禁止私有API或本机Map冒充共享缓存。
 - 服务端源开关、MET身份校验；fixture显式非生产且无静默回退；日志不泄露联系方式/内部异常。
 **Verification:** `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`。
 
-### [ ] T06 — 摄影规则与三题材中文建议
+**Completion:** 2026-10-23，可替换平台缓存/源加载器验收；主agent审查全部cache/config/loader/fixture及测试，独立test209/209、typecheck/lint/build全exit0。真实Vercel/MET未调用，共享性验证开关默认关闭，SDK回退/计费门禁见 [证据](docs/verification/T05.md)。
 
-**Dependencies:** T02
+### [x] T06 — 摄影规则与三题材中文建议
+
+**Dependencies:** T02, T04
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 规则切片、风险优先、排序与晚霞限级存在高耦合正确性要求。
 **Scope:** src/domain/photography、src/content、规则测试。仅纯函数，输入now/源风险/主分层明确；不拉网络或改UI。
@@ -116,7 +119,9 @@ T11 --> T12
 - 三题材有各自时机、光线、画面、限制、替代、通用胶片；概览风险先行且过去未来时态正确。
 **Verification:** `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`。
 
-### [ ] T07 — 同一简报服务贯通 SSR 与 API
+**Completion:** 2026-10-23，纯摄影规则/三题材文案验收；主agent审查全部规则/内容与测试，独立test331/331、typecheck/lint/build全exit0。规则是初版启发式，不证明预测精度；入口及边界见 [证据](docs/verification/T06.md)。
+
+### [x] T07 — 同一简报服务贯通 SSR 与 API
 
 **Dependencies:** T03, T05, T06
 **Worker:** spec-worker-sol-high
@@ -130,7 +135,9 @@ T11 --> T12
 - 同地点/日期内容一致，API不接受任意日期/坐标/URL代理；含未来消息摘要复用函数但无发送。
 **Verification:** `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`，SSR/API契约及全部失败检查。
 
-### [ ] T08 — 地点、小时、题材与刷新状态
+**Completion:** 2026-10-23，同一BriefingService/SSR/API与可读文档验收；主agent独立typecheck/lint/test369/369/build全exit0，显式fixture+测试地名preload E2E9/9，查看宽窄截图通过。动态路由/全部失败保星历及验证限制见 [证据](docs/verification/T07.md)。
+
+### [x] T08 — 地点、小时、题材与刷新状态
 
 **Dependencies:** T07
 **Worker:** spec-worker-sol-high
@@ -143,6 +150,8 @@ T11 --> T12
 - 前台15min、隐藏暂停/恢复检查、北京时间零点换日、手动重试经过同缓存；加载/部分/旧/整体失败不混入假值。
 - 键盘/触摸可操作，来源详情显示预报/计算/推断及参考AQI和CAMS口径。
 **Verification:** `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm test:e2e`, `pnpm build`。
+
+**Completion:** 2026-10-23，地点/选时/题材/刷新与竞态控制验收；主agent审查controller/UI及测试，独立typecheck/lint/test382/382/build全exit0，显式fixture E2E21/21，窄屏选时截图通过。主agent同步修正已过时页面description。详情及模拟可见性限制见 [证据](docs/verification/T08.md)。阶段B全部接受。
 
 ## C：完整物件体验（T09–T10）
 
@@ -197,7 +206,7 @@ T11 --> T12
 **Scope:** 最小Vercel/Node配置、环境自检、来源/素材/依赖许可清单、README/运行及发布验收说明。禁止push、公开部署、付费开通或虚构外部验收。
 **Acceptance:**
 
-- 锁文件安装/生产构建/本地start及同源API可运行；无数据库/Cron，配置/停服/回滚说明明确，生产拒绝fixture。
+- 锁文件安装/生产构建/本地start及同源API可运行；确认Runtime Cache启用配置与套餐预算门禁；无数据库/Cron，配置/停服/回滚说明明确，生产拒绝fixture。
 - 列明免费用途、真实MET标识、素材权利、共享缓存与额度、实际大陆电脑/手机访问门禁；已验证与待用户/环境验证分开。
 - 全任务/文档一致，交付可审查本地成果。公开部署需后续明确授权及相关门禁证据；不得把本卡通过称为已上线或全国覆盖验证通过。
 **Verification:** `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`，`pnpm start` smoke，workflow validator及diff/链接检查。

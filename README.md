@@ -2,7 +2,7 @@
 
 为摄影师准备的天气简报，以老报纸、皮革摄影背包、随身仪表和摄影手册讲述天气与光线。
 
-**视觉原型已完成，正式应用骨架已建立，T01 待主 agent 验收。** 当前首页仅展示未选地点及开发状态；地点、天气、摄影分析和完整物件体验仍待后续任务实现。
+**正式开发阶段A/B已验收。** 已支持大陆地点搜索、当天24小时、多源归一化、太阳/摄影规则、三题材建议及刷新/异常处理；当前为完整可读界面，原型物件与连续动效由阶段C实现。状态与证据见 [PROGRESS.md](PROGRESS.md)、[TASKS.md](TASKS.md)。
 
 ## 开发入口
 
@@ -25,7 +25,7 @@ pnpm exec playwright install chromium
 pnpm dev
 ```
 
-打开 `http://localhost:3000`；按 Ctrl-C 停止。基础应用无需环境变量，见 [.env.example](.env.example)。字体使用系统字体，构建不请求上游数据或字体 CDN。
+打开 `http://localhost:3000`；按 Ctrl-C 停止。默认live模式；来源开关、MET真实身份、共享缓存门禁与显式非生产演示模式见 [.env.example](.env.example) 及开发文档。未配置共享缓存时明确降级，MET禁用；不会静默回退到演示天气。字体使用系统字体，构建不请求上游数据或字体 CDN。
 
 ```sh
 pnpm typecheck
@@ -63,7 +63,10 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory prototype
 ```text
 requirement.md / spec.md        产品需求与正式实现规格
 AGENTS.md                      当前仓库执行规则
-src/app/                       正式应用基础入口（不依赖原型）
+src/app/                       正式SSR入口与同源API（不依赖原型）
+src/domain/                    时间、星历、归一化与摄影规则
+src/server/                    固定来源适配、缓存和简报服务
+src/components/                普通可读界面及客户端交互
 tests/                         Vitest 单元测试与 Playwright 浏览器测试
 package.json / pnpm-lock.yaml   固定工具链和依赖
 docs/                          当前视觉基线与正式开发交接

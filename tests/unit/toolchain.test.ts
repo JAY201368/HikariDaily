@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import { z } from "zod";
 import SunCalc from "suncalc";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -12,10 +13,10 @@ describe("foundation toolchain", () => {
     expect(Number.isFinite(position.altitude)).toBe(true);
   });
 
-  it("server-renders the no-location state without weather placeholders", () => {
-    const html = renderToStaticMarkup(HomePage());
+  it("server-renders the no-location state without weather placeholders", async () => {
+    const html = renderToStaticMarkup(await HomePage({}));
     expect(html).toContain("尚未选择地点");
-    expect(html).toContain("尚未接入天气数据");
+    expect(html).toContain("不会自动替你选择城市");
     expect(html).not.toMatch(/°C|μg|PM2\.5|晴天/);
   });
 });

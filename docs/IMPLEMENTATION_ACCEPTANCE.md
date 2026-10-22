@@ -31,3 +31,7 @@
 ## 阶段A接受（2026-10-23）
 
 T01–T04全部完成且依赖一致。主agent分别独立复验，最终单元/契约174/174、typecheck/lint/build均exit0；T01浏览器3/3宽窄/减少动效及窄屏截图独立复验，之后无UI变化。workflow validator 12卡结构通过，Markdown本地路径及diff检查通过。真实地名与北京GFS/CAMS结构由worker独立live检查，MET未配置联系信息未请求。完整证据见docs/verification/T01–T04.md。此阶段不宣称天气简报/UI闭环或部署完成。
+
+## 阶段B接受（2026-10-23）
+
+T05–T08全部接受。主agent独立最终单元/契约382/382、显式fixture浏览器21/21、typecheck/lint/build成功；查看宽/窄阅读及选时截图。缓存平台契约经主agent核对公开API后先更新文档再实现，默认关闭Vercel真实缓存，公开共享性/费用/SDK回退仍为发布阻断项。无真实微信身份/存储/发送/Cron。来源fixture与test地名preload不是全国/许可/实际平台验收。

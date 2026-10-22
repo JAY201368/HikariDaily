@@ -9,7 +9,7 @@
 - 原型的本地素材、检查脚本、固定夹具和历史证据。最后的链接间距／仪器读数修正未补跑浏览器套件，由用户人工复核；本次不新增自动视觉验收声明。
 - [原型档案](archive/visual-prototype/README.md)：T01–T07（含T06A）的任务、架构、决策、交接及旧规则，已退出根目录活动工作流。
 
-交接时尚无正式应用；T01 已建立 `src/app/`、package/lockfile 和测试工具链，已通过主 agent 验收。首页只显示未选地点及真实开发状态，已有T02领域/时间/太阳、T03地点API和T04多源适配；尚无完整简报服务或部署配置。历史原型检查结果只能说明对应版本的本地演示行为。
+交接时尚无正式应用；现在T01–T08均已主agent验收。已有正式工具链、领域/时间/太阳、地点API、多源适配、受控缓存、纯摄影规则、动态SSR/API、完整可读界面及地点/小时/题材/刷新交互；物件界面与连续动画尚待T09/T10，未部署。历史原型检查结果只能说明对应版本的本地演示行为。
 
 ## 继承边界
 
@@ -58,6 +58,27 @@
 - 兼容性限制：registry 对 ESLint 9.39.4 给出停止支持提示；Next 16.4.2 自带的 react/import/jsx-a11y 插件 peer 目前最高支持 9，因此暂固定该兼容版本，没有强行采用 ESLint 10。后续须随 Next 插件兼容进展升级。
 - 参考：[Next 安装与手动配置](https://nextjs.org/docs/app/getting-started/installation)、[Vitest 安装](https://vitest.dev/guide/)、[Playwright 安装](https://playwright.dev/docs/intro)。
 
-基础环境不需要 `.env`；[.env.example](../.env.example) 仅解释当前状态，T05 再定义服务端来源配置。不引入 NEXT_PUBLIC 凭证、数据库或 Cron。应用独立于 `prototype/`，不读取其固定夹具或 globals。Next 的 agentRules 自动写入已关闭，避免 dev 改写仓库权威 AGENTS.md。测试输出目录与 tsbuildinfo 被忽略，浏览器下载在本机缓存中。
+基础环境不需要 `.env`；[.env.example](../.env.example) 已由 T05 定义可选服务端来源配置，见下节。不引入 NEXT_PUBLIC 凭证、数据库或 Cron。应用独立于 `prototype/`，不读取其固定夹具或 globals。Next 的 agentRules 自动写入已关闭，避免 dev 改写仓库权威 AGENTS.md。测试输出目录与 tsbuildinfo 被忽略，浏览器下载在本机缓存中。
 
 T01 测试只证明工具链、无地点首页和本机 Chromium 基础阅读；不证明真实气象服务、来源许可、全国覆盖、最终物件体验、真实手机或大陆部署访问。具体执行结果记录于 [PROGRESS.md](../PROGRESS.md)。
+
+## 服务端源加载与缓存配置（T05，待验收）
+
+T05 提供源级 `loadSources`，尚未接入首页/BriefingService；普通构建不拉天气、不调用平台缓存。配置仅在服务器读取，非法枚举抛稳定错误码，不回显配置值或联系方式。开关只接受字面 `true` / `false`。
+
+| 变量 | 默认值与行为 |
+| --- | --- |
+| `HIKARI_SOURCE_MODE` | `live`；非生产可显式设 `fixture`，返回醒目标记的人工数据。production 拒绝 fixture，无静默回退 |
+| `HIKARI_GFS_ENABLED` / `HIKARI_MET_ENABLED` / `HIKARI_CAMS_ENABLED` | 均 `true`；关闭返回 disabled；MET 另受真实身份及可用缓存前提限制 |
+| `MET_NO_USER_AGENT` | 空；须由部署者提供真实项目及可联系入口，语法验证不能证明归属；缺少/常见 placeholder 时 MET disabled，不发匿名请求 |
+| `HIKARI_SOURCE_CACHE` | `disabled`；只有显式 `vercel` 才可能构造官方 Runtime Cache 客户端 |
+| `HIKARI_SHARED_CACHE_VERIFIED` | `false`；部署者完成真实跨实例缓存、SDK 回退/日志和额度验证后才可声明 `true`，不是运行时后端探测 |
+| Vercel 平台环境 | 还要求 `VERCEL=1`、合法 `VERCEL_PROJECT_ID`、`VERCEL_ENV=preview` 或 `production`。由平台提供，不在本地伪造来通过共享缓存门禁 |
+
+本地默认 `cacheStatus=degraded`：GFS/CAMS 可直接取，MET 即使有身份也会关闭；结果 notes/warnings 说明没有跨实例缓存/冷却保证。正常平台配置返回 `shared-configured`（“Vercel 缓存已配置”）；这是配置事实，不能写成实际共享已验证。公开 SDK 会在部分环境回退内存，公开 API 不能探测所有回退/吞错；未获得真实平台证据不得启用验证声明。SDK 版本精确固定为 `@vercel/functions@3.10.3`（registry 要求 Node >=20，本项目 Node24 满足），本次 pnpm 自动增加三个精确 minimumReleaseAgeExclude（functions / cli-config / oidc），不扩大为包名前缀豁免。
+
+无需数据库迁移、Cron 或新公开接口。共享缓存为区域性非耐久存储，可能驱逐，get/set 不是分布式锁。TTL 不延长 fetchedAt 的 3 小时业务上限；429/MET 缓存头、故障处理和跨实例限制详见 [数据来源说明](data-sources.md)。实际 Runtime Cache 使用可能计费，需后续明确确认套餐/预算；本次只实现与 mock 验证适配器，没有平台调用、账号开通或部署。关闭缓存恢复默认降级模式，关闭单源可停该源请求；这不等于生产配额问题已解决。
+
+## 阶段B验收（2026-10-23）
+
+主agent独立复验最终382/382单元/契约、显式人工fixture浏览器21/21、typecheck/lint/build通过。浏览器运行：`HIKARI_SOURCE_MODE=fixture NODE_OPTIONS='--import=./tests/fixtures/briefing-browser-preload.mjs' pnpm test:e2e`；preload仅测试地名，不能用于生产启动；普通命令不会自动注入。实际来源/许可/共享缓存/实体设备检查仍另验。完整状态见根PROGRESS/TASKS与docs/verification/T05–T08.md。

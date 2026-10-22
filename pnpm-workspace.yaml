@@ -7,3 +7,6 @@ minimumReleaseAgeExclude:
   - motion-dom@14.6.0
   - motion-utils@14.6.0
   - motion@14.6.0
+  - '@vercel/cli-config@0.3.3'
+  - '@vercel/functions@3.10.3'
+  - '@vercel/oidc@4.0.3'

@@ -24,9 +24,9 @@
 
 契约测试为人工合成，验证映射、过滤、缓存时限与错误处理，不验证气象准确率或全国覆盖。2026-10-23 独立真实检查结果见 [T03 证据](verification/T03.md)：海淀、五个城市、五常、朝阳和不存在区县；仅代表当前机器通过临时代理可达。没有真实大陆终端、部署缓存或许可审批证据。
 
-## 天气与空气质量（T04，待主agent验收）
+## 天气与空气质量（T04，已验收）
 
-本节为已实现的服务端内部适配接口；尚未接入网页或 BriefingService。天气不读取 prototype fixture，不做共享缓存或调度。本地测试样例均为人工合成。三源固定 ID／版本如下；服务商、数据集和模型分别保存，不能把两个 Open-Meteo 接口称为两个独立天气模型。
+本节为已实现的服务端内部适配接口；尚未接入网页或 BriefingService。适配器本身不读取 prototype fixture、不做共享缓存或调度；T05 的服务端源加载层见下文。本地测试样例均为人工合成。三源固定 ID／版本如下；服务商、数据集和模型分别保存，不能把两个 Open-Meteo 接口称为两个独立天气模型。
 
 | 模块导出 | source.id / adapterVersion | 模型与固定端点 |
 | --- | --- | --- |
@@ -96,3 +96,25 @@ MET无真实可联系项目标识则 `MET_IDENTITY_REQUIRED` / disabled，不发
 [MET条款](https://api.met.no/doc/TermsOfService)及[许可](https://api.met.no/doc/License)于2026-10-23核对：识别项目和联系入口、遵守Expires、条件请求、四位小数坐标及署名；数据一般为NLOD2.0 / CC BY4.0，需保留“Data from MET Norway”、源和许可链接。文档查阅不证明本项目身份/用途已获核实。[Open-Meteo条款](https://open-meteo.com/en/terms)的免费非商业与服务额度条件仍独立于数据许可，公开部署前重新检查；CAMS需同时署名 Copernicus CAMS 和 Open-Meteo，保留[数据许可](https://open-meteo.com/en/licence)链接。不能因本地可访问或fixture通过宣称全国覆盖、准确度、用途许可或部署配额通过。
 
 当前官方Forecast表明确97为强雷暴；主agent完成变更控制后，T04获授权最小扩充WeatherCodeSchema支持97，T06雷暴集合随之纳入97。其他未知码仍missing，未改变其他公开字段或schema版本。MET天气图标旧文档URL404、猜测的variables页不可达，改用以上官方数据模型和符号仓库；不把失败页面当字段证据。独立live脚本及结果见 [T04证据](verification/T04.md)。
+
+## 源缓存与受控加载（T05，待主 agent 验收）
+
+服务端入口 `src/server/source-loader/index.ts` 导出 `loadSources(target: SourceTarget)`，供 T07 直接调用。返回 `{ snapshots: SourceSnapshot[], mode: 'live'|'fixture', cacheStatus: 'shared-configured'|'degraded'|'unused', warnings: string[] }`；三源顺序固定为 GFS / MET / CAMS。T07 须保留 warnings、演示标签和各源 disabled/failed/stale 信息，不能把 `shared-configured` 描述为已经实测共享。快照目标还原为调用者的准确解析坐标，源请求及键仅用最多四位小数；同一网格缓存复用不改变地点语境。没有公开 cache-bypass 参数，不生成或缓存摄影规则结果、Briefing 或整页。
+
+`src/server/cache/source-store.ts` 定义可替换的 `SharedSourceStore.get/set` 和严格 Zod `SourceRecordSchema`。记录包含原快照、HTTP 元数据、checkedAt、nextAllowedAt、稳定 lastError。缓存键为 SHA-256 摘要，原键包含缓存/schema版本、适配器版本、来源/模型、地点ID、四位坐标、目标日期、排序变量集合、Asia/Shanghai；原始坐标和联系信息不进入平台 key/name 或应用日志。真实平台适配文件只调用官方 `@vercel/functions@3.10.3` 的 `getCache({ namespace, keyHashFunction })`、get 和 set，set 使用空观测 name。命名空间隔离项目、preview/production、源缓存版本。地点 T03 继续使用 Next Data Cache。
+
+冷缓存三源并行，单源上游最多 4 秒（向适配器传递取消信号），聚合含缓存读写最多 6 秒。超时不等待不响应取消的注入 promise，也不在其迟到完成后启动下一次请求/写入；已发出的平台写入无法用该 SDK 的公开 API 撤回。每次网页请求没有立即重试。部分成功保留，失败源为 null 字段。缓存命中从不改 fetchedAt/issuedAt；正常 15 分钟后请求重验证。MET 的更晚 Expires 会推迟请求，Last-Modified 原样进入下一次 If-Modified-Since；304 只更新检查时间/允许下次请求时间，仍保留原下载 fetchedAt。
+
+每次返回均重新检查原始 fetchedAt，未来时间/年龄超过 3 小时拒绝使用。失败后仅允许年龄 **≤3 小时且 validFrom/validTo 包住目标日**的旧快照；标 source.status=stale、所有有效 metric.state=stale。覆盖不足或超限则所有字段 missing，不会因物理缓存还在、304 或长冷却而无限续命。新鲜的部分源仍保留部分字段；不得把不完整源包装为完整简报。`issuedAt` 未知仍 null。物理 TTL 至少保留 3 小时或更长的 Expires/Retry-After 元数据，不等于业务可用时长，也不保证条目不会被提前驱逐。
+
+429 的整数秒或 HTTP-date Retry-After 写入 nextAllowedAt，至少等待正常 15 分钟失败冷却（上游要求更久则等待更久）；失效前不请求，过期仅下一次调用尝试，不主动排队或 Cron。429 保留旧成功 entity 的验证头与快照；冷却可长于快照的 3 小时预算，届时返回 missing 但继续遵守冷却。非法/已过去的 Retry-After 使用正常冷却。
+
+### 明确降级、SDK 前提与配额门禁
+
+未配置共享缓存、缓存读异常或记录 schema/目标异常时，GFS/CAMS 可直接获取并返回 `cacheStatus=degraded`、warnings 和源 notes；MET fail closed 为 disabled，避免在不知道 Expires/验证头时请求。写异常保留本次成功取得的数据，同时警告后续共享复用/冷却无法保证；本次不立即重试缓存。应用日志严格只有 requestId、duration、sourceStatus、errorCode，不输出异常、响应内容、坐标或联系方式。
+
+平台适配默认关闭。必须同时具备 `HIKARI_SOURCE_CACHE=vercel`、正式 Vercel 项目/preview 或 production 环境，以及部署者在**真实跨实例验证后**设置 `HIKARI_SHARED_CACHE_VERIFIED=true`，才创建 SDK 客户端。此开关是运维声明，不能探测实际后端。SDK 缺运行上下文时可能退回内存，部分错误会吞掉/自行日志；公开 API 无法完全探测这些行为。不能凭环境变量、mock 测试或本机内存往返认定共享已通过。该风险、SDK 内部日志、真实缓存区域/驱逐与计费验证仍阻断发布；没有证据时保持开关关闭。
+
+Runtime Cache 是区域性临时缓存，可提前驱逐；Hobby 存储可能团队共享，已加项目命名空间，但不提供原子锁/全局限流。并发冷请求、并发覆盖写、跨区域、驱逐后丢失 Retry-After 均可能增加上游调用；不能把 get/set 或本地开发请求合并当作跨实例硬配额。公开部署前必须独立验证流量控制、额度、套餐/预算；本卡未调用真实 Vercel 缓存、未开通服务、未部署或产生平台缓存调用费用。迁移平台仅替换 SharedSourceStore 适配器。
+
+fixture 只通过 `HIKARI_SOURCE_MODE=fixture` 显式选择，production 一律抛 `PRODUCTION_FIXTURE_FORBIDDEN`。独立人工阴天样例不读取 prototype；每个源、有效字段和返回 warnings 均标注演示，不声明真实预报/观测。live 失败绝不触发 fixture。配置及精确验证结果见 [开发说明](DEVELOPMENT.md)与 [T05证据](verification/T05.md)。

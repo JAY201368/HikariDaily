@@ -1,0 +1,105 @@
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
+import { createBriefingService } from "../../src/server/briefing-service/service";
+import { buildBriefingSummary } from "../../src/server/briefing-service/summary";
+import { demoSourceSnapshots } from "../../src/server/source-loader/fixtures";
+import { createSnapshot, SOURCE_IDS } from "../../src/domain/normalization";
+import { BriefingSchema } from "../../src/domain/schemas";
+import { LocationError } from "../../src/server/http/errors";
+import { syntheticBriefing } from "../fixtures/domain-synthetic";
+import type { LoadedSources } from "../../src/server/source-loader/loader";
+import type { SourceSnapshot, SourceTarget } from "../../src/domain/normalization";
+
+const now = Date.parse("2026-10-23T12:00:00+08:00");
+const location = syntheticBriefing().location;
+function setup(mutate: (snapshots: SourceSnapshot[]) => void = () => {}, mode: LoadedSources["mode"] = "live") {
+  const clock = vi.fn(() => now);
+  const resolveLocation = vi.fn(async () => location);
+  const loadSources = vi.fn(async (target: SourceTarget): Promise<LoadedSources> => {
+    const snapshots = demoSourceSnapshots(target, clock());
+    mutate(snapshots);
+    return { snapshots, mode, cacheStatus: "unused", warnings: [] };
+  });
+  return { clock, resolveLocation, loadSources, service: createBriefingService({ clock, resolveLocation, loadSources }) };
+}
+describe("T07 shared request-time Briefing assembly (artificial sources)", () => {
+  it("assembles one validated 24h document, three genres and separately attributed solar", async () => {
+    const { service, loadSources } = setup();
+    const result = await service(location.id);
+    expect(result.status).toBe(200); expect(result.error).toBeNull();
+    const b = BriefingSchema.parse(result.data);
+    expect(b.state).toBe("ready"); expect(b.localDate).toBe("2026-10-23"); expect(b.hours).toHaveLength(24);
+    expect(Object.keys(b.advice)).toEqual(["landscape", "portrait", "street"]);
+    expect(b.sources.find((s) => s.id === "suncalc")).toMatchObject({ kind: "astronomical", fetchedAt: null });
+    expect(loadSources).toHaveBeenCalledWith({ locationId: location.id, latitude: location.latitude, longitude: location.longitude, localDate: b.localDate });
+    expect(b.hours[12].light.altitude).not.toBeNull();
+  });
+  it.each(["failed", "disabled"] as const)("returns 200 partial for %s MET and preserves reason", async (status) => {
+    const result = await setup((s) => { s[1].source.status = status; s[1].notes.push("MET_IDENTITY_REQUIRED"); }).service(location.id);
+    expect(result).toMatchObject({ status: 200, data: { state: "partial" } });
+    expect(result.data!.warnings.join(" ")).toContain("MET_IDENTITY_REQUIRED");
+    if (status === "disabled") expect(result.data!.warnings.join(" ")).toContain("已禁用");
+  });
+  it("uses stale before partial, including stale crosscheck risk data hidden by primary", async () => {
+    const result = await setup((s) => { s[1].source.status = "stale"; s[2].source.status = "failed"; }).service(location.id);
+    expect(result).toMatchObject({ status: 200, data: { state: "stale" } });
+  });
+  it("core missing is partial even when source status is ok", async () => {
+    const result = await setup((s) => { s[0].hours[0].weather.visibility = { value: null, state: "missing", sourceIds: [], notes: ["fixture missing"] }; s[1].hours[0].weather.visibility = { value: null, state: "missing", sourceIds: [], notes: ["fixture missing"] }; }).service(location.id);
+    expect(result.data?.state).toBe("partial");
+  });
+  it("all weather AND air missing yields 503 with solar, never astronomical ready", async () => {
+    const result = await setup((s) => { s.forEach((snapshot, i) => { s[i] = createSnapshot({ ...snapshot.source, status: "failed" }, snapshot.adapterVersion, snapshot.target, "fixture failure"); }); }).service(location.id);
+    expect(result).toMatchObject({ status: 503, error: { code: "WEATHER_UNAVAILABLE" }, data: { state: "unavailable" } });
+    expect(result.data!.solar.sunset).not.toBeNull(); BriefingSchema.parse(result.data);
+    expect(result.data!.hours.flatMap((h) => [...Object.values(h.weather), ...Object.values(h.air)]).every((m) => m.value === null)).toBe(true);
+  });
+  it("one air value still means partial rather than unavailable", async () => {
+    const result = await setup((s) => { s[0].source.status = "failed"; s[1].source.status = "disabled"; }).service(location.id);
+    expect(result).toMatchObject({ status: 200, data: { state: "partial" } });
+  });
+  it("preserves notes, model grid and fixture notice without changing public schema", async () => {
+    const result = await setup((s) => { s[0].grid = { latitude: 31.2, longitude: 121.5 }; s[0].notes.push("SOURCE_FAILURE_NOTE"); }, "fixture").service(location.id);
+    expect(result.data!.warnings.join(" ")).toContain("演示数据");
+    expect(result.data!.warnings.join(" ")).toContain("模型格点 31.2, 121.5");
+    expect(result.data!.warnings.join(" ")).toContain("SOURCE_FAILURE_NOTE");
+    expect(result.data!.sources.map((s) => s.id)).toContain(SOURCE_IDS.weather);
+  });
+  it("does not cache conclusions; captures explicit now and Shanghai midnight per invocation", async () => {
+    const deps = setup();
+    deps.clock.mockReturnValue(Date.parse("2026-10-23T23:59:59+08:00"));
+    const first = await deps.service(location.id);
+    deps.clock.mockReturnValue(Date.parse("2026-10-24T00:00:00+08:00"));
+    const second = await deps.service(location.id);
+    expect(first.data?.localDate).toBe("2026-10-23"); expect(second.data?.localDate).toBe("2026-10-24");
+    expect(first.data?.advice.landscape.recommendedWindows).toEqual([]);
+    expect(deps.loadSources).toHaveBeenCalledTimes(2);
+  });
+  it("same now/location/sources is deterministic and summary never promotes past windows", async () => {
+    const { service } = setup();
+    const a = await service(location.id); const b = await service(location.id);
+    expect(a).toEqual(b);
+    const summary = buildBriefingSummary(a.data!, "street");
+    expect(summary).toMatchObject({ location: location.name, localDate: a.data!.localDate, generatedAt: a.data!.generatedAt });
+    expect(summary.link).toContain("genre=street");
+    if (summary.opportunity) expect(Date.parse(summary.opportunity.end)).toBeGreaterThan(now);
+    const past = structuredClone(a.data!); past.generatedAt = "2026-10-23T23:59:59+08:00";
+    expect(buildBriefingSummary(past).opportunity).toBeNull();
+  });
+  it.each(["https://secret.test", "geonames:0", "31,121", undefined])("invalid input never resolves/loads %s", async (place) => {
+    const deps = setup(); expect(await deps.service(place)).toMatchObject({ status: 400, error: { code: "INVALID_LOCATION" }, data: null });
+    expect(deps.resolveLocation).not.toHaveBeenCalled(); expect(deps.loadSources).not.toHaveBeenCalled();
+  });
+  it.each([["LOCATION_NOT_FOUND", 404], ["LOCATION_UNAVAILABLE", 503]] as const)("preserves location failure %s", async (code, status) => {
+    const deps = setup(); deps.resolveLocation.mockRejectedValue(new LocationError(code));
+    expect(await deps.service(location.id)).toMatchObject({ status, data: null, error: { code } }); expect(deps.loadSources).not.toHaveBeenCalled();
+  });
+  it("sanitizes unexpected location, source and schema errors", async () => {
+    const deps = setup(); deps.resolveLocation.mockRejectedValueOnce(new Error("secret location token"));
+    expect(JSON.stringify(await deps.service(location.id))).not.toContain("secret");
+    deps.loadSources.mockRejectedValueOnce(new Error("secret source token"));
+    expect(await deps.service(location.id)).toMatchObject({ status: 503, data: null, error: { code: "BRIEFING_UNAVAILABLE" } });
+    deps.loadSources.mockResolvedValueOnce({ snapshots: [{} as SourceSnapshot], mode: "live", warnings: [], cacheStatus: "unused" });
+    expect(await deps.service(location.id)).toMatchObject({ status: 503, data: null, error: { code: "BRIEFING_UNAVAILABLE" } });
+  });
+});

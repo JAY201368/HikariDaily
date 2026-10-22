@@ -17,8 +17,7 @@ test("initial page stays readable and truthful without external services", async
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
   await expect(page.getByRole("heading", { name: "逐光日刊", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "尚未选择地点" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "正式应用开发中" })).toBeVisible();
-  await expect(page.getByText("此页没有天气实况、预报或演示数值。", { exact: false })).toBeVisible();
+  await expect(page.getByText("此页没有天气实况、预报或演示数值；", { exact: false })).toBeVisible();
   await expect(page.locator("body")).not.toContainText(/°C|μg|晴天/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(externalRequests).toEqual([]);

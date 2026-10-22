@@ -68,7 +68,7 @@ SSR 动态组装，URL `/?place=…&genre=landscape|portrait|street`；非法 ge
 
 源请求并行每路4s，聚合6s；不在单请求立即重试。地名24h，气象15min重验证，过期失败最多使用 fetchedAt距今≤3h且覆盖目标时段的源。命中不能刷新 fetchedAt；issuedAt未知null。键包括适配版本、源/模型、四位小数坐标、日期、变量、时区；规则结论不持久缓存，每次重新按 now 计算。
 
-使用 Next共享 Data Cache；业务层再次执行年龄/有效范围检查。MET 遵守 Expires / Last-Modified / If-Modified-Since，429遵守 Retry-After；跨实例额度保护在发布时验证。不能用进程 Map 冒充共享缓存或配额保证。缓存不可用明确降级和日志。运行配置仅服务端：`MET_NO_USER_AGENT`（缺少真实可联系身份则禁用）、各源启用开关，以及显式非生产 fixture 模式。确切变量名在 T05 写 `.env.example` 并同步文档。任何生产 fixture 尝试必须拒绝或明确禁用，不静默回退。
+地点继续使用Next共享Data Cache；气象源使用可替换的SharedSourceStore读写边界，Vercel实现仅在单独适配文件通过官方`@vercel/functions.getCache()` Runtime Cache的get/set访问平台共享缓存。它不是业务数据库。主agent于2026-10-23核对官方API后补齐这一实现细节：Next unstable_cache的loader不能读取旧条目，不足以单独实现条件请求/冷却元数据。禁止私有Next内部API。业务层再次执行年龄/有效范围检查。MET 遵守 Expires / Last-Modified / If-Modified-Since，429遵守 Retry-After；跨实例额度保护在发布时验证。不能用进程 Map 冒充共享缓存或配额保证。缓存不可用明确降级和日志。运行配置仅服务端：`MET_NO_USER_AGENT`（缺少真实可联系身份则禁用）、各源启用开关，以及显式非生产 fixture 模式。确切变量名在 T05 写 `.env.example` 并同步文档。任何生产 fixture 尝试必须拒绝或明确禁用，不静默回退。
 
 ## 视觉与可访问
 
@@ -89,3 +89,15 @@ SSR 动态组装，URL `/?place=…&genre=landscape|portrait|street`；非法 ge
 T01已建立并实测 `pnpm dev` / `typecheck` / `lint` / `test` / `test:e2e` / `build` / `start`，后续复用；未落地之前只是计划。单元/契约：时间、源累计、null/单位、回退/冲突/风险、缓存、五城市太阳、三题材与五级。E2E宽窄各一加减少动效：搜索→URL→24h→题材→来源→竞态/异常→折叠/逆向→翻页。截图放临时目录，仓库仅保留小型证据说明；fixture显式标注，只验证契约不验证真实来源许可、全国覆盖或准确率。
 
 覆盖：R01=T02/03/04/07/08/11，R02=T04/05/07/12，R03-04=T04/06/07/08/09，R05-09=T02/06/07/09，E01-05=T09/10/11，A01=T08-11，A03=T01/05/12，Q01-04贯穿T02-12。A02明确第二阶段，未完成不影响核心实现，但不得宣称已发送订阅。
+
+## T05 平台缓存契约补充（2026-10-23）
+
+- `SharedSourceStore`公开于服务端内部：`get(key)`和`set(key,record,ttlSeconds)`；record保存last-good SourceSnapshot、HTTP metadata、nextAllowedAt / checkedAt / lastError。读取内容需运行时校验。TTL至少覆盖3小时可用旧数据及更长Retry-After/Expires，读取后仍按fetchedAt与时段判资格；缓存可被驱逐，不承诺永久保存。
+- Vercel实现用官方公开Runtime Cache get/set，按项目/环境/版本命名空间隔离（Hobby存在团队共享存储）；缓存区域共享、不保证跨区域一致或原子全局限流。多实例冷请求/并发写入的配额保护仍是发布门禁，不能把get/set说成分布式锁。
+- 仅本地实现SDK适配和契约测试，不创建账号/缓存服务、不调用真实Vercel缓存、不部署、不产生平台调用费用；运行时启用必须显式配置且在发布前确认套餐/用途/预算。SDK精确版本由T05官方registry锁定。业务层不依赖该SDK，迁移只替换适配器。
+- 非Vercel或缓存未配置时明确`cache unavailable/degraded`，可按规格直接获取GFS/CAMS并在结果notes与日志说明没有跨实例缓存/冷却保证；不伪装持久缓存。MET此时禁用（即使有contact）以免不能遵守Expires/条件请求；完整正常模式需要真实身份及可用共享读写缓存。无进程Map/本机磁盘生产持久状态。fixture仍独立非生产显式。
+- 若缓存读失败，本次不立即重试；MET fail-closed，GFS/CAMS可直接取但明确降级；写失败保留本次已取得数据并提示后续共享时效/冷却无法保证。429不在同请求重试；有共享记录时将Retry-After保存并阻止冷却期后续调用，不能承诺驱逐/竞态下的全局硬配额。
+- 304只更新checkedAt及允许再请求时间，不改原snapshot.fetchedAt；3h上限仍执行。
+- 依据：[Vercel getCache API](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package)、[Runtime Cache](https://vercel.com/docs/caching/runtime-cache)、[Next unstable_cache](https://nextjs.org/docs/app/api-reference/functions/unstable_cache)。Runtime Cache有计费规则，尚未确认实际账号套餐/成本；不得自动开通付费服务。
+
+T05补充：主agent检查锁定SDK3.10.3的公开导出/实现，确认`getCache`在缺平台上下文时可能退回内存，公开API没有后端探测或自定义onError。适配器必须默认关闭，仅在显式选择Vercel缓存、正式Vercel项目/preview或production环境、以及部署者完成真实跨实例验收后设置的明确共享缓存验证开关同时满足时调用SDK；不能在普通next dev/build/单元测试调用真实getCache。该开关是运维前提声明，不是运行时后端检测或本地验证证据。结果/文档使用“Vercel缓存已配置”而非“已证实共享”；真实共享、驱逐、SDK静默降级和日志行为是发布阻断项，未取得证据前保持开关关闭。禁止读取SDK私有context、猜测私有注入变量或用内存往返探针声称共享。业务cache故障仍按上述降级处理；SDK内部吞错无法由公开API完全检测，不能隐去此限制。

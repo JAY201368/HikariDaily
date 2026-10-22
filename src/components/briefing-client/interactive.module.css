@@ -1,0 +1,16 @@
+.picker, .empty, .refresh, .error { padding: 1.5rem 0; border-bottom: 1px solid #aaa28f; overflow-wrap: anywhere; }
+.picker h2, .empty h2, .error h2 { font-size: 1.3rem; margin-bottom: 0.7rem; }
+.picker label, .picker input { display: block; width: 100%; }
+.picker input { min-height: 44px; font: inherit; color: inherit; border: 1px solid #796f58; padding: 0.5rem; background: #fffcf3; border-radius: 0; }
+.picker button, .refresh button { min-height: 44px; font: inherit; color: inherit; cursor: pointer; background: #fffcf3; border: 1px solid #796f58; padding: 0.5rem 0.75rem; }
+.picker :focus-visible, .refresh :focus-visible, .error :focus-visible { outline: 3px solid #796423; outline-offset: 3px; }
+.results { list-style: none; padding: 0; }
+.results li + li { margin-top: 0.6rem; }
+.results button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+.results span { display: block; font-size: 0.9rem; }
+.hint { font-size: 0.85rem; }
+.error { border: 2px solid #7e422d; padding: 1rem; margin: 1rem 0; }
+.hourControls button, .genreNav button { min-width: 44px; min-height: 44px; font: inherit; color: inherit; border: 1px solid #796f58; background: #fffcf3; cursor: pointer; padding: 0.35rem 0.6rem; }
+.hourStrip { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 0.3rem; margin: 0.75rem 0; }
+.hourStrip button[aria-pressed="true"], .genreNav button[aria-pressed="true"] { background: #51462c; color: #fffaf0; font-weight: bold; }
+.stepHours, .genreNav { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.7rem 0; }
