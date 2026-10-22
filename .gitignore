@@ -1,2 +1,9 @@
 **/.DS_Store
 temp/
+node_modules/
+.next/
+out/
+coverage/
+.vercel/
+.env*
+!.env.example
