@@ -7,3 +7,15 @@
 - 继续规格指定Next/React/TypeScript/Zod/Motion/SunCalc1.9.0与Serverless。版本由T01按官方registry核实锁定，不预先虚构命令已可用。
 - 补齐spec摘要中的公开嵌套类型，保留其时间、单位、缺失、风险和来源语义；T02将其固定到Zod/TS契约。
 - 将实际部署/许可/联系信息/大陆访问的外部门禁与本地可验收实现分开，T12只做发布准备；尚未确认的外部条件不能记为通过。微信仍属第二阶段。
+
+## 2026-10-22 — T01 可复现工具链
+
+- 官方registry与peer交集固定Next16.4.2、React19.3.1、pnpm11.26.0、Node24；SunCalc1.9.0保持规格。完整版本在package/lock。
+- Next插件peer上限9，暂固定ESLint9.39.4并记录停止支持限制，不强升不兼容10。关闭Next agentRules自动写入，以保持仓库指令由主agent维护。
+- `.npmrc`仅设置下载超时/并发，代理按用户要求作为临时命令环境；不把本机代理写入仓库。Next构建和首页不需要外部字体/气象网络。
+
+## 2026-10-23 — T04 纳入已核实的97强雷暴码
+
+- T04发现Open-Meteo当前官方表含97（强雷暴），主agent独立查阅确认；原T02已知码表未含97。
+- 在架构/任务先明确后，授权T04最小修正WeatherCodeSchema和回归测试，T06风险集合纳入95/96/97/99。未知码继续missing，不把强雷暴漏为常规推荐。
+- 这是既定雷暴风险语义的兼容修正，不增加用户功能或外部查询范围；尚未发布，schemaVersion仍1、规则初版仍photo-rules-v0.1。来源：https://open-meteo.com/en/docs 。

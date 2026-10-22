@@ -26,7 +26,7 @@
 
 ## Commands and verification
 
-- No production install/test/build/deploy commands exist yet. Establish and document them with the formal application foundation; do not invent passing checks.
+- Production install/dev/typecheck/lint/test/test:e2e/build/start commands are established by accepted T01; exact commands and environment are in docs/DEVELOPMENT.md. There is no authorized deployment command or database migration.
 - Prototype viewing and checks are documented in `prototype/README.md`; its nested instructions apply to prototype changes only.
 - Documentation-only changes require link/path and diff checks; no browser/build suite is needed when runtime files are unchanged.
 - Once production tooling exists, use the task's meaningful unit/contract/browser checks. Report exact commands, outcomes, skipped checks, limitations and contract/environment impacts. Do not equate mocked fixtures with real upstream validation.
@@ -35,7 +35,7 @@
 
 - Read root `ARCHITECTURE.md`, `TASKS.md`, `PROGRESS.md`, `DECISIONS.md` before editing production files; root T01–T12 are distinct from archived prototype IDs.
 - Every task receives a fresh clean-context worker, one implementation worker active; never recursively delegate or reuse a worker for a later task. Main agent owns architecture, task acceptance and stage Git commits. Workers may append clearly unaccepted evidence to progress and propose durable decisions; no worker commits.
-- Planned canonical commands are `pnpm install --frozen-lockfile`, `pnpm dev`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`, `pnpm start`. T01 must establish and verify them before they are documented as available. Stop dev/start via Ctrl-C. No database migrations or Cron in stage one.
+- Verified canonical commands are `pnpm install --frozen-lockfile`, `pnpm dev`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`, `pnpm start`. T01 verification is recorded in docs/verification/T01.md. Stop dev/start via Ctrl-C. No database migrations or Cron in stage one.
 - Minimum checks after tooling exists: domain/provider changes require unit/contract tests + typecheck/lint/build; client/scene changes also require meaningful wide/narrow/reduced-motion browser checks; docs-only changes require workflow validator if cards change, local links and `git diff --check`. Fixtures and live checks remain separate.
 - Preserve package lockfile, strict TypeScript, server-only provider imports, and source/license metadata. Never include `.env`, secrets, local references or test recordings in commits. No blanket reset/format, no push/deploy without explicit user authorization.
 - Handoff includes owned files, actual behavior, exact commands and outcomes (including failures/skips), per-criterion evidence, environment/contract impacts, limitations, configured worker/model/effort and observed metadata when available. Acceptance boxes belong to main agent.

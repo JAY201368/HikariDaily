@@ -25,7 +25,7 @@ T11 --> T12
 
 ## A：基础与数据验证（T01–T04）
 
-### [ ] T01 — 可复现正式应用骨架
+### [x] T01 — 可复现正式应用骨架
 
 **Dependencies:** None
 **Worker:** spec-worker-sol-medium
@@ -39,7 +39,9 @@ T11 --> T12
 - 提供依赖版本、实际命令、构建和测试证据，.gitignore排除测试产物。
 **Verification:** `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`；启动/停止说明。
 
-### [ ] T02 — 领域契约、北京时间与太阳计算
+**Completion:** 2026-10-22，工具链/无地点首页验收；主agent独立 frozen install、typecheck、lint、test（2/2）、test:e2e（3/3）、build 均 exit 0，窄屏截图通过。dev/start HTTP200及Ctrl-C由worker验证。ESLint9兼容限制、下载失败与代理修复见 [证据](docs/verification/T01.md)。
+
+### [x] T02 — 领域契约、北京时间与太阳计算
 
 **Dependencies:** T01
 **Worker:** spec-worker-sol-high
@@ -52,7 +54,9 @@ T11 --> T12
 - SunCalc1.9.0一次注册、五城市固定日星历、事件顺序/日期、方位转换、无效事件均有测试。
 **Verification:** `TZ=UTC pnpm test`, `TZ=Asia/Shanghai pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`。
 
-### [ ] T03 — 中国大陆地点搜索与解析
+**Completion:** 2026-10-22，完整领域契约、显式北京时间及五城市太阳适配验收；主agent独立双时区test各40/40、typecheck/lint/build均exit0，diff检查通过。人工合成/固定库回归的限制见 [证据](docs/verification/T02.md)。
+
+### [x] T03 — 中国大陆地点搜索与解析
 
 **Dependencies:** T02
 **Worker:** spec-worker-sol-medium
@@ -65,19 +69,23 @@ T11 --> T12
 - 海淀、同名异地、五常用城市、区县不可查等固定契约样例；实时检查独立记录，未运行不当通过。
 **Verification:** `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`；独立真实地名请求检查并记录环境限制。
 
-### [ ] T04 — 多源适配与小时归一化
+**Completion:** 2026-10-23，地点搜索与解析验收；主agent审查固定主机、白名单、缓存/错误信封并独立test（101/101）/typecheck/lint/build均exit0。worker真实检查成功的样例与覆盖限制见 [证据](docs/verification/T03.md)。
+
+### [x] T04 — 多源适配与小时归一化
 
 **Dependencies:** T02
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 前/后一小时累计、分层云与逐源风险需要严格语义处理。
-**Scope:** src/server/providers/{open-meteo,met-norway,air-quality}、共享固定主机fetch工具、src/domain/normalization、源内部schema、tests/contracts与fixture、docs/data-sources.md。不实现共享缓存调度/Briefing服务。
+**Scope:** src/server/providers/{open-meteo,met-norway,air-quality}、共享固定主机fetch工具、src/domain/normalization、源内部schema、WeatherCodeSchema及其97回归测试、tests/contracts与fixture、docs/data-sources.md。不实现共享缓存调度/Briefing服务。
 **Acceptance:**
 
-- 主GFS、MET complete、CAMS global全部Zod校验；单位、范围、未知码、字段缺失null；固定endpoint和4s可取消请求。
+- 主GFS、MET complete、CAMS global全部Zod校验；官方已知97强雷暴保留，其他未知码/非法范围/字段缺失null；固定endpoint和4s可取消请求。
 - Open-Meteo前一小时累计/阵风/概率正确移位，MET next_1_hours向后，次日00只补23时；保留24格、metadata、插值和US_EPA。
 - 主源逐字段回退、阈值冲突、云层不混用，保留备用源风险输入；主源缺分层即不拼晚霞。
 - MET缺真实User-Agent明确disabled；许可/字段/覆盖官方检查及独立实时检查的结果和限制如实记录，不伪造联系信息。
 **Verification:** `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`；独立live source脚本或明确跳过原因。
+
+**Completion:** 2026-10-23，三源适配/归一化与97兼容修正验收；主agent审查全部实现并独立test（174/174）/typecheck/lint/build均exit0。北京GFS/CAMS live字段成功、MET无身份跳过，详见 [证据](docs/verification/T04.md)。阶段A全部接受。
 
 ## B：真实内容闭环（T05–T08）
 
@@ -103,7 +111,7 @@ T11 --> T12
 **Acceptance:**
 
 - spec §6所有阈值、分量、三题材权重、原因集合合并≤2h、最低分排序、裁剪/15min/最多3项/50门槛实现并测试。
-- 每有效来源风险先判，备用危险不能被主值覆盖；缺必要值不排名，AQI未知不称安全。
+- 每有效来源风险先判（雷暴95/96/97/99），备用危险不能被主值覆盖；缺必要值不排名，AQI未知不称安全。
 - 晚霞五级含spec八组基准、unknown、旧/分歧限3和无云/遮挡/雨限2，固定限制和版本号；光照不输出EV/lux。
 - 三题材有各自时机、光线、画面、限制、替代、通用胶片；概览风险先行且过去未来时态正确。
 **Verification:** `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`。

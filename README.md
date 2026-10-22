@@ -2,7 +2,7 @@
 
 为摄影师准备的天气简报，以老报纸、皮革摄影背包、随身仪表和摄影手册讲述天气与光线。
 
-**视觉原型已完成，仓库已转入正式网页开发准备阶段。** 正式应用尚未初始化，目前没有生产安装、构建或部署命令。
+**视觉原型已完成，正式应用骨架已建立，T01 待主 agent 验收。** 当前首页仅展示未选地点及开发状态；地点、天气、摄影分析和完整物件体验仍待后续任务实现。
 
 ## 开发入口
 
@@ -14,6 +14,29 @@
 | [视觉基线](docs/DESIGN_REFERENCE.md) | 最终采用的物件映射与交互，不含迭代过程 |
 | [AGENTS.md](AGENTS.md) | 当前仓库执行规则 |
 | [intent.md](intent.md) | 原始设计动机；后续已确认需求以需求基线为准 |
+
+## 正式应用本地运行
+
+要求 Node.js `>=24.3.0 <25`（24 LTS 系列），pnpm **11.26.0**；`.nvmrc` 固定本次实际验证版本 24.3.0。安装 pnpm 后在仓库根目录运行：
+
+```sh
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
+pnpm dev
+```
+
+打开 `http://localhost:3000`；按 Ctrl-C 停止。基础应用无需环境变量，见 [.env.example](.env.example)。字体使用系统字体，构建不请求上游数据或字体 CDN。
+
+```sh
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm test:e2e
+pnpm build
+pnpm start
+```
+
+`start` 使用已有生产构建，在 `http://localhost:3000` 提供页面；按 Ctrl-C 停止。E2E 自动在 127.0.0.1:3100 启停开发服务器，覆盖宽屏、窄屏与减少动效；须确保该端口空闲。详细版本、验证边界及命令说明见[开发文档](docs/DEVELOPMENT.md#正式应用命令t01)。
 
 ## 产品方向
 
@@ -40,6 +63,9 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory prototype
 ```text
 requirement.md / spec.md        产品需求与正式实现规格
 AGENTS.md                      当前仓库执行规则
+src/app/                       正式应用基础入口（不依赖原型）
+tests/                         Vitest 单元测试与 Playwright 浏览器测试
+package.json / pnpm-lock.yaml   固定工具链和依赖
 docs/                          当前视觉基线与正式开发交接
 docs/archive/visual-prototype/ 原型过程文档
 prototype/                     可运行原型、素材、检查与历史证据

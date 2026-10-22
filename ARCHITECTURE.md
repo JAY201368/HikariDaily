@@ -12,7 +12,7 @@
 
 ## 技术与模块
 
-采用规格指定 Next.js App Router / React / TypeScript strict / Zod / CSS Modules / Motion / SunCalc **1.9.0** / Vitest / Playwright / pnpm。T01 从官方文档与包注册表核实并锁定兼容稳定版本（包括 packageManager），记录 Node 支持区间与实际运行版本；不能将文档当前版本当作 registry 存在性证明。生产使用 Node LTS。应用独立放在根 `src/`、`public/`、`tests/`，保留 `prototype/` 原样可运行。
+采用规格指定 Next.js App Router / React / TypeScript strict / Zod / CSS Modules / Motion / SunCalc **1.9.0** / Vitest / Playwright / pnpm。T01 已从官方文档与包注册表核实并锁定版本：Next16.4.2 / React19.3.1 / Zod4.6.7 / Motion14.6.0 / TS5.9.3 / Vitest5.0.5 / Playwright1.64.1 / pnpm11.26.0（完整见package.json与lockfile），记录 Node 支持区间与实际运行版本；不能将文档当前版本当作 registry 存在性证明。生产使用 Node LTS。应用独立放在根 `src/`、`public/`、`tests/`，保留 `prototype/` 原样可运行。
 
 ```text
 浏览器 URL/place/genre ── 同源页面与 Route Handlers
@@ -49,6 +49,7 @@ server/briefing-service → location provider → cached source adapters
 
 - 产品永远 Asia/Shanghai。创建目标日的 UTC 起点／终点，按 epoch 配对，不按数组下标拼源；两天请求只用次日00补前日23时累计。
 - Open-Meteo precipitation / precipitationProbability / windGust 为时间戳前一小时；MET next_1_hours 为后一小时。没有真实小时累计不可拆六小时数据。瞬时字段使用小时起点。
+- 天气码白名单跟随已核实的供应商定义：在T02既有WMO列表基础上纳入97（强雷暴），雷暴风险集合为95/96/97/99；未知其他码仍missing。依据2026-10-23的[官方天气码表](https://open-meteo.com/en/docs)，这是既定雷暴风险要求的兼容修正，公开schemaVersion仍1，规则初版仍photo-rules-v0.1。
 - 校验坐标、单位、数组长度、排序、范围。坏值 null 并备注；未知天气代码缺失。无多源平均；主源缺失才逐字段回退；分歧阈值严格 spec §4.3。
 - SunCalc 在北京时间中午求事件；初始化只一次注册 −4°。蓝调−6到−4、金调−4到+6；方位 `(rad*180/π+180)%360`。无效、跨日、顺序异常事件 null。不使用地点海拔作离地观察高度。
 - 光照、风险、候选切片、三题材权重、2h合并、15min剩余、50分门槛、最多3个推荐、晚霞五级及限级严格 spec §6。已过窗口保留回看但不当未来推荐。
@@ -85,6 +86,6 @@ SSR 动态组装，URL `/?place=…&genre=landscape|portrait|street`；非法 ge
 
 ## 验证与追踪
 
-T01建立并实测 `pnpm dev` / `typecheck` / `lint` / `test` / `test:e2e` / `build` / `start`，后续复用；未落地之前只是计划。单元/契约：时间、源累计、null/单位、回退/冲突/风险、缓存、五城市太阳、三题材与五级。E2E宽窄各一加减少动效：搜索→URL→24h→题材→来源→竞态/异常→折叠/逆向→翻页。截图放临时目录，仓库仅保留小型证据说明；fixture显式标注，只验证契约不验证真实来源许可、全国覆盖或准确率。
+T01已建立并实测 `pnpm dev` / `typecheck` / `lint` / `test` / `test:e2e` / `build` / `start`，后续复用；未落地之前只是计划。单元/契约：时间、源累计、null/单位、回退/冲突/风险、缓存、五城市太阳、三题材与五级。E2E宽窄各一加减少动效：搜索→URL→24h→题材→来源→竞态/异常→折叠/逆向→翻页。截图放临时目录，仓库仅保留小型证据说明；fixture显式标注，只验证契约不验证真实来源许可、全国覆盖或准确率。
 
 覆盖：R01=T02/03/04/07/08/11，R02=T04/05/07/12，R03-04=T04/06/07/08/09，R05-09=T02/06/07/09，E01-05=T09/10/11，A01=T08-11，A03=T01/05/12，Q01-04贯穿T02-12。A02明确第二阶段，未完成不影响核心实现，但不得宣称已发送订阅。
