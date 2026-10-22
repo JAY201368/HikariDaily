@@ -116,7 +116,8 @@ test("browser timer pauses on injected visibility, resumes on age, and replaces 
   // Jump the clock, then resume through the same visibility event to check date/age.
   await page.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" }); document.dispatchEvent(new Event("visibilitychange")); });
   const midnight = Date.parse(`${fixture.data.localDate}T23:59:59.900+08:00`);
-  await page.clock.setSystemTime(midnight);
+  // Freeze the 100 ms boundary while the larger object DOM renders; elapsed wall time must not trigger midnight before the assertion.
+  await page.clock.pauseAt(midnight);
   await page.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" }); document.dispatchEvent(new Event("visibilitychange")); });
   await expect.poll(() => calls).toBe(3); await expect(page.getByRole("button", { name: "刷新 / 重试简报" })).toBeEnabled();
   await page.clock.runFor(100); await expect.poll(() => calls).toBe(4);

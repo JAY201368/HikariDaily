@@ -48,7 +48,7 @@ describe("T07 SSR/API share the direct service result", () => {
     expect(html).toContain("演示数据：人工合成"); expect(html).toContain("参考每小时中点（:30）");
     expect(html).toContain("US_EPA"); expect(html).toContain("含插值"); expect(html).toContain("模型格网");
     expect(html).toContain("生成时间"); expect(html).toContain("抓取"); expect(html).toContain("发布");
-    const headings = ["当天概览", "24 小时天气与光照", "太阳时段 · 天文计算", "晚霞 / 火烧云机会", "三题材摄影建议", "来源、更新时间与缺失说明"];
+    const headings = ["当天概览", "太阳时段 · 天文计算", "晚霞 / 火烧云机会", "24 小时天气与光照", "三题材摄影建议", "来源、更新时间与缺失说明"];
     const positions = headings.map((heading) => html.indexOf(heading));
     expect(positions.every((p, i) => p >= 0 && (i === 0 || p > positions[i - 1]))).toBe(true);
     expect((html.match(/data-hour="\d+"/g) ?? [])).toHaveLength(24);

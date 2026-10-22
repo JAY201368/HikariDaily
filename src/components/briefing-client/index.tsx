@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { BriefingResult } from "../../server/briefing-service";
 import type { Genre, Location } from "../../domain/types";
-import { ReadableBriefing } from "../briefing";
+import { ObjectBriefing } from "./object-briefing";
 import { BriefingController, fetchLocations, MEMORY_KEY } from "./controller";
 import styles from "./interactive.module.css";
 
@@ -31,7 +31,7 @@ export function LocationPicker({ onSelect }: { onSelect: (id: string) => void })
     <h2 id="location-picker-heading">选择拍摄地点</h2>
     <label htmlFor="location-query">中国大陆城市或区县</label>
     <input id="location-query" type="search" maxLength={40} value={query} autoComplete="off" aria-describedby="location-search-help" onChange={(event) => change(event.target.value)} />
-    <p id="location-search-help">输入 2–40 个字，停顿 300 毫秒后搜索。区域查不到时，请选择所属城市。</p>
+    <p id="location-search-help">输入至少两个字（最多 40 字）后搜索。区域查不到时，请选择所属城市。</p>
     <p role="status">{status === "loading" ? "正在搜索地点…" : status === "error" ? "地点搜索暂不可用，请修改关键词重试。" : status === "ready" ? results.length ? `找到 ${results.length} 个地点，请核对行政上下文。` : "没有找到城市或区县，请尝试所属城市名称。" : "尚未搜索地点。"}</p>
     {results.length > 0 && <ul className={styles.results} aria-label="地点搜索结果">{results.map((location) => <li key={location.id}>
       <button type="button" onClick={() => { onSelect(location.id); change(""); }}><strong>{location.name}</strong><span>{location.administrativePath.join(" / ")} · {location.granularity === "city" ? "城市级" : "区县级"}</span></button>
@@ -77,6 +77,6 @@ export function BriefingClient({ initialPlace, initialGenre, initialResult }: { 
       <h2 id="briefing-error-heading">简报暂不可用</h2><p>{state.result.error.message}</p><p>错误代码：{state.result.error.code}</p>
       <Link href="/" onClick={(event) => { event.preventDefault(); controller.selectPlace(null); }}>返回地点入口</Link>
     </section>}
-    {state.result?.data && <ReadableBriefing briefing={state.result.data} genre={state.genre} selectedHour={state.selectedHour} onSelectHour={(hour) => controller.selectHour(hour)} onSelectGenre={(genre) => controller.selectGenre(genre)} />}
+    {state.result?.data && <ObjectBriefing briefing={state.result.data} genre={state.genre} selectedHour={state.selectedHour} onSelectHour={(hour) => controller.selectHour(hour)} onSelectGenre={(genre) => controller.selectGenre(genre)} />}
   </>;
 }

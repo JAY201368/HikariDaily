@@ -155,7 +155,7 @@ T11 --> T12
 
 ## C：完整物件体验（T09–T10）
 
-### [ ] T09 — 报纸、皮包仪表与黄色手册
+### [x] T09 — 报纸、皮包仪表与黄色手册
 
 **Dependencies:** T08
 **Worker:** spec-worker-sol-high
@@ -169,7 +169,9 @@ T11 --> T12
 - 本地字体/纹理，核心内容不等装饰下载；逐项视觉截图评审。
 **Verification:** `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`；宽窄截图人工审查。
 
-### [ ] T10 — 可逆双折入包与抽册翻页
+**Completion:** 2026-10-23，报刊/写实包体/器材/表盘/黄手册静态验收；主agent独立typecheck/lint/test382/382/build、显式fixture浏览器30/30全部exit0，实际查看宽报纸、宽窄包体和黄手册截图。素材逐字节继承且仍有发布权门禁，详见 [证据](docs/verification/T09.md)。本卡不声明连续动画完成。
+
+### [x] T10 — 可逆双折入包与抽册翻页
 
 **Dependencies:** T09
 **Worker:** spec-worker-sol-high
@@ -182,6 +184,8 @@ T11 --> T12
 - 不接管原生滚动；装饰副本inert/隐藏/无重复ID；过渡控件不获焦。减少动效/用户静态模式保留全部内容和操作。
 - 宽窄关键帧及反向路径截图/几何/浏览器检查，不能用淡出换景代替关键动作。
 **Verification:** `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`；主agent检查完整正反路径。
+
+**Completion:** 2026-10-23，双折/对准入包/提表抽册/翻页/完整纸单可逆路径验收；主agent审查并独立typecheck/lint/test385/385/build、fixture E2E42/42全过，查看宽窄正反关键帧与人像稳定阅读。主agent发现cleanup焦点缺陷，经同T10 worker复现2/2失败→修正2/2通过后全套42/42；见 [证据](docs/verification/T10.md)。阶段C接受，真实设备/授权门禁保留。
 
 ## D：异常与发布准备（T11–T12）
 

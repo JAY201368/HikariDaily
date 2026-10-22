@@ -26,11 +26,15 @@ test("explicit synthetic SSR document is readable through all sections and match
   const { data, error } = await response.json();
   expect(error).toBeNull(); expect(data.hours).toHaveLength(24);
   await expect(page.locator("article")).toContainText(data.summary.headline);
-  const sections = ["当天概览", "24 小时天气与光照", "太阳时段 · 天文计算", "晚霞 / 火烧云机会 · 启发式推断", "三题材摄影建议", "来源、更新时间与缺失说明"];
+  const sections = ["当天概览", "太阳时段 · 天文计算", "晚霞 / 火烧云机会 · 启发式推断", "24 小时天气与光照", "三题材摄影建议", "来源、更新时间与缺失说明"];
   let previousY = -1;
   for (const name of sections) {
     const heading = page.getByRole("heading", { name, exact: true });
-    await heading.scrollIntoViewIfNeeded(); await expect(heading).toBeVisible();
+    if (name === "24 小时天气与光照") await page.getByRole("link", {name:"02 皮包",exact:true}).click();
+    if (name === "三题材摄影建议") await page.getByRole("link", {name:"03 手册",exact:true}).click();
+    // Newspaper is a complete natural document; inspect its ordered headings before folding.
+    if (!name.includes("太阳") && !name.includes("晚霞")) await heading.scrollIntoViewIfNeeded();
+    await expect(heading).toBeVisible();
     const y = await heading.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
     expect(y).toBeGreaterThan(previousY); previousY = y;
   }
@@ -42,7 +46,7 @@ test("explicit synthetic SSR document is readable through all sections and match
   await expect(page.locator("article")).toContainText("含插值");
   await expect(page.locator("article")).toContainText("抓取：");
   await expect(page.locator("article")).toContainText("发布：");
-  const details = page.locator("details").first();
+  const details = page.locator("#hour-12").locator("..").locator("details");
   await details.locator("summary").click();
   await expect(details.getByText("PM2.5", { exact: true })).toBeVisible();
   await expect(details.getByText("能见度", { exact: true })).toBeVisible();

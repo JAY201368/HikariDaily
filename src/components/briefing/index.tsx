@@ -12,20 +12,20 @@ const names = { temperature: "温度", humidity: "湿度", weatherCode: "天气�
   precipitationProbability: "降水概率", windSpeed: "平均风", windGust: "小时最大阵风", windFrom: "风向（来向）",
   cloudTotal: "总云量", cloudLow: "低云量", cloudMid: "中云量", cloudHigh: "高云量", visibility: "能见度",
   pm25: "PM2.5", pm10: "PM10", referenceAqi: "参考 AQI（美国 EPA 口径）" };
-function time(instant: string | null) { return instant ? shanghaiIso(instant).slice(11, 16) : "暂无数据"; }
-function stamp(instant: string | null) { return instant ? `${shanghaiIso(instant).slice(0, 19).replace("T", " ")} 北京时间` : "未知 / 未提供"; }
-function range(value: { start: string; end: string }) { return `${time(value.start)}–${time(value.end)}${shanghaiIso(value.end).slice(11, 16) === "00:00" ? "（次日）" : ""}`; }
-function Notes({ items }: { items: string[] }) {
+export function time(instant: string | null) { return instant ? shanghaiIso(instant).slice(11, 16) : "暂无数据"; }
+export function stamp(instant: string | null) { return instant ? `${shanghaiIso(instant).slice(0, 19).replace("T", " ")} 北京时间` : "未知 / 未提供"; }
+export function range(value: { start: string; end: string }) { return `${time(value.start)}–${time(value.end)}${shanghaiIso(value.end).slice(11, 16) === "00:00" ? "（次日）" : ""}`; }
+export function Notes({ items }: { items: string[] }) {
   return items.length > 0 ? <ul>{items.map((item, i) => <li key={`${i}-${item}`}>{item}</li>)}</ul> : null;
 }
-function MetricValue({ name, metric, unit }: { name: string; metric: Metric<number>; unit: string }) {
+export function MetricValue({ name, metric, unit }: { name: string; metric: Metric<number>; unit: string }) {
   return <div className={styles.metric}><dt>{name}</dt><dd>{metric.value === null ? "暂无数据" : `${metric.value} ${unit}`} · {metricStates[metric.state]}
     {metric.sourceIds.length > 0 && <span> · 来源 {metric.sourceIds.join("、")}</span>}
     <Notes items={metric.notes} />
     {metric.alternatives?.map((alternative) => <p key={alternative.sourceId}>对比来源 {alternative.sourceId}：{alternative.value} {unit}</p>)}
   </dd></div>;
 }
-function Windows({ windows }: { windows: RecommendedWindow[] }) {
+export function Windows({ windows }: { windows: RecommendedWindow[] }) {
   return windows.length > 0 ? <ul>{windows.map((window) => <li key={`${window.start}-${window.end}`}>
     <strong>{range(window)} · {{ past: "已过", current: "进行中", future: "将来" }[window.status]}</strong>
     <Notes items={window.reasons} /><Notes items={window.limitations} />
