@@ -25,3 +25,5 @@
 
 
 最新展示层纠偏及失败→修复记录见 [V01](verification/V01-visual-drift.md)。最终本地389/389、fixture浏览器48/48、typecheck/lint/build及start通过；T11真实来源记录仍只代表其当轮live检查，本次未重新请求真实天气上游。
+
+当前前端的报纸专项修复见 [V04](verification/V04-newspaper-fold.md)：392/392 单元/契约、显式 fixture E2E45/45、typecheck/lint/build与本地start通过。新增首屏四边、正文/折面交接、两折独立顺序、load/resize及反向几何检查；上表涉及旧展示文件的条目仍为历史验证，当前浏览器入口为 `tests/e2e/prototype-frontend.spec.ts`。

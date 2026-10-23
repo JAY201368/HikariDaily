@@ -16,6 +16,9 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   let compact = compactQuery.matches, staticMode = initialStatic??reducedQuery.matches, hour = initialHour, genre = initialGenre;
   let genreArmed = false, widePaperFlow=false;
   let opener: HTMLElement | null = null, activeDetail = '', framePending = false, paperHeight = 760, progress = 0;
+  let paperStart={x:0,y:0,scale:1};
+  let paperReadingFraction:number|null=0;
+  let resizeAnchor:{p:number;reading:number|null}|null=null;
   const newspaper = $('#newspaper'), paperObject = $('#paper-object'), folding = $('#folding');
   const watch = $('.pocket-watch');
   const bag = $('#instruments'), front = $('#bag-front'), book = $('#handbook'), bookNav = $('#book-nav');
@@ -135,9 +138,9 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   }
   function buildFolds() {
     folding.replaceChildren();
-    const bounds = newspaper.getBoundingClientRect();
-    paperHeight = Math.max(760, bounds.height);
-    const width = compact ? bounds.width : 1120;
+    // Layout dimensions, never the dimensions after the scene's camera scale.
+    paperHeight = newspaper.offsetHeight;
+    const width = newspaper.offsetWidth;
     paperObject.style.width = `${width}px`; paperObject.style.height = `${paperHeight}px`;
     paperObject.style.left = compact ? `${($('#world').clientWidth - width) / 2}px` : '0px';
     folding.style.setProperty('--fold-paper-width', `${width}px`);
@@ -146,7 +149,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       const group = el('div',`fold-row ${name}`);
       [0,1].forEach(col => {
         const panel = el('div',`fold-panel ${col ? 'right' : 'left'}`), face = el('div','fold-face front'), back = el('div','fold-face back');
-        const clone = cloneInert(newspaper);clone.style.left = `${-col*width/2}px`;clone.style.top = `${-row*paperHeight/2}px`;
+        const clone = cloneInert(newspaper);clone.style.visibility='visible';clone.style.position='absolute';clone.style.left = `${-col*width/2}px`;clone.style.top = `${-row*paperHeight/2}px`;
         face.append(clone);
         panel.append(face,back);group.append(panel);
       });
@@ -157,6 +160,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
 
   function setupMode() {
     if(destroyed)return;
+    const anchor=resizeAnchor;resizeAnchor=null;
     endDialGesture();compactChoice=lastPublishedGenre;
     // Keep the same form DOM and the last horizontally chosen genre across reflow.
     if (compact && spreads.clientWidth && spreads.scrollLeft > 0) compactChoice = genre;
@@ -169,21 +173,31 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     activate(slip,true);
     document.body.classList.toggle('static',staticMode);
     document.body.classList.toggle('compact',compact);
+    mobileHome.style.minHeight='';newspaper.style.position='';newspaper.style.top='';
     $('#motion-toggle').setAttribute('aria-pressed',String(staticMode));
     $('#motion-toggle').textContent = staticMode ? '动态阅读' : '静态阅读';
-    widePaperFlow=!compact&&!staticMode&&newspaper.offsetHeight>innerHeight-180;
+    const cameraScale=Math.min(1,(innerWidth-60)/1120,(innerHeight-125)/780);
+    const availableHeight=innerHeight-144;
+    widePaperFlow=!compact&&!staticMode&&newspaper.offsetHeight*cameraScale>availableHeight/.75;
     document.body.classList.toggle('flow-paper',widePaperFlow);
     mobileHome.classList.toggle('mobile-intro',compact && !staticMode);
     mobileBookHome.hidden = !compact || staticMode;
     if (compact && !staticMode) {
       mobileHome.append(newspaper); mobileReader.append(book,bookNav);
       mobileBookHome.style.setProperty('--handoff-y', `${innerHeight / 2 - 241}px`);
-      journey.style.marginTop = `${-(innerHeight / 2 + 365)}px`;
+      journey.style.marginTop = `${-(innerHeight-64)}px`;
       mobileBookHome.style.minHeight = '';
     } else {
-      if(widePaperFlow){mobileHome.append(newspaper);journey.style.marginTop=`-${innerHeight-138}px`;}
+      if(widePaperFlow){mobileHome.append(newspaper);journey.style.marginTop=`-${innerHeight-64}px`;}
       else {paperObject.prepend(newspaper);journey.style.marginTop='0';}
       $('#world').append(book,bookNav);
+    }
+    if((compact||widePaperFlow)&&!staticMode){
+      // Hold the final viewport for reading and keyboard/dialog focus before the
+      // same sheet enters the sticky scene. No wheel or touch interception.
+      mobileHome.style.minHeight=`${mobileHome.offsetHeight+innerHeight*.55}px`;
+      newspaper.style.position='sticky';
+      newspaper.style.top=`${innerHeight-64-newspaper.offsetHeight}px`;
     }
     readingDistance = innerHeight * (compact ? 6.8 : 9);
     journey.dataset.readingDistance = String(readingDistance);
@@ -222,7 +236,10 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       book.style.width=compact?'320px':'460px'; book.style.height=compact?'550px':'610px';
       spreads.style.display='';spreads.style.width=compact?'320px':'920px';
       cover.style.display='block';
+      $('#world').style.transform=compact?'none':`scale(${cameraScale})`;
       buildFolds();
+      measurePaperStart();
+      if(anchor&&anchor.p<.39)scrollTo({top:anchor.reading!==null?journey.offsetTop*anchor.reading:journey.offsetTop+readingDistance*anchor.p,behavior:'instant'});
       renderScene();
     }
     if(focused?.isConnected){const safe=!focused.closest('[inert]')&&focused.getClientRects().length; (safe?focused:$('#motion-toggle')).focus({preventScroll:true});}
@@ -231,22 +248,52 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   function currentProgress() {
     return clamp((scrollY - journey.offsetTop) / readingDistance);
   }
+  function measurePaperStart(){
+    const world=$('#world'), worldBounds=world.getBoundingClientRect(), stageBounds=$('#stage').getBoundingClientRect();
+    const scale=worldBounds.width/world.offsetWidth;
+    if(compact||widePaperFlow){
+      // At scroll == journey.offsetTop the sticky stage starts. Match the last
+      // naturally scrolled sheet in that exact viewport, in both directions.
+      const r=newspaper.getBoundingClientRect();
+      paperStart={x:(r.left-worldBounds.left)/scale-paperObject.offsetLeft,
+        y:(innerHeight-64-paperHeight-(worldBounds.top-stageBounds.top))/scale,scale:1/scale};
+    }else{
+      const fit=Math.min(1,(innerHeight-144)/(paperHeight*scale));
+      const top=64+(innerHeight-64-paperHeight*scale*fit)/2;
+      paperStart={x:1120*(1-fit)/2,y:(top-(worldBounds.top-stageBounds.top))/scale,scale:fit};
+    }
+    journey.dataset.paperHandoff=String(journey.offsetTop);
+  }
   function scenePosition(p:number) {
     // Fold completely, then fit and align above the open main compartment.
     // Only the separate final descent can cross the actual front leather lip.
     if (compact) {
-      const shrink=ease(range(p,.035,.22)), align=ease(range(p,.22,.29)), descend=ease(range(p,.29,.34));
+      const shrink=ease(range(p,0,.10)), align=ease(range(p,.22,.29)), descend=ease(range(p,.29,.34));
       const storedScale=220/paperHeight, paperLeft=($('#world').clientWidth-newspaper.getBoundingClientRect().width)/2;
-      return {fold1:range(p,.035,.13),fold2:range(p,.13,.22),x:mix(0,220-paperLeft,align),y:mix(mix(640-paperHeight,52,shrink),230,align)+46*descend,scale:mix(mix(1,.24,shrink),storedScale,align),rotation:90*align,aligned:align===1};
+      const fold1=ease(range(p,.035,.13)),fold2=ease(range(p,.14,.22));
+      const gatheredScale=Math.min(.6,(innerHeight-200)/paperHeight),scale=mix(1,gatheredScale,shrink);
+      const centreY=93+(innerHeight-93)/2-($('#world').getBoundingClientRect().top-$('#stage').getBoundingClientRect().top);
+      const x=($('#world').clientWidth-newspaper.offsetWidth*(1-fold1/2)*scale)/2-paperObject.offsetLeft;
+      const y=mix(paperStart.y,centreY-paperHeight*gatheredScale/2,shrink)+paperHeight*gatheredScale*fold2/4;
+      return {fold1,fold2,x:mix(x,220-paperLeft,align),y:mix(y,230,align)+46*descend,scale:mix(scale,storedScale,align),rotation:90*align,aligned:align===1};
     }
     const align=ease(range(p,.30,.35)),descend=ease(range(p,.35,.39));
-    return {fold1:range(p,.14,.22),fold2:range(p,.22,.30),x:mix(0,260,align),y:mix(widePaperFlow?mix(780-paperHeight,0,ease(range(p,.14,.30))):0,360,align)+105*descend,scale:mix(1,190/560,align),rotation:0,aligned:align===1};
+    const gather=ease(range(p,.035,.28));
+    const fold1=ease(range(p,.035,.15)),fold2=ease(range(p,.165,.28));
+    const scale=widePaperFlow?mix(paperStart.scale,Math.min(1,700/paperHeight),gather)
+      :paperStart.scale*(1-.055*Math.sin(Math.PI*fold1)-.025*Math.sin(Math.PI*fold2));
+    // Track the centre of the remaining footprint while each hinge closes.
+    // A little room at the steepest angles keeps the lifted edge below the header.
+    const x=widePaperFlow?paperStart.x:560-1120*(1-fold1/2)*scale/2;
+    const y=widePaperFlow?mix(paperStart.y,0,gather)
+      :paperStart.y+paperHeight*paperStart.scale/2-paperHeight*(1-fold2/2)*scale/2;
+    return {fold1,fold2,x:mix(x,260,align),y:mix(y,360,align)+105*descend,scale:mix(scale,190/560,align),rotation:0,aligned:align===1};
   }
   function renderScene() {
     if(destroyed)return;
     if(rafId){cancelAnimationFrame(rafId);rafId=0;}
     framePending = false;
-    if (staticMode) return;
+    if (staticMode||resizeAnchor) return;
     const p = currentProgress();progress=p;
     $('#stage').dataset.progress=p.toFixed(4);
     const geo = scenePosition(p);
@@ -260,8 +307,9 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     paperObject.style.visibility='visible';
     paperObject.style.zIndex=geo.aligned?'30':'45';
     paperObject.dataset.aligned=String(geo.aligned);
-    const paperReading = (compact||widePaperFlow) ? scrollY<mobileHome.offsetTop+mobileHome.offsetHeight-110 : p<=.14;
-    const foldingNow = compact ? !paperReading : p>.14;
+    const paperReading = (compact||widePaperFlow) ? scrollY<=journey.offsetTop : p<=.035;
+    const foldingNow = !paperReading;
+    paperReadingFraction=paperReading ? ((compact||widePaperFlow)?clamp(scrollY/journey.offsetTop):0) : null;
     newspaper.style.visibility=paperReading?'visible':'hidden';
     folding.style.display=foldingNow?'block':'none';
     $$('.fold-panel.right').forEach(n=>{n.style.transform=`rotateY(${-180*geo.fold1}deg)`;});
@@ -271,8 +319,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     folding.style.setProperty('--hinge-v', Math.sin(Math.PI*geo.fold1).toFixed(5));
     folding.style.setProperty('--hinge-h', Math.sin(Math.PI*geo.fold2).toFixed(5));
     // Keep the backside above the completed stack without flattening intermediate 3D hinges.
-    $('.fold-row.upper').style.zIndex=geo.fold2>.01?'1':'3';
-    $('.fold-row.lower').style.zIndex=geo.fold2>.01?'5':'1';
+    $('.fold-row.upper').style.zIndex='1';
+    $('.fold-row.lower').style.zIndex='2';
     const bagReading = p >= (compact?.34:.39) && p <= (compact?.59:.57);
     if (!bagReading) endDialGesture();
     // The watch remains rendered while the bag is inert: occlusion, never visibility,
@@ -403,8 +451,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(compact && target==='paper'){scrollTo({top:0,behavior:'instant'});return;}
     if(compact && target==='book'){goProgress(1);mobileBookHome.scrollIntoView({block:'start',behavior:'instant'});return;}
     if(target==='book'){goGenre(lastPublishedGenre,false);return;}
-    if(target==='paper'&&widePaperFlow){scrollTo({top:0,behavior:'instant'});return;}
-    goProgress({paper:.04,bag:compact?.43:.46,book:.785}[target]);
+    if(target==='paper'){scrollTo({top:0,behavior:'instant'});renderScene();return;}
+    goProgress({bag:compact?.43:.46,book:.785}[target]);
   }
 
   function renderDetail(kind:string){
@@ -456,11 +504,13 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(atSlip)navigate('subscribe');
     else if(staticMode)navigate(previous<.3?'paper':previous<.68?'bag':'book');else navigate('paper');
   });
-  on(compactQuery,'change',setupMode);
+  on(compactQuery,'change',scheduleResize);
   on(reducedQuery,'change',()=>{staticMode=reducedQuery.matches;setupMode();});
-  function scheduleScene(){if(!destroyed&&!framePending){framePending=true;rafId=requestAnimationFrame(renderScene);}}
+  function scheduleScene(){if(!destroyed&&!framePending&&!resizeAnchor){framePending=true;rafId=requestAnimationFrame(renderScene);}}
   on(window,'scroll',scheduleScene,{passive:true});
-  let resizeTimer:ReturnType<typeof setTimeout> | undefined;on(window,'resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(setupMode,100);});
+  let resizeTimer:ReturnType<typeof setTimeout> | undefined;
+  function scheduleResize(){resizeAnchor??={p:progress,reading:paperReadingFraction};clearTimeout(resizeTimer);resizeTimer=setTimeout(setupMode,100);}
+  on(window,'resize',scheduleResize);
 
   const form=$<HTMLFormElement>('#subscription');
   on(form,'submit',e=>{
@@ -538,14 +588,13 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     $('#scroll-caption').style.visibility=q>0?'hidden':'visible';
   }
 
-  on(newspaper,'toggle',()=>{if(!staticMode){if(!compact&&!widePaperFlow&&newspaper.offsetHeight>innerHeight-180)setupMode();else{buildFolds();renderScene();}}},{capture:true});
   on(spreads,'toggle',()=>{if(compact&&!staticMode&&book.parentElement===mobileReader){mobileBase=Math.max(1450,mobileReader.offsetHeight+80);mobileBookHome.style.height=`${mobileBase+innerHeight*2.5}px`;mobileReader.style.top=`${innerHeight-mobileBase}px`;scheduleScene();}},{capture:true});
   renderHours();renderReadings();setupMode();
   lastPublishedGenre=initialGenre; compactChoice=initialGenre; genre=initialGenre;
   // Measurement never publishes the initial landscape frame over a URL genre.
   if(initialGenre>0) goGenre(initialGenre,false);
   genreArmed=true;
-  on(window,'load',()=>{if(!staticMode){buildFolds();renderScene();}});
+  on(window,'load',()=>{if(!staticMode){buildFolds();measurePaperStart();renderScene();}});
   return {
     isStatic(){return staticMode;},
     selectHour(value:number){hour=value;renderReadings();},

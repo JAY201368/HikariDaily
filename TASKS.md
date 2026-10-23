@@ -261,3 +261,9 @@ V01用户复核补正：移除皮包下遗留的普通文档面板及重复入�
 **Verification:** pnpm typecheck、pnpm lint、pnpm test、显式fixture pnpm test:e2e、pnpm build；workflow validator、git diff --check。主agent独立验收并本地提交，不push/deploy。
 
 **Completion:** 2026-10-23，主agent验收清理正式界面及生成文本，保留来源/状态/风险/预览标识；独立typecheck/lint/build、391/391测试、显式fixture浏览器39/39和本地页面200通过。首次旧断言失败及修正见 [V03证据](docs/verification/V03-copy.md)。无计算/接口/依赖/环境变更，T12未启动。
+
+## V04：报纸首屏和双折连续性纠偏（事后回填）
+
+2026-10-23，用户截图指出报纸超出首屏、整张离场后突然重新出现及折叠粗糙。依用户最新指令，由主会话直接修复后再回填；只读 explorer 审查，不派发实施 worker。修复范围为当前原型前端的摘要排版、纸张测量/交接、独立两折/阴影/居中及报纸阶段 resize，未启动 T12。
+
+主 agent 已验收首屏四边、同位置接入及反向还原、两折顺序、load/resize、完整信息/详情焦点和宽窄/减少动效。最终 typecheck/lint/build、392/392 和显式 fixture E2E45/45 均通过，本地生产 start 无地点200/非法地点400。问题边界、实际失败/修正及限制见 [V04证据](docs/verification/V04-newspaper-fold.md)。

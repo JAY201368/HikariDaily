@@ -12,6 +12,14 @@ describe('V03 concise presentation copy',()=>{
 });
 
 describe('V02 formal briefing to original prototype presentation',()=>{
+ it('prints a concise title while retaining the full summary in the overview and SSR fallback',()=>{
+  const b=syntheticBriefing();
+  b.summary.headline=`${b.location.name} ${b.localDate}（北京时间）：温度模型范围 15–21°C（覆盖 24/24 小时）。多云或阴天；小时降水 0.2 mm；平均风 3 m/s；白天太阳阶段。可能以漫射光为主。`;
+  const html=newspaperHtml(b);
+  expect(html).toContain('<h2>多云或阴天，白天太阳阶段。可能以漫射光为主。</h2>');
+  expect(detailHtml(b,'overview',0)).toContain(b.summary.headline);
+  expect(pageHtml(b)).toContain(b.summary.headline);
+ });
  it('consumes the authoritative temperature range and coverage instead of recomputing hourly values',()=>{
   const b=syntheticBriefing();b.summary.temperatureRange={min:-7,max:11,coveredHours:9,totalHours:24};
   b.hours[0].weather.temperature={value:99,state:'ok',sourceIds:['fixture'],notes:[]};

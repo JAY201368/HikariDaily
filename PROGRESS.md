@@ -45,3 +45,8 @@
 ## V03 completed
 
 - 用户授权的文案清理已验收：正式展示及生成文本同步清理，来源/时间/状态/风险和预览标识保留。主agent独立typecheck/lint/build、391/391与显式fixture浏览器39/39通过，宽窄截图审查和默认live页面200；见[证据](docs/verification/V03-copy.md)。配置spec-worker-sol-medium / gpt-6.1-sol / medium，实际runtime metadata未提供。无push/deploy，T12未启动。
+
+## V04 completed
+
+- 用户指定的报纸首屏及双折修复已由主会话直接完成，随后回填文档；只读 explorer 提供折轴/背面/load/resize审查。当前桌面风险长地名样例完整入屏，自然正文与折面无空档交接，两折独立缓动、居中并可逆，load/跨断点保持文字与阶段。完整摘要通过详情及无脚本 SSR 保留。
+- 最终 typecheck/lint/build、392/392 单元/契约、显式 fixture E2E45/45（0跳过）及本地生产 start smoke 通过；失败纠正、截图及范围见 [V04](docs/verification/V04-newspaper-fold.md)。服务/数据/依赖未变，T12仍未启动，未 push/deploy。

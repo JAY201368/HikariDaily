@@ -148,9 +148,77 @@ test('native reversible fold, extraction, double-sided turn and complete loose s
  await nav(page,'paper');await expect(page.locator('#newspaper')).not.toHaveAttribute('inert','');await screenshot(page,'reverse-newspaper');
 });
 
-test('long newspaper and expanded handbook content remain reachable with native scrolling',async({page})=>{
+test('the visible newspaper hands off in place and both hinges reverse continuously',async({page})=>{
  await open(page);
- await page.locator('#newspaper details summary').click();
+ if(test.info().project.name==='reduced-motion')await page.locator('#motion-toggle').click();
+ const compact=test.info().project.name!=='wide';
+ const handoff=await page.locator('#journey').evaluate((n,compact)=>(n as HTMLElement).offsetTop+(compact?0:Number((n as HTMLElement).dataset.readingDistance)*.035),compact);
+ async function at(y:number){await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),y);await page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));}
+ await at(handoff-1);await expect(page.locator('#newspaper')).not.toHaveAttribute('inert','');
+ const before=(await page.locator('#newspaper').boundingBox())!;
+ await at(handoff+1);await expect(page.locator('#newspaper')).toHaveAttribute('inert','');await expect(page.locator('#folding')).toBeVisible();
+ const after=(await page.locator('#folding .newspaper').first().boundingBox())!;
+ for(const key of ['x','y','width','height'] as const)expect(Math.abs(after[key]-before[key]),key).toBeLessThan(3);
+ await screenshot(page,'handoff');
+ const first=compact?.08:.09,pause=compact?.135:.158,second=compact?.18:.22;
+ await scene(page,first);
+ const firstPose=await page.locator('#paper-object').getAttribute('style');
+ // A late window.load rebuilds the panels while their source is already hidden.
+ await page.evaluate(()=>dispatchEvent(new Event('load')));
+ await expect(page.locator('#folding .newspaper').first()).toHaveCSS('visibility','visible');
+ const firstAngle=await page.locator('.fold-panel.right').first().evaluate(n=>parseFloat(n.style.transform.slice(8)));
+ expect(firstAngle).toBeLessThan(0);expect(firstAngle).toBeGreaterThan(-180);
+ expect(await page.locator('.fold-row.lower').evaluate(n=>n.style.transform)).toBe('rotateX(0deg)');
+ await scene(page,pause);expect(await page.locator('.fold-panel.right').first().evaluate(n=>n.style.transform)).toBe('rotateY(-180deg)');expect(await page.locator('.fold-row.lower').evaluate(n=>n.style.transform)).toBe('rotateX(0deg)');
+ await scene(page,second);expect(await page.locator('.fold-panel.right').first().evaluate(n=>n.style.transform)).toBe('rotateY(-180deg)');
+ const secondAngle=await page.locator('.fold-row.lower').evaluate(n=>parseFloat(n.style.transform.slice(8)));expect(secondAngle).toBeGreaterThan(0);expect(secondAngle).toBeLessThan(180);
+ await scene(page,first);expect(await page.locator('#paper-object').getAttribute('style')).toBe(firstPose);
+ await at(handoff-1);const reverse=(await page.locator('#newspaper').boundingBox())!;for(const key of ['x','y','width','height'] as const)expect(Math.abs(reverse[key]-before[key])).toBeLessThan(1);
+ await scene(page,.09);await page.setViewportSize(compact?{width:1440,height:1000}:{width:390,height:844});
+ await page.waitForTimeout(180);await expect.poll(async()=>Number(await page.locator('#stage').getAttribute('data-progress'))).toBeCloseTo(.09,2);await expect(page.locator('#folding')).toBeVisible();
+});
+
+test('desktop first view includes the full paper and risk-heavy metadata stays out of its title',async({page,request})=>{
+ await open(page);
+ if(test.info().project.name!=='wide'){
+  expect(await page.locator('#newspaper').evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);return;
+ }
+ const b=(await (await request.get(`/api/briefing?place=${place}`)).json()).data as Briefing;
+ b.location.name='人工合成上海浏览器样例（不是实时地点响应）';
+ b.summary.headline=`20:00–21:00 模型风险提示：小时降水 6.2 mm。${b.location.name} ${b.localDate}（北京时间）：温度模型范围 17.6–22.3°C（覆盖 24/24 小时）。降水类天气；小时降水 2.8 mm；平均风 3.72 m/s；白天太阳阶段。可能以漫射光为主。`;
+ for(const [i,value] of [[20,6.2],[21,5.1]])b.hours[i].risks=[{code:'heavy-rain',message:`小时降水 ${value} mm，排除常规户外拍摄窗口。`,start:b.hours[i].start,end:b.hours[i].end,sourceIds:[b.sources[0].id]}];
+ // This is a presentation-only artificial payload, not weather-source evidence.
+ await page.route('**/api/briefing?*',route=>route.fulfill({json:{data:b,error:null}}));
+ await page.locator('.header-refresh').click();await expect(page.locator('#newspaper .briefing-risk')).toContainText('6.2 mm');
+ for(const viewport of [{width:1920,height:958},{width:1440,height:1000},{width:1366,height:900}]){
+  await page.setViewportSize(viewport);await expect.poll(()=>page.locator('body').getAttribute('class')).not.toContain('flow-paper');
+  await page.waitForTimeout(150);
+  const paper=(await page.locator('#newspaper').boundingBox())!,header=(await page.locator('.site-header').boundingBox())!;
+  expect(paper.y).toBeGreaterThan(header.y+header.height+15);expect(paper.y+paper.height).toBeLessThan(viewport.height-23);
+  expect(paper.x).toBeGreaterThan(20);expect(paper.x+paper.width).toBeLessThan(viewport.width-20);
+  await expect(page.locator('#newspaper .headline h2')).not.toContainText(b.location.name);
+  await expect(page.locator('#newspaper .headline h2')).toContainText('降水类天气');
+  await screenshot(page,`fit-risk-${viewport.width}`);
+ }
+ await page.locator('#newspaper [data-detail="overview"]').click();await expect(page.locator('#detail-body')).toContainText(b.summary.headline);await page.keyboard.press('Escape');
+ // Exceptionally long authored content stays readable in normal flow. Its last
+ // reading viewport must still meet the fixed copy at exactly the same geometry.
+ b.summary.headline='人工超长排版样例，逐段保留全部内容。'.repeat(55);
+ await page.setViewportSize({width:1280,height:840});await page.locator('.header-refresh').click();
+ await expect(page.locator('body')).toHaveClass(/flow-paper/);
+ const handoff=await page.locator('#journey').evaluate(n=>(n as HTMLElement).offsetTop);
+ async function at(y:number){await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),y);await page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));}
+ await at(handoff-1);const before=(await page.locator('#newspaper').boundingBox())!;
+ expect(before.y+before.height).toBeGreaterThan(700);
+ await at(handoff+1);await expect(page.locator('#folding')).toBeVisible();const after=(await page.locator('#folding .newspaper').first().boundingBox())!;
+ for(const key of ['x','y','width','height'] as const)expect(Math.abs(after[key]-before[key]),key).toBeLessThan(3);
+ await at(handoff-1);await expect(page.locator('#newspaper')).not.toHaveAttribute('inert','');
+});
+
+test('complete newspaper overview and expanded handbook remain reachable',async({page})=>{
+ await open(page);
+ await page.locator('#newspaper [data-detail="overview"]').click();
+ await expect(page.locator('#detail-body')).toContainText('当天变化、风险与限制');await expect(page.locator('#detail-body')).toContainText('温度模型范围');await page.keyboard.press('Escape');
  await page.locator('#newspaper .paper-footer [data-detail="sources"]').click();await expect(page.locator('#detail')).toBeVisible();await page.keyboard.press('Escape');
  if(test.info().project.name!=='reduced-motion')expect(await page.locator('#paper-object').evaluate(n=>(n as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(await page.locator('#newspaper').evaluate(n=>(n as HTMLElement).offsetHeight));
  await nav(page,'book');
