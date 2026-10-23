@@ -1,3 +1,4 @@
+import { hourDial, selectHour, openHourDetails } from "./instrument-helpers";
 import { expect, test, type Page } from "@playwright/test";
 
 async function frame(page: Page, kind: string, progress: number) {
@@ -25,8 +26,23 @@ test("prototype composition, registered objects, attached pages and loose-sheet 
   });
   expect(objects.lightRatio).toBeCloseTo(150/183, 1);
   expect(objects.pocket.width/objects.pocket.height).toBeCloseTo(460/610, 1);
+  await expect(page.locator('#instruments > [class*="readings"]')).toHaveCount(0);
+  await expect(page.locator('#instruments > nav')).toHaveCount(0);
+  await expect(page.getByRole("group", {name:"选择小时"})).toHaveCount(0);
+  await expect(page.getByRole("button", {name:/^阅读.+说明$/})).toHaveCount(0);
+  await expect(page.locator('#instruments > section[aria-labelledby^="hour-"]')).toHaveCount(0);
   await page.screenshot({path:info.outputPath("instruments.png")});
-  await page.getByRole("button", {name:"16 时",exact:true}).click();
+  await selectHour(page, 16);
+  await expect(page.getByRole("button", {name:"16 时",exact:true})).toHaveCount(0);
+  await openHourDetails(page);
+  await expect(page.getByRole("dialog").locator("tbody tr")).toHaveCount(24);
+  await page.getByRole("dialog").getByRole("button", {name:"12 时",exact:true}).click();
+  await expect(page.getByRole("dialog").locator("#hour-12")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(hourDial(page)).toHaveAttribute("aria-valuenow","12");
+  await expect(page.getByRole("button", {name:"24 小时明细",exact:true})).toBeFocused();
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await page.locator("#instruments").screenshot({path:info.outputPath("bag-without-legacy-panel.png")});
   await page.getByRole("link", {name:"03 手册",exact:true}).click();
   await page.getByRole("button", {name:"下一题材",exact:true}).click();
   await expect(page.locator("#advice-portrait")).toBeVisible();

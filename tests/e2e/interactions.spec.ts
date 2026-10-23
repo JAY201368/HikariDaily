@@ -1,3 +1,4 @@
+import { hourDial, selectHour, openHourDetails } from "./instrument-helpers";
 import { expect, test, type Page } from "@playwright/test";
 const first = "geonames:1796236", second = "geonames:1816670";
 const fixtureOnly = () => test.skip(process.env.HIKARI_SOURCE_MODE !== "fixture", "Explicit non-production fixture + artificial location preload required");
@@ -28,11 +29,11 @@ test("search debounce, context, local memory, URL priority, hours and genre oper
   await expect(page.getByRole("heading", { name: "当天概览", exact: true })).toBeVisible();
   expect(briefings).toHaveLength(1); await expect(page).toHaveURL(/place=geonames%3A1796236/);
   const headline = await page.locator("#overview-heading").locator("..").textContent();
-  const hour = page.getByRole("button", { name: "00 时", exact: true }); await hour.focus(); await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("button", { name: "01 时", exact: true })).toBeFocused();
-  await expect(page.locator("#hour-1")).toBeVisible(); await page.keyboard.press("End"); await expect(page.locator("#hour-23")).toBeVisible();
-  await page.keyboard.press("Home"); await expect(page.locator("#hour-0")).toBeVisible();
-  await page.getByRole("button", { name: "后一小时", exact: true }).click(); await expect(page.locator("#hour-1")).toBeVisible();
+  await selectHour(page,0); await hourDial(page).focus(); await page.keyboard.press("ArrowRight");
+  await expect(hourDial(page)).toBeFocused();
+  await expect(hourDial(page)).toHaveAttribute("aria-valuenow", "1"); await page.keyboard.press("End"); await expect(hourDial(page)).toHaveAttribute("aria-valuenow", "23");
+  await page.keyboard.press("Home"); await expect(hourDial(page)).toHaveAttribute("aria-valuenow", "0");
+  await page.getByRole("button", { name: "表盘后一小时", exact: true }).click(); await expect(hourDial(page)).toHaveAttribute("aria-valuenow", "1");
   await page.getByRole("link", { name: "03 手册", exact: true }).click();
   const portrait = page.getByRole("navigation", { name: "摄影题材" }).getByRole("button", { name: "人像", exact: true });
   if (testInfo.project.name === "narrow") await portrait.tap(); else await portrait.click();
@@ -45,11 +46,11 @@ test("search debounce, context, local memory, URL priority, hours and genre oper
   await page.goto("/"); await expect(page.getByRole("heading", { name: "当天概览", exact: true })).toBeVisible(); await expect(page).toHaveURL(/genre=portrait/);
   await page.goto(`/?place=${second}&genre=invalid`); await expect(page.locator("#overview-heading").locator("..")).toContainText("人工合成北京区域");
   await expect(page.locator("#advice-landscape")).toBeVisible(); await expect(page).toHaveURL(/genre=landscape/);
-  const noon = page.getByRole("button", { name: "12 时", exact: true });
-  if (testInfo.project.name === "narrow") await noon.tap(); else await noon.click();
+  await openHourDetails(page,12);
   await page.locator("#hour-12").locator("..").locator("details summary").click();
   await expect(page.locator("#hour-12").locator("..")).toContainText("参考 12:30");
   await page.locator("#hour-12").scrollIntoViewIfNeeded(); await page.screenshot({ path: testInfo.outputPath("selected-hour.png") });
+  await page.keyboard.press("Escape");
   await page.locator("#sources-heading").scrollIntoViewIfNeeded();
   await expect(page.locator("#sources-heading").locator("..")).toContainText("规则推断");
   await expect(page.locator("#sources-heading").locator("..")).toContainText("US_EPA");
@@ -69,15 +70,15 @@ test("late place response cannot replace a newer selection; loading clears hours
     if (place === second) { oldStarted = true; await held; await route.fulfill({ json: b }).catch(() => {}); }
     else await route.fulfill({ json: a });
   });
-  await page.goto(`/?place=${first}`); await page.getByRole("button", { name: "09 时", exact: true }).click();
+  await page.goto(`/?place=${first}`); await selectHour(page, 9);
   await select(page, "北京", /人工合成北京/); await expect.poll(() => oldStarted).toBe(true);
   await expect(page.getByRole("status").filter({ hasText: "正在加载所选地点" })).toBeVisible();
   await expect(page.locator("article")).toHaveCount(0);
   await select(page, "上海", /人工合成上海/);
   await expect(page.locator("#overview-heading").locator("..")).toContainText("人工合成上海");
-  await expect(page.getByRole("status").filter({ hasText: "尚未选择小时" })).toBeVisible();
+  await expect(hourDial(page)).toHaveAttribute("aria-valuetext", "尚未选择小时");
   release(); await page.clock.install(); await page.clock.runFor(500);
-  await expect(page.locator("article")).not.toContainText("人工合成北京区域"); await expect(page.locator("#hour-9")).toHaveCount(0);
+  await expect(page.locator("article")).not.toContainText("人工合成北京区域"); await expect(hourDial(page)).toHaveAttribute("aria-valuetext", "尚未选择小时");
   await page.unroute("**/api/briefing?*");
   await page.route("**/api/briefing?*", (route) => route.fulfill({ contentType: "application/json", body: "{bad-json" }));
   await page.getByRole("button", { name: "刷新 / 重试简报" }).click();
@@ -113,7 +114,7 @@ test("browser timer pauses on injected visibility, resumes on age, and replaces 
   await expect.poll(() => calls).toBe(1); await expect(page.getByRole("button", { name: "刷新 / 重试简报" })).toBeEnabled();
   await page.clock.runFor(15 * 60000); await expect.poll(() => calls).toBe(2);
   await expect(page.getByRole("button", { name: "刷新 / 重试简报" })).toBeEnabled();
-  await page.getByRole("button", { name: "23 时", exact: true }).click();
+  await selectHour(page, 23);
   // Jump the clock, then resume through the same visibility event to check date/age.
   await page.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" }); document.dispatchEvent(new Event("visibilitychange")); });
   const midnight = Date.parse(`${fixture.data.localDate}T23:59:59.900+08:00`);
@@ -124,7 +125,7 @@ test("browser timer pauses on injected visibility, resumes on age, and replaces 
   await page.clock.runFor(100); await expect.poll(() => calls).toBe(4);
   const nextDay = new Date(midnight + 100 + 8 * 3600000).toISOString().slice(0, 10);
   await expect(page.locator("#overview-heading").locator("..")).toContainText(nextDay);
-  await expect(page.getByRole("status").filter({ hasText: "尚未选择小时" })).toBeVisible();
+  await expect(hourDial(page)).toHaveAttribute("aria-valuetext", "尚未选择小时");
 });
 
 test("partial, stale and 503 unavailable documents preserve nulls, provenance and available solar", async ({ page, request }) => {
@@ -148,15 +149,18 @@ test("partial, stale and 503 unavailable documents preserve nulls, provenance an
   await page.goto(`/?place=${first}`);
   await page.getByRole("button", { name: "刷新 / 重试简报" }).click();
   await expect(page.locator("#overview-heading").locator("..")).toContainText("部分数据可用");
-  await page.getByRole("button", { name: "00 时", exact: true }).click();
+  await openHourDetails(page, 0);
   await page.locator("#hour-0").locator("..").locator("summary").click();
   await expect(page.locator("#hour-0").locator("..")).toContainText("人工部分缺失样例");
   await expect(page.locator("#hour-0").locator("..").locator("dt", { hasText: /^温度$/ }).locator("..")).toContainText("暂无数据");
+  await page.keyboard.press("Escape");
   mode = "stale"; await page.getByRole("button", { name: "刷新 / 重试简报" }).click();
   await expect(page.locator("#overview-heading").locator("..")).toContainText("使用允许范围内的旧数据");
   mode = "unavailable"; await page.getByRole("button", { name: "刷新 / 重试简报" }).click();
   await expect(page.getByRole("alert", { name: "简报暂不可用" })).toContainText("WEATHER_UNAVAILABLE");
   await expect(page.locator("#overview-heading").locator("..")).toContainText("气象数据不可用");
   await expect(page.locator("#solar-heading").locator("..")).toContainText("日出");
+  await openHourDetails(page,0);
   await expect(page.locator("#hour-0").locator("..")).toContainText("暂无数据");
+  await page.keyboard.press("Escape");
 });

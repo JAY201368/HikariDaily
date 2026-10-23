@@ -1,3 +1,4 @@
+import { openHourDetails } from "./instrument-helpers";
 import { expect, test } from '@playwright/test';
 const fixtureOnly = () => test.skip(process.env.HIKARI_SOURCE_MODE !== 'fixture', 'Explicit artificial fixtures required');
 test('T10 reversible geometry, full reading, independent folds and clear-before-travel', async ({page}, info) => {
@@ -69,7 +70,7 @@ test('T10 expanded long pages remeasure and explicit simple mode preserves opera
   await page.getByRole('button',{name:'简化阅读',exact:true}).click();
   await expect(root).not.toHaveAttribute('data-scene');
   await expect(page.locator('[data-scene-run="book"]')).toHaveCSS('height','0px');
-  await page.getByRole('button',{name:'12 时',exact:true}).click(); await expect(page.locator('#hour-12')).toBeVisible();
+  await openHourDetails(page, 12); await expect(page.locator("#hour-12")).toBeVisible(); await page.keyboard.press("Escape");
   await page.getByRole('button',{name:'下一题材',exact:true}).click(); await expect(page.locator('#advice-portrait')).toBeVisible();
   await expect(page.locator('[data-loose-slip]')).toContainText('不保存订阅设置');
   await page.screenshot({path:info.outputPath('T10-explicit-simple.png')});

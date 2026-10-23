@@ -1,3 +1,4 @@
+import { openHourDetails } from "./instrument-helpers";
 import { expect, test } from "@playwright/test";
 
 test("invalid place stays readable and exposes a stable error without fake weather", async ({ page }) => {
@@ -38,8 +39,8 @@ test("explicit synthetic SSR document is readable through all sections and match
     const y = await heading.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
     if (!name.includes("太阳") && !name.includes("晚霞")) { expect(y).toBeGreaterThan(previousY); previousY = y; }
   }
-  await expect(page.getByRole("group", { name: "选择小时" }).getByRole("button")).toHaveCount(24);
-  await page.getByRole("button", { name: "12 时", exact: true }).click();
+  await openHourDetails(page, 12);
+  await expect(page.getByRole("dialog").locator("tbody tr")).toHaveCount(24);
   await expect(page.locator('h3[id^="hour-"]')).toHaveCount(1);
   await expect(page.locator("article")).toContainText("参考每小时中点（:30）");
   await expect(page.locator("article")).toContainText("US_EPA");
@@ -52,6 +53,8 @@ test("explicit synthetic SSR document is readable through all sections and match
   await expect(details.getByText("能见度", { exact: true })).toBeVisible();
   await details.getByText("温度", { exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("hour-reading.png") });
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", {name:"03 手册",exact:true}).click();
   await page.getByRole("heading", { name: "三题材摄影建议", exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("advice-reading.png") });
   await page.getByRole("heading", { name: "来源、更新时间与缺失说明", exact: true }).scrollIntoViewIfNeeded();

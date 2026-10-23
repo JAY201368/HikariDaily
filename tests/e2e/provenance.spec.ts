@@ -1,3 +1,4 @@
+import { openHourDetails } from "./instrument-helpers";
 import { expect, test } from "@playwright/test";
 import { BriefingSchema, WEATHER_UNITS, AIR_UNITS } from "../../src/domain/schemas";
 import { shanghaiIso } from "../../src/domain/time";
@@ -30,7 +31,7 @@ test("T11 artificial conflict and stale-conflict preserve one Briefing across ne
   await expect(page.locator("#sunset-heading").locator("..").locator("..")).toContainText("3 / 5 级");
   await expect(page.locator("#newspaper")).not.toContainText(/\d+(?:\.\d+)?\s*%.*(?:概率|成功率)/);
   await page.getByRole("link", { name: "02 皮包", exact: true }).click();
-  await page.getByRole("button", { name: "16 时", exact: true }).click();
+  await openHourDetails(page, 16);
   const reading = page.locator("#hour-16").locator("..");
   await expect(reading).toContainText("16:00–17:00 · 已过");
   await reading.locator("summary").click();
@@ -46,11 +47,12 @@ test("T11 artificial conflict and stale-conflict preserve one Briefing across ne
   }
   await expect(reading).toContainText("来源分歧");
   await expect(reading).toContainText("对比来源 met-norway：27 °C");
-  await page.getByRole("button", { name: "阅读风温湿仪说明", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "风温湿仪，打开说明", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("温度 21.3 °C");
   await expect(page.getByRole("dialog")).toContainText(hour.weather.temperature.notes[0]);
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "阅读气象记录卡说明", exact: true }).click();
+  await page.getByRole("button", { name: "气象记录卡，打开说明", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("能见度 暂无 km；参考 AQI 73（US_EPA）");
   await page.getByRole("dialog").screenshot({ path: info.outputPath("T11-conflict-detail.png") });
   await page.keyboard.press("Escape");
@@ -60,12 +62,13 @@ test("T11 artificial conflict and stale-conflict preserve one Briefing across ne
   hour.weather.temperature.notes.push("人工旧缓存与分歧同时存在，旧状态优先但说明保留");
   await page.getByRole("button", { name: "刷新 / 重试简报" }).click();
   await expect(page.locator("#newspaper")).toContainText("使用允许范围内的旧数据");
-  await page.getByRole("button", { name: "16 时", exact: true }).click();
+  await openHourDetails(page, 16);
   const staleReading = page.locator("#hour-16").locator("..");
   await staleReading.locator("summary").click();
   await expect(staleReading).toContainText("旧数据");
   await expect(staleReading).toContainText("对比来源 met-norway：27 °C");
   await expect(staleReading).toContainText(hour.weather.temperature.notes[1]);
+  await page.keyboard.press("Escape");
   await page.locator("#sources-heading").scrollIntoViewIfNeeded();
   const sources = page.locator("#sources-heading").locator("..");
   await expect(sources).toContainText(stamp(b.sources[0].fetchedAt));
