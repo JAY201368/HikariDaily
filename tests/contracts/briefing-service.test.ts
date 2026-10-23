@@ -77,10 +77,12 @@ describe("T07 shared request-time Briefing assembly (artificial sources)", () =>
       expect(risk).toBeDefined();
       expect(Object.keys(risk!).sort()).toEqual(["code", "end", "message", "sourceIds", "start"]);
       expect(risk).toMatchObject({ start: hour.start, end: hour.end });
-      expect(risk!.message).toMatch(/雷暴|小时降水|17.2 m\/s|户外活动限制/);
+      expect(risk!.message).toMatch(/雷雨|雨势较大|风很大|美国标准 AQI/);
     }
     if (code !== "air-quality") for (const advice of Object.values(b.advice)) expect(advice.recommendedWindows).toEqual([]);
-    expect(b.summary.headline).toContain("模型风险提示");
+    expect(b.interpretation.risks[0]).toMatchObject({ code, status: "current" });
+    if (code !== "air-quality") expect(b.summary.headline).toMatch(/^全天(有雷雨|雨势较大|风很大)/);
+    expect(b.interpretation.nextUp[0]).toBe(b.interpretation.risks[0].text);
   });
   it("preserves notes, model grid and fixture notice without changing public schema", async () => {
     const result = await setup((s) => { s[0].grid = { latitude: 31.2, longitude: 121.5 }; s[0].notes.push("SOURCE_FAILURE_NOTE"); }, "fixture").service(location.id);

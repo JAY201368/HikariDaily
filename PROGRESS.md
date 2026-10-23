@@ -59,3 +59,8 @@
 
 - 主会话按用户纠正移除纸内滚动/展开及副本scrollTop同步，手册只印完整短段落，长建议通过物件外详情完整阅读；无脚本三题材正文补齐。V05纸内滚动不再是有效验收标准，固定书脊和连续翻页保留。
 - 最终typecheck/lint/build、393/393和显式fixture E2E51/51（0跳过）通过；六页纸边界、正反关键点、长详情/还焦、手机/减少动效和禁用JavaScript的实际页面验证见 [V06](docs/verification/V06-printed-manual.md)。无服务/数据/环境/依赖变更，未push/deploy。
+
+## V07 第一阶段 completed（待用户确认后进入第二阶段）
+
+- 解释层、白话文字和报纸重排完成；typecheck/lint/build、445/445 与显式 fixture E2E 51/51 通过，上海和乌鲁木齐实况桌面/手机/减少动效截图审查。见 [V07](docs/verification/V07-plain-language.md)。
+- 第二阶段（器材屏幕与详情、24 小时明细表、手册标签复核）未开始。无服务/依赖/环境变更，未 push/deploy，T12 仍未启动。

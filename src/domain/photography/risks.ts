@@ -2,6 +2,8 @@ import type { NormalizedHour, SourceRiskInput } from "../normalization";
 import type { RiskNote } from "../types";
 import { present, unique } from "./shared";
 
+const round1 = (value: number) => String(Math.round(value * 10) / 10).replace(/\.0$/, "");
+
 const THUNDER_CODES = new Set([95, 96, 97, 99]);
 type Range = Pick<NormalizedHour, "start" | "end">;
 
@@ -14,13 +16,13 @@ export function assessSourceRisks(input: SourceRiskInput, range: Range): RiskNot
   const add = (code: RiskNote["code"], message: string) => results.push({
     start: range.start, end: range.end, code, message, sourceIds: [input.source.id],
   });
-  if (present(w.weatherCode) && THUNDER_CODES.has(w.weatherCode.value)) add("thunderstorm", "来源提示雷暴，排除常规户外拍摄窗口。");
-  if (present(w.precipitation) && w.precipitation.value >= 5) add("heavy-rain", `小时降水 ${w.precipitation.value} mm，排除常规户外拍摄窗口。`);
+  if (present(w.weatherCode) && THUNDER_CODES.has(w.weatherCode.value)) add("thunderstorm", "可能有雷雨，这段时间别安排户外拍摄，别在空旷处和高处停留。");
+  if (present(w.precipitation) && w.precipitation.value >= 5) add("heavy-rain", `雨势较大（约 ${round1(w.precipitation.value)} 毫米/小时），这段时间别安排户外拍摄。`);
   if ((present(w.windSpeed) && w.windSpeed.value >= 17.2) || (present(w.windGust) && w.windGust.value >= 17.2)) {
-    add("strong-wind", "平均风或已知阵风达到 17.2 m/s，排除常规户外拍摄窗口。");
+    add("strong-wind", "风很大（8 级或以上），这段时间别安排户外拍摄，别架三脚架。");
   }
   if (present(air.referenceAqi) && air.referenceAqi.value >= 151) {
-    add("air-quality", `参考 AQI ${air.referenceAqi.value}（美国 EPA / US_EPA 口径，CAMS 模型预报）提示户外活动限制，宜缩短停留并复核环境。`);
+    add("air-quality", `空气不健康（美国标准 AQI ${Math.round(air.referenceAqi.value)}），户外尽量缩短停留。`);
   }
   return results;
 }
@@ -38,7 +40,7 @@ export function assessHourRisks(hour: NormalizedHour): RiskNote[] {
         : present(input.air.referenceAqi)));
     const disagreement = evaluable.some((input) => !sourceIds.includes(input.source.id));
     return { ...matches[0], sourceIds,
-      message: `${unique(matches.map((risk) => risk.message)).join(" ")}${disagreement ? " 来源风险判断有分歧，保留危险来源的筛选结果。" : ""}` };
+      message: `${unique(matches.map((risk) => risk.message)).join(" ")}${disagreement ? " 两家预报对这一点有分歧，按更危险的一家算。" : ""}` };
   });
 }
 export const excludesOutdoor = (risks: RiskNote[]) => risks.some((risk) => risk.code !== "air-quality");

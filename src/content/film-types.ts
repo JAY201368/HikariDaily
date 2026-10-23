@@ -2,16 +2,16 @@ import type { Genre, GenreAdvice, LightAssessment } from "../domain/types";
 
 /** P6.5: generic style choices tied to light, without exposure measurements or brands. */
 export function suggestFilm(genre: Genre, light: LightAssessment | null, stable: boolean): GenreAdvice["film"] {
-  const caveat = "色彩与颗粒风格也可用于数码拍摄。";
+  const caveat = "也可以在数码相机上套用类似的色彩和颗粒风格。";
   if (genre === "street" && light?.character === "direct" && light.altitude !== null && light.altitude > 30) {
-    return { type: "黑白负片", sensitivity: "中感", reason: "强反差街头光影可用黑白明暗与适度颗粒强调结构。", caveat };
+    return { type: "黑白负片", sensitivity: "中感", reason: "阳光硬、影子浓，黑白能把街头的明暗和线条拍得更有力量。", caveat };
   }
   if (light?.phase === "day" && light.character === "direct" && stable) {
     return genre === "landscape" ? { type: "彩色反转片", sensitivity: "低感",
-      reason: "明亮且相对稳定的直射光可尝试细颗粒与鲜明色彩层次。", caveat: `反转片曝光宽容度有限，需现场谨慎测光。${caveat}` }
-      : { type: "彩色负片", sensitivity: "低感", reason: "明亮且相对稳定的光线可选择细颗粒与柔和色彩倾向。", caveat };
+      reason: "光线明亮又稳定，反转片颗粒细、颜色浓，蓝天和远山会很鲜明。", caveat: `反转片宽容度小，亮处和暗处差太多会丢细节，测光要仔细。${caveat}` }
+      : { type: "彩色负片", sensitivity: "低感", reason: "光线明亮又稳定，低感负片颗粒细、肤色柔和。", caveat };
   }
   return { type: "彩色负片", sensitivity: genre === "street" || light?.phase === "blue" ? "较高感" : "中感",
-    reason: light ? "阴天、低照度或变化光线可用中高感与可见颗粒保留氛围，手持拍摄注意稳定。"
-      : "光线依据不足，暂以中感负片作宽容的通用风格参考，待现场再调整。", caveat };
+    reason: light ? "阴天或光线偏暗时，负片宽容度大，颗粒感能让灰调更有质感；手持记得拿稳。"
+      : "光线情况还不清楚，先用宽容度大的中感负片，到现场再调整。", caveat };
 }

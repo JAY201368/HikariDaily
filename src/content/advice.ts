@@ -3,9 +3,17 @@ import type { Genre, GenreAdvice, Location, Opportunity, SolarEvents } from "../
 import { assessLight } from "../domain/photography/light";
 import { createScoredSlices, mergeScoredWindows, publicWindow, selectRecommendedWindows } from "../domain/photography/windows";
 import { assessHourRisks } from "../domain/photography/risks";
-import { hasConflict, metricLimitations, present, rangeLabel, unique } from "../domain/photography/shared";
+import { hasConflict, metricLimitations, present, rangeLabel, timeLabel, unique } from "../domain/photography/shared";
 import { toEpoch } from "../domain/time";
 import { suggestFilm } from "./film-types";
+import { distanceText } from "./interpret/levels";
+
+const GENRE_HINT: Record<Genre, string> = {
+  landscape: "先看远处清不清楚、云有没有层次，再决定拍远景还是近景",
+  portrait: "让人物侧对或背对光，避免脸上出现浓重的影子",
+  street: "找一处有光影的街角，等行人走进光里",
+};
+const FIELD_NAMES: Record<string, string> = { cloudTotal: "云量", windSpeed: "风", precipitation: "降水", weatherCode: "天气类型", visibility: "能见度" };
 
 /** P6.3/P6.5: copy is derived from this genre's actual windows and field availability. */
 export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, location: Location,
@@ -15,44 +23,59 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
   const recommended = selectRecommendedWindows(all, now);
   const future = all.filter((window) => Date.parse(window.end) > current);
   const representative = recommended[0] ?? future[0];
-  const hour = representative ? day.hours.find((item) => Date.parse(item.start) <= Date.parse(representative.start) &&
-    Date.parse(representative.start) < Date.parse(item.end)) : undefined;
+  const hourAt = (epoch: number) => day.hours.find((item) => Date.parse(item.start) <= epoch && epoch < Date.parse(item.end));
+  const hour = representative ? hourAt(Date.parse(representative.start)) : undefined;
   const light = hour && representative ? assessLight(Date.parse(representative.start), location, hour.weather.cloudTotal, solar) : null;
-  const placeDate = `${location.name} ${day.target.localDate}`;
-  const timing = recommended.length ? `${placeDate}，可优先关注 ${rangeLabel(recommended[0])}；${genre === "landscape" ? "先观察远景与云层层次" : genre === "portrait" ? "结合人物朝向选择受光位置" : "等待行人与光影进入画面"}。`
-    : future.length ? `${placeDate}，没有达到优先推荐条件的剩余窗口；仅在现场条件允许时参考自然光时段。`
-    : all.length ? `${placeDate}，全天候选窗口已过或剩余不足 15 分钟，今天暂无可用主推荐；已过模型窗口可回看。`
-    : `${placeDate}，因必要天气／太阳依据不足或风险筛选，暂无可确定排名的窗口。`;
-  const risks = unique(day.hours.flatMap((item) => assessHourRisks(item).map((risk) =>
-    `${rangeLabel(risk)}：${Date.parse(risk.end) <= current ? "已过时段的模型提示" : "模型提示"}，${risk.message}`)));
   const upcoming = day.hours.filter((item) => Date.parse(item.end) > current);
+  // Without a window, describe the next daylight hour (or now) instead of declaring visibility unknown.
+  const daylight = upcoming.find((item) => {
+    const mid = (Date.parse(item.start) + Date.parse(item.end)) / 2;
+    return solar.sunrise !== null && solar.sunset !== null && mid > Date.parse(solar.sunrise) && mid < Date.parse(solar.sunset);
+  });
+  const lookHour = hour ?? daylight ?? upcoming[0] ?? day.hours.at(-1);
+  const last = all.at(-1);
+  const timing = recommended.length
+    ? `${recommended[0].status === "current" ? `现在到 ${timeLabel(recommended[0].end)} 就是好时段` : `最值得拍的时间是 ${rangeLabel(recommended[0])}`}；${GENRE_HINT[genre]}。`
+    : future.length ? `今天剩下的时间条件一般，${rangeLabel(future[0])} 可以试试，但别抱太大期望。`
+    : last ? `今天适合拍的时间已经过去（最后一段是 ${rangeLabel(last)}）。`
+    : "缺少云量、降水等预报，或者白天都有风雨风险，今天排不出具体时间。";
+  const risks = unique(day.hours.flatMap((item) => assessHourRisks(item).map((risk) =>
+    `${rangeLabel(risk)}${Date.parse(risk.end) <= current ? "（已经过去）" : ""}：${risk.message}`)));
   const missingFields = ["cloudTotal", "windSpeed", "precipitation", "weatherCode", ...(genre === "landscape" ? ["visibility"] : [])]
     .filter((name) => upcoming.some((item) => !present(item.weather[name as keyof typeof item.weather])));
   const limitations = unique([...risks, ...all.flatMap((window) => window.limitations),
-    ...(missingFields.length ? [`部分剩余小时缺少必要排序字段：${missingFields.join("、")}，相应片段未参与排名。`] : []),
-    ...(upcoming.some((item) => !present(item.air.referenceAqi)) ? ["部分时段空气质量未知；AQI 与能见度分别展示。"] : []),
-    ...(recommended.length === 0 ? ["当前无优先推荐。"] : []),
-    "拍摄建议结合小时预报与太阳时段生成。"]);
-  const visibility = hour?.weather.visibility;
-  const rain = hour?.weather.precipitation;
-  const wind = hour?.weather.windSpeed;
+    ...(missingFields.length ? [`接下来有几个小时缺少${missingFields.map((name) => FIELD_NAMES[name]).join("、")}预报，这些时间没有参与挑选。`] : []),
+    ...(upcoming.some((item) => !present(item.air.referenceAqi)) && !all.length ? ["接下来有几个小时没有空气质量预报。"] : []),
+    "时间是按每小时预报和太阳位置推算的，到了现场以眼睛看到的为准。"]);
+  const visibility = lookHour?.weather.visibility;
+  const rain = lookHour?.weather.precipitation;
+  const wind = lookHour?.weather.windSpeed;
+  const sunsetPassed = solar.sunset !== null && Date.parse(solar.sunset) <= current;
   const opportunities = genre === "landscape" ? [
-    visibility && present(visibility) ? visibility.value >= 10000 ? "结合能见度选择远景叠层，用云层与地形组织前后关系。" : "能见度偏低，可关注近景轮廓和雾感层次，远景细节可能受限。" : "能见度未知，先在现场检查远景清晰度，再决定画面尺度。",
-    sunset.status === "assessed" ? `日落本地条件机会为「${sunset.label}」；${solar.sunset && Date.parse(solar.sunset) <= current ? "该日落时刻已过，仅供模型回看" : "可留意日落前后的西向天空"}。` : "晚霞必要依据不足，暂不据此安排等待。",
+    visibility && present(visibility)
+      ? visibility.value >= 10000 ? `能见度约 ${distanceText(visibility.value)}，远景清楚，可以用云和地形拉出前后层次。`
+        : `能见度约 ${distanceText(visibility.value)}，远处发灰，适合拍近处的轮廓和雾里的层次。`
+      : "这段时间没有能见度预报，到现场先看看远处清不清楚，再决定拍远还是拍近。",
+    sunset.status === "assessed" ? sunsetPassed ? `今天的日落已经过去，当时出晚霞的机会${sunset.label}。` : `晚霞机会${sunset.label}，日落前后留意西边的天空。`
+      : "晚霞暂时判断不了，不建议专门为它等。",
   ] : genre === "portrait" ? [
-    light?.character === "diffuse" ? "漫射光可让面部受光较均匀，选择简洁背景并检查眼部亮度。" : light?.phase === "golden" ? "低角度光可尝试侧逆光轮廓，注意面部与背景的明暗差。" : "根据实际光向安排人物朝向；强光时可寻找开放阴影，蓝调需留意人物稳定。",
-    wind && present(wind) && wind.value > 3 ? "风会影响发丝、衣物与人物舒适度，缩短暴露和等待时间。" : "人物舒适度仍需结合现场温度、风和空气条件判断。",
+    light?.character === "diffuse" ? "柔光让人物脸上受光均匀，选个简洁的背景，注意眼睛够不够亮。"
+      : light?.phase === "golden" ? "太阳很低，可以让人物背对太阳拍逆光轮廓，注意脸别太暗。"
+      : "按实际光向安排人物朝向；阳光太硬就找树荫或楼影，天暗了让人物站稳。",
+    wind && present(wind) && wind.value > 3 ? "有风，人物的头发和衣服会乱，拍摄和等待时间都短一点。" : "风不大，人物站得住；冷热要看现场。",
   ] : [
-    light?.character === "direct" ? "利用街头建筑投影与行人剪影组织明暗结构，等待主体进入光带。" : light?.character === "variable" ? "观察云隙使街面明暗变化，等待人物与光斑形成关系。" : "柔光或蓝调可关注招牌、人物关系与街头色彩，现场检查手持稳定。",
-    rain && present(rain) && rain.value > 0.1 ? "预报有降水；仅在风险允许且有遮蔽时观察街头雨意，地面反光需现场确认。" : "雨停后若地面湿润，可利用街头反光。",
+    light?.character === "direct" ? "阳光下街上的楼影和行人影子很清楚，找一条光带，等人走进去。"
+      : light?.character === "variable" ? "云一开一合，街面忽明忽暗，等人和光斑凑到一起再按快门。"
+      : "光线柔和或天色偏暗，可以多拍街上的招牌、色彩和人物关系，手持注意拿稳。",
+    rain && present(rain) && rain.value > 0.1 ? "有雨，找有遮挡的骑楼或屋檐，拍街面的倒影和打伞的人。" : "如果街面是湿的，可以拍路面的反光。",
   ];
-  const alternatives = genre === "landscape" ? ["若远景不清晰，可缩小景别拍近处纹理或雾感；若有雷暴、强风或强降水，放弃常规户外安排。"]
-    : genre === "portrait" ? ["若直射过硬，可转到有开放天空的阴影；若环境限制明显，改到有遮蔽且允许拍摄的室内或改期。"]
-    : ["若天气不适合长时间走拍，可选择允许拍摄的有遮蔽空间；仅在雨停且现场确认路面条件后考虑反光画面。"];
+  const alternatives = genre === "landscape" ? ["远处看不清的话，就拍近处的纹理和雾感；遇到雷雨、大风或大雨，取消户外安排。"]
+    : genre === "portrait" ? ["阳光太硬就转到楼影或树荫下；天气不好的话，改去有遮挡、允许拍摄的室内，或者改天再拍。"]
+    : ["天气不适合久走的话，找有遮挡、允许拍摄的地方；雨停后确认路面不滑，再去拍地面反光。"];
   const stable = Boolean(hour && ![hour.weather.cloudTotal, hour.weather.precipitation, hour.weather.windSpeed]
     .some((metric) => metric.state === "stale" || hasConflict(metric)) && present(hour.weather.precipitation) && hour.weather.precipitation.value <= 0.1);
   return { genre, allWindows: all.map(publicWindow), recommendedWindows: recommended.map(publicWindow), timing,
-    light: light ? `${rangeLabel(representative!)}：${light.description}` : "题材光线依据不足；可先查看太阳时段。",
+    light: light ? `${rangeLabel(representative!)}：${light.description}` : "今天没有能挑出来的时段，光线情况可以看「光线时刻」。",
     opportunities, limitations: unique([...limitations, ...(hour ? metricLimitations(Object.values(hour.weather)) : [])]),
     alternatives, film: suggestFilm(genre, light, stable) };
 }

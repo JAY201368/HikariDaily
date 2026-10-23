@@ -19,18 +19,18 @@ export function assessLightAtPosition(instant: string | number, position: Positi
   const cloudKnown = present(cloud);
   const character: LightAssessment["character"] = altitude === null || altitude < 0 || !cloudKnown ? "unknown"
     : cloud.value <= 25 ? "direct" : cloud.value >= 75 ? "diffuse" : "variable";
-  const phaseText = { night: "夜间，本版不生成常规自然光窗口。", blue: "蓝调时段，环境亮度偏低。",
-    golden: "金调时段，太阳处于低角度阶段。", day: "白天太阳阶段。", unknown: "太阳阶段暂无法完整判断。" }[phase];
-  const characterText = character === "direct" ? `可能以直射光为主${altitude! > 30 ? "，明暗反差较强" : "，光线角度较低"}。`
-    : character === "diffuse" ? "可能以漫射光为主。"
-    : character === "variable" ? "间歇直射或变化光线，关注云隙变化。"
-    : !cloudKnown ? "云量缺失，光照性质暂无法判断。" : altitude === null ? "太阳位置缺失，光照性质暂无法判断。"
-    : "太阳在地平线下。";
+  const phaseText = { night: "天黑了，没有自然光。", blue: "蓝调时刻（太阳在地平线下不远，天空深蓝），光很暗。",
+    golden: "黄金时刻（太阳很低，光偏暖、影子长）。", day: "白天。", unknown: "太阳位置暂时算不出来。" }[phase];
+  const characterText = character === "direct" ? `阳光直射${altitude! > 30 ? "，明暗反差较强，影子浓" : "，光从侧面来，影子拉得长"}。`
+    : character === "diffuse" ? "云层很厚，是柔光，影子很淡。"
+    : character === "variable" ? "云时开时合，光线忽明忽暗，可以等云缝里漏下来的光。"
+    : altitude !== null && altitude < 0 ? ""
+    : !cloudKnown ? "没有云量预报，光是软是硬要到现场看。" : "";
   return { phase, character, altitude, azimuth, description: `${phaseText}${characterText}`,
-    reasons: ["太阳位置为天文计算，天气采用所属小时的模型预报。",
-      ...(cloudKnown ? [`总云量 ${cloud.value}%。`, ...(["blue", "golden"].includes(phase)
-        ? [cloud.value >= 75 ? "较多云层可能遮挡预期蓝调／金调效果。" : "云层仍可能改变预期蓝调／金调效果。"] : [])] : [])],
-    limitations: [...position.notes, ...metricLimitations([cloud])],
+    reasons: [
+      ...(cloudKnown ? [`云量约 ${Math.round(cloud.value)}%。`, ...(["blue", "golden"].includes(phase)
+        ? [cloud.value >= 75 ? "云很厚，可能遮挡天边的颜色，效果会打折。" : "云的位置会改变天边的颜色，到现场再看。"] : [])] : [])],
+    limitations: [...(altitude === null ? position.notes : []), ...metricLimitations([cloud])],
     sourceIds: cloud.sourceIds };
 }
 export function assessLight(instant: string | number, location: Pick<Location, "latitude" | "longitude">,

@@ -64,7 +64,7 @@ test('sources, metric notes, five-level opportunity, Escape and return focus',as
  await open(page);const source=page.locator('#newspaper [data-detail="sources"]');await source.click();
  await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail-body')).toContainText('含插值');await expect(page.locator('#detail-body')).toContainText('抓取');await expect(page.locator('#detail-body')).toContainText('发布');
  await page.keyboard.press('Escape');await expect(page.locator('#detail')).not.toBeVisible();await expect(source).toBeFocused();
- await page.locator('#newspaper [data-detail="sunset"]').click();await expect(page.locator('#detail .levels > div')).toHaveCount(5);await expect(page.locator('#detail')).toContainText('目标日落');await page.keyboard.press('Escape');
+ await page.locator('#newspaper [data-detail="sunset"]').click();await expect(page.locator('#detail .levels > div')).toHaveCount(5);await expect(page.locator('#detail')).toContainText('今天日落');await page.keyboard.press('Escape');
  await nav(page,'bag');const device=page.locator('[data-device="weather"]').first();await device.click();await expect(page.locator('#detail')).toContainText('读数来自所选小时的简报');
  await page.keyboard.press('Tab');await expect(page.locator('#detail details summary').first()).toBeFocused();await page.keyboard.press('Enter');await expect(page.locator('#detail [data-field="referenceAqi"]')).toContainText('US_EPA');await expect(page.locator('#detail [data-field="visibility"]')).toContainText('m');await page.keyboard.press('Escape');await expect(device).toBeFocused();
 });
@@ -112,15 +112,16 @@ test('missing/conflicting/stale/unavailable payload preserves semantics and sola
  const response=await request.get(`/api/briefing?place=${place}`);const original=(await response.json()).data as Briefing;
  await open(page);
  for(const state of ['partial','stale','unavailable'] as const){
-  const b=structuredClone(original);b.state=state;b.summary.headline=`${state} <script>unsafe()</script>`;b.summary.temperatureRange={min:-4,max:8,coveredHours:7,totalHours:24};
+  const b=structuredClone(original);b.state=state;b.interpretation.headline=`${state}<script>`;b.summary.temperatureRange={min:-4,max:8,coveredHours:7,totalHours:24};
   b.hours[0].weather.visibility={value:null,state:'missing',sourceIds:[],notes:['测试缺失能见度，不由AQI推导']};
   b.hours[0].weather.temperature={value:4,state:'conflict',sourceIds:[b.sources[0].id],notes:['测试多源分歧'],alternatives:[{sourceId:b.sources[0].id,value:12}]};
   b.hours[0].light.azimuth=null;b.sunsetOpportunity={...b.sunsetOpportunity,status:'unknown',level:null,confidence:null,label:'暂无法判断'};
   if(state==='unavailable'){b.hours.forEach(h=>{for(const m of [...Object.values(h.weather),...Object.values(h.air)])Object.assign(m,{value:null,state:'missing',sourceIds:[],alternatives:undefined});});}
   b.hours[0].risks=[{code:'strong-wind',message:'测试大风风险必须醒目',start:b.hours[0].start,end:b.hours[0].end,sourceIds:[b.sources[0].id]}];
+  b.interpretation.risks=[{code:'strong-wind',status:'future',text:'测试大风风险必须醒目',start:b.hours[23].start,end:b.hours[23].end}];
   BriefingSchema.parse(b);
   await page.route('**/api/briefing?*',route=>route.fulfill({status:state==='unavailable'?503:200,json:{data:b,error:state==='unavailable'?{code:'WEATHER_UNAVAILABLE',message:'测试整体不可用'}:null}}));
-  await page.getByRole('button',{name:'刷新 / 重试简报'}).click();await expect(page.locator('#newspaper .headline')).toContainText(`${state} <script>`);
+  await page.getByRole('button',{name:'刷新 / 重试简报'}).click();await expect(page.locator('#newspaper .headline')).toContainText(`${state}<script>`);
   await expect(page.locator('#newspaper .briefing-risk')).toContainText('测试大风风险必须醒目');await expect(page.locator('.temperature-coverage').first()).toContainText('7/24');
   await expect(page.locator('#newspaper .daily-temp')).toContainText('-4');await expect(page.locator('#newspaper .almanac')).toContainText(new Date(original.solar.sunrise!).toLocaleTimeString('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit'}));
   await expect(page.locator('#newspaper script')).toHaveCount(0);
@@ -185,11 +186,13 @@ test('desktop first view includes the full paper and risk-heavy metadata stays o
  }
  const b=(await (await request.get(`/api/briefing?place=${place}`)).json()).data as Briefing;
  b.location.name='人工合成上海浏览器样例（不是实时地点响应）';
- b.summary.headline=`20:00–21:00 模型风险提示：小时降水 6.2 mm。${b.location.name} ${b.localDate}（北京时间）：温度模型范围 17.6–22.3°C（覆盖 24/24 小时）。降水类天气；小时降水 2.8 mm；平均风 3.72 m/s；白天太阳阶段。可能以漫射光为主。`;
- for(const [i,value] of [[20,6.2],[21,5.1]])b.hours[i].risks=[{code:'heavy-rain',message:`小时降水 ${value} mm，排除常规户外拍摄窗口。`,start:b.hours[i].start,end:b.hours[i].end,sourceIds:[b.sources[0].id]}];
+ b.summary.headline=`${b.location.name} ${b.localDate}：20–21 时雨势较大（最大 6.2 毫米/小时），气温 17.6–22.3°C，白天光线柔和。`;
+ for(const [i,value] of [[20,6.2],[21,5.1]])b.hours[i].risks=[{code:'heavy-rain',message:`雨势较大（约 ${value} 毫米/小时），这段时间别安排户外拍摄。`,start:b.hours[i].start,end:b.hours[i].end,sourceIds:[b.sources[0].id]}];
+ b.interpretation.headline='20–21 时雨势较大，别安排户外拍摄';
+ b.interpretation.risks=[{code:'heavy-rain',status:'future',text:'20–21 时雨势较大（最大 6.2 毫米/小时），这段时间别安排户外拍摄',start:b.hours[20].start,end:b.hours[21].end}];
  // This is a presentation-only artificial payload, not weather-source evidence.
  await page.route('**/api/briefing?*',route=>route.fulfill({json:{data:b,error:null}}));
- await page.locator('.header-refresh').click();await expect(page.locator('#newspaper .briefing-risk')).toContainText('6.2 mm');
+ await page.locator('.header-refresh').click();await expect(page.locator('#newspaper .briefing-risk')).toContainText('6.2 毫米');
  for(const viewport of [{width:1920,height:958},{width:1440,height:1000},{width:1366,height:900}]){
   await page.setViewportSize(viewport);await expect.poll(()=>page.locator('body').getAttribute('class')).not.toContain('flow-paper');
   await page.waitForTimeout(150);
@@ -197,13 +200,13 @@ test('desktop first view includes the full paper and risk-heavy metadata stays o
   expect(paper.y).toBeGreaterThan(header.y+header.height+15);expect(paper.y+paper.height).toBeLessThan(viewport.height-23);
   expect(paper.x).toBeGreaterThan(20);expect(paper.x+paper.width).toBeLessThan(viewport.width-20);
   await expect(page.locator('#newspaper .headline h2')).not.toContainText(b.location.name);
-  await expect(page.locator('#newspaper .headline h2')).toContainText('降水类天气');
+  await expect(page.locator('#newspaper .headline h2')).toContainText('雨势较大');
   await screenshot(page,`fit-risk-${viewport.width}`);
  }
  await page.locator('#newspaper [data-detail="overview"]').click();await expect(page.locator('#detail-body')).toContainText(b.summary.headline);await page.keyboard.press('Escape');
  // Exceptionally long authored content stays readable in normal flow. Its last
  // reading viewport must still meet the fixed copy at exactly the same geometry.
- b.summary.headline='人工超长排版样例，逐段保留全部内容。'.repeat(55);
+ b.interpretation.lead='人工超长排版样例，逐段保留全部内容。'.repeat(55);
  await page.setViewportSize({width:1280,height:840});await page.locator('.header-refresh').click();
  await expect(page.locator('body')).toHaveClass(/flow-paper/);
  const handoff=await page.locator('#journey').evaluate(n=>(n as HTMLElement).offsetTop);
@@ -218,7 +221,7 @@ test('desktop first view includes the full paper and risk-heavy metadata stays o
 test('printed advice stays on the paper and complete long advice opens outside the book',async({page,request})=>{
  await open(page);
  await page.locator('#newspaper [data-detail="overview"]').click();
- await expect(page.locator('#detail-body')).toContainText('当天变化、风险与限制');await page.keyboard.press('Escape');
+ await expect(page.locator('#detail-body')).toContainText('今天的天气和拍摄要点');await page.keyboard.press('Escape');
  const b=(await (await request.get(`/api/briefing?place=${place}`)).json()).data as Briefing;
  for(const [g,a] of Object.entries(b.advice)){
   a.timing=`${g}完整时机：${'长文依据，'.repeat(40)}时机末尾`;
@@ -239,7 +242,7 @@ test('printed advice stays on the paper and complete long advice opens outside t
   const anchor=(await page.locator('#handbook').boundingBox())!;await source.click();
   const a=b.advice[g as keyof typeof b.advice];
   for(const full of [a.timing,a.light,...a.opportunities,...a.limitations,...a.alternatives,a.film.reason,a.film.caveat])await expect(page.locator('#detail-body')).toContainText(full);
-  await expect(page.locator('#detail-body')).toContainText('全天窗口');await page.locator('#detail').evaluate(n=>{n.scrollTop=n.scrollHeight;});
+  await expect(page.locator('#detail-body')).toContainText('今天所有可以拍的时间');await page.locator('#detail').evaluate(n=>{n.scrollTop=n.scrollHeight;});
   await expect(page.locator('#detail-body .advice-detail>p').last()).toBeInViewport();await page.keyboard.press('Escape');await expect(source).toBeFocused();
   expect((await page.locator('#handbook').boundingBox())!.y).toBeCloseTo(anchor.y,1);
   expect(await paper.evaluate(n=>n.scrollTop)).toBe(0);
@@ -296,7 +299,7 @@ test('no-script reading retains complete advice for all three genres',async({bro
   for(const [i,a] of Object.values(b.advice).entries()){
    const section=sections.nth(i);await section.locator('h2').scrollIntoViewIfNeeded();await expect(section.locator('h2')).toBeInViewport();
    for(const full of [a.timing,a.light,...a.opportunities,...a.limitations,...a.alternatives,a.film.reason,a.film.caveat])await expect(section).toContainText(full);
-   await expect(section).toContainText('全天窗口');
+   await expect(section).toContainText('今天所有可以拍的时间');
   }
  }finally{await context.close();}
 });

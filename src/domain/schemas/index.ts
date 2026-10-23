@@ -7,7 +7,7 @@ import {
 
 export * from "./primitives";
 
-export const SCHEMA_VERSION = "1" as const;
+export const SCHEMA_VERSION = "2" as const;
 export const RULES_VERSION = "photo-rules-v0.1" as const;
 export const GenreSchema = z.enum(["landscape", "portrait", "street"]);
 export const MetricStateSchema = z.enum(["ok", "missing", "stale", "conflict"]);
@@ -137,6 +137,29 @@ export const HourSchema = TimeRangeSchema.safeExtend({
 }).refine(({ start, end }) => Date.parse(end) - Date.parse(start) === HOUR_MS &&
   Date.parse(start) % HOUR_MS === 0, { message: "小时格必须从整点开始、长度一小时" });
 
+/** Plain-language reading of the same data; carries no score, threshold or source detail. */
+export const ReadingSchema = z.strictObject({ label: TextSchema, detail: TextSchema, key: z.string().regex(/^[a-z0-9-]+$/) });
+const StatusSchema = z.enum(["past", "current", "future"]);
+const GenreLineSchema = z.strictObject({
+  status: z.enum(["now", "upcoming", "maybe", "passed", "none"]), when: TextSchema, line: TextSchema,
+});
+export const InterpretationSchema = z.strictObject({
+  tone: z.enum(["go", "maybe", "poor", "done", "unknown"]),
+  headline: TextSchema.max(28), lead: TextSchema, weatherLine: TextSchema, nextUp: z.array(TextSchema).min(1).max(3),
+  risks: z.array(TimeRangeSchema.safeExtend({ code: RiskNoteSchema.shape.code, status: StatusSchema, text: TextSchema })),
+  periods: z.array(TimeRangeSchema.safeExtend({
+    name: z.enum(["天亮前", "清晨", "上午", "下午", "傍晚", "入夜"]), status: StatusSchema, sky: ReadingSchema,
+    temperature: z.strictObject({ min: z.number(), max: z.number() }).nullable(), summary: TextSchema,
+  })).min(1).max(6),
+  hours: z.array(z.strictObject({
+    sky: ReadingSchema, rain: ReadingSchema, wind: ReadingSchema, visibility: ReadingSchema,
+    air: ReadingSchema, light: ReadingSchema, temperature: ReadingSchema,
+  })).length(24),
+  genres: z.strictObject({ landscape: GenreLineSchema, portrait: GenreLineSchema, street: GenreLineSchema }),
+  sunset: z.strictObject({ title: TextSchema, line: TextSchema }),
+  dataNote: TextSchema.nullable(),
+});
+
 export const BriefingSchema = z.strictObject({
   schemaVersion: z.literal(SCHEMA_VERSION), rulesVersion: z.literal(RULES_VERSION),
   generatedAt: InstantSchema, localDate: LocalDateSchema, location: LocationSchema,
@@ -144,6 +167,7 @@ export const BriefingSchema = z.strictObject({
   summary: SummarySchema, hours: z.array(HourSchema).length(24), solar: SolarEventsSchema,
   sunsetOpportunity: OpportunitySchema,
   advice: z.strictObject({ landscape: GenreAdviceSchema, portrait: GenreAdviceSchema, street: GenreAdviceSchema }),
+  interpretation: InterpretationSchema,
   warnings: NotesSchema,
 }).superRefine((briefing, ctx) => {
   // A format failure is already a Zod issue; do not throw from a refinement.

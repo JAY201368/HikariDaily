@@ -1,6 +1,8 @@
-import { BriefingSchema, WeatherMetricNameSchema } from "../../src/domain/schemas";
+import { z } from "zod";
+import { BriefingSchema, HourSchema, OpportunitySchema, SolarEventsSchema, SourceSchema, WeatherMetricNameSchema } from "../../src/domain/schemas";
 import { createDayHours } from "../../src/domain/time";
 import type { Genre, GenreAdvice } from "../../src/domain/types";
+import { createInterpretation } from "../../src/content/interpret";
 
 /** Artificial contract data only: not an upstream response or production fallback. */
 export const fixtureProvenance = {
@@ -19,8 +21,8 @@ function advice(genre: Genre): GenreAdvice {
 }
 
 export function syntheticBriefing() {
-  return BriefingSchema.parse({
-    schemaVersion: "1", rulesVersion: "photo-rules-v0.1", generatedAt: "2026-10-22T12:00:00+08:00",
+  const base = {
+    schemaVersion: "2", rulesVersion: "photo-rules-v0.1", generatedAt: "2026-10-22T12:00:00+08:00",
     localDate: "2026-10-22", location: { id: "geonames:1796236", name: "人工合成上海样例",
       administrativePath: ["上海市"], granularity: "city", latitude: 31.2304, longitude: 121.4737,
       timezone: "Asia/Shanghai" },
@@ -41,5 +43,9 @@ export function syntheticBriefing() {
       confidence: null, reasons: [], limitations: ["人工合成：缺少必要条件"], sourceIds: [] },
     advice: { landscape: advice("landscape"), portrait: advice("portrait"), street: advice("street") },
     warnings: ["人工合成领域fixture，禁止当成真实天气或生产回退"],
-  });
+  } as const;
+  const interpretation = createInterpretation({ hours: z.array(HourSchema).parse(base.hours),
+    solar: SolarEventsSchema.parse(base.solar), advice: base.advice, now: base.generatedAt,
+    sunsetOpportunity: OpportunitySchema.parse(base.sunsetOpportunity), sources: z.array(SourceSchema).parse(base.sources) });
+  return BriefingSchema.parse({ ...base, interpretation });
 }

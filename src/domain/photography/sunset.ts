@@ -4,7 +4,7 @@ import { toEpoch } from "../time";
 import type { Opportunity, SolarEvents } from "../types";
 import { hasConflict, metricLimitations, present, unique } from "./shared";
 
-export const SUNSET_LIMITATION = "评估依据：日落附近的本地云量、能见度与降水。";
+export const SUNSET_LIMITATION = "只看了头顶附近的云，西边远处有没有云缝、地平线有没有遮挡，要到现场看。";
 /** Internal uncalibrated components, exposed for threshold regression tests only. */
 export function scoreSunsetConditions(low: number, mid: number, high: number, visibility: number, rain: number) {
   const T = Math.max(mid, high);
@@ -16,46 +16,55 @@ export function scoreSunsetConditions(low: number, mid: number, high: number, vi
   const level = (score < 20 ? 1 : score < 40 ? 2 : score < 60 ? 3 : score < 80 ? 4 : 5) as 1 | 2 | 3 | 4 | 5;
   return { T, cloudScore, lowScore, visibilityScore, rainScore, score, level };
 }
+function sunsetSummary(T: number, low: number, rain: number, level: number): string {
+  if (rain >= 1) return "日落前后在下雨，晚霞基本没戏。";
+  if (low >= 80) return "低云很厚，夕阳照不进来，晚霞基本没戏。";
+  if (T > 90) return level >= 3 ? "高处的云铺满了天、低处没什么云；西边地平线要是有缝，整片云底可能被染红，没缝就会很暗。"
+    : "天上几乎全是厚云，夕阳照不进来。";
+  if (T < 10) return "天很干净，但没有能被染色的云，日落会比较素。";
+  return level >= 4 ? "高处有云、低处不挡光，傍晚有机会出晚霞。" : level === 3 ? "云的条件一般，晚霞有一点机会。" : "云的条件不太好，晚霞机会不大。";
+}
 /** P6.4: strict primary inputs, ordered caps, independent unknown state. */
 export function assessSunsetOpportunity(day: NormalizedDay, solar: SolarEvents, now: string | number): Opportunity {
   const current = toEpoch(now);
   const targetTime = solar.sunset;
   const limitations = [SUNSET_LIMITATION,
-    ...(targetTime && current >= Date.parse(targetTime) ? ["今天该日落时刻已过，可回看对应预报分析。"] : [])];
+    ...(targetTime && current >= Date.parse(targetTime) ? ["今天的日落已经过去，这里是当时的条件。"] : [])];
   const unknown = (reason: string): Opportunity => ({ status: "unknown", level: null, confidence: null,
-    label: "暂无法判断", targetTime, reasons: [reason], limitations, sourceIds: [] });
-  if (!targetTime || !Number.isFinite(Date.parse(targetTime))) return unknown("缺少有效日落时间。");
+    label: "暂时判断不了", targetTime, reasons: [reason], limitations, sourceIds: [] });
+  if (!targetTime || !Number.isFinite(Date.parse(targetTime))) return unknown("今天的日落时间算不出来。");
   const sunset = Date.parse(targetTime);
   const hour = day.hours.find((item) => Date.parse(item.start) <= sunset && sunset < Date.parse(item.end));
   const primary = day.sources.find((source) => source.id === SOURCE_IDS.weather);
   if (!hour || !primary || !["ok", "stale"].includes(primary.status) || primary.fetchedAt === null ||
     current - Date.parse(primary.fetchedAt) > 3 * 3600000 || primary.validFrom === null || primary.validTo === null ||
     Date.parse(primary.validFrom) > Date.parse(hour.start) || Date.parse(primary.validTo) < Date.parse(hour.end)) {
-    return unknown("日落小时的主源不在允许缓存年龄／有效范围内。");
+    return unknown("日落那一小时的天气预报太旧或没有覆盖到，暂时判断不了。");
   }
   const w = hour.primaryWeather;
   const metrics = [w.cloudLow, w.cloudMid, w.cloudHigh, w.visibility, w.precipitation];
-  if (metrics.some((metric) => !present(metric))) return unknown("主源日落小时的低／中／高云、能见度或降水缺失，不能跨源拼补。");
+  if (metrics.some((metric) => !present(metric))) return unknown("日落那一小时缺少云、能见度或降水的预报，暂时判断不了。");
   const [low, mid, high, visibility, rain] = metrics.map((metric) => metric.value!);
-  const { T, cloudScore, lowScore, visibilityScore, rainScore, level: baseLevel } = scoreSunsetConditions(low, mid, high, visibility, rain);
+  const { T, cloudScore, lowScore, visibilityScore, level: baseLevel } = scoreSunsetConditions(low, mid, high, visibility, rain);
   let level = baseLevel;
-  const reasons = [`中高云最大覆盖 ${T}%，可着色云层支持${cloudScore >= 25 ? "较多" : "有限"}。`,
-    `低云 ${low}%，${lowScore >= 25 ? "本地遮挡相对较少" : "可能遮挡日落光路"}。`,
-    `能见度 ${(visibility / 1000).toFixed(1)} km，${visibilityScore >= 15 ? "支持本地通透条件" : "通透条件受限"}。`,
-    `小时降水 ${rain} mm，${rainScore === 10 ? "本地降水限制较少" : "存在降水限制"}。`];
+  const reasons = [
+    T < 10 ? "高处几乎没有云，天上没有能被夕阳染色的云。" : T > 90 ? `高处的云几乎铺满（约 ${T}%），${low <= 40 ? "要靠西边地平线的缝把光漏进来" : "光不容易透过来"}。`
+      : `高处有约 ${T}% 的云，${cloudScore >= 25 ? "有足够的云能被夕阳染色" : "能被染色的云不多"}。`,
+    low >= 80 ? `低云很厚（约 ${low}%），夕阳多半照不进来。` : `低云约 ${low}%，${lowScore >= 25 ? "不太挡光" : "可能挡住夕阳"}。`,
+    `能见度约 ${(visibility / 1000).toFixed(visibility >= 10000 ? 0 : 1)} 公里，${visibilityScore >= 15 ? "空气通透" : "远处偏灰，颜色会淡一些"}。`,
+    rain > 0.1 ? `日落前后有雨（约 ${Math.round(rain * 10) / 10} 毫米/小时），颜色会被冲淡。` : "日落前后基本不下雨。"];
   if (T < 10 || low >= 80 || rain >= 1) {
     level = Math.min(level, 2) as typeof level;
-    reasons.push(...(T < 10 ? ["中高云不足，可着色云层少，等级上限为偏低。"] : []),
-      ...(low >= 80 ? ["低云明显遮挡，等级上限为偏低。"] : []), ...(rain >= 1 ? ["降水达到 1 mm，等级上限为偏低。"] : []));
   }
   // A stale enum can conceal conflict: normalization keeps the latter in notes.
   const conflict = [hour.weather.cloudTotal, hour.weather.precipitation].some(hasConflict);
   const stale = primary.status === "stale" || metrics.some((metric) => metric.state === "stale");
   if (conflict || stale) {
     level = Math.min(level, 3) as typeof level;
-    reasons.push(...(conflict ? ["日落小时总云量／降水存在多源显著分歧，等级最多一般，依据置信度低。"] : []),
-      ...(stale ? ["必要输入使用允许展示的旧缓存，等级最多一般，依据置信度低。"] : []));
+    reasons.push(...(conflict ? ["两家天气预报对日落时的云和雨说法不一，这个判断要打折扣。"] : []),
+      ...(stale ? ["日落时的预报是早些时候存下的，这个判断要打折扣。"] : []));
   }
+  reasons.unshift(sunsetSummary(T, low, rain, level));
   return { status: "assessed", level, label: ["很低", "偏低", "一般", "较高", "很高"][level - 1],
     targetTime, confidence: conflict || stale ? "low" : "medium", reasons,
     limitations: unique([...limitations, ...metricLimitations([...metrics, hour.weather.cloudTotal, hour.weather.precipitation])]),

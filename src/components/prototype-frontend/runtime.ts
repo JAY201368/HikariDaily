@@ -490,7 +490,10 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     else if(gn)goGenre(Number(gn.dataset.genre));
   });
   on($('#prev-page'),'click',()=>goGenre(genre-1));on($('#next-page'),'click',()=>goGenre(genre+1));
-  on(spreads,'scroll',()=>{if(compact && (staticMode || book.parentElement===mobileReader)){const next=clamp(Math.round(spreads.scrollLeft/spreads.clientWidth),0,2);genre=next;compactChoice=genre;genreButtons();scheduleScene();}},{passive:true});
+  on(spreads,'scroll',()=>{if(compact && (staticMode || book.parentElement===mobileReader)){const next=clamp(Math.round(spreads.scrollLeft/spreads.clientWidth),0,2);genre=next;compactChoice=genre;
+    // A horizontal swipe is an explicit choice; it must not wait for the vertical reading gate, whose reach depends on page height.
+    if(genreArmed&&genre!==lastPublishedGenre){lastPublishedGenre=genre;onGenre(genre);}
+    genreButtons();scheduleScene();}},{passive:true});
   on($('#motion-toggle'),'click',()=>{
     const previous=progress, atSlip=staticMode ? scrollY>=subscribe.offsetTop-200 : scrollY>=slipStart;
     staticMode=!staticMode;setupMode();

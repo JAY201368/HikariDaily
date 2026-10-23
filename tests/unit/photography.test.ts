@@ -64,13 +64,13 @@ describe("P6.2 source-first conservative risk screening", () => {
     });
     for (const genre of genres) expect(createScoredSlices(day, photoSolar, photoLocation, genre, PHOTO_NOW)).toEqual([]);
   });
-  it.each([150, 151])("AQI %i uses US_EPA warning without automatically removing all windows", (value) => {
+  it.each([150, 151])("AQI %i uses a US EPA warning without automatically removing all windows", (value) => {
     const day = photoDay();
     day.hours.forEach((hour) => { hour.air.referenceAqi = photoMetric(value, SOURCE_IDS.air);
       hour.riskInputs.find((input) => input.source.id === SOURCE_IDS.air)!.air.referenceAqi = hour.air.referenceAqi; });
     const risks = assessHourRisks(day.hours[12]);
     expect(risks.some((risk) => risk.code === "air-quality")).toBe(value === 151);
-    if (value === 151) expect(risks[0].message).toContain("US_EPA");
+    if (value === 151) expect(risks[0].message).toContain("美国标准 AQI");
     expect(createScoredSlices(day, photoSolar, photoLocation, "street", PHOTO_NOW).length).toBeGreaterThan(0);
   });
 });
@@ -87,9 +87,9 @@ describe("P6.2 light is conditional astronomy plus hourly cloud", () => {
     expect(at(0, 25).character).toBe("direct");
     expect(at(30, 0).description).not.toContain("反差较强");
     expect(at(30.01, 0).description).toContain("反差较强");
-    expect(at(40, 75).description).toContain("漫射光");
+    expect(at(40, 75).description).toContain("柔光");
     const unknown = at(40, null);
-    expect(unknown.character).toBe("unknown"); expect(unknown.description).toContain("云量缺失");
+    expect(unknown.character).toBe("unknown"); expect(unknown.description).toContain("没有云量预报");
     expect(assessLightAtPosition(PHOTO_NOW, { altitude: null, azimuth: null, notes: [] }, photoMetric(20), none).phase).toBe("unknown");
     expect(LightAssessmentSchema.safeParse(unknown).success).toBe(true);
     expect(JSON.stringify(unknown)).not.toMatch(/lux|\bEV\b/);
@@ -213,12 +213,18 @@ describe("P6.3 slicing, reason sets, worst-score merging, current recommendation
     });
     const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW);
     const text = JSON.stringify(result.advice.street);
-    expect(text).toContain("概率缺失"); expect(text).toContain("空气质量未知"); expect(text).toContain("旧缓存"); expect(text).toContain("分歧");
+    expect(text).toContain("没有下雨概率"); expect(text).toContain("没有空气质量预报"); expect(text).toContain("旧缓存"); expect(text).toContain("分歧");
     expect(text).not.toMatch(/空气安全[。，]/);
   });
 });
 
 describe("P6.4 five opportunity levels and conservative caps", () => {
+  it("does not call a high-scoring overcast sky hopeless", () => {
+    const high = opportunity(10, 95, 0, 25000, 0).result;
+    expect(high.level).toBeGreaterThanOrEqual(3);
+    expect(high.reasons[0]).not.toContain("照不进来");
+    expect(opportunity(70, 95, 0, 3000, 0).result.reasons[0]).toContain("照不进来");
+  });
   it.each([
     [10, 50, 20, 25000, 0, 5], [90, 5, 0, 2000, 2, 1], [70, 20, 0, 7000, 0, 2],
     [70, 50, 0, 7000, 0, 3], [50, 50, 0, 15000, 0, 4], [0, 0, 0, 25000, 0, 2],
@@ -300,7 +306,7 @@ describe("P6.5 structured Chinese advice, summary and pure integration entry", (
     for (const genre of genres) {
       GenreAdviceSchema.parse(result.advice[genre]);
       const item = result.advice[genre];
-      expect(item.timing).toContain(PHOTO_DATE); expect(item.timing).toContain(photoLocation.name);
+      expect(item.timing).toMatch(/\d{2}:\d{2}/); expect(item.timing).not.toMatch(/窗口|北京时间/);
       expect(item.light.length).toBeGreaterThan(0); expect(item.opportunities.length).toBeGreaterThan(0);
       expect(item.limitations.length).toBeGreaterThan(0); expect(item.alternatives.length).toBeGreaterThan(0);
       expect(item.recommendedWindows.every((window) => Date.parse(window.start) >= Date.parse(PHOTO_NOW))).toBe(true);
@@ -316,25 +322,25 @@ describe("P6.5 structured Chinese advice, summary and pure integration entry", (
   });
   it("keeps all past windows for review and never invites waiting for passed sunset", () => {
     const now = instant(23, 50); const result = analyzePhotography(photoDay(now), photoSolar, photoLocation, now);
-    expect(result.sunsetOpportunity.limitations.join()).toContain("今天该日落时刻已过");
+    expect(result.sunsetOpportunity.limitations.join()).toContain("今天的日落已经过去");
     for (const genre of genres) {
       expect(result.advice[genre].recommendedWindows).toEqual([]);
       expect(result.advice[genre].allWindows.length).toBeGreaterThan(0);
       expect(result.advice[genre].allWindows.every((window) => window.status === "past")).toBe(true);
-      expect(result.advice[genre].timing).toContain("已过");
+      expect(result.advice[genre].timing).toContain("已经过去");
     }
   });
   it("summary risks lead, temperature coverage is explicit and model past/current/future tenses remain correct", () => {
     const day = photoDay(); day.hours[0].weather.temperature = photoMetric(null);
     day.hours[12].riskInputs[0].weather.weatherCode = photoMetric(97);
     const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW);
-    expect(result.summary.headline.indexOf("雷暴")).toBeLessThan(result.summary.headline.indexOf(photoLocation.name));
+    expect(result.summary.headline).toMatch(/^12 时有雷雨/);
+    expect(result.interpretation.risks[0]).toMatchObject({ code: "thunderstorm", status: "current" });
     expect(result.summary.temperatureRange).toEqual({ min: 20, max: 20, coveredHours: 23, totalHours: 24 });
     expect(result.summary.limitations.join()).toContain("23/24");
-    expect(result.summary.changes.join()).toContain("已过时段的模型预报");
-    expect(result.summary.changes.join()).toContain("随后预报");
-    day.hours[12].weather.weatherCode = photoMetric(97);
-    expect(analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW).summary.changes.join()).toContain("当前小时模型预报");
+    expect(result.summary.changes.join()).toContain("（已经过去）");
+    expect(result.summary.changes.join()).toContain("（现在）");
+    expect(result.summary.changes.join()).toContain("（接下来）");
     day.hours.forEach((hour) => { hour.weather.temperature = photoMetric(null); });
     expect(analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW).summary.temperatureRange).toEqual({ min: null, max: null, coveredHours: 0, totalHours: 24 });
   });
@@ -343,10 +349,10 @@ describe("P6.5 structured Chinese advice, summary and pure integration entry", (
     const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW);
     for (const genre of genres) {
       expect(result.advice[genre].allWindows).toEqual([]);
-      expect(result.advice[genre].timing).toContain("暂无");
+      expect(result.advice[genre].timing).toContain("排不出");
     }
-    expect(result.advice.street.alternatives.join()).toContain("若");
-    expect(result.summary.limitations.join()).toContain("空气质量未知");
+    expect(result.advice.street.alternatives.join()).toContain("的话");
+    expect(result.summary.limitations.join()).toContain("没有空气质量预报");
   });
   it("all-source failure preserves astronomy but cannot invent ranked weather advice", () => {
     const original = photoDay(); const day = normalizeSources(original.target, []);
@@ -363,7 +369,7 @@ describe("P6.5 structured Chinese advice, summary and pure integration entry", (
     const sunset = assessSunsetOpportunity(day, photoSolar, PHOTO_NOW);
     const advice = createGenreAdvice(day, photoSolar, photoLocation, "landscape", PHOTO_NOW, sunset);
     expect(advice.allWindows.length).toBeGreaterThan(0); expect(advice.recommendedWindows).toEqual([]);
-    expect(advice.timing).toContain("仅在现场条件允许");
+    expect(advice.timing).toContain("别抱太大期望");
   });
   it("film types follow light with generic styles and reversal latitude limitation", () => {
     expect(suggestFilm("landscape", photoLight(), true)).toMatchObject({ type: "彩色反转片", sensitivity: "低感", caveat: expect.stringContaining("宽容度") });

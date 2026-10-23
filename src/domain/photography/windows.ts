@@ -35,22 +35,23 @@ export function scoreConditions(genre: Genre, hour: NormalizedHour, light: Light
   const score = genre === "landscape" ? 40 * L / 2 + 30 * V! / 2 + 15 * D / 2 + 15 * W / 2
     : genre === "portrait" ? 50 * L / 2 + 25 * D / 2 + 25 * W / 2
     : 60 * L / 2 + 30 * D / 2 + 10 * W / 2;
-  const lightReason = genre === "landscape" ? L === 2 ? "蓝调／金调有利于风光层次。" : "可解释自然光可用于观察风光层次。"
-    : genre === "portrait" ? L === 2 ? "金调或白天漫射光可用于人像肤色与轮廓。" : L === 1 ? "蓝调、低角度或变化光线需控制人物明暗。" : "当前人像光线优势有限，需谨慎安排。"
-    : L === 2 ? "金调、强反差或变化光线可组织街头光影。" : "漫射、蓝调等自然光可关注街头氛围。";
+  const lightReason = genre === "landscape" ? L === 2 ? "太阳低、天色有变化，远景层次最好。" : "自然光够用，可以拍远景和地形。"
+    : genre === "portrait" ? L === 2 ? light.phase === "golden" ? "暖光从侧面照来，人物轮廓好看。" : "柔光均匀，人物肤色干净。"
+      : L === 1 ? "光线一般，要调整人物朝向，控制脸上的明暗。" : "阳光太硬，人物脸上会有浓重的影子，最好找阴影处拍。"
+    : L === 2 ? "光影对比强，适合拍街头的明暗和影子。" : "光线平和，可以多留意街头的色彩和人物关系。";
   return { score, components: { D, W, V, L },
     reasonCodes: [`${genre}:L${L}`, `phase:${light.phase}`, `D${D}`, `W${W}`,
       ...(genre === "landscape" ? [`V${V}`] : [])].sort(),
-    reasons: [lightReason, D === 2 ? "小时降水及已知概率支持相对干燥条件。" : D === 1 ? "干燥条件支持有限，需复核降水变化。" : "降水条件限制拍摄。",
-      W === 2 ? "平均风较平稳。" : W === 1 ? "平均风可能影响人物发丝或植物。" : "风况限制稳定拍摄。",
-      ...(genre === "landscape" ? [V === 2 ? "能见度支持远景层次。" : V === 1 ? "远景清晰度支持有限。" : "能见度偏低，可改拍近景或雾感层次。"] : [])] };
+    reasons: [lightReason, D === 2 ? "基本不会下雨。" : D === 1 ? "可能会飘点雨，带上伞。" : "会下雨，拍摄受影响。",
+      W === 2 ? "风不大。" : W === 1 ? "有点风，头发、衣角和树叶会动。" : "风大，手持和三脚架都不稳。",
+      ...(genre === "landscape" ? [V === 2 ? "空气很通透，远山和天际线清楚。" : V === 1 ? "远景还算清楚。" : "远处发灰，可以改拍近景或雾里的层次。"] : [])] };
 }
 
 function windowLimitations(hour: NormalizedHour, risks: RiskNote[]) {
   return unique([...metricLimitations([...Object.values(hour.weather), ...Object.values(hour.air)]),
-    ...(!present(hour.weather.precipitationProbability) ? ["降水概率缺失，干燥分量仅按有限依据评估。"] : []),
-    ...(!present(hour.air.referenceAqi) ? ["空气质量未知。"] : []),
-    ...risks.map((risk) => risk.message), "窗口内天气采用所属小时预报。"]);
+    ...(!present(hour.weather.precipitationProbability) ? ["没有下雨概率的预报，下不下雨只能看雨量。"] : []),
+    ...(!present(hour.air.referenceAqi) ? ["这段时间没有空气质量预报。"] : []),
+    ...risks.map((risk) => risk.message)]);
 }
 
 /** Retain even short slices here: adjacent blue slices can form a useful window. */

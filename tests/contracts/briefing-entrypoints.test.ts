@@ -73,7 +73,7 @@ describe("T07 SSR/API share the direct service result", () => {
     const response = await GET(new Request(`https://local.test/api/briefing?place=${location.id}`));
     expect(response.status).toBe(503); expect((await response.json()).data.solar).toEqual(b.solar);
     const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: location.id }) }));
-    expect(html).toContain("WEATHER_UNAVAILABLE"); expect(html).toContain("太阳时段 · 天文计算"); expect(html).toContain("暂无数据");
+    expect(html).toContain("WEATHER_UNAVAILABLE"); expect(html).toContain("光线时刻 · 天文推算"); expect(html).toContain("暂无数据");
   });
   it("no location produces no fabricated data or service call; invalid genre defaults", async () => {
     const html = renderToStaticMarkup(await HomePage({}));

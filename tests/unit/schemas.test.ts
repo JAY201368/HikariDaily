@@ -52,7 +52,7 @@ describe("complete public domain contract", () => {
   });
   it("rejects incomplete nesting, unknown fields/versions/codes, impossible ranges and mismatched genres", () => {
     const base = syntheticBriefing();
-    for (const patch of [{ schemaVersion: "2" }, { rulesVersion: "other" }, { advice: { landscape: base.advice.landscape } },
+    for (const patch of [{ schemaVersion: "1" }, { schemaVersion: "3" }, { interpretation: undefined }, { rulesVersion: "other" }, { advice: { landscape: base.advice.landscape } },
       { unexpected: "not public" }, { location: { ...base.location, latitude: 91 } }]) {
       expect(BriefingSchema.safeParse({ ...base, ...patch }).success).toBe(false);
     }

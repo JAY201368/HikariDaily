@@ -6,14 +6,14 @@ export const present = (metric: Metric<number>): metric is Metric<number> & { va
   metric.state !== "missing" && metric.value !== null && Number.isFinite(metric.value);
 export const hasConflict = (metric: Metric<number>) => metric.state === "conflict" ||
   metric.notes.some((note) => /分歧|冲突/.test(note));
+/** Plain notes only; raw per-metric notes stay on the metric for the source detail view. */
 export function metricLimitations(metrics: Metric<number>[]): string[] {
   return unique([
-    ...metrics.flatMap((metric) => metric.notes),
-    ...(metrics.some((metric) => metric.state === "stale") ? ["使用旧缓存，详见来源抓取时间。"] : []),
-    ...(metrics.some(hasConflict) ? ["多源预报存在分歧，详见对比值。"] : []),
+    ...(metrics.some((metric) => metric.state === "stale") ? ["部分预报是几小时前存下的旧缓存，最新变化可能没跟上。"] : []),
+    ...(metrics.some(hasConflict) ? ["两家天气预报在这段时间说法不一（有分歧），参考价值打折扣。"] : []),
   ]);
 }
 export function timeLabel(instant: string): string { return shanghaiIso(instant).slice(11, 16); }
 export function rangeLabel(range: Pick<RecommendedWindow, "start" | "end">): string {
-  return `${timeLabel(range.start)}–${timeLabel(range.end)}（北京时间）`;
+  return `${timeLabel(range.start)}–${timeLabel(range.end)}`;
 }

@@ -4,6 +4,7 @@ import { RULES_VERSION } from "../schemas";
 import { toEpoch } from "../time";
 import { createGenreAdvice } from "../../content/advice";
 import { createSummary } from "../../content/summary";
+import { createInterpretation } from "../../content/interpret";
 import { assessLight } from "./light";
 import { assessHourRisks } from "./risks";
 import { assessSunsetOpportunity } from "./sunset";
@@ -25,6 +26,7 @@ export function analyzePhotography(day: NormalizedDay, solar: SolarEvents, locat
   const sunsetOpportunity = assessSunsetOpportunity(day, solar, now);
   const advice = Object.fromEntries(GENRES.map((genre) => [genre,
     createGenreAdvice(day, solar, location, genre, now, sunsetOpportunity)])) as Record<typeof GENRES[number], GenreAdvice>;
+  const interpretation = createInterpretation({ hours, solar, advice, sunsetOpportunity, sources: day.sources, now });
   return { rulesVersion: RULES_VERSION, hours, sunsetOpportunity, advice,
-    summary: createSummary(hours, location, day.target.localDate, advice, now) };
+    summary: createSummary(hours, advice, interpretation), interpretation };
 }
