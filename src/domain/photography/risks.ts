@@ -11,8 +11,9 @@ export function assessSourceRisks(input: SourceRiskInput, range: Range): RiskNot
   if (input.source.status !== "ok" && input.source.status !== "stale") return [];
   const { weather: w, air } = input;
   const results: RiskNote[] = [];
+  // Callers may pass a full hour; TypeScript's Pick does not strip runtime keys.
   const add = (code: RiskNote["code"], message: string) => results.push({
-    ...range, code, message: `${message} ${DISCLAIMER}`, sourceIds: [input.source.id],
+    start: range.start, end: range.end, code, message: `${message} ${DISCLAIMER}`, sourceIds: [input.source.id],
   });
   if (present(w.weatherCode) && THUNDER_CODES.has(w.weatherCode.value)) add("thunderstorm", "来源提示雷暴，排除常规户外拍摄窗口。");
   if (present(w.precipitation) && w.precipitation.value >= 5) add("heavy-rain", `小时降水 ${w.precipitation.value} mm，排除常规户外拍摄窗口。`);

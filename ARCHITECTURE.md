@@ -101,3 +101,8 @@ T01已建立并实测 `pnpm dev` / `typecheck` / `lint` / `test` / `test:e2e` / 
 - 依据：[Vercel getCache API](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package)、[Runtime Cache](https://vercel.com/docs/caching/runtime-cache)、[Next unstable_cache](https://nextjs.org/docs/app/api-reference/functions/unstable_cache)。Runtime Cache有计费规则，尚未确认实际账号套餐/成本；不得自动开通付费服务。
 
 T05补充：主agent检查锁定SDK3.10.3的公开导出/实现，确认`getCache`在缺平台上下文时可能退回内存，公开API没有后端探测或自定义onError。适配器必须默认关闭，仅在显式选择Vercel缓存、正式Vercel项目/preview或production环境、以及部署者完成真实跨实例验收后设置的明确共享缓存验证开关同时满足时调用SDK；不能在普通next dev/build/单元测试调用真实getCache。该开关是运维前提声明，不是运行时后端检测或本地验证证据。结果/文档使用“Vercel缓存已配置”而非“已证实共享”；真实共享、驱逐、SDK静默降级和日志行为是发布阻断项，未取得证据前保持开关关闭。禁止读取SDK私有context、猜测私有注入变量或用内存往返探针声称共享。业务cache故障仍按上述降级处理；SDK内部吞错无法由公开API完全检测，不能隐去此限制。
+
+
+## T11 浏览器验收目录隔离（2026-10-23）
+
+Playwright自管服务器使用显式测试环境标记 `HIKARI_E2E_DIST=1`，通过公开Next `distDir`配置写入 `.next-e2e/`，并使用独立 `tsconfig.e2e.json`，防止与正常 `.next/` 开发服务目录锁冲突及改写根TypeScript配置。常规dev/build/start仍用 `.next/`；该标记不是数据模式、不启用fixture、不改变生产服务契约。生成文件继续忽略，不停止其他会话服务。Next自动生成的忽略文件next-env.d.ts可随typegen刷新，不作为公共源码契约。

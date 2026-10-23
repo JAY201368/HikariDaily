@@ -44,7 +44,7 @@
 | `pnpm typecheck` | 先生成 Next 路由类型，再执行 strict TypeScript；不要求先 build |
 | `pnpm lint` | ESLint Next core-web-vitals / TypeScript，警告也视为失败 |
 | `pnpm test` | Vitest Node 环境，tests/unit 与 tests/contracts，不含 E2E |
-| `pnpm test:e2e` | Playwright Chromium：1440×1000、390×844 触摸、390×844 减少动效；自动启停 3100 端口开发服务器 |
+| `pnpm test:e2e` | Playwright Chromium：1440×1000、390×844 触摸、390×844 减少动效；自动启停 3100 端口开发服务器，测试生成目录独立为 `.next-e2e/` |
 | `pnpm build` | Next 生产构建；不依赖上游天气或第三方字体网络 |
 | `pnpm start` | 运行已有生产构建，默认 localhost:3000，Ctrl-C 停止 |
 
@@ -60,11 +60,13 @@
 
 基础环境不需要 `.env`；[.env.example](../.env.example) 已由 T05 定义可选服务端来源配置，见下节。不引入 NEXT_PUBLIC 凭证、数据库或 Cron。应用独立于 `prototype/`，不读取其固定夹具或 globals。Next 的 agentRules 自动写入已关闭，避免 dev 改写仓库权威 AGENTS.md。测试输出目录与 tsbuildinfo 被忽略，浏览器下载在本机缓存中。
 
+Playwright 的自管服务器显式设置 `HIKARI_E2E_DIST=1`，由公开 Next `distDir` / `typescript.tsconfigPath` 配置使用 `.next-e2e/` 和 [tsconfig.e2e.json](../tsconfig.e2e.json)。它可与普通 `.next/` 开发服务并存，不自动启用 fixture；人工数据仍须使用下方显式 fixture 命令。正常 `pnpm dev`、`pnpm build`、`pnpm start` 不设置此标记，保持 `.next/` 与根 `tsconfig.json`。测试服务器只由 Playwright 启停，不停止其他会话服务；忽略的 `next-env.d.ts` 会随当前 Next 类型生成路径刷新，可用 `pnpm typecheck` 恢复普通类型入口。
+
 T01 测试只证明工具链、无地点首页和本机 Chromium 基础阅读；不证明真实气象服务、来源许可、全国覆盖、最终物件体验、真实手机或大陆部署访问。具体执行结果记录于 [PROGRESS.md](../PROGRESS.md)。
 
-## 服务端源加载与缓存配置（T05，待验收）
+## 服务端源加载与缓存配置（T05，已验收）
 
-T05 提供源级 `loadSources`，尚未接入首页/BriefingService；普通构建不拉天气、不调用平台缓存。配置仅在服务器读取，非法枚举抛稳定错误码，不回显配置值或联系方式。开关只接受字面 `true` / `false`。
+T05 提供源级 `loadSources`，已由T07接入首页/BriefingService；普通构建不拉天气、不调用平台缓存。配置仅在服务器读取，非法枚举抛稳定错误码，不回显配置值或联系方式。开关只接受字面 `true` / `false`。
 
 | 变量 | 默认值与行为 |
 | --- | --- |

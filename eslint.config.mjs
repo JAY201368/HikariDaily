@@ -6,7 +6,7 @@ export default defineConfig([
   ...nextVitals,
   ...nextTypescript,
   globalIgnores([
-    ".next/**", "out/**", "coverage/**", "node_modules/**",
+    ".next/**", ".next-e2e/**", "out/**", "coverage/**", "node_modules/**",
     "playwright-report/**", "test-results/**", "next-env.d.ts",
     "prototype/**", "temp/**",
   ]),

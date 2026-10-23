@@ -58,6 +58,30 @@ describe("T07 shared request-time Briefing assembly (artificial sources)", () =>
     const result = await setup((s) => { s[0].source.status = "failed"; s[1].source.status = "disabled"; }).service(location.id);
     expect(result).toMatchObject({ status: 200, data: { state: "partial" } });
   });
+  it.each([
+    ["thunderstorm", 0, "weatherCode", 95],
+    ["heavy-rain", 0, "precipitation", 5],
+    ["strong-wind", 0, "windGust", 17.2],
+    ["air-quality", 2, "referenceAqi", 151],
+  ] as const)("T11 artificial %s remains a valid public Briefing without internal hour fields", async (code, source, field, value) => {
+    const result = await setup((snapshots) => {
+      for (const hour of snapshots[source].hours) {
+        const group = source === 2 ? hour.air : hour.weather;
+        (group as Record<string, { value: number | null }>)[field].value = value;
+      }
+    }).service(location.id);
+    expect(result.status).toBe(200);
+    const b = BriefingSchema.parse(result.data);
+    for (const hour of b.hours) {
+      const risk = hour.risks.find((r) => r.code === code);
+      expect(risk).toBeDefined();
+      expect(Object.keys(risk!).sort()).toEqual(["code", "end", "message", "sourceIds", "start"]);
+      expect(risk).toMatchObject({ start: hour.start, end: hour.end });
+      expect(risk!.message).toContain("非官方预警");
+    }
+    if (code !== "air-quality") for (const advice of Object.values(b.advice)) expect(advice.recommendedWindows).toEqual([]);
+    expect(b.summary.headline).toContain("模型风险提示");
+  });
   it("preserves notes, model grid and fixture notice without changing public schema", async () => {
     const result = await setup((s) => { s[0].grid = { latitude: 31.2, longitude: 121.5 }; s[0].notes.push("SOURCE_FAILURE_NOTE"); }, "fixture").service(location.id);
     expect(result.data!.warnings.join(" ")).toContain("演示数据");

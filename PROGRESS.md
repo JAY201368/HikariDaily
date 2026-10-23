@@ -15,10 +15,14 @@
 - T09：报刊、写实皮包/仪表/表盘、黄手册静态完整阅读验收；382/382测试、fixture浏览器30/30，见 [T09证据](docs/verification/T09.md)。
 - T10：完整可逆物件时间轴及运行中简化/减少动效焦点修复验收；385/385测试、fixture浏览器42/42，见 [T10证据](docs/verification/T10.md)。
 
+- T11：全链路回归、风险503修复、浏览器输出隔离与六地真实来源证据已验收；主agent独立389/389、fixture浏览器45/45、typecheck/lint/build通过，见 [T11证据](docs/verification/T11.md)。
+
 ## Current State
 
-- 2026-10-23：阶段A 74fb806、B66563a2已提交；阶段C全部验收，准备Git检查点。真实内容贯通报纸双折/皮包仪表/手册翻页/完整预留纸单；宽窄/减少动效与运行中切换已验证。T11回归/真实来源抽查、T12发布准备尚待实施。
-- T01–T10均独立新worker（T10仅同ID原profile焦点纠正），结束退役；无Astra派发。用户3项无关修改保留；无push/deploy。
+- 阶段A `74fb806`、B `66563a2`、C `b160457`已提交；T01–T11已验收。本次按用户最新要求单独提交T11后停止，阶段D尚缺T12，不能称发布准备或上线完成。
+- T11首worker因usage limit中断，新干净上下文同ID复核与聚焦纠正完成；原型和他人服务未被改动。所有worker仅本ID，配置Sol/high或medium；无Astra派发，运行metadata未知。详细失败/纠正记录保留在T11证据。
+- 北京/上海/广州/成都/乌鲁木齐/海淀原始live记录已核对：API与SSR均200，24格完整，GFS/CAMS可用、MET禁用，状态partial；本轮复核没有重新请求上游。
+- 用户3项无关修改保留：.gitignore首行和两处原型.DS_Store；无push/deploy。
 
 ## Known Issues
 
@@ -30,4 +34,4 @@
 
 ## Next Recommended Task
 
-- T11，T10已验收；汇总spec§9矩阵、全链路回归与五城市/区域实时来源抽查。
+- T12依赖已满足，但按用户“提交T11后停下”的要求未启动；等待用户后续指示。

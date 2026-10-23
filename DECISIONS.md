@@ -32,3 +32,10 @@
 - 锁定SDK公开getCache可能在缺运行上下文时退回内存，没有公开后端探测/onError接口。主agent独立读其导出/实现确认。
 - 只在明确opt-in、正式平台环境/项目及部署者已完成真实跨实例验收的配置前提下调用；本地默认关闭，不能把VERCEL变量或进程内往返测试当共享性证据。
 - 实际共享与SDK吞错/日志验证仍阻断发布。适配器代码和业务契约测试可在本地验收，但不等于平台接通；不读取私有SDK context或私有注入变量。
+
+
+## 2026-10-23 — T11 隔离浏览器测试运行目录
+
+- 复核时发现同仓既有开发服务持有.next/dev锁，换端口仍冲突；保留该服务，采用Next公开distDir及typescript.tsconfigPath隔离测试生成物，弃用私有内部开关或停他人服务。
+- 仅Playwright自管服务器显式设置HIKARI_E2E_DIST=1，输出.next-e2e；正常生产目录和数据模式保持原契约。独立tsconfig避免Next自动添加测试类型路径到根配置；所有生成输出忽略。
+- 依据：https://nextjs.org/docs/app/api-reference/config/next-config-js/distDir 、https://nextjs.org/docs/app/api-reference/config/next-config-js/typescript 。

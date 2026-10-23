@@ -189,18 +189,20 @@ T11 --> T12
 
 ## D：异常与发布准备（T11–T12）
 
-### [ ] T11 — 全链路回归与真实来源证据
+### [x] T11 — 全链路回归与真实来源证据
 
 **Dependencies:** T10
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 异常状态、跨日竞态与领域到物件一致性是跨模块验收。
-**Scope:** 端到端fixture场景、回归修复、live检查工具、docs/verification.md。不改变已定公共契约；发现变更先报告。
+**Scope:** 端到端fixture场景、回归修复（已授权risks.ts将RiskNote显式字段投影，修复真实风险触发503）、live检查工具、docs/verification.md，以及Next/Playwright公开配置的测试输出隔离（.next-e2e和独立tsconfig，保留普通开发服务）。不改变已定公共契约；发现变更先报告。
 **Acceptance:**
 
 - spec §9矩阵覆盖至自动/人工/外部待验三类，宽窄+减少动效搜索/选时/翻册/来源/异常/旧/冲突/全部失败/跨日/迟到响应有证据。
 - 五城市及典型区域实时请求独立于fixture记录来源字段、地点粒度、时效、覆盖、限制；MET缺contact不能伪造；无法联网不宣称通过。
 - 检查核心值/来源/时间一致、无客户端上游网络/秘密、无假实况或伪概率、原型仍独立。
 **Verification:** `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`，live验证独立报告。
+
+**Completion:** 2026-10-23，spec§9验证矩阵、跨物件字段/来源/异常回归及六地真实API/SSR证据验收。修复风险对象泄漏内部字段造成503，四风险回归通过；公开Next配置隔离浏览器目录，保留普通开发服务。主agent独立test389/389、显式fixture E2E45/45、typecheck/lint/build均exit0，并核对20行live摘要与窄屏图像。MET/真实共享缓存/许可/大陆部署与实体设备仍未验；首次目录锁失败和纠正详见 [T11证据](docs/verification/T11.md)。按用户最新要求在本卡本地提交后停止，T12未启动。
 
 ### [ ] T12 — Serverless发布准备与交付门禁
 
