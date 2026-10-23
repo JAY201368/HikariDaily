@@ -5,11 +5,10 @@ vi.mock("../../src/server/briefing-service", async () => {
   const service = await import("../../src/server/briefing-service/service");
   return { ...service, getBriefing: entry.getBriefing };
 });
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GET, dynamic as apiDynamic } from "../../src/app/api/briefing/route";
 import HomePage, { dynamic as pageDynamic } from "../../src/app/page";
-import { ReadableBriefing } from "../../src/components/briefing";
+import { pageHtml } from "../../src/components/prototype-frontend/adapter";
 import { createBriefingService, briefingFailure } from "../../src/server/briefing-service/service";
 import { demoSourceSnapshots } from "../../src/server/source-loader/fixtures";
 import { syntheticBriefing } from "../fixtures/domain-synthetic";
@@ -48,14 +47,12 @@ describe("T07 SSR/API share the direct service result", () => {
     expect(html).toContain("演示数据：人工合成");
     expect(html).toContain("US_EPA"); expect(html).toContain("含插值"); expect(html).toContain("模型格网");
     expect(html).toContain("生成时间"); expect(html).toContain("抓取"); expect(html).toContain("发布");
-    const headings = ["当天概览", "晚霞 / 火烧云机会", "太阳时段 · 天文计算", "24 小时天气与光照", "三题材摄影建议", "来源、更新时间与缺失说明"];
-    const positions = headings.map((heading) => html.indexOf(heading));
-    expect(positions.every((p, i) => p >= 0 && (i === 0 || p > positions[i - 1]))).toBe(true);
+    expect(html).toContain('data-frontend="prototype"');
+    expect(html).toContain('id="newspaper"');
+    expect(html).toContain('id="handbook"');
     expect(html).toContain("拨针选择小时，北京时间");
     expect(html).toContain("24 小时明细");
-    expect(html).not.toContain("选择 00–23 时查看对应小时读数");
-    expect(html).not.toContain("阅读风温湿仪说明");
-    expect(html).toContain("尚未选择小时");
+    expect(html).not.toContain("window.HIKARI");
   });
   it.each(["ready", "partial", "stale"] as const)("API preserves 200 %s", async (state) => {
     const result = await fixture(); result.data!.state = state; entry.getBriefing.mockResolvedValue(result);
@@ -80,7 +77,7 @@ describe("T07 SSR/API share the direct service result", () => {
   });
   it("no location produces no fabricated data or service call; invalid genre defaults", async () => {
     const html = renderToStaticMarkup(await HomePage({}));
-    expect(html).toContain("尚未选择地点"); expect(html).not.toContain("°C"); expect(entry.getBriefing).not.toHaveBeenCalled();
+    expect(html).toContain("尚未选择地点"); expect(html).not.toContain("id=\"newspaper\""); expect(entry.getBriefing).not.toHaveBeenCalled();
     entry.getBriefing.mockResolvedValue(await fixture());
     const selected = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: location.id, genre: "invalid" }) }));
     expect(selected).toContain("当前题材：风光");
@@ -93,7 +90,7 @@ describe("T07 SSR/API share the direct service result", () => {
     const b = (await fixture()).data as Briefing;
     b.location.name = '<script>alert("fixture")</script>';
     b.warnings.push("人工长文".repeat(150));
-    const html = renderToStaticMarkup(createElement(ReadableBriefing, { briefing: b }));
+    const html = pageHtml(b);
     expect(html).not.toContain('<script>alert("fixture")'); expect(html).toContain("&lt;script&gt;");
     expect(html).toContain("人工长文".repeat(150));
   });

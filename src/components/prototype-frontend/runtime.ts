@@ -1,0 +1,555 @@
+// Native actions directly transplanted from prototype/app.js. Fixture rendering is replaced by adapter.ts.
+import type { Briefing } from '../../domain/types';
+import { readings, detailHtml, stamp, states } from './adapter';
+export function mountPrototype(briefing:Briefing, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null) {
+  const scope=new AbortController(); let rafId=0, destroyed=false, lastPublishedGenre=initialGenre;
+  const $ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T => {const node=root.querySelector<T>(selector);if(!node)throw new Error(`Missing prototype node: ${selector}`);return node;};
+  const $$ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T[] => [...root.querySelectorAll<T>(selector)];
+  const el = <K extends keyof HTMLElementTagNameMap>(tag:K, cls='', text?:string) => {const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;};
+  function on<K extends keyof GlobalEventHandlersEventMap>(target:EventTarget,type:K,callback:(event:GlobalEventHandlersEventMap[K])=>void, options:AddEventListenerOptions={}){target.addEventListener(type,callback as EventListener,{...options,signal:scope.signal});}
+  const clamp=(v:number,a=0,b=1)=>Math.max(a,Math.min(b,v));
+  const range=(p:number,a:number,b:number)=>clamp((p-a)/(b-a));
+  const ease=(t:number)=>t*t*(3-2*t);
+  const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
+  const compactQuery = matchMedia('(max-width:1099px), (max-height:819px)');
+  const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)');
+  let compact = compactQuery.matches, staticMode = initialStatic??reducedQuery.matches, hour = initialHour, genre = initialGenre;
+  let genreArmed = false, widePaperFlow=false;
+  let opener: HTMLElement | null = null, activeDetail = '', framePending = false, paperHeight = 760, progress = 0;
+  const newspaper = $('#newspaper'), paperObject = $('#paper-object'), folding = $('#folding');
+  const watch = $('.pocket-watch');
+  const bag = $('#instruments'), front = $('#bag-front'), book = $('#handbook'), bookNav = $('#book-nav');
+  const spreads = $('#spreads'), cover = $('#book-cover'), leaf = $('#turn-leaf'), journey = $('#journey');
+  const mobileHome = $('#mobile-paper-home');
+  const mobileBookHome = el('div', 'mobile-book-home');
+  mobileBookHome.id = 'mobile-book-home';
+  journey.after(mobileBookHome);
+  const mobileReader = el('div', 'mobile-book-reader');
+  mobileBookHome.append(mobileReader);
+  const slip = $('#subscription'), slipHome = $('#slip-home'), subscribe = $('#subscribe');
+  const intro = $('.subscribe-intro'), introHome = $('.intro-home');
+  const discovery = el('div', 'discovery-page');
+  const extraLeaf = el('div', 'discovery-leaf');
+  const extraFront = el('div', 'discovery-front'), extraBack = el('div', 'discovery-back');
+  extraLeaf.append(extraFront,extraBack);
+  [discovery,extraLeaf].forEach(n=>{n.setAttribute('aria-hidden','true');n.inert=true;subscribe.prepend(n);});
+  let extraSource: Element | null = null;
+  let readingDistance = 0, slipStart = 0, slipEnd = 0, mobileBase = 1450;
+  let compactChoice = 0;
+  const pocketBook = el('div', 'static-pocket-book');
+  pocketBook.setAttribute('aria-hidden', 'true'); pocketBook.inert = true;
+  bag.append(pocketBook);
+  const pocketPaper = foldBack();
+  pocketPaper.classList.add('static-pocket-paper');
+  pocketPaper.setAttribute('aria-hidden','true'); pocketPaper.inert = true;
+  bag.append(pocketPaper);
+
+  function foldBack() {
+    return el('div','lower-back');
+  }
+  function cloneInert(node:Element) {
+    const clone = node.cloneNode(true) as HTMLElement;
+    [clone, ...$$('*', clone)].forEach(n => {
+      n.removeAttribute('id'); n.removeAttribute('for'); n.removeAttribute('aria-labelledby');
+      if (n.matches('button,a,input,select,textarea,[tabindex]')) n.setAttribute('tabindex', '-1');
+    });
+    clone.setAttribute('aria-hidden', 'true'); clone.inert = true;
+    return clone;
+  }
+  function activate(node:HTMLElement, yes:boolean) {
+    node.inert = !yes;
+    node.setAttribute('aria-hidden', String(!yes));
+  }
+  function text(selector:string, value:string) { $$(selector).forEach(n => { n.textContent = value; }); }
+  function renderHours() {
+    const svg = $('.dial-marks'), ns = 'http://www.w3.org/2000/svg';
+    for (let h = 0; h < 24; h++) {
+      const angle = h * Math.PI / 12, major = h % 6 === 0;
+      const tick = document.createElementNS(ns, 'line');
+      const point = (r:number) => [120 + Math.sin(angle) * r, 120 - Math.cos(angle) * r];
+      const a = point(major ? 99 : 103), b = point(110);
+      ['x1','y1','x2','y2'].forEach((key,i) => tick.setAttribute(key, String([...a,...b][i])));
+      tick.setAttribute('class', major ? 'major-tick' : 'minor-tick');
+      const label = document.createElementNS(ns, 'text'), at = point(85);
+      label.setAttribute('x', String(at[0])); label.setAttribute('y', String(at[1]));
+      label.setAttribute('class', major ? 'major-hour' : 'minor-hour');
+      label.textContent = String(h).padStart(2,'0'); svg.append(tick,label);
+    }
+    $('.cover-back').replaceChildren(cloneInert($('.spread .book-page')));
+    pocketBook.replaceChildren(cloneInert($('.cover-front')));
+  }
+  function setHour(h:number) {
+    hour = ((Math.round(Number(h)) % 24) + 24) % 24;
+    renderReadings(); onHour(hour);
+  }
+  const dial = $('#hour-dial');
+  let dialPointer: number | null = null;
+  function selectDialPoint(event:PointerEvent) {
+    // Rendered local coordinates, never unscaled scene offsets (also handles resize).
+    const rect = dial.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width - .5;
+    const y = (event.clientY - rect.top) / rect.height - .5;
+    if (Math.hypot(x,y) < .09) return; // A press on the pivot has no defined angle.
+    setHour(Math.atan2(x,-y) * 12 / Math.PI);
+  }
+  function endDialGesture(event?:PointerEvent) {
+    if (dialPointer === null || (event && event.pointerId !== dialPointer)) return;
+    const id = dialPointer; dialPointer = null;
+    dial.classList.remove('dragging');
+    if (dial.hasPointerCapture(id)) dial.releasePointerCapture(id);
+  }
+  on(dial,'pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || dialPointer !== null) return;
+    dialPointer = event.pointerId; dial.setPointerCapture(dialPointer);
+    dial.focus({preventScroll:true}); dial.classList.add('dragging');
+    selectDialPoint(event); event.preventDefault();
+  });
+  on(dial,'pointermove', event => { if (event.pointerId === dialPointer) selectDialPoint(event); });
+  (['pointerup','pointercancel','lostpointercapture'] as const).forEach(type => on(dial,type,endDialGesture));
+  on(window,'blur', () => endDialGesture());
+  on(dial,'keydown', event => {
+    const change = ({ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1} as Record<string,number>)[event.key];
+    if (change) { event.preventDefault(); setHour(hour + change); }
+    else if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); setHour(event.key === 'Home' ? 0 : 23); }
+  });
+  on($('#prev-hour'),'click', () => setHour(hour - 1));
+  on($('#next-hour'),'click', () => setHour(hour + 1));
+  function renderReadings() {
+    const d=readings(briefing,hour), h=briefing.hours[hour];
+    text('.selected-time',d.time);
+    Object.entries(d).forEach(([k,v])=>text(`[data-value="${k}"]`,v));
+    $$('.sun-dial').forEach(n=>{n.classList.toggle('sun-unknown',h.light.azimuth===null);if(h.light.azimuth===null)n.style.removeProperty('--sun-angle');else n.style.setProperty('--sun-angle',`${h.light.azimuth}deg`);});
+    text('.card-source',`模型预报 · US_EPA / CAMS · 简报生成 ${stamp(briefing.generatedAt)}`);
+    text('#weather-index',`${d.time} · ${d.temperature}°C / 湿度 ${d.humidity}% · 风 ${d.wind} m/s，阵风 ${d.gust} m/s`);
+    text('#condition-index',`云 ${d.cloud}% · 雨 ${d.rain} mm · 能见度 ${d.visibility} km · 参考 AQI ${d.aqi}（US_EPA / CAMS）；PM2.5 ${d.pm25} / PM10 ${d.pm10} μg/m³`);
+    text('#solar-index',`计算太阳 ${String(hour).padStart(2,'0')}:30：${d.azimuth}° / 高度 ${d.altitude}°。北0°顺时针；非设备朝向。`);
+    text('#light-index',h.light.description+' · 非现场测光。');
+    text('#hour-note',h.risks.map(r=>r.message).join('；')||h.light.limitations[0]||'请在现场复核。');
+    text('#state-note',states[briefing.state]);
+    dial.setAttribute('aria-valuenow',String(hour));
+    dial.setAttribute('aria-valuetext',`${d.time}，北京时间，${states[briefing.state]}`);
+    dial.style.setProperty('--hour-angle',`${hour*15}deg`);
+    const labels:Record<string,string>={wind:'风温湿仪',direction:'太阳方位仪',light:'经典测光表',weather:'气象记录卡'};
+    $$('[data-device]').forEach(n=>n.setAttribute('aria-label',`${labels[n.dataset.device!] }，${d.time}，打开说明`));
+    if($<HTMLDialogElement>('#detail').open&&activeDetail)renderDetail(activeDetail);
+  }
+  function buildFolds() {
+    folding.replaceChildren();
+    const bounds = newspaper.getBoundingClientRect();
+    paperHeight = Math.max(760, bounds.height);
+    const width = compact ? bounds.width : 1120;
+    paperObject.style.width = `${width}px`; paperObject.style.height = `${paperHeight}px`;
+    paperObject.style.left = compact ? `${($('#world').clientWidth - width) / 2}px` : '0px';
+    folding.style.setProperty('--fold-paper-width', `${width}px`);
+    folding.style.setProperty('--fold-paper-height', `${paperHeight}px`);
+    ['upper','lower'].forEach((name,row) => {
+      const group = el('div',`fold-row ${name}`);
+      [0,1].forEach(col => {
+        const panel = el('div',`fold-panel ${col ? 'right' : 'left'}`), face = el('div','fold-face front'), back = el('div','fold-face back');
+        const clone = cloneInert(newspaper);clone.style.left = `${-col*width/2}px`;clone.style.top = `${-row*paperHeight/2}px`;
+        face.append(clone);
+        panel.append(face,back);group.append(panel);
+      });
+      if (row) group.append(foldBack());
+      folding.append(group);
+    });
+  }
+
+  function setupMode() {
+    if(destroyed)return;
+    endDialGesture();compactChoice=lastPublishedGenre;
+    // Keep the same form DOM and the last horizontally chosen genre across reflow.
+    if (compact && spreads.clientWidth && spreads.scrollLeft > 0) compactChoice = genre;
+    const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    compact = compactQuery.matches;
+    slip.removeAttribute('style'); slipHome.style.height = '';
+    discovery.hidden = extraLeaf.hidden = true; extraSource = null;
+    intro.removeAttribute('style'); intro.removeAttribute('aria-hidden'); introHome.style.height='';
+    $$<HTMLElement>(':scope > *',intro).forEach(n=>n.removeAttribute('style'));
+    activate(slip,true);
+    document.body.classList.toggle('static',staticMode);
+    document.body.classList.toggle('compact',compact);
+    $('#motion-toggle').setAttribute('aria-pressed',String(staticMode));
+    $('#motion-toggle').textContent = staticMode ? '动态阅读' : '静态阅读';
+    widePaperFlow=!compact&&!staticMode&&newspaper.offsetHeight>innerHeight-180;
+    document.body.classList.toggle('flow-paper',widePaperFlow);
+    mobileHome.classList.toggle('mobile-intro',compact && !staticMode);
+    mobileBookHome.hidden = !compact || staticMode;
+    if (compact && !staticMode) {
+      mobileHome.append(newspaper); mobileReader.append(book,bookNav);
+      mobileBookHome.style.setProperty('--handoff-y', `${innerHeight / 2 - 241}px`);
+      journey.style.marginTop = `${-(innerHeight / 2 + 365)}px`;
+      mobileBookHome.style.minHeight = '';
+    } else {
+      if(widePaperFlow){mobileHome.append(newspaper);journey.style.marginTop=`-${innerHeight-138}px`;}
+      else {paperObject.prepend(newspaper);journey.style.marginTop='0';}
+      $('#world').append(book,bookNav);
+    }
+    readingDistance = innerHeight * (compact ? 6.8 : 9);
+    journey.dataset.readingDistance = String(readingDistance);
+    if (compact && !staticMode) {
+      // Measure the normal reader before the same book returns to the animation host.
+      book.style.height='auto'; book.style.width='100%';
+      spreads.style.display='flex'; spreads.style.width='100%';
+      $$('.spread').forEach(n=>{n.style.display='grid';});
+      mobileBase = Math.max(1450, mobileReader.offsetHeight + 80);
+      mobileBookHome.style.height = `${mobileBase + innerHeight * 2.5}px`;
+      mobileReader.style.top = `${innerHeight - mobileBase}px`;
+      spreads.scrollLeft = compactChoice * spreads.clientWidth;
+    }
+    mobileReader.style.transform = '';
+    [newspaper,bag,book,bookNav].forEach(n => {activate(n,true);n.style.visibility='visible';});
+    if (staticMode) {
+      bag.append(watch);activate(watch,true);
+      const paperBounds = newspaper.getBoundingClientRect();
+      pocketPaper.style.left = `${compact ? 220 : 260}px`;
+      pocketPaper.style.transform = compact ? `rotate(90deg) scale(${220/paperBounds.height})` : 'scale(.3392857142857143)';
+      pocketPaper.style.width = `${(compact ? paperBounds.width : 1120) / 2}px`;
+      pocketPaper.style.height = `${(compact ? paperBounds.height : 760) / 2}px`;
+      paperObject.style.clipPath='none';paperObject.style.left='0px';
+      book.style.width='100%'; book.style.height='auto'; spreads.style.display=''; spreads.style.width='';
+      $('#book-block').style.overflow='visible';
+      paperObject.style.visibility='visible';
+      paperObject.style.zIndex='30';front.style.visibility='visible';bag.style.transform='none';
+      $$('.spread').forEach(n=>{n.style.display='grid';n.style.clipPath='none';activate(n,true);});
+      spreads.style.clipPath='none'; cover.style.display='none';
+      bookNav.style.visibility='visible'; $('#world').style.transform='none';
+      genreButtons();
+      subscribe.classList.remove('slip-ready');
+      slipHome.style.height='';
+    } else {
+      $('#world').append(watch);
+      book.style.width=compact?'320px':'460px'; book.style.height=compact?'550px':'610px';
+      spreads.style.display='';spreads.style.width=compact?'320px':'920px';
+      cover.style.display='block';
+      buildFolds();
+      renderScene();
+    }
+    if(focused?.isConnected){const safe=!focused.closest('[inert]')&&focused.getClientRects().length; (safe?focused:$('#motion-toggle')).focus({preventScroll:true});}
+  }
+
+  function currentProgress() {
+    return clamp((scrollY - journey.offsetTop) / readingDistance);
+  }
+  function scenePosition(p:number) {
+    // Fold completely, then fit and align above the open main compartment.
+    // Only the separate final descent can cross the actual front leather lip.
+    if (compact) {
+      const shrink=ease(range(p,.035,.22)), align=ease(range(p,.22,.29)), descend=ease(range(p,.29,.34));
+      const storedScale=220/paperHeight, paperLeft=($('#world').clientWidth-newspaper.getBoundingClientRect().width)/2;
+      return {fold1:range(p,.035,.13),fold2:range(p,.13,.22),x:mix(0,220-paperLeft,align),y:mix(mix(640-paperHeight,52,shrink),230,align)+46*descend,scale:mix(mix(1,.24,shrink),storedScale,align),rotation:90*align,aligned:align===1};
+    }
+    const align=ease(range(p,.30,.35)),descend=ease(range(p,.35,.39));
+    return {fold1:range(p,.14,.22),fold2:range(p,.22,.30),x:mix(0,260,align),y:mix(widePaperFlow?mix(780-paperHeight,0,ease(range(p,.14,.30))):0,360,align)+105*descend,scale:mix(1,190/560,align),rotation:0,aligned:align===1};
+  }
+  function renderScene() {
+    if(destroyed)return;
+    if(rafId){cancelAnimationFrame(rafId);rafId=0;}
+    framePending = false;
+    if (staticMode) return;
+    const p = currentProgress();progress=p;
+    $('#stage').dataset.progress=p.toFixed(4);
+    const geo = scenePosition(p);
+    const exit = ease(range(p,compact?.69:.66,compact?.79:.75));
+    const bagEnter = compact ? mix(650,0,ease(range(p,.04,.29))) : mix(900,0,ease(range(p,.24,.34)));
+    const bagY = bagEnter + exit*(compact?740:1050);
+    bag.style.transform=`translateY(${bagY}px)`;front.style.transform=`translateY(${bagY}px)`;
+    const paperY = geo.y + exit*(compact?740:1050);
+    paperObject.style.clipPath = 'none';
+    paperObject.style.transform=`translate(${geo.x}px,${paperY}px) scale(${geo.scale}) rotate(${geo.rotation}deg)`;
+    paperObject.style.visibility='visible';
+    paperObject.style.zIndex=geo.aligned?'30':'45';
+    paperObject.dataset.aligned=String(geo.aligned);
+    const paperReading = (compact||widePaperFlow) ? scrollY<mobileHome.offsetTop+mobileHome.offsetHeight-110 : p<=.14;
+    const foldingNow = compact ? !paperReading : p>.14;
+    newspaper.style.visibility=paperReading?'visible':'hidden';
+    folding.style.display=foldingNow?'block':'none';
+    $$('.fold-panel.right').forEach(n=>{n.style.transform=`rotateY(${-180*geo.fold1}deg)`;});
+    $('.fold-row.lower').style.transform=`rotateX(${180*geo.fold2}deg)`;
+    // Contact shade belongs to the moving surfaces, never a cross above the world.
+    // Zero at both flat endpoints; only the currently bending hinge deepens.
+    folding.style.setProperty('--hinge-v', Math.sin(Math.PI*geo.fold1).toFixed(5));
+    folding.style.setProperty('--hinge-h', Math.sin(Math.PI*geo.fold2).toFixed(5));
+    // Keep the backside above the completed stack without flattening intermediate 3D hinges.
+    $('.fold-row.upper').style.zIndex=geo.fold2>.01?'1':'3';
+    $('.fold-row.lower').style.zIndex=geo.fold2>.01?'5':'1';
+    const bagReading = p >= (compact?.34:.39) && p <= (compact?.59:.57);
+    if (!bagReading) endDialGesture();
+    // The watch remains rendered while the bag is inert: occlusion, never visibility,
+    // reveals the same case. It first lifts vertically clear, then travels/grows.
+    const watchLift = ease(range(p,compact?.23:.305,compact?.28:.35));
+    const watchTravel = ease(range(p,compact?.28:.35,compact?.34:.39));
+    const watchStart = compact ? {x:64,y:260,s:.43,clear:85} : {x:175,y:470,s:.42,clear:130};
+    const watchX = mix(watchStart.x,compact?14:824,watchTravel);
+    const watchY = mix(mix(watchStart.y,watchStart.clear,watchLift),compact?414:182,watchTravel);
+    const watchScale = mix(watchStart.s,1,watchTravel);
+    watch.style.transform=`translate(${watchX}px,${watchY+bagY}px) scale(${watchScale})`;
+    // Once its entire case has cleared every front surface, it passes in front
+    // of the side wall during travel. At the layer change there is no overlap.
+    watch.style.zIndex=watchLift===1?'45':'33';
+    activate(watch,bagReading);
+    watch.style.setProperty('--watch-ui',String(watchTravel));
+    watch.dataset.lift=watchLift.toFixed(5); watch.dataset.travel=watchTravel.toFixed(5);
+    activate(bag,bagReading);$('.bag-controls').style.visibility=bagReading?'visible':'hidden';$('.scene-title').style.visibility=p> (compact?.26:.34)&&p<.64?'visible':'hidden';
+    activate(newspaper,paperReading);
+    const extract= ease(range(p,compact?.59:.57,compact?.69:.65));
+    const travel= ease(range(p,compact?.69:.65,compact?.77:.70));
+    const open=range(p,compact?.77:.70,compact?.87:.75);
+    const initial = compact ? {x:230,y:168,s:.14,r:3} : {x:495,y:285,s:.19,r:3};
+    const clearY = compact ? 58 : 90;
+    const bx=mix(initial.x,compact?20:560,travel), by=mix(mix(initial.y,clearY,extract),compact?34:70,travel);
+    const bs=mix(initial.s,1,travel), br=mix(initial.r,0,travel);
+    if(extract<1){if(book.parentElement!==bag)bag.append(book);}else if(!compact||p<1){if(book.parentElement!==$('#world'))$('#world').append(book);}
+    if (compact) {
+      // The exact book DOM moves to the normal reading host only once the opening finishes.
+      if (p<1) {
+        if(extract===1&&book.parentElement!==$('#world')) $('#world').append(book); if(bookNav.parentElement!==$('#world'))$('#world').append(bookNav);
+        const settle = ease(range(p,.87,1));
+        const handoffX = mobileBookHome.getBoundingClientRect().left + 16 - $('#world').getBoundingClientRect().left;
+        book.style.width = `${mix(320, mobileBookHome.clientWidth - 32, settle)}px`;
+        spreads.style.width = '100%';
+        book.style.transform=`translate(${mix(bx,handoffX,settle)}px,${by}px) scale(${bs}) rotate(${br}deg)`;
+        book.style.height='550px';
+        bookNav.style.visibility='hidden';activate(book,false);activate(bookNav,false);
+        spreads.style.display='block';spreads.style.clipPath='none';
+        $$('.spread').forEach((n,i)=>{n.style.display=i===0?'grid':'none';n.style.visibility='visible';activate(n,false);});
+        cover.style.display=open===1?'none':'block';cover.style.transform=`rotateY(${-180*open}deg)`;
+        $('#book-block').style.overflow=p<.87?'hidden':'visible';
+      } else {
+        if(book.parentElement!==mobileReader) {
+          mobileReader.append(book,bookNav);
+          spreads.scrollLeft = compactChoice * spreads.clientWidth;
+        }
+        book.style.height='auto';book.style.width='100%';book.style.transform='none';cover.style.display='none';
+        $('#book-block').style.overflow='visible';spreads.style.display='flex';
+        $$('.spread').forEach(n=>{n.style.display='grid';n.style.clipPath='none';activate(n,true);});
+        activate(book,true);activate(bookNav,true);bookNav.style.visibility='visible';
+      }
+      book.style.zIndex=extract===1?'55':'24';
+    } else {
+      book.style.transform=`translate(${bx}px,${by}px) scale(${bs}) rotate(${br}deg)`;
+      book.style.zIndex=extract===1?'55':'24';
+      cover.style.transform=`rotateY(${-180*open}deg)`;
+      cover.style.display=open===1?'none':'block';
+      spreads.style.clipPath=open===1?'none':'inset(0 0 0 50%)';
+      const bookReading = p>=.75;
+      activate(book,bookReading);activate(bookNav,bookReading);bookNav.style.visibility=bookReading?'visible':'hidden';
+      renderPageTurn(p);
+      // Read a naturally taller printed spread by continuing the same native scroll.
+      // Each stable genre interval pans from its top to its bottom before the next leaf.
+      const visiblePage=$$('.spread')[genre];
+      const extra=Math.max(0,visiblePage.offsetHeight-(innerHeight-360));
+      const readingRanges=[[.755,.825],[.86,.905],[.94,.995]];
+      const reading=readingRanges[genre];
+      const pan=extra*range(p,reading[0],reading[1]);
+      book.style.transform+=` translateY(${-pan}px)`;
+      book.dataset.readingOverflow=String(extra);book.dataset.readingPan=String(pan);
+      leaf.style.height=`${visiblePage.offsetHeight}px`;
+      const scale=Math.min(1,(innerWidth-60)/1120,(innerHeight-125)/780);
+      $('#world').style.transform=`scale(${scale})`;
+    }
+    renderSlip();
+    const chapter=scrollY >= slipEnd-2 ? 'subscribe' : p<(compact?.34:.39)?'paper':p<(compact?.69:.68)?'bag':'book';
+    $$('[data-nav]').forEach(n=>{if(n.closest('nav'))n.toggleAttribute('aria-current',n.dataset.nav===chapter);});
+    $('#scroll-caption').textContent = p < (compact?.34:.39) ? '往下滚动 · 折好日报 ↓' : p<(compact?.59:.57) ? '选一个小时，或继续抽出手册 ↓' : p<.75 ? '沿袋口抽出 · 展开手册 ↓' : compact ? '继续向下阅读 · 手册可横向滑动 ↓' : '滚动翻页 · 也可使用题材导航 ↓';
+  }
+  let leafPair='';
+  function renderPageTurn(p:number) {
+    let base=0,t=0;
+    if(p>=.91){base=1;t=range(p,.91,.935);}else if(p>=.83){base=0;t=range(p,.83,.855);}
+    genre=t===1?base+1:base;
+    const pages=$$('.spread');
+    pages.forEach((n,i)=>{n.style.display=i===genre?'grid':'none';n.style.clipPath='none';activate(n,p>=.75&&i===genre);});
+    if(t>0&&t<1){
+      pages[base].style.display='grid';pages[base].style.clipPath='inset(0 50% 0 0)';
+      pages[base+1].style.display='grid';pages[base+1].style.clipPath='inset(0 0 0 50%)';
+      activate(pages[base],false);activate(pages[base+1],false);
+      if(leafPair!==String(base)){
+        $('.leaf-front').replaceChildren(cloneInert(pages[base].children[1]));
+        $('.leaf-back').replaceChildren(cloneInert(pages[base+1].children[0]));leafPair=String(base);
+      }
+      leaf.style.display='block';leaf.style.transform=`rotateY(${-180*t}deg)`;
+    }else leaf.style.display='none';
+    genreButtons();
+  }
+  function genreButtons(){
+    if(genreArmed && scrollY>=journey.offsetTop+readingDistance*.75 && genre!==lastPublishedGenre){lastPublishedGenre=genre;onGenre(genre);}
+    $$('[data-genre]').forEach(n=>n.toggleAttribute('aria-current',Number(n.dataset.genre)===genre));
+    $<HTMLButtonElement>('#prev-page').disabled=genre===0;$<HTMLButtonElement>('#next-page').disabled=genre===2;
+  }
+  function goProgress(p:number){scrollTo({top:journey.offsetTop+readingDistance*p,behavior:'instant'});renderScene();}
+  function goGenre(i:number,publish=true){
+    genre=clamp(i,0,2);if(publish&&genre!==lastPublishedGenre)onGenre(genre);lastPublishedGenre=genre;
+    if(compact){
+      if(!staticMode && currentProgress()<1)goProgress(1);
+      const target=$$('.spread')[genre];spreads.scrollTo({left:target.offsetLeft,behavior:'instant'});
+      if(!staticMode)mobileBookHome.scrollIntoView({block:'start',behavior:'instant'});
+      genreButtons();
+    }else if(staticMode){$$('.spread')[genre].scrollIntoView({block:'center',behavior:'instant'});genreButtons();}
+    else goProgress([.785,.875,.96][genre]);
+  }
+  function navigate(target:'paper'|'bag'|'book'|'subscribe'){
+    $$('nav [data-nav]').forEach(n=>n.toggleAttribute('aria-current',n.dataset.nav===target));
+    if(target==='subscribe'){
+      if(staticMode)subscribe.scrollIntoView({block:'start',behavior:'instant'});
+      else {
+        // Resolve the compact normal reader first; never reset its horizontal selection.
+        if(compact && currentProgress()<1)goProgress(1);
+        renderScene(); scrollTo({top:slipEnd+2,behavior:'instant'});renderScene();
+      }
+      return;
+    }
+    if(staticMode){({paper:newspaper,bag,book})[target].scrollIntoView({block:'start',behavior:'instant'});return;}
+    if(compact && target==='paper'){scrollTo({top:0,behavior:'instant'});return;}
+    if(compact && target==='book'){goProgress(1);mobileBookHome.scrollIntoView({block:'start',behavior:'instant'});return;}
+    if(target==='book'){goGenre(lastPublishedGenre,false);return;}
+    if(target==='paper'&&widePaperFlow){scrollTo({top:0,behavior:'instant'});return;}
+    goProgress({paper:.04,bag:compact?.43:.46,book:.785}[target]);
+  }
+
+  function renderDetail(kind:string){
+    const content=el('div','dialog-content');
+    // detailHtml escapes all data; it contains no user-authored markup.
+    content.innerHTML=detailHtml(briefing,kind,hour);
+    const heading=content.querySelector('h2'); if(heading)heading.id='detail-title';
+    if(['wind','direction','light','weather'].includes(kind)){
+      content.classList.add('device-detail');
+      const copy=cloneInert($(`[data-device="${kind}"]`));copy.removeAttribute('data-device');
+      const art=el('div','detail-art');art.append(copy);
+      const column=el('div');while(content.firstChild)column.append(content.firstChild);
+      content.append(art,column);
+    }
+    $('#detail-body').replaceChildren(content);
+  }
+  function openDetail(kind:string,button:HTMLElement){opener=button;button.focus({preventScroll:true});activeDetail=kind;renderDetail(kind);$<HTMLDialogElement>('#detail').showModal();$('#close-detail').focus();}
+  on($('#close-detail'),'click',()=>$<HTMLDialogElement>('#detail').close());
+  on($<HTMLDialogElement>('#detail'),'keydown',event=>{
+    if(event.key!=='Tab')return;
+    const focusable=$$('button,a[href],input,select,textarea,summary,[tabindex]', $<HTMLDialogElement>('#detail')).filter(n=>n.tabIndex>=0&&!n.hasAttribute('disabled')&&!n.closest('[inert]')&&n.getClientRects().length);
+    const first=focusable[0],last=focusable[focusable.length-1];
+    if((event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last)){
+      event.preventDefault();(event.shiftKey?last:first)?.focus();
+    }
+  });
+  on($<HTMLDialogElement>('#detail'),'close',()=>{
+    // Native close restores focus before this queued event. Do not let an old close
+    // steal a subsequent intentional focus or clear a newly opened instrument.
+    if($<HTMLDialogElement>('#detail').open)return;
+    activeDetail='';
+    const needsReturn=document.activeElement===document.body||$<HTMLDialogElement>('#detail').contains(document.activeElement);
+    if(needsReturn&&opener?.isConnected&&!opener.closest('[inert]'))opener.focus({preventScroll:true});
+  });
+  on($<HTMLDialogElement>('#detail'),'click',e=>{if(e.target===$<HTMLDialogElement>('#detail')){const r=$<HTMLDialogElement>('#detail').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$<HTMLDialogElement>('#detail').close();}});
+  on(document,'click',e=>{
+    if(!(e.target instanceof Element))return;
+    const detail=e.target.closest<HTMLElement>('[data-detail]'), device=e.target.closest<HTMLElement>('[data-device]'),nav=e.target.closest<HTMLElement>('[data-nav]'),gn=e.target.closest<HTMLElement>('button[data-genre]');
+    if(detail)openDetail(detail.dataset.detail!,detail);
+    else if(device)openDetail(device.dataset.device!,device);
+    else if(nav){e.preventDefault();navigate(nav.dataset.nav as 'paper'|'bag'|'book'|'subscribe');}
+    else if(gn)goGenre(Number(gn.dataset.genre));
+  });
+  on($('#prev-page'),'click',()=>goGenre(genre-1));on($('#next-page'),'click',()=>goGenre(genre+1));
+  on(spreads,'scroll',()=>{if(compact && (staticMode || book.parentElement===mobileReader)){const next=clamp(Math.round(spreads.scrollLeft/spreads.clientWidth),0,2);genre=next;compactChoice=genre;genreButtons();scheduleScene();}},{passive:true});
+  on($('#motion-toggle'),'click',()=>{
+    const previous=progress, atSlip=staticMode ? scrollY>=subscribe.offsetTop-200 : scrollY>=slipStart;
+    staticMode=!staticMode;setupMode();
+    if(atSlip)navigate('subscribe');
+    else if(staticMode)navigate(previous<.3?'paper':previous<.68?'bag':'book');else navigate('paper');
+  });
+  on(compactQuery,'change',setupMode);
+  on(reducedQuery,'change',()=>{staticMode=reducedQuery.matches;setupMode();});
+  function scheduleScene(){if(!destroyed&&!framePending){framePending=true;rafId=requestAnimationFrame(renderScene);}}
+  on(window,'scroll',scheduleScene,{passive:true});
+  let resizeTimer:ReturnType<typeof setTimeout> | undefined;on(window,'resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(setupMode,100);});
+
+  const form=$<HTMLFormElement>('#subscription');
+  on(form,'submit',e=>{
+    e.preventDefault();const place=$<HTMLInputElement>('#place').value.trim();
+    $<HTMLInputElement>('#place').setCustomValidity(place?'':'请填写关注地点。');if(!form.reportValidity())return;
+    const slot=$<HTMLInputElement>('input[name="slot"]:checked',form).value;
+    if(!['07:00','12:00'].includes(slot))return;
+    $('#registration-text').textContent=`${place} · ${slot} 北京时间 / 简报摘要与对应地点网页入口的界面预览`;
+    $('#registration').hidden=false;$('#subscription-status').textContent='';scheduleScene();
+  });
+  on($<HTMLInputElement>('#place'),'input',()=>$<HTMLInputElement>('#place').setCustomValidity(''));
+  on($('#edit-preview'),'click',()=>{$('#registration').hidden=true;$('#subscription-status').textContent='可调整地点与时段，再预览；尚未创建任何订阅。';$<HTMLInputElement>('#place').focus();scheduleScene();});
+  on($('#stop-preview'),'click',()=>{$('#registration').hidden=true;$('#registration-text').textContent='';$('#subscription-status').textContent='已停止本次预览。没有真实订阅需要取消，也不会发送消息。';$('button[type="submit"]',form).focus();scheduleScene();});
+
+  // The canonical form is the complete loose sheet, covered by one extra leaf.
+  // All phases use the same native-scroll q in both directions; no clipped slit.
+  function renderSlip(){
+    mobileReader.style.transform='none';
+    slipEnd = subscribe.offsetTop;
+    slipStart = compact ? mobileBookHome.offsetTop + mobileBase - innerHeight : journey.offsetTop + readingDistance;
+    const q=range(scrollY,slipStart,slipEnd);
+    subscribe.dataset.extraction=q.toFixed(5);
+    subscribe.dataset.extractionStart=String(slipStart);
+    subscribe.dataset.extractionEnd=String(slipEnd);
+    const available = compact ? progress===1 : progress>=.935;
+    const turn=ease(range(q,.04,.34)), lift=ease(range(q,.46,.62));
+    const travel=ease(range(q,.62,compact?.82:.90));
+    const settle=compact?ease(range(q,.82,.96)):travel;
+    const ready = q===1;
+    subscribe.classList.toggle('slip-ready',ready);
+    subscribe.dataset.leafTurn=turn.toFixed(5);
+    subscribe.dataset.slipLift=lift.toFixed(5);
+    subscribe.dataset.slipSettle=settle.toFixed(5);
+    // Reserve both final columns before fixing either object, preserving layout.
+    slipHome.style.height=`${slip.offsetHeight}px`;
+    intro.removeAttribute('style');
+    introHome.style.height=`${intro.offsetHeight}px`;
+    const introRect=intro.getBoundingClientRect();
+    const introY=introRect.top+scrollY-slipEnd;
+    if(!ready)intro.style.cssText=`position:fixed;left:${introRect.left}px;top:${introY}px;width:${introRect.width}px;z-index:4;`;
+    intro.setAttribute('aria-hidden',String(!ready));
+    $$<HTMLElement>(':scope > *',intro).forEach((n,i)=>{
+      const entrance=ease(range(q,compact?.82+i*.025:.66+i*.04,compact?.88+i*.035:.79+i*.055));
+      n.style.opacity=String(entrance);
+      n.style.transform=`translateY(${(1-entrance)*18}px)`;
+    });
+    discovery.hidden=extraLeaf.hidden=!available||ready;
+    if(ready){
+      slip.removeAttribute('style'); activate(slip,true);
+    }else{
+      activate(slip,false);
+      const page=$$('.spread')[compact ? compactChoice : 2].lastElementChild as HTMLElement;
+      const r=page.getBoundingClientRect(), home=slipHome.getBoundingClientRect();
+      const width=home.width, height=slip.offsetHeight;
+      // Fit every edge of the whole paper onto the real page, including a saved preview.
+      const scale=Math.min((r.width-48)/width,(r.height-52)/height,.76);
+      const sx=r.left+(r.width-width*scale)/2, sy=r.top+(r.height-height*scale)/2;
+      const targetY=home.top+scrollY-slipEnd;
+      const x=mix(sx+lift*12,home.left,travel);
+      const liftedY=compact?mix(sy,Math.max(128,sy-32),lift):sy-lift*74;
+      const y=mix(liftedY,targetY+(compact?14:0),travel)-(compact?14*settle:0);
+      const s=mix(scale*(1+lift*.07),1,travel), rotation=-2.5*lift*(1-travel);
+      slip.style.cssText=`position:fixed;left:0;top:0;width:${width}px;margin:0;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${s}) rotate(${rotation}deg);visibility:${available?'visible':'hidden'};z-index:2;--slip-lift:${lift};`;
+      if(extraSource!==page){
+        extraFront.replaceChildren(cloneInert(page)); extraSource=page;
+      }
+      const leave=travel*(compact?-innerHeight*1.1:innerHeight);
+      const surface=`left:${r.left}px;top:${r.top+leave}px;width:${r.width}px;height:${r.height}px;`;
+      discovery.style.cssText=surface;
+      extraLeaf.style.cssText=surface+`transform:perspective(1800px) rotateY(${-180*turn}deg);--leaf-shade:${Math.sin(Math.PI*turn)};`;
+    }
+    if(compact)mobileReader.style.transform=travel===0?'none':`translateY(${-travel*innerHeight*1.1}px)`;
+    else book.style.transform+=` translateY(${travel*innerHeight}px)`;
+    if(q>0){activate(book,false);activate(bookNav,false);bookNav.style.visibility='hidden';}
+    $('#scroll-caption').style.visibility=q>0?'hidden':'visible';
+  }
+
+  on(newspaper,'toggle',()=>{if(!staticMode){if(!compact&&!widePaperFlow&&newspaper.offsetHeight>innerHeight-180)setupMode();else{buildFolds();renderScene();}}},{capture:true});
+  on(spreads,'toggle',()=>{if(compact&&!staticMode&&book.parentElement===mobileReader){mobileBase=Math.max(1450,mobileReader.offsetHeight+80);mobileBookHome.style.height=`${mobileBase+innerHeight*2.5}px`;mobileReader.style.top=`${innerHeight-mobileBase}px`;scheduleScene();}},{capture:true});
+  renderHours();renderReadings();setupMode();
+  lastPublishedGenre=initialGenre; compactChoice=initialGenre; genre=initialGenre;
+  // Measurement never publishes the initial landscape frame over a URL genre.
+  if(initialGenre>0) goGenre(initialGenre,false);
+  genreArmed=true;
+  on(window,'load',()=>{if(!staticMode){buildFolds();renderScene();}});
+  return {
+    isStatic(){return staticMode;},
+    selectHour(value:number){hour=value;renderReadings();},
+    selectGenre(value:number){if(value!==lastPublishedGenre){lastPublishedGenre=value;goGenre(value,false);}},
+    destroy(){destroyed=true;endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();mobileBookHome.remove();discovery.remove();extraLeaf.remove();pocketBook.remove();pocketPaper.remove();document.body.classList.remove('compact','flow-paper');document.body.classList.add('static');}
+  };
+}

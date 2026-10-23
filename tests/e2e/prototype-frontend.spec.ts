@@ -1,0 +1,202 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { BriefingSchema } from '../../src/domain/schemas';
+import type { Briefing } from '../../src/domain/types';
+// Fixtures are an explicit test environment, never an application fallback.
+test.skip(process.env.HIKARI_SOURCE_MODE!=='fixture','Requires explicit non-production fixture mode and briefing-browser-preload.mjs');
+const place='geonames:1796236';
+const shots='/tmp/hikari-v02-recovery';
+async function open(page:Page,genre='landscape'){
+ await page.goto(`/?place=${place}&genre=${genre}`);
+ await expect(page.locator('#hour-dial')).toHaveAttribute('aria-valuetext',/北京时间/);
+ await expect(page.locator('#stage')).toBeAttached();
+ await expect.poll(()=>page.locator('.dial-marks > line').count()).toBe(24);
+}
+async function nav(page:Page,section:string){await page.locator(`.site-header nav [data-nav="${section}"]`).click();}
+async function scene(page:Page,p:number){
+ await page.evaluate(p=>{const j=document.querySelector<HTMLElement>('#journey')!;window.scrollTo({top:j.offsetTop+Number(j.dataset.readingDistance)*p,behavior:'instant'});},p);
+ await expect.poll(async()=>Number(await page.locator('#stage').getAttribute('data-progress'))).toBeCloseTo(p,2);
+}
+async function screenshot(page:Page,name:string){await mkdir(shots,{recursive:true});await page.screenshot({path:`${shots}/${test.info().project.name}-${name}.png`});}
+
+test('direct prototype structure, authored assets and readable newspaper',async({page})=>{
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ await open(page);
+ await expect(page.locator('[data-frontend="prototype"]')).toHaveCount(1);
+ await expect(page.locator('#newspaper .news-grid > section')).toHaveCount(4);
+ await expect(page.locator('.devices > button')).toHaveCount(4);
+ await expect(page.locator('.devices img')).toHaveCount(3);
+ await expect(page.locator('#spreads > .spread')).toHaveCount(3);
+ await expect(page.locator('#spreads [data-diagram]')).toHaveCount(3);
+ expect(await page.evaluate(()=>({fixture:'HIKARI' in window,solar:'HIKARI_SOLAR' in window}))).toEqual({fixture:false,solar:false});
+ expect(await page.locator('script[src*="data.js"],script[src*="solar.js"],iframe').count()).toBe(0);
+ await expect(page.locator('#newspaper .dateline')).toContainText('人工合成');
+ await expect(page.locator('.temperature-coverage').first()).toContainText('24/24');
+ await screenshot(page,'newspaper');
+ await writeFile(`${shots}/${test.info().project.name}-geometry.json`,JSON.stringify(await page.locator('#newspaper').evaluate(n=>({rect:n.getBoundingClientRect().toJSON(),height:n.scrollHeight,world:document.querySelector('#world')!.getBoundingClientRect().toJSON(),viewport:innerHeight})),null,2));
+ expect(errors).toEqual([]);
+});
+
+test('no location has no fake weather; debounced search uses administrative context',async({page})=>{
+ let searches=0;page.on('request',r=>{if(r.url().includes('/api/locations'))searches++;});
+ await page.goto('/');await expect(page.getByRole('heading',{name:'尚未选择地点'})).toBeVisible();await expect(page.locator('#newspaper')).toHaveCount(0);
+ await page.getByRole('button',{name:'搜索城市或区县'}).click();
+ await page.getByRole('searchbox').fill('同');await page.waitForTimeout(350);expect(searches).toBe(0);
+ await page.getByRole('searchbox').fill('同名');await page.waitForTimeout(180);expect(searches).toBe(0);
+ await expect(page.getByRole('list',{name:'地点搜索结果'}).getByRole('button')).toHaveCount(2);
+ await expect(page.locator('.results')).toContainText('人工北京行政上下文');
+ await page.locator('.results button').first().click();await expect(page).toHaveURL(/place=geonames%3A1796236/);await expect(page.locator('#newspaper')).toBeAttached();
+});
+
+test('dial keyboard, buttons and touch select hours without fetching weather',async({page})=>{
+ await open(page);await nav(page,'bag');
+ let calls=0;page.on('request',r=>{if(r.url().includes('/api/briefing'))calls++;});
+ const dial=page.locator('#hour-dial');await dial.focus();await dial.press('Home');await expect(dial).toHaveAttribute('aria-valuenow','0');
+ await dial.press('ArrowLeft');await expect(dial).toHaveAttribute('aria-valuenow','23');await dial.press('ArrowRight');await expect(dial).toHaveAttribute('aria-valuenow','0');await dial.press('End');await expect(dial).toHaveAttribute('aria-valuenow','23');
+ await page.locator('#next-hour').click();await expect(dial).toHaveAttribute('aria-valuenow','0');await page.locator('#prev-hour').click();await expect(dial).toHaveAttribute('aria-valuenow','23');
+ const box=(await dial.boundingBox())!;const x=box.x+box.width*.84,y=box.y+box.height*.5;
+ if(test.info().project.name==='narrow')await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
+ await expect(dial).toHaveAttribute('aria-valuenow','6');
+ await expect(page.locator('#weather-index')).toContainText('06:00');expect(calls).toBe(0);await screenshot(page,'bag');
+});
+
+test('sources, metric notes, five-level unknown, Escape and return focus',async({page})=>{
+ await open(page);const source=page.locator('#newspaper [data-detail="sources"]');await source.click();
+ await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail-body')).toContainText('含插值');await expect(page.locator('#detail-body')).toContainText('抓取');await expect(page.locator('#detail-body')).toContainText('发布');
+ await page.keyboard.press('Escape');await expect(page.locator('#detail')).not.toBeVisible();await expect(source).toBeFocused();
+ await page.locator('#newspaper [data-detail="sunset"]').click();await expect(page.locator('#detail .levels > div')).toHaveCount(5);await expect(page.locator('#detail')).toContainText('未知独立于最低一级');await page.keyboard.press('Escape');
+ await nav(page,'bag');const device=page.locator('[data-device="weather"]').first();await device.click();await expect(page.locator('#detail')).toContainText('非现场测量');
+ await page.keyboard.press('Tab');await expect(page.locator('#detail details summary').first()).toBeFocused();await page.keyboard.press('Enter');await expect(page.locator('#detail [data-field="referenceAqi"]')).toContainText('US_EPA');await expect(page.locator('#detail [data-field="visibility"]')).toContainText('m');await page.keyboard.press('Escape');await expect(device).toBeFocused();
+});
+
+test('genre buttons, URL, history, memory and mobile native horizontal reader',async({page})=>{
+ await open(page,'portrait');await expect(page).toHaveURL(/genre=portrait/);
+ await expect(page.locator('#book-nav button[data-genre="1"]')).toHaveAttribute('aria-current','');
+ const historyLength=await page.evaluate(()=>history.length);
+ await nav(page,'book');expect(await page.evaluate(()=>history.length)).toBe(historyLength);await page.locator('#book-nav button[data-genre="2"]').click();expect(await page.evaluate(()=>history.length)).toBe(historyLength+1);await expect(page).toHaveURL(/genre=street/);
+ await expect(page.locator('#spreads > .spread[data-genre="2"]')).toContainText('调整方向');await screenshot(page,'street-book');
+ await page.goBack();await expect(page).toHaveURL(/genre=portrait/);await expect(page.locator('#book-nav button[data-genre="1"]')).toHaveAttribute('aria-current','');
+ if(test.info().project.name!=='wide'){
+  if(test.info().project.name==='narrow'){
+   const session=await page.context().newCDPSession(page);
+   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:330,y:380}]});
+   for(const x of [290,230,170,110,50])await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:380}]});
+   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await session.detach();
+  }else await page.locator('#spreads').evaluate(n=>n.scrollTo({left:n.clientWidth*2,behavior:'instant'}));
+  await expect(page).toHaveURL(/genre=street/);await expect(page.locator('#book-nav')).toBeVisible();
+  expect(await page.locator('#spreads').evaluate(n=>getComputedStyle(n).scrollSnapType)).toContain('x');
+ }
+ await page.goto('/');await expect(page).toHaveURL(/place=geonames%3A1796236/);await expect(page).toHaveURL(/genre=(portrait|street)/);
+});
+
+test('subscription is local preview and untrusted text stays text',async({page})=>{
+ await open(page);await nav(page,'subscribe');
+ let mutations=0;page.on('request',r=>{if(r.method()!=='GET')mutations++;});
+ const value='<img src=x onerror=alert(1)>';
+ await page.locator('#place').fill(value);await page.getByRole('button',{name:'预览订阅单'}).click();
+ await expect(page.locator('#registration-text')).toContainText(value);await expect(page.locator('#registration img')).toHaveCount(0);await expect(page.locator('#registration')).toContainText('未创建订阅');
+ await page.locator('#edit-preview').click();await expect(page.locator('#place')).toBeFocused();await page.getByRole('button',{name:'预览订阅单'}).click();await page.locator('#stop-preview').click();await expect(page.locator('#subscription-status')).toContainText('没有真实订阅');expect(mutations).toBe(0);await screenshot(page,'subscription');
+});
+
+test('runtime mode switches keep focus and no duplicate DOM/listener effect on refresh',async({page})=>{
+ await open(page);await nav(page,'bag');
+ const toggle=page.locator('#motion-toggle');await toggle.click();await expect(toggle).toBeFocused();
+ await page.getByRole('button',{name:'刷新 / 重试简报'}).click();await expect(page.getByRole('button',{name:'刷新 / 重试简报'})).toBeEnabled();
+ await expect(page.locator('#mobile-book-home')).toHaveCount(1);await expect(page.locator('.dial-marks line')).toHaveCount(24);await expect(page.locator('.discovery-leaf')).toHaveCount(1);
+ await nav(page,'bag');await page.locator('#hour-dial').focus();await page.locator('#hour-dial').press('Home');await page.locator('#next-hour').click();await expect(page.locator('#hour-dial')).toHaveAttribute('aria-valuenow','1');
+ const ids=await page.evaluate(()=>{const ids=[...document.querySelectorAll('[id]')].map(n=>n.id);return ids.filter((id,i)=>ids.indexOf(id)!==i);});expect(ids).toEqual([]);
+ await page.emulateMedia({reducedMotion:'no-preference'});await page.emulateMedia({reducedMotion:'reduce'});await expect(page.locator('body')).toHaveClass(/static/);await expect(page.locator('#spreads > .spread')).toHaveCount(3);
+});
+
+test('missing/conflicting/stale/unavailable payload preserves semantics and solar',async({page,request})=>{
+ const response=await request.get(`/api/briefing?place=${place}`);const original=(await response.json()).data as Briefing;
+ await open(page);
+ for(const state of ['partial','stale','unavailable'] as const){
+  const b=structuredClone(original);b.state=state;b.summary.headline=`${state} <script>unsafe()</script>`;b.summary.temperatureRange={min:-4,max:8,coveredHours:7,totalHours:24};
+  b.hours[0].weather.visibility={value:null,state:'missing',sourceIds:[],notes:['测试缺失能见度，不由AQI推导']};
+  b.hours[0].weather.temperature={value:4,state:'conflict',sourceIds:[b.sources[0].id],notes:['测试多源分歧'],alternatives:[{sourceId:b.sources[0].id,value:12}]};
+  b.hours[0].light.azimuth=null;b.sunsetOpportunity={...b.sunsetOpportunity,status:'unknown',level:null,confidence:null,label:'暂无法判断'};
+  if(state==='unavailable'){b.hours.forEach(h=>{for(const m of [...Object.values(h.weather),...Object.values(h.air)])Object.assign(m,{value:null,state:'missing',sourceIds:[],alternatives:undefined});});}
+  b.hours[0].risks=[{code:'strong-wind',message:'测试大风风险必须醒目',start:b.hours[0].start,end:b.hours[0].end,sourceIds:[b.sources[0].id]}];
+  BriefingSchema.parse(b);
+  await page.route('**/api/briefing?*',route=>route.fulfill({status:state==='unavailable'?503:200,json:{data:b,error:state==='unavailable'?{code:'WEATHER_UNAVAILABLE',message:'测试整体不可用'}:null}}));
+  await page.getByRole('button',{name:'刷新 / 重试简报'}).click();await expect(page.locator('#newspaper .headline')).toContainText(`${state} <script>`);
+  await expect(page.locator('#newspaper .briefing-risk')).toContainText('测试大风风险必须醒目');await expect(page.locator('.temperature-coverage').first()).toContainText('7/24');
+  await expect(page.locator('#newspaper .daily-temp')).toContainText('-4');await expect(page.locator('#newspaper .almanac')).toContainText(new Date(original.solar.sunrise!).toLocaleTimeString('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit'}));
+  await expect(page.locator('#newspaper script')).toHaveCount(0);
+  await nav(page,'bag');await page.locator('#hour-dial').focus();await page.locator('#hour-dial').press('Home');await expect(page.locator('.sun-dial').first()).toHaveClass(/sun-unknown/);
+  await page.locator('.hour-details').click();await page.locator('#hour-0 details summary').click();if(state!=='unavailable'){await expect(page.locator('#hour-0')).toContainText('来源分歧');await expect(page.locator('#hour-0')).toContainText('对比来源');}await expect(page.locator('#hour-0')).toContainText('测试缺失能见度');await page.keyboard.press('Escape');
+  await page.unroute('**/api/briefing?*');
+ }
+});
+
+test('native reversible fold, extraction, double-sided turn and complete loose sheet',async({page})=>{
+ await open(page);
+ if(test.info().project.name==='reduced-motion')await page.locator('#motion-toggle').click();
+ const compact=test.info().project.name!=='wide';
+ await scene(page,compact?.09:.18);expect(await page.locator('.fold-panel.right').first().evaluate(n=>n.style.transform)).toContain('rotateY');await screenshot(page,'fold-one');
+ await scene(page,compact?.18:.26);expect(await page.locator('.fold-row.lower').evaluate(n=>n.style.transform)).toContain('rotateX');await screenshot(page,'fold-two');
+ await scene(page,compact?.27:.33);await expect(page.locator('#paper-object')).toHaveAttribute('data-aligned','false');
+ await scene(page,compact?.43:.46);await expect(page.locator('#paper-object')).toHaveAttribute('data-aligned','true');await expect(page.locator('.pocket-watch')).toHaveAttribute('data-lift','1.00000');await expect(page.locator('.pocket-watch')).toHaveAttribute('data-travel','1.00000');
+ await scene(page,compact?.695:.655);expect(await page.locator('#handbook').evaluate(n=>n.parentElement?.id)).toBe('world');await screenshot(page,'extracted-cover');
+ if(!compact){await scene(page,.8425);await expect(page.locator('#turn-leaf')).toBeVisible();await expect(page.locator('.leaf-front .book-page')).toHaveCount(1);await expect(page.locator('.leaf-back .book-page')).toHaveCount(1);await screenshot(page,'turn');}
+ await nav(page,'subscribe');await expect(page.locator('#subscribe')).toHaveClass(/slip-ready/);await expect(page.locator('#subscription')).not.toHaveAttribute('inert','');
+ const end=Number(await page.locator('#subscribe').getAttribute('data-extraction-end')),start=Number(await page.locator('#subscribe').getAttribute('data-extraction-start'));
+ await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),start+(end-start)*.56);await expect.poll(async()=>Number(await page.locator('#subscribe').getAttribute('data-slip-lift'))).toBeGreaterThan(0);
+ await expect(page.locator('#subscription')).toHaveAttribute('inert','');await screenshot(page,'loose-sheet-lift');
+ await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),end+2);await expect(page.locator('#subscribe')).toHaveClass(/slip-ready/);
+ await nav(page,'paper');await expect(page.locator('#newspaper')).not.toHaveAttribute('inert','');await screenshot(page,'reverse-newspaper');
+});
+
+test('long newspaper and expanded handbook content remain reachable with native scrolling',async({page})=>{
+ await open(page);
+ await page.locator('#newspaper details summary').click();
+ await page.locator('#newspaper .paper-footer [data-detail="sources"]').click();await expect(page.locator('#detail')).toBeVisible();await page.keyboard.press('Escape');
+ if(test.info().project.name!=='reduced-motion')expect(await page.locator('#paper-object').evaluate(n=>(n as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(await page.locator('#newspaper').evaluate(n=>(n as HTMLElement).offsetHeight));
+ await nav(page,'book');
+ const details=page.locator('#spreads > .spread[data-genre="0"] details').first();await details.locator('summary').click();await expect(details).toHaveAttribute('open','');
+ if(test.info().project.name==='wide'){
+  await scene(page,.755);await expect(page.locator('#spreads > .spread[data-genre="0"] .genre-heading')).toBeInViewport();
+  await scene(page,.825);const end=page.locator('#spreads > .spread[data-genre="0"] .book-page').first().locator('.page-number');await expect(end).toBeInViewport();
+  expect(Number(await page.locator('#handbook').getAttribute('data-reading-overflow'))).toBeGreaterThan(0);
+ }else{
+  await details.locator('ol').last().scrollIntoViewIfNeeded();await expect(details.locator('ol').last()).toBeVisible();
+ }
+ await screenshot(page,'expanded-book');
+ expect(await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,offenders:[...document.querySelectorAll<HTMLElement>('main *')].filter(n=>n.getBoundingClientRect().right>innerWidth+1&&n.getBoundingClientRect().width>0&&!n.closest('[inert]')).map(n=>[n.tagName,n.className,n.getBoundingClientRect().right]).slice(0,10)}))).toMatchObject({width:test.info().project.name==='wide'?1440:390});
+});
+
+test('late place response and rapid scene teardown cannot restore obsolete content or callbacks',async({page,request})=>{
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ const a=await (await request.get(`/api/briefing?place=${place}`)).json();
+ const second='geonames:1816670',b=await (await request.get(`/api/briefing?place=${second}`)).json();
+ let release!:()=>void;const held=new Promise<void>(done=>{release=done;});let started=false;
+ await page.route('**/api/briefing?*',async route=>{if(new URL(route.request().url()).searchParams.get('place')===second){started=true;await held;await route.fulfill({json:b}).catch(()=>{});}else await route.fulfill({json:a});});
+ await open(page);await nav(page,'bag');
+ await page.getByRole('button',{name:'选择拍摄地点'}).click();await page.getByRole('searchbox').fill('北京');await page.locator('.results button').click();await expect.poll(()=>started).toBe(true);await expect(page.locator('#newspaper')).toHaveCount(0);
+ await page.getByRole('button',{name:'选择拍摄地点'}).click();await page.getByRole('searchbox').fill('上海');await page.locator('.results button').click();await expect(page.locator('#newspaper')).toContainText('人工合成上海');release();
+ await expect(page.locator('#newspaper')).not.toContainText('人工合成北京区域');
+ await page.unroute('**/api/briefing?*');await page.route('**/api/briefing?*',route=>route.fulfill({contentType:'application/json',body:'{malformed'}));
+ // Queue a native scroll frame, synchronously navigate twice, then replace the entire host.
+ await page.evaluate(()=>{dispatchEvent(new Event('scroll'));document.querySelector<HTMLAnchorElement>('.site-header nav [data-nav="book"]')!.click();document.querySelector<HTMLAnchorElement>('.site-header nav [data-nav="bag"]')!.click();document.querySelector<HTMLButtonElement>('.header-refresh')!.click();});
+ await expect(page.locator('section[role="alert"]')).toContainText('BRIEFING_UNAVAILABLE');await expect(page.locator('#mobile-book-home')).toHaveCount(0);await expect(page.locator('#newspaper')).toHaveCount(0);
+ await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));expect(errors).toEqual([]);await expect(page.locator('body')).toHaveClass('static');
+});
+
+test('15-minute checks pause while hidden and replace the Shanghai day at midnight',async({page,request})=>{
+ const fixture=await (await request.get(`/api/briefing?place=${place}`)).json();let calls=0;
+ await page.clock.install({time:new Date(fixture.data.generatedAt)});
+ await page.route('**/api/briefing?*',async route=>{
+  calls++;const now=await page.evaluate(()=>Date.now());const day=new Date(now+8*3600000).toISOString().slice(0,10);const data=structuredClone(fixture.data) as Briefing;
+  data.generatedAt=new Date(now).toISOString();data.localDate=day;data.solar={sunrise:null,sunset:null,morningBlue:null,morningGolden:null,eveningGolden:null,eveningBlue:null,notes:['人工跨日浏览器样例，未重新计算星历']};
+  const from=Date.parse(`${day}T00:00:00+08:00`);data.hours.forEach((h,i)=>{h.start=new Date(from+i*3600000).toISOString();h.end=new Date(from+(i+1)*3600000).toISOString();});
+  await route.fulfill({json:{data,error:null}});
+ });
+ await open(page);
+ async function visibility(value:string){await page.evaluate(value=>{Object.defineProperty(document,'visibilityState',{configurable:true,value});document.dispatchEvent(new Event('visibilitychange'));},value);}
+ await visibility('hidden');await page.clock.runFor(30*60000);expect(calls).toBe(0);await visibility('visible');await expect.poll(()=>calls).toBe(1);await expect(page.locator('.header-refresh')).toBeEnabled();
+ await page.clock.runFor(15*60000);await expect.poll(()=>calls).toBe(2);await expect(page.locator('.header-refresh')).toBeEnabled();
+ await visibility('hidden');const midnight=Date.parse(`${fixture.data.localDate}T23:59:59.900+08:00`);await page.clock.pauseAt(midnight);await visibility('visible');await expect.poll(()=>calls).toBe(3);await expect(page.locator('.header-refresh')).toBeEnabled();
+ await page.clock.runFor(100);await expect.poll(()=>calls).toBe(4);await expect(page.locator('.header-refresh')).toBeEnabled();
+ const next=new Date(midnight+100+8*3600000).toISOString().slice(0,10);await expect(page.locator('#newspaper .dateline')).toContainText(next);await expect(page.locator('#spreads > .spread').first()).toContainText(next);
+});

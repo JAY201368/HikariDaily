@@ -19,13 +19,15 @@
 
 - V01：按用户要求在主会话直接修复原型视觉漂移及动作/交互边界，之后回填文档；最终389/389、fixture浏览器48/48、typecheck/lint/build及本地start通过，见 [纠偏证据](docs/verification/V01-visual-drift.md)。
 
+- V02：原型界面直接接入与旧前端归档已验收；独立390项单元/契约、39项浏览器、typecheck/lint/build、本地start及上海live smoke通过，见 [V02证据](docs/verification/V02-prototype-frontend.md)。
+
 ## Current State
 
-- 阶段A `74fb806`、B `66563a2`、C `b160457`已提交；T01–T11已验收。T11检查点为`34be525`；之后按用户最新指令完成V01展示层纠偏。阶段D尚缺T12，不能称发布准备或上线完成。
-- T11首worker因usage limit中断，新干净上下文同ID复核与聚焦纠正完成；原型和他人服务未被改动。所有worker仅本ID，配置Sol/high或medium；无Astra派发，运行metadata未知。详细失败/纠正记录保留在T11证据。
-- 北京/上海/广州/成都/乌鲁木齐/海淀原始live记录已核对：API与SSR均200，24格完整，GFS/CAMS可用、MET禁用，状态partial；本轮复核没有重新请求上游。
-- 用户截图再次指出皮包下遗留文档面板；已从默认DOM移除，选时回到表盘、明细回到弹窗、说明回到器材本体，简化模式保留静态器材。最终389/389与48/48通过，详见V01后续补正。
-- 历史T09/T10功能/截图验收没有充分验证视觉忠实度；本次以实际原型对照、器材注册与连接/承托几何补齐，不能把旧验收当作无漂移的证据。
+- V02已验收：在 `codex/prototype-frontend` 直接移植原型DOM/CSS/native动作并接正式Briefing，旧34文件归档与 `d461c6a` 完全匹配；主agent独立390/390、fixture E2E39/39、typecheck/lint/build和生产start宽窄smoke通过。上海live SSR200/partial、浏览器上游请求0；详见 [V02](docs/verification/V02-prototype-frontend.md)。
+- 阶段A `74fb806`、B `66563a2`、C `b160457`及T11 `34be525`为既有检查点；V01旧前端基线为 `d461c6a`，现已归档。阶段D尚缺T12，不能称发布准备或上线完成。
+- V02首worker额度中断后，以新干净上下文同ID/Sol-high接续，并增加只读生命周期审查；无Astra派发/递归委派，运行model/thinking metadata不可观察。失败与纠正保存在V02证据。
+- T11六地live记录属于历史验证；本次仅额外核对上海生产模式页面，GFS/CAMS可用、MET缺身份禁用，缓存降级，状态partial。没有将该点扩展为全国覆盖或气象准确率证据。
+- 原型仍独立未改；正式界面直接移植后接入自己的Briefing与请求控制器，旧T09/T10/V01验收不替代本次新套件和原型实图对照。
 - 用户3项无关修改保留：.gitignore首行和两处原型.DS_Store；无push/deploy。
 
 ## Known Issues
@@ -34,8 +36,8 @@
 - MET缺真实项目联系信息时禁用；免费API用途、素材发布权、部署共享缓存/配额和大陆访问仍待外部核验。
 - 本地fixture/浏览器测试不验证全国覆盖、许可、气象准确率或真实设备。
 - Runtime Cache的真实共享、SDK静默回退/日志、驱逐/跨区域配额及套餐预算仍为发布阻断项。
-- 正式public物件/纹理从原型逐字节复制，仅本地评审；约11MB装饰PNG懒加载，发布前须核实/替换及优化。
+- 正式public物件/纹理从原型逐字节复制，仅本地评审；约11MB装饰PNG仍待发布前核实/替换及加载体积优化。
 
 ## Next Recommended Task
 
-- T12仍未启动；本次仅完成用户指定的界面、动作与交互纠偏，没有继续发布准备。
+- 用户指定的V02前端替换已完成；T12仍未启动，后续如继续发布准备须沿用既有许可/缓存/大陆网络门禁。

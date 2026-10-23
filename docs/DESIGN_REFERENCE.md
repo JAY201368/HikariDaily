@@ -2,6 +2,8 @@
 
 用户于2026-10-22确认视觉原型开发完毕。本页只提取最终采用的设计，迭代与已废弃方案见[原型档案](archive/visual-prototype/README.md)。可交互参考为[原型入口](../prototype/index.html)，数据与产品契约仍以[需求](../requirement.md)及[规格](../spec.md)为准。
 
+2026-10-23用户进一步要求直接使用原型界面接入正式前端。V02直接移植原型DOM、样式和动作，再绑定正式Briefing；之前重写界面已保存到[旧前端归档](archive/frontend-before-prototype/README.md)。下文V01记录仅说明历史纠偏，不构成继续沿用旧实现的要求。当前实现边界见[架构V02](../ARCHITECTURE.md#v02-原型界面直接接入2026-10-23取代旧前端实现)。
+
 ## 信息与物件
 
 | 载体 | 当前用途 |

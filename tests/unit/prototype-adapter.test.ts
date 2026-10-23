@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { syntheticBriefing } from '../fixtures/domain-synthetic';
+import { bookHtml, detailHtml, newspaperHtml, readings } from '../../src/components/prototype-frontend/adapter';
+
+describe('V02 formal briefing to original prototype presentation',()=>{
+ it('consumes the authoritative temperature range and coverage instead of recomputing hourly values',()=>{
+  const b=syntheticBriefing();b.summary.temperatureRange={min:-7,max:11,coveredHours:9,totalHours:24};
+  b.hours[0].weather.temperature={value:99,state:'ok',sourceIds:['fixture'],notes:[]};
+  const html=newspaperHtml(b);expect(html).toContain('-7<span>—</span>11');expect(html).toContain('9/24 小时；缺失小时不参与范围');
+ });
+ it('keeps risk messages above the newspaper columns, not inside collapsed explanations',()=>{
+  const b=syntheticBriefing();b.hours[2].risks=[{code:'strong-wind',message:'人工测试大风，先考虑安全',start:b.hours[2].start,end:b.hours[2].end,sourceIds:['fixture']}];
+  const html=newspaperHtml(b);expect(html.indexOf('人工测试大风')).toBeLessThan(html.indexOf('class="news-grid"'));expect(html).toContain('class="briefing-risk"');
+ });
+ it('retains genre-specific timing, light, opportunities, alternatives, film and all three original diagrams',()=>{
+  const b=syntheticBriefing();for(const [g,a] of Object.entries(b.advice)){a.timing=`${g}时机`;a.light=`${g}光线`;a.opportunities=[`${g}机会`];a.alternatives=[`${g}调整`];}
+  const html=bookHtml(b);for(const g of ['landscape','portrait','street'])for(const label of ['时机','光线','机会','调整'])expect(html).toContain(g+label);
+  for(const kind of ['horizon','portrait','street'])expect(html).toContain(`data-diagram="${kind}"`);
+ });
+ it('preserves missing metrics and comparison/source notes in complete hour explanations',()=>{
+  const b=syntheticBriefing();b.hours[0].weather.temperature={value:1,state:'conflict',sourceIds:['one'],notes:['来源分歧说明'],alternatives:[{sourceId:'two',value:8}]};
+  const html=detailHtml(b,'hours',0);expect(html).toContain('对比来源 two：8 °C');expect(html).toContain('来源分歧说明');expect(html).toContain('暂无数据 · 缺失');
+  expect(readings(b,0).visibility).toBe('—');expect(readings(b,0).azimuth).toBe('—');
+ });
+});

@@ -66,11 +66,12 @@ AGENTS.md                      当前仓库执行规则
 src/app/                       正式SSR入口与同源API（不依赖原型）
 src/domain/                    时间、星历、归一化与摄影规则
 src/server/                    固定来源适配、缓存和简报服务
-src/components/                普通可读界面及客户端交互
+src/components/                原型界面移植及正式简报客户端接线
 tests/                         Vitest 单元测试与 Playwright 浏览器测试
 package.json / pnpm-lock.yaml   固定工具链和依赖
 docs/                          当前视觉基线与正式开发交接
 docs/archive/visual-prototype/ 原型过程文档
+docs/archive/frontend-before-prototype/ 替换前的正式前端源码与测试快照
 prototype/                     可运行原型、素材、检查与历史证据
 temp/                          本地参考材料，已忽略
 ```

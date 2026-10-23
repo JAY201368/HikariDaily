@@ -1,26 +1,7 @@
-import { expect, test } from "@playwright/test";
-
-test("initial page stays readable and truthful without external services", async ({ page, baseURL }, testInfo) => {
-  const externalRequests: string[] = [];
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.route("**/*", async (route) => {
-    if (new URL(route.request().url()).origin !== baseURL) {
-      externalRequests.push(route.request().url());
-      await route.abort();
-    } else {
-      await route.continue();
-    }
-  });
-  await page.goto("/");
-  await expect(page).toHaveTitle("逐光日刊 · HikariDaily");
-  await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
-  await expect(page.getByRole("heading", { name: "逐光日刊", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "尚未选择地点" })).toBeVisible();
-  await expect(page.getByText("此页没有天气实况、预报或演示数值；", { exact: false })).toBeVisible();
-  await expect(page.locator("body")).not.toContainText(/°C|μg|晴天/);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  expect(externalRequests).toEqual([]);
-  expect(errors).toEqual([]);
-  await page.screenshot({ path: testInfo.outputPath("foundation.png"), fullPage: true });
+import { test, expect } from '@playwright/test';
+test('ordinary no-location entry needs no upstream data and offers an accessible search dialog',async({page})=>{
+ const upstream:string[]=[];page.on('request',request=>{if(/open-meteo|api.met.no/.test(request.url()))upstream.push(request.url());});
+ await page.goto('/');await expect(page.getByRole('heading',{name:'尚未选择地点'})).toBeVisible();await expect(page.locator('#newspaper')).toHaveCount(0);await expect(page.locator('#hour-dial')).toHaveCount(0);
+ await page.getByRole('button',{name:'选择拍摄地点'}).click();await expect(page.getByRole('searchbox',{name:'中国大陆城市或区县'})).toBeVisible();await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'选择拍摄地点'})).toBeFocused();expect(upstream).toEqual([]);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

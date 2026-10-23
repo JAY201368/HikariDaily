@@ -225,3 +225,22 @@ T11 --> T12
 历史T09/T10的完成框保留为当时记录；其中视觉忠实度判断不足，由 [V01证据](docs/verification/V01-visual-drift.md) 的问题边界、修正和最终结果补正。最终typecheck/lint/build、本地start、389/389与fixture E2E48/48通过，新增首屏/器材/封面连接/双面翻页/纸单承托/过渡焦点的浏览器检查。T12仍未启动。
 
 V01用户复核补正：移除皮包下遗留的普通文档面板及重复入口，完整小时表/字段改为表盘明细对话框，器材说明由本体打开；旧测试迁移到真实入口，新增“默认不外露面板”的断言。最终389/389、48/48及typecheck/lint/build通过；见同一证据文件的后续补正节。
+
+## V02：按用户要求直接接入原型前端
+
+### [x] V02 — 归档旧界面并将原型直接接入正式简报
+
+**Dependencies:** T08, T11
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 直接移植原型DOM/CSS/动作并保留SSR、生命周期及数据/URL语义，跨模块和视觉耦合较高；首次Sol/high，不派Astra。
+**Scope:** 新分支 `codex/prototype-frontend`；旧展示及相关测试归档；src/app首页/布局/全局样式、src/components展示层及数据接线、相关tests及必要归档排除配置。主agent已保存替换前逐文件快照。保留服务端/domain/content/API/依赖/原型和用户修改，不执行T12。
+**Acceptance:**
+
+- 原展示源码与旧测试在 `docs/archive/frontend-before-prototype/` 可追溯、与基线一致且退出活动构建；正式首页不再依赖旧物件/场景组件。
+- 直接继承prototype的页面结构、CSS、器材比例及原生滚动动作；宽窄关键状态与原型实图对照，不能只换素材或继续修补旧展示。原型保持独立未改。
+- 同一正式Briefing驱动报纸、24小时仪表、三题材手册、来源/风险/异常说明；不加载原型数据/计算globals，无固定样例静默回退，保留null、时区、来源口径与fixture醒目标记。
+- 地点搜索、行政上下文、URL/记忆/历史、选时不重取天气、题材、刷新及请求竞态不退化；详情Escape/还焦与订阅仅预览成立。
+- 双折/入包/提表/抽册/翻页/纸单可逆，窄屏横滑、宽屏/窄屏/减少动效可读且无关键裁切；新回归验证正常/缺失/冲突/旧数据/整体不可用，旧测试单独归档不算新通过。
+**Verification:** `pnpm typecheck`, `pnpm lint`, `pnpm test`, `HIKARI_SOURCE_MODE=fixture NODE_OPTIONS='--import=./tests/fixtures/briefing-browser-preload.mjs' pnpm test:e2e`, `pnpm build`，本地start smoke、workflow validator、归档hash/本地链接和diff检查。主agent独立查看宽窄关键帧并本地提交已接受范围，不push/deploy。
+
+**Completion:** 2026-10-23，主agent验收原型DOM/CSS/native动作直接移植、同Briefing接线与旧界面归档；独立typecheck/lint/test390/390、显式fixture E2E39/39（0跳过）、build均exit0，实际查看原型/正式宽窄关键帧及生产运行页面。`pnpm start --hostname 127.0.0.1 --port 3102`无地点200、非法地点API400、上海live SSR200且partial、客户端上游请求0；窄屏导航/选时/运行中减少动效通过。旧34文件与基线逐项SHA相同，原型及服务/数据/依赖不变。首次worker额度中断、重派同ID和失败/纠正/限制见 [V02证据](docs/verification/V02-prototype-frontend.md)。未执行T12或部署。

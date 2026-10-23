@@ -8,6 +8,6 @@ export default defineConfig([
   globalIgnores([
     ".next/**", ".next-e2e/**", "out/**", "coverage/**", "node_modules/**",
     "playwright-report/**", "test-results/**", "next-env.d.ts",
-    "prototype/**", "temp/**",
+    "prototype/**", "temp/**", "docs/archive/**",
   ]),
 ]);
