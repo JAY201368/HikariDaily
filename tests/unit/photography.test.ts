@@ -87,7 +87,7 @@ describe("P6.2 light is conditional astronomy plus hourly cloud", () => {
     expect(at(0, 25).character).toBe("direct");
     expect(at(30, 0).description).not.toContain("反差较强");
     expect(at(30.01, 0).description).toContain("反差较强");
-    expect(at(40, 75).description).toContain("不保证明亮");
+    expect(at(40, 75).description).toContain("漫射光");
     const unknown = at(40, null);
     expect(unknown.character).toBe("unknown"); expect(unknown.description).toContain("云量缺失");
     expect(assessLightAtPosition(PHOTO_NOW, { altitude: null, azimuth: null, notes: [] }, photoMetric(20), none).phase).toBe("unknown");
@@ -316,7 +316,7 @@ describe("P6.5 structured Chinese advice, summary and pure integration entry", (
   });
   it("keeps all past windows for review and never invites waiting for passed sunset", () => {
     const now = instant(23, 50); const result = analyzePhotography(photoDay(now), photoSolar, photoLocation, now);
-    expect(result.sunsetOpportunity.limitations.join()).toContain("对应日落时段的模型推断，非实况");
+    expect(result.sunsetOpportunity.limitations.join()).toContain("今天该日落时刻已过");
     for (const genre of genres) {
       expect(result.advice[genre].recommendedWindows).toEqual([]);
       expect(result.advice[genre].allWindows.length).toBeGreaterThan(0);

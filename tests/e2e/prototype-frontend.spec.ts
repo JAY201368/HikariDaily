@@ -60,12 +60,12 @@ test('dial keyboard, buttons and touch select hours without fetching weather',as
  await expect(page.locator('#weather-index')).toContainText('06:00');expect(calls).toBe(0);await screenshot(page,'bag');
 });
 
-test('sources, metric notes, five-level unknown, Escape and return focus',async({page})=>{
+test('sources, metric notes, five-level opportunity, Escape and return focus',async({page})=>{
  await open(page);const source=page.locator('#newspaper [data-detail="sources"]');await source.click();
  await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail-body')).toContainText('含插值');await expect(page.locator('#detail-body')).toContainText('抓取');await expect(page.locator('#detail-body')).toContainText('发布');
  await page.keyboard.press('Escape');await expect(page.locator('#detail')).not.toBeVisible();await expect(source).toBeFocused();
- await page.locator('#newspaper [data-detail="sunset"]').click();await expect(page.locator('#detail .levels > div')).toHaveCount(5);await expect(page.locator('#detail')).toContainText('未知独立于最低一级');await page.keyboard.press('Escape');
- await nav(page,'bag');const device=page.locator('[data-device="weather"]').first();await device.click();await expect(page.locator('#detail')).toContainText('非现场测量');
+ await page.locator('#newspaper [data-detail="sunset"]').click();await expect(page.locator('#detail .levels > div')).toHaveCount(5);await expect(page.locator('#detail')).toContainText('目标日落');await page.keyboard.press('Escape');
+ await nav(page,'bag');const device=page.locator('[data-device="weather"]').first();await device.click();await expect(page.locator('#detail')).toContainText('读数来自所选小时的简报');
  await page.keyboard.press('Tab');await expect(page.locator('#detail details summary').first()).toBeFocused();await page.keyboard.press('Enter');await expect(page.locator('#detail [data-field="referenceAqi"]')).toContainText('US_EPA');await expect(page.locator('#detail [data-field="visibility"]')).toContainText('m');await page.keyboard.press('Escape');await expect(device).toBeFocused();
 });
 
@@ -94,8 +94,8 @@ test('subscription is local preview and untrusted text stays text',async({page})
  let mutations=0;page.on('request',r=>{if(r.method()!=='GET')mutations++;});
  const value='<img src=x onerror=alert(1)>';
  await page.locator('#place').fill(value);await page.getByRole('button',{name:'预览订阅单'}).click();
- await expect(page.locator('#registration-text')).toContainText(value);await expect(page.locator('#registration img')).toHaveCount(0);await expect(page.locator('#registration')).toContainText('未创建订阅');
- await page.locator('#edit-preview').click();await expect(page.locator('#place')).toBeFocused();await page.getByRole('button',{name:'预览订阅单'}).click();await page.locator('#stop-preview').click();await expect(page.locator('#subscription-status')).toContainText('没有真实订阅');expect(mutations).toBe(0);await screenshot(page,'subscription');
+ await expect(page.locator('#registration-text')).toContainText(value);await expect(page.locator('#registration img')).toHaveCount(0);await expect(page.locator('#registration .stamp')).toHaveText('预览单');
+ await page.locator('#edit-preview').click();await expect(page.locator('#place')).toBeFocused();await page.getByRole('button',{name:'预览订阅单'}).click();await page.locator('#stop-preview').click();await expect(page.locator('#subscription-status')).toContainText('已停止本次预览');expect(mutations).toBe(0);await screenshot(page,'subscription');
 });
 
 test('runtime mode switches keep focus and no duplicate DOM/listener effect on refresh',async({page})=>{

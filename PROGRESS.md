@@ -41,3 +41,7 @@
 ## Next Recommended Task
 
 - 用户指定的V02前端替换已完成；T12仍未启动，后续如继续发布准备须沿用既有许可/缓存/大陆网络门禁。
+
+## V03 completed
+
+- 用户授权的文案清理已验收：正式展示及生成文本同步清理，来源/时间/状态/风险和预览标识保留。主agent独立typecheck/lint/build、391/391与显式fixture浏览器39/39通过，宽窄截图审查和默认live页面200；见[证据](docs/verification/V03-copy.md)。配置spec-worker-sol-medium / gpt-6.1-sol / medium，实际runtime metadata未提供。无push/deploy，T12未启动。

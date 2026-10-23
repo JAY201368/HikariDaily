@@ -49,7 +49,7 @@ export function normalizeSources(target: SourceTarget, snapshots: SourceSnapshot
         ? { ...b, notes: [...b.notes, "主源缺失，使用MET兼容字段回退", ...(p?.notes ?? [])] } : p ?? hour.weather[name];
       if (p?.value !== null && p?.value !== undefined && b?.value !== null && b?.value !== undefined && conflict(name, p.value, b.value)) {
         (hour.weather as Record<string, Metric<number>>)[name] = { ...chosen, state: chosen.state === "stale" || b.state === "stale" ? "stale" : "conflict",
-          notes: [...chosen.notes, "多源达到显著分歧阈值（工程提示，非统计置信区间）", ...(b.state === "stale" ? ["对比来源为旧缓存"] : [])],
+          notes: [...chosen.notes, "多源达到显著分歧阈值", ...(b.state === "stale" ? ["对比来源为旧缓存"] : [])],
           alternatives: [{ sourceId: backup!.source.id, value: b.value }] };
       } else (hour.weather as Record<string, Metric<number>>)[name] = chosen;
     }

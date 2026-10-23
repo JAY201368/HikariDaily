@@ -11,7 +11,7 @@ export const GFS_FIELDS: FieldMap = {
   temperature: { field: "temperature_2m", unit: "°C", timing: "instant" }, humidity: { field: "relative_humidity_2m", unit: "%", timing: "instant" },
   weatherCode: { field: "weather_code", unit: "wmo code", timing: "instant" },
   precipitation: { field: "precipitation", unit: "mm", timing: "preceding-hour" },
-  precipitationProbability: { field: "precipitation_probability", unit: "%", timing: "preceding-hour", notes: ["降水概率，不是晚霞概率"] },
+  precipitationProbability: { field: "precipitation_probability", unit: "%", timing: "preceding-hour", notes: ["对应小时的降水概率"] },
   windSpeed: { field: "wind_speed_10m", unit: "m/s", timing: "instant" }, windGust: { field: "wind_gusts_10m", unit: "m/s", timing: "preceding-hour" },
   windFrom: { field: "wind_direction_10m", unit: "°", timing: "instant", notes: ["风的来向，北0°顺时针"] },
   cloudTotal: { field: "cloud_cover", unit: "%", timing: "instant" }, cloudLow: { field: "cloud_cover_low", unit: "%", timing: "instant" },

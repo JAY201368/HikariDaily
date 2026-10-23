@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { syntheticBriefing } from '../fixtures/domain-synthetic';
-import { bookHtml, detailHtml, newspaperHtml, readings } from '../../src/components/prototype-frontend/adapter';
+import { bookHtml, detailHtml, newspaperHtml, pageHtml, readings } from '../../src/components/prototype-frontend/adapter';
+
+describe('V03 concise presentation copy',()=>{
+ it('keeps forecast, solar, advice, EPA scope, source resolution and synthetic labels with a preview form',()=>{
+  const b=syntheticBriefing();b.warnings=['演示数据：人工合成'];
+  const html=pageHtml(b);
+  for(const fact of ['模型预报','天文计算','拍摄建议','美国 EPA','45 km','原生3小时','含插值','人工合成','订阅预览'])expect(html).toContain(fact);
+  for(const removed of ['非官方预警','不代表安全','不保证','启发式','非现场','非区县实测','不随仪表','不收集微信身份','不创建订阅','仅预览文字'])expect(html).not.toContain(removed);
+ });
+});
 
 describe('V02 formal briefing to original prototype presentation',()=>{
  it('consumes the authoritative temperature range and coverage instead of recomputing hourly values',()=>{

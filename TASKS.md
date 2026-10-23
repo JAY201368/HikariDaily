@@ -244,3 +244,20 @@ V01用户复核补正：移除皮包下遗留的普通文档面板及重复入�
 **Verification:** `pnpm typecheck`, `pnpm lint`, `pnpm test`, `HIKARI_SOURCE_MODE=fixture NODE_OPTIONS='--import=./tests/fixtures/briefing-browser-preload.mjs' pnpm test:e2e`, `pnpm build`，本地start smoke、workflow validator、归档hash/本地链接和diff检查。主agent独立查看宽窄关键帧并本地提交已接受范围，不push/deploy。
 
 **Completion:** 2026-10-23，主agent验收原型DOM/CSS/native动作直接移植、同Briefing接线与旧界面归档；独立typecheck/lint/test390/390、显式fixture E2E39/39（0跳过）、build均exit0，实际查看原型/正式宽窄关键帧及生产运行页面。`pnpm start --hostname 127.0.0.1 --port 3102`无地点200、非法地点API400、上海live SSR200且partial、客户端上游请求0；窄屏导航/选时/运行中减少动效通过。旧34文件与基线逐项SHA相同，原型及服务/数据/依赖不变。首次worker额度中断、重派同ID和失败/纠正/限制见 [V02证据](docs/verification/V02-prototype-frontend.md)。未执行T12或部署。
+
+## V03：界面文案清理
+
+### [x] V03 — 清理重复防御性免责文案
+
+**Dependencies:** V02
+**Worker:** spec-worker-sol-medium
+**Routing rationale:** 跨展示和生成文案的有界措辞调整，保持计算与服务契约。
+**Scope:** src/components/prototype-frontend、src/content、src/domain 中文案、src/server/providers 中来源说明文案、相关 tests/fixtures 与断言。不改计算逻辑、接口、来源元数据、prototype、依赖及用户无关修改。
+**Acceptance:**
+
+- 删除用户列举及同类反复防御性措辞，以简洁肯定描述表达必要信息；清理报纸、仪表、详情、手册、订阅预览及生成文本。
+- 保留来源署名、时间/单位/AQI口径、缺失/过期/冲突/天气风险与明确人工演示标记；预报/天文计算/摄影建议仍可区分，订阅保持预览状态。
+- 原有功能与规则不变，宽/窄/减少动效可阅读；相关断言检验实际信息而非免责语句。
+**Verification:** pnpm typecheck、pnpm lint、pnpm test、显式fixture pnpm test:e2e、pnpm build；workflow validator、git diff --check。主agent独立验收并本地提交，不push/deploy。
+
+**Completion:** 2026-10-23，主agent验收清理正式界面及生成文本，保留来源/状态/风险/预览标识；独立typecheck/lint/build、391/391测试、显式fixture浏览器39/39和本地页面200通过。首次旧断言失败及修正见 [V03证据](docs/verification/V03-copy.md)。无计算/接口/依赖/环境变更，T12未启动。

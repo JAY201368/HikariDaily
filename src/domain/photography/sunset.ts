@@ -4,7 +4,7 @@ import { toEpoch } from "../time";
 import type { Opportunity, SolarEvents } from "../types";
 import { hasConflict, metricLimitations, present, unique } from "./shared";
 
-export const SUNSET_LIMITATION = "仅基于本地预报条件，未验证西向远方云场与现场遮挡";
+export const SUNSET_LIMITATION = "评估依据：日落附近的本地云量、能见度与降水。";
 /** Internal uncalibrated components, exposed for threshold regression tests only. */
 export function scoreSunsetConditions(low: number, mid: number, high: number, visibility: number, rain: number) {
   const T = Math.max(mid, high);
@@ -20,8 +20,8 @@ export function scoreSunsetConditions(low: number, mid: number, high: number, vi
 export function assessSunsetOpportunity(day: NormalizedDay, solar: SolarEvents, now: string | number): Opportunity {
   const current = toEpoch(now);
   const targetTime = solar.sunset;
-  const limitations = [SUNSET_LIMITATION, "初版启发式未经统计校准，等级不是发生概率，也不保证出现晚霞。",
-    ...(targetTime && current >= Date.parse(targetTime) ? ["对应日落时段的模型推断，非实况；今天该日落时刻已过。"] : [])];
+  const limitations = [SUNSET_LIMITATION,
+    ...(targetTime && current >= Date.parse(targetTime) ? ["今天该日落时刻已过，可回看对应预报分析。"] : [])];
   const unknown = (reason: string): Opportunity => ({ status: "unknown", level: null, confidence: null,
     label: "暂无法判断", targetTime, reasons: [reason], limitations, sourceIds: [] });
   if (!targetTime || !Number.isFinite(Date.parse(targetTime))) return unknown("缺少有效日落时间。");

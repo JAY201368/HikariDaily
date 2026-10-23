@@ -122,9 +122,9 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     text('.card-source',`模型预报 · US_EPA / CAMS · 简报生成 ${stamp(briefing.generatedAt)}`);
     text('#weather-index',`${d.time} · ${d.temperature}°C / 湿度 ${d.humidity}% · 风 ${d.wind} m/s，阵风 ${d.gust} m/s`);
     text('#condition-index',`云 ${d.cloud}% · 雨 ${d.rain} mm · 能见度 ${d.visibility} km · 参考 AQI ${d.aqi}（US_EPA / CAMS）；PM2.5 ${d.pm25} / PM10 ${d.pm10} μg/m³`);
-    text('#solar-index',`计算太阳 ${String(hour).padStart(2,'0')}:30：${d.azimuth}° / 高度 ${d.altitude}°。北0°顺时针；非设备朝向。`);
-    text('#light-index',h.light.description+' · 非现场测光。');
-    text('#hour-note',h.risks.map(r=>r.message).join('；')||h.light.limitations[0]||'请在现场复核。');
+    text('#solar-index',`计算太阳 ${String(hour).padStart(2,'0')}:30：${d.azimuth}° / 高度 ${d.altitude}°。北0°顺时针。`);
+    text('#light-index',h.light.description);
+    text('#hour-note',h.risks.map(r=>r.message).join('；')||h.light.limitations[0]||'查看小时天气与光照。');
     text('#state-note',states[briefing.state]);
     dial.setAttribute('aria-valuenow',String(hour));
     dial.setAttribute('aria-valuetext',`${d.time}，北京时间，${states[briefing.state]}`);
@@ -472,8 +472,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     $('#registration').hidden=false;$('#subscription-status').textContent='';scheduleScene();
   });
   on($<HTMLInputElement>('#place'),'input',()=>$<HTMLInputElement>('#place').setCustomValidity(''));
-  on($('#edit-preview'),'click',()=>{$('#registration').hidden=true;$('#subscription-status').textContent='可调整地点与时段，再预览；尚未创建任何订阅。';$<HTMLInputElement>('#place').focus();scheduleScene();});
-  on($('#stop-preview'),'click',()=>{$('#registration').hidden=true;$('#registration-text').textContent='';$('#subscription-status').textContent='已停止本次预览。没有真实订阅需要取消，也不会发送消息。';$('button[type="submit"]',form).focus();scheduleScene();});
+  on($('#edit-preview'),'click',()=>{$('#registration').hidden=true;$('#subscription-status').textContent='可调整地点与时段，再预览。';$<HTMLInputElement>('#place').focus();scheduleScene();});
+  on($('#stop-preview'),'click',()=>{$('#registration').hidden=true;$('#registration-text').textContent='';$('#subscription-status').textContent='已停止本次预览。';$('button[type="submit"]',form).focus();scheduleScene();});
 
   // The canonical form is the complete loose sheet, covered by one extra leaf.
   // All phases use the same native-scroll q in both directions; no clipped slit.

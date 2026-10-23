@@ -49,8 +49,8 @@ export function scoreConditions(genre: Genre, hour: NormalizedHour, light: Light
 function windowLimitations(hour: NormalizedHour, risks: RiskNote[]) {
   return unique([...metricLimitations([...Object.values(hour.weather), ...Object.values(hour.air)]),
     ...(!present(hour.weather.precipitationProbability) ? ["降水概率缺失，干燥分量仅按有限依据评估。"] : []),
-    ...(!present(hour.air.referenceAqi) ? ["空气质量未知，不能据此判断户外活动安全。"] : []),
-    ...risks.map((risk) => risk.message), "小时天气未插值为分钟级预报；窗口为启发式建议。"]);
+    ...(!present(hour.air.referenceAqi) ? ["空气质量未知。"] : []),
+    ...risks.map((risk) => risk.message), "窗口内天气采用所属小时预报。"]);
 }
 
 /** Retain even short slices here: adjacent blue slices can form a useful window. */

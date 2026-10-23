@@ -26,7 +26,7 @@ describe("SunCalc 1.9.0 independent adapter", () => {
     expect(events.eveningGolden?.end).toBe(events.eveningBlue?.start);
     // Independent position API agrees with the registered -4 degree boundary.
     expect(calculateSolarPosition(events.morningGolden!.start, city).altitude).toBeCloseTo(-4, 0);
-    expect(events.notes.join()).toContain("遮挡");
+    expect(events.notes.join()).toContain("地点坐标与北京时间日期");
   });
   it("calls getTimes at explicit Beijing noon with height zero", () => {
     const spy = vi.spyOn(SunCalc, "getTimes");

@@ -12,7 +12,7 @@ if (!times.some(([angle, morning, evening]) => angle === -4 &&
   SunCalc.addTime(-4, MORNING_MINUS_FOUR, EVENING_MINUS_FOUR);
 }
 
-const LIMITATION = "天文计算未考虑现场山体、建筑及地平线遮挡；太阳时段不保证天气光效。";
+const LIMITATION = "太阳事件按地点坐标与北京时间日期计算。";
 const EVENT_KEYS = ["dawn", MORNING_MINUS_FOUR, "sunrise", "goldenHourEnd",
   "goldenHour", "sunset", EVENING_MINUS_FOUR, "dusk"] as const;
 

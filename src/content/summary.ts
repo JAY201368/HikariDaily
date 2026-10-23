@@ -43,11 +43,11 @@ export function createSummary(hours: Hour[], location: Location, localDate: stri
   const opportunities = Object.values(advice).map((item) => item.timing);
   const limitations = unique([
     ...(temperatures.length < 24 ? [`温度范围覆盖不足：${temperatures.length}/24 小时，不能视为完整全天极值。`] : []),
-    ...(hours.some((hour) => !present(hour.air.referenceAqi)) ? ["部分小时空气质量未知，不据此判断空气安全。"] : []),
-    ...(hours.some((hour) => !present(hour.weather.visibility)) ? ["部分小时能见度未知，不用 AQI 推导远景清晰度。"] : []),
+    ...(hours.some((hour) => !present(hour.air.referenceAqi)) ? ["部分小时空气质量未知。"] : []),
+    ...(hours.some((hour) => !present(hour.weather.visibility)) ? ["部分小时能见度未知。"] : []),
     ...hours.flatMap((hour) => [...Object.values(hour.weather), ...Object.values(hour.air)]).flatMap((metric) =>
       metric.state === "stale" || metric.state === "conflict" || metric.notes.some((note) => /分歧|冲突/.test(note)) ? metric.notes : []),
-    "天气与空气为模型预报；太阳为天文计算；拍摄建议为启发式推断。未触发风险不代表安全。",
+    "天气与空气为模型预报；太阳为天文计算；拍摄内容为摄影建议。",
   ]);
   return { headline: `${riskHeadline}${location.name} ${localDate}（北京时间）：${temperatureText}${weather}`,
     changes, opportunities, limitations,

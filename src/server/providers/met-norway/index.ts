@@ -52,7 +52,7 @@ export function parseMet(body: unknown, target: SourceTarget, fetchedAt: number)
   const snapshot = createSnapshot({ ...MET_SOURCE }, ADAPTER_VERSIONS.crosscheck, target);
   snapshot.source.issuedAt = raw.properties.meta.updated_at ?? null;
   snapshot.grid = { latitude: raw.geometry.coordinates[1], longitude: raw.geometry.coordinates[0] };
-  snapshot.notes.push("MET分层云定义独立，禁止与GFS拼接晚霞输入；未提供小时累计则缺失，不拆6小时累计", "天气符号为显式近似WMO分类，非原生WMO码");
+  snapshot.notes.push("MET分层云采用独立定义；缺少小时累计时保留缺失", "天气符号近似映射为WMO分类");
   const rows = new Map(raw.properties.timeseries.map((row) => [Date.parse(row.time), row]));
   for (const [name, config] of Object.entries(MET_FIELDS)) {
     snapshot.semantics[name] = { upstreamField: config.field, unit: config.unit, timing: config.timing, notes: [] };
@@ -70,7 +70,7 @@ export function parseMet(body: unknown, target: SourceTarget, fetchedAt: number)
     (hour.weather as Record<string, ReturnType<typeof missing>>).weatherCode = code === null
       ? missing(typeof symbol === "string" && MET_UNREPRESENTABLE_SYMBOLS.includes(symbol.replace(/_(day|night|polartwilight)$/, "") as typeof MET_UNREPRESENTABLE_SYMBOLS[number])
         ? "MET雨夹雪在公开WMO集合中无等价类型" : "MET未知或缺失symbol_code")
-      : validNumber("weatherCode", code, MET_SOURCE.id, ["由MET下一小时symbol显式近似映射；非瞬时观测"]);
+      : validNumber("weatherCode", code, MET_SOURCE.id, ["由MET下一小时symbol近似映射"]);
   }
   return finishSnapshot(snapshot, fetchedAt);
 }

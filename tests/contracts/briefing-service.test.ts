@@ -77,7 +77,7 @@ describe("T07 shared request-time Briefing assembly (artificial sources)", () =>
       expect(risk).toBeDefined();
       expect(Object.keys(risk!).sort()).toEqual(["code", "end", "message", "sourceIds", "start"]);
       expect(risk).toMatchObject({ start: hour.start, end: hour.end });
-      expect(risk!.message).toContain("非官方预警");
+      expect(risk!.message).toMatch(/雷暴|小时降水|17.2 m\/s|户外活动限制/);
     }
     if (code !== "air-quality") for (const advice of Object.values(b.advice)) expect(advice.recommendedWindows).toEqual([]);
     expect(b.summary.headline).toContain("模型风险提示");

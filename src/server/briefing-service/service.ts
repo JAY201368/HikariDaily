@@ -70,11 +70,11 @@ export function createBriefingService(deps: Dependencies) {
       const analysis = analyzePhotography(day, solar, location, now);
       const warnings = [...loaded.warnings, ...loaded.snapshots.flatMap((s) => [
         ...s.notes.map((note) => `${s.source.id}：${note}`),
-        ...(s.grid ? [`${s.source.id}：模型格点 ${s.grid.latitude}, ${s.grid.longitude}；不代表当地站点实测。`] : []),
+        ...(s.grid ? [`${s.source.id}：模型格点 ${s.grid.latitude}, ${s.grid.longitude}。`] : []),
         ...Object.entries(s.semantics).flatMap(([field, semantics]) => semantics.notes.map((note) => `${s.source.id} / ${field}：${note}`)),
         ...(s.source.status === "disabled" ? [`${s.source.id} 已禁用，无法提供该来源或完成相应交叉检查。`,
           ...(s.notes.includes("MET_IDENTITY_REQUIRED") ? ["MET Norway 未配置真实可联系的项目身份，因此禁用。"] : []),
-          ...(s.notes.includes("CACHE_UNAVAILABLE") ? ["MET Norway 缺少可用共享缓存，无法保证遵守缓存头，因此禁用。"] : []),
+          ...(s.notes.includes("CACHE_UNAVAILABLE") ? ["MET Norway 因缺少可用共享缓存而禁用。"] : []),
         ] : []),
       ])];
       if (loaded.mode === "fixture") warnings.unshift("演示数据：人工合成，非真实预报或观测，不用于判断当前天气");

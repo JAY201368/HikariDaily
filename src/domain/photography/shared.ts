@@ -9,8 +9,8 @@ export const hasConflict = (metric: Metric<number>) => metric.state === "conflic
 export function metricLimitations(metrics: Metric<number>[]): string[] {
   return unique([
     ...metrics.flatMap((metric) => metric.notes),
-    ...(metrics.some((metric) => metric.state === "stale") ? ["使用允许展示的旧缓存，出发前需复核。"] : []),
-    ...(metrics.some(hasConflict) ? ["多源预报存在分歧，不能把主值视为确定结果。"] : []),
+    ...(metrics.some((metric) => metric.state === "stale") ? ["使用旧缓存，详见来源抓取时间。"] : []),
+    ...(metrics.some(hasConflict) ? ["多源预报存在分歧，详见对比值。"] : []),
   ]);
 }
 export function timeLabel(instant: string): string { return shanghaiIso(instant).slice(11, 16); }
