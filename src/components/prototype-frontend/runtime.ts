@@ -1,6 +1,6 @@
 // Native actions directly transplanted from prototype/app.js. Fixture rendering is replaced by adapter.ts.
 import type { Briefing } from '../../domain/types';
-import { readings, detailHtml, stamp, states } from './adapter';
+import { detailHtml, time } from './adapter';
 export function mountPrototype(briefing:Briefing, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null) {
   const scope=new AbortController(); let rafId=0, destroyed=false, lastPublishedGenre=initialGenre;
   const $ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T => {const node=root.querySelector<T>(selector);if(!node)throw new Error(`Missing prototype node: ${selector}`);return node;};
@@ -118,22 +118,25 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   on($('#prev-hour'),'click', () => setHour(hour - 1));
   on($('#next-hour'),'click', () => setHour(hour + 1));
   function renderReadings() {
-    const d=readings(briefing,hour), h=briefing.hours[hour];
-    text('.selected-time',d.time);
-    Object.entries(d).forEach(([k,v])=>text(`[data-value="${k}"]`,v));
+    const h=briefing.hours[hour], r=briefing.interpretation.hours[hour], selectedTime=time(h.start);
+    text('.selected-time',selectedTime);
+    const labelsByValue={'wind-label':r.wind.label,'wind-short':r.wind.short,'sun-label':r.sun.label,
+      'light-label':r.light.label,'light-short':r.light.short,'sky-label':r.sky.label,
+      'rain-label':r.rain.label,'visibility-label':r.visibility.label,'air-label':r.air.label};
+    Object.entries(labelsByValue).forEach(([key,value])=>text(`[data-value="${key}"]`,value));
     $$('.sun-dial').forEach(n=>{n.classList.toggle('sun-unknown',h.light.azimuth===null);if(h.light.azimuth===null)n.style.removeProperty('--sun-angle');else n.style.setProperty('--sun-angle',`${h.light.azimuth}deg`);});
-    text('.card-source',`模型预报 · US_EPA / CAMS · 简报生成 ${stamp(briefing.generatedAt)}`);
-    text('#weather-index',`${d.time} · ${d.temperature}°C / 湿度 ${d.humidity}% · 风 ${d.wind} m/s，阵风 ${d.gust} m/s`);
-    text('#condition-index',`云 ${d.cloud}% · 雨 ${d.rain} mm · 能见度 ${d.visibility} km · 参考 AQI ${d.aqi}（US_EPA / CAMS）；PM2.5 ${d.pm25} / PM10 ${d.pm10} μg/m³`);
-    text('#solar-index',`计算太阳 ${String(hour).padStart(2,'0')}:30：${d.azimuth}° / 高度 ${d.altitude}°。北0°顺时针。`);
-    text('#light-index',h.light.description);
-    text('#hour-note',h.risks.map(r=>r.message).join('；')||h.light.limitations[0]||'查看小时天气与光照。');
-    text('#state-note',states[briefing.state]);
+    text('.card-source',`预报 · ${time(briefing.generatedAt)}`);
+    $('.reading-index').replaceChildren(...r.sentences.map((sentence,index)=>{
+      const paragraph=el('p','',sentence);if(index===0)paragraph.id='weather-index';return paragraph;
+    }));
+    const stateNote=$('#state-note');
+    stateNote.hidden=briefing.state==='ready';
+    stateNote.textContent=stateNote.hidden?'':briefing.interpretation.dataNote??'';
     dial.setAttribute('aria-valuenow',String(hour));
-    dial.setAttribute('aria-valuetext',`${d.time}，北京时间，${states[briefing.state]}`);
+    dial.setAttribute('aria-valuetext',`${String(hour).padStart(2,'0')} 时，${r.sky.label}，${r.light.label}`);
     dial.style.setProperty('--hour-angle',`${hour*15}deg`);
     const labels:Record<string,string>={wind:'风温湿仪',direction:'太阳方位仪',light:'经典测光表',weather:'气象记录卡'};
-    $$('[data-device]').forEach(n=>n.setAttribute('aria-label',`${labels[n.dataset.device!] }，${d.time}，打开说明`));
+    $$('[data-device]').forEach(n=>n.setAttribute('aria-label',`${labels[n.dataset.device!] }，${selectedTime}，打开说明`));
     if($<HTMLDialogElement>('#detail').open&&activeDetail)renderDetail(activeDetail);
   }
   function buildFolds() {

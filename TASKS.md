@@ -275,3 +275,92 @@ V01用户复核补正：移除皮包下遗留的普通文档面板及重复入�
 ## V06：撤销页内滚动，恢复印刷实体（事后回填）
 
 2026-10-23，用户明确否定V05“书页内滚动”。主会话直接移除纸内滚动和展开，固定纸面只放完整短段落，长内容放入按题材的物件外详情，并补无脚本三题材全量正文；只读explorer审查信息完整性和副本/手机风险。V05稳定翻页继续保留，纸内滚动部分退出设计验收。最终393/393、显式fixture E2E51/51、typecheck/lint/build通过；六纸边界、正反几何、详情还焦、无脚本完整性及纸单有证据。详见 [V06](docs/verification/V06-printed-manual.md)。T12未启动。
+
+## V08：V07 第二阶段白话化
+
+依据 [V07-phase2](docs/plans/V07-phase2.md)，第一阶段基线 `0e71994` 已经用户认可。依赖顺序：V08A → V08B → 截图复核 1 → V08C → V08D → 截图复核 2 → V08E → V08F。每卡使用新的干净上下文 worker，单 worker 串行。用户授权本次高难任务可派发 Astra medium；首次配置仍按卡选 Sol，后续调整记录具体任务和证据。
+
+### [x] V08A — 补齐太阳位置与逐时短句
+
+**Dependencies:** V03（另核对第一阶段基线 0e71994）
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 太阳高度边界、显式北京时间、风险与推荐优先级及 schema 跨模块一致性需要仔细验证。
+**Scope:** src/content/interpret/、src/domain/schemas/index.ts、tests/unit/interpret.test.ts 及其审读快照；仅在必要时调整同契约测试构造。按架构补 sun、sentences、wind.short、light.short；不改展示、服务、摄影规则或建议原文。
+**Acceptance:**
+
+- 太阳高度 0°、−6°、上午/下午、缺方位均有用例；风向八方位覆盖。
+- 每小时 2–3 句，晴/雨/风险/好时段/缺失有用例；D0 不标好时段，风险压过推荐。天气码提示降水而小时雨量为 0 时不拼出矛盾句；阵风较强时用阵风解释拍摄影响。
+- schema v2 严格解析新增字段；缺阵风不复制平均风，五场景当前小时与 12 时短句进入快照。
+**Verification:** `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`；主 agent 审读快照和差异。
+
+**Review:** 2026-10-24，合成场景与基础实现复验通过（主 agent 107/107，worker487/487、typecheck/lint/build、UTC93/93）。02:27 两地实时审读发现降水短句冲突及阵风影响选取缺陷，重新打开 V08A，待新专用 worker 纠正后验收。具体输入与失败见 [V08证据](docs/verification/V08-devices-plain-language.md)。
+
+**Completion:** 2026-10-24，新的同配置 Sol/high 专用 worker 以13失败/9通过复现两类实时短句问题后纠正，最终116/116定向、UTC116/116、全量512/512、typecheck/lint/build通过。主 agent 独立512/512和54/54浏览器通过，并审读原五场景10组及新增两地4组短句；最终实时页面文字与刷新响应逐句对应。schema仍2、规则仍photo-rules-v0.1。
+
+### [x] V08B — 器材屏幕与拨针读数统一说白话
+
+**Dependencies:** V08A
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 固定小尺寸 LCD 容纳中文、选时同步和宽窄布局需要联动审查。
+**Scope:** src/components/prototype-frontend/{adapter,runtime,template}.ts、src/app/globals.css、相关 unit/e2e 断言；仅实施计划第一、二节。必要解释层纠正先报告主 agent。不提前改器材详情、明细表、手册。
+**Acceptance:**
+
+- 四件器材用解释层标签；风为三行，方位指针保留，光线用短句，记录卡四行和美国标准，生成时间替代来源 ID。
+- 拨针同步更新四件器材、2–3 句读数和通顺的 aria-valuetext；保留约定钩子和 aria-live；ready 隐藏状态，其余读取 dataNote。
+- 桌面/手机/减少动效验证，上海与乌鲁木齐的白天/日落前后/夜间屏幕无文字溢出，报纸尺寸与入包/翻书动作保持。
+- 主 agent 提供第一轮截图，用户过目后才能开始 V08C。
+**Verification:** `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`、显式 fixture `pnpm test:e2e`；3200 live 截图放 /tmp，检查后 Ctrl-C 停服。
+
+**Completion:** 2026-10-24，主 agent 验收四屏/2–3句/读屏标签/状态接线，复验512/512、fixture浏览器54/54（0跳过，40.3秒）。实际查看两地×三视口×三小时18组截图并核对LCD/整卡/出处边界，桌面报纸1120×760；3200服务已按计划SIGINT停服。第一轮截图提交用户过目，V08C等待该复核；详细失败与纠正见 [V08证据](docs/verification/V08-devices-plain-language.md)。
+
+### [ ] V08C — 四件器材各有相关详情和全天走势
+
+**Dependencies:** V08B（以及第一轮截图用户复核）
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 各器材相关字段、异常语义、走势图与对话框焦点需要跨层保持一致。
+**Scope:** adapter.ts 的 deviceHtml/走势图、globals.css 对应样式、解释层必要纯函数和 schema、相关测试；仅计划第三节。
+**Acceptance:**
+
+- 风/太阳位置/光线/天色与空气依次呈现相关读数、含义、24 格走势、可点击的出处；各图每格可读且当前小时可辨。
+- 具体字段、日出日落与黄金/蓝调时间、风级对照、云量分层、空气与能见度独立说明齐全；异常按计划白话展示。
+- 四弹窗没有原始来源 ID 和禁用词；键盘打开/关闭/焦点归还保留。
+**Verification:** unit/contract、typecheck、lint、build、显式 fixture e2e；宽窄截图。
+
+### [ ] V08D — 八列 24 小时表及出处中的原始数据
+
+**Dependencies:** V08C
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 推荐/风险/当前小时标记、可访问表结构和手机横滑固定列需完整核对。
+**Scope:** adapter.ts 的 hours/sources、globals.css 表格样式、相关 unit/e2e；仅计划第四节。
+**Acceptance:**
+
+- caption、八列、24 行、scope、aria-current、非 D0 题材好时段及风险文字正确，小时更多只含白话。
+- 原始逐字段数据迁至 sources 末尾折叠段，来源分歧/对比/缺失审计断言迁移并通过。
+- 桌面弹窗内滚动，390px 横滑且首列固定，滚动容器可聚焦有标签；主 agent 提供第二轮截图，用户过目后才能开始 V08E。
+**Verification:** unit、typecheck、lint、build、显式 fixture e2e；宽窄截图和固定列检查。
+
+### [ ] V08E — 手册印刷文字与残留措辞复核
+
+**Dependencies:** V08D（以及第二轮截图用户复核）
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 固定纸面长度与五场景/两地实际文案覆盖相连，需要保持原文完整和翻页几何。
+**Scope:** adapter.ts 手册/空值/overview/残留固定句、template.ts 页脚、index.tsx 顶栏状态、src/content/advice.ts 必要缩句、相关 tests；计划第五、六节。
+**Acceptance:**
+
+- 时段、aria-label、页眉状态符合计划，time/range 空值为 —，overview 使用 interpretation.headline，states 仅用于 sources；同步清理 index.tsx 顶栏残留的 states 展示与 adapter 固定防御性句。
+- 临时字数脚本统计五场景和上海/乌鲁木齐当日简报后删除；五场景 timing ≤52 字，所有指定样例三题材印刷显示原文，保持原有字数上限。
+- 兜底句白话，无公文腔，页脚和数据与出处按钮统一，订阅时区保留；翻页/锚定回归通过。
+**Verification:** unit、typecheck、lint、build、显式 fixture e2e；字数分布与三页截图。
+
+### [ ] V08F — 全面扫描、实况验收与交接
+
+**Dependencies:** V08E
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 多场景文案、实时与固定数据证据及可逆动作需汇总核对。
+**Scope:** tests/unit/interpret 与 adapter 测试、tests/e2e/prototype-frontend.spec.ts；可新增只含本任务范围的回归。权威文档、验收和提交归主 agent。
+**Acceptance:**
+
+- 禁用词扫描覆盖 LCD、读数、四详情、明细和印刷页，sources 排除；审读每场景 12 时和当前小时短句。
+- 全量测试 0 跳过；两地 1440×900、390×844、减少动效，三小时器材/四详情/明细横滑/三手册截图及报纸尺寸、动作和读屏标签均有证据。
+- 主 agent 完成 docs/verification/V08-devices-plain-language.md、DECISIONS 两条、PROGRESS 完成条目、数据目录 §7/7a；3200 服务已关闭，临时统计脚本已删除，按范围本地提交。
+**Verification:** 计划第八节全部命令及截图；workflow validator、本地链接、git diff --check；不执行 T12。

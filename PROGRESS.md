@@ -23,6 +23,9 @@
 
 ## Current State
 
+- V07 第二阶段第一处复核点：V08A/V08B 已由主 agent 验收。四件器材、每小时2–3句和读屏标签共用后端解释；两处实况短句问题及记录卡底部边界已纠正。主 agent 独立512/512、显式fixture浏览器54/54（0跳过），worker typecheck/lint/build通过。两地18组实际截图已审查，3200已停止；见 [V08证据](docs/verification/V08-devices-plain-language.md)。
+- 第一轮器材截图等待用户过目，确认后派发V08C；第二轮明细表复核尚未进行。V08C–V08F未实施，T12保持原状态。本轮3名全新干净上下文worker按V08A→V08B→V08A纠正串行，均配置spec-worker-sol-high / gpt-6.1-sol / high；工具未提供独立运行model/effort元数据。Astra medium已有用户授权，本检查点未派发。
+
 - V02已验收：在 `codex/prototype-frontend` 直接移植原型DOM/CSS/native动作并接正式Briefing，旧34文件归档与 `d461c6a` 完全匹配；主agent独立390/390、fixture E2E39/39、typecheck/lint/build和生产start宽窄smoke通过。上海live SSR200/partial、浏览器上游请求0；详见 [V02](docs/verification/V02-prototype-frontend.md)。
 - 阶段A `74fb806`、B `66563a2`、C `b160457`及T11 `34be525`为既有检查点；V01旧前端基线为 `d461c6a`，现已归档。阶段D尚缺T12，不能称发布准备或上线完成。
 - V02首worker额度中断后，以新干净上下文同ID/Sol-high接续，并增加只读生命周期审查；无Astra派发/递归委派，运行model/thinking metadata不可观察。失败与纠正保存在V02证据。
@@ -40,7 +43,7 @@
 
 ## Next Recommended Task
 
-- 用户指定的V02前端替换已完成；T12仍未启动，后续如继续发布准备须沿用既有许可/缓存/大陆网络门禁。
+- V08C：依赖V08A/V08B均已验收；等待计划要求的第一轮器材截图复核，确认后继续四种详情和24格走势。
 
 ## V03 completed
 
@@ -60,7 +63,12 @@
 - 主会话按用户纠正移除纸内滚动/展开及副本scrollTop同步，手册只印完整短段落，长建议通过物件外详情完整阅读；无脚本三题材正文补齐。V05纸内滚动不再是有效验收标准，固定书脊和连续翻页保留。
 - 最终typecheck/lint/build、393/393和显式fixture E2E51/51（0跳过）通过；六页纸边界、正反关键点、长详情/还焦、手机/减少动效和禁用JavaScript的实际页面验证见 [V06](docs/verification/V06-printed-manual.md)。无服务/数据/环境/依赖变更，未push/deploy。
 
-## V07 第一阶段 completed（待用户确认后进入第二阶段）
+## V07 第一阶段 completed（用户已认可，第二阶段执行中）
 
 - 解释层、白话文字和报纸重排完成；typecheck/lint/build、445/445 与显式 fixture E2E 51/51 通过，上海和乌鲁木齐实况桌面/手机/减少动效截图审查。见 [V07](docs/verification/V07-plain-language.md)。
-- 第二阶段（器材屏幕与详情、24 小时明细表、手册标签复核）未开始。无服务/依赖/环境变更，未 push/deploy，T12 仍未启动。
+- 第二阶段按 V08A–V08F 执行；V08A/V08B已验收，已到第一处截图复核点。服务/依赖/环境保持现状，T12 仍未启动。
+
+## V07 第二阶段：第一处截图复核点
+
+- V08A/V08B完成：解释层补太阳位置/器材小字/逐时短句，器材屏幕与读数区直接消费同一解释。512/512与54/54（0跳过）由主agent复验；两地18组桌面/手机/减少动效实际截图已逐张审查，3200已停止。
+- 当前等待用户按计划过目第一轮截图；V08C–V08F继续保留未完成状态。实现、失败复现、纠正及精确命令见 [V08](docs/verification/V08-devices-plain-language.md)。

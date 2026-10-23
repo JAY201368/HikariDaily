@@ -152,8 +152,9 @@ export const InterpretationSchema = z.strictObject({
     temperature: z.strictObject({ min: z.number(), max: z.number() }).nullable(), summary: TextSchema,
   })).min(1).max(6),
   hours: z.array(z.strictObject({
-    sky: ReadingSchema, rain: ReadingSchema, wind: ReadingSchema, visibility: ReadingSchema,
-    air: ReadingSchema, light: ReadingSchema, temperature: ReadingSchema,
+    sky: ReadingSchema, rain: ReadingSchema, wind: ReadingSchema.extend({ short: z.string().trim() }), visibility: ReadingSchema,
+    air: ReadingSchema, light: ReadingSchema.extend({ short: TextSchema }), temperature: ReadingSchema, sun: ReadingSchema,
+    sentences: z.array(TextSchema).min(2).max(3),
   })).length(24),
   genres: z.strictObject({ landscape: GenreLineSchema, portrait: GenreLineSchema, street: GenreLineSchema }),
   sunset: z.strictObject({ title: TextSchema, line: TextSchema }),

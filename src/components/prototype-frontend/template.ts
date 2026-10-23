@@ -9,18 +9,18 @@ export const template = `<main>
           <div id="folding" class="folding" aria-hidden="true" inert></div>
         </div>
         <section class="bag-scene" id="instruments" tabindex="-1" aria-label="随身仪表">
-          <header class="scene-title"><div><span class="eyebrow">02 / 随身气象</span><h2>把天气带在身边。</h2></div><p><b class="selected-time">@@HOUR@@</b> · 模型预报 / :30 太阳计算<br><span>点一件器材，读懂一个条件。</span></p></header>
+          <header class="scene-title"><div><span class="eyebrow">02 / 随身气象</span><h2>把天气带在身边。</h2></div><p><b class="selected-time">@@HOUR@@</b> · 这一小时的天气和光线<br><span>点一件器材，读懂一个条件。</span></p></header>
           <div class="bag-art bag-back" aria-hidden="true"></div>
           <div class="devices">
-            <button class="device wind-device" type="button" data-device="wind" data-model="HF-96" data-maker="HIKARI FIELD" data-owner="H.K."><img src="/objects/wind-photo-v3.png" alt=""><span class="lcd wind-lcd"><small>平均风 · m/s</small><strong data-value="wind">—</strong><span>阵风 <b data-value="gust">—</b> m/s</span><span><b data-value="temperature">—</b>°C / <b data-value="humidity">—</b>%</span></span></button>
-            <button class="device direction-device" type="button" data-device="direction" data-model="SD-21" data-maker="HIKARI FIELD" data-owner="H.K."><img src="/objects/solar-direction-v1.png" alt=""><span class="sun-dial" aria-hidden="true"><i class="north">N</i><i class="east">E</i><i class="south">S</i><i class="west">W</i><span class="sun-hand"></span><small>计算太阳</small></span><span class="lcd direction-lcd"><span>方位 <b data-value="azimuth">—</b>°</span><span>高度 <b data-value="altitude">—</b>°</span></span></button>
-            <button class="device light-device" type="button" data-device="light" data-model="LM-21" data-maker="HIKARI FIELD" data-owner="H.K."><img src="/objects/light-meter-v2.png" alt=""><span class="lcd light-lcd"><strong data-value="light">—</strong><span data-value="stage"></span><small>预报光照解释</small></span></button>
-            <button class="device weather-card" type="button" data-device="weather" data-model="WC-21" data-maker="逐光记录" data-owner="H.K."><span class="card-heading">气象记录 <small>@@LOCATION_DATE@@</small></span><span class="card-hour"><b class="selected-time">@@HOUR@@</b> 北京时间 · 预报参考</span><span class="lcd card-grid"><span>总云量 <b><em data-value="cloud">—</em> %</b></span><span>小时降水 <b><em data-value="rain">—</em> mm</b></span><span>能见度 <b><em data-value="visibility">—</em> km</b></span><span>参考 AQI <b data-value="aqi">—</b></span><span>PM2.5 <b><em data-value="pm25">—</em> μg/m³</b></span><span>PM10 <b><em data-value="pm10">—</em> μg/m³</b></span></span><span class="card-source">@@SOURCE@@</span></button>
+            <button class="device wind-device" type="button" data-device="wind" data-model="HF-96" data-maker="HIKARI FIELD" data-owner="H.K."><img src="/objects/wind-photo-v3.png" alt=""><span class="lcd wind-lcd"><small>风</small><strong data-value="wind-label">@@WIND_LABEL@@</strong><span data-value="wind-short">@@WIND_SHORT@@</span></span></button>
+            <button class="device direction-device" type="button" data-device="direction" data-model="SD-21" data-maker="HIKARI FIELD" data-owner="H.K."><img src="/objects/solar-direction-v1.png" alt=""><span class="sun-dial" aria-hidden="true"><i class="north">N</i><i class="east">E</i><i class="south">S</i><i class="west">W</i><span class="sun-hand"></span><small>太阳</small></span><span class="lcd direction-lcd"><span data-value="sun-label">@@SUN_LABEL@@</span></span></button>
+            <button class="device light-device" type="button" data-device="light" data-model="LM-21" data-maker="HIKARI FIELD" data-owner="H.K."><img src="/objects/light-meter-v2.png" alt=""><span class="lcd light-lcd"><strong data-value="light-label">@@LIGHT_LABEL@@</strong><span data-value="light-short">@@LIGHT_SHORT@@</span></span></button>
+            <button class="device weather-card" type="button" data-device="weather" data-model="WC-21" data-maker="逐光记录" data-owner="H.K."><span class="card-heading">气象记录 <small>@@LOCATION_DATE@@</small></span><span class="card-hour"><b class="selected-time">@@HOUR@@</b> 北京时间 · 预报参考</span><span class="lcd card-grid"><span>天色 <b data-value="sky-label">@@SKY_LABEL@@</b></span><span>雨 <b data-value="rain-label">@@RAIN_LABEL@@</b></span><span>远景 <b data-value="visibility-label">@@VISIBILITY_LABEL@@</b></span><span>空气 <b><em data-value="air-label">@@AIR_LABEL@@</em><small>美国标准</small></b></span></span><span class="card-source">@@SOURCE@@</span></button>
           </div>
           <div class="bag-art bag-mid" aria-hidden="true"></div>
           <div class="pocket-watch">
               <div class="watch-case">
-                <div id="hour-dial" class="hour-dial" role="slider" tabindex="0" aria-label="拨针选择小时，北京时间" aria-describedby="watch-help" aria-valuemin="0" aria-valuemax="23" aria-valuenow="@@HOUR_INDEX@@" aria-valuetext="@@HOUR@@，北京时间">
+                <div id="hour-dial" class="hour-dial" role="slider" tabindex="0" aria-label="拨针选择小时，北京时间" aria-describedby="watch-help" aria-valuemin="0" aria-valuemax="23" aria-valuenow="@@HOUR_INDEX@@" aria-valuetext="@@HOUR_READING@@">
                   <svg class="dial-marks" viewBox="0 0 240 240" aria-hidden="true"></svg>
                   <span class="watch-maker" aria-hidden="true">HIKARI FIELD<span>24 H / 021</span></span>
                   <span class="watch-hand" aria-hidden="true"></span><span class="watch-pivot" aria-hidden="true"></span>
@@ -31,8 +31,8 @@ export const template = `<main>
               <button type="button" class="text-button hour-details" data-detail="hours">24 小时明细 ↗</button>
             </div>
           <div class="bag-controls">
-            <div class="reading-index" aria-live="polite"><p id="weather-index"></p><p id="condition-index"></p><p id="solar-index"></p><p id="light-index"></p><p id="hour-note"></p></div>
-            <div class="state-line"><span id="state-note">@@STATE@@</span></div>
+            <div class="reading-index" aria-live="polite">@@SENTENCES@@</div>
+            <div class="state-line"><span id="state-note"@@STATE_HIDDEN@@>@@STATE@@</span></div>
           </div>
         </section>
         <div class="bag-art bag-front" id="bag-front" aria-hidden="true"></div>

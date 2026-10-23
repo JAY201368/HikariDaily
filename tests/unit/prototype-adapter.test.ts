@@ -52,3 +52,28 @@ describe('V02 formal briefing to original prototype presentation',()=>{
   expect(readings(b,0).visibility).toBe('—');expect(readings(b,0).azimuth).toBe('—');
  });
 });
+
+describe('V08B instrument screens and hourly reading',()=>{
+ it('prints interpretation labels and sentences without recalculating raw metrics',()=>{
+  const b=syntheticBriefing(),r=b.interpretation.hours[6];
+  r.wind.label='东风 3 级';r.wind.short='阵风 5 级 · 20°C · 湿度 96%';
+  r.sun.label='东南 · 离地平线 28°';r.light.label='柔光';r.light.short='云层像一块柔光罩。';
+  r.sky.label='多云';r.rain.label='小雨';r.visibility.label='朦胧';r.air.label='空气对敏感人群不健康';
+  r.sentences=['多云，小雨，20°C。','云层像一块柔光罩。','这是今天最值得拍风光的时间。'];
+  const html=pageHtml(b,6),scene=html.split('<section class="bag-scene"')[1].split('<section class="handbook"')[0];
+  for(const value of [r.wind.label,r.wind.short,r.sun.label,r.light.label,r.light.short,r.sky.label,r.rain.label,r.visibility.label,r.air.label,...r.sentences])expect(scene).toContain(value);
+  expect(scene).toContain('aria-valuetext="06 时，多云，柔光"');
+  expect(scene).toContain('aria-live="polite"');expect(scene).toContain('<p id="weather-index">多云，小雨，20°C。</p>');
+  expect(scene).toContain('美国标准');expect(scene).toContain('预报 · 12:00');
+  for(const old of ['m/s','μg/m³','US_EPA','PM2.5','PM10','预报光照解释','condition-index','solar-index','light-index','hour-note'])expect(scene).not.toContain(old);
+  expect(readings(b,6)).not.toHaveProperty('light');expect(readings(b,6)).not.toHaveProperty('stage');
+ });
+ it('hides ready state and safely prints other states from dataNote',()=>{
+  const b=syntheticBriefing();b.state='ready';b.interpretation.dataNote='这行在 ready 不显示';
+  expect(pageHtml(b)).toContain('<span id="state-note" hidden></span>');
+  for(const state of ['partial','stale','unavailable'] as const){
+   b.state=state;b.interpretation.dataNote=`${state}<script>缺风预报`;
+   expect(pageHtml(b)).toContain(`<span id="state-note">${state}&lt;script&gt;缺风预报</span>`);
+  }
+ });
+});

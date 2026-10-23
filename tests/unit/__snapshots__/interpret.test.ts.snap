@@ -14,6 +14,21 @@ exports[`copy review > reads as plain sentences (review snapshot) 1`] = `
       "现在到 10:00 适合拍风光、人像、街拍",
       "日落 17:16，晚霞机会很高",
     ],
+    "sentences": {
+      "current": {
+        "hour": 9,
+        "text": [
+          "少云，无雨，20°C。",
+          "阳光直射，明暗分明，人脸和物体下面会有浓重的影子。",
+          "这是今天最值得拍风光、人像、街拍的时间。",
+        ],
+      },
+      "noon": [
+        "少云，无雨，20°C。",
+        "阳光直射，明暗分明，人脸和物体下面会有浓重的影子。",
+        "这是今天最值得拍街拍的时间。",
+      ],
+    },
     "sunset": "5/5 很高｜高处有云、低处不挡光，傍晚有机会出晚霞。",
     "weatherLine": "全天少云",
   },
@@ -28,6 +43,19 @@ exports[`copy review > reads as plain sentences (review snapshot) 1`] = `
     "nextUp": [
       "天气预报恢复后，这里会列出接下来要留意的变化。",
     ],
+    "sentences": {
+      "current": {
+        "hour": 9,
+        "text": [
+          "这一小时没有天气和降水预报，气温 20°C。",
+          "没有云量预报，光是软是硬要到现场看。",
+        ],
+      },
+      "noon": [
+        "这一小时没有天气和降水预报，气温 20°C。",
+        "没有云量预报，光是软是硬要到现场看。",
+      ],
+    },
     "sunset": "暂时判断不了｜日落那一小时缺少云、能见度或降水的预报，暂时判断不了。",
     "weatherLine": "天气预报暂缺",
   },
@@ -42,6 +70,19 @@ exports[`copy review > reads as plain sentences (review snapshot) 1`] = `
     "nextUp": [
       "今天剩下的时间不会下雨，也没有需要特别留意的变化。",
     ],
+    "sentences": {
+      "current": {
+        "hour": 22,
+        "text": [
+          "少云，无雨，20°C。",
+          "太阳在地平线下，没有自然光了，可以拍灯光和夜景。",
+        ],
+      },
+      "noon": [
+        "少云，无雨，20°C。",
+        "阳光直射，明暗分明，人脸和物体下面会有浓重的影子。",
+      ],
+    },
     "sunset": "5/5 很高｜今天的日落（17:16）已经过去。高处有云、低处不挡光，傍晚有机会出晚霞。",
     "weatherLine": "全天少云",
   },
@@ -57,6 +98,19 @@ exports[`copy review > reads as plain sentences (review snapshot) 1`] = `
       "中雨会一直下到午夜，出门带伞",
       "日落 17:16，晚霞机会偏低",
     ],
+    "sentences": {
+      "current": {
+        "hour": 9,
+        "text": [
+          "中雨，20°C。",
+          "云层像一块柔光罩，光线均匀、影子很淡，适合人像和细节。",
+        ],
+      },
+      "noon": [
+        "中雨，20°C。",
+        "云层像一块柔光罩，光线均匀、影子很淡，适合人像和细节。",
+      ],
+    },
     "sunset": "2/5 偏低｜日落前后在下雨，晚霞基本没戏。",
     "weatherLine": "全天中雨",
   },
@@ -73,8 +127,60 @@ exports[`copy review > reads as plain sentences (review snapshot) 1`] = `
       "现在到 10:00 适合拍风光、人像、街拍",
       "日落 17:16，晚霞机会很高",
     ],
+    "sentences": {
+      "current": {
+        "hour": 9,
+        "text": [
+          "少云，无雨，20°C。",
+          "阳光直射，明暗分明，人脸和物体下面会有浓重的影子。",
+          "这是今天最值得拍风光、人像、街拍的时间。",
+        ],
+      },
+      "noon": [
+        "少云，无雨，20°C。",
+        "阳光直射，明暗分明，人脸和物体下面会有浓重的影子。",
+        "这是今天最值得拍街拍的时间。",
+      ],
+    },
     "sunset": "5/5 很高｜高处有云、低处不挡光，傍晚有机会出晚霞。",
     "weatherLine": "全天少云",
   },
 }
+`;
+
+exports[`hourly plain sentences > reviews sentences using the captured Shanghai and Urumqi weather inputs 1`] = `
+[
+  {
+    "city": "上海",
+    "hour": 12,
+    "sentences": [
+      "毛毛雨，20°C。",
+      "阵风 5 级，小树跟着摇，三脚架要挂重物，手持也不太稳。",
+    ],
+  },
+  {
+    "city": "上海",
+    "hour": 18,
+    "sentences": [
+      "毛毛雨，20°C。",
+      "阵风 6 级，大树枝摇晃，撑伞困难，器材注意防倒。",
+    ],
+  },
+  {
+    "city": "上海",
+    "hour": 22,
+    "sentences": [
+      "毛毛雨，20°C。",
+      "阵风 6 级，大树枝摇晃，撑伞困难，器材注意防倒。",
+    ],
+  },
+  {
+    "city": "乌鲁木齐",
+    "hour": 0,
+    "sentences": [
+      "晴，无雨，1°C。",
+      "阵风 3 级，树叶细枝不停摇动，头发和衣角会乱。",
+    ],
+  },
+]
 `;

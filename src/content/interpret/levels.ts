@@ -1,7 +1,9 @@
 import type { Hour, LightAssessment, Metric } from "../../domain/types";
 import { present } from "../../domain/photography/shared";
+import { shanghaiIso } from "../../domain/time";
 
 export type Reading = { label: string; detail: string; key: string };
+export type ShortReading = Reading & { short: string };
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 const trimZero = (value: number) => String(round1(value)).replace(/\.0$/, "");
@@ -40,14 +42,18 @@ const WIND_EFFECT = [
 export function windEffect(level: number): string {
   return level >= 8 ? "户外有危险，别在空旷处、海边或高处拍" : WIND_EFFECT[level];
 }
-export function windReading(speed: Metric<number>, gust: Metric<number>, from: Metric<number>): Reading {
-  if (!present(speed)) return { label: "风力不明", detail: "这一小时没有风的预报。", key: "unknown" };
+export function windReading(speed: Metric<number>, gust: Metric<number>, from: Metric<number>,
+  temperature?: Metric<number>, humidity?: Metric<number>): ShortReading {
+  const short = [present(gust) ? `阵风 ${windLevel(gust.value)} 级` : "",
+    temperature && present(temperature) ? `${Math.round(temperature.value)}°C` : "",
+    humidity && present(humidity) ? `湿度 ${Math.round(humidity.value)}%` : ""].filter(Boolean).join(" · ");
+  if (!present(speed)) return { label: "风力不明", detail: "这一小时没有风的预报。", key: "unknown", short };
   const level = windLevel(speed.value);
   const direction = present(from) && level >= 2 ? `${bearingName(from.value)}风 ` : "";
   const gustLevel = present(gust) ? windLevel(gust.value) : null;
   const gustText = gustLevel !== null && gustLevel > level ? `，阵风可到 ${gustLevel} 级` : "";
   return { label: level <= 1 ? "几乎无风" : `${direction}${level} 级`, key: `w${level}`,
-    detail: `${windEffect(level)}${gustText}。` };
+    detail: `${windEffect(level)}${gustText}。`, short };
 }
 
 /** GB/T 28592-2012 one-hour classes. */
@@ -147,7 +153,7 @@ export function airReading(aqi: Metric<number>): Reading {
     detail: `美国标准 AQI ${Math.round(aqi.value)}，${level.effect}。空气好坏和远处清不清楚是两回事。` };
 }
 
-export function lightReading(light: LightAssessment): Reading {
+function lightDescription(light: LightAssessment): Reading {
   const morning = light.azimuth !== null && light.azimuth < 180;
   if (light.phase === "night") return { label: "天黑", key: "night", detail: "太阳在地平线下，没有自然光了，可以拍灯光和夜景。" };
   if (light.phase === "blue") return { label: "蓝调时刻", key: "blue",
@@ -167,6 +173,25 @@ export function lightReading(light: LightAssessment): Reading {
   return { label: "光线不明", key: "unknown", detail: "这一小时的太阳位置暂时算不出来。" };
 }
 
+export function lightReading(light: LightAssessment): ShortReading {
+  const reading = lightDescription(light);
+  return { ...reading, short: reading.detail.match(/^[^。！？]*[。！？]?/)![0] };
+}
+
+/** Hour context is explicitly Beijing time, independent of the host timezone. */
+export function sunPositionReading(light: LightAssessment, hourStart?: string | number): Reading {
+  if (light.azimuth === null || light.altitude === null) {
+    return { label: "太阳位置算不出来", detail: "这一小时的太阳位置暂时算不出来。", key: "unknown" };
+  }
+  const morning = hourStart === undefined ? light.azimuth < 180 : Number(shanghaiIso(hourStart).slice(11, 13)) < 12;
+  const position = light.altitude >= 0 ? `离地平线 ${trimZero(light.altitude)}°`
+    : light.altitude >= -6 ? morning ? "快日出了" : "刚落山，天还亮"
+      : morning ? "还没出来" : "已落山";
+  return { label: `${bearingName(light.azimuth)} · ${position}`,
+    detail: `方位 ${trimZero(light.azimuth)}°，高度 ${trimZero(light.altitude)}°。`,
+    key: light.altitude >= 0 ? "above-horizon" : morning ? "before-sunrise" : "after-sunset" };
+}
+
 export function temperatureReading(temperature: Metric<number>, humidity: Metric<number>): Reading {
   if (!present(temperature)) return { label: "气温不明", key: "unknown",
     detail: present(humidity) ? `湿度 ${Math.round(humidity.value)}%，没有气温预报。` : "这一小时没有气温预报。" };
@@ -178,8 +203,8 @@ export function temperatureReading(temperature: Metric<number>, humidity: Metric
 export function hourReadings(hour: Hour) {
   const w = hour.weather;
   return { sky: skyReading(w.weatherCode, w.cloudTotal), rain: rainReading(w.precipitation, w.precipitationProbability, w.weatherCode),
-    wind: windReading(w.windSpeed, w.windGust, w.windFrom), visibility: visibilityReading(w.visibility),
-    air: airReading(hour.air.referenceAqi), light: lightReading(hour.light),
+    wind: windReading(w.windSpeed, w.windGust, w.windFrom, w.temperature, w.humidity), visibility: visibilityReading(w.visibility),
+    air: airReading(hour.air.referenceAqi), light: lightReading(hour.light), sun: sunPositionReading(hour.light, hour.start),
     temperature: temperatureReading(w.temperature, w.humidity) };
 }
 export type HourReadings = ReturnType<typeof hourReadings>;
