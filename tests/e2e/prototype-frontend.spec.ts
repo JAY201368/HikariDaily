@@ -225,13 +225,64 @@ test('complete newspaper overview and expanded handbook remain reachable',async(
  const details=page.locator('#spreads > .spread[data-genre="0"] details').first();await details.locator('summary').click();await expect(details).toHaveAttribute('open','');
  if(test.info().project.name==='wide'){
   await scene(page,.755);await expect(page.locator('#spreads > .spread[data-genre="0"] .genre-heading')).toBeInViewport();
-  await scene(page,.825);const end=page.locator('#spreads > .spread[data-genre="0"] .book-page').first().locator('.page-number');await expect(end).toBeInViewport();
-  expect(Number(await page.locator('#handbook').getAttribute('data-reading-overflow'))).toBeGreaterThan(0);
+  const before=(await page.locator('#handbook').boundingBox())!;
+  const paper=page.locator('#spreads > .spread[data-genre="0"] .book-page').first();
+  await paper.evaluate(n=>{n.scrollTop=n.scrollHeight;});await expect(paper.locator('.page-number')).toBeInViewport();
+  await scene(page,.825);expect((await page.locator('#handbook').boundingBox())!.y).toBeCloseTo(before.y,1);
  }else{
   await details.locator('ol').last().scrollIntoViewIfNeeded();await expect(details.locator('ol').last()).toBeVisible();
  }
  await screenshot(page,'expanded-book');
  expect(await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,offenders:[...document.querySelectorAll<HTMLElement>('main *')].filter(n=>n.getBoundingClientRect().right>innerWidth+1&&n.getBoundingClientRect().width>0&&!n.closest('[inert]')).map(n=>[n.tagName,n.className,n.getBoundingClientRect().right]).slice(0,10)}))).toMatchObject({width:test.info().project.name==='wide'?1440:390});
+});
+
+test('manual stays anchored through both page turns and preserves each page reading position',async({page})=>{
+ await open(page);await nav(page,'book');
+ const book=page.locator('#handbook'),spreads=page.locator('#spreads');
+ if(test.info().project.name!=='wide'){
+  const before=(await book.boundingBox())!,y=await page.evaluate(()=>scrollY);
+  await spreads.evaluate(n=>n.scrollTo({left:n.clientWidth*2,behavior:'instant'}));await expect(page.locator('#book-nav button[data-genre="2"]')).toHaveAttribute('aria-current','');
+  const after=(await book.boundingBox())!;expect(after.y).toBeCloseTo(before.y,1);expect(await page.evaluate(()=>scrollY)).toBe(y);return;
+ }
+ const samples=[.755,.785,.825,.83,.8425,.8548,.855,.875,.905,.91,.9225,.9348,.935,.96,.995];
+ for(const viewport of [{width:1440,height:1000},{width:1366,height:900}]){
+  await page.setViewportSize(viewport);await page.waitForTimeout(150);await scene(page,samples[0]);
+  const anchor=(await book.boundingBox())!;
+  for(const p of [...samples,...samples.toReversed()]){
+   await scene(page,p);const box=(await book.boundingBox())!;
+   for(const key of ['x','y','width','height'] as const)expect(Math.abs(box[key]-anchor[key]),`${viewport.height}, ${p}, ${key}`).toBeLessThan(1);
+   if(p===.8425||p===.9225){await expect(page.locator('#turn-leaf')).toBeVisible();expect(await page.locator('#turn-leaf').evaluate(n=>(n as HTMLElement).offsetHeight)).toBe(610);}
+  }
+ }
+ await scene(page,.785);
+ const left=page.locator('#spreads > .spread[data-genre="0"] > .book-page').first();
+ const right=page.locator('#spreads > .spread[data-genre="0"] > .book-page').last();
+ const anchor=(await book.boundingBox())!;
+ await left.locator('details summary').click();await right.locator('details summary').click();
+ const windowY=await page.evaluate(()=>scrollY),box=(await left.boundingBox())!;
+ await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.wheel(0,280);
+ await expect.poll(()=>left.evaluate(n=>n.scrollTop)).toBeGreaterThan(0);expect(await page.evaluate(()=>scrollY)).toBe(windowY);
+ for(const paper of [left,right]){await paper.evaluate(n=>{n.scrollTop=n.scrollHeight;});await expect(paper.locator('.page-number')).toBeInViewport();}
+ expect((await book.boundingBox())!.y).toBeCloseTo(anchor.y,1);
+ const rightScroll=await right.evaluate(n=>n.scrollTop);
+ await scene(page,.8425);
+ await expect(page.locator('.leaf-front details')).toHaveAttribute('open','');
+ expect(await page.locator('.leaf-front > .book-page').evaluate(n=>n.scrollTop)).toBeCloseTo(rightScroll,0);
+ await expect(page.locator('.leaf-front [data-diagram="horizon"]')).toHaveCount(1);await expect(page.locator('.leaf-back .genre-heading')).toContainText('人像');
+ await screenshot(page,'stable-manual-turn');
+ await scene(page,.875);
+ const portraitLeft=page.locator('#spreads > .spread[data-genre="1"] > .book-page').first();
+ await portraitLeft.locator('details summary').click();await portraitLeft.evaluate(n=>{n.scrollTop=n.scrollHeight;});
+ const portraitScroll=await portraitLeft.evaluate(n=>n.scrollTop);
+ await scene(page,.8425);expect(await page.locator('.leaf-back > .book-page').evaluate(n=>n.scrollTop)).toBeCloseTo(portraitScroll,0);await expect(page.locator('.leaf-back details')).toHaveAttribute('open','');
+ await scene(page,.785);await right.locator('details').evaluate(n=>{(n as HTMLDetailsElement).open=false;});await right.evaluate(n=>{n.scrollTop=0;});
+ await scene(page,.8425);await expect(page.locator('.leaf-front details')).not.toHaveAttribute('open','');expect(await page.locator('.leaf-front > .book-page').evaluate(n=>n.scrollTop)).toBe(0);
+ await scene(page,.96);
+ const last=page.locator('#spreads > .spread[data-genre="2"] > .book-page').last();await last.locator('details summary').click();await last.evaluate(n=>{n.scrollTop=n.scrollHeight;});
+ const lastScroll=await last.evaluate(n=>n.scrollTop);await scene(page,1);
+ const start=Number(await page.locator('#subscribe').getAttribute('data-extraction-start')),end=Number(await page.locator('#subscribe').getAttribute('data-extraction-end'));
+ await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),start+(end-start)*.15);
+ await expect(page.locator('.discovery-front details')).toHaveAttribute('open','');expect(await page.locator('.discovery-front > .book-page').evaluate(n=>n.scrollTop)).toBeCloseTo(lastScroll,0);
 });
 
 test('late place response and rapid scene teardown cannot restore obsolete content or callbacks',async({page,request})=>{

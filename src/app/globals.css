@@ -242,6 +242,10 @@ body.flow-paper .stage,body.flow-paper .world{pointer-events:none}
 body.flow-paper .device,body.flow-paper .bag-controls,body.flow-paper .pocket-watch,body.flow-paper .handbook,body.flow-paper .book-nav{pointer-events:auto}
 .mobile-intro,body.flow-paper #mobile-paper-home{position:relative;z-index:46}
 @media(min-width:1100px) and (min-height:820px){.news-grid{grid-template-columns:4.5fr 3.1fr 1.8fr 2.6fr}}
+/* Keep the desktop book registered while long or expanded text scrolls within
+   each paper face. Native scroll chaining still leads into the next page turn. */
+body:not(.static):not(.compact) .spread{height:610px;min-height:610px;bottom:0}
+body:not(.static):not(.compact) .book-page{min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
 /* Let a printed spread grow before the scroll camera reads its lower portion. */
 .spread{bottom:auto}
 @media(max-width:1099px),(max-height:819px){
