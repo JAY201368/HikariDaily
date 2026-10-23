@@ -1,5 +1,7 @@
 # 数据来源与适配边界
 
+按服务主题查看当前能力、字段及实际接通状态，请先读[后端数据能力清单](BACKEND_DATA_CATALOG.md)。本文保留适配器与缓存的详细技术约定。
+
 ## 地点：Open-Meteo Geocoding / GeoNames（T03）
 
 地点服务仅在服务器使用固定 HTTPS 主机 `geocoding-api.open-meteo.com` 的 `/v1/search` 和 `/v1/get`。搜索固定 `language=zh`、`countryCode=CN`、`count=10`、JSON；按 ID 解析使用 `geonames:<positive integer>`，请求 `/v1/get?id=…&language=zh`。重定向被拒绝，单次超时 4 秒，无立即重试。用户不能配置主机、坐标、日期、字段或绕开缓存。
@@ -26,7 +28,7 @@
 
 ## 天气与空气质量（T04，已验收）
 
-本节为已实现的服务端内部适配接口；尚未接入网页或 BriefingService。适配器本身不读取 prototype fixture、不做共享缓存或调度；T05 的服务端源加载层见下文。本地测试样例均为人工合成。三源固定 ID／版本如下；服务商、数据集和模型分别保存，不能把两个 Open-Meteo 接口称为两个独立天气模型。
+本节为已实现的服务端内部适配接口；T07 已经由 BriefingService 接入网页与公开 API。适配器本身不读取 prototype fixture、不做共享缓存或调度；T05 的服务端源加载层见下文。本地测试样例均为人工合成，独立真实检查见 T11 记录。三源固定 ID／版本如下；服务商、数据集和模型分别保存，不能把两个 Open-Meteo 接口称为两个独立天气模型。
 
 | 模块导出 | source.id / adapterVersion | 模型与固定端点 |
 | --- | --- | --- |
@@ -97,7 +99,7 @@ MET无真实可联系项目标识则 `MET_IDENTITY_REQUIRED` / disabled，不发
 
 当前官方Forecast表明确97为强雷暴；主agent完成变更控制后，T04获授权最小扩充WeatherCodeSchema支持97，T06雷暴集合随之纳入97。其他未知码仍missing，未改变其他公开字段或schema版本。MET天气图标旧文档URL404、猜测的variables页不可达，改用以上官方数据模型和符号仓库；不把失败页面当字段证据。独立live脚本及结果见 [T04证据](verification/T04.md)。
 
-## 源缓存与受控加载（T05，待主 agent 验收）
+## 源缓存与受控加载（T05，已验收）
 
 服务端入口 `src/server/source-loader/index.ts` 导出 `loadSources(target: SourceTarget)`，供 T07 直接调用。返回 `{ snapshots: SourceSnapshot[], mode: 'live'|'fixture', cacheStatus: 'shared-configured'|'degraded'|'unused', warnings: string[] }`；三源顺序固定为 GFS / MET / CAMS。T07 须保留 warnings、演示标签和各源 disabled/failed/stale 信息，不能把 `shared-configured` 描述为已经实测共享。快照目标还原为调用者的准确解析坐标，源请求及键仅用最多四位小数；同一网格缓存复用不改变地点语境。没有公开 cache-bypass 参数，不生成或缓存摄影规则结果、Briefing 或整页。
 

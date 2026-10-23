@@ -11,6 +11,7 @@
 | [requirement.md](requirement.md) | 产品需求基线：用户场景、功能、质量与交付顺序 |
 | [spec.md](spec.md) | 正式实现规格草案：技术结构、数据来源、时间语义、摄影规则、接口与验收 |
 | [正式开发交接](docs/DEVELOPMENT.md) | 当前状态、原型继承边界及正式开发的起步顺序 |
+| [后端数据能力清单](docs/BACKEND_DATA_CATALOG.md) | 按晚霞、天气、空气、光照与摄影建议等主题查看实际来源、字段和接通状态 |
 | [视觉基线](docs/DESIGN_REFERENCE.md) | 最终采用的物件映射与交互，不含迭代过程 |
 | [AGENTS.md](AGENTS.md) | 当前仓库执行规则 |
 | [intent.md](intent.md) | 原始设计动机；后续已确认需求以需求基线为准 |
