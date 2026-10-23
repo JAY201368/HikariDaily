@@ -29,3 +29,5 @@
 当前前端的报纸专项修复见 [V04](verification/V04-newspaper-fold.md)：392/392 单元/契约、显式 fixture E2E45/45、typecheck/lint/build与本地start通过。新增首屏四边、正文/折面交接、两折独立顺序、load/resize及反向几何检查；上表涉及旧展示文件的条目仍为历史验证，当前浏览器入口为 `tests/e2e/prototype-frontend.spec.ts`。
 
 手册稳定翻页专项见 [V05](verification/V05-manual-turn.md)：392/392、fixture E2E48/48、typecheck/lint/build通过；覆盖两种桌面视口两次翻页正反15个关键点、页内长文、正反副本阅读位置、手机/减少动效与纸单承托。
+
+用户已否定V05纸内滚动，当前印刷实体边界见 [V06](verification/V06-printed-manual.md)：393/393、fixture E2E51/51、typecheck/lint/build通过。保留V05固定翻页，替换其页内阅读断言为纸内无滚动/无越界、物件外全量详情和禁用JavaScript的完整阅读检查。

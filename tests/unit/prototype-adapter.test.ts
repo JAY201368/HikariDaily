@@ -34,6 +34,15 @@ describe('V02 formal briefing to original prototype presentation',()=>{
   const html=bookHtml(b);for(const g of ['landscape','portrait','street'])for(const label of ['时机','光线','机会','调整'])expect(html).toContain(g+label);
   for(const kind of ['horizon','portrait','street'])expect(html).toContain(`data-diagram="${kind}"`);
  });
+ it('moves long passages entirely off the printed page while retaining complete advice and no-script content',()=>{
+  const b=syntheticBriefing(),a=b.advice.landscape;
+  a.timing='完整时机'+('长文依据'.repeat(40));a.light='完整光线'+('光线依据'.repeat(40));a.opportunities=['完整机会一','完整机会二'];
+  a.limitations=['完整限制一','完整限制二'];a.alternatives=['完整调整一','完整调整二'];a.film.caveat='完整胶片测光限制';
+  const paper=bookHtml(b),full=detailHtml(b,'advice-landscape',0);
+  expect(paper).not.toContain(a.timing);expect(paper).not.toContain(a.light);expect(paper).not.toContain('<details>');
+  expect(paper).toContain('data-detail="advice-landscape"');
+  for(const value of [a.timing,a.light,...a.opportunities,...a.limitations,...a.alternatives,a.film.caveat]){expect(full).toContain(value);expect(pageHtml(b).split('<noscript>')[1]).toContain(value);}
+ });
  it('preserves missing metrics and comparison/source notes in complete hour explanations',()=>{
   const b=syntheticBriefing();b.hours[0].weather.temperature={value:1,state:'conflict',sourceIds:['one'],notes:['来源分歧说明'],alternatives:[{sourceId:'two',value:8}]};
   const html=detailHtml(b,'hours',0);expect(html).toContain('对比来源 two：8 °C');expect(html).toContain('来源分歧说明');expect(html).toContain('暂无数据 · 缺失');

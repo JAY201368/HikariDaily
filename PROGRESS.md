@@ -51,6 +51,11 @@
 - 用户指定的报纸首屏及双折修复已由主会话直接完成，随后回填文档；只读 explorer 提供折轴/背面/load/resize审查。当前桌面风险长地名样例完整入屏，自然正文与折面无空档交接，两折独立缓动、居中并可逆，load/跨断点保持文字与阶段。完整摘要通过详情及无脚本 SSR 保留。
 - 最终 typecheck/lint/build、392/392 单元/契约、显式 fixture E2E45/45（0跳过）及本地生产 start smoke 通过；失败纠正、截图及范围见 [V04](docs/verification/V04-newspaper-fold.md)。服务/数据/依赖未变，T12仍未启动，未 push/deploy。
 
-## V05 completed
+## V05 历史验证（纸内滚动已由用户否定并撤销）
 
 - 主会话直接修复手册先上移再回落：桌面外框/书脊固定，长文在页内原生滚动，翻动正反面与纸单承托保留阅读位置。两种桌面视口的15个关键点正反几何误差小于1px，手机/减少动效及既有交互通过。最终392/392、显式fixture E2E48/48、typecheck/lint/build通过；修后回填见 [V05](docs/verification/V05-manual-turn.md)。无数据/服务/环境变更，未push/deploy。
+
+## V06 completed
+
+- 主会话按用户纠正移除纸内滚动/展开及副本scrollTop同步，手册只印完整短段落，长建议通过物件外详情完整阅读；无脚本三题材正文补齐。V05纸内滚动不再是有效验收标准，固定书脊和连续翻页保留。
+- 最终typecheck/lint/build、393/393和显式fixture E2E51/51（0跳过）通过；六页纸边界、正反关键点、长详情/还焦、手机/减少动效和禁用JavaScript的实际页面验证见 [V06](docs/verification/V06-printed-manual.md)。无服务/数据/环境/依赖变更，未push/deploy。

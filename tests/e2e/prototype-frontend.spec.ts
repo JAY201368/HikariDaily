@@ -215,34 +215,45 @@ test('desktop first view includes the full paper and risk-heavy metadata stays o
  await at(handoff-1);await expect(page.locator('#newspaper')).not.toHaveAttribute('inert','');
 });
 
-test('complete newspaper overview and expanded handbook remain reachable',async({page})=>{
+test('printed advice stays on the paper and complete long advice opens outside the book',async({page,request})=>{
  await open(page);
  await page.locator('#newspaper [data-detail="overview"]').click();
- await expect(page.locator('#detail-body')).toContainText('当天变化、风险与限制');await expect(page.locator('#detail-body')).toContainText('温度模型范围');await page.keyboard.press('Escape');
- await page.locator('#newspaper .paper-footer [data-detail="sources"]').click();await expect(page.locator('#detail')).toBeVisible();await page.keyboard.press('Escape');
- if(test.info().project.name!=='reduced-motion')expect(await page.locator('#paper-object').evaluate(n=>(n as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(await page.locator('#newspaper').evaluate(n=>(n as HTMLElement).offsetHeight));
- await nav(page,'book');
- const details=page.locator('#spreads > .spread[data-genre="0"] details').first();await details.locator('summary').click();await expect(details).toHaveAttribute('open','');
- if(test.info().project.name==='wide'){
-  await scene(page,.755);await expect(page.locator('#spreads > .spread[data-genre="0"] .genre-heading')).toBeInViewport();
-  const before=(await page.locator('#handbook').boundingBox())!;
-  const paper=page.locator('#spreads > .spread[data-genre="0"] .book-page').first();
-  await paper.evaluate(n=>{n.scrollTop=n.scrollHeight;});await expect(paper.locator('.page-number')).toBeInViewport();
-  await scene(page,.825);expect((await page.locator('#handbook').boundingBox())!.y).toBeCloseTo(before.y,1);
- }else{
-  await details.locator('ol').last().scrollIntoViewIfNeeded();await expect(details.locator('ol').last()).toBeVisible();
+ await expect(page.locator('#detail-body')).toContainText('当天变化、风险与限制');await page.keyboard.press('Escape');
+ const b=(await (await request.get(`/api/briefing?place=${place}`)).json()).data as Briefing;
+ for(const [g,a] of Object.entries(b.advice)){
+  a.timing=`${g}完整时机：${'长文依据，'.repeat(40)}时机末尾`;
+  a.light=`${g}完整光线：${'光线解释，'.repeat(40)}光线末尾`;
+  a.opportunities=[`${g}完整机会：${'画面机会，'.repeat(40)}机会末尾`,`${g}第二机会`];
+  a.limitations=[`${g}完整限制：${'天气限制，'.repeat(40)}限制末尾`,`${g}第二限制`];
+  a.alternatives=[`${g}完整调整：${'替代方案，'.repeat(40)}调整末尾`];
+  a.film.reason=`${g}胶片理由：${'风格说明，'.repeat(40)}理由末尾`;a.film.caveat=`${g}完整胶片说明末尾`;
  }
- await screenshot(page,'expanded-book');
- expect(await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,offenders:[...document.querySelectorAll<HTMLElement>('main *')].filter(n=>n.getBoundingClientRect().right>innerWidth+1&&n.getBoundingClientRect().width>0&&!n.closest('[inert]')).map(n=>[n.tagName,n.className,n.getBoundingClientRect().right]).slice(0,10)}))).toMatchObject({width:test.info().project.name==='wide'?1440:390});
+ BriefingSchema.parse(b);
+ await page.route('**/api/briefing?*',route=>route.fulfill({json:{data:b,error:null}}));
+ await page.locator('.header-refresh').click();await expect(page.locator('#newspaper')).toBeAttached();await nav(page,'book');
+ await expect(page.locator('#spreads details')).toHaveCount(0);
+ for(const [i,g] of ['landscape','portrait','street'].entries()){
+  await page.locator(`#book-nav button[data-genre="${i}"]`).click();
+  const paper=page.locator(`#spreads>.spread[data-genre="${i}"]>.book-page`).first();
+  const source=paper.locator(`[data-detail="advice-${g}"]`);await source.scrollIntoViewIfNeeded();
+  const anchor=(await page.locator('#handbook').boundingBox())!;await source.click();
+  const a=b.advice[g as keyof typeof b.advice];
+  for(const full of [a.timing,a.light,...a.opportunities,...a.limitations,...a.alternatives,a.film.reason,a.film.caveat])await expect(page.locator('#detail-body')).toContainText(full);
+  await expect(page.locator('#detail-body')).toContainText('全天窗口');await page.locator('#detail').evaluate(n=>{n.scrollTop=n.scrollHeight;});
+  await expect(page.locator('#detail-body .advice-detail>p').last()).toBeInViewport();await page.keyboard.press('Escape');await expect(source).toBeFocused();
+  expect((await page.locator('#handbook').boundingBox())!.y).toBeCloseTo(anchor.y,1);
+  expect(await paper.evaluate(n=>n.scrollTop)).toBe(0);
+ }
+ await screenshot(page,'printed-advice');
 });
 
-test('manual stays anchored through both page turns and preserves each page reading position',async({page})=>{
+test('manual stays anchored through both page turns with fixed printed faces',async({page})=>{
  await open(page);await nav(page,'book');
  const book=page.locator('#handbook'),spreads=page.locator('#spreads');
  if(test.info().project.name!=='wide'){
   const before=(await book.boundingBox())!,y=await page.evaluate(()=>scrollY);
   await spreads.evaluate(n=>n.scrollTo({left:n.clientWidth*2,behavior:'instant'}));await expect(page.locator('#book-nav button[data-genre="2"]')).toHaveAttribute('aria-current','');
-  const after=(await book.boundingBox())!;expect(after.y).toBeCloseTo(before.y,1);expect(await page.evaluate(()=>scrollY)).toBe(y);return;
+  expect((await book.boundingBox())!.y).toBeCloseTo(before.y,1);expect(await page.evaluate(()=>scrollY)).toBe(y);return;
  }
  const samples=[.755,.785,.825,.83,.8425,.8548,.855,.875,.905,.91,.9225,.9348,.935,.96,.995];
  for(const viewport of [{width:1440,height:1000},{width:1366,height:900}]){
@@ -253,36 +264,41 @@ test('manual stays anchored through both page turns and preserves each page read
    for(const key of ['x','y','width','height'] as const)expect(Math.abs(box[key]-anchor[key]),`${viewport.height}, ${p}, ${key}`).toBeLessThan(1);
    if(p===.8425||p===.9225){await expect(page.locator('#turn-leaf')).toBeVisible();expect(await page.locator('#turn-leaf').evaluate(n=>(n as HTMLElement).offsetHeight)).toBe(610);}
   }
+  for(const [i,p] of [.785,.875,.96].entries()){
+   await scene(page,p);
+   const layout=await page.locator(`#spreads>.spread[data-genre="${i}"]>.book-page`).evaluateAll(ns=>ns.map(n=>{
+    const paper=n as HTMLElement,r=paper.getBoundingClientRect(),footer=paper.querySelector('.page-number')!.getBoundingClientRect();
+    return {scroll:paper.scrollTop,height:paper.clientHeight,content:paper.scrollHeight,overflow:getComputedStyle(paper).overflowY,
+     inside:[...paper.children].every(c=>{const b=c.getBoundingClientRect();return b.top>=r.top&&b.bottom<=r.bottom&&b.left>=r.left&&b.right<=r.right;}),
+     clear:[...paper.children].filter(c=>!c.classList.contains('page-number')).every(c=>c.getBoundingClientRect().bottom<footer.top)};
+   }));
+   for(const paper of layout){expect(paper.inside).toBe(true);expect(paper.clear).toBe(true);expect(paper.content).toBe(paper.height);expect(paper.overflow).toBe('visible');expect(paper.scroll).toBe(0);}
+  }
  }
- await scene(page,.785);
- const left=page.locator('#spreads > .spread[data-genre="0"] > .book-page').first();
- const right=page.locator('#spreads > .spread[data-genre="0"] > .book-page').last();
- const anchor=(await book.boundingBox())!;
- await left.locator('details summary').click();await right.locator('details summary').click();
- const windowY=await page.evaluate(()=>scrollY),box=(await left.boundingBox())!;
- await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.wheel(0,280);
- await expect.poll(()=>left.evaluate(n=>n.scrollTop)).toBeGreaterThan(0);expect(await page.evaluate(()=>scrollY)).toBe(windowY);
- for(const paper of [left,right]){await paper.evaluate(n=>{n.scrollTop=n.scrollHeight;});await expect(paper.locator('.page-number')).toBeInViewport();}
- expect((await book.boundingBox())!.y).toBeCloseTo(anchor.y,1);
- const rightScroll=await right.evaluate(n=>n.scrollTop);
- await scene(page,.8425);
- await expect(page.locator('.leaf-front details')).toHaveAttribute('open','');
- expect(await page.locator('.leaf-front > .book-page').evaluate(n=>n.scrollTop)).toBeCloseTo(rightScroll,0);
- await expect(page.locator('.leaf-front [data-diagram="horizon"]')).toHaveCount(1);await expect(page.locator('.leaf-back .genre-heading')).toContainText('人像');
- await screenshot(page,'stable-manual-turn');
- await scene(page,.875);
- const portraitLeft=page.locator('#spreads > .spread[data-genre="1"] > .book-page').first();
- await portraitLeft.locator('details summary').click();await portraitLeft.evaluate(n=>{n.scrollTop=n.scrollHeight;});
- const portraitScroll=await portraitLeft.evaluate(n=>n.scrollTop);
- await scene(page,.8425);expect(await page.locator('.leaf-back > .book-page').evaluate(n=>n.scrollTop)).toBeCloseTo(portraitScroll,0);await expect(page.locator('.leaf-back details')).toHaveAttribute('open','');
- await scene(page,.785);await right.locator('details').evaluate(n=>{(n as HTMLDetailsElement).open=false;});await right.evaluate(n=>{n.scrollTop=0;});
- await scene(page,.8425);await expect(page.locator('.leaf-front details')).not.toHaveAttribute('open','');expect(await page.locator('.leaf-front > .book-page').evaluate(n=>n.scrollTop)).toBe(0);
- await scene(page,.96);
- const last=page.locator('#spreads > .spread[data-genre="2"] > .book-page').last();await last.locator('details summary').click();await last.evaluate(n=>{n.scrollTop=n.scrollHeight;});
- const lastScroll=await last.evaluate(n=>n.scrollTop);await scene(page,1);
- const start=Number(await page.locator('#subscribe').getAttribute('data-extraction-start')),end=Number(await page.locator('#subscribe').getAttribute('data-extraction-end'));
+ await scene(page,.785);const y=await page.evaluate(()=>scrollY),r=(await page.locator('#spreads>.spread[data-genre="0"]>.book-page').first().boundingBox())!;
+ await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.wheel(0,120);
+ await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(y);expect(await page.locator('#spreads>.spread[data-genre="0"]>.book-page').first().evaluate(n=>n.scrollTop)).toBe(0);
+ await scene(page,.8425);await expect(page.locator('.leaf-front [data-diagram="horizon"]')).toHaveCount(1);await expect(page.locator('.leaf-back .genre-heading')).toContainText('人像');
+ await expect(page.locator('#turn-leaf details')).toHaveCount(0);
+ expect(await page.locator('#turn-leaf button').evaluateAll(ns=>ns.every(n=>n.tabIndex===-1&&!!n.closest('[inert]')))).toBe(true);
+ await screenshot(page,'fixed-printed-turn');
+ await scene(page,1);const start=Number(await page.locator('#subscribe').getAttribute('data-extraction-start')),end=Number(await page.locator('#subscribe').getAttribute('data-extraction-end'));
  await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),start+(end-start)*.15);
- await expect(page.locator('.discovery-front details')).toHaveAttribute('open','');expect(await page.locator('.discovery-front > .book-page').evaluate(n=>n.scrollTop)).toBeCloseTo(lastScroll,0);
+ await expect(page.locator('.discovery-front details')).toHaveCount(0);expect(await page.locator('.discovery-front>.book-page').evaluate(n=>n.scrollTop)).toBe(0);
+});
+
+test('no-script reading retains complete advice for all three genres',async({browser,request})=>{
+ const b=(await (await request.get(`/api/briefing?place=${place}`)).json()).data as Briefing;
+ const context=await browser.newContext({javaScriptEnabled:false,viewport:{width:1440,height:1000}});
+ try{
+  const page=await context.newPage();await page.goto(`http://127.0.0.1:3100/?place=${place}`);
+  const sections=page.locator('noscript .advice-detail');await expect(sections).toHaveCount(3);
+  for(const [i,a] of Object.values(b.advice).entries()){
+   const section=sections.nth(i);await section.locator('h2').scrollIntoViewIfNeeded();await expect(section.locator('h2')).toBeInViewport();
+   for(const full of [a.timing,a.light,...a.opportunities,...a.limitations,...a.alternatives,a.film.reason,a.film.caveat])await expect(section).toContainText(full);
+   await expect(section).toContainText('全天窗口');
+  }
+ }finally{await context.close();}
 });
 
 test('late place response and rapid scene teardown cannot restore obsolete content or callbacks',async({page,request})=>{

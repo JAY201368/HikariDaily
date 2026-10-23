@@ -383,8 +383,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       const bookReading = p>=.75;
       activate(book,bookReading);activate(bookNav,bookReading);bookNav.style.visibility=bookReading?'visible':'hidden';
       renderPageTurn(p);
-      // The spine and paper stay registered throughout both turns. Long text
-      // scrolls natively inside its page, never by lifting the entire handbook.
+      // Fixed printed surfaces share a spine; complete long advice opens outside
+      // the object, so neither the paper nor its printed text needs to scroll.
       leaf.style.height='610px';
       const scale=Math.min(1,(innerWidth-60)/1120,(innerHeight-125)/780);
       $('#world').style.transform=`scale(${scale})`;
@@ -410,10 +410,6 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
         $('.leaf-back').replaceChildren(cloneInert(pages[base+1].children[0]));leafPair=String(base);
       }
       leaf.style.display='block';leaf.style.transform=`rotateY(${-180*t}deg)`;
-      // cloneNode does not retain a scroller's reading position. Both physical
-      // faces show the same portion of text as the corresponding source page.
-      $('.leaf-front>.book-page').scrollTop=(pages[base].children[1] as HTMLElement).scrollTop;
-      $('.leaf-back>.book-page').scrollTop=(pages[base+1].children[0] as HTMLElement).scrollTop;
     }else {leaf.style.display='none';leafPair='';}
     genreButtons();
   }
@@ -574,7 +570,6 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       if(extraSource!==page){
         extraFront.replaceChildren(cloneInert(page)); extraSource=page;
       }
-      (extraFront.firstElementChild as HTMLElement).scrollTop=page.scrollTop;
       const leave=travel*(compact?-innerHeight*1.1:innerHeight);
       const surface=`left:${r.left}px;top:${r.top+leave}px;width:${r.width}px;height:${r.height}px;`;
       discovery.style.cssText=surface;
@@ -586,7 +581,6 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     $('#scroll-caption').style.visibility=q>0?'hidden':'visible';
   }
 
-  on(spreads,'toggle',()=>{leafPair='';extraSource=null;if(compact&&!staticMode&&book.parentElement===mobileReader){mobileBase=Math.max(1450,mobileReader.offsetHeight+80);mobileBookHome.style.height=`${mobileBase+innerHeight*2.5}px`;mobileReader.style.top=`${innerHeight-mobileBase}px`;}scheduleScene();},{capture:true});
   renderHours();renderReadings();setupMode();
   lastPublishedGenre=initialGenre; compactChoice=initialGenre; genre=initialGenre;
   // Measurement never publishes the initial landscape frame over a URL genre.
