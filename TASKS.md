@@ -216,3 +216,10 @@ T11 --> T12
 - 列明免费用途、真实MET标识、素材权利、共享缓存与额度、实际大陆电脑/手机访问门禁；已验证与待用户/环境验证分开。
 - 全任务/文档一致，交付可审查本地成果。公开部署需后续明确授权及相关门禁证据；不得把本卡通过称为已上线或全国覆盖验证通过。
 **Verification:** `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`，`pnpm start` smoke，workflow validator及diff/链接检查。
+
+
+## V01：T09/T10视觉验收纠偏（事后回填，2026-10-23）
+
+用户要求本会话先定位并直接修复相对prototype的严重漂移，再回填过程文档。主agent完成展示/动作/交互修复，没有先改卡派发实施worker；一名explorer仅做只读差异审查。本项不是T12，也不新增假配置worker的任务卡。
+
+历史T09/T10的完成框保留为当时记录；其中视觉忠实度判断不足，由 [V01证据](docs/verification/V01-visual-drift.md) 的问题边界、修正和最终结果补正。最终typecheck/lint/build、本地start、389/389与fixture E2E48/48通过，新增首屏/器材/封面连接/双面翻页/纸单承托/过渡焦点的浏览器检查。T12仍未启动。

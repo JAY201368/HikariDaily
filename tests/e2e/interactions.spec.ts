@@ -33,6 +33,7 @@ test("search debounce, context, local memory, URL priority, hours and genre oper
   await expect(page.locator("#hour-1")).toBeVisible(); await page.keyboard.press("End"); await expect(page.locator("#hour-23")).toBeVisible();
   await page.keyboard.press("Home"); await expect(page.locator("#hour-0")).toBeVisible();
   await page.getByRole("button", { name: "后一小时", exact: true }).click(); await expect(page.locator("#hour-1")).toBeVisible();
+  await page.getByRole("link", { name: "03 手册", exact: true }).click();
   const portrait = page.getByRole("navigation", { name: "摄影题材" }).getByRole("button", { name: "人像", exact: true });
   if (testInfo.project.name === "narrow") await portrait.tap(); else await portrait.click();
   await expect(page.locator("#advice-portrait")).toBeVisible(); await expect(page.locator("#advice-landscape")).toHaveCount(0);

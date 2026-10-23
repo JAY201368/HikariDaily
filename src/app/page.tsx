@@ -13,7 +13,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
     ? briefingFailure("INVALID_LOCATION") : await getBriefing(params.place);
   return <main className={styles.paper}>
     <header className={styles.masthead}>
-      <p className={styles.eyebrow}>HIKARIDAILY · 摄影与天气</p><h1>逐光日刊</h1><p>为每一次出发，留意天气与光线。</p>
+      <h1 aria-label="逐光日刊">逐光</h1><p className={styles.eyebrow}>HIKARI DAILY</p>
     </header>
     <BriefingClient initialPlace={params.place === undefined ? null : typeof params.place === "string" ? params.place : ""} initialGenre={genre.success ? genre.data : "landscape"} initialResult={result} />
     <footer className={styles.footer}>天气概览 · 随身仪表 · 摄影手册</footer>

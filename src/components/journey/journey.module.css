@@ -4,3 +4,4 @@
 .coverFace{backface-visibility:hidden}.coverFace:after{content:"";position:absolute;inset:0;backface-visibility:hidden;transform:rotateY(180deg) translateZ(1px);background:linear-gradient(#f5eedbe8,#eee6d4ef),url('/textures/paper-texture.webp')}
 
 .epilogueHome{display:flow-root}
+.discovery{position:fixed;background:linear-gradient(90deg,#73603d33,transparent 9%),linear-gradient(#f5eedbf0,#eee6d4f5),url('/textures/paper-texture.webp');border:1px solid #b6a37b;box-shadow:3px 4px 0 #cbbd97;z-index:46;pointer-events:none}.leafFace>div{min-height:100%;margin:0;box-sizing:border-box}.caption{border:0;background:none;color:#686355;font:10px/1.6 'PingFang SC',sans-serif}.face{box-shadow:none}.fold{perspective:5000px}.back{background:linear-gradient(#f5eedbd9,#eee6d4e8),url('/textures/paper-texture.webp')}

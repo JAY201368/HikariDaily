@@ -14,7 +14,7 @@
 | 星历 | `unit/solar.test.ts`：北京/上海/广州/成都/乌鲁木齐固定样例、角度与无效事件；UTC及上海双TZ再验 | T09详情方位说明、T11真实太阳事件 | 不考虑建筑/山体遮挡；不是现场测光/设备朝向 |
 | 推荐 | `unit/photography.test.ts`：三题材、风险优先、短窗口/已过/午夜、排序；service四风险全链路schema回归 | T10宽屏人像稳定页与T09手机手册审查 | 初版启发式，未证明推荐效果；不替代官方安全信息 |
 | 五级机会 | `unit/photography.test.ts`：八组基准、五级可达、unknown、限级；schema拒绝概率字段；T11浏览器3级冲突说明 | 报纸明确规则推断与等级，图像并非实况 | 未经统计校准，不声明发生概率 |
-| 视觉叙事 | `e2e/journey.spec.ts`：独立双折、对准入包、先提清再移动、桌面滚动/窄屏横滑、完整纸单、正反路径几何 | T10主agent完整路径验收；T11重审宽人像页、窄反向折叠及异常图 | 本机Chromium截图，真实电脑/手机触摸体验待验 |
+| 视觉叙事 | `e2e/visual-fidelity.spec.ts`：首屏/器材比例/书脊连接/双面翻叶/完整承托/过渡导航；`e2e/journey.spec.ts`：独立双折、对准入包、先提清再移动、桌面滚动/窄屏横滑、完整纸单、正反路径几何 | T09/T10历史视觉判断由V01实际原型对照补正；V01宽窄构图、双面叶、承托页及完整正反路径复核 | 本机Chromium截图，真实电脑/手机触摸体验待验 |
 | 异常与竞态 | `unit/briefing-client.test.ts`：忽略abort仍丢迟到、跨日迟到；`e2e/interactions.spec.ts`：loading/partial/stale/503/bad JSON/network；T11冲突与stale并存 | 故障页无假天气、可重试；冲突详情可读 | 实际断网/手机恢复/部署网络另验 |
 | 简化阅读 | 全套E2E三project（1440×1000、390×844触摸、390×844减少动效）；保留T10 runtime simple/reduced focus纠正；搜索/选时/题材/来源/异常/跨日/迟到均实际执行 | 减少动效来源页和正常窄屏截图审查 | 读屏软件及真实手机系统减少动态未验 |
 | 许可与构建 | typecheck/lint/unit/E2E/build；输入安全文本、不从客户端请求气象上游、生产fixture拒绝、默认缓存/MET关闭；原型独立local检查 | 来源与CAMS口径可读；未把素材声明为已授权 | 用途/免费托管条款、真实MET身份、素材授权、共享额度、Vercel成本、大陆网页/API/字体/纹理均为外部门禁 |
@@ -22,3 +22,6 @@
 表中测试路径相对于 `tests/`。既有验收证据：[T02](verification/T02.md)、[T03](verification/T03.md)、[T04](verification/T04.md)、[T05](verification/T05.md)、[T06](verification/T06.md)、[T07](verification/T07.md)、[T08](verification/T08.md)、[T09](verification/T09.md)、[T10](verification/T10.md)。
 
 第一阶段不包含微信身份/订阅存储/发送/调度；纸单只预留，不因此新增验收承诺。T12另处理发布准备；没有push、部署、费用开通或数据库迁移。
+
+
+最新展示层纠偏及失败→修复记录见 [V01](verification/V01-visual-drift.md)。最终本地389/389、fixture浏览器48/48、typecheck/lint/build及start通过；T11真实来源记录仍只代表其当轮live检查，本次未重新请求真实天气上游。

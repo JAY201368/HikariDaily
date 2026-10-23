@@ -4,6 +4,7 @@ const e2eDist = process.env.HIKARI_E2E_DIST === "1";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  devIndicators: false,
   // Keep repository-owned agent instructions unchanged during local development.
   agentRules: false,
   poweredByHeader: false,

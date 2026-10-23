@@ -30,7 +30,7 @@ export function LocationPicker({ onSelect }: { onSelect: (id: string) => void })
   return <section className={styles.picker} aria-labelledby="location-picker-heading">
     <h2 id="location-picker-heading">选择拍摄地点</h2>
     <label htmlFor="location-query">中国大陆城市或区县</label>
-    <input id="location-query" type="search" maxLength={40} value={query} autoComplete="off" aria-describedby="location-search-help" onChange={(event) => change(event.target.value)} />
+    <input id="location-query" type="search" placeholder="搜索城市或区县" maxLength={40} value={query} autoComplete="off" aria-describedby="location-search-help" onChange={(event) => change(event.target.value)} />
     <p id="location-search-help">输入至少两个字（最多 40 字）后搜索。区域查不到时，请选择所属城市。</p>
     <p role="status">{status === "loading" ? "正在搜索地点…" : status === "error" ? "地点搜索暂不可用，请修改关键词重试。" : status === "ready" ? results.length ? `找到 ${results.length} 个地点，请核对行政上下文。` : "没有找到城市或区县，请尝试所属城市名称。" : "尚未搜索地点。"}</p>
     {results.length > 0 && <ul className={styles.results} aria-label="地点搜索结果">{results.map((location) => <li key={location.id}>
@@ -63,16 +63,18 @@ export function BriefingClient({ initialPlace, initialGenre, initialResult }: { 
     return () => { document.removeEventListener("visibilitychange", controller.visibilityChanged); window.removeEventListener("popstate", navigate); stop(); };
   }, [controller]);
   return <>
+    <div className={styles.toolbar} data-loaded={Boolean(state.result?.data)}>
     <LocationPicker onSelect={(id) => controller.selectPlace(id)} />
+    {state.place !== null && <div className={styles.refresh}>
+      <button type="button" onClick={controller.retry} disabled={state.loading}>刷新 / 重试简报</button>
+      <p role="status">{state.loading ? state.result?.data ? "正在刷新；以下为上次完整简报，时间与来源以其标注为准。" : "正在加载所选地点当天简报…" : "前台每 15 分钟检查；页面隐藏时暂停，恢复后检查日期与时效。全部时间为北京时间。"}</p>
+    </div>}
+    </div>
     {state.place === null && <section className={styles.empty} aria-labelledby="location-heading">
       <h2 id="location-heading">尚未选择地点</h2>
       <p>请选择中国大陆城市或区域后，阅读当天的 24 小时简报。</p>
       <p>此页没有天气实况、预报或演示数值；不会自动替你选择城市。</p>
     </section>}
-    {state.place !== null && <div className={styles.refresh}>
-      <button type="button" onClick={controller.retry} disabled={state.loading}>刷新 / 重试简报</button>
-      <p role="status">{state.loading ? state.result?.data ? "正在刷新；以下为上次完整简报，时间与来源以其标注为准。" : "正在加载所选地点当天简报…" : "前台每 15 分钟检查；页面隐藏时暂停，恢复后检查日期与时效。全部时间为北京时间。"}</p>
-    </div>}
     {state.result?.error && <section className={styles.error} role="alert" aria-labelledby="briefing-error-heading">
       <h2 id="briefing-error-heading">简报暂不可用</h2><p>{state.result.error.message}</p><p>错误代码：{state.result.error.code}</p>
       <Link href="/" onClick={(event) => { event.preventDefault(); controller.selectPlace(null); }}>返回地点入口</Link>

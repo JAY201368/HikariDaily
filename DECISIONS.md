@@ -39,3 +39,11 @@
 - 复核时发现同仓既有开发服务持有.next/dev锁，换端口仍冲突；保留该服务，采用Next公开distDir及typescript.tsconfigPath隔离测试生成物，弃用私有内部开关或停他人服务。
 - 仅Playwright自管服务器显式设置HIKARI_E2E_DIST=1，输出.next-e2e；正常生产目录和数据模式保持原契约。独立tsconfig避免Next自动添加测试类型路径到根配置；所有生成输出忽略。
 - 依据：https://nextjs.org/docs/app/api-reference/config/next-config-js/distDir 、https://nextjs.org/docs/app/api-reference/config/next-config-js/typescript 。
+
+
+## 2026-10-23 — V01以实际原型补正视觉验收
+
+- 用户明确要求在当前会话定位并直接修复，修好再回填过程文档。本次主agent直接实现，仅安排只读explorer核对差异；不按旧工作流先改卡后派发实施worker。
+- 实际对照证明：复用素材、阶段插值测试和截图存在不足以证明视觉/动作忠实。恢复原型的构图、注册画布、书脊连接、翻页双面及纸单承托，以新增浏览器几何断言和逐帧审查补正T09/T10旧判断。
+- 保留真实内容的自然增高和展开依据，不把原型固定文案/固定高度移植为生产数据契约。跳转以同步测量的稳定阅读区为目标，测量不触发旧题材回写，防止历史导航被覆盖。
+- 为避免本地开发浮钮遮挡表盘按钮，使用公开Next devIndicators=false；不改变生产数据模式或服务接口。过程、失败与最终证据见 [V01](docs/verification/V01-visual-drift.md)。

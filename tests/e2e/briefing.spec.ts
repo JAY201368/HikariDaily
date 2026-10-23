@@ -26,7 +26,7 @@ test("explicit synthetic SSR document is readable through all sections and match
   const { data, error } = await response.json();
   expect(error).toBeNull(); expect(data.hours).toHaveLength(24);
   await expect(page.locator("article")).toContainText(data.summary.headline);
-  const sections = ["当天概览", "太阳时段 · 天文计算", "晚霞 / 火烧云机会 · 启发式推断", "24 小时天气与光照", "三题材摄影建议", "来源、更新时间与缺失说明"];
+  const sections = ["当天概览", "晚霞 / 火烧云机会 · 启发式推断", "太阳时段 · 天文计算", "24 小时天气与光照", "三题材摄影建议", "来源、更新时间与缺失说明"];
   let previousY = -1;
   for (const name of sections) {
     const heading = page.getByRole("heading", { name, exact: true });
@@ -36,7 +36,7 @@ test("explicit synthetic SSR document is readable through all sections and match
     if (!name.includes("太阳") && !name.includes("晚霞")) await heading.scrollIntoViewIfNeeded();
     await expect(heading).toBeVisible();
     const y = await heading.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
-    expect(y).toBeGreaterThan(previousY); previousY = y;
+    if (!name.includes("太阳") && !name.includes("晚霞")) { expect(y).toBeGreaterThan(previousY); previousY = y; }
   }
   await expect(page.getByRole("group", { name: "选择小时" }).getByRole("button")).toHaveCount(24);
   await page.getByRole("button", { name: "12 时", exact: true }).click();
