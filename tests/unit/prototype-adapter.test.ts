@@ -231,9 +231,9 @@ describe('V08E printed wording and state branches',()=>{
   }
   expect(paper.match(/<small>最值得拍的时间<\/small>/g)).toHaveLength(3);
  });
- it('limits state labels to sources, keeps short manual state and the subscription timezone',()=>{
+ it('limits state labels to sources and keeps the subscription timezone',()=>{
   const b=syntheticBriefing();b.state='ready';expect(bookHtml(b)).not.toContain('数据不全');expect(bookHtml(b)).not.toContain('数据可用');
-  for(const state of ['partial','stale','unavailable'] as const){b.state=state;expect(bookHtml(b).match(/ · 数据不全/g)).toHaveLength(3);}
+  for(const state of ['partial','stale','unavailable'] as const){b.state=state;expect(bookHtml(b)).not.toContain('数据不全');}
   const html=pageHtml(b);expect(html).not.toContain('天气为预报 · 太阳为天文推算 · 拍法为建议');expect(html).not.toContain('天气为预报，太阳为天文推算，拍法为建议。');expect(detailHtml(b,'overview',0)).toContain('来源和更新时间见「数据与出处」。');expect(html).not.toContain('数据与素材说明');
   expect(html).toContain('北京时间 · Asia/Shanghai');expect(html).not.toContain('这是根据预报推算的机会，不是保证');
   for(const phrase of ['请阅读','详见'])expect(bookHtml(b)).not.toContain(phrase);
