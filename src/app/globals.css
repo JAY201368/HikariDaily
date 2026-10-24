@@ -316,6 +316,8 @@ body:not(.static):not(.compact) .book-page .genre-limit{margin-top:12px}
 }
 
 /* V08C: the four instrument explanations share the newspaper's 24-cell bands. */
+#detail:has(.device-detail){scrollbar-width:none}
+#detail:has(.device-detail)::-webkit-scrollbar{display:none}
 .device-detail>div:last-child{min-width:0}
 .dialog-content .detail-reading{font:700 30px/1.45 var(--serif);color:var(--red);overflow-wrap:anywhere}
 .device-fields{margin:12px 0;font:14px/1.8 var(--sans)}
