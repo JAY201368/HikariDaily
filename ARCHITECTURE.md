@@ -153,3 +153,23 @@ V01用户复核后进一步落实：Bag默认及简化模式不铺设重复小�
 - 四种器材详情各自只放相关读数、含义、24 格走势和出处入口。逐字段值/状态/来源/对比来源集中收进 sources 的“逐小时原始数据”。24 小时明细采用八列表格，当前/推荐/风险有文字标记，手机横滑且首列固定。
 - 印刷手册保留固定纸面与短段原文，时段标签使用“最值得拍的时间”；无推荐用 genres[g].when。ready 页眉无状态，其他状态显示“数据不全”。订阅预览中的“北京时间 · Asia/Shanghai”按计划保留。
 - 完成计划建议顺序第 2 步及第 4 步后，主 agent 分别提供实际截图，用户过目后才派发下一步。两处复核状态写入 PROGRESS。
+
+### V08C 器材详情解释契约
+
+第一轮截图已由用户确认“继续后续步骤”。四种详情需要的云层、风向、异常和走势说明仍随解释层生成，前端不自行翻译字段状态。
+
+- 新增纯函数 `deviceReadings(hour, readings, solar?)`，由 `createInterpretation` 组装进 `interpretation.hours[].devices`。键固定 `wind | direction | light | weather`，每项固定为 `{ fields: {name, value}[], meaning: string[], notices: string[], reference: string[], trend: {value: number|null, key: string, label: string} }`。`fields` 是本器材相关读数，`meaning` 为对应 Reading 的拍摄含义，`notices` 只说明本器材的缺失/旧值/分歧，`reference` 放风级对照或三种光线释义。所有文本在解释层生成且由 schema 严格校验；schemaVersion 仍为2。
+- 风的 fields 仅阵风级、八方位风向、气温、湿度；太阳仅方位/高度，太阳事件在适配器沿用已有 `solarHtml` 白话版；光线仅总云及低/中/高云；天色与空气仅天色、雨量/概率、能见度、美国标准AQI及实际PM2.5/PM10。主读数继续复用已有 Reading.label。
+- 云层可读分类仅用于措辞：<25% 为少，25–75% 为有一些，>75% 为很多，附原百分比；缺值说明该层未提供。此分类与摄影评分相互独立。风向沿用 bearingName 八方位。
+- 冲突说明用当前值及已提供的对比值，省略源ID；旧数据直接说明早些时候缓存，缺值沿用相关 Reading 的缺失含义。旧值兼有 alternatives 时两类说明均保留。单位和数值忠实于各自字段；不以AQI生成能见度或PM。
+- 太阳事件为空的白话提示也在解释层由显式 solar 生成，进入 direction.notices；solarHtml 不直接回显带内部事件名的 solar.notes。原始 solar.notes 随 V08D 保留到 sources 技术区。
+- trend 的 value 为风级/太阳高度，光线与天色的已知类型用固定高度色带；key 沿用解释层分类，label 为可读文字。前端仅计算图形尺寸并复用 `.tl-light`/`.tl-sky` 样式，24格均有小时+标签，选中小时另有指针。太阳高度以地平线上下两色标注。
+- 四种 deviceHtml 只渲染该项字段、说明及对应走势，依次为读数、这意味着什么、今天的走势、出处按钮。未知 kind 不继续返回完整小时字段。器材图片副本与对话框生命周期保持原有行为。
+
+### V08D 24 小时表契约（已实施）
+
+- 表格主值直接使用各小时 Reading.label，气温仅做印刷单位格式化为“20°”；列固定时、天色、气温、雨、风、远景、空气、光线。caption为“今天24小时的天气和光线”，列头scope=col、小时scope=row。
+- 新增纯函数 `hourMarks(hour, advice, now)`，由 createInterpretation 放进 `hours[].marks: {timing: past|current|future, recommendation: string|null, risks: string[]}`。timing按显式now和小时起止确定；recommendation仅根据既有recommendedWindows与小时有正长度重叠、排除D0后生成“好时段 · 风光、…”；风险短语只翻译该小时已存在的RiskNote.code。标记不改变评分/筛选，不用前端推断语义。
+- 当前小时行aria-current=time并显示“现在”；推荐和风险都有文字，风险加⚠；已过行使用较淡但满足对比度的实色文字。详情保留白话Reading.detail和该小时相关说明，不渲染field()技术表。
+- 手机横向滚动容器可聚焦且有aria-label，首列sticky。桌面显示全部八列，竖向阅读沿用弹窗滚动。
+- 原hourHtml()/field()完整输出迁入sources末尾原生details“逐小时原始数据”（稳定class=sources-raw-hours），原太阳计算notes也保留在sources技术区。pageHtml的noscript移除重复的第二份hourHtml列表，避免sources新增完整列表后出现重复hour-id；无脚本仍可展开全部原始数据。

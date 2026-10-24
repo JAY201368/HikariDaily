@@ -22,9 +22,8 @@
 - V02：原型界面直接接入与旧前端归档已验收；独立390项单元/契约、39项浏览器、typecheck/lint/build、本地start及上海live smoke通过，见 [V02证据](docs/verification/V02-prototype-frontend.md)。
 
 ## Current State
-
-- V07 第二阶段第一处复核点：V08A/V08B 已由主 agent 验收。四件器材、每小时2–3句和读屏标签共用后端解释；两处实况短句问题及记录卡底部边界已纠正。主 agent 独立512/512、显式fixture浏览器54/54（0跳过），worker typecheck/lint/build通过。两地18组实际截图已审查，3200已停止；见 [V08证据](docs/verification/V08-devices-plain-language.md)。
-- 第一轮器材截图等待用户过目，确认后派发V08C；第二轮明细表复核尚未进行。V08C–V08F未实施，T12保持原状态。本轮3名全新干净上下文worker按V08A→V08B→V08A纠正串行，均配置spec-worker-sol-high / gpt-6.1-sol / high；工具未提供独立运行model/effort元数据。Astra medium已有用户授权，本检查点未派发。
+- V07 第二阶段第二处复核点：V08A–V08D 已由主 agent 验收。四件器材、每小时2–3句、四种详情和八列24小时表共用解释层；原始逐字段数据与太阳备注进入出处。主 agent 最终 typecheck/lint/build、553/553、fixture浏览器60/60（0跳过）与UTC定向166/166通过；首次浏览器地点搜索503的失败记录保留。两地×三视口的24种详情和6张表实时检查通过，3200已以Ctrl-C关闭；见 [V08证据](docs/verification/V08-devices-plain-language.md)。
+- 第一轮器材截图已由用户确认“继续后续步骤”；第二轮明细表截图已备齐，等待用户过目后派发V08E，V08F后续执行，T12保持原状态。V08A、V08B、V08A纠正、V08C、V08D均使用全新干净上下文专用worker并串行，配置spec-worker-sol-high / gpt-6.1-sol / high；工具未提供独立运行model/effort元数据。D最终交接遇额度中断，主agent独立完成全部验收。Astra medium已有用户授权，本检查点未派发。
 
 - V02已验收：在 `codex/prototype-frontend` 直接移植原型DOM/CSS/native动作并接正式Briefing，旧34文件归档与 `d461c6a` 完全匹配；主agent独立390/390、fixture E2E39/39、typecheck/lint/build和生产start宽窄smoke通过。上海live SSR200/partial、浏览器上游请求0；详见 [V02](docs/verification/V02-prototype-frontend.md)。
 - 阶段A `74fb806`、B `66563a2`、C `b160457`及T11 `34be525`为既有检查点；V01旧前端基线为 `d461c6a`，现已归档。阶段D尚缺T12，不能称发布准备或上线完成。
@@ -43,7 +42,7 @@
 
 ## Next Recommended Task
 
-- V08C：依赖V08A/V08B均已验收；等待计划要求的第一轮器材截图复核，确认后继续四种详情和24格走势。
+- V08E：第二轮截图经用户过目后，继续手册印刷文字和残留措辞；完成后以新的专用worker执行V08F。
 
 ## V03 completed
 
@@ -71,4 +70,12 @@
 ## V07 第二阶段：第一处截图复核点
 
 - V08A/V08B完成：解释层补太阳位置/器材小字/逐时短句，器材屏幕与读数区直接消费同一解释。512/512与54/54（0跳过）由主agent复验；两地18组桌面/手机/减少动效实际截图已逐张审查，3200已停止。
-- 当前等待用户按计划过目第一轮截图；V08C–V08F继续保留未完成状态。实现、失败复现、纠正及精确命令见 [V08](docs/verification/V08-devices-plain-language.md)。
+- 用户已确认第一轮截图并要求继续；V08C已验收，V08D执行中，V08E–V08F继续保留未完成状态。实现、失败复现、纠正及精确命令见 [V08](docs/verification/V08-devices-plain-language.md)。
+
+- V08C已验收：四种专属详情和24格走势、白话异常及出处切换归焦；主agent159/159及8张宽窄详情审查，worker546/546、57/57（0跳过）、typecheck/lint/build通过。V08D准备实施。
+
+## V07 第二阶段：第二处截图复核点
+
+- V08D已验收：解释层新增小时标记；八列24小时表支持更多白话、文字风险和题材好时段，手机固定时列、键盘横滑；完整技术表和太阳原始备注迁入出处，无脚本保留一份完整小时表。
+- 主agent独立553/553、UTC166/166、typecheck/lint/build通过。fixture E2E首次59/60，宽屏地点搜索503；保存trace后无代码变更复跑60/60，0跳过，44.1秒。已过小时文字对比度5.69:1，手机横滑时首列x保持40px。
+- 北京时间09:46:42–09:47:19采集两地×三视口实际预报，24个器材详情及6张表的内容/语义/几何检查通过，主agent查看读数、走势和表格截图。第二轮截图待用户过目；3200已Ctrl-C停止。V08E–V08F尚待实施，数据获取/规则/环境/依赖保持现状。

@@ -1,6 +1,6 @@
 # V08 器材、24 小时明细与手册白话化
 
-2026-10-24。执行依据为 [V07 第二阶段计划](../plans/V07-phase2.md)，第一阶段基线 `0e71994` 已获用户认可。V08A/V08B已完成主 agent 验收，当前到第一轮截图复核点。
+2026-10-24。执行依据为 [V07 第二阶段计划](../plans/V07-phase2.md)，第一阶段基线 `0e71994` 已获用户认可。V08A–V08D已完成主 agent 验收，第二轮明细表截图待用户过目。
 
 ## 实现范围与执行顺序
 
@@ -8,10 +8,10 @@
 | --- | --- | --- |
 | V08A | 太阳位置、风与光线小字、每小时 2–3 句 | 已验收 |
 | V08B | 四件器材屏幕、表盘读数与读屏标签 | 已验收 |
-| 截图复核 1 | 器材屏幕与读数 | 实际截图已生成并审查，待用户过目 |
-| V08C | 四种相关详情与 24 格走势 | 待第一轮用户复核 |
-| V08D | 24 小时表、原始数据迁入出处 | 待 V08C |
-| 截图复核 2 | 明细表、手机横滑 | 待展示 |
+| 截图复核 1 | 器材屏幕与读数 | 用户已确认继续 |
+| V08C | 四种相关详情与 24 格走势 | 已验收 |
+| V08D | 24 小时表、原始数据迁入出处 | 已验收 |
+| 截图复核 2 | 明细表、手机横滑 | 截图备齐，待用户过目 |
 | V08E | 印刷手册与残留措辞 | 待第二轮用户复核 |
 | V08F | 全站扫描、实况矩阵与最终交接 | 待 V08E |
 
@@ -87,10 +87,64 @@
 - 截图为 `/tmp/hikari-v08-gate1/{shanghai,urumqi}-{desktop,mobile,reduced}-{day,sunset,night}.png`；同目录 `results.json` 保存逐项几何和文字证据，城市简报JSON仅存 /tmp。
 - 3200开发服务已按计划以SIGINT（Ctrl-C信号）停止，端口关闭；Playwright自管3100服务随套件结束关闭。
 
-当前保留第一轮截图复核，用户过目后开始V08C。V08C器材相关详情、V08D明细表及原始数据迁移、V08E手册和V08F完整交接继续按卡执行。
+用户已回复“继续后续步骤”，第一轮截图复核通过；V08C已验收，继续V08D。V08C器材相关详情、V08D明细表及原始数据迁移、V08E手册和V08F完整交接继续按卡执行。
 
 ## 待验证
 
-- V08C–V08F 的实现与验收按上表推进；两处用户截图复核依次完成。
+- V08E–V08F 的实现与验收按上表推进；第一处截图复核已完成，第二处待用户过目。
 - 完整截图矩阵：上海与乌鲁木齐，1440×900、390×844 和减少动效；白天、日落前后、夜间器材，四详情、24 小时表和三题材印刷页。
 - VoiceOver/NVDA 人工实测按计划另行安排；本阶段检查语义结构、读屏标签与文字标记。
+
+
+## V08C 四种器材详情验收
+
+- 新增 hours[].devices 的四种纯函数解释、对应严格schema和独立器材详情；每种只展示本器材字段、拍摄含义、24格走势与出处入口。
+- 从详情进入出处时保留最初的器材焦点入口，避免重绘后归焦目标被移除。
+- 太阳空事件的白话进入direction.notices，内部事件名与原始solar.notes移交V08D出处技术区。
+- 首轮typecheck因测试中的天气码枚举类型扩宽失败，改用显式null字面量后通过；首轮全量530/530与构建通过。
+- 主agent审查追加小正能见度、降水型天气与零累计量、天色已显示总云时的双异常边界；修正后定向159/159通过，最终全量检查通过。
+
+
+| 精确命令 | 最终结果 |
+| --- | --- |
+| `pnpm exec vitest run tests/unit/interpret.test.ts tests/unit/prototype-adapter.test.ts` | worker和主agent各159/159，exit0 |
+| `pnpm typecheck` | exit0 |
+| `pnpm lint` | exit0 |
+| `pnpm test` | 546/546，13文件，exit0 |
+| `pnpm build` | exit0 |
+| `HIKARI_SOURCE_MODE=fixture NODE_OPTIONS='--import=./tests/fixtures/briefing-browser-preload.mjs' pnpm test:e2e` | 57/57，0跳过，42.1秒，exit0 |
+| `git diff --check` | exit0 |
+
+主agent独立查看 `/tmp/hikari-v02-recovery/{wide,narrow}-v08c-{wind,direction,light,weather}-{readings,trend}.png` 中的8张读数/走势截图，确认四种字段、白话、图形、指针与出处可读，弹窗可正常滚动。worker另验证三模式共24张截图。四详情的全部新增文字已纳入解释层禁用词单测。配置为新的spec-worker-sol-high / gpt-6.1-sol / high，工具未提供独立运行模型/effort元数据；3100随套件关闭，3200尚未重启。两地实时详情截图在V08D后合并验收。
+
+## V08D 明细表与出处验收
+
+- 八列24行直接渲染解释层的label、detail和marks。当前小时以显式now确定；拨针选中12时，09时仍显示「现在」。非D0推荐按正长度重叠标明题材，风险只翻译既有代码，不增加评分或阈值。
+- 列头scope=col，小时scope=row；现在、好时段、风险均有文字。逐小时更多保留白话，完整hourHtml/field与太阳原始notes集中在sources技术区；无脚本只保留一份24小时原始表。
+- 手机可聚焦横滑容器为310px，表宽700px，键盘方向键可滚动；首列x始终40px。桌面容器与表均738px，八列完整显示，纵向沿用弹窗滚动。已过行正文对比度5.6878:1。
+- D配置为全新spec-worker-sol-high / gpt-6.1-sol / high专用worker，与C串行；运行工具未提供独立model/effort元数据。worker最终交接遭额度中断，以下最终命令、diff审查与验收均由主agent独立完成。
+
+| 精确命令 | 主agent结果 |
+| --- | --- |
+| `pnpm typecheck` | exit0 |
+| `pnpm lint` | exit0 |
+| `pnpm test` | 553/553，13文件，0跳过，exit0 |
+| `pnpm build` | exit0 |
+| `TZ=UTC pnpm exec vitest run tests/unit/interpret.test.ts tests/unit/prototype-adapter.test.ts` | 166/166，exit0 |
+| `HIKARI_SOURCE_MODE=fixture NODE_OPTIONS='--import=./tests/fixtures/briefing-browser-preload.mjs' pnpm test:e2e` | 首次59通过/1失败，0跳过，53.0秒，exit1；完整复跑60/60，0跳过，44.1秒，exit0 |
+| `node /tmp/hikari-v08-capture-details.cjs` | 24个实时详情、6张实时表的检查通过，exit0 |
+| `python3 /Users/jay/.codex/skills/orchestrate-spec-driven-development/scripts/validate_workflow.py --repo /Users/jay/Desktop/SE/课题/HikariDaily` | 12张T卡结构通过；额外Python检查8张V卡的依赖与完成证据通过 |
+| 本地文档链接与 `git diff --check` | 82个本地链接全部存在，diff无空白错误 |
+
+首次浏览器失败位于既有宽屏地点搜索：`/api/locations?q=同名`返回503/LOCATION_UNAVAILABLE，结果列表为0。失败trace和页面快照保存在`/tmp/hikari-v08-e2e-search-failure/`。无代码变更完整复跑后通过；未修改地点服务或测试等待条件。
+
+## 第二轮实际截图
+
+- 北京时间2026-10-24 09:46:42–09:47:19，实时模式开发服务在3200运行。上海`geonames:1796236`与乌鲁木齐`geonames:1529102`，分别覆盖1440×900、390×844、390×844减少动效。
+- 每份实际页面刷新响应均HTTP200/partial，GFS/CAMS可用，MET禁用，未使用人工数据。截图与同一份响应核对，避免独立请求状态不同。
+- 每种视口分别打开四详情的读数、含义和走势，共72张；检查24格、字段隔离、无水平溢出、禁用词和关闭归焦。每个表检查24行/8列/scope/当前小时、无原始字段泄漏及手机sticky首列。
+- 主agent已查看24张读数截图、两地手机四种走势共8张及8张桌面/手机/减少动效明细截图；字体、单位、光线时刻、相关字段、走势指针和出处入口可读，表格标题及列没有溢出。
+- 证据位于`/tmp/hikari-v08-gate2/`：`{shanghai,urumqi}-{desktop,mobile,reduced}-{wind,direction,light,weather}-{readings,meaning,trend}.png`、`*-hours-{left,right}.png`及`results.json`；真实简报JSON仅存/tmp。桌面无right副本，手机/减少动效各保留横滑末端。
+- 3200已以Ctrl-C停止，3100随Playwright关闭；第二轮截图备齐，等待用户过目后继续V08E。
+
+本轮schema仍为2，新增已批准的devices和marks解释字段；规则版本、服务端来源获取、API路径、依赖和环境配置保持现状。后续V08E继续手册/全局状态与残留措辞，V08F完成全站扫描、完整最终截图矩阵及第二条状态文案决策。

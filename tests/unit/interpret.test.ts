@@ -5,7 +5,7 @@ import { calculateSolarEvents } from "../../src/domain/solar";
 import { SOURCE_IDS } from "../../src/domain/normalization";
 import type { Genre, GenreAdvice, Hour, Metric, RiskNote } from "../../src/domain/types";
 import {
-  HEADLINE_MAX, airLevel, airReading, bearingName, hourReadings, hourSentence, lightReading, rainClass,
+  HEADLINE_MAX, cloudLayerText, deviceReadings, airLevel, airReading, bearingName, hourReadings, hourSentence, hourMarks, lightReading, rainClass,
   sunPositionReading, visibilityReading, windLevel, windReading,
 } from "../../src/content/interpret";
 import { periodBoundaries } from "../../src/content/interpret/periods";
@@ -33,7 +33,9 @@ function visibleText(interpretation: ReturnType<typeof run>["interpretation"]) {
   const { headline, lead, weatherLine, nextUp, risks, periods, hours, genres, sunset, dataNote } = interpretation;
   return [headline, lead, weatherLine, ...nextUp, ...risks.map((risk) => risk.text),
     ...periods.flatMap((period) => [period.summary, period.sky.label, period.sky.detail]),
-    ...hours.flatMap(({ sentences, ...readings }) => [...sentences,
+    ...hours.flatMap(({ sentences, devices, marks, ...readings }) => [...sentences, ...(marks.recommendation ? [marks.recommendation] : []), ...marks.risks,
+      ...Object.values(devices).flatMap((device) => [...device.fields.flatMap((field) => [field.name, field.value]),
+        ...device.meaning, ...device.notices, ...device.reference, device.trend.label]),
       ...Object.values(readings).flatMap((reading) => [reading.label, reading.detail, ...("short" in reading ? [reading.short] : [])])]),
     ...Object.values(genres).flatMap((genre) => [genre.when, genre.line]), sunset.title, sunset.line, dataNote ?? ""].join("\n");
 }
@@ -323,5 +325,180 @@ describe("copy review", () => {
       nextUp: it.nextUp, genres: Object.values(it.genres).map((genre) => `${genre.when}｜${genre.line}`), sunset: `${it.sunset.title}｜${it.sunset.line}`,
       sentences: { current: { hour: currentHour, text: it.hours[currentHour].sentences }, noon: it.hours[12].sentences } });
     expect(Object.fromEntries(Object.entries(scenes).map(([name, scene]) => [name, pick(scene, name === "night" ? 22 : 9)]))).toMatchSnapshot();
+  });
+});
+
+
+describe("V08C device explanations", () => {
+  const base = run(at(9)).hours[12];
+  const explain = (hour: Hour) => deviceReadings(hour, hourReadings(hour), photoSolar);
+  it.each([[0, "少"], [24.9, "少"], [25, "有一些"], [75, "有一些"], [75.1, "很多"], [100, "很多"]] as const)(
+    "cloud %s%% has wording %s without changing the original percent", (value, word) => {
+      expect(cloudLayerText("低云", value)).toBe(`低云${word}（${value}%）`);
+    });
+  it("exposes only the fields relevant to each device and complete independent air values", () => {
+    const hour = structuredClone(base);
+    Object.assign(hour.weather, { windSpeed: photoMetric(4.26), windGust: photoMetric(10.7), windFrom: photoMetric(45),
+      visibility: photoMetric(4220), precipitation: photoMetric(0.8), precipitationProbability: photoMetric(67),
+      cloudLow: photoMetric(80), cloudMid: photoMetric(50), cloudHigh: photoMetric(20) });
+    hour.air = { referenceAqi: photoMetric(73), pm25: photoMetric(17.3), pm10: photoMetric(29.8) };
+    const d = explain(hour);
+    expect(d.wind.fields).toEqual([{ name: "阵风", value: "5 级" }, { name: "风向", value: "东北风" },
+      { name: "气温", value: "20°C" }, { name: "湿度", value: "50%" }]);
+    expect(d.wind.trend).toMatchObject({ value: 3, label: "东北风 3 级" });
+    expect(d.wind.meaning[0]).toContain("三脚架要挂重物");
+    expect(d.wind.reference[0]).toContain("3 级发丝乱 / 4 级脚架抖 / 5 级起要压重");
+    expect(d.direction.fields.map((f) => f.name)).toEqual(["方位", "高度"]);
+    expect(d.direction.trend).toMatchObject({ value: hour.light.altitude, key: "above" });
+    expect(d.light.fields.slice(1).map((f) => f.value)).toEqual(["低云很多（80%）", "中云有一些（50%）", "高云少（20%）"]);
+    expect(d.light.reference).toHaveLength(3);
+    expect(d.weather.fields).toEqual(expect.arrayContaining([
+      { name: "雨", value: "小雨 · 约 0.8 毫米/小时" }, { name: "降水概率", value: "67%" },
+      { name: "能见度", value: "朦胧 · 4.2 公里" }, { name: "空气", value: "空气中等 · 美国标准 AQI 73" },
+      { name: "PM2.5", value: "17.3 μg/m³" }, { name: "PM10", value: "29.8 μg/m³" },
+    ]));
+    expect(d.weather.reference).toContain("空气质量和能见度是两回事，空气差不等于看不远。");
+  });
+  it("keeps simultaneous stale/conflict, all field notices, and supplied comparison values without IDs", () => {
+    const hour = structuredClone(base);
+    hour.weather.temperature = { ...photoMetric(1), state: "stale", notes: ["来源分歧 hidden-source"], alternatives: [{ sourceId: "hidden-source", value: 8 }] };
+    hour.weather.windSpeed = { ...photoMetric(4), state: "conflict" };
+    hour.weather.humidity = missing();
+    const d = explain(hour), text = d.wind.notices.join("\n");
+    expect(text).toContain("气温：这一项用的是早些时候存下的数据");
+    expect(text).toContain("气温：两家预报对这一项说法不一，参考价值打折（一家说 1°C，另一家说 8°C）");
+    expect(text).toContain("平均风：两家预报对这一项说法不一，参考价值打折。");
+    expect(text).toContain("这一小时没有湿度预报");
+    expect(text).not.toContain("hidden-source");
+    expect(d.weather.notices.join(" ")).not.toContain("气温");
+    expect(d.light.notices.join(" ")).not.toContain("气温");
+    hour.weather.temperature.alternatives = undefined;
+    expect(explain(hour).wind.notices.join(" ")).toContain("气温：两家预报对这一项说法不一，参考价值打折。");
+  });
+  it.each([[0.2, 10], [null, 10], [4, 2], [4, null]] as const)(
+    "average %s and gust %s retain the average trend but use the stronger known wind impact", (speed, gust) => {
+      const hour = structuredClone(base);
+      hour.weather.windSpeed = speed === null ? missing() : photoMetric(speed);
+      hour.weather.windGust = gust === null ? missing() : photoMetric(gust);
+      const d = explain(hour);
+      expect(d.wind.trend.value).toBe(speed === null ? null : windLevel(speed));
+      if (gust === 10) {
+        expect(d.wind.meaning).toEqual(["阵风 5 级，小树跟着摇，三脚架要挂重物，手持也不太稳。"]);
+        expect(d.wind.meaning.join(" ")).not.toContain("都很稳");
+      } else expect(d.wind.meaning).toEqual([hourReadings(hour).wind.detail]);
+    });
+  it("reports unavailable fields separately and never infers PM or visibility from AQI", () => {
+    const hour = structuredClone(base);
+    hour.air = { referenceAqi: photoMetric(73), pm25: missing(), pm10: missing() };
+    hour.weather.visibility = missing();hour.weather.windSpeed = missing();hour.weather.windGust = missing();
+    hour.weather.cloudLow = missing();hour.weather.cloudMid = missing();hour.weather.cloudHigh = missing();
+    const d = explain(hour);
+    expect(d.weather.fields).toEqual(expect.arrayContaining([
+      { name: "PM2.5", value: "—" }, { name: "PM10", value: "—" }, { name: "能见度", value: "远景不明 · —" },
+    ]));
+    expect(d.weather.notices.join(" ")).toContain("这一小时没有能见度预报，远处清不清楚要到现场看");
+    expect(d.weather.notices.join(" ")).toContain("这一小时没有PM2.5预报");
+    expect(d.weather.notices.join(" ")).toContain("这一小时没有PM10预报");
+    expect(d.light.notices).toEqual(["这一小时没有低云预报。", "这一小时没有中云预报。", "这一小时没有高云预报。"]);
+    expect(d.wind.fields[0]).toEqual({ name: "阵风", value: "—" });
+    expect(d.wind.trend.value).toBeNull();
+  });
+  it("keeps sky fallback notices, sun event gaps and horizon trends readable", () => {
+    const hour = structuredClone(base);hour.weather.weatherCode = { value: null, state: "missing", sourceIds: [], notes: [] };
+    hour.weather.cloudTotal = { ...photoMetric(90), state: "stale", alternatives: [{ sourceId: "hidden", value: 20 }] };
+    expect(explain(hour).weather.notices.join(" ")).toContain("早些时候");
+    expect(explain(hour).weather.notices.join(" ")).toContain("一家说 90%，另一家说 20%");
+    for (const altitude of [-10, 0, 28]) {
+      hour.light.altitude = altitude;
+      expect(explain(hour).direction.trend).toMatchObject({ value: altitude, key: altitude >= 0 ? "above" : "below" });
+    }
+    const solar = { ...photoSolar, sunrise: null, morningBlue: null, notes: ["morningBlue 不适用"] };
+    const d = deviceReadings(hour, hourReadings(hour), solar);
+    expect(d.direction.notices).toContain("今天的日出、清晨蓝调时刻暂时算不出来，时间先空着。");
+    expect(JSON.stringify(d)).not.toMatch(BANNED);expect(JSON.stringify(d)).not.toContain("morningBlue");
+  });
+  it.each([[0, "0 公里"], [1, "不到 0.1 公里"], [49, "不到 0.1 公里"], [99, "不到 0.1 公里"], [100, "0.1 公里"]] as const)(
+    "visibility %s meters preserves zero versus small positive distances", (meters, value) => {
+      const hour = structuredClone(base);hour.weather.visibility = photoMetric(meters);
+      expect(explain(hour).weather.fields.find((field) => field.name === "能见度")?.value).toBe(`有雾 · ${value}`);
+    });
+  it.each([51, 61, 80, 71, 56, 95] as const)(
+    "weather code %s with zero hourly rain keeps the precipitation description without saying it will not rain", (code) => {
+      const hour = structuredClone(base);hour.weather.weatherCode = photoMetric(code);
+      hour.weather.precipitation = photoMetric(0);hour.weather.precipitationProbability = photoMetric(0);
+      const r = hourReadings(hour), d = explain(hour);
+      expect(d.weather.meaning[0]).toBe(r.sky.detail);
+      expect(d.weather.meaning.join(" ")).not.toContain("不会下雨");
+      expect(d.weather.fields).toContainEqual({ name: "雨", value: "无雨 · 约 0 毫米/小时" });
+      expect(d.weather.fields).toContainEqual({ name: "降水概率", value: "0%" });
+    });
+  it("retains cloud-total stale/conflict notices when weather code and cloud percentage are both shown", () => {
+    const hour = structuredClone(base);
+    hour.weather.cloudTotal = { ...photoMetric(90), state: "stale", notes: ["有分歧"], alternatives: [{ sourceId: "hidden", value: 20 }] };
+    const d = explain(hour);
+    expect(d.weather.meaning[0]).toContain("云量约 90%");
+    expect(d.weather.notices).toContain("总云：这一项用的是早些时候存下的数据。");
+    expect(d.weather.notices).toContain("总云：两家预报对这一项说法不一，参考价值打折（一家说 90%，另一家说 20%）。");
+    expect(d.weather.notices.join(" ")).not.toContain("hidden");
+  });
+  it("strictly validates the four device keys and nested values while retaining schema v2", () => {
+    const interpretation = run(at(9)).interpretation;
+    expect(SCHEMA_VERSION).toBe("2");
+    const extra = structuredClone(interpretation) as unknown as { hours: { devices: Record<string, unknown> }[] };
+    extra.hours[0].devices.other = extra.hours[0].devices.wind;
+    expect(InterpretationSchema.safeParse(extra).success).toBe(false);
+    const bad = structuredClone(interpretation);bad.hours[0].devices.wind.trend.value = NaN;
+    expect(InterpretationSchema.safeParse(bad).success).toBe(false);
+    const nested = structuredClone(interpretation);
+    Object.assign(nested.hours[0].devices.wind.fields[0], { sourceId: "hidden" });
+    expect(InterpretationSchema.safeParse(nested).success).toBe(false);
+  });
+});
+
+
+describe("V08D hourly table marks", () => {
+  const base = () => run(at(9));
+  const recommendation = (start: string, end: string, reasonCodes = ["D2"]) => ({
+    start, end, status: "future" as const, reasons: [], reasonCodes, limitations: [], sourceIds: [],
+  });
+  it("uses explicit half-open now boundaries, independent of selected or local hour", () => {
+    const b = base(), hour = b.hours[9];
+    expect(hourMarks(hour, b.advice, at(8,59)).timing).toBe("future");
+    expect(hourMarks(hour, b.advice, at(9)).timing).toBe("current");
+    expect(hourMarks(hour, b.advice, Date.parse(at(9,59))).timing).toBe("current");
+    expect(hourMarks(hour, b.advice, at(10)).timing).toBe("past");
+    expect(() => hourMarks(hour, b.advice, "bad-now")).toThrow();
+    expect(b.interpretation.hours.map(h=>h.marks.timing)).toEqual([...Array(9).fill("past"),"current",...Array(14).fill("future")]);
+  });
+  it("marks every overlapping non-D0 genre once, excluding touching and zero-length ranges", () => {
+    const b = base(), hour = b.hours[9];
+    b.advice.landscape.recommendedWindows = [recommendation(at(8,59),at(9,1)),recommendation(at(9,30),at(10))];
+    b.advice.portrait.recommendedWindows = [recommendation(at(9,15),at(9,45))];
+    b.advice.street.recommendedWindows = [recommendation(at(9),at(10),["D0"])];
+    expect(hourMarks(hour,b.advice,at(9)).recommendation).toBe("好时段 · 风光、人像");
+    b.advice.landscape.recommendedWindows = [recommendation(at(8),at(9)),recommendation(at(10),at(11))];
+    b.advice.portrait.recommendedWindows = [recommendation(at(9,30),at(9,30))];
+    expect(hourMarks(hour,b.advice,at(9)).recommendation).toBeNull();
+  });
+  it("only translates existing overlapping risk codes, deduplicated in fixed order", () => {
+    const b=base(), hour=structuredClone(b.hours[9]);
+    hour.weather.precipitation=photoMetric(100);hour.weather.windSpeed=photoMetric(50);
+    expect(hourMarks(hour,b.advice,at(9)).risks).toEqual([]);
+    const risk=(code:RiskNote["code"],start=at(9),end=at(10)):RiskNote=>({code,start,end,message:"raw-source-secret",sourceIds:["raw-id"]});
+    hour.risks=[risk("air-quality"),risk("strong-wind"),risk("heavy-rain"),risk("thunderstorm"),risk("thunderstorm"),risk("air-quality",at(8),at(9))];
+    expect(hourMarks(hour,b.advice,at(9)).risks).toEqual(["可能有雷雨","雨势较大","风很大","空气较差，户外别久留"]);
+    hour.risks=[risk("thunderstorm",at(10),at(11))];
+    expect(hourMarks(hour,b.advice,at(9)).risks).toEqual([]);
+  });
+  it("strictly validates marks without changing schema version", () => {
+    const it=base().interpretation;
+    expect(SCHEMA_VERSION).toBe("2");
+    expect(InterpretationSchema.safeParse(it).success).toBe(true);
+    const extra=structuredClone(it);Object.assign(extra.hours[0].marks,{sourceId:"raw-id"});
+    expect(InterpretationSchema.safeParse(extra).success).toBe(false);
+    const bad=structuredClone(it);Object.assign(bad.hours[0].marks,{timing:"selected"});
+    expect(InterpretationSchema.safeParse(bad).success).toBe(false);
+    const absent=structuredClone(it);Reflect.deleteProperty(absent.hours[0],"marks");
+    expect(InterpretationSchema.safeParse(absent).success).toBe(false);
   });
 });

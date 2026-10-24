@@ -313,3 +313,51 @@ body:not(.static):not(.compact) .book-page .genre-limit{margin-top:12px}
  .plain .column-title{font-size:16px}.periods{grid-template-columns:1fr}.plain .news-photo img{height:120px}
  .tl-sky{height:36px}.plain .genre-summary dd,.next-up,.periods{font-size:14px}
 }
+
+/* V08C: the four instrument explanations share the newspaper's 24-cell bands. */
+.device-detail>div:last-child{min-width:0}
+.dialog-content .detail-reading{font:700 30px/1.45 var(--serif);color:var(--red);overflow-wrap:anywhere}
+.device-fields{margin:12px 0;font:14px/1.8 var(--sans)}
+.device-fields>div{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:12px;padding:5px 0;border-bottom:1px solid #99866144}
+.device-fields dt{color:var(--muted)}.device-fields dd{margin:0;overflow-wrap:anywhere}
+.detail-notices{font:13px/1.8 var(--sans);border-left:3px solid var(--red);padding:2px 12px;margin:12px 0}
+.detail-notices ul{padding-left:15px;margin:0}.detail-notices li+li{margin-top:6px}
+.device-meaning,.device-day{margin-top:24px}.device-meaning h3,.device-day h3{border-top:1px solid #99866166;padding-top:12px}
+.detail-solar dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font:13px/1.7 var(--sans)}.detail-solar dd{margin:0}
+.detail-trend{margin:18px 0 12px}.detail-strip.tl-sky,.detail-strip.tl-light{height:60px;margin:0;border:1px solid #6d624b;background:#f3ecdc}
+.detail-strip>i{position:relative;min-width:0;font-style:normal;border-right:1px solid #fff8}
+.detail-strip>i[aria-current]{outline:2px solid var(--ink);outline-offset:-2px;z-index:1}
+.detail-strip .detail-bar{position:absolute;left:1px;right:1px;display:block;background:#7d8060}
+.detail-trend-wind .detail-strip>i,.detail-trend-direction .detail-strip>i{background:transparent}
+.detail-strip .trend-unknown,.detail-strip .lt-unknown{background:repeating-linear-gradient(135deg,#ded5bf 0 3px,#f3ecdc 3px 6px)}
+.detail-trend-direction .detail-strip:after{content:'';position:absolute;inset:50% 0 auto;border-top:1px solid #5b5446;pointer-events:none}
+.detail-strip .trend-above .detail-bar{background:#b18b35}.detail-strip .trend-below .detail-bar{background:#50677e}
+.detail-strip.tl-light .detail-bar,.detail-trend-weather .detail-bar{display:none}
+.detail-strip.tl-light .lt-night{background:#55565b}.detail-strip.tl-light .lt-soft{background:#d7d2c4}.detail-strip.tl-light .lt-hard{background:#f1d079}.detail-strip.tl-light .lt-mixed{background:repeating-linear-gradient(90deg,#f1d079 0 4px,#bdb8ac 4px 8px)}
+.detail-strip .sky-rain,.detail-strip .sky-showers,.detail-strip .sky-drizzle,.detail-strip .sky-sleet{background:repeating-linear-gradient(115deg,#c5cbd0 0 4px,#607b92 4px 5px)}
+.detail-trend figcaption{font:12px/1.7 var(--sans);margin-top:8px;color:var(--muted)}
+.detail-source{display:block;text-align:left;font-size:12px;line-height:1.8;margin-top:18px;overflow-wrap:anywhere}
+@media(max-width:600px){.dialog-content .detail-reading{font-size:27px}.device-fields>div{grid-template-columns:4.5em minmax(0,1fr);gap:8px}.detail-solar dl{grid-template-columns:1fr}.detail-solar dd{margin:-5px 0 6px}}
+
+.detail-strip.tl-light .lt-low-sun{background:#e4bf71}.detail-strip.tl-light .lt-day{background:#e6dfce}
+
+/* V08D: one comparative table, with a keyboard-scrollable narrow-screen view. */
+.hours-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;margin-top:20px}
+.hours-scroll:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+.hours-table{width:100%;min-width:700px;border-collapse:separate;border-spacing:0;table-layout:fixed;font:13px/1.65 var(--sans);color:#302b23;background:#f3ecdc}
+.hours-table caption{text-align:left;font:700 16px/1.6 var(--serif);padding:0 0 12px;color:#302b23}
+.hours-table th,.hours-table td{text-align:left;vertical-align:top;padding:10px 7px;border-bottom:1px solid #b6a98f;overflow-wrap:anywhere}
+.hours-table thead th{font-weight:700;background:#e7ddc7}
+.hours-table th:first-child{width:62px;position:sticky;left:0;z-index:1;background:#f3ecdc}
+.hours-table thead th:first-child{background:#e7ddc7;z-index:2}
+.hours-table th:last-child{width:23%}
+.hours-table tbody th{font:700 12px/1.8 var(--mono);box-shadow:1px 0 #b6a98f}
+.hours-table .hour-past{color:#635b4e}
+.hours-table .hour-current>th,.hours-table .hour-current>td{background:#e8ddbc;color:#302b23;border-bottom-color:#8f7853}
+.hour-now,.hour-recommendation,.hour-risk{display:block;font:700 11px/1.6 var(--sans);margin-top:4px}
+.hour-now{color:#783427}.hour-recommendation{color:#52603d}.hour-risk{color:#873b2b}
+.hour-past .hour-recommendation{color:#52603d}.hour-past .hour-risk{color:#873b2b}
+.hour-more{margin-top:5px}.hour-more summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:12px}
+.dialog-content .hour-more p{font:13px/1.8 var(--sans);margin:10px 0}
+.sources-raw-hours{margin-top:28px;border-top:1px solid #998661;padding-top:16px}.sources-raw-hours>summary{cursor:pointer;font-weight:700}
+.sources-raw-hours section{margin-top:24px}

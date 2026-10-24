@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { createInterpretation } from '../../src/content/interpret';
 import { BriefingSchema } from '../../src/domain/schemas';
 import type { Briefing } from '../../src/domain/types';
 // Fixtures are an explicit test environment, never an application fallback.
@@ -115,11 +116,59 @@ test('four screens and spoken reading follow every selected hour without LCD cli
 
 test('sources, metric notes, five-level opportunity, Escape and return focus',async({page})=>{
  await open(page);const source=page.locator('#newspaper [data-detail="sources"]');await source.click();
- await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail-body')).toContainText('含插值');await expect(page.locator('#detail-body')).toContainText('抓取');await expect(page.locator('#detail-body')).toContainText('发布');
+ await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail-body')).toContainText('含插值');await expect(page.locator('#detail-body')).toContainText('抓取');await expect(page.locator('#detail-body')).toContainText('发布');await expect(page.locator('#detail-body')).toContainText('US_EPA');await expect(page.locator('#detail-body')).toContainText('CAMS');
+ const raw=page.locator('.sources-raw-hours');await raw.locator(':scope > summary').click();await raw.locator('#hour-0 details summary').click();
+ await expect(raw.locator('#hour-0 [data-field="referenceAqi"]')).toContainText('US_EPA');await expect(raw.locator('#hour-0 [data-field="visibility"]')).toContainText('m');
  await page.keyboard.press('Escape');await expect(page.locator('#detail')).not.toBeVisible();await expect(source).toBeFocused();
  await page.locator('#newspaper [data-detail="sunset"]').click();await expect(page.locator('#detail .levels > div')).toHaveCount(5);await expect(page.locator('#detail')).toContainText('今天日落');await page.keyboard.press('Escape');
- await nav(page,'bag');const device=page.locator('[data-device="weather"]').first();await device.click();await expect(page.locator('#detail')).toContainText('读数来自所选小时的简报');
- await page.keyboard.press('Tab');await expect(page.locator('#detail details summary').first()).toBeFocused();await page.keyboard.press('Enter');await expect(page.locator('#detail [data-field="referenceAqi"]')).toContainText('US_EPA');await expect(page.locator('#detail [data-field="visibility"]')).toContainText('m');await page.keyboard.press('Escape');await expect(device).toBeFocused();
+ await nav(page,'bag');const device=page.locator('[data-device="weather"]').first();await device.focus();await device.press('Enter');
+ await expect(page.locator('#detail h2')).toHaveText('天色与空气');await expect(page.locator('#detail')).toContainText('两回事');
+ await expect(page.locator('#detail')).toContainText('美国标准');await expect(page.locator('#detail')).toContainText('公里');
+ await page.keyboard.press('Tab');await expect(page.locator('#detail [data-detail="sources"]')).toBeFocused();
+ await page.keyboard.press('Escape');await expect(device).toBeFocused();
+});
+
+test('four dedicated details have isolated fields, readable trends and return focus after source switching',async({page,request})=>{
+ const b=(await (await request.get(`/api/briefing?place=${place}`)).json()).data as Briefing;
+ await open(page);await nav(page,'bag');const dial=page.locator('#hour-dial');await dial.focus();await dial.press('Home');
+ for(let i=0;i<12;i++)await dial.press('ArrowRight');
+ const cases=[
+  {kind:'wind',title:'风',included:['阵风','风向','气温','湿度','3 级发丝乱'],excluded:['PM2.5','低云','能见度','日出']},
+  {kind:'direction',title:'太阳位置',included:['方位','高度','日出','日落','清晨黄金时刻','傍晚黄金时刻','清晨蓝调时刻','傍晚蓝调时刻'],excluded:['PM2.5','低云','湿度']},
+  {kind:'light',title:'光线',included:['总云','低云','中云','高云','柔光：','硬光：','忽明忽暗：'],excluded:['PM2.5','能见度','湿度','日出']},
+  {kind:'weather',title:'天色与空气',included:['天色','降水概率','能见度','美国标准 AQI','PM2.5','PM10','两回事'],excluded:['低云','湿度','日出']},
+ ] as const;
+ const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
+ for(const c of cases){
+  const device=page.locator(`.devices [data-device="${c.kind}"]`),dialog=page.locator('#detail');
+  await device.focus();await device.press('Enter');await expect(dialog).toBeVisible();
+  await expect(page.locator('#detail h2')).toHaveText(c.title);
+  for(const text of c.included)await expect(page.locator('#detail-body')).toContainText(text);
+  const content=await page.locator('#detail-body').innerText();
+  for(const text of c.excluded)expect(content).not.toContain(text);
+  expect(content).not.toMatch(/窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|open-meteo|有效 ·|读数来自所选小时的简报|非官方预警|不代表安全|不保证|启发式|非现场|非区县实测/);
+  await expect(page.locator('.detail-strip > i')).toHaveCount(24);
+  for(let h=0;h<24;h++){
+   const cell=page.locator(`.detail-strip > [data-trend-hour="${h}"]`);
+   await expect(cell).toHaveAttribute('title',`${String(h).padStart(2,'0')} 时 · ${b.interpretation.hours[h].devices[c.kind].trend.label}`);
+   await expect(cell).toContainText(`${String(h).padStart(2,'0')} 时`);
+  }
+  await expect(page.locator('.detail-strip [aria-current="time"]')).toHaveAttribute('data-trend-hour','12');
+  await expect(page.locator('.detail-trend figcaption')).toContainText('12 时');
+  await expect(page.locator('.detail-strip .tl-now')).toHaveCount(1);
+  expect(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
+  const overflow=await page.locator('.device-fields dd, .device-meaning, .device-day, .detail-source').evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.textContent));
+  expect(overflow).toEqual([]);
+  await screenshot(page,`v08c-${c.kind}-readings`);
+  await page.locator('.device-day').scrollIntoViewIfNeeded();await screenshot(page,`v08c-${c.kind}-trend`);
+  await page.keyboard.press('Escape');await expect(device).toBeFocused();
+  await device.press('Enter');await page.locator('#detail [data-detail="sources"]').click();
+  await expect(page.locator('#detail h2')).toHaveText('来源、更新时间与缺失说明');
+  await expect(page.locator('#detail')).toContainText('US_EPA');await expect(page.locator('#detail')).toContainText('含插值');
+  await expect(page.locator('#close-detail')).toBeFocused();
+  await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();await expect(device).toBeFocused();
+ }
+ expect(errors).toEqual([]);
 });
 
 test('genre buttons, URL, history, memory and mobile native horizontal reader',async({page})=>{
@@ -172,6 +221,9 @@ test('missing/conflicting/stale/unavailable payload preserves semantics and sola
   if(state==='unavailable'){b.hours.forEach(h=>{for(const m of [...Object.values(h.weather),...Object.values(h.air)])Object.assign(m,{value:null,state:'missing',sourceIds:[],alternatives:undefined});});}
   b.hours[0].risks=[{code:'strong-wind',message:'测试大风风险必须醒目',start:b.hours[0].start,end:b.hours[0].end,sourceIds:[b.sources[0].id]}];
   b.interpretation.risks=[{code:'strong-wind',status:'future',text:'测试大风风险必须醒目',start:b.hours[23].start,end:b.hours[23].end}];
+  b.interpretation=createInterpretation({...b,now:b.generatedAt});
+  b.interpretation.dataNote=`测试${state}：缺少风的预报`;b.interpretation.headline=`${state}<script>`;
+  b.interpretation.risks=[{code:'strong-wind',status:'future',text:'测试大风风险必须醒目',start:b.hours[23].start,end:b.hours[23].end}];
   BriefingSchema.parse(b);
   await page.route('**/api/briefing?*',route=>route.fulfill({status:state==='unavailable'?503:200,json:{data:b,error:state==='unavailable'?{code:'WEATHER_UNAVAILABLE',message:'测试整体不可用'}:null}}));
   await page.getByRole('button',{name:'刷新 / 重试简报'}).click();await expect(page.locator('#newspaper .headline')).toContainText(`${state}<script>`);
@@ -179,7 +231,10 @@ test('missing/conflicting/stale/unavailable payload preserves semantics and sola
   await expect(page.locator('#newspaper .daily-temp')).toContainText('-4');await expect(page.locator('#newspaper .almanac')).toContainText(new Date(original.solar.sunrise!).toLocaleTimeString('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit'}));
   await expect(page.locator('#newspaper script')).toHaveCount(0);
   await nav(page,'bag');await expect(page.locator('#state-note')).toBeVisible();await expect(page.locator('#state-note')).toHaveText(b.interpretation.dataNote!);await page.locator('#hour-dial').focus();await page.locator('#hour-dial').press('Home');await expect(page.locator('.sun-dial').first()).toHaveClass(/sun-unknown/);
-  await page.locator('.hour-details').click();await page.locator('#hour-0 details summary').click();if(state!=='unavailable'){await expect(page.locator('#hour-0')).toContainText('来源分歧');await expect(page.locator('#hour-0')).toContainText('对比来源');}await expect(page.locator('#hour-0')).toContainText('测试缺失能见度');await page.keyboard.press('Escape');
+  await nav(page,'paper');await page.locator('#newspaper [data-detail="sources"]').click();
+  const raw=page.locator('.sources-raw-hours');await raw.locator(':scope > summary').click();await raw.locator('#hour-0 details summary').click();
+  if(state!=='unavailable'){await expect(raw.locator('#hour-0')).toContainText('来源分歧');await expect(raw.locator('#hour-0')).toContainText('对比来源');}
+  await expect(raw.locator('#hour-0')).toContainText('测试缺失能见度');await page.keyboard.press('Escape');
   await page.unroute('**/api/briefing?*');
  }
 });
@@ -354,6 +409,10 @@ test('no-script reading retains complete advice for all three genres',async({bro
    for(const full of [a.timing,a.light,...a.opportunities,...a.limitations,...a.alternatives,a.film.reason,a.film.caveat])await expect(section).toContainText(full);
    await expect(section).toContainText('今天所有可以拍的时间');
   }
+  const raw=page.locator('noscript .sources-raw-hours');await raw.locator(':scope > summary').click();
+  await expect(raw.locator('section[id^="hour-"]')).toHaveCount(24);
+  for(let h=0;h<24;h++)await expect(page.locator(`#hour-${h}`)).toHaveCount(1);
+  await raw.locator('#hour-0 details summary').click();await expect(raw.locator('#hour-0 [data-field="referenceAqi"]')).toContainText('US_EPA');
  }finally{await context.close();}
 });
 
@@ -390,4 +449,60 @@ test('15-minute checks pause while hidden and replace the Shanghai day at midnig
  await visibility('hidden');const midnight=Date.parse(`${fixture.data.localDate}T23:59:59.900+08:00`);await page.clock.pauseAt(midnight);await visibility('visible');await expect.poll(()=>calls).toBe(3);await expect(page.locator('.header-refresh')).toBeEnabled();
  await page.clock.runFor(100);await expect.poll(()=>calls).toBe(4);await expect(page.locator('.header-refresh')).toBeEnabled();
  const next=new Date(midnight+100+8*3600000).toISOString().slice(0,10);await expect(page.locator('#newspaper .dateline')).toContainText(next);await expect(page.locator('#spreads > .spread').first()).toContainText(next);
+});
+
+
+test('eight-column hourly table uses generated time, readable marks, plain details and a sticky keyboard scroll region',async({page,request})=>{
+ if(test.info().project.name==='wide')await page.setViewportSize({width:1440,height:900});
+ const b=(await (await request.get(`/api/briefing?place=${place}`)).json()).data as Briefing;
+ b.generatedAt=`${b.localDate}T09:30:00+08:00`;
+ const win=(start:string,end:string,reasonCodes=['D2'])=>({start,end,reasonCodes,status:'future' as const,reasons:[],limitations:[],sourceIds:[]});
+ b.advice.landscape.recommendedWindows=[win(b.hours[9].start,b.hours[9].end)];
+ b.advice.portrait.recommendedWindows=[win(b.hours[9].start,b.hours[9].end)];
+ b.advice.street.recommendedWindows=[win(b.hours[9].start,b.hours[9].end,['D0'])];
+ b.hours[10].risks=[{code:'strong-wind',start:b.hours[10].start,end:b.hours[10].end,message:'raw-secret-risk',sourceIds:['raw-secret-id']}];
+ b.interpretation=createInterpretation({...b,now:b.generatedAt});BriefingSchema.parse(b);
+ await open(page);await page.route('**/api/briefing?*',route=>route.fulfill({json:{data:b,error:null}}));await page.locator('.header-refresh').click();
+ await expect(page.locator('#newspaper .dateline')).toContainText('09:30');await nav(page,'bag');
+ const dial=page.locator('#hour-dial');await dial.focus();await dial.press('End');
+ const trigger=page.locator('.hour-details');await trigger.focus();await trigger.press('Enter');
+ const table=page.locator('.hours-table'),region=page.locator('.hours-scroll'),dialog=page.locator('#detail');
+ await expect(table.locator('caption')).toHaveText('今天24小时的天气和光线');
+ await expect(table.locator('thead th[scope="col"]')).toHaveText(['时','天色','气温','雨','风','远景','空气','光线']);
+ await expect(table.locator('tbody > tr')).toHaveCount(24);await expect(table.locator('tbody th[scope="row"]')).toHaveCount(24);
+ await expect(table.locator('[aria-current="time"]')).toHaveAttribute('data-hour','9');await expect(table.locator('[data-hour="9"]')).toContainText('现在');
+ await expect(table.locator('[data-hour="9"] .hour-recommendation')).toHaveText('好时段 · 风光、人像');
+ await expect(table.locator('[data-hour="10"] .hour-risk')).toHaveText('⚠ 风很大');await expect(table.locator('.hour-past')).toHaveCount(9);
+ await expect(page.locator('#detail-body')).toContainText(`${b.localDate} · 北京时间 · 天气为预报，光线为推算`);
+ for(let h=0;h<24;h++){
+  const r=b.interpretation.hours[h];await expect(table.locator(`[data-hour="${h}"] td > .hour-label`)).toHaveText([r.sky.label,r.temperature.label.replace('°C','°'),r.rain.label,r.wind.label,r.visibility.label,r.air.label,r.light.label]);
+ }
+ const text=await table.innerText();expect(text).not.toMatch(/raw-secret|open-meteo|US_EPA|有效 ·|对比来源|来源分歧|暂无数据|窗口|本版|模型提示|依据置信度|不适用|漫射|金调|主推荐/);
+ await expect(region).toHaveAttribute('tabindex','0');await expect(region).toHaveAttribute('aria-label',/可左右滚动/);
+ expect(await dialog.evaluate(n=>n.scrollHeight>n.clientHeight)).toBe(true);
+ expect(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
+ await screenshot(page,'v08d-hour-table-opening');
+ await region.focus();await expect(region).toBeFocused();
+ const first=table.locator('tbody th').first(),before=(await first.boundingBox())!.x;let after=before,keyboardLeft=0;
+ if(test.info().project.name==='wide')expect(await region.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
+ else {
+  expect(await region.evaluate(n=>n.scrollWidth>n.clientWidth)).toBe(true);
+  await page.keyboard.press('ArrowRight');await expect.poll(()=>region.evaluate(n=>n.scrollLeft)).toBeGreaterThan(0);keyboardLeft=await region.evaluate(n=>n.scrollLeft);
+  await screenshot(page,'v08d-keyboard-scroll');
+  await region.evaluate(n=>n.scrollTo({left:n.scrollWidth,behavior:'instant'}));
+  after=(await first.boundingBox())!.x;expect(Math.abs(after-before)).toBeLessThan(1);
+  await screenshot(page,'v08d-horizontal-end');await region.evaluate(n=>n.scrollTo({left:0,behavior:'instant'}));
+ }
+ await screenshot(page,'v08d-hour-table');
+ const contrast=await table.locator('.hour-past .hour-label').evaluateAll(nodes=>{
+  const luminance=(rgb:string)=>{const c=rgb.match(/[\d.]+/g)!.slice(0,3).map(Number).map(v=>{const x=v/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;});return c[0]*.2126+c[1]*.7152+c[2]*.0722;};
+  return nodes.map(n=>{const fg=luminance(getComputedStyle(n).color),bg=luminance(getComputedStyle(n.closest('table')!).backgroundColor);return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);});
+ });expect(Math.min(...contrast)).toBeGreaterThanOrEqual(4.5);
+ await writeFile(`${shots}/${test.info().project.name}-v08d-geometry.json`,JSON.stringify({stickyBefore:before,stickyAfter:after,keyboardScrollLeft:keyboardLeft,minimumPastTextContrast:Math.min(...contrast),region:await region.evaluate(n=>({width:n.clientWidth,scrollWidth:n.scrollWidth})),dialog:await dialog.evaluate(n=>({height:n.clientHeight,scrollHeight:n.scrollHeight}))},null,2));
+ const more=table.locator('[data-hour="9"] .hour-more');await more.locator('summary').click();
+ for(const key of ['sky','temperature','rain','wind','visibility','air','light'] as const)await expect(more).toContainText(b.interpretation.hours[9][key].detail);
+ expect(await more.innerText()).not.toMatch(/raw-secret|open-meteo|US_EPA|data-field|对比来源|有效 ·/);
+ await screenshot(page,'v08d-hour-more');await page.keyboard.press('Escape');await expect(trigger).toBeFocused();
+ await trigger.press('Enter');await expect(table.locator('[aria-current="time"]')).toHaveAttribute('data-hour','9');await page.keyboard.press('Escape');
+ await page.unroute('**/api/briefing?*');
 });

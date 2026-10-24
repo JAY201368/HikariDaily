@@ -139,6 +139,11 @@ export const HourSchema = TimeRangeSchema.safeExtend({
 
 /** Plain-language reading of the same data; carries no score, threshold or source detail. */
 export const ReadingSchema = z.strictObject({ label: TextSchema, detail: TextSchema, key: z.string().regex(/^[a-z0-9-]+$/) });
+export const DeviceReadingSchema = z.strictObject({
+  fields: z.array(z.strictObject({ name: TextSchema, value: TextSchema })),
+  meaning: z.array(TextSchema).min(1).max(2), notices: z.array(TextSchema), reference: z.array(TextSchema),
+  trend: z.strictObject({ value: z.number().nullable(), key: z.string().regex(/^[a-z0-9-]+$/), label: TextSchema }),
+});
 const StatusSchema = z.enum(["past", "current", "future"]);
 const GenreLineSchema = z.strictObject({
   status: z.enum(["now", "upcoming", "maybe", "passed", "none"]), when: TextSchema, line: TextSchema,
@@ -155,6 +160,8 @@ export const InterpretationSchema = z.strictObject({
     sky: ReadingSchema, rain: ReadingSchema, wind: ReadingSchema.extend({ short: z.string().trim() }), visibility: ReadingSchema,
     air: ReadingSchema, light: ReadingSchema.extend({ short: TextSchema }), temperature: ReadingSchema, sun: ReadingSchema,
     sentences: z.array(TextSchema).min(2).max(3),
+    marks: z.strictObject({ timing: StatusSchema, recommendation: TextSchema.nullable(), risks: z.array(TextSchema) }),
+    devices: z.strictObject({ wind: DeviceReadingSchema, direction: DeviceReadingSchema, light: DeviceReadingSchema, weather: DeviceReadingSchema }),
   })).length(24),
   genres: z.strictObject({ landscape: GenreLineSchema, portrait: GenreLineSchema, street: GenreLineSchema }),
   sunset: z.strictObject({ title: TextSchema, line: TextSchema }),

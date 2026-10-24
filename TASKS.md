@@ -313,12 +313,12 @@ V01用户复核补正：移除皮包下遗留的普通文档面板及重复入�
 
 **Completion:** 2026-10-24，主 agent 验收四屏/2–3句/读屏标签/状态接线，复验512/512、fixture浏览器54/54（0跳过，40.3秒）。实际查看两地×三视口×三小时18组截图并核对LCD/整卡/出处边界，桌面报纸1120×760；3200服务已按计划SIGINT停服。第一轮截图提交用户过目，V08C等待该复核；详细失败与纠正见 [V08证据](docs/verification/V08-devices-plain-language.md)。
 
-### [ ] V08C — 四件器材各有相关详情和全天走势
+### [x] V08C — 四件器材各有相关详情和全天走势
 
 **Dependencies:** V08B（以及第一轮截图用户复核）
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 各器材相关字段、异常语义、走势图与对话框焦点需要跨层保持一致。
-**Scope:** adapter.ts 的 deviceHtml/走势图、globals.css 对应样式、解释层必要纯函数和 schema、相关测试；仅计划第三节。
+**Scope:** adapter.ts 的 deviceHtml/走势图/solarHtml白话版、globals.css 对应样式、src/content/interpret/{devices,levels,index}.ts 和 schema、相关测试；仅计划第三节，按架构的 hours[].devices 契约提供纯函数解释。runtime.ts仅允许详情内部出处切换所需的有界焦点修复；不改场景动作。
 **Acceptance:**
 
 - 风/太阳位置/光线/天色与空气依次呈现相关读数、含义、24 格走势、可点击的出处；各图每格可读且当前小时可辨。
@@ -326,18 +326,22 @@ V01用户复核补正：移除皮包下遗留的普通文档面板及重复入�
 - 四弹窗没有原始来源 ID 和禁用词；键盘打开/关闭/焦点归还保留。
 **Verification:** unit/contract、typecheck、lint、build、显式 fixture e2e；宽窄截图。
 
-### [ ] V08D — 八列 24 小时表及出处中的原始数据
+**Completion:** 2026-10-24，主 agent 已审查四键解释、字段隔离/异常/小距离/降水边界和来源切换焦点，独立159/159通过，并查看宽窄四种详情共8张读数/走势截图。worker最终typecheck/lint/build、546/546、fixture E2E57/57（0跳过）通过。schema2新增批准的devices，原始字段与太阳notes迁移留V08D；见 [V08](docs/verification/V08-devices-plain-language.md)。
+
+### [x] V08D — 八列 24 小时表及出处中的原始数据
 
 **Dependencies:** V08C
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 推荐/风险/当前小时标记、可访问表结构和手机横滑固定列需完整核对。
-**Scope:** adapter.ts 的 hours/sources、globals.css 表格样式、相关 unit/e2e；仅计划第四节。
+**Scope:** adapter.ts 的 hours/sources/noscript重复原始表收敛、globals.css 表格样式、src/content/interpret/{marks,index}.ts、src/domain/schemas/index.ts、相关unit/e2e；仅计划第四节，按架构hours[].marks契约提供语义标记。
 **Acceptance:**
 
 - caption、八列、24 行、scope、aria-current、非 D0 题材好时段及风险文字正确，小时更多只含白话。
 - 原始逐字段数据迁至 sources 末尾折叠段，来源分歧/对比/缺失审计断言迁移并通过。
 - 桌面弹窗内滚动，390px 横滑且首列固定，滚动容器可聚焦有标签；主 agent 提供第二轮截图，用户过目后才能开始 V08E。
 **Verification:** unit、typecheck、lint、build、显式 fixture e2e；宽窄截图和固定列检查。
+
+**Completion:** 2026-10-24，主 agent 审查 hourMarks 半开区间、非 D0 推荐重叠、风险翻译和 schema2，复验 typecheck/lint/build、553/553 单元/契约及 fixture E2E60/60（0跳过，44.1秒）。首次浏览器为59通过/1失败，地点搜索503；保留trace后无代码变更复跑全过。两地×桌面/手机/减少动效的24个器材详情、6张表实时检查通过；首列横滑位置不变，原始数据/缺失/分歧审计及无脚本完整读取通过。第二轮截图备齐，V08E等待用户过目。worker结束时额度中断，最终检查与验收由主 agent 完成；配置和详细证据见 [V08](docs/verification/V08-devices-plain-language.md)。
 
 ### [ ] V08E — 手册印刷文字与残留措辞复核
 

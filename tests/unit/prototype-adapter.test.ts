@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createInterpretation, deviceReadings, hourReadings } from '../../src/content/interpret';
 import { syntheticBriefing } from '../fixtures/domain-synthetic';
 import { bookHtml, detailHtml, newspaperHtml, pageHtml, readings } from '../../src/components/prototype-frontend/adapter';
 
@@ -48,7 +49,7 @@ describe('V02 formal briefing to original prototype presentation',()=>{
  });
  it('preserves missing metrics and comparison/source notes in complete hour explanations',()=>{
   const b=syntheticBriefing();b.hours[0].weather.temperature={value:1,state:'conflict',sourceIds:['one'],notes:['来源分歧说明'],alternatives:[{sourceId:'two',value:8}]};
-  const html=detailHtml(b,'hours',0);expect(html).toContain('对比来源 two：8 °C');expect(html).toContain('来源分歧说明');expect(html).toContain('暂无数据 · 缺失');
+  const html=detailHtml(b,'sources',0);expect(html).toContain('对比来源 two：8 °C');expect(html).toContain('来源分歧说明');expect(html).toContain('暂无数据 · 缺失');
   expect(readings(b,0).visibility).toBe('—');expect(readings(b,0).azimuth).toBe('—');
  });
 });
@@ -75,5 +76,94 @@ describe('V08B instrument screens and hourly reading',()=>{
    b.state=state;b.interpretation.dataNote=`${state}<script>缺风预报`;
    expect(pageHtml(b)).toContain(`<span id="state-note">${state}&lt;script&gt;缺风预报</span>`);
   }
+ });
+});
+
+
+describe('V08C separate instrument details',()=>{
+ const kinds=['wind','direction','light','weather'] as const;
+ it.each(kinds)('%s renders a readable 24-cell trend, selected pointer and one source link',kind=>{
+  const b=syntheticBriefing(),html=detailHtml(b,kind,6);
+  expect(html.match(/data-trend-hour=/g)).toHaveLength(24);
+  expect(html.match(/aria-current="time"/g)).toHaveLength(1);
+  expect(html).toContain('data-trend-hour="6"');expect(html).toContain('title="06 时 ·');
+  expect(html).toContain('class="tl-now" style="left:27.08%"');
+  expect(html).toContain('选中小时');expect(html.match(/data-detail="sources"/g)).toHaveLength(1);
+  expect(html.indexOf('读数</h3>')).toBeLessThan(html.indexOf('这意味着什么</h3>'));
+  expect(html.indexOf('这意味着什么</h3>')).toBeLessThan(html.indexOf('今天的走势</h3>'));
+  for(const forbidden of ['open-meteo','US_EPA','有效 ·','暂无数据','窗口','本版','模型提示','依据置信度','不适用','漫射','金调','主推荐','读数来自所选小时的简报','不保证','非现场'])expect(html).not.toContain(forbidden);
+ });
+ it('isolates all four field sets, solar events and references',()=>{
+  const b=syntheticBriefing(),wind=detailHtml(b,'wind',0),sun=detailHtml(b,'direction',0),light=detailHtml(b,'light',0),weather=detailHtml(b,'weather',0);
+  for(const field of ['阵风','风向','气温','湿度','3 级发丝乱'])expect(wind).toContain(field);
+  for(const field of ['PM2.5','低云','能见度','日出'])expect(wind).not.toContain(field);
+  for(const field of ['方位','高度','日出','日落','清晨黄金时刻','傍晚黄金时刻','清晨蓝调时刻','傍晚蓝调时刻'])expect(sun).toContain(field);
+  for(const field of ['PM2.5','湿度','低云'])expect(sun).not.toContain(field);
+  for(const field of ['总云','低云','中云','高云','柔光：','硬光：','忽明忽暗：'])expect(light).toContain(field);
+  for(const field of ['PM2.5','湿度','日出','能见度'])expect(light).not.toContain(field);
+  for(const field of ['天色','降水概率','能见度','空气','PM2.5','PM10','两回事'])expect(weather).toContain(field);
+  for(const field of ['湿度','低云','日出'])expect(weather).not.toContain(field);
+  expect(detailHtml(b,'unknown',0)).toBe('');
+ });
+ it('prints available weather details in human units and source metadata remains reachable',()=>{
+  const b=syntheticBriefing(),h=b.hours[0],metric=(value:number)=>({value,state:'ok' as const,sourceIds:['hidden'],notes:[]});
+  h.weather.visibility=metric(12000);h.air.referenceAqi=metric(73);h.air.pm25=metric(12.4);h.air.pm10=metric(31);
+  const r=hourReadings(h);b.interpretation.hours[0]={...r,marks:b.interpretation.hours[0].marks,sentences:['测试一句','测试二句'],devices:deviceReadings(h,r,b.solar)};
+  const html=detailHtml(b,'weather',0);expect(html).toContain('美国标准 AQI 73');expect(html).toContain('12 公里');expect(html).toContain('12.4 μg/m³');
+  expect(detailHtml(b,'sources',0)).toContain('US_EPA');expect(detailHtml(b,'sources',0)).toContain('synthetic-weather');
+ });
+ it('escapes explanation text and omits raw solar notes even for missing events',()=>{
+  const b=syntheticBriefing();b.solar.notes=['morningBlue 不适用 <script>'];
+  b.interpretation.hours[0].devices.wind.notices=['<img src=x onerror=alert(1)>'];
+  expect(detailHtml(b,'wind',0)).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  expect(detailHtml(b,'wind',0)).not.toContain('<img');
+  expect(detailHtml(b,'direction',0)).not.toMatch(/morningBlue|不适用|<script>/);
+ });
+});
+
+
+describe('V08D eight-column daily table and raw source audit',()=>{
+ const rebuild=(b:ReturnType<typeof syntheticBriefing>)=>{b.interpretation=createInterpretation({...b,now:b.generatedAt});};
+ it('renders 24 semantic rows using interpretation labels and generatedAt marks, not the selected dial hour',()=>{
+  const b=syntheticBriefing();b.generatedAt='2026-10-22T09:30:00+08:00';
+  const win=(start:string,end:string,reasonCodes=['D2'])=>({start,end,reasonCodes,status:'future' as const,reasons:[],limitations:[],sourceIds:[]});
+  b.advice.landscape.recommendedWindows=[win(b.hours[9].start,b.hours[9].end)];
+  b.advice.portrait.recommendedWindows=[win(b.hours[9].start,b.hours[9].end)];
+  b.advice.street.recommendedWindows=[win(b.hours[9].start,b.hours[9].end,['D0'])];
+  b.hours[10].risks=[{code:'strong-wind',start:b.hours[10].start,end:b.hours[10].end,message:'hidden-raw-message',sourceIds:['raw-source-id']}];
+  rebuild(b);
+  const r=b.interpretation.hours[9];r.temperature.label='20°C';r.sky.label='独有天色标签';r.rain.label='独有雨标签';
+  const html=detailHtml(b,'hours',22);
+  expect(html).toContain('<caption>今天24小时的天气和光线</caption>');
+  expect(html.match(/scope="col"/g)).toHaveLength(8);expect(html.match(/scope="row"/g)).toHaveLength(24);
+  expect(html.match(/<tr data-hour=/g)).toHaveLength(24);expect(html.match(/aria-current="time"/g)).toHaveLength(1);
+  expect(html).toContain('<tr data-hour="9" class="hour-current" aria-current="time">');
+  expect(html).toContain('现在');expect(html).toContain('好时段 · 风光、人像');expect(html).not.toContain('好时段 · 街拍');
+  expect(html).toContain('⚠ 风很大');expect(html).toContain('class="hour-past"');
+  expect(html).toContain('<span class="hour-label">20°</span>');
+  for(const key of ['sky','rain','wind','visibility','air','light'] as const)expect(html).toContain(r[key].label);
+  expect(html).toContain('2026-10-22 · 北京时间 · 天气为预报，光线为推算');
+  expect(html).toContain('tabindex="0" role="region" aria-label=');
+  expect(html.match(/class="hour-more"/g)).toHaveLength(24);
+  for(const key of ['sky','temperature','rain','wind','visibility','air','light'] as const)expect(html).toContain(r[key].detail);
+  for(const raw of ['data-field','raw-source-id','hidden-raw-message','来源分歧','对比来源','有效 ·','暂无数据','US_EPA'])expect(html).not.toContain(raw);
+  expect(detailHtml(b,'hours',0)).toBe(html);
+ });
+ it('retains all 24 complete raw hours and solar notes at the end of sources, once in noscript',()=>{
+  const b=syntheticBriefing();b.solar.notes=['morningBlue technical note <script>'];
+  b.hours[0].weather.temperature={value:1,state:'conflict',sourceIds:['one'],notes:['来源分歧说明'],alternatives:[{sourceId:'two',value:8}]};
+  const html=detailHtml(b,'sources',0),raw=html.split('<details class="sources-raw-hours">')[1];
+  expect(raw).toContain('<summary>逐小时原始数据</summary>');expect(raw.match(/id="hour-/g)).toHaveLength(24);
+  for(const value of ['对比来源 two：8 °C','来源分歧说明','暂无数据 · 缺失','来源 one','太阳计算参考 00:30'])expect(raw).toContain(value);
+  expect(html).toContain('morningBlue technical note &lt;script&gt;');expect(html.endsWith('</details>')).toBe(true);
+  const noscript=pageHtml(b).split('<noscript>')[1];expect(noscript.match(/id="hour-/g)).toHaveLength(24);
+  expect(noscript.match(/class="sources-raw-hours"/g)).toHaveLength(1);
+  for(let i=0;i<24;i++)expect(noscript.match(new RegExp(`id="hour-${i}"`,'g'))).toHaveLength(1);
+ });
+ it('escapes table labels, details and supplied semantic marks',()=>{
+  const b=syntheticBriefing(),r=b.interpretation.hours[0];r.sky.label='<script>';r.sky.detail='<img onerror=x>';
+  r.marks.recommendation='<b>好时段</b>';r.marks.risks=['<svg>'];
+  const html=detailHtml(b,'hours',0);for(const value of ['&lt;script&gt;','&lt;img onerror=x&gt;','&lt;b&gt;好时段&lt;/b&gt;','⚠ &lt;svg&gt;'])expect(html).toContain(value);
+  expect(html).not.toMatch(/<script>|<img|<svg>/);
  });
 });

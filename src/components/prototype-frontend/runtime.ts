@@ -465,7 +465,15 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     }
     $('#detail-body').replaceChildren(content);
   }
-  function openDetail(kind:string,button:HTMLElement){opener=button;button.focus({preventScroll:true});activeDetail=kind;renderDetail(kind);$<HTMLDialogElement>('#detail').showModal();$('#close-detail').focus();}
+  function openDetail(kind:string,button:HTMLElement){
+    const dialog=$<HTMLDialogElement>('#detail');
+    // An in-dialog source link replaces only the content. Retain the connected
+    // instrument opener so Escape returns to the instrument after this switch.
+    if(!dialog.open){opener=button;button.focus({preventScroll:true});}
+    activeDetail=kind;renderDetail(kind);
+    if(!dialog.open)dialog.showModal();
+    dialog.scrollTop=0;$('#close-detail').focus();
+  }
   on($('#close-detail'),'click',()=>$<HTMLDialogElement>('#detail').close());
   on($<HTMLDialogElement>('#detail'),'keydown',event=>{
     if(event.key!=='Tab')return;

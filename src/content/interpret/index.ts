@@ -1,8 +1,10 @@
 import type { Genre, GenreAdvice, Hour, Opportunity, SolarEvents, Source } from "../../domain/types";
 import { timeLabel } from "../../domain/photography/shared";
 import { toEpoch } from "../../domain/time";
+import { deviceReadings } from "./devices";
 import { genreLine } from "./genres";
 import { hourReadings } from "./levels";
+import { hourMarks } from "./marks";
 import { createPeriods, weatherLine } from "./periods";
 import { groupRisks } from "./risks";
 import { hourSentence } from "./sentences";
@@ -11,7 +13,9 @@ import { dataNote, dayLine, decideTone, headline, lead, nextUp } from "./verdict
 export { GENRE_NAMES } from "./genres";
 export { HEADLINE_MAX } from "./verdict";
 export * from "./levels";
+export { deviceReadings, cloudLayerText } from "./devices";
 export { hourSentence } from "./sentences";
+export { hourMarks } from "./marks";
 
 export type InterpretationInput = {
   hours: Hour[]; solar: SolarEvents; advice: Record<Genre, GenreAdvice>;
@@ -40,7 +44,7 @@ export function createInterpretation({ hours, solar, advice, sunsetOpportunity, 
     tone, headline: headline(tone, context, line), lead: lead(tone, context),
     weatherLine: tone === "unknown" ? "天气预报暂缺" : weatherLine(periods, hours, readings),
     nextUp: nextUp(tone, context), risks, periods,
-    hours: readings.map((reading, index) => ({ ...reading, sentences: hourSentence(reading, hours[index], hours[index].risks, advice) })),
+    hours: readings.map((reading, index) => ({ ...reading, marks: hourMarks(hours[index], advice, now), devices: deviceReadings(hours[index], reading, solar), sentences: hourSentence(reading, hours[index], hours[index].risks, advice) })),
     genres: {
       landscape: genreLine("landscape", advice.landscape, hours, readings, solar, now),
       portrait: genreLine("portrait", advice.portrait, hours, readings, solar, now),
