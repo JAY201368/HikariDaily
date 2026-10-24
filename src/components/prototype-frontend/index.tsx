@@ -48,7 +48,7 @@ export function BriefingClient({initialPlace,initialGenre,initialResult}:{initia
    <div className="fixture-label">{b?.localDate??'北京时间'}{(!b||fixture(b))&&<b>{b?'人工合成演示':'先选拍摄地点'}</b>}</div>
    <button className="header-location" ref={locationButton} onClick={()=>picker.current?.showModal()} aria-label="选择拍摄地点">{b?.location.name??'选择拍摄地点'} ↗</button>
    {state.place!==null&&<button className="header-refresh" onClick={controller.retry} disabled={state.loading}>刷新 / 重试简报</button>}
-   {b&&<nav aria-label="章节"><a href="#newspaper" data-nav="paper">01 日报</a><a href="#instruments" data-nav="bag">02 皮包</a><a href="#handbook" data-nav="book">03 手册</a><a href="#subscribe" data-nav="subscribe">04 订阅单</a></nav>}
+   {b&&<nav aria-label="章节"><a href="#newspaper" data-nav="paper">01 概览</a><a href="#instruments" data-nav="bag">02 详情</a><a href="#handbook" data-nav="book">03 建议</a><a href="#subscribe" data-nav="subscribe">04 订阅</a></nav>}
    {b&&<button id="motion-toggle" type="button" aria-pressed="false">静态阅读</button>}
   </header>
   <dialog ref={picker} aria-labelledby="location-picker-heading" onClose={()=>locationButton.current?.focus({preventScroll:true})}>
