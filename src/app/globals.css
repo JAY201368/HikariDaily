@@ -345,7 +345,7 @@ body:not(.static):not(.compact) .book-page .genre-limit{margin-top:12px}
 .detail-strip.tl-light .lt-low-sun{background:#e4bf71}.detail-strip.tl-light .lt-day{background:#e6dfce}
 
 /* V08D: one comparative table, with a keyboard-scrollable narrow-screen view. */
-.hours-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;margin-top:20px}
+.hours-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;margin-top:20px;container-type:inline-size}
 .hours-scroll:focus-visible{outline:2px solid var(--red);outline-offset:3px}
 .hours-table{width:100%;min-width:700px;border-collapse:separate;border-spacing:0;table-layout:fixed;font:13px/1.65 var(--sans);color:#302b23;background:#f3ecdc}
 .hours-table caption{text-align:left;font:700 16px/1.6 var(--serif);padding:0 0 12px;color:#302b23}
@@ -353,14 +353,15 @@ body:not(.static):not(.compact) .book-page .genre-limit{margin-top:12px}
 .hours-table thead th{font-weight:700;background:#e7ddc7}
 .hours-table th:first-child{width:62px;position:sticky;left:0;z-index:1;background:#f3ecdc}
 .hours-table thead th:first-child{background:#e7ddc7;z-index:2}
-.hours-table th:last-child{width:23%}
 .hours-table tbody th{font:700 12px/1.8 var(--mono);box-shadow:1px 0 #b6a98f}
-.hours-table .hour-past{color:#635b4e}
-.hours-table .hour-current>th,.hours-table .hour-current>td{background:#e8ddbc;color:#302b23;border-bottom-color:#8f7853}
+.hours-table .hour-past,.hours-table .hour-details-past{color:#635b4e}
+.hours-table [data-hour]>th,.hours-table [data-hour]>td{border-bottom:0;padding-bottom:5px}
+.hours-table .hour-more-row>td{padding-top:0}
+.hours-table .hour-current>th,.hours-table .hour-current>td,.hours-table .hour-details-current>td{background:#e8ddbc;color:#302b23;border-bottom-color:#8f7853}
 .hour-now,.hour-recommendation,.hour-risk{display:block;font:700 11px/1.6 var(--sans);margin-top:4px}
 .hour-now{color:#783427}.hour-recommendation{color:#52603d}.hour-risk{color:#873b2b}
 .hour-past .hour-recommendation{color:#52603d}.hour-past .hour-risk{color:#873b2b}
-.hour-more{margin-top:5px}.hour-more summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:12px}
+.hour-more{position:sticky;left:7px;width:calc(100cqw - 14px);max-width:100%}.hour-more summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:12px}
 .dialog-content .hour-more p{font:13px/1.8 var(--sans);margin:10px 0}
 .sources-raw-hours{margin-top:28px;border-top:1px solid #998661;padding-top:16px}.sources-raw-hours>summary{cursor:pointer;font-weight:700}
 .sources-raw-hours section{margin-top:24px}

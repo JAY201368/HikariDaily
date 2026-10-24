@@ -104,13 +104,13 @@ describe('V08B instrument screens and hourly reading',()=>{
 
 describe('V08C separate instrument details',()=>{
  const kinds=['wind','direction','light','weather'] as const;
- it.each(kinds)('%s renders a readable 24-cell trend, selected pointer and one source link',kind=>{
+ it.each(kinds)('%s renders a readable 24-cell trend and selected pointer without a source link',kind=>{
   const b=syntheticBriefing(),html=detailHtml(b,kind,6);
   expect(html.match(/data-trend-hour=/g)).toHaveLength(24);
   expect(html.match(/aria-current="time"/g)).toHaveLength(1);
   expect(html).toContain('data-trend-hour="6"');expect(html).toContain('title="06 时 ·');
   expect(html).toContain('class="tl-now" style="left:27.08%"');
-  expect(html).toContain('选中小时');expect(html.match(/data-detail="sources"/g)).toHaveLength(1);
+  expect(html).toContain('选中小时');expect(html).not.toContain('data-detail="sources"');
   expect(html.indexOf('读数</h3>')).toBeLessThan(html.indexOf('这意味着什么</h3>'));
   expect(html.indexOf('这意味着什么</h3>')).toBeLessThan(html.indexOf('今天的走势</h3>'));
   for(const forbidden of ['open-meteo','US_EPA','有效 ·','暂无数据','窗口','本版','模型提示','依据置信度','不适用','漫射','金调','主推荐','读数来自所选小时的简报','不保证','非现场'])expect(html).not.toContain(forbidden);
@@ -167,6 +167,8 @@ describe('V08D eight-column daily table and raw source audit',()=>{
   expect(html).toContain('2026-10-22 · 北京时间 · 天气为预报，光线为推算');
   expect(html).toContain('tabindex="0" role="region" aria-label=');
   expect(html.match(/class="hour-more"/g)).toHaveLength(24);
+  expect(html.match(/data-hour-details="\d+"><td colspan="8"><details class="hour-more"/g)).toHaveLength(24);
+  expect(html).toContain('<summary aria-label="09:00，更多天气和光线说明">更多</summary>');
   for(const key of ['sky','temperature','rain','wind','visibility','air','light'] as const)expect(html).toContain(r[key].detail);
   for(const raw of ['data-field','raw-source-id','hidden-raw-message','来源分歧','对比来源','有效 ·','暂无数据','US_EPA'])expect(html).not.toContain(raw);
   expect(detailHtml(b,'hours',0)).toBe(html);
