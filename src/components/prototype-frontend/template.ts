@@ -9,7 +9,7 @@ export const template = `<main>
           <div id="folding" class="folding" aria-hidden="true" inert></div>
         </div>
         <section class="bag-scene" id="instruments" tabindex="-1" aria-label="随身仪表">
-          <header class="scene-title"><div><span class="eyebrow">02 / 随身气象</span><h2>把天气带在身边。</h2></div><p><b class="selected-time">@@HOUR@@</b> · 这一小时的天气和光线<br><span>点一件器材，读懂一个条件。</span></p></header>
+          <header class="scene-title"><div><span class="eyebrow">02 / 随身气象</span><h2>把天气带在身边。</h2></div><p><b class="selected-time">@@HOUR@@</b> · 这一小时的天气和光线<br><span>点击仪器查看示数及解析</span></p></header>
           <div class="bag-art bag-back" aria-hidden="true"></div>
           <div class="devices">
             <button class="device wind-device" type="button" data-device="wind" data-model="HF-96" data-maker="HIKARI FIELD" data-owner="H.K."><img src="/objects/wind-photo-v3.png" alt=""><span class="lcd wind-lcd"><small>风</small><strong data-value="wind-label">@@WIND_LABEL@@</strong><span data-value="wind-short">@@WIND_SHORT@@</span></span></button>
