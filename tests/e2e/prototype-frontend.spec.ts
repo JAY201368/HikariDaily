@@ -19,6 +19,8 @@ async function nav(page:Page,section:string){await page.locator(`.site-header na
 async function scene(page:Page,p:number){
  await page.evaluate(p=>{const j=document.querySelector<HTMLElement>('#journey')!;window.scrollTo({top:j.offsetTop+Number(j.dataset.readingDistance)*p,behavior:'instant'});},p);
  await expect.poll(async()=>Number(await page.locator('#stage').getAttribute('data-progress'))).toBeCloseTo(p,2);
+ if(p>=.75&&await page.locator('body').evaluate(n=>!n.classList.contains('compact')))
+  await expect.poll(()=>page.evaluate(()=>Math.abs(Number((document.querySelector('#handbook') as HTMLElement).dataset.pageProgress)-Number((document.querySelector('#stage') as HTMLElement).dataset.progress))),{intervals:[16]}).toBeLessThan(.00006);
 }
 async function screenshot(page:Page,name:string){await mkdir(shots,{recursive:true});await page.screenshot({path:`${shots}/${test.info().project.name}-${name}.png`});}
 
@@ -379,6 +381,7 @@ test('printed advice stays on the paper and complete long advice opens outside t
 });
 
 test('manual stays anchored through both page turns with fixed printed faces',async({page})=>{
+ test.setTimeout(60_000); // Sixty forward/reverse positions now await physical settling.
  await open(page);await nav(page,'book');
  const book=page.locator('#handbook'),spreads=page.locator('#spreads');
  if(test.info().project.name!=='wide'){
@@ -587,4 +590,36 @@ test('physical handbook keeps its cover and street leaf uses the source print sc
  }
  await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),start+(end-start)*.15);
  await page.screenshot({path:'/tmp/hikari-v09/street-leaf.png'});
+});
+
+test('turning left face lands on the exact resting paper geometry',async({page})=>{
+ test.skip(test.info().project.name!=='wide','Desktop 3D leaf geometry');
+ await open(page);await nav(page,'book');
+ for(const viewport of [{width:1440,height:1000},{width:1366,height:900}]){
+  await page.setViewportSize(viewport);await page.waitForTimeout(150);
+  for(const [end,genre] of [[.855,1],[.935,2]]){
+   await scene(page,end-.0005);
+   const before=await page.locator('.leaf-back>.book-page').evaluate(n=>({page:n.getBoundingClientRect().toJSON(),children:[...n.children].map(c=>c.getBoundingClientRect().toJSON())}));
+   await scene(page,end+.0005);
+   const after=await page.locator(`#spreads>.spread[data-genre="${genre}"]>.book-page`).first().evaluate(n=>({page:n.getBoundingClientRect().toJSON(),children:[...n.children].map(c=>c.getBoundingClientRect().toJSON())}));
+
+   for(const [i,b] of [before.page,...before.children].entries()){
+    const a=[after.page,...after.children][i];
+    for(const key of ['x','y','width','height'])expect(Math.abs(b[key]-a[key]),`${end} item ${i} ${key}`).toBeLessThan(1);
+   }
+  }
+ }
+ // A coarse wheel step crosses the end while the page is still inclined.
+ await scene(page,.929);
+ const landing=await page.evaluate(async()=>{
+  const j=document.querySelector<HTMLElement>('#journey')!;
+  scrollTo({top:j.offsetTop+Number(j.dataset.readingDistance)*.96,behavior:'instant'});
+  await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+  return {progress:Number((document.querySelector('#handbook') as HTMLElement).dataset.pageProgress),display:getComputedStyle(document.querySelector('#turn-leaf')!).display};
+ });
+ expect(landing.progress).toBeLessThan(.935);expect(landing.display).toBe('block');
+ await expect.poll(async()=>Number(await page.locator('#handbook').getAttribute('data-page-progress'))).toBeGreaterThan(.9599);
+ await expect(page.locator('#turn-leaf')).toBeHidden();
+ await mkdir('/tmp/hikari-v09-landing',{recursive:true});
+ await page.screenshot({path:'/tmp/hikari-v09-landing/landed.png'});
 });

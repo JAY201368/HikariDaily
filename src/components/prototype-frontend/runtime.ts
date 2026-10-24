@@ -15,6 +15,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)');
   let compact = compactQuery.matches, staticMode = initialStatic??reducedQuery.matches, hour = initialHour, genre = initialGenre;
   let genreArmed = false, widePaperFlow=false;
+  let printedProgress:number|null=null, printedFrameTime=0;
   let opener: HTMLElement | null = null, activeDetail = '', framePending = false, paperHeight = 760, progress = 0;
   let paperStart={x:0,y:0,scale:1};
   let paperReadingFraction:number|null=0;
@@ -173,6 +174,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     compact = compactQuery.matches;
     slip.removeAttribute('style'); slipHome.style.height = '';
     discovery.hidden = extraLeaf.hidden = true; extraSource = null;
+    printedProgress=null; printedFrameTime=0;
     intro.removeAttribute('style'); intro.removeAttribute('aria-hidden'); introHome.style.height='';
     $$<HTMLElement>(':scope > *',intro).forEach(n=>n.removeAttribute('style'));
     activate(slip,true);
@@ -404,7 +406,29 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     $('#scroll-caption').textContent = p < (compact?.34:.39) ? '往下滚动 · 折好日报 ↓' : p<(compact?.59:.57) ? '选一个小时，或继续抽出手册 ↓' : p<.75 ? '沿袋口抽出 · 展开手册 ↓' : compact ? '继续向下阅读 · 手册可横向滑动 ↓' : '滚动翻页 · 也可使用题材导航 ↓';
   }
   let leafPair='';
-  function renderPageTurn(p:number) {
+  function renderPageTurn(target:number) {
+    // Native wheel events may cross the entire landing interval in one step.
+    // Keep rendering the same leaf until its visual position reaches the target;
+    // never exchange an inclined face for the resting page on that input frame.
+    const now=performance.now();
+    if(printedProgress===null||target<.75||printedProgress<.75){printedProgress=target;}
+    else{
+      const dt=Math.min(16.7,Math.max(0,now-printedFrameTime));
+      let next=mix(printedProgress,target,1-Math.exp(-dt/55));
+      // Bound angular travel even after an idle wheel notch or a large jump.
+      // Reading holds can be crossed quickly; each physical turn must be drawn.
+      const step=.0015*dt/16.7;
+      for(const [start,end] of [[.83,.855],[.91,.935]]){
+        if(next>printedProgress&&printedProgress<end&&next>start)next=Math.min(next,Math.max(printedProgress,start)+step);
+        if(next<printedProgress&&printedProgress>start&&next<end)next=Math.max(next,Math.min(printedProgress,end)-step);
+      }
+      printedProgress=next;
+      if(Math.abs(target-printedProgress)<.000001)printedProgress=target;
+      else scheduleScene();
+    }
+    printedFrameTime=now;
+    const p=printedProgress;
+    book.dataset.pageProgress=String(p);
     let base=0,t=0;
     if(p>=.91){base=1;t=range(p,.91,.935);}else if(p>=.83){base=0;t=range(p,.83,.855);}
     genre=t===1?base+1:base;
@@ -428,7 +452,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     $$('[data-genre]').forEach(n=>n.toggleAttribute('aria-current',Number(n.dataset.genre)===genre));
     $<HTMLButtonElement>('#prev-page').disabled=genre===0;$<HTMLButtonElement>('#next-page').disabled=genre===2;
   }
-  function goProgress(p:number){scrollTo({top:journey.offsetTop+readingDistance*p,behavior:'instant'});renderScene();}
+  function goProgress(p:number){printedProgress=null;scrollTo({top:journey.offsetTop+readingDistance*p,behavior:'instant'});renderScene();}
   function goGenre(i:number,publish=true){
     genre=clamp(i,0,2);if(publish&&genre!==lastPublishedGenre)onGenre(genre);lastPublishedGenre=genre;
     if(compact){
@@ -584,7 +608,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     subscribe.dataset.extraction=q.toFixed(5);
     subscribe.dataset.extractionStart=String(slipStart);
     subscribe.dataset.extractionEnd=String(slipEnd);
-    const available = compact ? progress===1 : progress>=.935;
+    const available = compact ? progress===1 : (printedProgress??progress)>=.935;
     const turn=ease(range(q,.04,.34)), lift=ease(range(q,.46,.62));
     const travel=ease(range(q,.62,compact?.82:.90));
     const settle=compact?ease(range(q,.82,.96)):travel;

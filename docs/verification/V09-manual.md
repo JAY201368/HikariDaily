@@ -23,3 +23,15 @@
 - 工作流结构校验通过（脚本识别原12张T任务）；V09按补充卡人工核对。本地文档链接与`git diff --check`通过。
 
 L2有界验证；未跑全量测试、全量E2E或build，没有更改打包依赖、服务器或数据契约。人工fixture/本机Chromium不代表真实设备或上游服务验证；本轮未部署、推送。保留用户`.gitignore`与两处原型`.DS_Store`改动。
+
+## 用户截图复核：左页落地仍跳变（2026-10-24）
+
+用户提供倾斜街拍左页和落平后截图。本次主对话复核发现：足够细的终点采样中，源页与副本已有小于1px的几何一致性，但原控制器直接把滚轮位置作为翻页角度，粗滚动越过终点会在一个输入帧删除尚倾斜的翻页。因此此前仅检查固定书本外框不足以验证动作连续。
+
+修正仅限桌面翻叶：视觉进度按时间追随原生滚动，每帧限制翻动区间的行进幅度；阅读停留区可快速经过，两次实际翻叶均连续绘制，落平才交给静态页。显式题材按钮继续直接导航。纸单可见性随视觉落页完成，减少动效与手机横滑不进入该控制器。翻动面的Z偏移与悬空投影随角度归零，避免落地时突然消失。
+
+新增测试直接比较两种桌面尺寸、两次翻页终点前后的纸面及全部直接子元素x/y/宽高（误差<1px），另以一次大步滚动从.929跨到.96，验证初始帧仍保留翻动页，再等待落平。既有正反60位置检查现在等待视觉进度，保留几何断言。
+
+测试开发时：过近采样因整数滚动像素直接落在终点而找不到副本，调整采样距离；过严目标进度对比受整数像素量化影响，改与实际stage进度比较；60位置测试增加真实落页等待后超出旧30秒，改为60秒并使用16ms轮询，未放宽纸面误差要求。最终结果见本节后续记录。
+
+最终命令：`HIKARI_SOURCE_MODE=fixture NODE_OPTIONS='--import=./tests/fixtures/briefing-browser-preload.mjs' pnpm test:e2e --project wide --grep 'turning left face|manual stays|physical handbook'`，3/3通过、0跳过、36.2秒。`pnpm typecheck`、`pnpm exec eslint src/components/prototype-frontend/runtime.ts tests/e2e/prototype-frontend.spec.ts --max-warnings=0`、`git diff --check`均通过。查看`/tmp/hikari-v09-landing/landed.png`。没有内文/adapter改动，未扩大全量测试/build或重跑不受影响的手机套件。
