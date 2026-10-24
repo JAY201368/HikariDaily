@@ -280,6 +280,8 @@ V01用户复核补正：移除皮包下遗留的普通文档面板及重复入�
 
 依据 [V07-phase2](docs/plans/V07-phase2.md)，第一阶段基线 `0e71994` 已经用户认可。依赖顺序：V08A → V08B → 截图复核 1 → V08C → V08D → 截图复核 2 → V08E → V08F。每卡使用新的干净上下文 worker，单 worker 串行。用户授权本次高难任务可派发 Astra medium；首次配置仍按卡选 Sol，后续调整记录具体任务和证据。
 
+2026-10-24后续执行调整：用户已确认第二轮截图并要求重新读取、遵守`~/.codex/AGENTS.md`。V08E/F采用最低充分验证：直接相关单测、必要类型检查及定向手册/扫描检查；复用已成功的器材、详情、表格和动作证据，不重跑全量套件或重新采集这些截图。本轮只补改动后的手册印刷内容、状态分支及计划要求的两地三题材证据，足够后停止。
+
 ### [x] V08A — 补齐太阳位置与逐时短句
 
 **Dependencies:** V03（另核对第一阶段基线 0e71994）
@@ -343,7 +345,7 @@ V01用户复核补正：移除皮包下遗留的普通文档面板及重复入�
 
 **Completion:** 2026-10-24，主 agent 审查 hourMarks 半开区间、非 D0 推荐重叠、风险翻译和 schema2，复验 typecheck/lint/build、553/553 单元/契约及 fixture E2E60/60（0跳过，44.1秒）。首次浏览器为59通过/1失败，地点搜索503；保留trace后无代码变更复跑全过。两地×桌面/手机/减少动效的24个器材详情、6张表实时检查通过；首列横滑位置不变，原始数据/缺失/分歧审计及无脚本完整读取通过。第二轮截图备齐，V08E等待用户过目。worker结束时额度中断，最终检查与验收由主 agent 完成；配置和详细证据见 [V08](docs/verification/V08-devices-plain-language.md)。
 
-### [ ] V08E — 手册印刷文字与残留措辞复核
+### [x] V08E — 手册印刷文字与残留措辞复核
 
 **Dependencies:** V08D（以及第二轮截图用户复核）
 **Worker:** spec-worker-sol-high
@@ -354,17 +356,21 @@ V01用户复核补正：移除皮包下遗留的普通文档面板及重复入�
 - 时段、aria-label、页眉状态符合计划，time/range 空值为 —，overview 使用 interpretation.headline，states 仅用于 sources；同步清理 index.tsx 顶栏残留的 states 展示与 adapter 固定防御性句。
 - 临时字数脚本统计五场景和上海/乌鲁木齐当日简报后删除；五场景 timing ≤52 字，所有指定样例三题材印刷显示原文，保持原有字数上限。
 - 兜底句白话，无公文腔，页脚和数据与出处按钮统一，订阅时区保留；翻页/锚定回归通过。
-**Verification:** unit、typecheck、lint、build、显式 fixture e2e；字数分布与三页截图。
+**Verification:** L2（跨展示状态与固定纸面兜底选择）：直接相关advice/adapter单测、必要typecheck、改动文件lint；字数统计与手册原文/纸面边界定向检查。只运行既有手册/翻页相关E2E，复用A–D截图；不重跑全量测试或build。
 
-### [ ] V08F — 全面扫描、实况验收与交接
+**Completion:** 2026-10-24，第二轮用户复核通过后由新的Sol/high专用worker完成，主agent已审查范围与边界、复验5项选择/状态/风险回归（289项按筛选未执行），查看7张实际手册代表帧。worker直接相关294/294、typecheck、8文件lint与既有手册E2E9/9（0跳过，12.0秒）通过。七组×三题材的126/126段原文、18次可见文字扫描、36纸边界通过；字数上限不变，短风险优先未结束风险，完整事实留在详情。临时统计脚本已删除，3100/3200已关闭；未跑全量测试/build，详见 [V08](docs/verification/V08-devices-plain-language.md)。
+
+### [x] V08F — 全面扫描、实况验收与交接
 
 **Dependencies:** V08E
-**Worker:** spec-worker-sol-high
-**Routing rationale:** 多场景文案、实时与固定数据证据及可逆动作需汇总核对。
+**Worker:** spec-worker-sol-medium
+**Routing rationale:** 实现与视觉证据已由前卡完成，本卡限于既有扫描补齐和定向审查，采用Sol/medium即可。
 **Scope:** tests/unit/interpret 与 adapter 测试、tests/e2e/prototype-frontend.spec.ts；可新增只含本任务范围的回归。权威文档、验收和提交归主 agent。
 **Acceptance:**
 
 - 禁用词扫描覆盖 LCD、读数、四详情、明细和印刷页，sources 排除；审读每场景 12 时和当前小时短句。
-- 全量测试 0 跳过；两地 1440×900、390×844、减少动效，三小时器材/四详情/明细横滑/三手册截图及报纸尺寸、动作和读屏标签均有证据。
+- 本轮定向检查0跳过；全量553/553与60/60及A–D两地截图作为既有证据保留，只补手册三题材在两地1440×900、390×844、减少动效的内容与纸面检查。报纸尺寸、器材三小时、四详情、明细横滑、动作与读屏标签复用已验收记录。
 - 主 agent 完成 docs/verification/V08-devices-plain-language.md、DECISIONS 两条、PROGRESS 完成条目、数据目录 §7/7a；3200 服务已关闭，临时统计脚本已删除，按范围本地提交。
-**Verification:** 计划第八节全部命令及截图；workflow validator、本地链接、git diff --check；不执行 T12。
+**Verification:** L1：扩展既有禁用词检查并运行直接相关用例；审读已有快照，复用E的手册与动作证据。权威文档用workflow validator、本地链接及git diff --check。不扩大全量套件、build或重复截图；不执行T12。
+
+**Completion:** 2026-10-24，新的Sol/medium专用worker补齐三份既有扫描的范围与用户点名句式；主agent审查后以同ID纠正较窄匹配，并将重复小时表扫描移出选时循环。最终169/169（0跳过）、3测试文件lint与diff检查通过；E2E只补断言，本卡未运行浏览器。五场景10组及两地4组短句已审读；A–D与E的实际矩阵复用。主agent完成两条决策、数据目录、验证记录及PROGRESS；临时统计脚本已删除，3100/3200关闭，按范围本地提交。无规则/服务/API/依赖/环境变化，T12未启动，详见 [V08](docs/verification/V08-devices-plain-language.md)。

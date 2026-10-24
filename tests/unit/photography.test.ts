@@ -354,6 +354,30 @@ describe("P6.5 structured Chinese advice, summary and pure integration entry", (
     expect(result.advice.street.alternatives.join()).toContain("的话");
     expect(result.summary.limitations.join()).toContain("没有空气质量预报");
   });
+  it("skips isolated missing hours without denying the remaining recommendations", () => {
+    const day = photoDay(); day.hours[13].weather.cloudTotal = photoMetric(null);
+    const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW);
+    for (const genre of genres) {
+      const advice = result.advice[genre];
+      expect(advice.recommendedWindows.length).toBeGreaterThan(0);
+      expect(advice.limitations[0]).toBe("部分小时缺预报，已跳过这些时间。");
+      expect(advice.limitations.join()).toContain("缺少云量预报");
+      expect(advice.limitations[0]).not.toContain("无法选时");
+    }
+  });
+  it("prints an upcoming risk before a past one while keeping both full facts", () => {
+    const day = photoDay();
+    day.hours[7].riskInputs[0].weather.weatherCode = photoMetric(97);
+    day.hours[15].riskInputs[0].weather.windGust = photoMetric(22);
+    const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW);
+    for (const genre of genres) {
+      const advice = result.advice[genre];
+      expect(advice.limitations[0]).toBe("15:00–16:00：风很大，户外停拍。");
+      expect(advice.limitations.join()).toContain("07:00–08:00（已经过去）：可能有雷雨");
+      expect(advice.limitations.join()).toContain("风很大（8 级或以上）");
+      expect(Array.from(advice.limitations[0]).length).toBeLessThanOrEqual(28);
+    }
+  });
   it("all-source failure preserves astronomy but cannot invent ranked weather advice", () => {
     const original = photoDay(); const day = normalizeSources(original.target, []);
     const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW);

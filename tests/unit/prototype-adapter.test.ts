@@ -1,26 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { createInterpretation, deviceReadings, hourReadings } from '../../src/content/interpret';
 import { syntheticBriefing } from '../fixtures/domain-synthetic';
-import { bookHtml, detailHtml, newspaperHtml, pageHtml, readings } from '../../src/components/prototype-frontend/adapter';
+import { bookHtml, detailHtml, newspaperHtml, pageHtml, readings, time, range, opportunity } from '../../src/components/prototype-frontend/adapter';
+
+const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字/;
 
 describe('V03 concise presentation copy',()=>{
  it('keeps forecast, solar, advice, EPA scope, source resolution and synthetic labels with a preview form',()=>{
   const b=syntheticBriefing();b.warnings=['演示数据：人工合成'];
   const html=pageHtml(b);
   for(const fact of ['模型预报','天文推算','拍法为建议','美国 EPA','45 km','原生3小时','含插值','人工合成','订阅预览'])expect(html).toContain(fact);
-  for(const removed of ['非官方预警','不代表安全','不保证','启发式','非现场','非区县实测','不随仪表','不收集微信身份','不创建订阅','仅预览文字'])expect(html).not.toContain(removed);
+  // The no-script fallback includes the sources audit; scan the visible template separately.
+  expect(html.split('<noscript>')[0]).not.toMatch(BANNED);
+  expect(bookHtml(b)).not.toMatch(BANNED);
+  expect(detailHtml(b,'hours',0)).not.toMatch(BANNED);
+  for(let hour=0;hour<24;hour++){
+   expect(pageHtml(b,hour).split('<noscript>')[0]).not.toMatch(BANNED);
+   for(const kind of ['wind','direction','light','weather'])expect(detailHtml(b,kind,hour)).not.toMatch(BANNED);
+  }
+  expect(detailHtml(b,'sources',0)).toContain('US_EPA');
  });
 });
 
 describe('V02 formal briefing to original prototype presentation',()=>{
- it('prints a concise title while retaining the full summary in the overview and SSR fallback',()=>{
+ it('uses the same interpretation headline in the newspaper, overview and SSR fallback',()=>{
   const b=syntheticBriefing();
   b.interpretation.headline='上午云多光柔，10 时前后最值得出门';
   b.summary.headline=`${b.location.name} ${b.localDate}：完整的当天摘要，包含气温、云、雨、风和光线的变化。`;
   const html=newspaperHtml(b);
   expect(html).toContain('<h2>上午云多光柔，10 时前后最值得出门</h2>');expect(html).not.toContain(b.summary.headline);
-  expect(detailHtml(b,'overview',0)).toContain(b.summary.headline);
-  expect(pageHtml(b)).toContain(b.summary.headline);
+  expect(detailHtml(b,'overview',0)).toContain(b.interpretation.headline);expect(detailHtml(b,'overview',0)).not.toContain(b.summary.headline);
+  expect(pageHtml(b).split('<noscript>')[1]).toContain(b.interpretation.headline);
  });
  it('consumes the authoritative temperature range and coverage instead of recomputing hourly values',()=>{
   const b=syntheticBriefing();b.summary.temperatureRange={min:-7,max:11,coveredHours:9,totalHours:24};
@@ -165,5 +175,26 @@ describe('V08D eight-column daily table and raw source audit',()=>{
   r.marks.recommendation='<b>好时段</b>';r.marks.risks=['<svg>'];
   const html=detailHtml(b,'hours',0);for(const value of ['&lt;script&gt;','&lt;img onerror=x&gt;','&lt;b&gt;好时段&lt;/b&gt;','⚠ &lt;svg&gt;'])expect(html).toContain(value);
   expect(html).not.toMatch(/<script>|<img|<svg>/);
+ });
+});
+
+
+describe('V08E printed wording and state branches',()=>{
+ it('keeps empty times neutral and missing recommendations descriptive',()=>{
+  const b=syntheticBriefing();expect(time(null)).toBe('—');expect(range(null)).toBe('—');
+  b.sunsetOpportunity.level=null;expect(opportunity(b)).toBe('暂时判断不了');
+  for(const g of ['landscape','portrait','street'] as const){b.advice[g].recommendedWindows=[];b.interpretation.genres[g].when=`${g}今天没有好时段`;}
+  const paper=bookHtml(b);
+  for(const [g,name] of [['landscape','风光'],['portrait','人像'],['street','街拍']] as const){
+   expect(paper).toContain(`${g}今天没有好时段`);expect(paper).toContain(`aria-label="${name}，今天怎么拍"`);
+  }
+  expect(paper.match(/<small>最值得拍的时间<\/small>/g)).toHaveLength(3);
+ });
+ it('limits state labels to sources, keeps short manual state and the subscription timezone',()=>{
+  const b=syntheticBriefing();b.state='ready';expect(bookHtml(b)).not.toContain('数据不全');expect(bookHtml(b)).not.toContain('数据可用');
+  for(const state of ['partial','stale','unavailable'] as const){b.state=state;expect(bookHtml(b).match(/ · 数据不全/g)).toHaveLength(3);}
+  const html=pageHtml(b);expect(html).toContain('天气为预报 · 太阳为天文推算 · 拍法为建议');expect(html).not.toContain('数据与素材说明');
+  expect(html).toContain('北京时间 · Asia/Shanghai');expect(html).not.toContain('这是根据预报推算的机会，不是保证');
+  for(const phrase of ['请阅读','详见'])expect(bookHtml(b)).not.toContain(phrase);
  });
 });

@@ -5,7 +5,7 @@ import type { BriefingResult } from '../../server/briefing-service';
 import type { Briefing, Genre } from '../../domain/types';
 import { shanghaiIso } from '../../domain/time';
 import { BriefingController, MEMORY_KEY } from '../briefing-client/controller';
-import { genres, genreNames, pageHtml, fixture, states } from './adapter';
+import { genres, genreNames, pageHtml, fixture } from './adapter';
 import { mountPrototype } from './runtime';
 import { LocationPicker } from './location-picker';
 
@@ -45,7 +45,7 @@ export function BriefingClient({initialPlace,initialGenre,initialResult}:{initia
   <a className="skip" href={b?'#newspaper':'#location-heading'}>跳到日报内容</a>
   <header className="site-header">
    <a className="brand" href="#newspaper" data-nav="paper">逐光<span>HIKARI DAILY</span></a>
-   <div className="fixture-label">{b?.localDate??'北京时间'}<b>{b?(fixture(b)?'人工合成演示':states[b.state]):'先选拍摄地点'}</b></div>
+   <div className="fixture-label">{b?.localDate??'北京时间'}{(!b||fixture(b))&&<b>{b?'人工合成演示':'先选拍摄地点'}</b>}</div>
    <button className="header-location" ref={locationButton} onClick={()=>picker.current?.showModal()} aria-label="选择拍摄地点">{b?.location.name??'选择拍摄地点'} ↗</button>
    {state.place!==null&&<button className="header-refresh" onClick={controller.retry} disabled={state.loading}>刷新 / 重试简报</button>}
    {b&&<nav aria-label="章节"><a href="#newspaper" data-nav="paper">01 日报</a><a href="#instruments" data-nav="bag">02 皮包</a><a href="#handbook" data-nav="book">03 手册</a><a href="#subscribe" data-nav="subscribe">04 订阅单</a></nav>}

@@ -13,7 +13,7 @@ import { PHOTO_DATE, photoDay, photoLight, photoLocation, photoMetric, photoSola
 
 const at = (hour: number, minute = 0) => `${PHOTO_DATE}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+08:00`;
 const missing = (): Metric<number> => ({ value: null, state: "missing", sourceIds: [], notes: [] });
-const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|medium/;
+const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字|medium/;
 
 function run(now: string, edit: (day: ReturnType<typeof photoDay>) => void = () => {}) {
   const day = photoDay(now);
@@ -319,6 +319,11 @@ describe("copy review", () => {
       ...scene.sunsetOpportunity.reasons, ...scene.sunsetOpportunity.limitations, scene.sunsetOpportunity.label, ...advice,
       ...scene.hours.flatMap((hour) => [hour.light.description, ...hour.light.reasons, ...hour.light.limitations, ...hour.risks.map((risk) => risk.message)]),
     ].join("\n")).not.toMatch(BANNED);
+  });
+  it("fits timing on the fixed printed page in all five scenes", () => {
+    for (const scene of Object.values(scenes)) for (const advice of Object.values(scene.advice)) {
+      expect(Array.from(advice.timing).length).toBeLessThanOrEqual(52);
+    }
   });
   it("reads as plain sentences (review snapshot)", () => {
     const pick = ({ interpretation: it }: ReturnType<typeof run>, currentHour: number) => ({ headline: it.headline, lead: it.lead, weatherLine: it.weatherLine,

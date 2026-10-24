@@ -9,7 +9,7 @@ import { suggestFilm } from "./film-types";
 import { distanceText } from "./interpret/levels";
 
 const GENRE_HINT: Record<Genre, string> = {
-  landscape: "先看远处清不清楚、云有没有层次，再决定拍远景还是近景",
+  landscape: "先看远处是否清楚，再用云和地形拉开层次",
   portrait: "让人物侧对或背对光，避免脸上出现浓重的影子",
   street: "找一处有光影的街角，等行人走进光里",
 };
@@ -39,14 +39,23 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
     : future.length ? `今天剩下的时间条件一般，${rangeLabel(future[0])} 可以试试，但别抱太大期望。`
     : last ? `今天适合拍的时间已经过去（最后一段是 ${rangeLabel(last)}）。`
     : "缺少云量、降水等预报，或者白天都有风雨风险，今天排不出具体时间。";
-  const risks = unique(day.hours.flatMap((item) => assessHourRisks(item).map((risk) =>
-    `${rangeLabel(risk)}${Date.parse(risk.end) <= current ? "（已经过去）" : ""}：${risk.message}`)));
+  const riskNotes = day.hours.flatMap((item) => assessHourRisks(item));
+  const risks = unique(riskNotes.map((risk) =>
+    `${rangeLabel(risk)}${Date.parse(risk.end) <= current ? "（已经过去）" : ""}：${risk.message}`));
   const missingFields = ["cloudTotal", "windSpeed", "precipitation", "weatherCode", ...(genre === "landscape" ? ["visibility"] : [])]
     .filter((name) => upcoming.some((item) => !present(item.weather[name as keyof typeof item.weather])));
-  const limitations = unique([...risks, ...all.flatMap((window) => window.limitations),
+  // A complete short first sentence fits the printed page; full facts stay below it.
+  const firstRisk = riskNotes.find((risk) => Date.parse(risk.end) > current) ?? riskNotes[0];
+  const shortLimit = firstRisk
+    ? `${rangeLabel(firstRisk)}：${{ thunderstorm: "有雷雨", "heavy-rain": "雨势大", "strong-wind": "风很大", "air-quality": "空气差" }[firstRisk.code]}，${Date.parse(firstRisk.end) <= current ? "已经过去" : firstRisk.code === "air-quality" ? "户外别久留" : "户外停拍"}。`
+    : missingFields.length ? "部分小时缺预报，已跳过这些时间。"
+    : upcoming.some((item) => Object.values(item.weather).some((metric) => metric.state === "stale")) ? "部分预报是早些时候存下的，留意云雨变化。"
+    : upcoming.some((item) => Object.values(item.weather).some(hasConflict)) ? "两家预报有分歧，拍前再看云雨变化。"
+    : "时段按逐小时预报挑选，留意云雨变化。";
+  const limitations = unique([shortLimit, ...risks, ...all.flatMap((window) => window.limitations),
     ...(missingFields.length ? [`接下来有几个小时缺少${missingFields.map((name) => FIELD_NAMES[name]).join("、")}预报，这些时间没有参与挑选。`] : []),
     ...(upcoming.some((item) => !present(item.air.referenceAqi)) && !all.length ? ["接下来有几个小时没有空气质量预报。"] : []),
-    "时间是按每小时预报和太阳位置推算的，到了现场以眼睛看到的为准。"]);
+  ]);
   const visibility = lookHour?.weather.visibility;
   const rain = lookHour?.weather.precipitation;
   const wind = lookHour?.weather.windSpeed;
@@ -55,7 +64,7 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
     visibility && present(visibility)
       ? visibility.value >= 10000 ? `能见度约 ${distanceText(visibility.value)}，远景清楚，可以用云和地形拉出前后层次。`
         : `能见度约 ${distanceText(visibility.value)}，远处发灰，适合拍近处的轮廓和雾里的层次。`
-      : "这段时间没有能见度预报，到现场先看看远处清不清楚，再决定拍远还是拍近。",
+      : "这段时间没有能见度预报，先看远处清不清楚，再决定拍远还是拍近。",
     sunset.status === "assessed" ? sunsetPassed ? `今天的日落已经过去，当时出晚霞的机会${sunset.label}。` : `晚霞机会${sunset.label}，日落前后留意西边的天空。`
       : "晚霞暂时判断不了，不建议专门为它等。",
   ] : genre === "portrait" ? [
@@ -69,13 +78,16 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
       : "光线柔和或天色偏暗，可以多拍街上的招牌、色彩和人物关系，手持注意拿稳。",
     rain && present(rain) && rain.value > 0.1 ? "有雨，找有遮挡的骑楼或屋檐，拍街面的倒影和打伞的人。" : "如果街面是湿的，可以拍路面的反光。",
   ];
-  const alternatives = genre === "landscape" ? ["远处看不清的话，就拍近处的纹理和雾感；遇到雷雨、大风或大雨，取消户外安排。"]
-    : genre === "portrait" ? ["阳光太硬就转到楼影或树荫下；天气不好的话，改去有遮挡、允许拍摄的室内，或者改天再拍。"]
-    : ["天气不适合久走的话，找有遮挡、允许拍摄的地方；雨停后确认路面不滑，再去拍地面反光。"];
+  const alternatives = genre === "landscape" ? ["远处看不清，就拍近处纹理和雾感。", "遇到雷雨、大风或大雨，取消户外安排。"]
+    : genre === "portrait" ? ["阳光太硬就转到楼影或树荫下。", "天气不好就改去有遮挡、允许拍摄的室内，或者改天再拍。"]
+    : ["不适合久走的话，就找有遮挡、允许拍摄的地方。", "雨停后确认路面不滑，再去拍地面反光。"];
   const stable = Boolean(hour && ![hour.weather.cloudTotal, hour.weather.precipitation, hour.weather.windSpeed]
     .some((metric) => metric.state === "stale" || hasConflict(metric)) && present(hour.weather.precipitation) && hour.weather.precipitation.value <= 0.1);
   return { genre, allWindows: all.map(publicWindow), recommendedWindows: recommended.map(publicWindow), timing,
-    light: light ? `${rangeLabel(representative!)}：${light.description}` : "今天没有能挑出来的时段，光线情况可以看「光线时刻」。",
+    light: light ? `${rangeLabel(representative!)}：${light.phase === "blue" ? "蓝调时刻，天空深蓝、光很暗。"
+      : light.phase === "golden" ? light.character === "diffuse" ? "黄金时刻，但厚云遮光，影子淡。" : light.character === "variable" ? "黄金时刻，云隙让暖光忽明忽暗。" : "黄金时刻，光偏暖、影子长。"
+      : light.character === "direct" ? light.altitude! > 30 ? "阳光直射，反差强、影子浓。" : "阳光从侧面来，影子长。"
+      : light.character === "diffuse" ? "厚云形成柔光，影子淡。" : light.character === "variable" ? "云时开时合，等云缝里漏下的光。" : "云量预报缺失，光线软硬还不清楚。"}` : "今天没有能挑出来的时段，光线情况可以看「光线时刻」。",
     opportunities, limitations: unique([...limitations, ...(hour ? metricLimitations(Object.values(hour.weather)) : [])]),
     alternatives, film: suggestFilm(genre, light, stable) };
 }

@@ -7,6 +7,7 @@ import type { Briefing } from '../../src/domain/types';
 test.skip(process.env.HIKARI_SOURCE_MODE!=='fixture','Requires explicit non-production fixture mode and briefing-browser-preload.mjs');
 const place='geonames:1796236';
 const shots='/tmp/hikari-v02-recovery';
+const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字/;
 async function open(page:Page,genre='landscape'){
  await page.goto(`/?place=${place}&genre=${genre}`);
  await expect(page.locator('#hour-dial')).toHaveAttribute('aria-valuetext',/^\d{2} 时，.+，.+$/);
@@ -94,7 +95,8 @@ test('four screens and spoken reading follow every selected hour without LCD cli
   const text=await page.locator('.devices, .reading-index').allTextContents();
   expect(await page.locator('.devices .light-lcd > span').evaluate(n=>n.clientHeight/parseFloat(getComputedStyle(n).lineHeight))).toBeLessThanOrEqual(2.1);
   expect((await page.locator('.devices .lcd:not(.direction-lcd)').allTextContents()).join(' ').replaceAll('°C','')).not.toContain('°');
-  expect(text.join(' ')).not.toMatch(/窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|m\/s|μg\/m³|PM2\.5|PM10/);
+  expect(text.join(' ')).not.toMatch(BANNED);
+  expect(text.join(' ')).not.toMatch(/m\/s|μg\/m³|PM2\.5|PM10/);
   const overflow=await page.locator('.devices .lcd, .devices .weather-card').evaluateAll(nodes=>nodes.flatMap(n=>{
    const el=n as HTMLElement;
    const bad=[el,...el.querySelectorAll<HTMLElement>('*')].filter(x=>x.scrollWidth>x.clientWidth+1||x.scrollHeight>x.clientHeight+1);
@@ -146,7 +148,8 @@ test('four dedicated details have isolated fields, readable trends and return fo
   for(const text of c.included)await expect(page.locator('#detail-body')).toContainText(text);
   const content=await page.locator('#detail-body').innerText();
   for(const text of c.excluded)expect(content).not.toContain(text);
-  expect(content).not.toMatch(/窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|open-meteo|有效 ·|读数来自所选小时的简报|非官方预警|不代表安全|不保证|启发式|非现场|非区县实测/);
+  expect(content).not.toMatch(BANNED);
+  expect(content).not.toMatch(/open-meteo|有效 ·|读数来自所选小时的简报/);
   await expect(page.locator('.detail-strip > i')).toHaveCount(24);
   for(let h=0;h<24;h++){
    const cell=page.locator(`.detail-strip > [data-trend-hour="${h}"]`);
@@ -311,7 +314,7 @@ test('desktop first view includes the full paper and risk-heavy metadata stays o
   await expect(page.locator('#newspaper .headline h2')).toContainText('雨势较大');
   await screenshot(page,`fit-risk-${viewport.width}`);
  }
- await page.locator('#newspaper [data-detail="overview"]').click();await expect(page.locator('#detail-body')).toContainText(b.summary.headline);await page.keyboard.press('Escape');
+ await page.locator('#newspaper [data-detail="overview"]').click();await expect(page.locator('#detail-body')).toContainText(b.interpretation.headline);await page.keyboard.press('Escape');
  // Exceptionally long authored content stays readable in normal flow. Its last
  // reading viewport must still meet the fixed copy at exactly the same geometry.
  b.interpretation.lead='人工超长排版样例，逐段保留全部内容。'.repeat(55);
@@ -343,8 +346,13 @@ test('printed advice stays on the paper and complete long advice opens outside t
  await page.route('**/api/briefing?*',route=>route.fulfill({json:{data:b,error:null}}));
  await page.locator('.header-refresh').click();await expect(page.locator('#newspaper')).toBeAttached();await nav(page,'book');
  await expect(page.locator('#spreads details')).toHaveCount(0);
+ await expect(page.locator('#spreads>.spread').first()).toHaveAttribute('aria-label','风光，今天怎么拍');
+ await expect(page.locator('#spreads>.spread').first().locator('.window small')).toHaveText('最值得拍的时间');
  for(const [i,g] of ['landscape','portrait','street'].entries()){
   await page.locator(`#book-nav button[data-genre="${i}"]`).click();
+  // No sources dialog is open here, so body.innerText excludes its technical audit.
+  expect(await page.locator('body').innerText()).not.toMatch(BANNED);
+  expect(await page.locator(`#spreads>.spread[data-genre="${i}"]`).innerText()).not.toMatch(BANNED);
   const paper=page.locator(`#spreads>.spread[data-genre="${i}"]>.book-page`).first();
   const source=paper.locator(`[data-detail="advice-${g}"]`);await source.scrollIntoViewIfNeeded();
   const anchor=(await page.locator('#handbook').boundingBox())!;await source.click();
@@ -477,7 +485,7 @@ test('eight-column hourly table uses generated time, readable marks, plain detai
  for(let h=0;h<24;h++){
   const r=b.interpretation.hours[h];await expect(table.locator(`[data-hour="${h}"] td > .hour-label`)).toHaveText([r.sky.label,r.temperature.label.replace('°C','°'),r.rain.label,r.wind.label,r.visibility.label,r.air.label,r.light.label]);
  }
- const text=await table.innerText();expect(text).not.toMatch(/raw-secret|open-meteo|US_EPA|有效 ·|对比来源|来源分歧|暂无数据|窗口|本版|模型提示|依据置信度|不适用|漫射|金调|主推荐/);
+ const text=await table.innerText();expect(text).not.toMatch(BANNED);expect(text).not.toMatch(/raw-secret|open-meteo|有效 ·|对比来源|来源分歧/);
  await expect(region).toHaveAttribute('tabindex','0');await expect(region).toHaveAttribute('aria-label',/可左右滚动/);
  expect(await dialog.evaluate(n=>n.scrollHeight>n.clientHeight)).toBe(true);
  expect(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
@@ -501,7 +509,8 @@ test('eight-column hourly table uses generated time, readable marks, plain detai
  await writeFile(`${shots}/${test.info().project.name}-v08d-geometry.json`,JSON.stringify({stickyBefore:before,stickyAfter:after,keyboardScrollLeft:keyboardLeft,minimumPastTextContrast:Math.min(...contrast),region:await region.evaluate(n=>({width:n.clientWidth,scrollWidth:n.scrollWidth})),dialog:await dialog.evaluate(n=>({height:n.clientHeight,scrollHeight:n.scrollHeight}))},null,2));
  const more=table.locator('[data-hour="9"] .hour-more');await more.locator('summary').click();
  for(const key of ['sky','temperature','rain','wind','visibility','air','light'] as const)await expect(more).toContainText(b.interpretation.hours[9][key].detail);
- expect(await more.innerText()).not.toMatch(/raw-secret|open-meteo|US_EPA|data-field|对比来源|有效 ·/);
+ expect(await more.innerText()).not.toMatch(BANNED);
+ expect(await more.innerText()).not.toMatch(/raw-secret|open-meteo|data-field|对比来源|有效 ·/);
  await screenshot(page,'v08d-hour-more');await page.keyboard.press('Escape');await expect(trigger).toBeFocused();
  await trigger.press('Enter');await expect(table.locator('[aria-current="time"]')).toHaveAttribute('data-hour','9');await page.keyboard.press('Escape');
  await page.unroute('**/api/briefing?*');
