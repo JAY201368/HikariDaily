@@ -23,6 +23,12 @@ export function visibleDataNote(b:Briefing):string|null {
  const note=b.interpretation.dataNote?.split('；').filter(x=>x.trim()!=='这份预报只来自一家天气模型，没有经过第二家核对').join('；');
  return note||null;
 }
+/** Compact selected-hour context, shared by initial markup and dial updates. */
+export function selectedHourSummary(r:Briefing['interpretation']['hours'][number]):string[] {
+ const context=[`光线：${r.light.label} · 远景：${r.visibility.label}`,r.air.label];
+ // Preserve every authored sentence, especially the final risk or genre advice.
+ return [...r.sentences.slice(0,-1),...context,...r.sentences.slice(-1)];
+}
 export function readings(b:Briefing, hour:number) {
  const d=b.hours[hour];
  return {time:time(d.start),wind:metric(d.weather.windSpeed.value),gust:metric(d.weather.windGust.value),temperature:metric(d.weather.temperature.value),humidity:metric(d.weather.humidity.value),cloud:metric(d.weather.cloudTotal.value),rain:metric(d.weather.precipitation.value),visibility:metric(d.weather.visibility.value===null?null:d.weather.visibility.value/1000,1),aqi:metric(d.air.referenceAqi.value),pm25:metric(d.air.pm25.value),pm10:metric(d.air.pm10.value),azimuth:metric(d.light.azimuth,1),altitude:metric(d.light.altitude,1)};
@@ -134,6 +140,6 @@ export function newspaperHtml(b:Briefing){
 }
 export function pageHtml(b:Briefing,hour=16){
  const r=b.interpretation.hours[hour],dataNote=visibleDataNote(b);
- const replacements:Record<string,string>={WIND_LABEL:e(r.wind.label),WIND_SHORT:e(r.wind.short),SUN_LABEL:e(r.sun.label),LIGHT_LABEL:e(r.light.label),LIGHT_SHORT:e(r.light.short),SKY_LABEL:e(r.sky.label),RAIN_LABEL:e(r.rain.label),VISIBILITY_LABEL:e(r.visibility.label),AIR_LABEL:e(r.air.label),HOUR_READING:e(`${String(hour).padStart(2,'0')} 时，${r.sky.label}，${r.light.label}`),SENTENCES:r.sentences.map((sentence,i)=>`<p${i===0?' id="weather-index"':''}>${e(sentence)}</p>`).join(''),STATE_HIDDEN:b.state==='ready'||!dataNote?' hidden':'',NEWSPAPER:newspaperHtml(b),BOOK:bookHtml(b),LOCATION_DATE:e(`${b.location.name} · ${b.localDate}`),PLACE:e(b.location.name),HOUR:e(time(b.hours[hour].start)),HOUR_INDEX:String(hour),STATE:e(b.state==='ready'?'':dataNote),SOURCE:e(`预报 · ${time(b.generatedAt)}`)};
+ const replacements:Record<string,string>={WIND_LABEL:e(r.wind.label),WIND_SHORT:e(r.wind.short),SUN_LABEL:e(r.sun.label),LIGHT_LABEL:e(r.light.label),LIGHT_SHORT:e(r.light.short),SKY_LABEL:e(r.sky.label),RAIN_LABEL:e(r.rain.label),VISIBILITY_LABEL:e(r.visibility.label),AIR_LABEL:e(r.air.label),HOUR_READING:e(`${String(hour).padStart(2,'0')} 时，${r.sky.label}，${r.light.label}`),SENTENCES:selectedHourSummary(r).map((sentence,i)=>`<p${i===0?' id="weather-index"':''}>${e(sentence)}</p>`).join(''),STATE_HIDDEN:b.state==='ready'||!dataNote?' hidden':'',NEWSPAPER:newspaperHtml(b),BOOK:bookHtml(b),LOCATION_DATE:e(`${b.location.name} · ${b.localDate}`),PLACE:e(b.location.name),HOUR:e(time(b.hours[hour].start)),HOUR_INDEX:String(hour),STATE:e(b.state==='ready'?'':dataNote),SOURCE:e(`预报 · ${time(b.generatedAt)}`)};
  return template.replace(/@@([A-Z_]+)@@/g,(_,key:string)=>replacements[key]??'')+`<noscript><section class="empty-state"><h2>静态阅读说明</h2><p>JavaScript 未启用：以下按顺序保留全部字段与来源；地点搜索和小时切换需要脚本。</p>${detailHtml(b,'overview',hour)}${genres.map(g=>adviceHtml(b,g)).join('')}${solarHtml(b)}${sunsetHtml(b)}${sourcesHtml(b)}</section></noscript>`;
 }

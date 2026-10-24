@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createInterpretation } from '../../src/content/interpret';
 import { BriefingSchema } from '../../src/domain/schemas';
 import type { Briefing } from '../../src/domain/types';
+import { selectedHourSummary } from '../../src/components/prototype-frontend/adapter';
 // Fixtures are an explicit test environment, never an application fallback.
 test.skip(process.env.HIKARI_SOURCE_MODE!=='fixture','Requires explicit non-production fixture mode and briefing-browser-preload.mjs');
 const place='geonames:1796236';
@@ -85,7 +86,7 @@ test('four screens and spoken reading follow every selected hour without LCD cli
   if(hour)await dial.press('ArrowRight');
   const r=b.interpretation.hours[hour];
   for(const [key,value] of Object.entries(values(hour)))await expect(page.locator(`.devices [data-value="${key}"]`)).toHaveText(value);
-  await expect(page.locator('.reading-index > p')).toHaveText(r.sentences);
+  await expect(page.locator('.reading-index > p')).toHaveText(selectedHourSummary(r));
   await expect(page.locator('.reading-index')).toHaveAttribute('aria-live','polite');
   await expect(page.locator('#weather-index')).toHaveText(r.sentences[0]);
   await expect(dial).toHaveAttribute('aria-valuetext',`${String(hour).padStart(2,'0')} 时，${r.sky.label}，${r.light.label}`);
@@ -107,12 +108,22 @@ test('four screens and spoken reading follow every selected hour without LCD cli
    const source=n.querySelector<HTMLElement>('.card-source')!;
    return source.offsetTop+source.offsetHeight<=n.clientHeight-parseFloat(getComputedStyle(n).paddingBottom)+1;
   }),`hour ${hour} source inside the card padding`).toBe(true);
-  if([6,12,18,22].includes(hour))await screenshot(page,`v08b-hour-${hour}`);
+  const geometry=await page.locator('.reading-index').evaluate(n=>{
+   const summary=n.getBoundingClientRect(),state=document.querySelector('.state-line')!.getBoundingClientRect(),button=document.querySelector('.hour-details')!.getBoundingClientRect();
+   const overlap=(a:DOMRect,b:DOMRect)=>Math.min(a.right,b.right)>Math.max(a.left,b.left)&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top);
+   return {state:overlap(summary,state),button:overlap(summary,button),overflow:n.scrollWidth>n.clientWidth+1};
+  });
+  expect(geometry,`hour ${hour} summary stays clear of controls and data note`).toEqual({state:false,button:false,overflow:false});
+  if(hour===12&&test.info().project.name!=='reduced-motion')await screenshot(page,'selected-hour-summary');
  }
  await expect(page.locator('.wind-lcd > *')).toHaveCount(3);await expect(page.locator('.card-grid > span')).toHaveCount(4);
  await expect(page.locator('.card-grid')).toContainText('美国标准');await expect(page.locator('.card-source')).toHaveText(`预报 · ${b.generatedAt.slice(11,16)}`);
  await expect(page.locator('#condition-index, #solar-index, #light-index, #hour-note')).toHaveCount(0);
  await expect(page.locator('.scene-title')).toContainText('这一小时的天气和光线');
+ if(test.info().project.name!=='reduced-motion')await page.locator('#motion-toggle').click();
+ await expect(page.locator('body')).toHaveClass(/static/);
+ await expect(page.locator('.reading-index > p')).toHaveText(selectedHourSummary(b.interpretation.hours[23]));
+ expect(await page.locator('.reading-index').evaluate(n=>n.getBoundingClientRect().bottom<=document.querySelector('.state-line')!.getBoundingClientRect().top)).toBe(true);
  await page.unroute('**/api/briefing?*');
 });
 

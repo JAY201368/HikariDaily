@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createInterpretation, deviceReadings, hourReadings } from '../../src/content/interpret';
 import { syntheticBriefing } from '../fixtures/domain-synthetic';
-import { bookHtml, detailHtml, hourDetailHtml, newspaperHtml, pageHtml, readings, time, range, opportunity } from '../../src/components/prototype-frontend/adapter';
+import { bookHtml, detailHtml, hourDetailHtml, newspaperHtml, pageHtml, readings, selectedHourSummary, time, range, opportunity } from '../../src/components/prototype-frontend/adapter';
 
 const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字/;
 
@@ -67,6 +67,18 @@ describe('V02 formal briefing to original prototype presentation',()=>{
 });
 
 describe('V08B instrument screens and hourly reading',()=>{
+ it('adds compact light, distant view and air context while preserving weather, wind and final risk or advice',()=>{
+  const b=syntheticBriefing(),r=b.interpretation.hours[6];
+  r.sentences=['多云，无雨，23°C。','阵风 4 级，三脚架容易抖。','这一小时风很大，别架三脚架。'];
+  r.light.label='柔光';r.visibility.label='很通透';r.air.label='空气中等';
+  expect(selectedHourSummary(r)).toEqual([r.sentences[0],r.sentences[1],'光线：柔光 · 远景：很通透','空气中等',r.sentences[2]]);
+  const html=pageHtml(b,6).split('class="reading-index"')[1].split('</div>')[0];
+  expect(html).toContain(selectedHourSummary(r).map((x,i)=>`<p${i===0?' id="weather-index"':''}>${x}</p>`).join(''));
+  r.sentences=r.sentences.slice(0,2);r.light.label='光线不明';r.visibility.label='远景不明';r.air.label='空气不明';
+  expect(selectedHourSummary(r)).toEqual([r.sentences[0],'光线：光线不明 · 远景：远景不明','空气不明',r.sentences[1]]);
+  r.air.label='<script>alert(1)</script>';
+  expect(pageHtml(b,6).split('class="reading-index"')[1].split('</div>')[0]).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+ });
  it('prints interpretation labels and sentences without recalculating raw metrics',()=>{
   const b=syntheticBriefing(),r=b.interpretation.hours[6];
   r.wind.label='东风 3 级';r.wind.short='阵风 5 级 · 20°C · 湿度 96%';

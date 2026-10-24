@@ -1,6 +1,6 @@
 // Native actions directly transplanted from prototype/app.js. Fixture rendering is replaced by adapter.ts.
 import type { Briefing } from '../../domain/types';
-import { detailHtml, hourDetailHtml, time, visibleDataNote } from './adapter';
+import { detailHtml, hourDetailHtml, selectedHourSummary, time, visibleDataNote } from './adapter';
 export function mountPrototype(briefing:Briefing, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null) {
   const scope=new AbortController(); let rafId=0, destroyed=false, lastPublishedGenre=initialGenre;
   const $ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T => {const node=root.querySelector<T>(selector);if(!node)throw new Error(`Missing prototype node: ${selector}`);return node;};
@@ -126,7 +126,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     Object.entries(labelsByValue).forEach(([key,value])=>text(`[data-value="${key}"]`,value));
     $$('.sun-dial').forEach(n=>{n.classList.toggle('sun-unknown',h.light.azimuth===null);if(h.light.azimuth===null)n.style.removeProperty('--sun-angle');else n.style.setProperty('--sun-angle',`${h.light.azimuth}deg`);});
     text('.card-source',`预报 · ${time(briefing.generatedAt)}`);
-    $('.reading-index').replaceChildren(...r.sentences.map((sentence,index)=>{
+    $('.reading-index').replaceChildren(...selectedHourSummary(r).map((sentence,index)=>{
       const paragraph=el('p','',sentence);if(index===0)paragraph.id='weather-index';return paragraph;
     }));
     const stateNote=$('#state-note');
