@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createInterpretation, deviceReadings, hourReadings } from '../../src/content/interpret';
 import { syntheticBriefing } from '../fixtures/domain-synthetic';
-import { bookHtml, detailHtml, newspaperHtml, pageHtml, readings, time, range, opportunity } from '../../src/components/prototype-frontend/adapter';
+import { bookHtml, detailHtml, hourDetailHtml, newspaperHtml, pageHtml, readings, time, range, opportunity } from '../../src/components/prototype-frontend/adapter';
 
 const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字/;
 
@@ -166,10 +166,15 @@ describe('V08D eight-column daily table and raw source audit',()=>{
   for(const key of ['sky','rain','wind','visibility','air','light'] as const)expect(html).toContain(r[key].label);
   expect(html).toContain('2026-10-22 · 北京时间 · 天气为预报，光线为推算');
   expect(html).toContain('tabindex="0" role="region" aria-label=');
-  expect(html.match(/class="hour-more"/g)).toHaveLength(24);
-  expect(html.match(/data-hour-details="\d+"><td colspan="8"><details class="hour-more"/g)).toHaveLength(24);
-  expect(html).toContain('<summary aria-label="09:00，更多天气和光线说明">更多</summary>');
-  for(const key of ['sky','temperature','rain','wind','visibility','air','light'] as const)expect(html).toContain(r[key].detail);
+  expect(html.match(/data-hour-detail="/g)).toHaveLength(24);
+  expect(html.match(/<tr /g)).toHaveLength(24);expect(html).not.toContain('colspan');
+  expect(html).toContain('aria-label="09:00，天气和光线说明"');
+  const row=html.split('<tr data-hour="9"')[1].split('</tr>')[0];
+  expect(row.split('</th>')[0]).toContain('好时段 · 风光、人像');
+  expect(row.split('</th>')[1]).not.toContain('hour-recommendation');
+  const popup=hourDetailHtml(b,9);
+  expect(popup).toContain(`${b.location.name} · ${b.localDate} · 09:00 · 北京时间`);
+  for(const key of ['sky','temperature','rain','wind','visibility','air','light'] as const)expect(popup).toContain(r[key].detail);
   for(const raw of ['data-field','raw-source-id','hidden-raw-message','来源分歧','对比来源','有效 ·','暂无数据','US_EPA'])expect(html).not.toContain(raw);
   expect(detailHtml(b,'hours',0)).toBe(html);
  });
@@ -187,8 +192,18 @@ describe('V08D eight-column daily table and raw source audit',()=>{
  it('escapes table labels, details and supplied semantic marks',()=>{
   const b=syntheticBriefing(),r=b.interpretation.hours[0];r.sky.label='<script>';r.sky.detail='<img onerror=x>';
   r.marks.recommendation='<b>好时段</b>';r.marks.risks=['<svg>'];
-  const html=detailHtml(b,'hours',0);for(const value of ['&lt;script&gt;','&lt;img onerror=x&gt;','&lt;b&gt;好时段&lt;/b&gt;','⚠ &lt;svg&gt;'])expect(html).toContain(value);
+  const html=detailHtml(b,'hours',0)+hourDetailHtml(b,0);for(const value of ['&lt;script&gt;','&lt;img onerror=x&gt;','&lt;b&gt;好时段&lt;/b&gt;','⚠ &lt;svg&gt;'])expect(html).toContain(value);
   expect(html).not.toMatch(/<script>|<img|<svg>/);
+ });
+ it('keeps complete deduplicated hourly explanation and escapes its location context',()=>{
+  const b=syntheticBriefing(),r=b.interpretation.hours[9];
+  b.location.name='<img onerror=x>';r.sentences=[r.sky.detail,'独有逐时说明'];
+  r.devices.wind.notices=[r.sky.detail,'独有缺失提醒'];
+  const html=hourDetailHtml(b,9);
+  expect(html).toContain('&lt;img onerror=x&gt;');expect(html).not.toContain('<img');
+  expect(html.split(`<p>${r.sky.detail}</p>`)).toHaveLength(2);
+  expect(html).toContain('独有逐时说明');expect(html).toContain('独有缺失提醒');
+  expect(html).not.toContain('08:00 的天气');
  });
 });
 

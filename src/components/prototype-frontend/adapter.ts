@@ -59,10 +59,16 @@ export function hoursHtml(b:Briefing){
  const rows=b.interpretation.hours.map((r,i)=>{
   const m=r.marks;
   const marks=`${m.recommendation?`<span class="hour-recommendation">${e(m.recommendation)}</span>`:''}${m.risks.map(risk=>`<span class="hour-risk">⚠ ${e(risk)}</span>`).join('')}`;
-  const details=[...new Set([...keys.map(key=>r[key].detail),...r.sentences,...Object.values(r.devices).flatMap(d=>d.notices)])];
-  return `<tr data-hour="${i}" class="hour-${m.timing}"${m.timing==='current'?' aria-current="time"':''}><th scope="row"><time datetime="${e(b.hours[i].start)}">${e(time(b.hours[i].start))}</time>${m.timing==='current'?'<span class="hour-now">现在</span>':''}</th>${keys.map(key=>`<td><span class="hour-label">${e(key==='temperature'?r[key].label.replace('°C','°'):r[key].label)}</span>${key==='light'?marks:''}</td>`).join('')}</tr><tr class="hour-more-row hour-details-${m.timing}" data-hour-details="${i}"><td colspan="8"><details class="hour-more"><summary aria-label="${e(`${time(b.hours[i].start)}，更多天气和光线说明`)}">更多</summary>${details.map(x=>p(x)).join('')}</details></td></tr>`;
+  return `<tr data-hour="${i}" class="hour-${m.timing}"${m.timing==='current'?' aria-current="time"':''}><th scope="row"><button type="button" class="hour-open" data-hour-detail="${i}" aria-haspopup="dialog" aria-label="${e(`${time(b.hours[i].start)}，天气和光线说明`)}"><time datetime="${e(b.hours[i].start)}">${e(time(b.hours[i].start))}</time></button>${m.timing==='current'?'<span class="hour-now">现在</span>':''}${marks}</th>${keys.map(key=>`<td><span class="hour-label">${e(key==='temperature'?r[key].label.replace('°C','°'):r[key].label)}</span></td>`).join('')}</tr>`;
  }).join('');
  return `<h2>24 小时天气与光线</h2>${p(`${b.localDate} · 北京时间 · 天气为预报，光线为推算`)}<div class="hours-scroll" tabindex="0" role="region" aria-label="今天24小时的天气和光线，可左右滚动"><table class="hours-table"><caption>今天24小时的天气和光线</caption><thead><tr>${labels.map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+/** Reuse the full, deduplicated explanation formerly expanded inside each row. */
+export function hourDetailHtml(b:Briefing,index:number){
+ const r=b.interpretation.hours[index];
+ const keys=['sky','temperature','rain','wind','visibility','air','light'] as const;
+ const details=[...new Set([...keys.map(key=>r[key].detail),...r.sentences,...Object.values(r.devices).flatMap(d=>d.notices)])];
+ return `<h2 id="hour-detail-title">${e(time(b.hours[index].start))} 的天气与光线</h2>${p(`${b.location.name} · ${b.localDate} · ${time(b.hours[index].start)} · 北京时间`,'note')}${details.map(x=>p(x)).join('')}`;
 }
 export function detailHtml(b:Briefing,kind:string,hour:number){
  if(kind==='overview'){const it=b.interpretation,dataNote=visibleDataNote(b);return `<h2>今天的天气和拍摄要点</h2>${p(it.headline,'detail-lead')}${p(it.lead)}${it.risks.length?`${title('风险')}${notes(it.risks.map(x=>x.text))}`:''}${title('一天的变化')}${p(it.weatherLine)}${notes(b.summary.changes)}${title('接下来')}${notes(it.nextUp)}${title('三种拍法')}${notes(b.summary.opportunities)}${b.summary.limitations.length||dataNote?`${title('数据上的不足')}${notes([...(dataNote?[dataNote]:[]),...b.summary.limitations])}`:''}${p('来源和更新时间见「数据与出处」。','note')}`;}

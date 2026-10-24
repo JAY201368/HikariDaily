@@ -49,4 +49,5 @@ export const template = `<main>
 </main>
 <footer class="site-footer"><span>逐光日刊 / HikariDaily</span><button class="text-button" type="button" data-detail="sources">数据与出处 ↗</button></footer>
 <dialog id="detail" aria-labelledby="detail-title"><div class="dialog-top"><span>逐光 · 读数说明</span><button type="button" id="close-detail" aria-label="关闭说明">×</button></div><div id="detail-body"></div></dialog>
+<dialog id="hour-detail" aria-labelledby="hour-detail-title"><div class="dialog-top"><span>逐光 · 小时说明</span><button type="button" id="close-hour-detail" aria-label="关闭小时说明">×</button></div><div id="hour-detail-body" class="dialog-content"></div></dialog>
 `;

@@ -1,6 +1,6 @@
 // Native actions directly transplanted from prototype/app.js. Fixture rendering is replaced by adapter.ts.
 import type { Briefing } from '../../domain/types';
-import { detailHtml, time, visibleDataNote } from './adapter';
+import { detailHtml, hourDetailHtml, time, visibleDataNote } from './adapter';
 export function mountPrototype(briefing:Briefing, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null) {
   const scope=new AbortController(); let rafId=0, destroyed=false, lastPublishedGenre=initialGenre;
   const $ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T => {const node=root.querySelector<T>(selector);if(!node)throw new Error(`Missing prototype node: ${selector}`);return node;};
@@ -452,7 +452,39 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     goProgress({bag:compact?.43:.46,book:.785}[target]);
   }
 
+  const hourDialog=$<HTMLDialogElement>('#hour-detail');
+  let hourReturn:{button:HTMLElement;top:number;left:number;scrollTop:number}|null=null;
+  function closeHourDetail(restore=true){
+    const saved=hourReturn;hourReturn=null;
+    if(hourDialog.open)hourDialog.close();
+    const parent=$<HTMLDialogElement>('#detail');
+    if(restore&&!destroyed&&parent.open&&saved?.button.isConnected){
+      saved.button.focus({preventScroll:true});parent.scrollTop=saved.top;
+      const region=$('.hours-scroll',parent);region.scrollLeft=saved.left;region.scrollTop=saved.scrollTop;
+    }
+  }
+  function openHourDetail(button:HTMLElement){
+    const index=Number(button.dataset.hourDetail),parent=$<HTMLDialogElement>('#detail');
+    if(!parent.open||activeDetail!=='hours'||!Number.isInteger(index)||index<0||index>=briefing.hours.length)return;
+    const region=$('.hours-scroll',parent);
+    hourReturn={button,top:parent.scrollTop,left:region.scrollLeft,scrollTop:region.scrollTop};
+    $('#hour-detail-body').innerHTML=hourDetailHtml(briefing,index);
+    hourDialog.showModal();hourDialog.scrollTop=0;$('#close-hour-detail').focus({preventScroll:true});
+  }
+  on($('#close-hour-detail'),'click',()=>closeHourDetail());
+  on(hourDialog,'cancel',event=>{event.preventDefault();closeHourDetail();});
+  on(hourDialog,'close',()=>{if(!hourDialog.open&&hourReturn)closeHourDetail();});
+  on(hourDialog,'keydown',event=>{
+    // This dialog has one control; keep Tab within the topmost modal.
+    if(event.key==='Tab'){event.preventDefault();$('#close-hour-detail').focus({preventScroll:true});}
+  });
+  on(hourDialog,'click',event=>{
+    if(event.target!==hourDialog)return;
+    const r=hourDialog.getBoundingClientRect();
+    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeHourDetail();
+  });
   function renderDetail(kind:string){
+    closeHourDetail(false);
     const content=el('div','dialog-content');
     // detailHtml escapes all data; it contains no user-authored markup.
     content.innerHTML=detailHtml(briefing,kind,hour);
@@ -488,6 +520,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     // Native close restores focus before this queued event. Do not let an old close
     // steal a subsequent intentional focus or clear a newly opened instrument.
     if($<HTMLDialogElement>('#detail').open)return;
+    closeHourDetail(false);
     activeDetail='';
     const needsReturn=document.activeElement===document.body||$<HTMLDialogElement>('#detail').contains(document.activeElement);
     if(needsReturn&&opener?.isConnected&&!opener.closest('[inert]'))opener.focus({preventScroll:true});
@@ -495,6 +528,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   on($<HTMLDialogElement>('#detail'),'click',e=>{if(e.target===$<HTMLDialogElement>('#detail')){const r=$<HTMLDialogElement>('#detail').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$<HTMLDialogElement>('#detail').close();}});
   on(document,'click',e=>{
     if(!(e.target instanceof Element))return;
+    const hourly=e.target.closest<HTMLElement>('[data-hour-detail]');
+    if(hourly){openHourDetail(hourly);return;}
     const detail=e.target.closest<HTMLElement>('[data-detail]'), device=e.target.closest<HTMLElement>('[data-device]'),nav=e.target.closest<HTMLElement>('[data-nav]'),gn=e.target.closest<HTMLElement>('button[data-genre]');
     if(detail)openDetail(detail.dataset.detail!,detail);
     else if(device)openDetail(device.dataset.device!,device);
@@ -606,6 +641,6 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     isStatic(){return staticMode;},
     selectHour(value:number){hour=value;renderReadings();},
     selectGenre(value:number){if(value!==lastPublishedGenre){lastPublishedGenre=value;goGenre(value,false);}},
-    destroy(){destroyed=true;endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();mobileBookHome.remove();discovery.remove();extraLeaf.remove();pocketBook.remove();pocketPaper.remove();document.body.classList.remove('compact','flow-paper');document.body.classList.add('static');}
+    destroy(){destroyed=true;closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();mobileBookHome.remove();discovery.remove();extraLeaf.remove();pocketBook.remove();pocketPaper.remove();document.body.classList.remove('compact','flow-paper');document.body.classList.add('static');}
   };
 }
