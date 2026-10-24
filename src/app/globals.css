@@ -306,6 +306,7 @@ body:not(.static):not(.compact) .book-page .genre-limit{margin-top:12px}
 .plain .almanac{margin-top:8px;grid-template-columns:auto 1fr}.plain .almanac dd{font-size:11.5px}
 .plain .sun-column>.note{font-size:10.5px;line-height:1.6;margin-top:6px}
 .levels>div.current{background:#943b2d;color:#f5eedb}
+.levels>div.current b{color:var(--paper)}
 .dialog-content .detail-lead{font-size:18px;font-weight:700}
 @media(max-width:1099px),(max-height:819px){
  .plain .mast-title h1{font-size:46px}.plain .headline h2{font-size:25px;text-align:left}.plain .headline .lead{text-align:left;font-size:15px}
