@@ -78,6 +78,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       label.setAttribute('class', major ? 'major-hour' : 'minor-hour');
       label.textContent = String(h).padStart(2,'0'); svg.append(tick,label);
     }
+    $$('.spread').forEach(spread=>[...spread.children].forEach((page,i)=>{(page as HTMLElement).dataset.pageSide=i===0?'left':'right';}));
     $('.cover-back').replaceChildren(cloneInert($('.spread .book-page')));
     pocketBook.replaceChildren(cloneInert($('.cover-front')));
   }
@@ -346,7 +347,9 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     activate(newspaper,paperReading);
     const extract= ease(range(p,compact?.59:.57,compact?.69:.65));
     const travel= ease(range(p,compact?.69:.65,compact?.77:.70));
-    const open=range(p,compact?.77:.70,compact?.87:.75);
+    const open=ease(range(p,compact?.77:.70,compact?.87:.75));
+    book.style.setProperty('--book-open',String(open));
+    book.dataset.open=String(open);
     const initial = compact ? {x:230,y:168,s:.14,r:3} : {x:495,y:285,s:.19,r:3};
     const clearY = compact ? 58 : 90;
     const bx=mix(initial.x,compact?20:560,travel), by=mix(mix(initial.y,clearY,extract),compact?34:70,travel);
@@ -382,7 +385,9 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       book.style.transform=`translate(${bx}px,${by}px) scale(${bs}) rotate(${br}deg)`;
       book.style.zIndex=extract===1?'55':'24';
       cover.style.transform=`rotateY(${-180*open}deg)`;
-      cover.style.display=open===1?'none':'block';
+      // The opened cover stays beneath the printed block, never disappears.
+      cover.style.display='block';cover.style.zIndex=open===1?'0':'8';
+      cover.style.setProperty('--cover-shade',String(Math.sin(Math.PI*open)));
       spreads.style.clipPath=open===1?'none':'inset(0 0 0 50%)';
       const bookReading = p>=.75;
       activate(book,bookReading);activate(bookNav,bookReading);bookNav.style.visibility=bookReading?'visible':'hidden';
@@ -413,7 +418,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
         $('.leaf-front').replaceChildren(cloneInert(pages[base].children[1]));
         $('.leaf-back').replaceChildren(cloneInert(pages[base+1].children[0]));leafPair=String(base);
       }
-      leaf.style.display='block';leaf.style.transform=`rotateY(${-180*t}deg)`;
+      leaf.style.display='block';leaf.style.transform=`rotateY(${-180*ease(t)}deg)`;
+      leaf.style.setProperty('--turn-shade',String(Math.sin(Math.PI*t)));
     }else {leaf.style.display='none';leafPair='';}
     genreButtons();
   }
@@ -600,7 +606,9 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       n.style.opacity=String(entrance);
       n.style.transform=`translateY(${(1-entrance)*18}px)`;
     });
-    discovery.hidden=extraLeaf.hidden=!available||ready;
+    // Do not replace the last printed page until the extra leaf actually moves.
+    // At rest the live page remains the only visible copy.
+    discovery.hidden=extraLeaf.hidden=!available||ready||q<=.04;
     if(ready){
       slip.removeAttribute('style'); activate(slip,true);
     }else{
@@ -616,14 +624,18 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       const liftedY=compact?mix(sy,Math.max(128,sy-32),lift):sy-lift*74;
       const y=mix(liftedY,targetY+(compact?14:0),travel)-(compact?14*settle:0);
       const s=mix(scale*(1+lift*.07),1,travel), rotation=-2.5*lift*(1-travel);
-      slip.style.cssText=`position:fixed;left:0;top:0;width:${width}px;margin:0;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${s}) rotate(${rotation}deg);visibility:${available?'visible':'hidden'};z-index:2;--slip-lift:${lift};`;
+      slip.style.cssText=`position:fixed;left:0;top:0;width:${width}px;margin:0;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${s}) rotate(${rotation}deg);visibility:${available&&q>.04?'visible':'hidden'};z-index:2;--slip-lift:${lift};`;
       if(extraSource!==page){
         extraFront.replaceChildren(cloneInert(page)); extraSource=page;
       }
       const leave=travel*(compact?-innerHeight*1.1:innerHeight);
-      const surface=`left:${r.left}px;top:${r.top+leave}px;width:${r.width}px;height:${r.height}px;`;
-      discovery.style.cssText=surface;
-      extraLeaf.style.cssText=surface+`transform:perspective(1800px) rotateY(${-180*turn}deg);--leaf-shade:${Math.sin(Math.PI*turn)};`;
+      // Layout clones in source CSS pixels, then apply the same camera scale.
+      // Using the screen rect as layout width reflowed and enlarged street text.
+      const sourceWidth=page.offsetWidth||r.width, sourceHeight=page.offsetHeight||r.height;
+      const camera=sourceWidth?r.width/sourceWidth:1;
+      const surface=`left:${r.left}px;top:${r.top+leave}px;width:${sourceWidth}px;height:${sourceHeight}px;transform-origin:0 0;`;
+      discovery.style.cssText=surface+`transform:scale(${camera});`;
+      extraLeaf.style.cssText=surface+`transform:scale(${camera}) perspective(6000px) rotateY(${-180*turn}deg);--leaf-shade:${Math.sin(Math.PI*turn)};`;
     }
     if(compact)mobileReader.style.transform=travel===0?'none':`translateY(${-travel*innerHeight*1.1}px)`;
     else book.style.transform+=` translateY(${travel*innerHeight}px)`;

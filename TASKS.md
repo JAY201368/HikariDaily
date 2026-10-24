@@ -374,3 +374,18 @@ V01用户复核补正：移除皮包下遗留的普通文档面板及重复入�
 **Verification:** L1：扩展既有禁用词检查并运行直接相关用例；审读已有快照，复用E的手册与动作证据。权威文档用workflow validator、本地链接及git diff --check。不扩大全量套件、build或重复截图；不执行T12。
 
 **Completion:** 2026-10-24，新的Sol/medium专用worker补齐三份既有扫描的范围与用户点名句式；主agent审查后以同ID纠正较窄匹配，并将重复小时表扫描移出选时循环。最终169/169（0跳过）、3测试文件lint与diff检查通过；E2E只补断言，本卡未运行浏览器。五场景10组及两地4组短句已审读；A–D与E的实际矩阵复用。主agent完成两条决策、数据目录、验证记录及PROGRESS；临时统计脚本已删除，3100/3200关闭，按范围本地提交。无规则/服务/API/依赖/环境变化，T12未启动，详见 [V08](docs/verification/V08-devices-plain-language.md)。
+
+### [x] V09 — 实体手册外观与连续翻页重设计
+
+**Dependencies:** V08F
+**Worker:** 主对话直接实施（用户明确要求）
+**Routing rationale:** 用户明确禁止独立worker，主对话完成全部实施和验收。
+**Scope:** src/components/prototype-frontend/{template,runtime}.ts、src/app/globals.css、直接相关tests；主agent负责public新生成资产及出处、设计/工作流文档和验收。
+**Acceptance:**
+
+- 深蓝压纹封皮、暖白纸边、橙黄光圈的原创手册，关闭与展开均有实体厚度、书脊、纸边和合理投影。
+- 开封、两次题材翻页及纸单交接正反连续，无封底反复显隐；街拍右页交接无字号/尺寸突然变化。
+- 内页文字与选择逻辑不变，六页固定印刷内容、详情、手机横滑、减少动效及订阅可达。
+**Verification:** L2，直接相关unit/E2E、typecheck、相关lint；宽窄/减少动效和正反关键帧，git diff --check；不扩大无关全套。
+
+**Completion:** 2026-10-24，用户要求主对话实施，新封皮资产、书壳/纸层/书脊及连续翻页已接入，内文不改。23/23相关unit、最终typecheck/相关lint、定向浏览器正反固定纸面及长文检查通过，最终交接6/6通过；首次旧定位失败与视觉复核修正见 [V09](docs/verification/V09-manual.md)。无服务/依赖/环境变化，未push/deploy。

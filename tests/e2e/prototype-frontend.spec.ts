@@ -365,7 +365,7 @@ test('printed advice stays on the paper and complete long advice opens outside t
   // No sources dialog is open here, so body.innerText excludes its technical audit.
   expect(await page.locator('body').innerText()).not.toMatch(BANNED);
   expect(await page.locator(`#spreads>.spread[data-genre="${i}"]`).innerText()).not.toMatch(BANNED);
-  const paper=page.locator(`#spreads>.spread[data-genre="${i}"]>.book-page`).first();
+  const paper=page.locator(`#spreads>.spread[data-genre="${i}"]>.book-page`).last();
   const source=paper.locator(`[data-detail="advice-${g}"]`);await source.scrollIntoViewIfNeeded();
   const anchor=(await page.locator('#handbook').boundingBox())!;await source.click();
   const a=b.advice[g as keyof typeof b.advice];
@@ -546,4 +546,45 @@ test('eight-column hourly table uses generated time, readable marks, plain detai
  await expect(popup).not.toBeVisible();await expect(dialog).not.toBeVisible();
  await trigger.focus();await trigger.press('Enter');await expect(table.locator('tbody > tr')).toHaveCount(24);await page.keyboard.press('Escape');
  await page.unroute('**/api/briefing?*');
+});
+
+test('physical handbook keeps its cover and street leaf uses the source print scale',async({page})=>{
+ await open(page);await nav(page,'book');
+ if(test.info().project.name!=='wide'){
+  await expect(page.locator('#spreads .spread')).toHaveCount(3);
+  await page.locator('#spreads').evaluate(n=>n.scrollTo({left:n.clientWidth*2,behavior:'instant'}));
+  await expect(page.locator('#book-nav [data-genre="2"]')).toHaveAttribute('aria-current','');
+  await mkdir('/tmp/hikari-v09',{recursive:true});
+  await page.screenshot({path:`/tmp/hikari-v09/${test.info().project.name}.png`});
+  return;
+ }
+ await mkdir('/tmp/hikari-v09',{recursive:true});
+ for(const [name,p] of [['closed',.70],['opening',.728],['open',.785],['turn',.838],['street',.96]] as const){
+  await scene(page,p);
+  if(name==='street')await expect(page.locator('#subscription')).toBeHidden();
+  await page.screenshot({path:`/tmp/hikari-v09/${name}.png`});
+ }
+ for(const p of [.7498,.75,.7502,.84,.92,.96,.7502,.75,.7498]){
+  await scene(page,p);
+  expect(await page.locator('#book-cover').evaluate(n=>getComputedStyle(n).display)).toBe('block');
+ }
+ await page.setViewportSize({width:1366,height:900});await page.waitForTimeout(150);await scene(page,1);
+ const start=Number(await page.locator('#subscribe').getAttribute('data-extraction-start'));
+ const end=Number(await page.locator('#subscribe').getAttribute('data-extraction-end'));
+ for(const q of [.039,.0401,.15,.0401,.039]){
+  await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),start+(end-start)*q);
+  await expect.poll(async()=>Number(await page.locator('#subscribe').getAttribute('data-extraction'))).toBeCloseTo(q,2);
+  const geometry=await page.evaluate(()=>{
+   const source=document.querySelector<HTMLElement>('#spreads>.spread[data-genre="2"]>.book-page:last-child')!;
+   const copy=document.querySelector<HTMLElement>('.discovery-front>.book-page')!;
+   return {source:[source.offsetWidth,source.offsetHeight],copy:[copy.offsetWidth,copy.offsetHeight],
+    text:source.textContent===copy.textContent,
+    font:[getComputedStyle(source.querySelector('.film-heading')!).fontSize,getComputedStyle(copy.querySelector('.film-heading')!).fontSize],
+    hidden:(document.querySelector('.discovery-leaf') as HTMLElement).hidden};
+  });
+  expect(geometry.text).toBe(true);expect(geometry.font[0]).toBe(geometry.font[1]);
+  if(!geometry.hidden)expect(geometry.copy).toEqual(geometry.source);
+ }
+ await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),start+(end-start)*.15);
+ await page.screenshot({path:'/tmp/hikari-v09/street-leaf.png'});
 });

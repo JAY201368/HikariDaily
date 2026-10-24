@@ -16,3 +16,11 @@
 报刊版式、CSS/DOM气象记录卡、无链24h表盘、黄手册、胶片罐与线描，依据原型最终方案移植为生产 React/CSS。三件器材文字为安全 DOM，真实天气结论只来自正式 Briefing。没有复制原型 globals、夹具或 solar.js。字体为本机系统宋体/系统无衬线/等宽栈，无第三方 CDN 或字体下载；没有复制字体文件。
 
 完整历史生成过程及限制：仓库 prototype/assets/PROVENANCE.md、T06-IMAGEGEN-PROMPTS.md、T06A-IMAGEGEN-PROMPTS.md。生成过程记录不替代权利核实。当前未恢复旧气压/日射/GPS素材或链条；也未调用新的 imagegen。气象来源署名与许可由页面来源说明单独呈现，素材许可不代表数据服务用途已核实。
+
+## V09 新手册封皮（2026-10-24）
+
+`objects/handbook-cover-v2.png`：本轮使用内置 image_gen 生成并复制到项目，无文字、品牌或商标。用户给出的旧摄影指南照片仅作为材质、配色及时代风格参考；没有直接使用参考照片像素。原始生成文件保留在Codex生成目录。深蓝封皮与橙黄光圈为图片，标题/日期为DOM；书壳/书脊/纸边/投影和翻页用CSS呈现。旧黄手册描述仅为历史。
+
+最终生成提示词（内置工具，非CLI）：
+
+> Create a production texture image for an original vintage photography field-guide front cover, portrait aspect 460:610. Reference inspiration: 1970s professional photography pocket manuals, dark desaturated navy blue pebbled cloth-coated card, subtle edge wear, warm ivory print, burnt orange and golden yellow camera aperture motif. This is a FLAT full-bleed cover artwork texture, straight orthographic face-on, rectangular fills entire image, no external background, no perspective, no cast shadow, no book/page edges. Top 38 percent entirely blank navy textured area for live HTML title overlay. Lower middle: large beautiful cream circular ring with six swirling orange and golden yellow aperture blades and navy outlines, printed aged ink, center near x50% y66%, circle diameter 70% width. Bottom 8 percent blank navy. Fine tactile worn paper grain, subtle rubbed edges, tasteful authentic printed imperfections, high detail, not cartoon. NO WORDS, NO LETTERS, NO logos, NO Kodak brand, no watermark. The texture will be mapped onto a 3D CSS book cover. Generate a single image.
