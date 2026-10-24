@@ -1,6 +1,6 @@
 // Native actions directly transplanted from prototype/app.js. Fixture rendering is replaced by adapter.ts.
 import type { Briefing } from '../../domain/types';
-import { detailHtml, time } from './adapter';
+import { detailHtml, time, visibleDataNote } from './adapter';
 export function mountPrototype(briefing:Briefing, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null) {
   const scope=new AbortController(); let rafId=0, destroyed=false, lastPublishedGenre=initialGenre;
   const $ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T => {const node=root.querySelector<T>(selector);if(!node)throw new Error(`Missing prototype node: ${selector}`);return node;};
@@ -130,8 +130,9 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       const paragraph=el('p','',sentence);if(index===0)paragraph.id='weather-index';return paragraph;
     }));
     const stateNote=$('#state-note');
-    stateNote.hidden=briefing.state==='ready';
-    stateNote.textContent=stateNote.hidden?'':briefing.interpretation.dataNote??'';
+    const dataNote=visibleDataNote(briefing);
+    stateNote.hidden=briefing.state==='ready'||!dataNote;
+    stateNote.textContent=stateNote.hidden?'':dataNote??'';
     dial.setAttribute('aria-valuenow',String(hour));
     dial.setAttribute('aria-valuetext',`${String(hour).padStart(2,'0')} 时，${r.sky.label}，${r.light.label}`);
     dial.style.setProperty('--hour-angle',`${hour*15}deg`);

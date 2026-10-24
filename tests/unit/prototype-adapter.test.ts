@@ -9,7 +9,7 @@ describe('V03 concise presentation copy',()=>{
  it('keeps forecast, solar, advice, EPA scope, source resolution and synthetic labels with a preview form',()=>{
   const b=syntheticBriefing();b.warnings=['演示数据：人工合成'];
   const html=pageHtml(b);
-  for(const fact of ['模型预报','天文推算','拍法为建议','美国 EPA','45 km','原生3小时','含插值','人工合成','订阅预览'])expect(html).toContain(fact);
+  for(const fact of ['模型预报','天文推算','摄影建议','美国 EPA','45 km','原生3小时','含插值','人工合成','订阅预览'])expect(html).toContain(fact);
   // The no-script fallback includes the sources audit; scan the visible template separately.
   expect(html.split('<noscript>')[0]).not.toMatch(BANNED);
   expect(bookHtml(b)).not.toMatch(BANNED);
@@ -86,6 +86,16 @@ describe('V08B instrument screens and hourly reading',()=>{
    b.state=state;b.interpretation.dataNote=`${state}<script>缺风预报`;
    expect(pageHtml(b)).toContain(`<span id="state-note">${state}&lt;script&gt;缺风预报</span>`);
   }
+  const removed='这份预报只来自一家天气模型，没有经过第二家核对';
+  b.interpretation.dataNote=removed;b.warnings=[];
+  expect(pageHtml(b)).toContain('<span id="state-note" hidden></span>');
+  expect(pageHtml(b)).not.toContain(removed);expect(newspaperHtml(b)).not.toContain('今天的数据齐全');
+  expect(detailHtml(b,'overview',0)).not.toContain(removed);
+  b.interpretation.dataNote=`空气质量预报暂时拿不到；${removed}；部分数据是早些时候存下的`;
+  const remaining='空气质量预报暂时拿不到；部分数据是早些时候存下的';
+  expect(pageHtml(b)).toContain(`<span id="state-note">${remaining}</span>`);
+  expect(newspaperHtml(b)).toContain(remaining);expect(detailHtml(b,'overview',0)).toContain(remaining);
+  expect(pageHtml(b)).not.toContain(removed);
  });
 });
 
@@ -193,7 +203,7 @@ describe('V08E printed wording and state branches',()=>{
  it('limits state labels to sources, keeps short manual state and the subscription timezone',()=>{
   const b=syntheticBriefing();b.state='ready';expect(bookHtml(b)).not.toContain('数据不全');expect(bookHtml(b)).not.toContain('数据可用');
   for(const state of ['partial','stale','unavailable'] as const){b.state=state;expect(bookHtml(b).match(/ · 数据不全/g)).toHaveLength(3);}
-  const html=pageHtml(b);expect(html).toContain('天气为预报 · 太阳为天文推算 · 拍法为建议');expect(html).not.toContain('数据与素材说明');
+  const html=pageHtml(b);expect(html).not.toContain('天气为预报 · 太阳为天文推算 · 拍法为建议');expect(html).not.toContain('天气为预报，太阳为天文推算，拍法为建议。');expect(detailHtml(b,'overview',0)).toContain('来源和更新时间见「数据与出处」。');expect(html).not.toContain('数据与素材说明');
   expect(html).toContain('北京时间 · Asia/Shanghai');expect(html).not.toContain('这是根据预报推算的机会，不是保证');
   for(const phrase of ['请阅读','详见'])expect(bookHtml(b)).not.toContain(phrase);
  });
