@@ -406,3 +406,9 @@ body.static .book-shell,.mobile-book-home .book-shell{display:none}
 .leaf-front{transform:translateZ(calc(var(--turn-shade,0) * .5px))}
 .leaf-back{transform:rotateY(180deg) translateZ(calc(var(--turn-shade,0) * .5px))}
 .leaf-front,.leaf-back{box-shadow:calc(2px + var(--turn-shade,0)*15px) 5px calc(7px + var(--turn-shade,0)*22px) rgb(43 36 27 / calc(var(--turn-shade,0)*.25))}
+
+/* Paper thickness belongs to the book, not the clipped/replaced printed spread. */
+.paper-stack{position:absolute;top:0;bottom:0;width:100%;background:var(--paper-image);border-top:9px solid #e4d8bc;border-bottom:3px solid #b4a58a;pointer-events:none;backface-visibility:hidden;box-shadow:0 2px 0 #f0e6ce,0 4px 0 #b8aa90,0 6px 0 #e6d9bd,0 9px 0 #c9ba9c;}
+.paper-stack-left{right:100%;border-radius:10px 0 0 10px;transform-origin:right center;transform:rotateY(calc(180deg * (1 - var(--book-open))));}
+.paper-stack-right{left:0;border-radius:0 11px 12px 0;}
+body:not(.static):not(.compact) .spread,body:not(.static):not(.compact) .book-block{box-shadow:none}

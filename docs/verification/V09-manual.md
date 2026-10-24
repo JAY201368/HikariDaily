@@ -35,3 +35,15 @@ L2有界验证；未跑全量测试、全量E2E或build，没有更改打包依�
 测试开发时：过近采样因整数滚动像素直接落在终点而找不到副本，调整采样距离；过严目标进度对比受整数像素量化影响，改与实际stage进度比较；60位置测试增加真实落页等待后超出旧30秒，改为60秒并使用16ms轮询，未放宽纸面误差要求。最终结果见本节后续记录。
 
 最终命令：`HIKARI_SOURCE_MODE=fixture NODE_OPTIONS='--import=./tests/fixtures/briefing-browser-preload.mjs' pnpm test:e2e --project wide --grep 'turning left face|manual stays|physical handbook'`，3/3通过、0跳过、36.2秒。`pnpm typecheck`、`pnpm exec eslint src/components/prototype-frontend/runtime.ts tests/e2e/prototype-frontend.spec.ts --max-warnings=0`、`git diff --check`均通过。查看`/tmp/hikari-v09-landing/landed.png`。没有内文/adapter改动，未扩大全量测试/build或重跑不受影响的手机套件。
+
+## 第二次用户复核：底部纸层在交接时新增（2026-10-24）
+
+用户明确指出底部纸线跳变，街拍到订阅单正常。此前文字坐标及时间连续性检查没有覆盖装饰纸层。根因是spread上的多层box-shadow：翻动时clip-path将越过spread边界的阴影裁掉，落平恢复clip-path:none时整组纸线突然新增；开封也有同类裁切。
+
+此次主对话将左右纸厚度独立放入book-shell的paper-stack，左侧随开封旋转，展开后始终承托各题材；桌面spread/book-block取消重复层叠阴影。运行逻辑、内页文字、街拍到纸单动作未改。窄屏/静态原有book-shell隐藏规则继续生效，原spread装饰保持。
+
+验证命令：`HIKARI_SOURCE_MODE=fixture NODE_OPTIONS='--import=./tests/fixtures/briefing-browser-preload.mjs' pnpm test:e2e --project wide --grep 'paper thickness|turning left face|physical handbook'`：3/3、0跳过、14.6秒。新增检查要求两侧纸层独立于spreads、无裁切且持续渲染，spread无重复厚度阴影；保留两尺寸纸面落地误差<1px、大步滚动及街拍纸单尺寸回归。
+
+逐张查看 `/tmp/hikari-v09-paper-stack/` 下cover-before/after、portrait-before/after、street-before/after六张底边截图：交接前后纸层持续存在。未扩大到全套测试/build；不重跑不受影响的手机动作，无数据/服务/API/依赖变化。
+
+最终`pnpm typecheck`、`pnpm exec eslint src/components/prototype-frontend/template.ts tests/e2e/prototype-frontend.spec.ts --max-warnings=0`、`git diff --check`均通过。本轮未新增文档路径链接。用户既有.gitignore与两处原型.DS_Store修改保留。

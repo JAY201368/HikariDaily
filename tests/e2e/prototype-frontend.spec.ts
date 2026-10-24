@@ -623,3 +623,21 @@ test('turning left face lands on the exact resting paper geometry',async({page})
  await mkdir('/tmp/hikari-v09-landing',{recursive:true});
  await page.screenshot({path:'/tmp/hikari-v09-landing/landed.png'});
 });
+
+test('paper thickness persists independently of clipped printed spreads',async({page})=>{
+ test.skip(test.info().project.name!=='wide','Desktop cover and leaf stack');
+ await open(page);await nav(page,'book');
+ await mkdir('/tmp/hikari-v09-paper-stack',{recursive:true});
+ for(const [name,p] of [['cover-before',.7495],['cover-after',.7505],['portrait-before',.8545],['portrait-after',.8555],['street-before',.9345],['street-after',.9355]] as const){
+  await scene(page,p);
+  const surfaces=await page.evaluate(()=>({
+   shadows:[...document.querySelectorAll('#spreads>.spread')].map(n=>getComputedStyle(n).boxShadow),
+   stacks:[...document.querySelectorAll('.paper-stack')].map(n=>({shadow:getComputedStyle(n).boxShadow,clip:getComputedStyle(n).clipPath,display:getComputedStyle(n).display,clipped:!!n.closest('#spreads')}))
+  }));
+  expect(surfaces.shadows).toEqual(['none','none','none']);
+  expect(surfaces.stacks).toHaveLength(2);
+  for(const stack of surfaces.stacks){expect(stack.shadow).not.toBe('none');expect(stack.clip).toBe('none');expect(stack.display).not.toBe('none');expect(stack.clipped).toBe(false);}
+  const r=(await page.locator('#handbook').boundingBox())!;
+  await page.screenshot({path:`/tmp/hikari-v09-paper-stack/${name}.png`,clip:{x:r.x-r.width-20,y:r.y+r.height-80,width:r.width*2+40,height:110}});
+ }
+});
