@@ -23,12 +23,14 @@ describe('V03 concise presentation copy',()=>{
 });
 
 describe('V02 formal briefing to original prototype presentation',()=>{
- it('uses the same interpretation headline in the newspaper, overview and SSR fallback',()=>{
+ it('prints the shared headline and day summary in the newspaper without a duplicate overview link',()=>{
   const b=syntheticBriefing();
   b.interpretation.headline='上午云多光柔，10 时前后最值得出门';
   b.summary.headline=`${b.location.name} ${b.localDate}：完整的当天摘要，包含气温、云、雨、风和光线的变化。`;
   const html=newspaperHtml(b);
   expect(html).toContain('<h2>上午云多光柔，10 时前后最值得出门</h2>');expect(html).not.toContain(b.summary.headline);
+  expect(html).toContain(`<h3 class="column-title">今天的天色</h3><p class="note">${b.interpretation.weatherLine}</p><button type="button" class="sky-timeline"`);
+  expect(html).not.toContain('data-detail="overview"');
   expect(detailHtml(b,'overview',0)).toContain(b.interpretation.headline);expect(detailHtml(b,'overview',0)).not.toContain(b.summary.headline);
   expect(pageHtml(b).split('<noscript>')[1]).toContain(b.interpretation.headline);
  });

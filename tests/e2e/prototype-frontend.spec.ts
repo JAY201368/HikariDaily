@@ -314,7 +314,8 @@ test('desktop first view includes the full paper and risk-heavy metadata stays o
   await expect(page.locator('#newspaper .headline h2')).toContainText('雨势较大');
   await screenshot(page,`fit-risk-${viewport.width}`);
  }
- await page.locator('#newspaper [data-detail="overview"]').click();await expect(page.locator('#detail-body')).toContainText(b.interpretation.headline);await page.keyboard.press('Escape');
+ await expect(page.locator('#newspaper .sky-column > .note')).toHaveText(b.interpretation.weatherLine);
+ await expect(page.locator('#newspaper [data-detail="overview"]')).toHaveCount(0);
  // Exceptionally long authored content stays readable in normal flow. Its last
  // reading viewport must still meet the fixed copy at exactly the same geometry.
  b.interpretation.lead='人工超长排版样例，逐段保留全部内容。'.repeat(55);
@@ -331,9 +332,9 @@ test('desktop first view includes the full paper and risk-heavy metadata stays o
 
 test('printed advice stays on the paper and complete long advice opens outside the book',async({page,request})=>{
  await open(page);
- await page.locator('#newspaper [data-detail="overview"]').click();
- await expect(page.locator('#detail-body')).toContainText('今天的天气和拍摄要点');await page.keyboard.press('Escape');
+ await expect(page.locator('#newspaper [data-detail="overview"]')).toHaveCount(0);
  const b=(await (await request.get(`/api/briefing?place=${place}`)).json()).data as Briefing;
+ await expect(page.locator('#newspaper .sky-column > .note')).toHaveText(b.interpretation.weatherLine);
  for(const [g,a] of Object.entries(b.advice)){
   a.timing=`${g}完整时机：${'长文依据，'.repeat(40)}时机末尾`;
   a.light=`${g}完整光线：${'光线解释，'.repeat(40)}光线末尾`;
