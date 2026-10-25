@@ -21,3 +21,32 @@ export const hourMetric = (h:Hour,key:FieldKey):Metric<number> => key in h.weath
 export const groupFor = (key:FieldKey):SourceGroup => sourceGroups.find(g=>(g.fields as readonly string[]).includes(key))!.id;
 export const sourceStates = {ok:'有效',missing:'缺失',stale:'旧数据',conflict:'来源分歧'};
 export const sourceTime = (v:string|null) => v ? `${shanghaiIso(v).slice(0,19).replace('T',' ')} 北京时间` : '未提供';
+
+export function anomalyRanges(b:Briefing){
+ const result:{key:FieldKey;start:number;end:number;state:Metric<number>['state'];notes:string[]}[]=[];
+ for(const key of fieldKeys){
+  let previous:typeof result[number]|undefined;
+  b.hours.forEach((h,i)=>{
+   const m=hourMetric(h,key);
+   if(m.state==='ok'){previous=undefined;return;}
+   if(previous&&previous.end===i&&previous.state===m.state&&JSON.stringify(previous.notes)===JSON.stringify(m.notes))previous.end=i+1;
+   else {previous={key,start:i,end:i+1,state:m.state,notes:[...m.notes]};result.push(previous);}
+  });
+ }
+ return result;
+}
+export function varyingSource(b:Briefing,key:FieldKey){return new Set(b.hours.map(h=>JSON.stringify([...hourMetric(h,key).sourceIds].sort()))).size>1;}
+export function sourceRows(b:Briefing,group:SourceGroup,onlyAnomalies=false){
+ const fields=sourceGroups.find(g=>g.id===group)!.fields;
+ return b.hours.flatMap((h,index)=>{
+  const abnormal=fields.some(k=>hourMetric(h,k).state!=='ok');
+  // The light group has no metric states; preserve risks and explicit unknown light.
+  const lightAbnormal=h.light.character==='unknown'||h.risks.length>0;
+  return onlyAnomalies&&!(group==='light'?lightAbnormal:abnormal)?[]:[{h,index}];
+ });
+}
+export function tableValue(key:FieldKey,m:Metric<number>){
+ if(m.value===null)return '— 缺失';
+ const value=key==='visibility'?String(Number((m.value/1000).toFixed(3))):String(m.value);
+ return `${value}${m.state==='ok'?'':` · ${sourceStates[m.state]}`}`;
+}
