@@ -39,7 +39,7 @@ function periodHours(period: Period, hours: Hour[]): Hour[] {
 }
 
 /** "阴雨一整天，傍晚雨最大" — the shortest honest description of the whole day. */
-export function dayLine(hours: Hour[], readings: HourReadings[], periods: Period[]): string {
+export function dayLine(hours: Hour[], readings: HourReadings[], periods: Period[], done = false): string {
   if (!hasWeather(readings)) return "天气预报暂缺";
   const daytime = periods.filter((period) => period.name !== "天亮前" && period.name !== "入夜").flatMap((period) => periodHours(period, hours));
   const known = (daytime.length ? daytime : hours).map(hourRain).filter((state) => state !== "unknown");
@@ -57,7 +57,7 @@ export function dayLine(hours: Hour[], readings: HourReadings[], periods: Period
   const drySky = dominantSky(readings.filter((reading) => !WET_SKIES.includes(reading.sky.key as SkyKey)));
   const dryText: Partial<Record<SkyKey, string>> = { clear: "天气晴好", partly: "晴到少云", cloudy: "多云", overcast: "阴天", fog: "有雾" };
   if (wetPeriods.length) return `${dryText[drySky] ?? "云多"}，${joinNames(wetPeriods.map((period) => period.name), periods)}有${wetWord}${peakText}`;
-  return drySky === "overcast" ? "阴了一整天" : dryText[drySky] ?? "天气平稳";
+  return drySky === "overcast" ? done ? "阴了一整天" : "全天阴" : dryText[drySky] ?? "天气平稳";
 }
 
 function upcomingWindows(advice: Record<Genre, GenreAdvice>): { window: RecommendedWindow; genres: Genre[] }[] {
@@ -116,7 +116,7 @@ function lightPhrase(readings: HourReadings[], hours: Hour[]): string {
     const clouds = hours.filter((_, index) => readings[index].light.key === "soft").map((hour) => hour.weather.cloudTotal)
       .filter(present).map((metric) => metric.value);
     const thick = clouds.length && clouds.reduce((a, b) => a + b, 0) / clouds.length >= 90;
-    return thick ? "云层厚到几乎不透光，白天一直是灰白的柔光" : "云比较多，白天光线柔和、影子淡";
+    return thick ? "云很厚，白天是灰白的平光" : "云比较多，白天光线柔和、影子淡";
   }
   return key === "mixed" ? "云时多时少，白天光线忽明忽暗" : "阳光充足，白天光线硬、影子清楚";
 }
@@ -192,11 +192,17 @@ export function nextUp(tone: Tone, context: Context): string[] {
   if (sunset.targetTime && toEpoch(now) < Date.parse(sunset.targetTime)) {
     items.push(`日落 ${timeLabel(sunset.targetTime)}，${sunset.level === null ? "晚霞暂时判断不了" : `晚霞机会${sunset.label}`}`);
   }
-  return items.length ? items.slice(0, 3) : ["今天剩下的时间不会下雨，也没有需要特别留意的变化。"];
+  if (items.length) return items.slice(0, 3);
+  const ahead = hours.filter((hour) => Date.parse(hour.end) > toEpoch(now));
+  if (!ahead.length) return ["今天的逐小时预报时段已结束。"];
+  if (ahead.some((hour) => hourRain(hour) === "unknown")) return ["接下来没有需要特别留意的变化（部分小时缺降水预报）。"];
+  return [ahead.every((hour) => hourRain(hour) === "none")
+    ? "剩余时段预报雨量为 0，暂未见明显变化。"
+    : maxRain(ahead) === "trace" ? "剩余时段有零星雨点，暂未见明显变化。" : "接下来没有需要特别留意的变化。"];
 }
 
 const FIELD_NAMES: [keyof Hour["weather"], string][] = [
-  ["temperature", "气温"], ["precipitation", "降水"], ["cloudTotal", "云量"], ["windSpeed", "风"], ["visibility", "能见度"],
+  ["temperature", "气温"], ["precipitation", "降水"], ["cloudTotal", "云量"], ["windSpeed", "风"], ["visibility", "能见度"], ["weatherCode", "天气类型"],
 ];
 /** One plain sentence about what is missing or weaker than usual; null when nothing is. */
 export function dataNote(context: Context): string | null {

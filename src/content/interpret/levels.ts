@@ -44,24 +44,28 @@ export function windEffect(level: number): string {
 }
 export function windReading(speed: Metric<number>, gust: Metric<number>, from: Metric<number>,
   temperature?: Metric<number>, humidity?: Metric<number>): ShortReading {
-  const short = [present(gust) ? `阵风 ${windLevel(gust.value)} 级` : "",
+  const level = present(speed) ? windLevel(speed.value) : null;
+  const gustLevel = present(gust) ? windLevel(gust.value) : null;
+  const strongerGust = gustLevel !== null && gustLevel > 1 && (level === null || gustLevel > level);
+  const short = [strongerGust ? `阵风 ${gustLevel} 级` : "",
     temperature && present(temperature) ? `${Math.round(temperature.value)}°C` : "",
     humidity && present(humidity) ? `湿度 ${Math.round(humidity.value)}%` : ""].filter(Boolean).join(" · ");
   if (!present(speed)) return { label: "风力不明", detail: "这一小时没有风的预报。", key: "unknown", short };
-  const level = windLevel(speed.value);
-  const direction = present(from) && level >= 2 ? `${bearingName(from.value)}风 ` : "";
-  const gustLevel = present(gust) ? windLevel(gust.value) : null;
-  const gustText = gustLevel !== null && gustLevel > level ? `，阵风可到 ${gustLevel} 级` : "";
-  return { label: level <= 1 ? "几乎无风" : `${direction}${level} 级`, key: `w${level}`,
-    detail: `${windEffect(level)}${gustText}。`, short };
+  const knownLevel = level!;
+  const direction = present(from) && knownLevel >= 2 ? `${bearingName(from.value)}风 ` : "";
+  const gustText = strongerGust ? `，阵风可到 ${gustLevel} 级` : "";
+  return { label: knownLevel <= 1 ? "几乎无风" : `${direction}${knownLevel} 级`, key: `w${knownLevel}`,
+    detail: `${windEffect(knownLevel)}${gustText}。`, short };
 }
 
 /** GB/T 28592-2012 one-hour classes. */
 export type RainClass = "none" | "trace" | "light" | "moderate" | "heavy" | "storm";
 export const RAIN_ORDER: RainClass[] = ["none", "trace", "light", "moderate", "heavy", "storm"];
 export function rainClass(mm: number): RainClass {
+  if (mm <= 0) return "none";
+  if (mm < 0.1) return "trace";
   const value = round1(mm);
-  return mm <= 0 ? "none" : value < 0.1 ? "trace" : value <= 1.5 ? "light" : value <= 6.9 ? "moderate" : value <= 14.9 ? "heavy" : "storm";
+  return value <= 1.5 ? "light" : value <= 6.9 ? "moderate" : value <= 14.9 ? "heavy" : "storm";
 }
 export const RAIN_NAMES: Record<RainClass, string> = {
   none: "无雨", trace: "零星雨点", light: "小雨", moderate: "中雨", heavy: "大雨", storm: "暴雨",
@@ -79,8 +83,9 @@ export function rainReading(amount: Metric<number>, chance: Metric<number>, code
     return { label: "下雪", key: "snow", detail: `降水${rainAmountText(amount.value)}（按融化后的水量算），注意防滑和电池保暖。` };
   }
   if (kind === "none") {
-    const detail = !present(chance) ? "预报这一小时不下雨。" : chance.value < 20 ? "基本不会下雨。"
-      : chance.value < 50 ? `可能飘点雨（${chanceText}）。` : `雨随时可能落下（${chanceText}），带上伞。`;
+    const detail = !present(chance) ? "预报雨量为 0，没有下雨概率的预报。" : chance.value < 20 ? "基本不会下雨。"
+      : chance.value < 40 ? `下雨可能不大（${Math.round(chance.value)}%）。`
+      : chance.value < 70 ? `有 ${Math.round(chance.value)}% 可能下雨，带把伞。` : `很可能下雨（${Math.round(chance.value)}%），带好伞。`;
     return { label: "无雨", key: "none", detail };
   }
   return { label: RAIN_NAMES[kind], key: kind,
@@ -104,17 +109,19 @@ export function skyKey(code: Metric<number>, cloud: Metric<number>): SkyKey {
     if ([61, 63, 65].includes(c)) return "rain";
     if ([51, 53, 55].includes(c)) return "drizzle";
     if ([45, 48].includes(c)) return "fog";
-    if (c === 3) return "overcast";
-    if (c === 2) return "cloudy";
-    if (c === 1) return "partly";
-    if (c === 0) return "clear";
+    if (!present(cloud)) {
+      if (c === 3) return "overcast";
+      if (c === 2) return "cloudy";
+      if (c === 1) return "partly";
+      if (c === 0) return "clear";
+    }
   }
   if (!present(cloud)) return "unknown";
   return cloud.value <= 20 ? "clear" : cloud.value <= 50 ? "partly" : cloud.value < 85 ? "cloudy" : "overcast";
 }
 const SKY_EFFECT: Record<SkyKey, string> = {
-  clear: "天空干净，有太阳时影子清楚", partly: "大部分时候能见到太阳，偶尔有云飘过",
-  cloudy: "云一阵一阵，光线时亮时暗", overcast: "云铺满了天空，光很平、没有影子",
+  clear: "天空干净，几乎没有云", partly: "天上有零散的云，蓝天占大半",
+  cloudy: "云比较多，蓝天露得少", overcast: "云铺满了天空，看不到蓝天",
   fog: "远处被雾吞掉，适合拍朦胧感", drizzle: "细雨若有若无，镜头前要常擦",
   rain: "下着雨，户外要做好防水", showers: "雨来得快去得也快，可以等雨停的空档",
   snow: "正在下雪，画面会变干净，注意保暖", sleet: "冻雨，路面和台阶会结冰，出门很危险",
@@ -126,19 +133,22 @@ export function skyReading(code: Metric<number>, cloud: Metric<number>): Reading
   return { label: SKY_NAMES[key], key, detail: `${cloudText}${SKY_EFFECT[key]}。` };
 }
 
-export function visibilityReading(visibility: Metric<number>): Reading {
+export function visibilityReading(visibility: Metric<number>, humidity?: Metric<number>, code?: Metric<number>): Reading {
   if (!present(visibility)) return { label: "远景不明", key: "unknown", detail: "这一小时没有能见度预报，远处清不清楚要到现场看。" };
   const m = visibility.value, far = distanceText(m);
   if (m >= 20000) return { label: "很通透", key: "clear-far", detail: `能见度约 ${far}，远山和天际线都清楚。` };
   if (m >= 10000) return { label: "通透", key: "clear", detail: `能见度约 ${far}，远景清楚，层次拉得开。` };
   if (m >= 5000) return { label: "远处发灰", key: "hazy", detail: `能见度约 ${far}，再远就开始发灰，远景层次变浅。` };
   if (m >= 1000) return { label: "朦胧", key: "misty", detail: `能见度约 ${far}，稍远一点就灰蒙蒙的，适合拍近景和朦胧氛围。` };
-  return { label: "有雾", key: "fog", detail: `能见度只有约 ${far}，适合拍雾里的树和建筑剪影。` };
+  if ((humidity && present(humidity) && humidity.value >= 90) || (code && present(code) && [45, 48].includes(code.value))) {
+    return { label: "有雾", key: "fog", detail: `能见度只有约 ${far}，适合拍雾里的树和建筑剪影。` };
+  }
+  return { label: "很难看远", key: "low-visibility", detail: `能见度只有约 ${far}，可能是雾、霾或沙尘，远处几乎看不见。` };
 }
 
 /** US EPA AQI categories in Chinese; never mixed with China's AQI names or colours. */
 const AIR_LEVELS = [
-  { upper: 50, label: "良好", key: "good", effect: "可以放心在户外久待" },
+  { upper: 50, label: "良好", key: "good", effect: "空气不错，户外活动不受影响" },
   { upper: 100, label: "中等", key: "moderate", effect: "大多数人不受影响" },
   { upper: 150, label: "对敏感人群不健康", key: "sensitive", effect: "老人、孩子和呼吸道敏感的人少在户外待" },
   { upper: 200, label: "不健康", key: "unhealthy", effect: "户外尽量缩短停留，可以戴口罩" },
@@ -161,7 +171,7 @@ function lightDescription(light: LightAssessment): Reading {
   if (light.phase === "golden") return { label: "黄金时刻", key: "golden",
     detail: light.character === "diffuse" ? "太阳很低，本该是暖光长影，但云很厚，暖色可能透不出来。"
       : light.altitude !== null && light.altitude < 0 ? `${morning ? "太阳还没露头，天边已经亮了" : "太阳刚沉下去，天边还有余光"}。`
-      : "太阳很低，光偏暖、影子长，是一天里最好看的光。" };
+      : "太阳很低，光偏暖、影子长。" };
   if (light.phase === "day") {
     if (light.character === "direct") return light.altitude !== null && light.altitude > 30
       ? { label: "硬光", key: "hard", detail: "阳光直射，明暗分明，人脸和物体下面会有浓重的影子。" }
@@ -203,7 +213,7 @@ export function temperatureReading(temperature: Metric<number>, humidity: Metric
 export function hourReadings(hour: Hour) {
   const w = hour.weather;
   return { sky: skyReading(w.weatherCode, w.cloudTotal), rain: rainReading(w.precipitation, w.precipitationProbability, w.weatherCode),
-    wind: windReading(w.windSpeed, w.windGust, w.windFrom, w.temperature, w.humidity), visibility: visibilityReading(w.visibility),
+    wind: windReading(w.windSpeed, w.windGust, w.windFrom, w.temperature, w.humidity), visibility: visibilityReading(w.visibility, w.humidity, w.weatherCode),
     air: airReading(hour.air.referenceAqi), light: lightReading(hour.light), sun: sunPositionReading(hour.light, hour.start),
     temperature: temperatureReading(w.temperature, w.humidity) };
 }

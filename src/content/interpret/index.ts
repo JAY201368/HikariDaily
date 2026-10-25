@@ -39,7 +39,7 @@ export function createInterpretation({ hours, solar, advice, sunsetOpportunity, 
   const risks = groupRisks(hours, now);
   const context = { hours, readings, periods, risks, advice, sunset: sunsetOpportunity, solar, sources, now };
   const tone = decideTone(context);
-  const line = dayLine(hours, readings, periods);
+  const line = dayLine(hours, readings, periods, tone === "done");
   return {
     tone, headline: headline(tone, context, line), lead: lead(tone, context),
     weatherLine: tone === "unknown" ? "天气预报暂缺" : weatherLine(periods, hours, readings),

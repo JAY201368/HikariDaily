@@ -409,24 +409,26 @@ T13 → T14 → T15 → T16 → T17 → T18（用户确认门禁）→ T19。T12
 
 **Completion:** 2026-10-26，主agent审读并复验新/旧4套共830项：174预期失败、656通过；旧298全过，新532中358过。typecheck/lint/build由worker最终exit0。无产品/版本变更，未跳过或放宽断言；失败ID和初次typecheck修正见[V10证据](docs/verification/V10-interpretation.md)。
 
-### [ ] T14 — 数据如实表达（V10第1步）
+### [x] T14 — 数据如实表达（V10第1步）
 
 **Dependencies:** T13
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 分档、缺失和天气码优先级相互影响，需要精确边界与兼容检查。
-**Scope:** src/content/interpret/levels.ts、verdict.ts、src/content/advice.ts 及直接相关单测/快照；仅B6/B14/B16/B17/B3/B5 dataNote。
+**Scope:** src/content/interpret/levels.ts、verdict.ts、src/content/advice.ts 及直接相关单测/快照；interpret/index.ts仅传递dayLine的done时态上下文。仅B6/B14/B16/B17/B3/B5 dataNote。
 **Acceptance:**
 
 - 微量雨按原值<0.1；概率档位/未知如实；能见度<1km不直接断言雾；天空描述不含光线且晴阴码服从有效云量；无弱阵风冗余；风温未知不编造；dataNote列天气类型。评分与版本不变。
 
 **Verification:** pnpm typecheck；pnpm lint；pnpm test；pnpm build；git diff --check。后续未修复不变量须按ID登记，既有测试更新须逐行审读。
 
+**Completion:** 2026-10-26，分档/缺失/天空/雾/风温与阵风/兜底句验收。主agent审读源码和快照并复验T14新增69/69；worker最终相关901项777过、124后续红基线，无新增一致性失败（已修50）。最终typecheck/lint/diff过；全套1168项的126失败含124后续和2项独立HEAD复现的陈旧contract断言，build过，两者在最后阵风文字精修前；精修后未重复全套/build。见[V10证据](docs/verification/V10-interpretation.md)。
+
 ### [ ] T15 — 结论与风险一致（V10第2步）
 
 **Dependencies:** T14
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 时段合并、危险优先、缺字段和题材区间是跨模块语义修复。
-**Scope:** src/content/interpret/{sentences,periods,verdict,genres,levels}.ts；domain/photography/risks.ts仅导出既有5mm常量，windows.ts仅修正B1的降水理由文字；直接相关unit/E2E。levels仅供B7复用阈值。
+**Scope:** src/content/interpret/{sentences,periods,verdict,genres,levels}.ts；domain/photography/risks.ts仅导出既有5mm常量，windows.ts仅修正B1的降水理由文字；直接相关unit/E2E；tests/contracts/briefing-entrypoints.test.ts仅校正独立基线已复现的两项陈旧展示词断言，保留缺失/来源的语义要求；可提取共享tests/fixtures/interpret-scenes.ts、扩展interpret-helpers构造schema-valid Briefing并增加tests/e2e/interpretation-v10.spec.ts。levels仅供B7复用阈值。
 **Acceptance:**
 
 - 完成B1/B2/B4/B5/B7/B8/B11/B13/B15；危险不被多数稀释，带伞有数据，wet小时无光线推荐，雪区别雨，缺字段解释，强雨去重，阵风摘要准确，最高级/区间正确，AQI提示。无评分或版本变更。

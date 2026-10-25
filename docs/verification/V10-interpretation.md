@@ -36,7 +36,14 @@
 
 ### T14 / 第1步
 
-未开始。
+已验收。B3/B6/B14/B16/B17和B5数据说明完成。源码仅levels/verdict/index的时态参数/advice；评分/版本不动。
+
+- `pnpm typecheck`、`pnpm lint`最终exit0；`pnpm build` exit0（最后阵风纯文字精修前），`git diff --check` exit0。
+- `pnpm test --reporter=json --outputFile=/tmp/hikari-v10-step1-test-final.json`：最后阵风精修前exit1，1168项1042过/126失败/0pending；124为后续一致性，另外2项SSR/503陈旧展示词断言在HEAD409fc27独立副本复现19/21。这2项由T15校正语义断言，不属本步引入。
+- 精修后5套相关命令（interpret、consistency、data-truth、photography、adapter）：901项777过/124后续失败，0pending。interpret150、photography125、adapter25、T14新增69全部通过；532一致性408过，修复50项且失败为原基线子集。
+- 主agent审读全部源码/快照差异，独立 `pnpm exec vitest run tests/unit/interpret-data-truth.test.ts --reporter=json --outputFile=/tmp/hikari-v10-step1-main.json`：exit0，69/69。
+- 初次8项旧词/快照差异经逐行审读修正；快照只变晴/少云、厚云句与夜间雨量事实兜底。第一次B17兜底误将已知trace写缺失，主agent指出后新增trace/高概率零雨量边界并修正。阵风文字精修后只复验类型/lint/相关测试，未再跑full/build；没有把此前全套数写成最终全套数。
+- 低能见度需湿度/天气码支持才称雾；均风缺失保留未知且另说已知阵风。全部日志和剩余失败ID见 `/tmp/hikari-v10-step1-handoff.md`；未跑浏览器/真实上游。
 
 ### T15 / 第2步
 

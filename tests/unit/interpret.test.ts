@@ -16,9 +16,9 @@ const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|�
 describe("plain-language levels", () => {
   it.each([[0.2, 0], [0.3, 1], [3.3, 2], [3.4, 3], [5.4, 3], [5.5, 4], [17.1, 7], [17.2, 8], [32.6, 11], [32.7, 12]])(
     "wind %s m/s is level %s (GB/T 28591)", (speed, level) => expect(windLevel(speed)).toBe(level));
-  it.each([[0, "none"], [0.04, "trace"], [0.1, "light"], [1.5, "light"], [1.6, "moderate"], [6.9, "moderate"], [7, "heavy"], [14.9, "heavy"], [15, "storm"]] as const)(
+  it.each([[0, "none"], [0.04, "trace"], [0.05, "trace"], [0.099, "trace"], [0.1, "light"], [1.5, "light"], [1.6, "moderate"], [6.9, "moderate"], [7, "heavy"], [14.9, "heavy"], [15, "storm"]] as const)(
     "rain %s mm/h is %s (GB/T 28592)", (mm, name) => expect(rainClass(mm)).toBe(name));
-  it.each([[25000, "很通透"], [20000, "很通透"], [19999, "通透"], [10000, "通透"], [9999, "远处发灰"], [5000, "远处发灰"], [4220, "朦胧"], [999, "有雾"]])(
+  it.each([[25000, "很通透"], [20000, "很通透"], [19999, "通透"], [10000, "通透"], [9999, "远处发灰"], [5000, "远处发灰"], [4220, "朦胧"], [999, "很难看远"]])(
     "visibility %s m reads %s", (meters, label) => expect(visibilityReading(photoMetric(meters)).label).toBe(label));
   it.each([[50, "良好"], [51, "中等"], [100, "中等"], [101, "对敏感人群不健康"], [151, "不健康"], [201, "非常不健康"], [301, "有害"]])(
     "US AQI %s is %s", (aqi, label) => expect(airLevel(aqi).label).toBe(label));
@@ -64,7 +64,7 @@ describe("plain-language levels", () => {
     expect(windReading(photoMetric(4), missing(), photoMetric(90), photoMetric(20), photoMetric(96)).short).toBe("20°C · 湿度 96%");
     expect(windReading(missing(), photoMetric(10.7), missing(), missing(), missing()).short).toBe("阵风 5 级");
     expect(windReading(missing(), missing(), missing(), missing(), missing()).short).toBe("");
-    expect(hourReadings(run(at(9)).hours[9]).wind.short).toBe("阵风 2 级 · 20°C · 湿度 50%");
+    expect(hourReadings(run(at(9)).hours[9]).wind.short).toBe("20°C · 湿度 50%");
   });
   it.each([photoLight(), photoLight("blue"), photoLight("golden"), photoLight("night"), photoLight("unknown")])(
     "light small print is the first full sentence for $phase", (light) => {
@@ -89,7 +89,7 @@ describe("hourly plain sentences", () => {
   }
   const say = (target: Hour, advice?: Record<Genre, GenreAdvice>, risks = target.risks) => hourSentence(hourReadings(target), target, risks, advice);
   it("clear hours give weather, temperature and a useful light effect", () => {
-    expect(say(hour)).toEqual(["少云，无雨，20°C。", "阳光直射，明暗分明，人脸和物体下面会有浓重的影子。"]);
+    expect(say(hour)).toEqual(["晴，无雨，20°C。", "阳光直射，明暗分明，人脸和物体下面会有浓重的影子。"]);
   });
   it("rain hours name the rainfall and soft light", () => {
     const rain = run(at(9), (day) => setAll(day, { precipitation: 0.8, weatherCode: 61, cloudTotal: 100 })).hours[12];
@@ -222,7 +222,7 @@ describe("whole-day verdict", () => {
     const { interpretation } = run(at(9));
     expect(interpretation.tone).toBe("go");
     expect(interpretation.headline).toMatch(/现在出门正好|前后最值得出门/);
-    expect(interpretation.weatherLine).toBe("全天少云");
+    expect(interpretation.weatherLine).toBe("全天晴");
     expect(Object.values(interpretation.genres).some((genre) => genre.status === "now" || genre.status === "upcoming")).toBe(true);
   });
   it("all-day rain: describes the rain and does not recommend going out", () => {
@@ -398,7 +398,7 @@ describe("V08C device explanations", () => {
   it.each([[0, "0 公里"], [1, "不到 0.1 公里"], [49, "不到 0.1 公里"], [99, "不到 0.1 公里"], [100, "0.1 公里"]] as const)(
     "visibility %s meters preserves zero versus small positive distances", (meters, value) => {
       const hour = structuredClone(base);hour.weather.visibility = photoMetric(meters);
-      expect(explain(hour).weather.fields.find((field) => field.name === "能见度")?.value).toBe(`有雾 · ${value}`);
+      expect(explain(hour).weather.fields.find((field) => field.name === "能见度")?.value).toBe(`很难看远 · ${value}`);
     });
   it.each([51, 61, 80, 71, 56, 95] as const)(
     "weather code %s with zero hourly rain keeps the precipitation description without saying it will not rain", (code) => {

@@ -6,7 +6,7 @@ import { assessHourRisks } from "../domain/photography/risks";
 import { hasConflict, metricLimitations, present, rangeLabel, timeLabel, unique } from "../domain/photography/shared";
 import { toEpoch } from "../domain/time";
 import { suggestFilm } from "./film-types";
-import { distanceText } from "./interpret/levels";
+import { distanceText, windEffect, windLevel } from "./interpret/levels";
 
 const GENRE_HINT: Record<Genre, string> = {
   landscape: "先看远处是否清楚，再用云和地形拉开层次",
@@ -59,6 +59,18 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
   const visibility = lookHour?.weather.visibility;
   const rain = lookHour?.weather.precipitation;
   const wind = lookHour?.weather.windSpeed;
+  const gust = lookHour?.weather.windGust;
+  const temperature = lookHour?.weather.temperature;
+  const averageLevel = wind && present(wind) ? windLevel(wind.value) : null;
+  const gustLevel = gust && present(gust) ? windLevel(gust.value) : null;
+  const strongerGust = gustLevel !== null && gustLevel > 1 && (averageLevel === null || gustLevel > averageLevel);
+  const portraitWind = strongerGust ? `${averageLevel === null ? "没有平均风的预报；" : ""}阵风可到 ${gustLevel} 级，${windEffect(gustLevel)}`
+    : !wind || !present(wind) ? gust && present(gust) ? "没有平均风的预报" : "没有风的预报" : wind.value > 3
+    ? `平均风 ${averageLevel} 级，${windEffect(averageLevel!)}` : "风不大";
+  const portraitTemperature = !temperature || !present(temperature) ? "没有气温预报"
+    : temperature.value <= 5 ? "天冷，让人物少站一会儿"
+    : temperature.value >= 30 ? "天热，缩短站位时间、记得补水"
+    : `气温 ${Math.round(temperature.value)}°C${wind && present(wind) && wind.value <= 3 && !strongerGust ? "，人物站得住" : ""}`;
   const sunsetPassed = solar.sunset !== null && Date.parse(solar.sunset) <= current;
   const opportunities = genre === "landscape" ? [
     visibility && present(visibility)
@@ -71,7 +83,7 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
     light?.character === "diffuse" ? "柔光让人物脸上受光均匀，选个简洁的背景，注意眼睛够不够亮。"
       : light?.phase === "golden" ? "太阳很低，可以让人物背对太阳拍逆光轮廓，注意脸别太暗。"
       : "按实际光向安排人物朝向；阳光太硬就找树荫或楼影，天暗了让人物站稳。",
-    wind && present(wind) && wind.value > 3 ? "有风，人物的头发和衣服会乱，拍摄和等待时间都短一点。" : "风不大，人物站得住；冷热要看现场。",
+    `${portraitWind}；${portraitTemperature}。`,
   ] : [
     light?.character === "direct" ? "阳光下街上的楼影和行人影子很清楚，找一条光带，等人走进去。"
       : light?.character === "variable" ? "云一开一合，街面忽明忽暗，等人和光斑凑到一起再按快门。"
