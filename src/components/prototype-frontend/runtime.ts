@@ -545,22 +545,24 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeHourDetail();
   });
   let sourceGroup:SourceGroup='weather', sourceFilter=false;
-  type SourcePosition={html:string;top:number;left:number;focus:string};
+  type SourcePosition={html:string;top:number;left:number;focus:string;label:string};
   let sourceOverview:SourcePosition|null=null,sourceTable:SourcePosition|null=null;
   const sourcePositions=new Map<string,SourcePosition>();
   function sourcePosition(button:HTMLElement):SourcePosition {
     const dialog=$<HTMLDialogElement>('#detail');
     const token=`source-return-${Date.now()}`;button.id=token;
-    return {html:$('#detail-body').innerHTML,top:dialog.scrollTop,left:dialog.querySelector('.source-table-scroll')?.scrollLeft??0,focus:token};
+    return {html:$('#detail-body').innerHTML,top:dialog.scrollTop,left:dialog.querySelector('.source-table-scroll')?.scrollLeft??0,focus:token,label:$('#detail .dialog-top span').textContent??''};
   }
-  function showSource(html:string){
+  function showSource(html:string,label='24 小时数据表'){
     $('#detail-body').innerHTML=html;
+    $('#detail .dialog-top span').textContent=`逐光 · ${label}`;
     const heading=$('#detail-body h2');heading.id='detail-title';heading.setAttribute('tabindex','-1');
     $<HTMLDialogElement>('#detail').scrollTop=0;heading.focus({preventScroll:true});
   }
   function restoreSource(saved:SourcePosition|null){
     if(!saved)return;
     $('#detail-body').innerHTML=saved.html;
+    $('#detail .dialog-top span').textContent=saved.label;
     const button=document.getElementById(saved.focus);button?.focus({preventScroll:true});
     const region=$<HTMLDialogElement>('#detail').querySelector('.source-table-scroll');if(region)region.scrollLeft=saved.left;
     $<HTMLDialogElement>('#detail').scrollTop=saved.top;pinSourceHeader();
@@ -597,7 +599,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       const row=$(`[data-source-row="${hour}"]`);row.scrollIntoView({block:'center',behavior:'instant'});const cell=row.querySelector<HTMLElement>('button');cell?.focus({preventScroll:true});
     }else if(button.dataset.sourceCell){
       const key=button.dataset.sourceCell as FieldKey|'light',index=Number(button.dataset.sourceHour);
-      if((key==='light'||fieldKeys.includes(key))&&Number.isInteger(index)&&index>=0&&index<24){sourceTable=sourcePosition(button);showSource(sourceMetricHtml(briefing,index,key));}
+      if((key==='light'||fieldKeys.includes(key))&&Number.isInteger(index)&&index>=0&&index<24){sourceTable=sourcePosition(button);showSource(sourceMetricHtml(briefing,index,key),key==='light'?'光线依据':'指标依据');}
     }else if(button.dataset.sourceBack==='table')restoreSource(sourceTable);
     else if(button.dataset.sourceBack==='overview')restoreSource(sourceOverview);
     return true;
@@ -605,6 +607,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   function renderDetail(kind:string){
     closeSourceRecord(false);
     closeHourDetail(false);
+    const labels:Record<string,string>={overview:'天气概览',sources:'数据与出处',sunset:'晚霞判断',hours:'24 小时明细',wind:'风温湿说明',direction:'太阳位置说明',light:'光线说明',weather:'天色与空气说明','advice-landscape':'风光建议','advice-portrait':'人像建议','advice-street':'街拍建议'};
+    $('#detail .dialog-top span').textContent=`逐光 · ${labels[kind]??'详情'}`;
     const content=el('div','dialog-content');
     // detailHtml escapes all data; it contains no user-authored markup.
     content.innerHTML=detailHtml(briefing,kind,hour);

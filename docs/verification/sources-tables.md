@@ -89,3 +89,9 @@ L1 定向验证：`pnpm exec eslint src/components/prototype-frontend/runtime.ts
 ## 删除两段说明与滚动条外观（2026-10-25）
 
 按用户框选删除标题下导读及“本次简报”下地点粒度/模型格网说明。来源页复用现有隐藏滚动条样式（scrollbar-width 与 WebKit scrollbar），仅隐藏右侧外观，不改变 overflow、滚轮、触摸或键盘滚动。L0：审查源码差异、`git diff --check` 通过；未运行测试、浏览器或构建。原有三项无关修改保留。
+
+## 弹窗页眉分类与建议滚动条（2026-10-25）
+
+完整外拍建议弹窗复用隐藏滚动条样式，保留内容滚动。主详情页眉按当前类型显示风光/人像/街拍建议、天气概览、数据与出处、晚霞判断、24 小时明细及四种器材说明；不再通用显示“读数说明”。来源表格与指标/光线依据切换时同步修改页眉，返回时恢复对应页眉，独立来源/小时弹窗继续使用已有专属名称。
+
+L1：差异审查、`pnpm typecheck`、`pnpm exec eslint src/components/prototype-frontend/runtime.ts src/components/prototype-frontend/template.ts --max-warnings 0` 与 `git diff --check` 通过。未运行浏览器、截图、全量测试或 build。原有三项无关修改保留。
