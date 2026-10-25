@@ -56,10 +56,10 @@ export function sourcesHtml(b:Briefing){
   <td data-label="数据获取">${s.kind==='astronomical'?'按地点与日期计算':e(sourceTime(s.fetchedAt))}</td>
 
  </tr>`).join('');
- return `<article class="sources-sheet"><header class="sources-intro"><p class="sources-kicker">数据与出处 / REFERENCE</p><h2>来源、更新时间与缺失说明</h2>${p('先看本次数据是否齐全，再按需核对各来源的时间与口径。','sources-deck')}</header>
+ return `<article class="sources-sheet"><header class="sources-intro"><p class="sources-kicker">数据与出处 / REFERENCE</p><h2>来源、更新时间与缺失说明</h2></header>
  <section class="sources-context"><h3>本次简报</h3><dl class="sources-facts">
   ${row('地点',`${b.location.name} · ${b.location.administrativePath.join(' / ')}`)}${row('对应日期',`${b.localDate} · 北京时间`)}${row('简报生成',sourceTime(b.generatedAt))}${row('数据状态',states[b.state])}
- </dl>${p(`${b.location.granularity==='city'?'城市级':'区县级'}地点选择，天气代表模型格网。各来源的数据获取时间分别列出。`,'sources-caption')}</section>
+ </dl></section>
  <section class="sources-list"><div class="sources-section-heading"><h3>各来源的状态</h3><span>时间均为北京时间</span></div>${sources?`<table class="sources-catalog"><caption class="sr-only">各来源状态与时间</caption><thead><tr>${['来源／数据集','类型','状态','数据获取'].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${sources}</tbody></table>`:p('本次简报未提供来源记录。')}
  ${p('“数据获取”是本站取得该份数据的时间，使用缓存时保留原获取时刻；点击来源名可查看适用时段、模型和署名等完整详情。未提供的时间保留为空缺。','sources-caption')}</section>
  <section class="sources-notices"><h3>缺失与使用提醒</h3>${notes(notices)}${anomaliesHtml(b)}${diagnostics.length?`<section class="sources-diagnostics"><h4>来源诊断 · ${diagnostics.length} 条</h4>${notes(diagnostics)}</section>`:''}</section>

@@ -85,3 +85,7 @@ L0：差异审查、`git diff --check`、`pnpm exec vitest run tests/unit/protot
 用户指出页眉吸顶时上方透出正文，并要求随内容自然滑走。移除来源说明与来源详情弹窗 `.dialog-top` 的 sticky/top/z-index/background 覆盖，回到正常文档流；数据表列标题定位改以 dialog 顶边为参照，不再依赖滚走的弹窗页眉。
 
 L1 定向验证：`pnpm exec eslint src/components/prototype-frontend/runtime.ts tests/e2e/sources-detail.spec.ts --max-warnings 0`、`git diff --check` 通过。显式 fixture 的 `pnpm test:e2e tests/e2e/sources-detail.spec.ts --grep 'source-name popup'` 三项目 3/3 通过（6.2 秒）；使用各项目原宽度、520px 高度确保弹窗有真实滚动，断言主来源页眉/子弹窗页眉为 static，屏幕位移等于实际滚动距离（误差 <1px），同时保留原焦点/关闭/返回检查。未跑全套、build 或额外截图复核；fixture 不证明真实上游。原有三项无关修改保留。
+
+## 删除两段说明与滚动条外观（2026-10-25）
+
+按用户框选删除标题下导读及“本次简报”下地点粒度/模型格网说明。来源页复用现有隐藏滚动条样式（scrollbar-width 与 WebKit scrollbar），仅隐藏右侧外观，不改变 overflow、滚轮、触摸或键盘滚动。L0：审查源码差异、`git diff --check` 通过；未运行测试、浏览器或构建。原有三项无关修改保留。

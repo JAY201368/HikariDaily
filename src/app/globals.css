@@ -316,8 +316,8 @@ body:not(.static):not(.compact) .book-page .genre-limit{margin-top:12px}
 }
 
 /* V08C: the four instrument explanations share the newspaper's 24-cell bands. */
-#detail:has(.device-detail,.hours-scroll){scrollbar-width:none}
-#detail:has(.device-detail,.hours-scroll)::-webkit-scrollbar{display:none}
+#detail:has(.device-detail,.hours-scroll,.sources-sheet){scrollbar-width:none}
+#detail:has(.device-detail,.hours-scroll,.sources-sheet)::-webkit-scrollbar{display:none}
 .device-detail>div:last-child{min-width:0}
 .dialog-content .detail-reading{font:700 30px/1.45 var(--serif);color:var(--red);overflow-wrap:anywhere}
 .device-fields{margin:12px 0;font:14px/1.8 var(--sans)}
@@ -427,7 +427,6 @@ body:not(.static):not(.compact) .spread,body:not(.static):not(.compact) .book-bl
 .sources-sheet{font:14px/1.8 var(--sans);overflow-wrap:anywhere}
 .sources-sheet .sources-kicker{font:10px/1.6 var(--sans);letter-spacing:.13em;color:var(--red);margin:0 0 10px}
 .sources-sheet h2{font:700 28px/1.5 var(--serif);margin:0}
-.sources-sheet .sources-deck{font:14px/1.85 var(--sans);color:var(--muted);margin:10px 0 0}
 .sources-sheet h3{font:700 18px/1.6 var(--serif);margin:0 0 12px}
 .sources-context{margin-top:26px;border-top:3px double #998661;padding-top:18px}
 .sources-sheet .sources-facts{margin:0;font:13px/1.85 var(--sans)}
