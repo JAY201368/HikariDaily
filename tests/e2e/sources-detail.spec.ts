@@ -5,13 +5,17 @@ import type { Briefing } from '../../src/domain/types';
 test.skip(process.env.HIKARI_SOURCE_MODE!=='fixture','Requires explicit fixture mode and location preload');
 test('source tables, evidence, return state and real mouse entry',async({page,request},info)=>{
  const b=(await (await request.get('/api/briefing?place=geonames:1796236')).json()).data as Briefing;
+ b.hours[0].weather.temperature={value:null,state:'missing',sourceIds:[],notes:['测试缺失气温']};
+ await page.route('**/api/briefing?*',route=>route.fulfill({json:{data:b}}));
  await page.goto('/?place=geonames:1796236');
  await expect(page.locator('.dial-marks > line')).toHaveCount(24);
  const opener=page.locator('#newspaper [data-detail="sources"]');await opener.click();
  const dialog=page.locator('#detail');
  await expect(dialog.getByRole('heading',{name:'来源、更新时间与缺失说明'})).toBeVisible();
  await expect(dialog.locator('.sources-entry')).toHaveCount(b.sources.length);
- await expect(dialog.locator('.sources-raw-hours')).toHaveCount(0);
+ await expect(dialog.locator('.sources-raw-hours,[data-source-table],.sources-method,.sources-solar')).toHaveCount(0);
+ await expect(dialog.locator('.sources-credits')).toContainText('CC BY 4.0');
+ await expect(dialog.locator('.sources-credits details,.sources-credits summary')).toHaveCount(0);
  await mkdir('/tmp/hikari-sources-tables',{recursive:true});
  await page.screenshot({path:`/tmp/hikari-sources-tables/${info.project.name}-overview.png`});
  const jump=dialog.locator('[data-source-jump]').first();
@@ -20,7 +24,7 @@ test('source tables, evidence, return state and real mouse entry',async({page,re
   await expect(dialog.locator(`[data-source-cell="${key}"]`).first()).toBeVisible();
   await dialog.locator('[data-source-back="overview"]').click();await expect(jump).toBeFocused();
  }
- await dialog.locator('[data-source-table]').click();
+ await dialog.locator('[data-source-jump="temperature"]').first().click();
  await expect(dialog.locator('tbody tr')).toHaveCount(24);
  await expect(dialog.locator('[data-source-group]')).toHaveCount(5);
  await dialog.locator('[data-source-group="wind"]').click();
@@ -50,7 +54,7 @@ test('source tables, evidence, return state and real mouse entry',async({page,re
  await expect(dialog).toContainText('风险及其来源');
  await page.screenshot({path:`/tmp/hikari-sources-tables/${info.project.name}-evidence.png`});
  await dialog.locator('[data-source-back="table"]').click();
- await dialog.locator('[data-source-back="overview"]').click();await expect(dialog.locator('[data-source-table]')).toBeFocused();
+ await dialog.locator('[data-source-back="overview"]').click();await expect(dialog.locator('[data-source-jump="temperature"]').first()).toBeFocused();
  await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();await expect(opener).toBeFocused();
  const footer=page.locator('.site-footer [data-detail="sources"]');await footer.click();await expect(dialog).toBeVisible();
  await page.keyboard.press('Escape');await expect(footer).toBeFocused();

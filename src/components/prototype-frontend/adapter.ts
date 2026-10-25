@@ -68,10 +68,7 @@ export function sourcesHtml(b:Briefing){
  <section class="sources-list"><div class="sources-section-heading"><h3>各来源的状态</h3><span>时间均为北京时间</span></div>${sources?`<table class="sources-catalog"><caption class="sr-only">各来源状态与时间</caption><thead><tr>${['来源／数据集','类型','状态','数据获取','上游发布','详情'].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${sources}</tbody></table>`:p('本次简报未提供来源记录。')}
  ${p('“数据获取”是本站取得该份数据的时间，使用缓存时保留原获取时刻；上游发布时间直接列出，适用时段可展开各来源查看。未提供的时间保留为空缺。','sources-caption')}</section>
  <section class="sources-reading"><h3>这些信息从哪里来</h3><dl class="sources-facts">${row('天气与空气','模型预报')}${row('太阳事件与角度','天文计算')}${row('光线、好时段与晚霞','结合预报与太阳位置形成的摄影建议')}</dl></section>
- <div class="sources-reference"><details class="sources-method"><summary>时间口径与空气数据说明</summary><dl class="sources-facts">${row('瞬时气象值','参考小时起点')}${row('降水与阵风','对应所示小时区间')}${row('太阳角度','每小时中点（:30）')}</dl>${p('能见度与空气质量分别展示。参考 AQI：US_EPA（美国 EPA 口径）；CAMS 全球约45 km网格、原生3小时，模型小时序列含插值。')}</details>
- <details class="sources-credits"><summary>署名与使用许可</summary><p>地点：Open-Meteo Geocoding / <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</p><p>气象：<a href="https://open-meteo.com/en/terms">Open-Meteo 条款</a>、<a href="https://api.met.no/doc/License">MET Norway 许可</a>。各数据集的署名链接保留在上方来源详情中。</p></details>
- <details class="sources-solar"><summary>太阳计算原始备注</summary>${b.solar.notes.length?notes(b.solar.notes):p('本次计算未附加备注。')}</details>
- <button type="button" class="source-table-entry" data-source-table>查看 24 小时数据表 →</button><p>按小时比较天气与空气数据，查看缺失、旧数据和来源分歧。</p></div></article>`;
+ <section class="sources-reference sources-credits"><h3>署名与使用许可</h3><p>地点：Open-Meteo Geocoding / <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</p><p>气象：<a href="https://open-meteo.com/en/terms">Open-Meteo 条款</a>、<a href="https://api.met.no/doc/License">MET Norway 许可</a>。各数据集的署名链接保留在上方来源详情中。</p></section></article>`;
 }
 const deviceTitles = {wind:'风',direction:'太阳位置',light:'光线',weather:'天色与空气'} as const;
 type DeviceKind = keyof typeof deviceTitles;

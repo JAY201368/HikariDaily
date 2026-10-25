@@ -516,3 +516,5 @@ body:not(.static):not(.compact) .spread,body:not(.static):not(.compact) .book-bl
  .sources-catalog h4{font-size:17px}.sources-catalog .sources-status{justify-self:start}
 }
 #detail:has(.sources-sheet) .dialog-top{position:sticky;top:0;z-index:10;background:var(--paper-image)}
+
+.sources-reference.sources-credits{padding-top:18px}

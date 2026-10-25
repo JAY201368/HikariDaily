@@ -19,7 +19,7 @@ describe('V03 concise presentation copy',()=>{
    expect(pageHtml(b,hour).split('<noscript>')[0]).not.toMatch(BANNED);
    for(const kind of ['wind','direction','light','weather'])expect(detailHtml(b,kind,hour)).not.toMatch(BANNED);
   }
-  expect(detailHtml(b,'sources',0)).toContain('US_EPA');
+  expect(detailHtml(b,'sources',0)).toContain('署名与使用许可');
  });
 });
 
@@ -145,7 +145,7 @@ describe('V08C separate instrument details',()=>{
   h.weather.visibility=metric(12000);h.air.referenceAqi=metric(73);h.air.pm25=metric(12.4);h.air.pm10=metric(31);
   const r=hourReadings(h);b.interpretation.hours[0]={...r,marks:b.interpretation.hours[0].marks,sentences:['测试一句','测试二句'],devices:deviceReadings(h,r,b.solar)};
   const html=detailHtml(b,'weather',0);expect(html).toContain('美国标准 AQI 73');expect(html).toContain('12 公里');expect(html).toContain('12.4 μg/m³');
-  expect(detailHtml(b,'sources',0)).toContain('US_EPA');expect(detailHtml(b,'sources',0)).toContain('synthetic-weather');
+  expect(detailHtml(b,'sources',0)).toContain('署名与使用许可');expect(detailHtml(b,'sources',0)).toContain('synthetic-weather');
  });
  it('escapes explanation text and omits raw solar notes even for missing events',()=>{
   const b=syntheticBriefing();b.solar.notes=['morningBlue 不适用 <script>'];
@@ -195,8 +195,9 @@ describe('V08D eight-column daily table and raw source audit',()=>{
   const b=syntheticBriefing();b.solar.notes=['morningBlue technical note <script>'];
   b.hours[0].weather.temperature={value:1,state:'conflict',sourceIds:['one'],notes:['来源分歧说明'],alternatives:[{sourceId:'two',value:8}]};
   const html=detailHtml(b,'sources',0);
-  expect(html).toContain('data-source-table');expect(html).not.toContain('sources-raw-hours');
-  expect(html).toContain('morningBlue technical note &lt;script&gt;');
+  for(const removed of ['data-source-table','sources-raw-hours','sources-method','sources-solar','时间口径与空气数据说明','太阳计算原始备注'])expect(html).not.toContain(removed);
+  expect(html).toContain('<section class="sources-reference sources-credits"><h3>署名与使用许可</h3>');
+  expect(html).not.toContain('morningBlue technical note');
   const noscript=pageHtml(b).split('<noscript>')[1];expect(noscript.match(/id="hour-/g)).toHaveLength(24);
   for(const text of ['对比来源','来源分歧说明','one','two','太阳计算参考 00:30'])expect(noscript).toContain(text);
   for(let i=0;i<24;i++)expect(noscript.match(new RegExp(`id="hour-${i}"`,'g'))).toHaveLength(1);
