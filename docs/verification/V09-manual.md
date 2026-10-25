@@ -47,3 +47,9 @@ L2有界验证；未跑全量测试、全量E2E或build，没有更改打包依�
 逐张查看 `/tmp/hikari-v09-paper-stack/` 下cover-before/after、portrait-before/after、street-before/after六张底边截图：交接前后纸层持续存在。未扩大到全套测试/build；不重跑不受影响的手机动作，无数据/服务/API/依赖变化。
 
 最终`pnpm typecheck`、`pnpm exec eslint src/components/prototype-frontend/template.ts tests/e2e/prototype-frontend.spec.ts --max-warnings=0`、`git diff --check`均通过。本轮未新增文档路径链接。用户既有.gitignore与两处原型.DS_Store修改保留。
+
+## 六页页脚对齐补正（2026-10-25）
+
+用户截图显示静态双页的左右页脚跟随正文长度，纵向位置不同。统一 `.page-number` 为相对纸页的绝对底部定位，距纸内底边 13px；页底预留 54px 防止正文重叠，小屏左右边距沿用 23px。桌面动作模式已有相同底部定位，正文、题材与翻页代码不改。
+
+本次视觉对齐为核心，使用一次性定向浏览器几何检查；未保留新的测试用例或基础设施。显式 fixture 下，宽/窄/减少动效三项目检查静态模式全部六页页脚位置、纸边内可见、正文不重叠和无纸内滚动，最终 3/3（4.3 秒）。初次手机断言计入 1px 纸页底边框；按纸内边界扣除边框后通过。主对话查看 `/tmp/hikari-handbook-footer-aligned.png`，宽屏左右页脚水平对齐。临时验证用例已删除；最终差异检查通过，未跑全套/build，也未重复验证未改动的翻页动作。原有三项无关修改保留。
