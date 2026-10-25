@@ -423,24 +423,26 @@ T13 → T14 → T15 → T16 → T17 → T18（用户确认门禁）→ T19。T12
 
 **Completion:** 2026-10-26，分档/缺失/天空/雾/风温与阵风/兜底句验收。主agent审读源码和快照并复验T14新增69/69；worker最终相关901项777过、124后续红基线，无新增一致性失败（已修50）。最终typecheck/lint/diff过；全套1168项的126失败含124后续和2项独立HEAD复现的陈旧contract断言，build过，两者在最后阵风文字精修前；精修后未重复全套/build。见[V10证据](docs/verification/V10-interpretation.md)。
 
-### [ ] T15 — 结论与风险一致（V10第2步）
+### [x] T15 — 结论与风险一致（V10第2步）
 
 **Dependencies:** T14
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 时段合并、危险优先、缺字段和题材区间是跨模块语义修复。
-**Scope:** src/content/interpret/{sentences,periods,verdict,genres,levels}.ts；domain/photography/risks.ts仅导出既有5mm常量，windows.ts仅修正B1的降水理由文字；直接相关unit/E2E；tests/contracts/briefing-entrypoints.test.ts仅校正独立基线已复现的两项陈旧展示词断言，保留缺失/来源的语义要求；可提取共享tests/fixtures/interpret-scenes.ts、扩展interpret-helpers构造schema-valid Briefing并增加tests/e2e/interpretation-v10.spec.ts。levels仅供B7复用阈值。
+**Scope:** src/content/interpret/{sentences,periods,verdict,genres,levels}.ts；domain/photography/risks.ts仅导出既有5mm常量，windows.ts仅修正B1的降水理由文字；直接相关unit/E2E；tests/contracts/briefing-entrypoints.test.ts仅校正独立基线已复现的两项陈旧展示词断言，保留缺失/来源的语义要求；tests/e2e/{prototype-frontend,sources-detail}.spec.ts仅适配本轮未改动的既有来源分组/依据导航和fixture信封/refresh准备，保留字段/焦点/完整数据断言；可提取共享tests/fixtures/interpret-scenes.ts、扩展interpret-helpers构造schema-valid Briefing并增加tests/e2e/interpretation-v10.spec.ts。levels仅供B7复用阈值；advice.ts仅街拍雨雪/强雨行动句。
 **Acceptance:**
 
 - 完成B1/B2/B4/B5/B7/B8/B11/B13/B15；危险不被多数稀释，带伞有数据，wet小时无光线推荐，雪区别雨，缺字段解释，强雨去重，阵风摘要准确，最高级/区间正确，AQI提示。无评分或版本变更。
 
 **Verification:** pnpm typecheck；pnpm lint；pnpm test；显式fixture pnpm test:e2e；pnpm build；git diff --check。后续不变量失败单列，标题≤28及手册短段落/纸面检查。
 
+**Completion:** 2026-10-26，结论/风险/雨雪/字段缺失一致性验收；主agent独立65/65（44新增+21契约）。最终全套1215项1149过/66后续失败，原532不变量未放宽；类型/lint/build/diff过。首轮E2E94过/22失败/4既有跳过；修正测量假设与旧测试准备/入口后定向54/54，最终缺码补查3/3；复用其余成功检查。备用源柔光冲突、单雪小时、雪雨切换/未知缺口均有回归；详见[V10证据](docs/verification/V10-interpretation.md)。
+
 ### [ ] T16 — 时态与夜间建议（V10第3步）
 
 **Dependencies:** T15
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 太阳地平线与日落/now边界、不同题材和胶片的时态需要一致。
-**Scope:** src/domain/photography/sunset.ts仅文字；src/content/{advice,film-types}.ts、interpret/{genres,verdict}.ts 及直接相关测试；如需单一时间判断可最小调整解释层调用链。
+**Scope:** src/domain/photography/{sunset,light}.ts仅文字（地平线下不描述直射长影）；src/content/{advice,film-types}.ts、interpret/{genres,verdict}.ts 及直接相关测试；如需单一时间判断可新增纯文案light-context.ts并最小调整解释层调用链；复用共享15场景将新E2E扩展05/09/21三时刻，历史小时/allWindows不作为夜间行动扫描。
 **Acceptance:**
 
 - 完成B9/B10：已过日落回看，夜里机会和胶片有依据，地平线下无直射/长影子；保留历史全天窗口的回看，不把其作为未来行动。无评分或版本变更。

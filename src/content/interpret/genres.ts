@@ -1,5 +1,5 @@
 import type { Genre, GenreAdvice, Hour, RecommendedWindow, SolarEvents } from "../../domain/types";
-import { timeLabel } from "../../domain/photography/shared";
+import { present, timeLabel } from "../../domain/photography/shared";
 import { toEpoch } from "../../domain/time";
 import type { HourReadings } from "./levels";
 import { hourRain, wet } from "./periods";
@@ -49,7 +49,13 @@ function limitingFactors(window: RecommendedWindow, genre: Genre): string {
 
 /** A slot the rules kept despite expected rain is worth a try, not worth heading out for. */
 export const rainy = (window: RecommendedWindow) => window.reasonCodes.includes("D0");
-export const showery = (window: RecommendedWindow) => window.reasonCodes.includes("D1");
+export const overlappingHours = (window: Pick<RecommendedWindow, "start" | "end">, hours: Hour[]) => hours.filter(hour =>
+  Date.parse(hour.start) < Date.parse(window.end) && Date.parse(window.start) < Date.parse(hour.end));
+export const snowing = (hour: Pick<Hour, "weather">) => present(hour.weather.weatherCode) && [71, 73, 75, 77, 85, 86].includes(hour.weather.weatherCode.value);
+/** D1 also includes absent probability; only actual rain evidence justifies preparation. */
+export const showery = (window: RecommendedWindow, hours: Hour[]) => overlappingHours(window, hours).some(({ weather: w }) =>
+  (present(w.precipitation) && w.precipitation.value > 0) || (present(w.precipitationProbability) && w.precipitationProbability.value >= 40));
+export const snowy = (window: RecommendedWindow, hours: Hour[]) => overlappingHours(window, hours).some(snowing);
 
 export function eveningOver(solar: SolarEvents, now: string | number): boolean {
   const current = toEpoch(now);
@@ -78,9 +84,12 @@ export function genreLine(genre: Genre, advice: GenreAdvice, hours: Hour[], read
   const rainAhead = hours.some((hour) => Date.parse(hour.end) > current && wet(hourRain(hour)));
   if (advice.allWindows.length) return { status: "passed", when: "今天已过",
     line: eveningOver(solar, now) ? nightLine(genre, rainAhead) : "今天剩下的时间不太适合" };
-  const missing = hours.some((hour) => Date.parse(hour.end) > current && readings[hours.indexOf(hour)].sky.key === "unknown");
+  const required = [["cloudTotal", "云量"], ["windSpeed", "风"], ["precipitation", "降水"], ["weatherCode", "天气类型"],
+    ...(genre === "landscape" ? [["visibility", "能见度"]] : [])] as [keyof Hour["weather"], string][];
+  const missing = required.filter(([name]) => hours.some(hour => Date.parse(hour.end) > current && !present(hour.weather[name])))
+    .map(([, label]) => label);
   const risky = hours.some((hour) => hour.risks.some((risk) => risk.code !== "air-quality"));
-  return { status: "none", when: "今天不推荐",
-    line: missing ? "缺少云和雨的预报，排不出时间" : risky ? "白天有风雨风险，户外先放一放"
+  return { status: "none", when: missing.length ? "暂时排不出" : "今天不推荐",
+    line: missing.length ? `缺${missing.join("、")}预报，排不出时间` : risky ? "白天有风雨风险，户外先放一放"
       : eveningOver(solar, now) ? nightLine(genre, rainAhead) : "今天没有合适的自然光" };
 }

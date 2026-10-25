@@ -39,10 +39,14 @@ export function scoreConditions(genre: Genre, hour: NormalizedHour, light: Light
     : genre === "portrait" ? L === 2 ? light.phase === "golden" ? "暖光从侧面照来，人物轮廓好看。" : "柔光均匀，人物肤色干净。"
       : L === 1 ? "光线一般，要调整人物朝向，控制脸上的明暗。" : "阳光太硬，人物脸上会有浓重的影子，最好找阴影处拍。"
     : L === 2 ? "光影对比强，适合拍街头的明暗和影子。" : "光线平和，可以多留意街头的色彩和人物关系。";
+  const snow = present(w.weatherCode) && [71, 73, 75, 77, 85, 86].includes(w.weatherCode.value);
+  const rainReason = snow ? "正在下雪，注意防滑和电池保暖。" : rain > 0 ? D === 0 ? "会下雨，拍摄受影响。" : "有雨，带好伞并做好防水。"
+    : probability === null ? "预报雨量为 0，没有下雨概率的预报。" : probability >= 40 ? `有 ${Math.round(probability)}% 可能下雨，带好伞。`
+    : probability >= 20 ? `下雨可能不大（${Math.round(probability)}%）。` : "基本不会下雨。";
   return { score, components: { D, W, V, L },
     reasonCodes: [`${genre}:L${L}`, `phase:${light.phase}`, `D${D}`, `W${W}`,
       ...(genre === "landscape" ? [`V${V}`] : [])].sort(),
-    reasons: [lightReason, D === 2 ? "基本不会下雨。" : D === 1 ? "可能会飘点雨，带上伞。" : "会下雨，拍摄受影响。",
+    reasons: [lightReason, rainReason,
       W === 2 ? "风不大。" : W === 1 ? "有点风，头发、衣角和树叶会动。" : "风大，手持和三脚架都不稳。",
       ...(genre === "landscape" ? [V === 2 ? "空气很通透，远山和天际线清楚。" : V === 1 ? "远景还算清楚。" : "远处发灰，可以改拍近景或雾里的层次。"] : [])] };
 }

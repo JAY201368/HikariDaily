@@ -6,7 +6,7 @@ import { type RainState, wet } from "../../src/content/interpret/periods";
 import { scoreConditions } from "../../src/domain/photography/windows";
 import { assessLight } from "../../src/domain/photography/light";
 import { at, run, setAll, visibleEntries, visibleText, type InterpretationScene } from "../fixtures/interpret-helpers";
-import { photoDay, photoLocation, photoMetric, photoSolar } from "../fixtures/photography-synthetic";
+import { photoDay, photoLocation, photoSolar } from "../fixtures/photography-synthetic";
 
 // Deliberately red V10 baseline. No skip/todo/expected-failure markers: later tasks repair it.
 // A1's gust >= 6 recommendation restriction belongs to step 5, so it is absent here.
@@ -14,31 +14,8 @@ const BANNED_V10 = /空气通透|空气很通透|一天里最好看|几乎不透
 const GENRES: Genre[] = ["landscape", "portrait", "street"];
 const overlaps = (a: { start: string; end: string }, b: { start: string; end: string }) =>
   Date.parse(a.start) < Date.parse(b.end) && Date.parse(b.start) < Date.parse(a.end);
-const hours = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
-type Edit = Parameters<typeof run>[1];
-const SCENARIOS: { id: string; edit?: Edit }[] = [
-  { id: "clear" },
-  { id: "overcast", edit: day => setAll(day, { cloudTotal: 95, cloudLow: 90, weatherCode: 3 }) },
-  { id: "afternoon-rain", edit: day => setAll(day, { precipitation: 3, precipitationProbability: 80, cloudTotal: 100, weatherCode: 63 }, hours(13, 18)) },
-  { id: "trace-005", edit: day => setAll(day, { precipitation: 0.05, weatherCode: 51 }) },
-  { id: "gust-11", edit: day => setAll(day, { windSpeed: 2.5, windGust: 11 }) },
-  { id: "gust-18", edit: day => setAll(day, { windSpeed: 9, windGust: 18 }, [14, 15]) },
-  { id: "dry-thunder", edit: day => setAll(day, { weatherCode: 95, precipitation: 0 }, [15, 16]) },
-  { id: "freezing-rain", edit: day => setAll(day, { weatherCode: 66, precipitation: 0.3, precipitationProbability: 30, temperature: -1 }) },
-  { id: "snow", edit: day => setAll(day, { weatherCode: 73, precipitation: 0.8, precipitationProbability: 30, cloudTotal: 100 }) },
-  { id: "aqi-180", edit: day => {
-    for (const hour of day.hours) {
-      hour.air.referenceAqi = photoMetric(180);
-      // Risk assessment reads each source, not the displayed merged air metric.
-      hour.riskInputs.forEach(input => { input.air.referenceAqi = photoMetric(180, input.source.id); });
-    }
-  } },
-  { id: "missing-probability", edit: day => setAll(day, { precipitationProbability: null }) },
-  { id: "probability-60", edit: day => setAll(day, { precipitationProbability: 60 }) },
-  { id: "missing-code", edit: day => setAll(day, { weatherCode: null, cloudTotal: 80 }) },
-  { id: "rain-55", edit: day => setAll(day, { precipitation: 5.5, weatherCode: 63 }, [10]) },
-  { id: "visibility-850", edit: day => setAll(day, { visibility: 850, humidity: 50, weatherCode: 1 }) },
-];
+import { SCENARIOS } from "../fixtures/interpret-scenes";
+
 const MATRIX = SCENARIOS.flatMap(scenario => [5, 9, 21].map(hour => ({
   id: `${scenario.id}@${String(hour).padStart(2, "0")}`, now: at(hour), scenario: scenario.id,
   scene: run(at(hour), scenario.edit),

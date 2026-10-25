@@ -9,7 +9,7 @@ import type { RainState } from "./periods";
 import { WET_SKIES, dayHour, dominantSky, hourRain, maxRain, wet } from "./periods";
 import type { InterpretedRisk } from "./risks";
 import { hourSpan } from "./risks";
-import { GENRE_NAMES, eveningOver, rainy, showery, whenText, windowLightKey } from "./genres";
+import { GENRE_NAMES, eveningOver, rainy, showery, snowy, snowing, whenText, windowLightKey } from "./genres";
 
 export type Tone = "go" | "maybe" | "poor" | "done" | "unknown";
 export const HEADLINE_MAX = 28;
@@ -46,30 +46,53 @@ export function dayLine(hours: Hour[], readings: HourReadings[], periods: Period
   const rainyShare = known.length ? known.filter(wet).length / known.length : 0;
   const thunder = readings.some((reading) => reading.sky.key === "thunder");
   const snow = readings.some((reading) => reading.sky.key === "snow");
+  const liquidRain = hours.some(hour => !snowing(hour) && wet(hourRain(hour)));
   const peak = maxRain(hours);
   const wetPeriods = periods.filter((period) => wet(maxRain(periodHours(period, hours))));
   const peakPeriod = RAIN_ORDER.indexOf(peak as RainClass) >= RAIN_ORDER.indexOf("moderate") && wetPeriods.length > 1
     && periods.filter((period) => maxRain(periodHours(period, hours)) === peak).length === 1
     ? periods.find((period) => maxRain(periodHours(period, hours)) === peak) : undefined;
-  const peakText = peakPeriod ? `，${peakPeriod.name}雨最大` : "";
+  const peakText = peakPeriod ? `，${peakPeriod.name}${snow && !liquidRain ? "雪量最大" : "雨最大"}` : "";
+  const hazardPeriods = periods.filter(period => periodHours(period, hours).some(hour => ["thunder", "sleet"].includes(readings[hours.indexOf(hour)].sky.key) || hour.risks.some(risk => risk.code !== "air-quality")));
+  if (hazardPeriods.length) return hazardPeriods.map(period => `${period.name}${period.summary}`).join("，");
   const wetWord = snow ? "雪" : thunder ? "雷雨" : "雨";
-  if (rainyShare >= 0.7) return `${snow ? "雨雪" : thunder ? "雷雨" : "阴雨"}一整天${peakText}`;
+  if (rainyShare >= 0.7) return `${snow ? liquidRain ? "雨雪" : "下雪" : thunder ? "雷雨" : "阴雨"}一整天${peakText}`;
   const drySky = dominantSky(readings.filter((reading) => !WET_SKIES.includes(reading.sky.key as SkyKey)));
   const dryText: Partial<Record<SkyKey, string>> = { clear: "天气晴好", partly: "晴到少云", cloudy: "多云", overcast: "阴天", fog: "有雾" };
   if (wetPeriods.length) return `${dryText[drySky] ?? "云多"}，${joinNames(wetPeriods.map((period) => period.name), periods)}有${wetWord}${peakText}`;
   return drySky === "overcast" ? done ? "阴了一整天" : "全天阴" : dryText[drySky] ?? "天气平稳";
 }
 
-function upcomingWindows(advice: Record<Genre, GenreAdvice>): { window: RecommendedWindow; genres: Genre[] }[] {
-  const list = GENRES.flatMap((genre) => advice[genre].recommendedWindows.filter((window) => !rainy(window)).map((window) => ({ window, genre })));
-  const byStart = new Map<string, { window: RecommendedWindow; genres: Genre[] }>();
-  list.sort((a, b) => Date.parse(a.window.start) - Date.parse(b.window.start)).forEach(({ window, genre }) => {
-    const overlap = [...byStart.values()].find((item) => Date.parse(item.window.start) < Date.parse(window.end) &&
-      Date.parse(window.start) < Date.parse(item.window.end));
-    if (overlap) { if (!overlap.genres.includes(genre)) overlap.genres.push(genre); }
-    else byStart.set(window.start, { window, genres: [genre] });
+type UpcomingGroup = { window: RecommendedWindow; entries: { window: RecommendedWindow; genre: Genre }[] };
+function upcomingWindows(advice: Record<Genre, GenreAdvice>): UpcomingGroup[] {
+  const list = GENRES.flatMap(genre => advice[genre].recommendedWindows.filter(window => !rainy(window)).map(window => ({ window, genre })))
+    .sort((a, b) => Date.parse(a.window.start) - Date.parse(b.window.start));
+  const groups: UpcomingGroup[] = [];
+  for (const entry of list) {
+    const previous = groups.at(-1);
+    if (previous && Date.parse(entry.window.start) < Date.parse(previous.window.end)) {
+      previous.entries.push(entry);
+      if (Date.parse(entry.window.end) > Date.parse(previous.window.end)) previous.window.end = entry.window.end;
+    } else groups.push({ window: { ...entry.window }, entries: [entry] });
+  }
+  return groups;
+}
+function firstGenreEntries(group: UpcomingGroup) {
+  return GENRES.flatMap(genre => {
+    const entry = group.entries.find(item => item.genre === genre);
+    return entry ? [entry] : [];
   });
-  return [...byStart.values()];
+}
+/** Share wording only for identical intervals; every genre keeps its own endpoints. */
+function groupTiming(group: UpcomingGroup): string {
+  const buckets: { window: RecommendedWindow; genres: Genre[] }[] = [];
+  for (const { window, genre } of firstGenreEntries(group)) {
+    const same = buckets.find(item => Date.parse(item.window.start) === Date.parse(window.start) &&
+      Date.parse(item.window.end) === Date.parse(window.end));
+    if (same) { if (!same.genres.includes(genre)) same.genres.push(genre); }
+    else buckets.push({ window, genres: [genre] });
+  }
+  return buckets.map(item => `${whenText(item.window)}拍${genreList(item.genres)}`).join("，");
 }
 const genreList = (genres: Genre[]) => genres.length === 3 ? "风光、人像、街拍" : genres.map((genre) => GENRE_NAMES[genre]).join("和");
 
@@ -86,6 +109,13 @@ export function decideTone(context: Context): Tone {
 
 const fit = (prefix: string, rest: string) => `${prefix}${rest}`.length <= HEADLINE_MAX ? `${prefix}${rest}` : rest.replace(/^[，；]/, "");
 
+function missingRanking(context: Context): string[] {
+  if (upcomingWindows(context.advice).length || GENRES.some(genre => context.advice[genre].allWindows.some(window => Date.parse(window.end) > toEpoch(context.now)))) return [];
+  const ahead = context.hours.filter(hour => Date.parse(hour.end) > toEpoch(context.now));
+  return ([ ["cloudTotal", "云量"], ["windSpeed", "风"], ["precipitation", "降水"], ["weatherCode", "天气类型"] ] as const)
+    .filter(([name]) => ahead.some(hour => !present(hour.weather[name]))).map(([, label]) => label);
+}
+
 export function headline(tone: Tone, context: Context, line: string): string {
   const { risks, advice } = context;
   if (tone === "unknown") return "今天的天气预报暂时拿不到";
@@ -97,10 +127,22 @@ export function headline(tone: Tone, context: Context, line: string): string {
   }
   if (tone === "done") return `${line}；天黑了，自然光拍摄告一段落`.length <= HEADLINE_MAX
     ? `${line}；天黑了，自然光拍摄告一段落` : "天黑了，今天的自然光拍摄告一段落";
+  const missing = missingRanking(context);
+  if (missing.length) {
+    const message = `缺${missing.join("、")}预报，排不出时间`;
+    return message.length <= HEADLINE_MAX ? message : "缺少关键天气预报，排不出拍摄时间";
+  }
   if (tone === "go") {
-    const first = upcomingWindows(advice)[0].window;
-    if (showery(first)) return fit(line, first.status === "current" ? "，带上伞现在就能拍" : `，带上伞，${timeLabel(first.start)} 前后可以拍`);
-    return fit(line, first.status === "current" ? "，现在出门正好" : `，${timeLabel(first.start)} 前后最值得出门`);
+    const windows = upcomingWindows(advice), first = windows[0].entries[0].window;
+    if (snowy(first, context.hours)) return fit(line, "，下雪时拍摄注意防滑保暖");
+    if (showery(first, context.hours)) return fit(line, first.status === "current" ? "，带上伞现在能拍" : `，带上伞，${timeLabel(first.start)}前后能拍`);
+    const special = ["golden", "blue"].includes(windowLightKey(first, context.readings, context.hours));
+    const action = first.status === "current" ? special ? "现在出门正好" : "现在能拍" : `${timeLabel(first.start)}前后${special ? "值得拍" : "能拍"}`;
+    const later = windows.flatMap(group => group.entries).find(({ window }) => Date.parse(window.start) > Date.parse(first.start) &&
+      ["golden", "blue"].includes(windowLightKey(window, context.readings, context.hours)));
+    const base = fit(line, `，${action}`);
+    const reminder = later ? `，${timeLabel(later.window.start)}前后留意天色` : "";
+    return base.length + reminder.length <= HEADLINE_MAX ? base + reminder : base;
   }
   if (tone === "maybe") return fit(line, "，条件一般，可以挑时间试试");
   return fit(line, "，今天不太适合在户外久拍");
@@ -147,38 +189,44 @@ export function lead(tone: Tone, context: Context): string {
   let action: string;
   if (risk) action = RISK_TIP[risk.code];
   else if (tone === "go") {
-    const { window, genres } = upcomingWindows(advice)[0];
-    action = `${whenText(window)}，拍${genreList(genres)}都合适${LIGHT_GLOSS[windowLightKey(window, readings, hours)]}${showery(window) ? "，可能飘点雨，带上伞" : ""}。`;
-  } else if (tone === "maybe") action = wet(rainAhead) ? "接下来还有雨，想拍就挑雨小的时候，找有遮挡的地方拍近景和雨天的细节。"
+    const group = upcomingWindows(advice)[0], window = group.entries[0].window;
+    const entries = firstGenreEntries(group);
+    action = `${groupTiming(group)}${LIGHT_GLOSS[windowLightKey(window, readings, hours)]}${entries.some(entry => snowy(entry.window, hours)) ? "，下雪时注意防滑和电池保暖" : entries.some(entry => showery(entry.window, hours)) ? "，有降雨可能，带好伞" : ""}。`;
+  } else if (missingRanking(context).length) action = "可以先看看光线时刻，到现场再判断。";
+  else if (tone === "maybe") action = wet(rainAhead) ? "接下来还有雨，想拍就挑雨小的时候，找有遮挡的地方拍近景和雨天的细节。"
     : "今天剩下的时间条件一般，可以挑个时段试试，但别抱太大期望。";
   else if (tone === "done") action = ahead.some((hour) => wet(hourRain(hour)) && snowing(hour))
     ? "夜里还会下雪，想拍可以去路灯下拍飘雪，注意防滑和电池保暖。"
     : wet(rainAhead) ? `夜里还有${RAIN_NAMES[rainAhead as RainClass]}，想拍可以去有遮挡的街边，拍灯光和湿地面的倒影。`
     : "夜里天气平稳，可以拍城市灯光和夜景。";
   else action = wet(rainAhead) ? "想拍可以找有遮挡的地方，拍近景和雨天的细节。" : "想拍可以找有遮挡的地方，拍近景和细节。";
-  return `${first ? `${first}。` : ""}${action}`;
+  const air = risks.filter(item => item.status !== "past" && item.code === "air-quality")
+    .map(item => `${hourSpan(Date.parse(hours[0].start), item.start, item.end)}空气不健康，户外别久留，可以戴口罩。`).join("");
+  return `${first ? `${first}。` : ""}${action}${air}`;
 }
 
-const SNOW = new Set([71, 73, 75, 77, 85, 86]);
-const snowing = (hour: Hour) => present(hour.weather.weatherCode) && SNOW.has(hour.weather.weatherCode.value);
 /** Snow is named as snow; its amount is melted water, so the rain classes stay out of it. */
 function fall(hour: Hour, state: RainState) { return snowing(hour) ? "雪" : RAIN_NAMES[state as RainClass]; }
-function rainChange(hours: Hour[], start: number): string | null {
+function rainChange(hours: Hour[], start: number): { start: string; text: string } | null {
+  const event = (index: number, text: string) => ({ start: hours[index].start, text });
   if (start >= 24) return null;
   const states = hours.map(hourRain);
   const now = states[start];
   if (now === "unknown") return null;
   for (let index = start + 1; index < 24; index += 1) {
     const next = states[index];
-    if (next === "unknown") continue;
+    if (next === "unknown") return wet(now) ? event(index, `${index} 时起缺降水预报，之后的雨雪变化暂时判断不了`) : null;
     const amount = hours[index].weather.precipitation.value ?? 0;
-    if (!wet(now) && wet(next)) return snowing(hours[index]) ? `${index} 时起开始下雪` : `${index} 时起开始下${RAIN_NAMES[next as RainClass]}（${rainAmountText(amount)}）`;
-    if (wet(now) && !wet(next)) return `${index} 时前后${snowing(hours[start]) ? "雪" : "雨"}停`;
+    if (!wet(now) && wet(next)) return event(index, snowing(hours[index]) ? `${index} 时起开始下雪` : `${index} 时起开始下${RAIN_NAMES[next as RainClass]}（${rainAmountText(amount)}）`);
+    if (wet(now) && !wet(next)) return event(index, `${index} 时前后${snowing(hours[start]) ? "雪" : "雨"}停`);
+    if (wet(now) && wet(next) && snowing(hours[start]) !== snowing(hours[index])) {
+      return event(index, `${index} 时前后${snowing(hours[start]) ? "雪转雨" : "雨转雪"}`);
+    }
     if (wet(now) && !snowing(hours[index]) && RAIN_ORDER.indexOf(next) > RAIN_ORDER.indexOf(now) && RAIN_ORDER.indexOf(next) >= RAIN_ORDER.indexOf("moderate")) {
-      return `${index} 时前后雨变大，转${RAIN_NAMES[next as RainClass]}（${rainAmountText(amount)}）`;
+      return event(index, `${index} 时前后雨变大，转${RAIN_NAMES[next as RainClass]}（${rainAmountText(amount)}）`);
     }
   }
-  return wet(now) ? `${fall(hours[start], now)}会一直下到午夜，出门${snowing(hours[start]) ? "注意防滑" : "带伞"}` : null;
+  return wet(now) ? event(start, `${fall(hours[start], now)}会一直下到午夜，出门${snowing(hours[start]) ? "注意防滑" : "带伞"}`) : null;
 }
 
 export function nextUp(tone: Tone, context: Context): string[] {
@@ -186,9 +234,10 @@ export function nextUp(tone: Tone, context: Context): string[] {
   if (tone === "unknown") return ["天气预报恢复后，这里会列出接下来要留意的变化。"];
   const items = risks.filter((risk) => risk.status !== "past").slice(0, 2).map((risk) => risk.text);
   const rain = rainChange(hours, nowIndex(hours, now));
-  if (rain) items.push(rain);
+  if (rain && !risks.some(risk => risk.code === "heavy-rain" && Date.parse(risk.start) <= Date.parse(rain.start) &&
+    Date.parse(rain.start) < Date.parse(risk.end))) items.push(rain.text);
   const window = upcomingWindows(advice)[0];
-  if (window) items.push(`${whenText(window.window)} 适合拍${genreList(window.genres)}`);
+  if (window) items.push(`${groupTiming(window)}`);
   if (sunset.targetTime && toEpoch(now) < Date.parse(sunset.targetTime)) {
     items.push(`日落 ${timeLabel(sunset.targetTime)}，${sunset.level === null ? "晚霞暂时判断不了" : `晚霞机会${sunset.label}`}`);
   }

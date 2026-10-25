@@ -1,7 +1,8 @@
 import type { Genre, GenreAdvice, Hour, RiskNote } from "../../domain/types";
 import { present } from "../../domain/photography/shared";
 import { GENRE_NAMES, rainy } from "./genres";
-import { windEffect, windLevel, type HourReadings } from "./levels";
+import { wet } from "./periods";
+import { windEffect, windLevel, type RainClass, type HourReadings } from "./levels";
 
 const RISK_TEXT: Record<RiskNote["code"], string> = {
   thunderstorm: "可能有雷雨，别在空旷处和高处停留",
@@ -34,15 +35,26 @@ export function hourSentence(readings: HourReadings, hour: Hour, risks: RiskNote
   const windy = (average !== null && average >= 3) || (gust !== null && gust >= 3);
   const windDetail = gust !== null && gust >= 3 && (average === null || gust > average)
     ? `阵风 ${gust} 级，${windEffect(gust)}。` : wind.detail;
-  const second = windy ? windDetail
-    : present(w.visibility) && w.visibility.value < 10000 ? visibility.detail : light.short;
-  const sentences = [first, second];
   const active = risks.filter((risk) => overlaps(hour, risk));
   const codes = RISK_ORDER.filter((code) => active.some((risk) => risk.code === code));
+  const outdoorRisk = codes.find(code => code !== "air-quality");
+  const second = ["thunder", "sleet"].includes(sky.key) ? sky.detail
+    : outdoorRisk ? `${RISK_TEXT[outdoorRisk]}。`
+    : sky.key === "snow" || rain.key === "snow" || wet(rain.key as RainClass) ? rain.detail
+    : windy ? windDetail
+    : present(w.visibility) && w.visibility.value < 10000 ? visibility.detail : light.short;
+  const sentences = [first, second];
   if (codes.length) sentences.push(`这一小时${codes.map((code) => RISK_TEXT[code]).join("；")}。`);
-  else if (advice) {
+  else if (advice && !["thunder", "sleet", "snow"].includes(sky.key) && rain.key !== "snow" && !wet(rain.key as RainClass)) {
     const genres = GENRES.filter((genre) => advice[genre].recommendedWindows.some((range) => !rainy(range) && overlaps(hour, range)));
-    if (genres.length) sentences.push(`这是今天最值得拍${genres.map((genre) => GENRE_NAMES[genre]).join("、")}的时间。`);
+    const best = genres.filter(genre => advice[genre].recommendedWindows[0] && overlaps(hour, advice[genre].recommendedWindows[0]));
+    const suitable = genres.filter(genre => !best.includes(genre));
+    if (best.length) sentences.push(`这是今天拍${best.map(genre => GENRE_NAMES[genre]).join("、")}最好的时段。`);
+    if (suitable.length) {
+      const text = `这一小时适合拍${suitable.map(genre => GENRE_NAMES[genre]).join("、")}。`;
+      if (sentences.length < 3) sentences.push(text);
+      else sentences[1] += text;
+    }
   }
   return sentences;
 }

@@ -1,4 +1,5 @@
 import type { Hour, LightAssessment, Metric } from "../../domain/types";
+import { HEAVY_RAIN_MM } from "../../domain/photography/risks";
 import { present } from "../../domain/photography/shared";
 import { shanghaiIso } from "../../domain/time";
 
@@ -89,7 +90,7 @@ export function rainReading(amount: Metric<number>, chance: Metric<number>, code
     return { label: "无雨", key: "none", detail };
   }
   return { label: RAIN_NAMES[kind], key: kind,
-    detail: `${rainAmountText(amount.value)}，${RAIN_EFFECT[kind]}${chanceText ? `（${chanceText}）` : ""}。` };
+    detail: `${rainAmountText(amount.value)}，${amount.value >= HEAVY_RAIN_MM ? "雨已经不小，别安排户外拍摄" : RAIN_EFFECT[kind]}${chanceText ? `（${chanceText}）` : ""}。` };
 }
 
 export type SkyKey = "clear" | "partly" | "cloudy" | "overcast" | "fog" | "drizzle" | "rain" | "showers" | "snow" | "sleet" | "thunder" | "unknown";

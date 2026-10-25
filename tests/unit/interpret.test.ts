@@ -91,9 +91,9 @@ describe("hourly plain sentences", () => {
   it("clear hours give weather, temperature and a useful light effect", () => {
     expect(say(hour)).toEqual(["晴，无雨，20°C。", "阳光直射，明暗分明，人脸和物体下面会有浓重的影子。"]);
   });
-  it("rain hours name the rainfall and soft light", () => {
+  it("rain hours prioritize rainfall handling over soft light", () => {
     const rain = run(at(9), (day) => setAll(day, { precipitation: 0.8, weatherCode: 61, cloudTotal: 100 })).hours[12];
-    expect(say(rain)).toEqual(["小雨，20°C。", "云层像一块柔光罩，光线均匀、影子很淡，适合人像和细节。"]);
+    expect(say(rain)).toEqual(["小雨，20°C。", "约 0.8 毫米/小时，撑把伞就行，镜头记得擦水（下雨可能 10%）。"]);
   });
   it.each([
     [51, "毛毛雨"], [61, "雨"], [80, "阵雨"], [71, "雪"], [85, "雪"],
@@ -156,7 +156,7 @@ describe("hourly plain sentences", () => {
   it.each(["landscape", "portrait", "street"] as const)("names an overlapping non-D0 %s recommendation", (genre) => {
     const sentences = say(hour, adviceWith(genre, at(12, 30), at(13)));
     expect(sentences).toHaveLength(3);
-    expect(sentences[2]).toBe(`这是今天最值得拍${{ landscape: "风光", portrait: "人像", street: "街拍" }[genre]}的时间。`);
+    expect(sentences[2]).toBe(`这是今天拍${{ landscape: "风光", portrait: "人像", street: "街拍" }[genre]}最好的时段。`);
   });
   it("does not mark D0 or merely touching ranges as good hours", () => {
     expect(say(hour, adviceWith("landscape", at(12), at(13), ["D0"]))).toHaveLength(2);
@@ -221,7 +221,7 @@ describe("whole-day verdict", () => {
   it("clear daytime: goes out, names a time, and fits the headline", () => {
     const { interpretation } = run(at(9));
     expect(interpretation.tone).toBe("go");
-    expect(interpretation.headline).toMatch(/现在出门正好|前后最值得出门/);
+    expect(interpretation.headline).toMatch(/现在能拍/);
     expect(interpretation.weatherLine).toBe("全天晴");
     expect(Object.values(interpretation.genres).some((genre) => genre.status === "now" || genre.status === "upcoming")).toBe(true);
   });

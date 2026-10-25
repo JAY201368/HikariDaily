@@ -47,7 +47,16 @@
 
 ### T15 / 第2步
 
-未开始。
+已验收B1/B2/B4/B5/B7/B8/B11/B13/B15。主agent审读源码/快照/不变量提取diff及旧E2E的具体失败路径，独立65/65（44新增+21契约）。
+
+- `pnpm typecheck`、`pnpm lint`、`pnpm build`、`git diff --check`最终exit0。
+- `pnpm test`最终1215项1149过/66失败：I09/B12=42、I06/B9=15、I01/A2=2；具体B9/B10/B12各1、A2两项、A3两项。修58项，无新增后续失败。相关4套284/284，含本步44回归。
+- 新15场景@09×三视口：实际标题<=28且严格匹配，报纸横向溢出、六页边界/页脚/固定纸面与完整建议检查均过，无新截图。
+- 显式fixture `pnpm test:e2e`首轮120项：94过、22失败、4个既有desktop-only跳过。15新wide为测试错误假设纸面610（实际正文598+边12=壳610）；1次旧地点503；旧设备用例等已移除的inline来源入口3项，旧sources用例的route未触发refresh/信封缺error:null导致SSR未用注入样例3项。生产adapter/sources-view/runtime在此步无diff，旧假设以源码/SSR路径和HEAD一致证据确认。
+- 保留语义断言并仅修测试测量/真实来源入口/fixture准备后，`pnpm test:e2e --grep 'V10 .*paper and complete advice|no location has no fake weather|four dedicated details|source tables, evidence'`：54/54，exit0。最后B5缺码题材行改变，另跑新套件`--grep 'V10 missing-code@09'`：3/3，exit0。复用全套其余成功证据，不声称完整120项一次全绿。既有4个跳过未变，新套件0跳过。
+- 主审补出20分钟端点差、备用源危险+柔光矛盾、单雪小时被写小雨、雪↔雨同强度转换、unknown缺口连续性；全部补定向测试并修正。最后B5点名本题材必需字段，when用“暂时排不出”。原532断言正文与15场景输入逐字保留。
+- 主agent命令：`pnpm exec vitest run tests/unit/interpret-conclusion.test.ts tests/contracts/briefing-entrypoints.test.ts --reporter=json --outputFile=/tmp/hikari-v10-step2-main-final.json`：exit0，65/65。完整命令、失败和复用范围：`/tmp/hikari-v10-step2-handoff.md`；66失败ID：`/tmp/hikari-v10-step2-failure-ids-final.log`。
+- 导出5mm常量仅复用既有阈值；windows只改雨雪/缺概率理由。评分/版本/来源页面/样式/服务/依赖/环境不变。
 
 ### T16 / 第3步
 

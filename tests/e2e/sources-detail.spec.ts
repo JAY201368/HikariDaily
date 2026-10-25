@@ -6,9 +6,13 @@ test.skip(process.env.HIKARI_SOURCE_MODE!=='fixture','Requires explicit fixture 
 test('source tables, evidence, return state and real mouse entry',async({page,request},info)=>{
  const b=(await (await request.get('/api/briefing?place=geonames:1796236')).json()).data as Briefing;
  b.hours[0].weather.temperature={value:null,state:'missing',sourceIds:[],notes:['测试缺失气温']};
- await page.route('**/api/briefing?*',route=>route.fulfill({json:{data:b}}));
+ await page.route('**/api/briefing?*',route=>route.fulfill({json:{data:b,error:null}}));
  await page.goto('/?place=geonames:1796236');
  await expect(page.locator('.dial-marks > line')).toHaveCount(24);
+ // Browser routing does not intercept the server's direct SSR service call.
+ const refreshed=page.waitForResponse('**/api/briefing?*');
+ await page.locator('.header-refresh').click();await refreshed;
+ await expect(page.locator('.header-refresh')).toBeEnabled();
  const opener=page.locator('#newspaper [data-detail="sources"]');await opener.click();
  const dialog=page.locator('#detail');
  await expect(dialog.getByRole('heading',{name:'来源、更新时间与缺失说明'})).toBeVisible();

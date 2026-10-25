@@ -2,6 +2,8 @@ import type { NormalizedDay } from "../domain/normalization";
 import type { Genre, GenreAdvice, Location, Opportunity, SolarEvents } from "../domain/types";
 import { assessLight } from "../domain/photography/light";
 import { createScoredSlices, mergeScoredWindows, publicWindow, selectRecommendedWindows } from "../domain/photography/windows";
+import { snowing } from "./interpret/genres";
+import { HEAVY_RAIN_MM } from "../domain/photography/risks";
 import { assessHourRisks } from "../domain/photography/risks";
 import { hasConflict, metricLimitations, present, rangeLabel, timeLabel, unique } from "../domain/photography/shared";
 import { toEpoch } from "../domain/time";
@@ -88,7 +90,9 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
     light?.character === "direct" ? "阳光下街上的楼影和行人影子很清楚，找一条光带，等人走进去。"
       : light?.character === "variable" ? "云一开一合，街面忽明忽暗，等人和光斑凑到一起再按快门。"
       : "光线柔和或天色偏暗，可以多拍街上的招牌、色彩和人物关系，手持注意拿稳。",
-    rain && present(rain) && rain.value > 0.1 ? "有雨，找有遮挡的骑楼或屋檐，拍街面的倒影和打伞的人。" : "如果街面是湿的，可以拍路面的反光。",
+    lookHour && snowing(lookHour) ? "正在下雪，注意防滑和电池保暖。"
+      : rain && present(rain) && rain.value >= HEAVY_RAIN_MM ? "雨势较大，待在室内，等雨小了再出门。"
+      : rain && present(rain) && rain.value > 0.1 ? "有雨，找有遮挡的骑楼或屋檐，拍街面的倒影和打伞的人。" : "如果街面是湿的，可以拍路面的反光。",
   ];
   const alternatives = genre === "landscape" ? ["远处看不清，就拍近处纹理和雾感。", "遇到雷雨、大风或大雨，取消户外安排。"]
     : genre === "portrait" ? ["阳光太硬就转到楼影或树荫下。", "天气不好就改去有遮挡、允许拍摄的室内，或者改天再拍。"]

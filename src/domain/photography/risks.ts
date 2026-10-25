@@ -4,6 +4,8 @@ import { present, unique } from "./shared";
 
 const round1 = (value: number) => String(Math.round(value * 10) / 10).replace(/\.0$/, "");
 
+export const HEAVY_RAIN_MM = 5;
+
 const THUNDER_CODES = new Set([95, 96, 97, 99]);
 type Range = Pick<NormalizedHour, "start" | "end">;
 
@@ -17,7 +19,7 @@ export function assessSourceRisks(input: SourceRiskInput, range: Range): RiskNot
     start: range.start, end: range.end, code, message, sourceIds: [input.source.id],
   });
   if (present(w.weatherCode) && THUNDER_CODES.has(w.weatherCode.value)) add("thunderstorm", "可能有雷雨，这段时间别安排户外拍摄，别在空旷处和高处停留。");
-  if (present(w.precipitation) && w.precipitation.value >= 5) add("heavy-rain", `雨势较大（约 ${round1(w.precipitation.value)} 毫米/小时），这段时间别安排户外拍摄。`);
+  if (present(w.precipitation) && w.precipitation.value >= HEAVY_RAIN_MM) add("heavy-rain", `雨势较大（约 ${round1(w.precipitation.value)} 毫米/小时），这段时间别安排户外拍摄。`);
   if ((present(w.windSpeed) && w.windSpeed.value >= 17.2) || (present(w.windGust) && w.windGust.value >= 17.2)) {
     add("strong-wind", "风很大（8 级或以上），这段时间别安排户外拍摄，别架三脚架。");
   }

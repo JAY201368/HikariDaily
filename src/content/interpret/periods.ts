@@ -36,6 +36,7 @@ export function dominantSky(readings: HourReadings[]): SkyKey {
   readings.forEach((reading) => counts.set(reading.sky.key as SkyKey, (counts.get(reading.sky.key as SkyKey) ?? 0) + 1));
   const known = [...counts].filter(([key]) => key !== "unknown");
   if (!known.length) return "unknown";
+  for (const hazard of ["thunder", "sleet"] as const) if (counts.has(hazard)) return hazard;
   return known.sort((a, b) => b[1] - a[1] || SKY_SEVERITY.indexOf(a[0]) - SKY_SEVERITY.indexOf(b[0]))[0][0];
 }
 export function maxRain(hours: Hour[]): RainState {
@@ -64,26 +65,36 @@ export function createPeriods(hours: Hour[], readings: HourReadings[], solar: So
     const sky = dominantSky(sliceReadings);
     const rain = maxRain(slice);
     const temperatures = slice.map((hour) => hour.weather.temperature).filter(present).map((metric) => metric.value);
-    const winds = slice.map((hour) => hour.weather.windSpeed).filter(present).map((metric) => windLevel(metric.value));
-    const wind = winds.length ? Math.max(...winds) : null;
-    const phrase = conditionPhrase(sky, rain);
+    const maximum = (name: "windSpeed" | "windGust") => {
+      const values = slice.map(hour => hour.weather[name]).filter(present).map(metric => windLevel(metric.value));
+      return values.length ? Math.max(...values) : null;
+    };
+    const wind = maximum("windSpeed"), gust = maximum("windGust");
+    const falling = sliceReadings.filter(reading => !["none", "unknown"].includes(reading.rain.key));
+    const snowHours = falling.filter(reading => reading.rain.key === "snow").length;
+    const snowPhrase = snowHours ? snowHours === falling.length ? "雪" : "雨雪" : null;
+    const phrase = !["thunder", "sleet"].includes(sky) && snowPhrase ? snowPhrase : conditionPhrase(sky, rain);
     const rainPart = wet(rain) && !phrase.includes("雨") && !phrase.includes("雪") ? `，有${RAIN_NAMES[rain as RainClass]}` : "";
-    const windPart = wind !== null && wind >= 4 ? `，风 ${wind} 级` : "";
+    const windPart = gust !== null && gust >= 6 && (wind === null || gust > wind) ? `，阵风 ${gust} 级`
+      : wind !== null && wind >= 4 ? `，风 ${wind} 级` : "";
+    const codes = new Set(slice.flatMap(hour => hour.risks.map(risk => risk.code)));
+    const hazards = [codes.has("thunderstorm") && sky !== "thunder" ? "可能有雷雨" : "",
+      sliceReadings.some(reading => reading.sky.key === "sleet") && sky !== "sleet" ? "有冻雨" : "",
+      codes.has("heavy-rain") ? "雨势较大" : "", codes.has("strong-wind") ? "风很大" : ""].filter(Boolean);
+    const hazardPart = hazards.length ? `，${hazards.join("、")}` : "";
     const sample = sliceReadings.find((reading) => reading.sky.key === sky) ?? sliceReadings[0];
     return [{ name, start: slice[0].start, end: slice.at(-1)!.end, status: windowStatus(slice[0].start, slice.at(-1)!.end, now),
       sky: { label: SKY_NAMES[sky], key: sky, detail: sample.sky.detail },
       temperature: temperatures.length ? { min: Math.round(Math.min(...temperatures)), max: Math.round(Math.max(...temperatures)) } : null,
-      summary: sky === "unknown" && rain === "unknown" ? "没有天气预报" : `${phrase}${rainPart}${windPart}` }];
+      summary: sky === "unknown" && rain === "unknown" && !hazards.length ? "没有天气预报" : `${phrase}${rainPart}${windPart}${hazardPart}` }];
   });
 }
 
 /** "上午阴，下午转小雨，傍晚转中雨" — consecutive periods with the same condition are merged. */
 export function weatherLine(periods: Period[], hours: Hour[], readings: HourReadings[]): string {
-  const dayStart = Date.parse(hours[0].start);
-  const phrases = periods.map((period) => {
-    const from = Math.round(dayHour(dayStart, period.start)), to = Math.round(dayHour(dayStart, period.end));
-    return conditionPhrase(dominantSky(readings.slice(from, to)), maxRain(hours.slice(from, to)));
-  });
+  // Period summaries already preserve exceptional skies and each source's hazards.
+  void hours; void readings;
+  const phrases = periods.map(period => period.summary);
   const groups: { names: PeriodName[]; phrase: string }[] = [];
   phrases.forEach((phrase, index) => {
     const last = groups.at(-1);

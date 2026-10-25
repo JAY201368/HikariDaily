@@ -45,8 +45,8 @@ describe("T07 SSR/API share the direct service result", () => {
     expect(entry.getBriefing.mock.calls).toEqual([[location.id], [location.id]]);
     expect(html).toContain(result.data!.summary.headline); expect(html).toContain("当前题材：街拍");
     expect(html).toContain("演示数据：人工合成");
-    expect(html).toContain("US_EPA"); expect(html).toContain("含插值"); expect(html).toContain("模型格网");
-    expect(html).toContain("生成时间"); expect(html).toContain("抓取"); expect(html).toContain("发布");
+    expect(html).toContain("US_EPA"); expect(html).toContain("含插值"); for (const source of result.data!.sources) if (source.nativeResolution) expect(html).toContain(source.nativeResolution);
+    expect(html).toContain("生成时间"); expect(html).toContain("数据获取"); expect(html).toContain("上游发布");
     expect(html).toContain('data-frontend="prototype"');
     expect(html).toContain('id="newspaper"');
     expect(html).toContain('id="handbook"');
@@ -73,7 +73,7 @@ describe("T07 SSR/API share the direct service result", () => {
     const response = await GET(new Request(`https://local.test/api/briefing?place=${location.id}`));
     expect(response.status).toBe(503); expect((await response.json()).data.solar).toEqual(b.solar);
     const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: location.id }) }));
-    expect(html).toContain("WEATHER_UNAVAILABLE"); expect(html).toContain("光线时刻 · 天文推算"); expect(html).toContain("暂无数据");
+    expect(html).toContain("WEATHER_UNAVAILABLE"); expect(html).toContain("光线时刻 · 天文推算"); expect(b.interpretation.dataNote).not.toBeNull(); expect(html).toContain(b.interpretation.dataNote!);
   });
   it("no location produces no fabricated data or service call; invalid genre defaults", async () => {
     const html = renderToStaticMarkup(await HomePage({}));

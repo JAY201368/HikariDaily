@@ -177,11 +177,13 @@ test('four dedicated details have isolated fields, readable trends and return fo
   await screenshot(page,`v08c-${c.kind}-readings`);
   await page.locator('.device-day').scrollIntoViewIfNeeded();await screenshot(page,`v08c-${c.kind}-trend`);
   await page.keyboard.press('Escape');await expect(device).toBeFocused();
-  await device.press('Enter');await page.locator('#detail [data-detail="sources"]').click();
+  // Device details no longer have an inline source link; use the current paper entry.
+  await nav(page,'paper');const source=page.locator('#newspaper [data-detail="sources"]');await source.click();
   await expect(page.locator('#detail h2')).toHaveText('来源、更新时间与缺失说明');
   await expect(page.locator('#detail .sources-credits')).toContainText('署名与使用许可');
   await expect(page.locator('#close-detail')).toBeFocused();
-  await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();await expect(device).toBeFocused();
+  await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();await expect(source).toBeFocused();
+  await nav(page,'bag');await device.focus();await expect(device).toBeFocused();
  }
  expect(errors).toEqual([]);
 });
