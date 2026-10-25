@@ -49,22 +49,24 @@ export function sourcesHtml(b:Briefing){
  const notices=[...new Set([...(dataNote?[dataNote]:[]),...(b.warnings.some(x=>x.includes('演示数据')||x.includes('人工合成'))?['演示数据：人工合成，非真实预报或观测，不用于判断当前天气。']:[])])];
  const row=(label:string,value:string)=>`<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`;
  const sourceTime=(value:string|null)=>value?stamp(value):'未提供';
- const sources=b.sources.map(s=>`<section class="sources-entry">
-  <header class="sources-entry-heading"><h4>${e(s.provider)}</h4><span class="sources-status sources-status-${s.status}">${{ok:'可用',stale:'旧数据',failed:'获取失败',disabled:'已停用'}[s.status]}</span></header>
-  ${p(s.dataset,'sources-dataset')}
-  <dl class="sources-facts">${row('数据类型',{forecast:'预报',observation:'观测',astronomical:'天文计算'}[s.kind])}${s.kind==='astronomical'?row('计算方式','按地点与日期计算'):row('数据获取',sourceTime(s.fetchedAt))}${row('上游发布',sourceTime(s.issuedAt))}</dl>
-  <details class="sources-source-details"><summary>查看发布时刻与来源详情</summary><dl class="sources-facts">
+ const sources=b.sources.map(s=>`<tr class="sources-entry">
+  <th scope="row"><header class="sources-entry-heading"><h4>${e(s.provider)}</h4></header>${p(s.dataset,'sources-dataset')}</th>
+  <td data-label="类型">${e({forecast:'预报',observation:'观测',astronomical:'天文计算'}[s.kind])}</td>
+  <td data-label="状态"><span class="sources-status sources-status-${s.status}">${{ok:'可用',stale:'旧数据',failed:'获取失败',disabled:'已停用'}[s.status]}</span></td>
+  <td data-label="数据获取">${s.kind==='astronomical'?'按地点与日期计算':e(sourceTime(s.fetchedAt))}</td>
+  <td data-label="上游发布">${e(sourceTime(s.issuedAt))}</td>
+  <td><details class="sources-source-details"><summary>查看来源详情</summary><dl class="sources-facts">
    ${s.kind==='astronomical'?row('数据获取',sourceTime(s.fetchedAt)):''}${row('有效起点',sourceTime(s.validFrom))}${row('有效终点',sourceTime(s.validTo))}
    ${row('原生分辨率',s.nativeResolution??'未提供')}${row('模型',s.model??'未提供')}${row('来源编号',s.id)}${row('数据类型',`${{forecast:'预报',observation:'观测',astronomical:'天文计算'}[s.kind]} · ${s.kind}`)}
-  </dl><a href="${e(s.attributionUrl)}">来源与署名说明 ↗</a></details>
- </section>`).join('');
+  </dl><a href="${e(s.attributionUrl)}">来源与署名说明 ↗</a></details></td>
+ </tr>`).join('');
  return `<article class="sources-sheet"><header class="sources-intro"><p class="sources-kicker">数据与出处 / REFERENCE</p><h2>来源、更新时间与缺失说明</h2>${p('先看本次数据是否齐全，再按需核对各来源的时间与口径。','sources-deck')}</header>
  <section class="sources-context"><h3>本次简报</h3><dl class="sources-facts">
   ${row('地点',`${b.location.name} · ${b.location.administrativePath.join(' / ')}`)}${row('对应日期',`${b.localDate} · 北京时间`)}${row('简报生成',sourceTime(b.generatedAt))}${row('数据状态',states[b.state])}
  </dl>${p(`${b.location.granularity==='city'?'城市级':'区县级'}地点选择，天气代表模型格网。简报生成时刻与上游发布时间分别列出。`,'sources-caption')}</section>
- ${true?`<section class="sources-notices"><h3>缺失与使用提醒</h3>${notes(notices)}${anomaliesHtml(b)}${diagnostics.length?`<details class="sources-diagnostics"><summary>查看来源诊断 · ${diagnostics.length} 条</summary>${notes(diagnostics)}</details>`:''}</section>`:''}
- <section class="sources-list"><div class="sources-section-heading"><h3>各来源的状态</h3><span>时间均为北京时间</span></div>${sources||p('本次简报未提供来源记录。')}
- ${p('“数据获取”是本站取得该份数据的时间，使用缓存时保留原获取时刻；上游何时发布、数据适用哪个时段，请展开各来源查看。未提供的时间保留为空缺。','sources-caption')}</section>
+ <section class="sources-notices"><h3>缺失与使用提醒</h3>${notes(notices)}${anomaliesHtml(b)}${diagnostics.length?`<details class="sources-diagnostics"><summary>查看来源诊断 · ${diagnostics.length} 条</summary>${notes(diagnostics)}</details>`:''}</section>
+ <section class="sources-list"><div class="sources-section-heading"><h3>各来源的状态</h3><span>时间均为北京时间</span></div>${sources?`<table class="sources-catalog"><caption class="sr-only">各来源状态与时间</caption><thead><tr>${['来源／数据集','类型','状态','数据获取','上游发布','详情'].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${sources}</tbody></table>`:p('本次简报未提供来源记录。')}
+ ${p('“数据获取”是本站取得该份数据的时间，使用缓存时保留原获取时刻；上游发布时间直接列出，适用时段可展开各来源查看。未提供的时间保留为空缺。','sources-caption')}</section>
  <section class="sources-reading"><h3>这些信息从哪里来</h3><dl class="sources-facts">${row('天气与空气','模型预报')}${row('太阳事件与角度','天文计算')}${row('光线、好时段与晚霞','结合预报与太阳位置形成的摄影建议')}</dl></section>
  <div class="sources-reference"><details class="sources-method"><summary>时间口径与空气数据说明</summary><dl class="sources-facts">${row('瞬时气象值','参考小时起点')}${row('降水与阵风','对应所示小时区间')}${row('太阳角度','每小时中点（:30）')}</dl>${p('能见度与空气质量分别展示。参考 AQI：US_EPA（美国 EPA 口径）；CAMS 全球约45 km网格、原生3小时，模型小时序列含插值。')}</details>
  <details class="sources-credits"><summary>署名与使用许可</summary><p>地点：Open-Meteo Geocoding / <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</p><p>气象：<a href="https://open-meteo.com/en/terms">Open-Meteo 条款</a>、<a href="https://api.met.no/doc/License">MET Norway 许可</a>。各数据集的署名链接保留在上方来源详情中。</p></details>

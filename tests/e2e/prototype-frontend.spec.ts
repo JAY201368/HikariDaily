@@ -131,15 +131,17 @@ test('four screens and spoken reading follow every selected hour without LCD cli
 
 test('sources, metric notes, five-level opportunity, Escape and return focus',async({page})=>{
  await open(page);const source=page.locator('#newspaper [data-detail="sources"]');await source.click();
- await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail-body')).toContainText('含插值');await expect(page.locator('#detail-body')).toContainText('抓取');await expect(page.locator('#detail-body')).toContainText('发布');await expect(page.locator('#detail-body')).toContainText('US_EPA');await expect(page.locator('#detail-body')).toContainText('CAMS');
- const raw=page.locator('.sources-raw-hours');await raw.locator(':scope > summary').click();await raw.locator('#hour-0 details summary').click();
- await expect(raw.locator('#hour-0 [data-field="referenceAqi"]')).toContainText('US_EPA');await expect(raw.locator('#hour-0 [data-field="visibility"]')).toContainText('m');
+ await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail-body')).toContainText('含插值');await expect(page.locator('#detail-body')).toContainText('数据获取');await expect(page.locator('#detail-body')).toContainText('发布');await expect(page.locator('#detail-body')).toContainText('US_EPA');await expect(page.locator('#detail-body')).toContainText('CAMS');
+ await page.locator('[data-source-table]').click();await page.locator('[data-source-group="air"]').click();
+ await page.locator('[data-source-cell="referenceAqi"][data-source-hour="0"]').click();await expect(page.locator('#detail')).toContainText('参考 AQI');
+ await page.locator('[data-source-back="table"]').click();await page.locator('[data-source-group="cloud"]').click();
+ await page.locator('[data-source-cell="visibility"][data-source-hour="0"]').click();await expect(page.locator('#detail')).toContainText('m');
  await page.keyboard.press('Escape');await expect(page.locator('#detail')).not.toBeVisible();await expect(source).toBeFocused();
  await page.locator('#newspaper [data-detail="sunset"]').click();await expect(page.locator('#detail .levels > div')).toHaveCount(5);await expect(page.locator('#detail')).toContainText('今天日落');await page.keyboard.press('Escape');
  await nav(page,'bag');const device=page.locator('[data-device="weather"]').first();await device.focus();await device.press('Enter');
  await expect(page.locator('#detail h2')).toHaveText('天色与空气');await expect(page.locator('#detail')).toContainText('两回事');
  await expect(page.locator('#detail')).toContainText('美国标准');await expect(page.locator('#detail')).toContainText('公里');
- await page.keyboard.press('Tab');await expect(page.locator('#detail [data-detail="sources"]')).toBeFocused();
+ await page.keyboard.press('Tab');await expect(page.locator('#close-detail')).toBeFocused();
  await page.keyboard.press('Escape');await expect(device).toBeFocused();
 });
 
@@ -248,9 +250,12 @@ test('missing/conflicting/stale/unavailable payload preserves semantics and sola
   await expect(page.locator('#newspaper script')).toHaveCount(0);
   await nav(page,'bag');await expect(page.locator('#state-note')).toBeVisible();await expect(page.locator('#state-note')).toHaveText(b.interpretation.dataNote!);await page.locator('#hour-dial').focus();await page.locator('#hour-dial').press('Home');await expect(page.locator('.sun-dial').first()).toHaveClass(/sun-unknown/);
   await nav(page,'paper');await page.locator('#newspaper [data-detail="sources"]').click();
-  const raw=page.locator('.sources-raw-hours');await raw.locator(':scope > summary').click();await raw.locator('#hour-0 details summary').click();
-  if(state!=='unavailable'){await expect(raw.locator('#hour-0')).toContainText('来源分歧');await expect(raw.locator('#hour-0')).toContainText('对比来源');}
-  await expect(raw.locator('#hour-0')).toContainText('测试缺失能见度');await page.keyboard.press('Escape');
+  await page.locator('[data-source-table]').click();
+  await page.locator('[data-source-cell="temperature"][data-source-hour="0"]').click();
+  if(state!=='unavailable'){await expect(page.locator('#detail')).toContainText('来源分歧');await expect(page.locator('#detail')).toContainText('对比来源');}
+  await page.locator('[data-source-back="table"]').click();await page.locator('[data-source-group="cloud"]').click();
+  await page.locator('[data-source-cell="visibility"][data-source-hour="0"]').click();
+  await expect(page.locator('#detail')).toContainText('测试缺失能见度');await page.keyboard.press('Escape');
   await page.unroute('**/api/briefing?*');
  }
 });
@@ -432,10 +437,10 @@ test('no-script reading retains complete advice for all three genres',async({bro
    for(const full of [a.timing,a.light,...a.opportunities,...a.limitations,...a.alternatives,a.film.reason,a.film.caveat])await expect(section).toContainText(full);
    await expect(section).toContainText('今天所有可以拍的时间');
   }
-  const raw=page.locator('noscript .sources-raw-hours');await raw.locator(':scope > summary').click();
-  await expect(raw.locator('section[id^="hour-"]')).toHaveCount(24);
+  const raw=page.locator('noscript .sources-static');
+  await expect(raw.locator('details[id^="hour-"]')).toHaveCount(24);
   for(let h=0;h<24;h++)await expect(page.locator(`#hour-${h}`)).toHaveCount(1);
-  await raw.locator('#hour-0 details summary').click();await expect(raw.locator('#hour-0 [data-field="referenceAqi"]')).toContainText('US_EPA');
+  await raw.locator('#hour-0 > summary').click();await raw.locator('#hour-0 > details').filter({has:page.getByText('参考 AQI',{exact:true})}).locator('summary').click();await expect(raw.locator('#hour-0')).toContainText('参考 AQI');
  }finally{await context.close();}
 });
 

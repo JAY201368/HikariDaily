@@ -1,3 +1,4 @@
+import { sourceMetricHtml } from '../../src/components/prototype-frontend/sources-view';
 import { describe, expect, it } from 'vitest';
 import { createInterpretation, deviceReadings, hourReadings } from '../../src/content/interpret';
 import { syntheticBriefing } from '../fixtures/domain-synthetic';
@@ -61,7 +62,7 @@ describe('V02 formal briefing to original prototype presentation',()=>{
  });
  it('preserves missing metrics and comparison/source notes in complete hour explanations',()=>{
   const b=syntheticBriefing();b.hours[0].weather.temperature={value:1,state:'conflict',sourceIds:['one'],notes:['来源分歧说明'],alternatives:[{sourceId:'two',value:8}]};
-  const html=detailHtml(b,'sources',0);expect(html).toContain('对比来源 two：8 °C');expect(html).toContain('来源分歧说明');expect(html).toContain('暂无数据 · 缺失');
+  const html=sourceMetricHtml(b,0,'temperature');expect(html).toContain('two');expect(html).toContain('8 °C');expect(html).toContain('来源分歧说明');expect(sourceMetricHtml(b,0,'visibility')).toContain('— 缺失');
   expect(readings(b,0).visibility).toBe('—');expect(readings(b,0).azimuth).toBe('—');
  });
 });
@@ -193,12 +194,11 @@ describe('V08D eight-column daily table and raw source audit',()=>{
  it('retains all 24 complete raw hours and solar notes at the end of sources, once in noscript',()=>{
   const b=syntheticBriefing();b.solar.notes=['morningBlue technical note <script>'];
   b.hours[0].weather.temperature={value:1,state:'conflict',sourceIds:['one'],notes:['来源分歧说明'],alternatives:[{sourceId:'two',value:8}]};
-  const html=detailHtml(b,'sources',0),raw=html.split('<details class="sources-raw-hours">')[1];
-  expect(raw).toContain('<summary>逐小时原始数据</summary>');expect(raw.match(/id="hour-/g)).toHaveLength(24);
-  for(const value of ['对比来源 two：8 °C','来源分歧说明','暂无数据 · 缺失','来源 one','太阳计算参考 00:30'])expect(raw).toContain(value);
-  expect(html).toContain('morningBlue technical note &lt;script&gt;');expect(html.endsWith('</details></div></article>')).toBe(true);
+  const html=detailHtml(b,'sources',0);
+  expect(html).toContain('data-source-table');expect(html).not.toContain('sources-raw-hours');
+  expect(html).toContain('morningBlue technical note &lt;script&gt;');
   const noscript=pageHtml(b).split('<noscript>')[1];expect(noscript.match(/id="hour-/g)).toHaveLength(24);
-  expect(noscript.match(/class="sources-raw-hours"/g)).toHaveLength(1);
+  for(const text of ['对比来源','来源分歧说明','one','two','太阳计算参考 00:30'])expect(noscript).toContain(text);
   for(let i=0;i<24;i++)expect(noscript.match(new RegExp(`id="hour-${i}"`,'g'))).toHaveLength(1);
  });
  it('escapes table labels, details and supplied semantic marks',()=>{

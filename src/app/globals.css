@@ -495,3 +495,24 @@ body:not(.static):not(.compact) .spread,body:not(.static):not(.compact) .book-bl
  .source-table{font-size:14px}.source-table th,.source-table td{padding:8px}
  .source-groups button{flex:1 1 40%}.sources-sheet h2{font-size:24px}
 }
+.source-table thead th{position:relative;z-index:3}
+.source-table thead th:first-child{position:sticky;z-index:4}
+.sources-static .source-table-entry,.sources-static [data-source-jump],noscript [data-source-table],noscript [data-source-jump]{display:none}
+.site-footer{position:relative;z-index:1}
+.scroll-caption{pointer-events:none}
+.sources-catalog{width:100%;table-layout:fixed;border-collapse:collapse;font:12px/1.8 var(--sans);text-align:left}
+.sources-catalog th,.sources-catalog td{padding:12px 7px;vertical-align:top;border-bottom:1px solid #99866155;font-weight:400}
+.sources-catalog thead th{color:var(--muted);font-weight:700}
+.sources-catalog th:first-child{width:24%}.sources-catalog th:nth-child(2){width:8%}.sources-catalog th:nth-child(3){width:11%}
+.sources-catalog .sources-entry{display:table-row}.sources-catalog h4{font-size:14px}.sources-catalog summary{font-size:12px}
+.sources-catalog .sources-facts>div{display:block}.sources-catalog .sources-facts dt{font-size:11px}
+@media(max-width:768px){
+ .sources-catalog,.sources-catalog tbody,.sources-catalog .sources-entry,.sources-catalog th,.sources-catalog td{display:block;width:100%!important}
+ .sources-catalog thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .sources-catalog .sources-entry{padding:14px 0;border-bottom:1px solid #99866166}
+ .sources-catalog th,.sources-catalog td{border:0;padding:4px 0}
+ .sources-catalog td[data-label]{display:grid;grid-template-columns:6em minmax(0,1fr);gap:12px}
+ .sources-catalog td[data-label]::before{content:attr(data-label);color:var(--muted)}
+ .sources-catalog h4{font-size:17px}.sources-catalog .sources-status{justify-self:start}
+}
+#detail:has(.sources-sheet) .dialog-top{position:sticky;top:0;z-index:10;background:var(--paper-image)}
