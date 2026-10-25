@@ -389,3 +389,94 @@ V01用户复核补正：移除皮包下遗留的普通文档面板及重复入�
 **Verification:** L2，直接相关unit/E2E、typecheck、相关lint；宽窄/减少动效和正反关键帧，git diff --check；不扩大无关全套。
 
 **Completion:** 2026-10-24，用户要求主对话实施，新封皮资产、书壳/纸层/书脊及连续翻页已接入，内文不改。23/23相关unit、最终typecheck/相关lint、定向浏览器正反固定纸面及长文检查通过，最终交接6/6通过；首次旧定位失败与视觉复核修正见 [V09](docs/verification/V09-manual.md)。无服务/依赖/环境变化，未push/deploy。
+
+
+## V10：数据解释审查（T13–T19，对应过程第0–6步）
+
+T13 → T14 → T15 → T16 → T17 → T18（用户确认门禁）→ T19。T12仍未启动。
+
+### [x] T13 — 一致性测试失败基线（V10第0步）
+
+**Dependencies:** T06
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 场景矩阵、可见文本范围与安全/时间不变量相连，需要确保测试能定位实际问题。
+**Scope:** tests/fixtures/interpret-helpers.ts、tests/unit/interpret-consistency.test.ts、tests/unit/interpret.test.ts 的助手提取；不得修改产品源码。
+**Acceptance:**
+
+- 覆盖V10的15个场景×05/09/21时及不变量，保留失败ID/数量与代表句；助手覆盖advice理由和sunset理由，不将回看历史当夜间行动建议。阵风推荐断言第5步再加入。
+
+**Verification:** pnpm exec vitest run tests/unit/interpret-consistency.test.ts；既有interpret/photography/adapter定向测试；typecheck、lint、build、git diff --check（新不变量失败为预期基线）。
+
+**Completion:** 2026-10-26，主agent审读并复验新/旧4套共830项：174预期失败、656通过；旧298全过，新532中358过。typecheck/lint/build由worker最终exit0。无产品/版本变更，未跳过或放宽断言；失败ID和初次typecheck修正见[V10证据](docs/verification/V10-interpretation.md)。
+
+### [ ] T14 — 数据如实表达（V10第1步）
+
+**Dependencies:** T13
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 分档、缺失和天气码优先级相互影响，需要精确边界与兼容检查。
+**Scope:** src/content/interpret/levels.ts、verdict.ts、src/content/advice.ts 及直接相关单测/快照；仅B6/B14/B16/B17/B3/B5 dataNote。
+**Acceptance:**
+
+- 微量雨按原值<0.1；概率档位/未知如实；能见度<1km不直接断言雾；天空描述不含光线且晴阴码服从有效云量；无弱阵风冗余；风温未知不编造；dataNote列天气类型。评分与版本不变。
+
+**Verification:** pnpm typecheck；pnpm lint；pnpm test；pnpm build；git diff --check。后续未修复不变量须按ID登记，既有测试更新须逐行审读。
+
+### [ ] T15 — 结论与风险一致（V10第2步）
+
+**Dependencies:** T14
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 时段合并、危险优先、缺字段和题材区间是跨模块语义修复。
+**Scope:** src/content/interpret/{sentences,periods,verdict,genres,levels}.ts；domain/photography/risks.ts仅导出既有5mm常量，windows.ts仅修正B1的降水理由文字；直接相关unit/E2E。levels仅供B7复用阈值。
+**Acceptance:**
+
+- 完成B1/B2/B4/B5/B7/B8/B11/B13/B15；危险不被多数稀释，带伞有数据，wet小时无光线推荐，雪区别雨，缺字段解释，强雨去重，阵风摘要准确，最高级/区间正确，AQI提示。无评分或版本变更。
+
+**Verification:** pnpm typecheck；pnpm lint；pnpm test；显式fixture pnpm test:e2e；pnpm build；git diff --check。后续不变量失败单列，标题≤28及手册短段落/纸面检查。
+
+### [ ] T16 — 时态与夜间建议（V10第3步）
+
+**Dependencies:** T15
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 太阳地平线与日落/now边界、不同题材和胶片的时态需要一致。
+**Scope:** src/domain/photography/sunset.ts仅文字；src/content/{advice,film-types}.ts、interpret/{genres,verdict}.ts 及直接相关测试；如需单一时间判断可最小调整解释层调用链。
+**Acceptance:**
+
+- 完成B9/B10：已过日落回看，夜里机会和胶片有依据，地平线下无直射/长影子；保留历史全天窗口的回看，不把其作为未来行动。无评分或版本变更。
+
+**Verification:** pnpm typecheck；pnpm lint；pnpm test；显式fixture pnpm test:e2e；pnpm build；git diff --check。逐行审读快照，核对标题和固定纸面。
+
+### [ ] T17 — 统一晚霞与风险用语（V10第4步）
+
+**Dependencies:** T16
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 同一等级与多种风险出口统一，需防循环依赖及文案语义漂移。
+**Scope:** 新增src/content/interpret/sunset-words.ts及hazard-words.ts；相关content/interpret模块、advice、domain/photography/{windows,sunset}.ts仅文字、测试。
+**Acceptance:**
+
+- 完成B12/C1/C2：五级label/前瞻/回看/行动统一；危险措辞共表；AQI与能见度不混称；重复空气释义仅reference保留；禁用词覆盖advice与sunset理由。版本不变。
+
+**Verification:** pnpm typecheck；pnpm lint；pnpm test；pnpm build；git diff --check。后续A类未通过项单列。
+
+### [ ] T18 — 确认后的评分v0.2（V10第5步）
+
+**Dependencies:** T17
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 改风雨光线分量及推荐筛选会影响所有题材，须版本化和回归证据。
+**Scope:** 确认后编辑src/domain/photography/windows.ts、schemas/index.ts、必要interpret冻雨表达及相关测试；spec/ARCHITECTURE/DECISIONS由主agent先更新。
+**Acceptance:**
+
+- 等待用户A类与A4确认；A1阵风约束W，A2冻雨D0及poor提示，A3 L≥1且地平线上golden才加人像/街拍分；A4按确认选项。同步规则版本、spec、决策及前后测试差异；全一致性测试通过。
+
+**Verification:** pnpm typecheck；pnpm lint；pnpm test；pnpm build；显式fixture E2E（规则变化回归）；git diff --check。
+
+### [ ] T19 — 文档与最终验收（V10第6步）
+
+**Dependencies:** T18
+**Worker:** spec-worker-sol-medium
+**Routing rationale:** 结果已由前卡提供，本卡限于文档和链接/证据核对。
+**Scope:** 按用户确认处理docs/INTERPRETATION_RULES.md及README/本地指向链接；docs/verification/V10-interpretation.md草稿。权威验收与最终文档归主agent。
+**Acceptance:**
+
+- 文档恢复更新或明确废弃已确认；记录逐步命令/失败/修复/限制，所有V10场景复核和验收清单有证据；禁止声称fixture验证真实准确率。
+
+**Verification:** 本地链接检查、workflow validator、git diff --check；复用前卡已通过检查，无运行文件变化不重跑全套。

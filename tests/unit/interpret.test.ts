@@ -1,44 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { analyzePhotography } from "../../src/domain/photography";
+import { at, missing, run, setAll, visibleText } from "../fixtures/interpret-helpers";
 import { InterpretationSchema, RULES_VERSION, SCHEMA_VERSION } from "../../src/domain/schemas";
 import { calculateSolarEvents } from "../../src/domain/solar";
 import { SOURCE_IDS } from "../../src/domain/normalization";
-import type { Genre, GenreAdvice, Hour, Metric, RiskNote } from "../../src/domain/types";
+import type { Genre, GenreAdvice, Hour, RiskNote } from "../../src/domain/types";
 import {
   HEADLINE_MAX, cloudLayerText, deviceReadings, airLevel, airReading, bearingName, hourReadings, hourSentence, hourMarks, lightReading, rainClass,
   sunPositionReading, visibilityReading, windLevel, windReading,
 } from "../../src/content/interpret";
 import { periodBoundaries } from "../../src/content/interpret/periods";
-import { PHOTO_DATE, photoDay, photoLight, photoLocation, photoMetric, photoSolar } from "../fixtures/photography-synthetic";
+import { PHOTO_DATE, photoLight, photoMetric, photoSolar } from "../fixtures/photography-synthetic";
 
-const at = (hour: number, minute = 0) => `${PHOTO_DATE}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+08:00`;
-const missing = (): Metric<number> => ({ value: null, state: "missing", sourceIds: [], notes: [] });
 const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字|medium/;
-
-function run(now: string, edit: (day: ReturnType<typeof photoDay>) => void = () => {}) {
-  const day = photoDay(now);
-  edit(day);
-  const result = analyzePhotography(day, photoSolar, photoLocation, now);
-  return { ...result, interpretation: InterpretationSchema.parse(result.interpretation) };
-}
-function setAll(day: ReturnType<typeof photoDay>, values: Record<string, number | null>, hours = day.hours.map((_, index) => index)) {
-  for (const index of hours) for (const [name, value] of Object.entries(values)) {
-    const metric = value === null ? missing() : photoMetric(value);
-    Object.assign(day.hours[index].weather, { [name]: metric });
-    Object.assign(day.hours[index].primaryWeather, { [name]: metric });
-    day.hours[index].riskInputs.forEach((input) => Object.assign(input.weather, { [name]: metric }));
-  }
-}
-function visibleText(interpretation: ReturnType<typeof run>["interpretation"]) {
-  const { headline, lead, weatherLine, nextUp, risks, periods, hours, genres, sunset, dataNote } = interpretation;
-  return [headline, lead, weatherLine, ...nextUp, ...risks.map((risk) => risk.text),
-    ...periods.flatMap((period) => [period.summary, period.sky.label, period.sky.detail]),
-    ...hours.flatMap(({ sentences, devices, marks, ...readings }) => [...sentences, ...(marks.recommendation ? [marks.recommendation] : []), ...marks.risks,
-      ...Object.values(devices).flatMap((device) => [...device.fields.flatMap((field) => [field.name, field.value]),
-        ...device.meaning, ...device.notices, ...device.reference, device.trend.label]),
-      ...Object.values(readings).flatMap((reading) => [reading.label, reading.detail, ...("short" in reading ? [reading.short] : [])])]),
-    ...Object.values(genres).flatMap((genre) => [genre.when, genre.line]), sunset.title, sunset.line, dataNote ?? ""].join("\n");
-}
 
 describe("plain-language levels", () => {
   it.each([[0.2, 0], [0.3, 1], [3.3, 2], [3.4, 3], [5.4, 3], [5.5, 4], [17.1, 7], [17.2, 8], [32.6, 11], [32.7, 12]])(
@@ -306,7 +279,7 @@ describe("copy review", () => {
   };
   it.each(Object.entries(scenes))("%s: headline fits and user-facing text has no jargon", (_, scene) => {
     expect(Array.from(scene.interpretation.headline).length).toBeLessThanOrEqual(HEADLINE_MAX);
-    expect(visibleText(scene.interpretation)).not.toMatch(BANNED);
+    expect(visibleText(scene)).not.toMatch(BANNED);
     for (const hour of scene.interpretation.hours) {
       expect(hour.sentences.length).toBeGreaterThanOrEqual(2);
       expect(hour.sentences.length).toBeLessThanOrEqual(3);

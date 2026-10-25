@@ -22,6 +22,8 @@
 - V02：原型界面直接接入与旧前端归档已验收；独立390项单元/契约、39项浏览器、typecheck/lint/build、本地start及上海live smoke通过，见 [V02证据](docs/verification/V02-prototype-frontend.md)。
 
 ## Current State
+
+- T13（V10第0步，待主agent验收）：仅提取共用解释测试助手并新增15场景×05/09/21时矩阵（450项）、2项文本范围检查及80项B1–B17/A2/A3定向回归；新套件532项中174项预期失败、358项通过，exit 1。矩阵失败I01=4/I02=3/I03=6/I04=3/I05=3/I06=15/I07=3/I08=26/I09=45（I10标题长度45/45通过），具体场景失败66项；未skip/todo或加入阵风≥6推荐断言。全部失败ID见`/tmp/hikari-v10-step0-failure-ids.log`，完整断言/代表句见`/tmp/hikari-v10-step0-consistency.log`。`pnpm exec vitest run tests/unit/interpret.test.ts tests/unit/photography.test.ts tests/unit/prototype-adapter.test.ts` 298/298通过（exit 0）；`pnpm typecheck`、`pnpm lint`、`pnpm build`、`git diff --check`最终均exit 0，对应`/tmp/hikari-v10-step0-{legacy,typecheck,lint,build,diff-check}.log`。初次typecheck因测试marker不属于film枚举exit 2，已改为合法值的字段路径检查；初版A3测试错误假设有日落边界切片，已改成显式日落后10分钟太阳位置评分；B11显式重叠advice隔离后续A3筛选变化，保持端点和非原地修改断言。全量test/浏览器未跑（新红基线为刻意失败，生产代码未改）；仅人工fixture，不验证真实天气。配置spec-worker-sol-high / gpt-6.1-sol / high，独立runtime元数据未提供；Node v24.3.0 / pnpm 11.26.0，未改产品源码、快照、规则版本/接口/环境/依赖，未commit/push/deploy，用户及主agent既有改动保留。
 - V08E已由主agent验收：手册六字段保持完整短原文，126/126段通过，状态/空时段/概览/页脚统一；未结束风险优先，完整事实保留详情。worker定向294/294、typecheck、8文件lint、手册E2E9/9（0跳过）通过，主agent复验5项关键回归并查看7张实际代表帧；失败和纠正见[V08证据](docs/verification/V08-devices-plain-language.md)。
 - V08F已验收：新的spec-worker-sol-medium / gpt-6.1-sol / medium专用worker补齐既有扫描，最终169/169（0跳过）、3测试文件lint与diff检查通过；只读核对实况证据与快照，复用A–E检查，未重开浏览器。主agent完成文档、最终验收与本地提交。
 - V07 第二阶段第二处复核点：V08A–V08D 已由主 agent 验收。四件器材、每小时2–3句、四种详情和八列24小时表共用解释层；原始逐字段数据与太阳备注进入出处。主 agent 最终 typecheck/lint/build、553/553、fixture浏览器60/60（0跳过）与UTC定向166/166通过；首次浏览器地点搜索503的失败记录保留。两地×三视口的24种详情和6张表实时检查通过，3200已以Ctrl-C关闭；见 [V08证据](docs/verification/V08-devices-plain-language.md)。
@@ -109,3 +111,10 @@ V09底边再次修正：把层叠纸边从被裁切/切换的spread迁移至book
 ## 来源数据表与依据详情 completed（2026-10-25）
 
 主对话按既定方案完成五阶段改进：16 字段/五组、异常模型、表格和完整单项依据、同容器导航及返回、手机布局/无脚本附录。桌面概览为语义比较表，手机按来源卡片；修复真实鼠标页脚入口被场景遮挡。31/31 定向单元、typecheck、定向 lint/diff 通过；三视口异常与无脚本 6/6、来源回归修正后 6/6，最终表结构/固定表头与关闭栏定向 3/3。实际命令、失败和验证复用范围见 [记录](docs/verification/sources-tables.md)。不声称全套/build/真实上游验证。五阶段分别本地提交，无 worker、push 或部署；原有三项无关修改保留。
+
+
+## V10 in progress（2026-10-26）
+
+用户授权按V10过程逐步执行；T13–T19对应第0–6步，每步新的干净上下文worker且串行。T13失败基线已验收，下一步T14；用户已确认执行A1–A3、A4甲，旧解释规则文档保持删除并明确废弃。配置前五步spec-worker-sol-high / gpt-6.1-sol / high，文档步Sol/medium；运行元数据未提供时不推断。既有.gitignore、两处prototype .DS_Store、解释规则文档删除保持原状。T12不启动，无push/deploy。
+
+T13主agent已审读测试范围并独立复验830项：新532中174预期失败/358通过，旧298全部通过；无skip/todo。下一步T14修复数据分档与缺失表达，评分版本继续v0.1。

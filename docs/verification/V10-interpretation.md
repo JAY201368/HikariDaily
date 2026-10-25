@@ -1,0 +1,59 @@
+# V10 数据解释层优化验证
+
+2026-10-26。依据 [审查与操作指导](../plans/V10-interpretation-review.md)，T13–T19分别对应第0–6步，每步本地提交。合成fixture验证规则与表达一致性，不证明真实预报出现频率或气象准确率。
+
+## 环境与范围
+
+- 分支：`codex/prototype-frontend`；Node `v24.3.0`，pnpm `11.26.0`。无依赖、provider、缓存、数据库、环境变量或部署变更。
+- 初始工作区：`.gitignore`、两处原型`.DS_Store`修改、`docs/INTERPRETATION_RULES.md`删除以及用户提供的未跟踪V10计划；无关改动不纳入提交。用户已确认解释规则文档保持删除，最后一步明确废弃并清理入口。
+- T13–T18配置专属新worker `spec-worker-sol-high / gpt-6.1-sol / high`，T19配置 `spec-worker-sol-medium / gpt-6.1-sol / medium`；运行时未单独提供模型/有效thinking元数据时不推断。只读A类审查由独立explorer提供，未实施产品修改。
+
+## 过程中的验收语义
+
+第0步按指导先提交失败不变量。后续每步保留全部断言，中间全套测试若有后续步骤尚未修复的失败，必须按问题ID记录，不写成全部通过；最终一致性必须全部通过。快照更新先审读实际差异。第2/3步后运行显式人工fixture E2E，包含宽屏、窄屏和减少动效的固定纸面/报纸边界。
+
+### 预审发现的规则边界（已确认，第5步落实）
+
+- A1仅把阵风11m/s的W降到0，风光/人像/街拍仍可能≥50分；若执行原计划“该小时无好时段”验收，需在主推荐中另排除已知阵风>10.7m/s的切片，并保留allWindows条件回看。不得只隐藏小时标记而保留手册推荐。
+- 风级显示先四舍五入至0.1m/s；原始值>10.7的工程门槛会略保守地包含显示仍为5级的一小段，不把两个边界宣称严格等价。
+- A4甲只影响白天diffuse且总云≥90%的风光L；其他题材若仍有有效推荐，全局tone仍按所有题材决定。黄金/蓝调风光沿用原有定义。
+
+- A2仅将冻雨D改0也不能清除advice.recommendedWindows，完整手册仍会推荐；需冻雨主推荐资格禁入，其他D0条件暂不扩改。
+- A3现有片段中点有时仍在日落前，而片段末尾已在地平线下。若执行端到端验收，需在太阳高度0处切片；SunCalc日出/日落事件与几何高度0并不等价。
+- B1示例“概率缺失仍建议备伞”与第2节“行动建议必须有触发数据”冲突，本轮按后者处理：无雨量/概率触发时，各处理由均如实说明缺概率，不额外给出带伞行动。
+
+## 分步证据
+
+### T13 / 第0步
+
+已验收。新增15场景×3时刻矩阵450项、助手2项、具体回归80项，共532；174预期失败/358通过。原有interpret/photography/adapter共298/298通过。主agent复验四套合计830项：174失败、656通过，0跳过；JSON `/tmp/hikari-v10-step0-main.json`。
+
+- `pnpm exec vitest run tests/unit/interpret-consistency.test.ts`：exit1，174 failed/358 passed；这是要求建立的红基线。矩阵I01=4/I02=3/I03=6/I04=3/I05=3/I06=15/I07=3/I08=26/I09=45失败，I10标题45/45通过；具体回归66失败。
+- `pnpm exec vitest run tests/unit/interpret.test.ts tests/unit/photography.test.ts tests/unit/prototype-adapter.test.ts`：exit0，298/298。
+- `pnpm typecheck`、`pnpm lint`、`pnpm build`最终exit0；初次typecheck的非法胶片marker已改为合法字段路径测试。`git diff --check` exit0。未运行全套test/E2E，无产品源码变化。
+- B11使用显式重叠建议输入，验证各题材端点和输入不变，不依赖A3即将移除的人像硬光推荐；夜间检查排除历史小时/allWindows。
+- 代表失败：中雨小时仍“适合人像”；强阵风摘要只写5级平均风；21时仍“傍晚有机会出晚霞”；AQI180导语无空气提示；冻雨tone=go；日落后人像L2。完整ID `/tmp/hikari-v10-step0-failure-ids.log`。
+
+### T14 / 第1步
+
+未开始。
+
+### T15 / 第2步
+
+未开始。
+
+### T16 / 第3步
+
+未开始。
+
+### T17 / 第4步
+
+未开始。
+
+### T18 / 第5步
+
+用户已确认A1–A3与A4甲，待第4步完成。
+
+### T19 / 第6步
+
+用户已确认保持删除并明确废弃，待前序完成。
