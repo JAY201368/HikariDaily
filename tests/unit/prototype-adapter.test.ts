@@ -10,7 +10,7 @@ describe('V03 concise presentation copy',()=>{
  it('keeps forecast, solar, advice, EPA scope, source resolution and synthetic labels with a preview form',()=>{
   const b=syntheticBriefing();b.warnings=['演示数据：人工合成'];
   const html=pageHtml(b);
-  for(const fact of ['模型预报','天文推算','摄影建议','美国 EPA','45 km','原生3小时','含插值','人工合成','订阅预览'])expect(html).toContain(fact);
+  for(const fact of ['预报','天文推算','今天怎么拍','美国 EPA','45 km','原生3小时','含插值','人工合成','订阅预览'])expect(html).toContain(fact);
   // The no-script fallback includes the sources audit; scan the visible template separately.
   expect(html.split('<noscript>')[0]).not.toMatch(BANNED);
   expect(bookHtml(b)).not.toMatch(BANNED);
@@ -243,14 +243,15 @@ describe('V08E printed wording and state branches',()=>{
 
 
 describe('source reading sheet',()=>{
- it('keeps missing-data context visible and complete diagnostics collapsed and deduplicated',()=>{
+ it('shows source states before expanded complete diagnostics',()=>{
   const b=syntheticBriefing();b.interpretation.dataNote='能见度缺失；这份预报只来自一家天气模型，没有经过第二家核对';
   b.warnings=['上游诊断 <script>','上游诊断 <script>'];
   const html=detailHtml(b,'sources',0);
   expect(html).toContain('<li>能见度缺失</li>');expect(html).not.toContain('没有经过第二家核对');
-  expect(html).toContain('<details class="sources-diagnostics"><summary>查看来源诊断 · 1 条</summary>');
+  expect(html).toContain('<section class="sources-diagnostics"><h4>来源诊断 · 1 条</h4>');
   expect(html.match(/上游诊断 &lt;script&gt;/g)).toHaveLength(1);
-  expect(html.indexOf('缺失与使用提醒')).toBeLessThan(html.indexOf('各来源的状态'));
+  expect(html.indexOf('各来源的状态')).toBeLessThan(html.indexOf('缺失与使用提醒'));
+  expect(html).not.toContain('这些信息从哪里来');expect(html).not.toContain('<details');
   b.state='ready';expect(detailHtml(b,'sources',0)).not.toContain('<li>能见度缺失</li>');
  });
  it('keeps four overview columns and moves complete metadata to source-name details',()=>{

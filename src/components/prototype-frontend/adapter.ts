@@ -60,10 +60,9 @@ export function sourcesHtml(b:Briefing){
  <section class="sources-context"><h3>本次简报</h3><dl class="sources-facts">
   ${row('地点',`${b.location.name} · ${b.location.administrativePath.join(' / ')}`)}${row('对应日期',`${b.localDate} · 北京时间`)}${row('简报生成',sourceTime(b.generatedAt))}${row('数据状态',states[b.state])}
  </dl>${p(`${b.location.granularity==='city'?'城市级':'区县级'}地点选择，天气代表模型格网。各来源的数据获取时间分别列出。`,'sources-caption')}</section>
- <section class="sources-notices"><h3>缺失与使用提醒</h3>${notes(notices)}${anomaliesHtml(b)}${diagnostics.length?`<details class="sources-diagnostics"><summary>查看来源诊断 · ${diagnostics.length} 条</summary>${notes(diagnostics)}</details>`:''}</section>
  <section class="sources-list"><div class="sources-section-heading"><h3>各来源的状态</h3><span>时间均为北京时间</span></div>${sources?`<table class="sources-catalog"><caption class="sr-only">各来源状态与时间</caption><thead><tr>${['来源／数据集','类型','状态','数据获取'].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${sources}</tbody></table>`:p('本次简报未提供来源记录。')}
  ${p('“数据获取”是本站取得该份数据的时间，使用缓存时保留原获取时刻；点击来源名可查看适用时段、模型和署名等完整详情。未提供的时间保留为空缺。','sources-caption')}</section>
- <section class="sources-reading"><h3>这些信息从哪里来</h3><dl class="sources-facts">${row('天气与空气','模型预报')}${row('太阳事件与角度','天文计算')}${row('光线、好时段与晚霞','结合预报与太阳位置形成的摄影建议')}</dl></section>
+ <section class="sources-notices"><h3>缺失与使用提醒</h3>${notes(notices)}${anomaliesHtml(b)}${diagnostics.length?`<section class="sources-diagnostics"><h4>来源诊断 · ${diagnostics.length} 条</h4>${notes(diagnostics)}</section>`:''}</section>
  <section class="sources-reference sources-credits"><h3>署名与使用许可</h3><p>地点：Open-Meteo Geocoding / <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</p><p>气象：<a href="https://open-meteo.com/en/terms">Open-Meteo 条款</a>、<a href="https://api.met.no/doc/License">MET Norway 许可</a>。各数据集的署名链接保留在上方来源详情中。</p></section></article>`;
 }
 const deviceTitles = {wind:'风',direction:'太阳位置',light:'光线',weather:'天色与空气'} as const;

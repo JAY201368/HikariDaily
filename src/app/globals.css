@@ -435,10 +435,10 @@ body:not(.static):not(.compact) .spread,body:not(.static):not(.compact) .book-bl
 .sources-sheet .sources-facts dt{font-weight:400;color:var(--muted)}
 .sources-sheet .sources-facts dd{margin:0;min-width:0}
 .sources-sheet .sources-caption{font:12px/1.85 var(--sans);color:var(--muted);margin:12px 0 0}
-.sources-notices{border-left:3px solid var(--red);padding:4px 0 4px 16px;margin:24px 0}
+.sources-notices{border-top:1px solid #99866188;padding:18px 0 0;margin:26px 0 0}
 .sources-notices h3{color:var(--red);margin-bottom:8px}
 .sources-notices ul{margin:0;padding-left:18px}.sources-notices li+li{margin-top:8px}
-.sources-list,.sources-reading{border-top:1px solid #99866188;margin-top:26px;padding-top:18px}
+.sources-list{border-top:1px solid #99866188;margin-top:26px;padding-top:18px}
 .sources-section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:4px}
 .sources-section-heading h3{margin:0}.sources-section-heading>span{font-size:11px;color:var(--muted)}
 .sources-entry{padding:18px 0;border-bottom:1px solid #99866144}
@@ -458,10 +458,10 @@ body:not(.static):not(.compact) .spread,body:not(.static):not(.compact) .book-bl
 .sources-sheet summary:focus-visible,.sources-sheet a:focus-visible{outline:2px solid var(--red);outline-offset:4px}
 @media(max-width:600px){
  .sources-sheet h2{font-size:24px}.sources-sheet .sources-facts>div{grid-template-columns:5em minmax(0,1fr);gap:10px}
- .sources-notices{padding-left:12px}.sources-entry-heading h4{font-size:16px}
+ .sources-notices{padding-left:0}.sources-entry-heading h4{font-size:16px}
 }
 
-.sources-diagnostics{margin-top:10px}.sources-diagnostics>summary{cursor:pointer;font-size:12px;min-height:32px;padding:4px 0}.sources-diagnostics[open]>summary{margin-bottom:8px}.sources-diagnostics ul{font-size:12px}
+.sources-diagnostics{margin-top:16px}.sources-diagnostics h4{font:700 14px/1.8 var(--serif);margin:0 0 8px}.sources-diagnostics ul{font-size:13px}
 
 /* Source reading views share one modal and preserve full-size, scrollable tables. */
 #detail:has(.source-data){width:min(960px,calc(100vw - 24px))}
@@ -484,7 +484,7 @@ body:not(.static):not(.compact) .spread,body:not(.static):not(.compact) .book-bl
 .source-evidence{margin:20px 0;padding-top:12px;border-top:1px solid #99866166}
 .sources-sheet .source-evidence dl,.source-data>section>dl{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,3fr);gap:8px 16px}
 .sources-sheet .source-evidence dd,.source-data>section dd{margin:0}
-.sources-source-details>summary,.sources-diagnostics>summary{min-height:44px}
+.sources-source-details>summary{min-height:44px}
 @media(min-width:769px){
  .sources-list>.sources-entry{display:grid;grid-template-columns:minmax(130px,1fr) minmax(110px,1fr) minmax(240px,2fr) minmax(110px,1fr);gap:12px;align-items:start}
  .sources-entry-heading{display:block}.sources-entry-heading .sources-status{display:inline-block;margin-top:6px}

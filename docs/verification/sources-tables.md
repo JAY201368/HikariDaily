@@ -73,3 +73,9 @@ L2 定向验证：
 - `HIKARI_SOURCE_MODE=fixture NODE_OPTIONS='--import=./tests/fixtures/briefing-browser-preload.mjs' pnpm test:e2e tests/e2e/sources-detail.spec.ts --grep 'source-name popup'`：首次详情将模型/分辨率合写，与“原生分辨率”独立字段断言不符；拆为单独标签后最终宽/窄/减少动效 3/3，6.5 秒。逐一打开每个来源验证完整模型、数据集、来源编号、适用时段、键盘焦点循环、按钮/Escape 关闭与父列表滚动恢复，弹窗无横向溢出。
 - 主对话审查 `/tmp/hikari-source-popup/wide.png`、`narrow.png`，图片不入 Git。
 - 差异审查与 `git diff --check` 通过。未跑全套/build，未验证真实上游或部署。原有三项工作区修改不入提交。
+
+## 来源页顺序与提醒调整（2026-10-25）
+
+按用户截图删除“这些信息从哪里来”，顺序改为本次简报 → 各来源的状态 → 缺失与使用提醒 → 署名与使用许可。提醒去除左侧竖线与缩进；来源诊断改为标题加完整去重列表，直接展示，不使用展开控件。
+
+L0：差异审查、`git diff --check`、`pnpm exec vitest run tests/unit/prototype-adapter.test.ts` 最终 25/25 通过。旧测试中仅存在于删除区的“模型预报/摄影建议”文字断言同步替换；首次旧断言失败后修正。未运行浏览器、截图、构建或全套。用户原有三项工作区修改保留。
