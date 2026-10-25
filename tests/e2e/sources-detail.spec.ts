@@ -48,7 +48,7 @@ test('source tables, evidence, return state and real mouse entry',async({page,re
  await mkdir('/tmp/hikari-sources-tables',{recursive:true});
  await page.screenshot({path:`/tmp/hikari-sources-tables/${info.project.name}-table.png`});
  await dialog.evaluate(n=>{n.scrollTop+=650;});
- await expect.poll(async()=>{const head=await dialog.locator('thead th').first().boundingBox(),box=await dialog.locator('.dialog-top').boundingBox();return Math.abs(head!.y-(box!.y+box!.height));}).toBeLessThan(2);
+ await expect.poll(async()=>{const head=await dialog.locator('thead th').first().boundingBox(),box=await dialog.boundingBox();return Math.abs(head!.y-box!.y);}).toBeLessThan(2);
  await dialog.locator('[data-source-group="light"]').click();
  await dialog.locator('[data-source-cell="light"]').first().click();
  await expect(dialog).toContainText('风险及其来源');
@@ -61,10 +61,16 @@ test('source tables, evidence, return state and real mouse entry',async({page,re
 });
 
 test('source-name popup keeps metadata readable and returns to its row',async({page,request},info)=>{
+ await page.setViewportSize({width:info.project.use.viewport!.width,height:520});
  const b=(await (await request.get('/api/briefing?place=geonames:1796236')).json()).data as Briefing;
  await page.goto('/?place=geonames:1796236');await expect(page.locator('.dial-marks > line')).toHaveCount(24);
  await page.locator('#newspaper [data-detail="sources"]').click();
  const parent=page.locator('#detail'),popup=page.locator('#source-record');
+ const header=parent.locator('.dialog-top'),before=(await header.boundingBox())!.y;
+ await parent.evaluate(n=>{n.scrollTop=160;});
+ expect(Math.abs((await header.boundingBox())!.y-(before-160))).toBeLessThan(1);
+ await expect(header).toHaveCSS('position','static');
+
  await expect(parent.locator('.sources-catalog thead th')).toHaveCount(4);
  await expect(parent.locator('.sources-catalog')).not.toContainText('上游发布');
  await expect(parent.locator('.sources-catalog details')).toHaveCount(0);
@@ -78,6 +84,13 @@ test('source-name popup keeps metadata readable and returns to its row',async({p
   await expect(popup).toContainText('适用时段');await expect(popup).toContainText('原生分辨率');
   expect(await popup.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
   await expect(page.locator('#close-source-record')).toBeFocused();
+  if(i===0){
+   const heading=popup.locator('.dialog-top'),start=(await heading.boundingBox())!.y;
+   const amount=await popup.evaluate(n=>{n.scrollTop=100;return n.scrollTop;});
+   expect(amount).toBeGreaterThan(0);expect(Math.abs((await heading.boundingBox())!.y-(start-amount))).toBeLessThan(1);
+   await expect(heading).toHaveCSS('position','static');await popup.evaluate(n=>{n.scrollTop=0;});
+  }
+
   await page.keyboard.press('Tab');await expect(popup.getByRole('link')).toBeFocused();
   await page.keyboard.press('Tab');await expect(page.locator('#close-source-record')).toBeFocused();
   if(i===0){await mkdir('/tmp/hikari-source-popup',{recursive:true});await page.screenshot({path:`/tmp/hikari-source-popup/${info.project.name}.png`});}

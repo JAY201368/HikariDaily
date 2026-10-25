@@ -569,7 +569,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const dialog=$<HTMLDialogElement>('#detail'),table=dialog.querySelector<HTMLTableElement>('.source-data .source-table');
     if(!table?.tHead)return;
     const top=table.getBoundingClientRect().top+(table.caption?.offsetHeight??0);
-    const offset=Math.max(0,Math.min($('.dialog-top',dialog).getBoundingClientRect().bottom-top,table.offsetHeight-table.tHead.offsetHeight-(table.caption?.offsetHeight??0)));
+    const offset=Math.max(0,Math.min(dialog.getBoundingClientRect().top-top,table.offsetHeight-table.tHead.offsetHeight-(table.caption?.offsetHeight??0)));
     for(const cell of table.tHead.querySelectorAll<HTMLElement>('th'))cell.style.transform=`translateY(${offset}px)`;
   }
   on($<HTMLDialogElement>('#detail'),'scroll',pinSourceHeader,{passive:true});

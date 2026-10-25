@@ -79,3 +79,9 @@ L2 定向验证：
 按用户截图删除“这些信息从哪里来”，顺序改为本次简报 → 各来源的状态 → 缺失与使用提醒 → 署名与使用许可。提醒去除左侧竖线与缩进；来源诊断改为标题加完整去重列表，直接展示，不使用展开控件。
 
 L0：差异审查、`git diff --check`、`pnpm exec vitest run tests/unit/prototype-adapter.test.ts` 最终 25/25 通过。旧测试中仅存在于删除区的“模型预报/摄影建议”文字断言同步替换；首次旧断言失败后修正。未运行浏览器、截图、构建或全套。用户原有三项工作区修改保留。
+
+## 页眉自然滚出（2026-10-25）
+
+用户指出页眉吸顶时上方透出正文，并要求随内容自然滑走。移除来源说明与来源详情弹窗 `.dialog-top` 的 sticky/top/z-index/background 覆盖，回到正常文档流；数据表列标题定位改以 dialog 顶边为参照，不再依赖滚走的弹窗页眉。
+
+L1 定向验证：`pnpm exec eslint src/components/prototype-frontend/runtime.ts tests/e2e/sources-detail.spec.ts --max-warnings 0`、`git diff --check` 通过。显式 fixture 的 `pnpm test:e2e tests/e2e/sources-detail.spec.ts --grep 'source-name popup'` 三项目 3/3 通过（6.2 秒）；使用各项目原宽度、520px 高度确保弹窗有真实滚动，断言主来源页眉/子弹窗页眉为 static，屏幕位移等于实际滚动距离（误差 <1px），同时保留原焦点/关闭/返回检查。未跑全套、build 或额外截图复核；fixture 不证明真实上游。原有三项无关修改保留。
