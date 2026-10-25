@@ -451,36 +451,42 @@ T13 → T14 → T15 → T16 → T17 → T18（用户确认门禁）→ T19。T12
 
 **Completion:** 2026-10-26，时态/夜间与整段地平线文案验收；主agent独立31/31。最终全套1246项1197过/49后续红，类型/lint/build/diff过；E2E206过/4既有desktop-only跳过，新135矩阵全过，精修唯一变化缺码@21补3/3。B10原断言只补显式输入上下文，评分/版本不变；详见[V10证据](docs/verification/V10-interpretation.md)。
 
-### [ ] T17 — 统一晚霞与风险用语（V10第4步）
+### [x] T17 — 统一晚霞与风险用语（V10第4步）
 
 **Dependencies:** T16
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 同一等级与多种风险出口统一，需防循环依赖及文案语义漂移。
-**Scope:** 新增src/content/interpret/sunset-words.ts及hazard-words.ts；相关content/interpret模块、advice、domain/photography/{windows,sunset}.ts仅文字、测试。
+**Scope:** 新增src/content/interpret/sunset-words.ts及hazard-words.ts；相关content/interpret模块（light-context.ts仅晨昏过渡句收短到印刷预算内）、advice、domain/photography/{windows,sunset,risks}.ts仅文字模板共用、测试，不改判定/阈值。
 **Acceptance:**
 
 - 完成B12/C1/C2：五级label/前瞻/回看/行动统一；危险措辞共表；AQI与能见度不混称；重复空气释义仅reference保留；禁用词覆盖advice与sunset理由。版本不变。
 
 **Verification:** pnpm typecheck；pnpm lint；pnpm test；pnpm build；git diff --check。后续A类未通过项单列。
 
+**Completion:** 2026-10-26，晚霞/风险共表、能见度与空气词及结构化风险去重验收；主agent最终38/38。精修前full1284项1278过/6 A2/A3红、build过；最终类型/lint/diff、69相关及clear@05三视口3/3过。晨昏短句让810印刷字段全部符合预算，99字段变短、无新增/遗留fallback；非文案规则45场景相同。版本仍v0.1，详见[V10证据](docs/verification/V10-interpretation.md)。
+
 ### [ ] T18 — 确认后的评分v0.2（V10第5步）
 
 **Dependencies:** T17
 **Worker:** spec-worker-sol-high
-**Routing rationale:** 改风雨光线分量及推荐筛选会影响所有题材，须版本化和回归证据。
-**Scope:** 确认后编辑src/domain/photography/windows.ts、schemas/index.ts、必要interpret冻雨表达及相关测试；spec/ARCHITECTURE/DECISIONS由主agent先更新。
+**Routing rationale:** 分量、推荐资格和几何地平线切分影响所有题材，需要严格版本化及前后差异回归。
+**Scope:** src/domain/photography/windows.ts、schemas/index.ts、必要advice/interpret冻雨与阵风表达；tests/fixtures/domain-synthetic.ts的当前版本常量、直接相关tests/快照；adapter.ts仅推荐为空时的标题及全天记录标题文字，不改结构/样式/交互。spec/ARCHITECTURE/DECISIONS由主agent在派发前同步。
 **Acceptance:**
 
-- 等待用户A类与A4确认；A1阵风约束W，A2冻雨D0及poor提示，A3 L≥1且地平线上golden才加人像/街拍分；A4按确认选项。同步规则版本、spec、决策及前后测试差异；全一致性测试通过。
+- 用户已确认A1–A3与A4甲。A1：W取均风分量与已知原始阵风≤7.9/≤10.7/其余的2/1/0最差值；缺阵风不补值。已知阵风>10.7m/s的切片不可进主推荐，但保留全天记录；推荐资格差异不得在merge时被抹平。理由说明已知实际风况，不能较强阵风却写风不大。
+- A2：56/57/66/67冻雨D0且不可主推荐，零雨量也同样处理；未来冻雨tone=poor、标题/lead明确结冰停拍；全天记录保留。手册/题材/夜间不出现冻雨时无条件户外邀请或最佳时段；日落行动须避开对应冻雨时段。不新增RiskNote代码，不扩大为所有D0禁入。
+- A3：所有题材L0不进主推荐，全天记录保留；人像/街拍golden加分需几何高度≥0。在高度0的过零处切片，再以中点评分，不能用SunCalc日出/日落事件代替几何0；原15分钟/2小时/50分与最多3项不变。经度119固定回归证明日落后10分钟人像不被跨越片段保留L2；风光余晖仍可L2。小时标记继续按正重叠生成；若最佳片段仅覆盖小时的一部分，小时建议写明实际交集时刻，避免把小时中点已在地平线下与整小时暖光推荐混称。
+- A4甲：仅phase=day、character=diffuse、cloudTotal≥90的风光L0，并给对应理由；黄金/蓝调沿用原定义，其他题材不因此变分，全局tone仍由各题材真实候选决定。
+- 内部components/资格信息不泄漏到公开RecommendedWindow；RULES_VERSION升级photo-rules-v0.2，schemaVersion不变；spec、DECISIONS与前后差异测试同步。原532不变量不放宽，并新增A1强阵风标记约束；最终全部一致性通过。推荐为空时UI标题用中性拍摄时段，全天窗口称时段记录，不把冻雨回看标作可以拍。
 
-**Verification:** pnpm typecheck；pnpm lint；pnpm test；pnpm build；显式fixture E2E（规则变化回归）；git diff --check。
+**Verification:** pnpm typecheck；pnpm lint；pnpm test；pnpm build；显式fixture全E2E（规则变化后135场景DOM及既有回归）；git diff --check。保留v0.1/v0.2各边界和场景差异，不因结果变化盲改快照。
 
 ### [ ] T19 — 文档与最终验收（V10第6步）
 
 **Dependencies:** T18
 **Worker:** spec-worker-sol-medium
 **Routing rationale:** 结果已由前卡提供，本卡限于文档和链接/证据核对。
-**Scope:** 按用户确认处理docs/INTERPRETATION_RULES.md及README/本地指向链接；docs/verification/V10-interpretation.md草稿。权威验收与最终文档归主agent。
+**Scope:** 按用户确认处理docs/INTERPRETATION_RULES.md及README/本地指向链接；docs/BACKEND_DATA_CATALOG.md当前版本/评分边界同步；docs/verification/V10-interpretation.md校对与补全草稿。权威验收与最终文档归主agent。
 **Acceptance:**
 
 - 文档恢复更新或明确废弃已确认；记录逐步命令/失败/修复/限制，所有V10场景复核和验收清单有证据；禁止声称fixture验证真实准确率。

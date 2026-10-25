@@ -1,3 +1,4 @@
+import { SUNSET_REVIEW_NOTE, SUNSET_WORDS } from "../../content/interpret/sunset-words";
 import type { NormalizedDay } from "../normalization";
 import { SOURCE_IDS } from "../normalization";
 import { toEpoch } from "../time";
@@ -16,14 +17,16 @@ export function scoreSunsetConditions(low: number, mid: number, high: number, vi
   const level = (score < 20 ? 1 : score < 40 ? 2 : score < 60 ? 3 : score < 80 ? 4 : 5) as 1 | 2 | 3 | 4 | 5;
   return { T, cloudScore, lowScore, visibilityScore, rainScore, score, level };
 }
-function sunsetSummary(T: number, low: number, rain: number, level: number, passed: boolean): string {
-  if (passed) return `${rain >= 1 ? "当时日落前后有雨" : low >= 80 ? "当时低云很厚" : T < 10 ? "当时缺少能被染色的云" : level >= 4 ? "当时的云况有利于出晚霞" : level === 3 ? "当时的条件一般" : "当时的条件不太好"}；这是对应时段的模型推断，实际有没有出现晚霞要看当时的现场。`;
-  if (rain >= 1) return "日落前后在下雨，晚霞基本没戏。";
-  if (low >= 80) return "低云很厚，夕阳照不进来，晚霞基本没戏。";
-  if (T > 90) return level >= 3 ? "高处的云铺满了天、低处没什么云；西边地平线要是有缝，整片云底可能被染红，没缝就会很暗。"
-    : "天上几乎全是厚云，夕阳照不进来。";
-  if (T < 10) return "天很干净，但没有能被染色的云，日落会比较素。";
-  return level >= 4 ? "高处有云、低处不挡光，傍晚有机会出晚霞。" : level === 3 ? "云的条件一般，晚霞有一点机会。" : "云的条件不太好，晚霞机会不大。";
+function sunsetSummary(T: number, low: number, rain: number, level: NonNullable<Opportunity["level"]>, passed: boolean): string {
+  const words = SUNSET_WORDS[level];
+  if (passed) {
+    const cause = rain >= 1 ? "当时日落前后有雨，" : low >= 80 ? "当时低云很厚，" : T < 10 ? "当时缺少能被染色的云，" : "";
+    return `${cause}${words.retrospective}；${SUNSET_REVIEW_NOTE}`;
+  }
+  const cause = rain >= 1 ? "日落前后在下雨，" : low >= 80 ? "低云很厚，夕阳照不进来，"
+    : T < 10 ? "天很干净，但没有能被染色的云，" : T > 90 ? level >= 3 ? "高处的云几乎铺满，西边地平线的云缝会影响颜色，" : "天上几乎全是厚云，夕阳照不进来，"
+    : level >= 4 ? "高处有云、低处不挡光，" : "";
+  return `${cause}${words.prospect}。`;
 }
 /** P6.4: strict primary inputs, ordered caps, independent unknown state. */
 export function assessSunsetOpportunity(day: NormalizedDay, solar: SolarEvents, now: string | number): Opportunity {
@@ -32,7 +35,7 @@ export function assessSunsetOpportunity(day: NormalizedDay, solar: SolarEvents, 
   const limitations = [SUNSET_LIMITATION,
     ...(targetTime && current >= Date.parse(targetTime) ? ["今天的日落已经过去，这里是当时的条件。"] : [])];
   const unknown = (reason: string): Opportunity => ({ status: "unknown", level: null, confidence: null,
-    label: "暂时判断不了", targetTime, reasons: [reason], limitations, sourceIds: [] });
+    label: SUNSET_WORDS.unknown.label, targetTime, reasons: [reason], limitations, sourceIds: [] });
   if (!targetTime || !Number.isFinite(Date.parse(targetTime))) return unknown("今天的日落时间算不出来。");
   const sunset = Date.parse(targetTime);
   const hour = day.hours.find((item) => Date.parse(item.start) <= sunset && sunset < Date.parse(item.end));
@@ -52,7 +55,7 @@ export function assessSunsetOpportunity(day: NormalizedDay, solar: SolarEvents, 
     T < 10 ? "高处几乎没有云，天上没有能被夕阳染色的云。" : T > 90 ? `高处的云几乎铺满（约 ${T}%），${low <= 40 ? "要靠西边地平线的缝把光漏进来" : "光不容易透过来"}。`
       : `高处有约 ${T}% 的云，${cloudScore >= 25 ? "有足够的云能被夕阳染色" : "能被染色的云不多"}。`,
     low >= 80 ? `低云很厚（约 ${low}%），夕阳多半照不进来。` : `低云约 ${low}%，${lowScore >= 25 ? "不太挡光" : "可能挡住夕阳"}。`,
-    `能见度约 ${(visibility / 1000).toFixed(visibility >= 10000 ? 0 : 1)} 公里，${visibilityScore >= 15 ? "空气通透" : "远处偏灰，颜色会淡一些"}。`,
+    `能见度约 ${(visibility / 1000).toFixed(visibility >= 10000 ? 0 : 1)} 公里，${visibilityScore >= 15 ? "远处通透" : "远处偏灰，颜色会淡一些"}。`,
     rain > 0.1 ? `日落前后有雨（约 ${Math.round(rain * 10) / 10} 毫米/小时），颜色会被冲淡。` : "日落前后基本不下雨。"];
   if (T < 10 || low >= 80 || rain >= 1) {
     level = Math.min(level, 2) as typeof level;
@@ -66,7 +69,7 @@ export function assessSunsetOpportunity(day: NormalizedDay, solar: SolarEvents, 
       ...(stale ? ["日落时的预报是早些时候存下的，这个判断要打折扣。"] : []));
   }
   reasons.unshift(sunsetSummary(T, low, rain, level, current >= sunset));
-  return { status: "assessed", level, label: ["很低", "偏低", "一般", "较高", "很高"][level - 1],
+  return { status: "assessed", level, label: SUNSET_WORDS[level].label,
     targetTime, confidence: conflict || stale ? "low" : "medium", reasons,
     limitations: unique([...limitations, ...metricLimitations([...metrics, hour.weather.cloudTotal, hour.weather.precipitation])]),
     sourceIds: unique([...metrics.flatMap((metric) => metric.sourceIds),

@@ -1,3 +1,4 @@
+import { HAZARD_WORDS } from "./hazard-words";
 import type { Hour, LightAssessment, Metric } from "../../domain/types";
 import { HEAVY_RAIN_MM } from "../../domain/photography/risks";
 import { present } from "../../domain/photography/shared";
@@ -98,7 +99,7 @@ export type SkyKey = "clear" | "partly" | "cloudy" | "overcast" | "fog" | "drizz
 export const SKY_SEVERITY: SkyKey[] = ["thunder", "snow", "sleet", "rain", "showers", "drizzle", "fog", "overcast", "cloudy", "partly", "clear", "unknown"];
 export const SKY_NAMES: Record<SkyKey, string> = {
   clear: "晴", partly: "少云", cloudy: "多云", overcast: "阴", fog: "雾", drizzle: "毛毛雨",
-  rain: "雨", showers: "阵雨", snow: "雪", sleet: "冻雨", thunder: "雷雨", unknown: "天气不明",
+  rain: "雨", showers: "阵雨", snow: "雪", sleet: HAZARD_WORDS.sleet.label, thunder: "雷雨", unknown: "天气不明",
 };
 export function skyKey(code: Metric<number>, cloud: Metric<number>): SkyKey {
   if (present(code)) {
@@ -125,8 +126,8 @@ const SKY_EFFECT: Record<SkyKey, string> = {
   cloudy: "云比较多，蓝天露得少", overcast: "云铺满了天空，看不到蓝天",
   fog: "远处被雾吞掉，适合拍朦胧感", drizzle: "细雨若有若无，镜头前要常擦",
   rain: "下着雨，户外要做好防水", showers: "雨来得快去得也快，可以等雨停的空档",
-  snow: "正在下雪，画面会变干净，注意保暖", sleet: "冻雨，路面和台阶会结冰，出门很危险",
-  thunder: "有雷电，别在空旷处和高处停留", unknown: "没有天气类型和云量的预报",
+  snow: "正在下雪，画面会变干净，注意保暖", sleet: HAZARD_WORDS.sleet.detail,
+  thunder: `${HAZARD_WORDS.thunderstorm.label}，${HAZARD_WORDS.thunderstorm.action}`, unknown: "没有天气类型和云量的预报",
 };
 export function skyReading(code: Metric<number>, cloud: Metric<number>): Reading {
   const key = skyKey(code, cloud);
@@ -161,7 +162,7 @@ export function airReading(aqi: Metric<number>): Reading {
   if (!present(aqi)) return { label: "空气不明", key: "unknown", detail: "这一小时没有空气质量预报。" };
   const level = airLevel(aqi.value);
   return { label: `空气${level.label}`, key: level.key,
-    detail: `美国标准 AQI ${Math.round(aqi.value)}，${level.effect}。空气好坏和远处清不清楚是两回事。` };
+    detail: `美国标准 AQI ${Math.round(aqi.value)}，${level.effect}。` };
 }
 
 function lightDescription(light: LightAssessment): Reading {

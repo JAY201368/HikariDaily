@@ -1,15 +1,10 @@
+import { HAZARD_WORDS } from "./hazard-words";
 import type { Genre, GenreAdvice, Hour, RiskNote } from "../../domain/types";
 import { present } from "../../domain/photography/shared";
 import { GENRE_NAMES, rainy } from "./genres";
 import { wet } from "./periods";
 import { windEffect, windLevel, type RainClass, type HourReadings } from "./levels";
 
-const RISK_TEXT: Record<RiskNote["code"], string> = {
-  thunderstorm: "可能有雷雨，别在空旷处和高处停留",
-  "heavy-rain": "雨势较大，别安排户外拍摄",
-  "strong-wind": "风很大，别架三脚架，注意高处坠物",
-  "air-quality": "空气较差，户外别久留",
-};
 const RISK_ORDER: RiskNote["code"][] = ["thunderstorm", "heavy-rain", "strong-wind", "air-quality"];
 const GENRES: Genre[] = ["landscape", "portrait", "street"];
 
@@ -38,14 +33,18 @@ export function hourSentence(readings: HourReadings, hour: Hour, risks: RiskNote
   const active = risks.filter((risk) => overlaps(hour, risk));
   const codes = RISK_ORDER.filter((code) => active.some((risk) => risk.code === code));
   const outdoorRisk = codes.find(code => code !== "air-quality");
+  const expressed = new Set<RiskNote["code"]>();
+  if (sky.key === "thunder") expressed.add("thunderstorm");
+  else if (sky.key !== "sleet" && outdoorRisk) expressed.add(outdoorRisk);
   const second = ["thunder", "sleet"].includes(sky.key) ? sky.detail
-    : outdoorRisk ? `${RISK_TEXT[outdoorRisk]}。`
+    : outdoorRisk ? `${HAZARD_WORDS[outdoorRisk].label}，${HAZARD_WORDS[outdoorRisk].action}。`
     : sky.key === "snow" || rain.key === "snow" || wet(rain.key as RainClass) ? rain.detail
     : windy ? windDetail
     : present(w.visibility) && w.visibility.value < 10000 ? visibility.detail : light.short;
   const sentences = [first, second];
-  if (codes.length) sentences.push(`这一小时${codes.map((code) => RISK_TEXT[code]).join("；")}。`);
-  else if (advice && !["thunder", "sleet", "snow"].includes(sky.key) && rain.key !== "snow" && !wet(rain.key as RainClass)) {
+  const remaining = codes.filter(code => !expressed.has(code));
+  if (remaining.length) sentences.push(`这一小时${remaining.map((code) => `${HAZARD_WORDS[code].label}，${HAZARD_WORDS[code].action}`).join("；")}。`);
+  else if (!codes.length && advice && !["thunder", "sleet", "snow"].includes(sky.key) && rain.key !== "snow" && !wet(rain.key as RainClass)) {
     const genres = GENRES.filter((genre) => advice[genre].recommendedWindows.some((range) => !rainy(range) && overlaps(hour, range)));
     const best = genres.filter(genre => advice[genre].recommendedWindows[0] && overlaps(hour, advice[genre].recommendedWindows[0]));
     const suitable = genres.filter(genre => !best.includes(genre));

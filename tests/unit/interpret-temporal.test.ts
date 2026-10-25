@@ -61,8 +61,8 @@ describe("T16 whole remaining solar interval", () => {
   });
   it("actual advice crossing sunset keeps the full changing-light interval", () => {
     const scene = run(iso(sunset - 10 * minute));
-    expect(scene.advice.portrait.light).toContain("横跨晨昏光线变化");
-    expect(scene.advice.portrait.opportunities[0]).toContain("横跨晨昏光线变化");
+    expect(scene.advice.portrait.light).toContain("晨昏光线在变化，天光与直射光条件以现场为准。");
+    expect(scene.advice.portrait.opportunities[0]).toContain("晨昏光线在变化，天光与直射光条件以现场为准。");
     expect(scene.advice.portrait.light + scene.advice.portrait.opportunities.join()).not.toMatch(/影子长|背对太阳/);
   });
   it("only describes the remaining part of a crossing window at sunset +1 min", () => {
@@ -119,7 +119,7 @@ describe("T16 sunset tense and night action", () => {
     const now = iso(sunset + offset), scene = run(now);
     expect(scene.sunsetOpportunity.status).toBe("assessed");
     expect(scene.sunsetOpportunity.level).toBe(5);
-    if (offset < 0) expect(scene.sunsetOpportunity.reasons[0]).toContain("有机会出晚霞");
+    if (offset < 0) expect(scene.sunsetOpportunity.reasons[0]).toContain("晚霞机会很大");
     else {
       expect(scene.sunsetOpportunity.reasons[0]).toContain("当时");
       expect(scene.sunsetOpportunity.reasons[0]).toContain("模型推断");
@@ -146,7 +146,7 @@ describe("T16 sunset tense and night action", () => {
   });
   it.each([
     ["thunder", { weatherCode: 95 }, /雷雨/],
-    ["rain", { precipitation: 5.5 }, /雨势大/],
+    ["rain", { precipitation: 5.5 }, /雨势较大/],
     ["wind", { windGust: 18 }, /风很大/],
   ] as const)("21:00 future %s beats historical windows and night invitations", (_, values, phrase) => {
     const scene = run(at(21), day => setAll(day, values, [21, 22]));

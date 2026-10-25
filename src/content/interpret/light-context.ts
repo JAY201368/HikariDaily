@@ -36,7 +36,7 @@ export const NIGHT_LIGHT = "夜里自然光很暗，拍摄要靠现场灯光或�
 export const TWILIGHT_LIGHT: Record<string, string> = {
   dawn: "太阳还在地平线下，天边渐亮，人物要靠天光或补光。",
   afterglow: "太阳在地平线下，天边还有余光，人物要靠天光或补光。",
-  "golden-transition": "这段时间横跨晨昏光线变化，天边亮度与直射光条件会改变，按现场光线安排拍摄。",
+  "golden-transition": "晨昏光线在变化，天光与直射光条件以现场为准。",
   "morning-blue": "日出前天空渐亮，光很暗，手持注意拿稳。",
   blue: "日落后天空转暗，手持注意拿稳。",
   twilight: "晨昏天光偏暗，按现场亮度安排拍摄。",

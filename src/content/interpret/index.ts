@@ -1,3 +1,4 @@
+import { SUNSET_WORDS } from "./sunset-words";
 import type { Genre, GenreAdvice, Hour, Location, Opportunity, SolarEvents, Source } from "../../domain/types";
 import { timeLabel } from "../../domain/photography/shared";
 import { toEpoch } from "../../domain/time";
@@ -26,7 +27,7 @@ function sunsetText(sunset: Opportunity, now: string | number) {
   const passed = sunset.targetTime !== null && toEpoch(now) >= Date.parse(sunset.targetTime);
   const reason = sunset.reasons[0] ?? "日落前后的云和雨暂时没有预报。";
   return {
-    title: sunset.level === null ? "暂时判断不了" : `${sunset.level}/5 ${sunset.label}`,
+    title: sunset.level === null ? SUNSET_WORDS.unknown.label : `${sunset.level}/5 ${SUNSET_WORDS[sunset.level].label}`,
     line: passed && sunset.targetTime ? `今天的日落（${timeLabel(sunset.targetTime)}）已经过去。${reason}` : reason,
   };
 }

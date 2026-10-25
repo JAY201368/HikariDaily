@@ -1,3 +1,5 @@
+import { HAZARD_WORDS } from "./interpret/hazard-words";
+import { SUNSET_REVIEW_NOTE, SUNSET_WORDS } from "./interpret/sunset-words";
 import type { NormalizedDay } from "../domain/normalization";
 import type { Genre, GenreAdvice, Location, Opportunity, SolarEvents } from "../domain/types";
 import { assessLight } from "../domain/photography/light";
@@ -52,7 +54,7 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
   // A complete short first sentence fits the printed page; full facts stay below it.
   const firstRisk = riskNotes.find((risk) => Date.parse(risk.end) > current) ?? riskNotes[0];
   const shortLimit = firstRisk
-    ? `${rangeLabel(firstRisk)}：${{ thunderstorm: "有雷雨", "heavy-rain": "雨势大", "strong-wind": "风很大", "air-quality": "空气差" }[firstRisk.code]}，${Date.parse(firstRisk.end) <= current ? "已经过去" : firstRisk.code === "air-quality" ? "户外别久留" : "户外停拍"}。`
+    ? `${rangeLabel(firstRisk)}：${HAZARD_WORDS[firstRisk.code].printedLabel}，${Date.parse(firstRisk.end) <= current ? "已经过去" : HAZARD_WORDS[firstRisk.code].printedAction}。`
     : missingFields.length ? "部分小时缺预报，已跳过这些时间。"
     : upcoming.some((item) => Object.values(item.weather).some((metric) => metric.state === "stale")) ? "部分预报是早些时候存下的，留意云雨变化。"
     : upcoming.some((item) => Object.values(item.weather).some(hasConflict)) ? "两家预报有分歧，拍前再看云雨变化。"
@@ -77,13 +79,20 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
     : temperature.value >= 30 ? "天热，缩短站位时间、记得补水"
     : `气温 ${Math.round(temperature.value)}°C${wind && present(wind) && wind.value <= 3 && !strongerGust ? "，人物站得住" : ""}`;
   const sunsetPassed = solar.sunset !== null && Date.parse(solar.sunset) <= current;
+  const sunsetWords = SUNSET_WORDS[sunset.level ?? "unknown"];
+  const sunsetHour = sunset.targetTime ? hourAt(Date.parse(sunset.targetTime)) : undefined;
+  const sunsetRisk = sunsetHour && riskNotes.find(risk => risk.code !== "air-quality" &&
+    Date.parse(risk.start) < Date.parse(sunsetHour.end) && Date.parse(sunsetHour.start) < Date.parse(risk.end));
+  const sunsetLine = sunset.status !== "assessed" || sunset.level === null
+    ? `${SUNSET_WORDS.unknown.prospect}，${SUNSET_WORDS.unknown.action}。`
+    : sunsetPassed ? `今天的日落已经过去，${sunsetWords.retrospective}；${SUNSET_REVIEW_NOTE}`
+    : `${sunsetWords.prospect}，${sunsetRisk ? `${HAZARD_WORDS[sunsetRisk.code].label}，${HAZARD_WORDS[sunsetRisk.code].action}` : sunsetWords.action}。`;
   let opportunities = genre === "landscape" ? [
     visibility && present(visibility)
       ? visibility.value >= 10000 ? `能见度约 ${distanceText(visibility.value)}，远景清楚，可以用云和地形拉出前后层次。`
         : `能见度约 ${distanceText(visibility.value)}，远处发灰，适合拍近处的轮廓和雾里的层次。`
       : "这段时间没有能见度预报，先看远处清不清楚，再决定拍远还是拍近。",
-    sunset.status === "assessed" ? sunsetPassed ? `今天的日落已经过去，当时的晚霞条件${sunset.label}；实际是否出现要看当时的现场。` : `晚霞机会${sunset.label}，日落前后留意西边的天空。`
-      : "晚霞暂时判断不了，不建议专门为它等。",
+    sunsetLine,
   ] : genre === "portrait" ? [
     lightKey && TWILIGHT_LIGHT[lightKey] ? TWILIGHT_LIGHT[lightKey]
       : light?.character === "diffuse" ? "柔光让人物脸上受光均匀，选个简洁的背景，注意眼睛够不够亮。"
@@ -96,20 +105,19 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
       : light?.character === "variable" ? "云一开一合，街面忽明忽暗，等人和光斑凑到一起再按快门。"
       : "光线柔和或天色偏暗，可以多拍街上的招牌、色彩和人物关系，手持注意拿稳。",
     lookHour && snowing(lookHour) ? "正在下雪，注意防滑和电池保暖。"
-      : rain && present(rain) && rain.value >= HEAVY_RAIN_MM ? "雨势较大，待在室内，等雨小了再出门。"
+      : rain && present(rain) && rain.value >= HEAVY_RAIN_MM ? `${HAZARD_WORDS["heavy-rain"].label}，${HAZARD_WORDS["heavy-rain"].detail}。`
       : rain && present(rain) && rain.value > 0.1 ? "有雨，找有遮挡的骑楼或屋檐，拍街面的倒影和打伞的人。" : "如果街面是湿的，可以拍路面的反光。",
   ];
   let alternatives = genre === "landscape" ? ["远处看不清，就拍近处纹理和雾感。", "遇到雷雨、大风或大雨，取消户外安排。"]
     : genre === "portrait" ? ["阳光太硬就转到楼影或树荫下。", "天气不好就改去有遮挡、允许拍摄的室内，或者改天再拍。"]
     : ["不适合久走的话，就找有遮挡、允许拍摄的地方。", "雨停后确认路面不滑，再去拍地面反光。"];
   const futureHazard = riskNotes.find(risk => risk.code !== "air-quality" && Date.parse(risk.end) > current);
-  const hazardLine = futureHazard ? futureHazard.code === "thunderstorm" ? "接下来有雷雨，留在室内，户外拍摄先放一放。"
-    : futureHazard.code === "heavy-rain" ? "接下来雨势大，待在室内，等雨小了再出门。" : "接下来风很大，别架三脚架，户外先停拍。" : null;
+  const hazardLine = futureHazard ? `接下来${HAZARD_WORDS[futureHazard.code].label}，${HAZARD_WORDS[futureHazard.code].action}。` : null;
   const windyNight = upcoming.some(item => [item.weather.windSpeed, item.weather.windGust].some(metric => present(metric) && windLevel(metric.value) >= 6));
   if (night) {
     const rainAhead = upcoming.some(item => present(item.weather.precipitation) && item.weather.precipitation.value > 0.1);
     opportunities = [hazardLine ?? `${nightLine(genre, rainAhead, windyNight)}。`,
-      genre === "landscape" ? sunset.status === "assessed" && sunsetPassed ? `今天的日落已经过去，当时的晚霞条件${sunset.label}；实际是否出现要看当时的现场。` : "晚霞暂时判断不了。"
+      genre === "landscape" ? sunsetLine
         : hazardLine ? "先取消户外安排，等天气缓和再看。" : genre === "portrait" ? `${portraitWind}；${portraitTemperature}。` : "先确认路面和周围环境，再决定拍摄位置。"];
     alternatives = hazardLine || windyNight ? ["改在允许拍摄的室内取景，或者改天再拍。"]
       : genre === "portrait" ? ["现场灯光太暗就用补光，或者改在允许拍摄的室内取景。"]

@@ -1,3 +1,4 @@
+import { HAZARD_WORDS } from "./hazard-words";
 import type { Hour, RiskNote } from "../../domain/types";
 import { present } from "../../domain/photography/shared";
 import { windowStatus } from "../../domain/time";
@@ -15,16 +16,9 @@ export function hourSpan(dayStart: number, start: string, end: string): string {
   return to - from <= 1 ? `${from} 时` : `${from}–${to - 1} 时`;
 }
 
-const SUFFIX: Record<RiskCode, string> = {
-  thunderstorm: "，别在空旷处和高处停留",
-  "heavy-rain": "，这段时间别安排户外拍摄",
-  "strong-wind": "，别架三脚架，注意高处坠物",
-  "air-quality": "，户外别久留",
-};
-
 function riskBody(code: RiskCode, span: string, hours: Hour[]): string {
   const values = (pick: (hour: Hour) => number | null) => hours.map(pick).filter((value): value is number => value !== null);
-  if (code === "thunderstorm") return `${span}可能有雷雨`;
+  if (code === "thunderstorm") return `${span}${HAZARD_WORDS.thunderstorm.label}`;
   if (code === "heavy-rain") {
     const rain = values((hour) => present(hour.weather.precipitation) ? hour.weather.precipitation.value : null);
     const peak = rain.length ? Math.max(...rain) : 0;
@@ -58,7 +52,7 @@ export function groupRisks(hours: Hour[], now: string | number): InterpretedRisk
     const start = slice[0].start, end = slice.at(-1)!.end;
     const status = windowStatus(start, end, now);
     const body = riskBody(code, hourSpan(dayStart, start, end), slice);
-    return { start, end, code, status, text: `${body}${status === "past" ? "，已经过去" : SUFFIX[code]}` };
+    return { start, end, code, status, text: `${body}${status === "past" ? "，已经过去" : `，${HAZARD_WORDS[code].action}`}` };
   }).sort((a, b) => Number(a.status === "past") - Number(b.status === "past") ||
     Number(a.code === "air-quality") - Number(b.code === "air-quality") || Date.parse(a.start) - Date.parse(b.start));
 }

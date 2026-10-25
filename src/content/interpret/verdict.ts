@@ -1,3 +1,5 @@
+import { HAZARD_WORDS } from "./hazard-words";
+import { SUNSET_REVIEW_NOTE, SUNSET_WORDS } from "./sunset-words";
 import type { Genre, GenreAdvice, Hour, Location, Opportunity, RecommendedWindow, SolarEvents, Source } from "../../domain/types";
 import { SOURCE_IDS } from "../../domain/normalization";
 import { present, timeLabel } from "../../domain/photography/shared";
@@ -166,10 +168,10 @@ function lightPhrase(readings: HourReadings[], hours: Hour[], done = false): str
   return key === "mixed" ? "云时多时少，白天光线忽明忽暗" : "阳光充足，白天光线硬、影子清楚";
 }
 function sunsetPhrase(sunset: Opportunity, now: string | number): string {
-  if (sunset.status === "unknown" || sunset.level === null) return "晚霞暂时判断不了";
+  if (sunset.status === "unknown" || sunset.level === null) return SUNSET_WORDS.unknown.prospect;
+  const words = SUNSET_WORDS[sunset.level];
   const passed = sunset.targetTime !== null && toEpoch(now) >= Date.parse(sunset.targetTime);
-  if (passed) return `${sunset.level >= 4 ? "当时的云况有利于出晚霞" : sunset.level === 3 ? "当时的晚霞条件一般" : "当时的晚霞条件不太好"}，实际是否出现要看当时的现场`;
-  return sunset.level >= 4 ? "傍晚有机会出晚霞" : sunset.level === 3 ? "晚霞有一点机会" : sunset.level === 2 ? "晚霞机会不大" : "晚霞基本没戏";
+  return passed ? `${words.retrospective}；${SUNSET_REVIEW_NOTE.slice(0, -1)}` : words.prospect;
 }
 const LIGHT_GLOSS: Record<string, string> = {
   golden: "，那时太阳低、光偏暖", blue: "，那时日落后天色转暗",
@@ -177,12 +179,6 @@ const LIGHT_GLOSS: Record<string, string> = {
   "morning-blue": "，那时日出前天空渐亮", twilight: "，那时晨昏天光偏暗", "golden-transition": "，这段晨昏光线会变化，按现场天光和直射光条件安排拍摄", soft: "，光线柔和均匀",
   hard: "，阳光足、明暗分明", "low-sun": "，阳光斜照、有立体感", mixed: "，云缝里会漏下光来", day: "",
 };
-const RISK_TIP: Record<string, string> = {
-  thunderstorm: "打雷时别在空旷处、水边和高处停留，器材也别架在高处。",
-  "heavy-rain": "雨大的时候待在室内，等雨小了再出门。",
-  "strong-wind": "风大时别架三脚架，远离广告牌和大树。",
-};
-
 export function lead(tone: Tone, context: Context): string {
   const { hours, readings, risks, advice, sunset, now } = context;
   if (tone === "unknown") {
@@ -195,7 +191,7 @@ export function lead(tone: Tone, context: Context): string {
   const rainAhead = maxRain(ahead.filter((hour) => wet(hourRain(hour))));
   const risk = risks.find((item) => item.status !== "past" && item.code !== "air-quality");
   let action: string;
-  if (risk) action = RISK_TIP[risk.code];
+  if (risk) action = `${HAZARD_WORDS[risk.code].detail}。`;
   else if (tone === "go") {
     const group = upcomingWindows(advice)[0];
     const entries = firstGenreEntries(group);
@@ -211,7 +207,7 @@ export function lead(tone: Tone, context: Context): string {
     : "今天剩下的时间条件一般，可以挑个时段试试，但别抱太大期望。";
   else action = wet(rainAhead) ? "想拍可以找有遮挡的地方，拍近景和雨天的细节。" : "想拍可以找有遮挡的地方，拍近景和细节。";
   const air = risks.filter(item => item.status !== "past" && item.code === "air-quality")
-    .map(item => `${hourSpan(Date.parse(hours[0].start), item.start, item.end)}空气不健康，户外别久留，可以戴口罩。`).join("");
+    .map(item => `${hourSpan(Date.parse(hours[0].start), item.start, item.end)}${HAZARD_WORDS["air-quality"].detail}。`).join("");
   return `${first ? `${first}。` : ""}${action}${air}`;
 }
 
@@ -249,7 +245,7 @@ export function nextUp(tone: Tone, context: Context): string[] {
   const window = upcomingWindows(advice)[0];
   if (window) items.push(`${groupTiming(window)}`);
   if (sunset.targetTime && toEpoch(now) < Date.parse(sunset.targetTime)) {
-    items.push(`日落 ${timeLabel(sunset.targetTime)}，${sunset.level === null ? "晚霞暂时判断不了" : `晚霞机会${sunset.label}`}`);
+    items.push(`日落 ${timeLabel(sunset.targetTime)}，${sunset.level === null ? SUNSET_WORDS.unknown.prospect : SUNSET_WORDS[sunset.level].prospect}`);
   }
   if (items.length) return items.slice(0, 3);
   const ahead = hours.filter((hour) => Date.parse(hour.end) > toEpoch(now));

@@ -23,6 +23,8 @@
 
 ## Current State
 
+- T17（V10第4步，待主agent验收 / unaccepted）：完成B12/C1/C2及C3未排名最高级清理；晚霞五级/unknown共用纯词表，风险文字共表，日落时段已有正式户外风险优先于到位提示；小时提醒按结构化code去重并保留其他风险，空气释义仅weather.reference。评分/阈值/筛选/schema/RULES_VERSION未改，原532一致性文件未改。精修前全套1284项1278过/6个后续A2/A3红（冻雨I01@05/@09、冻雨tone@5/@9、硬光人像推荐、日落后人像L），build通过，文案快照逐行审读后定向更新。主审纠正将晨昏跨界句收短，最终wording38+temporal31=69/69、810/810印刷预算、typecheck/lint/diff-check通过；对照T16有99字段变短（62处light49→34字、37处opportunity37→22字），原62个超预算全部消除，非文案规则输出全部相同。精修后仅clear@05宽/窄/减少动效DOM3/3（实际印出完整光线句、六纸面无溢出/页脚交叠），未重复full/build或135矩阵，其余T16证据复用；未测实源。精确命令、初次失败、边界与逐项证据见`/tmp/hikari-v10-step4-handoff.md`、红项`/tmp/hikari-v10-step4-failure-ids-final.log`、最终对照`/tmp/hikari-v10-step4-output-comparison-final.json`。配置spec-worker-sol-high/gpt-6.1-sol/high，独立runtime元数据未提供；Node24.3.0/pnpm11.26.0，无环境/依赖/迁移变更，未commit/push/deploy；他人既有改动保留。
+
 - T16（V10第3步，待主agent验收 / unaccepted）：完成B9/B10时态与夜间建议；日落>=now回看模型条件，三题材夜间机会/光线/调整/较高感负片及未来危险、6级阵风优先，历史白天窗口保留。纯文案上下文按[max(start,now),end)消费已有solar位置，分清晨/余晖/跨地平线与晨间蓝调；已知蓝调结束点不被小时中点提前覆盖。评分/切片/筛选/阈值/schema/RULES_VERSION未改，原532只为B10调用补显式上下文、断言未改。新增temporal31/31；最终全套1246项1197过/49后续失败（I09/B12=42、I01/A2=2、B12=1、A2=2、A3=2），typecheck/lint/build/diff-check exit0。显式fixture全套206过/4既有desktop-only跳过，其中135新DOM矩阵全过；末次收束前后45完整Briefing比较仅missing-code@21三题材when变短，补该项三视口3/3，其余成功检查复用，无新增截图。精确命令/初次失败/逐项证据见`/tmp/hikari-v10-step3-handoff.md`，完整红项`/tmp/hikari-v10-step3-failure-ids-final.log`。配置spec-worker-sol-high/gpt-6.1-sol/high，独立runtime元数据未提供；Node24.3.0/pnpm11.26.0，无环境/依赖/迁移变更，未commit/push/deploy；他人既有改动保留。
 
 
@@ -124,7 +126,7 @@ V09底边再次修正：把层叠纸边从被裁切/切换的spread迁移至book
 
 ## V10 in progress（2026-10-26）
 
-用户授权按V10过程逐步执行；T13–T19对应第0–6步，每步新的干净上下文worker且串行。T13–T16已验收，下一步T17；用户已确认执行A1–A3、A4甲，旧解释规则文档保持删除并明确废弃。配置第0–5步spec-worker-sol-high / gpt-6.1-sol / high，文档步Sol/medium；运行元数据未提供时不推断。既有.gitignore、两处prototype .DS_Store、解释规则文档删除保持原状。T12不启动，无push/deploy。
+用户授权按V10过程逐步执行；T13–T19对应第0–6步，每步新的干净上下文worker且串行。T13–T17已验收，下一步T18；用户已确认执行A1–A3、A4甲，旧解释规则文档保持删除并明确废弃。配置第0–5步spec-worker-sol-high / gpt-6.1-sol / high，文档步Sol/medium；运行元数据未提供时不推断。既有.gitignore、两处prototype .DS_Store、解释规则文档删除保持原状。T12不启动，无push/deploy。
 
 T13主agent已审读测试范围并独立复验830项：新532中174预期失败/358通过，旧298全部通过；无skip/todo。下一步T14修复数据分档与缺失表达，评分版本继续v0.1。
 
@@ -133,3 +135,5 @@ T14已验收：69/69新边界由主agent复验，原532一致性剩124（修50�
 T15已验收：最终1149/1215过，66均属后续B9/B10/B12/A；原532断言与15场景未放宽，44新增及21契约由主agent独立65/65。类型/lint/build/diff过；E2E首轮失败及修正后54/54、B5补查3/3见V10记录。下一步T16处理时态/夜间，规则仍v0.1。一次性唤醒已消费并删除，不重复安排。
 
 T16已验收：时态、整段晨昏/当前剩余与夜间危险/灯光/胶片一致，主agent独立31/31。最终1246项1197过/49后续B12/A2/A3；类型/lint/build/diff过，完整E2E206过/4旧desktop-only跳过，新135 DOM过，最后缺码@21补3/3。下一步T17统一用语，规则仍v0.1。
+
+T17已验收：43个B12红项消除，精修前全套1284项1278过/6 A2/A3待第5步，build通过。主agent最终38/38；最终类型/lint/diff和69相关过。transition缩至22字，810印刷字段全符合预算、99字段变短，clear@05三视口3/3实际完整印出。下一步T18按已确认A1–A3/A4甲升v0.2。

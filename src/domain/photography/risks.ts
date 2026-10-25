@@ -1,3 +1,4 @@
+import { HAZARD_WORDS } from "../../content/interpret/hazard-words";
 import type { NormalizedHour, SourceRiskInput } from "../normalization";
 import type { RiskNote } from "../types";
 import { present, unique } from "./shared";
@@ -18,13 +19,13 @@ export function assessSourceRisks(input: SourceRiskInput, range: Range): RiskNot
   const add = (code: RiskNote["code"], message: string) => results.push({
     start: range.start, end: range.end, code, message, sourceIds: [input.source.id],
   });
-  if (present(w.weatherCode) && THUNDER_CODES.has(w.weatherCode.value)) add("thunderstorm", "可能有雷雨，这段时间别安排户外拍摄，别在空旷处和高处停留。");
-  if (present(w.precipitation) && w.precipitation.value >= HEAVY_RAIN_MM) add("heavy-rain", `雨势较大（约 ${round1(w.precipitation.value)} 毫米/小时），这段时间别安排户外拍摄。`);
+  if (present(w.weatherCode) && THUNDER_CODES.has(w.weatherCode.value)) add("thunderstorm", `${HAZARD_WORDS.thunderstorm.label}，${HAZARD_WORDS.thunderstorm.detail}。`);
+  if (present(w.precipitation) && w.precipitation.value >= HEAVY_RAIN_MM) add("heavy-rain", `${HAZARD_WORDS["heavy-rain"].label}（约 ${round1(w.precipitation.value)} 毫米/小时），${HAZARD_WORDS["heavy-rain"].action}。`);
   if ((present(w.windSpeed) && w.windSpeed.value >= 17.2) || (present(w.windGust) && w.windGust.value >= 17.2)) {
-    add("strong-wind", "风很大（8 级或以上），这段时间别安排户外拍摄，别架三脚架。");
+    add("strong-wind", `${HAZARD_WORDS["strong-wind"].label}（8 级或以上），${HAZARD_WORDS["strong-wind"].detail}。`);
   }
   if (present(air.referenceAqi) && air.referenceAqi.value >= 151) {
-    add("air-quality", `空气不健康（美国标准 AQI ${Math.round(air.referenceAqi.value)}），户外尽量缩短停留。`);
+    add("air-quality", `空气不健康（美国标准 AQI ${Math.round(air.referenceAqi.value)}），${HAZARD_WORDS["air-quality"].action}。`);
   }
   return results;
 }

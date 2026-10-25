@@ -35,9 +35,9 @@ export function scoreConditions(genre: Genre, hour: NormalizedHour, light: Light
   const score = genre === "landscape" ? 40 * L / 2 + 30 * V! / 2 + 15 * D / 2 + 15 * W / 2
     : genre === "portrait" ? 50 * L / 2 + 25 * D / 2 + 25 * W / 2
     : 60 * L / 2 + 30 * D / 2 + 10 * W / 2;
-  const lightReason = genre === "landscape" ? L === 2 ? "太阳低、天色有变化，远景层次最好。" : "自然光够用，可以拍远景和地形。"
+  const lightReason = genre === "landscape" ? L === 2 ? "太阳低、天色有变化，远景层次分明。" : "自然光够用，可以拍远景和地形。"
     : genre === "portrait" ? L === 2 ? light.phase === "golden" ? "暖光从侧面照来，人物轮廓好看。" : "柔光均匀，人物肤色干净。"
-      : L === 1 ? "光线一般，要调整人物朝向，控制脸上的明暗。" : "阳光太硬，人物脸上会有浓重的影子，最好找阴影处拍。"
+      : L === 1 ? "光线一般，要调整人物朝向，控制脸上的明暗。" : "阳光太硬，人物脸上会有浓重的影子，可以找阴影处拍。"
     : L === 2 ? "光影对比强，适合拍街头的明暗和影子。" : "光线平和，可以多留意街头的色彩和人物关系。";
   const snow = present(w.weatherCode) && [71, 73, 75, 77, 85, 86].includes(w.weatherCode.value);
   const rainReason = snow ? "正在下雪，注意防滑和电池保暖。" : rain > 0 ? D === 0 ? "会下雨，拍摄受影响。" : "有雨，带好伞并做好防水。"
@@ -48,7 +48,7 @@ export function scoreConditions(genre: Genre, hour: NormalizedHour, light: Light
       ...(genre === "landscape" ? [`V${V}`] : [])].sort(),
     reasons: [lightReason, rainReason,
       W === 2 ? "风不大。" : W === 1 ? "有点风，头发、衣角和树叶会动。" : "风大，手持和三脚架都不稳。",
-      ...(genre === "landscape" ? [V === 2 ? "空气很通透，远山和天际线清楚。" : V === 1 ? "远景还算清楚。" : "远处发灰，可以改拍近景或雾里的层次。"] : [])] };
+      ...(genre === "landscape" ? [V === 2 ? "远处很通透，远山和天际线清楚。" : V === 1 ? "远景还算清楚。" : "远处发灰，可以改拍近景或雾里的层次。"] : [])] };
 }
 
 function windowLimitations(hour: NormalizedHour, risks: RiskNote[]) {

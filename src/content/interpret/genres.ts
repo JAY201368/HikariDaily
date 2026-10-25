@@ -1,3 +1,4 @@
+import { HAZARD_WORDS } from "./hazard-words";
 import type { Genre, GenreAdvice, Hour, RecommendedWindow, SolarEvents } from "../../domain/types";
 import { present, timeLabel } from "../../domain/photography/shared";
 import { toEpoch } from "../../domain/time";
@@ -86,8 +87,7 @@ export function genreLine(genre: Genre, advice: GenreAdvice, hours: Hour[], read
   const ahead = hours.filter(hour => Date.parse(hour.end) > current);
   const hazard = ahead.flatMap(hour => hour.risks).find(risk => risk.code !== "air-quality" && Date.parse(risk.end) > current);
   const night = eveningOver(solar, now) || ((solar.sunrise === null || current >= Date.parse(solar.sunrise)) && !advice.allWindows.some(window => Date.parse(window.end) > current) && nightNow(hours, solar, now));
-  if (night && hazard) return { status: "none", when: "今天不推荐", line: hazard.code === "thunderstorm" ? "接下来有雷雨，户外拍摄先放一放"
-    : hazard.code === "heavy-rain" ? "接下来雨势大，留在室内，户外先停拍" : "接下来风很大，别架三脚架，户外先停拍" };
+  if (night && hazard) return { status: "none", when: "今天不推荐", line: `接下来${HAZARD_WORDS[hazard.code].label}，${HAZARD_WORDS[hazard.code].action}` };
   const rainAhead = ahead.some(hour => wet(hourRain(hour)));
   const windy = ahead.some(hour => [hour.weather.windSpeed, hour.weather.windGust].some(metric => present(metric) && windLevel(metric.value) >= 6));
   if (night) return { status: advice.allWindows.length ? "passed" : "none", when: advice.allWindows.length ? "今天已过" : "当前是夜间", line: nightLine(genre, rainAhead, windy) };

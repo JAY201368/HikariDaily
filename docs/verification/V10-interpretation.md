@@ -71,7 +71,14 @@
 
 ### T17 / 第4步
 
-未开始。
+已验收B12/C1/C2及C3相关措辞。SUNSET_WORDS统一五级/unknown的前瞻、回看、行动；HAZARD_WORDS仅纯文案，sleet不是公开风险码。小时按已表达code去重并保留所有其他风险，日落风险覆盖到位邀请，空气与能见度分开。
+
+- 精修前 `pnpm test`：1284项1278过/6失败，均为A2/A3（I01冻雨两项、A2 tone两项、A3两项）；`pnpm build` exit0。43个B12红项消除，原532文件未改。
+- 最终 `pnpm typecheck`、`pnpm lint`、`git diff --check` exit0；wording38+temporal31共69/69。主agent独立wording38/38（`/tmp/hikari-v10-step4-main-final.json`），审读词表、消费者、风险结构和快照。
+- 初次306项的快照/精确词和新测试输入等4项差异逐一处理；194项初轮新测试重复子串计数/过宽预算前提修正，保留原摄影遮云因果断言，未放宽原532。1份快照逐行审读后定向-u，interpret150/150。
+- 初次与T16 HEAD的45场景比较810字段完全相同，但发现62个光线字段原49字超过44预算，导致新晨昏解释落入手册详情入口。主agent要求收短过渡句并恢复完整预算断言：句37→22字、带区间49→34。最终99字段变短（62 light、37 opportunity），810/810全部符合预算，超预算0；45场景所有非文案规则payload仍相同。比较中误猜仅62变化已纠正，最终统计未声称字段全等。
+- 此最后短句精修实际改变印刷内容，因此仅补 `pnpm test:e2e tests/e2e/interpretation-v10.spec.ts --grep 'V10 clear@05'`（显式fixture/preload）三视口3/3，并断言三题材实际印出完整光线句；其余T16成功DOM复用，未重跑135或最后full/build。精修后类型/lint/相关测试已验证，前述full/build明确属于精修前。
+- 空气“两回事”概念检查移至devices.weather.reference保留，24个hour/detail不再重复；V2/Sunset理由不说空气通透，未排名的最好改客观效果。完整命令和限制：`/tmp/hikari-v10-step4-handoff.md`；最终对照 `/tmp/hikari-v10-step4-output-comparison-final.json`。评分/阈值/筛选/版本/输出schema不变。
 
 ### T18 / 第5步
 

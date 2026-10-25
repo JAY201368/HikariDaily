@@ -11,7 +11,7 @@ import {
 import { periodBoundaries } from "../../src/content/interpret/periods";
 import { PHOTO_DATE, photoLight, photoMetric, photoSolar } from "../fixtures/photography-synthetic";
 
-const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字|medium/;
+const BANNED = /空气通透|空气很通透|一天里最好看|几乎不透光|放心|窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字|medium/;
 
 describe("plain-language levels", () => {
   it.each([[0.2, 0], [0.3, 1], [3.3, 2], [3.4, 3], [5.4, 3], [5.5, 4], [17.1, 7], [17.2, 8], [32.6, 11], [32.7, 12]])(
@@ -24,7 +24,9 @@ describe("plain-language levels", () => {
     "US AQI %s is %s", (aqi, label) => expect(airLevel(aqi).label).toBe(label));
   it("labels air with the US standard and never derives distance from it", () => {
     expect(airReading(photoMetric(73)).detail).toContain("美国标准 AQI 73");
-    expect(airReading(photoMetric(73)).detail).toContain("两回事");
+    const scene = run(at(9));
+    expect(scene.interpretation.hours[9].devices.weather.reference.join("")).toContain("两回事");
+    expect(airReading(photoMetric(73)).detail).not.toContain("两回事");
     expect(visibilityReading(missing()).detail).toContain("没有能见度预报");
   });
   it("does not copy the average wind into a missing gust", () => {
@@ -166,9 +168,9 @@ describe("hourly plain sentences", () => {
   it.each(["thunderstorm", "heavy-rain", "strong-wind", "air-quality"] as const)("%s overrides a simultaneous recommendation", (code) => {
     const risk: RiskNote = { code, start: at(12, 30), end: at(13), message: "人工合成风险", sourceIds: [] };
     const sentences = say({ ...hour, risks: [risk] }, adviceWith("landscape", at(12), at(13)));
-    expect(sentences).toHaveLength(3);
-    expect(sentences[2]).not.toContain("最值得");
-    expect(sentences[2]).toMatch(/别|注意/);
+    expect(sentences).toHaveLength(code === "air-quality" ? 3 : 2);
+    expect(sentences.join("")).not.toContain("最好的时段");
+    expect(sentences.at(-1)).toMatch(/别|注意/);
     expect(say(hour, undefined, [{ ...risk, start: at(11), end: at(12) }])).toHaveLength(2);
   });
   it("keeps multiple risks in one third sentence and does not mutate inputs", () => {
@@ -178,13 +180,14 @@ describe("hourly plain sentences", () => {
     const before = structuredClone({ hour, risks, advice: base.advice });
     const sentences = say(hour, base.advice, risks);
     expect(sentences).toHaveLength(3);
-    expect(sentences[2]).toMatch(/^这一小时可能有雷雨/);
+    expect(sentences[1]).toMatch(/^可能有雷雨/);
+    expect(sentences[2]).toMatch(/^这一小时雨势较大/);
     expect(sentences[2]).toContain("空气较差");
     expect({ hour, risks, advice: base.advice }).toEqual(before);
   });
   it("feeds real per-hour rule risks into the interpretation", () => {
     const storm = run(at(9), (day) => setAll(day, { precipitation: 6 }, [12]));
-    expect(storm.interpretation.hours[12].sentences[2]).toBe("这一小时雨势较大，别安排户外拍摄。");
+    expect(storm.interpretation.hours[12].sentences).toEqual(["晴，中雨，20°C。", "雨势较大，别安排户外拍摄。"]);
     expect(storm.interpretation.hours[11].sentences.join("")).not.toContain("雨势较大");
   });
   it("requires the v2 additions and rejects extra fields or the wrong sentence count", () => {

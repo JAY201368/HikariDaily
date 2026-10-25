@@ -22,6 +22,7 @@ for (const hour of [5, 9, 21]) for (const scenario of SCENARIOS) test(`V10 ${sce
     await page.locator(`#book-nav [data-genre="${index}"]`).click();
     await expect(page.locator(`#book-nav [data-genre="${index}"]`)).toHaveAttribute("aria-current", "");
     const spread = page.locator(`#spreads > .spread[data-genre="${index}"]`);
+    await expect(spread.locator(".plan li").first().locator("p")).toHaveText(briefing.advice[genre].light);
     if (info.project.name === "wide") expect(await spread.evaluate(node => (node as HTMLElement).offsetHeight)).toBe(610);
     // Measurements use the paper's own layout coordinates, independent of the scene transform.
     const papers = await spread.locator(":scope > .book-page").evaluateAll(nodes => nodes.map(node => {
