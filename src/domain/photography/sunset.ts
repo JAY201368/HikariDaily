@@ -16,7 +16,8 @@ export function scoreSunsetConditions(low: number, mid: number, high: number, vi
   const level = (score < 20 ? 1 : score < 40 ? 2 : score < 60 ? 3 : score < 80 ? 4 : 5) as 1 | 2 | 3 | 4 | 5;
   return { T, cloudScore, lowScore, visibilityScore, rainScore, score, level };
 }
-function sunsetSummary(T: number, low: number, rain: number, level: number): string {
+function sunsetSummary(T: number, low: number, rain: number, level: number, passed: boolean): string {
+  if (passed) return `${rain >= 1 ? "当时日落前后有雨" : low >= 80 ? "当时低云很厚" : T < 10 ? "当时缺少能被染色的云" : level >= 4 ? "当时的云况有利于出晚霞" : level === 3 ? "当时的条件一般" : "当时的条件不太好"}；这是对应时段的模型推断，实际有没有出现晚霞要看当时的现场。`;
   if (rain >= 1) return "日落前后在下雨，晚霞基本没戏。";
   if (low >= 80) return "低云很厚，夕阳照不进来，晚霞基本没戏。";
   if (T > 90) return level >= 3 ? "高处的云铺满了天、低处没什么云；西边地平线要是有缝，整片云底可能被染红，没缝就会很暗。"
@@ -64,7 +65,7 @@ export function assessSunsetOpportunity(day: NormalizedDay, solar: SolarEvents, 
     reasons.push(...(conflict ? ["两家天气预报对日落时的云和雨说法不一，这个判断要打折扣。"] : []),
       ...(stale ? ["日落时的预报是早些时候存下的，这个判断要打折扣。"] : []));
   }
-  reasons.unshift(sunsetSummary(T, low, rain, level));
+  reasons.unshift(sunsetSummary(T, low, rain, level, current >= sunset));
   return { status: "assessed", level, label: ["很低", "偏低", "一般", "较高", "很高"][level - 1],
     targetTime, confidence: conflict || stale ? "low" : "medium", reasons,
     limitations: unique([...limitations, ...metricLimitations([...metrics, hour.weather.cloudTotal, hour.weather.precipitation])]),

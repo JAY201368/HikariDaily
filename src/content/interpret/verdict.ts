@@ -1,4 +1,4 @@
-import type { Genre, GenreAdvice, Hour, Opportunity, RecommendedWindow, SolarEvents, Source } from "../../domain/types";
+import type { Genre, GenreAdvice, Hour, Location, Opportunity, RecommendedWindow, SolarEvents, Source } from "../../domain/types";
 import { SOURCE_IDS } from "../../domain/normalization";
 import { present, timeLabel } from "../../domain/photography/shared";
 import { toEpoch } from "../../domain/time";
@@ -9,6 +9,7 @@ import type { RainState } from "./periods";
 import { WET_SKIES, dayHour, dominantSky, hourRain, maxRain, wet } from "./periods";
 import type { InterpretedRisk } from "./risks";
 import { hourSpan } from "./risks";
+import { nightNow, solarTimesKnown } from "./light-context";
 import { GENRE_NAMES, eveningOver, rainy, showery, snowy, snowing, whenText, windowLightKey } from "./genres";
 
 export type Tone = "go" | "maybe" | "poor" | "done" | "unknown";
@@ -17,7 +18,7 @@ const GENRES: Genre[] = ["landscape", "portrait", "street"];
 
 type Context = {
   hours: Hour[]; readings: HourReadings[]; periods: Period[]; risks: InterpretedRisk[];
-  advice: Record<Genre, GenreAdvice>; sunset: Opportunity; solar: SolarEvents; sources: Source[]; now: string | number;
+  advice: Record<Genre, GenreAdvice>; sunset: Opportunity; solar: SolarEvents; sources: Source[]; location?: Pick<Location, "latitude" | "longitude">; now: string | number;
 };
 
 const hasWeather = (readings: HourReadings[]) => readings.some((reading) => reading.sky.key !== "unknown" || reading.rain.key !== "unknown");
@@ -100,7 +101,7 @@ export function decideTone(context: Context): Tone {
   const { readings, risks, advice, solar, now } = context;
   if (!hasWeather(readings)) return "unknown";
   if (risks.some((risk) => risk.status !== "past" && risk.code !== "air-quality")) return "poor";
-  if (eveningOver(solar, now)) return "done";
+  if (eveningOver(solar, now) || (nightNow(context.hours, solar, now) && (solar.sunrise === null || toEpoch(now) >= Date.parse(solar.sunrise)) && !GENRES.some(genre => advice[genre].allWindows.some(window => Date.parse(window.end) > toEpoch(now))))) return "done";
   if (upcomingWindows(advice).length) return "go";
   const current = toEpoch(now);
   if (GENRES.some((genre) => advice[genre].allWindows.some((window) => Date.parse(window.end) > current))) return "maybe";
@@ -125,6 +126,7 @@ export function headline(tone: Tone, context: Context, line: string): string {
     return risk.code === "thunderstorm" ? `${span}有雷雨，户外拍摄先放一放`
       : risk.code === "heavy-rain" ? `${span}雨势较大，别安排户外拍摄` : `${span}风很大，户外拍摄注意安全`;
   }
+  if (tone === "done" && !solarTimesKnown(context.solar)) return "当前是夜间，拍摄要靠现场灯光";
   if (tone === "done") return `${line}；天黑了，自然光拍摄告一段落`.length <= HEADLINE_MAX
     ? `${line}；天黑了，自然光拍摄告一段落` : "天黑了，今天的自然光拍摄告一段落";
   const missing = missingRanking(context);
@@ -136,10 +138,10 @@ export function headline(tone: Tone, context: Context, line: string): string {
     const windows = upcomingWindows(advice), first = windows[0].entries[0].window;
     if (snowy(first, context.hours)) return fit(line, "，下雪时拍摄注意防滑保暖");
     if (showery(first, context.hours)) return fit(line, first.status === "current" ? "，带上伞现在能拍" : `，带上伞，${timeLabel(first.start)}前后能拍`);
-    const special = ["golden", "blue"].includes(windowLightKey(first, context.readings, context.hours));
+    const special = ["golden", "blue", "dawn", "afterglow", "morning-blue", "golden-transition"].includes(windowLightKey(first, context.readings, context.hours, context));
     const action = first.status === "current" ? special ? "现在出门正好" : "现在能拍" : `${timeLabel(first.start)}前后${special ? "值得拍" : "能拍"}`;
     const later = windows.flatMap(group => group.entries).find(({ window }) => Date.parse(window.start) > Date.parse(first.start) &&
-      ["golden", "blue"].includes(windowLightKey(window, context.readings, context.hours)));
+      ["golden", "blue", "dawn", "afterglow", "morning-blue", "golden-transition"].includes(windowLightKey(window, context.readings, context.hours, context)));
     const base = fit(line, `，${action}`);
     const reminder = later ? `，${timeLabel(later.window.start)}前后留意天色` : "";
     return base.length + reminder.length <= HEADLINE_MAX ? base + reminder : base;
@@ -148,7 +150,7 @@ export function headline(tone: Tone, context: Context, line: string): string {
   return fit(line, "，今天不太适合在户外久拍");
 }
 
-function lightPhrase(readings: HourReadings[], hours: Hour[]): string {
+function lightPhrase(readings: HourReadings[], hours: Hour[], done = false): string {
   const day = readings.filter((reading) => ["soft", "hard", "low-sun", "mixed"].includes(reading.light.key));
   if (!day.length) return "";
   const counts = new Map<string, number>();
@@ -158,18 +160,21 @@ function lightPhrase(readings: HourReadings[], hours: Hour[]): string {
     const clouds = hours.filter((_, index) => readings[index].light.key === "soft").map((hour) => hour.weather.cloudTotal)
       .filter(present).map((metric) => metric.value);
     const thick = clouds.length && clouds.reduce((a, b) => a + b, 0) / clouds.length >= 90;
-    return thick ? "云很厚，白天是灰白的平光" : "云比较多，白天光线柔和、影子淡";
+    return done ? thick ? "今天白天云很厚，是灰白的平光" : "今天白天云比较多，光线柔和、影子淡" : thick ? "云很厚，白天是灰白的平光" : "云比较多，白天光线柔和、影子淡";
   }
+  if (done) return key === "mixed" ? "今天白天云时多时少，光线忽明忽暗" : "今天白天阳光充足，光线硬、影子清楚";
   return key === "mixed" ? "云时多时少，白天光线忽明忽暗" : "阳光充足，白天光线硬、影子清楚";
 }
 function sunsetPhrase(sunset: Opportunity, now: string | number): string {
   if (sunset.status === "unknown" || sunset.level === null) return "晚霞暂时判断不了";
   const passed = sunset.targetTime !== null && toEpoch(now) >= Date.parse(sunset.targetTime);
-  if (passed) return sunset.level >= 4 ? "傍晚本来很有出晚霞的条件" : sunset.level === 3 ? "傍晚有一点出晚霞的条件" : "傍晚没什么出晚霞的条件";
+  if (passed) return `${sunset.level >= 4 ? "当时的云况有利于出晚霞" : sunset.level === 3 ? "当时的晚霞条件一般" : "当时的晚霞条件不太好"}，实际是否出现要看当时的现场`;
   return sunset.level >= 4 ? "傍晚有机会出晚霞" : sunset.level === 3 ? "晚霞有一点机会" : sunset.level === 2 ? "晚霞机会不大" : "晚霞基本没戏";
 }
 const LIGHT_GLOSS: Record<string, string> = {
-  golden: "，那时太阳低、光偏暖", blue: "，那时天空深蓝、灯刚亮", soft: "，光线柔和均匀",
+  golden: "，那时太阳低、光偏暖", blue: "，那时日落后天色转暗",
+  dawn: "，那时清晨太阳在地平线下，天边渐亮", afterglow: "，那时太阳在地平线下，天边还有余光",
+  "morning-blue": "，那时日出前天空渐亮", twilight: "，那时晨昏天光偏暗", "golden-transition": "，这段晨昏光线会变化，按现场天光和直射光条件安排拍摄", soft: "，光线柔和均匀",
   hard: "，阳光足、明暗分明", "low-sun": "，阳光斜照、有立体感", mixed: "，云缝里会漏下光来", day: "",
 };
 const RISK_TIP: Record<string, string> = {
@@ -180,8 +185,11 @@ const RISK_TIP: Record<string, string> = {
 
 export function lead(tone: Tone, context: Context): string {
   const { hours, readings, risks, advice, sunset, now } = context;
-  if (tone === "unknown") return "暂时拿不到天气预报，云、雨、风都没法判断。日出日落和光线时刻是算出来的，照常可用；天气部分请稍后刷新。";
-  const first = [lightPhrase(readings, hours), sunsetPhrase(sunset, now)].filter(Boolean).join("，");
+  if (tone === "unknown") {
+    const events = solarTimesKnown(context.solar);
+    return `暂时拿不到天气预报，云、雨、风都没法判断。${events ? "已算出的日出日落或光线时刻仍可查看；" : "太阳时刻暂时算不出来；"}天气部分请稍后刷新。`;
+  }
+  const first = [lightPhrase(readings, hours, tone === "done" || eveningOver(context.solar, now)), sunsetPhrase(sunset, now)].filter(Boolean).join("，");
   const current = toEpoch(now);
   const ahead = hours.filter((hour) => Date.parse(hour.end) > current);
   const rainAhead = maxRain(ahead.filter((hour) => wet(hourRain(hour))));
@@ -189,16 +197,18 @@ export function lead(tone: Tone, context: Context): string {
   let action: string;
   if (risk) action = RISK_TIP[risk.code];
   else if (tone === "go") {
-    const group = upcomingWindows(advice)[0], window = group.entries[0].window;
+    const group = upcomingWindows(advice)[0];
     const entries = firstGenreEntries(group);
-    action = `${groupTiming(group)}${LIGHT_GLOSS[windowLightKey(window, readings, hours)]}${entries.some(entry => snowy(entry.window, hours)) ? "，下雪时注意防滑和电池保暖" : entries.some(entry => showery(entry.window, hours)) ? "，有降雨可能，带好伞" : ""}。`;
-  } else if (missingRanking(context).length) action = "可以先看看光线时刻，到现场再判断。";
+    const keys = new Set(entries.map(entry => windowLightKey(entry.window, readings, hours, context)));
+    action = `${groupTiming(group)}${keys.size === 1 ? LIGHT_GLOSS[[...keys][0]] : "，各题材时段的光线不同，按各自建议安排"}${entries.some(entry => snowy(entry.window, hours)) ? "，下雪时注意防滑和电池保暖" : entries.some(entry => showery(entry.window, hours)) ? "，有降雨可能，带好伞" : ""}。`;
+  } else if (tone === "done") action = ahead.some((hour) => wet(hourRain(hour)) && snowing(hour))
+    ? "夜里还会下雪，拍摄注意防滑和电池保暖。"
+    : wet(rainAhead) ? `夜里还有${RAIN_NAMES[rainAhead as RainClass]}，拍摄先找有遮挡的地方。`
+    : "夜里拍摄要看现场灯光，地点和站位先确认好。";
+  else if (missingRanking(context).length) action = solarTimesKnown(context.solar)
+    ? "可以先看看光线时刻，到现场再判断。" : "已知天气仍可查看，光线到现场再判断。";
   else if (tone === "maybe") action = wet(rainAhead) ? "接下来还有雨，想拍就挑雨小的时候，找有遮挡的地方拍近景和雨天的细节。"
     : "今天剩下的时间条件一般，可以挑个时段试试，但别抱太大期望。";
-  else if (tone === "done") action = ahead.some((hour) => wet(hourRain(hour)) && snowing(hour))
-    ? "夜里还会下雪，想拍可以去路灯下拍飘雪，注意防滑和电池保暖。"
-    : wet(rainAhead) ? `夜里还有${RAIN_NAMES[rainAhead as RainClass]}，想拍可以去有遮挡的街边，拍灯光和湿地面的倒影。`
-    : "夜里天气平稳，可以拍城市灯光和夜景。";
   else action = wet(rainAhead) ? "想拍可以找有遮挡的地方，拍近景和雨天的细节。" : "想拍可以找有遮挡的地方，拍近景和细节。";
   const air = risks.filter(item => item.status !== "past" && item.code === "air-quality")
     .map(item => `${hourSpan(Date.parse(hours[0].start), item.start, item.end)}空气不健康，户外别久留，可以戴口罩。`).join("");

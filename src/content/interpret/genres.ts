@@ -3,6 +3,8 @@ import { present, timeLabel } from "../../domain/photography/shared";
 import { toEpoch } from "../../domain/time";
 import type { HourReadings } from "./levels";
 import { hourRain, wet } from "./periods";
+import { nightNow, twilightKey, type LightContext } from "./light-context";
+import { windLevel } from "./levels";
 
 export const GENRE_NAMES: Record<Genre, string> = { landscape: "风光", portrait: "人像", street: "街拍" };
 export type GenreStatus = "now" | "upcoming" | "maybe" | "passed" | "none";
@@ -20,6 +22,14 @@ const LINES: Record<Genre, Record<string, string>> = {
     day: "边走边看，留意光和人的关系" },
 };
 
+for (const genre of Object.keys(LINES) as Genre[]) Object.assign(LINES[genre], {
+  dawn: genre === "portrait" ? "清晨太阳仍在地平线下，靠天光或补光" : "清晨太阳仍在地平线下，留意天边的颜色和轮廓",
+  afterglow: genre === "portrait" ? "没有直射光了，人物要靠天光或补光" : genre === "landscape" ? "天边还有余光，适合拍天际线和剪影" : "天色转暗，留意橱窗和路灯",
+  "golden-transition": "晨昏光线在变化，按现场天光和直射光条件安排拍摄",
+  "morning-blue": "日出前天空渐亮，拍摄注意拿稳",
+  twilight: "晨昏天光偏暗，按现场亮度安排拍摄",
+});
+
 export const rangeText = (window: Pick<RecommendedWindow, "start" | "end">) => `${timeLabel(window.start)}–${timeLabel(window.end)}`;
 export function whenText(window: RecommendedWindow): string {
   return window.status === "current" ? `现在到 ${timeLabel(window.end)}` : rangeText(window);
@@ -29,10 +39,10 @@ function hourOf(hours: Hour[], instant: string) {
   const epoch = Date.parse(instant);
   return hours.findIndex((hour) => Date.parse(hour.start) <= epoch && epoch < Date.parse(hour.end));
 }
-/** The window's own phase code wins over the hour midpoint, so a 17:00–17:20 golden slice is still called golden. */
-export function windowLightKey(window: RecommendedWindow, readings: HourReadings[], hours: Hour[]): string {
+/** Preserve the scored phase, then describe the whole remaining solar interval. */
+export function windowLightKey(window: RecommendedWindow, readings: HourReadings[], hours: Hour[], context: LightContext = {}): string {
   const phase = window.reasonCodes.find((code) => code.startsWith("phase:"))?.slice(6);
-  if (phase === "golden" || phase === "blue") return phase;
+  if (phase === "golden" || phase === "blue") return twilightKey(window, phase, context);
   const index = hourOf(hours, window.start);
   const key = index >= 0 ? readings[index].light.key : "day";
   return ["hard", "low-sun", "soft", "mixed"].includes(key) ? key : "day";
@@ -63,32 +73,40 @@ export function eveningOver(solar: SolarEvents, now: string | number): boolean {
   return end !== null && current >= Date.parse(end);
 }
 
-function nightLine(genre: Genre, rainAhead: boolean): string {
+export function nightLine(genre: Genre, rainAhead: boolean, windy = false): string {
+  if (windy) return "夜里风较大，避开空旷处，改在允许拍摄的室内取景";
   if (genre === "landscape") return rainAhead ? "雨夜远景发灰，不如明早再看" : "可以拍城市夜景，记得带三脚架";
   if (genre === "portrait") return "天黑了，要靠路灯、橱窗或补光灯";
-  return rainAhead ? "雨夜的灯光倒影值得一拍" : "夜里可以拍街灯和霓虹";
+  return rainAhead ? "雨夜留意灯光，地面确实湿了再拍反光" : "夜里可以拍街灯和霓虹";
 }
 
 export function genreLine(genre: Genre, advice: GenreAdvice, hours: Hour[], readings: HourReadings[],
-  solar: SolarEvents, now: string | number): GenreLine {
+  solar: SolarEvents, now: string | number, location?: LightContext["location"]): GenreLine {
   const current = toEpoch(now);
+  const ahead = hours.filter(hour => Date.parse(hour.end) > current);
+  const hazard = ahead.flatMap(hour => hour.risks).find(risk => risk.code !== "air-quality" && Date.parse(risk.end) > current);
+  const night = eveningOver(solar, now) || ((solar.sunrise === null || current >= Date.parse(solar.sunrise)) && !advice.allWindows.some(window => Date.parse(window.end) > current) && nightNow(hours, solar, now));
+  if (night && hazard) return { status: "none", when: "今天不推荐", line: hazard.code === "thunderstorm" ? "接下来有雷雨，户外拍摄先放一放"
+    : hazard.code === "heavy-rain" ? "接下来雨势大，留在室内，户外先停拍" : "接下来风很大，别架三脚架，户外先停拍" };
+  const rainAhead = ahead.some(hour => wet(hourRain(hour)));
+  const windy = ahead.some(hour => [hour.weather.windSpeed, hour.weather.windGust].some(metric => present(metric) && windLevel(metric.value) >= 6));
+  if (night) return { status: advice.allWindows.length ? "passed" : "none", when: advice.allWindows.length ? "今天已过" : "当前是夜间", line: nightLine(genre, rainAhead, windy) };
   const best = [...advice.recommendedWindows].filter((window) => !rainy(window))
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
   if (best) return { status: best.status === "current" ? "now" : "upcoming", when: whenText(best),
-    line: LINES[genre][windowLightKey(best, readings, hours)] };
+    line: LINES[genre][windowLightKey(best, readings, hours, { solar, now, location })] };
   const future = advice.allWindows.filter((window) => Date.parse(window.end) > current);
   if (future.length) {
     const next = future[0];
     return { status: "maybe", when: whenText(next), line: `${limitingFactors(next, genre)}，可以试试，别抱太大期望` };
   }
-  const rainAhead = hours.some((hour) => Date.parse(hour.end) > current && wet(hourRain(hour)));
   if (advice.allWindows.length) return { status: "passed", when: "今天已过",
     line: eveningOver(solar, now) ? nightLine(genre, rainAhead) : "今天剩下的时间不太适合" };
   const required = [["cloudTotal", "云量"], ["windSpeed", "风"], ["precipitation", "降水"], ["weatherCode", "天气类型"],
     ...(genre === "landscape" ? [["visibility", "能见度"]] : [])] as [keyof Hour["weather"], string][];
   const missing = required.filter(([name]) => hours.some(hour => Date.parse(hour.end) > current && !present(hour.weather[name])))
     .map(([, label]) => label);
-  const risky = hours.some((hour) => hour.risks.some((risk) => risk.code !== "air-quality"));
+  const risky = ahead.some((hour) => hour.risks.some((risk) => risk.code !== "air-quality" && Date.parse(risk.end) > current));
   return { status: "none", when: missing.length ? "暂时排不出" : "今天不推荐",
     line: missing.length ? `缺${missing.join("、")}预报，排不出时间` : risky ? "白天有风雨风险，户外先放一放"
       : eveningOver(solar, now) ? nightLine(genre, rainAhead) : "今天没有合适的自然光" };

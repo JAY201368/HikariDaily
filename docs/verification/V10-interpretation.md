@@ -60,7 +60,14 @@
 
 ### T16 / 第3步
 
-未开始。
+已验收B9/B10。晚霞使用>=日落的回看时态；当前剩余晨昏整段以既有太阳位置分辨dawn/afterglow/transition；夜间机会、调整、光线与胶片统一，未来危险/较强阵风优先，历史白天记录保留。
+
+- `pnpm typecheck`、`pnpm lint`、`pnpm build`、`git diff --check`最终exit0；`pnpm test`最终1246项1197过/49后续失败（42 I09/B12、1 B12、2 I01/A2、2 A2、2 A3）。新增temporal31/31；原532为483过/49红，未放宽。
+- 主agent审读全部源码/最小location调用链/快照，独立 `pnpm exec vitest run tests/unit/interpret-temporal.test.ts --reporter=json --outputFile=/tmp/hikari-v10-step3-main.json`：exit0，31/31。原B10只补显式solar/now/location输入，断言预期不变。
+- 显式fixture全套 `pnpm test:e2e`：exit0，206过/4既有desktop-only跳过（narrow/reduced各两项桌面翻面落平/纸厚检查）；新15×05/09/21×三项目135 DOM全过。
+- 主审补已知eveningBlue.end不能被小时中点night提前覆盖；dawn不把几何0等同日出事件。精修前后45份完整Briefing比较：44完全相同，只有missing-code@21三题材when变化，未声称全等；该项最后额外三视口3/3过，复用其余成功证据。
+- 新31覆盖日出前/日落后、跨越两方向晨昏、now裁剪、set±1ms、夜间各危险/过去危险、gust11、混合题材gloss、星历及光线都未知、已知端点20:05/20:20等。初次Metric测试类型、AQI fixture漏riskInputs、createPeriods多参、晨间过早done等失败经修正，未删除断言；3处快照逐行审读更新。
+- 具体命令/失败/复用范围：`/tmp/hikari-v10-step3-handoff.md`；49失败ID：`/tmp/hikari-v10-step3-failure-ids-final.log`。无评分/切片/阈值/版本/schema/服务/依赖/环境变更。
 
 ### T17 / 第4步
 

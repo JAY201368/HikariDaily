@@ -5,8 +5,8 @@ import type { Genre } from "../../src/domain/types";
 
 test.skip(process.env.HIKARI_SOURCE_MODE !== "fixture", "Requires explicit artificial fixture mode");
 const GENRES: Genre[] = ["landscape", "portrait", "street"];
-for (const scenario of SCENARIOS) test(`V10 ${scenario.id}@09 paper and complete advice`, async ({ page }, info) => {
-  const now = at(9), briefing = sceneBriefing(now, scenario.edit);
+for (const hour of [5, 9, 21]) for (const scenario of SCENARIOS) test(`V10 ${scenario.id}@${String(hour).padStart(2, "0")} paper and complete advice`, async ({ page }, info) => {
+  const now = at(hour), briefing = sceneBriefing(now, scenario.edit);
   await page.clock.setFixedTime(new Date(now));
   await page.addInitScript(({ place }) => localStorage.setItem("hikari-daily.preferences.v1", JSON.stringify({ place, genre: "landscape" })), { place: briefing.location.id });
   await page.route("**/api/briefing?*", route => route.fulfill({ json: { data: briefing, error: null } }));

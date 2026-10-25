@@ -26,7 +26,7 @@ export function analyzePhotography(day: NormalizedDay, solar: SolarEvents, locat
   const sunsetOpportunity = assessSunsetOpportunity(day, solar, now);
   const advice = Object.fromEntries(GENRES.map((genre) => [genre,
     createGenreAdvice(day, solar, location, genre, now, sunsetOpportunity)])) as Record<typeof GENRES[number], GenreAdvice>;
-  const interpretation = createInterpretation({ hours, solar, advice, sunsetOpportunity, sources: day.sources, now });
+  const interpretation = createInterpretation({ hours, solar, advice, sunsetOpportunity, sources: day.sources, now, location });
   return { rulesVersion: RULES_VERSION, hours, sunsetOpportunity, advice,
     summary: createSummary(hours, advice, interpretation), interpretation };
 }

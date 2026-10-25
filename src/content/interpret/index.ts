@@ -1,4 +1,4 @@
-import type { Genre, GenreAdvice, Hour, Opportunity, SolarEvents, Source } from "../../domain/types";
+import type { Genre, GenreAdvice, Hour, Location, Opportunity, SolarEvents, Source } from "../../domain/types";
 import { timeLabel } from "../../domain/photography/shared";
 import { toEpoch } from "../../domain/time";
 import { deviceReadings } from "./devices";
@@ -19,7 +19,7 @@ export { hourMarks } from "./marks";
 
 export type InterpretationInput = {
   hours: Hour[]; solar: SolarEvents; advice: Record<Genre, GenreAdvice>;
-  sunsetOpportunity: Opportunity; sources: Source[]; now: string | number;
+  location?: Pick<Location, "latitude" | "longitude">; sunsetOpportunity: Opportunity; sources: Source[]; now: string | number;
 };
 
 function sunsetText(sunset: Opportunity, now: string | number) {
@@ -32,12 +32,12 @@ function sunsetText(sunset: Opportunity, now: string | number) {
 }
 
 /** Pure: everything a reader needs to understand the day, derived only from public Briefing fields. */
-export function createInterpretation({ hours, solar, advice, sunsetOpportunity, sources, now }: InterpretationInput) {
+export function createInterpretation({ hours, solar, advice, sunsetOpportunity, sources, now, location }: InterpretationInput) {
   toEpoch(now);
   const readings = hours.map(hourReadings);
   const periods = createPeriods(hours, readings, solar, now);
   const risks = groupRisks(hours, now);
-  const context = { hours, readings, periods, risks, advice, sunset: sunsetOpportunity, solar, sources, now };
+  const context = { hours, readings, periods, risks, advice, sunset: sunsetOpportunity, solar, sources, now, location };
   const tone = decideTone(context);
   const line = dayLine(hours, readings, periods, tone === "done");
   return {
@@ -46,9 +46,9 @@ export function createInterpretation({ hours, solar, advice, sunsetOpportunity, 
     nextUp: nextUp(tone, context), risks, periods,
     hours: readings.map((reading, index) => ({ ...reading, marks: hourMarks(hours[index], advice, now), devices: deviceReadings(hours[index], reading, solar), sentences: hourSentence(reading, hours[index], hours[index].risks, advice) })),
     genres: {
-      landscape: genreLine("landscape", advice.landscape, hours, readings, solar, now),
-      portrait: genreLine("portrait", advice.portrait, hours, readings, solar, now),
-      street: genreLine("street", advice.street, hours, readings, solar, now),
+      landscape: genreLine("landscape", advice.landscape, hours, readings, solar, now, location),
+      portrait: genreLine("portrait", advice.portrait, hours, readings, solar, now, location),
+      street: genreLine("street", advice.street, hours, readings, solar, now, location),
     },
     sunset: sunsetText(sunsetOpportunity, now),
     dataNote: dataNote(context),

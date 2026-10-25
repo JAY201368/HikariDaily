@@ -2,12 +2,13 @@ import type { NormalizedDay } from "../domain/normalization";
 import type { Genre, GenreAdvice, Location, Opportunity, SolarEvents } from "../domain/types";
 import { assessLight } from "../domain/photography/light";
 import { createScoredSlices, mergeScoredWindows, publicWindow, selectRecommendedWindows } from "../domain/photography/windows";
-import { snowing } from "./interpret/genres";
+import { eveningOver, nightLine, snowing } from "./interpret/genres";
 import { HEAVY_RAIN_MM } from "../domain/photography/risks";
 import { assessHourRisks } from "../domain/photography/risks";
 import { hasConflict, metricLimitations, present, rangeLabel, timeLabel, unique } from "../domain/photography/shared";
 import { toEpoch } from "../domain/time";
 import { suggestFilm } from "./film-types";
+import { NIGHT_LIGHT, TWILIGHT_LIGHT, twilightKey } from "./interpret/light-context";
 import { distanceText, windEffect, windLevel } from "./interpret/levels";
 
 const GENRE_HINT: Record<Genre, string> = {
@@ -28,6 +29,8 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
   const hourAt = (epoch: number) => day.hours.find((item) => Date.parse(item.start) <= epoch && epoch < Date.parse(item.end));
   const hour = representative ? hourAt(Date.parse(representative.start)) : undefined;
   const light = hour && representative ? assessLight(Date.parse(representative.start), location, hour.weather.cloudTotal, solar) : null;
+  const lightKey = representative && light ? twilightKey(representative, representative.reasonCodes.find(code => code.startsWith("phase:"))?.slice(6) ?? light.phase, { solar, now, location }) : null;
+  const night = eveningOver(solar, now) || (!representative && (solar.sunrise === null || current >= Date.parse(solar.sunrise)) && assessLight(current, location, hourAt(current)?.weather.cloudTotal ?? { value: null, state: "missing", sourceIds: [], notes: [] }, solar).phase === "night");
   const upcoming = day.hours.filter((item) => Date.parse(item.end) > current);
   // Without a window, describe the next daylight hour (or now) instead of declaring visibility unknown.
   const daylight = upcoming.find((item) => {
@@ -37,7 +40,7 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
   const lookHour = hour ?? daylight ?? upcoming[0] ?? day.hours.at(-1);
   const last = all.at(-1);
   const timing = recommended.length
-    ? `${recommended[0].status === "current" ? `现在到 ${timeLabel(recommended[0].end)} 就是好时段` : `最值得拍的时间是 ${rangeLabel(recommended[0])}`}；${GENRE_HINT[genre]}。`
+    ? `${recommended[0].status === "current" ? `现在到 ${timeLabel(recommended[0].end)} 就是好时段` : `最值得拍的时间是 ${rangeLabel(recommended[0])}`}；${lightKey && TWILIGHT_LIGHT[lightKey] ? "按现场天光安排拍摄" : GENRE_HINT[genre]}。`
     : future.length ? `今天剩下的时间条件一般，${rangeLabel(future[0])} 可以试试，但别抱太大期望。`
     : last ? `今天适合拍的时间已经过去（最后一段是 ${rangeLabel(last)}）。`
     : "缺少云量、降水等预报，或者白天都有风雨风险，今天排不出具体时间。";
@@ -74,36 +77,51 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
     : temperature.value >= 30 ? "天热，缩短站位时间、记得补水"
     : `气温 ${Math.round(temperature.value)}°C${wind && present(wind) && wind.value <= 3 && !strongerGust ? "，人物站得住" : ""}`;
   const sunsetPassed = solar.sunset !== null && Date.parse(solar.sunset) <= current;
-  const opportunities = genre === "landscape" ? [
+  let opportunities = genre === "landscape" ? [
     visibility && present(visibility)
       ? visibility.value >= 10000 ? `能见度约 ${distanceText(visibility.value)}，远景清楚，可以用云和地形拉出前后层次。`
         : `能见度约 ${distanceText(visibility.value)}，远处发灰，适合拍近处的轮廓和雾里的层次。`
       : "这段时间没有能见度预报，先看远处清不清楚，再决定拍远还是拍近。",
-    sunset.status === "assessed" ? sunsetPassed ? `今天的日落已经过去，当时出晚霞的机会${sunset.label}。` : `晚霞机会${sunset.label}，日落前后留意西边的天空。`
+    sunset.status === "assessed" ? sunsetPassed ? `今天的日落已经过去，当时的晚霞条件${sunset.label}；实际是否出现要看当时的现场。` : `晚霞机会${sunset.label}，日落前后留意西边的天空。`
       : "晚霞暂时判断不了，不建议专门为它等。",
   ] : genre === "portrait" ? [
-    light?.character === "diffuse" ? "柔光让人物脸上受光均匀，选个简洁的背景，注意眼睛够不够亮。"
+    lightKey && TWILIGHT_LIGHT[lightKey] ? TWILIGHT_LIGHT[lightKey]
+      : light?.character === "diffuse" ? "柔光让人物脸上受光均匀，选个简洁的背景，注意眼睛够不够亮。"
       : light?.phase === "golden" ? "太阳很低，可以让人物背对太阳拍逆光轮廓，注意脸别太暗。"
       : "按实际光向安排人物朝向；阳光太硬就找树荫或楼影，天暗了让人物站稳。",
     `${portraitWind}；${portraitTemperature}。`,
   ] : [
-    light?.character === "direct" ? "阳光下街上的楼影和行人影子很清楚，找一条光带，等人走进去。"
+    lightKey && TWILIGHT_LIGHT[lightKey] ? TWILIGHT_LIGHT[lightKey]
+      : light?.character === "direct" ? "阳光下街上的楼影和行人影子很清楚，找一条光带，等人走进去。"
       : light?.character === "variable" ? "云一开一合，街面忽明忽暗，等人和光斑凑到一起再按快门。"
       : "光线柔和或天色偏暗，可以多拍街上的招牌、色彩和人物关系，手持注意拿稳。",
     lookHour && snowing(lookHour) ? "正在下雪，注意防滑和电池保暖。"
       : rain && present(rain) && rain.value >= HEAVY_RAIN_MM ? "雨势较大，待在室内，等雨小了再出门。"
       : rain && present(rain) && rain.value > 0.1 ? "有雨，找有遮挡的骑楼或屋檐，拍街面的倒影和打伞的人。" : "如果街面是湿的，可以拍路面的反光。",
   ];
-  const alternatives = genre === "landscape" ? ["远处看不清，就拍近处纹理和雾感。", "遇到雷雨、大风或大雨，取消户外安排。"]
+  let alternatives = genre === "landscape" ? ["远处看不清，就拍近处纹理和雾感。", "遇到雷雨、大风或大雨，取消户外安排。"]
     : genre === "portrait" ? ["阳光太硬就转到楼影或树荫下。", "天气不好就改去有遮挡、允许拍摄的室内，或者改天再拍。"]
     : ["不适合久走的话，就找有遮挡、允许拍摄的地方。", "雨停后确认路面不滑，再去拍地面反光。"];
+  const futureHazard = riskNotes.find(risk => risk.code !== "air-quality" && Date.parse(risk.end) > current);
+  const hazardLine = futureHazard ? futureHazard.code === "thunderstorm" ? "接下来有雷雨，留在室内，户外拍摄先放一放。"
+    : futureHazard.code === "heavy-rain" ? "接下来雨势大，待在室内，等雨小了再出门。" : "接下来风很大，别架三脚架，户外先停拍。" : null;
+  const windyNight = upcoming.some(item => [item.weather.windSpeed, item.weather.windGust].some(metric => present(metric) && windLevel(metric.value) >= 6));
+  if (night) {
+    const rainAhead = upcoming.some(item => present(item.weather.precipitation) && item.weather.precipitation.value > 0.1);
+    opportunities = [hazardLine ?? `${nightLine(genre, rainAhead, windyNight)}。`,
+      genre === "landscape" ? sunset.status === "assessed" && sunsetPassed ? `今天的日落已经过去，当时的晚霞条件${sunset.label}；实际是否出现要看当时的现场。` : "晚霞暂时判断不了。"
+        : hazardLine ? "先取消户外安排，等天气缓和再看。" : genre === "portrait" ? `${portraitWind}；${portraitTemperature}。` : "先确认路面和周围环境，再决定拍摄位置。"];
+    alternatives = hazardLine || windyNight ? ["改在允许拍摄的室内取景，或者改天再拍。"]
+      : genre === "portrait" ? ["现场灯光太暗就用补光，或者改在允许拍摄的室内取景。"]
+      : ["灯光太暗或不便停留，就改在允许拍摄的室内取景。"];
+  }
   const stable = Boolean(hour && ![hour.weather.cloudTotal, hour.weather.precipitation, hour.weather.windSpeed]
     .some((metric) => metric.state === "stale" || hasConflict(metric)) && present(hour.weather.precipitation) && hour.weather.precipitation.value <= 0.1);
   return { genre, allWindows: all.map(publicWindow), recommendedWindows: recommended.map(publicWindow), timing,
-    light: light ? `${rangeLabel(representative!)}：${light.phase === "blue" ? "蓝调时刻，天空深蓝、光很暗。"
+    light: night ? NIGHT_LIGHT : light ? `${rangeLabel(representative!)}：${lightKey && TWILIGHT_LIGHT[lightKey] ? TWILIGHT_LIGHT[lightKey] : light.phase === "blue" ? "蓝调时刻，天空深蓝、光很暗。"
       : light.phase === "golden" ? light.character === "diffuse" ? "黄金时刻，但厚云遮光，影子淡。" : light.character === "variable" ? "黄金时刻，云隙让暖光忽明忽暗。" : "黄金时刻，光偏暖、影子长。"
       : light.character === "direct" ? light.altitude! > 30 ? "阳光直射，反差强、影子浓。" : "阳光从侧面来，影子长。"
       : light.character === "diffuse" ? "厚云形成柔光，影子淡。" : light.character === "variable" ? "云时开时合，等云缝里漏下的光。" : "云量预报缺失，光线软硬还不清楚。"}` : "今天没有能挑出来的时段，光线情况可以看「光线时刻」。",
     opportunities, limitations: unique([...limitations, ...(hour ? metricLimitations(Object.values(hour.weather)) : [])]),
-    alternatives, film: suggestFilm(genre, light, stable) };
+    alternatives, film: suggestFilm(genre, light, stable, night, Boolean(hazardLine) || windyNight) };
 }

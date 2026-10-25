@@ -203,7 +203,7 @@ describe("V10 concrete regression cases (section 3)", () => {
     for (const genre of GENRES) {
       const window = { ...scene.advice[genre].allWindows.find(window => window.reasonCodes.includes("phase:golden"))!, start, end, status: "current" as const };
       const advice = { ...scene.advice[genre], recommendedWindows: [window] };
-      expect(windowLightKey(window, readings, scene.hours)).toBe("afterglow");
+      expect(windowLightKey(window, readings, scene.hours, { solar: photoSolar, now: start, location: photoLocation })).toBe("afterglow");
       expect(genreLine(genre, advice, scene.hours, readings, photoSolar, start).line).not.toMatch(/长影子|侧.*照来|背对太阳/);
     }
     const sunsetNow = new Date(Date.parse(photoSolar.sunset!) + 1000).toISOString();

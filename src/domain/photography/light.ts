@@ -20,7 +20,7 @@ export function assessLightAtPosition(instant: string | number, position: Positi
   const character: LightAssessment["character"] = altitude === null || altitude < 0 || !cloudKnown ? "unknown"
     : cloud.value <= 25 ? "direct" : cloud.value >= 75 ? "diffuse" : "variable";
   const phaseText = { night: "天黑了，没有自然光。", blue: "蓝调时刻（太阳在地平线下不远，天空深蓝），光很暗。",
-    golden: "黄金时刻（太阳很低，光偏暖、影子长）。", day: "白天。", unknown: "太阳位置暂时算不出来。" }[phase];
+    golden: altitude !== null && altitude < 0 ? "黄金时刻，太阳仍在地平线下，天边有晨昏余光。" : "黄金时刻（太阳很低，光偏暖、影子长）。", day: "白天。", unknown: "太阳位置暂时算不出来。" }[phase];
   const characterText = character === "direct" ? `阳光直射${altitude! > 30 ? "，明暗反差较强，影子浓" : "，光从侧面来，影子拉得长"}。`
     : character === "diffuse" ? "云层很厚，是柔光，影子很淡。"
     : character === "variable" ? "云时开时合，光线忽明忽暗，可以等云缝里漏下来的光。"

@@ -170,8 +170,8 @@ function lightDescription(light: LightAssessment): Reading {
   if (light.phase === "blue") return { label: "蓝调时刻", key: "blue",
     detail: `${morning ? "太阳快升起" : "太阳刚落下"}，天空是深蓝色，${morning ? "城市灯光还没灭" : "城市灯光刚亮"}；光很暗，相机要拿稳。` };
   if (light.phase === "golden") return { label: "黄金时刻", key: "golden",
-    detail: light.character === "diffuse" ? "太阳很低，本该是暖光长影，但云很厚，暖色可能透不出来。"
-      : light.altitude !== null && light.altitude < 0 ? `${morning ? "太阳还没露头，天边已经亮了" : "太阳刚沉下去，天边还有余光"}。`
+    detail: light.altitude !== null && light.altitude < 0 ? `${morning ? "太阳还没露头，天边已经亮了" : "太阳刚沉下去，天边还有余光"}。`
+      : light.character === "diffuse" ? "太阳很低，但云很厚，暖色可能透不出来。"
       : "太阳很低，光偏暖、影子长。" };
   if (light.phase === "day") {
     if (light.character === "direct") return light.altitude !== null && light.altitude > 30

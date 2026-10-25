@@ -23,6 +23,8 @@
 
 ## Current State
 
+- T16（V10第3步，待主agent验收 / unaccepted）：完成B9/B10时态与夜间建议；日落>=now回看模型条件，三题材夜间机会/光线/调整/较高感负片及未来危险、6级阵风优先，历史白天窗口保留。纯文案上下文按[max(start,now),end)消费已有solar位置，分清晨/余晖/跨地平线与晨间蓝调；已知蓝调结束点不被小时中点提前覆盖。评分/切片/筛选/阈值/schema/RULES_VERSION未改，原532只为B10调用补显式上下文、断言未改。新增temporal31/31；最终全套1246项1197过/49后续失败（I09/B12=42、I01/A2=2、B12=1、A2=2、A3=2），typecheck/lint/build/diff-check exit0。显式fixture全套206过/4既有desktop-only跳过，其中135新DOM矩阵全过；末次收束前后45完整Briefing比较仅missing-code@21三题材when变短，补该项三视口3/3，其余成功检查复用，无新增截图。精确命令/初次失败/逐项证据见`/tmp/hikari-v10-step3-handoff.md`，完整红项`/tmp/hikari-v10-step3-failure-ids-final.log`。配置spec-worker-sol-high/gpt-6.1-sol/high，独立runtime元数据未提供；Node24.3.0/pnpm11.26.0，无环境/依赖/迁移变更，未commit/push/deploy；他人既有改动保留。
+
 
 - T15（V10第2步，待主agent验收 / unaccepted）：完成B1/B2/B4/B5/B7/B8/B11/B13/B15的解释修正；实际雨证据备伞、雪/冻雨/雷雨及备用源风险保留、强雨去重、独立阵风最大值、各题材精确端点及最佳连续小时、AQI实际时段提示。补单小时雪、雪↔雨、降水缺口与备用源柔光冲突回归。评分/风险数值阈值/RULES_VERSION/schema不变；保留532项原不变量正文和15场景输入。最终相关4套284/284通过（含本步新增44项），最终全套1215项1149过/66个后续失败：I09=42、I06=15、I01/A2=2、B9/B10/B12各1、A2两项、A3两项；完整ID见`/tmp/hikari-v10-step2-failure-ids-final.log`。B5题材行按真实必需字段点名缺项，when改“暂时排不出”；最终typecheck/lint/build/diff-check exit0，精确命令/失败修复见`/tmp/hikari-v10-step2-handoff.md`。
 - T15浏览器证据（待验收）：显式fixture全套首轮120项94过/22失败/4个既有桌面专属跳过；15新wide因测试误将610纸壳当598纸面失败，另1旧地点503、6旧来源入口/SSR夹具准备失败。保留原断言，仅修新高度假设、设备关闭后走现有paper来源入口、缺气温fixture信封及refresh应用；定向54/54通过（新15场景@09×三项目45项，旧地点3项，旧来源6项），无新增跳过。正文/页脚不交叠、六页面内无滚动、完整建议均实测；后续补查只改变非矩阵混合雪/缺口或非09逐小时句，已测矩阵纸面与完整建议内容不变，按主agent要求复用54项证据；最后B5改动missing-code短行另以三项目DOM复核3/3通过，最后源码另经284相关项/typecheck/lint/build复验。配置spec-worker-sol-high/gpt-6.1-sol/high，独立runtime元数据未提供；Node24.3.0/pnpm11.26.0，未改环境/依赖/迁移，未commit/push/deploy，既有无关改动保留。
@@ -122,10 +124,12 @@ V09底边再次修正：把层叠纸边从被裁切/切换的spread迁移至book
 
 ## V10 in progress（2026-10-26）
 
-用户授权按V10过程逐步执行；T13–T19对应第0–6步，每步新的干净上下文worker且串行。T13–T15已验收，下一步T16；用户已确认执行A1–A3、A4甲，旧解释规则文档保持删除并明确废弃。配置前五步spec-worker-sol-high / gpt-6.1-sol / high，文档步Sol/medium；运行元数据未提供时不推断。既有.gitignore、两处prototype .DS_Store、解释规则文档删除保持原状。T12不启动，无push/deploy。
+用户授权按V10过程逐步执行；T13–T19对应第0–6步，每步新的干净上下文worker且串行。T13–T16已验收，下一步T17；用户已确认执行A1–A3、A4甲，旧解释规则文档保持删除并明确废弃。配置第0–5步spec-worker-sol-high / gpt-6.1-sol / high，文档步Sol/medium；运行元数据未提供时不推断。既有.gitignore、两处prototype .DS_Store、解释规则文档删除保持原状。T12不启动，无push/deploy。
 
 T13主agent已审读测试范围并独立复验830项：新532中174预期失败/358通过，旧298全部通过；无skip/todo。下一步T14修复数据分档与缺失表达，评分版本继续v0.1。
 
 T14已验收：69/69新边界由主agent复验，原532一致性剩124（修50，无新增失败）。最后相关901项777过；typecheck/lint/diff过，全套/build的时间范围及两项既有陈旧contract断言见V10记录。下一步T15修复结论/风险与实际15场景纸面验证。
 
 T15已验收：最终1149/1215过，66均属后续B9/B10/B12/A；原532断言与15场景未放宽，44新增及21契约由主agent独立65/65。类型/lint/build/diff过；E2E首轮失败及修正后54/54、B5补查3/3见V10记录。下一步T16处理时态/夜间，规则仍v0.1。一次性唤醒已消费并删除，不重复安排。
+
+T16已验收：时态、整段晨昏/当前剩余与夜间危险/灯光/胶片一致，主agent独立31/31。最终1246项1197过/49后续B12/A2/A3；类型/lint/build/diff过，完整E2E206过/4旧desktop-only跳过，新135 DOM过，最后缺码@21补3/3。下一步T17统一用语，规则仍v0.1。

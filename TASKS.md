@@ -437,17 +437,19 @@ T13 → T14 → T15 → T16 → T17 → T18（用户确认门禁）→ T19。T12
 
 **Completion:** 2026-10-26，结论/风险/雨雪/字段缺失一致性验收；主agent独立65/65（44新增+21契约）。最终全套1215项1149过/66后续失败，原532不变量未放宽；类型/lint/build/diff过。首轮E2E94过/22失败/4既有跳过；修正测量假设与旧测试准备/入口后定向54/54，最终缺码补查3/3；复用其余成功检查。备用源柔光冲突、单雪小时、雪雨切换/未知缺口均有回归；详见[V10证据](docs/verification/V10-interpretation.md)。
 
-### [ ] T16 — 时态与夜间建议（V10第3步）
+### [x] T16 — 时态与夜间建议（V10第3步）
 
 **Dependencies:** T15
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 太阳地平线与日落/now边界、不同题材和胶片的时态需要一致。
-**Scope:** src/domain/photography/{sunset,light}.ts仅文字（地平线下不描述直射长影）；src/content/{advice,film-types}.ts、interpret/{genres,verdict}.ts 及直接相关测试；如需单一时间判断可新增纯文案light-context.ts并最小调整解释层调用链；复用共享15场景将新E2E扩展05/09/21三时刻，历史小时/allWindows不作为夜间行动扫描。
+**Scope:** src/domain/photography/{sunset,light}.ts仅文字（地平线下不描述直射长影）；src/content/{advice,film-types}.ts、interpret/{genres,verdict}.ts 及直接相关测试；如需单一时间判断可新增纯文案light-context.ts并最小调整解释层调用链；复用共享15场景将新E2E扩展05/09/21三时刻，历史小时/allWindows不作为夜间行动扫描；levels.ts仅光线文案；domain/photography/index.ts与interpret/index.ts仅向纯文案上下文传可选location，若需要精确判定地平线位置，不改变输出schema或评分。
 **Acceptance:**
 
 - 完成B9/B10：已过日落回看，夜里机会和胶片有依据，地平线下无直射/长影子；保留历史全天窗口的回看，不把其作为未来行动。无评分或版本变更。
 
 **Verification:** pnpm typecheck；pnpm lint；pnpm test；显式fixture pnpm test:e2e；pnpm build；git diff --check。逐行审读快照，核对标题和固定纸面。
+
+**Completion:** 2026-10-26，时态/夜间与整段地平线文案验收；主agent独立31/31。最终全套1246项1197过/49后续红，类型/lint/build/diff过；E2E206过/4既有desktop-only跳过，新135矩阵全过，精修唯一变化缺码@21补3/3。B10原断言只补显式输入上下文，评分/版本不变；详见[V10证据](docs/verification/V10-interpretation.md)。
 
 ### [ ] T17 — 统一晚霞与风险用语（V10第4步）
 
