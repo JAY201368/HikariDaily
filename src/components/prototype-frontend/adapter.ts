@@ -1,3 +1,4 @@
+import { anomaliesHtml, sourcesNoScriptHtml } from './sources-view';
 import type { Briefing, Genre, Hour, Metric, RecommendedWindow } from '../../domain/types';
 import { AIR_UNITS, WEATHER_UNITS } from '../../domain/schemas';
 import { shanghaiIso, windowStatus } from '../../domain/time';
@@ -51,9 +52,9 @@ export function sourcesHtml(b:Briefing){
  const sources=b.sources.map(s=>`<section class="sources-entry">
   <header class="sources-entry-heading"><h4>${e(s.provider)}</h4><span class="sources-status sources-status-${s.status}">${{ok:'可用',stale:'旧数据',failed:'获取失败',disabled:'已停用'}[s.status]}</span></header>
   ${p(s.dataset,'sources-dataset')}
-  <dl class="sources-facts">${s.kind==='astronomical'?row('计算方式','按地点与日期计算'):row('数据获取',sourceTime(s.fetchedAt))}</dl>
+  <dl class="sources-facts">${row('数据类型',{forecast:'预报',observation:'观测',astronomical:'天文计算'}[s.kind])}${s.kind==='astronomical'?row('计算方式','按地点与日期计算'):row('数据获取',sourceTime(s.fetchedAt))}${row('上游发布',sourceTime(s.issuedAt))}</dl>
   <details class="sources-source-details"><summary>查看发布时刻与来源详情</summary><dl class="sources-facts">
-   ${s.kind==='astronomical'?row('数据获取',sourceTime(s.fetchedAt)):''}${row('上游发布',sourceTime(s.issuedAt))}${row('有效起点',sourceTime(s.validFrom))}${row('有效终点',sourceTime(s.validTo))}
+   ${s.kind==='astronomical'?row('数据获取',sourceTime(s.fetchedAt)):''}${row('有效起点',sourceTime(s.validFrom))}${row('有效终点',sourceTime(s.validTo))}
    ${row('原生分辨率',s.nativeResolution??'未提供')}${row('模型',s.model??'未提供')}${row('来源编号',s.id)}${row('数据类型',`${{forecast:'预报',observation:'观测',astronomical:'天文计算'}[s.kind]} · ${s.kind}`)}
   </dl><a href="${e(s.attributionUrl)}">来源与署名说明 ↗</a></details>
  </section>`).join('');
@@ -61,14 +62,14 @@ export function sourcesHtml(b:Briefing){
  <section class="sources-context"><h3>本次简报</h3><dl class="sources-facts">
   ${row('地点',`${b.location.name} · ${b.location.administrativePath.join(' / ')}`)}${row('对应日期',`${b.localDate} · 北京时间`)}${row('简报生成',sourceTime(b.generatedAt))}${row('数据状态',states[b.state])}
  </dl>${p(`${b.location.granularity==='city'?'城市级':'区县级'}地点选择，天气代表模型格网。简报生成时刻与上游发布时间分别列出。`,'sources-caption')}</section>
- ${notices.length||diagnostics.length?`<section class="sources-notices"><h3>缺失与使用提醒</h3>${notes(notices)}${diagnostics.length?`<details class="sources-diagnostics"><summary>查看来源诊断 · ${diagnostics.length} 条</summary>${notes(diagnostics)}</details>`:''}</section>`:''}
+ ${true?`<section class="sources-notices"><h3>缺失与使用提醒</h3>${notes(notices)}${anomaliesHtml(b)}${diagnostics.length?`<details class="sources-diagnostics"><summary>查看来源诊断 · ${diagnostics.length} 条</summary>${notes(diagnostics)}</details>`:''}</section>`:''}
  <section class="sources-list"><div class="sources-section-heading"><h3>各来源的状态</h3><span>时间均为北京时间</span></div>${sources||p('本次简报未提供来源记录。')}
  ${p('“数据获取”是本站取得该份数据的时间，使用缓存时保留原获取时刻；上游何时发布、数据适用哪个时段，请展开各来源查看。未提供的时间保留为空缺。','sources-caption')}</section>
  <section class="sources-reading"><h3>这些信息从哪里来</h3><dl class="sources-facts">${row('天气与空气','模型预报')}${row('太阳事件与角度','天文计算')}${row('光线、好时段与晚霞','结合预报与太阳位置形成的摄影建议')}</dl></section>
- <div class="sources-reference"><details class="sources-method"><summary>时间口径与空气数据说明</summary>${p('瞬时气象值参考小时起点；降水与阵风对应所示小时区间。太阳角度使用每小时中点（:30）。')}${p('能见度与空气质量分别展示。参考 AQI：US_EPA（美国 EPA 口径）；CAMS 全球约45 km网格、原生3小时，模型小时序列含插值。')}</details>
+ <div class="sources-reference"><details class="sources-method"><summary>时间口径与空气数据说明</summary><dl class="sources-facts">${row('瞬时气象值','参考小时起点')}${row('降水与阵风','对应所示小时区间')}${row('太阳角度','每小时中点（:30）')}</dl>${p('能见度与空气质量分别展示。参考 AQI：US_EPA（美国 EPA 口径）；CAMS 全球约45 km网格、原生3小时，模型小时序列含插值。')}</details>
  <details class="sources-credits"><summary>署名与使用许可</summary><p>地点：Open-Meteo Geocoding / <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</p><p>气象：<a href="https://open-meteo.com/en/terms">Open-Meteo 条款</a>、<a href="https://api.met.no/doc/License">MET Norway 许可</a>。各数据集的署名链接保留在上方来源详情中。</p></details>
  <details class="sources-solar"><summary>太阳计算原始备注</summary>${b.solar.notes.length?notes(b.solar.notes):p('本次计算未附加备注。')}</details>
- <details class="sources-raw-hours"><summary>逐小时原始数据</summary>${b.hours.map((h,i)=>hourHtml(b,h,i)).join('')}</details></div></article>`;
+ <button type="button" class="source-table-entry" data-source-table>查看 24 小时数据表 →</button><p>按小时比较天气与空气数据，查看缺失、旧数据和来源分歧。</p></div></article>`;
 }
 const deviceTitles = {wind:'风',direction:'太阳位置',light:'光线',weather:'天色与空气'} as const;
 type DeviceKind = keyof typeof deviceTitles;
@@ -169,5 +170,5 @@ export function newspaperHtml(b:Briefing){
 export function pageHtml(b:Briefing,hour=16){
  const r=b.interpretation.hours[hour],dataNote=visibleDataNote(b);
  const replacements:Record<string,string>={WIND_LABEL:e(r.wind.label),WIND_SHORT:e(r.wind.short),SUN_LABEL:e(r.sun.label),LIGHT_LABEL:e(r.light.label),LIGHT_SHORT:e(r.light.short),SKY_LABEL:e(r.sky.label),RAIN_LABEL:e(r.rain.label),VISIBILITY_LABEL:e(r.visibility.label),AIR_LABEL:e(r.air.label),HOUR_READING:e(`${String(hour).padStart(2,'0')} 时，${r.sky.label}，${r.light.label}`),SENTENCES:selectedHourSummary(r).map((sentence,i)=>`<p${i===0?' id="weather-index"':''}>${e(sentence)}</p>`).join(''),STATE_HIDDEN:b.state==='ready'||!dataNote?' hidden':'',NEWSPAPER:newspaperHtml(b),BOOK:bookHtml(b),LOCATION_DATE:e(`${b.location.name} · ${b.localDate}`),PLACE:e(b.location.name),HOUR:e(time(b.hours[hour].start)),HOUR_INDEX:String(hour),STATE:e(b.state==='ready'?'':dataNote),SOURCE:e(`预报 · ${time(b.generatedAt)}`)};
- return template.replace(/@@([A-Z_]+)@@/g,(_,key:string)=>replacements[key]??'')+`<noscript><section class="empty-state"><h2>静态阅读说明</h2><p>JavaScript 未启用：以下按顺序保留全部字段与来源；地点搜索和小时切换需要脚本。</p>${detailHtml(b,'overview',hour)}${genres.map(g=>adviceHtml(b,g)).join('')}${solarHtml(b)}${sunsetHtml(b)}${sourcesHtml(b)}</section></noscript>`;
+ return template.replace(/@@([A-Z_]+)@@/g,(_,key:string)=>replacements[key]??'')+`<noscript><section class="empty-state"><h2>静态阅读说明</h2><p>JavaScript 未启用：以下按顺序保留全部字段与来源；地点搜索和小时切换需要脚本。</p>${detailHtml(b,'overview',hour)}${genres.map(g=>adviceHtml(b,g)).join('')}${solarHtml(b)}${sunsetHtml(b)}${sourcesHtml(b)}${sourcesNoScriptHtml(b)}</section></noscript>`;
 }

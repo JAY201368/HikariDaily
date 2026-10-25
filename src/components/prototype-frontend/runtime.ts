@@ -1,3 +1,4 @@
+import { sourceGroups, sourceTableHtml, sourceMetricHtml, groupFor, fieldKeys, type FieldKey, type SourceGroup } from './sources-view';
 // Native actions directly transplanted from prototype/app.js. Fixture rendering is replaced by adapter.ts.
 import type { Briefing } from '../../domain/types';
 import { detailHtml, hourDetailHtml, selectedHourSummary, time, visibleDataNote } from './adapter';
@@ -513,6 +514,50 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const r=hourDialog.getBoundingClientRect();
     if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeHourDetail();
   });
+  let sourceGroup:SourceGroup='weather', sourceFilter=false;
+  type SourcePosition={html:string;top:number;left:number;focus:string};
+  let sourceOverview:SourcePosition|null=null,sourceTable:SourcePosition|null=null;
+  function sourcePosition(button:HTMLElement):SourcePosition {
+    const dialog=$<HTMLDialogElement>('#detail');
+    const token=`source-return-${Date.now()}`;button.id=token;
+    return {html:$('#detail-body').innerHTML,top:dialog.scrollTop,left:dialog.querySelector('.source-table-scroll')?.scrollLeft??0,focus:token};
+  }
+  function showSource(html:string){
+    $('#detail-body').innerHTML=html;
+    const heading=$('#detail-body h2');heading.id='detail-title';heading.setAttribute('tabindex','-1');
+    $<HTMLDialogElement>('#detail').scrollTop=0;heading.focus({preventScroll:true});
+  }
+  function restoreSource(saved:SourcePosition|null){
+    if(!saved)return;
+    $('#detail-body').innerHTML=saved.html;
+    const button=document.getElementById(saved.focus);button?.focus({preventScroll:true});
+    const region=$<HTMLDialogElement>('#detail').querySelector('.source-table-scroll');if(region)region.scrollLeft=saved.left;
+    $<HTMLDialogElement>('#detail').scrollTop=saved.top;
+  }
+  function renderSourceTable(){showSource(sourceTableHtml(briefing,sourceGroup,sourceFilter,hour));}
+  function sourceAction(target:Element){
+    const button=target.closest<HTMLElement>('[data-source-table],[data-source-jump],[data-source-group],[data-source-filter],[data-source-locate],[data-source-cell],[data-source-back]');
+    if(!button||!$<HTMLDialogElement>('#detail').open||!$('#detail-body').contains(button))return false;
+    if(button.hasAttribute('data-source-table')||button.hasAttribute('data-source-jump')){
+      sourceOverview=sourcePosition(button);sourceGroup='weather';sourceFilter=false;
+      const key=button.dataset.sourceJump as FieldKey|undefined;
+      if(key&&fieldKeys.includes(key))sourceGroup=groupFor(key);
+      renderSourceTable();
+      if(key){const cell=$<HTMLElement>(`[data-source-cell="${key}"][data-source-hour="${button.dataset.sourceHour}"]`);cell.focus();}
+    }else if(button.dataset.sourceGroup&&sourceGroups.some(g=>g.id===button.dataset.sourceGroup)){
+      sourceGroup=button.dataset.sourceGroup as SourceGroup;renderSourceTable();$(`[data-source-group="${sourceGroup}"]`).focus({preventScroll:true});
+    }else if(button.hasAttribute('data-source-filter')){
+      sourceFilter=!sourceFilter;renderSourceTable();$('[data-source-filter]').focus({preventScroll:true});
+    }else if(button.hasAttribute('data-source-locate')){
+      if(sourceFilter){sourceFilter=false;renderSourceTable();}
+      const row=$(`[data-source-row="${hour}"]`);row.scrollIntoView({block:'center',behavior:'instant'});const cell=row.querySelector<HTMLElement>('button');cell?.focus({preventScroll:true});
+    }else if(button.dataset.sourceCell){
+      const key=button.dataset.sourceCell as FieldKey|'light',index=Number(button.dataset.sourceHour);
+      if((key==='light'||fieldKeys.includes(key))&&Number.isInteger(index)&&index>=0&&index<24){sourceTable=sourcePosition(button);showSource(sourceMetricHtml(briefing,index,key));}
+    }else if(button.dataset.sourceBack==='table')restoreSource(sourceTable);
+    else if(button.dataset.sourceBack==='overview')restoreSource(sourceOverview);
+    return true;
+  }
   function renderDetail(kind:string){
     closeHourDetail(false);
     const content=el('div','dialog-content');
@@ -533,6 +578,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     // An in-dialog source link replaces only the content. Retain the connected
     // instrument opener so Escape returns to the instrument after this switch.
     if(!dialog.open){opener=button;button.focus({preventScroll:true});}
+    sourceOverview=null;sourceTable=null;sourceGroup='weather';sourceFilter=false;
     activeDetail=kind;renderDetail(kind);
     if(!dialog.open)dialog.showModal();
     dialog.scrollTop=0;$('#close-detail').focus();
@@ -558,6 +604,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   on($<HTMLDialogElement>('#detail'),'click',e=>{if(e.target===$<HTMLDialogElement>('#detail')){const r=$<HTMLDialogElement>('#detail').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$<HTMLDialogElement>('#detail').close();}});
   on(document,'click',e=>{
     if(!(e.target instanceof Element))return;
+    if(sourceAction(e.target))return;
     const hourly=e.target.closest<HTMLElement>('[data-hour-detail]');
     if(hourly){openHourDetail(hourly);return;}
     const detail=e.target.closest<HTMLElement>('[data-detail]'), device=e.target.closest<HTMLElement>('[data-device]'),nav=e.target.closest<HTMLElement>('[data-nav]'),gn=e.target.closest<HTMLElement>('button[data-genre]');
