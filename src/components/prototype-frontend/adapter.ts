@@ -41,7 +41,35 @@ export function sunsetHtml(b:Briefing) {const s=b.sunsetOpportunity;return `<h2>
 const names:Record<string,string>={temperature:'温度',humidity:'湿度',weatherCode:'天气代码',precipitation:'小时降水',precipitationProbability:'降水概率',windSpeed:'平均风',windGust:'小时最大阵风',windFrom:'风向（来向）',cloudTotal:'总云量',cloudLow:'低云量',cloudMid:'中云量',cloudHigh:'高云量',visibility:'能见度',pm25:'PM2.5',pm10:'PM10',referenceAqi:'参考 AQI（美国 EPA 口径）'};
 function field(k:string,m:Metric<number>,unit:string){return `<div data-field="${e(k)}"><dt>${e(names[k])}</dt><dd>${m.value===null?'暂无数据':e(`${m.value} ${unit}`)} · ${metricStates[m.state]} · 来源 ${e(m.sourceIds.join('、')||'无')}${notes(m.notes)}${(m.alternatives??[]).map(a=>p(`对比来源 ${a.sourceId}：${a.value} ${unit}`)).join('')}</dd></div>`;}
 export function hourHtml(b:Briefing,h:Hour,index:number){return `<section id="hour-${index}"><h3>${e(range(h))} · ${e({past:'已过',current:'当前小时',future:'随后预报'}[windowStatus(h.start,h.end,b.generatedAt)])}</h3>${p(h.light.description)}${p(`太阳计算参考 ${String(index).padStart(2,'0')}:30：高度 ${metric(h.light.altitude,1)}°，方位 ${metric(h.light.azimuth,1)}°；北0°顺时针。`)}${notes(h.risks.map(r=>r.message))}<details><summary>天气、空气与推断依据</summary><dl>${Object.entries(h.weather).map(([k,m])=>field(k,m,WEATHER_UNITS[k as keyof typeof WEATHER_UNITS])).join('')}${Object.entries(h.air).map(([k,m])=>field(k,m,AIR_UNITS[k as keyof typeof AIR_UNITS])).join('')}</dl>${notes(h.light.reasons)}${notes(h.light.limitations)}${p(`光照依据来源：${h.light.sourceIds.join('、')||'仅太阳计算 / 气象依据不足'}`)}${h.risks.map(r=>p(`风险时段 ${range(r)} · 来源 ${r.sourceIds.join('、')}。`)).join('')}</details></section>`;}
-export function sourcesHtml(b:Briefing){return `<h2>来源、更新时间与缺失说明</h2>${p(`${b.location.name} · ${b.location.administrativePath.join(' / ')}；${b.location.granularity==='city'?'城市级':'区县级'}地点选择，天气代表模型格网。`)}${p(`生成时间：${stamp(b.generatedAt)} · ${states[b.state]} · ${b.localDate} / Asia/Shanghai`)}${p('天气和空气是模型预报；太阳事件与角度是天文计算；光线、好时段与晚霞是摄影建议。瞬时气象值参考小时起点；降水与阵风对应所示小时区间。太阳角度使用每小时中点（:30）。')}${p('能见度与空气质量分别展示。参考 AQI：US_EPA（美国 EPA 口径）；CAMS 全球约45 km网格、原生3小时，模型小时序列含插值。')}${b.sources.map(s=>`<section><h3>${e(s.provider)} · ${e(s.id)}</h3>${p(`${s.dataset} · ${s.model??'未提供模型'} · ${s.kind}`)}${p(`状态：${{ok:'可用',stale:'旧数据',failed:'失败',disabled:'已禁用'}[s.status]} · ${s.nativeResolution??'原生分辨率未知'}`)}${p(`抓取：${stamp(s.fetchedAt)}；发布：${stamp(s.issuedAt)}`)}${p(`有效范围：${stamp(s.validFrom)} 至 ${stamp(s.validTo)}`)}<a href="${e(s.attributionUrl)}">来源与署名说明</a></section>`).join('')}${notes(b.warnings)}<p>地点：Open-Meteo Geocoding / <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。气象：<a href="https://open-meteo.com/en/terms">Open-Meteo 条款</a>、<a href="https://api.met.no/doc/License">MET Norway 许可</a>。</p>${title('太阳计算原始备注')}${notes(b.solar.notes)}<details class="sources-raw-hours"><summary>逐小时原始数据</summary>${b.hours.map((h,i)=>hourHtml(b,h,i)).join('')}</details>`;}
+/** Sources is a reading sheet: current context first, complete audit details on demand. */
+export function sourcesHtml(b:Briefing){
+ const dataNote=b.state==='ready'?null:visibleDataNote(b);
+ const diagnostics=[...new Set(b.warnings)];
+ const notices=[...new Set([...(dataNote?[dataNote]:[]),...(b.warnings.some(x=>x.includes('演示数据')||x.includes('人工合成'))?['演示数据：人工合成，非真实预报或观测，不用于判断当前天气。']:[])])];
+ const row=(label:string,value:string)=>`<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`;
+ const sourceTime=(value:string|null)=>value?stamp(value):'未提供';
+ const sources=b.sources.map(s=>`<section class="sources-entry">
+  <header class="sources-entry-heading"><h4>${e(s.provider)}</h4><span class="sources-status sources-status-${s.status}">${{ok:'可用',stale:'旧数据',failed:'获取失败',disabled:'已停用'}[s.status]}</span></header>
+  ${p(s.dataset,'sources-dataset')}
+  <dl class="sources-facts">${s.kind==='astronomical'?row('计算方式','按地点与日期计算'):row('数据获取',sourceTime(s.fetchedAt))}</dl>
+  <details class="sources-source-details"><summary>查看发布时刻与来源详情</summary><dl class="sources-facts">
+   ${s.kind==='astronomical'?row('数据获取',sourceTime(s.fetchedAt)):''}${row('上游发布',sourceTime(s.issuedAt))}${row('有效起点',sourceTime(s.validFrom))}${row('有效终点',sourceTime(s.validTo))}
+   ${row('原生分辨率',s.nativeResolution??'未提供')}${row('模型',s.model??'未提供')}${row('来源编号',s.id)}${row('数据类型',`${{forecast:'预报',observation:'观测',astronomical:'天文计算'}[s.kind]} · ${s.kind}`)}
+  </dl><a href="${e(s.attributionUrl)}">来源与署名说明 ↗</a></details>
+ </section>`).join('');
+ return `<article class="sources-sheet"><header class="sources-intro"><p class="sources-kicker">数据与出处 / REFERENCE</p><h2>来源、更新时间与缺失说明</h2>${p('先看本次数据是否齐全，再按需核对各来源的时间与口径。','sources-deck')}</header>
+ <section class="sources-context"><h3>本次简报</h3><dl class="sources-facts">
+  ${row('地点',`${b.location.name} · ${b.location.administrativePath.join(' / ')}`)}${row('对应日期',`${b.localDate} · 北京时间`)}${row('简报生成',sourceTime(b.generatedAt))}${row('数据状态',states[b.state])}
+ </dl>${p(`${b.location.granularity==='city'?'城市级':'区县级'}地点选择，天气代表模型格网。简报生成时刻与上游发布时间分别列出。`,'sources-caption')}</section>
+ ${notices.length||diagnostics.length?`<section class="sources-notices"><h3>缺失与使用提醒</h3>${notes(notices)}${diagnostics.length?`<details class="sources-diagnostics"><summary>查看来源诊断 · ${diagnostics.length} 条</summary>${notes(diagnostics)}</details>`:''}</section>`:''}
+ <section class="sources-list"><div class="sources-section-heading"><h3>各来源的状态</h3><span>时间均为北京时间</span></div>${sources||p('本次简报未提供来源记录。')}
+ ${p('“数据获取”是本站取得该份数据的时间，使用缓存时保留原获取时刻；上游何时发布、数据适用哪个时段，请展开各来源查看。未提供的时间保留为空缺。','sources-caption')}</section>
+ <section class="sources-reading"><h3>这些信息从哪里来</h3><dl class="sources-facts">${row('天气与空气','模型预报')}${row('太阳事件与角度','天文计算')}${row('光线、好时段与晚霞','结合预报与太阳位置形成的摄影建议')}</dl></section>
+ <div class="sources-reference"><details class="sources-method"><summary>时间口径与空气数据说明</summary>${p('瞬时气象值参考小时起点；降水与阵风对应所示小时区间。太阳角度使用每小时中点（:30）。')}${p('能见度与空气质量分别展示。参考 AQI：US_EPA（美国 EPA 口径）；CAMS 全球约45 km网格、原生3小时，模型小时序列含插值。')}</details>
+ <details class="sources-credits"><summary>署名与使用许可</summary><p>地点：Open-Meteo Geocoding / <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</p><p>气象：<a href="https://open-meteo.com/en/terms">Open-Meteo 条款</a>、<a href="https://api.met.no/doc/License">MET Norway 许可</a>。各数据集的署名链接保留在上方来源详情中。</p></details>
+ <details class="sources-solar"><summary>太阳计算原始备注</summary>${b.solar.notes.length?notes(b.solar.notes):p('本次计算未附加备注。')}</details>
+ <details class="sources-raw-hours"><summary>逐小时原始数据</summary>${b.hours.map((h,i)=>hourHtml(b,h,i)).join('')}</details></div></article>`;
+}
 const deviceTitles = {wind:'风',direction:'太阳位置',light:'光线',weather:'天色与空气'} as const;
 type DeviceKind = keyof typeof deviceTitles;
 function deviceStrip(b:Briefing,kind:DeviceKind,hour:number){

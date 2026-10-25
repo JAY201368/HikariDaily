@@ -196,7 +196,7 @@ describe('V08D eight-column daily table and raw source audit',()=>{
   const html=detailHtml(b,'sources',0),raw=html.split('<details class="sources-raw-hours">')[1];
   expect(raw).toContain('<summary>逐小时原始数据</summary>');expect(raw.match(/id="hour-/g)).toHaveLength(24);
   for(const value of ['对比来源 two：8 °C','来源分歧说明','暂无数据 · 缺失','来源 one','太阳计算参考 00:30'])expect(raw).toContain(value);
-  expect(html).toContain('morningBlue technical note &lt;script&gt;');expect(html.endsWith('</details>')).toBe(true);
+  expect(html).toContain('morningBlue technical note &lt;script&gt;');expect(html.endsWith('</details></div></article>')).toBe(true);
   const noscript=pageHtml(b).split('<noscript>')[1];expect(noscript.match(/id="hour-/g)).toHaveLength(24);
   expect(noscript.match(/class="sources-raw-hours"/g)).toHaveLength(1);
   for(let i=0;i<24;i++)expect(noscript.match(new RegExp(`id="hour-${i}"`,'g'))).toHaveLength(1);
@@ -237,5 +237,28 @@ describe('V08E printed wording and state branches',()=>{
   const html=pageHtml(b);expect(html).not.toContain('天气为预报 · 太阳为天文推算 · 拍法为建议');expect(html).not.toContain('天气为预报，太阳为天文推算，拍法为建议。');expect(detailHtml(b,'overview',0)).toContain('来源和更新时间见「数据与出处」。');expect(html).not.toContain('数据与素材说明');
   expect(html).toContain('北京时间 · Asia/Shanghai');expect(html).not.toContain('这是根据预报推算的机会，不是保证');
   for(const phrase of ['请阅读','详见'])expect(bookHtml(b)).not.toContain(phrase);
+ });
+});
+
+
+describe('source reading sheet',()=>{
+ it('keeps missing-data context visible and complete diagnostics collapsed and deduplicated',()=>{
+  const b=syntheticBriefing();b.interpretation.dataNote='能见度缺失；这份预报只来自一家天气模型，没有经过第二家核对';
+  b.warnings=['上游诊断 <script>','上游诊断 <script>'];
+  const html=detailHtml(b,'sources',0);
+  expect(html).toContain('<li>能见度缺失</li>');expect(html).not.toContain('没有经过第二家核对');
+  expect(html).toContain('<details class="sources-diagnostics"><summary>查看来源诊断 · 1 条</summary>');
+  expect(html.match(/上游诊断 &lt;script&gt;/g)).toHaveLength(1);
+  expect(html.indexOf('缺失与使用提醒')).toBeLessThan(html.indexOf('各来源的状态'));
+  b.state='ready';expect(detailHtml(b,'sources',0)).not.toContain('<li>能见度缺失</li>');
+ });
+ it('preserves every source state, missing timestamps, metadata and safe text in expandable details',()=>{
+  const b=syntheticBriefing(),source=b.sources[0];
+  b.sources=['ok','stale','failed','disabled'].map((status,i)=>({...source,status:status as typeof source.status,id:`source-${i}`,provider:`上游 <${i}>`,dataset:`数据集 ${i}`,model:'模型 <script>',nativeResolution:'格网 1°'}));
+  const html=detailHtml(b,'sources',0);
+  for(const text of ['可用','旧数据','获取失败','已停用','上游发布','未提供','格网 1°','模型 &lt;script&gt;','预报 · forecast','上游 &lt;0&gt;'])expect(html).toContain(text);
+  expect(html.match(/class="sources-source-details"/g)).toHaveLength(4);
+  expect(html).not.toContain('<script>');
+  b.sources=[];expect(detailHtml(b,'sources',0)).toContain('本次简报未提供来源记录。');
  });
 });
