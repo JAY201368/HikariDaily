@@ -1,4 +1,4 @@
-import { sourceMetricHtml } from '../../src/components/prototype-frontend/sources-view';
+import { sourceMetricHtml, sourceRecordHtml } from '../../src/components/prototype-frontend/sources-view';
 import { describe, expect, it } from 'vitest';
 import { createInterpretation, deviceReadings, hourReadings } from '../../src/content/interpret';
 import { syntheticBriefing } from '../fixtures/domain-synthetic';
@@ -145,7 +145,7 @@ describe('V08C separate instrument details',()=>{
   h.weather.visibility=metric(12000);h.air.referenceAqi=metric(73);h.air.pm25=metric(12.4);h.air.pm10=metric(31);
   const r=hourReadings(h);b.interpretation.hours[0]={...r,marks:b.interpretation.hours[0].marks,sentences:['测试一句','测试二句'],devices:deviceReadings(h,r,b.solar)};
   const html=detailHtml(b,'weather',0);expect(html).toContain('美国标准 AQI 73');expect(html).toContain('12 公里');expect(html).toContain('12.4 μg/m³');
-  expect(detailHtml(b,'sources',0)).toContain('署名与使用许可');expect(detailHtml(b,'sources',0)).toContain('synthetic-weather');
+  expect(detailHtml(b,'sources',0)).toContain('署名与使用许可');expect(sourceRecordHtml(b,0)).toContain('synthetic-weather');
  });
  it('escapes explanation text and omits raw solar notes even for missing events',()=>{
   const b=syntheticBriefing();b.solar.notes=['morningBlue 不适用 <script>'];
@@ -253,12 +253,15 @@ describe('source reading sheet',()=>{
   expect(html.indexOf('缺失与使用提醒')).toBeLessThan(html.indexOf('各来源的状态'));
   b.state='ready';expect(detailHtml(b,'sources',0)).not.toContain('<li>能见度缺失</li>');
  });
- it('preserves every source state, missing timestamps, metadata and safe text in expandable details',()=>{
+ it('keeps four overview columns and moves complete metadata to source-name details',()=>{
   const b=syntheticBriefing(),source=b.sources[0];
   b.sources=['ok','stale','failed','disabled'].map((status,i)=>({...source,status:status as typeof source.status,id:`source-${i}`,provider:`上游 <${i}>`,dataset:`数据集 ${i}`,model:'模型 <script>',nativeResolution:'格网 1°'}));
   const html=detailHtml(b,'sources',0);
-  for(const text of ['可用','旧数据','获取失败','已停用','上游发布','未提供','格网 1°','模型 &lt;script&gt;','预报 · forecast','上游 &lt;0&gt;'])expect(html).toContain(text);
-  expect(html.match(/class="sources-source-details"/g)).toHaveLength(4);
+  for(const text of ['可用','旧数据','获取失败','已停用','未提供','上游 &lt;0&gt;'])expect(html).toContain(text);
+  expect(html).not.toContain('上游发布');expect(html).not.toContain('查看来源详情');
+  const detail=sourceRecordHtml(b,0);for(const text of ['格网 1°','模型 &lt;script&gt;','预报 · forecast','source-0','来源与署名说明','适用时段'])expect(detail).toContain(text);
+  expect(detail).not.toContain('<script>');
+  expect(html.match(/data-source-record="/g)).toHaveLength(4);expect(html.match(/scope="col"/g)).toHaveLength(4);
   expect(html).not.toContain('<script>');
   b.sources=[];expect(detailHtml(b,'sources',0)).toContain('本次简报未提供来源记录。');
  });

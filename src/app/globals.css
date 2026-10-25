@@ -518,3 +518,11 @@ body:not(.static):not(.compact) .spread,body:not(.static):not(.compact) .book-bl
 #detail:has(.sources-sheet) .dialog-top{position:sticky;top:0;z-index:10;background:var(--paper-image)}
 
 .sources-reference.sources-credits{padding-top:18px}
+.sources-catalog th:first-child{width:40%}.sources-catalog th:nth-child(2){width:12%}.sources-catalog th:nth-child(3){width:16%}
+.sources-sheet .source-name{border:0;background:none;padding:0;text-align:left;font:700 16px/1.7 var(--serif);color:var(--red);text-decoration:underline;text-underline-offset:4px}
+#source-record{width:min(680px,calc(100vw - 24px));font:14px/1.8 var(--sans)}
+#source-record .dialog-top{position:sticky;top:0;z-index:1;background:var(--paper-image)}
+#source-record .source-evidence dl{grid-template-columns:8em minmax(0,1fr)}
+#source-record .source-record{padding-top:18px}#source-record h2{font-size:25px}
+@media(max-width:768px){#source-record{padding:16px;max-height:calc(100svh - 24px)}#source-record .source-evidence dl{grid-template-columns:6em minmax(0,1fr)}}
+noscript [data-source-record]{pointer-events:none;text-decoration:none!important}

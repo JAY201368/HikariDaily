@@ -60,3 +60,16 @@ HIKARI_SOURCE_MODE=fixture NODE_OPTIONS='--import=./tests/fixtures/briefing-brow
 用户指定截图底部只留“署名与使用许可”并直接展示。已删除该块的时间口径/空气说明、太阳备注、24 小时表入口及说明文字，署名正文与许可链接保留。上方异常提醒的对应数据入口和无脚本附录不在截图指定范围。相应断言同步调整。
 
 本次属 L0 展示内容删除：审查差异、adapter 定向单元 25/25、`git diff --check` 通过；未运行浏览器、截图、构建或全量测试。浏览器测试源码已按新入口更新，本次未执行。
+
+## 来源名弹窗调整（2026-10-25）
+
+按用户截图指令，来源比较表删除“上游发布”和“详情”列，只保留来源/数据集、类型、状态、数据获取。来源名为真实按钮，点击在独立原生 dialog 展示完整来源元数据，避免窄列展开长文。上游发布时间仅保留在完整元数据详情。关闭按钮、Escape、遮罩外点击返回父来源说明；恢复原来源按钮焦点和列表位置；键盘 Tab 在弹窗内循环。销毁时关闭弹窗，防止地点/数据更新留下旧窗口。无脚本完整来源记录追加于静态附录。
+
+L2 定向验证：
+
+- `pnpm exec vitest run tests/unit/prototype-adapter.test.ts tests/unit/sources-view.test.ts`：最终 31/31。旧元数据概览断言迁至详情；纠正编辑时误改的八列小时表断言。
+- `pnpm typecheck`：通过。
+- `pnpm exec eslint src/components/prototype-frontend/{adapter,sources-view,runtime,template}.ts tests/unit/prototype-adapter.test.ts tests/e2e/sources-detail.spec.ts --max-warnings 0`：通过，零警告。
+- `HIKARI_SOURCE_MODE=fixture NODE_OPTIONS='--import=./tests/fixtures/briefing-browser-preload.mjs' pnpm test:e2e tests/e2e/sources-detail.spec.ts --grep 'source-name popup'`：首次详情将模型/分辨率合写，与“原生分辨率”独立字段断言不符；拆为单独标签后最终宽/窄/减少动效 3/3，6.5 秒。逐一打开每个来源验证完整模型、数据集、来源编号、适用时段、键盘焦点循环、按钮/Escape 关闭与父列表滚动恢复，弹窗无横向溢出。
+- 主对话审查 `/tmp/hikari-source-popup/wide.png`、`narrow.png`，图片不入 Git。
+- 差异审查与 `git diff --check` 通过。未跑全套/build，未验证真实上游或部署。原有三项工作区修改不入提交。

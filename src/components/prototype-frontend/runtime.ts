@@ -1,4 +1,4 @@
-import { sourceGroups, sourceTableHtml, sourceMetricHtml, groupFor, fieldKeys, type FieldKey, type SourceGroup } from './sources-view';
+import { sourceGroups, sourceRecordHtml, sourceTableHtml, sourceMetricHtml, groupFor, fieldKeys, type FieldKey, type SourceGroup } from './sources-view';
 // Native actions directly transplanted from prototype/app.js. Fixture rendering is replaced by adapter.ts.
 import type { Briefing } from '../../domain/types';
 import { detailHtml, hourDetailHtml, selectedHourSummary, time, visibleDataNote } from './adapter';
@@ -483,6 +483,36 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     goProgress({bag:compact?.43:.46,book:.785}[target]);
   }
 
+  const sourceDialog=$<HTMLDialogElement>('#source-record');
+  let sourceOpener:HTMLElement|null=null,sourceParentTop=0;
+  function closeSourceRecord(restore=true){
+    const button=sourceOpener;sourceOpener=null;
+    if(sourceDialog.open)sourceDialog.close();
+    const parent=$<HTMLDialogElement>('#detail');
+    if(restore&&!destroyed&&parent.open&&button?.isConnected){button.focus({preventScroll:true});parent.scrollTop=sourceParentTop;}
+  }
+  function openSourceRecord(button:HTMLElement){
+    const index=Number(button.dataset.sourceRecord);
+    if(!$<HTMLDialogElement>('#detail').open||!Number.isInteger(index)||!briefing.sources[index])return;
+    sourceOpener=button;sourceParentTop=$<HTMLDialogElement>('#detail').scrollTop;
+    $('#source-record-body').innerHTML=sourceRecordHtml(briefing,index);
+    $('#source-record-body h2').id='source-record-title';
+    sourceDialog.showModal();sourceDialog.scrollTop=0;$('#close-source-record').focus({preventScroll:true});
+  }
+  on($('#close-source-record'),'click',()=>closeSourceRecord());
+  on(sourceDialog,'cancel',event=>{event.preventDefault();closeSourceRecord();});
+  on(sourceDialog,'close',()=>{if(!sourceDialog.open&&sourceOpener)closeSourceRecord();});
+  on(sourceDialog,'click',event=>{
+    if(event.target!==sourceDialog)return;
+    const r=sourceDialog.getBoundingClientRect();
+    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeSourceRecord();
+  });
+  on(sourceDialog,'keydown',event=>{
+    if(event.key!=='Tab')return;
+    const controls=$$('button,a[href]',sourceDialog).filter(n=>n.getClientRects().length);
+    const first=controls[0],last=controls[controls.length-1];
+    if((event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last)){event.preventDefault();(event.shiftKey?last:first).focus();}
+  });
   const hourDialog=$<HTMLDialogElement>('#hour-detail');
   let hourReturn:{button:HTMLElement;top:number;left:number;scrollTop:number}|null=null;
   function closeHourDetail(restore=true){
@@ -573,6 +603,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     return true;
   }
   function renderDetail(kind:string){
+    closeSourceRecord(false);
     closeHourDetail(false);
     const content=el('div','dialog-content');
     // detailHtml escapes all data; it contains no user-authored markup.
@@ -611,6 +642,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     // steal a subsequent intentional focus or clear a newly opened instrument.
     if($<HTMLDialogElement>('#detail').open)return;
     closeHourDetail(false);
+    closeSourceRecord(false);
     activeDetail='';
     const needsReturn=document.activeElement===document.body||$<HTMLDialogElement>('#detail').contains(document.activeElement);
     if(needsReturn&&opener?.isConnected&&!opener.closest('[inert]'))opener.focus({preventScroll:true});
@@ -618,6 +650,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   on($<HTMLDialogElement>('#detail'),'click',e=>{if(e.target===$<HTMLDialogElement>('#detail')){const r=$<HTMLDialogElement>('#detail').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$<HTMLDialogElement>('#detail').close();}});
   on(document,'click',e=>{
     if(!(e.target instanceof Element))return;
+    const sourceRecord=e.target.closest<HTMLElement>('[data-source-record]');
+    if(sourceRecord){openSourceRecord(sourceRecord);return;}
     if(sourceAction(e.target))return;
     const hourly=e.target.closest<HTMLElement>('[data-hour-detail]');
     if(hourly){openHourDetail(hourly);return;}
@@ -738,6 +772,6 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     isStatic(){return staticMode;},
     selectHour(value:number){hour=value;renderReadings();},
     selectGenre(value:number){if(value!==lastPublishedGenre){lastPublishedGenre=value;goGenre(value,false);}},
-    destroy(){destroyed=true;closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();mobileBookHome.remove();discovery.remove();extraLeaf.remove();pocketBook.remove();pocketPaper.remove();document.body.classList.remove('compact','flow-paper');document.body.classList.add('static');}
+    destroy(){destroyed=true;closeSourceRecord(false);closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();mobileBookHome.remove();discovery.remove();extraLeaf.remove();pocketBook.remove();pocketPaper.remove();document.body.classList.remove('compact','flow-paper');document.body.classList.add('static');}
   };
 }

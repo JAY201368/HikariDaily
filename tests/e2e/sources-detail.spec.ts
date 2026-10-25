@@ -59,3 +59,31 @@ test('source tables, evidence, return state and real mouse entry',async({page,re
  const footer=page.locator('.site-footer [data-detail="sources"]');await footer.click();await expect(dialog).toBeVisible();
  await page.keyboard.press('Escape');await expect(footer).toBeFocused();
 });
+
+test('source-name popup keeps metadata readable and returns to its row',async({page,request},info)=>{
+ const b=(await (await request.get('/api/briefing?place=geonames:1796236')).json()).data as Briefing;
+ await page.goto('/?place=geonames:1796236');await expect(page.locator('.dial-marks > line')).toHaveCount(24);
+ await page.locator('#newspaper [data-detail="sources"]').click();
+ const parent=page.locator('#detail'),popup=page.locator('#source-record');
+ await expect(parent.locator('.sources-catalog thead th')).toHaveCount(4);
+ await expect(parent.locator('.sources-catalog')).not.toContainText('上游发布');
+ await expect(parent.locator('.sources-catalog details')).toHaveCount(0);
+ for(let i=0;i<b.sources.length;i++){
+  const name=parent.locator(`[data-source-record="${i}"]`);await name.scrollIntoViewIfNeeded();
+  const top=await parent.evaluate(n=>n.scrollTop);
+  await name.click();await expect(popup).toBeVisible();
+  await expect(popup.locator('h2')).toHaveText(b.sources[i].provider);
+  await expect(popup).toContainText(b.sources[i].dataset);await expect(popup).toContainText(b.sources[i].id);
+  await expect(popup).toContainText(b.sources[i].model??'未提供');
+  await expect(popup).toContainText('适用时段');await expect(popup).toContainText('原生分辨率');
+  expect(await popup.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
+  await expect(page.locator('#close-source-record')).toBeFocused();
+  await page.keyboard.press('Tab');await expect(popup.getByRole('link')).toBeFocused();
+  await page.keyboard.press('Tab');await expect(page.locator('#close-source-record')).toBeFocused();
+  if(i===0){await mkdir('/tmp/hikari-source-popup',{recursive:true});await page.screenshot({path:`/tmp/hikari-source-popup/${info.project.name}.png`});}
+  if(i%2)await popup.getByRole('button',{name:'关闭来源详情'}).click();else await page.keyboard.press('Escape');
+  await expect(popup).not.toBeVisible();await expect(parent).toBeVisible();await expect(name).toBeFocused();
+  expect(await parent.evaluate(n=>n.scrollTop)).toBe(top);
+ }
+ await page.keyboard.press('Escape');await expect(parent).not.toBeVisible();
+});

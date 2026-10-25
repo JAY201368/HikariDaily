@@ -56,9 +56,9 @@ const list=(items:readonly string[])=>`<ul>${[...new Set(items)].map(x=>`<li>${e
 const clock=(v:string)=>shanghaiIso(v).slice(11,16);
 const span=(h:{start:string;end:string})=>`${clock(h.start)}–${clock(h.end)}${clock(h.end)==='00:00'?'（次日）':''}`;
 const context=(b:Briefing)=>`<p>${e(b.location.name)} · ${e(b.localDate)} · 北京时间</p>`;
-function sourceInfo(b:Briefing,id:string){
+function sourceInfo(b:Briefing,id:string,heading=true){
  const s=b.sources.find(s=>s.id===id);
- return s?`<section class="source-evidence"><h4>${e(s.provider)} · ${e(s.dataset)}</h4><dl><dt>来源编号</dt><dd>${e(id)}</dd><dt>模型 / 分辨率</dt><dd>${e(s.model??'未提供')} / ${e(s.nativeResolution??'未提供')}</dd><dt>数据获取</dt><dd>${e(sourceTime(s.fetchedAt))}</dd><dt>上游发布</dt><dd>${e(sourceTime(s.issuedAt))}</dd><dt>适用时段</dt><dd>${e(sourceTime(s.validFrom))} — ${e(sourceTime(s.validTo))}</dd></dl><a href="${e(s.attributionUrl)}">来源与署名说明 ↗</a></section>`:`<p>${e(id)} · 来源详情未提供</p>`;
+ return s?`<section class="source-evidence">${heading?`<h4>${e(s.provider)} · ${e(s.dataset)}</h4>`:''}<dl><dt>来源编号</dt><dd>${e(id)}</dd><dt>模型</dt><dd>${e(s.model??'未提供')}</dd><dt>原生分辨率</dt><dd>${e(s.nativeResolution??'未提供')}</dd><dt>数据获取</dt><dd>${e(sourceTime(s.fetchedAt))}</dd><dt>上游发布</dt><dd>${e(sourceTime(s.issuedAt))}</dd><dt>适用时段</dt><dd>${e(sourceTime(s.validFrom))} — ${e(sourceTime(s.validTo))}</dd></dl><a href="${e(s.attributionUrl)}">来源与署名说明 ↗</a></section>`:`<p>${e(id)} · 来源详情未提供</p>`;
 }
 export function anomaliesHtml(b:Briefing){
  const ranges=anomalyRanges(b);
@@ -86,3 +86,9 @@ export function sourceMetricHtml(b:Briefing,index:number,key:FieldKey|'light',in
  return `<article class="sources-sheet">${back}<h2>${span(h)} · ${fieldNames[key]}</h2>${context(b)}<p>采用值：${e(value)} · ${sourceStates[m.state]}</p><p>时间口径：${fieldTiming(key)}</p><h3>采用来源与时间</h3>${m.sourceIds.map(id=>sourceInfo(b,id)).join('')||'<p>采用来源未提供。</p>'}<h3>来源对比</h3><div class="source-table-scroll"><table class="source-table"><thead><tr><th>角色</th><th>来源</th><th>数值</th></tr></thead><tbody><tr><td>本次采用</td><td>${e(m.sourceIds.join('、')||'未提供')}</td><td>${e(value)}</td></tr>${(m.alternatives??[]).map(a=>`<tr><td>对比来源</td><td>${e(a.sourceId)}</td><td>${e(`${a.value} ${fieldUnit(key)}`)}</td></tr>`).join('')}</tbody></table></div>${[...new Set((m.alternatives??[]).map(a=>a.sourceId))].map(id=>sourceInfo(b,id)).join('')}<h3>完整说明</h3>${m.notes.length?list(m.notes):`<p>${m.state==='missing'?'本次未提供具体原因。':'本次未附加备注。'}</p>`}</article>`;
 }
 export function sourcesNoScriptHtml(b:Briefing){return `<section class="sources-static"><h2>完整小时数据与依据</h2>${sourceGroups.map(g=>sourceTableHtml(b,g.id,false,-1,false)).join('')}<h3>逐小时完整依据附录</h3>${b.hours.map((h,i)=>`<details id="hour-${i}"><summary>${span(h)} · 完整依据</summary>${fieldKeys.map(k=>`<details><summary>${fieldNames[k]}</summary>${sourceMetricHtml(b,i,k,false)}</details>`).join('')}${sourceMetricHtml(b,i,'light',false)}</details>`).join('')}</section>`;}
+
+/** Source metadata is read in a dedicated modal, outside the comparison columns. */
+export function sourceRecordHtml(b:Briefing,index:number){
+ const s=b.sources[index];if(!s)return '';
+ return `<article class="sources-sheet source-record"><h2>${e(s.provider)}</h2><p>${e(s.dataset)}</p>${sourceInfo(b,s.id,false)}<dl class="sources-facts"><div><dt>数据类型</dt><dd>${e({forecast:'预报',observation:'观测',astronomical:'天文计算'}[s.kind])} · ${s.kind}</dd></div><div><dt>状态</dt><dd>${e({ok:'可用',stale:'旧数据',failed:'获取失败',disabled:'已停用'}[s.status])}</dd></div></dl></article>`;
+}
