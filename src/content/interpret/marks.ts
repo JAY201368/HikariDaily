@@ -1,7 +1,8 @@
 import { HAZARD_WORDS } from "./hazard-words";
 import type { Genre, GenreAdvice, Hour, RiskNote } from "../../domain/types";
 import { windowStatus } from "../../domain/time";
-import { GENRE_NAMES, rainy } from "./genres";
+import { GENRE_NAMES, rainy, snowing } from "./genres";
+import { hourRain, wet } from "./periods";
 
 const GENRES: Genre[] = ["landscape", "portrait", "street"];
 const overlaps = (hour: Hour, range: { start: string; end: string }) =>
@@ -9,7 +10,8 @@ const overlaps = (hour: Hour, range: { start: string; end: string }) =>
 
 /** Marks only existing recommendations and risks; never scores or infers new conditions. */
 export function hourMarks(hour: Hour, advice: Record<Genre, GenreAdvice>, now: string | number): { timing: "past" | "current" | "future"; recommendation: string | null; risks: string[] } {
-  const genres = GENRES.filter((genre) => advice[genre].recommendedWindows.some((range) => !rainy(range) && overlaps(hour, range)));
+  const genres = wet(hourRain(hour)) && !snowing(hour) ? []
+    : GENRES.filter((genre) => advice[genre].recommendedWindows.some((range) => !rainy(range) && overlaps(hour, range)));
   return {
     timing: windowStatus(hour.start, hour.end, now),
     recommendation: genres.length ? `好时段 · ${genres.map((genre) => GENRE_NAMES[genre]).join("、")}` : null,

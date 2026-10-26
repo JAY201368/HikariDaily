@@ -9,3 +9,4 @@ export const SUNSET_WORDS = {
 } as const;
 
 export const SUNSET_REVIEW_NOTE = "这是对应时段的模型推断，实际有没有出现晚霞要看当时的现场。";
+export const SUNSET_NEAR_ACTION = "现在留意西边的天空";

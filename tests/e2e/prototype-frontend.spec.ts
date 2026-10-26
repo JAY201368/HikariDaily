@@ -365,7 +365,7 @@ test('printed advice stays on the paper and complete long advice opens outside t
  await page.locator('.header-refresh').click();await expect(page.locator('#newspaper')).toBeAttached();await nav(page,'book');
  await expect(page.locator('#spreads details')).toHaveCount(0);
  await expect(page.locator('#spreads>.spread').first()).toHaveAttribute('aria-label','风光，今天怎么拍');
- await expect(page.locator('#spreads>.spread').first().locator('.window small')).toHaveText('最值得拍的时间');
+ await expect(page.locator('#spreads>.spread').first().locator('.window small')).toHaveText(b.advice.landscape.recommendedWindows.length?'最值得拍的时间':'拍摄时段');
  for(const [i,g] of ['landscape','portrait','street'].entries()){
   await page.locator(`#book-nav button[data-genre="${i}"]`).click();
   // No sources dialog is open here, so body.innerText excludes its technical audit.
@@ -376,7 +376,7 @@ test('printed advice stays on the paper and complete long advice opens outside t
   const anchor=(await page.locator('#handbook').boundingBox())!;await source.click();
   const a=b.advice[g as keyof typeof b.advice];
   for(const full of [a.timing,a.light,...a.opportunities,...a.limitations,...a.alternatives,a.film.reason,a.film.caveat])await expect(page.locator('#detail-body')).toContainText(full);
-  await expect(page.locator('#detail-body')).toContainText('今天所有可以拍的时间');await page.locator('#detail').evaluate(n=>{n.scrollTop=n.scrollHeight;});
+  await expect(page.locator('#detail-body')).toContainText('时段记录（含已经过去的）');await page.locator('#detail').evaluate(n=>{n.scrollTop=n.scrollHeight;});
   await expect(page.locator('#detail-body .advice-detail>p').last()).toBeInViewport();await page.keyboard.press('Escape');await expect(source).toBeFocused();
   expect((await page.locator('#handbook').boundingBox())!.y).toBeCloseTo(anchor.y,1);
   expect(await paper.evaluate(n=>n.scrollTop)).toBe(0);
@@ -434,7 +434,7 @@ test('no-script reading retains complete advice for all three genres',async({bro
   for(const [i,a] of Object.values(b.advice).entries()){
    const section=sections.nth(i);await section.locator('h2').scrollIntoViewIfNeeded();await expect(section.locator('h2')).toBeInViewport();
    for(const full of [a.timing,a.light,...a.opportunities,...a.limitations,...a.alternatives,a.film.reason,a.film.caveat])await expect(section).toContainText(full);
-   await expect(section).toContainText('今天所有可以拍的时间');
+   await expect(section).toContainText('时段记录（含已经过去的）');
   }
   const raw=page.locator('noscript .sources-static');
   await expect(raw.locator('details[id^="hour-"]')).toHaveCount(24);

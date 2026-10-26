@@ -17,3 +17,6 @@ export function timeLabel(instant: string): string { return shanghaiIso(instant)
 export function rangeLabel(range: Pick<RecommendedWindow, "start" | "end">): string {
   return `${timeLabel(range.start)}–${timeLabel(range.end)}`;
 }
+
+/** Merged weather-code predicate only; this does not extend the public risk protocol. */
+export const freezingRain = (code: Metric<number>): boolean => present(code) && [56, 57, 66, 67].includes(code.value);

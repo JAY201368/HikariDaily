@@ -1,7 +1,7 @@
 import { HAZARD_WORDS } from "./hazard-words";
 import type { Hour, LightAssessment, Metric } from "../../domain/types";
 import { HEAVY_RAIN_MM } from "../../domain/photography/risks";
-import { present } from "../../domain/photography/shared";
+import { freezingRain, present } from "../../domain/photography/shared";
 import { shanghaiIso } from "../../domain/time";
 
 export type Reading = { label: string; detail: string; key: string };
@@ -78,8 +78,10 @@ const RAIN_EFFECT: Record<RainClass, string> = {
 };
 const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86]);
 export function rainReading(amount: Metric<number>, chance: Metric<number>, code: Metric<number>): Reading {
-  if (!present(amount)) return { label: "雨情不明", detail: "这一小时没有降水预报。", key: "unknown" };
+  const freeze = freezingRain(code);
+  if (!present(amount)) return { label: "雨情不明", detail: `这一小时没有降水预报。${freeze ? `${HAZARD_WORDS.sleet.detail}。` : ""}`, key: "unknown" };
   const kind = rainClass(amount.value);
+  if (freeze) return { label: RAIN_NAMES[kind], key: kind, detail: `预报降水${rainAmountText(amount.value)}，天气类型为冻雨；${HAZARD_WORDS.sleet.detail}。` };
   const chanceText = present(chance) ? `下雨可能 ${Math.round(chance.value)}%` : "";
   if (kind !== "none" && present(code) && SNOW_CODES.has(code.value)) {
     return { label: "下雪", key: "snow", detail: `降水${rainAmountText(amount.value)}（按融化后的水量算），注意防滑和电池保暖。` };
@@ -106,7 +108,7 @@ export function skyKey(code: Metric<number>, cloud: Metric<number>): SkyKey {
     const c = code.value;
     if ([95, 96, 97, 99].includes(c)) return "thunder";
     if (SNOW_CODES.has(c)) return "snow";
-    if ([56, 57, 66, 67].includes(c)) return "sleet";
+    if (freezingRain(code)) return "sleet";
     if ([80, 81, 82].includes(c)) return "showers";
     if ([61, 63, 65].includes(c)) return "rain";
     if ([51, 53, 55].includes(c)) return "drizzle";

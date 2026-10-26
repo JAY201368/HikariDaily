@@ -33,8 +33,14 @@ describe("T16 whole remaining solar interval", () => {
     for (const genre of GENRES) expect(view.genres[genre].line).not.toMatch(NO_DIRECT);
     expect(view.lead).toContain("清晨");
     const result = run(window.start);
-    expect(result.advice.portrait.opportunities.join()).not.toMatch(NO_DIRECT);
-    expect(result.advice.portrait.light).not.toMatch(NO_DIRECT);
+    // v0.2 no longer recommends the pre-zero L0 dawn. Its real advice describes
+    // the later selected interval; the injected dawn assertions above stay strict.
+    const selected = result.advice.portrait.recommendedWindows[0];
+    expect(selected).toBeDefined();
+    expect(Date.parse(selected.start)).toBeGreaterThan(Date.parse(window.end));
+    expect(calculateSolarPosition((Date.parse(selected.start) + Date.parse(selected.end)) / 2, photoLocation).altitude).toBeGreaterThanOrEqual(0);
+    expect(selected.reasonCodes).toContain("portrait:L2");
+    expect(result.advice.portrait.light).toContain(selected.start.slice(11, 16));
   });
   it("names post-sunset golden afterglow at every genre outlet", () => {
     const window = golden(sunset + minute, Date.parse(photoSolar.eveningGolden!.end));

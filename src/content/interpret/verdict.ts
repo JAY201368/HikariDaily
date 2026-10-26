@@ -12,7 +12,7 @@ import { WET_SKIES, dayHour, dominantSky, hourRain, maxRain, wet } from "./perio
 import type { InterpretedRisk } from "./risks";
 import { hourSpan } from "./risks";
 import { nightNow, solarTimesKnown } from "./light-context";
-import { GENRE_NAMES, eveningOver, rainy, showery, snowy, snowing, whenText, windowLightKey } from "./genres";
+import { GENRE_NAMES, eveningOver, freezingRange, rainy, showery, snowy, snowing, whenText, windowLightKey } from "./genres";
 
 export type Tone = "go" | "maybe" | "poor" | "done" | "unknown";
 export const HEADLINE_MAX = 28;
@@ -59,6 +59,7 @@ export function dayLine(hours: Hour[], readings: HourReadings[], periods: Period
   const hazardPeriods = periods.filter(period => periodHours(period, hours).some(hour => ["thunder", "sleet"].includes(readings[hours.indexOf(hour)].sky.key) || hour.risks.some(risk => risk.code !== "air-quality")));
   if (hazardPeriods.length) return hazardPeriods.map(period => `${period.name}${period.summary}`).join("，");
   const wetWord = snow ? "雪" : thunder ? "雷雨" : "雨";
+  if (hours.some(hour => hourRain(hour) === "unknown") && wetPeriods.length) return `雨情不全，已知时段有${snow ? liquidRain ? "雨雪" : "雪" : "雨"}`;
   if (rainyShare >= 0.7) return `${snow ? liquidRain ? "雨雪" : "下雪" : thunder ? "雷雨" : "阴雨"}一整天${peakText}`;
   const drySky = dominantSky(readings.filter((reading) => !WET_SKIES.includes(reading.sky.key as SkyKey)));
   const dryText: Partial<Record<SkyKey, string>> = { clear: "天气晴好", partly: "晴到少云", cloudy: "多云", overcast: "阴天", fog: "有雾" };
@@ -103,6 +104,7 @@ export function decideTone(context: Context): Tone {
   const { readings, risks, advice, solar, now } = context;
   if (!hasWeather(readings)) return "unknown";
   if (risks.some((risk) => risk.status !== "past" && risk.code !== "air-quality")) return "poor";
+  if (freezingRange(context.hours, now)) return "poor";
   if (eveningOver(solar, now) || (nightNow(context.hours, solar, now) && (solar.sunrise === null || toEpoch(now) >= Date.parse(solar.sunrise)) && !GENRES.some(genre => advice[genre].allWindows.some(window => Date.parse(window.end) > toEpoch(now))))) return "done";
   if (upcomingWindows(advice).length) return "go";
   const current = toEpoch(now);
@@ -128,6 +130,8 @@ export function headline(tone: Tone, context: Context, line: string): string {
     return risk.code === "thunderstorm" ? `${span}有雷雨，户外拍摄先放一放`
       : risk.code === "heavy-rain" ? `${span}雨势较大，别安排户外拍摄` : `${span}风很大，户外拍摄注意安全`;
   }
+  const freeze = freezingRange(context.hours, context.now);
+  if (freeze) return `${hourSpan(Date.parse(context.hours[0].start), freeze.start, freeze.end)}有冻雨，路面结冰，户外停拍`;
   if (tone === "done" && !solarTimesKnown(context.solar)) return "当前是夜间，拍摄要靠现场灯光";
   if (tone === "done") return `${line}；天黑了，自然光拍摄告一段落`.length <= HEADLINE_MAX
     ? `${line}；天黑了，自然光拍摄告一段落` : "天黑了，今天的自然光拍摄告一段落";
@@ -190,8 +194,10 @@ export function lead(tone: Tone, context: Context): string {
   const ahead = hours.filter((hour) => Date.parse(hour.end) > current);
   const rainAhead = maxRain(ahead.filter((hour) => wet(hourRain(hour))));
   const risk = risks.find((item) => item.status !== "past" && item.code !== "air-quality");
+  const freeze = freezingRange(hours, now);
   let action: string;
   if (risk) action = `${HAZARD_WORDS[risk.code].detail}。`;
+  else if (freeze) action = `${hourSpan(Date.parse(hours[0].start), freeze.start, freeze.end)}${HAZARD_WORDS.sleet.detail}。`;
   else if (tone === "go") {
     const group = upcomingWindows(advice)[0];
     const entries = firstGenreEntries(group);
@@ -239,7 +245,9 @@ export function nextUp(tone: Tone, context: Context): string[] {
   const { hours, risks, advice, sunset, now } = context;
   if (tone === "unknown") return ["天气预报恢复后，这里会列出接下来要留意的变化。"];
   const items = risks.filter((risk) => risk.status !== "past").slice(0, 2).map((risk) => risk.text);
-  const rain = rainChange(hours, nowIndex(hours, now));
+  const freeze = freezingRange(hours, now);
+  if (freeze) items.push(`${hourSpan(Date.parse(hours[0].start), freeze.start, freeze.end)}${HAZARD_WORDS.sleet.detail}。`);
+  const rain = freeze ? null : rainChange(hours, nowIndex(hours, now));
   if (rain && !risks.some(risk => risk.code === "heavy-rain" && Date.parse(risk.start) <= Date.parse(rain.start) &&
     Date.parse(rain.start) < Date.parse(risk.end))) items.push(rain.text);
   const window = upcomingWindows(advice)[0];

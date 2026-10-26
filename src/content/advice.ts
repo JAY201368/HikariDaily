@@ -1,13 +1,13 @@
 import { HAZARD_WORDS } from "./interpret/hazard-words";
-import { SUNSET_REVIEW_NOTE, SUNSET_WORDS } from "./interpret/sunset-words";
+import { SUNSET_NEAR_ACTION, SUNSET_REVIEW_NOTE, SUNSET_WORDS } from "./interpret/sunset-words";
 import type { NormalizedDay } from "../domain/normalization";
 import type { Genre, GenreAdvice, Location, Opportunity, SolarEvents } from "../domain/types";
 import { assessLight } from "../domain/photography/light";
 import { createScoredSlices, mergeScoredWindows, publicWindow, selectRecommendedWindows } from "../domain/photography/windows";
-import { eveningOver, nightLine, snowing } from "./interpret/genres";
+import { eveningOver, freezingRange, nightLine, snowing } from "./interpret/genres";
 import { HEAVY_RAIN_MM } from "../domain/photography/risks";
 import { assessHourRisks } from "../domain/photography/risks";
-import { hasConflict, metricLimitations, present, rangeLabel, timeLabel, unique } from "../domain/photography/shared";
+import { freezingRain, hasConflict, metricLimitations, present, rangeLabel, timeLabel, unique } from "../domain/photography/shared";
 import { toEpoch } from "../domain/time";
 import { suggestFilm } from "./film-types";
 import { NIGHT_LIGHT, TWILIGHT_LIGHT, twilightKey } from "./interpret/light-context";
@@ -41,10 +41,13 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
   });
   const lookHour = hour ?? daylight ?? upcoming[0] ?? day.hours.at(-1);
   const last = all.at(-1);
+  const freeze = freezingRange(day.hours, now);
+  const pausedForFreeze = freeze !== null && recommended.length === 0;
   const timing = recommended.length
     ? `${recommended[0].status === "current" ? `现在到 ${timeLabel(recommended[0].end)} 就是好时段` : `最值得拍的时间是 ${rangeLabel(recommended[0])}`}；${lightKey && TWILIGHT_LIGHT[lightKey] ? "按现场天光安排拍摄" : GENRE_HINT[genre]}。`
+    : freeze ? `${rangeLabel(freeze)}有冻雨，路面结冰，别外出拍摄。`
     : future.length ? `今天剩下的时间条件一般，${rangeLabel(future[0])} 可以试试，但别抱太大期望。`
-    : last ? `今天适合拍的时间已经过去（最后一段是 ${rangeLabel(last)}）。`
+    : last ? `今天的时段记录已经过去（最后一段是 ${rangeLabel(last)}）。`
     : "缺少云量、降水等预报，或者白天都有风雨风险，今天排不出具体时间。";
   const riskNotes = day.hours.flatMap((item) => assessHourRisks(item));
   const risks = unique(riskNotes.map((risk) =>
@@ -55,6 +58,7 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
   const firstRisk = riskNotes.find((risk) => Date.parse(risk.end) > current) ?? riskNotes[0];
   const shortLimit = firstRisk
     ? `${rangeLabel(firstRisk)}：${HAZARD_WORDS[firstRisk.code].printedLabel}，${Date.parse(firstRisk.end) <= current ? "已经过去" : HAZARD_WORDS[firstRisk.code].printedAction}。`
+    : freeze ? `${rangeLabel(freeze)}：有冻雨，户外停拍。`
     : missingFields.length ? "部分小时缺预报，已跳过这些时间。"
     : upcoming.some((item) => Object.values(item.weather).some((metric) => metric.state === "stale")) ? "部分预报是早些时候存下的，留意云雨变化。"
     : upcoming.some((item) => Object.values(item.weather).some(hasConflict)) ? "两家预报有分歧，拍前再看云雨变化。"
@@ -81,12 +85,19 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
   const sunsetPassed = solar.sunset !== null && Date.parse(solar.sunset) <= current;
   const sunsetWords = SUNSET_WORDS[sunset.level ?? "unknown"];
   const sunsetHour = sunset.targetTime ? hourAt(Date.parse(sunset.targetTime)) : undefined;
-  const sunsetRisk = sunsetHour && riskNotes.find(risk => risk.code !== "air-quality" &&
-    Date.parse(risk.start) < Date.parse(sunsetHour.end) && Date.parse(sunsetHour.start) < Date.parse(risk.end));
+  // The invitation includes arriving twenty minutes early, not just the sunset hour.
+  const sunsetArrival = sunset.targetTime ? Date.parse(sunset.targetTime) - 20 * 60000 : null;
+  const sunsetActionStart = sunsetArrival === null ? null : Math.max(current, sunsetArrival);
+  const sunsetActionEnd = sunsetHour ? Date.parse(sunsetHour.end) : null;
+  const duringSunsetAction = (range: { start: string; end: string }) => sunsetActionStart !== null && sunsetActionEnd !== null &&
+    Date.parse(range.start) < sunsetActionEnd && sunsetActionStart < Date.parse(range.end);
+  const sunsetFrozen = day.hours.some(item => duringSunsetAction(item) && freezingRain(item.weather.weatherCode));
+  const sunsetRisk = riskNotes.find(risk => risk.code !== "air-quality" && duringSunsetAction(risk));
+  const sunsetAction = sunset.level === 5 && sunsetArrival !== null && current >= sunsetArrival ? SUNSET_NEAR_ACTION : sunsetWords.action;
   const sunsetLine = sunset.status !== "assessed" || sunset.level === null
     ? `${SUNSET_WORDS.unknown.prospect}，${SUNSET_WORDS.unknown.action}。`
     : sunsetPassed ? `今天的日落已经过去，${sunsetWords.retrospective}；${SUNSET_REVIEW_NOTE}`
-    : `${sunsetWords.prospect}，${sunsetRisk ? `${HAZARD_WORDS[sunsetRisk.code].label}，${HAZARD_WORDS[sunsetRisk.code].action}` : sunsetWords.action}。`;
+    : `${sunsetWords.prospect}，${sunsetFrozen ? `${HAZARD_WORDS.sleet.label}，${HAZARD_WORDS.sleet.action}` : sunsetRisk ? `${HAZARD_WORDS[sunsetRisk.code].label}，${HAZARD_WORDS[sunsetRisk.code].action}` : sunsetAction}。`;
   let opportunities = genre === "landscape" ? [
     visibility && present(visibility)
       ? visibility.value >= 10000 ? `能见度约 ${distanceText(visibility.value)}，远景清楚，可以用云和地形拉出前后层次。`
@@ -112,8 +123,12 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
     : genre === "portrait" ? ["阳光太硬就转到楼影或树荫下。", "天气不好就改去有遮挡、允许拍摄的室内，或者改天再拍。"]
     : ["不适合久走的话，就找有遮挡、允许拍摄的地方。", "雨停后确认路面不滑，再去拍地面反光。"];
   const futureHazard = riskNotes.find(risk => risk.code !== "air-quality" && Date.parse(risk.end) > current);
-  const hazardLine = futureHazard ? `接下来${HAZARD_WORDS[futureHazard.code].label}，${HAZARD_WORDS[futureHazard.code].action}。` : null;
+  const hazardLine = futureHazard ? `接下来${HAZARD_WORDS[futureHazard.code].label}，${HAZARD_WORDS[futureHazard.code].action}。` : freeze ? `${HAZARD_WORDS.sleet.detail}。` : null;
   const windyNight = upcoming.some(item => [item.weather.windSpeed, item.weather.windGust].some(metric => present(metric) && windLevel(metric.value) >= 6));
+  if (pausedForFreeze) {
+    opportunities = [`${HAZARD_WORDS.sleet.detail}。`, genre === "landscape" ? sunsetLine : "先取消户外安排，等结冰消退后再看。"];
+    alternatives = ["改在允许拍摄的室内取景，或者改天再拍。"];
+  }
   if (night) {
     const rainAhead = upcoming.some(item => present(item.weather.precipitation) && item.weather.precipitation.value > 0.1);
     opportunities = [hazardLine ?? `${nightLine(genre, rainAhead, windyNight)}。`,
@@ -126,7 +141,7 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
   const stable = Boolean(hour && ![hour.weather.cloudTotal, hour.weather.precipitation, hour.weather.windSpeed]
     .some((metric) => metric.state === "stale" || hasConflict(metric)) && present(hour.weather.precipitation) && hour.weather.precipitation.value <= 0.1);
   return { genre, allWindows: all.map(publicWindow), recommendedWindows: recommended.map(publicWindow), timing,
-    light: night ? NIGHT_LIGHT : light ? `${rangeLabel(representative!)}：${lightKey && TWILIGHT_LIGHT[lightKey] ? TWILIGHT_LIGHT[lightKey] : light.phase === "blue" ? "蓝调时刻，天空深蓝、光很暗。"
+    light: pausedForFreeze ? "冻雨会让路面结冰，先取消户外拍摄。" : night ? NIGHT_LIGHT : light ? `${rangeLabel(representative!)}：${lightKey && TWILIGHT_LIGHT[lightKey] ? TWILIGHT_LIGHT[lightKey] : light.phase === "blue" ? "蓝调时刻，天空深蓝、光很暗。"
       : light.phase === "golden" ? light.character === "diffuse" ? "黄金时刻，但厚云遮光，影子淡。" : light.character === "variable" ? "黄金时刻，云隙让暖光忽明忽暗。" : "黄金时刻，光偏暖、影子长。"
       : light.character === "direct" ? light.altitude! > 30 ? "阳光直射，反差强、影子浓。" : "阳光从侧面来，影子长。"
       : light.character === "diffuse" ? "厚云形成柔光，影子淡。" : light.character === "variable" ? "云时开时合，等云缝里漏下的光。" : "云量预报缺失，光线软硬还不清楚。"}` : "今天没有能挑出来的时段，光线情况可以看「光线时刻」。",

@@ -22,7 +22,7 @@ function advice(genre: Genre): GenreAdvice {
 
 export function syntheticBriefing() {
   const base = {
-    schemaVersion: "2", rulesVersion: "photo-rules-v0.1", generatedAt: "2026-10-22T12:00:00+08:00",
+    schemaVersion: "2", rulesVersion: "photo-rules-v0.2", generatedAt: "2026-10-22T12:00:00+08:00",
     localDate: "2026-10-22", location: { id: "geonames:1796236", name: "人工合成上海样例",
       administrativePath: ["上海市"], granularity: "city", latitude: 31.2304, longitude: 121.4737,
       timezone: "Asia/Shanghai" },

@@ -465,12 +465,12 @@ T13 → T14 → T15 → T16 → T17 → T18（用户确认门禁）→ T19。T12
 
 **Completion:** 2026-10-26，晚霞/风险共表、能见度与空气词及结构化风险去重验收；主agent最终38/38。精修前full1284项1278过/6 A2/A3红、build过；最终类型/lint/diff、69相关及clear@05三视口3/3过。晨昏短句让810印刷字段全部符合预算，99字段变短、无新增/遗留fallback；非文案规则45场景相同。版本仍v0.1，详见[V10证据](docs/verification/V10-interpretation.md)。
 
-### [ ] T18 — 确认后的评分v0.2（V10第5步）
+### [x] T18 — 确认后的评分v0.2（V10第5步）
 
 **Dependencies:** T17
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 分量、推荐资格和几何地平线切分影响所有题材，需要严格版本化及前后差异回归。
-**Scope:** src/domain/photography/windows.ts、schemas/index.ts、必要advice/interpret冻雨与阵风表达；tests/fixtures/domain-synthetic.ts的当前版本常量、直接相关tests/快照；adapter.ts仅推荐为空时的标题及全天记录标题文字，不改结构/样式/交互。spec/ARCHITECTURE/DECISIONS由主agent在派发前同步。
+**Scope:** src/domain/photography/windows.ts、shared.ts仅共享冻雨谓词、schemas/index.ts、必要advice/interpret冻雨与阵风表达（含levels雨量说明和nextUp停止邀请、sunset-words的已过到位时刻行动句）；marks/verdict补齐原V10湿雨小时无标记与缺雨量不作全天断言的既有标准，不改评分；tests/fixtures/domain-synthetic.ts的当前版本常量、直接相关tests/快照；adapter.ts仅推荐为空时的标题及全天记录标题文字，不改结构/样式/交互。spec/ARCHITECTURE/DECISIONS由主agent在派发前同步。
 **Acceptance:**
 
 - 用户已确认A1–A3与A4甲。A1：W取均风分量与已知原始阵风≤7.9/≤10.7/其余的2/1/0最差值；缺阵风不补值。已知阵风>10.7m/s的切片不可进主推荐，但保留全天记录；推荐资格差异不得在merge时被抹平。理由说明已知实际风况，不能较强阵风却写风不大。
@@ -480,6 +480,8 @@ T13 → T14 → T15 → T16 → T17 → T18（用户确认门禁）→ T19。T12
 - 内部components/资格信息不泄漏到公开RecommendedWindow；RULES_VERSION升级photo-rules-v0.2，schemaVersion不变；spec、DECISIONS与前后差异测试同步。原532不变量不放宽，并新增A1强阵风标记约束；最终全部一致性通过。推荐为空时UI标题用中性拍摄时段，全天窗口称时段记录，不把冻雨回看标作可以拍。
 
 **Verification:** pnpm typecheck；pnpm lint；pnpm test；pnpm build；显式fixture全E2E（规则变化后135场景DOM及既有回归）；git diff --check。保留v0.1/v0.2各边界和场景差异，不因结果变化盲改快照。
+
+**Completion:** 2026-10-26，A1–A3/A4甲及原不变量验收。最终1372/1372（含578一致性、42规则专项）、类型/lint/build/diff通过，810印刷字段预算全部通过。v0.1复放32条22失败/10过，差异和具体例子已记录；E2E全套200过/6旧文字断言失败/4既有跳过，纠正后受影响与新增DOM18/18，复用其余成功证据。worker与只读复核额度中断后，主agent补冻雨缺字段/提前到位及湿雨标记/缺雨量概括的先失败后通过回归并完成验收。schema仍2，无新风险码/依赖/环境变更；详见[V10证据](docs/verification/V10-interpretation.md)。
 
 ### [ ] T19 — 文档与最终验收（V10第6步）
 

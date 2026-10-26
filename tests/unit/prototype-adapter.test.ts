@@ -2,7 +2,7 @@ import { sourceMetricHtml, sourceRecordHtml } from '../../src/components/prototy
 import { describe, expect, it } from 'vitest';
 import { createInterpretation, deviceReadings, hourReadings } from '../../src/content/interpret';
 import { syntheticBriefing } from '../fixtures/domain-synthetic';
-import { bookHtml, detailHtml, hourDetailHtml, newspaperHtml, pageHtml, readings, selectedHourSummary, time, range, opportunity } from '../../src/components/prototype-frontend/adapter';
+import { adviceHtml, bookHtml, detailHtml, hourDetailHtml, newspaperHtml, pageHtml, readings, selectedHourSummary, time, range, opportunity } from '../../src/components/prototype-frontend/adapter';
 
 const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字/;
 
@@ -230,7 +230,10 @@ describe('V08E printed wording and state branches',()=>{
   for(const [g,name] of [['landscape','风光'],['portrait','人像'],['street','街拍']] as const){
    expect(paper).toContain(`${g}今天没有好时段`);expect(paper).toContain(`aria-label="${name}，今天怎么拍"`);
   }
-  expect(paper.match(/<small>最值得拍的时间<\/small>/g)).toHaveLength(3);
+  expect(paper.match(/<small>拍摄时段<\/small>/g)).toHaveLength(3);
+  expect(paper).not.toContain("<small>最值得拍的时间</small>");
+  expect(adviceHtml(b,"landscape")).toContain("时段记录（含已经过去的）");
+  expect(adviceHtml(b,"landscape")).not.toContain("今天所有可以拍");
  });
  it('limits state labels to sources and keeps the subscription timezone',()=>{
   const b=syntheticBriefing();b.state='ready';expect(bookHtml(b)).not.toContain('数据不全');expect(bookHtml(b)).not.toContain('数据可用');

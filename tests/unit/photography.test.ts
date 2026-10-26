@@ -13,7 +13,7 @@ import { PHOTOGRAPHY_FIXTURE_NOTICE, PHOTO_DATE, PHOTO_NOW, photoDay, photoLight
 const genres: Genre[] = ["landscape", "portrait", "street"];
 const instant = (hour: number, minute = 0) => `${PHOTO_DATE}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+08:00`;
 function scored(start: string, end: string, score = 80, reasonCodes = ["same"]): ScoredWindow {
-  return { start, end, score, status: "future", reasonCodes, reasons: ["人工合成理由"], limitations: [], sourceIds: ["synthetic"] };
+  return { start, end, score, eligible: true, components: { L: 1, D: 2, W: 2, V: null }, status: "future", reasonCodes, reasons: ["人工合成理由"], limitations: [], sourceIds: ["synthetic"] };
 }
 function opportunity(low: number, mid: number, high: number, visibility: number, precipitation: number) {
   const day = photoDay();
@@ -173,7 +173,9 @@ describe("P6.3 slicing, reason sets, worst-score merging, current recommendation
     // Midpoints use actual Shanghai astronomy; both slices are naturally above -6° on this date.
     const slices = createScoredSlices(day, solar, photoLocation, "street", instant(5, 40));
     const blue = slices.filter((slice) => slice.reasonCodes.includes("phase:blue") && Date.parse(slice.start) < Date.parse(instant(12)));
-    expect(blue).toHaveLength(2);
+    // The new geometric-zero boundary adds a third short slice, which still merges whole.
+    expect(blue).toHaveLength(3);
+    expect(blue.every(slice => Date.parse(slice.end) - Date.parse(slice.start) < 15 * 60000)).toBe(true);
     const merged = mergeScoredWindows(blue, instant(5, 40));
     expect(merged).toHaveLength(1);
     expect(Date.parse(merged[0].end) - Date.parse(merged[0].start)).toBe(20 * 60000);
@@ -301,7 +303,7 @@ describe("P6.5 structured Chinese advice, summary and pure integration entry", (
     const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW);
     expect(PHOTOGRAPHY_FIXTURE_NOTICE).toContain("人工合成");
     expect(day).toEqual(before);
-    expect(result.rulesVersion).toBe("photo-rules-v0.1");
+    expect(result.rulesVersion).toBe("photo-rules-v0.2");
     result.hours.forEach((hour) => HourSchema.parse(hour)); SummarySchema.parse(result.summary);
     for (const genre of genres) {
       GenreAdviceSchema.parse(result.advice[genre]);

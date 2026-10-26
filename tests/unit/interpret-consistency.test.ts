@@ -6,10 +6,12 @@ import { type RainState, wet } from "../../src/content/interpret/periods";
 import { scoreConditions } from "../../src/domain/photography/windows";
 import { assessLight } from "../../src/domain/photography/light";
 import { at, run, setAll, visibleEntries, visibleText, type InterpretationScene } from "../fixtures/interpret-helpers";
+import { windLevel } from "../../src/content/interpret/levels";
+import { present } from "../../src/domain/photography/shared";
 import { photoDay, photoLocation, photoSolar } from "../fixtures/photography-synthetic";
 
 // Deliberately red V10 baseline. No skip/todo/expected-failure markers: later tasks repair it.
-// A1's gust >= 6 recommendation restriction belongs to step 5, so it is absent here.
+// A1 joins the original invariants in step 5; their assertions remain unchanged.
 const BANNED_V10 = /空气通透|空气很通透|一天里最好看|几乎不透光|放心/;
 const GENRES: Genre[] = ["landscape", "portrait", "street"];
 const overlaps = (a: { start: string; end: string }, b: { start: string; end: string }) =>
@@ -38,6 +40,12 @@ describe.each(MATRIX)("V10 matrix $id", ({ scene, now }) => {
     for (const [index, reading] of scene.interpretation.hours.entries()) if (reading.marks.recommendation) {
       expect(wet(reading.rain.key as RainState), `hour ${index}: ${reading.sentences.join("")}`).toBe(false);
       expect(["thunder", "sleet"], `hour ${index}: ${reading.sentences.join("")}`).not.toContain(reading.sky.key);
+    }
+  });
+  it("I11 / A1: marked hours with known gust stay below Beaufort 6", () => {
+    for (const [index, reading] of scene.interpretation.hours.entries()) if (reading.marks.recommendation) {
+      const gust = scene.hours[index].weather.windGust;
+      if (present(gust)) expect(windLevel(gust.value), `hour ${index}: ${reading.sentences.join("")}`).toBeLessThan(6);
     }
   });
   it("I02 / B2: wet hourly sentences do not promote portrait light", () => {
@@ -301,4 +309,12 @@ describe("V10 concrete regression cases (section 3)", () => {
     const score = scoreConditions("portrait", hour, light)!;
     expect(score.components.L).toBeLessThanOrEqual(1);
   });
+});
+
+// Keep the mark invariant meaningful: a clear day must still produce real recommendations.
+it("V10 A1 positive control: clear hours retain marks and gust11 hours retain records only", () => {
+  expect(getScene("clear").interpretation.hours.some(hour => hour.marks.recommendation !== null)).toBe(true);
+  const gust = run(at(5), day => setAll(day, { windGust: 11 }));
+  expect(gust.advice.street.allWindows.length).toBeGreaterThan(0);
+  expect(gust.interpretation.hours.every(hour => hour.marks.recommendation === null)).toBe(true);
 });

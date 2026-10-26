@@ -1,6 +1,6 @@
 import { HAZARD_WORDS } from "./hazard-words";
 import type { Genre, GenreAdvice, Hour, RecommendedWindow, SolarEvents } from "../../domain/types";
-import { present, timeLabel } from "../../domain/photography/shared";
+import { freezingRain, present, timeLabel } from "../../domain/photography/shared";
 import { toEpoch } from "../../domain/time";
 import type { HourReadings } from "./levels";
 import { hourRain, wet } from "./periods";
@@ -68,6 +68,19 @@ export const showery = (window: RecommendedWindow, hours: Hour[]) => overlapping
   (present(w.precipitation) && w.precipitation.value > 0) || (present(w.precipitationProbability) && w.precipitationProbability.value >= 40));
 export const snowy = (window: RecommendedWindow, hours: Hour[]) => overlappingHours(window, hours).some(snowing);
 
+/** First contiguous future frozen-precipitation span; ordinary hours remain usable. */
+export function freezingRange(hours: Pick<Hour, "start" | "end" | "weather">[], now: string | number) {
+  const ahead = hours.filter(hour => Date.parse(hour.end) > toEpoch(now));
+  const index = ahead.findIndex(hour => freezingRain(hour.weather.weatherCode));
+  if (index < 0) return null;
+  const range = { start: ahead[index].start, end: ahead[index].end };
+  for (const hour of ahead.slice(index + 1)) {
+    if (hour.start !== range.end || !freezingRain(hour.weather.weatherCode)) break;
+    range.end = hour.end;
+  }
+  return range;
+}
+
 export function eveningOver(solar: SolarEvents, now: string | number): boolean {
   const current = toEpoch(now);
   const end = solar.eveningBlue?.end ?? (solar.sunset ? new Date(Date.parse(solar.sunset) + 1800000).toISOString() : null);
@@ -86,7 +99,10 @@ export function genreLine(genre: Genre, advice: GenreAdvice, hours: Hour[], read
   const current = toEpoch(now);
   const ahead = hours.filter(hour => Date.parse(hour.end) > current);
   const hazard = ahead.flatMap(hour => hour.risks).find(risk => risk.code !== "air-quality" && Date.parse(risk.end) > current);
+  const freeze = freezingRange(hours, now);
+  const freezeLine = `${HAZARD_WORDS.sleet.detail}`;
   const night = eveningOver(solar, now) || ((solar.sunrise === null || current >= Date.parse(solar.sunrise)) && !advice.allWindows.some(window => Date.parse(window.end) > current) && nightNow(hours, solar, now));
+  if (night && freeze) return { status: "none", when: "户外停拍", line: freezeLine };
   if (night && hazard) return { status: "none", when: "今天不推荐", line: `接下来${HAZARD_WORDS[hazard.code].label}，${HAZARD_WORDS[hazard.code].action}` };
   const rainAhead = ahead.some(hour => wet(hourRain(hour)));
   const windy = ahead.some(hour => [hour.weather.windSpeed, hour.weather.windGust].some(metric => present(metric) && windLevel(metric.value) >= 6));
@@ -96,6 +112,7 @@ export function genreLine(genre: Genre, advice: GenreAdvice, hours: Hour[], read
   if (best) return { status: best.status === "current" ? "now" : "upcoming", when: whenText(best),
     line: LINES[genre][windowLightKey(best, readings, hours, { solar, now, location })] };
   const future = advice.allWindows.filter((window) => Date.parse(window.end) > current);
+  if (freeze && !best) return { status: "none", when: "户外停拍", line: freezeLine };
   if (future.length) {
     const next = future[0];
     return { status: "maybe", when: whenText(next), line: `${limitingFactors(next, genre)}，可以试试，别抱太大期望` };

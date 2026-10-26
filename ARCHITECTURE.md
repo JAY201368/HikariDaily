@@ -41,7 +41,7 @@ server/briefing-service → location provider → cached source adapters
 - Summary：`headline, changes[], opportunities[], limitations[]`，`temperatureRange:{min,max,coveredHours,totalHours:24}`（min/max 可 null）。
 - RecommendedWindow：`start,end,status`（past/current/future），`reasons[],reasonCodes[],limitations[],sourceIds[]`。评分只在内部生成，不作为概率展示。
 - GenreAdvice：`genre, allWindows[], recommendedWindows[], timing, light, opportunities[], limitations[], alternatives[], film:{type,sensitivity,reason,caveat}`。type 为通用胶片类别，sensitivity 为低/中/较高感；文案缺失时有条件性解释。
-- 所有公开 ISO 都带时区；日期为 YYYY-MM-DD。`schemaVersion=1`，`rulesVersion=photo-rules-v0.1`。
+- 所有公开 ISO 都带时区；日期为 YYYY-MM-DD。`schemaVersion=2`，`rulesVersion=photo-rules-v0.2`（V10第5步已验收）。
 
 内部源边界：`SourceSnapshot` 含 `source:Source`、目标地点／日期、标准化每小时 weather/air 值、每字段 notes 与语义信息。T04 建立并记录具体内部类型；此为服务端内部接口，不改变公开 Briefing。所有有效源保留各自风险输入，即使主值优先采用 Open-Meteo。不同分层云定义不得拼接。源异常使用稳定代码，不把响应栈带到浏览器。
 
@@ -205,3 +205,12 @@ V09底部纸层补正：实体纸层归属独立`book-shell`中的左右`paper-s
 ### V10 纯用语表边界（第4步）
 
 晚霞与风险用语按计划集中在content/interpret的纯常量模块，只依赖type、无I/O或初始化副作用。领域函数本来负责附带中文依据，允许仅为解释文字只读引用此表；不能从词表反推分数、风险、缺失状态或新增公开风险枚举。风险去重按结构化code处理，不能解析生成的中文判断危险。
+
+
+### V10 v0.2评分与推荐资格（第5步，已确认实施）
+
+- A1的W是均风分量与可选原始阵风分量(≤7.9/≤10.7/其他为2/1/0)的最小值；主推荐另行禁止原始阵风>10.7的切片，allWindows保留。原值门槛与四舍五入风级显示不同，不新增正式风险码或改17.2m/s风险阈值。
+- A2的56/57/66/67冻雨D0且禁止主推荐，包括零雨量；未来冻雨使tone=poor，标题/导语/题材/手册/夜间给结冰停拍提示，日落行动避开对应冻雨时段。全天记录保留但不称可拍时段；不新增RiskNote码，不扩大为所有D0禁入。
+- A3主推荐需L≥1；人像/街拍golden加分需几何高度≥0；在高度0过零点新增内部切片，以有界纯太阳求根保证≤1秒误差，再照旧中点评分。不用日出/日落事件冒充零点，不增加SolarEvents公开字段。部分小时推荐说明给实际交集，marks仍按正重叠。
+- A4甲仅白天day/diffuse/总云≥90的风光L0；其他相位/题材按原定义，各题材有效推荐共同决定tone。权重、50分、15分钟、2小时、最多3项以及晚霞五级数值不变。
+- 内部components/推荐资格不进入公开RecommendedWindow；输出schemaVersion保持2，rulesVersion改v0.2；当前fixture版本同步。T18已由主agent验收，证据见[V10验证](docs/verification/V10-interpretation.md)。

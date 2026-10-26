@@ -158,7 +158,7 @@ describe("hourly plain sentences", () => {
   it.each(["landscape", "portrait", "street"] as const)("names an overlapping non-D0 %s recommendation", (genre) => {
     const sentences = say(hour, adviceWith(genre, at(12, 30), at(13)));
     expect(sentences).toHaveLength(3);
-    expect(sentences[2]).toBe(`这是今天拍${{ landscape: "风光", portrait: "人像", street: "街拍" }[genre]}最好的时段。`);
+    expect(sentences[2]).toBe(`12:30–13:00是今天拍${{ landscape: "风光", portrait: "人像", street: "街拍" }[genre]}最好的时段。`);
   });
   it("does not mark D0 or merely touching ranges as good hours", () => {
     expect(say(hour, adviceWith("landscape", at(12), at(13), ["D0"]))).toHaveLength(2);
@@ -192,7 +192,7 @@ describe("hourly plain sentences", () => {
   });
   it("requires the v2 additions and rejects extra fields or the wrong sentence count", () => {
     expect(SCHEMA_VERSION).toBe("2");
-    expect(RULES_VERSION).toBe("photo-rules-v0.1");
+    expect(RULES_VERSION).toBe("photo-rules-v0.2");
     const interpretation = base.interpretation, reading = interpretation.hours[0];
     const parseHour = (replacement: unknown) => InterpretationSchema.safeParse({ ...interpretation,
       hours: interpretation.hours.map((value, index) => index === 0 ? replacement : value) }).success;

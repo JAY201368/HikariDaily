@@ -1,6 +1,6 @@
 import { HAZARD_WORDS } from "./hazard-words";
 import type { Genre, GenreAdvice, Hour, RiskNote } from "../../domain/types";
-import { present } from "../../domain/photography/shared";
+import { present, timeLabel } from "../../domain/photography/shared";
 import { GENRE_NAMES, rainy } from "./genres";
 import { wet } from "./periods";
 import { windEffect, windLevel, type RainClass, type HourReadings } from "./levels";
@@ -48,7 +48,17 @@ export function hourSentence(readings: HourReadings, hour: Hour, risks: RiskNote
     const genres = GENRES.filter((genre) => advice[genre].recommendedWindows.some((range) => !rainy(range) && overlaps(hour, range)));
     const best = genres.filter(genre => advice[genre].recommendedWindows[0] && overlaps(hour, advice[genre].recommendedWindows[0]));
     const suitable = genres.filter(genre => !best.includes(genre));
-    if (best.length) sentences.push(`这是今天拍${best.map(genre => GENRE_NAMES[genre]).join("、")}最好的时段。`);
+    if (best.length) {
+      const groups = new Map<string, Genre[]>();
+      for (const genre of best) {
+        const window = advice[genre].recommendedWindows[0];
+        const start = Math.max(Date.parse(hour.start), Date.parse(window.start)), end = Math.min(Date.parse(hour.end), Date.parse(window.end));
+        const partial = start !== Date.parse(hour.start) || end !== Date.parse(hour.end);
+        const span = partial ? `${timeLabel(new Date(start).toISOString())}–${timeLabel(new Date(end).toISOString())}` : "";
+        groups.set(span, [...(groups.get(span) ?? []), genre]);
+      }
+      sentences.push([...groups].map(([span, names]) => `${span ? `${span}是` : "这是"}今天拍${names.map(genre => GENRE_NAMES[genre]).join("、")}最好的时段。`).join(""));
+    }
     if (suitable.length) {
       const text = `这一小时适合拍${suitable.map(genre => GENRE_NAMES[genre]).join("、")}。`;
       if (sentences.length < 3) sentences.push(text);
