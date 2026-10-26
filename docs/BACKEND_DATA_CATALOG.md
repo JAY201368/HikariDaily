@@ -1,6 +1,6 @@
 # 当前后端数据能力清单（按服务主题）
 
-核对日期：2026-10-23（北京时间）。依据当前正式后端代码及仓库已验收的真实请求记录整理，不将规格中的计划当作已接入能力。本次为代码与证据盘点，没有重新请求上游或检查线上部署配置。
+代码与文档核对：2026-10-26（北京时间）；文中真实请求证据发生于2026-10-23。按当前源码整理能力，真实来源记录仅作历史证据，不将规格计划当作已接入能力。本次没有重新请求上游或检查线上部署配置。
 
 目前的结构是：**GFS 提供主要天气，CAMS 提供空气质量，GeoNames 提供地点；SunCalc 在本地计算太阳信息，网站规则再生成晚霞机会与摄影建议。MET Norway 已有天气适配器，但最近验收记录中处于禁用状态。**
 
@@ -94,7 +94,7 @@
 
 **实际接通状态：** 最近 T11 六地及 V02 上海验收均记录 MET 为 `disabled`。启用既需要真实可联系的 `MET_NO_USER_AGENT`，也需要满足配置门禁并可用的共享缓存，以遵守缓存头及条件请求。默认共享缓存关闭，因此即便填写了身份，也不代表 MET 已能请求。
 
-实现依据：[MET 适配器](../src/server/providers/met-norway/index.ts)、[归一化规则](../src/domain/normalization/index.ts)、[源加载器](../src/server/source-loader/loader.ts)、[配置说明](DEVELOPMENT.md#服务端源加载与缓存配置t05已验收)。
+实现依据：[MET 适配器](../src/server/providers/met-norway/index.ts)、[归一化规则](../src/domain/normalization/index.ts)、[源加载器](../src/server/source-loader/loader.ts)、[配置说明](DEVELOPMENT.md#服务端来源配置)。
 
 ## 5. 空气质量与污染物
 
@@ -132,7 +132,7 @@ CAMS Global 标注约45 km网格、原生3小时，API小时序列含插值。�
 
 ## 7. 拍摄时段、三题材建议与风险
 
-这些内容由已有数据在本站生成，不是另一个外部数据源。规则版本为 `photo-rules-v0.2`，中文内容采用确定性规则和本地模板。当前规则见[规格第6节](../spec.md#6-摄影计算与内容生成)，前后差异和检查见[V10验证](verification/V10-interpretation.md)。
+这些内容由已有数据在本站生成，不是另一个外部数据源。规则版本为 `photo-rules-v0.2`，中文内容采用确定性规则和本地模板。当前规则见[规格第6节](../spec.md#6-摄影计算与内容生成)，前后差异和检查见[V10验证](archive/development-2026-10-26/verification/V10-interpretation.md)。
 
 | 主题 | 主要依据 | 能得到的内容 |
 | --- | --- | --- |
@@ -182,8 +182,8 @@ v0.2的风况分量取平均风与已知原始阵风的较差值；阵风≤7.9�
 
 ### 已有真实证据
 
-- [T11真实来源记录](verification/T11.md#最终实时结果北京时间2026-10-23)：2026-10-23约03:21（北京时间），北京、上海、广州、成都、乌鲁木齐、海淀六地，正式API均返回200／`partial`；每地13项天气、3项空气字段均有24个有效值。GFS／CAMS可用，MET禁用，共享缓存降级。
-- [V02上海记录](verification/V02-prototype-frontend.md)：随后本地生产模式上海页面仍为200／`partial`，GFS／CAMS可用，MET缺身份禁用。
+- [T11真实来源记录](archive/development-2026-10-26/verification/T11.md#最终实时结果北京时间2026-10-23)：2026-10-23约03:21（北京时间），北京、上海、广州、成都、乌鲁木齐、海淀六地，正式API均返回200／`partial`；每地13项天气、3项空气字段均有24个有效值。GFS／CAMS可用，MET禁用，共享缓存降级。
+- [V02上海记录](archive/development-2026-10-26/verification/V02-prototype-frontend.md)：随后本地生产模式上海页面仍为200／`partial`，GFS／CAMS可用，MET缺身份禁用。
 
 上述是历史抽查结果。本次未重新联网，不表示现在任何部署环境中所有来源均可用；也不把六地点抽查扩大为全国覆盖或预测准确率验证。
 

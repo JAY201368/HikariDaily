@@ -1,41 +1,23 @@
-# Repository execution rules
+# Repository guidance
 
-## Current stage and authority
+## Start small
 
-- The visual prototype is complete. Formal core website implementation is authorized; active architecture and task state live in the root workflow documents. Do not infer completion from planned contracts.
-- Before planning or editing, read `requirement.md`, `spec.md`, `docs/DEVELOPMENT.md` and `docs/DESIGN_REFERENCE.md`, plus instructions applicable to the edited directory.
-- Latest explicit user instructions take precedence. Product goals come from `requirement.md`; planned production contracts come from `spec.md`. The visual baseline describes presentation and does not silently extend data/API/service scope.
-- `docs/archive/visual-prototype/` contains historical documents, not active architecture, task cards or execution instructions. Do not resume its completed T01–T07 ledger or apply its prototype-only scope to the formal application.
-- Before formal implementation, establish fresh production architecture, task DAG, progress, decisions and dispatch prompts from current requirements/spec. Keep that workflow separate from the archived prototype ledger. Do not claim planned work is implemented.
+- Start with the user's current task and relevant code/tests. Read only the documentation needed to resolve a concrete uncertainty; no mandatory full-document preflight.
+- [requirement.md](requirement.md) defines product goals; [spec.md](spec.md) holds detailed contracts. [docs/DESIGN_REFERENCE.md](docs/DESIGN_REFERENCE.md) describes the current visual experience. Code describes implementation, not permission to discard requirements. Latest explicit user instructions take precedence.
+- Use [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) to locate modules, [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for commands/configuration, [docs/CURRENT.md](docs/CURRENT.md) for unfinished work, and [docs/DECISIONS.md](docs/DECISIONS.md) for durable rationale, all as needed.
+- `docs/archive/` contains historical evidence, not active instructions. Do not read completed plans/logs by default or resume their task ledger. Search a specific archive only when current sources cannot answer the question. `.rgignore` excludes archives from ordinary ripgrep searches; use `rg --no-ignore <pattern> docs/archive/<specific-directory>` for deliberate retrieval.
 
-## Preservation and ownership
+## Change boundaries
 
-- Inspect the worktree first; preserve unrelated edits and reference assets. Never reset, broadly format, delete or commit unrelated files. Do not modify `temp/refs/`.
-- Keep `prototype/` runnable as the visual reference. Formal application code must not replace its fixtures with live services or depend on prototype runtime globals.
-- Main agent owns authoritative workflow/design documents and acceptance. Workers own only their assigned scope; they must preserve others' work and leave acceptance checkboxes to the main agent.
-- When the spec-driven implementation loop is used, use one fresh dedicated worker per task, at most one implementation worker active. No recursive delegation or later task reuse. Start at or below `spec-worker-sol-high`; Astra requires the applicable explicit task-specific request or evidenced failure escalation. Follow the installed routing reference, and distinguish configured model/thinking from observed runtime metadata.
-- Preserve the user's Git checkpoint preference: commit scoped accepted work; never include secrets, local reference material or unrelated changes. No push, deployment or publishing is implied by a local commit.
+- Inspect the worktree first. Preserve unrelated edits, `temp/refs/`, and reference assets. Keep `prototype/` independently runnable; its nested instructions apply only there. Formal code/assets live in `src/` and `public/` and must not depend on prototype fixture globals.
+- Keep missing data null/unknown, product time `Asia/Shanghai`, and forecast/calculation/inference distinct. Fetch upstream weather only through server-side fixed provider boundaries; safely render user text and keep secrets server-side.
+- Stage one is the core webpage. Real WeChat identity, subscription storage, sending and scheduling are stage two. Fixture data must be explicit and must never silently replace live failures.
+- Prefer the smallest sufficient change. Routine tasks do not require task cards, workers, execution logs or new verification reports. Update current documents only when goals, architecture, durable decisions or unfinished work change; replace stale statements instead of appending iteration histories.
+- Commit scoped completed work as local checkpoints, excluding unrelated edits, secrets, local references and test recordings. Push, deployment, publishing and paid services require explicit authorization. Preserve source/license metadata; public use rights remain unresolved where recorded.
 
-## Production boundaries
+## Proportionate verification
 
-- First stage: mainland-China location selection, same-day24h data, multi-source normalization, photography analysis, three-genre advice, complete object experience and Serverless delivery. Real WeChat identity/subscription/storage/sending/scheduling belongs to stage two.
-- Product time is `Asia/Shanghai`; preserve source/time/unit context, distinguish forecast/calculation/inference, keep missing values null/unknown, and do not infer visibility or pollutant concentration from AQI.
-- Fetch upstream weather only through the formal server-side provider boundary specified in `spec.md`. Do not expose secrets or create an arbitrary URL proxy. User-entered text must be safely rendered.
-- Fixed fixtures must be explicitly labelled; do not silently fall back to prototype data in production. Fixture tests do not validate live-service coverage, licensing, accuracy or delivery.
-- Source/reference-derived image rights remain unverified for public deployment; retain provenance and verify or replace assets before publication.
-
-## Commands and verification
-
-- Production install/dev/typecheck/lint/test/test:e2e/build/start commands are established by accepted T01; exact commands and environment are in docs/DEVELOPMENT.md. There is no authorized deployment command or database migration.
-- Prototype viewing and checks are documented in `prototype/README.md`; its nested instructions apply to prototype changes only.
-- Documentation-only changes require link/path and diff checks; no browser/build suite is needed when runtime files are unchanged.
-- Once production tooling exists, use the task's meaningful unit/contract/browser checks. Report exact commands, outcomes, skipped checks, limitations and contract/environment impacts. Do not equate mocked fixtures with real upstream validation.
-
-## Active production workflow
-
-- Read root `ARCHITECTURE.md`, `TASKS.md`, `PROGRESS.md`, `DECISIONS.md` before editing production files; root T01–T12 are distinct from archived prototype IDs.
-- Every task receives a fresh clean-context worker, one implementation worker active; never recursively delegate or reuse a worker for a later task. Main agent owns architecture, task acceptance and stage Git commits. Workers may append clearly unaccepted evidence to progress and propose durable decisions; no worker commits.
-- Verified canonical commands are `pnpm install --frozen-lockfile`, `pnpm dev`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`, `pnpm start`. T01 verification is recorded in docs/verification/T01.md. Stop dev/start via Ctrl-C. No database migrations or Cron in stage one.
-- Minimum checks after tooling exists: domain/provider changes require unit/contract tests + typecheck/lint/build; client/scene changes also require meaningful wide/narrow/reduced-motion browser checks; docs-only changes require workflow validator if cards change, local links and `git diff --check`. Fixtures and live checks remain separate.
-- Preserve package lockfile, strict TypeScript, server-only provider imports, and source/license metadata. Never include `.env`, secrets, local references or test recordings in commits. No blanket reset/format, no push/deploy without explicit user authorization.
-- Handoff includes owned files, actual behavior, exact commands and outcomes (including failures/skips), per-criterion evidence, environment/contract impacts, limitations, configured worker/model/effort and observed metadata when available. Acceptance boxes belong to main agent.
+- L0 text/cosmetic: review the diff and run `git diff --check`; for documentation moves also check local paths/links. No tests/build/browser by default.
+- L1 local behavior: directly relevant checks. L2 cross-component/stateful: targeted tests plus relevant typecheck/build. L3 security/critical flows: comprehensive relevant verification.
+- Use browser/interactive checks only when visual correctness or runtime interaction is central, cheaper checks cannot establish correctness, or the user requests them. Do not inherit old browser matrices or full-suite requirements from archived task cards.
+- Stop after sufficient evidence. Report what actually ran and any material failures/skips; historical or fixture checks do not establish current live coverage, licensing, shared-cache behavior or deployment readiness.

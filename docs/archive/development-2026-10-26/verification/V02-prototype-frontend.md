@@ -5,7 +5,7 @@
 ## 范围与归档
 
 - 分支：`codex/prototype-frontend`，基线：`d461c6a`。
-- [归档目录](../archive/frontend-before-prototype/README.md)保存替换前34个源码/测试文件，[摘要清单](../archive/frontend-before-prototype/SHA256SUMS)逐项与该Git基线匹配，主agent独立校验34/34。
+- [归档目录](../../frontend-before-prototype/README.md)保存替换前34个源码/测试文件，[摘要清单](../../frontend-before-prototype/SHA256SUMS)逐项与该Git基线匹配，主agent独立校验34/34。
 - 现有用户修改 `.gitignore`、`prototype/.DS_Store`、`prototype/review/.DS_Store` 保留，不纳入提交。原型、参考资产及其他会话服务保持。
 - 服务端、领域规则、内容、API和客户端请求控制器属于既有能力；本次接入不得用原型夹具替代。
 

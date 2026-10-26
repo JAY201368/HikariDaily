@@ -20,7 +20,7 @@
 | 小时详情改变布局后章节锚点未同步；桌面带小数的题材起点被浏览器取整到上一段；回退时旧阅读位置可改写URL | 跳转前同步测量且不触发旧场景的题材写入；跳到目标稳定区内2px，前后导航共用相同逻辑；手册按钮、URL及原生横滑继续一致 |
 | 顶栏遮住手机皮包标题；主要读数落到包体以下；Next开发浮钮遮挡表盘减一小时按钮 | 留出顶栏阅读空间，将所选小时摘要放回表盘旁；通过公开devIndicators=false关闭开发浮钮，生产数据/服务语义不变 |
 
-原型依据：[运行入口](../../prototype/index.html)、[原型样式](../../prototype/styles.css)、[原型动作](../../prototype/app.js)、[视觉基线](../DESIGN_REFERENCE.md)。正式组件不读取原型运行时数据或globals；关系图静态移植为安全JSX。没有修改 `prototype/` 运行代码、素材、`temp/refs/`，工作开始时已有的三项用户修改保留。
+原型依据：[运行入口](../../../../prototype/index.html)、[原型样式](../../../../prototype/styles.css)、[原型动作](../../../../prototype/app.js)、[视觉基线](../DESIGN_REFERENCE.md)。正式组件不读取原型运行时数据或globals；关系图静态移植为安全JSX。没有修改 `prototype/` 运行代码、素材、`temp/refs/`，工作开始时已有的三项用户修改保留。
 
 ## 实际验证
 
@@ -37,7 +37,7 @@
 | `python3 /Users/jay/.codex/skills/orchestrate-spec-driven-development/scripts/validate_workflow.py --repo .` | 12张原任务卡结构检查通过；没有新增伪worker或勾选T12 |
 | Markdown本地链接检查、`git diff --check` | 通过 |
 
-新增 [visual-fidelity.spec.ts](../../tests/e2e/visual-fidelity.spec.ts) 针对本次缺口检查：首屏报纸位置、手机标题避开顶栏、器材/册体比例、选时后题材按钮往返、手机横滑、窄屏横置入袋、开封共用位置、下一页背面、920宽双页、完整纸单落在承托面内、过渡导航隐藏且inert，以及反向回看。既有测试仍覆盖双折先后、袋口交叉、提清后移动、24小时触摸/键盘、对话框Escape还焦、长地点/null/冲突/旧/503、浏览器前后、跨日与运行中简化模式。
+新增 [visual-fidelity.spec.ts](../../frontend-before-prototype/tests/e2e/visual-fidelity.spec.ts) 针对本次缺口检查：首屏报纸位置、手机标题避开顶栏、器材/册体比例、选时后题材按钮往返、手机横滑、窄屏横置入袋、开封共用位置、下一页背面、920宽双页、完整纸单落在承托面内、过渡导航隐藏且inert，以及反向回看。既有测试仍覆盖双折先后、袋口交叉、提清后移动、24小时触摸/键盘、对话框Escape还焦、长地点/null/冲突/旧/503、浏览器前后、跨日与运行中简化模式。
 
 相应更新了SSR与浏览器中旧的报纸区块顺序断言（晚霞回到照片栏），以及题材测试通过章节导航进入稳定阅读区；没有删掉失败断言来绕过动作/交互问题。
 

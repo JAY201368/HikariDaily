@@ -1,8 +1,8 @@
-# HikariDaily 实现规格 v0.1
+# HikariDaily 实现规格
 
-> 需求依据：[requirement.md](./requirement.md)，需求基线提交 **`f6c8f53`**（`docs: establish requirements baseline v1.0`）。
+> 需求依据：[requirement.md](requirement.md)，需求基线提交 **`f6c8f53`**（`docs: establish requirements baseline v1.0`）。
 >
-> 状态：首版实现规格草案，尚无应用代码。本文确定核心网页的实现方案；外部服务的许可、覆盖和运行能力仍须按文中检查项验证。
+> 状态：当前详细契约，含后续确认的 schemaVersion="2" 与 photo-rules-v0.2。本文不作为实现进度或当前验证通过的声明；实际实现见源码，未完成事项见 [CURRENT](docs/CURRENT.md)。外部许可、覆盖和平台能力仍待核实。
 
 本文回答“怎样实现需求基线”。需求与规格冲突时，以需求基线为准；不能以技术方便为由删除三段式体验、把推断伪装成事实，或提前建设订阅系统。
 
@@ -38,15 +38,15 @@
 
 | 层 | 方案 | 约束 |
 | --- | --- | --- |
-| 应用 | Next.js App Router + React + TypeScript | 初始化时锁定相互兼容的稳定版本与 lockfile |
+| 应用 | Next.js App Router + React + TypeScript | 精确版本见 package.json 与 lockfile；升级时核对兼容性 |
 | 服务端 | Node.js Serverless，Route Handlers | 服务端负责外部请求、校验、归一化与分析 |
 | 数据校验 | Zod | 上游响应和公开接口都需运行时校验 |
-| 展示 | CSS Modules、CSS 3D transform、原创 SVG／纹理 | 文字保留为真实 DOM，不烘焙进整张图片 |
-| 动效 | Motion for React + CSS | 滚动进度驱动，避免接管原生滚轮与触摸滚动 |
+| 展示 | 全局 CSS、CSS 3D transform、原创 SVG／纹理 | 文字保留为真实 DOM，不烘焙进整张图片 |
+| 动效 | 原生场景 runtime + CSS | 正式界面移植原型后独立维护；只平滑视觉进度，不接管原生滚轮与触摸滚动 |
 | 太阳计算 | `suncalc@1.9.0`，封装独立适配层 | 固定版本与角度约定，升级必须重跑星历测试 |
-| 缓存 | Next.js／部署平台提供的共享 Data Cache | 缓存不是业务数据库；不把进程内 Map 当持久缓存 |
+| 缓存 | 地点用 Next Data Cache，气象用 SharedSourceStore | 平台适配默认关闭；缓存不是业务数据库，不把进程内 Map 当持久缓存 |
 | 测试 | Vitest + Playwright | 规则和适配器用固定样例；真实接口检查单独运行 |
-| 包管理 | pnpm | 实现阶段建立脚本，当前仓库没有可运行的应用命令 |
+| 包管理 | pnpm | 当前脚本与操作方式见 docs/DEVELOPMENT.md |
 
 ### 2.2 数据流与职责
 
@@ -68,22 +68,7 @@ BriefingService：解析地点 → 拉取带缓存的数据 → 归一化 → �
 - 前端不重新计算另一套天气结论；题材切换只切换已经生成的对应内容。
 - 第二阶段从同一个 `Briefing` 派生消息摘要，不另建推断逻辑。
 
-建议目录，均为待实现结构：
-
-```text
-src/
-  app/page.tsx
-  app/api/locations/route.ts
-  app/api/briefing/route.ts
-  components/{newspaper,bag,instruments,handbook}/
-  components/{location-picker,hour-strip,source-notes}/
-  domain/{types,normalization,solar,photography,briefing}/
-  server/providers/{geocoding,open-meteo,met-norway,air-quality}/
-  server/{cache,briefing-service}/
-  content/{advice,film-types}/
-public/{textures,objects,fonts}/
-tests/{unit,contracts,e2e,fixtures}/
-```
+当前模块入口见 [架构](docs/ARCHITECTURE.md)。正式前端为 `src/components/prototype-frontend/`，请求控制器为 `src/components/briefing-client/controller.ts`；数据规则在 `src/domain/`，中文解释在 `src/content/`，上游与缓存在 `src/server/`。`prototype/` 保持独立离线，不是正式运行依赖。
 
 ## 3. 地点、日期与页面状态
 
@@ -190,7 +175,7 @@ CAMS 全球数据在所查文档中约为 45 km 网格、原生三小时步长�
 
 ### 5.1 核心类型约定
 
-以下为实现契约摘要，实际 TypeScript 类型与 Zod schema 需保持一致。
+以下为契约摘要；精确字段、枚举与运行时校验见 [Zod schemas](src/domain/schemas/)。摘要与实现不一致时应核对产品意图并修正文档或代码，不根据摘要擅自删字段。
 
 ```ts
 type Genre = "landscape" | "portrait" | "street";
@@ -259,6 +244,7 @@ type Briefing = {
   state: "ready" | "partial" | "stale" | "unavailable";
   sources: Source[];
   summary: Summary;
+  interpretation: Interpretation;    // 服务端统一生成的白话解释
   hours: Hour[];                     // 固定 24 项
   solar: SolarEvents;
   sunsetOpportunity: Opportunity;
@@ -267,7 +253,7 @@ type Briefing = {
 };
 ```
 
-其余结构必须具备以下信息：
+其余结构的语义如下：
 
 | 结构 | 必需内容 |
 | --- | --- |
@@ -275,6 +261,7 @@ type Briefing = {
 | `LightAssessment` | 天文阶段、可能的直射／漫射／变化光线、太阳高度与方位、依据与缺失说明 |
 | `RiskNote` | 风险类别、对应时段、说明、来源；明确其并非官方预警 |
 | `Summary` | 一句话概览、主要变化、机会与限制、温度范围及其数据覆盖情况 |
+| `Interpretation` | 全局结论、逐时读数/说明、风险、三题材短文、晚霞与缺失解释；由服务端生成并复用 |
 | `SolarEvents` | 日出、日落、早晚蓝调／金调起止；缺失事件为 null，附原因 |
 | `GenreAdvice` | 题材、全天窗口与当前推荐窗口、时机与光线解释、限制、替代方向、胶片种类建议 |
 | `RecommendedWindow` | 起止、已过／进行中／将来、依据、限制、来源；不对用户暴露内部评分为“成功率” |
@@ -387,7 +374,7 @@ type Briefing = {
 1. `T<10%`、低云 ≥80% 或降水 ≥1 mm 时，等级上限为 2，防止无云晴空或明显遮挡仅凭其他加分获得高等级。
 2. 涉及日落窗口的总云量／降水存在多源显著分歧，或必要输入来自允许展示的旧缓存时，等级上限为 3，`confidence=low`。
 3. 其他完整输入为 `confidence=medium`。该字段描述依据的完备性，不是统计置信区间；初版不产生 `high`。
-4. 输出导致加分、扣分或限级的具体原因，固定附上“仅基于本地预报条件，未验证西向远方云场与现场遮挡”。
+4. 输出导致加分、扣分或限级的具体原因，保留本地预报、西向远方云场与现场遮挡未验证的语义，展示文字使用统一白话，不强制重复同一句免责声明。
 5. 日落已过时标为“对应日落时段的模型推断，非实况”，不继续诱导用户等待今天已经结束的机会。
 
 规则版本初始为 `photo-rules-v0.1`，V10第5步经用户确认升级为 `photo-rules-v0.2`（A1–A3与A4甲）；晚霞五级的数值阈值保持原值。schemaVersion沿用既有2不变。阈值调整必须更新版本并保留测试差异；不得把这套工程初值宣传为经气象验证的火烧云预测模型。
@@ -444,10 +431,10 @@ type Briefing = {
 
 - 两次折叠是两个独立状态，不能用整体缩小或单次翻转代替。纸张局部围绕折痕做 transform，随后再整体收纳。
 - 每个阅读状态留有稳定区间；倒向滚动能够回看，不要求用户在瞬间点击物件。
-- Motion 将滚动进度映射到折叠、位移、透明度和翻页；如需惯性，只平滑视觉进度，不拦截滚动事件重写页面位置。
-- 默认按 `48rem` 划分紧凑与宽布局；这是布局规则，不是需要用户确认的设备兼容清单。
+- 正式前端 runtime 将滚动进度映射到折叠、位移和翻页；只平滑视觉进度，不拦截滚动事件重写页面位置。
+- 紧凑与宽布局断点以当前样式与场景 runtime 为准；不将旧版 `48rem` 计划强加于原型移植后的布局。
 - 宽布局的手册随垂直滚动翻页；紧凑布局的手册使用原生横向滑动与 CSS scroll snap。页面其余部分仍垂直滚动，不能锁死竖向手势。
-- 手册另提供前后页按钮和题材入口；键盘与触摸用户不必依赖滚动瞬间。内容较长时增加页数，不通过缩小字体硬塞。
+- 手册另提供前后页按钮和题材入口；键盘与触摸用户不必依赖滚动瞬间。纸面只容纳完整短段，长内容在物件外详情及无脚本输出中完整提供；纸内不滚动或展开，不截句、裁切或缩小字体硬塞。
 - 装饰副本设为不可交互并对辅助阅读隐藏；正文保持正常文档顺序，不能在折叠后的背面遗留可聚焦控件。
 - `prefers-reduced-motion` 或用户选择简化阅读时，取消固定场景和 3D 翻折，顺序呈现报纸、仪表与手册内容，保留跳转与题材切换。
 
@@ -480,7 +467,7 @@ type Briefing = {
 
 ## 9. 测试与第一阶段验收
 
-不建立庞大的设备型号矩阵。自动化选择一个宽视口和一个窄视口覆盖关键流程，再做电脑、手机的基本人工体验检查。
+以下是核心网页完整验收的覆盖目标，不是每次修改的默认执行清单。局部修改按 [AGENTS](AGENTS.md) 选择最低充分验证；浏览器只在视觉或运行交互居于任务核心时使用。完整验收不建立庞大的设备型号矩阵，覆盖宽屏、窄屏和减少动效，并区分本机检查与真实设备体验。
 
 | 测试组 | 必测行为 |
 | --- | --- |
@@ -512,9 +499,11 @@ type Briefing = {
 
 规则测试只能验证实现与契约一致，不能证明晚霞预测准确率。对真实样例的效果观察用于后续校正，不能在未经验证时写入宣传承诺。
 
-## 10. 实现顺序与需求追踪
+## 10. 交付顺序与需求追踪
 
-### 10.1 第一阶段执行顺序
+### 10.1 第一阶段交付顺序
+
+以下是产品交付依赖关系，不要求每次局部修改重新执行；当前未完成事项见 CURRENT。
 
 1. **数据验证与骨架**：锁定依赖，建立领域类型、固定样例、地点查询和太阳计算；复核候选来源许可与关键字段。
 2. **真实内容闭环**：接入多源、归一化、缓存、光照与机会规则、三类建议；先以正常文档顺序呈现全部内容。
@@ -567,9 +556,11 @@ type Briefing = {
 
 这些是后续实现检查，不是第一阶段阻塞项，也不意味着订阅机制已经验证为简单可行。若平台能力不满足基线，提出变更，不静默替换账号类型、时段或消息内容。
 
-## 12. 外部依据与当前验证边界
+## 12. 外部依据与验证边界
 
-编写本规格时，在当前开发环境完成了以下有限检查：
+以下是最初编写规格时的历史研究范围，不能作为当前未实现清单或现时服务可用声明。后续有限真实检查保存在[归档](docs/archive/README.md)，当前源码能力见[数据清单](docs/BACKEND_DATA_CATALOG.md)，发布待验事项见 CURRENT。
+
+当时完成的有限检查：
 
 - 北京坐标的 Open-Meteo 天气请求成功；显式 GFS、两天小时数组及所需字段有返回。
 - 北京坐标的 CAMS 全球空气质量请求成功，返回污染物与美国口径 AQI。
