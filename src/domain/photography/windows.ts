@@ -63,7 +63,7 @@ export function scoreConditions(genre: Genre, hour: NormalizedHour, light: Light
 
 function windowLimitations(hour: NormalizedHour, risks: RiskNote[]) {
   return unique([...metricLimitations([...Object.values(hour.weather), ...Object.values(hour.air)]),
-    ...(!present(hour.weather.precipitationProbability) ? ["没有下雨概率的预报，下不下雨只能看雨量。"] : []),
+    ...(!present(hour.weather.precipitationProbability) ? ["没有下雨概率的预报。"] : []),
     ...(!present(hour.air.referenceAqi) ? ["这段时间没有空气质量预报。"] : []),
     ...risks.map((risk) => risk.message)]);
 }

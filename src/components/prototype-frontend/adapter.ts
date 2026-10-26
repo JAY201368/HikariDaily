@@ -51,7 +51,7 @@ export function solarHtml(b: Briefing) { return `<section class="detail-solar"><
 export function sunsetHtml(b:Briefing) {
  const s=b.sunsetOpportunity;
  const sources=s.sourceIds.flatMap(id=>{const source=b.sources.find(x=>x.id===id);return source?[`${source.provider} · ${source.dataset}`]:[];});
- return `<h2>晚霞机会 · ${e(b.interpretation.sunset.title)}</h2><div class="levels">${['很低','偏低','一般','较高','很高'].map((x,i)=>`<div${s.level===i+1?' class="current"':''}><b>${i+1}</b>${x}</div>`).join('')}</div>${p(`今天日落 ${time(s.targetTime)}。沿日落方向检查本地和远处的云，看夕阳能不能照到云层、前方的云会不会挡住，再结合能见度和降水判断。`)}${s.confidence==='low'?p('预报之间有出入，或者用了早些时候存下的数据，这个判断要打折扣。'):''}${title('今天的情况')}${notes(s.reasons)}${sources.length?`${title('预报来源')}${notes(sources)}`:''}${title('判断不了的部分')}${notes(s.limitations)}`;
+ return `<h2>晚霞机会 · ${e(b.interpretation.sunset.title)}</h2><div class="levels">${['很低','偏低','一般','较高','很高'].map((x,i)=>`<div${s.level===i+1?' class="current"':''}><b>${i+1}</b>${x}</div>`).join('')}</div>${p(`今天日落 ${time(s.targetTime)}。沿日落方向检查本地和远处的云，看夕阳能不能照到云层、前方的云会不会挡住，再结合能见度和降水判断。`)}${s.confidence==='low'?p('预报之间有出入，或者用了早些时候存下的数据。'):''}${title('今天的情况')}${notes(s.reasons)}${sources.length?`${title('预报来源')}${notes(sources)}`:''}${title('判断不了的部分')}${notes(s.limitations)}`;
 }
 const names:Record<string,string>={temperature:'温度',humidity:'湿度',weatherCode:'天气代码',precipitation:'小时降水',precipitationProbability:'降水概率',windSpeed:'平均风',windGust:'小时最大阵风',windFrom:'风向（来向）',cloudTotal:'总云量',cloudLow:'低云量',cloudMid:'中云量',cloudHigh:'高云量',visibility:'能见度',pm25:'PM2.5',pm10:'PM10',referenceAqi:'参考 AQI（美国 EPA 口径）'};
 function field(k:string,m:Metric<number>,unit:string){return `<div data-field="${e(k)}"><dt>${e(names[k])}</dt><dd>${m.value===null?'暂无数据':e(`${m.value} ${unit}`)} · ${metricStates[m.state]} · 来源 ${e(m.sourceIds.join('、')||'无')}${notes(m.notes)}${(m.alternatives??[]).map(a=>p(`对比来源 ${a.sourceId}：${a.value} ${unit}`)).join('')}</dd></div>`;}
@@ -131,7 +131,7 @@ const diagramArt = {
 };
 function diagramHtml(g:Genre) {
  const kind=g==='landscape'?'horizon':g;
- const caption=kind==='horizon'?'日落与云层的方向关系示意。':kind==='portrait'?'受光关系示意；光的软硬仍取决于现场云层。':'街头投影与人物构图示意。';
+ const caption=kind==='horizon'?'日落与云层的方向关系示意。':kind==='portrait'?'受光关系示意。':'街头投影与人物构图示意。';
  return `<figure class="diagram" data-diagram="${kind}"><svg viewBox="0 0 370 205" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><g>${diagramArt[kind]}</g><style>text{font:11px sans-serif;fill:#686355;stroke:none}</style></svg><figcaption>${caption}</figcaption></figure>`;
 }
 /** Complete advice belongs to the reading dialog and no-script document. */

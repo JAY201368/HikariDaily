@@ -67,8 +67,8 @@ describe("T16 whole remaining solar interval", () => {
   });
   it("actual advice crossing sunset keeps the full changing-light interval", () => {
     const scene = run(iso(sunset - 10 * minute));
-    expect(scene.advice.portrait.light).toContain("晨昏光线在变化，天光与直射光条件以现场为准。");
-    expect(scene.advice.portrait.opportunities[0]).toContain("晨昏光线在变化，天光与直射光条件以现场为准。");
+    expect(scene.advice.portrait.light).toContain("晨昏光线在变化。");
+    expect(scene.advice.portrait.opportunities[0]).toContain("晨昏光线在变化。");
     expect(scene.advice.portrait.light + scene.advice.portrait.opportunities.join()).not.toMatch(/影子长|背对太阳/);
   });
   it("only describes the remaining part of a crossing window at sunset +1 min", () => {
@@ -128,8 +128,6 @@ describe("T16 sunset tense and night action", () => {
     if (offset < 0) expect(scene.sunsetOpportunity.reasons[0]).toContain("晚霞机会很大");
     else {
       expect(scene.sunsetOpportunity.reasons[0]).toContain("当时");
-      expect(scene.sunsetOpportunity.reasons[0]).toContain("模型推断");
-      expect(scene.sunsetOpportunity.reasons[0]).toContain("实际有没有出现");
       expect(scene.interpretation.sunset.line + scene.interpretation.lead).not.toContain("有机会出晚霞");
     }
   });

@@ -168,7 +168,7 @@ describe("V10 concrete regression cases (section 3)", () => {
   it.each([5, 9])("B5 missing code @%s explains missing ranking evidence", hour => {
     const view = getScene("missing-code", hour).interpretation;
     expect(view.headline).toMatch(/缺.*天气类型.*排不出/);
-    expect(view.lead).toMatch(/光线时刻.*现场.*判断/);
+    expect(view.lead).toContain("已算出的光线时刻仍可查看");
     expect(view.dataNote).toContain("天气类型");
   });
   it.each([0.05, 0.099])("B6 %s mm is trace before rounding", amount => {

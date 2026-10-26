@@ -25,11 +25,11 @@ export function assessLightAtPosition(instant: string | number, position: Positi
     : character === "diffuse" ? "云层很厚，是柔光，影子很淡。"
     : character === "variable" ? "云时开时合，光线忽明忽暗，可以等云缝里漏下来的光。"
     : altitude !== null && altitude < 0 ? ""
-    : !cloudKnown ? "没有云量预报，光是软是硬要到现场看。" : "";
+    : !cloudKnown ? "没有云量预报。" : "";
   return { phase, character, altitude, azimuth, description: `${phaseText}${characterText}`,
     reasons: [
       ...(cloudKnown ? [`云量约 ${Math.round(cloud.value)}%。`, ...(["blue", "golden"].includes(phase)
-        ? [cloud.value >= 75 ? "云很厚，可能遮挡天边的颜色，效果会打折。" : "云的位置会改变天边的颜色，到现场再看。"] : [])] : [])],
+        ? [cloud.value >= 75 ? "云很厚，可能遮挡天边的颜色。" : "云的位置会改变天边的颜色。"] : [])] : [])],
     limitations: [...(altitude === null ? position.notes : []), ...metricLimitations([cloud])],
     sourceIds: cloud.sourceIds };
 }

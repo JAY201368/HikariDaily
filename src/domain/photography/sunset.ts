@@ -1,4 +1,4 @@
-import { SUNSET_REVIEW_NOTE, SUNSET_WORDS } from "../../content/interpret/sunset-words";
+import { SUNSET_WORDS } from "../../content/interpret/sunset-words";
 import type { NormalizedDay } from "../normalization";
 import { SOURCE_IDS } from "../normalization";
 import { calculateSolarPosition } from "../solar";
@@ -10,7 +10,7 @@ import { createSunsetSamplingPlan, SUNSET_MODEL_VERSION, SUNSET_SOURCE_ID, Sunse
 import type { SunsetCloudField, SunsetCloudHour, SunsetSamplePoint } from "./sunset-input";
 
 export const SUNSET_LIMITATION = "按约9公里网格和小时云场估计受光；云量不等同云的光学厚度，低、中、高云分别用1.5、5、10公里代表高度。";
-const SPATIAL_LIMITATION = "检查日落方向前方400公里、左右各25°的云场；未计算山体、建筑遮挡和更细的云缝，实际云高与颜色仍会不同。";
+const SPATIAL_LIMITATION = "检查日落方向前方400公里、左右各25°的云场；未计算山体、建筑遮挡和更细的云缝。";
 const EARTH_KM = 6371;
 const MAX_AGE_MS = 3 * HOUR_MS;
 const WINDOW_OFFSETS_MS = [-30, -15, 0, 15, 30].map(minutes => minutes * 60_000);
@@ -112,8 +112,7 @@ export function assessSunsetOpportunity(day: NormalizedDay, solar: SolarEvents, 
   const targetTime = solar.sunset;
   const passed = targetTime !== null && current >= Date.parse(targetTime);
   const limitations = [SUNSET_LIMITATION, SPATIAL_LIMITATION,
-    "五级表示云场与光路的条件组合，不是经过统计校准的发生概率。",
-    ...(passed ? ["今天的日落已经过去，这里保留当时的云场预报；现场有没有晚霞仍要看实际记录。"] : [])];
+    ...(passed ? ["今天的日落已经过去，这里保留当时的云场预报。"] : [])];
   const unknown = (reason: string): Opportunity => ({ status: "unknown", level: null, confidence: null,
     label: SUNSET_WORDS.unknown.label, targetTime, reasons: [reason], limitations,
     sourceIds: input?.source?.id === SUNSET_SOURCE_ID ? [SUNSET_SOURCE_ID] : [] });
@@ -169,7 +168,7 @@ export function assessSunsetOpportunity(day: NormalizedDay, solar: SolarEvents, 
   const cause = best.maximumCarrier < 0.1 ? "日落方向缺少可着色的云，" : local.precipitation! >= 1 ? "日落前后有雨，"
     : local.cloudLow! >= 80 ? "本地低云遮挡较多，" : best.sunOpen < 0.35 ? "日落方向的光路遮挡较多，"
     : best.viewOpen < 0.35 ? "前方云层挡住了一部分受光云，" : level >= 4 ? "日落方向有云，夕阳有机会照到它们，" : "";
-  const reasons = [passed ? `${words.retrospective}；${SUNSET_REVIEW_NOTE}` : `${cause}${words.prospect}。`,
+  const reasons = [passed ? `${words.retrospective}。` : `${cause}${words.prospect}。`,
     `按日落方位${bearing}°，检查本地和前方25–400公里、左右各25°的16个云场采样点，并比较日落前后半小时的受光。`,
     best.maximumCarrier < 0.1 ? "可见方向缺少能被夕阳染色的云。" : "可见方向有可被夕阳染色的云，云层是否受光同时取决于远处遮挡。",
     best.sunOpen < 0.35 ? "夕阳来向的云层遮挡较多，光不容易照到可见云层。" : "日落方向仍有让夕阳照到云层的光路。",

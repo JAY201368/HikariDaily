@@ -1,5 +1,5 @@
 import { HAZARD_WORDS } from "./hazard-words";
-import { SUNSET_REVIEW_NOTE, SUNSET_WORDS } from "./sunset-words";
+import { SUNSET_WORDS } from "./sunset-words";
 import type { Genre, GenreAdvice, Hour, Location, Opportunity, RecommendedWindow, SolarEvents, Source } from "../../domain/types";
 import { SOURCE_IDS } from "../../domain/normalization";
 import { SUNSET_SOURCE_ID } from "../../domain/photography/sunset-input";
@@ -176,12 +176,12 @@ function sunsetPhrase(sunset: Opportunity, now: string | number): string {
   if (sunset.status === "unknown" || sunset.level === null) return SUNSET_WORDS.unknown.prospect;
   const words = SUNSET_WORDS[sunset.level];
   const passed = sunset.targetTime !== null && toEpoch(now) >= Date.parse(sunset.targetTime);
-  return passed ? `${words.retrospective}；${SUNSET_REVIEW_NOTE.slice(0, -1)}` : words.prospect;
+  return passed ? words.retrospective : words.prospect;
 }
 const LIGHT_GLOSS: Record<string, string> = {
   golden: "，那时太阳低、光偏暖", blue: "，那时日落后天色转暗",
   dawn: "，那时清晨太阳在地平线下，天边渐亮", afterglow: "，那时太阳在地平线下，天边还有余光",
-  "morning-blue": "，那时日出前天空渐亮", twilight: "，那时晨昏天光偏暗", "golden-transition": "，这段晨昏光线会变化，按现场天光和直射光条件安排拍摄", soft: "，光线柔和均匀",
+  "morning-blue": "，那时日出前天空渐亮", twilight: "，那时晨昏天光偏暗", "golden-transition": "，这段晨昏光线会变化", soft: "，光线柔和均匀",
   hard: "，阳光足、明暗分明", "low-sun": "，阳光斜照、有立体感", mixed: "，云缝里会漏下光来", day: "",
 };
 export function lead(tone: Tone, context: Context): string {
@@ -209,9 +209,9 @@ export function lead(tone: Tone, context: Context): string {
     : wet(rainAhead) ? `夜里还有${RAIN_NAMES[rainAhead as RainClass]}，拍摄先找有遮挡的地方。`
     : "夜里拍摄要看现场灯光，地点和站位先确认好。";
   else if (missingRanking(context).length) action = solarTimesKnown(context.solar)
-    ? "可以先看看光线时刻，到现场再判断。" : "已知天气仍可查看，光线到现场再判断。";
+    ? "已算出的光线时刻仍可查看。" : "已知天气仍可查看。";
   else if (tone === "maybe") action = wet(rainAhead) ? "接下来还有雨，想拍就挑雨小的时候，找有遮挡的地方拍近景和雨天的细节。"
-    : "今天剩下的时间条件一般，可以挑个时段试试，但别抱太大期望。";
+    : "今天剩下的时间条件一般，可以挑个时段试试。";
   else action = wet(rainAhead) ? "想拍可以找有遮挡的地方，拍近景和雨天的细节。" : "想拍可以找有遮挡的地方，拍近景和细节。";
   const air = risks.filter(item => item.status !== "past" && item.code === "air-quality")
     .map(item => `${hourSpan(Date.parse(hours[0].start), item.start, item.end)}${HAZARD_WORDS["air-quality"].detail}。`).join("");

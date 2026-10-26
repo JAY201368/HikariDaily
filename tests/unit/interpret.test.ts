@@ -107,7 +107,7 @@ describe("hourly plain sentences", () => {
   });
   it("describes missing weather without inventing a temperature", () => {
     const target = run(at(9), (day) => setAll(day, { precipitation: null, weatherCode: null, cloudTotal: null, temperature: null })).hours[12];
-    expect(say(target)).toEqual(["这一小时没有天气和降水预报，气温也没有预报。", "没有云量预报，光是软是硬要到现场看。"]);
+    expect(say(target)).toEqual(["这一小时没有天气和降水预报，气温也没有预报。", "没有云量预报。"]);
   });
   it("uses wind or poor distance before a generic light description", () => {
     const wind = { ...hour, weather: { ...hour.weather, windSpeed: photoMetric(4), windGust: missing() } };
@@ -377,7 +377,7 @@ describe("V08C device explanations", () => {
     expect(d.weather.fields).toEqual(expect.arrayContaining([
       { name: "PM2.5", value: "—" }, { name: "PM10", value: "—" }, { name: "能见度", value: "远景不明 · —" },
     ]));
-    expect(d.weather.notices.join(" ")).toContain("这一小时没有能见度预报，远处清不清楚要到现场看");
+    expect(d.weather.notices.join(" ")).toContain("这一小时没有能见度预报");
     expect(d.weather.notices.join(" ")).toContain("这一小时没有PM2.5预报");
     expect(d.weather.notices.join(" ")).toContain("这一小时没有PM10预报");
     expect(d.light.notices).toEqual(["这一小时没有低云预报。", "这一小时没有中云预报。", "这一小时没有高云预报。"]);

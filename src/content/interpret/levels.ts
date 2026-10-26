@@ -138,7 +138,7 @@ export function skyReading(code: Metric<number>, cloud: Metric<number>): Reading
 }
 
 export function visibilityReading(visibility: Metric<number>, humidity?: Metric<number>, code?: Metric<number>): Reading {
-  if (!present(visibility)) return { label: "远景不明", key: "unknown", detail: "这一小时没有能见度预报，远处清不清楚要到现场看。" };
+  if (!present(visibility)) return { label: "远景不明", key: "unknown", detail: "这一小时没有能见度预报。" };
   const m = visibility.value, far = distanceText(m);
   if (m >= 20000) return { label: "很通透", key: "clear-far", detail: `能见度约 ${far}，远山和天际线都清楚。` };
   if (m >= 10000) return { label: "通透", key: "clear", detail: `能见度约 ${far}，远景清楚，层次拉得开。` };
@@ -182,7 +182,7 @@ function lightDescription(light: LightAssessment): Reading {
       : { label: "斜射阳光", key: "low-sun", detail: "阳光斜着照过来，有立体感，影子拉得比较长。" };
     if (light.character === "diffuse") return { label: "柔光", key: "soft", detail: "云层像一块柔光罩，光线均匀、影子很淡，适合人像和细节。" };
     if (light.character === "variable") return { label: "忽明忽暗", key: "mixed", detail: "云时开时合，光线说变就变，可以等云缝里漏下来的光。" };
-    return { label: "白天", key: "day", detail: "没有云量预报，光是软是硬要到现场看。" };
+    return { label: "白天", key: "day", detail: "没有云量预报。" };
   }
   return { label: "光线不明", key: "unknown", detail: "这一小时的太阳位置暂时算不出来。" };
 }

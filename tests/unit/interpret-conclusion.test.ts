@@ -68,7 +68,7 @@ describe("T15 conclusion and hazard boundaries", () => {
     const scene = run(at(9), day => setAll(day, { weatherCode: null }, Array.from({ length: 15 }, (_, index) => index + 9)));
     expect(scene.advice.street.allWindows.length).toBeGreaterThan(0);
     expect(scene.interpretation.headline).toContain("缺天气类型");
-    expect(scene.interpretation.lead).toContain("现场再判断");
+    expect(scene.interpretation.lead).toContain("已算出的光线时刻仍可查看");
   });
   it.each([4.999, 5, 5.5, 7])("rain %s uses the unchanged strong-rain threshold", precipitation => {
     const scene = run(at(9), day => setAll(day, { precipitation }, [10]));

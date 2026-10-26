@@ -1,5 +1,5 @@
 import { HAZARD_WORDS } from "./interpret/hazard-words";
-import { SUNSET_NEAR_ACTION, SUNSET_REVIEW_NOTE, SUNSET_WORDS } from "./interpret/sunset-words";
+import { SUNSET_NEAR_ACTION, SUNSET_WORDS } from "./interpret/sunset-words";
 import type { NormalizedDay } from "../domain/normalization";
 import type { Genre, GenreAdvice, Location, Opportunity, SolarEvents } from "../domain/types";
 import { assessLight } from "../domain/photography/light";
@@ -44,9 +44,9 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
   const freeze = freezingRange(day.hours, now);
   const pausedForFreeze = freeze !== null && recommended.length === 0;
   const timing = recommended.length
-    ? `${recommended[0].status === "current" ? `现在到 ${timeLabel(recommended[0].end)} 就是好时段` : `最值得拍的时间是 ${rangeLabel(recommended[0])}`}；${lightKey && TWILIGHT_LIGHT[lightKey] ? "按现场天光安排拍摄" : GENRE_HINT[genre]}。`
+    ? `${recommended[0].status === "current" ? `现在到 ${timeLabel(recommended[0].end)} 就是好时段` : `最值得拍的时间是 ${rangeLabel(recommended[0])}`}；${lightKey && TWILIGHT_LIGHT[lightKey] ? "留意天边的颜色与明暗变化" : GENRE_HINT[genre]}。`
     : freeze ? `${rangeLabel(freeze)}有冻雨，路面结冰，别外出拍摄。`
-    : future.length ? `今天剩下的时间条件一般，${rangeLabel(future[0])} 可以试试，但别抱太大期望。`
+    : future.length ? `今天剩下的时间条件一般，${rangeLabel(future[0])} 可以试试。`
     : last ? `今天的时段记录已经过去（最后一段是 ${rangeLabel(last)}）。`
     : "缺少云量、降水等预报，或者白天都有风雨风险，今天排不出具体时间。";
   const riskNotes = day.hours.flatMap((item) => assessHourRisks(item));
@@ -96,13 +96,13 @@ export function createGenreAdvice(day: NormalizedDay, solar: SolarEvents, locati
   const sunsetAction = sunset.level === 5 && sunsetArrival !== null && current >= sunsetArrival ? SUNSET_NEAR_ACTION : sunsetWords.action;
   const sunsetLine = sunset.status !== "assessed" || sunset.level === null
     ? `${SUNSET_WORDS.unknown.prospect}，${SUNSET_WORDS.unknown.action}。`
-    : sunsetPassed ? `今天的日落已经过去，${sunsetWords.retrospective}；${SUNSET_REVIEW_NOTE}`
+    : sunsetPassed ? `今天的日落已经过去，${sunsetWords.retrospective}。`
     : `${sunsetWords.prospect}，${sunsetFrozen ? `${HAZARD_WORDS.sleet.label}，${HAZARD_WORDS.sleet.action}` : sunsetRisk ? `${HAZARD_WORDS[sunsetRisk.code].label}，${HAZARD_WORDS[sunsetRisk.code].action}` : sunsetAction}。`;
   let opportunities = genre === "landscape" ? [
     visibility && present(visibility)
       ? visibility.value >= 10000 ? `能见度约 ${distanceText(visibility.value)}，远景清楚，可以用云和地形拉出前后层次。`
         : `能见度约 ${distanceText(visibility.value)}，远处发灰，适合拍近处的轮廓和雾里的层次。`
-      : "这段时间没有能见度预报，先看远处清不清楚，再决定拍远还是拍近。",
+      : "这段时间没有能见度预报，可以拍近处的纹理和色彩。",
     sunsetLine,
   ] : genre === "portrait" ? [
     lightKey && TWILIGHT_LIGHT[lightKey] ? TWILIGHT_LIGHT[lightKey]

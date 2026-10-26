@@ -16,9 +16,9 @@ export function createSummary(hours: Hour[], advice: Record<"landscape" | "portr
   const limitations = unique([
     ...(temperatures.length < 24 ? [`气温只有 ${temperatures.length}/24 小时有预报，最高最低温可能不完整。`] : []),
     ...(hours.some((hour) => !present(hour.air.referenceAqi)) ? ["有几个小时没有空气质量预报。"] : []),
-    ...(hours.some((hour) => !present(hour.weather.visibility)) ? ["有几个小时没有能见度预报，远处清不清楚要到现场看。"] : []),
+    ...(hours.some((hour) => !present(hour.weather.visibility)) ? ["有几个小时没有能见度预报。"] : []),
     ...(metrics.some((metric) => metric.state === "stale") ? ["部分预报是几小时前存下的旧缓存。"] : []),
-    ...(metrics.some(hasConflict) ? ["两家天气预报有几个小时说法不一（有分歧），参考价值打折扣。"] : []),
+    ...(metrics.some(hasConflict) ? ["两家天气预报有几个小时说法不一（有分歧）。"] : []),
   ]);
   return { headline: interpretation.headline, changes, opportunities, limitations,
     temperatureRange: { min: temperatures.length ? Math.min(...temperatures) : null,

@@ -322,7 +322,7 @@ describe("P6.5 structured Chinese advice, summary and pure integration entry", (
     const sunset = assessSunsetOpportunity(day, photoSolar, PHOTO_NOW);
     const advice = createGenreAdvice(day, photoSolar, photoLocation, "landscape", PHOTO_NOW, sunset);
     expect(advice.allWindows.length).toBeGreaterThan(0); expect(advice.recommendedWindows).toEqual([]);
-    expect(advice.timing).toContain("别抱太大期望");
+    expect(advice.timing).toContain("条件一般");
   });
   it("film types follow light with generic styles and reversal latitude limitation", () => {
     expect(suggestFilm("landscape", photoLight(), true)).toMatchObject({ type: "彩色反转片", sensitivity: "低感", caveat: expect.stringContaining("宽容度") });

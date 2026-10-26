@@ -14,10 +14,10 @@ export type GenreLine = { status: GenreStatus; when: string; line: string };
 const LINES: Record<Genre, Record<string, string>> = {
   landscape: { golden: "太阳低，云和远山有层次", blue: "天空深蓝，适合拍城市天际线", hard: "阳光足，远景清楚",
     "low-sun": "斜射阳光让地形有立体感", soft: "光线平，适合拍近景细节和色彩", mixed: "云影在地面移动，可以等光漏下来",
-    day: "到现场看看光再决定拍远还是拍近" },
+    day: "留意近处的纹理和远处的层次" },
   portrait: { golden: "暖光从侧后方照来，轮廓好看", blue: "天色好看，人物要靠补光", hard: "光很硬，找树荫或楼影拍",
     "low-sun": "斜射光有立体感，注意别让人眯眼", soft: "柔光均匀，肤色干净", mixed: "光说变就变，抓云缝透光的瞬间",
-    day: "到现场看看光向再安排人物朝向" },
+    day: "根据光向安排人物朝向" },
   street: { golden: "长影子和暖光，街景有戏", blue: "灯刚亮，天还是蓝的", hard: "楼影切出强烈明暗",
     "low-sun": "斜阳拉长行人的影子", soft: "光线平和，多留意色彩和人物关系", mixed: "街面忽明忽暗，等人走进光里",
     day: "边走边看，留意光和人的关系" },
@@ -26,9 +26,9 @@ const LINES: Record<Genre, Record<string, string>> = {
 for (const genre of Object.keys(LINES) as Genre[]) Object.assign(LINES[genre], {
   dawn: genre === "portrait" ? "清晨太阳仍在地平线下，靠天光或补光" : "清晨太阳仍在地平线下，留意天边的颜色和轮廓",
   afterglow: genre === "portrait" ? "没有直射光了，人物要靠天光或补光" : genre === "landscape" ? "天边还有余光，适合拍天际线和剪影" : "天色转暗，留意橱窗和路灯",
-  "golden-transition": "晨昏光线在变化，按现场天光和直射光条件安排拍摄",
+  "golden-transition": "晨昏光线在变化",
   "morning-blue": "日出前天空渐亮，拍摄注意拿稳",
-  twilight: "晨昏天光偏暗，按现场亮度安排拍摄",
+  twilight: "晨昏天光偏暗，手持注意拿稳",
 });
 
 export const rangeText = (window: Pick<RecommendedWindow, "start" | "end">) => `${timeLabel(window.start)}–${timeLabel(window.end)}`;
@@ -115,7 +115,7 @@ export function genreLine(genre: Genre, advice: GenreAdvice, hours: Hour[], read
   if (freeze && !best) return { status: "none", when: "户外停拍", line: freezeLine };
   if (future.length) {
     const next = future[0];
-    return { status: "maybe", when: whenText(next), line: `${limitingFactors(next, genre)}，可以试试，别抱太大期望` };
+    return { status: "maybe", when: whenText(next), line: `${limitingFactors(next, genre)}，可以试试` };
   }
   if (advice.allWindows.length) return { status: "passed", when: "今天已过",
     line: eveningOver(solar, now) ? nightLine(genre, rainAhead) : "今天剩下的时间不太适合" };

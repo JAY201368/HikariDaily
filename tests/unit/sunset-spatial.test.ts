@@ -140,6 +140,6 @@ describe("formal spatial sunset assessment", () => {
     input.source.fetchedAt = now;
     const after = assess(input, now);
     expect(after.reasons[0]).toContain("当时");
-    expect(after.limitations.join()).toContain("现场有没有晚霞");
+    expect(after.limitations.join()).toContain("今天的日落已经过去");
   });
 });

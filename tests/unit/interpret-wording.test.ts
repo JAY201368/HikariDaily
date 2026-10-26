@@ -3,7 +3,7 @@ import type { Genre, RiskNote } from "../../src/domain/types";
 import { RULES_VERSION } from "../../src/domain/schemas";
 import { hourReadings, hourSentence } from "../../src/content/interpret";
 import { HAZARD_WORDS } from "../../src/content/interpret/hazard-words";
-import { SUNSET_REVIEW_NOTE, SUNSET_WORDS } from "../../src/content/interpret/sunset-words";
+import { SUNSET_WORDS } from "../../src/content/interpret/sunset-words";
 import { at, run, setAll, visibleEntries, visibleText } from "../fixtures/interpret-helpers";
 import { photoMetric, photoSolar } from "../fixtures/photography-synthetic";
 import { SCENARIOS } from "../fixtures/interpret-scenes";
@@ -33,7 +33,6 @@ describe("T17 sunset vocabulary", () => {
       for (const text of [sunset.reasons[0], view.sunset.line, view.lead, scene.advice.landscape.opportunities[1]]) expect(text).toContain(phrase);
       if (passed) {
         for (const text of [sunset.reasons[0], view.sunset.line, view.lead, scene.advice.landscape.opportunities[1]]) {
-          expect(text).toContain(SUNSET_REVIEW_NOTE);
           expect(text).not.toContain(prospect);
           expect(text).not.toContain(action);
         }

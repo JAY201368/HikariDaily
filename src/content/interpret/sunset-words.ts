@@ -8,5 +8,4 @@ export const SUNSET_WORDS = {
   unknown: { label: "暂时判断不了", prospect: "晚霞暂时判断不了", retrospective: "当时的晚霞条件暂时判断不了", action: "不建议专门为它等" },
 } as const;
 
-export const SUNSET_REVIEW_NOTE = "这是对应时段的模型推断，实际有没有出现晚霞要看当时的现场。";
 export const SUNSET_NEAR_ACTION = "现在留意西边的天空";
