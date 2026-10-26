@@ -315,9 +315,11 @@ body:not(.static):not(.compact) .book-page .genre-limit{margin-top:12px}
  .tl-sky{height:36px}.plain .genre-summary dd,.next-up,.periods{font-size:14px}
 }
 
+/* Hide scrollbar chrome in every dialog while preserving scrolling. */
+dialog,dialog *,dialog .hour-strip{scrollbar-width:none}
+dialog::-webkit-scrollbar,dialog ::-webkit-scrollbar{display:none}
+
 /* V08C: the four instrument explanations share the newspaper's 24-cell bands. */
-#detail:has(.device-detail,.hours-scroll,.sources-sheet,.advice-detail){scrollbar-width:none}
-#detail:has(.device-detail,.hours-scroll,.sources-sheet,.advice-detail)::-webkit-scrollbar{display:none}
 .device-detail>div:last-child{min-width:0}
 .dialog-content .detail-reading{font:700 30px/1.45 var(--serif);color:var(--red);overflow-wrap:anywhere}
 .device-fields{margin:12px 0;font:14px/1.8 var(--sans)}
@@ -345,7 +347,7 @@ body:not(.static):not(.compact) .book-page .genre-limit{margin-top:12px}
 .detail-strip.tl-light .lt-low-sun{background:#e4bf71}.detail-strip.tl-light .lt-day{background:#e6dfce}
 
 /* V08D: one comparative table, with a keyboard-scrollable narrow-screen view. */
-.hours-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;margin-top:20px}
+.hours-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;margin-top:20px}
 .hours-scroll:focus-visible{outline:2px solid var(--red);outline-offset:3px}
 .hours-table{width:100%;min-width:700px;border-collapse:separate;border-spacing:0;table-layout:fixed;font:13px/1.65 var(--sans);color:#302b23;background:#f3ecdc}
 .hours-table caption{text-align:left;font:700 16px/1.6 var(--serif);padding:0 0 12px;color:#302b23}
