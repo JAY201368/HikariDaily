@@ -2,6 +2,7 @@ import "server-only";
 import { BriefingSchema, LocationSchema, SCHEMA_VERSION } from "../../domain/schemas";
 import { normalizeSources } from "../../domain/normalization";
 import type { SourceTarget } from "../../domain/normalization";
+import { SUNSET_SOURCE_ID } from "../../domain/photography/sunset-input";
 import { calculateSolarEvents } from "../../domain/solar";
 import { analyzePhotography } from "../../domain/photography";
 import { shanghaiDate, shanghaiDayBounds, shanghaiIso, toEpoch } from "../../domain/time";
@@ -41,7 +42,7 @@ function solarSource(localDate: string): Source {
 function stateOf(day: ReturnType<typeof normalizeSources>, analysis: ReturnType<typeof analyzePhotography>): Briefing["state"] {
   const metrics = day.hours.flatMap((h) => [...Object.values(h.weather), ...Object.values(h.air)]);
   if (!metrics.some((m) => m.value !== null)) return "unavailable";
-  if (metrics.some((m) => m.state === "stale") || day.hours.some((h) => h.riskInputs.some((s) =>
+  if (day.sources.some(s => s.id === SUNSET_SOURCE_ID && s.status === "stale") || metrics.some((m) => m.state === "stale") || day.hours.some((h) => h.riskInputs.some((s) =>
     s.source.status === "stale" && [...Object.values(s.weather), ...Object.values(s.air)].some((m) => m.value !== null)))) return "stale";
   const coreMissing = day.hours.some((h) => [h.weather.temperature, h.weather.weatherCode, h.weather.precipitation,
     h.weather.windSpeed, h.weather.cloudTotal, h.weather.visibility, ...Object.values(h.air)].some((m) => m.value === null));
@@ -65,10 +66,15 @@ export function createBriefingService(deps: Dependencies) {
       const localDate = shanghaiDate(now);
       const target = { locationId: location.id, latitude: location.latitude, longitude: location.longitude, localDate };
       const loaded = await deps.loadSources(target);
+      // A cold download completes after request start; assess freshness at assembly time.
+      // Crossing Shanghai midnight invalidates the requested day's data rather than relabelling it.
+      now = Math.max(now, toEpoch(deps.clock()));
+      if (shanghaiDate(now) !== localDate) return briefingFailure("BRIEFING_UNAVAILABLE");
       const day = normalizeSources(target, loaded.snapshots);
       const solar = calculateSolarEvents(localDate, location);
-      const analysis = analyzePhotography(day, solar, location, now);
-      const warnings = [...loaded.warnings, ...loaded.snapshots.flatMap((s) => [
+      const analysisDay = loaded.sunset ? { ...day, sources: [...day.sources, loaded.sunset.source] } : day;
+      const analysis = analyzePhotography(day, solar, location, now, loaded.sunset);
+      const warnings = [...loaded.warnings, ...(loaded.sunset?.notes.map(note => `${loaded.sunset!.source.id}：${note}`) ?? []), ...loaded.snapshots.flatMap((s) => [
         ...s.notes.map((note) => `${s.source.id}：${note}`),
         ...(s.grid ? [`${s.source.id}：模型格点 ${s.grid.latitude}, ${s.grid.longitude}。`] : []),
         ...Object.entries(s.semantics).flatMap(([field, semantics]) => semantics.notes.map((note) => `${s.source.id} / ${field}：${note}`)),
@@ -79,7 +85,7 @@ export function createBriefingService(deps: Dependencies) {
       ])];
       if (loaded.mode === "fixture") warnings.unshift("演示数据：人工合成，非真实预报或观测，不用于判断当前天气");
       const data = BriefingSchema.parse({ schemaVersion: SCHEMA_VERSION, generatedAt: shanghaiIso(now), localDate,
-        location, state: stateOf(day, analysis), sources: [...day.sources, solarSource(localDate)],
+        location, state: stateOf(analysisDay, analysis), sources: [...analysisDay.sources, solarSource(localDate)],
         ...analysis, solar, warnings: [...new Set(warnings)] });
       return data.state === "unavailable" ? briefingFailure("WEATHER_UNAVAILABLE", data) : { status: 200, data, error: null };
     } catch { return briefingFailure("BRIEFING_UNAVAILABLE"); }

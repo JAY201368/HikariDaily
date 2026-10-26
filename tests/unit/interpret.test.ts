@@ -192,7 +192,7 @@ describe("hourly plain sentences", () => {
   });
   it("requires the v2 additions and rejects extra fields or the wrong sentence count", () => {
     expect(SCHEMA_VERSION).toBe("2");
-    expect(RULES_VERSION).toBe("photo-rules-v0.2");
+    expect(RULES_VERSION).toBe("photo-rules-v0.3");
     const interpretation = base.interpretation, reading = interpretation.hours[0];
     const parseHour = (replacement: unknown) => InterpretationSchema.safeParse({ ...interpretation,
       hours: interpretation.hours.map((value, index) => index === 0 ? replacement : value) }).success;

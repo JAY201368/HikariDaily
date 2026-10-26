@@ -7,14 +7,14 @@ import type { Genre } from "../../src/domain/types";
 import { windLevel } from "../../src/content/interpret/levels";
 import { dayLine } from "../../src/content/interpret/verdict";
 import { at, run, sceneBriefing, setAll } from "../fixtures/interpret-helpers";
-import { PHOTO_DATE, photoDay, photoLight, photoLocation, photoSolar } from "../fixtures/photography-synthetic";
+import { PHOTO_DATE, photoDay, photoLight, photoLocation, photoSolar, photoSunsetField } from "../fixtures/photography-synthetic";
 
 import { adviceHtml, bookHtml } from "../../src/components/prototype-frontend/adapter";
 
 const GENRES: Genre[] = ["landscape", "portrait", "street"];
 const overlaps = (a: { start: string; end: string }, b: { start: string; end: string }) => Date.parse(a.start) < Date.parse(b.end) && Date.parse(b.start) < Date.parse(a.end);
 
-describe("photo-rules-v0.2 / confirmed A1–A4", () => {
+describe("photo-rules-v0.3 / confirmed A1–A4", () => {
   it("reports the versioned before/after rule probe", () => {
     const gust = run(at(9), day => setAll(day, { windGust: 11 }));
     const ice = run(at(9), day => setAll(day, { weatherCode: 66, precipitation: 0.3 }));
@@ -24,7 +24,7 @@ describe("photo-rules-v0.2 / confirmed A1–A4", () => {
       startAltitude: calculateSolarPosition(dawn.start, photoLocation).altitude,
       midpointAltitude: calculateSolarPosition((Date.parse(dawn.start) + Date.parse(dawn.end)) / 2, photoLocation).altitude } : null;
     console.info(JSON.stringify({ rulesVersion: RULES_VERSION, gust11: Object.fromEntries(GENRES.map(g => [g, gust.advice[g].recommendedWindows.length])), freeze: { tone: ice.interpretation.tone, headline: ice.interpretation.headline, timing: ice.advice.landscape.timing }, dawnNow, dawn: dawnProbe, portraitNoon: scoreConditions("portrait", photoDay().hours[12], photoLight())?.components }));
-    expect(RULES_VERSION).toBe("photo-rules-v0.2");
+    expect(RULES_VERSION).toBe("photo-rules-v0.3");
   });
   it.each([[null, 2], [7.9, 2], [7.9001, 1], [10.7, 1], [10.7001, 0], [10.75, 0], [11, 0]] as const)("A1 raw gust %s gives W%s", (gust, expected) => {
     const day = photoDay(); setAll(day, { windGust: gust });
@@ -157,7 +157,7 @@ describe("photo-rules-v0.2 / confirmed A1–A4", () => {
     expect(zero).toBeDefined();
     const before = portrait.find(w => Date.parse(w.end) === zero); expect(before?.reasonCodes).toContain("portrait:L2");
     const landscape = createScoredSlices(day, solar, location, "landscape", at(5)).find(w => Date.parse(w.start) <= after && after < Date.parse(w.end)); expect(landscape?.reasonCodes).toContain("landscape:L2");
-    const scene = analyzePhotography(day, solar, location, at(5));
+    const scene = analyzePhotography(day, solar, location, at(5), photoSunsetField(at(5), day.target));
     for (const genre of GENRES) for (const window of scene.advice[genre].allWindows) { expect(RecommendedWindowSchema.strict().safeParse(window).success).toBe(true); expect(window).not.toHaveProperty("components"); expect(window).not.toHaveProperty("eligible"); }
     for (const genre of GENRES) for (const window of scene.advice[genre].recommendedWindows) expect(RecommendedWindowSchema.strict().safeParse(window).success).toBe(true);
   });

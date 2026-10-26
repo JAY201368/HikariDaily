@@ -1,27 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { analyzePhotography, assessHourRisks, assessLightAtPosition, assessSunsetOpportunity } from "../../src/domain/photography";
 import { scoreConditions, mergeScoredWindows, selectRecommendedWindows, createScoredSlices, type ScoredWindow } from "../../src/domain/photography/windows";
-import { scoreSunsetConditions, SUNSET_LIMITATION } from "../../src/domain/photography/sunset";
 import { BriefingSchema, GenreAdviceSchema, HourSchema, LightAssessmentSchema, OpportunitySchema, SummarySchema } from "../../src/domain/schemas";
 import { missing, normalizeSources, SOURCE_IDS } from "../../src/domain/normalization";
 import type { Genre, SolarEvents, WeatherMetricName } from "../../src/domain/types";
 import { createGenreAdvice } from "../../src/content/advice";
 import { suggestFilm } from "../../src/content/film-types";
 import { syntheticBriefing } from "../fixtures/domain-synthetic";
-import { PHOTOGRAPHY_FIXTURE_NOTICE, PHOTO_DATE, PHOTO_NOW, photoDay, photoLight, photoLocation, photoMetric, photoSolar } from "../fixtures/photography-synthetic";
+import { PHOTOGRAPHY_FIXTURE_NOTICE, PHOTO_DATE, PHOTO_NOW, photoDay, photoLight, photoLocation, photoMetric, photoSolar, photoSunsetField } from "../fixtures/photography-synthetic";
 
 const genres: Genre[] = ["landscape", "portrait", "street"];
 const instant = (hour: number, minute = 0) => `${PHOTO_DATE}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+08:00`;
 function scored(start: string, end: string, score = 80, reasonCodes = ["same"]): ScoredWindow {
   return { start, end, score, eligible: true, components: { L: 1, D: 2, W: 2, V: null }, status: "future", reasonCodes, reasons: ["人工合成理由"], limitations: [], sourceIds: ["synthetic"] };
-}
-function opportunity(low: number, mid: number, high: number, visibility: number, precipitation: number) {
-  const day = photoDay();
-  day.hours.forEach((hour) => {
-    Object.assign(hour.primaryWeather, { cloudLow: photoMetric(low), cloudMid: photoMetric(mid), cloudHigh: photoMetric(high),
-      visibility: photoMetric(visibility), precipitation: photoMetric(precipitation) });
-  });
-  return { day, result: assessSunsetOpportunity(day, photoSolar, PHOTO_NOW) };
 }
 
 describe("P6.2 source-first conservative risk screening", () => {
@@ -213,97 +204,33 @@ describe("P6.3 slicing, reason sets, worst-score merging, current recommendation
       hour.weather.precipitationProbability = photoMetric(null); hour.air.referenceAqi = photoMetric(null);
       hour.weather.windSpeed = { ...photoMetric(2), state: "stale", notes: ["多源分歧", "允许旧缓存"] };
     });
-    const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW);
+    const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW, photoSunsetField());
     const text = JSON.stringify(result.advice.street);
     expect(text).toContain("没有下雨概率"); expect(text).toContain("没有空气质量预报"); expect(text).toContain("旧缓存"); expect(text).toContain("分歧");
     expect(text).not.toMatch(/空气安全[。，]/);
   });
 });
 
-describe("P6.4 five opportunity levels and conservative caps", () => {
-  it("does not call a high-scoring overcast sky hopeless", () => {
-    const high = opportunity(10, 95, 0, 25000, 0).result;
-    expect(high.level).toBeGreaterThanOrEqual(3);
-    expect(high.reasons[0]).not.toContain("照不进来");
-    expect(opportunity(70, 95, 0, 3000, 0).result.reasons[0]).toContain("照不进来");
-  });
-  it.each([
-    [10, 50, 20, 25000, 0, 5], [90, 5, 0, 2000, 2, 1], [70, 20, 0, 7000, 0, 2],
-    [70, 50, 0, 7000, 0, 3], [50, 50, 0, 15000, 0, 4], [0, 0, 0, 25000, 0, 2],
-  ])("spec baseline low=%s mid=%s high=%s visibility=%s rain=%s => %s", (low, mid, high, visibility, rain, level) => {
-    const { result } = opportunity(low, mid, high, visibility, rain);
-    expect(result).toMatchObject({ status: "assessed", level, confidence: "medium" });
-    expect(result.limitations).toContain(SUNSET_LIMITATION);
+describe("P6.4 independent IFS sunset integration", () => {
+  it("keeps formal spatial input independent of missing GFS cloud layers", () => {
+    const day = photoDay();
+    day.hours.forEach(hour => { hour.primaryWeather.cloudMid = photoMetric(null); });
+    const result = assessSunsetOpportunity(day, photoSolar, PHOTO_NOW, photoSunsetField());
+    expect(result).toMatchObject({ status: "assessed", level: 5, confidence: "medium" });
     expect(OpportunitySchema.safeParse(result).success).toBe(true);
   });
-  it.each([
-    [10, 50, 20, 25000, 0, 100], [90, 5, 0, 2000, 2, 0], [70, 20, 0, 7000, 0, 30],
-    [70, 50, 0, 7000, 0, 50], [50, 50, 0, 15000, 0, 70],
-  ])("retains raw spec component sums (%s,%s,%s,%s,%s)=%s internally", (low, mid, high, visibility, rain, score) => {
-    expect(scoreSunsetConditions(low, mid, high, visibility, rain).score).toBe(score);
-  });
-  it.each([
-    ["cloudTotal", "conflict", []], ["precipitation", "conflict", []],
-    ["precipitation", "stale", ["多源达到显著分歧阈值"]],
-  ] as const)("limits ideal input for %s %s conflict", (field, state, notes) => {
-    const { day } = opportunity(10, 50, 20, 25000, 0);
-    day.hours.forEach((hour) => { hour.weather[field] = { ...hour.weather[field], state, notes: [...notes] }; });
-    expect(assessSunsetOpportunity(day, photoSolar, PHOTO_NOW)).toMatchObject({ level: 3, confidence: "low" });
-  });
-  it("caps old necessary input and primary stale source, retaining stricter level 2 cap", () => {
-    const { day } = opportunity(10, 50, 20, 25000, 0);
-    day.hours.forEach((hour) => { hour.primaryWeather.cloudLow.state = "stale"; });
-    expect(assessSunsetOpportunity(day, photoSolar, PHOTO_NOW)).toMatchObject({ level: 3, confidence: "low" });
-    day.hours.forEach((hour) => { hour.primaryWeather.cloudLow = photoMetric(80); }); day.sources[0].status = "stale";
-    expect(assessSunsetOpportunity(day, photoSolar, PHOTO_NOW)).toMatchObject({ level: 2, confidence: "low" });
-  });
-  it.each(["cloudLow", "cloudMid", "cloudHigh", "visibility", "precipitation"] as WeatherMetricName[])("missing strict primary %s remains unknown despite merged values", (field) => {
-    const { day } = opportunity(10, 50, 20, 25000, 0);
-    day.hours.forEach((hour) => { Object.assign(hour.primaryWeather, { [field]: photoMetric(null) }); });
-    const result = assessSunsetOpportunity(day, photoSolar, PHOTO_NOW);
-    expect(result).toMatchObject({ status: "unknown", level: null, confidence: null });
-    expect(JSON.stringify(result)).not.toMatch(/probability|百分之/);
-  });
-  it("missing sunset, expired input, unavailable source and invalid coverage stay unknown", () => {
-    const day = photoDay();
-    expect(assessSunsetOpportunity(day, { ...photoSolar, sunset: null }, PHOTO_NOW).status).toBe("unknown");
-    day.sources[0].fetchedAt = instant(9);
-    expect(assessSunsetOpportunity(day, photoSolar, PHOTO_NOW).status).toBe("assessed");
-    day.sources[0].fetchedAt = "2026-10-23T08:59:59+08:00";
-    expect(assessSunsetOpportunity(day, photoSolar, PHOTO_NOW).status).toBe("unknown");
-    day.sources[0].fetchedAt = PHOTO_NOW; day.sources[0].status = "failed";
-    expect(assessSunsetOpportunity(day, photoSolar, PHOTO_NOW).status).toBe("unknown");
-    day.sources[0].status = "ok"; day.sources[0].validTo = instant(12);
-    expect(assessSunsetOpportunity(day, photoSolar, PHOTO_NOW).status).toBe("unknown");
-  });
-  it.each([[9.99, 0], [10, 15], [29.99, 15], [30, 35], [70, 35], [70.01, 25], [90, 25], [90.01, 10]])("cloud T boundary %s => component %s", (T, expected) => {
-    expect(scoreSunsetConditions(10, T, 0, 25000, 0).cloudScore).toBe(expected);
-    expect(scoreSunsetConditions(10, 0, T, 25000, 0).cloudScore).toBe(expected);
-  });
-  it.each([[20, 35], [20.01, 25], [40, 25], [40.01, 10], [65, 10], [65.01, 0]])("low cloud boundary %s => component %s", (low, expected) => {
-    expect(scoreSunsetConditions(low, 50, 0, 25000, 0).lowScore).toBe(expected);
-  });
-  it.each([[20000, 20], [19999, 15], [10000, 15], [9999, 5], [5000, 5], [4999, 0]])("visibility boundary %s => component %s", (visibility, expected) => {
-    expect(scoreSunsetConditions(10, 50, 0, visibility, 0).visibilityScore).toBe(expected);
-  });
-  it.each([[0.1, 10], [0.1001, 5], [0.5, 5], [0.5001, 0], [0.9999, 0]])("rain boundary %s => component %s", (rain, expected) => {
-    expect(scoreSunsetConditions(10, 50, 0, 25000, rain).rainScore).toBe(expected);
-  });
-  it("applies low-cloud/rain caps at their inclusive boundaries", () => {
-    expect(opportunity(79.99, 50, 0, 25000, 0).result.level).toBe(4);
-    expect(opportunity(80, 50, 0, 25000, 0).result.level).toBe(2);
-    expect(opportunity(10, 50, 0, 25000, 0.999).result.level).toBe(5);
-    expect(opportunity(10, 50, 0, 25000, 1).result.level).toBe(2);
+  it("does not substitute local GFS rules when IFS is absent", () => {
+    expect(assessSunsetOpportunity(photoDay(), photoSolar, PHOTO_NOW)).toMatchObject({ status: "unknown", level: null });
   });
 });
 
 describe("P6.5 structured Chinese advice, summary and pure integration entry", () => {
   it("returns existing schemas, rule version, no internal scores and distinct genre guidance", () => {
     const day = photoDay(); const before = structuredClone(day);
-    const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW);
+    const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW, photoSunsetField());
     expect(PHOTOGRAPHY_FIXTURE_NOTICE).toContain("人工合成");
     expect(day).toEqual(before);
-    expect(result.rulesVersion).toBe("photo-rules-v0.2");
+    expect(result.rulesVersion).toBe("photo-rules-v0.3");
     result.hours.forEach((hour) => HourSchema.parse(hour)); SummarySchema.parse(result.summary);
     for (const genre of genres) {
       GenreAdviceSchema.parse(result.advice[genre]);
@@ -323,7 +250,7 @@ describe("P6.5 structured Chinese advice, summary and pure integration entry", (
       sources: day.sources, solar: photoSolar, state: "ready" });
   });
   it("keeps all past windows for review and never invites waiting for passed sunset", () => {
-    const now = instant(23, 50); const result = analyzePhotography(photoDay(now), photoSolar, photoLocation, now);
+    const now = instant(23, 50); const result = analyzePhotography(photoDay(now), photoSolar, photoLocation, now, photoSunsetField(now));
     expect(result.sunsetOpportunity.limitations.join()).toContain("今天的日落已经过去");
     for (const genre of genres) {
       expect(result.advice[genre].recommendedWindows).toEqual([]);
@@ -335,7 +262,7 @@ describe("P6.5 structured Chinese advice, summary and pure integration entry", (
   it("summary risks lead, temperature coverage is explicit and model past/current/future tenses remain correct", () => {
     const day = photoDay(); day.hours[0].weather.temperature = photoMetric(null);
     day.hours[12].riskInputs[0].weather.weatherCode = photoMetric(97);
-    const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW);
+    const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW, photoSunsetField());
     expect(result.summary.headline).toMatch(/^12 时有雷雨/);
     expect(result.interpretation.risks[0]).toMatchObject({ code: "thunderstorm", status: "current" });
     expect(result.summary.temperatureRange).toEqual({ min: 20, max: 20, coveredHours: 23, totalHours: 24 });
@@ -344,11 +271,11 @@ describe("P6.5 structured Chinese advice, summary and pure integration entry", (
     expect(result.summary.changes.join()).toContain("（现在）");
     expect(result.summary.changes.join()).toContain("（接下来）");
     day.hours.forEach((hour) => { hour.weather.temperature = photoMetric(null); });
-    expect(analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW).summary.temperatureRange).toEqual({ min: null, max: null, coveredHours: 0, totalHours: 24 });
+    expect(analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW, photoSunsetField()).summary.temperatureRange).toEqual({ min: null, max: null, coveredHours: 0, totalHours: 24 });
   });
   it("missing conditions are not ranked and alternatives remain conditional", () => {
     const day = photoDay(); day.hours.forEach((hour) => { hour.weather.cloudTotal = photoMetric(null); hour.air.referenceAqi = photoMetric(null); });
-    const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW);
+    const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW, photoSunsetField());
     for (const genre of genres) {
       expect(result.advice[genre].allWindows).toEqual([]);
       expect(result.advice[genre].timing).toContain("排不出");
@@ -358,7 +285,7 @@ describe("P6.5 structured Chinese advice, summary and pure integration entry", (
   });
   it("skips isolated missing hours without denying the remaining recommendations", () => {
     const day = photoDay(); day.hours[13].weather.cloudTotal = photoMetric(null);
-    const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW);
+    const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW, photoSunsetField());
     for (const genre of genres) {
       const advice = result.advice[genre];
       expect(advice.recommendedWindows.length).toBeGreaterThan(0);
@@ -371,7 +298,7 @@ describe("P6.5 structured Chinese advice, summary and pure integration entry", (
     const day = photoDay();
     day.hours[7].riskInputs[0].weather.weatherCode = photoMetric(97);
     day.hours[15].riskInputs[0].weather.windGust = photoMetric(22);
-    const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW);
+    const result = analyzePhotography(day, photoSolar, photoLocation, PHOTO_NOW, photoSunsetField());
     for (const genre of genres) {
       const advice = result.advice[genre];
       expect(advice.limitations[0]).toBe("15:00–16:00：风很大，户外停拍。");

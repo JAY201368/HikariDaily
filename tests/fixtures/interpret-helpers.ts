@@ -1,23 +1,24 @@
 import { analyzePhotography } from "../../src/domain/photography";
 import { BriefingSchema, SCHEMA_VERSION, InterpretationSchema } from "../../src/domain/schemas";
 import type { Metric, WeatherMetricName } from "../../src/domain/types";
-import { PHOTOGRAPHY_FIXTURE_NOTICE, PHOTO_DATE, photoDay, photoLocation, photoMetric, photoSolar } from "./photography-synthetic";
+import { PHOTOGRAPHY_FIXTURE_NOTICE, PHOTO_DATE, photoDay, photoLocation, photoMetric, photoSolar, photoSunsetField } from "./photography-synthetic";
 
 export const at = (hour: number, minute = 0) => `${PHOTO_DATE}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+08:00`;
 export const missing = (): Metric<number> => ({ value: null, state: "missing", sourceIds: [], notes: [] });
 export function run(now: string, edit: (day: ReturnType<typeof photoDay>) => void = () => {}) {
   const day = photoDay(now);
   edit(day);
-  const result = analyzePhotography(day, photoSolar, photoLocation, now);
+  const result = analyzePhotography(day, photoSolar, photoLocation, now, photoSunsetField(now, day.target));
   return { ...result, interpretation: InterpretationSchema.parse(result.interpretation) };
 }
 /** One edited day and one analysis: dates, provenance and rules stay internally aligned. */
 export function sceneBriefing(now: string, edit: Parameters<typeof run>[1] = () => {}) {
   const day = photoDay(now);
   edit(day);
-  const result = analyzePhotography(day, photoSolar, photoLocation, now);
+  const sunset = photoSunsetField(now, day.target);
+  const result = analyzePhotography(day, photoSolar, photoLocation, now, sunset);
   return BriefingSchema.parse({ schemaVersion: SCHEMA_VERSION, ...result, generatedAt: now, localDate: PHOTO_DATE,
-    location: photoLocation, solar: photoSolar, sources: day.sources, state: "partial",
+    location: photoLocation, solar: photoSolar, sources: [...day.sources, sunset.source], state: "partial",
     warnings: [`演示数据：${PHOTOGRAPHY_FIXTURE_NOTICE}`] });
 }
 export function setAll(day: ReturnType<typeof photoDay>, values: Partial<Record<WeatherMetricName, number | null>>,

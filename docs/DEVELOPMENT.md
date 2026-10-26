@@ -41,11 +41,14 @@ preload 提供测试地名，仅用于非生产检查。fixture 明确标记人�
 | --- | --- |
 | `HIKARI_SOURCE_MODE` | `live`；`fixture` 仅非 production 可用 |
 | `HIKARI_GFS_ENABLED` / `HIKARI_MET_ENABLED` / `HIKARI_CAMS_ENABLED` | `true`；源级启用，MET 还有下方前提 |
+| `HIKARI_SUNSET_ENABLED` | `true`；正式ECMWF IFS 9km晚霞空间源，无需密钥；关闭或缺数据时晚霞未知 |
 | `MET_NO_USER_AGENT` | 空；须真实项目及可联系入口，缺少或占位值时 MET 禁用 |
 | `HIKARI_SOURCE_CACHE` | `disabled`；显式 `vercel` 才可能创建平台缓存客户端 |
 | `HIKARI_SHARED_CACHE_VERIFIED` | `false`；真实跨实例、SDK 回退与日志/额度验证后，部署者才可声明为 true |
 | Vercel 平台环境 | 还需平台提供 `VERCEL=1`、合法 `VERCEL_PROJECT_ID` 和 `VERCEL_ENV=preview\|production`，不在本地伪造 |
 
-未配置或缓存读取不可用时明确降级：GFS/CAMS 可直接获取，MET 禁用。`shared-configured` 只表示配置满足，不能写成已经证实共享。平台缓存可能涉及费用，启用前核实用途、套餐与预算。精确时效、条件请求和失败处理见 [来源说明](data-sources.md)；真实平台待验事项见 [CURRENT](CURRENT.md)。
+未配置或缓存读取不可用时明确降级：GFS/CAMS/ECMWF晚霞空间源可直接获取，MET 禁用。晚霞使用独立缓存记录，复用同一Vercel配置与项目命名空间；正常1小时重验证、失败冷却15分钟，旧数据年龄最多3小时，遵守更长的Retry-After。`shared-configured` 只表示配置满足，不能写成已经证实共享。平台缓存可能涉及费用，启用前核实用途、套餐与预算。精确时效、条件请求和失败处理见 [来源说明](data-sources.md)；真实平台待验事项见 [CURRENT](CURRENT.md)。
+
+Open-Meteo免费托管API无需密钥，但仅限非商业用途，当前条款要求每日少于10,000次、每小时5,000次、每分钟600次；16点晚霞请求按16个地点计量，不能按一条HTTP请求估算额度。数据的CC BY 4.0许可不替代免费服务的用途与配额限制，见[官方条款](https://open-meteo.com/en/terms)。
 
 不提供部署、数据库迁移或 Cron 命令。微信订阅与调度不属于当前本地运行依赖。原型单独离线运行的方法见 [prototype/README](../prototype/README.md)。

@@ -1,7 +1,11 @@
 import { createSnapshot, normalizeSources, SOURCE_IDS } from "../../src/domain/normalization";
+import type { SourceTarget } from "../../src/domain/normalization";
 import type { Metric, LightAssessment, Source, WeatherMetricName } from "../../src/domain/types";
 import { syntheticBriefing } from "./domain-synthetic";
 import { calculateSolarEvents } from "../../src/domain/solar";
+import { createDayHours } from "../../src/domain/time";
+import { createSunsetSamplingPlan, SUNSET_MODEL_VERSION, SUNSET_SOURCE_ID } from "../../src/domain/photography/sunset-input";
+import type { SunsetCloudField } from "../../src/domain/photography/sunset-input";
 
 /** Artificial rule inputs only, not observed weather or a production fallback. */
 export const PHOTOGRAPHY_FIXTURE_NOTICE = "人工合成规则fixture；不验证真实气象、许可、覆盖或晚霞准确率。";
@@ -26,6 +30,20 @@ export function photoDay(now = PHOTO_NOW) {
   });
   air.hours.forEach((hour) => { hour.air.referenceAqi = photoMetric(30, SOURCE_IDS.air); });
   return normalizeSources(target, [snapshot, air]);
+}
+/** Independent synthetic IFS input: cloud over the observer, clear incoming light paths. */
+export function photoSunsetField(now = PHOTO_NOW, target: SourceTarget = photoDay(now).target): SunsetCloudField {
+  const sunsetTime = calculateSolarEvents(target.localDate, target).sunset;
+  return { modelVersion: SUNSET_MODEL_VERSION, target: { ...target }, sunsetTime,
+    source: { ...photoDay(now).sources[0], id: SUNSET_SOURCE_ID, provider: "人工合成云场",
+      dataset: "人工合成ECMWF云场", model: "ecmwf_ifs", nativeResolution: "人工合成9km云场，非真实预报" },
+    points: createSunsetSamplingPlan(target, sunsetTime).map(point => ({ ...point,
+      grid: { latitude: point.latitude, longitude: point.longitude },
+      hours: createDayHours(target.localDate).map(hour => ({ time: hour.start,
+        cloudTotal: point.distanceKm === 0 ? 20 : 0, cloudLow: point.distanceKm === 0 ? 10 : 0,
+        cloudMid: point.distanceKm === 0 ? 50 : 0, cloudHigh: point.distanceKm === 0 ? 20 : 0,
+        visibility: 25_000, precipitation: 0, humidity: 50 })),
+    })), notes: [PHOTOGRAPHY_FIXTURE_NOTICE] };
 }
 export function photoLight(phase: LightAssessment["phase"] = "day", character: LightAssessment["character"] = "direct", altitude = 40): LightAssessment {
   return { phase, character, altitude, azimuth: 180, description: "人工合成光照", reasons: [], limitations: [], sourceIds: [SOURCE_IDS.weather] };

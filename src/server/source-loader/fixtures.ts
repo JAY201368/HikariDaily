@@ -5,8 +5,25 @@ import { GFS_SOURCE } from "../providers/open-meteo";
 import { MET_SOURCE } from "../providers/met-norway";
 import { CAMS_SOURCE } from "../providers/air-quality";
 import { validNumber } from "../providers/shared/values";
+import { ECMWF_SUNSET_SOURCE } from "../providers/sunset-ecmwf";
+import { createSunsetSamplingPlan, SUNSET_MODEL_VERSION } from "../../domain/photography/sunset-input";
+import type { SunsetCloudField } from "../../domain/photography/sunset-input";
+import { calculateSolarEvents } from "../../domain/solar";
+import { createDayHours, shanghaiDayBounds, shanghaiIso } from "../../domain/time";
 
 export const DEMO_SOURCE_NOTE = "演示数据：人工合成，非真实预报或观测，不用于判断当前天气";
+export function demoSunsetField(target: SourceTarget, now: number): SunsetCloudField {
+  const sunsetTime = calculateSolarEvents(target.localDate, target).sunset;
+  const bounds = shanghaiDayBounds(target.localDate);
+  return { modelVersion: SUNSET_MODEL_VERSION, target: { ...target }, sunsetTime,
+    source: { ...ECMWF_SUNSET_SOURCE, provider: `演示（人工合成） / ${ECMWF_SUNSET_SOURCE.provider}`,
+      status: "ok", fetchedAt: shanghaiIso(now), validFrom: shanghaiIso(bounds.start), validTo: shanghaiIso(bounds.end) },
+    points: createSunsetSamplingPlan(target, sunsetTime).map(point => ({ ...point,
+      grid: { latitude: point.latitude, longitude: point.longitude },
+      hours: createDayHours(target.localDate).map(hour => ({ time: hour.start, cloudTotal: 80,
+        cloudLow: 40, cloudMid: 60, cloudHigh: 50, visibility: 12_000, precipitation: 0.2, humidity: 65 })) })),
+    notes: [DEMO_SOURCE_NOTE, "fetchedAt仅表示本次演示生成时间；issuedAt未知"] };
+}
 /** Deliberately simple overcast demo, unrelated to prototype fixtures or live fallbacks. */
 export function demoSourceSnapshots(target: SourceTarget, now: number): SourceSnapshot[] {
   return ([GFS_SOURCE, MET_SOURCE, CAMS_SOURCE] as const).map((base, index) => {

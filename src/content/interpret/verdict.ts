@@ -2,6 +2,7 @@ import { HAZARD_WORDS } from "./hazard-words";
 import { SUNSET_REVIEW_NOTE, SUNSET_WORDS } from "./sunset-words";
 import type { Genre, GenreAdvice, Hour, Location, Opportunity, RecommendedWindow, SolarEvents, Source } from "../../domain/types";
 import { SOURCE_IDS } from "../../domain/normalization";
+import { SUNSET_SOURCE_ID } from "../../domain/photography/sunset-input";
 import { present, timeLabel } from "../../domain/photography/shared";
 import { toEpoch } from "../../domain/time";
 import type { HourReadings, RainClass, SkyKey } from "./levels";
@@ -277,6 +278,8 @@ export function dataNote(context: Context): string | null {
   if (crosscheck === "failed" || crosscheck === "disabled") notes.push("这份预报只来自一家天气模型，没有经过第二家核对");
   const air = status(SOURCE_IDS.air);
   if (air === "failed" || air === "disabled") notes.push("空气质量预报暂时拿不到");
+  const sunset = status(SUNSET_SOURCE_ID);
+  if (sunset === "failed" || sunset === "disabled") notes.push("日落方向的云场预报暂时拿不到，晚霞暂时判断不了");
   if (sources.some((source) => source.status === "stale")) notes.push("部分数据是早些时候存下的");
   const current = toEpoch(now);
   const ahead = hours.filter((hour) => Date.parse(hour.end) > current);

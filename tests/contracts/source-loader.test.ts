@@ -4,7 +4,7 @@ const sdk = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), getCache: vi.fn() })
 vi.mock("@vercel/functions", () => ({ getCache: sdk.getCache }));
 import { createSourceLoader } from "../../src/server/source-loader/loader";
 import { readSourceConfig } from "../../src/server/source-loader/config";
-import { demoSourceSnapshots, DEMO_SOURCE_NOTE } from "../../src/server/source-loader/fixtures";
+import { demoSourceSnapshots, demoSunsetField, DEMO_SOURCE_NOTE } from "../../src/server/source-loader/fixtures";
 import { createVercelSourceStore } from "../../src/server/cache/vercel-source-store";
 import { sourceCacheKey } from "../../src/server/cache/source-key";
 import { MAX_SOURCE_AGE_MS, REVALIDATE_MS, recordTtlSeconds, retryAfterTime, SourceRecordSchema } from "../../src/server/cache/source-store";
@@ -19,7 +19,7 @@ import { EMPTY_HTTP } from "../../src/server/providers/shared/http";
 import { FETCHED_AT, SOURCE_TARGET, metFixture, openMeteoFixture } from "../fixtures/weather-sources";
 
 const contact = "HikariContract/1.0 contact@hikaridaily.invalid"; // synthetic; never used on a live request
-const liveConfig = () => readSourceConfig({ NODE_ENV: "test", MET_NO_USER_AGENT: contact });
+const liveConfig = () => readSourceConfig({ NODE_ENV: "test", MET_NO_USER_AGENT: contact, HIKARI_SUNSET_ENABLED: "false" });
 const snapshots = () => [parseGfs(openMeteoFixture(), SOURCE_TARGET, FETCHED_AT), parseMet(metFixture(), SOURCE_TARGET, FETCHED_AT), parseCams(openMeteoFixture(), SOURCE_TARGET, FETCHED_AT)];
 function record(snapshot: SourceSnapshot | null, extra: Partial<SourceRecord> = {}): SourceRecord {
   return { version: "source-record-v1", snapshot, http: { ...EMPTY_HTTP, status: 200 }, checkedAt: FETCHED_AT, nextAllowedAt: FETCHED_AT + REVALIDATE_MS, lastError: null, ...extra };
@@ -48,6 +48,28 @@ function setup(initial: SourceRecord[] = []) {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("source cache policy with controlled clock (synthetic)", () => {
+  it("loads the dedicated spatial field beside the three weather sources", async () => {
+    const s = setup();
+    const sunsetLoader = vi.fn(async () => ({ field: demoSunsetField(SOURCE_TARGET, FETCHED_AT), warnings: [] }));
+    const loader = createSourceLoader({ config: readSourceConfig({ NODE_ENV: "test", MET_NO_USER_AGENT: contact }),
+      store: s.store, clock: () => FETCHED_AT, fetchers: s.fetchers, sunsetLoader });
+    const result = await loader(SOURCE_TARGET);
+    expect(sunsetLoader).toHaveBeenCalledWith(SOURCE_TARGET, { signal: expect.any(AbortSignal), enabled: true });
+    expect(result.sunset?.source.model).toBe("ecmwf_ifs");
+    expect(result.sunset?.points).toHaveLength(16);
+    expect(result.snapshots).toHaveLength(3);
+  });
+  it("keeps weather when the spatial loader ignores cancellation past the aggregate deadline", async () => {
+    vi.useFakeTimers();
+    const s = setup();
+    const loader = createSourceLoader({ config: readSourceConfig({ NODE_ENV: "test", MET_NO_USER_AGENT: contact }),
+      store: s.store, clock: () => FETCHED_AT, fetchers: s.fetchers,
+      sunsetLoader: () => new Promise(() => {}) });
+    const result = loader(SOURCE_TARGET);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(await result).toMatchObject({ snapshots: expect.any(Array), sunset: { source: { status: "failed" }, notes: ["AGGREGATE_TIMEOUT"] } });
+    expect((await result).snapshots[0].source.status).toBe("ok");
+  });
   it("cold fetches all sources concurrently and fresh reuse never changes fetchedAt", async () => {
     const s = setup();
     const a = await s.loader(SOURCE_TARGET);
@@ -120,7 +142,7 @@ describe("MET HTTP cache and source cooldown", () => {
       .mockResolvedValueOnce(new Response(JSON.stringify(metFixture()), { headers: { Expires: new Date(FETCHED_AT + 2 * REVALIDATE_MS).toUTCString(), "Last-Modified": modified } }))
       .mockResolvedValueOnce(new Response(null, { status: 304, headers: { Expires: new Date(FETCHED_AT + 3 * REVALIDATE_MS).toUTCString() } }));
     vi.stubGlobal("fetch", fetcher);
-    const config = readSourceConfig({ NODE_ENV: "test", MET_NO_USER_AGENT: contact, HIKARI_GFS_ENABLED: "false", HIKARI_CAMS_ENABLED: "false" });
+    const config = readSourceConfig({ NODE_ENV: "test", MET_NO_USER_AGENT: contact, HIKARI_GFS_ENABLED: "false", HIKARI_CAMS_ENABLED: "false", HIKARI_SUNSET_ENABLED: "false" });
     const load = createSourceLoader({ config, store, clock: () => now });
     const a = await load(SOURCE_TARGET);
     now += REVALIDATE_MS; await load(SOURCE_TARGET); expect(fetcher).toHaveBeenCalledTimes(1);
@@ -249,7 +271,7 @@ describe("timeouts, failures, explicit operating modes", () => {
     expect(JSON.stringify(s.logger.mock.calls)).not.toContain("secret cache");
   });
   it("disabled sources and missing MET identity do not fetch or read cache", async () => {
-    const s = setup(); const config = readSourceConfig({ HIKARI_GFS_ENABLED: "false", HIKARI_CAMS_ENABLED: "false" });
+    const s = setup(); const config = readSourceConfig({ HIKARI_GFS_ENABLED: "false", HIKARI_CAMS_ENABLED: "false", HIKARI_SUNSET_ENABLED: "false" });
     const r = await createSourceLoader({ config, store: s.store, fetchers: s.fetchers })(SOURCE_TARGET);
     expect(r.snapshots.map((v) => v.source.status)).toEqual(["disabled", "disabled", "disabled"]);
     expect(s.store.get).not.toHaveBeenCalled();
@@ -257,9 +279,11 @@ describe("timeouts, failures, explicit operating modes", () => {
   });
   it("fixture is explicit and labelled on every source, with no cache/upstream calls", async () => {
     const s = setup(); const config = readSourceConfig({ HIKARI_SOURCE_MODE: "fixture", NODE_ENV: "test" });
-    const load = createSourceLoader({ config, store: s.store, fetchers: s.fetchers, fixture: demoSourceSnapshots, clock: () => FETCHED_AT });
+    const load = createSourceLoader({ config, store: s.store, fetchers: s.fetchers, fixture: demoSourceSnapshots, sunsetFixture: demoSunsetField, clock: () => FETCHED_AT });
     const r = await load(SOURCE_TARGET);
     expect(r.mode).toBe("fixture"); expect(r.cacheStatus).toBe("unused");
+    expect(r.sunset?.source.provider).toContain("人工合成");
+    expect(r.sunset?.points).toHaveLength(16);
     for (const source of r.snapshots) { expect(source.notes).toContain(DEMO_SOURCE_NOTE); expect(SourceSnapshotSchema.safeParse(source).success).toBe(true); }
     expect(s.store.get).not.toHaveBeenCalled(); for (const f of Object.values(s.fetchers)) expect(f).not.toHaveBeenCalled();
     expect(() => readSourceConfig({ HIKARI_SOURCE_MODE: "fixture", NODE_ENV: "production" })).toThrow("PRODUCTION_FIXTURE_FORBIDDEN");
@@ -272,6 +296,7 @@ describe("keys, environment gates and real SDK call shape (mocked transport)", (
     for (const [name, value] of Object.entries({
       HIKARI_SOURCE_CACHE: "vercel", HIKARI_SHARED_CACHE_VERIFIED: "true", VERCEL: "1", VERCEL_PROJECT_ID: "prj_contract", VERCEL_ENV: "preview",
       HIKARI_SOURCE_MODE: "live", HIKARI_GFS_ENABLED: "true", HIKARI_MET_ENABLED: "false", HIKARI_CAMS_ENABLED: "false",
+      HIKARI_SUNSET_ENABLED: "false",
     })) vi.stubEnv(name, value);
     sdk.getCache.mockReturnValue({ get: sdk.get, set: sdk.set }); sdk.get.mockResolvedValue(null); sdk.set.mockResolvedValue(undefined);
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(openMeteoFixture())));
@@ -288,6 +313,7 @@ describe("keys, environment gates and real SDK call shape (mocked transport)", (
     const prior = sdk.getCache.mock.calls.length;
     vi.stubEnv("HIKARI_SOURCE_CACHE", "disabled");
     vi.stubEnv("HIKARI_GFS_ENABLED", "false"); vi.stubEnv("HIKARI_MET_ENABLED", "false"); vi.stubEnv("HIKARI_CAMS_ENABLED", "false");
+    vi.stubEnv("HIKARI_SUNSET_ENABLED", "false");
     const { loadSources } = await import("../../src/server/source-loader");
     expect((await loadSources(SOURCE_TARGET)).cacheStatus).toBe("degraded");
     expect(sdk.getCache.mock.calls.length).toBe(prior);

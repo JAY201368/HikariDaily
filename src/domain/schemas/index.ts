@@ -8,7 +8,7 @@ import {
 export * from "./primitives";
 
 export const SCHEMA_VERSION = "2" as const;
-export const RULES_VERSION = "photo-rules-v0.2" as const;
+export const RULES_VERSION = "photo-rules-v0.3" as const;
 export const GenreSchema = z.enum(["landscape", "portrait", "street"]);
 export const MetricStateSchema = z.enum(["ok", "missing", "stale", "conflict"]);
 export const ConfidenceSchema = z.enum(["medium", "low"]);

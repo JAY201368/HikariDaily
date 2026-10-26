@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { createBriefingService } from "../../src/server/briefing-service/service";
 import { buildBriefingSummary } from "../../src/server/briefing-service/summary";
-import { demoSourceSnapshots } from "../../src/server/source-loader/fixtures";
+import { demoSourceSnapshots, demoSunsetField } from "../../src/server/source-loader/fixtures";
+import { SUNSET_SOURCE_ID } from "../../src/domain/photography/sunset-input";
 import { createSnapshot, SOURCE_IDS } from "../../src/domain/normalization";
 import { BriefingSchema } from "../../src/domain/schemas";
 import { LocationError } from "../../src/server/http/errors";
@@ -18,7 +19,7 @@ function setup(mutate: (snapshots: SourceSnapshot[]) => void = () => {}, mode: L
   const loadSources = vi.fn(async (target: SourceTarget): Promise<LoadedSources> => {
     const snapshots = demoSourceSnapshots(target, clock());
     mutate(snapshots);
-    return { snapshots, mode, cacheStatus: "unused", warnings: [] };
+    return { snapshots, sunset: demoSunsetField(target, clock()), mode, cacheStatus: "unused", warnings: [] };
   });
   return { clock, resolveLocation, loadSources, service: createBriefingService({ clock, resolveLocation, loadSources }) };
 }
@@ -33,6 +34,51 @@ describe("T07 shared request-time Briefing assembly (artificial sources)", () =>
     expect(b.sources.find((s) => s.id === "suncalc")).toMatchObject({ kind: "astronomical", fetchedAt: null });
     expect(loadSources).toHaveBeenCalledWith({ locationId: location.id, latitude: location.latitude, longitude: location.longitude, localDate: b.localDate });
     expect(b.hours[12].light.altitude).not.toBeNull();
+    expect(b.sources.find(s => s.id === SUNSET_SOURCE_ID)?.model).toBe("ecmwf_ifs");
+    expect(b.sunsetOpportunity.sourceIds).toContain(SUNSET_SOURCE_ID);
+    expect(b.sunsetOpportunity.status).toBe("assessed");
+  });
+  it.each(["failed", "disabled", "stale"] as const)("preserves the dedicated sunset source %s in state and explanations", async status => {
+    const deps = setup();
+    const loaded = await deps.loadSources({ locationId: location.id, latitude: location.latitude, longitude: location.longitude, localDate: "2026-10-23" });
+    loaded.sunset!.source.status = status;
+    deps.loadSources.mockResolvedValue(loaded);
+    const result = await deps.service(location.id);
+    expect(result.data?.sources.find(s => s.id === SUNSET_SOURCE_ID)?.status).toBe(status);
+    expect(result.data?.state).toBe(status === "stale" ? "stale" : "partial");
+    expect(result.data?.sunsetOpportunity.status).toBe(status === "stale" ? "assessed" : "unknown");
+    if (status !== "stale") expect(result.data?.interpretation.dataNote).toContain("日落方向的云场");
+  });
+  it("does not fall back to the previous local rule when the dedicated field is absent", async () => {
+    const deps = setup();
+    const loaded = await deps.loadSources({ locationId: location.id, latitude: location.latitude, longitude: location.longitude, localDate: "2026-10-23" });
+    delete loaded.sunset;
+    deps.loadSources.mockResolvedValue(loaded);
+    const result = await deps.service(location.id);
+    expect(result.data?.sunsetOpportunity).toMatchObject({ status: "unknown", level: null });
+    expect(result.data?.state).toBe("partial");
+  });
+  it("assesses cold downloads using the completion clock rather than rejecting a later fetchedAt", async () => {
+    const deps = setup();
+    deps.loadSources.mockImplementation(async target => {
+      const finished = now + 2_000;
+      deps.clock.mockReturnValue(finished);
+      return { snapshots: demoSourceSnapshots(target, finished), sunset: demoSunsetField(target, finished),
+        mode: "live", warnings: [], cacheStatus: "unused" };
+    });
+    const result = await deps.service(location.id);
+    expect(result.data?.sunsetOpportunity.status).toBe("assessed");
+    expect(Date.parse(result.data!.generatedAt)).toBe(now + 2_000);
+  });
+  it("does not relabel the previous day's field when loading crosses Shanghai midnight", async () => {
+    const deps = setup();
+    deps.clock.mockReturnValue(Date.parse("2026-10-23T23:59:59+08:00"));
+    deps.loadSources.mockImplementation(async target => {
+      deps.clock.mockReturnValue(Date.parse("2026-10-24T00:00:01+08:00"));
+      return { snapshots: demoSourceSnapshots(target, now), sunset: demoSunsetField(target, now),
+        mode: "live", warnings: [], cacheStatus: "unused" };
+    });
+    expect(await deps.service(location.id)).toMatchObject({ status: 503, data: null, error: { code: "BRIEFING_UNAVAILABLE" } });
   });
   it.each(["failed", "disabled"] as const)("returns 200 partial for %s MET and preserves reason", async (status) => {
     const result = await setup((s) => { s[1].source.status = status; s[1].notes.push("MET_IDENTITY_REQUIRED"); }).service(location.id);

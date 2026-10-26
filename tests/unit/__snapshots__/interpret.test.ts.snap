@@ -29,7 +29,7 @@ exports[`copy review > reads as plain sentences (review snapshot) 1`] = `
         "这一小时适合拍街拍。",
       ],
     },
-    "sunset": "5/5 很高｜高处有云、低处不挡光，晚霞机会很大。",
+    "sunset": "5/5 很高｜日落方向有云，夕阳有机会照到它们，晚霞机会很大。",
     "weatherLine": "全天晴",
   },
   "missing": {
@@ -56,7 +56,7 @@ exports[`copy review > reads as plain sentences (review snapshot) 1`] = `
         "没有云量预报，光是软是硬要到现场看。",
       ],
     },
-    "sunset": "暂时判断不了｜日落那一小时缺少云、能见度或降水的预报，暂时判断不了。",
+    "sunset": "5/5 很高｜日落方向有云，夕阳有机会照到它们，晚霞机会很大。",
     "weatherLine": "天气预报暂缺",
   },
   "night": {
@@ -93,10 +93,10 @@ exports[`copy review > reads as plain sentences (review snapshot) 1`] = `
       "现在到 10:00｜有雨，可以试试，别抱太大期望",
     ],
     "headline": "阴雨一整天，条件一般，可以挑时间试试",
-    "lead": "云很厚，白天是灰白的平光，晚霞机会不大。接下来还有雨，想拍就挑雨小的时候，找有遮挡的地方拍近景和雨天的细节。",
+    "lead": "云很厚，白天是灰白的平光，晚霞有一点机会。接下来还有雨，想拍就挑雨小的时候，找有遮挡的地方拍近景和雨天的细节。",
     "nextUp": [
       "中雨会一直下到午夜，出门带伞",
-      "日落 17:16，晚霞机会不大",
+      "日落 17:16，晚霞有一点机会",
     ],
     "sentences": {
       "current": {
@@ -111,7 +111,7 @@ exports[`copy review > reads as plain sentences (review snapshot) 1`] = `
         "约 2.4 毫米/小时，相机要套防雨罩，地面积水能拍倒影（下雨可能 10%）。",
       ],
     },
-    "sunset": "2/5 偏低｜日落前后在下雨，晚霞机会不大。",
+    "sunset": "3/5 一般｜晚霞有一点机会。",
     "weatherLine": "全天中雨",
   },
   "wind": {
@@ -142,7 +142,7 @@ exports[`copy review > reads as plain sentences (review snapshot) 1`] = `
         "这一小时适合拍街拍。",
       ],
     },
-    "sunset": "5/5 很高｜高处有云、低处不挡光，晚霞机会很大。",
+    "sunset": "5/5 很高｜日落方向有云，夕阳有机会照到它们，晚霞机会很大。",
     "weatherLine": "天亮前到上午晴，下午转晴，阵风 9 级，风很大，傍晚到入夜转晴",
   },
 }

@@ -2,6 +2,7 @@ import "server-only";
 /** Endpoint enum is the only entry point: callers cannot supply a proxy URL. */
 export const ENDPOINTS = {
   weather: "https://api.open-meteo.com/v1/forecast",
+  ecmwf: "https://api.open-meteo.com/v1/forecast",
   air: "https://air-quality-api.open-meteo.com/v1/air-quality",
   met: "https://api.met.no/weatherapi/locationforecast/2.0/complete",
 } as const;

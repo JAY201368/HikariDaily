@@ -9,6 +9,7 @@ const EnvSchema = z.object({
   HIKARI_GFS_ENABLED: switchSchema.default("true"),
   HIKARI_MET_ENABLED: switchSchema.default("true"),
   HIKARI_CAMS_ENABLED: switchSchema.default("true"),
+  HIKARI_SUNSET_ENABLED: switchSchema.default("true"),
   HIKARI_SOURCE_CACHE: z.enum(["disabled", "vercel"]).default("disabled"),
   HIKARI_SHARED_CACHE_VERIFIED: switchSchema.default("false"),
   MET_NO_USER_AGENT: z.string().optional(),
@@ -17,6 +18,7 @@ const EnvSchema = z.object({
 export type SourceConfig = {
   mode: "live" | "fixture"; production: boolean;
   enabled: { weather: boolean; crosscheck: boolean; air: boolean };
+  sunsetEnabled: boolean;
   metUserAgent: string | undefined;
   cache: "disabled" | "vercel"; cacheNamespace: string | null;
 };
@@ -31,6 +33,7 @@ export function readSourceConfig(env: Record<string, string | undefined> = proce
   return {
     mode: e.HIKARI_SOURCE_MODE, production: e.NODE_ENV === "production",
     enabled: { weather: e.HIKARI_GFS_ENABLED === "true", crosscheck: e.HIKARI_MET_ENABLED === "true", air: e.HIKARI_CAMS_ENABLED === "true" },
+    sunsetEnabled: e.HIKARI_SUNSET_ENABLED === "true",
     metUserAgent: validMetUserAgent(e.MET_NO_USER_AGENT) ? e.MET_NO_USER_AGENT : undefined,
     cache: e.HIKARI_SOURCE_CACHE,
     cacheNamespace: e.HIKARI_SOURCE_CACHE === "vercel" && platform

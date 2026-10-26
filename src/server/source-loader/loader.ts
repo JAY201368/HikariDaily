@@ -15,6 +15,11 @@ import type { SourceName } from "../cache/source-key";
 import { MAX_SOURCE_AGE_MS, REVALIDATE_MS, SourceRecordSchema, SourceErrorSchema, expiresTime, recordTtlSeconds, retryAfterTime } from "../cache/source-store";
 import type { SharedSourceStore, SourceError, SourceRecord } from "../cache/source-store";
 import type { SourceConfig } from "./config";
+import type { SunsetCloudField } from "../../domain/photography/sunset-input";
+import { SunsetCloudFieldSchema } from "../../domain/photography/sunset-input";
+import { createSunsetLoader } from "./sunset";
+import type { SunsetLoaded } from "./sunset";
+import { emptySunsetField } from "../providers/sunset-ecmwf";
 
 export const AGGREGATE_TIMEOUT_MS = 6_000;
 const names = ["weather", "crosscheck", "air"] as const;
@@ -25,11 +30,14 @@ export type SourceLog = { requestId: string; duration: number; sourceStatus: str
 export type LoadedSources = {
   snapshots: SourceSnapshot[]; mode: "live" | "fixture";
   cacheStatus: "shared-configured" | "degraded" | "unused"; warnings: string[];
+  sunset?: SunsetCloudField;
 };
 type Dependencies = {
   config: SourceConfig; store?: SharedSourceStore | null; clock?: () => number;
   fetchers?: Partial<Record<SourceName, SourceFetcher>>; logger?: (event: SourceLog) => void;
   fixture?: (target: SourceTarget, now: number) => SourceSnapshot[];
+  sunsetFixture?: (target: SourceTarget, now: number) => SunsetCloudField;
+  sunsetLoader?: (target: SourceTarget, options: { signal: AbortSignal; enabled: boolean }) => Promise<SunsetLoaded>;
 };
 class Cancelled extends Error {}
 function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -90,7 +98,9 @@ export function createSourceLoader(deps: Dependencies) {
       if (deps.config.production) throw new Error("PRODUCTION_FIXTURE_FORBIDDEN");
       if (!deps.fixture) throw new Error("FIXTURE_NOT_CONFIGURED");
       const snapshots = deps.fixture(target, started).map((s) => SourceSnapshotSchema.parse(s));
-      return { snapshots, mode: "fixture", cacheStatus: "unused", warnings: ["演示数据：人工合成，非真实预报或观测"] };
+      const sunset = deps.sunsetFixture ? SunsetCloudFieldSchema.parse(deps.sunsetFixture(target, started))
+        : emptySunsetField(target, "FIXTURE_NOT_CONFIGURED", true);
+      return { snapshots, sunset, mode: "fixture", cacheStatus: "unused", warnings: ["演示数据：人工合成，非真实预报或观测"] };
     }
     const requestId = randomUUID();
     const controller = new AbortController();
@@ -191,8 +201,17 @@ export function createSourceLoader(deps: Dependencies) {
       return finish(snapshot, error ?? next.lastError);
     }
     try {
-      const snapshots = await Promise.all(names.map(one));
-      return { snapshots, mode: "live", cacheStatus: degraded ? "degraded" : "shared-configured", warnings: [...warnings] };
+      const sunsetWork = async (): Promise<SunsetLoaded> => {
+        try {
+          return await abortable((deps.sunsetLoader ?? createSunsetLoader({ clock }))(target,
+            { signal: controller.signal, enabled: deps.config.sunsetEnabled }), controller.signal);
+        } catch {
+          return { field: emptySunsetField(target, controller.signal.aborted ? "AGGREGATE_TIMEOUT" : "NETWORK_ERROR"), warnings: [] };
+        }
+      };
+      const [snapshots, sunset] = await Promise.all([Promise.all(names.map(one)), sunsetWork()]);
+      sunset.warnings.forEach(warning => warnings.add(warning));
+      return { snapshots, sunset: sunset.field, mode: "live", cacheStatus: degraded || sunset.warnings.length > 0 ? "degraded" : "shared-configured", warnings: [...warnings] };
     } finally { clearTimeout(aggregateTimer); }
   };
 }

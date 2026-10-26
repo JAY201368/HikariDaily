@@ -28,7 +28,7 @@
 
 ## 天气与空气质量
 
-本节为已实现的服务端内部适配接口，由 BriefingService 接入网页与公开 API。适配器不读取 prototype fixture、不做共享缓存或调度；源加载层见下文。本地测试样例均为人工合成，独立真实检查见 T11 记录。三源固定 ID／版本如下；服务商、数据集和模型分别保存，不能把两个 Open-Meteo 接口称为两个独立天气模型。
+本节为已实现的服务端内部适配接口，由 BriefingService 接入网页与公开 API。适配器不读取 prototype fixture、不做共享缓存或调度；源加载层见下文。本地测试样例均为人工合成，历史三源真实检查见 T11 记录。三种逐时天气／空气快照的固定 ID／版本如下；晚霞使用下文独立ECMWF空间字段。服务商、数据集和模型分别保存，不能把两个 Open-Meteo 接口称为两个独立天气模型。
 
 | 模块导出 | source.id / adapterVersion | 模型与固定端点 |
 | --- | --- | --- |
@@ -85,11 +85,11 @@ type SourceSnapshot = {
 
 ### 合并与风险边界
 
-`normalizeSources(target,snapshots)` 是纯函数，拒绝目标地点/日期/坐标不一致及重复source ID，输出 `NormalizedDay={target,sources,hours}`。24格按epoch取源；源failed/disabled无贡献。主源有效优先，不求平均。主源缺字段仅以 MET 实际提供的兼容字段回退，notes标明回退和原缺失；备用无阵风、概率、能见度时不补。分层云在合并主值中保持主源；MET层云仍可通过riskInputs独立读取，不能与GFS拼成晚霞条件。
+`normalizeSources(target,snapshots)` 是纯函数，拒绝目标地点/日期/坐标不一致及重复source ID，输出 `NormalizedDay={target,sources,hours}`。24格按epoch取源；源failed/disabled无贡献。主源有效优先，不求平均。主源缺字段仅以 MET 实际提供的兼容字段回退，notes标明回退和原缺失；备用无阵风、概率、能见度时不补。分层云在合并主值中保持主源；MET层云仍可通过riskInputs独立读取。专用晚霞空间源不进入本归一化，也不与GFS／MET层云拼接。
 
 严格使用spec阈值：温差≥5°C、平均风差≥4m/s、总云差≥30个百分点，或一源降水≥1mm另一源≤0.1mm。达到阈值保留主值、`alternatives`和分歧说明，不把不同高度定义的层云互判冲突。状态遵循missing/stale/conflict/ok；参与比较源为stale时分歧仍写notes。
 
-每小时额外保留 `riskInputs: {source,weather,air}[]`（每个可用源各一份），供摄影规则**先逐源判风险**，不能只看合并主值；备用源雷暴/强风/强雨不得被正常主值覆盖。`primaryWeather` 严格保留GFS原字段及state，供晚霞取低/中/高云、能见度、降水；主分层缺失仍null，不能改用MET。总云/降水多源分歧可从合并weather查看，供晚霞规则限级；适配器本身不生成摄影结论或风险文案。
+每小时额外保留 `riskInputs: {source,weather,air}[]`（每个可用源各一份），供摄影规则**先逐源判风险**，不能只看合并主值；备用源雷暴/强风/强雨不得被正常主值覆盖。`primaryWeather`保留GFS原字段及state，晚霞只读取其总云／降水参与分歧限级，不使用其层云或能见度替代IFS空间输入。总云/降水既有多源分歧也供晚霞限级；适配器本身不生成摄影结论或风险文案。
 
 ### 身份、许可和当前限制
 
@@ -99,13 +99,27 @@ MET无真实可联系项目标识则 `MET_IDENTITY_REQUIRED` / disabled，不发
 
 2026-10-23核对的Forecast表包含97（强雷暴），当前schema支持它，风险集合为95/96/97/99；其他未知码仍missing。MET映射依据上文官方数据模型和符号库，曾失效的文档页不作为字段证据。独立live脚本及结果见 [T04证据](archive/development-2026-10-26/verification/T04.md)。
 
+## 正式晚霞空间云场
+
+独立适配器[sunset-ecmwf](../src/server/providers/sunset-ecmwf/index.ts)通过固定 `https://api.open-meteo.com/v1/forecast` 请求 `models=ecmwf_ifs`，来源ID为 `open-meteo-ecmwf-sunset`；使用ECMWF IFS HRES全球9km网格，前90小时原生逐小时，模型每6小时更新。它无需密钥，与普通GFS逐时天气并行加载。
+
+空间契约与规划位于[sunset-input.ts](../src/domain/photography/sunset-input.ts)，模型版本为 `ecmwf-spatial-2026-10`。SunCalc计算当天实际日落方位，沿该方位及左右25°各采样25、75、150、250、400km，加入本地共16点，采用大圆目的地与四位小数请求坐标。一次多地点请求显式指定 `cell_selection=nearest`、北京时间、unixtime及目标日和次日。请求 `cloud_cover`、`cloud_cover_low/mid/high`、`visibility`、`precipitation`、`relative_humidity_2m`。
+
+返回值保存每个请求点、实际网格和当天24个整点；逐项检查地点编号（首项可省略0）、地点数量、网格距请求点≤20km、时区、时间轴、单位和数组长度。时间错位或地点错配拒绝整个响应；坏字段及非法值保留null。降水读取下一整点的前一小时累计，含次日00时补足23–24时。上游没有提供模型发布时间，`issuedAt=null`；有效范围取各点实际时间轴的交集，`fetchedAt`只记真实获取时刻。
+
+正式[晚霞模型](../src/domain/photography/sunset.ts)比较日落前后半小时五个时刻的球面受光与观察遮挡，使用同一IFS的完整分层云场及本地能见度／降水。GFS总云／降水只作分歧限级，不混合层云。云量遮挡与1.5／5／10km代表云高是工程近似；没有地形、建筑、精细云缝或独立的现场准确率保证。空间源缺失时机会为unknown，不回退旧GFS公式；五级不表示概率。精确契约见[规格6.4](../spec.md#64-晚霞火烧云五级机会)。
+
+专用[SunsetSourceStore](../src/server/cache/sunset-store.ts)保存原始云场、HTTP元数据与冷却时间；[加载器](../src/server/source-loader/sunset.ts)正常1小时重验证、失败冷却15分钟，遵守更长的429 Retry-After。原始获取年龄≤3小时且覆盖目标日才可复用失败后的旧值，并标stale；缓存命中不改写获取时间。Vercel适配与逐时源共用项目命名空间，以专用key和记录schema隔离；关闭／失败／过期均有结构化来源状态。
+
+按[Open-Meteo条款](https://open-meteo.com/en/terms)，免费托管API只限非商业用途，当前限额为每日少于10,000次、每小时5,000次、每分钟600次。16点请求按16个地点计量，不等于一次额度；没有共享缓存时每次简报仍可能重新请求并显式标降级，不具备跨实例复用或硬限流保证。保留Open-Meteo／ECMWF与[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)署名；数据许可与免费托管服务的用途、配额条件分别适用。[ECMWF API文档](https://open-meteo.com/en/docs/ecmwf-api)说明实际模型、分辨率及更新时效。
+
 ## 源缓存与受控加载
 
-服务端入口 `src/server/source-loader/index.ts` 导出 `loadSources(target: SourceTarget)`，由 BriefingService 调用。返回 `{ snapshots: SourceSnapshot[], mode: 'live'|'fixture', cacheStatus: 'shared-configured'|'degraded'|'unused', warnings: string[] }`；三源顺序固定为 GFS / MET / CAMS。组装简报时保留 warnings、演示标签和各源 disabled/failed/stale 信息，不能把 `shared-configured` 描述为已经实测共享。快照目标还原为调用者的准确解析坐标，源请求及键仅用最多四位小数；同一网格缓存复用不改变地点语境。没有公开 cache-bypass 参数，不生成或缓存摄影规则结果、Briefing 或整页。
+服务端入口 `src/server/source-loader/index.ts` 导出 `loadSources(target: SourceTarget)`，由 BriefingService 调用。返回 `{ snapshots: SourceSnapshot[], sunset: SunsetCloudField, mode: 'live'|'fixture', cacheStatus: 'shared-configured'|'degraded'|'unused', warnings: string[] }`；逐时快照顺序固定为 GFS / MET / CAMS，晚霞云场独立保存。组装简报时保留 warnings、演示标签和各源 disabled/failed/stale 信息，晚霞来源加入统一出处及整体数据状态，不能把 `shared-configured` 描述为已经实测共享。快照目标还原为调用者的准确解析坐标，源请求及键仅用最多四位小数；同一网格缓存复用不改变地点语境。没有公开 cache-bypass 参数，不生成或缓存摄影规则结果、Briefing 或整页。
 
 `src/server/cache/source-store.ts` 定义可替换的 `SharedSourceStore.get/set` 和严格 Zod `SourceRecordSchema`。记录包含原快照、HTTP 元数据、checkedAt、nextAllowedAt、稳定 lastError。缓存键为 SHA-256 摘要，原键包含缓存/schema版本、适配器版本、来源/模型、地点ID、四位坐标、目标日期、排序变量集合、Asia/Shanghai；原始坐标和联系信息不进入平台 key/name 或应用日志。真实平台适配文件只调用官方 `@vercel/functions@3.10.3` 的 `getCache({ namespace, keyHashFunction })`、get 和 set，set 使用空观测 name。命名空间隔离项目、preview/production、源缓存版本。地点使用 Next Data Cache。
 
-冷缓存三源并行，单源上游最多 4 秒（向适配器传递取消信号），聚合含缓存读写最多 6 秒。超时不等待不响应取消的注入 promise，也不在其迟到完成后启动下一次请求/写入；已发出的平台写入无法用该 SDK 的公开 API 撤回。每次网页请求没有立即重试。部分成功保留，失败源为 null 字段。缓存命中从不改 fetchedAt/issuedAt；正常 15 分钟后请求重验证。MET 的更晚 Expires 会推迟请求，Last-Modified 原样进入下一次 If-Modified-Since；304 只更新检查时间/允许下次请求时间，仍保留原下载 fetchedAt。
+冷缓存四路并行，单源上游最多 4 秒（向适配器传递取消信号），聚合含缓存读写最多 6 秒。超时不等待不响应取消的注入 promise，也不在其迟到完成后启动下一次请求/写入；已发出的平台写入无法用该 SDK 的公开 API 撤回。每次网页请求没有立即重试。部分成功保留，失败源为 null 字段或空空间云场。缓存命中从不改 fetchedAt/issuedAt；逐时源正常15分钟后重验证，晚霞为1小时。MET 的更晚 Expires 会推迟请求，Last-Modified 原样进入下一次 If-Modified-Since；304 只更新检查时间/允许下次请求时间，仍保留原下载 fetchedAt。
 
 每次返回均重新检查原始 fetchedAt，未来时间/年龄超过 3 小时拒绝使用。失败后仅允许年龄 **≤3 小时且 validFrom/validTo 包住目标日**的旧快照；标 source.status=stale、所有有效 metric.state=stale。覆盖不足或超限则所有字段 missing，不会因物理缓存还在、304 或长冷却而无限续命。新鲜的部分源仍保留部分字段；不得把不完整源包装为完整简报。`issuedAt` 未知仍 null。物理 TTL 至少保留 3 小时或更长的 Expires/Retry-After 元数据，不等于业务可用时长，也不保证条目不会被提前驱逐。
 
@@ -113,7 +127,7 @@ MET无真实可联系项目标识则 `MET_IDENTITY_REQUIRED` / disabled，不发
 
 ### 明确降级、SDK 前提与配额门禁
 
-未配置共享缓存、缓存读异常或记录 schema/目标异常时，GFS/CAMS 可直接获取并返回 `cacheStatus=degraded`、warnings 和源 notes；MET fail closed 为 disabled，避免在不知道 Expires/验证头时请求。写异常保留本次成功取得的数据，同时警告后续共享复用/冷却无法保证；本次不立即重试缓存。应用日志严格只有 requestId、duration、sourceStatus、errorCode，不输出异常、响应内容、坐标或联系方式。
+未配置共享缓存、缓存读异常或记录 schema/目标异常时，GFS/CAMS及晚霞ECMWF空间源可直接获取并返回 `cacheStatus=degraded`、warnings和源说明；MET fail closed 为 disabled，避免在不知道 Expires/验证头时请求。写异常保留本次成功取得的数据，同时警告后续共享复用/冷却无法保证；本次不立即重试缓存。应用日志严格只有 requestId、duration、sourceStatus、errorCode，不输出异常、响应内容、坐标或联系方式。
 
 平台适配默认关闭。必须同时具备 `HIKARI_SOURCE_CACHE=vercel`、正式 Vercel 项目/preview 或 production 环境，以及部署者在**真实跨实例验证后**设置 `HIKARI_SHARED_CACHE_VERIFIED=true`，才创建 SDK 客户端。此开关是运维声明，不能探测实际后端。SDK 缺运行上下文时可能退回内存，部分错误会吞掉/自行日志；公开 API 无法完全探测这些行为。不能凭环境变量、mock 测试或本机内存往返认定共享已通过。该风险、SDK 内部日志、真实缓存区域/驱逐与计费验证仍阻断发布；没有证据时保持开关关闭。
 

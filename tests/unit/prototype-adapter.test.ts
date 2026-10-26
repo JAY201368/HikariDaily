@@ -7,6 +7,19 @@ import { adviceHtml, bookHtml, detailHtml, hourDetailHtml, newspaperHtml, pageHt
 const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字/;
 
 describe('V03 concise presentation copy',()=>{
+ it('explains the spatial sunset model and preserves its attributed source safely',()=>{
+  const b=syntheticBriefing();
+  b.sources.push({...b.sources[0],id:'open-meteo-ecmwf-sunset',provider:'Open-Meteo / ECMWF',dataset:'ECMWF IFS HRES 日落方向空间云场'});
+  b.sunsetOpportunity.sourceIds=['open-meteo-ecmwf-sunset'];
+  b.sunsetOpportunity.reasons=['日落方向400公里的云场依据'];
+  const html=detailHtml(b,'sunset',0);
+  expect(html).toContain('夕阳能不能照到云层');
+  expect(html).toContain('ECMWF IFS HRES 日落方向空间云场');
+  expect(html).toContain('日落方向400公里的云场依据');
+  expect(html).not.toContain('这几样越齐，分数越高');
+  b.sources.at(-1)!.provider='<script>test</script>';
+  expect(detailHtml(b,'sunset',0)).toContain('&lt;script&gt;test&lt;/script&gt;');
+ });
  it('keeps forecast, solar, advice, EPA scope, source resolution and synthetic labels with a preview form',()=>{
   const b=syntheticBriefing();b.warnings=['演示数据：人工合成'];
   const html=pageHtml(b);

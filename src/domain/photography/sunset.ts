@@ -1,78 +1,183 @@
 import { SUNSET_REVIEW_NOTE, SUNSET_WORDS } from "../../content/interpret/sunset-words";
 import type { NormalizedDay } from "../normalization";
 import { SOURCE_IDS } from "../normalization";
+import { calculateSolarPosition } from "../solar";
 import { toEpoch } from "../time";
+import { HOUR_MS } from "../schemas";
 import type { Opportunity, SolarEvents } from "../types";
-import { hasConflict, metricLimitations, present, unique } from "./shared";
+import { hasConflict, unique } from "./shared";
+import { createSunsetSamplingPlan, SUNSET_MODEL_VERSION, SUNSET_SOURCE_ID, SunsetCloudFieldSchema } from "./sunset-input";
+import type { SunsetCloudField, SunsetCloudHour, SunsetSamplePoint } from "./sunset-input";
 
-export const SUNSET_LIMITATION = "只看了头顶附近的云，西边远处有没有云缝、地平线有没有遮挡，要到现场看。";
-/** Internal uncalibrated components, exposed for threshold regression tests only. */
-export function scoreSunsetConditions(low: number, mid: number, high: number, visibility: number, rain: number) {
-  const T = Math.max(mid, high);
-  const cloudScore = T < 10 ? 0 : T < 30 ? 15 : T <= 70 ? 35 : T <= 90 ? 25 : 10;
-  const lowScore = low <= 20 ? 35 : low <= 40 ? 25 : low <= 65 ? 10 : 0;
-  const visibilityScore = visibility >= 20000 ? 20 : visibility >= 10000 ? 15 : visibility >= 5000 ? 5 : 0;
-  const rainScore = rain <= 0.1 ? 10 : rain <= 0.5 ? 5 : 0;
-  const score = cloudScore + lowScore + visibilityScore + rainScore;
-  const level = (score < 20 ? 1 : score < 40 ? 2 : score < 60 ? 3 : score < 80 ? 4 : 5) as 1 | 2 | 3 | 4 | 5;
-  return { T, cloudScore, lowScore, visibilityScore, rainScore, score, level };
+export const SUNSET_LIMITATION = "按约9公里网格和小时云场估计受光；云量不等同云的光学厚度，低、中、高云分别用1.5、5、10公里代表高度。";
+const SPATIAL_LIMITATION = "检查日落方向前方400公里、左右各25°的云场；未计算山体、建筑遮挡和更细的云缝，实际云高与颜色仍会不同。";
+const EARTH_KM = 6371;
+const MAX_AGE_MS = 3 * HOUR_MS;
+const WINDOW_OFFSETS_MS = [-30, -15, 0, 15, 30].map(minutes => minutes * 60_000);
+const layers = [
+  { field: "cloudLow", height: 1.5, bottom: 0, top: 3, weight: 0.55 },
+  { field: "cloudMid", height: 5, bottom: 3, top: 8, weight: 1 },
+  { field: "cloudHigh", height: 10, bottom: 8, top: 15, weight: 1 },
+] as const;
+const clamp = (value: number) => Math.max(0, Math.min(1, value));
+const radians = (value: number) => value * Math.PI / 180;
+const sameCoordinate = (a: number, b: number) => Math.abs(a - b) < 0.000_001;
+type CompleteCloudHour = SunsetCloudHour & { cloudLow: number; cloudMid: number; cloudHigh: number };
+type Sample = { point: SunsetSamplePoint; hour: CompleteCloudHour };
+
+function hourAt(point: SunsetSamplePoint, instant: number) {
+  const start = Math.floor(instant / HOUR_MS) * HOUR_MS;
+  return point.hours.find(hour => Date.parse(hour.time) === start);
 }
-function sunsetSummary(T: number, low: number, rain: number, level: NonNullable<Opportunity["level"]>, passed: boolean): string {
-  const words = SUNSET_WORDS[level];
-  if (passed) {
-    const cause = rain >= 1 ? "当时日落前后有雨，" : low >= 80 ? "当时低云很厚，" : T < 10 ? "当时缺少能被染色的云，" : "";
-    return `${cause}${words.retrospective}；${SUNSET_REVIEW_NOTE}`;
+function hasClouds(hour: SunsetCloudHour | undefined): hour is CompleteCloudHour {
+  return hour !== undefined && hour.cloudLow !== null && hour.cloudMid !== null && hour.cloudHigh !== null;
+}
+function sourceMatches(field: SunsetCloudField, day: NormalizedDay, sunset: number) {
+  const { target, source } = field;
+  return field.modelVersion === SUNSET_MODEL_VERSION && source.id === SUNSET_SOURCE_ID && source.model === "ecmwf_ifs" && source.kind === "forecast" &&
+    target.locationId === day.target.locationId && target.localDate === day.target.localDate &&
+    target.latitude === day.target.latitude && target.longitude === day.target.longitude &&
+    field.sunsetTime !== null && Date.parse(field.sunsetTime) === sunset;
+}
+function matchesPlan(field: SunsetCloudField, sunsetTime: string) {
+  const plan = createSunsetSamplingPlan(field.target, sunsetTime);
+  return plan.length === 16 && field.points.length === plan.length && plan.every(expected =>
+    field.points.some(point => point.distanceKm === expected.distanceKm && sameCoordinate(point.bearing, expected.bearing) &&
+      sameCoordinate(point.latitude, expected.latitude) && sameCoordinate(point.longitude, expected.longitude) && point.grid !== null));
+}
+
+/** Samples of one layer are correlated: maximum obstruction avoids a sampling-density penalty. */
+function openness(samples: Sample[], rayHeight: (distanceKm: number) => number) {
+  const blocked = layers.map(() => 0);
+  for (const { point, hour } of samples) {
+    const height = rayHeight(point.distanceKm);
+    if (height < 0) return 0;
+    layers.forEach((layer, index) => {
+      if (height >= layer.bottom && height < layer.top) blocked[index] = Math.max(blocked[index], hour[layer.field] / 100);
+    });
   }
-  const cause = rain >= 1 ? "日落前后在下雨，" : low >= 80 ? "低云很厚，夕阳照不进来，"
-    : T < 10 ? "天很干净，但没有能被染色的云，" : T > 90 ? level >= 3 ? "高处的云几乎铺满，西边地平线的云缝会影响颜色，" : "天上几乎全是厚云，夕阳照不进来，"
-    : level >= 4 ? "高处有云、低处不挡光，" : "";
-  return `${cause}${words.prospect}。`;
+  return blocked.reduce((open, fraction) => open * (1 - fraction), 1);
 }
-/** P6.4: strict primary inputs, ordered caps, independent unknown state. */
-export function assessSunsetOpportunity(day: NormalizedDay, solar: SolarEvents, now: string | number): Opportunity {
+function cloudSuitability(fraction: number) {
+  return Math.min(1, fraction / 0.3) * (1 - 0.45 * clamp((fraction - 0.75) / 0.25));
+}
+function localAir(hour: SunsetCloudHour) {
+  const visibility = Math.min(1, hour.visibility! / 20_000);
+  const rain = hour.precipitation! >= 1 ? 0.15 : hour.precipitation! > 0.5 ? 0.4 : hour.precipitation! > 0.1 ? 0.75 : 1;
+  return visibility * rain;
+}
+
+/** Coarse spherical-Earth light paths; coefficients describe conditions, never occurrence probability. */
+function assessFrame(samples: Sample[], instant: number) {
+  const center = samples.find(sample => sample.point.distanceKm === 0)!;
+  const qualities: number[] = [];
+  let maximumCarrier = 0;
+  let bestSunOpen = 0;
+  let bestViewOpen = 0;
+  let bestQuality = 0;
+  const localAltitude = calculateSolarPosition(instant, center.point).altitude!;
+  const colorWindow = localAltitude > 1 ? clamp(1 - (localAltitude - 1) / 6)
+    : localAltitude < -3 ? clamp(1 - (-localAltitude - 3) / 4) : 1;
+  for (const receiver of samples) {
+    const distance = receiver.point.distanceKm;
+    const radial = samples.filter(sample => sample.point.distanceKm === 0 || sameCoordinate(sample.point.bearing, receiver.point.bearing));
+    const solarAltitude = calculateSolarPosition(instant, receiver.point).altitude!;
+    for (const layer of layers) {
+      const fraction = receiver.hour[layer.field] / 100;
+      if (distance > 0 && (EARTH_KM + layer.height) * Math.cos(distance / EARTH_KM) <= EARTH_KM) continue;
+      const horizonDip = Math.acos(EARTH_KM / (EARTH_KM + layer.height)) * 180 / Math.PI;
+      const sunVisible = solarAltitude + horizonDip > 0;
+      const sunOpen = sunVisible ? openness(radial.filter(sample => sample.point.distanceKm > distance), nextDistance => {
+        const gap = nextDistance - distance;
+        return layer.height + gap * Math.tan(radians(solarAltitude)) + gap * gap / (2 * EARTH_KM);
+      }) : 0;
+      const viewOpen = distance === 0 ? layers.filter(other => other.height < layer.height)
+        .reduce((open, other) => open * (1 - center.hour[other.field] / 100), 1)
+        : openness(radial.filter(sample => sample.point.distanceKm < distance), previousDistance =>
+          layer.height * previousDistance / distance - previousDistance * (distance - previousDistance) / (2 * EARTH_KM));
+      const quality = cloudSuitability(fraction) * sunOpen * viewOpen * layer.weight * localAir(center.hour) * colorWindow;
+      maximumCarrier = Math.max(maximumCarrier, fraction * layer.weight);
+      qualities.push(quality);
+      if (quality > bestQuality) { bestQuality = quality; bestSunOpen = sunOpen; bestViewOpen = viewOpen; }
+    }
+  }
+  qualities.sort((a, b) => b - a);
+  const strongest = qualities.slice(0, 3);
+  const quality = 0.8 * (strongest[0] ?? 0) + 0.2 * strongest.reduce((sum, value) => sum + value, 0) / Math.max(1, strongest.length);
+  return { quality, maximumCarrier, sunOpen: bestSunOpen, viewOpen: bestViewOpen };
+}
+
+export function assessSunsetOpportunity(day: NormalizedDay, solar: SolarEvents, now: string | number, input?: SunsetCloudField): Opportunity {
   const current = toEpoch(now);
   const targetTime = solar.sunset;
-  const limitations = [SUNSET_LIMITATION,
-    ...(targetTime && current >= Date.parse(targetTime) ? ["今天的日落已经过去，这里是当时的条件。"] : [])];
+  const passed = targetTime !== null && current >= Date.parse(targetTime);
+  const limitations = [SUNSET_LIMITATION, SPATIAL_LIMITATION,
+    "五级表示云场与光路的条件组合，不是经过统计校准的发生概率。",
+    ...(passed ? ["今天的日落已经过去，这里保留当时的云场预报；现场有没有晚霞仍要看实际记录。"] : [])];
   const unknown = (reason: string): Opportunity => ({ status: "unknown", level: null, confidence: null,
-    label: SUNSET_WORDS.unknown.label, targetTime, reasons: [reason], limitations, sourceIds: [] });
+    label: SUNSET_WORDS.unknown.label, targetTime, reasons: [reason], limitations,
+    sourceIds: input?.source?.id === SUNSET_SOURCE_ID ? [SUNSET_SOURCE_ID] : [] });
   if (!targetTime || !Number.isFinite(Date.parse(targetTime))) return unknown("今天的日落时间算不出来。");
+  const parsed = SunsetCloudFieldSchema.safeParse(input);
+  if (!parsed.success) return unknown("日落方向的云场数据没有取得或不完整，暂时判断不了。");
+  const field = parsed.data;
   const sunset = Date.parse(targetTime);
-  const hour = day.hours.find((item) => Date.parse(item.start) <= sunset && sunset < Date.parse(item.end));
-  const primary = day.sources.find((source) => source.id === SOURCE_IDS.weather);
-  if (!hour || !primary || !["ok", "stale"].includes(primary.status) || primary.fetchedAt === null ||
-    current - Date.parse(primary.fetchedAt) > 3 * 3600000 || primary.validFrom === null || primary.validTo === null ||
-    Date.parse(primary.validFrom) > Date.parse(hour.start) || Date.parse(primary.validTo) < Date.parse(hour.end)) {
-    return unknown("日落那一小时的天气预报太旧或没有覆盖到，暂时判断不了。");
+  if (!sourceMatches(field, day, sunset) || !matchesPlan(field, targetTime)) return unknown("云场地点、时刻或采样范围没有匹配当前日落，暂时判断不了。");
+  const source = field.source;
+  const fetchedAt = source.fetchedAt === null ? NaN : Date.parse(source.fetchedAt);
+  const instants = WINDOW_OFFSETS_MS.map(offset => sunset + offset);
+  const from = Math.floor(instants[0] / HOUR_MS) * HOUR_MS;
+  const to = Math.floor(instants.at(-1)! / HOUR_MS) * HOUR_MS + HOUR_MS;
+  if (!["ok", "stale"].includes(source.status) || !Number.isFinite(fetchedAt) || fetchedAt > current || current - fetchedAt > MAX_AGE_MS ||
+    source.validFrom === null || source.validTo === null || Date.parse(source.validFrom) > from || Date.parse(source.validTo) < to) {
+    return unknown("日落方向的云场预报太旧或没有覆盖日落前后，暂时判断不了。");
   }
-  const w = hour.primaryWeather;
-  const metrics = [w.cloudLow, w.cloudMid, w.cloudHigh, w.visibility, w.precipitation];
-  if (metrics.some((metric) => !present(metric))) return unknown("日落那一小时缺少云、能见度或降水的预报，暂时判断不了。");
-  const [low, mid, high, visibility, rain] = metrics.map((metric) => metric.value!);
-  const { T, cloudScore, lowScore, visibilityScore, level: baseLevel } = scoreSunsetConditions(low, mid, high, visibility, rain);
-  let level = baseLevel;
-  const reasons = [
-    T < 10 ? "高处几乎没有云，天上没有能被夕阳染色的云。" : T > 90 ? `高处的云几乎铺满（约 ${T}%），${low <= 40 ? "要靠西边地平线的缝把光漏进来" : "光不容易透过来"}。`
-      : `高处有约 ${T}% 的云，${cloudScore >= 25 ? "有足够的云能被夕阳染色" : "能被染色的云不多"}。`,
-    low >= 80 ? `低云很厚（约 ${low}%），夕阳多半照不进来。` : `低云约 ${low}%，${lowScore >= 25 ? "不太挡光" : "可能挡住夕阳"}。`,
-    `能见度约 ${(visibility / 1000).toFixed(visibility >= 10000 ? 0 : 1)} 公里，${visibilityScore >= 15 ? "远处通透" : "远处偏灰，颜色会淡一些"}。`,
-    rain > 0.1 ? `日落前后有雨（约 ${Math.round(rain * 10) / 10} 毫米/小时），颜色会被冲淡。` : "日落前后基本不下雨。"];
-  if (T < 10 || low >= 80 || rain >= 1) {
-    level = Math.min(level, 2) as typeof level;
+  const frames: ReturnType<typeof assessFrame>[] = [];
+  for (const instant of instants) {
+    const samples: Sample[] = [];
+    for (const point of field.points) {
+      const hour = hourAt(point, instant);
+      if (!hasClouds(hour) || point.distanceKm === 0 && (hour.visibility === null || hour.precipitation === null)) {
+        return unknown("日落前后缺少分层云场、本地能见度或降水，暂时判断不了。");
+      }
+      samples.push({ point, hour });
+    }
+    frames.push(assessFrame(samples, instant));
   }
-  // A stale enum can conceal conflict: normalization keeps the latter in notes.
-  const conflict = [hour.weather.cloudTotal, hour.weather.precipitation].some(hasConflict);
-  const stale = primary.status === "stale" || metrics.some((metric) => metric.state === "stale");
-  if (conflict || stale) {
-    level = Math.min(level, 3) as typeof level;
-    reasons.push(...(conflict ? ["两家天气预报对日落时的云和雨说法不一，这个判断要打折扣。"] : []),
-      ...(stale ? ["日落时的预报是早些时候存下的，这个判断要打折扣。"] : []));
-  }
-  reasons.unshift(sunsetSummary(T, low, rain, level, current >= sunset));
-  return { status: "assessed", level, label: SUNSET_WORDS[level].label,
-    targetTime, confidence: conflict || stale ? "low" : "medium", reasons,
-    limitations: unique([...limitations, ...metricLimitations([...metrics, hour.weather.cloudTotal, hour.weather.precipitation])]),
-    sourceIds: unique([...metrics.flatMap((metric) => metric.sourceIds),
-      ...(conflict ? [hour.weather.cloudTotal, hour.weather.precipitation].flatMap((metric) =>
-        [...metric.sourceIds, ...(metric.alternatives ?? []).map((alternative) => alternative.sourceId)]) : [])]) };
+  const best = frames.reduce((chosen, frame) => frame.quality > chosen.quality ? frame : chosen);
+  let level: NonNullable<Opportunity["level"]> = best.quality < 0.15 ? 1 : best.quality < 0.35 ? 2 : best.quality < 0.55 ? 3 : best.quality < 0.75 ? 4 : 5;
+  const center = field.points.find(point => point.distanceKm === 0)!;
+  const local = hourAt(center, sunset)!;
+  if (best.maximumCarrier < 0.1 || local.cloudLow! >= 80 || local.precipitation! >= 1) level = Math.min(level, 2) as typeof level;
+  const sourceIds: string[] = [SUNSET_SOURCE_ID];
+  const weatherHour = day.hours.find(hour => Date.parse(hour.start) <= sunset && sunset < Date.parse(hour.end));
+  const gfsSource = day.sources.find(item => item.id === SOURCE_IDS.weather);
+  const gfsFresh = gfsSource && ["ok", "stale"].includes(gfsSource.status) && gfsSource.fetchedAt !== null &&
+    Date.parse(gfsSource.fetchedAt) <= current && current - Date.parse(gfsSource.fetchedAt) <= MAX_AGE_MS;
+  const gfs = weatherHour?.primaryWeather;
+  const directConflict = gfsFresh && gfs !== undefined && ((local.cloudTotal !== null && gfs.cloudTotal.value !== null && Math.abs(local.cloudTotal - gfs.cloudTotal.value) >= 30) ||
+    (gfs.precipitation.value !== null && ((local.precipitation! >= 1 && gfs.precipitation.value <= 0.1) || (gfs.precipitation.value >= 1 && local.precipitation! <= 0.1))));
+  const existingConflict = weatherHour !== undefined && [weatherHour.weather.cloudTotal, weatherHour.weather.precipitation].some(hasConflict);
+  const conflict = Boolean(directConflict || existingConflict);
+  const stale = source.status === "stale";
+  if (conflict || stale) level = Math.min(level, 3) as typeof level;
+  if (directConflict) sourceIds.push(SOURCE_IDS.weather);
+  if (existingConflict) sourceIds.push(...[weatherHour!.weather.cloudTotal, weatherHour!.weather.precipitation].flatMap(metric =>
+    [...metric.sourceIds, ...(metric.alternatives ?? []).map(alternative => alternative.sourceId)]));
+  const words = SUNSET_WORDS[level];
+  const bearing = Math.round(createSunsetSamplingPlan(field.target, targetTime)[0].bearing);
+  const cause = best.maximumCarrier < 0.1 ? "日落方向缺少可着色的云，" : local.precipitation! >= 1 ? "日落前后有雨，"
+    : local.cloudLow! >= 80 ? "本地低云遮挡较多，" : best.sunOpen < 0.35 ? "日落方向的光路遮挡较多，"
+    : best.viewOpen < 0.35 ? "前方云层挡住了一部分受光云，" : level >= 4 ? "日落方向有云，夕阳有机会照到它们，" : "";
+  const reasons = [passed ? `${words.retrospective}；${SUNSET_REVIEW_NOTE}` : `${cause}${words.prospect}。`,
+    `按日落方位${bearing}°，检查本地和前方25–400公里、左右各25°的16个云场采样点，并比较日落前后半小时的受光。`,
+    best.maximumCarrier < 0.1 ? "可见方向缺少能被夕阳染色的云。" : "可见方向有可被夕阳染色的云，云层是否受光同时取决于远处遮挡。",
+    best.sunOpen < 0.35 ? "夕阳来向的云层遮挡较多，光不容易照到可见云层。" : "日落方向仍有让夕阳照到云层的光路。",
+    best.viewOpen < 0.35 ? "前方较低的云层会遮住一部分受光云层。" : "较低云层对可见受光云层的遮挡较少。",
+    `本地能见度约${Math.round(local.visibility! / 1000)}公里，日落所在小时降水约${Math.round(local.precipitation! * 10) / 10}毫米。`,
+    ...(conflict ? ["天气预报对日落时的总云量或降水存在明显分歧，判断按较低把握处理。"] : []),
+    ...(stale ? ["云场来自允许使用的旧缓存，原始获取时间没有更新，判断按较低把握处理。"] : []),
+  ];
+  return { status: "assessed", level, label: words.label, targetTime, confidence: conflict || stale ? "low" : "medium",
+    reasons, limitations, sourceIds: unique(sourceIds) };
 }

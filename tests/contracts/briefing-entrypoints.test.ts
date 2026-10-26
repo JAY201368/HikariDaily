@@ -10,7 +10,7 @@ import { GET, dynamic as apiDynamic } from "../../src/app/api/briefing/route";
 import HomePage, { dynamic as pageDynamic } from "../../src/app/page";
 import { pageHtml } from "../../src/components/prototype-frontend/adapter";
 import { createBriefingService, briefingFailure } from "../../src/server/briefing-service/service";
-import { demoSourceSnapshots } from "../../src/server/source-loader/fixtures";
+import { demoSourceSnapshots, demoSunsetField } from "../../src/server/source-loader/fixtures";
 import { syntheticBriefing } from "../fixtures/domain-synthetic";
 import { BriefingSchema } from "../../src/domain/schemas";
 import type { Briefing } from "../../src/domain/types";
@@ -19,7 +19,7 @@ const location = { ...syntheticBriefing().location, name: "人工合成地点（
 async function fixture() {
   const now = Date.parse("2026-10-23T12:00:00+08:00");
   return createBriefingService({ clock: () => now, resolveLocation: async () => location,
-    loadSources: async (target) => ({ snapshots: demoSourceSnapshots(target, now), mode: "fixture", warnings: [], cacheStatus: "unused" }),
+    loadSources: async (target) => ({ snapshots: demoSourceSnapshots(target, now), sunset: demoSunsetField(target, now), mode: "fixture", warnings: [], cacheStatus: "unused" }),
   })(location.id);
 }
 beforeEach(() => entry.getBriefing.mockReset());
