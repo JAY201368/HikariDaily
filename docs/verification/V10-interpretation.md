@@ -114,4 +114,20 @@
 
 ### T19 / 第6步
 
-用户已确认保持删除并明确废弃，待前序完成。
+用户已确认保持删除并明确废弃：删除旧`docs/INTERPRETATION_RULES.md`，README取消旧链接并指向spec第6节和本文；数据目录§7/7a同步v0.2、推荐资格/几何0切片和雨雪/缺失/夜间表达。旧验证记录中的v0.1保留为历史，不作全局替换。
+
+T19尝试派发全新`spec-worker-sol-medium`，工具返回`agent thread limit reached`，未实际启动；本步文档由主agent完成。末次只读审查也遇同一线程上限而未启动，不计作独立审查证据。运行文件与T18提交`46bb105`相同，复用该步测试/类型/lint/build及DOM证据，不重复浏览器或截图。一次性唤醒`automation-2`已删除，无重复安排。
+
+本步验收：本地文档路径检查123项通过，新增spec章节锚点和废弃入口检查通过；`python3 /Users/jay/.codex/skills/orchestrate-spec-driven-development/scripts/validate_workflow.py --repo .` exit0（19任务），`git diff --check` exit0。根TASKS/PROGRESS与计划第6节验收清单同步，原有v0.1历史证据保留。
+
+## 验收对应
+
+| V10验收项 | 证据 |
+| --- | --- |
+| 原一致性不放宽并全部通过 | 原532保留；加入A1后578/578，全部0pending |
+| 第3节场景复核 | 15场景×05/09/21矩阵，data-truth/conclusion/temporal/wording与v0.2专项；问题句对应断言及快照全部通过 |
+| 仅第5步升版本且有前后差异 | 第0–4步提交仍v0.1；第5步46bb105含spec/DECISIONS/评分与测试差异，schema仍2 |
+| 标题与手册预算、DOM | 最终45场景标题≤28、810字段预算通过；原135场景DOM及修正/新增18项的聚合证据详见T18，4个既有跳过保留 |
+| 旧规则文档处理已确认 | 用户选择保持删除并明确废弃；README和当前目录已清理入口，现行规格与验证可达 |
+
+所有结论限于本地规则/表达一致性；未push、部署或新增真实上游验证，T12仍未启动。

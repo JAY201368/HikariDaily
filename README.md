@@ -12,10 +12,13 @@
 | [spec.md](spec.md) | 正式实现规格草案：技术结构、数据来源、时间语义、摄影规则、接口与验收 |
 | [正式开发交接](docs/DEVELOPMENT.md) | 当前状态、原型继承边界及正式开发的起步顺序 |
 | [后端数据能力清单](docs/BACKEND_DATA_CATALOG.md) | 按晚霞、天气、空气、光照与摄影建议等主题查看实际来源、字段和接通状态 |
-| [完整解释层规则](docs/INTERPRETATION_RULES.md) | 从原始数据到展示文字的判断阈值、评分、文案组合、异常处理及完整规则快照 |
+| [摄影规则与内容规格](spec.md#6-摄影计算与内容生成) | 当前评分、推荐资格、风险和内容边界 |
+| [V10解释层验证](docs/verification/V10-interpretation.md) | 逐步修复、v0.1→v0.2差异、实际检查及限制 |
 | [视觉基线](docs/DESIGN_REFERENCE.md) | 最终采用的物件映射与交互，不含迭代过程 |
 | [AGENTS.md](AGENTS.md) | 当前仓库执行规则 |
 | [intent.md](intent.md) | 原始设计动机；后续已确认需求以需求基线为准 |
+
+`docs/INTERPRETATION_RULES.md` 已按用户确认废弃并删除，不再作为当前规则依据。现行规则见规格第6节，解释实现与验证见V10记录；历史提交中的旧规则文档仅供追溯。
 
 ## 正式应用本地运行
 

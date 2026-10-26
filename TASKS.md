@@ -483,7 +483,7 @@ T13 → T14 → T15 → T16 → T17 → T18（用户确认门禁）→ T19。T12
 
 **Completion:** 2026-10-26，A1–A3/A4甲及原不变量验收。最终1372/1372（含578一致性、42规则专项）、类型/lint/build/diff通过，810印刷字段预算全部通过。v0.1复放32条22失败/10过，差异和具体例子已记录；E2E全套200过/6旧文字断言失败/4既有跳过，纠正后受影响与新增DOM18/18，复用其余成功证据。worker与只读复核额度中断后，主agent补冻雨缺字段/提前到位及湿雨标记/缺雨量概括的先失败后通过回归并完成验收。schema仍2，无新风险码/依赖/环境变更；详见[V10证据](docs/verification/V10-interpretation.md)。
 
-### [ ] T19 — 文档与最终验收（V10第6步）
+### [x] T19 — 文档与最终验收（V10第6步）
 
 **Dependencies:** T18
 **Worker:** spec-worker-sol-medium
@@ -494,3 +494,5 @@ T13 → T14 → T15 → T16 → T17 → T18（用户确认门禁）→ T19。T12
 - 文档恢复更新或明确废弃已确认；记录逐步命令/失败/修复/限制，所有V10场景复核和验收清单有证据；禁止声称fixture验证真实准确率。
 
 **Verification:** 本地链接检查、workflow validator、git diff --check；复用前卡已通过检查，无运行文件变化不重跑全套。
+
+**Completion:** 2026-10-26，用户确认的旧规则文档删除/废弃已落实，README入口改为spec第6节与V10验证，数据目录§7/7a同步。123个本地文档路径、新增章节锚点、旧入口清理、19任务workflow validator与diff检查通过；运行文件未变，复用T18证据。尝试新的Sol/medium worker时工具返回agent thread limit reached，未启动，由主agent完成文档及全部最终验收。T13–T19均完成，T12仍未启动，无push/deploy。
