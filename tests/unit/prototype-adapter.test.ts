@@ -78,6 +78,34 @@ describe('V02 formal briefing to original prototype presentation',()=>{
   const html=sourceMetricHtml(b,0,'temperature');expect(html).toContain('two');expect(html).toContain('8 °C');expect(html).toContain('来源分歧说明');expect(sourceMetricHtml(b,0,'visibility')).toContain('— 缺失');
   expect(readings(b,0).visibility).toBe('—');expect(readings(b,0).azimuth).toBe('—');
  });
+ it.each(['landscape','portrait','street'] as const)('groups identical advice periods for %s while retaining gaps and source windows',g=>{
+  const b=syntheticBriefing(),a=b.advice[g];
+  const period=(start:number,end:number)=>({start:b.hours[start].start,end:b.hours[end-1].end,status:'past' as const,reasons:['相同光线 <script>'],limitations:['相同提醒'],reasonCodes:[`phase:${start}`],sourceIds:[`source-${start}`]});
+  a.allWindows=[period(9,10),period(10,11),{...period(11,12),reasons:['不同光线']},period(12,13),period(13,14)];
+  a.recommendedWindows=[{...period(16,17),status:'future'},{...period(17,18),status:'future'}];
+  const original=structuredClone(a),html=adviceHtml(b,g);
+  const recommended=html.split('<ol class="plan">')[1].split('</ol>')[0];
+  const all=html.split('<ol class="plan">')[2].split('</ol>')[0];
+  expect(recommended).toContain('<time>16:00–18:00</time>');
+  expect(all).toContain('<time>09:00–11:00<br>12:00–14:00</time>');
+  expect(all).toContain('<time>11:00–12:00</time>');
+  expect(all.match(/<time>/g)).toHaveLength(2);
+  expect(all.match(/相同光线 &lt;script&gt;/g)).toHaveLength(1);
+  expect(all).not.toContain('09:00–14:00');expect(html).not.toContain('<script>');
+  expect(a).toEqual(original);
+ });
+ it('keeps advice periods separate when their status, reasons or limitations differ',()=>{
+  const b=syntheticBriefing(),a=b.advice.street;
+  const base={status:'past' as const,reasons:['光线建议'],limitations:['风力提醒'],reasonCodes:[],sourceIds:[]};
+  a.recommendedWindows=[];
+  a.allWindows=b.hours.slice(8,12).map(({start,end})=>({...base,start,end}));
+  a.allWindows[1].limitations=['不同风力提醒'];
+  a.allWindows[2].reasons=['不同光线建议'];
+  a.allWindows[3].status='future';
+  const all=adviceHtml(b,'street').split('<ol class="plan">')[1].split('</ol>')[0];
+  expect(all.match(/<time>/g)).toHaveLength(4);
+  for(const label of ['08:00–09:00','09:00–10:00','10:00–11:00','11:00–12:00','不同风力提醒','不同光线建议','接下来'])expect(all).toContain(label);
+ });
 });
 
 describe('V08B instrument screens and hourly reading',()=>{

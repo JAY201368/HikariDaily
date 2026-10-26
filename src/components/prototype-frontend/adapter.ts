@@ -35,7 +35,19 @@ export function readings(b:Briefing, hour:number) {
  return {time:time(d.start),wind:metric(d.weather.windSpeed.value),gust:metric(d.weather.windGust.value),temperature:metric(d.weather.temperature.value),humidity:metric(d.weather.humidity.value),cloud:metric(d.weather.cloudTotal.value),rain:metric(d.weather.precipitation.value),visibility:metric(d.weather.visibility.value===null?null:d.weather.visibility.value/1000,1),aqi:metric(d.air.referenceAqi.value),pm25:metric(d.air.pm25.value),pm10:metric(d.air.pm10.value),azimuth:metric(d.light.azimuth,1),altitude:metric(d.light.altitude,1)};
 }
 export function opportunity(b: Briefing) { const s=b.sunsetOpportunity; return s.level===null ? '暂时判断不了' : `${s.level} / 5 · ${s.label}`; }
-function windows(rows:RecommendedWindow[]) { return rows.length ? `<ol class="plan">${rows.map(w=>`<li><time>${e(range(w))}</time><div><strong>${e({past:'已经过去',current:'现在',future:'接下来'}[w.status])}</strong>${notes(w.reasons)}${notes(w.limitations)}</div></li>`).join('')}</ol>` : p('今天没有排得出来的时段，可以看下面的限制和替代做法。'); }
+function windows(rows:RecommendedWindow[]) {
+ const groups=new Map<string,Pick<RecommendedWindow,'status'|'reasons'|'limitations'> & {ranges:{start:string;end:string}[]}>();
+ for(const w of rows){
+  // Group only identical visible content; retain the original scored windows and provenance.
+  const key=JSON.stringify([w.status,w.reasons,w.limitations]);
+  let group=groups.get(key);
+  if(!group){group={status:w.status,reasons:w.reasons,limitations:w.limitations,ranges:[]};groups.set(key,group);}
+  const previous=group.ranges.at(-1);
+  if(previous && Date.parse(previous.end)===Date.parse(w.start))previous.end=w.end;
+  else group.ranges.push({start:w.start,end:w.end});
+ }
+ return groups.size ? `<ol class="plan">${[...groups.values()].map(w=>`<li><time>${w.ranges.map(r=>e(range(r))).join('<br>')}</time><div><strong>${e({past:'已经过去',current:'现在',future:'接下来'}[w.status])}</strong>${notes(w.reasons)}${notes(w.limitations)}</div></li>`).join('')}</ol>` : p('今天没有排得出来的时段，可以看下面的限制和替代做法。');
+}
 const solarNames = [['morningBlue','清晨蓝调时刻'],['morningGolden','清晨黄金时刻'],['eveningGolden','傍晚黄金时刻'],['eveningBlue','傍晚蓝调时刻']] as const;
 export function solarHtml(b: Briefing) { return `<section class="detail-solar"><h3>光线时刻 · 天文推算</h3>${p(`日出 ${b.solar.sunrise?time(b.solar.sunrise):'—'} / 日落 ${b.solar.sunset?time(b.solar.sunset):'—'}`)}<dl>${solarNames.map(([k,label])=>`<dt>${label}</dt><dd>${e(b.solar[k]?range(b.solar[k]):'—')}</dd>`).join('')}</dl>${p('蓝调时刻：太阳在地平线下 4°–6°，天空深蓝、灯刚亮。黄金时刻：太阳离地平线不到 6°，光偏暖、影子长。')}</section>`; }
 export function sunsetHtml(b:Briefing) {
