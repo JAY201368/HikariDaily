@@ -11,13 +11,13 @@
 
 - Inspect the worktree first. Preserve unrelated edits, `temp/refs/`, and reference assets. Keep `prototype/` independently runnable; its nested instructions apply only there. Formal code/assets live in `src/` and `public/` and must not depend on prototype fixture globals.
 - Keep missing data null/unknown, product time `Asia/Shanghai`, and forecast/calculation/inference distinct. Fetch upstream weather only through server-side fixed provider boundaries; safely render user text and keep secrets server-side.
-- Stage one is the core webpage. Real WeChat identity, subscription storage, sending and scheduling are stage two. Fixture data must be explicit and must never silently replace live failures.
+- The core webpage precedes WeChat subscriptions; real WeChat identity, subscription storage, sending and subscription scheduling remain stage two. The newly approved AI/planning scope includes its own necessary identity isolation, durable plan/image storage and automatic pre-departure assessment scheduling. Do not apply the former no-database/no-scheduler boundary to this scope. Requirements and target contracts are in `requirement.md` R-10–R-16/E-06 and `spec.md` section 13; implementation status is in `docs/CURRENT.md`. Fixture data must be explicit and must never silently replace live failures.
 - Prefer the smallest sufficient change. Routine tasks do not require task cards, workers, execution logs or new verification reports. Update current documents only when goals, architecture, durable decisions or unfinished work change; replace stale statements instead of appending iteration histories.
 - Commit scoped completed work as local checkpoints, excluding unrelated edits, secrets, local references and test recordings. Push, deployment, publishing and paid services require explicit authorization. Preserve source/license metadata; public use rights remain unresolved where recorded.
 
 ## 产品文案红线：严禁防御性免责声明
 
-- 严禁在任何面向用户的内容中撰写、保留或重新引入防御性免责声明。范围包括首页摘要、三种题材的完整建议、时段说明、晚霞详情、胶片建议、手册图注、仪表说明、提示、页脚及无脚本回退内容。
+- 严禁在任何面向用户的内容中撰写、保留或重新引入防御性免责声明。范围包括首页摘要、三种题材的完整建议、时段说明、晚霞详情、胶片建议、手册图注、仪表说明、提示、页脚及无脚本回退内容，以及模型生成建议、策划 Agent 回复、自动可行性评估和拍后反馈总结。
 - 直接写天气条件、判断结果和具体拍摄建议。不得追加“以现场为准”“实际效果仍需现场判断”“不保证发生”等推卸判断、重复免责或降低读者预期的尾句；不得通过换词、改写、移动到其他页面或标为“提醒”“限制”来规避此规则。以下仅为示例，禁令同样适用于语义相同的其他写法。
 
 | 禁止示例 | 合格处理 |
