@@ -20,6 +20,7 @@ import { extractFeedbackCandidates } from "../../src/server/workspace/feedback-e
 import { mutateLibrary } from "../../src/server/workspace/library";
 import { importKnowledge, withdrawKnowledge } from "../../src/server/workspace/knowledge";
 import { getTargetFacts } from "../../src/server/workspace/target-facts";
+import { assessmentFacts } from "../fixtures/workspace/assessment-runtime";
 import type { ModelTransport } from "../../src/server/workspace/transport";
 const database = process.env.HIKARI_TEST_DATABASE_URL ? describe : describe.skip;
 const owners: string[] = [], sources: string[] = [];
@@ -118,6 +119,19 @@ database("bounded plan Agent with real PostgreSQL", () => {
     const s = await setup(); const p = await applyPlanOperations(s.owner, s.plan.id, { ...identity(1), operations: [{ type: "set-field", field: "shootStart", value: "2026-11-01T23:30:00+08:00" }, { type: "set-field", field: "shootEnd", value: "2026-11-02T01:00:00+08:00" }] }); let seen = false;
     const facts: typeof getTargetFacts = async raw => { expect(raw).toMatchObject({ shootStart: p.plan.shootStart, shootEnd: p.plan.shootEnd, timezone: "Asia/Shanghai" }); seen = true; return getTargetFacts(raw); };
     const t = await runAgentTurn(s.owner, s.plan.id, input(2), { transport: scripted([call("get_target_weather", {})], async body => { expect(JSON.stringify(body)).toContain("LOCATION_UNRESOLVED"); }), facts }); expect(seen).toBe(true); expect(t.result?.facts).toMatchObject({ status: "unresolved", priority: "unknown" });
+  });
+  it("uses newly fetched target facts for later conditional knowledge/private searches in the same tool turn", async () => {
+    const s = await setup(); const start = new Date(Date.now() + 86400000); start.setUTCHours(15, 30, 0, 0);
+    const p = await applyPlanOperations(s.owner, s.plan.id, { ...identity(1), operations: [{ type: "set-field", field: "genre", value: "人像" }, { type: "set-field", field: "location", value: { name: "私人窗边", latitude: 28.68, longitude: 115.85 } }, { type: "set-field", field: "shootStart", value: start.toISOString() }, { type: "set-field", field: "shootEnd", value: new Date(+start + 3600000).toISOString() }] });
+    const memory = await mutateLibrary(s.owner, { ...identity(0), id: randomUUID(), action: "create", content: { kind: "memory", memoryType: "preference", label: "夜间偏好", text: "私人夜间柔和背景", conditions: { genres: ["人像"], phases: ["night"], weather: ["clear-distance"] } } }) as LibraryEntry;
+    const sourceId = `agent-facts-${randomUUID().replaceAll("-", "")}`; sources.push(sourceId);
+    await importKnowledge({ source: { id: sourceId, version: 1, title: "夜间原创", author: "HikariDaily", sourceFile: "tests/authored-agent-facts", permission: "CC BY 4.0", permissionUrl: "https://creativecommons.org/licenses/by/4.0/", updatedAt: "2026-10-27T00:00:00Z", original: true }, chunks: [{ id: `${sourceId}-chunk`, locator: "/chunks/0", title: "夜间", text: "夜间安排灯光背景。", topics: ["light"], keywords: ["夜间"], conditions: { genres: ["portrait"], phases: ["night"], characters: [], weather: ["clear-distance"], equipment: [], aesthetics: [], excludedRisks: [] } }] });
+    let calls = 0;
+    const turn = await runAgentTurn(s.owner, s.plan.id, input(p.plan.version), { facts: assessmentFacts, transport: async (_u, _k, body) => {
+      if (calls++ === 0) { expect(JSON.stringify(userContext(body))).not.toContain(memory.id); return { choices: [{ message: { tool_calls: [call("get_target_weather", {}), call("search_knowledge", { query: "夜间" }), call("search_private_library", { query: "夜间" })] } }] }; }
+      expect(JSON.stringify(body)).toContain("私人夜间柔和背景"); expect(JSON.stringify(body)).toContain(sourceId);
+      const response = final(body); const answer = JSON.parse(response.choices[0].message.content); answer.knowledge.push({ sourceId, chunkId: `${sourceId}-chunk`, version: 1 }); answer.private.push({ kind: "memory", id: memory.id, version: 1 }); response.choices[0].message.content = JSON.stringify(answer); return response;
+    } }); expect(turn.result?.evidence.private.some(e => e.id === memory.id)).toBe(true); expect(turn.result?.evidence.knowledge.some(e => e.source.id === sourceId)).toBe(true);
   });
   it("normalizes EXIF pixels with original bytes intact, includes caption/geometry and sends images only once", async () => {
     const s = await setup(); const id = randomUUID(); const bytes = await sharp({ create: { width: 10, height: 20, channels: 3, background: "red" } }).jpeg().withMetadata({ orientation: 6 }).toBuffer(); await uploadAsset(s.owner, { ...identity(0), id, metadata: { caption: "左侧窗户" } }, bytes, "image/jpeg");

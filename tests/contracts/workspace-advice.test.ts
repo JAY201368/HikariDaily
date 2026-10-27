@@ -89,6 +89,25 @@ describe("versioned advice quality and original recall", () => {
     const c = adviceContext(qualityBriefing(), "landscape");
     expect(applicable(e, c)).toBe(false); expect(applicable(e, { ...c, equipment: ["tripod"], aesthetics: ["graphic"] })).toBe(true);
   });
+  it("matches every required weather/gear/aesthetic predicate despite extra independent known features", () => {
+    const entry = structuredClone(originalEvidence[0]);
+    entry.conditions = { genres: ["portrait"], phases: ["day"], characters: ["diffuse"], weather: ["rain-forecast"], equipment: ["50mm"], aesthetics: ["graphic"], excludedRisks: [] };
+    const context = { genre: "portrait" as const, phases: ["day"], characters: ["diffuse"], weather: ["rain-forecast", "clear-distance"], equipment: ["50mm", "camera", "tripod"], aesthetics: ["graphic", "retro"], risks: [] };
+    expect(applicable(entry, context)).toBe(true);
+    for (const [key, actual] of [["weather", ["clear-distance"]], ["equipment", ["camera", "tripod"]], ["aesthetics", ["retro"]]] as const) expect(applicable(entry, { ...context, [key]: [...actual] })).toBe(false);
+    entry.conditions.equipment.push("flash"); expect(applicable(entry, context)).toBe(false);
+    expect(applicable(entry, { ...context, equipment: [...context.equipment, "flash"] })).toBe(true);
+  });
+  it("requires every sampled phase/character to fit its range and rejects unknown specific conditions", () => {
+    const entry = structuredClone(originalEvidence[0]);
+    entry.conditions = { genres: ["portrait"], phases: ["day"], characters: ["diffuse"], weather: ["rain-forecast"], equipment: [], aesthetics: [], excludedRisks: [] };
+    const context = { genre: "portrait" as const, phases: ["day"], characters: ["diffuse"], weather: ["rain-forecast", "clear-distance"], equipment: [], aesthetics: [], risks: [] };
+    for (const phases of [[], ["unknown"], ["day", "night"]]) expect(applicable(entry, { ...context, phases })).toBe(false);
+    for (const characters of [[], ["unknown"], ["diffuse", "direct"]]) expect(applicable(entry, { ...context, characters })).toBe(false);
+    expect(applicable(entry, { ...context, weather: ["unknown"] })).toBe(false);
+    entry.conditions.characters.push("unknown"); expect(applicable(entry, { ...context, characters: ["unknown"] })).toBe(false);
+    entry.conditions.weather = ["unknown"]; expect(applicable(entry, { ...context, weather: ["unknown"] })).toBe(false);
+  });
   it.each(GENRES)("accepts complete specific %s narrative and same-source short projections", genre => {
     const b = qualityBriefing(); const n = goodNarrative(genre, byGenre(genre));
     expect(validateGenreNarrative(n, b, genre, byGenre(genre)).reason).toBeNull();

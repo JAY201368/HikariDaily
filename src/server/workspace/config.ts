@@ -1,4 +1,5 @@
 import "server-only";
+import { refreshOwnerAssessments } from "./assessment-lifecycle";
 import type { PoolClient } from "pg";
 import { modelInputSchema, type ModelCapabilities, type ModelConfigView } from "../../domain/workspace/model";
 import { lockOwner, query, transaction } from "./db";
@@ -35,9 +36,10 @@ export async function putModelConfig(ownerId: string, input: unknown) {
     cancelOwnerCalls(ownerId, version);
     return getModelConfig(ownerId);
 }
-async function invalidateJobs(client: PoolClient, ownerId: string) {
+async function invalidateJobs(client: PoolClient, ownerId: string, reason = "model-config-changed") {
     // AI jobs alone; non-AI future jobs remain untouched. No Key is in job payloads.
     await client.query("UPDATE jobs SET status='cancelled',lease_token=NULL,lease_until=NULL,updated_at=now() WHERE owner_id=$1 AND kind IN ('assessment','agent','advice') AND status IN ('pending','running','retry')", [ownerId]);
+    await refreshOwnerAssessments(client, ownerId, reason, true);
 }
 export async function deleteModelConfig(ownerId: string, baseVersion: number) {
     if (!Number.isSafeInteger(baseVersion) || baseVersion < 0)
@@ -70,6 +72,8 @@ export async function checkConfigVersion(ownerId: string, version: number) {
 export async function storeCapabilities(ownerId: string, version: number, capabilities: ModelCapabilities) {
     await transaction(async (client) => {
         await assertConfigVersion(client, ownerId, version);
+        const before = (await client.query("SELECT capabilities FROM model_configs WHERE owner_id=$1 AND version=$2", [ownerId, version])).rows[0].capabilities as ModelCapabilities;
         await client.query("UPDATE model_configs SET capabilities=$3 WHERE owner_id=$1 AND version=$2", [ownerId, version, capabilities]);
+        if (before.text !== capabilities.text) await invalidateJobs(client, ownerId, "model-text-capability-changed");
     });
 }

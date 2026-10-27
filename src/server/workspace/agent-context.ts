@@ -2,7 +2,7 @@ import "server-only";
 import sharp from "sharp";
 import type { AgentInput } from "../../domain/workspace/agent";
 import type { KnowledgeContext } from "../../domain/workspace/knowledge";
-import { privateContextSchema } from "../../domain/workspace/library";
+import { canonicalGenre, privateContextSchema } from "../../domain/workspace/library";
 import type { ShootPlan } from "../../domain/workspace/plans";
 import type { TargetFacts } from "../../domain/workspace/target-facts";
 import { getAsset } from "./assets";
@@ -23,12 +23,24 @@ export function planContext(plan: ShootPlan, input: AgentInput) {
   return { id: plan.id, version: plan.version, title: plan.title, genre: plan.genre, aesthetic: plan.aesthetic, equipment: plan.equipment, location: plan.location, departureAt: plan.departureAt, shootStart: plan.shootStart, shootEnd: plan.shootEnd, timezone: plan.timezone, status: plan.status,
     blocks: plan.blocks.map(b => selected.has(b.id) || images.has(b.assetId ?? "") ? b : { id: b.id, section: b.section, type: b.type, locked: b.locked, order: b.order, layout: b.layout, textPreview: b.text.slice(0, 100) }), annotations: plan.annotations.filter(a => input.selection.annotationIds.includes(a.id) || images.has(a.assetId)), selection: input.selection, mode: input.mode, scope: input.scope };
 }
-export function retrievalContexts(plan: ShootPlan) {
-  const genres: Record<string, KnowledgeContext["genre"]> = { portrait: "portrait", landscape: "landscape", street: "street", "人像": "portrait", "风光": "landscape", "街拍": "street" };
-  const genre = genres[plan.genre ?? ""];
-  // Unknown light/weather/season do not satisfy condition-specific knowledge. Tags come only from saved plan fields.
-  const privateContext = privateContextSchema.parse({ genres: plan.genre ? [plan.genre] : [], equipment: plan.equipment, aesthetics: plan.aesthetic ? [plan.aesthetic] : [] });
-  const publicContext: KnowledgeContext | null = genre ? { genre, phases: [], characters: [], weather: [], equipment: plan.equipment, aesthetics: plan.aesthetic ? [plan.aesthetic] : [], risks: [] } : null;
+export function retrievalContexts(plan: ShootPlan, facts?: TargetFacts | null) {
+  const canonical = canonicalGenre(plan.genre ?? "");
+  const genre = ["portrait", "landscape", "street"].includes(canonical) ? canonical as KnowledgeContext["genre"] : null;
+  const hours = facts?.hours ?? [], distinct = (values: string[]) => [...new Set(values)];
+  const metricKnown = (name: "cloudTotal" | "visibility" | "precipitation") => hours.length > 0 && hours.every(h => h.weather[name].state === "ok" && h.weather[name].value !== null);
+  const phases = hours.length ? distinct(hours.map(h => h.light.phase)) : [];
+  const characters = hours.length ? distinct(hours.map(h => h.light.character)) : [];
+  if (hours.length && !metricKnown("cloudTotal")) characters.push("unknown");
+  const weather: string[] = [];
+  if (metricKnown("visibility") && hours.every(h => h.weather.visibility.value! >= 10000)) weather.push("clear-distance");
+  if (metricKnown("precipitation") && hours.every(h => h.weather.precipitation.value! > 0)) weather.push("rain-forecast");
+  if (hours.length && !weather.length) weather.push("unknown");
+  const seasons = distinct((facts?.days ?? []).map(d => {
+    const month = Number(d.target.localDate.slice(5, 7));
+    return month >= 3 && month <= 5 ? "spring" : month >= 6 && month <= 8 ? "summer" : month >= 9 && month <= 11 ? "autumn" : "winter";
+  }));
+  const privateContext = privateContextSchema.parse({ genres: canonical ? [canonical] : [], equipment: plan.equipment, aesthetics: plan.aesthetic ? [plan.aesthetic] : [], phases, weather, seasons });
+  const publicContext: KnowledgeContext | null = genre ? { genre, phases, characters: distinct(characters), weather, equipment: plan.equipment, aesthetics: plan.aesthetic ? [plan.aesthetic] : [], risks: distinct(hours.flatMap(h => h.risks.map(r => r.code))) } : null;
   return { privateContext, publicContext };
 }
 /** Compact meteorological metrics remain untouched, with source IDs and all null/state/risk fields. Raw snapshots stay in persisted evidence. */

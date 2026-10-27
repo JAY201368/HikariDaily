@@ -5,6 +5,7 @@ const id = z.uuid();
 const text = z.string().max(12000);
 const tags = z.array(z.string().min(1).max(100)).max(30);
 const instant = z.iso.datetime({ offset: true }).nullable();
+export function canonicalGenre(value: string): string { return ({ 人像: "portrait", 风光: "landscape", 街拍: "street" } as Record<string, string>)[value] ?? value; }
 export const privateConditionsSchema = z.strictObject({
   genres: tags.default([]), seasons: tags.default([]), weather: tags.default([]), equipment: tags.default([]),
   phases: tags.default([]), aesthetics: tags.default([]),

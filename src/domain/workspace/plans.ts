@@ -31,7 +31,6 @@ export const planFieldsSchema = z.object({
 export const planContentSchema = planFieldsSchema.extend({ blocks: z.array(planBlockSchema).max(500).default([]), annotations: z.array(planAnnotationSchema).max(1000).default([]) }).strict().superRefine((v, ctx) => {
     if (new Set(v.blocks.map(b => b.id)).size !== v.blocks.length || new Set(v.annotations.map(a => a.id)).size !== v.annotations.length) ctx.addIssue({ code: "custom", message: "duplicate stable id" });
     if (v.shootStart && v.shootEnd && Date.parse(v.shootEnd) < Date.parse(v.shootStart)) ctx.addIssue({ code: "custom", message: "end precedes start" });
-    if (v.assessmentEnabled && (!v.departureAt || !v.assessmentLeadMinutes)) ctx.addIssue({ code: "custom", message: "assessment requires departure and lead" });
 });
 export const planOperationSchema = z.discriminatedUnion("type", [
     z.object({ type: z.literal("set-field"), field: z.enum(Object.keys(planFieldsSchema.shape) as [keyof typeof planFieldsSchema.shape, ...(keyof typeof planFieldsSchema.shape)[]]), value: z.json() }).strict(),

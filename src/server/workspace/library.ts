@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { libraryMutationSchema, libraryContentSchema, libraryKindSchema, privateContextSchema, extractionOutputSchema, type LibraryContent, type LibraryEntry, type LibraryKind, type PrivateContext, type PrivateEvidence } from "../../domain/workspace/library";
+import { canonicalGenre, libraryMutationSchema, libraryContentSchema, libraryKindSchema, privateContextSchema, extractionOutputSchema, type LibraryContent, type LibraryEntry, type LibraryKind, type PrivateContext, type PrivateEvidence } from "../../domain/workspace/library";
 import { writeIdentitySchema } from "../../domain/workspace/plans";
 import type { PlanUpdateResult } from "../../domain/workspace/plans";
 import { query, withOwnerLock } from "./db";
@@ -114,7 +114,14 @@ export async function listLibraryVersions(ownerId: string, kind: LibraryKind, id
   return (await query("SELECT version,data,created_at FROM library_versions WHERE owner_id=$1 AND kind=$2 AND resource_id=$3 ORDER BY version DESC", [ownerId, kind, id])).rows.map(r => ({ version: r.version as number, data: r.data as LibraryData, createdAt: (r.created_at as Date).toISOString() }));
 }
 export function privateApplicable(entry: LibraryEntry, context: PrivateContext): boolean {
-  return Object.entries(entry.content.conditions).every(([key, allowed]) => !allowed.length || (context[key as keyof PrivateContext].length > 0 && context[key as keyof PrivateContext].every(v => allowed.includes(v))));
+  return Object.entries(entry.content.conditions).every(([key, conditions]) => {
+    if (!conditions.length) return true;
+    const actual = context[key as keyof PrivateContext];
+    if (["weather", "equipment", "aesthetics"].includes(key)) return conditions.every(t => t !== "unknown" && actual.includes(t));
+    const allowed = key === "genres" ? conditions.map(canonicalGenre) : conditions;
+    const sampled = key === "genres" ? actual.map(canonicalGenre) : actual;
+    return sampled.length > 0 && !sampled.includes("unknown") && sampled.every(t => allowed.includes(t));
+  });
 }
 /** Owner filtering in SQL and applicability BEFORE ranking. Candidates/withdrawn records never enter later Agent context. */
 export async function retrievePrivateLibrary(ownerId: string, contextRaw: PrivateContext, search = "", kind?: LibraryKind, limit = 10): Promise<LibraryEntry[]> {

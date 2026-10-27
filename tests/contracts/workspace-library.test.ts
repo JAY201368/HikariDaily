@@ -65,6 +65,20 @@ describe("strict private contracts", () => {
     expect(privateApplicable(e, context)).toBe(true); expect(privateApplicable(e, privateContextSchema.parse({}))).toBe(false);
     expect(privateApplicable(e, privateContextSchema.parse({ genres: ["portrait"], equipment: ["35mm"] }))).toBe(false);
   });
+  it("matches required rain/50mm/aesthetic predicates with independent extra context but rejects missing requirements", () => {
+    const entry = { content: memory({ conditions: { genres: ["人像"], seasons: ["autumn"], phases: ["day"], weather: ["rain-forecast"], equipment: ["50mm"], aesthetics: ["graphic"] } }) } as LibraryEntry;
+    const actual = privateContextSchema.parse({ genres: ["portrait"], seasons: ["autumn"], phases: ["day"], weather: ["rain-forecast", "clear-distance"], equipment: ["50mm", "camera", "tripod"], aesthetics: ["graphic", "retro"] });
+    expect(privateApplicable(entry, actual)).toBe(true);
+    for (const [key, values] of [["weather", ["clear-distance"]], ["equipment", ["camera", "tripod"]], ["aesthetics", ["retro"]]] as const) expect(privateApplicable(entry, { ...actual, [key]: [...values] })).toBe(false);
+    entry.content.conditions.equipment.push("flash"); expect(privateApplicable(entry, actual)).toBe(false); expect(privateApplicable(entry, { ...actual, equipment: [...actual.equipment, "flash"] })).toBe(true);
+  });
+  it("keeps genre/season/phase ranges conservative for mixed and unknown samples", () => {
+    const entry = { content: memory({ conditions: { genres: ["portrait"], seasons: ["autumn"], phases: ["day"], weather: ["rain-forecast"] } }) } as LibraryEntry;
+    const actual = privateContextSchema.parse({ genres: ["portrait"], seasons: ["autumn"], phases: ["day"], weather: ["rain-forecast", "clear-distance"] });
+    for (const [key, values] of [["genres", ["portrait", "street"]], ["seasons", ["autumn", "winter"]], ["phases", ["day", "night"]], ["phases", ["unknown"]], ["phases", []], ["weather", ["unknown"]]] as const) expect(privateApplicable(entry, { ...actual, [key]: [...values] })).toBe(false);
+    entry.content.conditions.phases.push("unknown"); expect(privateApplicable(entry, { ...actual, phases: ["unknown"] })).toBe(false);
+    entry.content.conditions.weather = ["unknown"]; expect(privateApplicable(entry, { ...actual, weather: ["unknown"] })).toBe(false);
+  });
 });
 database("feedback and private library real PostgreSQL", () => {
   beforeAll(async () => { process.env.HIKARI_DATABASE_URL = testUrl!; await migrate(); });

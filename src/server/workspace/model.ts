@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import type { PoolClient } from "pg";
 import { query, withOwnerLock } from "./db";
 import { assertConfigVersion, checkConfigVersion } from "./config";
 import { decryptCredential } from "./credentials";
@@ -93,6 +94,8 @@ function validateInput(input: ChatInput, purpose: ModelPurpose) {
 export async function createModelRun(ownerId: string, purpose: ModelPurpose, options: {
     transport?: ModelTransport;
     signal?: AbortSignal;
+    /** Trusted service fence, inside the same owner transaction immediately before network dispatch. */
+    authorize?: (client: PoolClient) => Promise<void>;
 } = {}) {
     const { rows } = await query("SELECT c.version FROM model_configs c JOIN accounts a ON a.id=c.owner_id AND a.model_version=c.version WHERE c.owner_id=$1", [ownerId]);
     if (!rows[0])
@@ -144,6 +147,7 @@ export async function createModelRun(ownerId: string, purpose: ModelPurpose, opt
                 try {
                     raw = await Promise.race([transport(row.endpoint, secret, body, controller.signal, dispatch => withOwnerLock(ownerId, async client => {
                             await assertConfigVersion(client, ownerId, configVersion);
+                            await options.authorize?.(client);
                             // No await between the final cancellation check and synchronous HTTP dispatch.
                             controller.signal.throwIfAborted();
                             dispatch();

@@ -83,16 +83,19 @@
 
 完成于2026-10-27：真实有界工具Agent、选区/EXIF图像批注、RAG与私人检索、持续对话、权限范围新增/编辑、待采纳提案及统一事务已实现。worker串行聚合170/170通过；主代理独立Agent+私人库54/54，末次单位修正后Agent27/27通过。定向ESLint/diff通过，typecheck仅既有3错误。并行公共知识测试会互相撤回来源，T07需隔离测试状态；实模型仍未验。
 
-### [ ] T05 — 真实目标时段与持久自动评估
+### [x] T05 — 真实目标时段与持久自动评估
 **Dependencies:** T04
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 跨日天气、持久租约、配置撤销和迟到结果涉及复杂时间与状态一致性。
 **Scope:** reuse target-facts; queue/scheduler/worker/internal jobs; assessments/notifications APIs; plan/config schedule lifecycle hooks。
 **Acceptance:**
 - 按实际计划地点/日期/跨日窗口取数；风险/未知/时效真实保存，不改今日标签。
+- 共享知识及私人记忆按已知条件召回；天气/器材必要特征不被其他独立上下文特征排除，未知不满足具体条件。
 - 独立worker及鉴权Cron入口，跨实例原子领取/租约/3次重试/错过/取消/补充任务；Key删后新调用重试迟到结果被拒。
 - 原子评估与唯一未读提醒，计划列表详情可取；手动复核不冒充自动执行；不改计划正文。
 **Verification:** real DB/process queue persistence, duplicate/cancel/reschedule/key-revoke/cross-midnight tests; typecheck; diff check.
+
+完成于2026-10-28：持久租约/独立worker/鉴权Cron、代次与Key撤销、补充及未来自动任务、真实时段评估和原子唯一未读提醒已实现；条件检索修正已覆盖。主代理在独立测试库复跑评估/Agent/私人库/建议147/147通过，worker相关聚合212/212及最后租约26/26通过；迁移001–012、定向ESLint、diff及workflow检查通过。typecheck仍仅3处基线胶片错误；真实用户模型、部署Cron和大陆终端缺证。
 
 ### [ ] T06a — 账户设置与图文策划编辑器
 **Dependencies:** T05

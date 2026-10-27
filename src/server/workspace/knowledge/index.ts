@@ -6,9 +6,10 @@ import { invalid, WorkspaceError } from "../errors";
 /** Empty condition list means unrestricted; unknown context never satisfies a specific condition. */
 export function applicable(entry: KnowledgeEvidence, context: KnowledgeContext) {
   const c = entry.conditions;
-  const match = (allowed: string[], actual: string[]) => !allowed.length || (actual.length > 0 && actual.every(t => allowed.includes(t)));
+  const match = (allowed: string[], actual: string[]) => !allowed.length || (actual.length > 0 && !actual.includes("unknown") && actual.every(t => allowed.includes(t)));
+  const required = (needed: string[], actual: string[]) => needed.every(t => t !== "unknown" && actual.includes(t));
   return c.genres.includes(context.genre) && match(c.phases, context.phases) && match(c.characters, context.characters)
-    && match(c.weather, context.weather) && match(c.equipment, context.equipment) && match(c.aesthetics, context.aesthetics)
+    && required(c.weather, context.weather) && required(c.equipment, context.equipment) && required(c.aesthetics, context.aesthetics)
     && !context.risks.some(r => c.excludedRisks.includes(r));
 }
 /** Conditions ALWAYS precede ranking. No private records are queried by this shared corpus. */

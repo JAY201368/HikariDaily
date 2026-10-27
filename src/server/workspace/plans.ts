@@ -4,6 +4,7 @@ import type { PoolClient, QueryResult } from "pg";
 import { z } from "zod";
 import { applyPlanInputSchema, createPlanInputSchema, revisionInputSchema, writeIdentitySchema, type PlanActor, type PlanContent, type PlanRevision, type PlanUpdateResult, type ShootPlan } from "../../domain/workspace/plans";
 import { assertConfigVersion } from "./config";
+import { schedulePlanAssessment, validateAssessmentEnabled } from "./assessment-lifecycle";
 import { query, withOwnerLock } from "./db";
 import { invalid, WorkspaceError } from "./errors";
 import { diffPlan, operatePlan, protectLocked, undoPlan, validateContent } from "./plan-operations";
@@ -45,6 +46,7 @@ async function commitRevision(client: PoolClient, ownerId: string, id: string, b
         if (before) protectLocked(before.data, next, context.acceptedLockedBlockIds);
         await assertConfigVersion(client, ownerId, context.configVersion);
     }
+    await validateAssessmentEnabled(client, ownerId, next, before?.data, action === "restore" || action === "undo");
     await checkReferences(client, ownerId, next, before?.data);
     const version = (before?.version ?? 0) + 1;
     const changed = diffPlan(before?.data ?? null, next);
@@ -55,6 +57,7 @@ async function commitRevision(client: PoolClient, ownerId: string, id: string, b
     const revision: PlanRevision = { id: randomUUID(), planId: id, baseVersion: identity.baseVersion, version, actor, operationId: identity.operationId, action, sourceRevisionId, diff: changed, conflicts, createdAt: row.updated_at.toISOString() };
     await client.query("INSERT INTO plan_revisions(owner_id,plan_id,id,version,base_version,operation_id,actor,action,source_revision_id,before_data,data,diff,conflicts) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)", [ownerId, id, revision.id, version, identity.baseVersion, identity.operationId, actor, action, sourceRevisionId, before ? JSON.stringify(before.data) : null, JSON.stringify(next), JSON.stringify(changed), JSON.stringify(conflicts)]);
     for (const asset of assetIds(next)) await client.query("INSERT INTO plan_asset_refs(owner_id,plan_id,version,asset_id) VALUES($1,$2,$3,$4)", [ownerId, id, version, asset]);
+    await schedulePlanAssessment(client, ownerId, row, before ? "plan-revised" : "plan-created");
     // assertConfigVersion is in this same owner transaction; config mutations cannot interleave.
     if (context.actor === "agent") await assertConfigVersion(client, ownerId, context.configVersion);
     return { plan: view(row), revision, diff: changed, conflicts };
