@@ -1,0 +1,621 @@
+.planner-app{
+  --ink:#302f2a;
+  --muted:#706c61;
+  --paper:#f5efdf;
+  --blue:#386679;
+  --red:#a14839;
+  min-height:100dvh;
+  background:#d7d1c2;
+  color:var(--ink);
+  font-family:"Noto Serif SC","Songti SC","STSong",serif;
+  line-height:1.6;
+  padding:0 28px 36px;
+  isolation:isolate}
+  .planner-app *{
+    box-sizing:border-box}
+    .planner-app button,.planner-app input,.planner-app textarea,.planner-app select{
+      font:inherit;
+      color:inherit}
+      .planner-app button{
+        border:1px solid #aaa28f;
+        border-radius:3px;
+        background:#f9f4e7;
+        padding:6px 12px;
+        cursor:pointer;
+        line-height:1.5;
+        white-space:normal}
+        .planner-app button:hover{
+          background:#e9e2d0;
+          border-color:var(--blue)}
+          .planner-app button:disabled{
+            opacity:.45;
+            cursor:default}
+            .planner-app :is(button,input,textarea,select,summary,a):focus-visible{
+              outline:3px solid var(--blue);
+              outline-offset:3px}
+              .planner-app input:not([type=checkbox]),.planner-app textarea,.planner-app select{
+                width:100%;
+                min-width:0;
+                border:0;
+                border-bottom:1px solid #bdb4a0;
+                background:#fffdf54d;
+                padding:7px 8px;
+                border-radius:0}
+                .planner-app textarea{
+                  resize:vertical;
+                  min-height:72px;
+                  line-height:1.7}
+                  .planner-app label{
+                    display:grid;
+                    gap:3px;
+                    color:var(--muted);
+                    font-size:14px}
+                    .planner-app h1,.planner-app h2,.planner-app h3,.planner-app p{
+                      margin:0 0 12px}
+                      .planner-app h2{
+                        font-size:21px}
+                        .planner-app h3{
+                          font-size:17px}
+                          .planner-app small{
+                            font-size:12px;
+                            color:var(--muted)}
+                            .planner-app summary{
+                              cursor:pointer;
+                              color:var(--blue);
+                              padding:8px 0}
+                              .planner-app details{
+                                min-width:0}
+                                .planner-app a{
+                                  color:var(--blue)}
+                                  .planner-masthead{
+                                    display:flex;
+                                    align-items:center;
+                                    justify-content:space-between;
+                                    gap:16px;
+                                    min-height:72px;
+                                    border-bottom:2px solid var(--ink);
+                                    max-width:1600px;
+                                    margin:auto}
+                                    .planner-masthead>span{
+                                      letter-spacing:.16em;
+                                      font-size:19px}
+                                      .planner-eyebrow{
+                                        font-family:ui-monospace,monospace;
+                                        letter-spacing:.16em;
+                                        font-size:11px;
+                                        color:var(--blue)}
+                                        .planner-row{
+                                          display:flex;
+                                          flex-wrap:wrap;
+                                          gap:8px;
+                                          align-items:center}
+                                          .planner-app .planner-quiet{
+                                            background:transparent;
+                                            border-color:transparent;
+                                            text-decoration:underline;
+                                            text-underline-offset:4px}
+                                            .planner-app .planner-danger{
+                                              color:var(--red);
+                                              border-color:var(--red)}
+                                              .planner-gate{
+                                                display:grid;
+                                                grid-template-columns:1fr 1fr;
+                                                gap:20px 8vw;
+                                                max-width:1050px;
+                                                margin:64px auto;
+                                                padding:60px;
+                                                background:var(--paper);
+                                                box-shadow:0 12px 25px #413c2622;
+                                                transform:rotate(-.3deg)}
+                                                .planner-gate h1{
+                                                  font-size:42px;
+                                                  line-height:1.4;
+                                                  grid-column:1}
+                                                  .planner-gate>p{
+                                                    grid-column:1}
+                                                    .planner-gate>form{
+                                                      grid-column:2;
+                                                      grid-row:1/5;
+                                                      border-left:1px solid #b4ab96;
+                                                      padding-left:36px;
+                                                      display:grid;
+                                                      gap:12px}
+                                                      .planner-loading{
+                                                        text-align:center;
+                                                        padding:70px}
+                                                        .planner-settings{
+                                                          max-width:1050px;
+                                                          background:var(--paper);
+                                                          margin:24px auto;
+                                                          padding:28px 36px;
+                                                          border:1px solid #aaa28f;
+                                                          box-shadow:0 5px 20px #2221}
+                                                          .planner-settings>.planner-row{
+                                                            justify-content:space-between}
+                                                            .planner-settings form{
+                                                              display:grid;
+                                                              gap:12px;
+                                                              margin:16px 0 24px}
+                                                              .planner-settings form>p{
+                                                                max-width:760px}
+                                                                .planner-capabilities{
+                                                                  display:flex;
+                                                                  flex-wrap:wrap;
+                                                                  gap:12px 28px;
+                                                                  padding-left:20px}
+                                                                  .planner-shelf{
+                                                                    max-width:1600px;
+                                                                    margin:20px auto;
+                                                                    display:grid;
+                                                                    grid-template-columns:155px 210px 1fr auto;
+                                                                    gap:20px;
+                                                                    align-items:center}
+                                                                    .planner-shelf p{
+                                                                      margin-bottom:6px}
+                                                                      .planner-plan-list{
+                                                                        display:flex;
+                                                                        gap:8px;
+                                                                        overflow:auto;
+                                                                        padding:6px 2px}
+                                                                        .planner-plan-list button{
+                                                                          min-width:140px;
+                                                                          max-width:240px;
+                                                                          text-align:left}
+                                                                          .planner-plan-list b{
+                                                                            display:block;
+                                                                            overflow:hidden;
+                                                                            text-overflow:ellipsis;
+                                                                            white-space:nowrap;
+                                                                            font-weight:500}
+                                                                            .planner-plan-list small{
+                                                                              display:block}
+                                                                              .planner-app .is-current{
+                                                                                border-color:var(--blue);
+                                                                                box-shadow:inset 0 -3px var(--blue)}
+                                                                                .planner-toolbar{
+                                                                                  max-width:1600px;
+                                                                                  margin:auto;
+                                                                                  display:flex;
+                                                                                  gap:12px;
+                                                                                  align-items:center;
+                                                                                  flex-wrap:wrap;
+                                                                                  padding:12px 0;
+                                                                                  border-block:1px solid #aaa18c;
+                                                                                  font-size:14px}
+                                                                                  .planner-toolbar>[role=status]{
+                                                                                    margin-right:auto;
+                                                                                    color:var(--blue)}
+                                                                                    .planner-delete-confirm{
+                                                                                      color:var(--red);
+                                                                                      font-size:13px}
+                                                                                      .planner-workspace-message{
+                                                                                        max-width:1600px;
+                                                                                        margin:0 auto!important;
+                                                                                        font-size:14px;
+                                                                                        color:var(--red)}
+                                                                                        .planner-spread{
+                                                                                          display:grid;
+                                                                                          grid-template-columns:minmax(0,1fr) minmax(280px,340px);
+                                                                                          max-width:1600px;
+                                                                                          margin:20px auto 0;
+                                                                                          gap:8px;
+                                                                                          align-items:start}
+                                                                                          .planner-editor-side,.planner-collaboration-side{
+                                                                                            background:var(--paper);
+                                                                                            box-shadow:0 4px 12px #403c2922;
+                                                                                            border:1px solid #b8af9a;
+                                                                                            min-width:0}
+                                                                                            .planner-editor-side{
+                                                                                              padding:32px 32px 55px;
+                                                                                              border-radius:3px 0 0 3px}
+                                                                                              .planner-collaboration-side{
+                                                                                                padding:28px 22px;
+                                                                                                position:sticky;
+                                                                                                top:12px;
+                                                                                                max-height:calc(100dvh - 24px);
+                                                                                                overflow:auto;
+                                                                                                background:#eee8d8;
+                                                                                                border-radius:0 4px 4px 0;
+                                                                                                scrollbar-width:thin}
+                                                                                                .planner-plan-heading{
+                                                                                                  border-bottom:2px solid var(--ink);
+                                                                                                  padding-bottom:24px}
+                                                                                                  .planner-app .planner-title-label{
+                                                                                                    font-size:12px;
+                                                                                                    letter-spacing:.08em}
+                                                                                                    .planner-app .planner-title-input{
+                                                                                                      font-size:32px;
+                                                                                                      font-weight:600;
+                                                                                                      border:0;
+                                                                                                      background:none;
+                                                                                                      padding:8px 0;
+                                                                                                      color:var(--ink)}
+                                                                                                      .planner-fields{
+                                                                                                        display:grid;
+                                                                                                        grid-template-columns:repeat(2,minmax(0,1fr));
+                                                                                                        gap:14px 22px}
+                                                                                                        .planner-span{
+                                                                                                          grid-column:1/-1}
+                                                                                                          .planner-coordinates{
+                                                                                                            display:flex;
+                                                                                                            gap:8px;
+                                                                                                            min-width:0}
+                                                                                                            .planner-coordinates>label{
+                                                                                                              flex:1;
+                                                                                                              min-width:0}
+                                                                                                              .planner-section{
+                                                                                                                margin-top:32px;
+                                                                                                                border-top:1px solid #b9ae96;
+                                                                                                                padding-top:12px}
+                                                                                                                .planner-section>header{
+                                                                                                                  display:flex;
+                                                                                                                  flex-wrap:wrap;
+                                                                                                                  align-items:center;
+                                                                                                                  gap:10px}
+                                                                                                                  .planner-section>header>span{
+                                                                                                                    font:italic 26px Georgia,serif;
+                                                                                                                    color:var(--red)}
+                                                                                                                    .planner-section>header>h2{
+                                                                                                                      margin:0 auto 0 0;
+                                                                                                                      font-size:21px}
+                                                                                                                      .planner-section>header>button{
+                                                                                                                        font-size:12px;
+                                                                                                                        padding:4px 8px}
+                                                                                                                        .planner-upload{
+                                                                                                                          border-bottom:1px dashed #b9af98;
+                                                                                                                          margin:8px 0 18px}
+                                                                                                                          .planner-upload[open]{
+                                                                                                                            padding:0 10px 15px;
+                                                                                                                            display:grid;
+                                                                                                                            gap:8px}
+                                                                                                                            .planner-upload p{
+                                                                                                                              font-size:13px;
+                                                                                                                              margin:0}
+                                                                                                                              .planner-canvas{
+                                                                                                                                position:relative;
+                                                                                                                                height:var(--canvas-height);
+                                                                                                                                min-height:100px}
+                                                                                                                                .planner-section-empty{
+                                                                                                                                  color:#938b79;
+                                                                                                                                  font-size:14px;
+                                                                                                                                  padding:22px}
+                                                                                                                                  .planner-block{
+                                                                                                                                    position:absolute;
+                                                                                                                                    left:var(--block-x);
+                                                                                                                                    top:var(--block-y);
+                                                                                                                                    width:var(--block-width);
+                                                                                                                                    border:1px solid #c2b89f;
+                                                                                                                                    padding:13px 14px 22px;
+                                                                                                                                    background:#fbf7eb;
+                                                                                                                                    box-shadow:1px 3px 5px #766d5520;
+                                                                                                                                    min-width:0}
+                                                                                                                                    .planner-block.is-selected{
+                                                                                                                                      border-color:var(--blue);
+                                                                                                                                      box-shadow:inset 3px 0 var(--blue),1px 3px 5px #766d5520}
+                                                                                                                                      .planner-block-head{
+                                                                                                                                        display:flex;
+                                                                                                                                        align-items:center;
+                                                                                                                                        gap:8px;
+                                                                                                                                        flex-wrap:wrap;
+                                                                                                                                        border-bottom:1px dotted #b4a993;
+                                                                                                                                        padding-bottom:8px;
+                                                                                                                                        margin-bottom:12px;
+                                                                                                                                        font-size:12px}
+                                                                                                                                        .planner-block-head>span{
+                                                                                                                                          margin-right:auto;
+                                                                                                                                          color:var(--muted)}
+                                                                                                                                          .planner-app .planner-inline{
+                                                                                                                                            display:flex;
+                                                                                                                                            align-items:center;
+                                                                                                                                            font-size:12px;
+                                                                                                                                            gap:4px}
+                                                                                                                                            .planner-app .planner-drag{
+                                                                                                                                              font-size:12px;
+                                                                                                                                              padding:2px 6px;
+                                                                                                                                              touch-action:none;
+                                                                                                                                              cursor:grab}
+                                                                                                                                              .planner-block-head>button:last-child{
+                                                                                                                                                padding:2px 6px;
+                                                                                                                                                font-size:12px}
+                                                                                                                                                .planner-app .planner-resize{
+                                                                                                                                                  position:absolute;
+                                                                                                                                                  right:0;
+                                                                                                                                                  bottom:0;
+                                                                                                                                                  border:0;
+                                                                                                                                                  border-top:1px solid #c2b89f;
+                                                                                                                                                  border-left:1px solid #c2b89f;
+                                                                                                                                                  padding:0 8px;
+                                                                                                                                                  cursor:ew-resize;
+                                                                                                                                                  touch-action:none}
+                                                                                                                                                  .planner-layout{
+                                                                                                                                                    font-size:12px;
+                                                                                                                                                    border-top:1px dashed #c6bda7;
+                                                                                                                                                    margin-top:12px}
+                                                                                                                                                    .planner-layout button{
+                                                                                                                                                      font-size:12px;
+                                                                                                                                                      margin:8px 4px 0 0}
+                                                                                                                                                      .planner-checklist>div{
+                                                                                                                                                        display:flex;
+                                                                                                                                                        align-items:center;
+                                                                                                                                                        gap:8px;
+                                                                                                                                                        margin:8px 0}
+                                                                                                                                                        .planner-checklist>div>input[type=checkbox]{
+                                                                                                                                                          flex:none}
+                                                                                                                                                          .planner-checklist button{
+                                                                                                                                                            font-size:12px;
+                                                                                                                                                            padding:4px 8px}
+                                                                                                                                                            .planner-image-toolbar{
+                                                                                                                                                              display:flex;
+                                                                                                                                                              gap:5px;
+                                                                                                                                                              flex-wrap:wrap;
+                                                                                                                                                              margin-bottom:8px}
+                                                                                                                                                              .planner-image-toolbar button{
+                                                                                                                                                                font-size:12px;
+                                                                                                                                                                padding:3px 10px}
+                                                                                                                                                                .planner-app button[aria-pressed=true]{
+                                                                                                                                                                  background:var(--blue);
+                                                                                                                                                                  color:#fffdf3;
+                                                                                                                                                                  border-color:var(--blue)}
+                                                                                                                                                                  .planner-image-surface{
+                                                                                                                                                                    position:relative;
+                                                                                                                                                                    line-height:0;
+                                                                                                                                                                    width:100%;
+                                                                                                                                                                    user-select:none}
+                                                                                                                                                                    .planner-image-surface.is-drawing{
+                                                                                                                                                                      touch-action:none;
+                                                                                                                                                                      cursor:crosshair}
+                                                                                                                                                                      .planner-image-surface>img{
+                                                                                                                                                                        display:block;
+                                                                                                                                                                        width:100%;
+                                                                                                                                                                        height:auto;
+                                                                                                                                                                        image-orientation:from-image}
+                                                                                                                                                                        .planner-image-surface>svg{
+                                                                                                                                                                          position:absolute;
+                                                                                                                                                                          inset:0;
+                                                                                                                                                                          width:100%;
+                                                                                                                                                                          height:100%;
+                                                                                                                                                                          overflow:visible}
+                                                                                                                                                                          .planner-image-surface :is(polyline,rect,circle){
+                                                                                                                                                                            fill:none;
+                                                                                                                                                                            stroke:var(--red);
+                                                                                                                                                                            stroke-width:3;
+                                                                                                                                                                            vector-effect:non-scaling-stroke;
+                                                                                                                                                                            pointer-events:visibleStroke}
+                                                                                                                                                                            .planner-image-surface circle{
+                                                                                                                                                                              fill:#a1483955}
+                                                                                                                                                                              .planner-image-surface .is-selected :is(polyline,rect,circle){
+                                                                                                                                                                                stroke:var(--blue);
+                                                                                                                                                                                stroke-width:5}
+                                                                                                                                                                                .planner-image-caption{
+                                                                                                                                                                                  font-size:12px;
+                                                                                                                                                                                  color:var(--muted);
+                                                                                                                                                                                  line-height:1.6;
+                                                                                                                                                                                  margin:6px 0 12px!important;
+                                                                                                                                                                                  overflow-wrap:anywhere}
+                                                                                                                                                                                  .planner-image-editor details{
+                                                                                                                                                                                    font-size:12px}
+                                                                                                                                                                                    .planner-image-editor details button{
+                                                                                                                                                                                      margin:6px 4px 4px 0;
+                                                                                                                                                                                      font-size:12px}
+                                                                                                                                                                                      .planner-annotations{
+                                                                                                                                                                                        list-style:none;
+                                                                                                                                                                                        padding:0;
+                                                                                                                                                                                        margin:8px 0 14px}
+                                                                                                                                                                                        .planner-annotations li{
+                                                                                                                                                                                          display:grid;
+                                                                                                                                                                                          grid-template-columns:auto 1fr;
+                                                                                                                                                                                          gap:5px;
+                                                                                                                                                                                          align-items:center;
+                                                                                                                                                                                          border-top:1px dotted #b9ad95;
+                                                                                                                                                                                          padding:8px 0}
+                                                                                                                                                                                          .planner-annotations li.is-selected{
+                                                                                                                                                                                            background:#dce5df55}
+                                                                                                                                                                                            .planner-annotations button{
+                                                                                                                                                                                              font-size:12px;
+                                                                                                                                                                                              padding:3px 6px}
+                                                                                                                                                                                              .planner-annotations small{
+                                                                                                                                                                                                grid-column:1/-1}
+                                                                                                                                                                                                .planner-history ol{
+                                                                                                                                                                                                  list-style:none;
+                                                                                                                                                                                                  margin:20px 0 0;
+                                                                                                                                                                                                  padding:0}
+                                                                                                                                                                                                  .planner-history li{
+                                                                                                                                                                                                    border-top:1px solid #b9ae96;
+                                                                                                                                                                                                    padding:14px 0}
+                                                                                                                                                                                                    .planner-history li>div:first-child{
+                                                                                                                                                                                                      display:flex;
+                                                                                                                                                                                                      justify-content:space-between;
+                                                                                                                                                                                                      gap:8px}
+                                                                                                                                                                                                      .planner-history li span,.planner-history time{
+                                                                                                                                                                                                        font-size:12px;
+                                                                                                                                                                                                        color:var(--muted)}
+                                                                                                                                                                                                        .planner-history-diff{
+                                                                                                                                                                                                          overflow-wrap:anywhere;
+                                                                                                                                                                                                          font-size:12px;
+                                                                                                                                                                                                          border-top:1px dotted #c1b79e;
+                                                                                                                                                                                                          padding:8px 0}
+                                                                                                                                                                                                          .planner-history-diff b,.planner-history-diff del,.planner-history-diff ins{
+                                                                                                                                                                                                            display:block;
+                                                                                                                                                                                                            white-space:pre-wrap;
+                                                                                                                                                                                                            max-height:220px;
+                                                                                                                                                                                                            overflow:auto}
+                                                                                                                                                                                                            .planner-history-diff del{
+                                                                                                                                                                                                              color:#895143}
+                                                                                                                                                                                                              .planner-history-diff ins{
+                                                                                                                                                                                                                color:var(--blue);
+                                                                                                                                                                                                                text-decoration:none}
+                                                                                                                                                                                                                .planner-history .planner-row button{
+                                                                                                                                                                                                                  font-size:12px;
+                                                                                                                                                                                                                  padding:4px 8px}
+                                                                                                                                                                                                                  .planner-stable-id{
+                                                                                                                                                                                                                    display:block;
+                                                                                                                                                                                                                    overflow-wrap:anywhere}
+                                                                                                                                                                                                                    .planner-conflicts{
+                                                                                                                                                                                                                      border:2px solid var(--red);
+                                                                                                                                                                                                                      background:#fff6e5;
+                                                                                                                                                                                                                      padding:18px;
+                                                                                                                                                                                                                      margin-bottom:24px}
+                                                                                                                                                                                                                      .planner-conflicts h3{
+                                                                                                                                                                                                                        font-size:13px;
+                                                                                                                                                                                                                        overflow-wrap:anywhere}
+                                                                                                                                                                                                                        .planner-conflict-values{
+                                                                                                                                                                                                                          display:grid;
+                                                                                                                                                                                                                          grid-template-columns:1fr 1fr;
+                                                                                                                                                                                                                          gap:16px}
+                                                                                                                                                                                                                          .planner-conflict-values pre{
+                                                                                                                                                                                                                            font-size:12px;
+                                                                                                                                                                                                                            white-space:pre-wrap;
+                                                                                                                                                                                                                            overflow-wrap:anywhere;
+                                                                                                                                                                                                                            max-height:250px;
+                                                                                                                                                                                                                            overflow:auto;
+                                                                                                                                                                                                                            border-block:1px dotted #b9ae96;
+                                                                                                                                                                                                                            padding:8px 0}
+                                                                                                                                                                                                                            .planner-conflict-values button{
+                                                                                                                                                                                                                              font-size:12px}
+                                                                                                                                                                                                                              .planner-empty{
+                                                                                                                                                                                                                                padding:70px 15px;
+                                                                                                                                                                                                                                text-align:center;
+                                                                                                                                                                                                                                color:var(--muted)}
+                                                                                                                                                                                                                                .planner-side-tabs{
+                                                                                                                                                                                                                                  display:none}
+                                                                                                                                                                                                                                  @media(max-width:1100px){
+                                                                                                                                                                                                                                    .planner-app{
+                                                                                                                                                                                                                                      padding-inline:16px}
+                                                                                                                                                                                                                                      .planner-shelf{
+                                                                                                                                                                                                                                        grid-template-columns:140px 180px 1fr}
+                                                                                                                                                                                                                                        .planner-shelf>.planner-row{
+                                                                                                                                                                                                                                          grid-column:3;
+                                                                                                                                                                                                                                          justify-content:end}
+                                                                                                                                                                                                                                          .planner-spread{
+                                                                                                                                                                                                                                            grid-template-columns:minmax(0,1fr) 280px}
+                                                                                                                                                                                                                                            .planner-editor-side{
+                                                                                                                                                                                                                                              padding:24px 20px}
+                                                                                                                                                                                                                                              .planner-collaboration-side{
+                                                                                                                                                                                                                                                padding:22px 16px}
+                                                                                                                                                                                                                                                .planner-fields{
+                                                                                                                                                                                                                                                  gap:12px}
+                                                                                                                                                                                                                                                  .planner-block{
+                                                                                                                                                                                                                                                    padding-inline:10px}
+                                                                                                                                                                                                                                                  }
+                                                                                                                                                                                                                                                  @media(max-width:760px){
+                                                                                                                                                                                                                                                    .planner-app{
+                                                                                                                                                                                                                                                      padding:0 10px 24px}
+                                                                                                                                                                                                                                                      .planner-masthead{
+                                                                                                                                                                                                                                                        min-height:62px;
+                                                                                                                                                                                                                                                        gap:8px;
+                                                                                                                                                                                                                                                        font-size:12px}
+                                                                                                                                                                                                                                                        .planner-masthead>span{
+                                                                                                                                                                                                                                                          font-size:14px;
+                                                                                                                                                                                                                                                          letter-spacing:.04em}
+                                                                                                                                                                                                                                                          .planner-masthead button{
+                                                                                                                                                                                                                                                            font-size:12px;
+                                                                                                                                                                                                                                                            padding:4px 8px}
+                                                                                                                                                                                                                                                            .planner-gate{
+                                                                                                                                                                                                                                                              display:block;
+                                                                                                                                                                                                                                                              padding:30px 22px;
+                                                                                                                                                                                                                                                              margin:28px auto;
+                                                                                                                                                                                                                                                              transform:none}
+                                                                                                                                                                                                                                                              .planner-gate h1{
+                                                                                                                                                                                                                                                                font-size:32px}
+                                                                                                                                                                                                                                                                .planner-gate>form{
+                                                                                                                                                                                                                                                                  border-left:0;
+                                                                                                                                                                                                                                                                  border-top:1px solid #b4ab96;
+                                                                                                                                                                                                                                                                  padding:24px 0 0;
+                                                                                                                                                                                                                                                                  margin-top:24px}
+                                                                                                                                                                                                                                                                  .planner-settings{
+                                                                                                                                                                                                                                                                    padding:22px 18px;
+                                                                                                                                                                                                                                                                    margin-top:18px}
+                                                                                                                                                                                                                                                                    .planner-settings>.planner-row h2{
+                                                                                                                                                                                                                                                                      font-size:18px}
+                                                                                                                                                                                                                                                                      .planner-shelf{
+                                                                                                                                                                                                                                                                        grid-template-columns:1fr 1fr;
+                                                                                                                                                                                                                                                                        gap:10px;
+                                                                                                                                                                                                                                                                        margin:16px auto}
+                                                                                                                                                                                                                                                                        .planner-shelf>.planner-plan-list{
+                                                                                                                                                                                                                                                                          grid-column:1/-1}
+                                                                                                                                                                                                                                                                          .planner-shelf>.planner-row{
+                                                                                                                                                                                                                                                                            grid-column:1/-1}
+                                                                                                                                                                                                                                                                            .planner-plan-list button{
+                                                                                                                                                                                                                                                                              min-width:155px}
+                                                                                                                                                                                                                                                                              .planner-toolbar{
+                                                                                                                                                                                                                                                                                gap:8px;
+                                                                                                                                                                                                                                                                                font-size:12px}
+                                                                                                                                                                                                                                                                                .planner-toolbar>[role=status]{
+                                                                                                                                                                                                                                                                                  width:100%}
+                                                                                                                                                                                                                                                                                  .planner-toolbar button{
+                                                                                                                                                                                                                                                                                    font-size:12px;
+                                                                                                                                                                                                                                                                                    padding:5px 9px}
+                                                                                                                                                                                                                                                                                    .planner-side-tabs{
+                                                                                                                                                                                                                                                                                      display:flex;
+                                                                                                                                                                                                                                                                                      gap:8px;
+                                                                                                                                                                                                                                                                                      margin-top:14px}
+                                                                                                                                                                                                                                                                                      .planner-side-tabs button{
+                                                                                                                                                                                                                                                                                        flex:1}
+                                                                                                                                                                                                                                                                                        .planner-spread{
+                                                                                                                                                                                                                                                                                          display:block;
+                                                                                                                                                                                                                                                                                          margin-top:10px}
+                                                                                                                                                                                                                                                                                          .planner-editor-side,.planner-collaboration-side{
+                                                                                                                                                                                                                                                                                            max-height:calc(100dvh - 100px);
+                                                                                                                                                                                                                                                                                            overflow:auto;
+                                                                                                                                                                                                                                                                                            overscroll-behavior:contain;
+                                                                                                                                                                                                                                                                                            position:relative;
+                                                                                                                                                                                                                                                                                            top:auto;
+                                                                                                                                                                                                                                                                                            border-radius:3px;
+                                                                                                                                                                                                                                                                                            padding:22px 16px}
+                                                                                                                                                                                                                                                                                            .planner-spread[data-side=editor]>.planner-collaboration-side,.planner-spread[data-side=collaboration]>.planner-editor-side{
+                                                                                                                                                                                                                                                                                              display:none}
+                                                                                                                                                                                                                                                                                              .planner-app .planner-title-input{
+                                                                                                                                                                                                                                                                                                font-size:25px}
+                                                                                                                                                                                                                                                                                                .planner-fields{
+                                                                                                                                                                                                                                                                                                  grid-template-columns:1fr;
+                                                                                                                                                                                                                                                                                                  gap:12px}
+                                                                                                                                                                                                                                                                                                  .planner-span{
+                                                                                                                                                                                                                                                                                                    grid-column:auto}
+                                                                                                                                                                                                                                                                                                    .planner-section{
+                                                                                                                                                                                                                                                                                                      margin-top:26px}
+                                                                                                                                                                                                                                                                                                      .planner-section>header{
+                                                                                                                                                                                                                                                                                                        gap:6px}
+                                                                                                                                                                                                                                                                                                        .planner-section>header>h2{
+                                                                                                                                                                                                                                                                                                          font-size:18px}
+                                                                                                                                                                                                                                                                                                          .planner-section>header>span{
+                                                                                                                                                                                                                                                                                                            font-size:23px}
+                                                                                                                                                                                                                                                                                                            .planner-section>header button{
+                                                                                                                                                                                                                                                                                                              padding:4px 6px}
+                                                                                                                                                                                                                                                                                                              .planner-canvas{
+                                                                                                                                                                                                                                                                                                                height:auto!important;
+                                                                                                                                                                                                                                                                                                                display:flex;
+                                                                                                                                                                                                                                                                                                                flex-direction:column;
+                                                                                                                                                                                                                                                                                                                gap:16px}
+                                                                                                                                                                                                                                                                                                                .planner-block{
+                                                                                                                                                                                                                                                                                                                  position:relative;
+                                                                                                                                                                                                                                                                                                                  left:auto;
+                                                                                                                                                                                                                                                                                                                  top:auto;
+                                                                                                                                                                                                                                                                                                                  width:100%;
+                                                                                                                                                                                                                                                                                                                  padding:12px}
+                                                                                                                                                                                                                                                                                                                  .planner-drag,.planner-resize{
+                                                                                                                                                                                                                                                                                                                    display:none}
+                                                                                                                                                                                                                                                                                                                    .planner-block-head{
+                                                                                                                                                                                                                                                                                                                      gap:6px}
+                                                                                                                                                                                                                                                                                                                      .planner-block-head button{
+                                                                                                                                                                                                                                                                                                                        min-height:32px}
+                                                                                                                                                                                                                                                                                                                        .planner-conflict-values{
+                                                                                                                                                                                                                                                                                                                          grid-template-columns:1fr}
+                                                                                                                                                                                                                                                                                                                          .planner-app input:not([type=checkbox]),.planner-app textarea,.planner-app select{
+                                                                                                                                                                                                                                                                                                                            font-size:16px}
+                                                                                                                                                                                                                                                                                                                            .planner-image-toolbar button{
+                                                                                                                                                                                                                                                                                                                              min-height:38px}
+                                                                                                                                                                                                                                                                                                                              .planner-annotations button{
+                                                                                                                                                                                                                                                                                                                                min-height:32px}
+                                                                                                                                                                                                                                                                                                                                .planner-coordinates{
+                                                                                                                                                                                                                                                                                                                                  flex-wrap:wrap}
+                                                                                                                                                                                                                                                                                                                                  .planner-coordinates>label{
+                                                                                                                                                                                                                                                                                                                                    flex-basis:40%}
+                                                                                                                                                                                                                                                                                                                                  }
+                                                                                                                                                                                                                                                                                                                                  @media(prefers-reduced-motion:reduce){
+                                                                                                                                                                                                                                                                                                                                    .planner-app *{
+                                                                                                                                                                                                                                                                                                                                      scroll-behavior:auto!important;
+                                                                                                                                                                                                                                                                                                                                      animation:none!important;
+                                                                                                                                                                                                                                                                                                                                      transition:none!important}
+                                                                                                                                                                                                                                                                                                                                    }
+
+.planner-existing-coordinates { grid-column: 1 / -1; display: grid; gap: 6px; padding: 10px; border: 1px dashed #b9ad95; }

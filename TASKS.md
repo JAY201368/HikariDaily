@@ -1,6 +1,6 @@
 # AI 完整交付任务
 
-每项优先由全新专属worker串行实现；主代理审查后勾选并提交。2026-10-27曾遇agent thread limit reached；中断遗留待初始化会话并待在途任务结束后，T04新专属上下文分派成功，继续串行专属worker流程。若工具再次不可用，可按技能例外由已授权主代理直接实施并如实记录，不假称使用计划worker配置。保留无关修改，禁止降低需求。依赖：T01→T02→T03→T04a→T04b→T04→T05→T06a→T06b→T06→T07。部署、付费、微信发送不在本次授权内；缺真实环境的验收保持未完成。
+每项优先由全新专属worker串行实现；主代理审查后勾选并提交。2026-10-27曾遇agent thread limit reached；中断遗留待初始化会话并待在途任务结束后，T04新专属上下文分派成功，继续串行专属worker流程。若工具再次不可用，可按技能例外由已授权主代理直接实施并如实记录，不假称使用计划worker配置。保留无关修改，禁止降低需求。依赖：T01→T02→T03→T04a→T04b→T04→T05→T06a→T05r→T06b→T06→T07。部署、付费、微信发送不在本次授权内；缺真实环境的验收保持未完成。
 
 ### [x] T01 — 账户、持久基础与可撤销模型配置
 **Dependencies:** none
@@ -97,7 +97,7 @@
 
 完成于2026-10-28：持久租约/独立worker/鉴权Cron、代次与Key撤销、补充及未来自动任务、真实时段评估和原子唯一未读提醒已实现；条件检索修正已覆盖。主代理在独立测试库复跑评估/Agent/私人库/建议147/147通过，worker相关聚合212/212及最后租约26/26通过；迁移001–012、定向ESLint、diff及workflow检查通过。typecheck仍仅3处基线胶片错误；真实用户模型、部署Cron和大陆终端缺证。
 
-### [ ] T06a — 账户设置与图文策划编辑器
+### [x] T06a — 账户设置与图文策划编辑器
 **Dependencies:** T05
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 自动保存、图片几何和历史/并发编辑需要跨组件状态一致。
@@ -108,8 +108,20 @@
 - 版本冲突保留待保存输入，历史恢复/选择性撤销可用；桌面/手机/减少动效下编辑清楚，保留挂载两侧所需上下文接口。
 **Verification:** relevant client tests, typecheck and focused wide/narrow/reduced-motion manual editor interactions; diff check.
 
+完成于2026-10-28：账户/模型设置、无Key手动图文策划、自由排版/点线框批注编辑、自动/手动保存与版本冲突/恢复/选择性撤销已实现。主代理独立状态14/14及真实Postgres宽屏主流程1/1通过；worker三端主流程与宽屏并发合计4通过、2跳过重复场景，宽窄目视检查通过。定向ESLint/diff通过；typecheck仍仅3处基线胶片错误。真实模型能力未验，后继T06b依赖T05r修正。
+
+### [ ] T05r — 评估等待证据锁后的最终取消与租约检查
+**Dependencies:** T05
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 主代理已复现取消信号在最终事务等待知识锁时到达，仍保存评估与提醒；修正涉及原子写入和租约安全边界。
+**Scope:** assessments.ts最终提交边界、定向真实数据库回归及运行说明；不得改UI或其余任务。
+**Acceptance:**
+- 证据锁等待期间取消/超时或租约到期后，零评估与提醒写入；失败/取消状态仍按既有重试与代次策略保存。
+- 最终所有者/计划/配置/证据边界保持原子，正常成功、重复执行及Key撤销回归不退化。
+**Verification:** focused real PostgreSQL assessment lock-wait/cancellation/lease regression; relevant typecheck/ESLint; diff check.
+
 ### [ ] T06b — Agent、评估与反馈私人库界面闭环
-**Dependencies:** T06a
+**Dependencies:** T06a, T05r
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 选区、Agent差异、并发人工草稿和后台结果状态需协同处理。
 **Scope:** planner Agent/assessment/notification/feedback/library panels and integration; reuse accepted account/editor shell, no newspaper/manual projection。
