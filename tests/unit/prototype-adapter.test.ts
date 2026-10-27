@@ -80,7 +80,7 @@ describe('V02 formal briefing to original prototype presentation',()=>{
   const html=bookHtml(b).split('</article>')[0];
   for(const label of labels)expect(html).toContain(`alt="${label}"`);
   expect(html.match(/class="film-can"/g)).toHaveLength(labels.length);
-  expect(html).toContain('src="/films/');
+  expect(html).toContain('src="/films/illustrated/');
   expect(b.advice.landscape.film).toEqual(original);
  });
  it('moves long passages entirely off the printed page while retaining complete advice and no-script content',()=>{
