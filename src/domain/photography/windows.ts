@@ -14,7 +14,7 @@ export type ScoredWindow = RecommendedWindow & { score: number; components: Comp
 export const GENRES: Genre[] = ["landscape", "portrait", "street"];
 
 /** P6.3 ordered predicates are intentionally explicit, including unknown probability. */
-export function scoreConditions(genre: Genre, hour: Pick<NormalizedHour, "weather">, light: LightAssessment):
+export function scoreConditions(genre: Genre, hour: NormalizedHour, light: LightAssessment):
   { score: number; components: Components; reasonCodes: string[]; reasons: string[] } | null {
   const w = hour.weather;
   if ([w.cloudTotal, w.windSpeed, w.precipitation, w.weatherCode].some((metric) => !present(metric)) ||
