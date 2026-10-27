@@ -1,0 +1,44 @@
+# AI 与策划簿实施架构
+
+现有天气／物件架构见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；本文件定义新增实现的接口与交付边界。需求权威为 requirement.md R-10–R-16、E-06 与 spec.md 第13节。全部工作包均在本次实现范围，真实外部验收缺证不得标记完成。
+
+## 技术与运行
+
+- 沿用 Next Node runtime、React、Zod、LangGraph。新增 PostgreSQL（pg 精确锁版本）作唯一权威持久层，账户、模型配置、JSON业务记录、图片 bytea、会话、任务及提醒都在数据库；无需第三方身份、对象存储或向量平台。中国大陆可部署的 Node/Postgres 环境，无国外字体或身份服务依赖。真实大陆终端可达性仍需目标环境验收。
+- 私有环境：HIKARI_DATABASE_URL、HIKARI_CREDENTIAL_KEYS（JSON key-id→base64 32字节，首项用于新加密，保留旧项供轮换）、HIKARI_APP_ORIGIN、HIKARI_JOB_SECRET。测试另用 HIKARI_TEST_DATABASE_URL，绝不对非测试库清空。
+- 迁移显式执行且带版本与事务；应用缺少数据库配置时基础天气仍可读，私有功能返回明确503。数据库与加密密钥分开备份；应用删除立即清除活动数据，部署备份保留最长30天且不恢复已撤销资料到在线检索。发布／付费服务另需授权。
+- 调度采用 PostgreSQL 持久任务队列，独立 Node worker 每30秒领取；同时提供鉴权 POST /api/internal/jobs 供任意大陆可达 Serverless Cron 调用。任务跨进程使用行锁、租约、幂等身份；部署 Cron 提供方未获授权前不代为开通。可接受延迟60秒，提前间隔用户选1–10080分钟，无自动启用默认值，最多3次重试、指数退避、出发后标记错过。
+
+## 共用基础与安全
+
+- src/server/workspace/ 下 db.ts 提供 Pool、query、transaction；同一事务始终同一客户端。accounts、sessions、model_configs、records(owner_id,kind,id,version,data)、assets、jobs、receipts、notifications 等以显式迁移建立；业务可增加专用表。每个私有查询先限定 owner_id。更新时锁账户行并检查基础版本，密钥撤销和结果提交使用相同锁顺序。
+- 账户：用户名＋密码注册登录，scrypt 哈希，随机不透明 session token 仅存哈希，HttpOnly/SameSite cookie，生产 Secure；服务端限速、过期／撤销，密码更改／账户删除可用。普通天气不要求登录。写请求校验同源 Origin，严格体积限制，错误不含私人内容／上游响应／Key。所有响应 no-store。
+- API envelope {data,error:{code,message,...}?}，未登录401、不可见404、版本冲突409（保留当前版本与待应用操作）、校验400/422、限流429、缺配置503；不返回凭证密文或原Key。账户配置 GET/PUT/DELETE /api/workspace/model；独立 POST probe 真实验证文本、图像与工具能力，分别记录状态。
+- 模型客户端：OpenAI兼容 POST chat/completions；仅 HTTPS、443端口、无userinfo/query/hash，规范化路径。DNS全部地址必须公网，HTTPS lookup固定已验证IP且连接核对地址；拒绝私网／保留地址、映射IPv6和重定向，不转发Key。AES-256-GCM按账户及配置版本AAD加密；配置修改推进版本。调用前后及写入前复查版本，删除／修改中止本进程调用，其他进程通过版本拒绝迟到结果。凭证不进入消息／队列／日志。
+- 模型预算：简报每次最多1调用、20秒、24KB上下文；Agent每轮最多3调用、45秒、64KB文本、最多4张图且总8MB；评估每任务最多1调用、30秒、48KB。输出最多4096 tokens、响应256KB。记录非内容耗时／用量／状态，不声称可控制用户端点定价。
+
+## 计划与资产契约
+
+- 纯Zod结构放 src/domain/workspace/，客户端可导入，server-only放 src/server/workspace/。计划字段：id/title/genre/aesthetic/equipment/location(允许空坐标)/departureAt/shootStart/shootEnd/timezone=Asia/Shanghai/status/assessmentLeadMinutes/assessmentEnabled/blocks/version；草稿允许未知。固定sections：theme,time,equipment,styling,references,notes。
+- block稳定id、section、type(text/image/checklist)、order、layout(x,y,width)、text/assetId、locked；annotation稳定id、assetId、type(note/line/rectangle)、normalized points、text。资产与注释独立，原图不变；支持JPG/PNG/WebP，解码验证、最多8MB、像素上限40MP，私有GET按所有者鉴权。历史引用保留资产；未引用上传24小时后回收。
+- /api/workspace/plans GET/POST；/plans/[id] GET/PATCH/DELETE；/revisions GET/POST restore/undo；/assets POST，/assets/[id] GET/DELETE。所有写入带baseVersion、operationId，事务CAS＋receipt去重。用户和Agent共用applyPlanOperations，结构化set-field/upsert/remove/move block/annotation。restore生成新版本；undo仅逆转未被后来用户改动的字段，冲突保留双方。
+- 计划删除级联版本、会话、图片引用、任务、提醒、候选和派生索引。账户删除清理所有私有资料。图片与版本存储事务协调，失败保留客户端编辑。
+
+## 知识、建议与Agent
+
+- 原创摄影知识条目带来源文件定位、CC BY 4.0授权、版本、更新时间、适用题材/光线/天气/器材、active状态。关键词排序前按适用条件过滤；支持导入/修订/撤回及独立样例，私人记忆与机位检索先按所有者。无适用知识说明覆盖，禁止伪造引用。
+- /api/workspace/advice 接受地点ID，服务端取得确定性简报，返回事实快照hash＋三题材同源short/full及知识证据。模型仅写文本，不能写事实/分值/风险/时段；保留原有数值与规则对象。逐题材结构、引用、风险、缺失、数值／时间事实及禁止免责语义检查，失败返回该题材规则内容。无私有生成共享缓存。UI按地点/日期/快照/请求代次核对，报纸与手册均消费同一增强。
+- /plans/[id]/agent GET恢复会话、POST单轮；selection含block/asset/annotation id及当前版本，mode=suggest/apply。只发送当前授权计划必要内容；图像以私有读取后data URL送模型，坐标批注和说明同时传入。使用实际Chat工具调用，允许知识/记忆/机位/天气检索、读取授权图片、提交结构化操作/候选；工具每次重新鉴权，不执行模型任意URL或SQL。主动扩展和locked内容仅建议，用户授权明确apply范围才写入。对话、待采纳操作、差异、模型/证据/配置版本持久保存；错误与冲突保留建议。
+
+## 自动评估、反馈与机位
+
+- 计划服务修改评估相关字段、正文或布局时维护generation；完成/取消/归档/删除/移除Key使旧代失效。due=departure-lead；已经有结果而仍在出发前的变化产生补充任务。任务只持有owner/plan/generation/configVersion，不持有Key。领取/执行/提交三次复查，提交同时写assessment＋唯一notification，旧计划/配置/租约拒绝提交。
+- target-facts服务使用SourceTarget显式日期，逐北京时间日取数/normalize/solar/风险，跨日串接；固定provider请求真实目标日期及累计字段边界，超出覆盖保留null。评估保存实际来源/获取时间/覆盖/规则/知识/配置版本、结论、理由、变化、调整建议，风险优先于未知；执行故障单独失败。手动复核走相同事实与提交边界。
+- /plans/[id]/feedback 支持增改删，实际观察与模型推断分开；MemoryCandidate需用户采纳才进入私人记忆。纠正删除反馈同步撤回派生候选/记忆，后续检索不再命中；历史证据快照仅供历史。
+- /api/workspace/library 支持memory/place/spot candidate、采纳、编辑、删除、检索、显式合并、复用到计划。place与spot分别记录，坐标/朝向未知为空，访问条件带核实时间。Agent从计划/反馈提候选，不自动采纳或猜坐标。系统知识/提示更新用独立质量集和版本对比，可切回旧版，不共享私有材料或在线改风险规则。
+
+## 编辑体验与验收
+
+/planner 页面：纸质策划簿风格，桌面编辑与Agent双侧、手机切换保持两侧挂载和输入/选区/滚动；固定分区内拖动/宽度/排序与键盘替代，图片旁说明、触摸/指针画线/矩形、撤销历史、评估/通知/反馈/私人库及设置均可达。首页策划簿物件打开真实页面。原摄影手册保持固定纸面，完整AI内容进入现有详情出口。
+
+按L3验证账户/密钥/图片/删除/SSRF，L2验证计划/Agent/任务；使用独立真实Postgres临时库测持久/并发/隔离，模型/天气注入用于回归。用户实际配置后补真实文本/图片/工具质量复核，独立worker页面关闭触发验证和大陆实际终端验收分别记证，不把mock或本机成功写成部署完成。
