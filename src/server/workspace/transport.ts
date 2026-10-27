@@ -12,7 +12,9 @@ function canonicalPeer(value: string | undefined): string | undefined {
     return address;
 }
 export const MAX_MODEL_RESPONSE_BYTES = 256 * 1024;
-export type ModelTransport = (endpoint: string, key: string, body: unknown, signal: AbortSignal) => Promise<unknown>;
+/** Authorize and synchronously dispatch under the caller's owner transaction; never await the response here. */
+export type DispatchAuthorizer = (dispatch: () => void) => Promise<void>;
+export type ModelTransport = (endpoint: string, key: string, body: unknown, signal: AbortSignal, authorizeDispatch?: DispatchAuthorizer) => Promise<unknown>;
 const transportFailure = () => new WorkspaceError("MODEL_UNAVAILABLE", 502, "模型调用失败，请检查配置或稍后重试");
 export function modelHttpError(status: number): WorkspaceError {
     if (status === 401 || status === 403)
@@ -29,7 +31,7 @@ export function modelHttpError(status: number): WorkspaceError {
 }
 /** Resolves once, validates EVERY answer, pins the TLS socket lookup, checks peer before sending Key. No redirects/retries. */
 export function createModelTransport(resolver?: Resolver): ModelTransport {
-    return async (endpoint, key, body, signal) => {
+    return async (endpoint, key, body, signal, authorizeDispatch) => {
         const pinned = await pinEndpoint(endpoint, resolver);
         signal.throwIfAborted();
         return new Promise((resolve, reject) => {
@@ -53,7 +55,21 @@ export function createModelTransport(resolver?: Resolver): ModelTransport {
                         request.destroy(transportFailure());
                         return;
                     }
-                    request.end(bytes);
+                    const dispatch = () => {
+                        // The callback may have waited for a database lock after TLS completed.
+                        signal.throwIfAborted();
+                        request.end(bytes);
+                    };
+                    // HTTP headers remain buffered until end; DNS/TLS never hold the owner lock.
+                    void (async () => {
+                        if (authorizeDispatch)
+                            await authorizeDispatch(dispatch);
+                        else
+                            dispatch();
+                    })().catch(error => {
+                        reject(error);
+                        request.destroy();
+                    });
                 });
             });
             request.on("response", response => {

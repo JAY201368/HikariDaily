@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { query } from "./db";
-import { checkConfigVersion } from "./config";
+import { query, withOwnerLock } from "./db";
+import { assertConfigVersion, checkConfigVersion } from "./config";
 import { decryptCredential } from "./credentials";
 import { trackOwnerCall } from "./inflight";
 import { invalid, WorkspaceError } from "./errors";
@@ -142,7 +142,12 @@ export async function createModelRun(ownerId: string, purpose: ModelPurpose, opt
                 });
                 let raw: unknown;
                 try {
-                    raw = await Promise.race([transport(row.endpoint, secret, body, controller.signal), aborted]);
+                    raw = await Promise.race([transport(row.endpoint, secret, body, controller.signal, dispatch => withOwnerLock(ownerId, async client => {
+                            await assertConfigVersion(client, ownerId, configVersion);
+                            // No await between the final cancellation check and synchronous HTTP dispatch.
+                            controller.signal.throwIfAborted();
+                            dispatch();
+                        })), aborted]);
                 }
                 finally {
                     if (stop)

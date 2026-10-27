@@ -67,7 +67,9 @@ export async function probeModel(ownerId: string, options: {
             capabilities[probe.key] = probe.validate((await run.call(probe.input)).response) ? "available" : "unavailable";
         }
         catch (error) {
-            if (error instanceof WorkspaceError && error.code === "CONFIG_CHANGED")
+            // Only capability incompatibility is a probe result. Authentication, quota,
+            // rate limits, cancellation and transport failures remain actionable API errors.
+            if (!(error instanceof WorkspaceError) || !["MODEL_REQUEST_REJECTED", "MODEL_INVALID_RESPONSE"].includes(error.code))
                 throw error;
             capabilities[probe.key] = "unavailable";
         }

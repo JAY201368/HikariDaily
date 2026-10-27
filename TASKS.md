@@ -5,7 +5,7 @@
 ### [x] T01 — 账户、持久基础与可撤销模型配置
 **Dependencies:** none
 **Worker:** spec-worker-sol-high
-**Routing rationale:** 身份、凭证、SSRF及并发撤销均为安全边界。
+**Routing rationale:** 身份、凭证、SSRF及并发撤销均为安全边界。独立复查复现跨进程DNS等待期间撤销后仍发送旧Key，重开同任务由全新Sol/high修正发送原子边界。
 **Scope:** src/server/workspace 基础db/auth/model/transport，账户与model API，迁移、环境示例和脚本；不实现计划或UI。
 **Acceptance:**
 - PostgreSQL显式版本迁移、事务、所有者锁；注册/登录/登出/改密/删除及持久session，同源/限流/错误净化。
@@ -13,7 +13,9 @@
 - 公网HTTPS DNS pin、私网/编码/IPv6/重定向拒绝，有直接安全回归及真实数据库隔离/撤销验证。
 **Verification:** focused workspace-foundation tests; relevant typecheck; git diff --check.
 
-完成于2026-10-27：账户/迁移/加密配置/安全传输已实现；专用真实Postgres及注入网络的83项定向测试通过，主代理独立复跑时82项通过（随后补1项由worker验证）；定向ESLint与diff检查通过。全局类型检查仍有3处既有胶片错误。真实用户模型及目标部署未验。
+初次实现及验证于2026-10-27：账户/迁移/加密配置/安全传输已实现；专用真实Postgres及注入网络的83项定向测试通过，主代理独立复跑时82项通过（随后补1项由worker验证）；定向ESLint与diff检查通过。全局类型检查仍有3处既有胶片错误。真实用户模型及目标部署未验。
+
+同日安全修正已独立接受：DNS/TLS后在所有者锁内验证并同步派发，外部进程撤销/更新后零发送，响应等待不占锁；probe保留全局故障。主代理独立复跑96/96定向测试通过，定向ESLint与diff检查通过。
 
 ### [ ] T02 — 图文计划、批注、历史与统一写入
 **Dependencies:** T01

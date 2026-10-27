@@ -3,6 +3,9 @@ vi.mock("server-only", () => ({}));
 import { randomBytes, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { inflateSync } from "node:zlib";
+import https from "node:https";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
 import { closeDatabase, getPool, lockOwner, query, transaction, withOwnerLock } from "../../src/server/workspace/db";
 import { migrate } from "../../src/server/workspace/migrate";
 import { changePassword, cookieHeader, deleteAccount, login, logout, register, requireAccount, tokenHash } from "../../src/server/workspace/auth";
@@ -13,7 +16,7 @@ import { decryptCredential, encryptCredential } from "../../src/server/workspace
 import { createModelRun, type ChatInput } from "../../src/server/workspace/model";
 import { probeModel } from "../../src/server/workspace/probe";
 import { rateLimit, readJson, requireSameOrigin, route } from "../../src/server/workspace/http";
-import type { ModelTransport } from "../../src/server/workspace/transport";
+import { createModelTransport, modelHttpError, type ModelTransport } from "../../src/server/workspace/transport";
 const testUrl = process.env.HIKARI_TEST_DATABASE_URL;
 const database = testUrl ? describe : describe.skip;
 const ownerIds: string[] = [];
@@ -24,6 +27,40 @@ const input: ChatInput = { messages: [{ role: "user", content: "hello" }] };
 const success = { choices: [{ message: { role: "assistant", content: "hello" } }] };
 async function account() { const result = await register({ username: `u_${randomUUID().replaceAll("-", "").slice(0, 20)}`, password }); ownerIds.push(result.account.id); return result; }
 async function configured() { const result = await account(); await putModelConfig(result.account.id, { baseVersion: 0, baseUrl: "https://8.8.8.8/v1", model: "test-model", apiKey: "private-test-api-key" }); return result; }
+function deferred<T = void>() {
+    let resolve!: (value: T | PromiseLike<T>) => void;
+    const promise = new Promise<T>(r => { resolve = r; });
+    return { promise, resolve };
+}
+/** Records headers only at HTTP dispatch, not while they remain buffered during TLS. */
+function preparedConnection(autoSecure: boolean, status = 200) {
+    const ready = deferred(), dispatched = deferred(), sent: { headers: unknown; body: Buffer }[] = [];
+    let secure!: () => void;
+    let respond!: () => void;
+    const spy = vi.spyOn(https, "request").mockImplementation(((_url: URL, options: https.RequestOptions) => {
+        const request = new EventEmitter() as EventEmitter & { end: (body: Buffer) => void; destroy: () => void };
+        request.destroy = () => {};
+        request.end = body => {
+            sent.push({ headers: options.headers, body });
+            dispatched.resolve();
+            respond = () => {
+                const response = new PassThrough() as PassThrough & { statusCode: number };
+                response.statusCode = status;
+                request.emit("response", response);
+                response.end(JSON.stringify(success));
+            };
+        };
+        queueMicrotask(() => {
+            const socket = Object.assign(new EventEmitter(), { remoteAddress: "8.8.8.8" });
+            request.emit("socket", socket);
+            secure = () => socket.emit("secureConnect");
+            ready.resolve();
+            if (autoSecure) secure();
+        });
+        return request;
+    }) as typeof https.request);
+    return { ready: ready.promise, dispatched: dispatched.promise, sent, secure: () => secure(), respond: () => respond(), restore: () => spy.mockRestore() };
+}
 beforeAll(() => { process.env.HIKARI_APP_ORIGIN = origin; process.env.HIKARI_CREDENTIAL_KEYS = JSON.stringify({ test: randomBytes(32).toString("base64") }); });
 describe("workspace HTTP and credential boundaries", () => {
     it("bounds streamed and declared JSON bodies and rejects malformed data", async () => {
@@ -208,6 +245,93 @@ database("workspace foundation real PostgreSQL (explicit HIKARI_TEST_DATABASE_UR
         release(success);
         await checked;
     });
+    it.each(["dns-delete", "dns-update", "tls-delete", "tls-update"])("does not dispatch Key after external %s commits during transport preparation", async scenario => {
+        const { account: a } = await configured();
+        await query("UPDATE model_configs SET endpoint='https://model.example/v1/chat/completions' WHERE owner_id=$1", [a.id]);
+        const dnsStarted = deferred(), releaseDns = deferred();
+        const connection = preparedConnection(scenario.startsWith("dns"));
+        const wire = createModelTransport(async () => {
+            dnsStarted.resolve();
+            if (scenario.startsWith("dns")) await releaseDns.promise;
+            return [{ address: "8.8.8.8", family: 4 }];
+        });
+        const run = await createModelRun(a.id, "advice", { transport: wire });
+        const result = run.call(input);
+        const checked = expect(result).rejects.toMatchObject({ code: "CONFIG_CHANGED" });
+        await dnsStarted.promise;
+        if (scenario.startsWith("tls")) await connection.ready;
+        const external = new Pool({ connectionString: testUrl });
+        const client = await external.connect();
+        try {
+            await client.query("BEGIN");
+            await lockOwner(client, a.id);
+            if (scenario.endsWith("delete"))
+                await client.query("DELETE FROM model_configs WHERE owner_id=$1", [a.id]);
+            else
+                await client.query("UPDATE model_configs SET version=2,credential=$2 WHERE owner_id=$1", [a.id, encryptCredential(a.id, 2, "external-new-key")]);
+            await client.query("UPDATE accounts SET model_version=2 WHERE id=$1", [a.id]);
+            await client.query("COMMIT");
+            if (scenario.startsWith("dns")) releaseDns.resolve();
+            else connection.secure();
+            await checked;
+            expect(connection.sent).toEqual([]);
+            expect(JSON.stringify(connection.sent)).not.toContain("private-test-api-key");
+        }
+        finally {
+            client.release();
+            await external.end();
+            connection.restore();
+        }
+    });
+    it.each([false, true])("holds owner authorization through synchronous send only (cancel while waiting: %s)", async cancel => {
+        const { account: a } = await configured();
+        const external = new Pool({ connectionString: testUrl });
+        const client = await external.connect();
+        const connection = preparedConnection(true);
+        const authorizing = deferred(), authorized = deferred();
+        const controller = new AbortController();
+        const wire = createModelTransport();
+        let dispatched = false;
+        const transport: ModelTransport = (url, key, body, signal, authorize) => wire(url, key, body, signal, async dispatch => {
+            authorizing.resolve();
+            try {
+                await authorize!(() => { dispatch(); dispatched = true; });
+            }
+            finally { authorized.resolve(); }
+        });
+        try {
+            await client.query("BEGIN");
+            await lockOwner(client, a.id);
+            const run = await createModelRun(a.id, "advice", { transport, signal: controller.signal });
+            const result = run.call(input);
+            const checked = cancel ? expect(result).rejects.toMatchObject({ code: "MODEL_CANCELLED" }) : result;
+            await authorizing.promise;
+            expect(dispatched).toBe(false);
+            if (cancel) {
+                controller.abort();
+                await checked;
+            }
+            await client.query("COMMIT");
+            await authorized.promise;
+            expect(connection.sent).toHaveLength(cancel ? 0 : 1);
+            if (!cancel) {
+                expect(connection.sent[0].headers).toMatchObject({ Authorization: "Bearer private-test-api-key" });
+                // A second writer can finish while the model response is still withheld.
+                await client.query("BEGIN");
+                await client.query("SET LOCAL lock_timeout='1s'");
+                await lockOwner(client, a.id);
+                await client.query("COMMIT");
+                connection.respond();
+                expect((await checked as { configVersion: number }).configVersion).toBe(1);
+            }
+        }
+        finally {
+            await client.query("ROLLBACK");
+            client.release();
+            await external.end();
+            connection.restore();
+        }
+    });
     it("rejects old configuration on update and enforces call/input/output budgets, safe error envelopes", async () => {
         const { account: a } = await configured();
         let calls = 0;
@@ -284,6 +408,27 @@ database("workspace foundation real PostgreSQL (explicit HIKARI_TEST_DATABASE_UR
         const partial: ModelTransport = async (_u, _k, body) => { const m = (body as ChatInput).messages[0].content; return { choices: [{ message: { content: typeof m === "string" && m.startsWith("Reply") ? m.split(": ")[1] : "unsupported" } }] }; };
         expect((await probeModel(a.id, { transport: partial })).capabilities).toEqual({ text: "available", image: "unavailable", tools: "unavailable" });
         expect((await getModelConfig(a.id)).capabilities.tools).toBe("unavailable");
+    });
+    it.each([401, 403, 402, 429, 500, 302])("preserves actionable HTTP %s probe errors in public API envelopes", async status => {
+        const { account: a, token } = await configured();
+        const failure = modelHttpError(status);
+        const connection = preparedConnection(true, status);
+        try {
+            const pending = handleModel("probe", req("/api/workspace/model/probe", "POST", {}, token));
+            await connection.dispatched;
+            connection.respond();
+            const response = await pending;
+            expect(response.status).toBe(failure.status);
+            expect(await response.json()).toMatchObject({ error: { code: failure.code } });
+            expect(connection.sent).toHaveLength(1);
+            expect((await getModelConfig(a.id)).capabilities).toEqual({ text: "untested", image: "untested", tools: "untested" });
+        }
+        finally { connection.restore(); }
+    });
+    it("retains unavailable capability results for unsupported probe requests", async () => {
+        const { account: a } = await configured();
+        const result = await probeModel(a.id, { transport: async () => { throw modelHttpError(400); } });
+        expect(result.capabilities).toEqual({ text: "unavailable", image: "unavailable", tools: "unavailable" });
     });
     it("deletes account/session/config and all private foundation rows without touching other owners", async () => {
         const { account: a } = await configured();
