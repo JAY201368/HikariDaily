@@ -1,6 +1,6 @@
 import type { GenreAdvice } from '../../domain/types';
 
-type FilmStock = { brand: string; name: string; speed: string; style: string };
+type FilmStock = { brand: string; name: string; speed: string; image: string };
 
 // Presentation examples only; the weather-based film advice stays brand-neutral.
 function stocks(film: GenreAdvice['film']): FilmStock[] {
@@ -9,19 +9,19 @@ function stocks(film: GenreAdvice['film']): FilmStock[] {
  if (film.type === '黑白负片') {
   const speed = low ? '100' : high ? '3200' : '400';
   return [
-   { brand: 'ILFORD', name: 'DELTA', speed, style: 'delta' },
-   { brand: 'Kodak', name: 'T-MAX', speed: high ? 'P3200' : speed, style: 'tmax' },
+   { brand: 'ILFORD', name: 'DELTA', speed, image: `ilford-delta-${speed}` },
+   { brand: 'Kodak', name: 'T-MAX', speed: high ? 'P3200' : speed, image: `kodak-t-max-${high ? 'p3200' : speed}` },
   ];
  }
  if (film.type === '彩色反转片' || film.type === '彩色正片') {
-  return [{ brand: 'FUJICHROME', name: 'PROVIA', speed: '100F', style: 'provia' }];
+  return [{ brand: 'FUJICHROME', name: 'PROVIA', speed: '100F', image: 'fuji-provia-100f' }];
  }
  if (film.type === '彩色负片') {
   return [low
-   ? { brand: 'Kodak', name: 'GOLD', speed: '200', style: 'gold' }
+   ? { brand: 'Kodak', name: 'GOLD', speed: '200', image: 'kodak-gold-200' }
    : high
-    ? { brand: 'Kodak', name: 'PORTRA', speed: '800', style: 'portra' }
-    : { brand: 'Kodak', name: 'ULTRAMAX', speed: '400', style: 'ultramax' }];
+    ? { brand: 'Kodak', name: 'PORTRA', speed: '800', image: 'kodak-portra-800' }
+    : { brand: 'Kodak', name: 'ULTRAMAX', speed: '400', image: 'kodak-ultramax-400' }];
  }
  return [];
 }
@@ -29,8 +29,8 @@ function stocks(film: GenreAdvice['film']): FilmStock[] {
 export function filmIllustrationHtml(film: GenreAdvice['film']): string {
  const examples = stocks(film);
  if (!examples.length) return '';
- // All labels and classes below come from the authored catalogue, never API text.
+ // Labels and local image paths come from the authored catalogue, never API text.
  return `<div class="film-cans${examples.length > 1 ? ' film-cans--pair' : ''}">${examples.map(stock =>
-  `<div class="film-can film-can--${stock.style}" role="img" aria-label="${stock.brand} ${stock.name} ${stock.speed}" title="${stock.brand} ${stock.name} ${stock.speed}"><span class="film-can-brand">${stock.brand}</span><span class="film-can-name">${stock.name}</span><span class="film-can-speed">${stock.speed}</span></div>`
+  `<img class="film-can" src="/films/${stock.image}.jpg" width="50" height="67" alt="${stock.brand} ${stock.name} ${stock.speed}" title="${stock.brand} ${stock.name} ${stock.speed}" decoding="async">`
  ).join('')}</div>`;
 }
