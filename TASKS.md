@@ -110,7 +110,7 @@
 
 完成于2026-10-28：账户/模型设置、无Key手动图文策划、自由排版/点线框批注编辑、自动/手动保存与版本冲突/恢复/选择性撤销已实现。主代理独立状态14/14及真实Postgres宽屏主流程1/1通过；worker三端主流程与宽屏并发合计4通过、2跳过重复场景，宽窄目视检查通过。定向ESLint/diff通过；typecheck仍仅3处基线胶片错误。真实模型能力未验，后继T06b依赖T05r修正。
 
-### [ ] T05r — 评估等待证据锁后的最终取消与租约检查
+### [x] T05r — 评估等待证据锁后的最终取消与租约检查
 **Dependencies:** T05
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 主代理已复现取消信号在最终事务等待知识锁时到达，仍保存评估与提醒；修正涉及原子写入和租约安全边界。
@@ -119,6 +119,8 @@
 - 证据锁等待期间取消/超时或租约到期后，零评估与提醒写入；失败/取消状态仍按既有重试与代次策略保存。
 - 最终所有者/计划/配置/证据边界保持原子，正常成功、重复执行及Key撤销回归不退化。
 **Verification:** focused real PostgreSQL assessment lock-wait/cancellation/lease regression; relevant typecheck/ESLint; diff check.
+
+完成于2026-10-28：所有证据锁之后复查代次/租约/取消，完成更新验证有效租约与影响行数，异步写入后检查取消以原子回滚。主代理独立测试库32/32通过，含6项实际知识锁/提醒表锁等待中的取消/超时/租约到期及新token接手；定向ESLint/diff通过。worker typecheck仍只有3处基线胶片错误，无本次新增诊断。
 
 ### [ ] T06b — Agent、评估与反馈私人库界面闭环
 **Dependencies:** T06a, T05r

@@ -82,9 +82,15 @@ export async function executeAssessment(job: LeasedJob, options: AssessmentExecu
       await assertAssessmentLease(client, job); controller.signal.throwIfAborted();
       await assertKnowledgeActive(client, knowledge.map(evidenceReference));
       await assertPrivateLibraryCurrent(client, job.owner_id, privateEntries.map(e => ({ kind: e.content.kind, id: e.id, version: e.version })));
+      // Evidence locks may wait beyond cancellation or lease expiry. The owner/evidence
+      // locks stay held while this fresh fence rechecks the current plan/configuration.
+      await assertAssessmentLease(client, job); controller.signal.throwIfAborted();
       await client.query("INSERT INTO records(owner_id,kind,id,version,plan_id,data) VALUES($1,'assessment',$2,1,$3,$4)", [job.owner_id, assessment.id, plan.id, JSON.stringify(assessment)]);
       await client.query("INSERT INTO notifications(owner_id,id,identity,plan_id,data) VALUES($1,$2,$3,$4,$5)", [job.owner_id, randomUUID(), `assessment:${job.id}`, plan.id, { assessmentId: assessment.id, conclusion, trigger: job.payload.trigger }]);
-      await client.query("UPDATE jobs SET status='completed',lease_token=NULL,lease_until=NULL,last_error=NULL,updated_at=now() WHERE owner_id=$1 AND id=$2 AND lease_token=$3", [job.owner_id, job.id, job.lease_token]);
+      const completed = await client.query("UPDATE jobs SET status='completed',lease_token=NULL,lease_until=NULL,last_error=NULL,updated_at=now() WHERE owner_id=$1 AND id=$2 AND status='running' AND lease_token=$3 AND lease_until>clock_timestamp()", [job.owner_id, job.id, job.lease_token]);
+      if (completed.rowCount !== 1) throw new WorkspaceError("ASSESSMENT_SUPERSEDED", 409, "此评估任务已失效");
+      // Any cancellation during the awaited writes rolls the entire transaction back.
+      controller.signal.throwIfAborted();
     });
   } catch (error) { await failAssessment(job, error).catch(() => { /* deleted owners cascade jobs; no late content survives */ }); }
   finally { clearInterval(heartbeat); clearTimeout(timer); options.signal?.removeEventListener("abort", abort); }

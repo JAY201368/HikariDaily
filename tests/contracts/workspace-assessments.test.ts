@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { assessmentPrerequisites } from "../../src/domain/workspace/assessments";
 import { planContentSchema, planBlockSchema, type PlanContent } from "../../src/domain/workspace/plans";
 import { register } from "../../src/server/workspace/auth";
-import { closeDatabase, query, withOwnerLock } from "../../src/server/workspace/db";
+import { closeDatabase, getPool, query, withOwnerLock } from "../../src/server/workspace/db";
 import { migrate } from "../../src/server/workspace/migrate";
 import { deleteModelConfig, putModelConfig, storeCapabilities } from "../../src/server/workspace/config";
 import { applyPlanOperations, createPlan, deletePlan, getPlan, listPlanRevisions, revisePlan } from "../../src/server/workspace/plans";
@@ -35,6 +35,22 @@ async function setup(configured = true, overrides: Partial<PlanContent> = {}) {
 }
 async function job(owner: string, planId: string) { return (await query("SELECT * FROM jobs WHERE owner_id=$1 AND plan_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1", [owner, planId])).rows[0]; }
 async function pending(owner: string, id: string) { await query("UPDATE jobs SET due_at=now()-interval '1 second' WHERE owner_id=$1 AND id=$2", [owner, id]); }
+async function waitForDatabase(check: () => Promise<boolean>) {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    if (await check()) return;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  throw new Error("Expected PostgreSQL boundary was not reached");
+}
+async function waitForBlockedQuery(blockerPid: number, statement: string) {
+  await waitForDatabase(async () => (await query("SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid)) AND query LIKE $2", [blockerPid, `${statement}%`])).rowCount! > 0);
+}
+async function commitEvidenceSource() {
+  const source = `fence-${randomUUID().replaceAll("-", "")}`; sources.push(source);
+  await importKnowledge({ source: { id: source, version: 1, title: source, author: "HikariDaily", sourceFile: "tests/authored-assessment-fence", permission: "CC BY 4.0", permissionUrl: "https://creativecommons.org/licenses/by/4.0/", updatedAt: "2026-10-28T00:00:00Z", original: true }, chunks: [{ id: `${source}-chunk`, locator: "/chunks/0", title: source, text: "用窗边光线保留人物与背景的层次。", topics: ["light"], keywords: [source], conditions: { genres: ["portrait"], phases: [], characters: [], weather: [], equipment: [], aesthetics: [], excludedRisks: [] } }] });
+  return source;
+}
 const options = { facts: assessmentFacts, transport: assessmentTransport };
 beforeAll(() => { process.env.HIKARI_APP_ORIGIN = origin; process.env.HIKARI_CREDENTIAL_KEYS = JSON.stringify({ test: randomBytes(32).toString("base64") }); process.env.HIKARI_JOB_SECRET = randomBytes(32).toString("base64url"); });
 describe("assessment prerequisites and operator secret", () => {
@@ -177,6 +193,59 @@ database("persistent assessment queue with real PostgreSQL", () => {
   it("bounded timeout aborts and refuses an uncancellable late response", async () => {
     const s = await setup(), j = (await claimAssessmentJob({ ownerId: s.owner, jobId: (await job(s.owner, s.plan.id)).id }))!;
     await executeAssessment(j, { ...options, maxRunMs: 20, transport: async (_u, _k, body) => { await new Promise(r => setTimeout(r, 50)); return assessmentResponse(body); } }); expect((await listAssessments(s.owner, s.plan.id)).assessments).toHaveLength(0); expect((await job(s.owner, s.plan.id)).status).toBe("retry");
+  });
+  describe.each(["evidence", "notification"] as const)("final %s lock wait", boundary => {
+    it.each(["cancel", "timeout", "lease"] as const)("rolls back all result/reminder writes after %s", async stop => {
+      const source = await commitEvidenceSource(), s = await setup(true, { title: source });
+      const claimed = (await claimAssessmentJob({ ownerId: s.owner, jobId: (await job(s.owner, s.plan.id)).id }))!;
+      const blocker = await getPool().connect(), controller = new AbortController();
+      let execution: Promise<void> | undefined;
+      try {
+        await blocker.query("BEGIN");
+        const blockerPid = (await blocker.query("SELECT pg_backend_pid() AS pid")).rows[0].pid as number;
+        if (boundary === "evidence") await blocker.query("SELECT id FROM knowledge_sources WHERE id=$1 FOR UPDATE", [source]);
+        else await blocker.query("LOCK TABLE notifications IN ACCESS EXCLUSIVE MODE");
+        if (stop === "lease") await query("UPDATE jobs SET lease_until=clock_timestamp()+interval '1 second' WHERE owner_id=$1 AND id=$2", [s.owner, claimed.id]);
+        const startedAt = Date.now();
+        execution = executeAssessment(claimed, { ...options, signal: controller.signal, ...(stop === "timeout" ? { maxRunMs: 1000 } : {}), transport: async (_u, _k, body, _signal, authorize) => {
+          await authorize!(() => {});
+          const input = JSON.parse((body as { messages: { role: string; content: string }[] }).messages.find(m => m.role === "user")!.content);
+          expect(input.knowledge.some((e: { source: { id: string } }) => e.source.id === source)).toBe(true);
+          return assessmentResponse(body);
+        } });
+        // Observe the actual blocked SQL before triggering cancellation or waiting for
+        // expiry; this cannot pass by cancelling before the commit boundary is reached.
+        await waitForBlockedQuery(blockerPid, boundary === "evidence" ? "SELECT s.id FROM knowledge_sources" : "INSERT INTO notifications");
+        if (stop === "cancel") controller.abort();
+        else if (stop === "timeout") await new Promise(resolve => setTimeout(resolve, Math.max(0, startedAt + 1050 - Date.now())));
+        else await waitForDatabase(async () => (await query("SELECT lease_until<=clock_timestamp() AS expired FROM jobs WHERE owner_id=$1 AND id=$2", [s.owner, claimed.id])).rows[0].expired);
+        await blocker.query("COMMIT");
+        await execution;
+      } finally {
+        controller.abort();
+        await blocker.query("ROLLBACK"); blocker.release();
+        await execution;
+      }
+      expect((await listAssessments(s.owner, s.plan.id)).assessments).toHaveLength(0);
+      expect(await listNotifications(s.owner)).toHaveLength(0);
+      const failed = await job(s.owner, s.plan.id);
+      expect(failed.status).toBe(stop === "lease" ? "running" : "retry");
+      if (stop === "lease") {
+        // An expired fenced worker leaves recovery to a new token, not a false
+        // completion or a stale failure update under the old lease.
+        const recovered = (await claimAssessmentJob({ ownerId: s.owner, jobId: claimed.id }))!;
+        expect(recovered.lease_token).not.toBe(claimed.lease_token);
+        expect(recovered.attempts).toBe(2);
+        await executeAssessment(recovered, options);
+        expect((await listAssessments(s.owner, s.plan.id)).assessments).toHaveLength(1);
+        expect(await listNotifications(s.owner)).toHaveLength(1);
+        expect((await job(s.owner, s.plan.id)).status).toBe("completed");
+      } else {
+        expect(failed.attempts).toBe(1);
+        expect(failed.lease_token).toBeNull();
+        expect(failed.due_at.getTime()).toBeGreaterThan(Date.now());
+      }
+    }, 15000);
   });
   it("rolls back the assessment if its unique notification cannot be committed", async () => {
     const s = await setup(), queued = await job(s.owner, s.plan.id); await query("INSERT INTO notifications(owner_id,id,identity,plan_id,data) VALUES($1,$2,$3,$4,'{}')", [s.owner, randomUUID(), `assessment:${queued.id}`, s.plan.id]);
