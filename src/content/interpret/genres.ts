@@ -1,5 +1,7 @@
 import { HAZARD_WORDS } from "./hazard-words";
-import type { Genre, GenreAdvice, Hour, RecommendedWindow, SolarEvents } from "../../domain/types";
+import type { Genre, GenreAdvice, Hour, Location, RecommendedWindow, SolarEvents } from "../../domain/types";
+import { assessLight } from "../../domain/photography/light";
+import { scoreConditions } from "../../domain/photography/windows";
 import { freezingRain, present, timeLabel } from "../../domain/photography/shared";
 import { toEpoch } from "../../domain/time";
 import type { HourReadings } from "./levels";
@@ -34,6 +36,30 @@ for (const genre of Object.keys(LINES) as Genre[]) Object.assign(LINES[genre], {
 export const rangeText = (window: Pick<RecommendedWindow, "start" | "end">) => `${timeLabel(window.start)}–${timeLabel(window.end)}`;
 export function whenText(window: RecommendedWindow): string {
   return window.status === "current" ? `现在到 ${timeLabel(window.end)}` : rangeText(window);
+}
+
+/** The newspaper records the day's best slot, including slots that have already passed.
+ * allWindows preserves full boundaries and provider-risk exclusions; scores stay internal. */
+export function dailyGenreLine(genre: Genre, advice: GenreAdvice, hours: Hour[], readings: HourReadings[],
+  solar: SolarEvents, location: Location): GenreLine {
+  const ranked = advice.allWindows.flatMap(window => {
+    if (rainy(window) || Date.parse(window.end) - Date.parse(window.start) < 15 * 60000) return [];
+    const index = hourOf(hours, window.start);
+    if (index < 0) return [];
+    const covered = overlappingHours(window, hours);
+    if (covered.some(hour => present(hour.weather.windGust) && hour.weather.windGust.value > 10.7)) return [];
+    const light = assessLight((Date.parse(window.start) + Date.parse(window.end)) / 2, location, hours[index].weather.cloudTotal, solar);
+    const scoring = scoreConditions(genre, hours[index], light);
+    return scoring && scoring.components.L >= 1 ? [{ window, score: scoring.score }] : [];
+  }).sort((a, b) => b.score - a.score || Date.parse(a.window.start) - Date.parse(b.window.start));
+  const best = ranked[0];
+  if (best) return { status: best.score < 50 ? "maybe" : best.window.status === "past" ? "passed" : best.window.status === "current" ? "now" : "upcoming",
+    when: rangeText(best.window), line: best.score < 50 ? `${limitingFactors(best.window, genre)}，可以试试`
+      : LINES[genre][windowLightKey(best.window, readings, hours, { solar, location })] };
+  const required: (keyof Hour["weather"])[] = ["cloudTotal", "windSpeed", "precipitation", "weatherCode", ...(genre === "landscape" ? ["visibility" as const] : [])];
+  const missing = hours.length === 0 || hours.some(hour => required.some(name => !present(hour.weather[name])));
+  return { status: "none", when: missing ? "暂时排不出" : "今天不推荐",
+    line: missing ? "部分时段缺少预报，暂时排不出最佳时间" : "今天没有合适的户外拍摄时段" };
 }
 
 function hourOf(hours: Hour[], instant: string) {
