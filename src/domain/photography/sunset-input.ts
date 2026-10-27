@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { CoordinatesSchema, InstantSchema, LocalDateSchema, LocationSchema, SourceSchema } from "../schemas";
+import { CoordinatesSchema, InstantSchema, LocalDateSchema, SourceSchema } from "../schemas";
+import { SourceTargetSchema } from "../normalization/snapshot";
 import type { SourceTarget } from "../normalization/snapshot";
 import { calculateSolarPosition } from "../solar";
 import { createDayHours } from "../time";
@@ -25,9 +26,7 @@ export const SunsetSamplePointSchema = z.strictObject({
 });
 export const SunsetCloudFieldSchema = z.strictObject({
   modelVersion: z.literal(SUNSET_MODEL_VERSION),
-  target: z.strictObject({
-    locationId: LocationSchema.shape.id, localDate: LocalDateSchema, ...CoordinatesSchema.shape,
-  }),
+  target: SourceTargetSchema,
   source: SourceSchema,
   sunsetTime: InstantSchema.nullable(),
   points: z.array(SunsetSamplePointSchema).max(16),

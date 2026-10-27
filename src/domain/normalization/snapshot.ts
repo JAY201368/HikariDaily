@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { AirSchema, CoordinatesSchema, InstantSchema, LocalDateSchema, LocationSchema, SourceSchema, WeatherSchema } from "../schemas";
+import { AirSchema, CoordinatesSchema, InstantSchema, LocalDateSchema, SourceSchema, WeatherSchema } from "../schemas";
 import { createDayHours } from "../time";
 import type { Metric, Source, WeatherMetricName } from "../types";
 
 export const SOURCE_IDS = { weather: "open-meteo-gfs", crosscheck: "met-norway", air: "open-meteo-cams" } as const;
-export const ADAPTER_VERSIONS = { weather: "gfs-v1", crosscheck: "met-complete-v1", air: "cams-global-v1" } as const;
+export const ADAPTER_VERSIONS = { weather: "gfs-v2-target-day", crosscheck: "met-complete-v1", air: "cams-global-v2-target-day" } as const;
 export const WEATHER_FIELDS = Object.keys(WeatherSchema.shape) as WeatherMetricName[];
 export const AIR_FIELDS = ["pm25", "pm10", "referenceAqi"] as const;
 export const SourceHourSchema = z.strictObject({ start: InstantSchema, end: InstantSchema, weather: WeatherSchema, air: AirSchema });
@@ -12,9 +12,14 @@ const FieldSemanticsSchema = z.strictObject({
   unit: z.string().min(1), timing: z.enum(["instant", "preceding-hour", "following-hour"]),
   upstreamField: z.string().min(1), notes: z.array(z.string().min(1)),
 });
+/** Internal targets include private coordinates; public LocationSchema stays GeoNames-only. */
+export const SourceTargetSchema = z.strictObject({
+  locationId: z.string().regex(/^(?:geonames:[1-9]\d*|coords:[a-f0-9]{64})$/),
+  localDate: LocalDateSchema, ...CoordinatesSchema.shape,
+});
 export const SourceSnapshotSchema = z.strictObject({
   source: SourceSchema, adapterVersion: z.string().min(1),
-  target: z.strictObject({ locationId: LocationSchema.shape.id, localDate: LocalDateSchema, ...CoordinatesSchema.shape }),
+  target: SourceTargetSchema,
   grid: CoordinatesSchema.nullable(), hours: z.array(SourceHourSchema).length(24),
   semantics: z.record(z.string(), FieldSemanticsSchema), notes: z.array(z.string().min(1)),
 }).superRefine((snapshot, ctx) => {

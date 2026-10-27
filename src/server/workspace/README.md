@@ -155,3 +155,30 @@ HIKARI_TEST_DATABASE_URL=postgresql://user@127.0.0.1:port/hikari_test pnpm exec 
 ```
 
 Tests migrate the disposable test database explicitly, use random source/owner IDs and clean only their own records. They verify real import/revision/withdrawal, active-source lock conflicts, owner/config revocation and no shared generation; injected transport supplies authored outputs, not live-provider quality evidence. Versioned adversarial text/recall cases and editorial review rubric are under `tests/fixtures/workspace/`. Actual user model and mainland/target environment acceptance remain unverified until configured.
+
+## Actual plan target facts (T04a, unaccepted)
+
+Browser-safe contracts are in `domain/workspace/target-facts.ts`; the server-only service is `target-facts.ts`. `getTargetFacts({location,shootStart,shootEnd,timezone})` accepts those four fields from a plan, without requiring a model Key or database. Pass a projection, not the entire strict plan object. Its optional server-only `{now,load}` dependencies are for deterministic source-contract tests; production defaults to the fixed `loadSources` graph. It never obtains today's Briefing or changes a forecast's date label.
+
+A resolved location uses its actual numeric coordinates. `coordinateTargetId(latitude,longitude)` hashes the exact JSON number pair (normalizing negative zero) to internal `coords:<sha256>`. `SourceTargetSchema`, source snapshots and sunset fields accept that internal ID; public Location/search/Briefing APIs remain GeoNames-only. No fake GeoNames ID, name lookup or coordinate guess is performed. Only coordinates, target date and fixed provider metadata reach shared source caches; the result's `request` remains private to its caller. GFS/CAMS adapter versions advance to invalidate old date-query cache entries.
+
+The service intersects `[shootStart,shootEnd)` with Shanghai days, up to **seven intersected calendar dates**; an end exactly at midnight does not add a day. It runs at most two daily graphs concurrently (at most four existing six-second source-budget waves for seven days), preserving date order. `unresolved` with typed reasons covers missing coordinates/times or an invalid empty/reversed interval; `too-large`/`SPAN_TOO_LARGE` returns no truncated facts. Draft plans can retain names and null coordinates; T05 must require resolved valid prerequisites before enabling assessment.
+
+Each `days[]` entry retains the actual target, solar events, source mode/cache warnings, complete source snapshots and optional ECMWF sunset field. `snapshots` preserve original fetch/issue time, grid/native resolution, status, semantics and all 24 hours of field-level nulls. `hours[]` selects only intersecting hours; its original `start`/`end`, metrics, primary weather and per-source risk inputs are unchanged, and `overlap` separately records the precise shoot intersection. Never prorate rainfall or split coarse MET totals. Light uses each original hour's midpoint; risks keep their original hour bounds. Top-level `hours` concatenates those same date-ordered entries.
+
+GFS requests explicit `start_date`/`end_date` and `start_hour`/`end_hour`, including next midnight for preceding-hour precipitation/probability/gust. At the API's last accepted day (today plus 15), the query ends at 23:00: instant values remain valid while unavailable final cumulative fields stay null. CAMS instant fields request only target-day 00:00–23:00, with a seven-day API query limit; CAMS Global normally supplies five forecast days, and an accepted query does **not** establish actual coverage. MET continues extracting the exact target hours without inventing missing hourly accumulation. Beyond the common maximum 16-day query horizon, the service returns null weather without upstream requests and still computes target-date solar events. Within query bounds, actual returned fields establish coverage.
+
+`status` (and daily `coverage`) is `available|partial|known-not-covered|execution-unavailable`:
+
+- `available`: selected weather/air fields are present without source failure/disablement, stale values or disagreement.
+- `partial`: some actual values exist alongside missing fields, failed/disabled sources, stale data or disagreement. Typed `reasons` preserve each condition; per-field provenance stays intact.
+- `known-not-covered`: no weather values, but a successful source returned no applicable fields, or the date exceeds the fixed query horizon. Astronomy does not count as forecast coverage.
+- `execution-unavailable`: selected weather has no values and all weather reads failed/are disabled/missing, even when CAMS has air facts; or no values and temporary source execution failed, loading threw/returned no source results, or all usable sources are disabled. A mixed multi-day request with no weather values and any failed day remains execution-unavailable. Known air hazards and all surviving air facts remain present, with `priority:risk` where applicable. Day `mode` is `not-requested` for the known upper horizon and `unavailable` when no source result was returned after attempting a load.
+
+`priority` is `risk|unknown|clear`: any known hourly hazard wins over other missing data, including a dangerous disagreeing backup. Absence of a hazard under partial/unknown coverage is `unknown`. T04/T05 must preserve these facts and typed reasons; temporary all-source failures are failed execution eligible for the task's retry policy, never a successful “资料不足” assessment. Retain original evidence in persisted assessment records; select/compact factual slots before model calls rather than sending every raw daily snapshot through the model budget. No private generation/shared result cache is introduced here. No migration or environment variable is added.
+
+Focused verification (synthetic source responses, no live coverage evidence):
+
+```sh
+pnpm exec vitest run tests/contracts/workspace-target-facts.test.ts tests/contracts/weather-sources.test.ts tests/contracts/source-loader.test.ts tests/contracts/source-graph.test.ts tests/contracts/sunset-source.test.ts
+```

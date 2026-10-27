@@ -1,6 +1,6 @@
 # AI 完整交付任务
 
-每项由全新专属worker串行实现；主代理独立审查后勾选并提交。保留无关修改，禁止降低需求。依赖：T01→T02→T03→T04a→T04b→T04→T05→T06→T07。部署、付费、微信发送不在本次授权内；缺真实环境的验收保持未完成。
+每项由全新专属worker串行实现；主代理独立审查后勾选并提交。保留无关修改，禁止降低需求。依赖：T01→T02→T03→T04a→T04b→T04→T05→T06a→T06b→T06→T07。部署、付费、微信发送不在本次授权内；缺真实环境的验收保持未完成。
 
 ### [x] T01 — 账户、持久基础与可撤销模型配置
 **Dependencies:** none
@@ -43,7 +43,7 @@
 
 完成于2026-10-27：30条原创许可知识、版本导入/修订/撤回与条件检索、三题材同源短/全文、事实/语义/引用/时效/文案检查和局部回退已实现。主代理独立复跑59/59通过，worker相关聚合153/153，定向ESLint/diff通过；typecheck仅3处既有胶片错误。原始事实不改写、无生成共享缓存；真实用户模型与人工实模型质量尚未验收。
 
-### [ ] T04a — 计划实际日期与跨日天气事实
+### [x] T04a — 计划实际日期与跨日天气事实
 **Dependencies:** T03
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 目标日期、累计字段边界和来源缺失需保持领域语义。
@@ -53,6 +53,8 @@
 - GFS/CAMS请求明确目标日及次日累计边界，MET保留实际覆盖，超出覆盖为null；不调用今日简报改标签。
 - 暴露来源/获取时间/真实覆盖/分歧/旧值/未知及关键风险优先的事实契约，供Agent与评估共用。
 **Verification:** target-facts and directly affected provider/source contract tests; typecheck; diff check.
+
+完成于2026-10-27：内部坐标目标、显式日期/跨日事实、累计边界、真实来源覆盖和执行/缺失区分已实现。主代理独立目标+来源86/86通过，worker受影响聚合139/139及修正后目标13/13通过，定向ESLint/diff通过；typecheck仅3处基线胶片错误。未做真实网络、模型或UI验收。
 
 ### [ ] T04b — 拍后反馈、可采纳记忆与私人地点库
 **Dependencies:** T04a
@@ -88,17 +90,39 @@
 - 原子评估与唯一未读提醒，计划列表详情可取；手动复核不冒充自动执行；不改计划正文。
 **Verification:** real DB/process queue persistence, duplicate/cancel/reschedule/key-revoke/cross-midnight tests; typecheck; diff check.
 
-### [ ] T06 — 策划编辑器与报纸手册接入
+### [ ] T06a — 账户设置与图文策划编辑器
 **Dependencies:** T05
 **Worker:** spec-worker-sol-high
-**Routing rationale:** 完整编辑交互、图片几何与现有物件UI集成需保持跨组件状态。
-**Scope:** /planner UI, workspace client components/styles; homepage notebook entry; AI advice projections into newspaper/manual/detail; tests。
+**Routing rationale:** 自动保存、图片几何和历史/并发编辑需要跨组件状态一致。
+**Scope:** /planner shell, auth/model settings, manual editor/asset/annotation/history components/styles and tests; no Agent/feedback/library UI or newspaper projection。
 **Acceptance:**
-- 注册登录配置与分能力状态可用；无Key手动图文和历史完整可达。
-- 新建/搜索/保存/状态/删除，固定分区自由布局/排序，图旁文字/画线/矩形及键盘触摸替代，上传失败保留编辑；历史恢复与冲突解决。
-- 桌面双侧和手机切换保留上下文，Agent选区/建议采纳/差异撤销；通知/评估/反馈/库全闭环可达。
-- 同一AI短版/全文接入真实报纸/手册/详情且保留事实，旧响应不覆盖；无脚本可读，手册页不内部滚动。
-**Verification:** relevant client tests, typecheck/build, targeted interactive wide/narrow/reduced-motion flows; diff check.
+- 注册登录、配置更新删除及分能力检测可用；无Key可完整手动编辑与历史恢复，私有数据和草稿按账户隔离。
+- 新建/搜索/自动及手动保存/状态/删除，固定分区自由布局/排序，图旁说明/画线/矩形和键盘触摸替代；失败保留草稿，保存成功后才显示已保存。
+- 版本冲突保留待保存输入，历史恢复/选择性撤销可用；桌面/手机/减少动效下编辑清楚，保留挂载两侧所需上下文接口。
+**Verification:** relevant client tests, typecheck and focused wide/narrow/reduced-motion manual editor interactions; diff check.
+
+### [ ] T06b — Agent、评估与反馈私人库界面闭环
+**Dependencies:** T06a
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 选区、Agent差异、并发人工草稿和后台结果状态需协同处理。
+**Scope:** planner Agent/assessment/notification/feedback/library panels and integration; reuse accepted account/editor shell, no newspaper/manual projection。
+**Acceptance:**
+- 桌面编辑/Agent双侧、手机切换保持草稿/输入/选区/滚动；图片/批注选区可传递，建议采纳/差异/撤销/冲突可操作且不覆盖后改内容。
+- 自动评估提前量由用户选择，缺配置或必需字段时明确关闭；任务/失败重试/错过/结果和未读提醒在列表详情可发现，手动复核标明触发方式。
+- 反馈记录/成片/候选/采纳/纠正删除，私人记忆/地点/机位搜索、编辑、合并、复用、撤回删除完整可达。
+**Verification:** focused client/concurrency tests and real API or explicit injected-model interactive planner flow; typecheck; diff check.
+
+### [ ] T06 — 报纸手册AI接入与策划簿入口
+**Dependencies:** T06b
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 同源AI投影、异步迟到隔离和既有物件UI集成需要精确状态边界。
+**Scope:** homepage notebook object/entry; AI advice projections into newspaper/manual/detail/static/no-script and client lifecycle; joint UI polish/tests。
+**Acceptance:**
+- 新增策划簿物件与清楚入口，延续摄影随身用品语言并保留原有报纸/背包/手册叙事。
+- 同一AI短版/全文接入真实报纸/手册/详情，事实不变、旧账户/配置/地点/日期/快照/代次响应不能覆盖；无Key保持原规则体验。
+- SSR/无脚本与简化阅读保留相同完整文本，手册印刷页不内部滚动、不截句、不缩字；已有初始AI结果不再次收费生成。
+- 相关宽屏/窄屏/减少动效完整使用闭环可复查，产品文案无防御尾句。
+**Verification:** projection/client tests, relevant typecheck/build, targeted newspaper/manual/planner entry interactions; diff check.
 
 ### [ ] T07 — 联合验收、文档及阶段收尾
 **Dependencies:** T06

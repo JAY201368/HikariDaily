@@ -1,8 +1,8 @@
 import "server-only";
 import { ADAPTER_VERSIONS, SOURCE_IDS } from "../../../domain/normalization/snapshot";
 import type { SourceTarget } from "../../../domain/normalization/snapshot";
-import { fetchSource } from "../shared/http";
-import { openMeteoParams, parseOpenMeteo } from "../shared/open-meteo";
+import { EMPTY_HTTP, fetchSource } from "../shared/http";
+import { openMeteoParams, openMeteoRange, parseOpenMeteo } from "../shared/open-meteo";
 import type { FieldMap } from "../shared/open-meteo";
 import { sourceBase, unavailable } from "../shared/values";
 import type { ProviderOptions, ProviderResult } from "../shared/values";
@@ -22,7 +22,9 @@ export function parseGfs(body: unknown, target: SourceTarget, fetchedAt: number)
   return parseOpenMeteo(body, target, { ...GFS_SOURCE }, ADAPTER_VERSIONS.weather, GFS_FIELDS, "weather", fetchedAt);
 }
 export async function fetchGfs(target: SourceTarget, options: ProviderOptions = {}): Promise<ProviderResult> {
-  const params = openMeteoParams(target, GFS_FIELDS);
+  const now = (options.clock ?? Date.now)();
+  if (openMeteoRange(target, GFS_FIELDS, 16, now).outside) return unavailable(GFS_SOURCE, ADAPTER_VERSIONS.weather, target, "OUTSIDE_FORECAST_COVERAGE", EMPTY_HTTP);
+  const params = openMeteoParams(target, GFS_FIELDS, 16, now);
   params.set("models", "gfs_seamless"); params.set("wind_speed_unit", "ms");
   const result = await fetchSource("weather", params, options);
   if (result.kind === "not-modified") return result;

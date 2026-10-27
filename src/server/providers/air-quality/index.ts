@@ -1,8 +1,8 @@
 import "server-only";
 import { ADAPTER_VERSIONS, SOURCE_IDS } from "../../../domain/normalization/snapshot";
 import type { SourceTarget } from "../../../domain/normalization/snapshot";
-import { fetchSource } from "../shared/http";
-import { openMeteoParams, parseOpenMeteo } from "../shared/open-meteo";
+import { EMPTY_HTTP, fetchSource } from "../shared/http";
+import { openMeteoParams, openMeteoRange, parseOpenMeteo } from "../shared/open-meteo";
 import type { FieldMap } from "../shared/open-meteo";
 import { sourceBase, unavailable } from "../shared/values";
 import type { ProviderOptions, ProviderResult } from "../shared/values";
@@ -19,7 +19,9 @@ export function parseCams(body: unknown, target: SourceTarget, fetchedAt: number
   return snapshot;
 }
 export async function fetchCams(target: SourceTarget, options: ProviderOptions = {}): Promise<ProviderResult> {
-  const params = openMeteoParams(target, CAMS_FIELDS); params.set("domains", "cams_global");
+  const now = (options.clock ?? Date.now)();
+  if (openMeteoRange(target, CAMS_FIELDS, 7, now).outside) return unavailable(CAMS_SOURCE, ADAPTER_VERSIONS.air, target, "OUTSIDE_FORECAST_COVERAGE", EMPTY_HTTP);
+  const params = openMeteoParams(target, CAMS_FIELDS, 7, now); params.set("domains", "cams_global");
   const result = await fetchSource("air", params, options);
   if (result.kind === "not-modified") return result;
   if (result.kind === "failure") return unavailable(CAMS_SOURCE, ADAPTER_VERSIONS.air, target, result.code, result.http);

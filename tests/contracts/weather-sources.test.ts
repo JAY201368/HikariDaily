@@ -162,15 +162,19 @@ describe("source merging", () => {
 });
 
 describe("fixed upstream request boundary", () => {
-  it("uses fixed endpoint/model/two-day/timezone/ms without forwarding arbitrary target fields", async () => {
+  it("uses fixed endpoint/model/target-date/timezone/ms without forwarding arbitrary target fields", async () => {
     const o = options(openMeteoFixture()); const result = await fetchGfs(SOURCE_TARGET, o);
     expect(result.kind).toBe("snapshot");
     const [url, init] = o.fetcher.mock.calls[0]; const u = new URL(String(url));
     expect(u.origin + u.pathname).toBe("https://api.open-meteo.com/v1/forecast");
-    expect(Object.fromEntries(u.searchParams)).toMatchObject({ models: "gfs_seamless", timezone: "Asia/Shanghai", timeformat: "unixtime", wind_speed_unit: "ms", forecast_days: "2" });
+    expect(Object.fromEntries(u.searchParams)).toMatchObject({ models: "gfs_seamless", timezone: "Asia/Shanghai", timeformat: "unixtime", wind_speed_unit: "ms", start_date: SOURCE_TARGET.localDate, end_date: "2026-10-24", start_hour: "2026-10-23T00:00", end_hour: "2026-10-24T00:00" });
     expect(init?.redirect).toBe("error"); expect(init?.cache).toBe("no-store");
     const air = options(openMeteoFixture()); await fetchCams(SOURCE_TARGET, air);
-    expect(new URL(String(air.fetcher.mock.calls[0][0])).searchParams.get("domains")).toBe("cams_global");
+    const airParams = new URL(String(air.fetcher.mock.calls[0][0])).searchParams;
+    expect(airParams.get("domains")).toBe("cams_global");
+    expect(airParams.get("start_date")).toBe(SOURCE_TARGET.localDate);
+    expect(airParams.get("end_hour")).toBe("2026-10-23T23:00");
+    expect(airParams.has("forecast_days")).toBe(false);
   });
   it("disables MET before any request without a non-placeholder contact", async () => {
     const fetcher = vi.fn<typeof fetch>();

@@ -1,9 +1,10 @@
 import "server-only";
 import { z } from "zod";
-import { HOUR_MS } from "../../../domain/schemas";
+import { DAY_MS, HOUR_MS } from "../../../domain/schemas";
 import { createSnapshot, finishSnapshot, missing } from "../../../domain/normalization/snapshot";
 import type { SourceSnapshot, SourceTarget, FieldSemantics } from "../../../domain/normalization/snapshot";
 import type { Source } from "../../../domain/types";
+import { shanghaiDate, shanghaiDayBounds } from "../../../domain/time";
 import { coordinate, targetSchema, validNumber } from "./values";
 
 export const OpenMeteoResponseSchema = z.object({
@@ -17,10 +18,23 @@ export const OpenMeteoResponseSchema = z.object({
   });
 });
 export type FieldMap = Record<string, { field: string; unit: string; timing: FieldSemantics["timing"]; notes?: string[] }>;
-export function openMeteoParams(target: SourceTarget, fields: FieldMap) {
+/** Query bounds, not a promise of model availability (CAMS Global is normally five days).
+ * The final accepted day is kept even when its next-midnight cumulative value is outside the API horizon. */
+export function openMeteoRange(target: SourceTarget, fields: FieldMap, maxDays: number, now: number) {
   targetSchema.parse(target);
+  const { start, end } = shanghaiDayBounds(target.localDate);
+  const lastDay = shanghaiDayBounds(shanghaiDate(now)).start + (maxDays - 1) * DAY_MS;
+  return { outside: start > lastDay,
+    end: Math.min(Object.values(fields).some(f => f.timing === "preceding-hour") ? end : end - HOUR_MS, lastDay + 23 * HOUR_MS) };
+}
+export function openMeteoParams(target: SourceTarget, fields: FieldMap, maxDays: number, now: number) {
+  targetSchema.parse(target);
+  const range = openMeteoRange(target, fields, maxDays, now);
+  const hour = (epoch: number) => `${shanghaiDate(epoch)}T${new Date(epoch + 8 * HOUR_MS).toISOString().slice(11, 13)}:00`;
   return new URLSearchParams({ latitude: coordinate(target.latitude), longitude: coordinate(target.longitude),
-    timezone: "Asia/Shanghai", timeformat: "unixtime", forecast_days: "2", hourly: Object.values(fields).map((f) => f.field).join(",") });
+    timezone: "Asia/Shanghai", timeformat: "unixtime", start_date: target.localDate,
+    end_date: shanghaiDate(range.end), start_hour: `${target.localDate}T00:00`, end_hour: hour(range.end),
+    hourly: Object.values(fields).map((f) => f.field).join(",") });
 }
 export function parseOpenMeteo(body: unknown, target: SourceTarget, source: Source, version: string, fields: FieldMap, group: "weather" | "air", fetchedAt: number): SourceSnapshot {
   targetSchema.parse(target);
