@@ -1,4 +1,4 @@
-# Workspace foundation (T01)
+# Workspace foundation and plans (T01–T02)
 
 Server-only modules. These APIs never require model configuration to authenticate or access manually saved data. No module opens a database connection on import. Missing `HIKARI_DATABASE_URL` produces a sanitized 503 through `http.route`; weather modules are unchanged.
 
@@ -35,11 +35,11 @@ Initial shared tables:
 | `records` | composite PK `(owner_id,kind,id uuid)`, `version int`, `data jsonb`, `created_at`, `updated_at` |
 | `assets` | composite PK `(owner_id,id uuid)`, `mime_type`, `bytes bytea`, `metadata jsonb`, `created_at` |
 | `jobs` | `id uuid PK`, `owner_id`, `kind`, `identity`, `payload jsonb`, `status`, `due_at`, `attempts`, `lease_token uuid`, `lease_until`, timestamps; unique `(owner_id,kind,identity)` |
-| `receipts` | PK `(owner_id,operation_id uuid)`, `kind`, `resource_id uuid`, `result jsonb`, `created_at` |
+| `receipts` | PK `(owner_id,operation_id uuid)`, `kind`, `resource_id uuid`, `result jsonb`, `request_hash`, `revoked`, `plan_id`, `created_at` |
 | `notifications` | PK `(owner_id,id uuid)`, unique `(owner_id,identity)`, `data jsonb`, `read_at`, `created_at` |
 | `workspace_rate_limits` | `key_hash PK`, `starts_at`, `hits` |
 
-All owner tables cascade on account deletion. Domain-specific plan deletion/revisions, decoded image validation, scheduling/leases, receipt semantics, notifications and private record lookup belong to successor tasks. No Key may be put in business JSON, job payload, receipts, logs or conversation messages. Config changes cancel active `assessment`, `agent` and `advice` job kinds (`pending`, `running`, `retry`); T05 must maintain its plan scheduling generations under the same owner lock.
+All owner tables cascade on account deletion. Plan deletion/revisions, decoded image validation, receipt semantics and auxiliary asset references are implemented below; scheduling/leases, notifications and private record contents belong to successor tasks. No Key may be put in business JSON, job payload, receipts, logs or conversation messages. Config changes cancel active `assessment`, `agent` and `advice` job kinds (`pending`, `running`, `retry`); T05 must maintain its plan scheduling generations under the same owner lock.
 
 ## HTTP API
 
@@ -71,3 +71,52 @@ Budgets in `MODEL_BUDGETS`: advice 1 call/20 seconds/24 KiB text; Agent 3 calls/
 `endpoint.normalizeEndpoint`, `pinEndpoint` and `isPublicAddress` implement HTTPS/443 canonicalization, public address validation and all-answer DNS verification. `transport.createModelTransport` retains the configured TLS hostname, installs a lookup returning only the verified address, rejects changed peers before request transmission, uses fresh sockets, caps responses and never follows redirects. Public IPv4/IPv6 are supported; private/reserved/transition/mapped endpoint addresses are refused. IPv4-mapped socket representation is accepted only when it is exactly the already pinned public IPv4. HTTP errors distinguish invalid credentials/permissions, credit, rate limiting, incompatible requests/endpoints, redirects and other unavailable states without copying upstream bodies.
 
 `probeModel` independently checks a random text token, random PNG color arrangement, and an actual forced function call with a matching token; success in one capability does not imply success in another. Stored statuses are `untested|available|unavailable`, reset when configuration changes. Unsupported requests or invalid capability responses produce `unavailable`; authentication, quota, rate limiting, transport and cancellation failures abort the probe and retain their actionable public error codes without persisting a false capability result. It sends three billable-capable requests only after explicit user invocation. No model/paid service is preconfigured; live compatibility, model quality, actual provider pricing and target deployment reachability require separate evidence.
+
+## Plans, revisions and private images (T02)
+
+`domain/workspace/plans.ts` is the browser-safe schema/type contract. Server implementations are `plans.ts`, `assets.ts`, `plan-operations.ts`, `receipts.ts` and `plan-routes.ts`. Apply migrations 002–004 in order with the existing migration command. 002 adds plans/history/references and plan-bound records/jobs/notifications; 003 adds auxiliary record image references and revoked receipt tombstones; 004 binds receipts to plans and redacts snapshots before plan deletion. Already applied migration contents remain immutable. PostgreSQL15+ is required for column-specific `ON DELETE SET NULL(plan_id)`; local verification used PostgreSQL18.
+
+Manual plan/image/history operations require an account, never a model Key. Plan fields default to an incomplete draft with nullable times/location, fixed `Asia/Shanghai`, and disabled assessment. Statuses are `draft|scheduled|completed|cancelled|archived`. Enabling assessment requires a departure time and explicit 1–10080 minute lead, but **T02 does not schedule or execute assessments**. T05 supplies the transactional lifecycle hook and remaining prerequisites. `generation` increments on each saved revision for successor invalidation.
+
+Plan service exports:
+
+- `createPlan(ownerId,{id,baseVersion:0,operationId,plan})`; the client supplies stable UUIDs. Content defaults are defined by `planContentSchema`.
+- `getPlan(ownerId,id)`, `listPlans(ownerId,{search?,status?,limit?,offset?})` (literal case-insensitive search over saved JSON, default limit50, max100).
+- `applyPlanOperations(ownerId,id,{baseVersion,operationId,operations},context?)`; all writers use this service. Public operations are `set-field {field,value}`, `upsert-block {block}`, `remove-block {id}`, `move-block {id,section,order,layout}`, `upsert-annotation {annotation}`, `remove-annotation {id}`. Inputs and blocks are strict: unknown actor/config/authorization fields are rejected by HTTP schemas.
+- `listPlanRevisions(ownerId,id)` returns revision metadata, diff/conflicts and historical `content`; `revisePlan(ownerId,id,{baseVersion,operationId,action:"restore"|"undo",revisionId})`. Restoration creates a new revision. Undo compares each property with the selected revision's resulting value, preserves later edits/removals and returns conflicts. When an inverse violates image/date constraints, independent valid inverses still apply. Creation itself cannot be undone; use explicit plan deletion.
+- `deletePlan(ownerId,id,{baseVersion,operationId})`: cascades revisions, reference rows and all successor records/jobs/notifications with `plan_id`; deletes exclusively referenced images immediately and preserves assets used by another plan or private record. Plan-bound receipts are redacted/revoked while retaining operation identities. Deletion returns an idempotent tombstone.
+
+Every successful content write returns `{plan,revision,diff,conflicts}`. Stable block/annotation IDs and property paths make differences addressable. `VERSION_CONFLICT` (409) includes `{currentVersion,plan,pending}` so clients can retain and merge the submitted input. Same operation ID with identical canonical request/resource returns the persisted result; different payload/resource/kind returns `OPERATION_REUSED` (409), and replay after deletion/GC returns `OPERATION_EXPIRED` (409). No failed mutation stores a success receipt. All CAS checks, references, revision writes and receipts execute within the owner lock and one DB transaction.
+
+Agent callers supply trusted server-only context `{actor:"agent",configVersion,acceptedLockedBlockIds?}`. The service checks the active configuration inside that same transaction before writing and immediately before return/receipt commit. `acceptedLockedBlockIds` must be derived from explicit user adoption/authorization in T04; never forward tool/model-provided IDs as authorization. Unaccepted locked blocks and their image annotations are protected. User operations and history restoration remain available after Key deletion. Agent selection/apply scope validation belongs to T04; this context does not grant it automatically.
+
+Image service exports: `uploadAsset(ownerId,{id,baseVersion:0,operationId,metadata?},bytes,mime)`, `getAsset(ownerId,id)` returning `{asset,bytes}`, `deleteAsset(ownerId,id,{baseVersion:0,operationId})`, `readImageBody(request)`, `validateImage(bytes,mime)`, `collectOrphanAssets(ownerId)`. Metadata is `{caption,source,permission}`; returned `PlanAsset` adds size/dimensions/type/createdAt and `status:"ready"`. Metadata and bytes are both owner-private. JPEG/PNG/WebP uploads are bounded at 8MiB while streaming and fully decoded by sharp with a 40-million-pixel limit; claimed MIME must match actual type. Multi-frame images are rejected. Original uploaded bytes remain unchanged; caption and normalized note/line/rectangle geometry are stored separately. Annotations must reference an image block in the final plan content. Removing its last image block therefore also requires removing its annotations in the same operation batch.
+
+Historical revisions protect every asset they reference. Unreferenced uploads older than24h are collected by `collectOrphanAssets`, also invoked before HTTP uploads. Explicit asset deletion returns `ASSET_REFERENCED` (409) while any current/history/private-record reference exists. GC/deletion revokes upload receipts so an old retry cannot claim missing bytes are saved. T05's maintenance worker can call the same owner-scoped collector; no global unscoped delete or new scheduler is included here.
+
+Successors must use the following transaction integration boundaries:
+
+- Every plan-derived `records`, `jobs` and `notifications` row **must set `plan_id`**, whose composite FK enforces the same owner and plan deletion cascade.
+- For feedback/library sample photos outside plan blocks, insert/update the source `records` row, then call `replaceRecordAssetReferences(client,ownerId,kind,resourceId,assetIds)` **inside the same owner-locked transaction**. It replaces that source's image references, verifies source/image ownership and cascades reference cleanup when the source record is deleted. Do not keep image IDs solely in JSON; those bytes would otherwise be eligible for GC. Private library sources may leave `plan_id` null.
+- `receipts.saveReceipt(client,ownerId,operationId,kind,resourceId,requestHash,result,planId?)` must bind all plan-derived results to `planId`; plan deletion redacts results and nulls that FK while preserving revoked identities. `revokeResourceReceipts(client,ownerId,kind,resourceId)` redacts private results in explicit feedback/library source deletion transactions. Receipts contain no credentials.
+- Asset FKs are deferred to commit so account cascades can remove both reference tables and bytes; service-level reference checks and owner locks still reject active referenced-image deletion. Successor transactions must maintain these invariants.
+
+HTTP routes (Node runtime; all JSON responses use the foundation envelope/no-store, writes require Origin/session):
+
+| Endpoint | Method / body |
+| --- | --- |
+| `/api/workspace/plans` | GET `?search=&status=&limit=&offset=`; POST create input above |
+| `/api/workspace/plans/[id]` | GET; PATCH operations input; DELETE write identity |
+| `/api/workspace/plans/[id]/revisions` | GET history; POST restore/undo input |
+| `/api/workspace/assets` | POST raw image body with matching `Content-Type`, UUID `x-asset-id`, UUID `x-operation-id`, `x-base-version: 0`, optional `x-asset-metadata: encodeURIComponent(JSON.stringify(metadata))` |
+| `/api/workspace/assets/[id]` | GET private original bytes; `?metadata=1` returns private metadata envelope; DELETE JSON write identity with baseVersion0 |
+
+Plan/revision JSON bodies are capped at1MiB; asset deletion uses the foundation16KiB limit. Original image responses set exact MIME/length, inline UUID filename, no-store and nosniff. Browser code should render user strings as text; there is no HTML/Markdown execution in the persistence service.
+
+Focused T02 verification uses the same dedicated disposable PostgreSQL setting:
+
+```sh
+HIKARI_TEST_DATABASE_URL=postgresql://user@127.0.0.1:port/hikari_test pnpm exec vitest run tests/contracts/workspace-foundation.test.ts tests/contracts/workspace-plans.test.ts
+```
+
+The plans suite cleans only its random accounts/owner rows and associated rate-limit keys; it never truncates tables or falls back to the application database. Image tests execute native sharp decoding; DB tests exercise real connections, lock/CAS races, isolation, receipt revocation, selective undo, references and deletion. No browser, live external model or deployment evidence is implied.

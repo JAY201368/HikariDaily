@@ -1,0 +1,122 @@
+import "server-only";
+import { isDeepStrictEqual } from "node:util";
+import { planContentSchema, type PlanChange, type PlanConflict, type PlanContent, type PlanOperation } from "../../domain/workspace/plans";
+import { invalid, WorkspaceError } from "./errors";
+
+const clone = <T>(value: T): T => structuredClone(value);
+const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+function walk(target: string, path: string[], before: unknown, after: unknown, beforeExists: boolean, afterExists: boolean, out: PlanChange[]) {
+    if (beforeExists === afterExists && isDeepStrictEqual(before, after)) return;
+    if (beforeExists && afterExists && object(before) && object(after)) {
+        for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) walk(target, [...path, key], before[key], after[key], Object.hasOwn(before, key), Object.hasOwn(after, key), out);
+    } else out.push({ target, path, beforeExists, afterExists, before: beforeExists ? before : null, after: afterExists ? after : null });
+}
+export function diffPlan(before: PlanContent | null, after: PlanContent): PlanChange[] {
+    const out: PlanChange[] = [];
+    for (const key of Object.keys(after).filter(k => k !== "blocks" && k !== "annotations") as (keyof PlanContent)[]) walk(`field:${key}`, [], before?.[key], after[key], before !== null, true, out);
+    for (const [key, prefix] of [["blocks", "block"], ["annotations", "annotation"]] as const) {
+        const old = new Map((before?.[key] ?? []).map(item => [item.id, item]));
+        const next = new Map(after[key].map(item => [item.id, item]));
+        for (const id of new Set([...old.keys(), ...next.keys()])) walk(`${prefix}:${id}`, [], old.get(id), next.get(id), old.has(id), next.has(id), out);
+    }
+    return out;
+}
+export function operatePlan(before: PlanContent, operations: PlanOperation[]): PlanContent {
+    const next = clone(before);
+    for (const op of operations) {
+        switch (op.type) {
+            case "set-field": Object.assign(next, { [op.field]: op.value }); break;
+            case "upsert-block": { const index = next.blocks.findIndex(b => b.id === op.block.id); if (index < 0) next.blocks.push(clone(op.block)); else next.blocks[index] = clone(op.block); break; }
+            case "remove-block": next.blocks = next.blocks.filter(b => b.id !== op.id); break;
+            case "move-block": { const block = next.blocks.find(b => b.id === op.id); if (!block) throw invalid(); Object.assign(block, { section: op.section, order: op.order, layout: clone(op.layout) }); break; }
+            case "upsert-annotation": { const index = next.annotations.findIndex(a => a.id === op.annotation.id); if (index < 0) next.annotations.push(clone(op.annotation)); else next.annotations[index] = clone(op.annotation); break; }
+            case "remove-annotation": next.annotations = next.annotations.filter(a => a.id !== op.id); break;
+        }
+    }
+    return validateContent(next);
+}
+export function validateContent(input: unknown): PlanContent {
+    const result = planContentSchema.safeParse(input);
+    if (!result.success) throw invalid();
+    const assets = new Set(result.data.blocks.flatMap(b => b.assetId ? [b.assetId] : []));
+    if (result.data.annotations.some(a => !assets.has(a.assetId))) throw invalid();
+    return result.data;
+}
+/** Three-way inverse: a missing entity is a conflict, never a reason to recreate later-removed content. */
+export function undoPlan(current: PlanContent, changes: PlanChange[]): { content: PlanContent; conflicts: PlanConflict[] } {
+    const content = clone(current), conflicts: PlanConflict[] = [];
+    for (const change of [...changes].reverse()) {
+        const [kind, id] = change.target.split(":");
+        const list = kind === "block" ? content.blocks : content.annotations;
+        const entity = kind === "field" ? (content as unknown as Record<string, unknown>)[id] : list.find(b => b.id === id);
+        let parent: Record<string, unknown> | undefined, key = "", value: unknown = entity;
+        let exists = kind === "field" ? Object.hasOwn(content, id) : entity !== undefined;
+        for (const segment of change.path) {
+            parent = object(value) ? value : undefined; key = segment;
+            exists = !!parent && Object.hasOwn(parent, key); value = parent?.[key];
+        }
+        if (exists !== change.afterExists || (exists && !isDeepStrictEqual(value, change.after)) || (change.path.length > 0 && !parent)) {
+            conflicts.push({ target: change.target, path: change.path, expected: change.after, current: exists ? clone(value) : null, proposed: change.before }); continue;
+        }
+        if (change.path.length) {
+            if (change.beforeExists) parent![key] = clone(change.before); else delete parent![key];
+        } else if (kind === "field") {
+            if (change.beforeExists) Object.assign(content, { [id]: clone(change.before) });
+            else conflicts.push({ target: change.target, path: [], expected: change.after, current: value, proposed: null });
+        } else {
+            const index = list.findIndex(b => b.id === id);
+            if (!change.beforeExists) { if (index >= 0) list.splice(index, 1); }
+            else if (index < 0) list.push(clone(change.before) as never);
+            else list[index] = clone(change.before) as never;
+        }
+    }
+    try { return { content: validateContent(content), conflicts }; }
+    catch {
+        // Keep independent inverses even when a dependent image/date inverse cannot apply.
+        let safe = clone(current);
+        const pending = [...changes].reverse().filter(change => !conflicts.some(c => c.target === change.target && isDeepStrictEqual(c.path, change.path)));
+        let progress = true;
+        while (pending.length && progress) {
+            progress = false;
+            for (let index = 0; index < pending.length;) {
+                const candidate = inverseSingle(safe, pending[index]);
+                try {
+                    safe = validateContent(candidate);
+                    pending.splice(index, 1); progress = true;
+                } catch { index++; }
+            }
+        }
+        return { content: safe, conflicts: [...conflicts, ...pending.map(change => ({ target: change.target, path: change.path, expected: change.after, current: change.after, proposed: change.before }))] };
+    }
+}
+/** The caller already checked three-way equality against the original current snapshot. */
+function inverseSingle(content: PlanContent, change: PlanChange): PlanContent {
+    const next = clone(content), [kind, id] = change.target.split(":");
+    const list = kind === "block" ? next.blocks : next.annotations;
+    if (!change.path.length) {
+        if (kind === "field") { if (change.beforeExists) Object.assign(next, { [id]: clone(change.before) }); }
+        else {
+            const index = list.findIndex(item => item.id === id);
+            if (!change.beforeExists) { if (index >= 0) list.splice(index, 1); }
+            else if (index < 0) list.push(clone(change.before) as never);
+            else list[index] = clone(change.before) as never;
+        }
+    } else {
+        let parent: unknown = kind === "field" ? (next as unknown as Record<string, unknown>)[id] : list.find(item => item.id === id);
+        for (const part of change.path.slice(0, -1)) parent = object(parent) ? parent[part] : undefined;
+        if (object(parent)) {
+            const key = change.path.at(-1)!;
+            if (change.beforeExists) parent[key] = clone(change.before); else delete parent[key];
+        }
+    }
+    return next;
+}
+
+export function protectLocked(before: PlanContent, after: PlanContent, acceptedIds: readonly string[] = []) {
+    const accepted = new Set(acceptedIds);
+    for (const block of before.blocks.filter(b => b.locked && !accepted.has(b.id))) {
+        if (!isDeepStrictEqual(block, after.blocks.find(b => b.id === block.id))) throw new WorkspaceError("LOCKED_CONTENT", 409, "锁定内容需要先采纳修改建议", { blockId: block.id });
+        const priorAnnotations = before.annotations.filter(a => a.assetId === block.assetId);
+        if (!isDeepStrictEqual(priorAnnotations, after.annotations.filter(a => a.assetId === block.assetId))) throw new WorkspaceError("LOCKED_CONTENT", 409, "锁定内容需要先采纳修改建议", { blockId: block.id });
+    }
+}

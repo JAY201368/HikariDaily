@@ -17,7 +17,7 @@
 
 同日安全修正已独立接受：DNS/TLS后在所有者锁内验证并同步派发，外部进程撤销/更新后零发送，响应等待不占锁；probe保留全局故障。主代理独立复跑96/96定向测试通过，定向ESLint与diff检查通过。
 
-### [ ] T02 — 图文计划、批注、历史与统一写入
+### [x] T02 — 图文计划、批注、历史与统一写入
 **Dependencies:** T01
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 数据持久、权限、版本/撤销、资产引用与并发需要严格一致性。
@@ -27,6 +27,8 @@
 - baseVersion/operationId原子CAS与去重，冲突保留输入；恢复新版本、安全撤销不覆盖后改字段。
 - 图片真实解码/大小校验、私有读取、历史引用/孤儿回收、删除级联；跨账户被拒。
 **Verification:** real Postgres plans/assets concurrency and restore tests; typecheck; diff check.
+
+完成于2026-10-27：无Key计划/图文批注/历史、CAS去重与选择性撤销、真实图片解码和私有资源引用/删除已实现。主代理独立联测57/57通过，定向ESLint、冻结安装、diff检查通过；typecheck仍只有3处基线胶片错误。PostgreSQL15+，本地实测18；UI与模型未在此任务验收。
 
 ### [ ] T03 — 共用RAG与受限简报生成
 **Dependencies:** T02
