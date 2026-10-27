@@ -20,3 +20,8 @@
 ## 2026-10-27 — T06 按可用编辑闭环拆分
 
 - UI分成T06a账户与手动图文、T06b Agent/评估/反馈私人库、T06报纸手册增强及物件入口，分别验证并提交。所有步骤仍在当前完整目标内；现有手册固定印刷页约束不变。
+
+## 2026-10-27 — T04 兼容工具与有效历史
+
+- 工具使用普通Chat Completions function schema，服务端严格Zod检查，不把文本/工具probe成功等同于支持可选strict扩展；[官方函数调用文档](https://developers.openai.com/api/docs/guides/function-calling)说明strict另有全字段required等限制。
+- 有界恢复近期对话，逐段验证配置/知识/私人来源，整段跳过撤回来源；不通过删除全部历史缩减连续协作。原图保存不变，临时模型视图统一EXIF方向。

@@ -130,9 +130,12 @@ export async function assertPrivateLibraryCurrent(client: PoolClient, ownerId: s
 }
 /** T04 tool boundary: authenticated server supplies configVersion; model output never chooses its actor or adopts itself. */
 export async function proposePlanLibraryCandidates(ownerId: string, raw: unknown, context: { configVersion: number; generation?: Omit<NonNullable<LibraryEntry["generation"]>, "model" | "configVersion" | "sources"> }) {
+  return withOwnerLock(ownerId, client => proposePlanLibraryCandidatesInTransaction(client, ownerId, raw, context));
+}
+/** Caller holds the owner lock; used to atomically persist Agent turn/candidates/plan changes. */
+export async function proposePlanLibraryCandidatesInTransaction(client: PoolClient, ownerId: string, raw: unknown, context: { configVersion: number; generation?: Omit<NonNullable<LibraryEntry["generation"]>, "model" | "configVersion" | "sources"> }) {
   const input = parse(writeIdentitySchema.extend({ planId: z.uuid(), candidates: extractionOutputSchema.shape.candidates }).strict(), raw);
   const hash = requestHash({ input, configVersion: context.configVersion });
-  return withOwnerLock(ownerId, async client => {
     await assertConfigVersion(client, ownerId, context.configVersion);
     const replay = await findReceipt<LibraryEntry[]>(client, ownerId, input.operationId, "library:propose", input.planId, hash); if (replay) return replay;
     const plan = (await client.query("SELECT version,data FROM plans WHERE owner_id=$1 AND id=$2", [ownerId, input.planId])).rows[0]; if (!plan) throw notFound();
@@ -148,5 +151,4 @@ export async function proposePlanLibraryCandidates(ownerId: string, raw: unknown
     }
     await assertConfigVersion(client, ownerId, context.configVersion);
     await saveReceipt(client, ownerId, input.operationId, "library:propose", input.planId, hash, result, input.planId); return result;
-  });
 }
