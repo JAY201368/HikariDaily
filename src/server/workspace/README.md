@@ -266,7 +266,7 @@ HIKARI_TEST_DATABASE_URL=postgresql://user@127.0.0.1:port/hikari_test pnpm exec 
 
 Serialize these files because public knowledge import/revision/withdrawal tests mutate a shared corpus; an Agent racing that intentional withdrawal correctly returns KNOWLEDGE_CHANGED. Tests use real PostgreSQL/native image decoding and explicitly injected Chat Completions, including tool roundtrips, pending/apply/accept/undo, owner/image isolation, concurrent duplicate reservation, CAS/config/evidence revocation, process interruption, EXIF mapping, image-once/cancellation, whole-turn history, candidate transactionality and feedback→adopted memory→Agent citation→feedback deletion→next-context omission. They establish local behavior, not live model quality, scheduling, UI or target/mainland deployment acceptance.
 
-## Persistent pre-departure assessments (T05, awaiting acceptance)
+## Persistent pre-departure assessments (T05)
 
 Apply additive `012_assessments.sql` after001–011. It adds job reason/error fields, due/history/unread indexes, and a unique result identity `(owner_id,data.jobId)` for `records.kind='assessment'`. Earlier migrations are unchanged. Assessments have normal `records.version=1` and the exact same-owner `plan_id` required by feedback's `assessmentId/assessmentVersion` link. A saved result contains the complete `TargetFacts` source snapshots/coverage/fetch times, rules/facts/prompt/config/model versions, retrieved evidence, conclusion/reasons/adjustments, previous conclusion, actual generation time, and schedule due/start/lateness. Adjustment text does not modify plan content.
 
