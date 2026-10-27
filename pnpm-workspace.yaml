@@ -10,3 +10,5 @@ minimumReleaseAgeExclude:
   - '@vercel/cli-config@0.3.3'
   - '@vercel/functions@3.10.3'
   - '@vercel/oidc@4.0.3'
+  - '@langchain/langgraph-sdk@1.12.8'
+  - '@langchain/langgraph@1.5.3'

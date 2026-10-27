@@ -5,25 +5,32 @@
 ## 数据流
 
 ```text
-页面 /api/locations /api/briefing
-  → 服务端地点解析与源加载
-  → 三源逐时归一化 + 独立ECMWF空间云场 → 太阳计算 → 摄影规则 → 中文解释
+页面 /api/briefing
+  → 简报 LangGraph：参数校验 → 地点解析 → 北京时间目标日
+  → 并行：取数 LangGraph（GFS / MET / CAMS / ECMWF）＋太阳计算
+  → 装配时钟与跨日校验 → 逐时归一化
+  → 并行：光线 / 风险 / 晚霞 → 小时组装
+  → 并行：风光 / 人像 / 街拍建议 → 解释 → 摘要
+  → 并行：出处 / 数据状态 → 组装 → 公开契约校验 → 错误信封
   → 同一份 Briefing
   → 报纸 / 选时仪表 / 三题材手册 / 数据与出处
 ```
 
-SSR 直接调用简报服务，不请求自己的 HTTP API；规则结论每次按传入的当前时间生成，不持久缓存。
+SSR 直接调用简报服务，不请求自己的 HTTP API；SSR/API 均由同一个22节点主图执行。取数入口内部调用7节点取数图，live 分支四源并行，fixture 分支单独运行。`/api/locations` 使用独立3节点地点搜索图，依次校验查询、调用缓存provider和校验候选结果。完整职责映射、图状态与扩展方式见 [后端节点图](backend-graph.md)。
+
+节点只读取所需状态并返回更新，I/O 客户端、时钟函数、取消控制器和定时器通过依赖或请求闭包管理。结论按每次请求的显式时间生成；默认没有持久 checkpointer、整份 Briefing 缓存或大模型调用。
 
 ## 定位源码
 
 | 职责 | 入口 |
 | --- | --- |
 | 动态 SSR、参数和页面状态 | [src/app/page.tsx](../src/app/page.tsx)、[API](../src/app/api/) |
-| 同一份简报组装、错误信封、整体数据状态 | [briefing-service](../src/server/briefing-service/) |
+| 简报主图、独立职责节点、错误信封和能力注入 | [graph.ts](../src/server/briefing-service/graph.ts)、[nodes](../src/server/briefing-service/nodes/)、[contracts.ts](../src/server/briefing-service/contracts.ts) |
+| 地点搜索图、查询及候选结果校验 | [location-service](../src/server/location-service/) |
 | GFS / MET / CAMS / ECMWF空间云场 / 地点固定端点与输入校验 | [providers](../src/server/providers/) |
-| 源级时效、并发预算、条件请求和降级 | [source-loader](../src/server/source-loader/)、[cache](../src/server/cache/) |
+| 取数图、单源用例、传输超时、缓存决策和存储边界 | [source-loader](../src/server/source-loader/)、[cache](../src/server/cache/) |
 | Zod 契约和类型、北京时间、标准化与太阳 | [domain](../src/domain/) |
-| 光线、风险、切片评分、推荐和晚霞机会 | [photography](../src/domain/photography/) |
+| 上下文校验、光线、风险、小时组装、单题材建议及晚霞 | [photography](../src/domain/photography/)；原 `analyzePhotography` 保留为纯函数组合入口 |
 | 白话解释、时态、分档及胶片内容 | [content](../src/content/)、[interpret](../src/content/interpret/) |
 | URL/记忆、刷新、跨日及迟到请求控制 | [controller.ts](../src/components/briefing-client/controller.ts) |
 | React 宿主、Briefing 映射、原生物件动作与出处表 | [prototype-frontend](../src/components/prototype-frontend/) |
@@ -44,6 +51,6 @@ SSR 直接调用简报服务，不请求自己的 HTTP API；规则结论每次�
 
 地点使用 Next Data Cache；逐时气象使用可替换的 `SharedSourceStore`，晚霞空间源使用独立的 `SunsetSourceStore` 与记录schema。Vercel 适配器隔离在单个模块，只有显式配置及运维验证声明满足时才创建 SDK 客户端；两种记录共用项目命名空间，通过各自key隔离。默认无共享缓存，GFS/CAMS/ECMWF空间源可直接请求并标明降级，MET 关闭；`shared-configured` 只是配置事实。
 
-地点24小时、逐时源15分钟、晚霞空间源1小时重验证；晚霞失败冷却15分钟。失败旧值最多保留原始获取时间起3小时且覆盖目标日。缓存命中或304不刷新 `fetchedAt`。单源4秒、聚合6秒，四路并行，单次请求不立即重试；遵守 Expires 和 Retry-After。16点空间请求按16个地点的API额度计算，不视为一个免费调用。真实共享、配额和 SDK 回退的限制见 [CURRENT](CURRENT.md)，精确实现说明见 [来源技术细节](data-sources.md)。
+地点24小时、逐时源15分钟、晚霞空间源1小时重验证；晚霞失败冷却15分钟。失败旧值最多保留原始获取时间起3小时且覆盖目标日。缓存命中或304不刷新 `fetchedAt`。单源4秒、聚合6秒，四路并行，单次请求不立即重试；`createSourceLoader` 管理整个取数图的6秒预算，各源节点保留原有降级和故障隔离。遵守 Expires 和 Retry-After。16点空间请求按16个地点的API额度计算，不视为一个免费调用。真实共享、配额和 SDK 回退的限制见 [CURRENT](CURRENT.md)，精确实现说明见 [来源技术细节](data-sources.md)。
 
 未选地点不生成天气；部分来源失败保留其他内容；整体天气不可用可保留太阳计算并返回明确故障。客户端中止旧请求并检查代次，按可见性、15分钟与北京时间跨日刷新。

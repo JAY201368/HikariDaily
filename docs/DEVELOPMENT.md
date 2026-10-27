@@ -23,6 +23,20 @@ Node.js `>=24.3.0 <25`，`.nvmrc` 为 `24.3.0`；pnpm `11.26.0`。依赖精确�
 
 Playwright 配置有宽屏、窄屏触摸和减少动效三个 project，可用 `--project` / `--grep` 定向执行。它通过 `HIKARI_E2E_DIST=1` 与 [独立 tsconfig](../tsconfig.e2e.json) 使用 `.next-e2e/`，不占用普通 `.next/` 服务；不能停止其他会话的进程来释放目录锁。类型生成和构建共享生成文件，避免同时运行。
 
+## 后端图与能力扩展
+
+后端使用精确依赖 `@langchain/langgraph@1.5.3`、`@langchain/core@1.3.0`。现有 SSR/API 经 `createBriefingService` 调用真实主图，`loadSources` 经 `createSourceLoader` 调用真实取数图，`/api/locations` 经 `createLocationSearchService` 调用地点搜索图；无需额外启动图服务、配置模型密钥或启用 LangSmith。
+
+[后端节点图](backend-graph.md)列出全部职责、输入输出、并行汇合、`invoke` / `stream` 示例及异步 `capabilities` 注入方式。新增模型或 agent 能力时优先使用现有题材建议、解释或摘要接口；需要改变拓扑时使用 `createBriefingGraphBuilder`，保持状态通道所有权、公开 schema 和数据来源语义。
+
+改动主图与来源编排时，可定向运行：
+
+```sh
+pnpm exec vitest run tests/contracts/briefing-graph.test.ts tests/contracts/briefing-service.test.ts tests/contracts/briefing-entrypoints.test.ts tests/contracts/source-graph.test.ts tests/contracts/source-loader.test.ts tests/contracts/sunset-source.test.ts tests/contracts/location-graph.test.ts tests/contracts/geocoding.test.ts tests/unit/photography-modules.test.ts
+```
+
+上述测试使用注入依赖及人工样例，不会自行启用共享缓存或大模型服务。按照实际改动再选择类型检查或构建，避免把整套检查作为局部修改的固定前置。
+
 ## 显式人工数据检查
 
 普通命令不会自动启用人工天气。需要确定性浏览器样例时：

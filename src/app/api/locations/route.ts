@@ -1,4 +1,4 @@
-import { searchLocations } from "../../../server/providers/geocoding";
+import { searchLocations } from "../../../server/location-service";
 import { LocationError, locationErrorResponse } from "../../../server/http/errors";
 
 export const runtime = "nodejs";

@@ -7,3 +7,5 @@ import { createBriefingService } from "./service";
 export const getBriefing = createBriefingService({ clock: Date.now, resolveLocation, loadSources });
 export { createBriefingService, briefingFailure } from "./service";
 export type { BriefingResult } from "./service";
+export { createBriefingGraph, createBriefingGraphBuilder } from "./graph";
+export type { BriefingCapabilities, BriefingDependencies, GenreAdviceInput, SummaryInput } from "./contracts";

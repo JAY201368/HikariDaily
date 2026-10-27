@@ -18,3 +18,5 @@ export async function loadSources(target: SourceTarget) {
   })(target);
 }
 export type { LoadedSources, SourceLog } from "./loader";
+export { createSourceGraph, SourceGraphState } from "./graph";
+export type { SourceLoaderDependencies, SourceGraphRuntime } from "./types";
