@@ -64,6 +64,24 @@ describe('V02 formal briefing to original prototype presentation',()=>{
   const html=bookHtml(b);for(const g of ['landscape','portrait','street'])for(const label of ['时机','光线','机会','调整'])expect(html).toContain(g+label);
   for(const kind of ['horizon','portrait','street'])expect(html).toContain(`data-diagram="${kind}"`);
  });
+ it.each([
+  ['彩色负片','低感',['Kodak GOLD 200']],
+  ['彩色负片','中感',['Kodak ULTRAMAX 400']],
+  ['彩色负片','较高感',['Kodak PORTRA 800']],
+  ['黑白负片','低感',['ILFORD DELTA 100','Kodak T-MAX 100']],
+  ['黑白负片','中感',['ILFORD DELTA 400','Kodak T-MAX 400']],
+  ['黑白负片','较高感',['ILFORD DELTA 3200','Kodak T-MAX P3200']],
+  ['彩色反转片','低感',['FUJICHROME PROVIA 100F']],
+  ['彩色正片','低感',['FUJICHROME PROVIA 100F']],
+ ])('illustrates %s · %s with classic film stocks', (type,sensitivity,labels)=>{
+  const b=syntheticBriefing();
+  b.advice.landscape.film={...b.advice.landscape.film,type,sensitivity};
+  const original=structuredClone(b.advice.landscape.film);
+  const html=bookHtml(b).split('</article>')[0];
+  for(const label of labels)expect(html).toContain(`aria-label="${label}"`);
+  expect(html.match(/role="img"/g)).toHaveLength(labels.length);
+  expect(b.advice.landscape.film).toEqual(original);
+ });
  it('moves long passages entirely off the printed page while retaining complete advice and no-script content',()=>{
   const b=syntheticBriefing(),a=b.advice.landscape;
   a.timing='完整时机'+('长文依据'.repeat(40));a.light='完整光线'+('光线依据'.repeat(40));a.opportunities=['完整机会一','完整机会二'];
