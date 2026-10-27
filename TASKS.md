@@ -1,6 +1,6 @@
 # AI 完整交付任务
 
-每项由全新专属worker串行实现；主代理独立审查后勾选并提交。保留无关修改，禁止降低需求。依赖：T01→T02→T03→T04→T05→T06→T07。部署、付费、微信发送不在本次授权内；缺真实环境的验收保持未完成。
+每项由全新专属worker串行实现；主代理独立审查后勾选并提交。保留无关修改，禁止降低需求。依赖：T01→T02→T03→T04a→T04b→T04→T05→T06→T07。部署、付费、微信发送不在本次授权内；缺真实环境的验收保持未完成。
 
 ### [x] T01 — 账户、持久基础与可撤销模型配置
 **Dependencies:** none
@@ -30,7 +30,7 @@
 
 完成于2026-10-27：无Key计划/图文批注/历史、CAS去重与选择性撤销、真实图片解码和私有资源引用/删除已实现。主代理独立联测57/57通过，定向ESLint、冻结安装、diff检查通过；typecheck仍只有3处基线胶片错误。PostgreSQL15+，本地实测18；UI与模型未在此任务验收。
 
-### [ ] T03 — 共用RAG与受限简报生成
+### [x] T03 — 共用RAG与受限简报生成
 **Dependencies:** T02
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 天气事实、语义约束和私有模型调用需跨模块一致。
@@ -41,16 +41,41 @@
 - 私人结果隔离，无Key明确回退；为Agent暴露共用检索与生成接口。
 **Verification:** focused knowledge/advice factual/semantic regression tests; typecheck; diff check; real model when configured.
 
-### [ ] T04 — Agent协作、反馈记忆与私人地点库
+完成于2026-10-27：30条原创许可知识、版本导入/修订/撤回与条件检索、三题材同源短/全文、事实/语义/引用/时效/文案检查和局部回退已实现。主代理独立复跑59/59通过，worker相关聚合153/153，定向ESLint/diff通过；typecheck仅3处既有胶片错误。原始事实不改写、无生成共享缓存；真实用户模型与人工实模型质量尚未验收。
+
+### [ ] T04a — 计划实际日期与跨日天气事实
 **Dependencies:** T03
 **Worker:** spec-worker-sol-high
-**Routing rationale:** 有界工具执行、所有者授权、并发写入与派生记忆撤回互相关联。
-**Scope:** plan agent conversations/tools APIs; shared target-facts and provider future-date adaptation for weather tool; feedback and library services/APIs/tests。
+**Routing rationale:** 目标日期、累计字段边界和来源缺失需保持领域语义。
+**Scope:** shared target-facts service and fixed provider future-date adaptation; no Agent/library/scheduler/UI。
 **Acceptance:**
-- 真实兼容工具轮次，读取选区/图片/图上批注，检索共用知识与私有记忆地点；显式apply走统一操作，主动/锁定内容待采纳；持久对话、差异、撤销与冲突。
-- 反馈→候选→采纳→实际后续检索；纠正删除撤回派生内容；观察/推断分开。
-- 地点/机位候选及手动录入、采纳、搜索、修改、显式合并、删除和计划复用，未知坐标不猜造。
-**Verification:** targeted tool authorization/concurrency/feedback/library DB tests; typecheck; diff check.
+- 输入实际地点/拍摄起止，以北京时间逐日取数、归一化、太阳/光线/风险，跨午夜按半开区间组合。
+- GFS/CAMS请求明确目标日及次日累计边界，MET保留实际覆盖，超出覆盖为null；不调用今日简报改标签。
+- 暴露来源/获取时间/真实覆盖/分歧/旧值/未知及关键风险优先的事实契约，供Agent与评估共用。
+**Verification:** target-facts and directly affected provider/source contract tests; typecheck; diff check.
+
+### [ ] T04b — 拍后反馈、可采纳记忆与私人地点库
+**Dependencies:** T04a
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 私有资料版本、来源依赖及删除撤回涉及数据一致性。
+**Scope:** feedback/library contracts/services/APIs, candidate extraction and private retrieval; no conversational Agent/scheduler/UI。
+**Acceptance:**
+- 反馈记录实际执行、观察、评价和可选成片；模型候选与用户事实分开，采纳后才进入私人记忆检索。
+- 完整候选/采纳/检索/纠正/撤回/删除闭环，来源纠正删除同时撤回派生资料、图片引用及敏感回执。
+- 地点与机位分别支持候选/手动录入、搜索、修改、显式合并、删除及计划复用，未知坐标/朝向保持null，访问条件带核实时间。
+- 统一所有者/版本/幂等/图片引用与配置撤销提交检查，为Agent提供可实际调用的检索服务。
+**Verification:** real DB feedback-memory/library lifecycle, isolation, deletion and stale-generation tests; typecheck; diff check.
+
+### [ ] T04 — Agent协作与实际计划写入
+**Dependencies:** T04b
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 有界工具执行、图片理解、所有者授权及并发写入互相关联。
+**Scope:** plan agent conversations/tools services/APIs and tests; reuse accepted facts/feedback/library, no scheduler/UI。
+**Acceptance:**
+- 真实兼容工具轮次，读取选区/图片/图上批注，实际检索共用知识与私人记忆地点及目标时段天气。
+- 显式apply走统一操作，主动/锁定内容待采纳；持久对话、证据、差异与可撤销操作，冲突保留双方输入。
+- 会话/工具/图片每次核对所有者，旧配置/旧计划/重复请求不覆盖或重复提交，不执行任意URL/SQL/跨用户工具。
+**Verification:** targeted real DB tool authorization/concurrency/conversation/image-context/retrieval tests; typecheck; diff check.
 
 ### [ ] T05 — 真实目标时段与持久自动评估
 **Dependencies:** T04

@@ -7,7 +7,7 @@ import { trackOwnerCall } from "./inflight";
 import { invalid, WorkspaceError } from "./errors";
 import { modelTransport, type ModelTransport } from "./transport";
 export const MODEL_BUDGETS = {
-    advice: { calls: 1, timeoutMs: 20000, textBytes: 24 * 1024, images: 0, imageBytes: 0 },
+    advice: { calls: 1, timeoutMs: 60000, textBytes: 24 * 1024, images: 0, imageBytes: 0 },
     agent: { calls: 3, timeoutMs: 45000, textBytes: 64 * 1024, images: 4, imageBytes: 8 * 1024 * 1024 },
     assessment: { calls: 1, timeoutMs: 30000, textBytes: 48 * 1024, images: 0, imageBytes: 0 },
     probe: { calls: 3, timeoutMs: 45000, textBytes: 24 * 1024, images: 4, imageBytes: 8 * 1024 * 1024 },
@@ -131,7 +131,7 @@ export async function createModelRun(ownerId: string, purpose: ModelPurpose, opt
                 const row = rows[0];
                 const secret = decryptCredential(ownerId, configVersion, row.credential);
                 // Narrow keys prevent arbitrary body overrides (model, credentials, output budget, URLs).
-                const body = { model: row.model, messages: input.messages, ...(input.tools ? { tools: input.tools } : {}), ...(input.tool_choice ? { tool_choice: input.tool_choice } : {}), ...(input.response_format ? { response_format: input.response_format } : {}), max_tokens: 4096, stream: false };
+                const body = { model: row.model, messages: input.messages, ...(input.tools ? { tools: input.tools } : {}), ...(input.tool_choice ? { tool_choice: input.tool_choice } : {}), ...(input.response_format ? { response_format: input.response_format } : {}), max_tokens: purpose === "advice" ? 8192 : 4096, stream: false };
                 const transport = options.transport ?? modelTransport;
                 let stop: (() => void) | undefined;
                 const aborted = new Promise<never>((_resolve, reject) => {

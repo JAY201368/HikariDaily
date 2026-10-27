@@ -33,7 +33,7 @@
 ## 自动评估、反馈与机位
 
 - 计划服务修改评估相关字段、正文或布局时维护generation；完成/取消/归档/删除/移除Key使旧代失效。due=departure-lead；已经有结果而仍在出发前的变化产生补充任务。任务只持有owner/plan/generation/configVersion，不持有Key。领取/执行/提交三次复查，提交同时写assessment＋唯一notification，旧计划/配置/租约拒绝提交。
-- target-facts服务使用SourceTarget显式日期，逐北京时间日取数/normalize/solar/风险，跨日串接；固定provider请求真实目标日期及累计字段边界，超出覆盖保留null。评估保存实际来源/获取时间/覆盖/规则/知识/配置版本、结论、理由、变化、调整建议，风险优先于未知；执行故障单独失败。手动复核走相同事实与提交边界。
+- target-facts服务使用SourceTarget显式日期；内部来源目标ID允许GeoNames或由精确坐标规范化摘要得到的`coords:<sha256>`，让私人机位坐标可直接取数；公共Location/地点搜索/今日Briefing入口继续仅接受GeoNames，禁止伪造GeoNames ID。SourceSnapshot内部目标契约相应扩展，不改变公开Briefing位置契约。天气缓存仅存来源事实，私有地点名称/机位描述不入共享缓存。事实服务逐北京时间日取数/normalize/solar/风险，跨日串接；固定provider请求真实目标日期及累计字段边界，超出覆盖保留null。事实服务区分可用/部分覆盖/明确超出覆盖/执行不可用；全部临时取数失败不得伪装成成功的“资料不足”，评估任务应记失败并按预算重试；已知关键风险优先于其他缺失。评估保存实际来源/获取时间/覆盖/规则/知识/配置版本、结论、理由、变化、调整建议，风险优先于未知；执行故障单独失败。手动复核走相同事实与提交边界。
 - /plans/[id]/feedback 支持增改删，实际观察与模型推断分开；MemoryCandidate需用户采纳才进入私人记忆。纠正删除反馈同步撤回派生候选/记忆，后续检索不再命中；历史证据快照仅供历史。
 - /api/workspace/library 支持memory/place/spot candidate、采纳、编辑、删除、检索、显式合并、复用到计划。place与spot分别记录，坐标/朝向未知为空，访问条件带核实时间。Agent从计划/反馈提候选，不自动采纳或猜坐标。系统知识/提示更新用独立质量集和版本对比，可切回旧版，不共享私有材料或在线改风险规则。
 
