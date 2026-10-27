@@ -122,7 +122,7 @@ HIKARI_TEST_DATABASE_URL=postgresql://user@127.0.0.1:port/hikari_test pnpm exec 
 The plans suite cleans only its random accounts/owner rows and associated rate-limit keys; it never truncates tables or falls back to the application database. Image tests execute native sharp decoding; DB tests exercise real connections, lock/CAS races, isolation, receipt revocation, selective undo, references and deletion. No browser, live external model or deployment evidence is implied.
 
 
-## Shared knowledge and bounded advice (T03, awaiting acceptance)
+## Shared knowledge and bounded advice (T03)
 
 Apply explicit migration `005_knowledge.sql` before use. The public knowledge store contains only reviewed original photography passages; it never queries `records`, private plans, assets or user feedback. Import the project-authored CC BY 4.0 corpus (30 passages, including distinct light/night/rain conditions) with:
 
@@ -156,7 +156,7 @@ HIKARI_TEST_DATABASE_URL=postgresql://user@127.0.0.1:port/hikari_test pnpm exec 
 
 Tests migrate the disposable test database explicitly, use random source/owner IDs and clean only their own records. They verify real import/revision/withdrawal, active-source lock conflicts, owner/config revocation and no shared generation; injected transport supplies authored outputs, not live-provider quality evidence. Versioned adversarial text/recall cases and editorial review rubric are under `tests/fixtures/workspace/`. Actual user model and mainland/target environment acceptance remain unverified until configured.
 
-## Actual plan target facts (T04a, unaccepted)
+## Actual plan target facts (T04a)
 
 Browser-safe contracts are in `domain/workspace/target-facts.ts`; the server-only service is `target-facts.ts`. `getTargetFacts({location,shootStart,shootEnd,timezone})` accepts those four fields from a plan, without requiring a model Key or database. Pass a projection, not the entire strict plan object. Its optional server-only `{now,load}` dependencies are for deterministic source-contract tests; production defaults to the fixed `loadSources` graph. It never obtains today's Briefing or changes a forecast's date label.
 
@@ -182,3 +182,43 @@ Focused verification (synthetic source responses, no live coverage evidence):
 ```sh
 pnpm exec vitest run tests/contracts/workspace-target-facts.test.ts tests/contracts/weather-sources.test.ts tests/contracts/source-loader.test.ts tests/contracts/source-graph.test.ts tests/contracts/sunset-source.test.ts
 ```
+
+## Feedback, adopted private memory and places/spots (T04b)
+
+Apply additive migrations `006`–`010`. They add owner-scoped library dependencies/history and transactional retraction triggers; no environment variable or external service is added. `001`–`005` are unchanged. Plan/account cascades, direct feedback deletion and source correction share the same privacy boundary. The newer trigger definitions preserve an independent merge target while removing the withdrawn source's contribution. Migration execution remains one explicit transaction.
+
+Browser-safe input schemas/types are in `domain/workspace/library.ts`. `Feedback` contains the actual start/end, actual place and its recorded precision (`unknown|place|spot`), optional actual direction, execution, observations, advice rating/reasons and photo IDs. `planVersion` must name a saved revision of the same owner/plan. Assessment linkage is nullable; when present, `assessmentId` and `assessmentVersion` must resolve an owner-scoped `records.kind='assessment'` row with the same `plan_id`. **T05 must persist assessments using that kind and normal records.version.** Manual saves do not require a model configuration.
+
+Feedback service:
+
+- `listFeedback(ownerId,planId)`; `saveFeedback(ownerId,planId,{id,baseVersion,operationId,feedback})`; `deleteFeedback(ownerId,planId,{id,baseVersion,operationId})`.
+- `extractFeedbackCandidates(ownerId,planId,{id,baseVersion,operationId,planVersion,analyzeImages?,imageIds?},{signal?,transport?})`: `baseVersion` is the current feedback version; `planVersion` is the current plan version. It makes one actual Chat Completions call through `createModelRun('agent')`, sharing the existing 45-second/64KiB/4-image/8MiB turn limits. No configured/available text capability is an explicit failure, never synthetic candidates. Requested image analysis requires its own available image probe status. `imageIds` selects at most four IDs already attached to this feedback; omission analyzes all only when within budget. The result reports the actual `analyzedImageIds` and `imageAnalysis`, and no unselected image bytes are sent. An unsupported request returns `IMAGE_ANALYSIS_NOT_DONE` and creates no candidates.
+- Output uses strict `extractionOutputSchema`. Literal field-path quotations, source IDs and versions are checked against saved owner records. Final commit holds the owner lock and rechecks configuration, feedback and current plan versions. Invalid model output creates nothing. Candidate coordinates require the exact explicit `feedback.actualPlace` coordinate pair and sufficient user-recorded precision; a spot requires `actualPlacePrecision='spot'`. Direction requires an explicit `actualDirection` citation. Names, images and plan city centers cannot establish coordinates. Model access conditions are unconfirmed with null verification time. Single observations stay typed observations with source-event evidence, not weather rules.
+
+Private library service:
+
+- `mutateLibrary(ownerId,input)` accepts `libraryMutationSchema`. Every action has `id,baseVersion,operationId`. `create|candidate` add `{content,source?}` at baseVersion0; `create` is an explicit manual adopted record, `candidate` waits for adoption. `source` is optional literal `PrivateEvidence`; a feedback/plan source binds `plan_id` and its deletion lifecycle. `adopt` adds `kind`; `update` adds `kind,content`; `withdraw|delete` add `kind`; `merge` adds `kind,sourceId,sourceVersion`; `reuse` adds `kind,planId,planVersion`.
+- `LibraryContent` discriminates `memory|place|spot`. Memory types are `preference|gear-habit|observation|experience`. Place and spot each keep nullable coordinates/direction, conditions (including seasons/genres), obstructions, access conditions/verification time/source/confirmed state, and photo IDs. A spot's optional `placeId` references an adopted owner-private place. Manual confirmation requires a source and verification timestamp. Unknown fields remain null; no geocoding or image geolocation is performed.
+- `searchLibrary(ownerId,{kind?,status?,query?,limit?,offset?})`, `getLibraryEntry(ownerId,kind,id)`, `listLibraryVersions(ownerId,kind,id)` provide private management/history. Management search can include candidates/withdrawn records; this is **not** the Agent retrieval boundary.
+- `retrievePrivateLibrary(ownerId,context,query?,kind?,limit?)` is the actual later-planning retrieval boundary. SQL first restricts owner and adopted status and verifies dependency versions. `privateApplicable` then filters all conditions before keyword ranking. Specific conditions require known matching context; empty conditions are unrestricted. `context` uses `privateContextSchema` arrays, supplied by trusted plan/fact interpretation, not inferred model claims. Results retain entry version, evidence/source versions, origin and generation metadata. `assertPrivateLibraryCurrent(client,ownerId,[{kind,id,version}])` rechecks evidence entries inside an already owner-locked Agent commit. No shared/public knowledge or model training store is queried/written.
+- `proposePlanLibraryCandidates(ownerId,{planId,baseVersion,operationId,candidates},{configVersion,generation?})` lets T04 persist model-proposed plan candidates with final current-plan/config checks and no adoption. `candidates` uses `extractionOutputSchema.shape.candidates`; evidence must quote that current plan revision. New model plan-proposed coordinates/directions stay null, including spot parent IDs, because an area's plan coordinate is not exact spot evidence. Trusted `generation` may supply `{promptVersion,generatedAt,analyzedImageIds,metrics}` from the actual Agent run; absent metrics are null, never reported as a measured zero. It is a persistence tool boundary, not a second model call or a conversation service. HTTP input never supplies this trusted context.
+
+All generated entries retain `origin:'model-inference'` after adoption, plus durable `generation` model/config/prompt versions, actual finish time, source evidence, analyzed image IDs and non-content metrics. Manual entries have `origin:'user-record',generation:null`. `ownPhotos/ownEvidence` distinguish a target's independent material from imported `mergedSources`; they are provenance fields, not editable input. Explicit merges require both owner/version checks, leave the selected target's text/location authoritative, preserve source variants/evidence/photos, and withdraw the source. Similar names never merge automatically. Source correction/deletion removes imported variants/evidence/photos from independent targets, redacts obsolete target history/receipts and advances their versions, preserving independent manual content. Fully source-derived records are deleted. No stale copy can be restored into retrieval.
+
+Reuse calls `applyPlanOperationsInTransaction` in the same owner transaction and checks both library and plan versions. A spot with unknown coordinates remains unknown rather than inheriting its place's center. Existing plan content/history snapshots keep their original names and coordinates after library deletion; unchanged old references do not prevent unrelated manual edits, while newly assigned references must still resolve adopted same-owner records. Every successful mutation uses canonical receipt hashes; deletes/corrections revoke private results, including candidate snapshots nested in extraction/proposal receipts. Deleted feedback IDs cannot be reused to authorize late results. Photo references and records change atomically; source-only bytes are deleted immediately, while other records/plan history protect shared images. Library version history protects photos until that source is deleted or privacy-redacted. There is no private generation cache or separate search index to outlive these records.
+
+HTTP (Node, session/no-store; all writes require same-origin and strict JSON, at most256KiB):
+
+| Endpoint | Methods / body |
+| --- | --- |
+| `/api/workspace/plans/[id]/feedback` | GET list; POST `{action:'save'|'extract',input:<service input>}`; PATCH save input directly; DELETE delete input directly |
+| `/api/workspace/library` | GET `?kind=&status=&query=&limit=&offset=`; single read `?kind=&id=`; history `?kind=&id=&history=1` |
+| same library endpoint | POST create/candidate/adopt/merge/reuse input; PATCH update/withdraw input; DELETE delete input |
+
+Focused verification uses a disposable real PostgreSQL database and only random owned accounts:
+
+```sh
+HIKARI_TEST_DATABASE_URL=postgresql://user@127.0.0.1:port/hikari_test pnpm exec vitest run tests/contracts/workspace-library.test.ts tests/contracts/workspace-plans.test.ts tests/contracts/workspace-foundation.test.ts tests/contracts/workspace-advice.test.ts
+```
+
+Model transport in these tests is explicitly injected; native image decoding and PostgreSQL transactions/cascades are real. This does not establish live model text/image quality, target deployment or mainland reachability. No Agent conversation, scheduler or UI is implemented by T04b.

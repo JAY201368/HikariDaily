@@ -32,13 +32,16 @@ export function buildAdviceFacts(base: Briefing, genre: Genre) {
   };
 }
 const disclaimers = /以.{0,8}(现场|实际).{0,5}为准|(?:仍|还|需要|需|要|取决于).{0,10}(?:现场|实拍|实际).{0,8}(?:判断|确认|观察|情况|条件|效果)|(?:现场|实拍).{0,10}(?:再判断|再确认|决定|才知道)|不(?:能|作|做)?保证|仅供参考|仅作参考|参考价值|不代表.{0,8}(?:实际|一定|必然)|(?:实际|最终).{0,8}(?:效果|结果).{0,8}(?:取决|受制|仍需|为准)|(?:别|不要).{0,4}(?:期望|期待)|不宜.{0,4}(?:期望|期待)|概率.{0,8}(?:校准|保证)|效果.{0,8}因人而异|请自行.{0,5}(?:判断|确认)|具体.{0,6}(?:实地|现场)|天气.{0,6}(?:随时变化|可能变化)/u;
+export function hasDefensiveDisclaimer(text: string) {
+  return /[\u200b-\u200f\u202a-\u202e\u2060-\u206f]/u.test(text) || disclaimers.test(text.normalize("NFKC"));
+}
 /** Free text is technique. Measured values/times/grades stay in deterministic fact slots.
  * Ground observations require explicit conditional wording; a forecast never proves wet ground.
  * This guard is conservative, not a general natural-language truth oracle (see quality README).
  */
 export function unsafeAdviceText(text: string, context: KnowledgeContext, base: Briefing) {
   const normalized = text.normalize("NFKC").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f]/gu, "");
-  if (/[\u200b-\u200f\u202a-\u202e\u2060-\u206f]/u.test(text) || disclaimers.test(normalized)) return true;
+  if (hasDefensiveDisclaimer(text)) return true;
   text = normalized;
   if (/[0-9]|[零〇一二三四五六七八九十百千万两半几]+(?:点|时|分|秒|度|级|成|毫米|公里|米每秒)|[fFＦ]\s*[/／]|ISO|感光度.{0,4}[零一二三四五六七八九十百千]/u.test(text)) return true;
   if (/将会|必定|肯定|一定会|绝佳|最佳时段|适宜外出|放心外出|无风险|没有风险|数据齐全|天气确定/u.test(text)) return true;

@@ -1,0 +1,15 @@
+CREATE OR REPLACE FUNCTION revoke_private_candidate_receipts() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF OLD.kind NOT IN ('memory','place','spot') OR NOT EXISTS(SELECT 1 FROM accounts WHERE id=OLD.owner_id) THEN
+  IF TG_OP='UPDATE' THEN RETURN NEW; END IF;
+  RETURN OLD;
+ END IF;
+ IF TG_OP='UPDATE' AND OLD.data->'content'=NEW.data->'content' AND OLD.data->'mergedSources'=NEW.data->'mergedSources' AND NEW.data->>'status'<>'withdrawn' THEN RETURN NEW; END IF;
+ UPDATE receipts SET result='{}',revoked=true,plan_id=NULL WHERE owner_id=OLD.owner_id AND (
+  (kind='feedback:extract' AND result->'candidates' @> jsonb_build_array(jsonb_build_object('id',OLD.id))) OR
+  (kind='library:propose' AND result @> jsonb_build_array(jsonb_build_object('id',OLD.id)))
+ );
+ IF TG_OP='UPDATE' THEN RETURN NEW; END IF;
+ RETURN OLD;
+END;
+$$;

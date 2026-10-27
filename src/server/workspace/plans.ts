@@ -28,12 +28,13 @@ function checkVersion(plan: PlanRow, baseVersion: number, pending: unknown) {
     if (plan.version !== baseVersion) throw new WorkspaceError("VERSION_CONFLICT", 409, "计划已有更新，请合并待保存内容", { currentVersion: plan.version, plan: view(plan), pending });
 }
 export function assetIds(content: PlanContent): string[] { return [...new Set([...content.blocks.flatMap(b => b.assetId ? [b.assetId] : []), ...content.annotations.map(a => a.assetId)])]; }
-async function checkReferences(client: PoolClient, ownerId: string, content: PlanContent) {
+async function checkReferences(client: PoolClient, ownerId: string, content: PlanContent, before?: PlanContent) {
     const ids = assetIds(content);
     if (ids.length && (await client.query("SELECT id FROM assets WHERE owner_id=$1 AND id=ANY($2::uuid[])", [ownerId, ids])).rowCount !== ids.length) throw notFound();
     // Personal places/spots are records, never cross-owner opaque IDs. T04 owns their contents.
     for (const [kind, id] of [["place", content.location?.placeId], ["spot", content.location?.spotId]] as const) {
-        if (id && !(await client.query("SELECT 1 FROM records WHERE owner_id=$1 AND kind=$2 AND id=$3", [ownerId, kind, id])).rowCount) throw notFound();
+        const previous = kind === "place" ? before?.location?.placeId : before?.location?.spotId;
+        if (id && id !== previous && !(await client.query("SELECT 1 FROM records WHERE owner_id=$1 AND kind=$2 AND id=$3 AND data->>'status'='adopted'", [ownerId, kind, id])).rowCount) throw notFound();
     }
 }
 /** Trusted service context only. Agent tools/HTTP bodies must never choose this authorization. */
@@ -44,7 +45,7 @@ async function commitRevision(client: PoolClient, ownerId: string, id: string, b
         if (before) protectLocked(before.data, next, context.acceptedLockedBlockIds);
         await assertConfigVersion(client, ownerId, context.configVersion);
     }
-    await checkReferences(client, ownerId, next);
+    await checkReferences(client, ownerId, next, before?.data);
     const version = (before?.version ?? 0) + 1;
     const changed = diffPlan(before?.data ?? null, next);
     const row = before
@@ -69,15 +70,18 @@ export async function createPlan(ownerId: string, raw: unknown): Promise<PlanUpd
 }
 export async function applyPlanOperations(ownerId: string, id: string, raw: unknown, context: PlanWriteContext = {}): Promise<PlanUpdateResult> {
     parseId(id); const input = parse(applyPlanInputSchema, raw);
+    return withOwnerLock(ownerId, client => applyPlanOperationsInTransaction(client, ownerId, id, input, context));
+}
+/** Trusted services only: caller already holds the owner lock in this transaction. */
+export async function applyPlanOperationsInTransaction(client: PoolClient, ownerId: string, id: string, raw: unknown, context: PlanWriteContext = {}): Promise<PlanUpdateResult> {
+    parseId(id); const input = parse(applyPlanInputSchema, raw);
     const authorization = context.actor === "agent" ? { actor: "agent", configVersion: context.configVersion, acceptedLockedBlockIds: [...new Set(context.acceptedLockedBlockIds ?? [])].sort() } : { actor: "user" };
     const hash = requestHash({ input, context: authorization });
-    return withOwnerLock(ownerId, async client => {
         if (context.actor === "agent") await assertConfigVersion(client, ownerId, context.configVersion);
         const replay = await findReceipt<PlanUpdateResult>(client, ownerId, input.operationId, "plan:apply", id, hash); if (replay) return replay;
         const before = await planRow(client, ownerId, id); checkVersion(before, input.baseVersion, input);
         const result = await commitRevision(client, ownerId, id, before, operatePlan(before.data, input.operations), input, "apply", null, [], context);
         await saveReceipt(client, ownerId, input.operationId, "plan:apply", id, hash, result, id); return result;
-    });
 }
 function revisionView(row: Record<string, unknown>): PlanRevision {
     return { id: row.id as string, planId: row.plan_id as string, baseVersion: row.base_version as number, version: row.version as number, actor: row.actor as PlanActor, operationId: row.operation_id as string, action: row.action as PlanRevision["action"], sourceRevisionId: row.source_revision_id as string | null, diff: row.diff as PlanRevision["diff"], conflicts: row.conflicts as PlanRevision["conflicts"], createdAt: (row.created_at as Date).toISOString() };
