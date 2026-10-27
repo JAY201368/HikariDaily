@@ -2,7 +2,7 @@
 
 每项由全新专属worker串行实现；主代理独立审查后勾选并提交。保留无关修改，禁止降低需求。依赖：T01→T02→T03→T04→T05→T06→T07。部署、付费、微信发送不在本次授权内；缺真实环境的验收保持未完成。
 
-### [ ] T01 — 账户、持久基础与可撤销模型配置
+### [x] T01 — 账户、持久基础与可撤销模型配置
 **Dependencies:** none
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 身份、凭证、SSRF及并发撤销均为安全边界。
@@ -12,6 +12,8 @@
 - 加密配置读取不回传Key，更新删除推进版本；真实文本/图像/工具分别probe，调用前后版本检查和取消。
 - 公网HTTPS DNS pin、私网/编码/IPv6/重定向拒绝，有直接安全回归及真实数据库隔离/撤销验证。
 **Verification:** focused workspace-foundation tests; relevant typecheck; git diff --check.
+
+完成于2026-10-27：账户/迁移/加密配置/安全传输已实现；专用真实Postgres及注入网络的83项定向测试通过，主代理独立复跑时82项通过（随后补1项由worker验证）；定向ESLint与diff检查通过。全局类型检查仍有3处既有胶片错误。真实用户模型及目标部署未验。
 
 ### [ ] T02 — 图文计划、批注、历史与统一写入
 **Dependencies:** T01
@@ -39,7 +41,7 @@
 **Dependencies:** T03
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 有界工具执行、所有者授权、并发写入与派生记忆撤回互相关联。
-**Scope:** plan agent conversations/tools APIs; feedback and library services/APIs/tests。
+**Scope:** plan agent conversations/tools APIs; shared target-facts and provider future-date adaptation for weather tool; feedback and library services/APIs/tests。
 **Acceptance:**
 - 真实兼容工具轮次，读取选区/图片/图上批注，检索共用知识与私有记忆地点；显式apply走统一操作，主动/锁定内容待采纳；持久对话、差异、撤销与冲突。
 - 反馈→候选→采纳→实际后续检索；纠正删除撤回派生内容；观察/推断分开。
@@ -50,7 +52,7 @@
 **Dependencies:** T04
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 跨日天气、持久租约、配置撤销和迟到结果涉及复杂时间与状态一致性。
-**Scope:** future target-facts and provider adaptation; queue/scheduler/worker/internal jobs; assessments/notifications APIs; plan/config schedule lifecycle hooks。
+**Scope:** reuse target-facts; queue/scheduler/worker/internal jobs; assessments/notifications APIs; plan/config schedule lifecycle hooks。
 **Acceptance:**
 - 按实际计划地点/日期/跨日窗口取数；风险/未知/时效真实保存，不改今日标签。
 - 独立worker及鉴权Cron入口，跨实例原子领取/租约/3次重试/错过/取消/补充任务；Key删后新调用重试迟到结果被拒。
