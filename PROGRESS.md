@@ -40,7 +40,7 @@
 
 ## Next Recommended Task
 
-- T08a／T08保持未勾选：用户已确认活页粒度、辅助内容分工、材质及整体交互，T08a实施持久草稿与显式保存，再落实T08完整界面。随后T07补真实模型、后台执行与目标环境证据；未授权发布／付费／微信不启动。
+- T08a已接受；T08按最新手绘图和澄清继续：电脑双页／手机单页的策划簿、左右分页、左侧双目录、上层模态Agent拍纸本及上下分页，对话参数与案尾评估／定时设置严格分开。随后T07补真实模型、后台执行与目标环境证据；未授权发布／付费／微信不启动。
 
 ## 2026-10-28 交互纠正与授权
 
@@ -114,3 +114,8 @@
 T08a最终冻结补充：主代理审查的“自动暂存A在途→输入B→发起协作→后来输入C”已修正。`stash()`捕获调用时快照并串行flush，返回该快照的确认代次；Agent／复用／历史使用该checkpoint而非随后变化的全局状态，后输入不会混入本轮。新增延迟暂存专项。最终追加命令`HIKARI_TEST_DATABASE_URL=postgresql://jay@127.0.0.1:55439/hikari_ai_test HIKARI_DATABASE_URL=postgresql://jay@127.0.0.1:55439/hikari_ai_test pnpm exec vitest run tests/contracts/workspace-drafts.test.ts tests/unit/planner-editor-state.test.ts --fileParallelism=false`：2文件38/38通过；受影响服务／组件／测试ESLint、最终`pnpm typecheck`及`git diff --check`通过。新增测试曾因deferred泛型的never[]推断导致typecheck失败，已改用mock实际返回类型并复查通过。上述隔离迁移脚本在增加旧Agent回填后再次通过。
 
 主代理独立复跑同两文件38/38通过（2.58s），检查了新鉴权入口、草稿／版本边界、Agent采纳与来源／资产生命周期，并提出保存头漂移、净贡献、资料复用CAS、稳定来源路径、发送时快照问题，均修正后有定向覆盖；T08a接受。T08视觉仍未接受。后续T08拟全新Astra/medium，基于用户授权与旧Sol界面被用户否定的实际证据；运行是否可用以分派结果为准。
+
+## T08 手绘图纠正与当前执行
+
+- 新Astra/medium上下文实际产出部分物件／直接批注代码后遇用量限制，未通过验收。用户随后手绘图及三项澄清纠正了单长纸／并置布局：中央真书页、电脑双页／手机单页、左右翻页；机位先查看另行复用；拍纸本上层毛玻璃模态，背景簿不可操作，Agent对话上下翻页，右侧只为对话设置；评估／定时触发／反馈在案尾。全部已写入当前需求、视觉与分页契约。
+- Astra草稿保留不接受，按技能不可用／更换上下文规则交给全新Sol/high继续同一T08；不升级Astra/high处理配额问题。安全镜像/tmp/hikari-t08-render不含私有.env，测试只使用临时真实Postgres及显式fixture，旧成功截图不复用为新分页验收。

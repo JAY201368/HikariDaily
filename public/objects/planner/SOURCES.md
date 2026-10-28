@@ -5,5 +5,6 @@
 - `loose-leaf-binder-v1.png`：写实深绿皮革、缝线与黄铜环，左侧资料袋、右侧空白活页。沿用项目皮革摄影器材的质感。
 - `agent-pad-v1.png`：独立顶部装订小本。用户提供的照片仅用于顶部黑边、棕色装订带、纸张与页叠风格参考，没有复制品牌、文字或手写内容。
 - `closed-binder-v1.png`：以已认可的打开活页夹为材质／身份参考，使用内置image_gen补齐首页闭合状态；皮面、缝线、纸边与黄铜细节保持一致。完整逐字提示词见 [closed-binder.prompt.txt](closed-binder.prompt.txt)。
+- `two-page-spread-v2.png`：按用户手绘图补齐左右两面空白纸页的中央书本状态，保持原绿皮面／黄铜环。由内置image_gen编辑，完整逐字提示词见 [two-page-spread.prompt.txt](two-page-spread.prompt.txt)。旧左侧资料袋版本保留为生成来源，不冒充双页正文框。
 
 界面文字、编辑区域和操作使用真实 DOM，不烧录进图片。生成标识、文件摘要及提示词的规范化描述见 [GENERATION.json](GENERATION.json)；规范化描述不冒充此前调用的逐字提示词。生成过程及用户提供参考不替代公开使用权核实，现有发布边界见 [正式资源记录](../../PROVENANCE.md)。

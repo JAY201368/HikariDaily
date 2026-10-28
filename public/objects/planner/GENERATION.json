@@ -60,6 +60,22 @@
         }
       ],
       "status": "production cover state of approved material direction; UI integration pending"
+    },
+    {
+      "file": "two-page-spread-v2.png",
+      "generationArtifact": "exec-c2f93c7f-2165-47b3-bb59-907947c4bbc2.png",
+      "sha256": "f6e3a82a9fcdd1ccdc04d7773c83257e973d73b228aa830907e987b5da89ee03",
+      "promptRecord": {
+        "type": "verbatim",
+        "file": "two-page-spread.prompt.txt"
+      },
+      "references": [
+        {
+          "role": "identity-and-material-reference",
+          "source": "loose-leaf-binder-v1.png"
+        }
+      ],
+      "status": "two facing blank paper surfaces matching user hand-drawn book layout; UI integration pending"
     }
   ]
 }
