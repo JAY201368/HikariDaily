@@ -2,12 +2,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { WorkspaceError } from "./errors";
-function canonical(value: unknown): string {
-    if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-    if (value !== null && typeof value === "object") return `{${Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([key, child]) => `${JSON.stringify(key)}:${canonical(child)}`).join(",")}}`;
-    return JSON.stringify(value) ?? "null";
-}
-export const requestHash = (value: unknown) => createHash("sha256").update(canonical(value)).digest("hex");
+import { canonicalSnapshot } from "../../domain/workspace/snapshot";
+export const requestHash = (value: unknown) => createHash("sha256").update(canonicalSnapshot(value)).digest("hex");
 /** Must be called only after lockOwner, in the same transaction as the mutation. */
 export async function findReceipt<T>(client: PoolClient, ownerId: string, operationId: string, kind: string, resourceId: string, hash: string): Promise<T | undefined> {
     const row = (await client.query("SELECT kind,resource_id,request_hash,result,revoked FROM receipts WHERE owner_id=$1 AND operation_id=$2", [ownerId, operationId])).rows[0];

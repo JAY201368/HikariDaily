@@ -1,8 +1,9 @@
 import { sourceGroups, sourceRecordHtml, sourceTableHtml, sourceMetricHtml, groupFor, fieldKeys, type FieldKey, type SourceGroup } from './sources-view';
 // Native actions directly transplanted from prototype/app.js. Fixture rendering is replaced by adapter.ts.
+import type { AdviceEnhancementResult } from '../../domain/workspace/advice';
 import type { Briefing } from '../../domain/types';
 import { detailHtml, hourDetailHtml, selectedHourSummary, time, visibleDataNote } from './adapter';
-export function mountPrototype(briefing:Briefing, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null) {
+export function mountPrototype(briefing:Briefing, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null, advice:AdviceEnhancementResult|null=null) {
   const scope=new AbortController(); let rafId=0, destroyed=false, lastPublishedGenre=initialGenre;
   const $ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T => {const node=root.querySelector<T>(selector);if(!node)throw new Error(`Missing prototype node: ${selector}`);return node;};
   const $$ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T[] => [...root.querySelectorAll<T>(selector)];
@@ -611,7 +612,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     $('#detail .dialog-top span').textContent=`逐光 · ${labels[kind]??'详情'}`;
     const content=el('div','dialog-content');
     // detailHtml escapes all data; it contains no user-authored markup.
-    content.innerHTML=detailHtml(briefing,kind,hour);
+    content.innerHTML=detailHtml(briefing,kind,hour,advice);
     const heading=content.querySelector('h2'); if(heading)heading.id='detail-title';
     if(['wind','direction','light','weather'].includes(kind)){
       content.classList.add('device-detail');

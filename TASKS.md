@@ -136,7 +136,7 @@
 
 完成于2026-10-28：Agent/评估与全局及列表未读提醒/反馈/私人库完整界面、独立历史游标和同版本调度元数据刷新已实现。初始专属Sol/high用量中断后，新的分派因thread limit不可用，主代理按技能例外完成与审查。定向真实Postgres+状态82/82通过；实际服务桥接的宽屏完整协作流程、窄屏/减少动效保持上下文、记录上传/版本冲突/等待开页新输入及既有宽屏手动流程均分别通过。定向ESLint/diff与workflow通过；typecheck仅3处既有胶片错误。模型/天气为明确注入，真实外部质量和部署仍缺证。
 
-### [ ] T06 — 报纸手册AI接入与策划簿入口
+### [x] T06 — 报纸手册AI接入与策划簿入口
 **Dependencies:** T06b
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 同源AI投影、异步迟到隔离和既有物件UI集成需要精确状态边界。
@@ -147,6 +147,8 @@
 - SSR/无脚本与简化阅读保留相同完整文本，手册印刷页不内部滚动、不截句、不缩字；已有初始AI结果不再次收费生成。
 - 相关宽屏/窄屏/减少动效完整使用闭环可复查，产品文案无防御尾句。
 **Verification:** projection/client tests, relevant typecheck/build, targeted newspaper/manual/planner entry interactions; diff check.
+
+完成于2026-10-28：新增可进入真实/planner的纸质策划簿物件；同源AI短全文接入报纸、固定纸面手册、详情、静态及无脚本阅读，配对hash与账户/配置/地点/日期/快照/代次核对，SSR一次生成及页面内尝试复用已实现。定向单元/契约93/93；实际建议服务＋真实Postgres＋显式模型注入的宽屏1/1、窄屏/减少动效2/2分别通过，含纸面容量、无Key回退与真实策划入口。定向ESLint/diff/workflow通过；typecheck仍仅3处基线胶片错误。真实外部模型与部署未验。
 
 ### [ ] T07 — 联合验收、文档及阶段收尾
 **Dependencies:** T06

@@ -33,7 +33,7 @@ export async function enhanceBriefing(ownerId: string, baseBriefing: Briefing, o
       constraints: { when: baseBriefing.interpretation.genres[g].when, status: baseBriefing.interpretation.genres[g].status, timing: baseBriefing.advice[g].timing,
         limitations: baseBriefing.advice[g].limitations, filmCaveat: baseBriefing.advice[g].film.caveat, dataNote: baseBriefing.interpretation.dataNote, risks: baseBriefing.interpretation.risks },
     }])) as unknown as AdviceEnhancementResult["enhancement"],
-    metadata: { locationId: baseBriefing.location.id, localDate: baseBriefing.localDate, snapshotGeneratedAt: baseBriefing.generatedAt, generatedAt: new Date(now()).toISOString(), rulesVersion: baseBriefing.rulesVersion,
+    metadata: { ownerId, locationId: baseBriefing.location.id, localDate: baseBriefing.localDate, snapshotGeneratedAt: baseBriefing.generatedAt, generatedAt: new Date(now()).toISOString(), rulesVersion: baseBriefing.rulesVersion,
       promptVersion: ADVICE_PROMPT_VERSION, qualityVersion: ADVICE_QUALITY_VERSION, configVersion: null, model: null, knowledgeVersions: [], durationMs: null, usage: null },
   };
   const fallback = (reason: string) => { result.metadata.generatedAt = new Date(now()).toISOString(); for (const genre of GENRES) Object.assign(result.enhancement[genre], { status: "fallback", reason, full: null, short: null, evidence: [] }); return result; };

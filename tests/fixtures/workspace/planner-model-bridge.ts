@@ -12,6 +12,10 @@ import { listFeedback } from "../../../src/server/workspace/feedback";
 import { getPlan } from "../../../src/server/workspace/plans";
 import { assessmentFacts, assessmentTransport } from "./assessment-runtime";
 import type { ModelTransport } from "../../../src/server/workspace/transport";
+import { enhanceBriefing } from "../../../src/server/workspace/advice";
+import { goodNarrative } from "./advice";
+import type { Genre } from "../../../src/domain/types";
+import type { KnowledgeEvidence } from "../../../src/domain/workspace/knowledge";
 const database=process.env.HIKARI_TEST_DATABASE_URL;
 if(process.env.NODE_ENV === "production" || !database || process.env.HIKARI_DATABASE_URL !== database || !/test/i.test(new URL(database).pathname)) throw Error("Explicit isolated planner test database required");
 const chunks:Buffer[]=[];for await(const chunk of process.stdin)chunks.push(Buffer.from(chunk));
@@ -20,6 +24,18 @@ try {
   const owner=await requireAccount(new Request("http://localhost:3100",{headers:{cookie:`hikari_session=${request.token}`}}));
   let result:unknown;
   if(request.action === "configure") { const c=await putModelConfig(owner.id,{baseVersion:(await getModelConfig(owner.id)).version,baseUrl:"https://8.8.8.8/v1",model:"explicit-injected-planner-test",apiKey:"synthetic-never-dispatched"}); await storeCapabilities(owner.id,c.version,{text:"available",image:"available",tools:"available"}); const corpus=JSON.parse(await readFile("src/content/knowledge/original-fieldcraft.v1.json","utf8")); corpus.source.id=`planner-e2e-${owner.id}`; if(!(await query("SELECT 1 FROM knowledge_sources WHERE id=$1",[corpus.source.id])).rowCount) await importKnowledge(corpus); result=c; }
+  else if(request.action === "advice") {
+    const transport:ModelTransport=async(_u,_k,raw,_signal,authorize)=>{
+      await authorize?.(()=>{});
+      const messages=(raw as {messages:{content:string}[]}).messages,context=JSON.parse(messages[1].content);
+      const narrative=Object.fromEntries((["landscape","portrait","street"] as Genre[]).map(g=>{
+        const evidence=context[g].knowledge.map((k:{chunkId:string;topics:string[];sourceId:string;version:number})=>({id:k.chunkId,topics:k.topics,source:{id:k.sourceId,version:k.version}})) as KnowledgeEvidence[];
+        const n=goodNarrative(g,evidence);n.composition.text+="留意主体边缘与背景之间的空隙，再移动站位整理线条。";return [g,n];
+      }));
+      return {choices:[{message:{content:JSON.stringify(narrative)}}],usage:{total_tokens:100}};
+    };
+    result=await enhanceBriefing(owner.id,request.base,{transport,now:()=>Date.parse(request.base.generatedAt)});
+  }
   else if(request.action === "agent") {
     const body=request.input;
     if(body.action === "accept") result=await acceptAgentProposal(owner.id,request.planId,body.input);

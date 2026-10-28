@@ -1,7 +1,7 @@
 import type { Briefing, Genre } from "../../../src/domain/types";
 import type { GenreNarrative } from "../../../src/domain/workspace/advice";
 import type { KnowledgeEvidence } from "../../../src/domain/workspace/knowledge";
-import corpus from "../../../src/content/knowledge/original-fieldcraft.v1.json";
+import corpus from "../../../src/content/knowledge/original-fieldcraft.v1.json" with { type: "json" };
 import { syntheticBriefing } from "../domain-synthetic";
 export function qualityBriefing(scene = "sunny"): Briefing {
   const b = syntheticBriefing();
