@@ -183,7 +183,7 @@
 
 完成于2026-10-29：按用户手绘与三项澄清完成背包实体入口、双页／单页真实续页、左侧双目录／机位查看及明确复用、案尾评估／定时／反馈／资料／历史、毛玻璃模态Agent本及上下分页／对话设置、纸面纯文本与IME／选区、直接图片操作。worker定向32/32；新分页三端、最后受影响窄屏／减少动效2/2、完整实际服务桥接wide1/1、账户／迟到配置／CAS及最终wide4/4通过。主代理独立新分页wide1/1（25.4s）、分页几何4/4、24个受影响TS文件ESLint、隔离生产build（编译／TypeScript／18静态页）及diff通过；实际入口、空白／图文／冲突、手机、模态已配置回答与参数均目视核对。只用无私有.env镜像、真实临时Postgres及明确模型／天气注入；外部模型、部署与大陆环境仍属T07未验，不据此勾完。
 
-### [ ] T09 — 纸质档案索引、空态与真实翻叶
+### [x] T09 — 纸质档案索引、空态与真实翻叶
 **Dependencies:** T08
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 用户明确纠正当前视觉验收，分栏内容快照翻叶、作用域滚轮、常驻表单和整案计数涉及跨组件状态，需要Sol/high。
@@ -194,6 +194,8 @@
 - 真正叶片front/back绕轴翻转，箭头／纸页wheel共用，正确正反页／遮挡／阴影；一次滚轮burst一翻，编辑／IME／拖拽／缩放／外部滚轮不被误接管，reduce直接完成。快照不可交互，清理及选择／输入／在途请求保持。
 - 整案未读来自owner+plan完整计数，与提醒分页无关；50条以上、别案、已读切换、无案和迟到隔离正确。
 **Verification:** focused wheel/stack/turn helpers; actual API wide/narrow/reduced empty/stack/page-wheel/3D-mid-turn/state retention and whole-plan unread checks; affected lint/typecheck; representative renders; diff check. Do not repeat unrelated backend suite.
+
+完成于2026-10-29：空态一逻辑页、两个纸档案堆及跨50条自动续取、索引抽出、完整Agent正面、移除簿内设置、真正双面翻叶／局部滚轮和整案未读已接受。worker三端纸面与定向账户5通过／4重复场景跳过、原长文／IME／原图2项、tsc与定向lint通过。主代理独立helper7/7及wide纸面／55份档案与55条整案提醒2/2通过（31.8s），并核对宽窄中途叶片、纸堆及空态；diff通过。无服务端／迁移／新依赖，未以此宣称T10或T07完成。
 
 ### [ ] T10 — 背包同级物件点击取出与展开
 **Dependencies:** T09

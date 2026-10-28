@@ -30,7 +30,7 @@ test("global topbar account and embedded book keep identity, input and independe
     if(info.project.name!=='wide')await page.getByRole('button',{name:'☷ 策划案与机位册',exact:true}).click();await page.getByRole('button',{name:'＋ 新建计划',exact:true}).click();await page.getByLabel('计划名称',{exact:true}).fill('保留的草稿');
     await page.getByRole('button',{name:'取出拍纸本',exact:true}).click();const pad=page.getByRole('dialog',{name:'独立 Agent 拍纸本',exact:true});const question=pad.getByRole('textbox',{name:'给 Agent 的问题',exact:true});await question.evaluate(el=>el.dispatchEvent(new CustomEvent('paper:anchor',{bubbles:true,detail:el})));await question.fill('收回后继续讨论');await page.keyboard.press('Tab');expect(await page.evaluate(()=>!!document.activeElement?.closest('.planner-agent-dialog'))).toBe(true);await page.keyboard.press('Escape');await expect(pad).not.toBeVisible();await expect(page.getByLabel('计划名称',{exact:true})).toBeFocused();
     await page.getByRole('button',{name:'合上策划簿',exact:true}).click();await page.locator('.header-planner').click();await expect(page.getByLabel('计划名称',{exact:true})).toHaveValue('保留的草稿');await page.getByRole('button',{name:'取出拍纸本',exact:true}).click();await expect(question).toHaveText('收回后继续讨论');await page.keyboard.press('Escape');
-    await book.getByRole('button',{name:'账户与模型设置',exact:true}).click();await expect(account.getByText('未配置模型 · 手动编辑可用',{exact:true})).toBeVisible();await account.getByRole('button',{name:'退出登录',exact:true}).click();await expect(page.getByLabel('计划名称',{exact:true})).toHaveCount(0);await page.keyboard.press('Escape');await expect(book.getByRole('button',{name:'登录 / 注册',exact:true})).toBeVisible();
+    await book.getByRole('button',{name:'合上策划簿',exact:true}).click();await page.locator('.header-account').click();await expect(account.getByText('未配置模型 · 手动编辑可用',{exact:true})).toBeVisible();await account.getByRole('button',{name:'退出登录',exact:true}).click();await expect(page.getByLabel('计划名称',{exact:true})).toHaveCount(0);await page.keyboard.press('Escape');await page.locator('.header-planner').click();await expect(book).toContainText('从主页顶栏登录或注册账户');
   }finally{await api(page,'auth/login','POST',{username,password});await api(page,'auth/account','DELETE',{password});}
 });
 
@@ -61,12 +61,13 @@ test("delayed global configuration fills pristine fields while preserving newly 
   await api(page, "auth/register", "POST", { username: `config_late_${Date.now().toString(36)}`, password }); await bridge(context, { action: "configure" });
   const configured = await api(page, "model");
   let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; }); let held = false;
+  await page.goto("/"); await expect(page.locator(".header-account")).toBeEnabled();
   await page.route("**/api/workspace/model", async route => { const response = await route.fetch(); held = true; await gate; await route.fulfill({ response }); }, { times: 1 });
   try {
-    await page.goto("/"); await expect.poll(() => held).toBe(true); await page.locator(".notebook-object").click(); await page.getByRole("dialog", { name: "摄影策划簿", exact: true }).getByRole("button", { name: "账户与模型设置", exact: true }).click();
+    await page.evaluate(()=>dispatchEvent(new Event("hikari:workspace-invalidated"))); await expect.poll(() => held).toBe(true); await page.locator(".header-account").click();
     const account = page.getByRole("dialog", { name: "全局账户与模型设置" }); await account.getByLabel("模型名称", { exact: true }).fill("newly-typed-model"); release();
     await expect(account.getByLabel("服务地址", { exact: true })).toHaveValue(configured.baseUrl); await expect(account.getByLabel("模型名称", { exact: true })).toHaveValue("newly-typed-model"); await expect(account.getByLabel("API Key（每次更新需重新输入）", { exact: true })).toHaveValue("");
-    await page.keyboard.press("Escape"); expect(await page.evaluate(() => document.body.style.overflow)).toBe("hidden"); await page.keyboard.press("Escape"); await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe("");
+    await page.keyboard.press("Escape"); await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe("");
   } finally { release(); await bridge(context, { action: "cleanup" }); await api(page, "auth/account", "DELETE", { password }); }
 });
 

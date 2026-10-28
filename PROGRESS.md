@@ -17,7 +17,7 @@
 
 ## Current State
 
-- T01–T06（含T05r）、T08a持久草稿／显式版本及T08用户手绘分页界面已接受。当前实现为背包取用、双页／单页策划簿、案尾辅助功能、模态Agent本与直接图片操作。T07真实模型／目标运行环境验收仍未完成，不勾完完整外部目标。
+- T01–T06（含T05r）、T08a持久草稿／显式版本及T08用户手绘分页界面已接受。现有实现为背包取用、双页／单页策划簿、案尾辅助功能、模态Agent本与直接图片操作；用户新增九项纠正已拆为T09／T10，当前视觉目标重新开放。T07真实模型／目标运行环境验收仍未完成，不勾完完整外部目标。
 - 尚未收到真实环境就绪通知。当前验收仅使用临时真实PostgreSQL及明确模型/来源注入，模型地址/名称/Key通过账户设置加密保存，数据库/加密参数放私有.env。
 - T06b首个Sol/high专属worker在服务用量限制处中断；中断遗留待初始化代理后，两次新分派仍thread limit reached，主代理依技能不可用例外继续同一任务并完成审查/验证，未假称使用专属worker。主代理模型设置未改变；后续仍优先尝试全新专属上下文。
 - T06全新Sol/high分派再次返回agent thread limit reached；主代理按同一不可用例外继续T06并完成审查与定向验收，未改变主代理模型或假称worker已运行。
@@ -40,7 +40,7 @@
 
 ## Next Recommended Task
 
-- T08a／T08已接受，下一项T07补真实用户模型文本／图像／工具与人工质量、后台目标宿主和大陆访问证据。尚未收到用户私有环境就绪通知；不使用其他用户或平台凭证替代，不启动未授权发布／付费／微信。
+- T08a／T08／T09已接受；下一项T10背包同级取物与策划簿避让，再回到T07外部验收。尚未收到用户私有环境就绪通知；不使用其他用户或平台凭证替代，不启动未授权发布／付费／微信。
 
 ## 2026-10-28 交互纠正与授权
 
@@ -150,3 +150,32 @@ worker冻结时全部Playwright webServer已退出；临时数据库由主代理
 - 在不含.env的安全镜像独立执行`node /tmp/hikari-t08-run-check.mjs exec playwright test tests/e2e/notebook-paged.spec.ts --config playwright.planner.config.ts --project wide --workers=1`：1/1通过，25.4s，含最后IME及选区恢复断言；随后同镜像`vitest run tests/unit/planner-pagination-geometry.test.ts --fileParallelism=false`：4/4通过。
 - 最终24个修改／新增TS文件执行定向ESLint，0警告；`node /tmp/hikari-t08-run-build.mjs`隔离生产Webpack构建通过：编译6.6s、TypeScript4.9s、18静态页及构建追踪成功。构建没有fixture preload、模型凭证或用户数据库环境，没有读取私有.env。`git diff --check`通过。
 - 独立核对真实天气背包入口、空白案、图文案、冲突、宽／窄页、窄屏收回动作、上层已配置长回答与参数纸片；完成态物件、文字边界、页码／关闭动作和工具归属符合手绘及澄清。已纠正的失败截图不作为通过证据，不重复已充分核对的状态。T08接受；T07外部验收保持未完成。
+
+## T09／T10 用户九项纠正（2026-10-29）
+
+- T09先修空态假页、实体纸沓／滚轮浏览、缩小Agent正面、唯一全局设置入口、索引抽出、真实叶片与纸页wheel、整案未读。T10再解除手册／纸单对整页滚动的依赖，三个背包物件同级点击取出展开，并移动策划簿避免遮挡手册。全部见最新视觉与架构契约，尚未接受，不以T08旧截图／检查代替。
+- 两项只读审计已定位：空态挂载案尾造成多页；提醒错误使用账户通知页长度；手册／单据由runtime滚动进度和goGenre初始化隐式打开。后续保留真实节点／常驻控制器、草稿／原图／选区和刷新快照。
+
+## T09 实施结果（2026-10-29，已接受）
+
+配置 `spec-worker-sol-high / gpt-6.1-sol / high`；实际运行模型／推理元数据不可观察。仅T09，依赖已接受T08/T08a；没有委派、提交、修改业务Store／领域／服务端／迁移或T10物件运行时。
+
+- 空态只投影一逻辑提示页，不显示分页导航；案尾和资料控制器仍挂载，目录portal及未提交表单／File不随投影销毁。两组纸档案有独立搜索、实体层边、顶部文件、滚轮／键盘／触摸范围浏览，点击／Enter明确打开；按ID去重保留全部批次，超过50自动续取、失败保留已载档案并可重试。索引抽出、Agent原比例完整正面及唯一全局账户入口已实现。
+- 唯一live分栏流保持挂载。显式箭头／纸窗wheel创建临时inert、aria-hidden、去ID／name的真实前后面快照，复制原生value／checked／selected；桌面绕中缝rotateY、单页／拍纸本采用对应轴，实际backface与面内阴影。减少动效立即完成，锚点／排版不启动动画；关闭、改资源、尺寸／内容失效及卸载清理。纸沓监听用稳定回调保留burst惯性状态，横向主导／Ctrl／编辑／IME／拖拽／原生滚动受保护，window/document无翻页wheel监听。
+- 提醒按当前owner+plan过滤并使用既有AssessmentList整案SQL计数；无案明确账户收件箱。NotificationPanel按owner+plan重建分页／错误状态，父级计数也带plan身份；计数失败显示具体不可读原因。同机位／同提醒每次明确打开均重新定位，单页转资料页的锚点监听持续存在。
+
+实际验证（先 `python3 /tmp/hikari-t08-sync.py`；镜像无dotenv，仅独立test PostgreSQL、临时加密环及明确weather/model fixture）：
+
+- `node /tmp/hikari-t08-run-check.mjs exec vitest run tests/unit/planner-paper-interactions.test.ts tests/unit/planner-pagination-geometry.test.ts`：2文件7/7通过（归一化与惯性、前后面映射、跨批去重）。
+- `node /tmp/hikari-t08-run-check.mjs exec playwright test --config playwright.planner.config.ts tests/e2e/planner-paper.spec.ts tests/e2e/notebook-embedded.spec.ts --workers=1 --grep 'paper empty state|independent paper stacks|delayed global configuration'`：最终5通过／4跳过，43.5s；纸面wide/narrow/reduced全跑，重复数据分页／账户时序仅wide。覆盖立即编辑后真3D中途正反叶片、反向、PageDown／wheel／惯性／外部／横向／编辑／IME／Ctrl／拖拽、合书清理及live节点身份；55计划＋55机位跨批、失败重试、实际可视详情；55单案提醒＋别案3条、offset50跨案重置、迟到旧案返回、已读刷新及计数失败；同提醒→同机位→同提醒定位。
+- `node /tmp/hikari-t08-run-check.mjs exec playwright test --config playwright.planner.config.ts tests/e2e/notebook-paged.spec.ts tests/e2e/notebook-embedded.spec.ts --workers=1 --project=wide --grep 'measured book|global topbar|delayed global configuration'`：原长文／IME Range／模态／原图同身份重试／图片手势和全局账户2项通过；延迟配置旧测试因已移除簿内入口、顶栏初始boot保护失败。已改为boot完成后从全局失效事件触发真实延迟配置请求，纳入上一条最终通过。旧多文件测试改为独立搜索后明确打开，旧案尾精确文案改为整案计数标签；未重跑完整协作矩阵。
+- 修复过程中的失败未算通过：初轮新增纸面E2E为4失败／2跳过（测试误用旋转后包围盒核对原图比例、关闭details仍有DOM条目的旧断言）；加强实际client rect后还发现机位锚点监听重绑导致定位失败，修正后单独wide数据场景1/1通过。中途截图后overlay存在断言曾失败，定位caret-color／3D flatten并修正。首次定向lint曾报effect内同步setState、依赖及ref编译规则问题，全部已消除。
+- 最终 `node /tmp/hikari-t08-run-check.mjs exec tsc --noEmit` 与受影响5个既有planner TS/TSX、3个新helper及相关测试的定向 `eslint … --max-warnings=0` 无错误／警告；`git diff --check`通过。没有运行生产build或无关后端全套。
+- 目视查看 `/tmp/hikari-t09-review/archive-stacks-wide.png`、`empty-narrow.png`、`mid-turn-wide.png`／`mid-turn-narrow.png`；初次截图曾暴露caret-color误触发取消与leaf filter压平3D，两者已修正，最终截图后仍验证overlay存在及matrix3d／双面／inert／ID清理。未增加产品防御性免责文案，新增提示及展示出口已复核。
+
+Playwright管理的webServer已退出；`lsof -nP -iTCP:3100 -sTCP:LISTEN`无监听（exit 1为无结果）。临时数据库由主代理持有，没有停止其他服务。没有公共契约／迁移／新依赖影响；仅本地显式fixture证据，未声明外部模型、用户环境或部署验收。UI代码冻结，等待主代理独立审查与接受。
+
+### 主代理独立接受
+
+- 安全镜像独立运行相同两个helper文件：7/7通过；`node /tmp/hikari-t08-run-check.mjs exec playwright test --config playwright.planner.config.ts tests/e2e/planner-paper.spec.ts --project=wide --workers=1`：2/2通过，31.8s。只在镜像移除重复截图调用，保留全部交互、实际几何与正反面断言；正式测试源码未改。服务随Playwright退出。
+- 已核对`archive-stacks-wide`、`empty-narrow`、最终`mid-turn-wide/narrow`；纸堆与完整pad可辨、空态无假分页、真实叶片内容和翻向正确。静态复审及只读状态审查发现的惯性监听重绑、机位与重复提醒定位、旧计数展示均已修正并纳入定向回归。新增产品文案无防御性免责声明；`git diff --check`通过。接受T09，继续T10。

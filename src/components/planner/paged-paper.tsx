@@ -1,6 +1,8 @@
 "use client";
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { pageAt, pageCount, spreadStart } from "./pagination";
+import { animatePaperLeaf } from "./paper-leaf";
+import { bindPaperGestures } from "./paper-wheel";
 type Reading = { page: number; count: number; visible: number; turn: (delta: number) => void; go: (target: string | Element) => void };
 const Pages = createContext<Reading | null>(null);
 export function usePaperPages() { return useContext(Pages); }
@@ -21,9 +23,10 @@ function columnLeft(viewport: HTMLElement, rect: DOMRect) {
 }
 
 /** CSS fragments the continuously mounted semantic stream; only the reading window moves. */
-export function PagedPaper({ children, axis = "horizontal", label, resetKey }: { children: ReactNode; axis?: "horizontal" | "vertical"; label: string; resetKey?: string }) {
+export function PagedPaper({ children, axis = "horizontal", label, resetKey, singlePage = false }: { children: ReactNode; axis?: "horizontal" | "vertical"; label: string; resetKey?: string; singlePage?: boolean }) {
   const viewport = useRef<HTMLDivElement>(null), flow = useRef<HTMLDivElement>(null), remembered = useRef<{ node: Element; offset: number } | null>(null);
-  const followCaret=useRef(false);
+  const followCaret=useRef(false), stage=useRef<HTMLDivElement>(null), cancelTurn=useRef<(() => void) | null>(null);
+  const cancel=useCallback(()=>{cancelTurn.current?.();cancelTurn.current=null;},[]);
   const geometry = useRef({ width: 1, gap: 44, visible: 1, count: 1, page: 0 });
   const [reading, setReading] = useState({ page: 0, count: 1, visible: 1 });
   const goPage = useCallback((page: number) => {
@@ -34,24 +37,27 @@ export function PagedPaper({ children, axis = "horizontal", label, resetKey }: {
   const go = useCallback((target: string | Element) => {
     const node = typeof target === "string" ? flow.current?.querySelector(target) : target;
     if (!node || !viewport.current) return;
-    followCaret.current=false;
+    cancel(); followCaret.current=false;
     const rect = node.getClientRects()[0]; if (!rect) return;
     const left = columnLeft(viewport.current,rect);
     remembered.current = { node, offset: 0 }; goPage(pageAt(left+geometry.current.gap/2, geometry.current.width, geometry.current.gap));
-  }, [goPage]);
+  }, [goPage, cancel]);
+  useLayoutEffect(()=>{const f=flow.current;if(!f)return;const anchor=(event:Event)=>go((event as CustomEvent<Element>).detail);f.addEventListener('paper:anchor',anchor);return()=>f.removeEventListener('paper:anchor',anchor);},[go]);
   useLayoutEffect(() => {
     const v = viewport.current, f = flow.current; if (!v || !f) return;
     let frame = 0;
     const measure = () => {
       if (!v.clientWidth || !v.clientHeight) return;
-      const visible = axis === "vertical" || matchMedia("(max-width: 700px)").matches ? 1 : 2, gap = visible === 2 ? Math.max(52, v.clientWidth * .12) : 32;
+      const visible = singlePage || axis === "vertical" || matchMedia("(max-width: 700px)").matches ? 1 : 2, gap = visible === 2 ? Math.max(52, v.clientWidth * .12) : 32;
       const width = (v.clientWidth - gap * (visible - 1)) / visible;
+      if(width!==geometry.current.width||gap!==geometry.current.gap||visible!==geometry.current.visible||f.style.height!==`${v.clientHeight}px`)cancel();
       if (f.style.columnWidth !== `${width}px`) f.style.columnWidth = `${width}px`;
       if (f.style.columnGap !== `${gap}px`) f.style.columnGap = `${gap}px`;
       if (f.style.height !== `${v.clientHeight}px`) f.style.height = `${v.clientHeight}px`;
       if (f.style.width !== `${v.clientWidth}px`) f.style.width = `${v.clientWidth}px`;
       v.style.setProperty("--paper-height", `${v.clientHeight}px`);
-      geometry.current = { ...geometry.current, width, gap, visible, count: pageCount(f.scrollWidth, width, gap) };
+      const count=singlePage?1:pageCount(f.scrollWidth,width,gap);if(count!==geometry.current.count)cancel();
+      geometry.current = { ...geometry.current, width, gap, visible, count };
       const selection = window.getSelection();
       const caret = selection?.rangeCount && f.contains(selection.focusNode) ? selection.getRangeAt(0).cloneRange() : null;
       if (followCaret.current && caret && document.activeElement?.matches("[contenteditable=plaintext-only]")) {
@@ -66,8 +72,18 @@ export function PagedPaper({ children, axis = "horizontal", label, resetKey }: {
     };
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
     const resize = new ResizeObserver(schedule); resize.observe(v);
-    const mutation = new MutationObserver(schedule); mutation.observe(f, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["open", "hidden", "src", "style"] });
-    const anchor = (event: Event) => go((event as CustomEvent<Element>).detail);
+    const mutation = new MutationObserver(records=>{
+      const changed=records.some(record=>{
+        if(record.type!=="attributes"||record.attributeName!=="style")return true;
+        if(record.target===f)return false; // Our measured column styles do not change content.
+        const before=document.createElement('span').style,after=document.createElement('span').style;
+        before.cssText=record.oldValue||'';after.cssText=(record.target as Element).getAttribute('style')||'';
+        // Caret visibility is a paint-only change (also used by screenshot capture).
+        before.removeProperty('caret-color');after.removeProperty('caret-color');
+        return before.cssText!==after.cssText;
+      });
+      if(changed){cancel();schedule();}
+    }); mutation.observe(f, { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue:true, attributeFilter: ["open", "hidden", "src", "style"] });
     const focus = (event: FocusEvent) => {
       if (!(event.target instanceof Element)) return;
       if(event.target.matches('[contenteditable=plaintext-only]')) {followCaret.current=true;schedule();return;}
@@ -77,24 +93,32 @@ export function PagedPaper({ children, axis = "horizontal", label, resetKey }: {
       else go(event.target);
     };
     const caret = () => { if (document.activeElement && f.contains(document.activeElement) && document.activeElement.matches('[contenteditable=plaintext-only]')) {followCaret.current=true;schedule();} };
-    const input=()=>{followCaret.current=true;schedule();};
-    f.addEventListener("paper:anchor", anchor); f.addEventListener("focusin", focus); f.addEventListener("load", schedule, true);
+    const input=()=>{cancel();followCaret.current=true;schedule();};
+    f.addEventListener("focusin", focus); f.addEventListener("load", schedule, true);
     document.addEventListener('selectionchange',caret);
     f.addEventListener('input',input);
     document.fonts?.ready.then(schedule); measure();
-    return () => { cancelAnimationFrame(frame); resize.disconnect(); mutation.disconnect(); f.removeEventListener("paper:anchor", anchor); f.removeEventListener("focusin", focus); f.removeEventListener("load", schedule, true); document.removeEventListener('selectionchange',caret);f.removeEventListener('input',input); };
-  }, [axis, go, goPage]);
-  useLayoutEffect(() => { remembered.current = null; goPage(0); }, [resetKey, goPage]);
-  function turn(delta: number) {
-    followCaret.current=false;remembered.current = null; goPage(geometry.current.page + delta * geometry.current.visible);
-    const f = flow.current, v = viewport.current; if (!f || !v) return;
-    if(!matchMedia('(prefers-reduced-motion:reduce)').matches)v.animate([{opacity:.45,transform:axis==='vertical'?`translateY(${delta*14}px)`:`translateX(${delta*14}px)`},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'});
-    const boundary = v.getBoundingClientRect().left;
-    const first = Array.from(f.querySelectorAll(".planner-paper-writing, p, h2, h3, summary, [data-page-anchor]")).find(n => Array.from(n.getClientRects()).some(r => r.left >= boundary - 1 && r.left < boundary + geometry.current.width));
-    if (first) remembered.current = { node: first, offset: columnTextOffset(first,boundary) };
-  }
+    return () => { cancel(); cancelAnimationFrame(frame); resize.disconnect(); mutation.disconnect(); f.removeEventListener("focusin", focus); f.removeEventListener("load", schedule, true); document.removeEventListener('selectionchange',caret);f.removeEventListener('input',input); };
+  }, [axis, go, goPage, singlePage, cancel]);
+  useLayoutEffect(() => { cancel(); remembered.current = null; goPage(0); }, [resetKey, goPage, cancel]);
+  const turn=useCallback((delta: number) => {
+    const g={...geometry.current}, next=spreadStart(g.page+delta*g.visible,g.count,g.visible);
+    if(next===g.page)return false;
+    if(cancelTurn.current)return true;
+    followCaret.current=false;remembered.current=null;
+    const f=flow.current,v=viewport.current;
+    if(f&&v&&stage.current&&!matchMedia('(prefers-reduced-motion:reduce)').matches)cancelTurn.current=animatePaperLeaf(stage.current,f,g,next,axis,()=>{cancelTurn.current=null;});
+    goPage(next);
+    if(f&&v){const boundary=v.getBoundingClientRect().left;
+      const first=Array.from(f.querySelectorAll('.planner-paper-writing,p,h2,h3,summary,[data-page-anchor]')).find(n=>Array.from(n.getClientRects()).some(r=>r.left>=boundary-1&&r.left<boundary+g.width));
+      if(first)remembered.current={node:first,offset:columnTextOffset(first,boundary)};
+    }
+    return true;
+  },[axis,goPage]);
+  useLayoutEffect(()=>{const v=viewport.current;if(v)return bindPaperGestures(v,turn);},[turn]);
+  useLayoutEffect(()=>{const dialog=viewport.current?.closest('dialog');if(!dialog)return;const observer=new MutationObserver(()=>{if(!dialog.open)cancel();});observer.observe(dialog,{attributes:true,attributeFilter:['open']});return()=>observer.disconnect();},[cancel]);
   return <Pages.Provider value={{ ...reading, turn, go }}><div className={`planner-paged-paper ${axis}`} aria-label={label} data-page={reading.page + 1} data-pages={reading.count} data-visible-pages={reading.visible} style={{ "--visible-pages": reading.visible } as CSSProperties}>
-    <div ref={viewport} className="planner-page-window" onScroll={e => { if (e.currentTarget.scrollTop) e.currentTarget.scrollTop = 0; }}><div ref={flow} className="planner-page-flow">{children}</div></div>
-    <nav className="planner-page-turns" aria-label={`${label}翻页`}><button aria-label={`${label === "拍纸本对话" ? "拍纸本" : label}上一页`} disabled={reading.page === 0} onClick={() => turn(-1)}>{axis === "vertical" ? "↑" : "←"}</button><output aria-live="polite">{reading.page + 1}{reading.visible === 2 && reading.page + 1 < reading.count ? `–${Math.min(reading.count, reading.page + 2)}` : ""} / {reading.count}</output><button aria-label={`${label === "拍纸本对话" ? "拍纸本" : label}下一页`} disabled={reading.page + reading.visible >= reading.count} onClick={() => turn(1)}>{axis === "vertical" ? "↓" : "→"}</button></nav>
+    <div ref={stage} className="planner-page-stage"><div ref={viewport} tabIndex={0} className="planner-page-window" onScroll={e => { if (e.currentTarget.scrollTop) e.currentTarget.scrollTop = 0; }}><div ref={flow} className="planner-page-flow">{children}</div></div></div>
+    {!singlePage && <nav className="planner-page-turns" aria-label={`${label}翻页`}><button aria-label={`${label === "拍纸本对话" ? "拍纸本" : label}上一页`} disabled={reading.page === 0} onClick={() => turn(-1)}>{axis === "vertical" ? "↑" : "←"}</button><output aria-live="polite">{reading.page + 1}{reading.visible === 2 && reading.page + 1 < reading.count ? `–${Math.min(reading.count, reading.page + 2)}` : ""} / {reading.count}</output><button aria-label={`${label === "拍纸本对话" ? "拍纸本" : label}下一页`} disabled={reading.page + reading.visible >= reading.count} onClick={() => turn(1)}>{axis === "vertical" ? "↓" : "→"}</button></nav>}
   </div></Pages.Provider>;
 }

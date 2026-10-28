@@ -59,6 +59,8 @@ test("measured book pages, continuous draft, modal pad, catalogue and original i
     expect((await api(page,`plans/${plan.id}/draft`)).plan.location).toBeNull();
     const reuse=page.getByRole('button',{name:'复用到当前计划',exact:true});await reveal(page,reuse);await reuse.click();
     await expect.poll(async()=>(await api(page,`plans/${plan.id}/draft`)).plan.location?.name).toBe('街角树下');
+    if(narrow)await page.getByRole('button',{name:'☷ 策划案与机位册',exact:true}).click();
+    await page.locator('.planner-plan-list .planner-file-top').click();
     // Full original bytes and request identity survive a failure and pad close/reopen.
     const section=page.getByRole('region',{name:'样片与灵感',exact:true});await reveal(page,section.getByRole('heading',{name:'样片与灵感',exact:true}));
     await section.getByText('＋ 添加图片',{exact:true}).click();
@@ -84,7 +86,7 @@ test("measured book pages, continuous draft, modal pad, catalogue and original i
     await page.getByRole('button',{name:'保存版本',exact:true}).click();await expect(page.getByTestId('save-status')).toContainText('已保存版本 2');
     const saved=await api(page,`plans/${plan.id}`);expect(saved.annotations).toHaveLength(3);expect(saved.annotations[0].points[0].x).toBeCloseTo(.21,1);
     const original=await page.request.get(`${origin}/api/workspace/assets/${saved.blocks.find((b:{type:string})=>b.type==='image').assetId}`);expect(Buffer.compare(await original.body(),png)).toBe(0);
-    await page.getByRole('button',{name:'案尾 ↓',exact:true}).click();await expect(page.getByRole('heading',{name:'出发前再看一遍',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:/^案尾.*↓$/}).click();await expect(page.getByRole('heading',{name:'出发前再看一遍',exact:true})).toBeVisible();
     await reveal(page,page.getByRole('button',{name:'＋ 新建反馈',exact:true}));await page.getByRole('button',{name:'＋ 新建反馈',exact:true}).click();
     const observation=page.getByRole('textbox',{name:'实际光线、天气与观察',exact:true});await reveal(page,observation);await observation.fill('下午树影移动，行人从画面右侧经过。'.repeat(90));
     await reveal(page,page.getByRole('button',{name:'保存反馈',exact:true}));await page.getByRole('button',{name:'保存反馈',exact:true}).click();

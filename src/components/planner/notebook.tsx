@@ -2,12 +2,10 @@
 import { lockModalPage, unlockModalPage } from "./modal-lock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CollaborativeWorkspace } from "./collaboration";
-import { useWorkspaceAccount } from "./account";
 /** Lives beside the imperative weather sheet, never inside its replaceable HTML. */
 export function EmbeddedNotebook() {
   const dialog = useRef<HTMLDialogElement>(null), returnFocus = useRef<HTMLElement | null>(null), scrollLock = useRef(Symbol("notebook"));
   const [opening,setOpening]=useState(false),openingTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
-  const { openAccount } = useWorkspaceAccount();
   useEffect(() => { const holder = scrollLock.current; return () => {unlockModalPage(holder);if(openingTimer.current)clearTimeout(openingTimer.current);}; }, []);
   const open = useCallback(() => {
     if (dialog.current?.open) return;
@@ -33,7 +31,7 @@ export function EmbeddedNotebook() {
     const trigger = returnFocus.current?.isConnected ? returnFocus.current : document.querySelector<HTMLElement>(".header-planner"); trigger?.focus({ preventScroll: true });
   }
   return <dialog ref={dialog} className="notebook-dialog" aria-labelledby="notebook-dialog-title" onAnimationEnd={e=>{if(e.animationName==='planner-cover-open')setOpening(false);}} onCancel={() => unlockModalPage(scrollLock.current)} onClose={closed}>
-    <div className="notebook-dialog-heading"><div><span>HIKARI / FIELD NOTES</span><h1 id="notebook-dialog-title">摄影策划簿</h1></div><div><button onClick={openAccount}>账户与模型设置</button><button aria-label="合上策划簿" onClick={() => { unlockModalPage(scrollLock.current); dialog.current?.close(); }}>合上书本 ×</button></div></div>
+    <div className="notebook-dialog-heading"><div><span>HIKARI / FIELD NOTES</span><h1 id="notebook-dialog-title">摄影策划簿</h1></div><div><button aria-label="合上策划簿" onClick={() => { unlockModalPage(scrollLock.current); dialog.current?.close(); }}>合上书本 ×</button></div></div>
     <div className="notebook-page-holder" inert={opening}><CollaborativeWorkspace /></div>
   </dialog>;
 }
