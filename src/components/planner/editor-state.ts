@@ -115,6 +115,11 @@ export class EditorStore {
     if (this.running || this.state.pending) throw new Error("请先确认在途保存，再整合外部修改");
     this.integrate(base, this.state.draft, remote); this.emit();
   }
+  /** Scheduling metadata can advance without a content version; never replace equal-version content. */
+  refreshMetadata(remote: Pick<ShootPlan, "id" | "version" | "generation">) {
+    if (!this.active || remote.id !== this.state.saved.id || remote.version !== this.state.saved.version || remote.generation <= this.state.saved.generation) return;
+    this.state = { ...this.state, saved: { ...this.state.saved, generation: remote.generation } }; this.emit();
+  }
   resolve(index: number, use: "local" | "remote") {
     const conflict = this.state.conflicts[index]; if (!conflict) return;
     const draft = use === "remote" ? chooseRemote(this.state.draft, conflict) : copy(this.state.draft);

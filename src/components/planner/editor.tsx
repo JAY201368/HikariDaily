@@ -23,7 +23,7 @@ export function PlanEditor() {
         </label>
         <label>计划状态<select aria-label="计划状态" value={draft.status} onChange={e => field("status", e.target.value as PlanContent["status"])}>{Object.entries(statusNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
         </label>
-        <label className="planner-span">审美目标<textarea value={draft.aesthetic || ""} maxLength={20000} onChange={e => field("aesthetic", e.target.value || null)} placeholder="想保留的气氛、光线、色彩" />
+        <label className="planner-span">审美目标<textarea aria-label="审美目标" value={draft.aesthetic || ""} maxLength={20000} onChange={e => field("aesthetic", e.target.value || null)} placeholder="想保留的气氛、光线、色彩" />
         </label>
         <label className="planner-span">器材（每行一项）<textarea value={draft.equipment.join("\n")} onChange={e => field("equipment", e.target.value.split("\n").slice(0, 100).map(v => v.slice(0, 500)))} />
         </label>

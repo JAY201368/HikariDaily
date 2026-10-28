@@ -52,6 +52,7 @@ export type PlanOperation = z.infer<typeof planOperationSchema>;
 export type ApplyPlanInput = z.infer<typeof applyPlanInputSchema>;
 export type PlanActor = "user" | "agent";
 export interface ShootPlan extends PlanContent { id: string; version: number; generation: number; createdAt: string; updatedAt: string }
+export interface PlanSummary extends ShootPlan { unreadAssessmentCount: number }
 /** target is field:<name>, block:<uuid>, annotation:<uuid>; path is relative to that target. */
 export interface PlanChange { target: string; path: string[]; beforeExists: boolean; afterExists: boolean; before: unknown; after: unknown }
 export interface PlanConflict { target: string; path: string[]; expected: unknown; current: unknown; proposed: unknown }

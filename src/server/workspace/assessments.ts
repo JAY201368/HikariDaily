@@ -1,3 +1,4 @@
+import { assessmentPageSchema } from "../../domain/workspace/assessments";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { assessmentOutputSchema, assessmentPrerequisites, manualAssessmentSchema, type Assessment, type AssessmentConclusion, type AssessmentNotification } from "../../domain/workspace/assessments";
@@ -108,16 +109,21 @@ export async function runAssessmentBatch(options: AssessmentExecutionOptions & {
   }
   return { claimed };
 }
-export async function listAssessments(ownerId: string, planId: string) {
+export async function listAssessments(ownerId: string, planId: string, raw: unknown = {}) {
+  const input = parse(assessmentPageSchema, raw);
   const plan = await getPlan(ownerId, planId);
-  const [records, jobs, model, unread] = await Promise.all([
-    query("SELECT data,version FROM records WHERE owner_id=$1 AND plan_id=$2 AND kind='assessment' ORDER BY created_at DESC,id DESC LIMIT 100", [ownerId, planId]),
-    query("SELECT * FROM jobs WHERE owner_id=$1 AND plan_id=$2 AND kind='assessment' ORDER BY created_at DESC,id DESC LIMIT 100", [ownerId, planId]),
+  for (const [cursor, table] of [[input.assessmentBeforeId, "records"], [input.jobBeforeId, "jobs"]] as const) {
+    if (cursor && !(await query(`SELECT 1 FROM ${table} WHERE owner_id=$1 AND plan_id=$2 AND kind='assessment' AND id=$3`, [ownerId, planId, cursor])).rowCount) throw new WorkspaceError("CURSOR_EXPIRED", 409, "历史位置已失效，请刷新列表；当前输入已保留");
+  }
+  const [records, jobs, model, unread, activeJobs] = await Promise.all([
+    query("SELECT id,data,version FROM records WHERE owner_id=$1 AND plan_id=$2 AND kind='assessment' AND ($3::uuid IS NULL OR (created_at,id)<(SELECT created_at,id FROM records WHERE owner_id=$1 AND plan_id=$2 AND kind='assessment' AND id=$3)) ORDER BY created_at DESC,id DESC LIMIT $4", [ownerId, planId, input.assessmentBeforeId ?? null, input.limit + 1]),
+    query("SELECT * FROM jobs WHERE owner_id=$1 AND plan_id=$2 AND kind='assessment' AND ($3::uuid IS NULL OR (created_at,id)<(SELECT created_at,id FROM jobs WHERE owner_id=$1 AND plan_id=$2 AND kind='assessment' AND id=$3)) ORDER BY created_at DESC,id DESC LIMIT $4", [ownerId, planId, input.jobBeforeId ?? null, input.limit + 1]),
     withOwnerLock(ownerId, client => assessmentModel(client, ownerId)),
     query("SELECT count(*)::int AS count FROM notifications WHERE owner_id=$1 AND plan_id=$2 AND read_at IS NULL", [ownerId, planId]),
+    query("SELECT 1 FROM jobs WHERE owner_id=$1 AND plan_id=$2 AND kind='assessment' AND payload->>'trigger'<>'manual' AND payload->>'generation'=$3 AND status IN ('pending','running','retry') LIMIT 1", [ownerId, planId, String(plan.generation)]),
   ]);
   const prerequisites = assessmentPrerequisites(plan, model);
-  return { planVersion: plan.version, generation: plan.generation, enabled: plan.assessmentEnabled, effectiveEnabled: plan.assessmentEnabled && !prerequisites.length && jobs.rows.some(j => j.payload?.trigger !== "manual" && j.payload?.generation === plan.generation && ["pending", "running", "retry"].includes(j.status)), prerequisites, jobs: jobs.rows.map(j => jobView(j as LeasedJob)), assessments: records.rows.map(r => ({ ...r.data, version: r.version }) as Assessment), unreadCount: unread.rows[0].count as number };
+  return { configVersion: model.version ?? null, planVersion: plan.version, generation: plan.generation, enabled: plan.assessmentEnabled, effectiveEnabled: plan.assessmentEnabled && !prerequisites.length && !!activeJobs.rowCount, prerequisites, jobs: jobs.rows.slice(0, input.limit).map(j => jobView(j as LeasedJob)), assessments: records.rows.slice(0, input.limit).map(r => ({ ...r.data, version: r.version }) as Assessment), unreadCount: unread.rows[0].count as number, page: { limit: input.limit, nextAssessmentBeforeId: records.rows.length > input.limit ? records.rows[input.limit - 1].id as string : null, nextJobBeforeId: jobs.rows.length > input.limit ? jobs.rows[input.limit - 1].id as string : null } };
 }
 export async function manualRecheck(ownerId: string, planId: string, raw: unknown, options: AssessmentExecutionOptions = {}) {
   parseId(planId); const input = parse(manualAssessmentSchema, raw), hash = requestHash(input);

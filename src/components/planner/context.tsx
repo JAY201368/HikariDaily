@@ -11,6 +11,10 @@ export interface PlannerContextValue {
   selection: PlannerSelection; select: (selection: PlannerSelection) => void;
   save: () => Promise<void>; integrateExternal: (base: ShootPlan, plan: ShootPlan) => void;
   config: ModelConfigView | null; refreshConfig: () => Promise<void>;
+  reuseInNewPlan: (entry: import("@/domain/workspace/library").LibraryEntry) => Promise<void>;
+  openPlan: (id: string, assessmentId?: string) => Promise<void>; createPlan: () => Promise<ShootPlan | null>;
+  targetAssessmentId: string | null; notificationEpoch: number; refreshNotifications: () => void;
+  lockNavigation: (name: string, locked: boolean) => void;
   uploads: Map<string, import("./uploads").UploadDraft>;
   refreshPlans: () => Promise<void>; refreshCurrent: () => Promise<void>;
 }

@@ -11,7 +11,7 @@ export function handleAssessments(request: Request, planId: string) {
   return route(async () => {
     if (request.method === "POST") await mutation(request, "assessment", 20);
     const { id } = await requireAccount(request);
-    return json(request.method === "GET" ? await listAssessments(id, planId) : await manualRecheck(id, planId, await readJson(request), { signal: request.signal }));
+    return json(request.method === "GET" ? await listAssessments(id, planId, Object.fromEntries(new URL(request.url).searchParams)) : await manualRecheck(id, planId, await readJson(request), { signal: request.signal }));
   });
 }
 export function handleNotifications(request: Request) {

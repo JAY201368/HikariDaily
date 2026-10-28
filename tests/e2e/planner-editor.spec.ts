@@ -4,7 +4,7 @@ const origin = "http://localhost:3100";
 const password = "planner-test-passphrase-2026";
 async function saved(page: Page) { const button = page.getByRole("button", { name: "保存", exact: true }); await expect(button).toBeEnabled(); await button.click(); await expect(page.getByTestId("save-status")).toContainText("已保存", { timeout: 15000 }); }
 async function api(page: Page, path: string, method = "GET", data?: unknown) { const response = await page.request.fetch(`${origin}/api/workspace/${path}`, { method, headers: { Origin: origin }, data }); const envelope = await response.json(); expect(response.ok(), JSON.stringify(envelope.error)).toBeTruthy(); return envelope.data; }
-async function showHistory(page: Page, narrow: boolean) { if (narrow) await page.getByRole("button", { name: "版本与选区", exact: true }).click(); }
+async function showHistory(page: Page, narrow: boolean) { if (narrow) await page.getByRole("button", { name: "Agent 与资料", exact: true }).click(); await page.getByRole("navigation", {name:"协作资料标签"}).getByRole("button",{name:"版本与选区",exact:true}).click(); }
 async function showEditor(page: Page, narrow: boolean) { if (narrow) await page.getByRole("button", { name: "计划编辑", exact: true }).click(); }
 test("real account and no-Key image notebook: save, annotate, reopen, history, isolation", async ({ page }, testInfo) => {
   test.setTimeout(150000);

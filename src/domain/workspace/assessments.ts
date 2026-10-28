@@ -51,3 +51,6 @@ export interface AssessmentJob {
   dueAt: string; attempts: number; leaseUntil: string | null; error: { code: string; message: string } | null; createdAt: string; updatedAt: string;
 }
 export interface AssessmentNotification { id: string; planId: string; assessmentId: string; conclusion: AssessmentConclusion; trigger: AssessmentTrigger; readAt: string | null; createdAt: string }
+
+export const assessmentPageSchema = z.strictObject({ limit: z.coerce.number().int().min(1).max(100).default(100), assessmentBeforeId: z.uuid().optional(), jobBeforeId: z.uuid().optional() });
+export interface AssessmentList { configVersion: number | null; planVersion: number; generation: number; enabled: boolean; effectiveEnabled: boolean; prerequisites: AssessmentPrerequisite[]; jobs: AssessmentJob[]; assessments: Assessment[]; unreadCount: number; page: { limit: number; nextAssessmentBeforeId: string | null; nextJobBeforeId: string | null } }

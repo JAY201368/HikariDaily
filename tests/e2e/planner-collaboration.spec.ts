@@ -1,0 +1,149 @@
+import { test, expect, type Page, type BrowserContext } from "@playwright/test";
+import { spawn } from "node:child_process";
+import sharp from "sharp";
+test.use({ actionTimeout: 15000 });
+const origin = "http://localhost:3100", password = "planner-collaboration-test-password";
+async function api(page: Page, path: string, method = "GET", data?: unknown) {
+  const response = await page.request.fetch(`${origin}/api/workspace/${path}`, { method, headers: { Origin: origin }, data });
+  const value = await response.json(); expect(response.ok(), JSON.stringify(value.error)).toBeTruthy(); return value.data;
+}
+async function bridge(context: BrowserContext, input: Record<string, unknown>) {
+  const token = (await context.cookies()).find(c => c.name === "hikari_session")!.value;
+  return new Promise<{ data?: unknown; error?: { code?: string; message?: string }; status?: number }>((resolve, reject) => {
+    const child = spawn(process.execPath, ["--conditions=react-server", "--import", "tsx", "tests/fixtures/workspace/planner-model-bridge.ts"], { env: process.env, stdio: ["pipe", "pipe", "pipe"] });
+    let output = "", errors = ""; const timer = setTimeout(() => { child.kill(); reject(Error("Explicit test bridge timed out")); }, 30000);
+    child.stdout.on("data", chunk => { output += chunk; }); child.stderr.on("data", chunk => { errors += chunk; });
+    child.on("error", reject); child.on("close", code => { clearTimeout(timer); if (code) reject(Error(errors)); else { try { resolve(JSON.parse(output)); } catch { reject(Error("Invalid explicit bridge output")); } } });
+    child.stdin.end(JSON.stringify({ token, ...input }));
+  });
+}
+async function saved(page: Page) { await page.getByRole("button", { name: "保存", exact: true }).click(); await expect(page.getByTestId("save-status")).toContainText("已保存"); }
+async function side(page: Page, narrow: boolean, editor: boolean) { if (narrow) await page.getByRole("button", { name: editor ? "计划编辑" : "Agent 与资料", exact: true }).click(); }
+async function tab(page: Page, name: string) { await page.getByRole("navigation", { name: "协作资料标签" }).getByRole("button", { name, exact: true }).click(); }
+test("real services: Agent, assessments, feedback memory and place lifecycle", async ({ page, context }, info) => {
+  test.skip(info.project.name !== "wide", "The full data lifecycle runs once; narrow/reduced mounted context is checked separately");
+  test.setTimeout(90000);
+  const username = `collab_${Date.now().toString(36)}`;
+  await api(page, "auth/register", "POST", { username, password });
+  try {
+  expect((await bridge(context, { action: "configure" })).error).toBeUndefined();
+  const start = new Date(Date.now() + 86400000), assetId = crypto.randomUUID(), blockId = crypto.randomUUID(), annotationId = crypto.randomUUID();
+  const bytes = await sharp({ create: { width: 300, height: 200, channels: 3, background: "#b9c2ad" } }).png().toBuffer();
+  const upload = await page.request.post(`${origin}/api/workspace/assets`, { headers: { Origin: origin, "Content-Type": "image/png", "x-asset-id": assetId, "x-operation-id": crypto.randomUUID(), "x-base-version": "0" }, data: bytes }); expect(upload.ok()).toBeTruthy();
+  const created = await api(page, "plans", "POST", { id: crypto.randomUUID(), baseVersion: 0, operationId: crypto.randomUUID(), plan: { title: "协作实证计划", genre: "portrait", location: { name: "私人窗边", latitude: 28.68, longitude: 115.85 }, departureAt: new Date(+start - 3600000).toISOString(), shootStart: start.toISOString(), shootEnd: new Date(+start + 3600000).toISOString(), blocks: [{ id: blockId, type: "image", section: "references", order: 0, layout: { x: 0, y: 0, width: 1 }, text: "窗边人物样片", assetId }], annotations: [{ id: annotationId, assetId, type: "note", points: [{ x: .5, y: .5 }], text: "主体位置" }] } });
+  const planId = created.plan.id;
+  await page.route("**/api/workspace/plans/*/agent", async route => {
+    if (route.request().method() !== "POST") return route.continue(); const input = route.request().postDataJSON();
+    const concurrent = input.action === "turn" && input.input.question.includes("并发");
+    const result = await bridge(context, { action: "agent", planId, input, ...(concurrent ? { variant: "concurrent", delayMs: 2200 } : {}) });
+    await route.fulfill({ status: result.error ? result.status || 422 : 200, contentType: "application/json", body: JSON.stringify(result) });
+  });
+  await page.route("**/api/workspace/plans/*/assessments", async route => { if (route.request().method() !== "POST") return route.continue(); const r = await bridge(context, { action: "assessment", planId, input: route.request().postDataJSON() }); await route.fulfill({ status: r.error ? r.status || 422 : 200, contentType: "application/json", body: JSON.stringify(r) }); });
+  await page.route("**/api/workspace/plans/*/feedback", async route => { const body = route.request().method() === "POST" ? route.request().postDataJSON() : null; if (body?.action !== "extract") return route.continue(); const r = await bridge(context, { action: "extract", planId, input: body.input }); await route.fulfill({ status: r.error ? r.status || 422 : 200, contentType: "application/json", body: JSON.stringify(r) }); });
+    await page.goto("/planner"); await page.locator(".planner-plan-list button").filter({ hasText: "协作实证计划" }).click();
+    await page.getByRole("button", { name: "点注 1", exact: true }).click();
+    const agent = page.getByRole("region", { name: "Agent 协作" });
+    await expect(agent.getByText(/当前图上批注与图片/)).toBeVisible();
+    await agent.getByLabel("本轮方式").selectOption("apply"); await agent.getByText(/本轮写入授权/).click(); await agent.getByLabel("允许修改计划名称", { exact: true }).check();
+    await agent.getByLabel("给 Agent 的问题").fill("按选中样片批注修改名称，审美作为建议。"); await agent.getByRole("button", { name: "发送本轮", exact: true }).click();
+    await expect(page.locator(".planner-editor-side").getByLabel("计划名称", { exact: true })).toHaveValue("窗边树影计划");
+    await expect(agent.getByText("图像分析：已执行 · 已分析 1 张")).toBeVisible();
+    const acceptedResponse = page.waitForResponse(r => r.url().endsWith("/agent") && r.request().method() === "POST");
+    await agent.getByRole("button", { name: "明确采纳全部待采纳修改" }).click();
+    expect((await (await acceptedResponse).json()).data.result.accepted.plan.aesthetic).toBe("保留窗边柔和侧光与背景层次");
+    await expect(page.getByRole("textbox", { name: "审美目标", exact: true })).toHaveValue("保留窗边柔和侧光与背景层次");
+    await tab(page, "版本与选区"); await page.locator(".planner-history li").filter({ hasText: "Agent" }).first().getByRole("button", { name: "选择性撤销", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "审美目标", exact: true })).toHaveValue("");
+    await tab(page, "Agent"); await agent.getByLabel("给 Agent 的问题").fill("并发修改名称"); await agent.getByRole("button", { name: "发送本轮", exact: true }).click();
+    await expect(agent.getByRole("button", { name: "Agent 处理中…" })).toBeVisible(); await page.locator(".planner-editor-side").getByLabel("计划名称", { exact: true }).fill("人工并发保留");
+    await expect(agent.getByRole("button", { name: "发送本轮", exact: true })).toBeVisible({ timeout: 15000 }); await expect(page.locator(".planner-editor-side").getByLabel("计划名称", { exact: true })).toHaveValue("人工并发保留");
+    await agent.getByRole("button", { name: "放弃未发送输入" }).click(); await saved(page);
+    await tab(page, "评估与任务"); const assessments = page.getByRole("region", { name: "评估与任务" });
+    await assessments.getByLabel("提前评估间隔（分钟，由你选择）").fill("60"); await assessments.getByLabel("启用自动拍前评估").check(); await saved(page); await expect(assessments.getByText("当前有效后台任务已安排", { exact: true })).toBeVisible();
+    await assessments.getByRole("button", { name: "立即手动复核", exact: true }).click(); await expect(assessments.getByText(/手动复核请求已记录/)).toBeVisible();
+    await page.locator(".planner-notifications > summary").click(); await expect(page.locator(".planner-notifications li")).toHaveCount(1); await page.getByRole("button", { name: "标为已读", exact: true }).click(); await expect(page.locator(".planner-notifications li")).toHaveCount(0);
+    await tab(page, "拍后反馈"); const feedback = page.getByRole("region", { name: "拍后反馈" }); await feedback.getByRole("button", { name: "＋ 新建反馈", exact: true }).click();
+    await feedback.getByLabel("实际光线、天气与观察").fill("这次窗边拍摄保留了柔和背景。"); await feedback.getByRole("button", { name: /附上计划图片 1/ }).click(); await feedback.getByRole("button", { name: "保存反馈", exact: true }).click(); await expect(feedback.getByText(/反馈已保存/)).toBeVisible();
+    await feedback.getByLabel("分析成片 1").check(); await feedback.getByRole("button", { name: "提取待采纳候选", exact: true }).click(); await expect(feedback.getByText(/已保存 1 条待采纳候选/)).toBeVisible();
+    await tab(page, "私人库"); const library = page.getByRole("region", { name: "私人资料库" }); await library.getByRole("button", { name: /窗边成片观察 · 私人记忆 · 待采纳/ }).click(); await library.getByRole("button", { name: "明确采纳候选", exact: true }).click(); await expect(library.getByText(/模型推断（采纳后仍为推断）/)).toBeVisible();
+    await tab(page, "Agent"); await agent.getByLabel("给 Agent 的问题").fill("请引用我的窗边成片观察，再讨论计划。"); await agent.getByRole("button", { name: "发送本轮", exact: true }).click(); await expect(agent.getByRole("button", { name: "发送本轮", exact: true })).toBeVisible({ timeout: 15000 });
+    const turns = (await api(page, `plans/${planId}/agent`)).turns; expect(turns.at(-1).result.evidence.private.some((e: {content:{label:string}}) => e.content.label === "窗边成片观察")).toBe(true); await agent.getByRole("button", { name: "放弃未发送输入" }).click();
+    await tab(page, "拍后反馈"); await feedback.getByLabel("实际光线、天气与观察").fill("纠正：背景受光比原记录更硬。"); await feedback.getByRole("button", { name: "保存反馈", exact: true }).click(); await expect(feedback.getByText(/反馈已保存/)).toBeVisible();
+    await tab(page, "私人库"); await library.getByRole("button", { name: "刷新私人库", exact: true }).click(); await expect(library.getByRole("button", { name: /窗边成片观察 · 私人记忆/ })).toHaveCount(0);
+    await tab(page, "Agent"); await agent.getByLabel("给 Agent 的问题").fill("来源纠正后重新讨论");
+    const afterCorrection = page.waitForResponse(r=>r.url().endsWith("/agent") && r.request().method() === "POST"); await agent.getByRole("button", {name:"发送本轮",exact:true}).click(); await afterCorrection;
+    expect((await api(page, `plans/${planId}/agent`)).turns.at(-1).result.evidence.private).toEqual([]);
+    await agent.getByRole("button", {name:"放弃未发送输入"}).click(); await tab(page, "私人库");
+    await library.getByRole("button", { name: "＋ 地点", exact: true }).click(); await library.getByLabel("记录名称", { exact: true }).fill("江边台阶"); await library.getByLabel("位置描述", { exact: true }).fill("江边台阶"); await library.getByRole("button", { name: "保存私人记录", exact: true }).click(); await expect(library.getByText("私人记录已保存", { exact: true })).toBeVisible();
+    const source = await api(page, "library", "POST", { action: "create", id: crypto.randomUUID(), baseVersion: 0, operationId: crypto.randomUUID(), content: { kind: "place", label: "台阶来源", text: "台阶另一份记录" } });
+    await library.getByRole("button", { name: "刷新私人库", exact: true }).click(); await library.getByLabel("合并来源", { exact: true }).selectOption(source.id); await library.getByRole("button", { name: "确认合并所选两个版本", exact: true }).click(); await expect(library.getByText(/合并来源：台阶来源/)).toBeVisible();
+    await library.getByRole("button", { name: "复用到当前计划", exact: true }).click(); await expect(page.getByLabel("地点", { exact: true })).toHaveValue("江边台阶");
+    const place = (await api(page, "library?kind=place&status=adopted")).find((e: {content:{label:string}})=>e.content.label === "江边台阶");
+    await library.getByRole("button", {name:"查看版本与来源历史",exact:true}).click(); await expect(library.getByText(/版本 2 ·/)).toBeVisible();
+    await library.getByRole("button", {name:"＋ 具体机位",exact:true}).click(); await library.getByLabel("记录名称",{exact:true}).fill("栏杆内侧"); await library.getByLabel("所属地点",{exact:true}).selectOption(place.id);
+    await library.getByText("适用条件 · 未选表示不限",{exact:true}).click(); await library.getByLabel("预报有降水",{exact:true}).check(); await library.getByRole("button",{name:"保存私人记录",exact:true}).click(); await expect(library.getByText("私人记录已保存",{exact:true})).toBeVisible();
+    await library.getByLabel("记录正文",{exact:true}).fill("站在栏杆内侧，保留前景边缘。"); await library.getByRole("button",{name:"保存私人记录",exact:true}).click(); await expect(library.getByText("私人记录已保存",{exact:true})).toBeVisible();
+    const spot = (await api(page, "library?kind=spot&status=adopted"))[0]; expect(spot.content.location.latitude).toBeNull(); expect(spot.content.direction).toBeNull(); expect(spot.content.conditions.weather).toEqual(["rain-forecast"]);
+    await library.getByRole("button",{name:"新建计划并复用此地点",exact:true}).click(); await expect(page.locator(".planner-editor-side").getByLabel("地点",{exact:true})).toHaveValue("栏杆内侧");
+    await page.locator(".planner-plan-list button").filter({hasText:"人工并发保留"}).click(); await expect(page.getByRole("textbox",{name:"计划名称",exact:true})).toHaveValue("人工并发保留"); await tab(page,"私人库"); await library.getByRole("button",{name:/栏杆内侧 · 具体机位 · 已采纳/}).click(); await library.getByRole("button",{name:"撤回记录",exact:true}).click(); await expect(library.getByRole("button",{name:/栏杆内侧 · 具体机位 · 已撤回/})).toBeVisible(); await library.getByRole("button",{name:"删除私人记录",exact:true}).click(); await expect(library.getByRole("button",{name:/栏杆内侧 · 具体机位/})).toHaveCount(0);
+    const model = await api(page, "model"); await api(page, "model", "DELETE", { baseVersion: model.version }); await page.reload(); await page.locator(".planner-plan-list button").filter({ hasText: "人工并发保留" }).click();
+    await expect(agent.getByText(/已有历史始终可读/)).toBeVisible(); await expect(agent.locator(".planner-turns li")).toHaveCount(4); await agent.getByLabel("给 Agent 的问题").fill("无 Key 时不调用模型"); await expect(agent.getByRole("button", { name: "发送本轮", exact: true })).toBeDisabled(); await agent.getByRole("button", { name: "放弃未发送输入" }).click();
+    await tab(page, "拍后反馈"); await feedback.getByRole("button", { name: "＋ 新建反馈", exact: true }).click(); await feedback.getByLabel("实际光线、天气与观察").fill("无模型配置仍可保存反馈"); await feedback.getByRole("button", { name: "保存反馈", exact: true }).click(); await expect(feedback.getByText(/反馈已保存/)).toBeVisible();
+    if(process.env.HIKARI_PLANNER_CAPTURE === info.project.name) await page.screenshot({path:info.outputPath("planner-collaboration.png")});
+  } finally { await bridge(context, { action: "cleanup" }); await api(page, "auth/account", "DELETE", { password }); }
+});
+
+test("mounted collaboration input survives narrow and reduced-motion side switches", async ({ page }, info) => {
+  test.skip(info.project.name === "wide", "Wide full lifecycle already verifies both visible sides");
+  await api(page, "auth/register", "POST", { username: `switch_${info.project.name.replaceAll("-", "_")}_${Date.now().toString(36)}`, password });
+  try {
+    await page.goto("/planner"); await page.getByRole("button", { name: "＋ 新建计划", exact: true }).click(); await side(page, true, false);
+    await page.getByLabel("给 Agent 的问题").fill("保留这段尚未发送的问题"); await tab(page, "拍后反馈"); await page.getByRole("button", { name: "＋ 新建反馈", exact: true }).click(); await page.getByLabel("实际光线、天气与观察").fill("这段反馈尚未保存");
+    await side(page, true, true); await page.getByRole("textbox", { name: "计划名称", exact: true }).fill("手机人工输入"); await side(page, true, false); await expect(page.getByLabel("实际光线、天气与观察")).toHaveValue("这段反馈尚未保存"); await tab(page, "Agent"); await expect(page.getByLabel("给 Agent 的问题")).toHaveValue("保留这段尚未发送的问题");
+    await page.getByRole("button", { name: "＋ 新建计划", exact: true }).click(); await expect(page.getByText(/请先保存或明确放弃协作侧输入/)).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    if(process.env.HIKARI_PLANNER_CAPTURE === info.project.name) await page.screenshot({path:info.outputPath("planner-collaboration.png")});
+  } finally { await api(page, "auth/account", "DELETE", { password }); }
+});
+
+test("record-scoped uploads and explicit library version conflicts retain both inputs", async ({ page }, info) => {
+  test.skip(info.project.name !== "wide", "Record lifecycle race runs once against real persistence");
+  const username = `record_race_${Date.now().toString(36)}`;
+  await api(page, "auth/register", "POST", { username, password });
+  try {
+    const plan = (await api(page, "plans", "POST", { id: crypto.randomUUID(), baseVersion: 0, operationId: crypto.randomUUID(), plan: { title: "记录边界" } })).plan;
+    const content = { kind: "memory", memoryType: "observation", label: "记录A", text: "初始记录" };
+    const a = await api(page, "library", "POST", { action: "create", id: crypto.randomUUID(), baseVersion: 0, operationId: crypto.randomUUID(), content });
+    await api(page, "library", "POST", { action: "create", id: crypto.randomUUID(), baseVersion: 0, operationId: crypto.randomUUID(), content: { ...content, label: "记录B" } });
+    for (const observations of ["反馈A", "反馈B"]) await api(page, `plans/${plan.id}/feedback`, "POST", { action: "save", input: { id: crypto.randomUUID(), baseVersion: 0, operationId: crypto.randomUUID(), feedback: { planVersion: 1, observations } } });
+    await page.goto("/planner"); await page.locator(".planner-plan-list button").filter({ hasText: "记录边界" }).click(); await expect(page.getByRole("textbox",{name:"计划名称",exact:true})).toHaveValue("记录边界");
+    const image = await sharp({ create: { width: 40, height: 40, channels: 3, background: "#aabbaa" } }).png().toBuffer();
+    for (const name of ["私人库", "拍后反馈"]) {
+      await tab(page, name); const panel = page.getByRole("region", { name: name === "私人库" ? "私人资料库" : name });
+      await panel.getByRole("button", { name: name === "私人库" ? /记录A ·/ : /反馈A/ }).click();
+      await panel.getByLabel("上传私人照片", { exact: true }).setInputFiles({ name: "scoped.png", mimeType: "image/png", buffer: image });
+      let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
+      await page.route("**/api/workspace/assets", async route => { await gate; await route.continue(); }, { times: 1 });
+      await panel.getByRole("button", { name: "上传照片", exact: true }).click();
+      try { await expect(panel.getByRole("button", { name: name === "私人库" ? /记录B ·/ : /反馈B/ })).toBeDisabled(); } finally { release(); } await expect(panel.getByText("原图已上传，请保存所属记录", { exact: true })).toBeVisible();
+      await panel.getByRole("button", { name: name === "私人库" ? "保存私人记录" : "保存反馈", exact: true }).click();
+      await expect(panel.getByText(name === "私人库" ? "私人记录已保存" : /反馈已保存/, { exact: name === "私人库" })).toBeVisible();
+      await panel.getByRole("button", { name: name === "私人库" ? /记录B ·/ : /反馈B/ }).click(); await expect(panel.locator(".planner-photo-list img")).toHaveCount(0);
+    }
+    await tab(page, "私人库"); const library = page.getByRole("region", { name: "私人资料库" }); await library.getByRole("button", { name: /记录A ·/ }).click();
+    await library.getByLabel("记录正文", { exact: true }).fill("本页未保存的内容");
+    const current = await api(page, `library?kind=memory&id=${a.id}`);
+    await api(page, "library", "PATCH", { action: "update", kind: "memory", id: a.id, baseVersion: current.version, operationId: crypto.randomUUID(), content: { ...current.content, text: "另一端保存的内容" } });
+    await library.getByRole("button", { name: "刷新私人库", exact: true }).click(); await expect(library.getByRole("region", { name: "私人记录版本差异" })).toBeVisible();
+    await expect(library.getByLabel("记录正文", { exact: true })).toHaveValue("本页未保存的内容"); await expect(library.getByRole("button", { name: "保存私人记录", exact: true })).toBeDisabled();
+    await library.getByRole("button", { name: "明确保留本页内容，准备重新保存", exact: true }).click(); await library.getByRole("button", { name: "保存私人记录", exact: true }).click(); await expect(library.getByText("私人记录已保存", { exact: true })).toBeVisible();
+    expect((await api(page, `library?kind=memory&id=${a.id}`)).content.text).toBe("本页未保存的内容");
+    const next = (await api(page,"plans","POST",{id:crypto.randomUUID(),baseVersion:0,operationId:crypto.randomUUID(),plan:{title:"稍后打开"}})).plan;
+    await page.getByLabel("查找计划",{exact:true}).fill("稍后打开"); await expect(page.locator(".planner-plan-list button")).toHaveText(/稍后打开/);
+    let releaseOpen!:()=>void; const openGate=new Promise<void>(resolve=>{releaseOpen=resolve;});
+    await page.route(`**/api/workspace/plans/${next.id}`,async route=>{await openGate;await route.continue();},{times:1});
+    await page.locator(".planner-plan-list button").click(); await tab(page,"Agent"); await page.getByLabel("给 Agent 的问题",{exact:true}).fill("等待开页时新输入的问题"); releaseOpen();
+    await expect(page.getByText(/请先保存或明确放弃协作侧输入/)).toBeVisible(); await expect(page.getByRole("textbox",{name:"计划名称",exact:true})).toHaveValue("记录边界"); await expect(page.getByLabel("给 Agent 的问题",{exact:true})).toHaveValue("等待开页时新输入的问题");
+
+  } finally { await api(page, "auth/account", "DELETE", { password }); }
+});

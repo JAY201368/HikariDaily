@@ -22,8 +22,8 @@ async function planRow(client: { query(sql: string, values: unknown[]): Promise<
 export async function getPlan(ownerId: string, id: string) { return view(await planRow({ query }, ownerId, parseId(id))); }
 export async function listPlans(ownerId: string, input: { search?: string; status?: string; limit?: number; offset?: number } = {}) {
     const filter = parse(z.object({ search: z.string().max(200).default(""), status: z.enum(["draft", "scheduled", "completed", "cancelled", "archived"]).optional(), limit: z.number().int().min(1).max(100).default(50), offset: z.number().int().min(0).max(100000).default(0) }).strict(), input);
-    const result = await query<PlanRow>("SELECT * FROM plans WHERE owner_id=$1 AND ($2='' OR strpos(lower(data::text),lower($2))>0) AND ($3::text IS NULL OR data->>'status'=$3) ORDER BY updated_at DESC,id LIMIT $4 OFFSET $5", [ownerId, filter.search, filter.status ?? null, filter.limit, filter.offset]);
-    return result.rows.map(row => view(row));
+    const result = await query<PlanRow & { unread_count: number }>("SELECT p.*, (SELECT count(*)::int FROM notifications n WHERE n.owner_id=p.owner_id AND n.plan_id=p.id AND n.read_at IS NULL) AS unread_count FROM plans p WHERE owner_id=$1 AND ($2='' OR strpos(lower(data::text),lower($2))>0) AND ($3::text IS NULL OR data->>'status'=$3) ORDER BY updated_at DESC,id LIMIT $4 OFFSET $5", [ownerId, filter.search, filter.status ?? null, filter.limit, filter.offset]);
+    return result.rows.map(row => ({ ...view(row), unreadAssessmentCount: row.unread_count }));
 }
 function checkVersion(plan: PlanRow, baseVersion: number, pending: unknown) {
     if (plan.version !== baseVersion) throw new WorkspaceError("VERSION_CONFLICT", 409, "计划已有更新，请合并待保存内容", { currentVersion: plan.version, plan: view(plan), pending });

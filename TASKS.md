@@ -122,16 +122,19 @@
 
 完成于2026-10-28：所有证据锁之后复查代次/租约/取消，完成更新验证有效租约与影响行数，异步写入后检查取消以原子回滚。主代理独立测试库32/32通过，含6项实际知识锁/提醒表锁等待中的取消/超时/租约到期及新token接手；定向ESLint/diff通过。worker typecheck仍只有3处基线胶片错误，无本次新增诊断。
 
-### [ ] T06b — Agent、评估与反馈私人库界面闭环
+### [x] T06b — Agent、评估与反馈私人库界面闭环
 **Dependencies:** T06a, T05r
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 选区、Agent差异、并发人工草稿和后台结果状态需协同处理。
-**Scope:** planner Agent/assessment/notification/feedback/library panels and integration; reuse accepted account/editor shell, no newspaper/manual projection。
+**Scope:** planner Agent/assessment/notification/feedback/library panels and integration; necessary owner-scoped assessment/job history cursor pagination and plan-list unread counts in service/route/domain and targeted tests; reuse accepted account/editor shell, no newspaper/manual projection。
 **Acceptance:**
 - 桌面编辑/Agent双侧、手机切换保持草稿/输入/选区/滚动；图片/批注选区可传递，建议采纳/差异/撤销/冲突可操作且不覆盖后改内容。
 - 自动评估提前量由用户选择，缺配置或必需字段时明确关闭；任务/失败重试/错过/结果和未读提醒在列表详情可发现，手动复核标明触发方式。
+- 评估/任务历史可继续翻页读取全部已保存记录，稳定游标与所有者/计划边界可验证，失效游标不丢表单。
 - 反馈记录/成片/候选/采纳/纠正删除，私人记忆/地点/机位搜索、编辑、合并、复用、撤回删除完整可达。
 **Verification:** focused client/concurrency tests and real API or explicit injected-model interactive planner flow; typecheck; diff check.
+
+完成于2026-10-28：Agent/评估与全局及列表未读提醒/反馈/私人库完整界面、独立历史游标和同版本调度元数据刷新已实现。初始专属Sol/high用量中断后，新的分派因thread limit不可用，主代理按技能例外完成与审查。定向真实Postgres+状态82/82通过；实际服务桥接的宽屏完整协作流程、窄屏/减少动效保持上下文、记录上传/版本冲突/等待开页新输入及既有宽屏手动流程均分别通过。定向ESLint/diff与workflow通过；typecheck仅3处既有胶片错误。模型/天气为明确注入，真实外部质量和部署仍缺证。
 
 ### [ ] T06 — 报纸手册AI接入与策划簿入口
 **Dependencies:** T06b

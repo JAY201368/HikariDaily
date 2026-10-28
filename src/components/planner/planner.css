@@ -619,3 +619,28 @@
                                                                                                                                                                                                                                                                                                                                     }
 
 .planner-existing-coordinates { grid-column: 1 / -1; display: grid; gap: 6px; padding: 10px; border: 1px dashed #b9ad95; }
+
+/* Collaboration stays inside the same paper spread; hidden tabs retain mounted forms. */
+.planner-panel-tabs { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 0; background: #eee5d0; border-bottom: 1px solid #b9ad95; }
+.planner-panel { padding: 16px 0 32px; }
+.planner-panel label { display: flex; flex-direction: column; gap: 5px; margin: 10px 0; }
+.planner-panel label:has(input[type=checkbox]) { flex-direction: row; align-items: start; }
+.planner-panel fieldset { min-width: 0; margin: 12px 0; border: 1px solid #c9bca4; padding: 12px; }
+.planner-panel details { margin: 12px 0; }
+.planner-panel p,.planner-panel small,.planner-notifications { overflow-wrap: anywhere; }
+.planner-panel button { margin: 3px; }
+.planner-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.planner-panel blockquote { margin: 12px 0; border-left: 2px solid #a99570; padding-left: 12px; white-space: pre-wrap; }
+.planner-panel blockquote small { display:block; }
+.planner-panel article,.planner-record,.planner-turns>li { padding: 12px 0; border-bottom: 1px dashed #c1b398; }
+.planner-turns { list-style: none; padding: 0; }
+.planner-prose { white-space: pre-wrap; }
+.planner-diff-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.planner-diff-pair>div:first-child { background: #eadbcf; padding: 8px; }
+.planner-diff-pair>div:last-child { background: #dde3cf; padding: 8px; }
+.planner-photo-list { display: flex; gap: 12px; flex-wrap: wrap; }
+.planner-record-photo { display: block; width: 100%; max-width: 180px; max-height: 180px; object-fit: contain; }
+.planner-notifications { margin: 10px 0; padding: 10px 14px; border: 1px solid #c1b398; background: #efe6d1; }
+.planner-notifications li { margin: 8px 0; }
+.planner-collaboration-side [hidden] { display: none; }
+@media(max-width:700px) { .planner-diff-pair { grid-template-columns: 1fr; } .planner-panel-tabs { position: static; } }

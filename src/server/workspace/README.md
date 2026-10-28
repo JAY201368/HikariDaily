@@ -312,3 +312,10 @@ HIKARI_TEST_DATABASE_URL=postgresql://user@127.0.0.1:port/hikari_test pnpm exec 
 ```
 
 The assessment suite runs competing independent Node processes with explicitly injected source/model fixtures, with no page or Next server, and separately starts the production worker's empty `--once` path. Final-commit regressions observe actual PostgreSQL waits through `pg_blocking_pids` before cancellation/timeout/lease expiry, at both a public evidence row lock and a later notification table lock; they verify zero committed content and recovery with a new lease token. Run database files serially, including these temporary table locks. It proves local durable scheduling/concurrency, not actual external model/provider quality or deployment scheduling. No real user `.env`, model call, hosting Cron or mainland terminal has been configured/verified. T06b should surface the exported status, manual/automatic distinction, complete history, unread/read state and concrete prerequisite reasons; it must not invent a success display from fixture or enabled intent alone.
+
+
+## Planner history and shelf reads (T06b)
+
+`listAssessments(ownerId,planId,{limit?,assessmentBeforeId?,jobBeforeId?})` and GET `/plans/[id]/assessments` page the two histories independently. Limit defaults100, range1–100. Rows use `(created_at,id) DESC`; before-ID cursors resolve the exact database timestamp inside the same owner/plan/kind boundary, retaining microsecond and equal-time ordering. Return `page:{limit,nextAssessmentBeforeId,nextJobBeforeId}`; null means no next page. Invalid, missing, foreign-owner/plan or wrong-kind cursors all return CURSOR_EXPIRED409. Existing result fields remain, plus `configVersion:number|null`; effective scheduling is queried independently of the displayed history page.
+
+`listPlans`/GET `/plans` adds `unreadAssessmentCount` to each `PlanSummary`. The correlated notification count filters the same owner and plan and excludes read rows. The client refreshes these counts after notification changes. No migration or extra environment setting is needed.

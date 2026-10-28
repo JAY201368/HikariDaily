@@ -3,12 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import type { PlanRevision, PlanUpdateResult, ShootPlan } from "@/domain/workspace/plans";
 import { usePlanner } from "./context";
 import { workspaceApi, WorkspaceError } from "./api";
+import { changeLabel, displayValue, fieldNames } from "./collaboration-state";
 export function ConflictPanel() {
   const { editor, state } = usePlanner(); if (!state?.conflicts.length) return null;
   return <section className="planner-conflicts" aria-label="保存冲突">
     <h2>选择要保留的内容</h2>
     <p>服务器版本 {state.saved.version} 已读取。不同位置的修改已合并，同一位置的两个版本保留如下。</p>{state.conflicts.map((conflict, i) => <article key={conflict.path.join("/")}>
-      <h3>{conflict.path.join(" / ")}</h3>
+      <h3>{conflict.path.map(p => fieldNames[p as keyof typeof fieldNames] || (state.draft.blocks.some(b => b.id === p) ? "所选内容块" : state.draft.annotations.some(a => a.id === p) ? "所选批注" : p)).join(" · ")}</h3>
       <div className="planner-conflict-values">
         <div>
           <b>本页输入</b>
@@ -23,7 +24,7 @@ export function ConflictPanel() {
       </div>
     </article>)}</section>;
 }
-function format(value: unknown) { return value === undefined ? "（已删除）" : typeof value === "string" ? value : JSON.stringify(value, null, 2); }
+function format(value: unknown) { return displayValue(value); }
 export function HistoryPanel() { const { state } = usePlanner(); return <HistoryContent key={state?.saved.id || "empty"} />; }
 function HistoryContent() {
   const { editor, state, selection, refreshPlans } = usePlanner(); const [history, setHistory] = useState<PlanRevision[]>([]), [message, setMessage] = useState(""), [busy, setBusy] = useState(false), [hasPending, setHasPending] = useState(false);
@@ -58,7 +59,7 @@ function HistoryContent() {
   return <div className="planner-history">
     <p className="planner-eyebrow">VERSION / SELECTION</p>
     <h2>版本与选区</h2>
-    <p>{selection.annotationId ? "已选图片批注" : selection.assetId ? "已选图片" : selection.blockId ? "已选内容块" : "尚未选择内容"}</p>{selection.blockId && <small className="planner-stable-id">块 {selection.blockId}{selection.annotationId && ` / 批注 ${selection.annotationId}`}</small>}<p role="status">{busy ? "正在处理历史…" : message}</p>{hasPending && <button disabled={busy} onClick={() => void revise(pending.current!.body.action, pending.current!.body.revisionId)}>重试原历史操作</button>}{!planId ? <p>打开计划后查看保存记录。</p> : <>
+    <p>{selection.annotationId ? "已选图片批注" : selection.assetId ? "已选图片" : selection.blockId ? "已选内容块" : "尚未选择内容"}</p><p role="status">{busy ? "正在处理历史…" : message}</p>{hasPending && <button disabled={busy} onClick={() => void revise(pending.current!.body.action, pending.current!.body.revisionId)}>重试原历史操作</button>}{!planId ? <p>打开计划后查看保存记录。</p> : <>
       <p>恢复会建立新版本；选择性撤销保留后来修改过的内容。</p>
       <ol>{history.map(revision => <li key={revision.id}>
         <div>
@@ -68,7 +69,7 @@ function HistoryContent() {
         <time>{new Date(revision.createdAt).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })}</time>
         <details>
           <summary>{revision.diff.length} 项修改</summary>{revision.diff.map((diff, i) => <div className="planner-history-diff" key={i}>
-            <b>{diff.target} / {diff.path.join("/")}</b>
+            <b>{changeLabel(diff, state?.saved)}</b>
             <del>{format(diff.before)}</del>
             <ins>{format(diff.after)}</ins>
           </div>)}</details>
