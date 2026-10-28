@@ -1,6 +1,6 @@
 # AI 完整交付任务
 
-每项优先由全新专属worker串行实现；主代理审查后勾选并提交。2026-10-27曾遇agent thread limit reached；中断遗留待初始化会话并待在途任务结束后，T04新专属上下文分派成功，继续串行专属worker流程。若工具再次不可用，可按技能例外由已授权主代理直接实施并如实记录，不假称使用计划worker配置。保留无关修改，禁止降低需求。依赖：T01→T02→T03→T04a→T04b→T04→T05→T06a→T05r→T06b→T06→T07。部署、付费、微信发送不在本次授权内；缺真实环境的验收保持未完成。
+每项优先由全新专属worker串行实现；主代理审查后勾选并提交。2026-10-27曾遇agent thread limit reached；中断遗留待初始化会话并待在途任务结束后，T04新专属上下文分派成功，继续串行专属worker流程。若工具再次不可用，可按技能例外由已授权主代理直接实施并如实记录，不假称使用计划worker配置。保留无关修改，禁止降低需求。依赖：T01→T02→T03→T04a→T04b→T04→T05→T06a→T05r→T06b→T06→T08→T07。部署、付费、微信发送不在本次授权内；缺真实环境的验收保持未完成。
 
 ### [x] T01 — 账户、持久基础与可撤销模型配置
 **Dependencies:** none
@@ -150,8 +150,23 @@
 
 完成于2026-10-28：新增可进入真实/planner的纸质策划簿物件；同源AI短全文接入报纸、固定纸面手册、详情、静态及无脚本阅读，配对hash与账户/配置/地点/日期/快照/代次核对，SSR一次生成及页面内尝试复用已实现。定向单元/契约93/93；实际建议服务＋真实Postgres＋显式模型注入的宽屏1/1、窄屏/减少动效2/2分别通过，含纸面容量、无Key回退与真实策划入口。定向ESLint/diff/workflow通过；typecheck仍仅3处基线胶片错误。真实外部模型与部署未验。
 
-### [ ] T07 — 联合验收、文档及阶段收尾
+### [ ] T08 — 全局账户与首页内嵌策划簿、侧边拍纸本
 **Dependencies:** T06
+**Worker:** spec-worker-astra-medium
+**Routing rationale:** 用户于2026-10-28明确授权高要求界面设计任务使用Astra。本任务包含书本开合、书页内嵌和拍纸本收放及全局身份状态；按授权使用Astra首层medium，主代理模型不变。
+**Scope:** global account/config provider and homepage topbar auth/settings; embedded notebook/page/pad presentation and existing planner integration; legacy /planner redirect; relevant tests/styles/current design/contracts docs. No server behavior/migrations, provider/weather/film/prototype asset changes.
+**Acceptance:**
+- 实现前依据`docs/DESIGN_REFERENCE.md`和现有首页物件提交简短页面方案，明确封面／书脊／书页／拍纸本结构、目录与编辑层次、输入及操作控件、空白／已有内容／保存中／冲突状态和宽窄屏安排；主代理先核对其与用户最新要求一致。
+- 主页顶栏直接登录／注册及进入全局模型设置，设置表明对报纸、手册、策划Agent和自动评估生效；不再要求进入策划簿才能配置。相同账户／配置为统一状态源，修改／移除／退出同页立即使旧AI失效；初始SSR不重复生成，跨账户不残留私人内容。
+- 点击策划簿实体在首页内展开封面及书页，计划目录／字段／固定栏目和图文编辑内嵌书页；不另开页面、不iframe、不把仪表／手册界面替换为普通dashboard。
+- Agent／评估／反馈／私人库／历史及选区内嵌可收取的侧边小拍纸本，默认收起，取出／收回保持输入、选区、对话和滚动；书本合上重开及简报更新不丢编辑、在途请求或原图重试。无Key完整手动及历史能力保持。
+- 保存、恢复、差异、撤销、图片／点线框、反馈采纳、任务未读等原闭环保留；旧/planner链接进入首页内嵌书本。登录／设置面板和书本的焦点／Escape／背景交互正确。
+- 宽屏、窄屏触摸、减少动效下实际可编辑和取用拍纸本，不缩成微型或裁切控件；新增／修改文案无防御性免责声明。
+- 首页入口、打开的空白／已有内容书页、保存／冲突状态与拍纸本收放的实际视觉延续现有纸张、字级、物件层次与控件语言；普通灰底表单、同质方框按钮和输入框不能代替书页设计。主代理对照当前视觉基线检查后才可勾选。
+**Verification:** focused shared-account/stale-response and retained editing-context tests; actual API or explicit injected-model wide/narrow/reduced-motion book/account/pad interactions; representative rendered visual comparison of each distinct changed layout and state; relevant typecheck/build/lint; diff check. Preserve prior verified backend behavior without repeating unrelated suites.
+
+### [ ] T07 — 联合验收、文档及阶段收尾
+**Dependencies:** T08
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 覆盖安全与完整闭环，需要跨模块审查和缺陷修复。
 **Scope:** necessary integration fixes, known blocking film types and sunset fixtures, docs/current/spec status, full acceptance evidence。

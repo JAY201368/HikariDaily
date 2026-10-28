@@ -15,6 +15,12 @@
 - Prefer the smallest sufficient change. Routine tasks do not require task cards, workers, execution logs or new verification reports. Update current documents only when goals, architecture, durable decisions or unfinished work change; replace stale statements instead of appending iteration histories.
 - Commit scoped completed work as local checkpoints, excluding unrelated edits, secrets, local references and test recordings. Push, deployment, publishing and paid services require explicit authorization. Preserve source/license metadata; public use rights remain unresolved where recorded.
 
+## Visual design delivery
+
+- When visual or interaction quality is central to a task's acceptance, read the relevant requirements and [current design reference](docs/DESIGN_REFERENCE.md), then inspect the adjacent existing surface and its styles. Before implementation, state the physical carrier, content hierarchy, control language, key states, and wide/narrow layout. Resolve any conflict between active documents and the user's latest direction before accepting a design.
+- Review the rendered result when visual correctness is central to the task. Compare the changed surface with the established materials, type, spacing, controls, and object transitions, including the relevant empty, populated, pending, and error states. Functional tests, typecheck, and build do not by themselves establish visual consistency. Record concrete mismatches and correct them before accepting the task; stop visual checks once the distinct changed layouts are sufficiently checked.
+- New controls must belong to the surrounding visual system while remaining readable and operable by keyboard and touch. A generic form or card layout is not a substitute for a specified physical object or page composition.
+
 ## 产品文案红线：严禁防御性免责声明
 
 - 严禁在任何面向用户的内容中撰写、保留或重新引入防御性免责声明。范围包括首页摘要、三种题材的完整建议、时段说明、晚霞详情、胶片建议、手册图注、仪表说明、提示、页脚及无脚本回退内容，以及模型生成建议、策划 Agent 回复、自动可行性评估和拍后反馈总结。
