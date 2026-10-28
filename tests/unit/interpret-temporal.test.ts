@@ -6,7 +6,7 @@ import { createInterpretation, hourReadings, lightReading } from "../../src/cont
 import { windowLightKey } from "../../src/content/interpret/genres";
 import { suggestFilm } from "../../src/content/film-types";
 import { at, run, setAll, visibleText } from "../fixtures/interpret-helpers";
-import { photoDay, photoLight, photoLocation, photoMetric, photoSolar } from "../fixtures/photography-synthetic";
+import { photoDay, photoLight, photoLocation, photoMetric, photoSolar, photoSunsetField } from "../fixtures/photography-synthetic";
 
 const GENRES: Genre[] = ["landscape", "portrait", "street"];
 const none: SolarEvents = { sunrise: null, sunset: null, morningBlue: null, morningGolden: null, eveningBlue: null, eveningGolden: null, notes: [] };
@@ -132,7 +132,7 @@ describe("T16 sunset tense and night action", () => {
     }
   });
   it("21:00 uses a fresh photoDay(now21), keeps history, and changes every action field", () => {
-    const now = at(21), day = photoDay(now), scene = analyzePhotography(day, photoSolar, photoLocation, now);
+    const now = at(21), day = photoDay(now), scene = analyzePhotography(day, photoSolar, photoLocation, now, photoSunsetField(now, day.target));
     expect(day.sources[0].fetchedAt).toBe(now);
     expect(scene.sunsetOpportunity.status).toBe("assessed");
     expect(scene.interpretation.lead).toContain("今天白天");
@@ -175,7 +175,7 @@ describe("T16 sunset tense and night action", () => {
     for (const advice of Object.values(scene.advice)) expect(advice.opportunities.join() + advice.film.reason).not.toMatch(/记得带三脚架|适合灯光题材/);
   });
   it("missing sunset inputs stay unknown after sunset, separately from level 1", () => {
-    const scene = run(at(21), day => setAll(day, { cloudLow: null }));
+    const scene = run(at(21), undefined, field => { field.points[0].hours.forEach(h => { h.cloudLow = null; }); });
     expect(scene.sunsetOpportunity).toMatchObject({ status: "unknown", level: null });
     expect(scene.interpretation.sunset.title).toBe("暂时判断不了");
   });

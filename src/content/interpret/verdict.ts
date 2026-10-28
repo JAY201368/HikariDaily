@@ -207,7 +207,7 @@ export function lead(tone: Tone, context: Context): string {
   } else if (tone === "done") action = ahead.some((hour) => wet(hourRain(hour)) && snowing(hour))
     ? "夜里还会下雪，拍摄注意防滑和电池保暖。"
     : wet(rainAhead) ? `夜里还有${RAIN_NAMES[rainAhead as RainClass]}，拍摄先找有遮挡的地方。`
-    : "夜里拍摄要看现场灯光，地点和站位先确认好。";
+    : "夜里可借路灯或橱窗光照亮主体，避开逆光站位。";
   else if (missingRanking(context).length) action = solarTimesKnown(context.solar)
     ? "已算出的光线时刻仍可查看。" : "已知天气仍可查看。";
   else if (tone === "maybe") action = wet(rainAhead) ? "接下来还有雨，想拍就挑雨小的时候，找有遮挡的地方拍近景和雨天的细节。"

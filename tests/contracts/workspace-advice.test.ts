@@ -190,6 +190,24 @@ database("real PostgreSQL shared knowledge and isolated advice", () => {
     expect((await retrieveKnowledge(c, "主体", 30)).some(e => e.source.id === v1.source.id)).toBe(false);
     expect((await query("SELECT 1 FROM knowledge_versions WHERE source_id=$1", [v1.source.id])).rowCount).toBe(2);
   });
+  it("compares an independently specified recall gate and restores a prior corpus as a new version", async () => {
+    const original = source(), direct = original.chunks.find(c => c.conditions.characters.includes("direct"))!;
+    const keyword = `rollback-${randomUUID().slice(0,16)}`;
+    const v1 = { ...original, chunks: [{ ...direct, keywords: [keyword], conditions: { ...direct.conditions, genres: ["landscape"], characters: [] } }] };
+    // Deliberately faulty baseline permits direct-light knowledge under diffuse light.
+    const contexts = [adviceContext(qualityBriefing("sunny"), "landscape"), adviceContext(qualityBriefing("overcast"), "landscape")];
+    const expected = [true, false];
+    const evaluate = async () => Promise.all(contexts.map(async c => (await retrieveKnowledge(c, keyword, 30)).some(e => e.source.id === v1.source.id)));
+    await importKnowledge(v1); const before = await evaluate(); expect(before).toEqual([true, true]);
+    const v2 = { ...v1, source: { ...v1.source, version: 2 }, chunks: v1.chunks.map(c => ({ ...c, conditions: { ...c.conditions, characters: ["direct"] } })) };
+    await importKnowledge(v2); const after = await evaluate(); expect(after).toEqual(expected);
+    expect(after.filter((v, i) => v === expected[i]).length).toBeGreaterThan(before.filter((v, i) => v === expected[i]).length);
+    // Rollback is a reviewed import at the next version; immutable history never rewinds.
+    await importKnowledge({ ...v1, source: { ...v1.source, version: 3 } }); expect(await evaluate()).toEqual(before);
+    expect((await query("SELECT 1 FROM knowledge_versions WHERE source_id=$1", [v1.source.id])).rowCount).toBe(3);
+    await expect(transaction(client => assertKnowledgeActive(client, [{ sourceId: v1.source.id, version: 2, chunkId: direct.id }]))).rejects.toMatchObject({ code: "KNOWLEDGE_CHANGED" });
+    await withdrawKnowledge(v1.source.id, 3);
+  });
   it("holds active evidence locks until final transaction completes; withdrawal then takes effect", async () => {
     const v = source(); await importKnowledge(v);
     const { account: a } = await account();

@@ -11,9 +11,9 @@ async function bridge(context: BrowserContext, input: Record<string, unknown>) {
   const token = (await context.cookies()).find(c => c.name === "hikari_session")!.value;
   return new Promise<{ data?: unknown; error?: { code?: string; message?: string }; status?: number }>((resolve, reject) => {
     const child = spawn(process.execPath, ["--conditions=react-server", "--import", "tsx", "tests/fixtures/workspace/planner-model-bridge.ts"], { env: process.env, stdio: ["pipe", "pipe", "pipe"] });
-    let output = "", errors = ""; const timer = setTimeout(() => { child.kill(); reject(Error("Explicit test bridge timed out")); }, 30000);
-    child.stdout.on("data", chunk => { output += chunk; }); child.stderr.on("data", chunk => { errors += chunk; });
-    child.on("error", reject); child.on("close", code => { clearTimeout(timer); if (code) reject(Error(errors)); else { try { resolve(JSON.parse(output)); } catch { reject(Error("Invalid explicit bridge output")); } } });
+    const output: Buffer[] = [], errors: Buffer[] = []; const timer = setTimeout(() => { child.kill(); reject(Error("Explicit test bridge timed out")); }, 30000);
+    child.stdout.on("data", chunk => { output.push(chunk); }); child.stderr.on("data", chunk => { errors.push(chunk); });
+    child.on("error", reject); child.on("close", code => { clearTimeout(timer); if (code) reject(Error(Buffer.concat(errors).toString("utf8"))); else { try { resolve(JSON.parse(Buffer.concat(output).toString("utf8"))); } catch { reject(Error("Invalid explicit bridge output")); } } });
     child.stdin.end(JSON.stringify({ token, ...input }));
   });
 }

@@ -5,6 +5,9 @@ import { adviceResultSchema, type AdviceContext } from "../../src/domain/workspa
 import { canonicalSnapshot, snapshotHash } from "../../src/domain/workspace/snapshot";
 import { homeAdviceFixture, homeContext, homeBaseBriefing } from "../fixtures/workspace/home-advice";
 import { createDayHours, shanghaiDate, shanghaiIso } from "../../src/domain/time";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { BriefingClient } from "../../src/components/prototype-frontend";
 const genres = ["landscape", "portrait", "street"] as const;
 const nextOwner = "e0e3081f-2404-4c41-84a8-9a5f74573477";
 function deferred<T>() { let resolve!: (value:T)=>void; const promise = new Promise<T>(done => { resolve=done; }); return { resolve, promise }; }
@@ -83,12 +86,18 @@ describe("private homepage narrative lifecycle",()=>{
     pending.resolve(Response.json({data:h.advice,error:null}));await settle();expect(h.controller.getSnapshot().advice).toBeNull();
     expect(h.controller.getSnapshot().result?.data?.localDate).toBe("2026-10-23");h.controller.stop();
   });
-  it("no Key or unavailable workspace leaves ordinary weather and rule suggestions usable",async()=>{
-    const h=await harness();h.setContext(null);h.controller.start(h.runtime);await settle();
+  it.each([401,503])("workspace %s leaves ordinary weather and rule suggestions usable",async status=>{
+    const h=await harness();h.setContext(null);if(status===503)h.fetcher.mockResolvedValueOnce(Response.json({data:null,error:{code:"WORKSPACE_UNAVAILABLE"}},{status}));h.controller.start(h.runtime);await settle();
     expect(h.response).not.toHaveBeenCalled();expect(h.controller.getSnapshot().result?.data).toBe(h.base);h.controller.stop();
   });
 });
 describe("all advice projections share full text, facts and actual citations",()=>{
+  it("shows concrete knowledge coverage for a per-genre fallback without blocking the weather",async()=>{
+    const advice=await homeAdviceFixture(),base=advice.baseBriefing;
+    advice.enhancement.portrait={...advice.enhancement.portrait,status:"fallback",reason:"KNOWLEDGE_NOT_COVERED",full:null,short:null,evidence:[]};
+    const html=renderToStaticMarkup(createElement(BriefingClient,{initialPlace:base.location.id,initialGenre:"portrait",initialResult:{status:200,data:base,error:null},initialWorkspace:{context:homeContext,advice}}));
+    expect(html.includes("摄影知识暂无匹配条目，使用规则建议")).toBe(true);expect(html.includes('id="newspaper"')).toBe(true);
+  });
   it("preserves every base object and projects matching short/full text in paper, book, static and no-script",async()=>{
     const advice=await homeAdviceFixture(),b=advice.baseBriefing,before=canonicalSnapshot(b);
     expect(adviceResultSchema.safeParse(advice).success).toBe(true);

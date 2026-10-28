@@ -1,5 +1,6 @@
 import { sourceMetricHtml, sourceRecordHtml } from '../../src/components/prototype-frontend/sources-view';
 import { describe, expect, it } from 'vitest';
+import type { GenreAdvice } from '../../src/domain/types';
 import { createInterpretation, deviceReadings, hourReadings } from '../../src/content/interpret';
 import { syntheticBriefing } from '../fixtures/domain-synthetic';
 import { adviceHtml, bookHtml, detailHtml, hourDetailHtml, newspaperHtml, pageHtml, readings, selectedHourSummary, time, range, opportunity } from '../../src/components/prototype-frontend/adapter';
@@ -64,7 +65,7 @@ describe('V02 formal briefing to original prototype presentation',()=>{
   const html=bookHtml(b);for(const g of ['landscape','portrait','street'])for(const label of ['时机','光线','机会','调整'])expect(html).toContain(g+label);
   for(const kind of ['horizon','portrait','street'])expect(html).toContain(`data-diagram="${kind}"`);
  });
- it.each([
+ it.each<[GenreAdvice['film']['type'],GenreAdvice['film']['sensitivity'],string[]]>([
   ['彩色负片','低感',['Kodak GOLD 200']],
   ['彩色负片','中感',['Kodak ULTRAMAX 400']],
   ['彩色负片','较高感',['Kodak PORTRA 800']],
@@ -72,7 +73,6 @@ describe('V02 formal briefing to original prototype presentation',()=>{
   ['黑白负片','中感',['ILFORD DELTA 400','Kodak T-MAX 400']],
   ['黑白负片','较高感',['ILFORD DELTA 3200','Kodak T-MAX P3200']],
   ['彩色反转片','低感',['FUJICHROME PROVIA 100F']],
-  ['彩色正片','低感',['FUJICHROME PROVIA 100F']],
  ])('illustrates %s · %s with classic film stocks', (type,sensitivity,labels)=>{
   const b=syntheticBriefing();
   b.advice.landscape.film={...b.advice.landscape.film,type,sensitivity};

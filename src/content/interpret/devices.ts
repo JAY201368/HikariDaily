@@ -32,7 +32,7 @@ function notices(entries: Entry[]) {
     if (hasConflict(metric) || (metric.alternatives?.length ?? 0) > 0) {
       const values = present(metric) ? [format(metric.value), ...(metric.alternatives ?? []).map((other) => format(other.value))] : [];
       const comparison = values.length > 1 ? `（一家说 ${values[0]}，另一家说 ${values.slice(1).join("、")}）` : "";
-      result.push(`${name}：两家预报对这一项说法不一，参考价值打折${comparison}。`);
+      result.push(`${name}：两家预报对这一项说法不一${comparison}。`);
     }
     return result;
   });

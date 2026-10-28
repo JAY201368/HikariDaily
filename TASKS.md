@@ -160,3 +160,5 @@
 - 实际用户模型文本/图片/工具及关闭网页自动执行在环境可用时验证；未取得证据的真实平台/大陆验收明确保留，不能勾完目标或声称全验收。
 - 架构/环境/迁移/备份/worker说明与源码一致，文案红线通过语义检查，无敏感资料入Git。
 **Verification:** relevant aggregate tests + typecheck/lint/build; real chain evidence as available; workflow validator; git diff --check.
+
+T07本地阶段（2026-10-28）：胶片类型与空间晚霞样例、串行独立数据库命令、继承文案红线和现行文档已落实。完整真实Postgres套件1739/1739、0跳过；追加知识修订／回退及状态回归定向84/84，最终文案相关274/274；追加知识覆盖展示的首页／SSR23/23；typecheck／ESLint／build通过。真实模型及人工质量、目标宿主页面关闭自动执行、备份恢复与大陆访问尚未取得证据，T07保持未勾选，不声明完整外部验收。

@@ -1,6 +1,6 @@
-# Planner client (T06a)
+# Planner client
 
-`/planner` is independent of the weather page and needs an authenticated workspace account for private data, but no model configuration for manual editing. All classes are prefixed `planner-`; homepage/handbook code and global styles are unchanged. `PlannerWorkspace` owns account/configuration, the plan shelf and a mounted editor/collaboration spread.
+`/planner` is independent of the weather page and needs an authenticated workspace account for private data, but no model configuration for manual editing. All classes are prefixed `planner-`; the planner stylesheet is scoped independently of the homepage and fixed-page handbook. `PlannerWorkspace` owns account/configuration, the plan shelf and a mounted editor/collaboration spread.
 
 ## Successor integration
 

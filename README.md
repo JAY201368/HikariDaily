@@ -2,9 +2,9 @@
 
 为摄影师准备的当天气象简报，以老报纸、皮革摄影背包、随身仪表和摄影手册讲述天气与光线。
 
-核心网页已实现地点查询、当天24小时、多源数据处理、太阳计算、三题材摄影建议和连续物件交互。当前规则为 `photo-rules-v0.3`，后端已使用 LangGraph，正式建议仍由确定性规则生成；尚未完成发布准备或部署，微信订阅仍属第二阶段。未完成事项见 [CURRENT](docs/CURRENT.md)，实际行为以当前代码和测试为准。
+核心网页已实现地点查询、当天24小时、多源数据处理、太阳计算、三题材摄影建议和连续物件交互。当前规则为 `photo-rules-v0.3`，后端已使用 LangGraph，公共天气事实仍由确定性规则生成，私有AI叙述在主图之外增强；尚未完成发布准备或部署，微信订阅仍属第二阶段。未完成事项见 [CURRENT](docs/CURRENT.md)，实际行为以当前代码和测试为准。
 
-新增需求已纳入基线 v1.1，尚未实现：报纸拍摄建议与手册的大模型＋RAG 生成，以及用户与 Agent 共同读写的图文策划簿，包含出发前自动评估、拍后反馈改进和私人地点／机位积累。开发依赖见 [CURRENT](docs/CURRENT.md)，目标契约与验收见 [规格第 13 节](spec.md#13-ai-建议与策划簿目标契约待实现)。
+AI与策划需求已纳入基线 v1.2并完成本地闭环实现：报纸拍摄建议与手册的大模型＋RAG 生成，以及用户与 Agent 共同读写的图文策划簿，包含出发前自动评估、拍后反馈改进和私人地点／机位积累。账户模型配置、PostgreSQL持久存储、持久worker与应用内结果均已接通；真实用户模型、目标部署调度及大陆访问尚待验收。状态见 [CURRENT](docs/CURRENT.md)，契约与证据见 [规格第 13 节](spec.md#13-ai-建议与策划簿契约)。
 
 ## 本地运行
 
@@ -17,6 +17,8 @@ pnpm dev
 
 打开 `http://localhost:3000`，按 Ctrl-C 停止。默认获取真实来源；共享缓存默认关闭，MET 缺少真实身份或可用共享缓存时禁用。live 失败不会切换为人工天气。配置、检查命令和显式演示模式见 [开发说明](docs/DEVELOPMENT.md)。
 
+AI与策划工作区需PostgreSQL15+；准备私有环境后运行`pnpm workspace:migrate`及知识导入，再进入`/planner`注册并配置模型。网页关闭后的评估由`pnpm workspace:worker`独立执行，完整说明见[开发说明](docs/DEVELOPMENT.md)。独立测试库的完整串行验证使用`pnpm test:workspace`；不加载用户.env，也不回退到应用库。
+
 ## 按需查阅
 
 从当前任务和相关代码开始，不必逐份阅读下表。
@@ -24,7 +26,7 @@ pnpm dev
 | 需要了解 | 文档 |
 | --- | --- |
 | 产品目标、范围和交付顺序 | [requirement.md](requirement.md) |
-| AI 建议、策划协作、自动评估与反馈的目标契约 | [spec.md 第 13 节](spec.md#13-ai-建议与策划簿目标契约待实现) |
+| AI 建议、策划协作、自动评估与反馈契约 | [spec.md 第 13 节](spec.md#13-ai-建议与策划簿契约) |
 | 数据、时间、接口和摄影规则的详细契约 | [spec.md](spec.md) |
 | 当前模块职责与数据流 | [ARCHITECTURE](docs/ARCHITECTURE.md) |
 | 当前目标、未完成事项与已知限制 | [CURRENT](docs/CURRENT.md) |
@@ -38,9 +40,9 @@ pnpm dev
 
 ```text
 src/app/                       SSR 页面与同源 API
-src/server/                    固定来源、缓存与简报服务
+src/server/                    固定来源、缓存、简报与私有工作区服务
 src/domain/                    类型、时间、太阳、归一化与摄影规则
-src/content/                   中文解释与胶片建议
+src/content/                   中文解释、胶片建议与原创许可知识
 src/components/                正式界面、数据接线与请求控制器
 public/                        正式素材与出处
 tests/                        单元、契约、浏览器测试与人工样例

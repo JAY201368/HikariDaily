@@ -347,14 +347,14 @@ describe("V08C device explanations", () => {
     hour.weather.humidity = missing();
     const d = explain(hour), text = d.wind.notices.join("\n");
     expect(text).toContain("气温：这一项用的是早些时候存下的数据");
-    expect(text).toContain("气温：两家预报对这一项说法不一，参考价值打折（一家说 1°C，另一家说 8°C）");
-    expect(text).toContain("平均风：两家预报对这一项说法不一，参考价值打折。");
+    expect(text).toContain("气温：两家预报对这一项说法不一（一家说 1°C，另一家说 8°C）");
+    expect(text).toContain("平均风：两家预报对这一项说法不一。");
     expect(text).toContain("这一小时没有湿度预报");
     expect(text).not.toContain("hidden-source");
     expect(d.weather.notices.join(" ")).not.toContain("气温");
     expect(d.light.notices.join(" ")).not.toContain("气温");
     hour.weather.temperature.alternatives = undefined;
-    expect(explain(hour).wind.notices.join(" ")).toContain("气温：两家预报对这一项说法不一，参考价值打折。");
+    expect(explain(hour).wind.notices.join(" ")).toContain("气温：两家预报对这一项说法不一。");
   });
   it.each([[0.2, 10], [null, 10], [4, 2], [4, null]] as const)(
     "average %s and gust %s retain the average trend but use the stronger known wind impact", (speed, gust) => {
@@ -419,7 +419,7 @@ describe("V08C device explanations", () => {
     const d = explain(hour);
     expect(d.weather.meaning[0]).toContain("云量约 90%");
     expect(d.weather.notices).toContain("总云：这一项用的是早些时候存下的数据。");
-    expect(d.weather.notices).toContain("总云：两家预报对这一项说法不一，参考价值打折（一家说 90%，另一家说 20%）。");
+    expect(d.weather.notices).toContain("总云：两家预报对这一项说法不一（一家说 90%，另一家说 20%）。");
     expect(d.weather.notices.join(" ")).not.toContain("hidden");
   });
   it("strictly validates the four device keys and nested values while retaining schema v2", () => {

@@ -9,7 +9,7 @@ export const hasConflict = (metric: Metric<number>) => metric.state === "conflic
 /** Plain notes only; raw per-metric notes stay on the metric for the source detail view. */
 export function metricLimitations(metrics: Metric<number>[]): string[] {
   return unique([
-    ...(metrics.some((metric) => metric.state === "stale") ? ["部分预报是几小时前存下的旧缓存，最新变化可能没跟上。"] : []),
+    ...(metrics.some((metric) => metric.state === "stale") ? ["部分预报是几小时前存下的旧缓存。"] : []),
     ...(metrics.some(hasConflict) ? ["两家天气预报在这段时间说法不一（有分歧）。"] : []),
   ]);
 }

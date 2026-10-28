@@ -13,7 +13,7 @@ function stocks(film: GenreAdvice['film']): FilmStock[] {
    { brand: 'Kodak', name: 'T-MAX', speed: high ? 'P3200' : speed, image: `kodak-t-max-${high ? 'p3200' : speed}` },
   ];
  }
- if (film.type === '彩色反转片' || film.type === '彩色正片') {
+ if (film.type === '彩色反转片') {
   return [{ brand: 'FUJICHROME', name: 'PROVIA', speed: '100F', image: 'fuji-provia-100f' }];
  }
  if (film.type === '彩色负片') {

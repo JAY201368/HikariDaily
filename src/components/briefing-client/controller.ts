@@ -122,7 +122,7 @@ export class BriefingController {
   private cancelAdvice() { this.adviceRequest?.abort(); this.adviceRequest = null; this.adviceGeneration++; }
   private async readContext(runtime: ClientRuntime, signal: AbortSignal): Promise<AdviceContext | null> {
     const response = await runtime.fetch("/api/workspace/advice/context", { signal, cache: "no-store", credentials: "same-origin" });
-    if (response.status === 401 || response.status === 503) return null;
+    if (response.status === 401) return null;
     if (!response.ok) throw new Error("CONTEXT_UNAVAILABLE");
     return adviceContextSchema.parse((await response.json()).data);
   }
@@ -162,8 +162,9 @@ export class BriefingController {
       // API fetched its own newer facts; replace both together, never mutate the old base.
       this.update({ result: { status: 200, data: advice.baseBriefing, error: null }, advice, adviceContext: verified });
       this.schedule();
-    } catch {
-      if (current()) this.update({ advice: null, adviceError: "AI 建议暂未生成，当前展示天气与规则建议。" });
+    } catch (error) {
+      if (current()) this.update({ advice: null, adviceError: error instanceof Error && error.message === "CONTEXT_UNAVAILABLE"
+        ? "账户与模型状态暂不可用，当前展示天气与规则建议。" : "AI 建议暂未生成，当前展示天气与规则建议。" });
     } finally {
       if (generation === this.adviceGeneration && this.runtime === runtime) { this.adviceRequest = null; this.update({ adviceLoading: false }); }
     }

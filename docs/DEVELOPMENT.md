@@ -13,6 +13,7 @@ Node.js `>=24.3.0 <25`，`.nvmrc` 为 `24.3.0`；pnpm `11.26.0`。依赖精确�
 | `pnpm typecheck` | 生成 Next 路由类型后执行 strict TypeScript |
 | `pnpm lint` | ESLint；警告也视为失败 |
 | `pnpm test` | Vitest：`tests/unit/` 与 `tests/contracts/` |
+| `pnpm test:workspace` | 必须显式指定独立测试库，串行运行完整单元／契约套件，包含真实PostgreSQL验证；不读取.env |
 | `pnpm exec vitest run <test-file>` | 只运行相关单元或契约测试 |
 | `pnpm exec playwright install chromium` | 首次需要浏览器检查时安装 Chromium |
 | `pnpm test:e2e` | Playwright，自管 `127.0.0.1:3100` 开发服务；须端口空闲 |
@@ -65,4 +66,48 @@ preload 提供测试地名，仅用于非生产检查。fixture 明确标记人�
 
 Open-Meteo免费托管API无需密钥，但仅限非商业用途，当前条款要求每日少于10,000次、每小时5,000次、每分钟600次；16点晚霞请求按16个地点计量，不能按一条HTTP请求估算额度。数据的CC BY 4.0许可不替代免费服务的用途与配额限制，见[官方条款](https://open-meteo.com/en/terms)。
 
-不提供部署、数据库迁移或 Cron 命令。微信订阅与调度不属于当前本地运行依赖。原型单独离线运行的方法见 [prototype/README](../prototype/README.md)。
+原型单独离线运行的方法见 [prototype/README](../prototype/README.md)。微信订阅与发送仍未接通；下方持久调度只负责已授权的私人策划自动评估。
+
+## 私人工作区：准备、迁移与知识导入
+
+普通天气不需要数据库。使用策划簿需自行准备PostgreSQL15+，在本机私有`.env`配置`HIKARI_DATABASE_URL`、`HIKARI_CREDENTIAL_KEYS`和`HIKARI_APP_ORIGIN`。数据库及备份应使用访问受限账户和目录；实际值不进入Git。密钥环是key-id到base64编码32字节密钥的JSON对象，首项用于新加密，旧项用于解密旧记录。模型地址、模型名、API Key在`/planner`账户设置中填写，不能放在`NEXT_PUBLIC_*`或页面代码。
+
+```sh
+pnpm workspace:migrate
+pnpm workspace:knowledge import src/content/knowledge/original-fieldcraft.v1.json
+pnpm dev
+```
+
+迁移001–012在显式数据库上以事务锁运行，运行时不建表、不自动导入知识。数据库为空或知识缺失会明确返回状态；不自动植入fixture。登录后分别验证文本、图像与工具能力，单项成功不代替其他两项，探测会调用用户配置的模型。知识更新使用连续下一版本；撤回命令和精确API见[服务README](../src/server/workspace/README.md)。
+
+## 网页关闭后的自动评估
+
+网页和独立worker使用同一数据库、密钥环。用户填写必要地点／时间、提前间隔并启用后，启动受进程管理器监督的worker：
+
+```sh
+pnpm workspace:worker
+# 单次有界批次，可供已经授权的宿主调度调用
+pnpm workspace:worker --once
+```
+
+worker每30秒检查，无需浏览器，也不依赖微信。也可由已选宿主每30秒向`POST /api/internal/jobs`发送`Authorization: Bearer <HIKARI_JOB_SECRET>`，使用独立高熵随机secret；不把secret写进URL。HTTP入口上限3项／90秒，宿主须支持120秒请求；直接worker不需要这个HTTPsecret。持久租约、取消、重试、错过和迟到结果均保存。这里说明运行方式，不会创建或启用外部Cron、服务或部署。
+
+三个workspace CLI依次加载可选`.env`、`.env.local`，既有shell环境优先。普通网页只读取环境；修改后按宿主方式重启。关闭或删除模型配置会阻止旧代次调用与结果写入，保留手动计划、原图和历史。
+
+## 持久数据、备份与删除
+
+计划、原始图片`assets.bytes`、批注、版本、对话、反馈、私人资料及结果均在PostgreSQL中，无浏览器缓存作为唯一业务存储。业务没有自动过期策略，保留至用户删除；模型调用上下文只发送必要材料。删除计划／账户级联删除相关记录、任务、提醒和不再引用的附件，并撤回相关操作回执；删除／纠正反馈会撤回派生私人资料。Key删除保留历史。
+
+本项目不自动创建或轮换备份。运维启用前必须记录实际保留期限、访问权限、到期销毁和删除重放方式；当前没有已配置或已验收的备份服务。备份包含私人数据和加密后的模型凭证，数据库备份与解密密钥环分别保管，密钥丢失无法恢复模型调用。可用受保护的PostgreSQLservice/passfile配置执行`pg_dump --format=custom`，避免在命令或日志中展开带密码的连接串。大图与历史同样占备份体积。
+
+恢复先进入隔离数据库，关闭模型网络和worker，核对迁移、原图与引用，并根据备份后删除／撤回记录重放清理；在完成账户／会话／Key撤销与调度代次核对前，不能把历史备份直接作为生产库运行。删除活跃数据库不等于历史备份立即销毁，实际备份清理与恢复流程需目标环境另行验收。
+
+## 串行数据库验证
+
+```sh
+HIKARI_TEST_DATABASE_URL=postgresql://user@127.0.0.1:port/hikari_test pnpm test:workspace
+```
+
+命令拒绝缺失或名称不含test的数据库，不读取私有.env，绝不回退到应用数据库；测试会运行迁移并写入／删除测试记录。串行文件避免公共知识修订／撤回和临时评估锁互相影响，保留生产`KNOWLEDGE_CHANGED`与租约检查。可在命令后附测试文件缩小范围。完整脚本使用真实PostgreSQL与独立进程，但模型／天气由显式样例注入，不能证明实际用户模型、宿主Cron或大陆直连。
+
+相关交互任务可显式运行`playwright.planner.config.ts`，保持`http://localhost:3100`为浏览器与服务同源，测试数据库与32字节临时密钥环必须独立提供；勿复用用户数据库。测试桥接只存在于`tests/fixtures/`，生产拒绝注入模式。

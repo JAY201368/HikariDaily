@@ -5,17 +5,20 @@ import { PHOTOGRAPHY_FIXTURE_NOTICE, PHOTO_DATE, photoDay, photoLocation, photoM
 
 export const at = (hour: number, minute = 0) => `${PHOTO_DATE}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+08:00`;
 export const missing = (): Metric<number> => ({ value: null, state: "missing", sourceIds: [], notes: [] });
-export function run(now: string, edit: (day: ReturnType<typeof photoDay>) => void = () => {}) {
+export type SunsetEdit = (field: ReturnType<typeof photoSunsetField>) => void;
+export function run(now: string, edit: (day: ReturnType<typeof photoDay>) => void = () => {}, editSunset: SunsetEdit = () => {}) {
   const day = photoDay(now);
   edit(day);
-  const result = analyzePhotography(day, photoSolar, photoLocation, now, photoSunsetField(now, day.target));
+  const sunset = photoSunsetField(now, day.target); editSunset(sunset);
+  const result = analyzePhotography(day, photoSolar, photoLocation, now, sunset);
   return { ...result, interpretation: InterpretationSchema.parse(result.interpretation) };
 }
 /** One edited day and one analysis: dates, provenance and rules stay internally aligned. */
-export function sceneBriefing(now: string, edit: Parameters<typeof run>[1] = () => {}) {
+export function sceneBriefing(now: string, edit: Parameters<typeof run>[1] = () => {}, editSunset: SunsetEdit = () => {}) {
   const day = photoDay(now);
   edit(day);
   const sunset = photoSunsetField(now, day.target);
+  editSunset(sunset);
   const result = analyzePhotography(day, photoSolar, photoLocation, now, sunset);
   return BriefingSchema.parse({ schemaVersion: SCHEMA_VERSION, ...result, generatedAt: now, localDate: PHOTO_DATE,
     location: photoLocation, solar: photoSolar, sources: [...day.sources, sunset.source], state: "partial",

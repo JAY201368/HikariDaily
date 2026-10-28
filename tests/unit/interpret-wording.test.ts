@@ -12,11 +12,11 @@ const GENRES: Genre[] = ["landscape", "portrait", "street"];
 const CODES: RiskNote["code"][] = ["thunderstorm", "heavy-rain", "strong-wind", "air-quality"];
 const count = (text: string, phrase: string) => text.split(phrase).length - 1;
 const LEVELS = [
-  { level: 1, low: 90, mid: 5, visibility: 2000, rain: 2, label: "很低", prospect: "晚霞基本没戏", retrospective: "当时的条件很差", action: "不必专门等" },
-  { level: 2, low: 70, mid: 20, visibility: 7000, rain: 0, label: "偏低", prospect: "晚霞机会不大", retrospective: "当时的条件不太好", action: "不必专门等" },
-  { level: 3, low: 70, mid: 50, visibility: 7000, rain: 0, label: "一般", prospect: "晚霞有一点机会", retrospective: "当时的条件一般", action: "顺路的话看一眼西边" },
-  { level: 4, low: 50, mid: 50, visibility: 15000, rain: 0, label: "较高", prospect: "有机会出晚霞", retrospective: "当时的云况不错", action: "日落前后留意西边的天空" },
-  { level: 5, low: 10, mid: 50, visibility: 25000, rain: 0, label: "很高", prospect: "晚霞机会很大", retrospective: "当时的云况很有利", action: "日落前 20 分钟到位，看西边" },
+  { level: 1, visibility: 2000, label: "很低", prospect: "晚霞基本没戏", retrospective: "当时的条件很差", action: "不必专门等" },
+  { level: 2, visibility: 6000, label: "偏低", prospect: "晚霞机会不大", retrospective: "当时的条件不太好", action: "不必专门等" },
+  { level: 3, visibility: 10000, label: "一般", prospect: "晚霞有一点机会", retrospective: "当时的条件一般", action: "顺路的话看一眼西边" },
+  { level: 4, visibility: 15000, label: "较高", prospect: "有机会出晚霞", retrospective: "当时的云况不错", action: "日落前后留意西边的天空" },
+  { level: 5, visibility: 25000, label: "很高", prospect: "晚霞机会很大", retrospective: "当时的云况很有利", action: "日落前 20 分钟到位，看西边" },
 ] as const;
 
 describe("T17 sunset vocabulary", () => {
@@ -24,7 +24,7 @@ describe("T17 sunset vocabulary", () => {
     const { level, label, prospect, retrospective, action } = row;
     expect(SUNSET_WORDS[level]).toEqual({ label, prospect, retrospective, action });
     for (const now of [at(9), at(21)]) {
-      const scene = run(now, day => setAll(day, { cloudLow: row.low, cloudMid: row.mid, cloudHigh: 0, visibility: row.visibility, precipitation: row.rain }));
+      const scene = run(now, day => setAll(day, { visibility: row.visibility }), field => { field.points[0].hours.forEach(h => { h.visibility = row.visibility; }); });
       const sunset = scene.sunsetOpportunity, view = scene.interpretation;
       const passed = Date.parse(now) >= Date.parse(photoSolar.sunset!);
       expect(sunset).toMatchObject({ status: "assessed", level, label });
@@ -44,22 +44,24 @@ describe("T17 sunset vocabulary", () => {
     }
   });
   it.each([
-    { id: "rain", values: { precipitation: 2 }, cause: "日落前后在下雨" },
-    { id: "low cloud", values: { cloudLow: 90 }, cause: "低云很厚" },
-    { id: "no colouring cloud", values: { cloudLow: 0, cloudMid: 0, cloudHigh: 0 }, cause: "没有能被染色的云" },
-  ])("level 2 capped by $id retains cause and matching prospect/review", ({ values, cause }) => {
+    { id: "rain", values: { precipitation: 2 }, level: 1, cause: "日落前后有雨" },
+    { id: "low cloud", values: { cloudLow: 90 }, level: 2, cause: "本地低云遮挡较多" },
+    { id: "no colouring cloud", values: { cloudLow: 0, cloudMid: 0, cloudHigh: 0 }, level: 1, cause: "日落方向缺少可着色的云" },
+  ])("spatial $id limitation retains actual level and matching prospect/review", ({ values, level, cause }) => {
     for (const now of [at(9), at(21)]) {
-      const scene = run(now, day => setAll(day, values));
-      expect(scene.sunsetOpportunity.level).toBe(2);
-      expect(scene.sunsetOpportunity.reasons[0]).not.toContain("基本没戏");
+      const scene = run(now, day => setAll(day, values), field => {
+        const points = "cloudMid" in values ? field.points : field.points.filter(p => p.distanceKm === 0);
+        points.forEach(p => p.hours.forEach(h => Object.assign(h, values)));
+      });
+      expect(scene.sunsetOpportunity.level).toBe(level);
       if (now === at(9)) {
         expect(scene.sunsetOpportunity.reasons[0]).toContain(cause);
-        expect(scene.sunsetOpportunity.reasons[0]).toContain(SUNSET_WORDS[2].prospect);
-      } else expect(scene.sunsetOpportunity.reasons[0]).toContain(SUNSET_WORDS[2].retrospective);
+        expect(scene.sunsetOpportunity.reasons[0]).toContain(SUNSET_WORDS[level as 1 | 2].prospect);
+      } else expect(scene.sunsetOpportunity.reasons[0]).toContain(SUNSET_WORDS[level as 1 | 2].retrospective);
     }
   });
   it.each([at(9), at(21)])("unknown remains independent at %s", now => {
-    const scene = run(now, day => setAll(day, { cloudHigh: null }));
+    const scene = run(now, undefined, field => { field.points[0].hours.forEach(h => { h.cloudHigh = null; }); });
     expect(scene.sunsetOpportunity).toMatchObject({ status: "unknown", level: null, label: SUNSET_WORDS.unknown.label });
     expect(scene.interpretation.sunset.title).toBe(SUNSET_WORDS.unknown.label);
     expect(scene.interpretation.lead).toContain(SUNSET_WORDS.unknown.prospect);
@@ -146,7 +148,7 @@ describe("T17 distance, glossary and print budgets", () => {
       expect(windows.length).toBeGreaterThan(0);
       for (const window of windows) expect(window.reasons.join()).toContain("远处很通透");
     }
-    expect(scene.sunsetOpportunity.reasons.join()).toContain("远处通透");
+    expect(scene.sunsetOpportunity.reasons.join()).toContain("本地能见度约25公里");
     expect(scene.interpretation.hours[12].air.detail).toContain("户外尽量缩短停留，可以戴口罩");
     for (const now of [at(9), at(21)]) {
       const view = run(now).interpretation;
