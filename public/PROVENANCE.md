@@ -17,6 +17,10 @@
 
 完整历史生成过程及限制：仓库 prototype/assets/PROVENANCE.md、T06-IMAGEGEN-PROMPTS.md、T06A-IMAGEGEN-PROMPTS.md。生成过程记录不替代权利核实。当前未恢复旧气压/日射/GPS素材或链条；也未调用新的 imagegen。气象来源署名与许可由页面来源说明单独呈现，素材许可不代表数据服务用途已核实。
 
+## T08 策划物件材质（2026-10-28）
+
+策划簿与独立Agent拍纸本的新生成素材记录见 [objects/planner/SOURCES.md](objects/planner/SOURCES.md) 与 [生成元数据](objects/planner/GENERATION.json)；2026-10-28用户已认可材质方向，原始RGBA保留，文字／编辑控件不进入图像。
+
 ## V09 新手册封皮（2026-10-24）
 
 `objects/handbook-cover-v2.png`：本轮使用内置 image_gen 生成并复制到项目，无文字、品牌或商标。用户给出的旧摄影指南照片仅作为材质、配色及时代风格参考；没有直接使用参考照片像素。原始生成文件保留在Codex生成目录。深蓝封皮与橙黄光圈为图片，标题/日期为DOM；书壳/书脊/纸边/投影和翻页用CSS呈现。旧黄手册描述仅为历史。

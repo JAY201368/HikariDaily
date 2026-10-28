@@ -1,0 +1,49 @@
+{
+  "generatedOn": "2026-10-28",
+  "tool": "built-in image_gen",
+  "model": "not reported by tool",
+  "transparency": "original RGBA preserved; no pixel changes",
+  "promptRecordNote": "The earlier generation call survives in the chat, but its literal prompt is not available in the current execution context. These are explicitly normalized descriptions, not claimed verbatim prompts.",
+  "assets": [
+    {
+      "file": "loose-leaf-binder-v1.png",
+      "generationArtifact": "exec-702c391e-f2db-405d-a111-fd6606c1de7f.png",
+      "sha256": "2a95f50ec9190f12620f2f71d6425cba872a1f1d482a510e8b70dcb46a9aa0b8",
+      "promptRecord": {
+        "type": "normalized-summary-not-verbatim",
+        "text": "Open forest-green aged leather A5 loose-leaf binder, worn tan edges and stitching, aged brass six-ring mechanism, inner left pocket, blank detachable leaves on the right; orthographic product photography matching the project photographic leather equipment. No text, brand, logo, controls or extra props. Transparent background."
+      },
+      "references": [
+        {
+          "role": "material-realism",
+          "source": "existing project leather camera bag"
+        },
+        {
+          "role": "style-reference",
+          "source": "approved deep-green binder material direction"
+        }
+      ],
+      "status": "material-direction-approved; UI composition pending implementation"
+    },
+    {
+      "file": "agent-pad-v1.png",
+      "generationArtifact": "exec-3c04ebe2-dafe-427e-a0b9-05ecd8221356.png",
+      "sha256": "faf967dc593f69b863705718410d45fd72b3255abbbff581eb67a2b5c082010e",
+      "promptRecord": {
+        "type": "normalized-summary-not-verbatim",
+        "text": "Independent portrait top-bound writing pad inspired by the user reference: black top lip, brown leather-grain binding band, blank white paper, faint blue-gray ruling, thin red margin, layered paper edges; realistic product photography matching the project equipment. No brand, handwriting, text or controls. Transparent background."
+      },
+      "references": [
+        {
+          "role": "material-realism",
+          "source": "existing project leather camera bag"
+        },
+        {
+          "role": "style-reference",
+          "source": "user-supplied top-bound pad photo"
+        }
+      ],
+      "status": "material-direction-approved; UI composition pending implementation"
+    }
+  ]
+}

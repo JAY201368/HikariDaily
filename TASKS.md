@@ -156,7 +156,7 @@
 **Routing rationale:** 草稿持久化、Agent快照／采纳、来源、图片引用、CAS与自动评估代次跨越服务端和客户端，需要一致性与权限审查。
 **Scope:** 先在用户确认可见保存／恢复／评估交互后，定稿实施架构中的草稿／历史版本状态机、端点及迁移；再实现计划、Agent、资料复用和历史操作的统一显式保存语义及相应客户端集成。不修改天气、胶片或原型。
 **Acceptance:**
-- 当前只允许契约设计，不分派产品实现；保存状态、初次保存、恢复／撤销、Agent读取草稿与自动评估依据随整体设计取得用户同意。
+- 用户于2026-10-28已同意整体设计，含连续草稿、首次主动保存为v1、恢复／采纳入草稿、自动评估使用已保存版；按ARCHITECTURE的T08a状态机实现，不再等待设计确认。
 - 连续编辑、排版、批注、Agent采纳、资料复用及历史恢复均留在同一草稿；主动保存才原子创建一个完整版本，幂等重试不重复增版。新计划首次版本及无变化保存遵循已确认契约。
 - 草稿可恢复、按所有者隔离，未保存图片有真实引用；计划／账户删除和图片清理不遗留或误删有效资源，临时暂存不得冒充历史版本。
 - Agent使用本轮真实草稿快照，结果与后来人工输入按稳定目标合并，权限／锁定／配置撤销／来源有效性不弱化；混合贡献可追踪，未保存来源不伪造已保存版本。
@@ -169,7 +169,7 @@
 **Routing rationale:** 用户明确授权高要求界面设计使用Astra；首个Astra/medium专属上下文因服务用量限制在实施前失败。新建Sol/high上下文继续同一任务的全局身份与物件界面；不假称Astra已实施，主代理模型不变。
 **Scope:** global account/config provider and homepage topbar auth/settings; embedded loose-leaf planner and independent pad; direct image manipulation and paper writing controls; image-generated material assets with provenance; T08a draft/version integration; legacy /planner redirect; relevant tests/styles/current design/contracts docs. Draft/server changes belong to T08a; no provider/weather/film/prototype asset changes.
 **Acceptance:**
-- 依据更新后的AGENTS.md，先与用户确认整体风格、封面／书脊／书页／拍纸本结构、目录与编辑层次、控件、动效、空白／已有／保存／冲突状态及宽窄屏安排，并将取得的共识写入当前设计与验收要求。现有草稿只经主代理核对，不等于用户已同意；用户确认前不继续设计实施或勾选接受。
+- 用户于2026-10-28已同意docs/DESIGN_REFERENCE的完整方案：一张活页一份计划、独立Agent本，评估／反馈／资料／历史回到计划位置，纸面书写与图上操作、动效／状态／宽窄屏按确认方案实现。旧草稿不可直接接受。
 - 主页顶栏直接登录／注册及进入全局模型设置，设置表明对报纸、手册、策划Agent和自动评估生效；不再要求进入策划簿才能配置。相同账户／配置为统一状态源，修改／移除／退出同页立即使旧AI失效；初始SSR不重复生成，跨账户不残留私人内容。
 - 点击策划簿实体在首页内展开活页夹，左栏一张活页代表一份完整拍摄计划，选中后抽至中央编辑；计划目录／字段／固定栏目和图文内嵌纸页，不另开页面、不iframe、不把仪表／手册界面替换为普通dashboard。
 - 拍纸本是独立小本，不连接策划簿；参考用户图片的顶部装订与纸张，并使用生图技能制作匹配现有器械的正式材质及生成记录。Agent／评估／反馈／私人库／历史和选区完整保留，其物件分工按确认方案实现，不沿用简单平铺选项卡。取出／收回、换页、合书重开及简报更新保持输入、选区、对话、滚动、在途请求及原图重试。无Key完整手动及历史能力保持。
