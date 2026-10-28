@@ -1,6 +1,6 @@
 # AI 完整交付任务
 
-每项优先由全新专属worker串行实现；主代理审查后勾选并提交。2026-10-27曾遇agent thread limit reached；中断遗留待初始化会话并待在途任务结束后，T04新专属上下文分派成功，继续串行专属worker流程。若工具再次不可用，可按技能例外由已授权主代理直接实施并如实记录，不假称使用计划worker配置。保留无关修改，禁止降低需求。依赖：T01→T02→T03→T04a→T04b→T04→T05→T06a→T05r→T06b→T06→T08→T07。部署、付费、微信发送不在本次授权内；缺真实环境的验收保持未完成。
+每项优先由全新专属worker串行实现；主代理审查后勾选并提交。2026-10-27曾遇agent thread limit reached；中断遗留待初始化会话并待在途任务结束后，T04新专属上下文分派成功，继续串行专属worker流程。若工具再次不可用，可按技能例外由已授权主代理直接实施并如实记录，不假称使用计划worker配置。保留无关修改，禁止降低需求。依赖：T01→T02→T03→T04a→T04b→T04→T05→T06a→T05r→T06b→T06→T08a→T08→T07。部署、付费、微信发送不在本次授权内；缺真实环境的验收保持未完成。
 
 ### [x] T01 — 账户、持久基础与可撤销模型配置
 **Dependencies:** none
@@ -150,16 +150,30 @@
 
 完成于2026-10-28：新增可进入真实/planner的纸质策划簿物件；同源AI短全文接入报纸、固定纸面手册、详情、静态及无脚本阅读，配对hash与账户/配置/地点/日期/快照/代次核对，SSR一次生成及页面内尝试复用已实现。定向单元/契约93/93；实际建议服务＋真实Postgres＋显式模型注入的宽屏1/1、窄屏/减少动效2/2分别通过，含纸面容量、无Key回退与真实策划入口。定向ESLint/diff/workflow通过；typecheck仍仅3处基线胶片错误。真实外部模型与部署未验。
 
-### [ ] T08 — 全局账户与首页内嵌策划簿、侧边拍纸本
+### [ ] T08a — 连续草稿与主动保存完整版本
 **Dependencies:** T06
-**Worker:** spec-worker-astra-medium
-**Routing rationale:** 用户于2026-10-28明确授权高要求界面设计任务使用Astra。本任务包含书本开合、书页内嵌和拍纸本收放及全局身份状态；按授权使用Astra首层medium，主代理模型不变。
-**Scope:** global account/config provider and homepage topbar auth/settings; embedded notebook/page/pad presentation and existing planner integration; legacy /planner redirect; relevant tests/styles/current design/contracts docs. No server behavior/migrations, provider/weather/film/prototype asset changes.
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 草稿持久化、Agent快照／采纳、来源、图片引用、CAS与自动评估代次跨越服务端和客户端，需要一致性与权限审查。
+**Scope:** 先在用户确认可见保存／恢复／评估交互后，定稿实施架构中的草稿／历史版本状态机、端点及迁移；再实现计划、Agent、资料复用和历史操作的统一显式保存语义及相应客户端集成。不修改天气、胶片或原型。
 **Acceptance:**
-- 实现前依据`docs/DESIGN_REFERENCE.md`和现有首页物件提交简短页面方案，明确封面／书脊／书页／拍纸本结构、目录与编辑层次、输入及操作控件、空白／已有内容／保存中／冲突状态和宽窄屏安排；主代理先核对其与用户最新要求一致。
+- 当前只允许契约设计，不分派产品实现；保存状态、初次保存、恢复／撤销、Agent读取草稿与自动评估依据随整体设计取得用户同意。
+- 连续编辑、排版、批注、Agent采纳、资料复用及历史恢复均留在同一草稿；主动保存才原子创建一个完整版本，幂等重试不重复增版。新计划首次版本及无变化保存遵循已确认契约。
+- 草稿可恢复、按所有者隔离，未保存图片有真实引用；计划／账户删除和图片清理不遗留或误删有效资源，临时暂存不得冒充历史版本。
+- Agent使用本轮真实草稿快照，结果与后来人工输入按稳定目标合并，权限／锁定／配置撤销／来源有效性不弱化；混合贡献可追踪，未保存来源不伪造已保存版本。
+- 自动评估使用已保存版，草稿与结果依据清楚区分；并发、保存失败／不确定结果、恢复、资料候选和评估失效均保持现有闭环，不通过隐式保存绕过。
+**Verification:** targeted real-PostgreSQL plan/Agent/library/asset/assessment contracts, migration and ownership/concurrency/revocation cases as affected; EditorStore draft/save/recovery checks; focused actual-API explicit-save journey; relevant typecheck/lint and diff check. No unrelated full-suite reruns.
+
+### [ ] T08 — 全局账户、中央活页与独立拍纸本
+**Dependencies:** T08a
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 用户明确授权高要求界面设计使用Astra；首个Astra/medium专属上下文因服务用量限制在实施前失败。新建Sol/high上下文继续同一任务的全局身份与物件界面；不假称Astra已实施，主代理模型不变。
+**Scope:** global account/config provider and homepage topbar auth/settings; embedded loose-leaf planner and independent pad; direct image manipulation and paper writing controls; image-generated material assets with provenance; T08a draft/version integration; legacy /planner redirect; relevant tests/styles/current design/contracts docs. Draft/server changes belong to T08a; no provider/weather/film/prototype asset changes.
+**Acceptance:**
+- 依据更新后的AGENTS.md，先与用户确认整体风格、封面／书脊／书页／拍纸本结构、目录与编辑层次、控件、动效、空白／已有／保存／冲突状态及宽窄屏安排，并将取得的共识写入当前设计与验收要求。现有草稿只经主代理核对，不等于用户已同意；用户确认前不继续设计实施或勾选接受。
 - 主页顶栏直接登录／注册及进入全局模型设置，设置表明对报纸、手册、策划Agent和自动评估生效；不再要求进入策划簿才能配置。相同账户／配置为统一状态源，修改／移除／退出同页立即使旧AI失效；初始SSR不重复生成，跨账户不残留私人内容。
-- 点击策划簿实体在首页内展开封面及书页，计划目录／字段／固定栏目和图文编辑内嵌书页；不另开页面、不iframe、不把仪表／手册界面替换为普通dashboard。
-- Agent／评估／反馈／私人库／历史及选区内嵌可收取的侧边小拍纸本，默认收起，取出／收回保持输入、选区、对话和滚动；书本合上重开及简报更新不丢编辑、在途请求或原图重试。无Key完整手动及历史能力保持。
+- 点击策划簿实体在首页内展开活页夹，左栏一张活页代表一份完整拍摄计划，选中后抽至中央编辑；计划目录／字段／固定栏目和图文内嵌纸页，不另开页面、不iframe、不把仪表／手册界面替换为普通dashboard。
+- 拍纸本是独立小本，不连接策划簿；参考用户图片的顶部装订与纸张，并使用生图技能制作匹配现有器械的正式材质及生成记录。Agent／评估／反馈／私人库／历史和选区完整保留，其物件分工按确认方案实现，不沿用简单平铺选项卡。取出／收回、换页、合书重开及简报更新保持输入、选区、对话、滚动、在途请求及原图重试。无Key完整手动及历史能力保持。
+- 图片上方四个小图标直接提供选取／点注／画线／方框；在图上绘制、拖动和缩放，不保留手动批注坐标表单，键盘与触摸均可调整。取消直线输入框和方形按钮外观，内容在纸上划定区域书写，焦点／可操作范围清楚。
 - 保存、恢复、差异、撤销、图片／点线框、反馈采纳、任务未读等原闭环保留；旧/planner链接进入首页内嵌书本。登录／设置面板和书本的焦点／Escape／背景交互正确。
 - 宽屏、窄屏触摸、减少动效下实际可编辑和取用拍纸本，不缩成微型或裁切控件；新增／修改文案无防御性免责声明。
 - 首页入口、打开的空白／已有内容书页、保存／冲突状态与拍纸本收放的实际视觉延续现有纸张、字级、物件层次与控件语言；普通灰底表单、同质方框按钮和输入框不能代替书页设计。主代理对照当前视觉基线检查后才可勾选。
