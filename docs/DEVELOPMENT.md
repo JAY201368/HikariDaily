@@ -58,11 +58,11 @@ preload 提供测试地名，仅用于非生产检查。fixture 明确标记人�
 | `HIKARI_GFS_ENABLED` / `HIKARI_MET_ENABLED` / `HIKARI_CAMS_ENABLED` | `true`；源级启用，MET 还有下方前提 |
 | `HIKARI_SUNSET_ENABLED` | `true`；正式ECMWF IFS 9km晚霞空间源，无需密钥；关闭或缺数据时晚霞未知 |
 | `MET_NO_USER_AGENT` | 空；须真实项目及可联系入口，缺少或占位值时 MET 禁用 |
-| `HIKARI_SOURCE_CACHE` | `disabled`；显式 `vercel` 才可能创建平台缓存客户端 |
-| `HIKARI_SHARED_CACHE_VERIFIED` | `false`；真实跨实例、SDK 回退与日志/额度验证后，部署者才可声明为 true |
+| `HIKARI_SOURCE_CACHE` | `disabled`；`postgres` 使用 `HIKARI_DATABASE_URL` 中已迁移的 PostgreSQL；`vercel` 使用平台缓存 |
+| `HIKARI_SHARED_CACHE_VERIFIED` | `false`；仅 Vercel 模式需要部署者完成真实跨实例、SDK 回退与日志/额度验证后设为 true |
 | Vercel 平台环境 | 还需平台提供 `VERCEL=1`、合法 `VERCEL_PROJECT_ID` 和 `VERCEL_ENV=preview\|production`，不在本地伪造 |
 
-未配置或缓存读取不可用时明确降级：GFS/CAMS/ECMWF晚霞空间源可直接获取，MET 禁用。晚霞使用独立缓存记录，复用同一Vercel配置与项目命名空间；正常1小时重验证、失败冷却15分钟，旧数据年龄最多3小时，遵守更长的Retry-After。`shared-configured` 只表示配置满足，不能写成已经证实共享。平台缓存可能涉及费用，启用前核实用途、套餐与预算。精确时效、条件请求和失败处理见 [来源说明](data-sources.md)；真实平台待验事项见 [CURRENT](CURRENT.md)。
+本地已有 PostgreSQL 时，可设置 `HIKARI_SOURCE_CACHE=postgres` 并先运行 `pnpm workspace:migrate`；迁移013建立来源缓存表，使用同一数据库的本机进程会复用记录。没有数据库、迁移缺失或缓存读不可用时明确降级：GFS/CAMS/ECMWF晚霞空间源可直接获取，MET 禁用。晚霞使用独立缓存记录，正常1小时重验证、失败冷却15分钟，旧数据年龄最多3小时，遵守更长的Retry-After。Vercel模式仍需实际平台与跨实例验证；`shared-configured` 只表示适配器已配置，不能写成已证实共享。Vercel平台缓存可能涉及费用，启用前核实用途、套餐与预算。精确时效、条件请求和失败处理见 [来源说明](data-sources.md)；真实平台待验事项见 [CURRENT](CURRENT.md)。
 
 Open-Meteo免费托管API无需密钥，但仅限非商业用途，当前条款要求每日少于10,000次、每小时5,000次、每分钟600次；16点晚霞请求按16个地点计量，不能按一条HTTP请求估算额度。数据的CC BY 4.0许可不替代免费服务的用途与配额限制，见[官方条款](https://open-meteo.com/en/terms)。
 
@@ -70,7 +70,7 @@ Open-Meteo免费托管API无需密钥，但仅限非商业用途，当前条款�
 
 ## 私人工作区：准备、迁移与知识导入
 
-普通天气不需要数据库。使用策划簿需自行准备PostgreSQL15+，在本机私有`.env`配置`HIKARI_DATABASE_URL`、`HIKARI_CREDENTIAL_KEYS`和`HIKARI_APP_ORIGIN`。数据库及备份应使用访问受限账户和目录；实际值不进入Git。密钥环是key-id到base64编码32字节密钥的JSON对象，首项用于新加密，旧项用于解密旧记录。模型地址、模型名、API Key在`/planner`账户设置中填写，不能放在`NEXT_PUBLIC_*`或页面代码。
+普通天气直接请求不需要数据库；配置 PostgreSQL 来源缓存时会把来源记录保存到该库。使用策划簿需自行准备PostgreSQL15+，在本机私有`.env`配置`HIKARI_DATABASE_URL`、`HIKARI_CREDENTIAL_KEYS`和`HIKARI_APP_ORIGIN`。数据库及备份应使用访问受限账户和目录；实际值不进入Git。密钥环是key-id到base64编码32字节密钥的JSON对象，首项用于新加密，旧项用于解密旧记录。模型地址、模型名、API Key在`/planner`账户设置中填写，不能放在`NEXT_PUBLIC_*`或页面代码。
 
 ```sh
 pnpm workspace:migrate
@@ -78,7 +78,7 @@ pnpm workspace:knowledge import src/content/knowledge/original-fieldcraft.v1.jso
 pnpm dev
 ```
 
-迁移001–012在显式数据库上以事务锁运行，运行时不建表、不自动导入知识。数据库为空或知识缺失会明确返回状态；不自动植入fixture。登录后分别验证文本、图像与工具能力，单项成功不代替其他两项，探测会调用用户配置的模型。知识更新使用连续下一版本；撤回命令和精确API见[服务README](../src/server/workspace/README.md)。
+迁移001–013在显式数据库上以事务锁运行，运行时不建表、不自动导入知识。迁移013建立可选气象来源缓存表。数据库为空或知识缺失会明确返回状态；不自动植入fixture。登录后分别验证文本、图像与工具能力，单项成功不代替其他两项，探测会调用用户配置的模型。知识更新使用连续下一版本；撤回命令和精确API见[服务README](../src/server/workspace/README.md)。
 
 ## 网页关闭后的自动评估
 

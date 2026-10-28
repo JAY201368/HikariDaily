@@ -10,7 +10,7 @@ const EnvSchema = z.object({
   HIKARI_MET_ENABLED: switchSchema.default("true"),
   HIKARI_CAMS_ENABLED: switchSchema.default("true"),
   HIKARI_SUNSET_ENABLED: switchSchema.default("true"),
-  HIKARI_SOURCE_CACHE: z.enum(["disabled", "vercel"]).default("disabled"),
+  HIKARI_SOURCE_CACHE: z.enum(["disabled", "postgres", "vercel"]).default("disabled"),
   HIKARI_SHARED_CACHE_VERIFIED: switchSchema.default("false"),
   MET_NO_USER_AGENT: z.string().optional(),
   VERCEL: z.string().optional(), VERCEL_PROJECT_ID: z.string().optional(), VERCEL_ENV: z.string().optional(),
@@ -20,7 +20,7 @@ export type SourceConfig = {
   enabled: { weather: boolean; crosscheck: boolean; air: boolean };
   sunsetEnabled: boolean;
   metUserAgent: string | undefined;
-  cache: "disabled" | "vercel"; cacheNamespace: string | null;
+  cache: "disabled" | "postgres" | "vercel"; cacheNamespace: string | null;
 };
 export function readSourceConfig(env: Record<string, string | undefined> = process.env): SourceConfig {
   const parsed = EnvSchema.safeParse(env);

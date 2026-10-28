@@ -117,7 +117,7 @@ MET无真实可联系项目标识则 `MET_IDENTITY_REQUIRED` / disabled，不发
 
 服务端入口 `src/server/source-loader/index.ts` 导出 `loadSources(target: SourceTarget)`，由 BriefingService 调用。返回 `{ snapshots: SourceSnapshot[], sunset: SunsetCloudField, mode: 'live'|'fixture', cacheStatus: 'shared-configured'|'degraded'|'unused', warnings: string[] }`；逐时快照顺序固定为 GFS / MET / CAMS，晚霞云场独立保存。组装简报时保留 warnings、演示标签和各源 disabled/failed/stale 信息，晚霞来源加入统一出处及整体数据状态，不能把 `shared-configured` 描述为已经实测共享。快照目标还原为调用者的准确解析坐标，源请求及键仅用最多四位小数；同一网格缓存复用不改变地点语境。没有公开 cache-bypass 参数，不生成或缓存摄影规则结果、Briefing 或整页。
 
-`src/server/cache/source-store.ts` 定义可替换的 `SharedSourceStore.get/set` 和严格 Zod `SourceRecordSchema`。记录包含原快照、HTTP 元数据、checkedAt、nextAllowedAt、稳定 lastError。缓存键为 SHA-256 摘要，原键包含缓存/schema版本、适配器版本、来源/模型、地点ID、四位坐标、目标日期、排序变量集合、Asia/Shanghai；原始坐标和联系信息不进入平台 key/name 或应用日志。真实平台适配文件只调用官方 `@vercel/functions@3.10.3` 的 `getCache({ namespace, keyHashFunction })`、get 和 set，set 使用空观测 name。命名空间隔离项目、preview/production、源缓存版本。地点使用 Next Data Cache。
+`src/server/cache/source-store.ts` 定义可替换的 `SharedSourceStore.get/set` 和严格 Zod `SourceRecordSchema`。记录包含原快照、HTTP 元数据、checkedAt、nextAllowedAt、稳定 lastError。缓存键为 SHA-256 摘要，原键包含缓存/schema版本、适配器版本、来源/模型、地点ID、四位坐标、目标日期、排序变量集合、Asia/Shanghai；原始坐标和联系信息不进入缓存 key 或应用日志。PostgreSQL适配器把逐时和晚霞记录分别按key存入迁移013创建的 `source_cache_entries` 表。Vercel适配器只调用官方 `@vercel/functions@3.10.3` 的 `getCache({ namespace, keyHashFunction })`、get 和 set，set 使用空观测 name；命名空间隔离项目、preview/production、源缓存版本。地点使用 Next Data Cache。
 
 冷缓存四路并行，单源上游最多 4 秒（向适配器传递取消信号），聚合含缓存读写最多 6 秒。超时不等待不响应取消的注入 promise，也不在其迟到完成后启动下一次请求/写入；已发出的平台写入无法用该 SDK 的公开 API 撤回。每次网页请求没有立即重试。部分成功保留，失败源为 null 字段或空空间云场。缓存命中从不改 fetchedAt/issuedAt；逐时源正常15分钟后重验证，晚霞为1小时。MET 的更晚 Expires 会推迟请求，Last-Modified 原样进入下一次 If-Modified-Since；304 只更新检查时间/允许下次请求时间，仍保留原下载 fetchedAt。
 
@@ -127,9 +127,9 @@ MET无真实可联系项目标识则 `MET_IDENTITY_REQUIRED` / disabled，不发
 
 ### 明确降级、SDK 前提与配额门禁
 
-未配置共享缓存、缓存读异常或记录 schema/目标异常时，GFS/CAMS及晚霞ECMWF空间源可直接获取并返回 `cacheStatus=degraded`、warnings和源说明；MET fail closed 为 disabled，避免在不知道 Expires/验证头时请求。写异常保留本次成功取得的数据，同时警告后续共享复用/冷却无法保证；本次不立即重试缓存。应用日志严格只有 requestId、duration、sourceStatus、errorCode，不输出异常、响应内容、坐标或联系方式。
+未配置缓存存储、缓存读异常或记录 schema/目标异常时，GFS/CAMS及晚霞ECMWF空间源可直接获取并返回 `cacheStatus=degraded`、warnings和源说明；MET fail closed 为 disabled，避免在不知道 Expires/验证头时请求。写异常保留本次成功取得的数据，同时警告后续共享复用/冷却无法保证；本次不立即重试缓存。应用日志严格只有 requestId、duration、sourceStatus、errorCode，不输出异常、响应内容、坐标或联系方式。
 
-平台适配默认关闭。必须同时具备 `HIKARI_SOURCE_CACHE=vercel`、正式 Vercel 项目/preview 或 production 环境，以及部署者在**真实跨实例验证后**设置 `HIKARI_SHARED_CACHE_VERIFIED=true`，才创建 SDK 客户端。此开关是运维声明，不能探测实际后端。SDK 缺运行上下文时可能退回内存，部分错误会吞掉/自行日志；公开 API 无法完全探测这些行为。不能凭环境变量、mock 测试或本机内存往返认定共享已通过。该风险、SDK 内部日志、真实缓存区域/驱逐与计费验证仍阻断发布；没有证据时保持开关关闭。
+Vercel平台适配默认关闭。必须同时具备 `HIKARI_SOURCE_CACHE=vercel`、正式 Vercel 项目/preview 或 production 环境，以及部署者在**真实跨实例验证后**设置 `HIKARI_SHARED_CACHE_VERIFIED=true`，才创建 SDK 客户端。此开关是运维声明，不能探测实际后端。SDK 缺运行上下文时可能退回内存，部分错误会吞掉/自行日志；公开 API 无法完全探测这些行为。不能凭环境变量、mock 测试或本机内存往返认定Vercel共享已通过。配置 `postgres` 使用 `HIKARI_DATABASE_URL` 中的数据库，不设置 Vercel运维声明；数据库必须先应用迁移013。两种适配器都通过 get/fetch/set 管理单个键，没有跨取数原子锁；并发冷启动可能重复请求，TTL与冷却不是全局硬限流。Vercel SDK风险、内部日志、真实缓存区域/驱逐与计费验证仍阻断Vercel发布；没有证据时保持 Vercel 开关关闭。
 
 Runtime Cache 是区域性临时缓存，可提前驱逐；Hobby 存储可能团队共享，已加项目命名空间，但不提供原子锁/全局限流。并发冷请求、并发覆盖写、跨区域、驱逐后丢失 Retry-After 均可能增加上游调用；不能把 get/set 或本地开发请求合并当作跨实例硬配额。公开部署前必须独立验证流量控制、额度、套餐/预算；仓库历史记录不含真实 Vercel 缓存验收；配置不会自动开通服务。迁移平台仅替换 SharedSourceStore 适配器。
 

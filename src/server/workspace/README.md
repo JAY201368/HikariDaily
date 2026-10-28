@@ -1,6 +1,6 @@
 # Workspace services (T01–T05)
 
-Server-only modules. These APIs never require model configuration to authenticate or access manually saved data. No module opens a database connection on import. Missing `HIKARI_DATABASE_URL` produces a sanitized 503 through `http.route`; weather modules are unchanged.
+Server-only modules. These APIs never require model configuration to authenticate or access manually saved data. No module opens a database connection on import. Missing `HIKARI_DATABASE_URL` produces a sanitized 503 through `http.route`; ordinary weather requests can run without a database, while the optional PostgreSQL source cache uses it when selected.
 
 ## Local configuration and migrations
 
@@ -323,4 +323,4 @@ The assessment suite runs competing independent Node processes with explicitly i
 
 ## Current verification and operation references
 
-`HIKARI_TEST_DATABASE_URL=postgresql://user@127.0.0.1:port/hikari_test pnpm test:workspace` runs the full suite with serial files and explicit isolated database selection, without loading user .env files. This preserves source-withdrawal and temporary-lock tests instead of weakening production consistency. Read [DEVELOPMENT](../../../docs/DEVELOPMENT.md) for migration001–012, reviewed corpus imports, independent worker/protected Cron, key rotation, backup isolation and deletion/recovery responsibilities. The project does not provision a host or backup service.
+`HIKARI_TEST_DATABASE_URL=postgresql://user@127.0.0.1:port/hikari_test pnpm test:workspace` runs the full suite with serial files and explicit isolated database selection, without loading user .env files. This preserves source-withdrawal and temporary-lock tests instead of weakening production consistency. Read [DEVELOPMENT](../../../docs/DEVELOPMENT.md) for migration001–013, reviewed corpus imports, independent worker/protected Cron, key rotation, backup isolation and deletion/recovery responsibilities. The project does not provision a host or backup service.
