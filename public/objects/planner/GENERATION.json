@@ -44,6 +44,22 @@
         }
       ],
       "status": "material-direction-approved; UI composition pending implementation"
+    },
+    {
+      "file": "closed-binder-v1.png",
+      "generationArtifact": "exec-e2822607-06ca-4948-9b3f-070416eda9c9.png",
+      "sha256": "e8cf524da7a904caccd1eaa491012854692b702eca10ea96fa111d90da0302ad",
+      "promptRecord": {
+        "type": "verbatim",
+        "file": "closed-binder.prompt.txt"
+      },
+      "references": [
+        {
+          "role": "identity-and-material-reference",
+          "source": "loose-leaf-binder-v1.png"
+        }
+      ],
+      "status": "production cover state of approved material direction; UI integration pending"
     }
   ]
 }
