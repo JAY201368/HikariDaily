@@ -1,6 +1,6 @@
 # AI 完整交付任务
 
-每项优先由全新专属worker串行实现；主代理审查后勾选并提交。2026-10-27曾遇agent thread limit reached；中断遗留待初始化会话并待在途任务结束后，T04新专属上下文分派成功，继续串行专属worker流程。若工具再次不可用，可按技能例外由已授权主代理直接实施并如实记录，不假称使用计划worker配置。保留无关修改，禁止降低需求。依赖：T01→T02→T03→T04a→T04b→T04→T05→T06a→T05r→T06b→T06→T08a→T08→T07。部署、付费、微信发送不在本次授权内；缺真实环境的验收保持未完成。
+每项优先由全新专属worker串行实现；主代理审查后勾选并提交。2026-10-27曾遇agent thread limit reached；中断遗留待初始化会话并待在途任务结束后，T04新专属上下文分派成功，继续串行专属worker流程。若工具再次不可用，可按技能例外由已授权主代理直接实施并如实记录，不假称使用计划worker配置。保留无关修改，禁止降低需求。依赖：T01→T02→T03→T04a→T04b→T04→T05→T06a→T05r→T06b→T06→T08a→T08→T09→T10→T07。部署、付费、微信发送不在本次授权内；缺真实环境的验收保持未完成。
 
 ### [x] T01 — 账户、持久基础与可撤销模型配置
 **Dependencies:** none
@@ -183,8 +183,32 @@
 
 完成于2026-10-29：按用户手绘与三项澄清完成背包实体入口、双页／单页真实续页、左侧双目录／机位查看及明确复用、案尾评估／定时／反馈／资料／历史、毛玻璃模态Agent本及上下分页／对话设置、纸面纯文本与IME／选区、直接图片操作。worker定向32/32；新分页三端、最后受影响窄屏／减少动效2/2、完整实际服务桥接wide1/1、账户／迟到配置／CAS及最终wide4/4通过。主代理独立新分页wide1/1（25.4s）、分页几何4/4、24个受影响TS文件ESLint、隔离生产build（编译／TypeScript／18静态页）及diff通过；实际入口、空白／图文／冲突、手机、模态已配置回答与参数均目视核对。只用无私有.env镜像、真实临时Postgres及明确模型／天气注入；外部模型、部署与大陆环境仍属T07未验，不据此勾完。
 
-### [ ] T07 — 联合验收、文档及阶段收尾
+### [ ] T09 — 纸质档案索引、空态与真实翻叶
 **Dependencies:** T08
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 用户明确纠正当前视觉验收，分栏内容快照翻叶、作用域滚轮、常驻表单和整案计数涉及跨组件状态，需要Sol/high。
+**Scope:** planner空态／纸堆目录／Agent缩小正面／移除簿内账户配置／索引抽出／真实正反面翻页与纸内滚轮／整案未读；相应展示组件、样式及针对性检查。保留T08a和全部既有能力，不改鉴权、数据库、模型或原型。
+**Acceptance:**
+- 严格按docs/DESIGN_REFERENCE的2026-10-29九项纠正和ARCHITECTURE的T09契约；空态一逻辑页，无伪造模板／案尾页，错误如实可见。
+- 两堆实体纸档案独立搜索和滚轮浏览，点击明确打开；跨50项自动续取、不丢记录、不保留上一组／下一组按钮；键盘／触摸可操作。索引从簿中抽出，Agent缩小正面可辨，簿内不含账户设置入口。
+- 真正叶片front/back绕轴翻转，箭头／纸页wheel共用，正确正反页／遮挡／阴影；一次滚轮burst一翻，编辑／IME／拖拽／缩放／外部滚轮不被误接管，reduce直接完成。快照不可交互，清理及选择／输入／在途请求保持。
+- 整案未读来自owner+plan完整计数，与提醒分页无关；50条以上、别案、已读切换、无案和迟到隔离正确。
+**Verification:** focused wheel/stack/turn helpers; actual API wide/narrow/reduced empty/stack/page-wheel/3D-mid-turn/state retention and whole-plan unread checks; affected lint/typecheck; representative renders; diff check. Do not repeat unrelated backend suite.
+
+### [ ] T10 — 背包同级物件点击取出与展开
+**Dependencies:** T09
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 解除既有滚动旅程对手册与纸单的耦合，保留真实节点／数据刷新／回收动画和宽窄模式，需Sol/high跨模块实现。
+**Scope:** formal prototype-frontend runtime/index/template/adapter及物件样式，手册／订阅单显式点击取用，策划簿移到空槽与同级协调、状态快照和相关测试。保留报纸折叠、仪表、AI同源建议、印刷规则、订阅预览，不触碰prototype/或后台业务。
+**Acceptance:**
+- 按ARCHITECTURE的T10契约，三个同级物件点击或键盘取出后展开，继续滚动不再开手册／订阅单；策划簿不挡手册和仪表读数／入口。
+- 提清袋口、移到阅读层、展开、关闭反向回收完整，重复／切换／Escape／焦点与模态层正确，reduce同一点击语义立即可用。无地点仍可手动策划。
+- 真实手册／纸单节点复用，题材／URL与开合分离；简报或AI刷新、模式切换不丢阅读状态及表单，身份失效不残留旧私有画面。
+- 宽窄屏可读、手册纸内不滚／截句／缩字，详情全文／无脚本完整，订阅仍为现有预览。旧滚动阈值测试改为点击与不隐式打开的断言，不以过期截图接受。
+**Verification:** targeted runtime/adapter checks, actual browser peer object extraction/return/paper wheel/refresh retention and no-scroll-open on wide/narrow/reduced, one long handbook content case; affected lint/typecheck/build as warranted; rendered object slots and motion comparison; diff check.
+
+### [ ] T07 — 联合验收、文档及阶段收尾
+**Dependencies:** T10
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 覆盖安全与完整闭环，需要跨模块审查和缺陷修复。
 **Scope:** necessary integration fixes, known blocking film types and sunset fixtures, docs/current/spec status, full acceptance evidence。
