@@ -18,6 +18,7 @@ export const template = `<main>
             <button class="device weather-card" type="button" data-device="weather" data-model="WC-21" data-maker="逐光记录" data-owner="H.K."><span class="card-heading">气象记录 <small>@@LOCATION_DATE@@</small></span><span class="card-hour"><b class="selected-time">@@HOUR@@</b> 北京时间 · 预报参考</span><span class="lcd card-grid"><span>天色 <b data-value="sky-label">@@SKY_LABEL@@</b></span><span>雨 <b data-value="rain-label">@@RAIN_LABEL@@</b></span><span>远景 <b data-value="visibility-label">@@VISIBILITY_LABEL@@</b></span><span>空气 <b><em data-value="air-label">@@AIR_LABEL@@</em><small>美国标准</small></b></span></span><span class="card-source">@@SOURCE@@</span></button>
           </div>
           <div class="bag-art bag-mid" aria-hidden="true"></div>
+          @@NOTEBOOK@@
           <div class="pocket-watch">
               <div class="watch-case">
                 <div id="hour-dial" class="hour-dial" role="slider" tabindex="0" aria-label="拨针选择小时，北京时间" aria-describedby="watch-help" aria-valuemin="0" aria-valuemax="23" aria-valuenow="@@HOUR_INDEX@@" aria-valuetext="@@HOUR_READING@@">
@@ -47,7 +48,6 @@ export const template = `<main>
   </div>
   <section class="subscribe-section" id="subscribe" tabindex="-1" aria-labelledby="subscribe-title"><div class="intro-home"><div class="subscribe-intro"><h2 id="subscribe-title">一份简报，<br>一个出发的理由。</h2><p>未来可通过微信订阅号接收地点摘要与网页入口。<br>订阅功能正在筹备中。</p></div></div><div class="slip-home" id="slip-home"><form class="subscription" id="subscription"><header><span>逐 光 日 刊 · 订 阅 单</span><small>订阅预览</small></header><div class="form-row"><span>报刊名称</span><p>逐光日刊 · 摄影天气简报</p></div><div class="form-row"><label for="place">关注地点</label><div><input id="place" name="place" value="@@PLACE@@" required maxlength="40" autocomplete="off"></div></div><fieldset class="form-row"><legend>投递时段</legend><div><label><input type="radio" name="slot" value="07:00" checked> 晨刊 07:00</label><label><input type="radio" name="slot" value="12:00"> 午刊 12:00</label><small>北京时间 · Asia/Shanghai</small></div></fieldset><div class="form-row"><span>未来渠道</span><p>微信订阅号 / 摘要 + 对应地点网页入口</p></div><div class="form-bottom"><p>选择地点与时段，看看下一份简报的样子。</p><button type="submit" class="ink-button">预览订阅单 ↗</button></div><div class="registration" id="registration" hidden aria-live="polite"><strong class="stamp">预览单</strong><p id="registration-text"></p><button type="button" id="edit-preview">调整预览</button><button type="button" id="stop-preview">停止预览</button></div><p id="subscription-status" role="status"></p></form></div></section>
 @@FULL_ADVICE@@
-@@NOTEBOOK@@
 </main>
 <footer class="site-footer"><span>逐光日刊 / HikariDaily</span><button class="text-button" type="button" data-detail="sources">数据与出处 ↗</button></footer>
 <dialog id="detail" aria-labelledby="detail-title"><div class="dialog-top"><span>逐光 · 详情</span><button type="button" id="close-detail" aria-label="关闭说明">×</button></div><div id="detail-body"></div></dialog>

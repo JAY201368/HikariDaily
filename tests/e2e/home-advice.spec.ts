@@ -42,11 +42,11 @@ test("same real advice service result in newspaper/manual/full reading, then not
     if(info.project.name!=="reduced-motion")await page.locator("#motion-toggle").click();
     await expect(page.locator(".full-advice-reading")).toBeVisible();await expect(page.locator('.full-advice-reading [data-advice-genre="landscape"]')).toContainText(advice!.enhancement.landscape.full!.composition.text);
     expect(calls).toBe(1);
-    await page.locator(".header-planner").click();await page.getByRole("button",{name:"＋ 新建计划",exact:true}).click();await page.getByLabel("计划名称",{exact:true}).fill("报刊刷新仍保留的计划");await page.getByRole("button",{name:"保存",exact:true}).click();await expect(page.getByTestId("save-status")).toContainText("已保存");
+    await page.locator(".header-planner").click();if(info.project.name!=="wide")await page.getByRole("button",{name:"☷ 策划案与机位册",exact:true}).click();await page.getByRole("button",{name:"＋ 新建计划",exact:true}).click();await page.getByLabel("计划名称",{exact:true}).fill("报刊刷新仍保留的计划");await page.getByRole("button",{name:"保存版本",exact:true}).click();await expect(page.getByTestId("save-status")).toContainText("已保存版本 1");
     await page.getByRole("button",{name:"取出拍纸本"}).click();await page.getByRole("button",{name:"收回 · 返回书页",exact:true}).click();await page.keyboard.press("Escape");expect(calls).toBe(1);
     await page.locator(".header-account").click();await page.getByRole("button",{name:"移除配置",exact:true}).click();await expect(page.getByText("未配置模型 · 手动编辑可用",{exact:true})).toBeVisible();await page.keyboard.press("Escape");
     await expect(page.locator(".advice-status")).toContainText("当前为规则建议");await expect(page.locator('.full-advice-reading [data-advice-origin="model"]')).toHaveCount(0);expect(calls).toBe(1);
-    if(process.env.HIKARI_HOME_CAPTURE===info.project.name)await page.locator(".notebook-section").screenshot({path:info.outputPath("notebook-entry.png")});
-    await page.locator(".notebook-object").click();await expect(page).toHaveURL(/notebook=open/);await expect(page.getByRole("button",{name:"＋ 新建计划",exact:true})).toBeVisible();await expect(page.getByLabel("计划名称",{exact:true})).toHaveValue("报刊刷新仍保留的计划");expect(calls).toBe(1);
+    if(process.env.HIKARI_HOME_CAPTURE===info.project.name)await page.locator(".bag-scene").screenshot({path:info.outputPath("notebook-entry.png")});
+    await page.locator(".notebook-object").click();await expect(page).toHaveURL(/notebook=open/);await expect(page.getByTestId("save-status")).toBeVisible();await expect(page.getByLabel("计划名称",{exact:true})).toHaveValue("报刊刷新仍保留的计划");expect(calls).toBe(1);
   } finally {await bridge(context,{action:"cleanup"});await api(page,"auth/account","DELETE",{password});}
 });

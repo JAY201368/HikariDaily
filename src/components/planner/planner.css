@@ -1,622 +1,622 @@
 .planner-app{
-  --ink:#302f2a;
-  --muted:#706c61;
-  --paper:#f5efdf;
-  --blue:#386679;
-  --red:#a14839;
-  min-height:100dvh;
-  background:#d7d1c2;
-  color:var(--ink);
-  font-family:"Noto Serif SC","Songti SC","STSong",serif;
-  line-height:1.6;
-  padding:0 28px 36px;
-  isolation:isolate}
-  .planner-app *{
-    box-sizing:border-box}
-    .planner-app button,.planner-app input,.planner-app textarea,.planner-app select{
-      font:inherit;
-      color:inherit}
-      .planner-app button{
-        border:1px solid #aaa28f;
-        border-radius:3px;
-        background:#f9f4e7;
-        padding:6px 12px;
-        cursor:pointer;
-        line-height:1.5;
-        white-space:normal}
-        .planner-app button:hover{
-          background:#e9e2d0;
-          border-color:var(--blue)}
-          .planner-app button:disabled{
-            opacity:.45;
-            cursor:default}
-            .planner-app :is(button,input,textarea,select,summary,a):focus-visible{
-              outline:3px solid var(--blue);
-              outline-offset:3px}
-              .planner-app input:not([type=checkbox]),.planner-app textarea,.planner-app select{
-                width:100%;
-                min-width:0;
-                border:0;
-                border-bottom:1px solid #bdb4a0;
-                background:#fffdf54d;
-                padding:7px 8px;
-                border-radius:0}
-                .planner-app textarea{
-                  resize:vertical;
-                  min-height:72px;
-                  line-height:1.7}
-                  .planner-app label{
-                    display:grid;
-                    gap:3px;
-                    color:var(--muted);
-                    font-size:14px}
-                    .planner-app h1,.planner-app h2,.planner-app h3,.planner-app p{
-                      margin:0 0 12px}
-                      .planner-app h2{
-                        font-size:21px}
-                        .planner-app h3{
-                          font-size:17px}
-                          .planner-app small{
-                            font-size:12px;
-                            color:var(--muted)}
-                            .planner-app summary{
-                              cursor:pointer;
-                              color:var(--blue);
-                              padding:8px 0}
-                              .planner-app details{
-                                min-width:0}
-                                .planner-app a{
-                                  color:var(--blue)}
-                                  .planner-masthead{
-                                    display:flex;
-                                    align-items:center;
-                                    justify-content:space-between;
-                                    gap:16px;
-                                    min-height:72px;
-                                    border-bottom:2px solid var(--ink);
-                                    max-width:1600px;
-                                    margin:auto}
-                                    .planner-masthead>span{
-                                      letter-spacing:.16em;
-                                      font-size:19px}
-                                      .planner-eyebrow{
-                                        font-family:ui-monospace,monospace;
-                                        letter-spacing:.16em;
-                                        font-size:11px;
-                                        color:var(--blue)}
-                                        .planner-row{
-                                          display:flex;
-                                          flex-wrap:wrap;
-                                          gap:8px;
-                                          align-items:center}
-                                          .planner-app .planner-quiet{
-                                            background:transparent;
-                                            border-color:transparent;
-                                            text-decoration:underline;
-                                            text-underline-offset:4px}
-                                            .planner-app .planner-danger{
-                                              color:var(--red);
-                                              border-color:var(--red)}
-                                              .planner-gate{
-                                                display:grid;
-                                                grid-template-columns:1fr 1fr;
-                                                gap:20px 8vw;
-                                                max-width:1050px;
-                                                margin:64px auto;
-                                                padding:60px;
-                                                background:var(--paper);
-                                                box-shadow:0 12px 25px #413c2622;
-                                                transform:rotate(-.3deg)}
-                                                .planner-gate h1{
-                                                  font-size:42px;
-                                                  line-height:1.4;
-                                                  grid-column:1}
-                                                  .planner-gate>p{
-                                                    grid-column:1}
-                                                    .planner-gate>form{
-                                                      grid-column:2;
-                                                      grid-row:1/5;
-                                                      border-left:1px solid #b4ab96;
-                                                      padding-left:36px;
-                                                      display:grid;
-                                                      gap:12px}
-                                                      .planner-loading{
-                                                        text-align:center;
-                                                        padding:70px}
-                                                        .planner-settings{
-                                                          max-width:1050px;
-                                                          background:var(--paper);
-                                                          margin:24px auto;
-                                                          padding:28px 36px;
-                                                          border:1px solid #aaa28f;
-                                                          box-shadow:0 5px 20px #2221}
-                                                          .planner-settings>.planner-row{
-                                                            justify-content:space-between}
-                                                            .planner-settings form{
-                                                              display:grid;
-                                                              gap:12px;
-                                                              margin:16px 0 24px}
-                                                              .planner-settings form>p{
-                                                                max-width:760px}
-                                                                .planner-capabilities{
-                                                                  display:flex;
-                                                                  flex-wrap:wrap;
-                                                                  gap:12px 28px;
-                                                                  padding-left:20px}
-                                                                  .planner-shelf{
-                                                                    max-width:1600px;
-                                                                    margin:20px auto;
-                                                                    display:grid;
-                                                                    grid-template-columns:155px 210px 1fr auto;
-                                                                    gap:20px;
-                                                                    align-items:center}
-                                                                    .planner-shelf p{
-                                                                      margin-bottom:6px}
-                                                                      .planner-plan-list{
-                                                                        display:flex;
-                                                                        gap:8px;
-                                                                        overflow:auto;
-                                                                        padding:6px 2px}
-                                                                        .planner-plan-list button{
-                                                                          min-width:140px;
-                                                                          max-width:240px;
-                                                                          text-align:left}
-                                                                          .planner-plan-list b{
-                                                                            display:block;
-                                                                            overflow:hidden;
-                                                                            text-overflow:ellipsis;
-                                                                            white-space:nowrap;
-                                                                            font-weight:500}
-                                                                            .planner-plan-list small{
-                                                                              display:block}
-                                                                              .planner-app .is-current{
-                                                                                border-color:var(--blue);
-                                                                                box-shadow:inset 0 -3px var(--blue)}
-                                                                                .planner-toolbar{
-                                                                                  max-width:1600px;
-                                                                                  margin:auto;
-                                                                                  display:flex;
-                                                                                  gap:12px;
-                                                                                  align-items:center;
-                                                                                  flex-wrap:wrap;
-                                                                                  padding:12px 0;
-                                                                                  border-block:1px solid #aaa18c;
-                                                                                  font-size:14px}
-                                                                                  .planner-toolbar>[role=status]{
-                                                                                    margin-right:auto;
-                                                                                    color:var(--blue)}
-                                                                                    .planner-delete-confirm{
-                                                                                      color:var(--red);
-                                                                                      font-size:13px}
-                                                                                      .planner-workspace-message{
-                                                                                        max-width:1600px;
-                                                                                        margin:0 auto!important;
-                                                                                        font-size:14px;
-                                                                                        color:var(--red)}
-                                                                                        .planner-spread{
-                                                                                          display:grid;
-                                                                                          grid-template-columns:minmax(0,1fr) minmax(280px,340px);
-                                                                                          max-width:1600px;
-                                                                                          margin:20px auto 0;
-                                                                                          gap:8px;
-                                                                                          align-items:start}
-                                                                                          .planner-editor-side,.planner-collaboration-side{
-                                                                                            background:var(--paper);
-                                                                                            box-shadow:0 4px 12px #403c2922;
-                                                                                            border:1px solid #b8af9a;
-                                                                                            min-width:0}
-                                                                                            .planner-editor-side{
-                                                                                              padding:32px 32px 55px;
-                                                                                              border-radius:3px 0 0 3px}
-                                                                                              .planner-collaboration-side{
-                                                                                                padding:28px 22px;
-                                                                                                position:sticky;
-                                                                                                top:12px;
-                                                                                                max-height:calc(100dvh - 24px);
-                                                                                                overflow:auto;
-                                                                                                background:#eee8d8;
-                                                                                                border-radius:0 4px 4px 0;
-                                                                                                scrollbar-width:thin}
-                                                                                                .planner-plan-heading{
-                                                                                                  border-bottom:2px solid var(--ink);
-                                                                                                  padding-bottom:24px}
-                                                                                                  .planner-app .planner-title-label{
-                                                                                                    font-size:12px;
-                                                                                                    letter-spacing:.08em}
-                                                                                                    .planner-app .planner-title-input{
-                                                                                                      font-size:32px;
-                                                                                                      font-weight:600;
-                                                                                                      border:0;
-                                                                                                      background:none;
-                                                                                                      padding:8px 0;
-                                                                                                      color:var(--ink)}
-                                                                                                      .planner-fields{
-                                                                                                        display:grid;
-                                                                                                        grid-template-columns:repeat(2,minmax(0,1fr));
-                                                                                                        gap:14px 22px}
-                                                                                                        .planner-span{
-                                                                                                          grid-column:1/-1}
-                                                                                                          .planner-coordinates{
-                                                                                                            display:flex;
-                                                                                                            gap:8px;
-                                                                                                            min-width:0}
-                                                                                                            .planner-coordinates>label{
-                                                                                                              flex:1;
-                                                                                                              min-width:0}
-                                                                                                              .planner-section{
-                                                                                                                margin-top:32px;
-                                                                                                                border-top:1px solid #b9ae96;
-                                                                                                                padding-top:12px}
-                                                                                                                .planner-section>header{
-                                                                                                                  display:flex;
-                                                                                                                  flex-wrap:wrap;
-                                                                                                                  align-items:center;
-                                                                                                                  gap:10px}
-                                                                                                                  .planner-section>header>span{
-                                                                                                                    font:italic 26px Georgia,serif;
-                                                                                                                    color:var(--red)}
-                                                                                                                    .planner-section>header>h2{
-                                                                                                                      margin:0 auto 0 0;
-                                                                                                                      font-size:21px}
-                                                                                                                      .planner-section>header>button{
-                                                                                                                        font-size:12px;
-                                                                                                                        padding:4px 8px}
-                                                                                                                        .planner-upload{
-                                                                                                                          border-bottom:1px dashed #b9af98;
-                                                                                                                          margin:8px 0 18px}
-                                                                                                                          .planner-upload[open]{
-                                                                                                                            padding:0 10px 15px;
-                                                                                                                            display:grid;
-                                                                                                                            gap:8px}
-                                                                                                                            .planner-upload p{
-                                                                                                                              font-size:13px;
-                                                                                                                              margin:0}
-                                                                                                                              .planner-canvas{
-                                                                                                                                position:relative;
-                                                                                                                                height:var(--canvas-height);
-                                                                                                                                min-height:100px}
-                                                                                                                                .planner-section-empty{
-                                                                                                                                  color:#938b79;
-                                                                                                                                  font-size:14px;
-                                                                                                                                  padding:22px}
-                                                                                                                                  .planner-block{
-                                                                                                                                    position:absolute;
-                                                                                                                                    left:var(--block-x);
-                                                                                                                                    top:var(--block-y);
-                                                                                                                                    width:var(--block-width);
-                                                                                                                                    border:1px solid #c2b89f;
-                                                                                                                                    padding:13px 14px 22px;
-                                                                                                                                    background:#fbf7eb;
-                                                                                                                                    box-shadow:1px 3px 5px #766d5520;
-                                                                                                                                    min-width:0}
-                                                                                                                                    .planner-block.is-selected{
-                                                                                                                                      border-color:var(--blue);
-                                                                                                                                      box-shadow:inset 3px 0 var(--blue),1px 3px 5px #766d5520}
-                                                                                                                                      .planner-block-head{
-                                                                                                                                        display:flex;
-                                                                                                                                        align-items:center;
-                                                                                                                                        gap:8px;
-                                                                                                                                        flex-wrap:wrap;
-                                                                                                                                        border-bottom:1px dotted #b4a993;
-                                                                                                                                        padding-bottom:8px;
-                                                                                                                                        margin-bottom:12px;
-                                                                                                                                        font-size:12px}
-                                                                                                                                        .planner-block-head>span{
-                                                                                                                                          margin-right:auto;
-                                                                                                                                          color:var(--muted)}
-                                                                                                                                          .planner-app .planner-inline{
-                                                                                                                                            display:flex;
-                                                                                                                                            align-items:center;
-                                                                                                                                            font-size:12px;
-                                                                                                                                            gap:4px}
-                                                                                                                                            .planner-app .planner-drag{
-                                                                                                                                              font-size:12px;
-                                                                                                                                              padding:2px 6px;
-                                                                                                                                              touch-action:none;
-                                                                                                                                              cursor:grab}
-                                                                                                                                              .planner-block-head>button:last-child{
-                                                                                                                                                padding:2px 6px;
-                                                                                                                                                font-size:12px}
-                                                                                                                                                .planner-app .planner-resize{
-                                                                                                                                                  position:absolute;
-                                                                                                                                                  right:0;
-                                                                                                                                                  bottom:0;
-                                                                                                                                                  border:0;
-                                                                                                                                                  border-top:1px solid #c2b89f;
-                                                                                                                                                  border-left:1px solid #c2b89f;
-                                                                                                                                                  padding:0 8px;
-                                                                                                                                                  cursor:ew-resize;
-                                                                                                                                                  touch-action:none}
-                                                                                                                                                  .planner-layout{
-                                                                                                                                                    font-size:12px;
-                                                                                                                                                    border-top:1px dashed #c6bda7;
-                                                                                                                                                    margin-top:12px}
-                                                                                                                                                    .planner-layout button{
-                                                                                                                                                      font-size:12px;
-                                                                                                                                                      margin:8px 4px 0 0}
-                                                                                                                                                      .planner-checklist>div{
-                                                                                                                                                        display:flex;
-                                                                                                                                                        align-items:center;
-                                                                                                                                                        gap:8px;
-                                                                                                                                                        margin:8px 0}
-                                                                                                                                                        .planner-checklist>div>input[type=checkbox]{
-                                                                                                                                                          flex:none}
-                                                                                                                                                          .planner-checklist button{
-                                                                                                                                                            font-size:12px;
-                                                                                                                                                            padding:4px 8px}
-                                                                                                                                                            .planner-image-toolbar{
-                                                                                                                                                              display:flex;
-                                                                                                                                                              gap:5px;
-                                                                                                                                                              flex-wrap:wrap;
-                                                                                                                                                              margin-bottom:8px}
-                                                                                                                                                              .planner-image-toolbar button{
-                                                                                                                                                                font-size:12px;
-                                                                                                                                                                padding:3px 10px}
-                                                                                                                                                                .planner-app button[aria-pressed=true]{
-                                                                                                                                                                  background:var(--blue);
-                                                                                                                                                                  color:#fffdf3;
-                                                                                                                                                                  border-color:var(--blue)}
-                                                                                                                                                                  .planner-image-surface{
-                                                                                                                                                                    position:relative;
-                                                                                                                                                                    line-height:0;
-                                                                                                                                                                    width:100%;
-                                                                                                                                                                    user-select:none}
-                                                                                                                                                                    .planner-image-surface.is-drawing{
-                                                                                                                                                                      touch-action:none;
-                                                                                                                                                                      cursor:crosshair}
-                                                                                                                                                                      .planner-image-surface>img{
-                                                                                                                                                                        display:block;
-                                                                                                                                                                        width:100%;
-                                                                                                                                                                        height:auto;
-                                                                                                                                                                        image-orientation:from-image}
-                                                                                                                                                                        .planner-image-surface>svg{
-                                                                                                                                                                          position:absolute;
-                                                                                                                                                                          inset:0;
-                                                                                                                                                                          width:100%;
-                                                                                                                                                                          height:100%;
-                                                                                                                                                                          overflow:visible}
-                                                                                                                                                                          .planner-image-surface :is(polyline,rect,circle){
-                                                                                                                                                                            fill:none;
-                                                                                                                                                                            stroke:var(--red);
-                                                                                                                                                                            stroke-width:3;
-                                                                                                                                                                            vector-effect:non-scaling-stroke;
-                                                                                                                                                                            pointer-events:visibleStroke}
-                                                                                                                                                                            .planner-image-surface circle{
-                                                                                                                                                                              fill:#a1483955}
-                                                                                                                                                                              .planner-image-surface .is-selected :is(polyline,rect,circle){
-                                                                                                                                                                                stroke:var(--blue);
-                                                                                                                                                                                stroke-width:5}
-                                                                                                                                                                                .planner-image-caption{
-                                                                                                                                                                                  font-size:12px;
-                                                                                                                                                                                  color:var(--muted);
-                                                                                                                                                                                  line-height:1.6;
-                                                                                                                                                                                  margin:6px 0 12px!important;
-                                                                                                                                                                                  overflow-wrap:anywhere}
-                                                                                                                                                                                  .planner-image-editor details{
-                                                                                                                                                                                    font-size:12px}
-                                                                                                                                                                                    .planner-image-editor details button{
-                                                                                                                                                                                      margin:6px 4px 4px 0;
-                                                                                                                                                                                      font-size:12px}
-                                                                                                                                                                                      .planner-annotations{
-                                                                                                                                                                                        list-style:none;
-                                                                                                                                                                                        padding:0;
-                                                                                                                                                                                        margin:8px 0 14px}
-                                                                                                                                                                                        .planner-annotations li{
-                                                                                                                                                                                          display:grid;
-                                                                                                                                                                                          grid-template-columns:auto 1fr;
-                                                                                                                                                                                          gap:5px;
-                                                                                                                                                                                          align-items:center;
-                                                                                                                                                                                          border-top:1px dotted #b9ad95;
-                                                                                                                                                                                          padding:8px 0}
-                                                                                                                                                                                          .planner-annotations li.is-selected{
-                                                                                                                                                                                            background:#dce5df55}
-                                                                                                                                                                                            .planner-annotations button{
-                                                                                                                                                                                              font-size:12px;
-                                                                                                                                                                                              padding:3px 6px}
-                                                                                                                                                                                              .planner-annotations small{
-                                                                                                                                                                                                grid-column:1/-1}
-                                                                                                                                                                                                .planner-history ol{
-                                                                                                                                                                                                  list-style:none;
-                                                                                                                                                                                                  margin:20px 0 0;
-                                                                                                                                                                                                  padding:0}
-                                                                                                                                                                                                  .planner-history li{
-                                                                                                                                                                                                    border-top:1px solid #b9ae96;
-                                                                                                                                                                                                    padding:14px 0}
-                                                                                                                                                                                                    .planner-history li>div:first-child{
-                                                                                                                                                                                                      display:flex;
-                                                                                                                                                                                                      justify-content:space-between;
-                                                                                                                                                                                                      gap:8px}
-                                                                                                                                                                                                      .planner-history li span,.planner-history time{
-                                                                                                                                                                                                        font-size:12px;
-                                                                                                                                                                                                        color:var(--muted)}
-                                                                                                                                                                                                        .planner-history-diff{
-                                                                                                                                                                                                          overflow-wrap:anywhere;
-                                                                                                                                                                                                          font-size:12px;
-                                                                                                                                                                                                          border-top:1px dotted #c1b79e;
-                                                                                                                                                                                                          padding:8px 0}
-                                                                                                                                                                                                          .planner-history-diff b,.planner-history-diff del,.planner-history-diff ins{
-                                                                                                                                                                                                            display:block;
-                                                                                                                                                                                                            white-space:pre-wrap;
-                                                                                                                                                                                                            max-height:220px;
-                                                                                                                                                                                                            overflow:auto}
-                                                                                                                                                                                                            .planner-history-diff del{
-                                                                                                                                                                                                              color:#895143}
-                                                                                                                                                                                                              .planner-history-diff ins{
-                                                                                                                                                                                                                color:var(--blue);
-                                                                                                                                                                                                                text-decoration:none}
-                                                                                                                                                                                                                .planner-history .planner-row button{
-                                                                                                                                                                                                                  font-size:12px;
-                                                                                                                                                                                                                  padding:4px 8px}
-                                                                                                                                                                                                                  .planner-stable-id{
-                                                                                                                                                                                                                    display:block;
-                                                                                                                                                                                                                    overflow-wrap:anywhere}
-                                                                                                                                                                                                                    .planner-conflicts{
-                                                                                                                                                                                                                      border:2px solid var(--red);
-                                                                                                                                                                                                                      background:#fff6e5;
-                                                                                                                                                                                                                      padding:18px;
-                                                                                                                                                                                                                      margin-bottom:24px}
-                                                                                                                                                                                                                      .planner-conflicts h3{
-                                                                                                                                                                                                                        font-size:13px;
-                                                                                                                                                                                                                        overflow-wrap:anywhere}
-                                                                                                                                                                                                                        .planner-conflict-values{
-                                                                                                                                                                                                                          display:grid;
-                                                                                                                                                                                                                          grid-template-columns:1fr 1fr;
-                                                                                                                                                                                                                          gap:16px}
-                                                                                                                                                                                                                          .planner-conflict-values pre{
-                                                                                                                                                                                                                            font-size:12px;
-                                                                                                                                                                                                                            white-space:pre-wrap;
-                                                                                                                                                                                                                            overflow-wrap:anywhere;
-                                                                                                                                                                                                                            max-height:250px;
-                                                                                                                                                                                                                            overflow:auto;
-                                                                                                                                                                                                                            border-block:1px dotted #b9ae96;
-                                                                                                                                                                                                                            padding:8px 0}
-                                                                                                                                                                                                                            .planner-conflict-values button{
-                                                                                                                                                                                                                              font-size:12px}
-                                                                                                                                                                                                                              .planner-empty{
-                                                                                                                                                                                                                                padding:70px 15px;
-                                                                                                                                                                                                                                text-align:center;
-                                                                                                                                                                                                                                color:var(--muted)}
-                                                                                                                                                                                                                                .planner-side-tabs{
-                                                                                                                                                                                                                                  display:none}
-                                                                                                                                                                                                                                  @media(max-width:1100px){
-                                                                                                                                                                                                                                    .planner-app{
-                                                                                                                                                                                                                                      padding-inline:16px}
-                                                                                                                                                                                                                                      .planner-shelf{
-                                                                                                                                                                                                                                        grid-template-columns:140px 180px 1fr}
-                                                                                                                                                                                                                                        .planner-shelf>.planner-row{
-                                                                                                                                                                                                                                          grid-column:3;
-                                                                                                                                                                                                                                          justify-content:end}
-                                                                                                                                                                                                                                          .planner-spread{
-                                                                                                                                                                                                                                            grid-template-columns:minmax(0,1fr) 280px}
-                                                                                                                                                                                                                                            .planner-editor-side{
-                                                                                                                                                                                                                                              padding:24px 20px}
-                                                                                                                                                                                                                                              .planner-collaboration-side{
-                                                                                                                                                                                                                                                padding:22px 16px}
-                                                                                                                                                                                                                                                .planner-fields{
-                                                                                                                                                                                                                                                  gap:12px}
-                                                                                                                                                                                                                                                  .planner-block{
-                                                                                                                                                                                                                                                    padding-inline:10px}
-                                                                                                                                                                                                                                                  }
-                                                                                                                                                                                                                                                  @media(max-width:760px){
-                                                                                                                                                                                                                                                    .planner-app{
-                                                                                                                                                                                                                                                      padding:0 10px 24px}
-                                                                                                                                                                                                                                                      .planner-masthead{
-                                                                                                                                                                                                                                                        min-height:62px;
-                                                                                                                                                                                                                                                        gap:8px;
-                                                                                                                                                                                                                                                        font-size:12px}
-                                                                                                                                                                                                                                                        .planner-masthead>span{
-                                                                                                                                                                                                                                                          font-size:14px;
-                                                                                                                                                                                                                                                          letter-spacing:.04em}
-                                                                                                                                                                                                                                                          .planner-masthead button{
-                                                                                                                                                                                                                                                            font-size:12px;
-                                                                                                                                                                                                                                                            padding:4px 8px}
-                                                                                                                                                                                                                                                            .planner-gate{
-                                                                                                                                                                                                                                                              display:block;
-                                                                                                                                                                                                                                                              padding:30px 22px;
-                                                                                                                                                                                                                                                              margin:28px auto;
-                                                                                                                                                                                                                                                              transform:none}
-                                                                                                                                                                                                                                                              .planner-gate h1{
-                                                                                                                                                                                                                                                                font-size:32px}
-                                                                                                                                                                                                                                                                .planner-gate>form{
-                                                                                                                                                                                                                                                                  border-left:0;
-                                                                                                                                                                                                                                                                  border-top:1px solid #b4ab96;
-                                                                                                                                                                                                                                                                  padding:24px 0 0;
-                                                                                                                                                                                                                                                                  margin-top:24px}
-                                                                                                                                                                                                                                                                  .planner-settings{
-                                                                                                                                                                                                                                                                    padding:22px 18px;
-                                                                                                                                                                                                                                                                    margin-top:18px}
-                                                                                                                                                                                                                                                                    .planner-settings>.planner-row h2{
-                                                                                                                                                                                                                                                                      font-size:18px}
-                                                                                                                                                                                                                                                                      .planner-shelf{
-                                                                                                                                                                                                                                                                        grid-template-columns:1fr 1fr;
-                                                                                                                                                                                                                                                                        gap:10px;
-                                                                                                                                                                                                                                                                        margin:16px auto}
-                                                                                                                                                                                                                                                                        .planner-shelf>.planner-plan-list{
-                                                                                                                                                                                                                                                                          grid-column:1/-1}
-                                                                                                                                                                                                                                                                          .planner-shelf>.planner-row{
-                                                                                                                                                                                                                                                                            grid-column:1/-1}
-                                                                                                                                                                                                                                                                            .planner-plan-list button{
-                                                                                                                                                                                                                                                                              min-width:155px}
-                                                                                                                                                                                                                                                                              .planner-toolbar{
-                                                                                                                                                                                                                                                                                gap:8px;
-                                                                                                                                                                                                                                                                                font-size:12px}
-                                                                                                                                                                                                                                                                                .planner-toolbar>[role=status]{
-                                                                                                                                                                                                                                                                                  width:100%}
-                                                                                                                                                                                                                                                                                  .planner-toolbar button{
-                                                                                                                                                                                                                                                                                    font-size:12px;
-                                                                                                                                                                                                                                                                                    padding:5px 9px}
-                                                                                                                                                                                                                                                                                    .planner-side-tabs{
-                                                                                                                                                                                                                                                                                      display:flex;
-                                                                                                                                                                                                                                                                                      gap:8px;
-                                                                                                                                                                                                                                                                                      margin-top:14px}
-                                                                                                                                                                                                                                                                                      .planner-side-tabs button{
-                                                                                                                                                                                                                                                                                        flex:1}
-                                                                                                                                                                                                                                                                                        .planner-spread{
-                                                                                                                                                                                                                                                                                          display:block;
-                                                                                                                                                                                                                                                                                          margin-top:10px}
-                                                                                                                                                                                                                                                                                          .planner-editor-side,.planner-collaboration-side{
-                                                                                                                                                                                                                                                                                            max-height:calc(100dvh - 100px);
-                                                                                                                                                                                                                                                                                            overflow:auto;
-                                                                                                                                                                                                                                                                                            overscroll-behavior:contain;
-                                                                                                                                                                                                                                                                                            position:relative;
-                                                                                                                                                                                                                                                                                            top:auto;
-                                                                                                                                                                                                                                                                                            border-radius:3px;
-                                                                                                                                                                                                                                                                                            padding:22px 16px}
-                                                                                                                                                                                                                                                                                            .planner-spread[data-side=editor]>.planner-collaboration-side,.planner-spread[data-side=collaboration]>.planner-editor-side{
-                                                                                                                                                                                                                                                                                              display:none}
-                                                                                                                                                                                                                                                                                              .planner-app .planner-title-input{
-                                                                                                                                                                                                                                                                                                font-size:25px}
-                                                                                                                                                                                                                                                                                                .planner-fields{
-                                                                                                                                                                                                                                                                                                  grid-template-columns:1fr;
-                                                                                                                                                                                                                                                                                                  gap:12px}
-                                                                                                                                                                                                                                                                                                  .planner-span{
-                                                                                                                                                                                                                                                                                                    grid-column:auto}
-                                                                                                                                                                                                                                                                                                    .planner-section{
-                                                                                                                                                                                                                                                                                                      margin-top:26px}
-                                                                                                                                                                                                                                                                                                      .planner-section>header{
-                                                                                                                                                                                                                                                                                                        gap:6px}
-                                                                                                                                                                                                                                                                                                        .planner-section>header>h2{
-                                                                                                                                                                                                                                                                                                          font-size:18px}
-                                                                                                                                                                                                                                                                                                          .planner-section>header>span{
-                                                                                                                                                                                                                                                                                                            font-size:23px}
-                                                                                                                                                                                                                                                                                                            .planner-section>header button{
-                                                                                                                                                                                                                                                                                                              padding:4px 6px}
-                                                                                                                                                                                                                                                                                                              .planner-canvas{
-                                                                                                                                                                                                                                                                                                                height:auto!important;
-                                                                                                                                                                                                                                                                                                                display:flex;
-                                                                                                                                                                                                                                                                                                                flex-direction:column;
-                                                                                                                                                                                                                                                                                                                gap:16px}
-                                                                                                                                                                                                                                                                                                                .planner-block{
-                                                                                                                                                                                                                                                                                                                  position:relative;
-                                                                                                                                                                                                                                                                                                                  left:auto;
-                                                                                                                                                                                                                                                                                                                  top:auto;
-                                                                                                                                                                                                                                                                                                                  width:100%;
-                                                                                                                                                                                                                                                                                                                  padding:12px}
-                                                                                                                                                                                                                                                                                                                  .planner-drag,.planner-resize{
-                                                                                                                                                                                                                                                                                                                    display:none}
-                                                                                                                                                                                                                                                                                                                    .planner-block-head{
-                                                                                                                                                                                                                                                                                                                      gap:6px}
-                                                                                                                                                                                                                                                                                                                      .planner-block-head button{
-                                                                                                                                                                                                                                                                                                                        min-height:32px}
-                                                                                                                                                                                                                                                                                                                        .planner-conflict-values{
-                                                                                                                                                                                                                                                                                                                          grid-template-columns:1fr}
-                                                                                                                                                                                                                                                                                                                          .planner-app input:not([type=checkbox]),.planner-app textarea,.planner-app select{
-                                                                                                                                                                                                                                                                                                                            font-size:16px}
-                                                                                                                                                                                                                                                                                                                            .planner-image-toolbar button{
-                                                                                                                                                                                                                                                                                                                              min-height:38px}
-                                                                                                                                                                                                                                                                                                                              .planner-annotations button{
-                                                                                                                                                                                                                                                                                                                                min-height:32px}
-                                                                                                                                                                                                                                                                                                                                .planner-coordinates{
-                                                                                                                                                                                                                                                                                                                                  flex-wrap:wrap}
-                                                                                                                                                                                                                                                                                                                                  .planner-coordinates>label{
-                                                                                                                                                                                                                                                                                                                                    flex-basis:40%}
-                                                                                                                                                                                                                                                                                                                                  }
-                                                                                                                                                                                                                                                                                                                                  @media(prefers-reduced-motion:reduce){
-                                                                                                                                                                                                                                                                                                                                    .planner-app *{
-                                                                                                                                                                                                                                                                                                                                      scroll-behavior:auto!important;
-                                                                                                                                                                                                                                                                                                                                      animation:none!important;
-                                                                                                                                                                                                                                                                                                                                      transition:none!important}
-                                                                                                                                                                                                                                                                                                                                    }
+--ink:#302f2a;
+--muted:#706c61;
+--paper:#f5efdf;
+--blue:#386679;
+--red:#a14839;
+min-height:100dvh;
+background:#d7d1c2;
+color:var(--ink);
+font-family:"Noto Serif SC","Songti SC","STSong",serif;
+line-height:1.6;
+padding:0 28px 36px;
+isolation:isolate}
+.planner-app *{
+box-sizing:border-box}
+.planner-app button,.planner-app input,.planner-app textarea,.planner-app select{
+font:inherit;
+color:inherit}
+.planner-app button{
+border:1px solid #aaa28f;
+border-radius:3px;
+background:#f9f4e7;
+padding:6px 12px;
+cursor:pointer;
+line-height:1.5;
+white-space:normal}
+.planner-app button:hover{
+background:#e9e2d0;
+border-color:var(--blue)}
+.planner-app button:disabled{
+opacity:.45;
+cursor:default}
+.planner-app :is(button,input,textarea,select,summary,a):focus-visible{
+outline:3px solid var(--blue);
+outline-offset:3px}
+.planner-app input:not([type=checkbox]),.planner-app textarea,.planner-app select{
+width:100%;
+min-width:0;
+border:0;
+border-bottom:1px solid #bdb4a0;
+background:#fffdf54d;
+padding:7px 8px;
+border-radius:0}
+.planner-app textarea{
+resize:vertical;
+min-height:72px;
+line-height:1.7}
+.planner-app label{
+display:grid;
+gap:3px;
+color:var(--muted);
+font-size:14px}
+.planner-app h1,.planner-app h2,.planner-app h3,.planner-app p{
+margin:0 0 12px}
+.planner-app h2{
+font-size:21px}
+.planner-app h3{
+font-size:17px}
+.planner-app small{
+font-size:12px;
+color:var(--muted)}
+.planner-app summary{
+cursor:pointer;
+color:var(--blue);
+padding:8px 0}
+.planner-app details{
+min-width:0}
+.planner-app a{
+color:var(--blue)}
+.planner-masthead{
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:16px;
+min-height:72px;
+border-bottom:2px solid var(--ink);
+max-width:1600px;
+margin:auto}
+.planner-masthead>span{
+letter-spacing:.16em;
+font-size:19px}
+.planner-eyebrow{
+font-family:ui-monospace,monospace;
+letter-spacing:.16em;
+font-size:11px;
+color:var(--blue)}
+.planner-row{
+display:flex;
+flex-wrap:wrap;
+gap:8px;
+align-items:center}
+.planner-app .planner-quiet{
+background:transparent;
+border-color:transparent;
+text-decoration:underline;
+text-underline-offset:4px}
+.planner-app .planner-danger{
+color:var(--red);
+border-color:var(--red)}
+.planner-gate{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:20px 8vw;
+max-width:1050px;
+margin:64px auto;
+padding:60px;
+background:var(--paper);
+box-shadow:0 12px 25px #413c2622;
+transform:rotate(-.3deg)}
+.planner-gate h1{
+font-size:42px;
+line-height:1.4;
+grid-column:1}
+.planner-gate>p{
+grid-column:1}
+.planner-gate>form{
+grid-column:2;
+grid-row:1/5;
+border-left:1px solid #b4ab96;
+padding-left:36px;
+display:grid;
+gap:12px}
+.planner-loading{
+text-align:center;
+padding:70px}
+.planner-settings{
+max-width:1050px;
+background:var(--paper);
+margin:24px auto;
+padding:28px 36px;
+border:1px solid #aaa28f;
+box-shadow:0 5px 20px #2221}
+.planner-settings>.planner-row{
+justify-content:space-between}
+.planner-settings form{
+display:grid;
+gap:12px;
+margin:16px 0 24px}
+.planner-settings form>p{
+max-width:760px}
+.planner-capabilities{
+display:flex;
+flex-wrap:wrap;
+gap:12px 28px;
+padding-left:20px}
+.planner-shelf{
+max-width:1600px;
+margin:20px auto;
+display:grid;
+grid-template-columns:155px 210px 1fr auto;
+gap:20px;
+align-items:center}
+.planner-shelf p{
+margin-bottom:6px}
+.planner-plan-list{
+display:flex;
+gap:8px;
+overflow:auto;
+padding:6px 2px}
+.planner-plan-list button{
+min-width:140px;
+max-width:240px;
+text-align:left}
+.planner-plan-list b{
+display:block;
+overflow:hidden;
+text-overflow:ellipsis;
+white-space:nowrap;
+font-weight:500}
+.planner-plan-list small{
+display:block}
+.planner-app .is-current{
+border-color:var(--blue);
+box-shadow:inset 0 -3px var(--blue)}
+.planner-toolbar{
+max-width:1600px;
+margin:auto;
+display:flex;
+gap:12px;
+align-items:center;
+flex-wrap:wrap;
+padding:12px 0;
+border-block:1px solid #aaa18c;
+font-size:14px}
+.planner-toolbar>[role=status]{
+margin-right:auto;
+color:var(--blue)}
+.planner-delete-confirm{
+color:var(--red);
+font-size:13px}
+.planner-workspace-message{
+max-width:1600px;
+margin:0 auto!important;
+font-size:14px;
+color:var(--red)}
+.planner-spread{
+display:grid;
+grid-template-columns:minmax(0,1fr) minmax(280px,340px);
+max-width:1600px;
+margin:20px auto 0;
+gap:8px;
+align-items:start}
+.planner-editor-side,.planner-collaboration-side{
+background:var(--paper);
+box-shadow:0 4px 12px #403c2922;
+border:1px solid #b8af9a;
+min-width:0}
+.planner-editor-side{
+padding:32px 32px 55px;
+border-radius:3px 0 0 3px}
+.planner-collaboration-side{
+padding:28px 22px;
+position:sticky;
+top:12px;
+max-height:calc(100dvh - 24px);
+overflow:auto;
+background:#eee8d8;
+border-radius:0 4px 4px 0;
+scrollbar-width:thin}
+.planner-plan-heading{
+border-bottom:2px solid var(--ink);
+padding-bottom:24px}
+.planner-app .planner-title-label{
+font-size:12px;
+letter-spacing:.08em}
+.planner-app .planner-title-input{
+font-size:32px;
+font-weight:600;
+border:0;
+background:none;
+padding:8px 0;
+color:var(--ink)}
+.planner-fields{
+display:grid;
+grid-template-columns:repeat(2,minmax(0,1fr));
+gap:14px 22px}
+.planner-span{
+grid-column:1/-1}
+.planner-coordinates{
+display:flex;
+gap:8px;
+min-width:0}
+.planner-coordinates>label{
+flex:1;
+min-width:0}
+.planner-section{
+margin-top:32px;
+border-top:1px solid #b9ae96;
+padding-top:12px}
+.planner-section>header{
+display:flex;
+flex-wrap:wrap;
+align-items:center;
+gap:10px}
+.planner-section>header>span{
+font:italic 26px Georgia,serif;
+color:var(--red)}
+.planner-section>header>h2{
+margin:0 auto 0 0;
+font-size:21px}
+.planner-section>header>button{
+font-size:12px;
+padding:4px 8px}
+.planner-upload{
+border-bottom:1px dashed #b9af98;
+margin:8px 0 18px}
+.planner-upload[open]{
+padding:0 10px 15px;
+display:grid;
+gap:8px}
+.planner-upload p{
+font-size:13px;
+margin:0}
+.planner-canvas{
+position:relative;
+height:var(--canvas-height);
+min-height:100px}
+.planner-section-empty{
+color:#938b79;
+font-size:14px;
+padding:22px}
+.planner-block{
+position:absolute;
+left:var(--block-x);
+top:var(--block-y);
+width:var(--block-width);
+border:1px solid #c2b89f;
+padding:13px 14px 22px;
+background:#fbf7eb;
+box-shadow:1px 3px 5px #766d5520;
+min-width:0}
+.planner-block.is-selected{
+border-color:var(--blue);
+box-shadow:inset 3px 0 var(--blue),1px 3px 5px #766d5520}
+.planner-block-head{
+display:flex;
+align-items:center;
+gap:8px;
+flex-wrap:wrap;
+border-bottom:1px dotted #b4a993;
+padding-bottom:8px;
+margin-bottom:12px;
+font-size:12px}
+.planner-block-head>span{
+margin-right:auto;
+color:var(--muted)}
+.planner-app .planner-inline{
+display:flex;
+align-items:center;
+font-size:12px;
+gap:4px}
+.planner-app .planner-drag{
+font-size:12px;
+padding:2px 6px;
+touch-action:none;
+cursor:grab}
+.planner-block-head>button:last-child{
+padding:2px 6px;
+font-size:12px}
+.planner-app .planner-resize{
+position:absolute;
+right:0;
+bottom:0;
+border:0;
+border-top:1px solid #c2b89f;
+border-left:1px solid #c2b89f;
+padding:0 8px;
+cursor:ew-resize;
+touch-action:none}
+.planner-layout{
+font-size:12px;
+border-top:1px dashed #c6bda7;
+margin-top:12px}
+.planner-layout button{
+font-size:12px;
+margin:8px 4px 0 0}
+.planner-checklist>div{
+display:flex;
+align-items:center;
+gap:8px;
+margin:8px 0}
+.planner-checklist>div>input[type=checkbox]{
+flex:none}
+.planner-checklist button{
+font-size:12px;
+padding:4px 8px}
+.planner-image-toolbar{
+display:flex;
+gap:5px;
+flex-wrap:wrap;
+margin-bottom:8px}
+.planner-image-toolbar button{
+font-size:12px;
+padding:3px 10px}
+.planner-app button[aria-pressed=true]{
+background:var(--blue);
+color:#fffdf3;
+border-color:var(--blue)}
+.planner-image-surface{
+position:relative;
+line-height:0;
+width:100%;
+user-select:none}
+.planner-image-surface.is-drawing{
+touch-action:none;
+cursor:crosshair}
+.planner-image-surface>img{
+display:block;
+width:100%;
+height:auto;
+image-orientation:from-image}
+.planner-image-surface>svg{
+position:absolute;
+inset:0;
+width:100%;
+height:100%;
+overflow:visible}
+.planner-image-surface :is(polyline,rect,circle){
+fill:none;
+stroke:var(--red);
+stroke-width:3;
+vector-effect:non-scaling-stroke;
+pointer-events:visibleStroke}
+.planner-image-surface circle{
+fill:#a1483955}
+.planner-image-surface .is-selected :is(polyline,rect,circle){
+stroke:var(--blue);
+stroke-width:5}
+.planner-image-caption{
+font-size:12px;
+color:var(--muted);
+line-height:1.6;
+margin:6px 0 12px!important;
+overflow-wrap:anywhere}
+.planner-image-editor details{
+font-size:12px}
+.planner-image-editor details button{
+margin:6px 4px 4px 0;
+font-size:12px}
+.planner-annotations{
+list-style:none;
+padding:0;
+margin:8px 0 14px}
+.planner-annotations li{
+display:grid;
+grid-template-columns:auto 1fr;
+gap:5px;
+align-items:center;
+border-top:1px dotted #b9ad95;
+padding:8px 0}
+.planner-annotations li.is-selected{
+background:#dce5df55}
+.planner-annotations button{
+font-size:12px;
+padding:3px 6px}
+.planner-annotations small{
+grid-column:1/-1}
+.planner-history ol{
+list-style:none;
+margin:20px 0 0;
+padding:0}
+.planner-history li{
+border-top:1px solid #b9ae96;
+padding:14px 0}
+.planner-history li>div:first-child{
+display:flex;
+justify-content:space-between;
+gap:8px}
+.planner-history li span,.planner-history time{
+font-size:12px;
+color:var(--muted)}
+.planner-history-diff{
+overflow-wrap:anywhere;
+font-size:12px;
+border-top:1px dotted #c1b79e;
+padding:8px 0}
+.planner-history-diff b,.planner-history-diff del,.planner-history-diff ins{
+display:block;
+white-space:pre-wrap;
+max-height:220px;
+overflow:auto}
+.planner-history-diff del{
+color:#895143}
+.planner-history-diff ins{
+color:var(--blue);
+text-decoration:none}
+.planner-history .planner-row button{
+font-size:12px;
+padding:4px 8px}
+.planner-stable-id{
+display:block;
+overflow-wrap:anywhere}
+.planner-conflicts{
+border:2px solid var(--red);
+background:#fff6e5;
+padding:18px;
+margin-bottom:24px}
+.planner-conflicts h3{
+font-size:13px;
+overflow-wrap:anywhere}
+.planner-conflict-values{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:16px}
+.planner-conflict-values pre{
+font-size:12px;
+white-space:pre-wrap;
+overflow-wrap:anywhere;
+max-height:250px;
+overflow:auto;
+border-block:1px dotted #b9ae96;
+padding:8px 0}
+.planner-conflict-values button{
+font-size:12px}
+.planner-empty{
+padding:70px 15px;
+text-align:center;
+color:var(--muted)}
+.planner-side-tabs{
+display:none}
+@media(max-width:1100px){
+.planner-app{
+padding-inline:16px}
+.planner-shelf{
+grid-template-columns:140px 180px 1fr}
+.planner-shelf>.planner-row{
+grid-column:3;
+justify-content:end}
+.planner-spread{
+grid-template-columns:minmax(0,1fr) 280px}
+.planner-editor-side{
+padding:24px 20px}
+.planner-collaboration-side{
+padding:22px 16px}
+.planner-fields{
+gap:12px}
+.planner-block{
+padding-inline:10px}
+}
+@media(max-width:760px){
+.planner-app{
+padding:0 10px 24px}
+.planner-masthead{
+min-height:62px;
+gap:8px;
+font-size:12px}
+.planner-masthead>span{
+font-size:14px;
+letter-spacing:.04em}
+.planner-masthead button{
+font-size:12px;
+padding:4px 8px}
+.planner-gate{
+display:block;
+padding:30px 22px;
+margin:28px auto;
+transform:none}
+.planner-gate h1{
+font-size:32px}
+.planner-gate>form{
+border-left:0;
+border-top:1px solid #b4ab96;
+padding:24px 0 0;
+margin-top:24px}
+.planner-settings{
+padding:22px 18px;
+margin-top:18px}
+.planner-settings>.planner-row h2{
+font-size:18px}
+.planner-shelf{
+grid-template-columns:1fr 1fr;
+gap:10px;
+margin:16px auto}
+.planner-shelf>.planner-plan-list{
+grid-column:1/-1}
+.planner-shelf>.planner-row{
+grid-column:1/-1}
+.planner-plan-list button{
+min-width:155px}
+.planner-toolbar{
+gap:8px;
+font-size:12px}
+.planner-toolbar>[role=status]{
+width:100%}
+.planner-toolbar button{
+font-size:12px;
+padding:5px 9px}
+.planner-side-tabs{
+display:flex;
+gap:8px;
+margin-top:14px}
+.planner-side-tabs button{
+flex:1}
+.planner-spread{
+display:block;
+margin-top:10px}
+.planner-editor-side,.planner-collaboration-side{
+max-height:calc(100dvh - 100px);
+overflow:auto;
+overscroll-behavior:contain;
+position:relative;
+top:auto;
+border-radius:3px;
+padding:22px 16px}
+.planner-spread[data-side=editor]>.planner-collaboration-side,.planner-spread[data-side=collaboration]>.planner-editor-side{
+display:none}
+.planner-app .planner-title-input{
+font-size:25px}
+.planner-fields{
+grid-template-columns:1fr;
+gap:12px}
+.planner-span{
+grid-column:auto}
+.planner-section{
+margin-top:26px}
+.planner-section>header{
+gap:6px}
+.planner-section>header>h2{
+font-size:18px}
+.planner-section>header>span{
+font-size:23px}
+.planner-section>header button{
+padding:4px 6px}
+.planner-canvas{
+height:auto!important;
+display:flex;
+flex-direction:column;
+gap:16px}
+.planner-block{
+position:relative;
+left:auto;
+top:auto;
+width:100%;
+padding:12px}
+.planner-drag,.planner-resize{
+display:none}
+.planner-block-head{
+gap:6px}
+.planner-block-head button{
+min-height:32px}
+.planner-conflict-values{
+grid-template-columns:1fr}
+.planner-app input:not([type=checkbox]),.planner-app textarea,.planner-app select{
+font-size:16px}
+.planner-image-toolbar button{
+min-height:38px}
+.planner-annotations button{
+min-height:32px}
+.planner-coordinates{
+flex-wrap:wrap}
+.planner-coordinates>label{
+flex-basis:40%}
+}
+@media(prefers-reduced-motion:reduce){
+.planner-app *{
+scroll-behavior:auto!important;
+animation:none!important;
+transition:none!important}
+}
 
 .planner-existing-coordinates { grid-column: 1 / -1; display: grid; gap: 6px; padding: 10px; border: 1px dashed #b9ad95; }
 
@@ -645,151 +645,362 @@
 .planner-collaboration-side [hidden] { display: none; }
 @media(max-width:700px) { .planner-diff-pair { grid-template-columns: 1fr; } .planner-panel-tabs { position: static; } }
 
-/* The working surface is the notebook itself: cloth case, bound leaves, and a loose side pad. */
-.notebook-dialog {
-  width: min(1500px, calc(100vw - 48px)); max-width: none; max-height: calc(100dvh - 48px);
-  padding: 12px 14px 20px 22px; margin: auto; border: 1px solid #173b30; border-radius: 8px 16px 16px 8px;
-  overflow: visible; color: #302f2a; background: repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#00000012 0 1px,transparent 1px 3px),#244b3c;
-  box-shadow: -4px 0 0 #16372d, 3px 4px 0 #b9ac8f, 5px 7px 0 #eee4cc, 6px 9px 0 #1c3d31, 0 30px 90px #171b1666;
-  perspective: 1800px;
-}
-.notebook-dialog::backdrop,.workspace-account-dialog::backdrop { background: #302e2780; backdrop-filter: blur(4px); }
-.notebook-dialog-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; padding: 4px 12px 14px; color: #eee6cf; }
-.notebook-dialog-heading h1 { font: 600 22px/1.4 var(--serif); letter-spacing: .14em; }
-.notebook-dialog-heading span { font: 9px/1.5 var(--mono); letter-spacing:.18em; color:#c1c9b6; }
-.notebook-dialog-heading>div:last-child { display:flex; gap:16px; align-items:center; }
-.notebook-dialog-heading button { font: 12px/1.5 var(--sans); color:#f5ecd5; padding:8px 0; border-bottom:1px solid #b7c3a65c; min-height:40px; }
-.notebook-open-cover { pointer-events:none; position:absolute; z-index:20; left:22px; top:70px; bottom:20px; width:52%; transform-origin:left center; transform:rotateY(-178deg); backface-visibility:hidden; background:repeating-linear-gradient(90deg,#ffffff08 0 1px,transparent 1px 3px),#244b3c; color:#dfcca1; border:1px solid #122e26; border-radius:0 8px 8px 0; box-shadow:8px 10px 30px #18271e55; }
-.notebook-open-cover span { display:block; padding:80px 55px; font:600 40px/1.6 var(--serif); letter-spacing:.2em; }
-.notebook-dialog[open] .notebook-open-cover { animation: notebook-cover-open .65s ease-in-out both; }
-@keyframes notebook-cover-open { from { transform:rotateY(0deg); } to { transform:rotateY(-178deg); } }
-.planner-bound-book { --blue:#315c49; min-height:0; padding:0; background:transparent; font-family:var(--serif); }
-.planner-book-interior { display:grid; grid-template-columns:200px minmax(0,1fr) 92px; gap:0 12px; align-items:stretch; height:calc(100dvh - 168px); max-height:940px; min-height:300px; }
-.planner-book-interior[data-side=collaboration] { grid-template-columns:165px minmax(0,1fr) 360px; }
-.planner-directory,.planner-writing-page,.planner-welcome-page { background:linear-gradient(90deg,#b6a78824,transparent 30px),var(--paper-image); background-size:auto,auto,650px; }
-.planner-directory { margin:0!important; padding:25px 18px; border-radius:2px 0 0 2px; overflow:auto; border-right:1px solid #b6a68b; box-shadow:inset -8px 0 16px #5b4d3722,2px 1px 0 #b6a68b; }
-.planner-directory>summary { font:600 22px/1.5 var(--serif); color:var(--ink); list-style:none; border-bottom:3px double #918165; padding:0 0 12px; }
-.planner-directory>summary span { display:block; font:9px/1.8 var(--mono); letter-spacing:.13em; font-weight:400; }
-.planner-bound-book .planner-shelf { display:block; margin:22px 0 0; }
-.planner-bound-book .planner-shelf>label { margin-top:24px; }
-.planner-bound-book .planner-plan-list { display:block; overflow:visible; padding:14px 0; }
-.planner-bound-book .planner-plan-list button { width:100%; min-width:0; max-width:none; margin:0; padding:15px 0 15px 10px; border:0; border-bottom:1px dashed #bdaf94; border-radius:0; background:transparent; }
-.planner-bound-book .planner-plan-list button.is-current { border-left:3px solid #315c49; background:#315c490d; box-shadow:none; }
-.planner-bound-book .planner-plan-list b { font-size:15px; white-space:normal; }
-.planner-bound-book .planner-plan-list small { font:10px/1.6 var(--sans); }
-.planner-writing-page { min-width:0; overflow:auto; padding:0 30px 40px 36px; border-radius:0 3px 3px 0; box-shadow:inset 12px 0 20px #5b4d371b,2px 2px 0 #c4b89e,4px 4px 0 #e2d7bf,6px 6px 0 #beb092; scrollbar-width:thin; scroll-padding-top:90px; }
-.planner-bound-book .planner-toolbar { position:sticky; top:0; z-index:5; margin:0 -8px; padding:12px 8px; background:#f2ead8f5; backdrop-filter:blur(5px); border-top:0; border-bottom:1px solid #a8997d; font:12px/1.5 var(--sans); }
-.planner-bound-book .planner-toolbar>button:first-of-type,.planner-bound-book .planner-shelf>div:first-child>button,.planner-welcome-page>button { color:#fbf4e2; background:#315342; border-color:#244634; padding:8px 18px; }
-.planner-bound-book .planner-toolbar>button:first-of-type:disabled { opacity:.5; }
-.planner-bound-book .planner-workspace-message:empty { display:none; }
-.planner-bound-book .planner-workspace-message { padding-top:12px; }
-.planner-bound-book .planner-spread { display:block; margin:0; }
-.planner-bound-book .planner-editor-side { display:block!important; border:0; padding:22px 0 0; box-shadow:none; background:none; }
-.planner-page-index { display:flex; gap:2px 16px; flex-wrap:wrap; padding:0 0 20px; align-items:center; border-bottom:1px dotted #baa887; margin-bottom:24px; }
-.planner-page-index>span { font:10px var(--sans); color:var(--red); }
-.planner-bound-book .planner-page-index button { border:0; border-radius:0; background:none; padding:4px 0; font:11px/1.6 var(--sans); color:var(--muted); }
-.planner-bound-book .planner-fields { gap:15px 24px; }
-.planner-bound-book label { font:11px/1.6 var(--sans); letter-spacing:.02em; }
-.planner-bound-book input:not([type=checkbox]),.planner-bound-book textarea,.planner-bound-book select { font:16px/1.8 var(--serif); color:var(--ink); background:#fffaf021; border-bottom-color:#afa285; padding:6px 2px; }
-.planner-bound-book textarea { background:repeating-linear-gradient(transparent 0 28px,#ad9d792b 28px 29px); line-height:29px; }
-.planner-bound-book .planner-title-input { font:600 30px/1.4 var(--serif)!important; padding:8px 0 18px!important; }
-.planner-bound-book .planner-section { scroll-margin-top:12px; margin-top:32px; }
-.planner-bound-book .planner-section>header { border-bottom:1px solid #c4b79c; padding-bottom:10px; }
-.planner-bound-book .planner-section>header>span { color:#8a583c; font:italic 27px Georgia,serif; }
-.planner-bound-book button { border-color:#b8aa8e; border-radius:2px; background:#f7f0de; font:12px/1.6 var(--sans); padding:6px 10px; }
-.planner-bound-book .planner-section>header button { background:none; border:0; color:#315c49; padding:8px 4px; }
-.planner-bound-book .planner-block { border:1px solid #baa98b77; background:#fcf6e7b3; box-shadow:1px 3px 4px #63533910; }
-.planner-bound-book .planner-block.is-selected { border-color:#617e67; box-shadow:0 0 0 2px #4a6e4e20; }
-.planner-bound-book .planner-block-head { border-bottom:1px dotted #b8aa8e; padding-bottom:8px; margin-bottom:10px; }
-.planner-bound-book .planner-block-head button { background:none; border:0; font-size:11px; }
-.planner-bound-book .planner-empty { padding:70px 12px; min-height:50vh; background:repeating-linear-gradient(transparent 0 35px,#a99c7826 35px 36px); }
-.planner-bound-book .planner-empty h2 { font-size:32px; line-height:1.6; }
-.planner-bound-book .planner-empty p { max-width:300px; margin-top:20px; font-size:14px; }
-.planner-welcome-page { padding:65px 60px; min-height:55vh; box-shadow:inset 18px 0 25px #57472e22; }
-.planner-welcome-page h2 { font:600 40px/1.6 var(--serif); margin:24px 0; }
-.planner-welcome-page p { max-width:420px; }
-.planner-bound-book .planner-pad-pull { position:relative; margin:24px 0 35px; align-self:start; padding:38px 14px 20px; border:0; border-radius:3px; color:#374a3c; background:repeating-linear-gradient(transparent 0 25px,#81978226 25px 26px),#ede7d4; box-shadow:3px 5px 0 #c4bba5,7px 9px 12px #15251c66; font:600 18px/1.8 var(--serif); }
-.planner-pad-pull:before,.planner-side-pad:before { content:""; position:absolute; top:9px; left:10px; right:10px; height:8px; background:radial-gradient(circle,#243d30 2.5px,transparent 3px) 0 0/15px 8px; }
-.planner-pad-pull>span { display:block; margin-bottom:12px; font-size:30px; }
-.planner-pad-pull small { display:block; margin-top:16px; font:10px/1.8 var(--sans); }
+/* The desk holds three distinct objects: storage binder, detached plan, Agent pad. */
+.notebook-dialog { width:min(1660px,calc(100vw - 28px)); max-width:none; max-height:calc(100dvh - 24px); padding:0; border:0; border-radius:0; background:transparent; overflow:visible; color:#302f2a; box-shadow:none; }
+.notebook-dialog::backdrop,.workspace-account-dialog::backdrop { background:#302e27ba; backdrop-filter:blur(5px); }
+.notebook-dialog-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:4px 14px 15px; color:#f6efdd; }
+.notebook-dialog-heading h1 { font:500 20px/1.4 var(--serif); letter-spacing:.2em; margin:3px 0 0; }
+.notebook-dialog-heading span { font:9px/1.5 var(--mono); letter-spacing:.2em; opacity:.7; }
+.notebook-dialog-heading>div:last-child { display:flex; gap:20px; }
+.notebook-dialog-heading button { border:0; background:none; color:inherit; font:13px var(--serif); min-height:40px; cursor:pointer; }
+.notebook-dialog button:focus-visible { outline:2px solid #c38d51; outline-offset:3px; }
+.planner-bound-book { padding:0; background:transparent; min-height:0; --paper:#f6f1e6; --ink:#38372f; --muted:#797264; --blue:#345b4c; }
+.planner-app button { border:0; border-radius:0; background:none; padding:7px 9px; min-height:40px; color:var(--blue); }
+.planner-app button:hover { background:#a7987030; }
+.planner-app button[aria-pressed=true] { color:var(--blue); background:#c6cbb64d; box-shadow:inset 0 -2px var(--blue); }
+.planner-app input:not([type=checkbox]),.planner-app textarea,.planner-app select { border:0; border-radius:0; padding:10px 12px; background:linear-gradient(#aca18a,#aca18a) left top/7px 1px no-repeat,linear-gradient(#aca18a,#aca18a) left top/1px 7px no-repeat,linear-gradient(#aca18a,#aca18a) right bottom/7px 1px no-repeat,linear-gradient(#aca18a,#aca18a) right bottom/1px 7px no-repeat; color:var(--ink); box-shadow:none; }
+.planner-app label { gap:8px; font-size:12px; letter-spacing:.03em; }
+.planner-app textarea { line-height:1.9; }
+.planner-app :is(input,textarea,select):focus-visible { outline:1px dashed var(--blue); outline-offset:3px; }
+.planner-book-interior { display:grid; grid-template-columns:260px minmax(0,1fr) 124px; gap:30px; align-items:start; height:calc(100dvh - 105px); min-height:320px; }
+.planner-book-interior[data-side=collaboration] { grid-template-columns:235px minmax(0,1fr) 345px; }
+.planner-directory { position:relative; min-width:0; max-height:100%; overflow:auto; padding:16px 15px 20px; background:url('/objects/planner/loose-leaf-binder-v1.png') center 45px/100% auto no-repeat; scrollbar-width:thin; }
+.planner-directory>summary { color:#f4ecd5; font-size:24px; list-style:none; padding:0 0 180px; }
+.planner-directory>summary span { display:block; margin-top:4px; color:#d0c9ae; font:9px var(--mono); letter-spacing:.1em; }
+.planner-bound-book .planner-shelf { display:block; margin:0 0 0 16px; padding:20px 16px; background:#f3eddd; box-shadow:3px 4px 0 #c9c0ad,6px 9px 20px #0003; transform:rotate(-1deg); }
+.planner-shelf>div:first-child { margin-bottom:16px; }
+.planner-shelf>label { margin-bottom:16px; }
+.planner-plan-list { display:grid; max-height:28vh; overflow:auto; gap:10px; padding:2px 0; }
+.planner-plan-list button { min-width:0; max-width:none; padding:10px 6px; border-bottom:1px dotted #b9ad91; }
+.planner-plan-list b { white-space:normal; font-size:16px; }
+.planner-plan-list small { font-size:10px; }
+.planner-app .is-current { box-shadow:inset 3px 0 #49614b; background:#d7ddce50; }
+.planner-shelf>.planner-row { gap:2px; margin-top:12px; }
+.planner-shelf>.planner-row button { font-size:11px; }
+.planner-binder-pocket { margin-top:24px; padding:18px 8px 12px; color:#f5e6c5; border-top:1px solid #978563; transform:rotate(-2deg); }
+.planner-binder-pocket button { color:#f5e6c5; }
+.planner-binder-pocket small { display:block; color:#d2c5a4; padding-left:9px; }
+.planner-directory .planner-notifications { background:#f1e8cd; font-size:12px; padding:12px; border:0; transform:rotate(1deg); }
+.planner-writing-page { position:relative; height:100%; overflow:auto; padding:22px 32px 60px 50px; background:radial-gradient(circle at 17px 72px,#38372f 0 5px,#d1c6ae 5px 6px,transparent 7px) 0 0/100% 160px repeat-y,linear-gradient(90deg,transparent 34px,#bba58244 34px 35px,transparent 35px),url('/objects/planner/loose-leaf-binder-v1.png') 91% 43%/250% 1200px; border-radius:1px; box-shadow:1px 2px 0 #d8cdb8,3px 5px 0 #eae2d3,8px 14px 28px #0004; scrollbar-width:thin; }
+.planner-writing-page[data-motion=return] { animation:leaf-return .17s ease-in both; }
+.planner-writing-page[data-motion=extract] { animation:leaf-extract .28s ease-out both; }
+@keyframes leaf-return { to { opacity:0; transform:translateX(-35px) rotate(-2deg) scale(.96); } }
+@keyframes leaf-extract { from { opacity:0; transform:translateX(-35px) rotate(-2deg) scale(.96); } to { opacity:1; transform:none; } }
+.planner-leaf-identity { display:flex; justify-content:space-between; align-items:center; gap:12px; color:#807561; font-size:11px; letter-spacing:.12em; }
+.planner-app .planner-version-stamp { color:#855342; font:12px var(--mono); border:1px solid #9b6a5366; border-radius:45%; padding:8px 12px; transform:rotate(3deg); }
+.planner-toolbar { position:relative; display:flex; padding:14px 0; margin:12px 0 0; border-block:1px solid #b2a58966; font-size:12px; }
+.planner-toolbar>[role=status] { flex:1 1 200px; color:#65725c; }
+.planner-toolbar>button:first-of-type { font-weight:600; font-size:16px; }
+.planner-workspace-message:empty { display:none; }
+.planner-leaf-actions { display:flex; flex-wrap:wrap; justify-content:space-between; padding:12px 0 22px; gap:8px; font-size:12px; }
+.planner-review-slip { transform:rotate(-2deg); background:#ded6ad70!important; }
+.planner-spread { display:block; margin:0; }
+.planner-editor-side { padding:0; background:none; border:0; box-shadow:none; }
+.planner-page-index { display:flex; flex-wrap:wrap; align-items:center; gap:0 10px; padding-bottom:22px; font-size:10px; }
+.planner-page-index button { font-size:11px; padding:5px 0; }
+.planner-plan-heading { border-bottom:0; padding-bottom:20px; }
+.planner-app .planner-title-input { font-size:32px; font-weight:500; margin:8px 0 26px; padding:12px; }
+.planner-fields { gap:24px 22px; }
+.planner-section { margin-top:36px; padding-top:20px; border-top:1px solid #9b8d6955; scroll-margin-top:12px; }
+.planner-section>header>span { color:#aea07c; font-style:italic; }
+.planner-section>header>h2 { font-weight:500; font-size:22px; }
+.planner-section-empty { padding:18px 0; font-size:12px; }
+.planner-upload { border:0; font-size:12px; }
+.planner-upload[open] { padding:15px; background:#e9dfca50; }
+.planner-block { border:0; background:#fffdf342; box-shadow:none; padding:12px 10px 40px; }
+.planner-block.is-selected { box-shadow:inset 2px 0 #66816c; background:#fffdf370; }
+.planner-block-head { border-bottom:1px dotted #c2b797; }
+.planner-block-head>span { font-size:10px; }
+.planner-app .planner-drag,.planner-app .planner-resize { display:block; min-width:40px; min-height:40px; border:0; }
+.planner-app .planner-resize { right:4px; bottom:0; }
+.planner-layout { border:0; }
+.planner-layout small { display:block; }
+.planner-image-toolbar { gap:3px; margin:0 0 5px; }
+.planner-image-toolbar button { width:38px; height:38px; min-height:38px; padding:0; font-size:21px; }
+.planner-image-surface { touch-action:none; outline-offset:4px; }
+.planner-image-surface>img { max-height:none; object-fit:initial; }
+.planner-image-surface>svg { pointer-events:none; overflow:hidden; }
+.planner-image-surface svg g[role=button] { pointer-events:all; cursor:move; }
+.planner-image-surface .annotation-hit :is(polyline,rect,circle) { stroke:transparent; stroke-width:24px; vector-effect:non-scaling-stroke; fill:transparent; }
+.planner-app .annotation-handle { position:absolute; width:36px; height:36px; min-height:36px; padding:13px; transform:translate(-50%,-50%); touch-action:none; cursor:nwse-resize; z-index:2; }
+.annotation-handle span { display:block; width:10px; height:10px; background:#f5efd9; outline:1px solid #835445; }
+.planner-gesture-help { display:block; margin:12px 0; font-size:10px!important; }
+.planner-annotations { list-style:none; padding:0; }
+.planner-annotations li { grid-template-columns:auto minmax(0,1fr) auto; }
+.planner-bound-book .planner-pad-pull { margin-top:60px; padding:58px 14px 22px; width:124px; min-height:190px; background:url('/objects/planner/agent-pad-v1.png') center/100% 100%; color:#58402c; transform:rotate(5deg); box-shadow:5px 9px 14px #0005; }
+.planner-pad-pull>span { display:none; }
+.planner-pad-action { font:500 18px/1.7 var(--serif); }
+.planner-pad-pull small { display:block; margin-top:12px; font-size:10px; }
 .planner-book-interior[data-side=collaboration]>.planner-pad-pull { display:none; }
-.planner-bound-book .planner-side-pad { position:relative; top:auto; margin:12px 0 0 6px; padding:28px 20px; max-height:none; height:calc(100% - 12px); overflow:auto; border:0; border-radius:2px 3px 8px 4px; background:repeating-linear-gradient(transparent 0 28px,#9da88d20 28px 29px),#f0ead7; box-shadow:2px 4px 0 #bcb39e,4px 6px 0 #e1d8c1,8px 12px 20px #12221944; }
-.planner-side-pad[hidden] { display:none!important; }
-.planner-pad-heading { position:sticky; top:0; z-index:4; background:#f0ead7; display:flex; justify-content:space-between; gap:10px; padding:12px 0 16px; border-bottom:2px solid #75856c; font:600 19px/1.5 var(--serif); }
-.planner-pad-heading small { display:block; font:9px var(--mono); letter-spacing:.12em; margin-top:5px; }
-.planner-bound-book .planner-pad-heading button { font-size:10px; padding:4px; background:none; border:0; text-decoration:underline; }
-.planner-bound-book .planner-panel-tabs { position:static; background:transparent; gap:0 12px; padding:14px 0; border-bottom:1px solid #afa184; }
-.planner-bound-book .planner-panel-tabs button { border:0; border-radius:0; background:none; padding:6px 0; font-size:11px; }
-.planner-bound-book .planner-panel-tabs button[aria-pressed=true] { color:#315c49; border-bottom:2px solid #315c49; font-weight:600; }
-.planner-bound-book .planner-notifications { background:#e4dfc650; padding:10px; font-size:12px; }
-.planner-bound-book .planner-panel { font-size:14px; }
-.planner-bound-book .planner-panel h2 { font-size:23px; }
-.workspace-account-dialog.planner-app { min-height:0; width:min(840px,calc(100vw - 32px)); max-height:calc(100dvh - 40px); padding:24px 32px; border:1px solid #8b8069; border-radius:2px; background:var(--paper-image); box-shadow:5px 6px 0 #c6baa0,0 25px 70px #30271966; }
+.planner-bound-book .planner-side-pad { position:relative; top:auto; margin:24px 0 0; padding:90px 25px 30px 40px; height:calc(100% - 45px); max-height:none; overflow:auto; background:url('/objects/planner/agent-pad-v1.png') center top/100% 100%; border:0; border-radius:0; box-shadow:9px 16px 25px #0005; animation:pad-take .25s ease-out; scrollbar-width:thin; }
+@keyframes pad-take { from { opacity:0; transform:translateY(35px) rotate(4deg); } }
+.planner-side-pad[hidden],.planner-app [hidden] { display:none!important; }
+.planner-pad-heading { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid #997e6255; font-size:18px; }
+.planner-pad-heading small { display:block; font:9px var(--mono); margin-top:6px; }
+.planner-pad-heading button { font-size:11px; }
+.planner-panel { font-size:14px; }
+.planner-panel fieldset { border:0; border-left:1px solid #aaa18b80; padding:10px 0 10px 12px; }
+.planner-panel h2 { font-size:22px; font-weight:500; }
+.planner-leaf-attachment { padding:10px 0; }
+.planner-review-paper { border-top:3px double #986b5344; }
+.planner-leaf-reverse:before { content:'VERSO / 拍后记录'; display:block; font:11px var(--mono); color:#8e7f66; margin:10px 0 24px; }
+.planner-pocket-papers { background:#eee4cf80; padding:20px; box-shadow:2px 4px 0 #d4c5a8; }
+.planner-empty { min-height:50vh; padding:70px 15px; }
+.planner-empty h2 { font-size:32px; font-weight:500; }
+.planner-empty p { font-size:14px; max-width:300px; }
+.planner-welcome-page { background:#f4edde; padding:65px; margin:auto; max-width:700px; min-height:60vh; box-shadow:8px 12px 30px #0004; }
+.planner-welcome-page h2 { font-size:38px; font-weight:500; line-height:1.6; margin:26px 0; }
+.planner-mobile-directory { display:none; }
+.workspace-account-dialog.planner-app { min-height:0; width:min(840px,calc(100vw - 32px)); max-height:calc(100dvh - 40px); padding:28px 40px; border:0; border-radius:1px; background:var(--paper-image,#f5efdf); box-shadow:5px 6px 0 #c6baa0,0 25px 70px #30271966; }
 .workspace-account-heading { display:flex; justify-content:space-between; align-items:center; padding-bottom:14px; border-bottom:3px double #93866c; font-size:14px; }
 .workspace-account-dialog .planner-gate { display:block; margin:28px 0 0; padding:0; background:none; box-shadow:none; transform:none; }
 .workspace-account-dialog .planner-gate h1 { font-size:32px; }
 .workspace-account-dialog .planner-gate>form { padding:22px 0 0; border:0; max-width:420px; }
 .workspace-account-dialog .planner-settings { padding:24px 0 0; margin:0; border:0; background:none; box-shadow:none; }
-.site-header .header-account { white-space:nowrap; font-size:12px; border-bottom:1px solid #918165; padding:7px 0; min-height:40px; }
+.site-header .header-account { white-space:nowrap; font-size:12px; padding:7px 0; min-height:40px; }
 .notebook-object { text-align:left; font-family:var(--serif); padding:0; }
 @media(min-width:1051px) { .site-header { gap:18px; padding-inline:24px; } .site-header nav { gap:15px; } .brand span { display:none; } }
-@media(max-width:1100px) and (min-width:701px) { .planner-book-interior { grid-template-columns:150px minmax(0,1fr) 70px; } .planner-book-interior[data-side=collaboration] { grid-template-columns:125px minmax(0,1fr) 310px; } .planner-writing-page { padding-inline:22px; } .planner-directory { padding:20px 12px; } .planner-bound-book .planner-fields { grid-template-columns:1fr; } }
+@media(max-width:1150px) and (min-width:701px) { .planner-book-interior { grid-template-columns:190px minmax(0,1fr) 95px; gap:20px; } .planner-book-interior[data-side=collaboration] { grid-template-columns:170px minmax(0,1fr) 310px; } .planner-directory { padding-inline:0; } .planner-directory>summary { padding-bottom:140px; } .planner-bound-book .planner-pad-pull { width:95px; } .planner-writing-page { padding:20px 20px 45px 35px; } .planner-fields { grid-template-columns:1fr; } }
 @media(max-width:700px) {
-  .notebook-dialog { width:calc(100vw - 16px); max-height:calc(100dvh - 20px); padding:8px 8px 14px 12px; border-radius:5px 10px 10px 5px; }
-  .notebook-dialog-heading { padding:2px 4px 10px; gap:8px; }
-  .notebook-dialog-heading h1 { font-size:18px; }
-  .notebook-dialog-heading span { font-size:8px; letter-spacing:.04em; }
-  .notebook-dialog-heading>div:last-child { gap:10px; }
-  .notebook-dialog-heading button { font-size:10px; max-width:70px; padding:4px 0; }
-  .notebook-open-cover { left:12px; top:62px; width:calc(100% - 20px); bottom:14px; }
-  .notebook-open-cover span { padding:60px 32px; font-size:32px; }
-  .planner-book-interior,.planner-book-interior[data-side=collaboration] { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; height:calc(100dvh - 112px); min-height:300px; gap:0; }
-  .planner-bound-book .planner-directory { padding:8px 16px; max-height:26vh; border-right:0; border-bottom:1px solid #bcad90; box-shadow:inset 7px 0 12px #5b4d3719; }
-  .planner-directory>summary { padding:4px 0; font-size:16px; list-style:revert; border:0; }
-  .planner-directory>summary span { display:inline; padding-left:12px; font-size:8px; }
-  .planner-bound-book .planner-shelf { margin:8px 0; }
-  .planner-bound-book .planner-shelf>div:first-child { display:flex; justify-content:space-between; align-items:center; }
-  .planner-bound-book .planner-shelf>label { margin-top:10px; }
-  .planner-bound-book .planner-plan-list { display:flex; gap:10px; overflow:auto; padding:6px 0; }
-  .planner-bound-book .planner-plan-list button { min-width:130px; padding:8px; }
-  .planner-bound-book .planner-plan-list b { font-size:13px; }
-  .planner-bound-book .planner-shelf>.planner-row { display:flex; padding-top:8px; }
-  .planner-writing-page { padding:0 18px 30px 22px; border-radius:0 0 3px 3px; min-height:0; }
-  .planner-bound-book .planner-toolbar { font-size:10px; gap:8px; padding:8px 4px; }
-  .planner-bound-book .planner-toolbar button { font-size:11px; min-height:36px; padding:4px 8px; }
-  .planner-bound-book .planner-title-input { font-size:26px!important; }
-  .planner-bound-book .planner-fields { gap:14px; grid-template-columns:1fr; }
-  .planner-bound-book input:not([type=checkbox]),.planner-bound-book textarea,.planner-bound-book select { font-size:16px; }
-  .planner-page-index { gap:2px 10px; padding-bottom:12px; margin-bottom:16px; }
-  .planner-bound-book .planner-page-index button { min-height:36px; font-size:10px; }
-  .planner-bound-book .planner-section>header { gap:6px; }
-  .planner-bound-book .planner-section>header>h2 { font-size:18px; }
-  .planner-bound-book .planner-section>header button { font-size:11px; min-height:38px; }
-  .planner-bound-book .planner-pad-pull { margin:12px 6px 0; padding:9px 14px 8px 34px; display:flex; gap:10px; align-items:center; font-size:16px; text-align:left; box-shadow:2px 3px 0 #b7ad94,4px 5px 9px #15251c44; }
-  .planner-pad-pull:before { top:10px; bottom:10px; left:9px; right:auto; width:8px; height:auto; background-size:8px 15px; }
-  .planner-pad-pull>span { display:none; }
-  .planner-pad-pull small { margin:0 0 0 auto; font-size:9px; max-width:110px; }
-  .planner-book-interior[data-side=collaboration] { grid-template-rows:minmax(0,1fr); }
-  .planner-book-interior[data-side=collaboration]>.planner-directory,.planner-book-interior[data-side=collaboration]>.planner-writing-page,.planner-book-interior[data-side=collaboration]>.planner-pad-pull { display:none; }
-  .planner-bound-book .planner-side-pad { margin:0 4px 3px; height:100%; padding:26px 20px; }
-  .planner-bound-book .planner-panel-tabs { position:static; }
-  .planner-welcome-page { min-height:65vh; padding:55px 30px; }
-  .planner-welcome-page h2 { font-size:32px; }
-  .workspace-account-dialog.planner-app { padding:18px 22px; }
-  .site-header .header-account { font-size:10px; padding:2px 0; min-height:32px; }
+ .notebook-dialog { width:calc(100vw - 12px); max-height:calc(100dvh - 12px); }
+ .notebook-dialog-heading { gap:8px; padding:0 8px 10px; }
+ .notebook-dialog-heading h1 { font-size:17px; }
+ .notebook-dialog-heading span { font-size:7px; }
+ .notebook-dialog-heading>div:last-child { gap:10px; }
+ .notebook-dialog-heading button { font-size:10px; max-width:76px; }
+ .planner-book-interior,.planner-book-interior[data-side=collaboration] { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; height:calc(100dvh - 95px); gap:9px; }
+ .planner-app .planner-mobile-directory { display:block; grid-row:1; color:#f0e7d3; text-align:left; padding:0 10px; min-height:32px; font-size:12px; }
+ .planner-directory { display:none; grid-row:2; width:min(370px,100%); margin:auto; height:100%; background-position:center 35px; }
+ .planner-directory>summary { padding-bottom:205px; }
+ .planner-writing-page { grid-row:2; padding:16px 16px 40px 32px; }
+ .planner-book-interior[data-directory=true]>.planner-directory { display:block; }
+ .planner-book-interior[data-directory=true]>.planner-writing-page { display:none; }
+ .planner-fields { grid-template-columns:1fr; gap:20px; }
+ .planner-app .planner-title-input { font-size:27px; }
+ .planner-leaf-identity { font-size:10px; }
+ .planner-toolbar { gap:3px 8px; font-size:10px; }
+ .planner-toolbar>button:first-of-type { font-size:14px; }
+ .planner-leaf-actions { font-size:11px; gap:2px; }
+ .planner-page-index { gap:0 10px; padding-bottom:12px; }
+ .planner-page-index button { font-size:10px; }
+ .planner-section>header>h2 { font-size:19px; }
+ .planner-canvas { height:auto!important; display:flex; flex-direction:column; gap:16px; }
+ .planner-block { position:relative; width:var(--block-width); margin-left:var(--block-x); left:0; top:0; margin-top:calc(var(--block-y) * .08); padding:10px 4px 40px; }
+ .planner-block-head { gap:3px; }
+ .planner-block-head>span { display:none; }
+ .planner-app .planner-drag,.planner-app .planner-resize { display:block; min-height:40px; }
+ .planner-image-toolbar button { width:40px; height:40px; }
+ .planner-app input:not([type=checkbox]),.planner-app textarea,.planner-app select { font-size:16px; }
+ .planner-bound-book .planner-pad-pull { grid-row:3; margin:0 8px 0 auto; width:190px; min-height:66px; padding:12px 12px 10px 45px; background-size:100% 290%; background-position:center 33%; transform:rotate(1deg); }
+ .planner-pad-action { font-size:15px; }
+ .planner-pad-action br { display:none; }
+ .planner-pad-pull small { font-size:9px; margin:2px 0 0; }
+ .planner-book-interior[data-side=collaboration] { grid-template-rows:minmax(0,1fr); }
+ .planner-book-interior[data-side=collaboration]>.planner-directory,.planner-book-interior[data-side=collaboration]>.planner-writing-page,.planner-book-interior[data-side=collaboration]>.planner-mobile-directory { display:none; }
+ .planner-bound-book .planner-side-pad { height:100%; margin:0 8px; padding:85px 26px 30px 42px; }
+ .planner-welcome-page { padding:45px 28px; }
+ .workspace-account-dialog.planner-app { padding:20px 25px; }
+ .site-header,.compact .site-header { height:auto; min-height:93px; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 10px; padding:8px 14px; }
+ .site-header .brand { grid-column:1; grid-row:1; }
+ .site-header .header-location { grid-column:2; grid-row:1; min-width:0; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
+ .site-header .header-account { grid-column:3; grid-row:1; max-width:105px; overflow:hidden; text-overflow:ellipsis; font-size:10px; min-height:32px; }
+ .site-header .header-planner { grid-column:1; grid-row:2; font-size:10px; min-height:32px; }
+ .site-header .header-refresh { grid-column:2; grid-row:2; font-size:10px; justify-self:end; min-height:32px; }
+ .site-header #motion-toggle { grid-column:3; grid-row:2; font-size:10px; min-height:32px; }
+ .site-header nav { grid-column:1/-1; grid-row:3; height:30px; font-size:10px; }
 }
-@media(prefers-reduced-motion:reduce) { .notebook-dialog[open] .notebook-open-cover { animation:none; } }
+@media(prefers-reduced-motion:reduce) { .planner-app * { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
 
-.planner-pad-action { font:inherit; }
-@media(max-width:700px) { .planner-pad-action br { display:none; } .planner-bound-book .planner-directory { max-height:32vh; } }
-/* Keep the global account reachable with a full-length username and weather controls. */
-@media(max-width:700px) {
-  .site-header,.compact .site-header { height:auto; min-height:93px; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 10px; padding:8px 14px; }
-  .site-header .brand { grid-column:1; grid-row:1; }
-  .site-header .header-location { grid-column:2; grid-row:1; min-width:0; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
-  .site-header .header-account { grid-column:3; grid-row:1; max-width:105px; overflow:hidden; text-overflow:ellipsis; }
-  .site-header .header-planner { grid-column:1; grid-row:2; font-size:10px; min-height:32px; }
-  .site-header .header-refresh { grid-column:2; grid-row:2; font-size:10px; justify-self:end; min-height:32px; }
-  .site-header #motion-toggle { grid-column:3; grid-row:2; font-size:10px; min-height:32px; }
-  .site-header nav { grid-column:1 / -1; grid-row:3; height:30px; font-size:10px; }
+/* T08: one semantic plan, measured facing pages, independent modal writing pad. */
+.notebook-dialog { width:min(1600px,calc(100vw - 24px)); height:calc(100dvh - 24px); max-height:none; }
+.notebook-dialog-heading { height:64px; padding:0 12px 10px; }
+.planner-bound-book { height:calc(100% - 64px); }
+.planner-book-interior,.planner-book-interior[data-side=collaboration] { height:100%; min-height:0; display:grid; grid-template-columns:218px minmax(0,1fr) 40px; gap:18px; align-items:stretch; }
+.planner-directory { height:100%; max-height:none; overflow:hidden; padding:16px 12px; background:#eae1cc; box-shadow:2px 5px 12px #0003; display:flex; flex-direction:column; font-size:12px; }
+.planner-directory>h2 { font-size:24px; font-weight:500; margin-bottom:12px; }
+.planner-directory label { margin-bottom:8px; }
+.planner-directory .planner-plan-list { display:block; min-height:70px; height:23%; max-height:none; flex:1 1 25%; overflow:auto; scrollbar-width:thin; }
+.planner-plan-list button,.planner-spot-list button { display:block; width:100%; text-align:left; border-bottom:1px dotted #b3a587; }
+.planner-plan-list b,.planner-spot-list b { display:block; font-size:14px; font-weight:500; }
+.planner-plan-list small,.planner-spot-list small { display:block; font-size:10px; }
+.planner-directory>.planner-row button { font-size:10px; padding:2px 5px; min-height:30px; }
+.planner-spot-catalogue { display:flex; flex-direction:column; min-height:100px; height:30%; flex:1 1 30%; border-top:1px solid #a3906b80; margin-top:10px; padding-top:12px; }
+.planner-spot-catalogue h3 { font-size:18px; font-weight:500; margin:0 0 6px; }
+.planner-spot-list { min-height:30px; flex:1; overflow:auto; scrollbar-width:thin; }
+.planner-spot-catalogue>.planner-row button { font-size:10px; padding:3px; min-height:30px; }
+.planner-directory .planner-notifications { flex:0 0 auto; max-height:25%; overflow:auto; margin:6px 0 0; padding:0 4px; transform:none; }
+.planner-writing-page { display:flex; flex-direction:column; min-width:0; min-height:0; padding:0; height:100%; overflow:visible; background:none; border-radius:8px; box-shadow:none; }
+.planner-toolbar { flex:0 0 auto; display:flex; align-items:center; gap:4px 10px; margin:0; padding:0 6px 9px; border:0; color:#f1e7ce; font-size:11px; min-height:52px; }
+.planner-toolbar>[role=status] { color:#e0d9c4; flex:1 1 180px; }
+.planner-toolbar>button,.planner-toolbar>button:first-of-type { color:#fff1d5; font-size:13px; padding:4px 6px; }
+.planner-book-mark { display:none; }
+.planner-workspace-message:not(:empty),.planner-delete-confirm { padding:10px 14px; background:#f7e6c8; font-size:12px; margin:0; }
+.planner-paged-paper { flex:1 1 0; min-height:0; min-width:0; display:flex; flex-direction:column; position:relative; padding:29px 32px 8px; background:linear-gradient(90deg,#ede5d3 0,#f8f4e9 4%,#fbf8ef 46%,#c8bda2 50%,#f5f0e3 53%,#faf6eb 96%,#d4c7ab 100%); border:12px solid #234c3d; border-radius:12px 18px 15px 10px; box-shadow:3px 4px 0 #8d856b,5px 7px 0 #ddd3bd,9px 15px 30px #0005; }
+.planner-paged-paper.horizontal:before { content:''; position:absolute; pointer-events:none; width:26px; left:calc(50% - 13px); top:30px; bottom:42px; background:radial-gradient(ellipse at center,#e4ca7c 0 18%,#8d632d 25%,#d1ae58 30%,transparent 35%) center/26px 150px repeat-y; z-index:1; }
+.planner-page-window { min-height:0; flex:1 1 0; overflow:hidden; position:relative; overscroll-behavior:none; scrollbar-width:none; }
+.planner-page-flow { column-fill:auto; column-count:auto; font-size:14px; line-height:1.85; overflow:visible; }
+.planner-page-flow :is(p,pre,blockquote,del,ins) { white-space:pre-wrap; overflow-wrap:anywhere; }
+.planner-page-flow :is(section,article,fieldset,ol,ul,li,label,.planner-fields,.planner-canvas,.planner-checklist,.planner-annotations,.planner-diff-pair,.planner-conflict-values,.planner-conflict-values>div,.planner-photo-list) { display:block; height:auto; max-height:none; min-height:0; overflow:visible; break-inside:auto; }
+.planner-page-flow :is(label,fieldset) { border:0; padding:0; margin:0 0 18px; }
+.planner-page-flow label { font-size:12px; line-height:1.6; }
+.planner-page-flow label:has(>input[type=checkbox]) { break-inside:avoid; }
+.planner-page-flow :is(h2,h3,h4,summary,.planner-block-head,.planner-section>header,.planner-row) { break-inside:avoid; break-after:avoid; }
+.planner-page-flow h2 { font-size:23px; font-weight:500; }
+.planner-page-flow h3 { font-size:18px; font-weight:500; }
+.planner-page-flow .planner-row { display:flex; }
+.planner-page-flow fieldset:disabled .planner-paper-writing { pointer-events:none; opacity:.6; }
+.planner-page-flow .planner-plan-heading { padding:0; }
+.planner-page-flow .planner-page-index { display:flex; gap:0 8px; font-size:10px; margin:0 0 18px; padding:0; }
+.planner-page-index button { min-height:32px; }
+.planner-page-flow .planner-section { break-before:column; margin:0; padding:0; border:0; }
+.planner-page-flow .planner-section>header { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+.planner-page-flow .planner-section>header h2 { margin:0; flex:1 1 170px; font-size:21px; }
+.planner-page-flow .planner-section>header button { min-height:36px; font-size:12px; padding:4px; }
+.planner-page-flow .planner-plan-tail { break-before:column; padding:0; }
+.planner-page-flow .planner-canvas { position:static; width:100%; padding:0; background:none; }
+.planner-page-flow .planner-block { position:relative; top:auto; left:auto; width:var(--block-width); margin-left:var(--block-x); margin-top:var(--block-y); padding:10px 6px 38px; break-inside:auto; }
+.planner-page-flow .planner-block-head { display:flex; flex-wrap:wrap; gap:2px; padding-bottom:5px; margin-bottom:12px; }
+.planner-block-head button,.planner-block-head label { font-size:10px; min-height:36px; padding:3px; }
+.planner-page-flow .planner-block-head label { display:flex; align-items:center; margin:0; }
+.planner-page-flow .planner-checklist>div { margin-bottom:16px; }
+.planner-checklist>div>input[type=checkbox] { float:left; margin:12px 12px 0 0; }
+.planner-app .planner-paper-writing { display:block; min-height:48px; padding:10px 12px; margin:5px 0 10px; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--ink); font:16px/1.9 var(--serif); cursor:text; background:linear-gradient(#b1a58a,#b1a58a) left top/8px 1px no-repeat,linear-gradient(#b1a58a,#b1a58a) left top/1px 8px no-repeat,linear-gradient(#b1a58a,#b1a58a) right bottom/8px 1px no-repeat,linear-gradient(#b1a58a,#b1a58a) right bottom/1px 8px no-repeat; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
+.planner-paper-writing:empty:before { content:attr(data-placeholder); color:#a09b8b; pointer-events:none; }
+.planner-paper-writing:focus-visible { outline:1px dashed #69816a; outline-offset:2px; }
+.planner-page-flow .planner-title-input { font-size:27px; margin:8px 0 20px; }
+.planner-page-turns { display:flex; flex:0 0 44px; align-items:center; justify-content:space-between; gap:16px; margin:10px -4px 0; }
+.planner-page-turns button { min-width:44px; font-size:24px; padding:0 12px; }
+.planner-page-turns output { color:#8b7b61; font:11px var(--mono); letter-spacing:.13em; }
+.planner-page-flow .planner-image-unit { break-inside:avoid; }
+.planner-page-flow .planner-image-surface { position:relative; display:block; width:fit-content; max-width:100%; margin:0 auto; touch-action:none; }
+.planner-page-flow .planner-image-surface>img { display:block; width:auto; height:auto; max-width:100%; max-height:calc(var(--paper-height) - 130px); object-fit:contain; }
+.planner-page-flow .planner-image-surface>svg { position:absolute; inset:0; width:100%; height:100%; }
+.planner-page-flow .planner-annotations li { padding:12px 0; margin:0; }
+.planner-page-flow .planner-annotations li>button { display:inline-block; }
+.planner-page-flow .planner-record-photo { break-inside:avoid; max-height:calc(var(--paper-height) - 100px); }
+.planner-page-flow .planner-diff-pair>div { background:none; padding:8px 0; }
+.planner-page-flow .planner-history-diff { display:block; }
+.planner-page-flow .planner-history-diff :is(del,ins) { display:block; }
+.planner-bound-book .planner-pad-pull,.planner-book-interior[data-side=collaboration]>.planner-pad-pull { display:block; align-self:stretch; margin:80px 0 50px; width:40px; min-height:0; padding:30px 7px; background:url('/objects/planner/agent-pad-v1.png') right center/180px 100%; transform:rotate(1deg); border-radius:3px; color:#4e3b28; box-shadow:5px 8px 12px #0004; writing-mode:vertical-rl; }
+.planner-pad-pull b { font-size:17px; letter-spacing:.3em; }
+.planner-pad-pull small { margin:16px 0 0; font:9px var(--mono); }
+.planner-agent-dialog { width:min(1100px,calc(100vw - 42px)); height:calc(100dvh - 68px); max-height:none; max-width:none; padding:75px 32px 24px; border:0; border-radius:8px; background:#f4f0e4 url('/objects/planner/agent-pad-v1.png') left top/67% 100% no-repeat; color:#38372f; box-shadow:8px 15px 40px #0006; overflow:visible; }
+.planner-agent-dialog::backdrop { background:#3b3b335c; backdrop-filter:blur(11px); }
+.planner-pad-heading { height:48px; padding:0 5px 12px; margin-bottom:12px; border-bottom:1px solid #9a81604a; }
+.planner-pad-heading>span { font-size:19px; }
+.planner-pad-heading small { display:inline; margin-left:12px; }
+.planner-agent-layout { height:calc(100% - 60px); display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:32px; min-height:0; }
+.planner-agent-conversation { min-height:0; display:flex; }
+.planner-agent-dialog .planner-paged-paper { border:0; border-radius:0; background:transparent; box-shadow:none; padding:6px 16px 0; }
+.planner-agent-dialog .planner-paged-paper:before { display:none; }
+.planner-agent-dialog .planner-page-flow { font-size:15px; }
+.planner-agent-dialog .planner-turns { margin:0; }
+.planner-turns>li h3 { white-space:pre-wrap; overflow-wrap:anywhere; }
+.planner-current-prompt { border-top:1px solid #b9a58a; margin-top:22px; padding-top:20px; }
+.planner-current-prompt .planner-paper-writing { font-family:"Kaiti SC","STKaiti","KaiTi",serif; font-size:20px; line-height:2; }
+.planner-agent-settings { min-height:0; display:flex; flex-direction:column; background:#e6ddc9; padding:0 12px; box-shadow:2px 4px 8px #4b3e281c; }
+.planner-agent-settings>summary { list-style:none; padding:12px 6px; font-size:13px; }
+.planner-agent-settings>.planner-paged-paper { height:calc(100% - 50px); }
+.planner-agent-settings:not([open])>.planner-paged-paper { display:none; }
+.planner-agent-settings .planner-page-flow { font-size:12px; }
+.planner-agent-settings .planner-page-flow h2 { font-size:19px; }
+.planner-agent-settings .planner-paper-writing { font-size:14px; }
+.planner-app [data-page-anchor] { scroll-margin:0; }
+@media(min-width:701px) and (max-width:1100px) {
+ .planner-book-interior,.planner-book-interior[data-side=collaboration] { grid-template-columns:175px minmax(0,1fr) 32px; gap:12px; }
+ .planner-directory { padding:12px 8px; }
+ .planner-paged-paper { padding-inline:22px; border-width:9px; }
+ .planner-agent-dialog { width:calc(100vw - 36px); }
+ .planner-agent-layout { grid-template-columns:minmax(0,1fr) 265px; gap:18px; }
 }
+@media(max-width:700px) {
+ .notebook-dialog { height:calc(100dvh - 12px); width:calc(100vw - 10px); }
+ .notebook-dialog-heading { height:58px; }
+ .planner-bound-book { height:calc(100% - 58px); }
+ .planner-book-interior,.planner-book-interior[data-side=collaboration] { display:grid; grid-template-columns:minmax(0,1fr) 26px; grid-template-rows:32px minmax(0,1fr); gap:6px; }
+ .planner-app .planner-mobile-directory { display:block; grid-column:1; grid-row:1; margin:0; font-size:12px; }
+ .planner-writing-page { display:flex!important; grid-row:2; grid-column:1; min-height:0; padding:0; }
+ .planner-directory { display:none; grid-column:1/-1; grid-row:2; width:100%; height:100%; margin:0; padding:18px; background:#eee5d2; z-index:3; }
+ .planner-book-interior[data-directory=true]>.planner-directory { display:flex; }
+ .planner-book-interior[data-directory=true]>.planner-writing-page { visibility:hidden; display:flex; }
+ .planner-toolbar { min-height:58px; padding:0 4px 6px; gap:2px 5px; flex-wrap:wrap; }
+ .planner-toolbar>[role=status] { flex:1 1 100%; font-size:10px; }
+ .planner-toolbar>button,.planner-toolbar>button:first-of-type { font-size:12px; min-height:32px; }
+ .planner-paged-paper { padding:21px 16px 4px; border-width:8px; border-radius:8px; background:#f6f0e2; }
+ .planner-paged-paper.horizontal:before { display:none; }
+ .planner-page-flow { font-size:15px; }
+ .planner-page-flow .planner-title-input { font-size:24px; }
+ .planner-page-flow .planner-section>header h2 { flex-basis:100%; font-size:20px; }
+ .planner-page-flow .planner-block { padding:8px 4px 38px; }
+ .planner-page-flow .planner-paper-writing { font-size:16px; padding-inline:8px; }
+ .planner-bound-book .planner-pad-pull,.planner-book-interior[data-side=collaboration]>.planner-pad-pull { grid-row:2; grid-column:2; margin:90px 0 35px; width:26px; padding:24px 3px; background-size:120px 100%; }
+ .planner-pad-pull b { font-size:14px; }
+ .planner-pad-pull small { font-size:8px; }
+ .planner-agent-dialog { width:calc(100vw - 16px); height:calc(100dvh - 24px); padding:63px 12px 12px; background-size:100% 100%; }
+ .planner-pad-heading { height:47px; padding-bottom:8px; margin-bottom:8px; }
+ .planner-pad-heading>span { font-size:17px; }
+ .planner-pad-heading small { display:none; }
+ .planner-pad-heading button { min-height:40px; font-size:12px; }
+ .planner-agent-layout { display:block; height:calc(100% - 85px); position:relative; }
+ .planner-agent-conversation { height:100%; }
+ .planner-agent-dialog .planner-paged-paper { padding:8px 10px 0; }
+ .planner-agent-settings { position:absolute; top:0; bottom:0; right:0; width:100%; padding:0 12px; z-index:2; background:#eae0ca; }
+ .planner-agent-settings:not([open]) { top:auto; bottom:-36px; height:36px; }
+ .planner-agent-settings>summary { height:40px; font-size:12px; padding:9px; }
+ .planner-agent-settings>.planner-paged-paper { height:calc(100% - 40px); }
+}
+@media(prefers-reduced-motion:reduce) { .notebook-dialog,.planner-agent-dialog { animation:none!important; } }
+/* Generated spread: keep live text inside the two real paper rectangles. */
+.planner-writing-page>.planner-paged-paper.horizontal { border:0; border-radius:13px; background:url('/objects/planner/two-page-spread-v2.png') center/100% 100% no-repeat; padding:9% 9% 5.5%; box-shadow:8px 14px 30px #0004; }
+.planner-writing-page>.planner-paged-paper.horizontal:before { display:none; }
+.planner-page-flow fieldset { display:contents; }
+@media(max-width:700px) {
+ .planner-writing-page>.planner-paged-paper.horizontal { background-size:200% 100%; background-position:left center; padding:19% 11% 12% 15%; }
+ .planner-agent-settings[open]>summary:after { content:' · 收起 ×'; }
+}
+.notebook-dialog[open]:before { content:''; pointer-events:none; position:absolute; z-index:3; width:45%; height:85%; left:29%; top:12%; background:url('/objects/planner/closed-binder-v1.png') center/contain no-repeat; transform-origin:left center; animation:planner-cover-open .62s .08s both; }
+@keyframes planner-cover-open { 0%,20% { opacity:1; transform:perspective(1500px) rotateY(0); } 85% { opacity:1; } 100% { opacity:0; transform:perspective(1500px) rotateY(-100deg); visibility:hidden; } }
+@media(prefers-reduced-motion:reduce) { .notebook-dialog[open]:before { display:none; } }
+/* Each physical pad owns its paper bounds; parameters are a separate paper sheet. */
+.planner-agent-dialog { background:transparent; padding:0; box-shadow:none; }
+.planner-agent-dialog>.planner-pad-heading { height:46px; margin:0 4px 10px; padding:0 10px; border:0; color:#fff2d7; }
+.planner-agent-layout { height:calc(100% - 56px); grid-template-columns:minmax(0,1fr) 300px; gap:22px; }
+.planner-agent-conversation { background:url('/objects/planner/agent-pad-v1.png') center/100% 100% no-repeat; padding:24% 13% 10% 15%; }
+.planner-agent-dialog .planner-agent-conversation>.planner-paged-paper { padding:0; }
+.planner-agent-settings { height:100%; display:flex; flex-direction:column; background:#eee4cd; padding:12px 16px; box-shadow:4px 7px 16px #0003; }
+.planner-agent-settings-toggle { flex:0 0 42px; text-align:left; font-size:13px!important; }
+.planner-agent-settings>.planner-paged-paper { height:auto; flex:1 1 0; min-height:0; }
+.planner-agent-settings[data-open=false]>.planner-paged-paper { display:none; }
+@media(min-width:701px) { .planner-agent-settings[data-open=false] { height:66px; } }
+@media(max-width:700px) {
+ .planner-agent-dialog { width:calc(100vw - 10px); height:calc(100dvh - 18px); padding:0; }
+ .planner-agent-dialog>.planner-pad-heading { height:44px; margin:0 3px 4px; padding-inline:7px; }
+ .planner-agent-layout { height:calc(100% - 87px); }
+ .planner-agent-conversation { padding:40% 13% 12% 20%; }
+ .planner-agent-settings { top:0; bottom:0; height:100%; padding:8px 14px; }
+ .planner-agent-settings[data-open=false] { top:auto; bottom:-39px; height:36px; padding:0 12px; background:#e8dcc2; }
+ .planner-agent-settings-toggle { font-size:12px!important; min-height:36px!important; flex-basis:36px; }
+}
+/* Native File identities stay in the mounted input; the visible action belongs to paper. */
+.planner-page-flow label:has(>input[type=file]) { position:relative; color:var(--blue); min-height:44px; padding:9px 4px; cursor:pointer; font-size:0; break-inside:avoid; }
+.planner-page-flow label:has(>input[type=file]):after { content:'选择原图 ↗'; font:14px/1.6 var(--serif); }
+.planner-page-flow label:has(>input[type=file]):focus-within { outline:1px dashed var(--blue); outline-offset:2px; }
+.planner-page-flow input[type=file] { position:absolute; width:1px!important; height:1px; padding:0!important; clip-path:inset(50%); opacity:0; }
+.planner-agent-settings[data-open=true]>.planner-paged-paper { display:flex; }
+.planner-writing-page>.planner-paged-paper.horizontal { padding-bottom:9%; box-shadow:none; filter:drop-shadow(6px 10px 12px #0004); }
+.planner-bound-book .planner-pad-pull { box-shadow:none; filter:drop-shadow(4px 6px 6px #0004); }
+@media(max-width:700px) {
+ .planner-agent-settings[data-open=true] { top:0; bottom:0; height:100%; }
+ .planner-writing-page>.planner-paged-paper.horizontal { padding-bottom:19%; }
+}
+.planner-agent-dialog>.planner-pad-heading button { color:#fff2d7; }
+.planner-image-toolbar button { width:44px; height:44px; min-height:44px; }
+.planner-app .annotation-handle { width:44px; height:44px; min-height:44px; padding:17px; }
+.planner-app input[type=checkbox] { accent-color:#49654c; }
+@media(min-width:701px) { .planner-agent-conversation { padding-left:21%; } }
+.notebook-page-holder { height:calc(100% - 64px); }
+.notebook-page-holder>.planner-bound-book { height:100%; }
+@media(max-width:700px) { .notebook-page-holder { height:calc(100% - 58px); } }
+.planner-writing-page .planner-page-turns { position:relative; }
+.planner-writing-page .planner-page-turns output { position:absolute; left:24%; transform:translateX(-50%); }
+@media(max-width:700px) { .planner-writing-page .planner-page-turns output { left:50%; } }

@@ -549,3 +549,25 @@ noscript [data-source-record]{pointer-events:none;text-decoration:none!important
 @media(max-width:1099px),(max-height:819px){.header-planner{font-size:11px}.site-header{gap:10px;padding-inline:16px}.advice-status{margin-top:115px}.notebook-section{gap:40px;padding:24px;flex-wrap:wrap}.notebook-intro{width:100%;text-align:center}.notebook-intro h2{font-size:30px}.notebook-object{width:240px;height:330px}.notebook-cover strong{font-size:38px}.full-advice-reading{padding:0 16px!important}.full-advice-reading>.advice-detail{padding:24px}.compact .site-header{grid-template-columns:auto 1fr auto auto auto}}
 @media(prefers-reduced-motion:reduce){.notebook-object{transition:none}}
 @media print{.advice-status{display:none}.full-advice-reading{display:block}.notebook-object{transform:none}}
+/* The planning book shares the real satchel pocket; its editor is mounted separately. */
+.notebook-object { position:absolute; display:block; left:500px; top:170px; width:190px; height:280px; padding:0; border:0; border-radius:0; background:none; box-shadow:none; transform:rotate(7deg); transform-origin:50% 80%; z-index:29; cursor:pointer; pointer-events:auto; filter:drop-shadow(3px 7px 4px #211a1355); }
+.notebook-object>img { display:block; width:100%; height:100%; object-fit:contain; }
+.notebook-object:before,.notebook-object:after { display:none; }
+.notebook-cover-title { position:absolute; left:30%; right:20%; top:34%; color:#e5d7a7; font:500 16px/1.8 var(--serif); letter-spacing:.15em; text-align:center; text-shadow:0 1px 1px #102b20; }
+.notebook-pull-label { position:absolute; top:12%; right:7%; background:#e8dcc0; color:#3c4b3d; padding:5px 9px; font:10px/1.5 var(--serif); transform:rotate(-6deg); white-space:nowrap; box-shadow:1px 2px 3px #0002; }
+.notebook-object:hover { transform:translateY(-10px) rotate(5deg); }
+.notebook-object:focus-visible { outline:2px dashed #e4d2a2; outline-offset:3px; }
+.notebook-section { display:block; width:min(680px,100%); margin:10px auto 30px; padding:0 12px; }
+.notebook-entry-bag { position:relative; width:100%; aspect-ratio:800/680; }
+.notebook-entry-bag>.bag-art { position:absolute; left:0; top:0; width:100%; height:100%; background-size:100% 100%; }
+.notebook-entry-bag>.notebook-object { left:48%; top:11%; width:26%; height:57%; }
+.notebook-entry-caption { text-align:center; margin:-4% 0 0; color:var(--muted); font:13px var(--serif); letter-spacing:.1em; }
+@media(max-width:1099px),(max-height:819px) {
+ .bag-scene>.notebook-object { left:236px; top:105px; width:98px; height:147px; }
+ .bag-scene>.notebook-object .notebook-cover-title { font-size:8px; }
+ .bag-scene>.notebook-object .notebook-pull-label { font-size:7px; padding:3px 4px; right:0; }
+ .notebook-section { width:min(560px,100%); padding:0 10px; }
+ .notebook-cover-title { font-size:13px; }
+ .notebook-pull-label { font-size:9px; padding:4px 6px; }
+}
+@media(prefers-reduced-motion:reduce) { .notebook-object { transition:none; } .notebook-object:hover { transform:rotate(7deg); } }

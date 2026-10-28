@@ -17,7 +17,7 @@
 
 ## Current State
 
-- T01–T06（含T05r）的功能基础已接受；T08旧界面草稿未接受。最新目标为中央抽取活页、独立拍纸本、直接批注与纸面书写、生图材质，以及T08a主动保存完整版本；用户已同意完整设计，现按已定稿草稿／Agent契约实施。T07外部验收继续保留，不勾选完整目标。
+- T01–T06（含T05r）、T08a持久草稿／显式版本及T08用户手绘分页界面已接受。当前实现为背包取用、双页／单页策划簿、案尾辅助功能、模态Agent本与直接图片操作。T07真实模型／目标运行环境验收仍未完成，不勾完完整外部目标。
 - 尚未收到真实环境就绪通知。当前验收仅使用临时真实PostgreSQL及明确模型/来源注入，模型地址/名称/Key通过账户设置加密保存，数据库/加密参数放私有.env。
 - T06b首个Sol/high专属worker在服务用量限制处中断；中断遗留待初始化代理后，两次新分派仍thread limit reached，主代理依技能不可用例外继续同一任务并完成审查/验证，未假称使用专属worker。主代理模型设置未改变；后续仍优先尝试全新专属上下文。
 - T06全新Sol/high分派再次返回agent thread limit reached；主代理按同一不可用例外继续T06并完成审查与定向验收，未改变主代理模型或假称worker已运行。
@@ -40,7 +40,7 @@
 
 ## Next Recommended Task
 
-- T08a已接受；T08按最新手绘图和澄清继续：电脑双页／手机单页的策划簿、左右分页、左侧双目录、上层模态Agent拍纸本及上下分页，对话参数与案尾评估／定时设置严格分开。随后T07补真实模型、后台执行与目标环境证据；未授权发布／付费／微信不启动。
+- T08a／T08已接受，下一项T07补真实用户模型文本／图像／工具与人工质量、后台目标宿主和大陆访问证据。尚未收到用户私有环境就绪通知；不使用其他用户或平台凭证替代，不启动未授权发布／付费／微信。
 
 ## 2026-10-28 交互纠正与授权
 
@@ -119,3 +119,34 @@ T08a最终冻结补充：主代理审查的“自动暂存A在途→输入B→�
 
 - 新Astra/medium上下文实际产出部分物件／直接批注代码后遇用量限制，未通过验收。用户随后手绘图及三项澄清纠正了单长纸／并置布局：中央真书页、电脑双页／手机单页、左右翻页；机位先查看另行复用；拍纸本上层毛玻璃模态，背景簿不可操作，Agent对话上下翻页，右侧只为对话设置；评估／定时触发／反馈在案尾。全部已写入当前需求、视觉与分页契约。
 - Astra草稿保留不接受，按技能不可用／更换上下文规则交给全新Sol/high继续同一T08；不升级Astra/high处理配额问题。安全镜像/tmp/hikari-t08-render不含私有.env，测试只使用临时真实Postgres及显式fixture，旧成功截图不复用为新分页验收。
+
+## T08 Sol/high 分页实现（2026-10-29已接受）
+
+配置派工为 `spec-worker-sol-high / gpt-6.1-sol / high`；无法观察实际运行模型／推理元数据。仅继续T08，保留并改造Astra未验草稿，未递归委派、未改EditorStore／领域／服务端／迁移、未提交／推送／部署。依赖T08a的显式版本、持久草稿、checkpoint/CAS及保存版评估契约保持。
+
+- 中央书本使用主代理新增的真实双页材质，电脑相邻双页、手机单页；字段、六栏目、稳定块／清单事项及评估、定时设置、反馈、私人资料、历史进入同一原生CSS列排版流。实际DOM尺寸与scrollWidth派生页数；正文和长说明跨页，不按字数截断、不纸内滚动。原编辑／请求／File控制器持续挂载，分页不写回layout.y、不生成版本。
+- 新增`pagination.ts`、`paged-paper.tsx`及`paper-writing.tsx`：纯文本可编辑节点持续挂载，IME组合中也同步工作草稿、组合期间不重写活动DOM；启用plaintext-only并显式纯文本粘贴／拖放。阅读锚及选区保存稳定目标和文本offset；宽度变化、翻页、拍纸本开合保留文本、选区与阅读位置。显式翻页与跟随新输入的caret分开，已可见按钮获得焦点时不再重定位以免吞掉pointer click。
+- 左侧策划案与机位册独立搜索／滚动，机位点击在中央资料书页查看，只有明确复用动作写入草稿。独立Agent本在毛玻璃native modal上层打开，书本inert；时间顺序对话和长回答上下分页，右侧仅对话选区／模式／授权设置。收回恢复原文字选区／焦点／页；开场封面遮挡期间正文inert，减少动效立即可用。
+- 保留并修正直接图上点／线／框、拖动／缩放及键盘／触摸控制；四图标、大于可见图标的命中区域、共享夹紧位移、仿射缩放、零尺寸／空旧批注／退化线、Escape／cancel／lost capture边界。图像与覆盖批注为页内完整单元，长图旁说明另外续页；原文件／来源／许可及失败重试身份保留。原生file输入继续保存真实File，外观改为纸面墨字取图。
+- 首页正式物件入口使用真实闭合封面，收在既有天气背包中；无地点时同样提供真实背包取用，删除旧独立营销块／CSS封面入口。没有改天气、摄影手册计算或动效控制合同。全局账户仍共用原provider。
+- 旧`planner-editor`／`notebook-embedded`／协作主流程断言改为新模态、分页锚、主动保存版本与纯文本节点，去除手填批注坐标、旧平铺工具tabs及隐式增版预期。保留独特的提交中后输入、真实草稿CAS、历史／删除、账户串行及迟到配置覆盖；`home-advice`的入口／保存名称也同步新UI（该文件本轮未重跑）。
+
+实际验证（均本地，非外部模型或部署证据）：
+
+- `pnpm exec vitest run tests/unit/planner-pagination-geometry.test.ts tests/unit/planner-editor-state.test.ts tests/unit/planner-collaboration-state.test.ts`：3文件32/32通过，含页数／奇数双页、显示矩形、共享边界夹紧、仿射缩放及退化旧数据。
+- `pnpm typecheck`通过；受影响planner组件、分页／几何、正式首页物件模块及新旧定向测试的`pnpm exec eslint … --max-warnings=0`通过；`git diff --check`通过。这些静态检查在最后的IME同步、准确性文案和测试选择器收尾之前执行；冻结后由主代理最终复查，不冒充最终构建已跑。
+- 每次先`python3 /tmp/hikari-t08-sync.py`；浏览器统一`node /tmp/hikari-t08-run-check.mjs exec playwright test --config playwright.planner.config.ts … --workers=1`，镜像不含.env，仅临时真实Postgres及明确weather/model fixture。启动曾因镜像symlink引起pnpm结构校验／Turbopack root失败；仅镜像关闭verifyDepsBeforeRun并使用Webpack，主代理已将修正封装在wrapper，仓库依赖／Next配置未改、未安装依赖。
+- `… tests/e2e/notebook-paged.spec.ts --workers=1`曾三端3/3通过；最后收尾后wide单独通过，随后`… tests/e2e/notebook-paged.spec.ts --project=narrow --project=reduced-motion --workers=1`为2/2通过（31.1s）。覆盖长中文真实跨列rect、自动增页不增版、组合输入、模态／inert／上下页／无模型、机位查看与显式复用、原图失败同请求重试与逐字节读取、点线框／触摸拖线／键盘缩放、长反馈、合书重开。最后wide又加入组合尚未结束时工作草稿已跟踪输入、文字中间选区开pad输入后原target/offset/page恢复断言并通过。
+- `… tests/e2e/planner-collaboration.spec.ts --project=wide --grep 'real services:' --workers=1`：完整1/1通过（33.7s，含启动48.3s）。真实服务桥接＋显式注入模型／天气，覆盖4轮长回答、授权直接修改及待采纳入草稿不增版、显式保存、历史撤销、后来人工输入、案尾调度／手动评估／通知已读、反馈照片提取／候选采纳／纠正撤回、私人地点合并、机位编辑／新计划复用v0／撤回删除、无Key历史和手动反馈。
+- `… tests/e2e/planner-editor.spec.ts tests/e2e/notebook-embedded.spec.ts --project=wide --workers=1`初轮6例中4通过：独特账户串行／迟到会话、迟到配置、显式历史恢复、提交中后输入／真实草稿CAS通过。两处失败分别是测试仍期待返回按钮而实际正确恢复原标题输入焦点、weather fixture未固定日期；修正测试后只重跑受影响用例。
+- 最终`… tests/e2e/notebook-paged.spec.ts tests/e2e/notebook-embedded.spec.ts tests/e2e/planner-editor.spec.ts --project=wide --grep 'global topbar|generated planning|measured book|explicit whole' --workers=1`：4/4通过（42.4s），包含IME最新断言、原选区／焦点、真实天气背包入口、显式版本与草稿恢复。未重跑全部旧UI矩阵／无关后端套件。
+
+目视检查完成态：`/tmp/hikari-t08-loose-leaf/`内`home-weather-bag-wide.png`（既有背包中的真实封面）、`wide-satchel-entry-v2.png`（无地点）、`blank-book-wide.png`、`conflict-book-wide.png`、`paged-{wide,narrow,reduced-motion}.png`、`pad-{wide,narrow,reduced-motion}.png`及`pad-configured-reply-wide.png`。已纠正旧单长纸、封面未退场截图、参数区零高度、对话文字压装订／红边、巨大模态底板、file方框、低对比页码／关闭动作及已保存后仍声称等待保存。旧失败截图不充当新方案通过证据。最后已查看真实bag、空白案、冲突案、双页／单页及已配置长回答／参数页；产品新增文案无防御性免责尾句。
+
+worker冻结时全部Playwright webServer已退出；临时数据库由主代理持有。worker未运行生产build或真实外部模型／目标宿主／部署／大陆验收；未增加迁移／公共API。
+
+### 主代理最终验收
+
+- 在不含.env的安全镜像独立执行`node /tmp/hikari-t08-run-check.mjs exec playwright test tests/e2e/notebook-paged.spec.ts --config playwright.planner.config.ts --project wide --workers=1`：1/1通过，25.4s，含最后IME及选区恢复断言；随后同镜像`vitest run tests/unit/planner-pagination-geometry.test.ts --fileParallelism=false`：4/4通过。
+- 最终24个修改／新增TS文件执行定向ESLint，0警告；`node /tmp/hikari-t08-run-build.mjs`隔离生产Webpack构建通过：编译6.6s、TypeScript4.9s、18静态页及构建追踪成功。构建没有fixture preload、模型凭证或用户数据库环境，没有读取私有.env。`git diff --check`通过。
+- 独立核对真实天气背包入口、空白案、图文案、冲突、宽／窄页、窄屏收回动作、上层已配置长回答与参数纸片；完成态物件、文字边界、页码／关闭动作和工具归属符合手绘及澄清。已纠正的失败截图不作为通过证据，不重复已充分核对的状态。T08接受；T07外部验收保持未完成。

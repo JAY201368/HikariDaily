@@ -165,7 +165,7 @@
 
 完成于2026-10-28：持久草稿／不可变来源快照与图片引用、主动完整版本提交、Agent／恢复／资料复用入草稿、并发差异逐项选择、保存头漂移与发送时快照、来源撤回与净贡献、保存版评估隔离已实现。worker真实Postgres八文件165/165；最后竞态修复后主代理独立两文件38/38通过。fresh001–014旧数据／图片／待采纳提案回填及账户级联检查、受影响ESLint／typecheck／diff通过。API证据为真实鉴权handler，不是浏览器／外部模型／部署；新物件界面仍由T08完成，不以旧草稿接受视觉。
 
-### [ ] T08 — 全局账户、策划案双页册与独立Agent拍纸本
+### [x] T08 — 全局账户、策划案双页册与独立Agent拍纸本
 **Dependencies:** T08a
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 新Astra/medium上下文实际实施后遇用量上限，留下未验草稿；用户又提供手绘图并明确双页／单页分页、模态Agent本与工具归属。按最新已确认设计用全新Sol/high上下文继续同一T08，保留并适配已有直接批注草稿，不假称Astra完成或切换主代理模型。
@@ -180,6 +180,8 @@
 - 宽屏、窄屏触摸、减少动效下实际可编辑和取用拍纸本，不缩成微型或裁切控件；新增／修改文案无防御性免责声明。
 - 首页入口、打开的空白／已有内容书页、保存／冲突状态与拍纸本收放的实际视觉延续现有纸张、字级、物件层次与控件语言；普通灰底表单、同质方框按钮和输入框不能代替书页设计。主代理对照当前视觉基线检查后才可勾选。
 **Verification:** focused shared-account/stale-response and retained editing-context tests; actual API or explicit injected-model wide/narrow/reduced-motion book/account/pad interactions; representative rendered visual comparison of each distinct changed layout and state; relevant typecheck/build/lint; diff check. Preserve prior verified backend behavior without repeating unrelated suites.
+
+完成于2026-10-29：按用户手绘与三项澄清完成背包实体入口、双页／单页真实续页、左侧双目录／机位查看及明确复用、案尾评估／定时／反馈／资料／历史、毛玻璃模态Agent本及上下分页／对话设置、纸面纯文本与IME／选区、直接图片操作。worker定向32/32；新分页三端、最后受影响窄屏／减少动效2/2、完整实际服务桥接wide1/1、账户／迟到配置／CAS及最终wide4/4通过。主代理独立新分页wide1/1（25.4s）、分页几何4/4、24个受影响TS文件ESLint、隔离生产build（编译／TypeScript／18静态页）及diff通过；实际入口、空白／图文／冲突、手机、模态已配置回答与参数均目视核对。只用无私有.env镜像、真实临时Postgres及明确模型／天气注入；外部模型、部署与大陆环境仍属T07未验，不据此勾完。
 
 ### [ ] T07 — 联合验收、文档及阶段收尾
 **Dependencies:** T08

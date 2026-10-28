@@ -586,7 +586,7 @@ type Briefing = {
 
 ## 13. AI 建议与策划簿契约
 
-本节对应 R-10–R-16、E-06。R-10–R-16的本地功能基础已有实现，E-06仍为未接受的T08旧草稿；T08a主动保存与持久草稿已实现。用户最新手绘图及澄清要求中央双页／单页左右分页、上层模态Agent拍纸本上下分页，T08按此实施；精确既有API见[src/server/workspace/README.md](src/server/workspace/README.md)，当前证据见[PROGRESS.md](PROGRESS.md)。验收覆盖整个闭环，实际用户模型、目标宿主及大陆网络证据仍未取得。
+本节对应 R-10–R-16、E-06。R-10–R-16的本地功能基础已有实现，T08a持久草稿／主动完整版本及T08用户手绘的双页／单页策划簿、模态Agent上下分页已实现并通过本地验收；精确既有API见[src/server/workspace/README.md](src/server/workspace/README.md)，当前证据见[PROGRESS.md](PROGRESS.md)。验收覆盖整个闭环，实际用户模型、目标宿主及大陆网络证据仍未取得。
 
 已确认向其他摄影用户开放注册，并支持中国大陆网络直接访问。AI 能力以当前用户自行填写且可用的 OpenAI 兼容模型配置为前提，支持自定义 base URL、API Key 和模型名；Key 按账户加密保存，用户可更新或删除。无有效配置时，现有天气网站、策划簿手动编辑及历史资料查看恢复继续可用，仅关闭 AI 建议、Agent 协作和自动评估；不使用平台或其他用户凭证代为生成，也不删除已保存资料。
 
@@ -711,13 +711,13 @@ AI 质量用版本化评估样例记录事实一致性、知识适用性、题�
 | R-14 | [持久评估契约](tests/contracts/workspace-assessments.test.ts)以独立Node进程和真实数据库验证竞争、无页面队列、租约、取消／重试／错过／唯一未读；最终证据锁及写入等待后的取消回滚另有回归；目标宿主与实际模型自动执行未验 |
 | R-15 | [反馈与私人库](tests/contracts/workspace-library.test.ts)及Agent契约覆盖反馈→候选→采纳→后续引用→纠正／删除；知识测试独立对比条件召回并验证连续增版回退。实际模型／提示更新的人工对比仍待用户模型环境 |
 | R-16 | 私人库及协作浏览器流程覆盖地点／机位候选、采纳、检索／复用、合并、撤回与删除，未知坐标保持null |
-| E-06 | [首页书本与全局账户](tests/e2e/notebook-embedded.spec.ts)、[报刊同源建议](tests/e2e/home-advice.spec.ts)、[编辑闭环](tests/e2e/planner-editor.spec.ts)及[完整协作](tests/e2e/planner-collaboration.spec.ts)是旧草稿的本地证据。显式保存与持久草稿T08a已通过定向契约／状态验证；手绘图要求的双页／单页策划簿、模态Agent分页及工具归属T08仍实施中，不据旧截图或测试接受。精确既有结果见[PROGRESS](PROGRESS.md) |
+| E-06 | [首页书本与全局账户](tests/e2e/notebook-embedded.spec.ts)、[报刊同源建议](tests/e2e/home-advice.spec.ts)、[编辑闭环](tests/e2e/planner-editor.spec.ts)及[完整协作](tests/e2e/planner-collaboration.spec.ts)及[新分页流程](tests/e2e/notebook-paged.spec.ts)构成本地证据。T08a草稿／显式版本、真实续页／中文输入与选区、宽窄及减少动效、模态／案尾归属、直接图上操作及实际服务桥接协作已验证；目标环境仍另验。精确结果见[PROGRESS](PROGRESS.md) |
 | Q-04 | [基础](tests/contracts/workspace-foundation.test.ts)、[传输](tests/contracts/workspace-transport.test.ts)、计划／Agent／评估／私人库契约覆盖账户隔离、加密配置、SSRF／DNS／重定向拒绝、撤销和迟到提交；真实宿主备份及大陆网络未验 |
 
 ### 13.9 已实施选择与环境待验
 
 - PostgreSQL15+保存业务与原图；用户名／密码与不透明会话隔离账户；独立密钥环AES-GCM加密Key，公网HTTPS固定连接和无重定向传输。30条原创许可知识先过滤条件再排序，知识修订连续增版、撤回即时影响后续引用。
-- 六个固定栏目与归一化图上批注、CAS／回执／差异／选择性撤销、双侧协作与窄屏保留上下文已实现；提前间隔由用户明确选择1–10080分钟，无自动默认。
+- 六个固定栏目与归一化批注、持久草稿／主动版本、CAS／回执／差异／选择性撤销、双页／单页策划簿及模态Agent本保留上下文已实现；提前间隔由用户明确选择1–10080分钟，无自动默认。
 - 独立worker每30秒检查，目标触发延迟60秒，租约45秒、心跳10秒、最多3次尝试及30／60秒重试；鉴权Cron可调用有界批次。具体宿主及Cron服务尚未启用，不能把本地进程测试写成部署验收。
 - 文本／图像／工具独立探测，建议／Agent／评估预算及实际返回错误见服务契约。真实模型中文质量、供应商参数兼容与耗时／用量由用户环境另行验证。
 - 业务与原图没有自动过期清理，保留至用户删除；活跃数据与派生资料级联删除已实施。项目不自动创建备份；启用运维备份前须明确保留期限、删除重放和恢复隔离，操作边界见[开发说明](docs/DEVELOPMENT.md)。实际宿主备份／恢复尚未验收。

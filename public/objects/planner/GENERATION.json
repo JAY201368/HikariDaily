@@ -23,7 +23,7 @@
           "source": "approved deep-green binder material direction"
         }
       ],
-      "status": "material-direction-approved; UI composition pending implementation"
+      "status": "approved material/generation source; current two-facing-page frame is two-page-spread-v2.png"
     },
     {
       "file": "agent-pad-v1.png",
@@ -43,7 +43,7 @@
           "source": "user-supplied top-bound pad photo"
         }
       ],
-      "status": "material-direction-approved; UI composition pending implementation"
+      "status": "integrated independent modal Agent pad; locally verified"
     },
     {
       "file": "closed-binder-v1.png",
@@ -59,7 +59,7 @@
           "source": "loose-leaf-binder-v1.png"
         }
       ],
-      "status": "production cover state of approved material direction; UI integration pending"
+      "status": "integrated homepage satchel entry and opening cover; locally verified"
     },
     {
       "file": "two-page-spread-v2.png",
@@ -75,7 +75,7 @@
           "source": "loose-leaf-binder-v1.png"
         }
       ],
-      "status": "two facing blank paper surfaces matching user hand-drawn book layout; UI integration pending"
+      "status": "integrated desktop facing pages and mobile single page; locally verified"
     }
   ]
 }
