@@ -4,12 +4,13 @@ import { randomBytes, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { agentTurnSchema } from "../../src/domain/workspace/agent";
 import { libraryContentSchema, type LibraryEntry } from "../../src/domain/workspace/library";
-import { planBlockSchema } from "../../src/domain/workspace/plans";
+import { planBlockSchema, planDraftContentSchema } from "../../src/domain/workspace/plans";
 import { register } from "../../src/server/workspace/auth";
 import { closeDatabase, query } from "../../src/server/workspace/db";
 import { migrate } from "../../src/server/workspace/migrate";
 import { putModelConfig, storeCapabilities, deleteModelConfig } from "../../src/server/workspace/config";
-import { createPlan, applyPlanOperations, getPlan, revisePlan, deletePlan } from "../../src/server/workspace/plans";
+import { commitPlanDraft, getPlanDraft, revisePlanDraft, stashPlanDraft } from "../../src/server/workspace/drafts";
+import { createPlan, applyPlanOperations, getPlan, deletePlan } from "../../src/server/workspace/plans";
 import { uploadAsset, getAsset } from "../../src/server/workspace/assets";
 import { runAgentTurn, acceptAgentProposal, listAgentTurns, agentSuboperation } from "../../src/server/workspace/agent";
 import { guardAgentWeather } from "../../src/server/workspace/agent-policy";
@@ -76,9 +77,10 @@ database("bounded plan Agent with real PostgreSQL", () => {
     const s = await setup(), i = input(1, { mode: "apply", scope: { fields: ["title"] } }); let count = 0;
     const transport = scripted([call("propose_operations", { operations: [{ type: "set-field", field: "title", value: "窗边人像" }] })]);
     const wire: ModelTransport = async (...args) => { count++; const b = args[2] as { tools: { type: string; function: { strict?: boolean; parameters: { type: string; additionalProperties: boolean } } }[] }; expect(b.tools.every(t => t.type === "function" && t.function.strict === undefined && t.function.parameters.type === "object" && t.function.parameters.additionalProperties === false)).toBe(true); return transport(...args); };
-    const t = await runAgentTurn(s.owner, s.plan.id, i, { transport: wire }); expect(t.result?.applied?.plan).toMatchObject({ title: "窗边人像", version: 2 }); expect(t.result?.diff.some(d => d.target === "field:title")).toBe(true);
+    const t = await runAgentTurn(s.owner, s.plan.id, i, { transport: wire }); expect(t.result?.applied?.plan).toMatchObject({ title: "窗边人像", version: 1 }); expect(t.result?.diff.some(d => d.target === "field:title")).toBe(true);
     expect((await runAgentTurn(s.owner, s.plan.id, i, { transport: wire })).id).toBe(t.id); expect(count).toBe(2);
-    const undone = await revisePlan(s.owner, s.plan.id, { ...identity(2), action: "undo", revisionId: t.result!.applied!.revision.id }); expect(undone.plan.title).toBe(s.plan.title);
+    const draft=await getPlanDraft(s.owner,s.plan.id); const saved=await commitPlanDraft(s.owner,s.plan.id,{...identity(1),baseDraftVersion:draft.draftVersion});
+    const undone = await revisePlanDraft(s.owner, s.plan.id, { ...identity(2),baseDraftVersion:saved.draftVersion, action: "undo", revisionId: saved.revision!.id }); expect(undone.plan.title).toBe(s.plan.title);
     expect(agentSuboperation(i.operationId, "apply")).not.toBe(i.operationId);
   });
   it("suggest defaults pending, locked/active expansions require explicit acceptance of stored operations", async () => {
@@ -89,7 +91,7 @@ database("bounded plan Agent with real PostgreSQL", () => {
   });
   it("does not apply unscoped fields and accepts pending proposal against the resulting version", async () => {
     const s = await setup(); const t = await runAgentTurn(s.owner, s.plan.id, input(1, { mode: "apply", scope: { fields: ["title"] } }), { transport: scripted([call("propose_operations", { operations: [{ type: "set-field", field: "title", value: "新主题" }, { type: "set-field", field: "aesthetic", value: "窗边侧光" }] })]) });
-    expect(t.proposalBaseVersion).toBe(2); expect(t.result?.pendingOperations).toHaveLength(1); const accepted = await acceptAgentProposal(s.owner, s.plan.id, { ...identity(2), turnId: t.id }); expect(accepted.result?.accepted?.plan.aesthetic).toBe("窗边侧光");
+    expect(t.proposalBaseVersion).toBe(1); expect(t.result?.pendingOperations).toHaveLength(1); const accepted = await acceptAgentProposal(s.owner, s.plan.id, { ...identity(1), turnId: t.id }); expect(accepted.result?.accepted?.plan.aesthetic).toBe("窗边侧光");
   });
   it("reserves an in-flight operation before network so concurrent duplicate makes no second model call", async () => {
     const s = await setup(), i = input(); let release!: () => void, entered!: () => void; const gate = new Promise<void>(r => { release = r; }), started = new Promise<void>(r => { entered = r; }); let n = 0;
@@ -151,7 +153,7 @@ database("bounded plan Agent with real PostgreSQL", () => {
     const adopted = await mutateLibrary(s.owner, { ...identity(1), action: "adopt", kind: "memory", id: c.candidates[0].id }) as LibraryEntry;
     const first = await runAgentTurn(s.owner, s.plan.id, input(), { transport: async (_u, _k, body) => { expect(JSON.stringify(body)).toContain("私密蓝色窗框"); return final(body, "依据已采纳的私人偏好，安排窗框构图。"); } }); expect(first.result?.answer?.private).toEqual([{ kind: "memory", id: adopted.id, version: adopted.version }]);
     await deleteFeedback(s.owner, s.plan.id, { ...identity(1), id: f.id }); await runAgentTurn(s.owner, s.plan.id, input(), { transport: async (_u, _k, body) => { expect(JSON.stringify(body)).not.toContain("私密蓝色窗框"); expect(JSON.stringify(body)).not.toContain(adopted.id); expect(JSON.stringify(body)).not.toContain("依据已采纳"); return final(body); } });
-    expect((await listAgentTurns(s.owner, s.plan.id)).turns[0].result?.evidence.private[0].id).toBe(adopted.id);
+    expect((await listAgentTurns(s.owner, s.plan.id)).turns[0].result).toBeNull();
   });
   it("retrieves active public knowledge, cites exact source, and rejects source withdrawal before final commit/accept", async () => {
     const sourceId = `agent-${randomUUID().replaceAll("-", "")}`; sources.push(sourceId); await importKnowledge({ source: { id: sourceId, version: 1, title: "窗边人像原创", author: "HikariDaily", sourceFile: "tests/authored-agent", permission: "CC BY 4.0", permissionUrl: "https://creativecommons.org/licenses/by/4.0/", updatedAt: "2026-10-27T00:00:00Z", original: true }, chunks: [{ id: `${sourceId}-chunk`, locator: "/chunks/0", title: "窗边", text: "窗边安排侧光。", topics: ["light"], keywords: ["窗边"], conditions: { genres: ["portrait"], phases: [], characters: [], weather: [], equipment: [], aesthetics: [], excludedRisks: [] } }] });
@@ -166,8 +168,8 @@ database("bounded plan Agent with real PostgreSQL", () => {
     const full = "摄影正文".repeat(100), b = block(full), s = await setup(true, [b]), fresh = block("新块"); let read = false;
     const t = await runAgentTurn(s.owner, s.plan.id, input(1, { mode: "apply", scope: { sections: ["theme"] } }), { transport: scripted([call("read_plan", {}), call("propose_operations", { operations: [{ type: "upsert-block", block: fresh }] })], async body => { const messages = (body as { messages: { role: string; content: string }[] }).messages; expect(messages.some(m => m.role === "tool" && m.content.includes(full))).toBe(true); read = true; }) });
     expect(read).toBe(true); expect(t.result?.applied?.plan.blocks).toHaveLength(2);
-    const imageId = randomUUID(), bytes = await sharp({ create: { width: 3, height: 3, channels: 3, background: "blue" } }).png().toBuffer(); await uploadAsset(s.owner, { ...identity(0), id: imageId }, bytes, "image/png"); const imageBlock = planBlockSchema.parse({ ...block(), type: "image", assetId: imageId }); await applyPlanOperations(s.owner, s.plan.id, { ...identity(2), operations: [{ type: "upsert-block", block: imageBlock }] });
-    const annotation = { id: randomUUID(), assetId: imageId, type: "line", points: [{ x: 0, y: 0 }, { x: 1, y: 1 }], text: "对角线" }; const added = await runAgentTurn(s.owner, s.plan.id, input(3, { mode: "apply", scope: { imageIds: [imageId] } }), { transport: scripted([call("propose_operations", { operations: [{ type: "upsert-annotation", annotation }] })]) }); expect(added.result?.applied?.plan.annotations).toEqual([annotation]);
+    const imageId = randomUUID(), bytes = await sharp({ create: { width: 3, height: 3, channels: 3, background: "blue" } }).png().toBuffer(); await uploadAsset(s.owner, { ...identity(0), id: imageId }, bytes, "image/png"); const imageBlock = planBlockSchema.parse({ ...block(), type: "image", assetId: imageId }); const d=await getPlanDraft(s.owner,s.plan.id);await stashPlanDraft(s.owner,s.plan.id,{...identity(1),baseDraftVersion:d.draftVersion,content:Object.fromEntries(Object.keys(planDraftContentSchema.shape).map(k=>[k,k==="blocks"?[...d.plan.blocks,imageBlock]:d.plan[k as keyof typeof d.plan]]))});
+    const annotation = { id: randomUUID(), assetId: imageId, type: "line", points: [{ x: 0, y: 0 }, { x: 1, y: 1 }], text: "对角线" }; const added = await runAgentTurn(s.owner, s.plan.id, input(1, { mode: "apply", scope: { imageIds: [imageId] } }), { transport: scripted([call("propose_operations", { operations: [{ type: "upsert-annotation", annotation }] })]) }); expect(added.result?.applied?.plan.annotations).toEqual([annotation]);
   });
   it("failed validation/revocation never persists invalid reply or withdrawn private snapshots", async () => {
     const s = await setup(); await expect(runAgentTurn(s.owner, s.plan.id, input(), { transport: async (_u, _k, body) => final(body, "实际效果仍需现场判断") })).rejects.toMatchObject({ code: "AGENT_INVALID_OUTPUT" }); expect((await listAgentTurns(s.owner, s.plan.id)).turns[0].result?.answer).toBeNull();

@@ -1,6 +1,6 @@
 export class WorkspaceError extends Error {
-  code: string; plan?: import("@/domain/workspace/plans").ShootPlan; ambiguous: boolean;
-  constructor(message: string, code = "NETWORK", extra: Record<string, unknown> = {}, ambiguous = false) { super(message); this.code = code; this.plan = extra.plan as typeof this.plan; this.ambiguous = ambiguous; }
+  conflicts?:import("@/domain/workspace/plans").PlanConflict[]; turnId?:string; draft?: import("@/domain/workspace/plans").PlanDraft; code: string; plan?: import("@/domain/workspace/plans").ShootPlan; ambiguous: boolean;
+  constructor(message: string, code = "NETWORK", extra: Record<string, unknown> = {}, ambiguous = false) { super(message); this.code = code; this.draft=extra.draft as typeof this.draft; this.conflicts=extra.conflicts as typeof this.conflicts; this.turnId=extra.turnId as string|undefined; this.plan = extra.plan as typeof this.plan; this.ambiguous = ambiguous; }
 }
 export async function workspaceApi<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
   let response: Response;

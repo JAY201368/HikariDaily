@@ -59,7 +59,7 @@ export async function deleteAsset(ownerId: string, id: string, raw: unknown) {
     return withOwnerLock(ownerId, async client => {
         const replay = await findReceipt<{ id: string; deleted: true }>(client, ownerId, input.operationId, "asset:delete", id, hash); if (replay) return replay;
         if (!(await client.query("SELECT 1 FROM assets WHERE owner_id=$1 AND id=$2", [ownerId, id])).rowCount) throw notFound();
-        if ((await client.query("SELECT 1 FROM plan_asset_refs WHERE owner_id=$1 AND asset_id=$2 UNION ALL SELECT 1 FROM record_asset_refs WHERE owner_id=$1 AND asset_id=$2 LIMIT 1", [ownerId, id])).rowCount) throw new WorkspaceError("ASSET_REFERENCED", 409, "图片仍由计划或历史版本引用");
+        if ((await client.query("SELECT 1 FROM plan_asset_refs WHERE owner_id=$1 AND asset_id=$2 UNION ALL SELECT 1 FROM record_asset_refs WHERE owner_id=$1 AND asset_id=$2 UNION ALL SELECT 1 FROM plan_draft_asset_refs WHERE owner_id=$1 AND asset_id=$2 UNION ALL SELECT 1 FROM plan_snapshot_asset_refs WHERE owner_id=$1 AND asset_id=$2 LIMIT 1", [ownerId, id])).rowCount) throw new WorkspaceError("ASSET_REFERENCED", 409, "图片仍由计划或历史版本引用");
         await client.query("DELETE FROM assets WHERE owner_id=$1 AND id=$2", [ownerId, id]);
         await client.query("UPDATE receipts SET result='{}',revoked=true WHERE owner_id=$1 AND resource_id=$2 AND kind LIKE 'asset:%'", [ownerId, id]);
         const result = { id, deleted: true as const }; await saveReceipt(client, ownerId, input.operationId, "asset:delete", id, hash, result); return result;
@@ -68,7 +68,7 @@ export async function deleteAsset(ownerId: string, id: string, raw: unknown) {
 /** Owner-scoped maintenance. Enumerators must call per owner; no unsafe global delete. */
 export async function collectOrphanAssets(ownerId: string): Promise<string[]> {
     return withOwnerLock(ownerId, async client => {
-        const rows = (await client.query("DELETE FROM assets a WHERE owner_id=$1 AND created_at<now()-interval '24 hours' AND NOT EXISTS(SELECT 1 FROM plan_asset_refs r WHERE r.owner_id=a.owner_id AND r.asset_id=a.id) AND NOT EXISTS(SELECT 1 FROM record_asset_refs r WHERE r.owner_id=a.owner_id AND r.asset_id=a.id) RETURNING id", [ownerId])).rows;
+        const rows = (await client.query("DELETE FROM assets a WHERE owner_id=$1 AND created_at<now()-interval '24 hours' AND NOT EXISTS(SELECT 1 FROM plan_asset_refs r WHERE r.owner_id=a.owner_id AND r.asset_id=a.id) AND NOT EXISTS(SELECT 1 FROM plan_draft_asset_refs r WHERE r.owner_id=a.owner_id AND r.asset_id=a.id) AND NOT EXISTS(SELECT 1 FROM plan_snapshot_asset_refs r WHERE r.owner_id=a.owner_id AND r.asset_id=a.id) AND NOT EXISTS(SELECT 1 FROM record_asset_refs r WHERE r.owner_id=a.owner_id AND r.asset_id=a.id) RETURNING id", [ownerId])).rows;
         const ids = rows.map(row => row.id as string);
         if (ids.length) await client.query("UPDATE receipts SET result='{}',revoked=true WHERE owner_id=$1 AND kind LIKE 'asset:%' AND resource_id=ANY($2::uuid[])", [ownerId, ids]);
         return ids;

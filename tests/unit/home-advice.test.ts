@@ -108,7 +108,7 @@ describe("all advice projections share full text, facts and actual citations",()
       expect(full.includes(b.advice[g].timing)).toBe(true);expect(full.includes(b.advice[g].film.type)).toBe(true);expect(full.includes(b.advice[g].film.caveat)).toBe(true);
       expect(detailHtml(b,`advice-${g}`,12,advice)).toBe(full);expect(full.includes("CC BY 4.0")).toBe(true);
     }
-    expect(canonicalSnapshot(b)).toBe(before);expect(page.includes('class="full-advice-reading"')).toBe(true);expect(page.includes('<noscript>')).toBe(true);expect(page.includes('href="/planner"')).toBe(true);
+    expect(canonicalSnapshot(b)).toBe(before);expect(page.includes('class="full-advice-reading"')).toBe(true);expect(page.includes('<noscript>')).toBe(true);expect(page.includes('data-open-notebook')).toBe(true);
   });
   it("escapes model and evidence text at every imperative HTML outlet",async()=>{
     const advice=await homeAdviceFixture(),x=advice.enhancement.landscape;x.full!.light.text='<img src=x onerror="bad()">';x.short!.newspaper='<script>bad()</script>';x.evidence[0]={...x.evidence[0],title:'<script>citation()</script>'};

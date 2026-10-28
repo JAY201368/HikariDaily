@@ -14,6 +14,7 @@ export function PlanEditor() {
   const draft = state.draft;
   function field<K extends keyof PlanContent>(key: K, value: PlanContent[K]) { editor!.edit(d => { d[key] = value; }); }
   return <>
+    <nav className="planner-page-index" aria-label="书页栏目"><span>本页</span>{Object.entries(sectionNames).map(([id, name], i) => <button key={id} onClick={e => e.currentTarget.closest(".planner-editor-side")?.querySelector(`[data-section="${id}"]`)?.scrollIntoView({ block: "start" })}>{String(i + 1).padStart(2, "0")} {name}</button>)}</nav>
     <div className="planner-plan-heading">
       <p className="planner-eyebrow">SHOOTING NOTEBOOK / 北京时间</p>
       <label className="planner-title-label">计划名称<input aria-label="计划名称" className="planner-title-input" value={draft.title} maxLength={200} onChange={e => field("title", e.target.value)} />
@@ -40,7 +41,7 @@ function Section({ section, index }: { section: PlanBlock["section"]; index: num
   const layoutSignature = blocks.map(b => `${b.id}:${b.type}:${b.layout.y}`).join(",");
   useEffect(() => { const node = canvas.current; if (!node) return; const measure = () => setHeight(Math.max(100, ...Array.from(node.children).map(child => Number((child as HTMLElement).dataset.y || 0) + (child as HTMLElement).offsetHeight + 24))); const observer = new ResizeObserver(measure); Array.from(node.children).forEach(child => observer.observe(child)); measure(); return () => observer.disconnect(); }, [blocks.length, layoutSignature]);
   function add(type: PlanBlock["type"], assetId: string | null = null) { const block: PlanBlock = { id: crypto.randomUUID(), section, type, order: Math.max(-1, ...blocks.map(b => b.order)) + 1, layout: { x: 0, y: blocks.length ? height : 0, width: 1 }, text: "", assetId, locked: false, items: [] }; editor!.edit(d => { d.blocks.push(block); }); select({ blockId: block.id, assetId, annotationId: null }); }
-  return <section className="planner-section" aria-label={sectionNames[section]}>
+  return <section className="planner-section" data-section={section} aria-label={sectionNames[section]}>
     <header>
       <span>{String(index + 1).padStart(2, "0")}</span>
       <h2>{sectionNames[section]}</h2>

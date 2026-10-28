@@ -18,8 +18,8 @@ async function bridge(context: BrowserContext, input: Record<string, unknown>) {
   });
 }
 async function saved(page: Page) { await page.getByRole("button", { name: "保存", exact: true }).click(); await expect(page.getByTestId("save-status")).toContainText("已保存"); }
-async function side(page: Page, narrow: boolean, editor: boolean) { if (narrow) await page.getByRole("button", { name: editor ? "计划编辑" : "Agent 与资料", exact: true }).click(); }
-async function tab(page: Page, name: string) { await page.getByRole("navigation", { name: "协作资料标签" }).getByRole("button", { name, exact: true }).click(); }
+async function side(page: Page, narrow: boolean, editor: boolean) { const pad=page.locator(".planner-side-pad"); if(editor && narrow && await pad.isVisible()) await page.getByRole("button",{name:"收回 · 返回书页",exact:true}).click(); if(!editor && !await pad.isVisible()) await page.getByRole("button",{name:"取出拍纸本"}).click(); }
+async function tab(page: Page, name: string) { await side(page,false,false); await page.getByRole("navigation", { name: "协作资料标签" }).getByRole("button", { name, exact: true }).click(); }
 test("real services: Agent, assessments, feedback memory and place lifecycle", async ({ page, context }, info) => {
   test.skip(info.project.name !== "wide", "The full data lifecycle runs once; narrow/reduced mounted context is checked separately");
   test.setTimeout(90000);
@@ -41,7 +41,7 @@ test("real services: Agent, assessments, feedback memory and place lifecycle", a
   await page.route("**/api/workspace/plans/*/assessments", async route => { if (route.request().method() !== "POST") return route.continue(); const r = await bridge(context, { action: "assessment", planId, input: route.request().postDataJSON() }); await route.fulfill({ status: r.error ? r.status || 422 : 200, contentType: "application/json", body: JSON.stringify(r) }); });
   await page.route("**/api/workspace/plans/*/feedback", async route => { const body = route.request().method() === "POST" ? route.request().postDataJSON() : null; if (body?.action !== "extract") return route.continue(); const r = await bridge(context, { action: "extract", planId, input: body.input }); await route.fulfill({ status: r.error ? r.status || 422 : 200, contentType: "application/json", body: JSON.stringify(r) }); });
     await page.goto("/planner"); await page.locator(".planner-plan-list button").filter({ hasText: "协作实证计划" }).click();
-    await page.getByRole("button", { name: "点注 1", exact: true }).click();
+    await page.getByRole("button", { name: "点注 1", exact: true }).click(); await tab(page,"Agent");
     const agent = page.getByRole("region", { name: "Agent 协作" });
     await expect(agent.getByText(/当前图上批注与图片/)).toBeVisible();
     await agent.getByLabel("本轮方式").selectOption("apply"); await agent.getByText(/本轮写入授权/).click(); await agent.getByLabel("允许修改计划名称", { exact: true }).check();
@@ -87,7 +87,7 @@ test("real services: Agent, assessments, feedback memory and place lifecycle", a
     await library.getByRole("button",{name:"新建计划并复用此地点",exact:true}).click(); await expect(page.locator(".planner-editor-side").getByLabel("地点",{exact:true})).toHaveValue("栏杆内侧");
     await page.locator(".planner-plan-list button").filter({hasText:"人工并发保留"}).click(); await expect(page.getByRole("textbox",{name:"计划名称",exact:true})).toHaveValue("人工并发保留"); await tab(page,"私人库"); await library.getByRole("button",{name:/栏杆内侧 · 具体机位 · 已采纳/}).click(); await library.getByRole("button",{name:"撤回记录",exact:true}).click(); await expect(library.getByRole("button",{name:/栏杆内侧 · 具体机位 · 已撤回/})).toBeVisible(); await library.getByRole("button",{name:"删除私人记录",exact:true}).click(); await expect(library.getByRole("button",{name:/栏杆内侧 · 具体机位/})).toHaveCount(0);
     const model = await api(page, "model"); await api(page, "model", "DELETE", { baseVersion: model.version }); await page.reload(); await page.locator(".planner-plan-list button").filter({ hasText: "人工并发保留" }).click();
-    await expect(agent.getByText(/已有历史始终可读/)).toBeVisible(); await expect(agent.locator(".planner-turns li")).toHaveCount(4); await agent.getByLabel("给 Agent 的问题").fill("无 Key 时不调用模型"); await expect(agent.getByRole("button", { name: "发送本轮", exact: true })).toBeDisabled(); await agent.getByRole("button", { name: "放弃未发送输入" }).click();
+    await tab(page,"Agent"); await expect(agent.getByText(/已有历史始终可读/)).toBeVisible(); await expect(agent.locator(".planner-turns li")).toHaveCount(4); await agent.getByLabel("给 Agent 的问题").fill("无 Key 时不调用模型"); await expect(agent.getByRole("button", { name: "发送本轮", exact: true })).toBeDisabled(); await agent.getByRole("button", { name: "放弃未发送输入" }).click();
     await tab(page, "拍后反馈"); await feedback.getByRole("button", { name: "＋ 新建反馈", exact: true }).click(); await feedback.getByLabel("实际光线、天气与观察").fill("无模型配置仍可保存反馈"); await feedback.getByRole("button", { name: "保存反馈", exact: true }).click(); await expect(feedback.getByText(/反馈已保存/)).toBeVisible();
     if(process.env.HIKARI_PLANNER_CAPTURE === info.project.name) await page.screenshot({path:info.outputPath("planner-collaboration.png")});
   } finally { await bridge(context, { action: "cleanup" }); await api(page, "auth/account", "DELETE", { password }); }
@@ -100,7 +100,7 @@ test("mounted collaboration input survives narrow and reduced-motion side switch
     await page.goto("/planner"); await page.getByRole("button", { name: "＋ 新建计划", exact: true }).click(); await side(page, true, false);
     await page.getByLabel("给 Agent 的问题").fill("保留这段尚未发送的问题"); await tab(page, "拍后反馈"); await page.getByRole("button", { name: "＋ 新建反馈", exact: true }).click(); await page.getByLabel("实际光线、天气与观察").fill("这段反馈尚未保存");
     await side(page, true, true); await page.getByRole("textbox", { name: "计划名称", exact: true }).fill("手机人工输入"); await side(page, true, false); await expect(page.getByLabel("实际光线、天气与观察")).toHaveValue("这段反馈尚未保存"); await tab(page, "Agent"); await expect(page.getByLabel("给 Agent 的问题")).toHaveValue("保留这段尚未发送的问题");
-    await page.getByRole("button", { name: "＋ 新建计划", exact: true }).click(); await expect(page.getByText(/请先保存或明确放弃协作侧输入/)).toBeVisible();
+    await side(page,true,true); await page.getByRole("button", { name: "＋ 新建计划", exact: true }).click(); await expect(page.getByText(/请先保存或明确放弃协作侧输入/)).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     if(process.env.HIKARI_PLANNER_CAPTURE === info.project.name) await page.screenshot({path:info.outputPath("planner-collaboration.png")});
   } finally { await api(page, "auth/account", "DELETE", { password }); }

@@ -28,8 +28,10 @@ export const planFieldsSchema = z.object({
     timezone: z.literal("Asia/Shanghai").default("Asia/Shanghai"), status: planStatus.default("draft"),
     assessmentLeadMinutes: z.number().int().min(1).max(10080).nullable().default(null), assessmentEnabled: z.boolean().default(false),
 });
-export const planContentSchema = planFieldsSchema.extend({ blocks: z.array(planBlockSchema).max(500).default([]), annotations: z.array(planAnnotationSchema).max(1000).default([]) }).strict().superRefine((v, ctx) => {
+export const planDraftContentSchema = planFieldsSchema.extend({ blocks: z.array(planBlockSchema).max(500).default([]), annotations: z.array(planAnnotationSchema).max(1000).default([]) }).strict().superRefine((v, ctx) => {
     if (new Set(v.blocks.map(b => b.id)).size !== v.blocks.length || new Set(v.annotations.map(a => a.id)).size !== v.annotations.length) ctx.addIssue({ code: "custom", message: "duplicate stable id" });
+});
+export const planContentSchema = planDraftContentSchema.superRefine((v, ctx) => {
     if (v.shootStart && v.shootEnd && Date.parse(v.shootEnd) < Date.parse(v.shootStart)) ctx.addIssue({ code: "custom", message: "end precedes start" });
 });
 export const planOperationSchema = z.discriminatedUnion("type", [
@@ -52,11 +54,24 @@ export type PlanOperation = z.infer<typeof planOperationSchema>;
 export type ApplyPlanInput = z.infer<typeof applyPlanInputSchema>;
 export type PlanActor = "user" | "agent";
 export interface ShootPlan extends PlanContent { id: string; version: number; generation: number; createdAt: string; updatedAt: string }
-export interface PlanSummary extends ShootPlan { unreadAssessmentCount: number }
+export interface PlanSummary extends ShootPlan { unreadAssessmentCount: number; draftVersion?: number; unsaved?: boolean }
 /** target is field:<name>, block:<uuid>, annotation:<uuid>; path is relative to that target. */
 export interface PlanChange { target: string; path: string[]; beforeExists: boolean; afterExists: boolean; before: unknown; after: unknown }
 export interface PlanConflict { target: string; path: string[]; expected: unknown; current: unknown; proposed: unknown }
-export interface PlanRevision { id: string; planId: string; baseVersion: number; version: number; actor: PlanActor; operationId: string; action: "create" | "apply" | "restore" | "undo"; sourceRevisionId: string | null; diff: PlanChange[]; conflicts: PlanConflict[]; createdAt: string }
+export interface PlanRevision { id: string; planId: string; baseVersion: number; version: number; actor: PlanActor; operationId: string; action: "create" | "apply" | "restore" | "undo"; sourceRevisionId: string | null; contributions?: DraftContribution[]; diff: PlanChange[]; conflicts: PlanConflict[]; createdAt: string }
 export interface PlanUpdateResult { plan: ShootPlan; revision: PlanRevision; diff: PlanChange[]; conflicts: PlanConflict[] }
 
 export interface PlanAsset { id: string; mimeType: "image/jpeg" | "image/png" | "image/webp"; size: number; width: number; height: number; status: "ready"; metadata: z.infer<typeof assetMetadataSchema>; createdAt: string }
+
+export const draftIdentitySchema = writeIdentitySchema.extend({ baseDraftVersion: z.number().int().positive() }).strict();
+export const draftResolutionSchema=z.strictObject({target:z.string().max(100),path:z.array(z.string().max(100).refine(v=>!["__proto__","prototype","constructor"].includes(v))).max(8),choice:z.enum(["current","proposal"])});
+export const stashPlanDraftSchema = draftIdentitySchema.extend({ content: planDraftContentSchema, resolutions:z.array(draftResolutionSchema).max(10000).optional() }).strict();
+export const createPlanDraftSchema = writeIdentitySchema.extend({ id:z.uuid(),plan:planDraftContentSchema.default(()=>planDraftContentSchema.parse({})) }).strict().refine(v=>v.baseVersion===0);
+export const reviseDraftSchema = draftIdentitySchema.extend({ action: z.enum(["restore", "undo"]), revisionId: z.uuid() }).strict();
+export interface DraftContribution { actor: "user" | "agent"; changes: PlanChange[]; snapshotId?: string; configVersion?: number; operationId: string; action?:"restore"|"undo"; sourceRevisionId?:string }
+export interface PlanDraft { baseContent?:PlanContent; conflicts?:PlanConflict[]; plan: ShootPlan; saved: ShootPlan; baseVersion: number; draftVersion: number; contributions: DraftContribution[]; updatedAt: string }
+export interface DraftUpdateResult extends PlanDraft {  diff: PlanChange[]; conflicts: PlanConflict[] }
+export interface PlanCommitResult extends PlanDraft { revision: PlanRevision | null; diff: PlanChange[]; conflicts: PlanConflict[]; created: boolean }
+export interface PlanDraftSnapshot { id: string; planId: string; baseVersion: number; draftVersion: number; content: PlanContent; contributions: DraftContribution[] }
+
+export interface DraftResolution { target:string; path:string[]; choice:"current"|"proposal" }

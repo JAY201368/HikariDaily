@@ -17,7 +17,7 @@
 
 ## Current State
 
-- T01–T06（含T05r）的功能基础已接受；用户纠正交互目标，新增T08统一顶栏账户、首页内嵌策划簿及侧边拍纸本。T07外部验收继续保留，不勾选完整目标。
+- T01–T06（含T05r）的功能基础已接受；T08旧界面草稿未接受。最新目标为中央抽取活页、独立拍纸本、直接批注与纸面书写、生图材质，以及T08a主动保存完整版本；用户已同意完整设计，现按已定稿草稿／Agent契约实施。T07外部验收继续保留，不勾选完整目标。
 - 尚未收到真实环境就绪通知。当前验收仅使用临时真实PostgreSQL及明确模型/来源注入，模型地址/名称/Key通过账户设置加密保存，数据库/加密参数放私有.env。
 - T06b首个Sol/high专属worker在服务用量限制处中断；中断遗留待初始化代理后，两次新分派仍thread limit reached，主代理依技能不可用例外继续同一任务并完成审查/验证，未假称使用专属worker。主代理模型设置未改变；后续仍优先尝试全新专属上下文。
 - T06全新Sol/high分派再次返回agent thread limit reached；主代理按同一不可用例外继续T06并完成审查与定向验收，未改变主代理模型或假称worker已运行。
@@ -40,10 +40,77 @@
 
 ## Next Recommended Task
 
-- T08保持未勾选：先核对书页、拍纸本、顶栏账户的视觉方案，再整合现有功能并完成实际视觉和交互验收。随后T07补真实模型、后台执行与目标环境证据；未授权发布／付费／微信不启动。
+- T08a／T08保持未勾选：用户已确认活页粒度、辅助内容分工、材质及整体交互，T08a实施持久草稿与显式保存，再落实T08完整界面。随后T07补真实模型、后台执行与目标环境证据；未授权发布／付费／微信不启动。
 
 ## 2026-10-28 交互纠正与授权
 
 - 登录／模型配置属于全局，入口移到主页面顶栏。策划簿必须在主页如手册一样打开，内容嵌入书页；Agent等工具以内嵌拍纸本收起侧边，取用时展开，保留全部既有数据与协作能力。
 - 用户明确允许高要求界面设计使用Astra，T08配置spec-worker-astra-medium / gpt-6-astra / medium；这是用户直接授权，不是从视觉复杂性推断升级，主代理模型不变。运行是否可用以实际分派结果记录。
+- T08 Astra/medium专属上下文已创建，但在开始实施前返回服务用量限制，没有代码产出；主代理继续任务，已新建Sol/high实施上下文继续同一任务，明确区分配置与实际执行。
 - 上次T08分派已启动，但主任务在用量限制处中断；该次只留下任务与架构文档改动，尚无T08界面实现或视觉验收证据。
+
+- T08实施前方案已由主代理核对通过：保留首页实体封面，native dialog内封皮绕书脊开合，暖白目录／编辑纸页和侧边可取用拍纸本；纸上线条输入、分层操作、保存／冲突留在页内，窄屏目录折叠及单页切换，减少动效直接打开。实际渲染仍待验证，不把方案当成界面交付。
+
+
+## T08 界面草稿（2026-10-28，unaccepted／待用户设计确认）
+
+- 实施上下文配置为 `spec-worker-sol-high / gpt-6.1-sol / high`；本上下文已产出实现。没有独立运行时模型ID回传，不将配置名冒充运行时测量。此前Astra/medium仅创建后遇用量限制，无实施产出。未再分派、提交、推送或修改任务验收勾选。
+- 主代理已先核对物件方案：绿织纹封壳绕书脊展开、目录页与可增长编辑页、默认收起的打孔拍纸本；桌面并置，手机单面切换。已实现顶栏唯一账户／配置provider，设置明确作用于报纸／手册／Agent／评估，旧`/planner`转到`/?notebook=open`。
+- React书本宿主位于会重建的天气物件HTML之外。合书／收回只隐藏已挂载编辑器和协作面板；原图File及重试身份、在途保存与后续输入、选区、对话、滚动和beforeunload保护保留。书页保留目录、字段、六栏目、保存／属性冲突；拍纸本保留Agent／评估／反馈／私人库／版本选区和全局提醒。
+- 身份变更清理旧私有代次；同owner重查不卸载编辑器。配置读取保留最高已知版本，更新／移除经无敏感载荷同页事件及跨页签存储信号使旧AI失效。初始账户读取不发变更事件，普通计划保存改用独立records信号，不触发报刊重付费生成。账户请求串行门控常驻provider；每次打开重建敏感表单，关闭后不保留密码／Key，迟到配置只同步未编辑的地址／模型字段。原生modal共享页面滚动锁，忽略重开前排队的close事件，拍纸本开合明确转移焦点。
+
+### 旧草稿的验证命令与结果（不验收最新设计）
+
+浏览器环境仅使用临时真实PostgreSQL `postgresql://jay@127.0.0.1:55439/hikari_ai_test`，`HIKARI_DATABASE_URL`与`HIKARI_TEST_DATABASE_URL`完全相等，临时随机32字节凭证环；显式 `HIKARI_SOURCE_MODE=fixture`、`NODE_OPTIONS=--import=./tests/fixtures/briefing-browser-preload.mjs`、`HIKARI_APP_ORIGIN=http://localhost:3100`。没有读取或使用用户模型凭证。`planner-model-bridge.ts`仅在隔离测试子进程注入实际建议／Agent／评估服务的模型和事实；返回模型元数据为`explicit-injected-planner-test`，不代表真实外部质量。
+
+- `pnpm exec vitest run tests/unit/home-advice.test.ts tests/unit/planner-editor-state.test.ts tests/unit/planner-collaboration-state.test.ts tests/contracts/home-advice-ssr.test.ts --fileParallelism=false`：4文件、43/43通过，含SSR初始尝试复用、账户／配置／快照迟到隔离、保存和协作状态。
+- `pnpm exec playwright test --config playwright.planner.config.ts tests/e2e/notebook-embedded.spec.ts tests/e2e/planner-collaboration.spec.ts --project wide --grep 'global account,|account operation|real services:' --workers 1`：3/3通过，含完整Agent→采纳／撤销→评估→反馈→私人记忆／地点／机位闭环，及新书本、串行账户、迟到session边界。
+- `pnpm exec playwright test --config playwright.planner.config.ts tests/e2e/notebook-embedded.spec.ts --project wide --project narrow --project reduced-motion --workers 1`：三端主流程及宽屏账户并发共4项通过，4项为窄屏重复账户时序用例跳过；新增延迟配置用例最初1项因测试期望地址未包含服务端规范化`/chat/completions`而失败。随后按下项只复查受影响用例，未把该次命令记为全通过。
+- `pnpm exec playwright test --config playwright.planner.config.ts tests/e2e/home-advice.spec.ts tests/e2e/notebook-embedded.spec.ts --project wide --project narrow --project reduced-motion --grep 'same real advice|delayed global configuration' --workers 1`：最终4项通过、2项为窄屏重复配置时序用例跳过。包括三端报纸／固定印刷手册与书本开合、普通保存不再生成、同页移除Key立即回退，以及延迟配置保留新输入。三端完整天气＋已登录长用户名顶栏横向尺寸检查通过。
+- 既有宽屏`planner-editor.spec.ts`无Key图文／点线框／原图重试／重开／历史恢复撤销／改密／删除完整流程、保存并发／真实CAS冲突／跨账户隔离，以及`planner-collaboration.spec.ts`私人记录上传／版本差异／等待打开时输入，共3项通过；完整协作流程最终复查结果见上方3/3。没有重复1739项后端全套。
+- `pnpm typecheck`：通过。
+- `pnpm exec eslint src/components/planner src/components/prototype-frontend/index.tsx src/components/prototype-frontend/notebook.ts src/app/planner/page.tsx tests/e2e/notebook-embedded.spec.ts tests/e2e/planner-editor.spec.ts tests/e2e/planner-collaboration.spec.ts tests/e2e/home-advice.spec.ts tests/unit/home-advice.test.ts vitest.config.ts --max-warnings=0`：通过。
+- `HIKARI_E2E_DIST=1 pnpm build`：通过，生产编译／类型检查及17个静态页面成功；构建包装移除测试专用`NODE_OPTIONS`与`HIKARI_SOURCE_MODE`，输出隔离在`.next-e2e`，未停止其他Next进程。
+- `git diff --check`：通过；修改产品文案与展示出口经语义复查，无新增或残留防御性免责声明。
+
+### 实际视觉与限制
+
+- 代表图稳定保存于`/tmp/hikari-t08-visual/`，未进入Git；已通过的图不重复拍摄。主代理已核对首页实体、空白／已有图文书页、展开／收起拍纸本、手机单面、全局设置、保存中和冲突。首次封皮动画中的截图不作完成态证据；具体发现并修正了目录分页半截、保存中误标重试、长用户名顶栏超宽和收放焦点／滚动问题。
+- 旧草稿受影响图：`narrow-blank-book-tucked-pad.png`、`narrow-saving-book.png`、`wide-saving-book.png`；完整顶栏图为`narrow-populated-topbar.png`与`reduced-motion-populated-topbar.png`。曾完成主代理目视核对，但用户未接受，新反馈明确否定了连接式拍纸本、旧表单和导航；这些图不构成新要求的验收证据。
+- 调试失败还包括测试URL正则遗漏已有genre参数、未展开坐标控件、焦点断言放在填写之后、同一批React关闭／重开未重建密码表单；均已修正并以相关用例通过复查。一次运行中修改源码触发Fast Refresh使旧资源guard失效，冻结源码后的独立完整协作复查通过，不把该次失败计作通过。
+- 旧草稿没有服务端契约、数据库迁移、天气算法／来源、胶片资产或原型更改。新增主动保存版本要求已拆出T08a，必须同步草稿、Agent、来源、图片与评估依据契约，不能继续声称新目标无后端影响。实际外部模型质量、目标宿主关闭页面自动执行、备份恢复、大陆可达性与公开素材权利仍沿用T07未验边界；未部署、未开通付费服务。
+
+## 用户设计确认门槛（2026-10-28）
+
+- 已读取新提交68d741a的AGENTS.md。用户要求与本人确认视觉及交互；已有T08草稿不视为用户同意，暂停新增设计实施／任务勾选及实现提交。
+- 用户已明确八项纠正：独立拍纸本、左栏抽取中央活页、图上方四图标、直接拖动缩放批注、主动保存完整版本、生图材质／参考拍纸本、纸面书写控件、替代平铺选项卡。已记录在当前需求和设计文档；用户对旧草稿的否定不能被旧验证抵消。
+- 已应用imagegen技能生成深绿皮革活页夹及参考式棕色顶部装订拍纸本的透明材质预览并展示。用户已确认一张活页代表一份完整拍摄计划，并认可两张预览的材质方向；用户随后同意独立拍纸本专注Agent，评估／反馈／资料／历史回到计划位置，整体交互确认见DESIGN_REFERENCE。材质原图已入项目，T08a全新Sol/high上下文开始实现保存语义，尚未完成验收。
+- Sol/high上下文在完成草稿和验证记录后返回服务用量限制，未交付最终消息；当前代码及验证记录保留，主代理继续不依赖设计选择的审查与独立验证。
+
+- 主代理独立验证：`vitest`首页／简报控制器／编辑／协作／SSR定向56/56通过；冻结现有草稿后真实临时PostgreSQL与显式模型注入的`notebook-embedded.spec.ts --project=wide --workers=1`三项3/3通过（13.9s／1.2s／2.2s，21.9s总计）。不新增视觉设计、不重复截图，继续等待用户设计选择，未提交实现或标记接受。
+
+## T08a — 连续草稿与主动保存完整版本（已接受）
+
+配置派工：`spec-worker-sol-high / gpt-6.1-sol / high`；无法观察实际运行模型／推理元数据。仅实施T08a行为，保留已有T08界面草稿；未改布局／CSS／材质／天气／胶片／账户provider，未提交、推送或部署。
+
+- 新增`014_plan_drafts.sql`、`drafts.ts`及`plans/drafts`、`[id]/draft`、`[id]/commit`端点。v0是合法空白身份；连续编辑只推进工作草稿，首次明确保存为v1，完整内容无变化时不增版，暂存／提交分别保留CAS及幂等身份。临时反向时间可恢复，最终提交才校验时间业务规则。
+- Agent捕获不可变真实草稿／原图快照，授权内操作与采纳均入草稿，属性级合并后续人工输入；冲突逐项选择`current|proposal`并绑定草稿代次，拒绝漏项、重复／未知目标和过期选择。版本贡献仅归属最终净叶差异，覆盖／撤销会移除旧Agent归属，工作贡献不再累计每轮暂存历史。
+- 历史恢复／选择性撤销与私人地点复用均入草稿，复用必须提供实际`baseDraftVersion`。保存头被兼容PATCH更新时，从旧真实revision读取`baseContent`；新设备同样看到冲突，未明确合并的stash／commit被拒，非冲突字段三方合并。恢复的既有自动评估启用意图可在删除Key后手动保存。
+- 草稿与快照有独立私有图片引用；GC／删除／旧资料触发函数均保护有效引用，计划／账户删除级联。草稿候选引用真实快照，数组下标转换为稳定ID；重排不撤回原块文字依据，原块纠正／删除永久撤回来源及派生资料，清除Agent副本和旧receipt。
+- EditorStore分开saved／serverDraft／localDraft、冻结暂存／提交及恢复身份；自动计时仅暂存，显式Save才commit。保存期间后续输入、断线／刷新、同目标冲突保留。普通records信号包含草稿变化，不触发账户配置／付费建议失效。评估始终使用保存头，v0明确显示“保存一个版本后可评估”，暂存不推进generation或取消后台任务。
+
+### 实际验证
+
+仅使用临时库`postgresql://jay@127.0.0.1:55439/hikari_ai_test`；没有读取`.env`、用户数据库或用户模型Key。模型为定向测试显式注入，非真实外部质量证据。
+
+- `HIKARI_TEST_DATABASE_URL=postgresql://jay@127.0.0.1:55439/hikari_ai_test HIKARI_DATABASE_URL=postgresql://jay@127.0.0.1:55439/hikari_ai_test pnpm exec vitest run tests/contracts/workspace-drafts.test.ts tests/contracts/workspace-plans.test.ts tests/contracts/workspace-agent.test.ts tests/contracts/workspace-library.test.ts tests/contracts/workspace-assessments.test.ts tests/contracts/workspace-assessment-pagination.test.ts tests/unit/planner-editor-state.test.ts tests/unit/planner-collaboration-state.test.ts --fileParallelism=false`：最近一轮聚合8文件165/165通过。含真实鉴权API handler的创建／暂存／CAS冲突／主动保存／401旅程，非浏览器或实际HTTP宿主验收。
+- `HIKARI_TEST_DATABASE_URL=postgresql://jay@127.0.0.1:55439/hikari_ai_test node --import tsx /tmp/hikari-t08a-migration-check.mjs`：通过。在隔离schema依次执行001–014，验证旧v1／内容／原图引用回填、旧revision不变、旧待采纳Agent按真实revision回填来源明确的独立快照与原图引用、账户删除级联及延迟约束，事务回滚schema；脚本留在临时目录，未加入仓库。
+- `pnpm exec eslint src/domain/workspace/{plans,agent,library,assessments}.ts src/server/workspace/{drafts,plans,plan-operations,plan-routes,agent,library,assets,private-records,assessment-lifecycle,assessments}.ts src/components/planner/{editor-state,api}.ts src/components/planner/{workspace,agent-panel,history,library-panel,panel-shared,assessment-panel,feedback-panel}.tsx tests/contracts/workspace-{drafts,agent,library}.test.ts tests/unit/planner-editor-state.test.ts src/app/api/workspace/plans/drafts/route.ts 'src/app/api/workspace/plans/[id]/draft/route.ts' 'src/app/api/workspace/plans/[id]/commit/route.ts' --max-warnings=0`：通过。
+- `pnpm typecheck`、`git diff --check`：通过。相关新增产品文案及出口经语义检查，无防御性免责声明。追加成功解决冲突后的Agent状态清理检查：`HIKARI_TEST_DATABASE_URL=postgresql://jay@127.0.0.1:55439/hikari_ai_test HIKARI_DATABASE_URL=postgresql://jay@127.0.0.1:55439/hikari_ai_test pnpm exec vitest run tests/contracts/workspace-drafts.test.ts --fileParallelism=false`16/16通过，随后该服务及专项ESLint/diff通过。
+- 初轮5文件为119通过／14失败，并有账户级联FK清理失败；发现数组证据索引兼容和新引用FK问题，同时旧Agent／复用测试仍期待隐式增版。已修正实现与对应契约期望。随后2文件曾58通过／2个旧历史期望失败、状态测试曾1个自身提交被误判保存头冲突；均经修正后纳入上述最终165项通过。早期lint的未用导入／依赖／prefer-const失败已清除。一条手工同步临时库已执行迁移的辅助命令因函数已存在失败；最终迁移证据为上述从001开始的独立回滚schema成功检查。
+
+未运行浏览器、截图、构建、真实外部模型或部署验证；新物件视觉和实际交互由T08／主代理继续验收。TASKS勾选保持主代理所有；本节不代表接受。
+
+T08a最终冻结补充：主代理审查的“自动暂存A在途→输入B→发起协作→后来输入C”已修正。`stash()`捕获调用时快照并串行flush，返回该快照的确认代次；Agent／复用／历史使用该checkpoint而非随后变化的全局状态，后输入不会混入本轮。新增延迟暂存专项。最终追加命令`HIKARI_TEST_DATABASE_URL=postgresql://jay@127.0.0.1:55439/hikari_ai_test HIKARI_DATABASE_URL=postgresql://jay@127.0.0.1:55439/hikari_ai_test pnpm exec vitest run tests/contracts/workspace-drafts.test.ts tests/unit/planner-editor-state.test.ts --fileParallelism=false`：2文件38/38通过；受影响服务／组件／测试ESLint、最终`pnpm typecheck`及`git diff --check`通过。新增测试曾因deferred泛型的never[]推断导致typecheck失败，已改用mock实际返回类型并复查通过。上述隔离迁移脚本在增加旧Agent回填后再次通过。
+
+主代理独立复跑同两文件38/38通过（2.58s），检查了新鉴权入口、草稿／版本边界、Agent采纳与来源／资产生命周期，并提出保存头漂移、净贡献、资料复用CAS、稳定来源路径、发送时快照问题，均修正后有定向覆盖；T08a接受。T08视觉仍未接受。后续T08拟全新Astra/medium，基于用户授权与旧Sol界面被用户否定的实际证据；运行是否可用以分派结果为准。

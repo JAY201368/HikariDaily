@@ -4,14 +4,15 @@ const origin = "http://localhost:3100";
 const password = "planner-test-passphrase-2026";
 async function saved(page: Page) { const button = page.getByRole("button", { name: "保存", exact: true }); await expect(button).toBeEnabled(); await button.click(); await expect(page.getByTestId("save-status")).toContainText("已保存", { timeout: 15000 }); }
 async function api(page: Page, path: string, method = "GET", data?: unknown) { const response = await page.request.fetch(`${origin}/api/workspace/${path}`, { method, headers: { Origin: origin }, data }); const envelope = await response.json(); expect(response.ok(), JSON.stringify(envelope.error)).toBeTruthy(); return envelope.data; }
-async function showHistory(page: Page, narrow: boolean) { if (narrow) await page.getByRole("button", { name: "Agent 与资料", exact: true }).click(); await page.getByRole("navigation", {name:"协作资料标签"}).getByRole("button",{name:"版本与选区",exact:true}).click(); }
-async function showEditor(page: Page, narrow: boolean) { if (narrow) await page.getByRole("button", { name: "计划编辑", exact: true }).click(); }
+async function showHistory(page: Page) { if (!await page.locator(".planner-side-pad").isVisible()) await page.getByRole("button", { name: "取出拍纸本" }).click(); await page.getByRole("navigation", {name:"协作资料标签"}).getByRole("button",{name:"版本与选区",exact:true}).click(); }
+async function showEditor(page: Page, narrow: boolean) { if (narrow && await page.locator(".planner-side-pad").isVisible()) await page.getByRole("button", { name: "收回 · 返回书页", exact: true }).click(); }
 test("real account and no-Key image notebook: save, annotate, reopen, history, isolation", async ({ page }, testInfo) => {
   test.setTimeout(150000);
   const narrow = testInfo.project.name !== "wide";
   const username = `p_${testInfo.project.name.replace(/-/g, "_")}_${Date.now().toString(36)}`;
   const nextPassword = `${password}-updated`;
   await page.goto("/planner");
+  await page.getByRole("dialog",{name:"摄影策划簿",exact:true}).getByRole("button",{name:"登录 / 注册",exact:true}).click();
   await page.getByRole("button", { name: "第一次来，注册" }).click();
   await page.getByLabel("用户名", { exact: true }).fill(username);
   await page.getByLabel("密码", { exact: true }).fill(password);
@@ -71,7 +72,7 @@ test("real account and no-Key image notebook: save, annotate, reopen, history, i
   }
   await references.getByRole("button", { name: "线 1", exact: true }).click();
   await references.getByLabel("编辑选中批注坐标", { exact: true }).fill("25,35\n80,80");
-  await showHistory(page, narrow); await showEditor(page, narrow);
+  await showHistory(page); await showEditor(page, narrow);
   await expect(references.getByLabel("编辑选中批注坐标", { exact: true })).toHaveValue("25,35\n80,80");
   await references.getByRole("button", { name: "应用批注坐标", exact: true }).click();
   await saved(page);
@@ -86,22 +87,22 @@ test("real account and no-Key image notebook: save, annotate, reopen, history, i
   await expect(references.locator(".planner-annotations li")).toHaveCount(testInfo.project.name === "narrow" ? 4 : 3);
   // A single evidence image per viewport; screenshots are local test artifacts only.
   if (process.env.HIKARI_PLANNER_CAPTURE === testInfo.project.name) await page.screenshot({ path: testInfo.outputPath("planner-editor.png"), fullPage: false });
-  await showHistory(page, narrow); await expect(page.getByRole("heading", { name: "版本与选区", exact: true })).toBeVisible();
+  await showHistory(page); await expect(page.getByRole("heading", { name: "版本与选区", exact: true })).toBeVisible();
   await showEditor(page, narrow); await page.getByLabel("计划名称", { exact: true }).fill("后来写的标题"); await saved(page);
   const titleVersion = (await api(page, `plans/${planId}`)).version;
   await page.getByLabel("题材", { exact: true }).fill("人像"); await saved(page);
-  await showHistory(page, narrow);
+  await showHistory(page);
   await page.locator(".planner-history li").filter({ has: page.getByText(`版本 ${titleVersion}`, { exact: true }) }).getByRole("button", { name: "选择性撤销", exact: true }).click();
   await showEditor(page, narrow); await expect(page.getByLabel("计划名称", { exact: true })).toHaveValue("午后街角与树影"); await expect(page.getByLabel("题材", { exact: true })).toHaveValue("人像");
-  await showHistory(page, narrow);
+  await showHistory(page);
   await page.locator(".planner-history li").filter({ hasText: "新建" }).getByRole("button", { name: "恢复此版本", exact: true }).click();
   await expect(page.getByTestId("save-status")).toContainText("已保存");
   await showEditor(page, narrow); await expect(page.getByLabel("计划名称", { exact: true })).toHaveValue("未命名计划");
-  await showHistory(page, narrow);
+  await showHistory(page);
   await page.locator(".planner-history li").filter({ hasText: `版本 ${captured.version}` }).first().getByRole("button", { name: "恢复此版本", exact: true }).click();
   await showEditor(page, narrow); await expect(references.locator(".planner-annotations li")).toHaveCount(testInfo.project.name === "narrow" ? 4 : 3);
   await page.getByLabel("查找计划", { exact: true }).fill("午后街角"); await expect(page.locator(".planner-plan-list button")).toHaveCount(1);
-  await page.getByRole("button", { name: `${username} · 设置`, exact: true }).click();
+  await page.getByRole("dialog",{name:"摄影策划簿",exact:true}).getByRole("button", { name: "账户与模型设置", exact: true }).click();
   await expect(page.getByText("未配置模型 · 手动编辑可用", { exact: true })).toBeVisible();
   if (!narrow) {
     await page.getByLabel("服务地址", { exact: true }).fill("https://8.8.8.8/v1"); await page.getByLabel("模型名称", { exact: true }).fill("synthetic-config-only"); await page.getByLabel("API Key（每次更新需重新输入）", { exact: true }).fill("synthetic-e2e-key-not-a-credential"); await page.getByRole("button", { name: "保存配置", exact: true }).click();
@@ -118,7 +119,7 @@ test("real account and no-Key image notebook: save, annotate, reopen, history, i
   await page.getByLabel("用户名", { exact: true }).fill(username); await page.getByLabel("密码", { exact: true }).fill(nextPassword); await page.getByRole("button", { name: "登录", exact: true }).click();
   await page.getByRole("button", { name: /午后街角与树影.*草稿/ }).click(); await expect(page.getByLabel("计划名称", { exact: true })).toHaveValue("午后街角与树影");
   await page.getByRole("button", { name: "删除计划", exact: true }).click(); await page.getByRole("button", { name: "确认删除计划", exact: true }).click(); await expect(page.getByLabel("计划名称", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: `${username} · 设置`, exact: true }).click(); await page.getByText("删除账户与全部私人资料", { exact: true }).click(); await page.getByLabel("输入密码确认删除", { exact: true }).fill(nextPassword); await page.getByRole("button", { name: "永久删除账户", exact: true }).click(); await expect(page.getByRole("button", { name: "登录", exact: true })).toBeVisible();
+  await page.getByRole("dialog",{name:"摄影策划簿",exact:true}).getByRole("button", { name: "账户与模型设置", exact: true }).click(); await page.getByText("删除账户与全部私人资料", { exact: true }).click(); await page.getByLabel("输入密码确认删除", { exact: true }).fill(nextPassword); await page.getByRole("button", { name: "永久删除账户", exact: true }).click(); await expect(page.getByRole("button", { name: "登录", exact: true })).toBeVisible();
 });
 
 test("delayed writes, conflicts, pending navigation, and account isolation", async ({ page, context }, testInfo) => {
@@ -129,8 +130,9 @@ test("delayed writes, conflicts, pending navigation, and account isolation", asy
   const second = await api(page, "plans", "POST", { id: crypto.randomUUID(), operationId: crypto.randomUUID(), baseVersion: 0, plan: { title: "第二本" } });
   let releaseOldSession!: () => void; const oldSessionGate = new Promise<void>(resolve => { releaseOldSession = resolve; });
   let sessionHeld = false; let oldSessionFinished!: () => void; const oldSessionDone = new Promise<void>(resolve => { oldSessionFinished = resolve; });
+  await page.goto("/planner"); await expect(page.locator(".planner-plan-list button")).toHaveCount(2);
   await page.route("**/api/workspace/auth/session", async route => { if (!sessionHeld) { sessionHeld = true; const response = await route.fetch(); await oldSessionGate; await route.fulfill({ response }); oldSessionFinished(); } else await route.continue(); });
-  await page.goto("/planner"); await page.getByRole("button", { name: /第一本.*草稿/ }).click();
+  await page.evaluate(()=>dispatchEvent(new Event("focus"))); await page.getByRole("button", { name: /第一本.*草稿/ }).click();
   let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route(`**/api/workspace/plans/${first.plan.id}`, async route => { if (route.request().method() === "PATCH") { await gate; await route.continue(); } else await route.continue(); });
   await page.getByLabel("计划名称", { exact: true }).fill("提交中"); await page.getByRole("button", { name: "保存", exact: true }).click();

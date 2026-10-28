@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { agentAcceptSchema, agentAnswerSchema, agentCandidatesSchema, agentOperationsSchema, agentTurnSchema, type AgentAnswer, type AgentInput, type AgentResult, type AgentTurn } from "../../domain/workspace/agent";
-import type { PlanOperation, ShootPlan } from "../../domain/workspace/plans";
+import type { PlanOperation, ShootPlan, PlanDraftSnapshot } from "../../domain/workspace/plans";
 import type { TargetFacts } from "../../domain/workspace/target-facts";
 import { hasDefensiveDisclaimer } from "./advice-policy";
 import { assertConfigVersion, getModelConfig } from "./config";
@@ -12,8 +12,9 @@ import { WorkspaceError } from "./errors";
 import { assertKnowledgeActive, evidenceReference, referenceKey, retrieveKnowledge } from "./knowledge";
 import { assertPrivateLibraryCurrent, proposePlanLibraryCandidatesInTransaction, retrievePrivateLibrary } from "./library";
 import { createModelRun, type ChatInput, type ChatMessage } from "./model";
-import { diffPlan, operatePlan } from "./plan-operations";
-import { applyPlanOperationsInTransaction, assetIds, getPlan, notFound, parse, parseId } from "./plans";
+import { diffPlan, operateDraft } from "./plan-operations";
+import { applyDraftOperations, captureDraft, checkDraft, readDraft } from "./drafts";
+import { assetIds, getPlan, notFound, parse, parseId } from "./plans";
 import { findReceipt, requestHash, saveReceipt } from "./receipts";
 import { getTargetFacts } from "./target-facts";
 import type { ModelTransport } from "./transport";
@@ -25,7 +26,7 @@ const badOutput = () => new WorkspaceError("AGENT_INVALID_OUTPUT", 422, "Agent�
 const refKey = (r: { kind: string; id: string; version: number }) => `${r.kind}:${r.id}:${r.version}`;
 /** Domain-separated deterministic UUIDs keep the global receipt PK distinct for staged suboperations. */
 export function agentSuboperation(id: string, label: string) { const bytes = createHash("sha256").update(`hikari-agent:${id}:${label}`).digest().subarray(0, 16); bytes[6] = (bytes[6] & 15) | 80; bytes[8] = (bytes[8] & 63) | 128; const h = bytes.toString("hex"); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; }
-function turnView(r: Record<string, unknown>): AgentTurn { return { id: r.id as string, planId: r.plan_id as string, operationId: r.operation_id as string, baseVersion: r.base_version as number, proposalBaseVersion: r.proposal_base_version as number, question: r.question as string, input: r.input as AgentInput, status: r.status as AgentTurn["status"], error: r.error as AgentTurn["error"], result: r.result as AgentResult | null, createdAt: (r.created_at as Date).toISOString(), updatedAt: (r.updated_at as Date).toISOString() }; }
+function turnView(r: Record<string, unknown>): AgentTurn { return { snapshotId:r.snapshot_id as string|null, id: r.id as string, planId: r.plan_id as string, operationId: r.operation_id as string, baseVersion: r.base_version as number, proposalBaseVersion: r.proposal_base_version as number, question: r.question as string, input: r.input as AgentInput, status: r.status as AgentTurn["status"], error: r.error as AgentTurn["error"], result: r.result as AgentResult | null, createdAt: (r.created_at as Date).toISOString(), updatedAt: (r.updated_at as Date).toISOString() }; }
 async function expireTurns(client: PoolClient, ownerId: string, planId: string) {
   await client.query("UPDATE agent_turns SET status='failed',error=$3,updated_at=now() WHERE owner_id=$1 AND plan_id=$2 AND status='running' AND created_at<=now()-interval '45 seconds'", [ownerId, planId, JSON.stringify({ code: "AGENT_INTERRUPTED", message: "本轮处理已中断，可发起新一轮" })]);
 }
@@ -81,14 +82,16 @@ export async function runAgentTurn(ownerId: string, planId: string, raw: unknown
     if (old) { if (old.plan_id !== planId || old.request_hash !== hash) throw new WorkspaceError("OPERATION_REUSED", 409, "操作编号已用于其他内容"); if (old.status === "running") throw new WorkspaceError("AGENT_TURN_RUNNING", 409, "本轮Agent仍在处理", { turnId: old.id }); if (old.result?.configVersion) await assertConfigVersion(client, ownerId, old.result.configVersion); return { replay: turnView(old) }; }
     await findReceipt(client, ownerId, input.operationId, "agent:turn", planId, hash);
     await currentPlan(client, ownerId, planId, input.baseVersion, input);
-    const id = randomUUID(); await client.query("INSERT INTO agent_turns(owner_id,plan_id,id,operation_id,request_hash,base_version,proposal_base_version,question,input,status) VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8,'running')", [ownerId, planId, id, input.operationId, hash, input.baseVersion, input.question, JSON.stringify(input)]); await saveReceipt(client, ownerId, input.operationId, "agent:turn", planId, hash, { turnId: id, status: "running" }, planId); return { id };
+    const draft=await readDraft(client,ownerId,planId); checkDraft(draft,{baseVersion:input.baseVersion,baseDraftVersion:input.baseDraftVersion??draft.draftVersion},input);
+    const snapshot=await captureDraft(client,ownerId,planId);
+    const id = randomUUID(); await client.query("INSERT INTO agent_turns(owner_id,plan_id,id,operation_id,request_hash,base_version,proposal_base_version,question,input,status) VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8,'running')", [ownerId, planId, id, input.operationId, hash, input.baseVersion, input.question, JSON.stringify(input)]); await saveReceipt(client, ownerId, input.operationId, "agent:turn", planId, hash, { turnId: id, status: "running" }, planId); await client.query("UPDATE agent_turns SET snapshot_id=$3 WHERE owner_id=$1 AND id=$2",[ownerId,id,snapshot.id]); return { id, snapshot, plan:{...draft.plan,...snapshot.content} };
   });
   if (reserved.replay) return reserved.replay;
   const turnId = reserved.id!;
   const result: AgentResult = { answer: null, operations: [], pendingOperations: [], diff: [], applied: null, accepted: null, evidence: { knowledge: [], private: [] }, candidates: [], configVersion: null, model: null, promptVersion: AGENT_PROMPT_VERSION, imageAnalysis: "not-requested", analyzedImageIds: [], facts: null, metrics: { calls: 0, durationMs: 0 } };
   let stagedCandidates: z.infer<typeof agentCandidatesSchema>["candidates"] = [];
   try {
-    const plan = await getPlan(ownerId, planId); if (plan.version !== input.baseVersion) throw new WorkspaceError("VERSION_CONFLICT", 409, "计划已有更新"); validateSelection(plan, input);
+    const plan = reserved.plan!; validateSelection(plan, input);
     const config = await getModelConfig(ownerId); result.configVersion = config.version; result.model = config.model;
     if (!config.configured) throw new WorkspaceError("MODEL_NOT_CONFIGURED", 503, "请先配置模型");
     if (config.capabilities.text !== "available" || config.capabilities.tools !== "available") throw new WorkspaceError("AGENT_CAPABILITY_REQUIRED", 422, "请先完成文本和工具能力验证");
@@ -122,9 +125,9 @@ export async function runAgentTurn(ownerId: string, planId: string, raw: unknown
         result.evidence.knowledge = [...new Map([...result.evidence.knowledge, ...r.evidence.knowledge].map(e => [referenceKey(evidenceReference(e)), e])).values()];
         result.evidence.private = [...new Map([...result.evidence.private, ...r.evidence.private].map(e => [refKey({ kind: e.content.kind, id: e.id, version: e.version }), e])).values()];
       }
-      return { entries, omitted, rule: "Historical discussion only. Current saved plan is authoritative; fetch target weather again for current weather claims." };
+      return { entries, omitted, rule: "Historical discussion only. Captured working draft is authoritative; fetch target weather again for current weather claims." };
     });
-    let messages: ChatMessage[] = [{ role: "system", content: instructions }, { role: "user", content: [{ type: "text", text: JSON.stringify({ plan: planContext(plan, input), question: input.question, history, knowledge: initialPublic, private: initialPrivate }) }, ...await imageParts(ownerId, plan, selectedImages, sent, imageBudget)] }];
+    let messages: ChatMessage[] = [{ role: "system", content: instructions }, { role: "user", content: [{ type: "text", text: JSON.stringify({ plan: {...planContext(plan, input), draftSnapshot:{id:reserved.snapshot!.id,draftVersion:reserved.snapshot!.draftVersion,evidenceSourceKind:"draft"}}, question: input.question, history, knowledge: initialPublic, private: initialPrivate }) }, ...await imageParts(ownerId, plan, selectedImages, sent, imageBudget)] }];
     for (let round = 0; round < 3; round++) {
       const response = await run.call({ messages, ...(round === 2 ? { tool_choice: "none" } : { tools: toolDefinitions, tool_choice: "auto" }) });
       result.analyzedImageIds = [...sent]; if (sent.size) result.imageAnalysis = "completed";
@@ -145,7 +148,7 @@ export async function runAgentTurn(ownerId: string, planId: string, raw: unknown
           case "search_private_library": output = await retrieve("private", parse(search, args).query); break;
           case "get_target_weather": { const facts: TargetFacts = await (options.facts ?? getTargetFacts)({ location: plan.location, shootStart: plan.shootStart, shootEnd: plan.shootEnd, timezone: plan.timezone }); result.facts = facts; contexts = retrievalContexts(plan, facts); output = compactFacts(facts); break; }
           case "read_image": { if (config.capabilities.image !== "available") throw new WorkspaceError("IMAGE_ANALYSIS_NOT_DONE", 422, "图像能力未通过验证，本次图片分析未执行"); const id = parse(readImage, args).assetId; newImages.push(...await imageParts(ownerId, plan, [id], sent, imageBudget)); if (!result.analyzedImageIds.length) result.imageAnalysis = "not-completed"; output = { assetId: id, imageView: "attached-once", storedOriginalUnchanged: true }; break; }
-          case "propose_operations": { const operations = parse(agentOperationsSchema, args).operations; guardAgentLocations(operations, plan, result); guardAgentWeather(JSON.stringify(operations), result.facts); const assets = new Set(plan.blocks.flatMap(b => b.assetId ? [b.assetId] : [])); if (operations.some(op => op.type === "upsert-block" && op.block.assetId && !assets.has(op.block.assetId) || op.type === "upsert-annotation" && !assets.has(op.annotation.assetId))) throw notFound(); if (hasDefensiveDisclaimer(JSON.stringify(operations))) throw badOutput(); const staged = [...result.operations, ...operations]; if (staged.length > 100) throw badOutput(); const { id: _id, version: _version, generation: _generation, createdAt: _createdAt, updatedAt: _updatedAt, ...content } = plan; void [_id, _version, _generation, _createdAt, _updatedAt]; const next = operatePlan(content, staged); result.operations = staged; result.diff = diffPlan(plan, next); result.pendingOperations = result.operations; output = { status: "staged", operations, diff: result.diff, saved: false }; break; }
+          case "propose_operations": { const operations = parse(agentOperationsSchema, args).operations; guardAgentLocations(operations, plan, result); guardAgentWeather(JSON.stringify(operations), result.facts); const assets = new Set(plan.blocks.flatMap(b => b.assetId ? [b.assetId] : [])); if (operations.some(op => op.type === "upsert-block" && op.block.assetId && !assets.has(op.block.assetId) || op.type === "upsert-annotation" && !assets.has(op.annotation.assetId))) throw notFound(); if (hasDefensiveDisclaimer(JSON.stringify(operations))) throw badOutput(); const staged = [...result.operations, ...operations]; if (staged.length > 100) throw badOutput(); const { id: _id, version: _version, generation: _generation, createdAt: _createdAt, updatedAt: _updatedAt, ...content } = plan; void [_id, _version, _generation, _createdAt, _updatedAt]; const next = operateDraft(content, staged); result.operations = staged; result.diff = diffPlan(plan, next); result.pendingOperations = result.operations; output = { status: "staged", operations, diff: result.diff, saved: false }; break; }
           case "propose_library_candidates": { const candidates = parse(agentCandidatesSchema, args).candidates; if (candidates.some(c => c.content.kind === "memory" || hasDefensiveDisclaimer(JSON.stringify(c.content)))) throw badOutput(); stagedCandidates = [...stagedCandidates, ...candidates]; if (stagedCandidates.length > 12) throw badOutput(); output = { status: "staged", candidateCount: stagedCandidates.length, saved: false }; break; }
           default: throw badOutput();
         }
@@ -157,11 +160,13 @@ export async function runAgentTurn(ownerId: string, planId: string, raw: unknown
     return await withOwnerLock(ownerId, async client => {
       assertNotCancelled(); if (!(await client.query("SELECT 1 FROM agent_turns WHERE owner_id=$1 AND id=$2 AND status='running' AND created_at>now()-interval '45 seconds'", [ownerId, turnId])).rowCount) throw new WorkspaceError("AGENT_INTERRUPTED", 409, "本轮处理已中断");
       await assertConfigVersion(client, ownerId, run.configVersion); await currentPlan(client, ownerId, planId, input.baseVersion, result.operations); await assertEvidence(client, ownerId, result);
-      if (stagedCandidates.length) result.candidates = await proposePlanLibraryCandidatesInTransaction(client, ownerId, { planId, baseVersion: input.baseVersion, operationId: agentSuboperation(input.operationId, "candidates"), candidates: stagedCandidates }, { configVersion: run.configVersion, generation: { promptVersion: AGENT_PROMPT_VERSION, generatedAt: new Date().toISOString(), analyzedImageIds: result.analyzedImageIds, metrics: { durationMs: result.metrics.durationMs, usage: result.metrics.usage } } });
+      if (stagedCandidates.length) result.candidates = await proposePlanLibraryCandidatesInTransaction(client, ownerId, { planId, baseVersion: input.baseVersion, operationId: agentSuboperation(input.operationId, "candidates"), candidates: stagedCandidates }, { configVersion: run.configVersion, snapshot:reserved.snapshot!, generation: { promptVersion: AGENT_PROMPT_VERSION, generatedAt: new Date().toISOString(), analyzedImageIds: result.analyzedImageIds, metrics: { durationMs: result.metrics.durationMs, usage: result.metrics.usage } } });
       const permitted = input.mode === "apply" ? result.operations.filter(op => allowed(op, plan, input)) : [];
       result.pendingOperations = result.operations.filter(op => !permitted.includes(op));
-      if (permitted.length) result.applied = await applyPlanOperationsInTransaction(client, ownerId, planId, { baseVersion: input.baseVersion, operationId: agentSuboperation(input.operationId, "apply"), operations: permitted }, { actor: "agent", configVersion: run.configVersion });
+      if (permitted.length) result.applied = await applyDraftOperations(client, ownerId, planId, permitted, agentSuboperation(input.operationId, "apply"), { actor: "agent", configVersion: run.configVersion }, reserved.snapshot!);
+      if(result.candidates.length) {const active=(await client.query("SELECT id FROM records WHERE owner_id=$1 AND id=ANY($2::uuid[]) AND kind IN ('place','spot','memory')",[ownerId,result.candidates.map(c=>c.id)])).rows.map(r=>r.id);result.candidates=result.candidates.filter(c=>active.includes(c.id));}
       const version = result.applied?.plan.version ?? input.baseVersion;
+      if(result.applied && result.pendingOperations.length) { const acceptedBase=await captureDraft(client,ownerId,planId); await client.query("UPDATE agent_turns SET snapshot_id=$3 WHERE owner_id=$1 AND id=$2",[ownerId,turnId,acceptedBase.id]); }
       await assertConfigVersion(client, ownerId, run.configVersion); assertNotCancelled();
       const row = (await client.query("UPDATE agent_turns SET status='completed',result=$4,proposal_base_version=$5,updated_at=now() WHERE owner_id=$1 AND plan_id=$2 AND id=$3 RETURNING *", [ownerId, planId, turnId, JSON.stringify(result), version])).rows[0];
       const turn = turnView(row); await client.query("UPDATE receipts SET result=$3 WHERE owner_id=$1 AND operation_id=$2", [ownerId, input.operationId, JSON.stringify(turn)]); assertNotCancelled(); return turn;
@@ -186,13 +191,19 @@ export async function acceptAgentProposal(ownerId: string, planId: string, raw: 
     const replay = await findReceipt<AgentTurn>(client, ownerId, input.operationId, "agent:accept", planId, hash); if (replay) { if (replay.result?.configVersion) await assertConfigVersion(client, ownerId, replay.result.configVersion); return replay; }
     const row = (await client.query("SELECT * FROM agent_turns WHERE owner_id=$1 AND plan_id=$2 AND id=$3", [ownerId, planId, input.turnId])).rows[0]; if (!row) throw notFound();
     const turn = turnView(row), result = turn.result;
-    if (!result?.answer || !result.pendingOperations.length || !result.configVersion || turn.status !== "completed") throw new WorkspaceError("PROPOSAL_UNAVAILABLE", 409, "此提案当前不能采纳");
+    if (!result?.answer || !result.pendingOperations.length || !result.configVersion || !["completed","conflicted"].includes(turn.status)) throw new WorkspaceError("PROPOSAL_UNAVAILABLE", 409, "此提案当前不能采纳");
     if (input.baseVersion !== turn.proposalBaseVersion) throw new WorkspaceError("VERSION_CONFLICT", 409, "提案对应版本已有变化", { pending: result.pendingOperations, currentVersion: turn.proposalBaseVersion });
     await assertConfigVersion(client, ownerId, result.configVersion); await currentPlan(client, ownerId, planId, input.baseVersion, result.pendingOperations); await assertEvidence(client, ownerId, result);
-    const current = (await client.query("SELECT data FROM plans WHERE owner_id=$1 AND id=$2", [ownerId, planId])).rows[0].data as ShootPlan;
-    const accepted = await applyPlanOperationsInTransaction(client, ownerId, planId, { baseVersion: input.baseVersion, operationId: agentSuboperation(input.operationId, "accept"), operations: result.pendingOperations }, { actor: "agent", configVersion: result.configVersion, acceptedLockedBlockIds: current.blocks.filter(b => b.locked).map(b => b.id) });
+    const draft=await readDraft(client,ownerId,planId);
+    if(input.resolutions && input.baseDraftVersion===undefined) throw new WorkspaceError("INVALID_RESOLUTIONS",422,"冲突选择须绑定当前工作草稿代次");
+    if(input.baseDraftVersion!==undefined && input.baseDraftVersion!==draft.draftVersion) checkDraft(draft,{baseVersion:input.baseVersion,baseDraftVersion:input.baseDraftVersion},input);
+    const current=draft.plan;
+    const snapshotRow=turn.snapshotId ? (await client.query("SELECT * FROM plan_draft_snapshots WHERE owner_id=$1 AND plan_id=$2 AND id=$3",[ownerId,planId,turn.snapshotId])).rows[0] : null;
+    if(!snapshotRow) throw new WorkspaceError("PROPOSAL_UNAVAILABLE",409,"提案缺少工作草稿快照，请重新发起一轮");
+    const snapshot:PlanDraftSnapshot={id:snapshotRow.id,planId,baseVersion:snapshotRow.base_version,draftVersion:snapshotRow.draft_version,content:snapshotRow.content,contributions:snapshotRow.contributions};
+    const accepted = await applyDraftOperations(client, ownerId, planId, result.pendingOperations, agentSuboperation(input.operationId, "accept"), { actor: "agent", configVersion: result.configVersion, acceptedLockedBlockIds: current.blocks.filter(b => b.locked).map(b => b.id) }, snapshot,input.resolutions);
     result.accepted = accepted; result.pendingOperations = [];
-    const updated = turnView((await client.query("UPDATE agent_turns SET result=$4,proposal_base_version=$5,updated_at=now() WHERE owner_id=$1 AND plan_id=$2 AND id=$3 RETURNING *", [ownerId, planId, turn.id, JSON.stringify(result), accepted.plan.version])).rows[0]);
+    const updated = turnView((await client.query("UPDATE agent_turns SET result=$4,proposal_base_version=$5,status='completed',error=NULL,updated_at=now() WHERE owner_id=$1 AND plan_id=$2 AND id=$3 RETURNING *", [ownerId, planId, turn.id, JSON.stringify(result), accepted.plan.version])).rows[0]);
     await saveReceipt(client, ownerId, input.operationId, "agent:accept", planId, hash, updated, planId); return updated;
   });
 }

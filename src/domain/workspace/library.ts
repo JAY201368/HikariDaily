@@ -26,7 +26,7 @@ export const libraryContentSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("place"), ...common, ...locationFields }),
   z.strictObject({ kind: z.literal("spot"), ...common, ...locationFields, placeId: id.nullable().default(null) }),
 ]);
-export const evidenceSchema = z.strictObject({ sourceKind: z.enum(["feedback", "plan"]), sourceId: id, version: z.number().int().positive(), field: z.string().min(1).max(100), quote: z.string().min(1).max(3000) });
+export const evidenceSchema = z.strictObject({ sourceKind: z.enum(["feedback", "plan", "draft"]), sourceId: id, version: z.number().int().positive(), field: z.string().min(1).max(100), quote: z.string().min(1).max(3000) });
 export const feedbackContentSchema = z.strictObject({
   planVersion: z.number().int().positive(), assessmentId: id.nullable().default(null), assessmentVersion: z.number().int().positive().nullable().default(null),
   actualStart: instant.default(null), actualEnd: instant.default(null), actualPlace: recordedLocationSchema.nullable().default(null),
@@ -47,7 +47,7 @@ export const libraryMutationSchema = z.discriminatedUnion("action", [
   writeIdentitySchema.extend({ action: z.literal("update"), ...target, content: libraryContentSchema }).strict(),
   writeIdentitySchema.extend({ action: z.enum(["withdraw", "delete"]), ...target }).strict(),
   writeIdentitySchema.extend({ action: z.literal("merge"), ...target, sourceId: id, sourceVersion: z.number().int().positive() }).strict(),
-  writeIdentitySchema.extend({ action: z.literal("reuse"), ...target, planId: id, planVersion: z.number().int().positive() }).strict(),
+  writeIdentitySchema.extend({ action: z.literal("reuse"), ...target, planId: id, planVersion: z.number().int().nonnegative(), baseDraftVersion: z.number().int().positive() }).strict(),
 ]);
 export type LibraryContent = z.infer<typeof libraryContentSchema>;
 export type PrivateContext = z.infer<typeof privateContextSchema>;

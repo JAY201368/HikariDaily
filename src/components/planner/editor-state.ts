@@ -1,4 +1,4 @@
-import { planContentSchema, planFieldsSchema, type PlanContent, type PlanOperation, type ShootPlan, type PlanUpdateResult } from "../../domain/workspace/plans";
+import { planContentSchema, planDraftContentSchema, planFieldsSchema, type PlanContent, type PlanOperation, type ShootPlan, type PlanUpdateResult, type PlanDraft, type PlanCommitResult, type DraftResolution } from "../../domain/workspace/plans";
 
 export const copy = <T,>(value: T): T => structuredClone(value);
 function canonical(value: unknown): unknown {
@@ -7,7 +7,7 @@ function canonical(value: unknown): unknown {
   return value;
 }
 const equal = (a: unknown, b: unknown) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
-export const contentOf = (plan: PlanContent): PlanContent => planContentSchema.parse(planFieldsAndContent(plan));
+export const contentOf = (plan: PlanContent): PlanContent => planDraftContentSchema.parse(planFieldsAndContent(plan));
 function planFieldsAndContent(plan: PlanContent) { return Object.fromEntries([...Object.keys(planFieldsSchema.shape), "blocks", "annotations"].map(key => [key, plan[key as keyof PlanContent]])); }
 export function operationsBetween(before: PlanContent, after: PlanContent): PlanOperation[] {
   const operations: PlanOperation[] = [];
@@ -69,18 +69,33 @@ export function chooseRemote(draft: PlanContent, conflict: MergeConflict): PlanC
   });
   return result;
 }
-export interface PendingSave { baseVersion: number; operationId: string; operations: PlanOperation[]; snapshot: PlanContent; }
-export interface EditorState { saved: ShootPlan; draft: PlanContent; pending: PendingSave | null; phase: "saved" | "dirty" | "saving" | "error" | "conflict"; message: string; conflicts: MergeConflict[]; }
+export interface PendingSave { baseDraftVersion?: number; baseVersion: number; operationId: string; operations: PlanOperation[]; snapshot: PlanContent; }
+export interface DraftCheckpoint { content:PlanContent; saved:ShootPlan; draftVersion:number }
+export interface PendingStash { resolutions?:DraftResolution[]; baseVersion:number; baseDraftVersion:number; operationId:string; content:PlanContent }
+export interface DraftBackend { initial:PlanDraft; stash:(id:string,input:PendingStash)=>Promise<PlanDraft>; commit:(id:string,input:{baseVersion:number;baseDraftVersion:number;operationId:string})=>Promise<PlanCommitResult> }
+export interface EditorState { serverDraft:PlanContent; draftVersion:number; pendingStash:PendingStash|null; rebaseResolutions:DraftResolution[]|null; saved: ShootPlan; draft: PlanContent; pending: PendingSave | null; phase: "saved" | "dirty" | "saving" | "error" | "conflict"; message: string; conflicts: MergeConflict[]; }
 export type SaveTransport = (id: string, pending: PendingSave) => Promise<PlanUpdateResult>;
-export interface Recovery { saved: ShootPlan; draft: PlanContent; pending: PendingSave | null; conflicts?: MergeConflict[]; }
+export interface Recovery { serverDraft?:PlanContent; draftVersion?:number; pendingStash?:PendingStash|null; rebaseResolutions?:DraftResolution[]|null; saved: ShootPlan; draft: PlanContent; pending: PendingSave | null; conflicts?: MergeConflict[]; }
 export class EditorStore {
   private listeners = new Set<() => void>();
   private active = true;
   private running = false;
   state: EditorState;
-  constructor(plan: ShootPlan, private transport: SaveTransport, private persist: (recovery: Recovery | null) => void, recovery?: Recovery | null) {
-    this.state = { saved: copy(plan), draft: contentOf(plan), pending: null, phase: "saved", message: "已保存", conflicts: [] };
+  constructor(plan: ShootPlan, private transport: SaveTransport | null, private persist: (recovery: Recovery | null) => void, recovery?: Recovery | null, private backend?:DraftBackend) {
+    this.state = { serverDraft:contentOf(backend?.initial.plan??plan), draftVersion:backend?.initial.draftVersion??1, pendingStash:null, rebaseResolutions:null, saved: copy(backend?.initial.saved??plan), draft: contentOf(backend?.initial.plan??plan), pending: null, phase: "saved", message: "已保存", conflicts: [] };
+    if(backend?.initial.baseContent){
+      const merged=mergeContent(backend.initial.baseContent,this.state.draft,contentOf(backend.initial.saved));
+      this.state.draft=merged.draft;this.state.conflicts=merged.conflicts;this.state.rebaseResolutions=[];
+    }
+    if(backend) { this.state.phase=this.state.conflicts.length?"conflict":this.dirty?"dirty":"saved"; this.state.message=plan.version===0?"工作草稿 · 尚未保存版本":this.dirty?"草稿已恢复，有未保存的修改":"已保存"; }
     if (recovery && recovery.saved.id === plan.id) {
+      if(backend) {
+        this.state.serverDraft=copy(recovery.serverDraft??contentOf(recovery.saved));this.state.draftVersion=recovery.draftVersion??backend.initial.draftVersion;this.state.pendingStash=recovery.pendingStash??null;this.state.rebaseResolutions=recovery.rebaseResolutions??null;
+        this.state.draft=copy(recovery.draft);this.state.pending=recovery.pending;this.state.saved=copy(recovery.saved);this.state.conflicts=(recovery.conflicts??[]).filter(conflict=>Array.isArray(conflict.path)&&conflict.path.length>0&&[...Object.keys(planFieldsSchema.shape),"blocks","annotations"].includes(conflict.path[0])&&conflict.path.every(key=>typeof key==="string"&&!["__proto__","constructor","prototype"].includes(key)));
+        if(this.state.pending||this.state.pendingStash) {this.state.phase="error";this.state.message="上次请求结果未确认，请重试原请求";}
+        else this.integrateDraft(this.state.serverDraft,backend.initial);
+        return;
+      }
       if (recovery.pending) this.state = { ...this.state, saved: recovery.saved, draft: recovery.draft, pending: recovery.pending, phase: "error", message: "上次保存结果未确认，请重试原请求" };
       else {
         this.state.conflicts = (recovery.conflicts || []).filter(conflict => Array.isArray(conflict.path) && conflict.path.length > 0 && [...Object.keys(planFieldsSchema.shape), "blocks", "annotations"].includes(conflict.path[0]) && conflict.path.every(key => typeof key === "string" && !["__proto__", "constructor", "prototype"].includes(key)));
@@ -90,14 +105,14 @@ export class EditorStore {
   }
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => this.listeners.delete(fn); };
   getSnapshot = () => this.state;
-  private emit() { if (!this.active) return; this.persist(this.state.phase === "saved" ? null : { saved: this.state.saved, draft: this.state.draft, pending: this.state.pending, conflicts: this.state.conflicts }); this.listeners.forEach(fn => fn()); }
+  private emit() { if (!this.active) return; this.persist(this.state.phase === "saved" && !this.state.pending && !this.state.pendingStash && !this.dirty && this.state.rebaseResolutions===null ? null : { saved: this.state.saved, draft: this.state.draft, pending: this.state.pending, serverDraft:this.state.serverDraft, draftVersion:this.state.draftVersion, pendingStash:this.state.pendingStash, rebaseResolutions:this.state.rebaseResolutions, conflicts: this.state.conflicts }); this.listeners.forEach(fn => fn()); }
   dispose() { this.active = false; this.listeners.clear(); }
-  get dirty() { return operationsBetween(this.state.saved, this.state.draft).length > 0; }
+  get dirty() { return this.state.saved.version===0 || operationsBetween(this.state.saved, this.state.draft).length > 0; }
   edit(update: (draft: PlanContent) => void) {
     if (!this.active) return;
     const draft = copy(this.state.draft); update(draft);
     const conflicts = this.state.conflicts.map(conflict => ({ ...conflict, local: copy(valueAt(draft, conflict.path)) }));
-    this.state = { ...this.state, draft, conflicts, phase: conflicts.length ? "conflict" : this.running ? "saving" : this.state.pending ? "error" : operationsBetween(this.state.saved, draft).length ? "dirty" : "saved", message: operationsBetween(this.state.saved, draft).length ? "有未保存的修改" : "与已保存版本一致" }; this.emit();
+    this.state = { ...this.state, draft, conflicts, phase: conflicts.length ? "conflict" : this.running ? "saving" : this.state.pending || this.state.pendingStash ? "error" : this.state.saved.version===0 || operationsBetween(this.state.saved, draft).length ? "dirty" : "saved", message: this.state.saved.version===0 ? "工作草稿 · 尚未保存版本" : operationsBetween(this.state.saved, draft).length ? "有未保存的修改" : "与已保存版本一致" }; this.emit();
   }
   private integrate(base: PlanContent, local: PlanContent, remote: ShootPlan) {
     const merged = mergeContent(contentOf(base), local, contentOf(remote));
@@ -107,7 +122,7 @@ export class EditorStore {
       if (!equal(localValue, remoteValue) && !merged.conflicts.some(next => equal(next.path, conflict.path))) merged.conflicts.push({ path: conflict.path, local: copy(localValue), remote: copy(remoteValue) });
     }
     const dirty = operationsBetween(remote, merged.draft).length > 0;
-    this.state = { saved: copy(remote), draft: merged.draft, pending: null, conflicts: merged.conflicts, phase: merged.conflicts.length ? "conflict" : dirty ? "dirty" : "saved", message: merged.conflicts.length ? "同一内容有多个版本，请逐项选择" : dirty ? "保留了尚未保存的输入" : "已保存" };
+    this.state = { ...this.state, saved: copy(remote), draft: merged.draft, pending: null, conflicts: merged.conflicts, phase: merged.conflicts.length ? "conflict" : dirty ? "dirty" : "saved", message: merged.conflicts.length ? "同一内容有多个版本，请逐项选择" : dirty ? "保留了尚未保存的输入" : "已保存" };
   }
   /** T06b must supply the saved snapshot used by its request, never replace the draft directly. */
   integrateExternal(base: ShootPlan, remote: ShootPlan) {
@@ -128,10 +143,75 @@ export class EditorStore {
       const assetId = (conflict.local as { assetId?: string } | undefined)?.assetId || (conflict.remote as { assetId?: string } | undefined)?.assetId;
       if (!chosen && assetId && !draft.blocks.some(b => b.assetId === assetId)) draft.annotations = draft.annotations.filter(a => a.assetId !== assetId);
     }
+    if(this.state.rebaseResolutions) {
+      const [kind,target,...path]=conflict.path;
+      const resolution:DraftResolution=kind==="blocks"||kind==="annotations"?{target:`${kind==="blocks"?"block":"annotation"}:${target}`,path,choice:use==="local"?"proposal":"current"}:{target:`field:${kind}`,path:conflict.path.slice(1),choice:use==="local"?"proposal":"current"};
+      this.state.rebaseResolutions=[...this.state.rebaseResolutions.filter(r=>JSON.stringify([r.target,r.path])!==JSON.stringify([resolution.target,resolution.path])),resolution];
+    }
     const conflicts = this.state.conflicts.filter((_, i) => i !== index);
     this.state = { ...this.state, draft, conflicts, phase: conflicts.length ? "conflict" : operationsBetween(this.state.saved, draft).length ? "dirty" : "saved", message: conflicts.length ? "继续选择冲突内容" : "差异已处理，可保存" }; this.emit();
   }
+  private draftFlight:Promise<DraftCheckpoint|undefined>|null=null;
+  integrateDraft(base:PlanContent,remote:PlanDraft) {
+    if(!this.active||remote.plan.id!==this.state.saved.id||remote.draftVersion<this.state.draftVersion)return;
+    let merged=mergeContent(contentOf(base),this.state.draft,contentOf(remote.plan));
+    if(remote.baseContent) {
+      const head=mergeContent(remote.baseContent,merged.draft,contentOf(remote.saved));
+      this.state.rebaseResolutions=[];
+      merged={draft:head.draft,conflicts:[...merged.conflicts,...head.conflicts]};
+    }
+    for(const conflict of this.state.conflicts) if(!equal(valueAt(merged.draft,conflict.path),valueAt(remote.plan,conflict.path))&&!merged.conflicts.some(c=>equal(c.path,conflict.path)))merged.conflicts.push({...conflict,local:copy(valueAt(merged.draft,conflict.path)),remote:copy(valueAt(remote.plan,conflict.path))});
+    this.state={...this.state,saved:copy(remote.saved),serverDraft:contentOf(remote.plan),draftVersion:remote.draftVersion,draft:merged.draft,conflicts:merged.conflicts};
+    this.state.phase=merged.conflicts.length?"conflict":this.running?"saving":this.dirty?"dirty":"saved";
+    this.state.message=merged.conflicts.length?"工作草稿有差异，请逐项选择":this.dirty?"工作草稿已暂存，尚未保存为版本":"已保存";this.emit();
+  }
+  async stash():Promise<DraftCheckpoint|undefined> {
+    if(!this.backend||!this.active||this.state.conflicts.length)return;
+    const snapshot=copy(this.state.draft),previous=this.draftFlight;
+    const flight=(async()=>{
+      if(previous)await previous;
+      if(!this.active||this.state.conflicts.length||this.state.pending)return;
+      await this.stashSnapshot(snapshot);
+      return {content:copy(snapshot),saved:copy(this.state.saved),draftVersion:this.state.draftVersion};
+    })();
+    this.draftFlight=flight;
+    try{return await flight;}finally{if(this.draftFlight===flight)this.draftFlight=null;}
+  }
+  private async stashSnapshot(snapshot:PlanContent) {
+    if(!this.backend)return;
+    if(!this.state.pendingStash&&this.state.rebaseResolutions===null&&equal(snapshot,this.state.serverDraft))return;
+    const pending=this.state.pendingStash??{...(this.state.rebaseResolutions?{resolutions:copy(this.state.rebaseResolutions)}:{}),baseVersion:this.state.saved.version,baseDraftVersion:this.state.draftVersion,operationId:crypto.randomUUID(),content:copy(snapshot)};
+    this.state={...this.state,pendingStash:pending};this.emit();
+    try {
+      const result=await this.backend.stash(this.state.saved.id,pending);if(!this.active)return;
+      this.state={...this.state,pendingStash:null,rebaseResolutions:null};this.integrateDraft(pending.content,result);
+      if(!equal(snapshot,pending.content))await this.stashSnapshot(snapshot);
+    }catch(error){
+      const e=error as {draft?:PlanDraft;ambiguous?:boolean;message?:string};
+      if(e.draft){this.state={...this.state,pendingStash:null,pending:null};this.integrateDraft(this.state.serverDraft,e.draft);}
+      else {this.state={...this.state,pendingStash:e.ambiguous?pending:null,phase:"error",message:`${e.message??"暂存失败"}；本页输入已保留`};this.emit();}
+      throw error;
+    }
+  }
+  private async saveDraftMode() {
+    if(!this.active||this.running||this.state.conflicts.length)return;
+    if(!this.state.pending&&!this.dirty&&this.state.rebaseResolutions===null)return;
+    if(!this.state.pending) {try{planContentSchema.parse(this.state.draft);}catch{this.state={...this.state,phase:"error",message:"请检查日期、布局和图片批注；输入已保留"};this.emit();return;}
+      this.state={...this.state,pending:{baseVersion:this.state.saved.version,operationId:crypto.randomUUID(),operations:[],snapshot:copy(this.state.draft)}};
+    }
+    const pending=this.state.pending!;this.running=true;this.state={...this.state,phase:"saving",message:"保存中…"};this.emit();
+    try {
+      if(this.draftFlight)await this.draftFlight;
+      if(pending.baseDraftVersion===undefined){await this.stashSnapshot(pending.snapshot);if(this.state.conflicts.length)return;pending.baseDraftVersion=this.state.draftVersion;this.state={...this.state,pending};this.emit();}
+      const result=await this.backend!.commit(this.state.saved.id,{baseVersion:pending.baseVersion,baseDraftVersion:pending.baseDraftVersion,operationId:pending.operationId});
+      if(!this.active)return;this.state={...this.state,pending:null};this.integrateDraft(pending.snapshot,result);
+    }catch(error){if(!this.active)return;const e=error as {draft?:PlanDraft;ambiguous?:boolean;message?:string};
+      if(e.draft){this.state={...this.state,pending:null};this.integrateDraft(this.state.serverDraft,e.draft);}
+      else this.state={...this.state,pending:e.ambiguous||this.state.pendingStash?pending:null,phase:"error",message:`${e.message??"保存失败"}；输入已保留${e.ambiguous?"，重试将确认原请求":""}`};
+    }finally{this.running=false;if(this.state.phase==="saving"){this.state={...this.state,phase:this.dirty?"dirty":"saved",message:this.dirty?"保留了尚未保存的输入":"已保存"};}this.emit();}
+  }
   async save() {
+    if(this.backend) return this.saveDraftMode();
     if (!this.active || this.running || this.state.conflicts.length) return;
     if (!this.state.pending && !this.dirty) return;
     if (!this.state.pending) {
@@ -141,7 +221,7 @@ export class EditorStore {
     const pending = this.state.pending!;
     this.running = true; this.state = { ...this.state, phase: "saving", message: "保存中…" }; this.emit();
     try {
-      const result = await this.transport(this.state.saved.id, pending);
+      const result = await this.transport!(this.state.saved.id, pending);
       if (!this.active) return;
       this.integrate(pending.snapshot, this.state.draft, result.plan);
     } catch (error) {

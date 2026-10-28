@@ -130,6 +130,7 @@ export async function manualRecheck(ownerId: string, planId: string, raw: unknow
   const result = await withOwnerLock(ownerId, async client => {
     const replay = await findReceipt<{ jobId: string }>(client, ownerId, input.operationId, "assessment:manual", planId, hash); if (replay) return replay;
     const plan = (await client.query("SELECT * FROM plans WHERE owner_id=$1 AND id=$2", [ownerId, planId])).rows[0]; if (!plan) throw notFound();
+    if(plan.version===0) throw new WorkspaceError("PLAN_NOT_SAVED",422,"保存一个版本后可评估");
     if (plan.version !== input.baseVersion) throw new WorkspaceError("VERSION_CONFLICT", 409, "计划已有更新，请重新复核", { currentVersion: plan.version });
     const model = await assessmentModel(client, ownerId), issues = assessmentPrerequisites(plan.data, model, Date.now(), true);
     if (issues.length) throw new WorkspaceError("ASSESSMENT_PREREQUISITES", 422, "手动复核条件尚未齐全", { prerequisites: issues });

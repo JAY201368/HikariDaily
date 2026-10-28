@@ -18,7 +18,7 @@ export async function validateAssessmentEnabled(client: PoolClient, ownerId: str
 /** Pure database lifecycle: callers already hold owner FIRST. No config/model/plan service imports. */
 export async function schedulePlanAssessment(client: PoolClient, ownerId: string, plan: SchedulePlan, reason: string) {
   await client.query("UPDATE jobs SET status='cancelled',lease_token=NULL,lease_until=NULL,updated_at=now() WHERE owner_id=$1 AND plan_id=$2 AND kind='assessment' AND status IN ('pending','running','retry')", [ownerId, plan.id]);
-  if (!plan.data.assessmentEnabled) return;
+  if (plan.version===0 || !plan.data.assessmentEnabled) return;
   const model = await assessmentModel(client, ownerId);
   if (assessmentPrerequisites(plan.data, model).length) return;
   const prior = (await client.query("SELECT 1 FROM records WHERE owner_id=$1 AND plan_id=$2 AND kind='assessment' LIMIT 1", [ownerId, plan.id])).rowCount;

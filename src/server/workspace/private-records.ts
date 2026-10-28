@@ -28,7 +28,7 @@ export async function replacePrivatePhotos(client: PoolClient, ownerId: string, 
   await replaceRecordAssetReferences(client, ownerId, kind, id, photos);
   const removed = old.filter(p => !photos.includes(p));
   if (removed.length) await client.query(`WITH deleted AS (DELETE FROM assets a WHERE a.owner_id=$1 AND a.id=ANY($2::uuid[])
-    AND NOT EXISTS(SELECT 1 FROM plan_asset_refs r WHERE r.owner_id=a.owner_id AND r.asset_id=a.id)
+    AND NOT EXISTS(SELECT 1 FROM plan_asset_refs r WHERE r.owner_id=a.owner_id AND r.asset_id=a.id) AND NOT EXISTS(SELECT 1 FROM plan_draft_asset_refs r WHERE r.owner_id=a.owner_id AND r.asset_id=a.id) AND NOT EXISTS(SELECT 1 FROM plan_snapshot_asset_refs r WHERE r.owner_id=a.owner_id AND r.asset_id=a.id)
     AND NOT EXISTS(SELECT 1 FROM record_asset_refs r WHERE r.owner_id=a.owner_id AND r.asset_id=a.id) RETURNING id)
     UPDATE receipts SET result='{}',revoked=true WHERE owner_id=$1 AND kind LIKE 'asset:%' AND resource_id IN (SELECT id FROM deleted)`, [ownerId, removed]);
 }

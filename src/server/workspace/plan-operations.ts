@@ -1,6 +1,6 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
-import { planContentSchema, type PlanChange, type PlanConflict, type PlanContent, type PlanOperation } from "../../domain/workspace/plans";
+import { planContentSchema, planDraftContentSchema, type PlanChange, type PlanConflict, type PlanContent, type PlanOperation, type DraftResolution } from "../../domain/workspace/plans";
 import { invalid, WorkspaceError } from "./errors";
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -21,8 +21,8 @@ export function diffPlan(before: PlanContent | null, after: PlanContent): PlanCh
     }
     return out;
 }
-export function operatePlan(before: PlanContent, operations: PlanOperation[]): PlanContent {
-    const next = clone(before);
+export function operatePlan(before: PlanContent, operations: PlanOperation[], draft = false): PlanContent {
+    const next = clone(Object.fromEntries(Object.keys(planDraftContentSchema.shape).map(k=>[k,before[k as keyof PlanContent]])) as PlanContent);
     for (const op of operations) {
         switch (op.type) {
             case "set-field": Object.assign(next, { [op.field]: op.value }); break;
@@ -33,17 +33,18 @@ export function operatePlan(before: PlanContent, operations: PlanOperation[]): P
             case "remove-annotation": next.annotations = next.annotations.filter(a => a.id !== op.id); break;
         }
     }
-    return validateContent(next);
+    return validateContent(next, draft);
 }
-export function validateContent(input: unknown): PlanContent {
-    const result = planContentSchema.safeParse(input);
+export function validateContent(input: unknown, draft = false): PlanContent {
+    const result = (draft ? planDraftContentSchema : planContentSchema).safeParse(input);
     if (!result.success) throw invalid();
     const assets = new Set(result.data.blocks.flatMap(b => b.assetId ? [b.assetId] : []));
     if (result.data.annotations.some(a => !assets.has(a.assetId))) throw invalid();
     return result.data;
 }
 /** Three-way inverse: a missing entity is a conflict, never a reason to recreate later-removed content. */
-export function undoPlan(current: PlanContent, changes: PlanChange[]): { content: PlanContent; conflicts: PlanConflict[] } {
+export function undoPlan(current: PlanContent, changes: PlanChange[], draft = false): { content: PlanContent; conflicts: PlanConflict[] } {
+    current=Object.fromEntries(Object.keys(planDraftContentSchema.shape).map(k=>[k,current[k as keyof PlanContent]])) as PlanContent;
     const content = clone(current), conflicts: PlanConflict[] = [];
     for (const change of [...changes].reverse()) {
         const [kind, id] = change.target.split(":");
@@ -70,7 +71,7 @@ export function undoPlan(current: PlanContent, changes: PlanChange[]): { content
             else list[index] = clone(change.before) as never;
         }
     }
-    try { return { content: validateContent(content), conflicts }; }
+    try { return { content: validateContent(content,draft), conflicts }; }
     catch {
         // Keep independent inverses even when a dependent image/date inverse cannot apply.
         let safe = clone(current);
@@ -81,7 +82,7 @@ export function undoPlan(current: PlanContent, changes: PlanChange[]): { content
             for (let index = 0; index < pending.length;) {
                 const candidate = inverseSingle(safe, pending[index]);
                 try {
-                    safe = validateContent(candidate);
+                    safe = validateContent(candidate,draft);
                     pending.splice(index, 1); progress = true;
                 } catch { index++; }
             }
@@ -119,4 +120,38 @@ export function protectLocked(before: PlanContent, after: PlanContent, acceptedI
         const priorAnnotations = before.annotations.filter(a => a.assetId === block.assetId);
         if (!isDeepStrictEqual(priorAnnotations, after.annotations.filter(a => a.assetId === block.assetId))) throw new WorkspaceError("LOCKED_CONTENT", 409, "锁定内容需要先采纳修改建议", { blockId: block.id });
     }
+}
+
+export const operateDraft = (before: PlanContent, operations: PlanOperation[]) => operatePlan(before, operations, true);
+/** Apply only leaves still matching the captured draft. Reject any overlap atomically. */
+function changeValue(content:PlanContent,change:PlanChange) {
+    const [kind,id]=change.target.split(":");
+    let value:unknown=kind==="field"?(content as unknown as Record<string,unknown>)[id]:(kind==="block"?content.blocks:content.annotations).find(v=>v.id===id);
+    let exists=kind==="field"?Object.hasOwn(content,id):value!==undefined;
+    for(const part of change.path){exists=object(value)&&Object.hasOwn(value,part);value=object(value)?value[part]:undefined;}
+    return {value,exists};
+}
+export function mergePlan(base: PlanContent, current: PlanContent, proposed: PlanContent, resolutions?:DraftResolution[]) {
+    const inverse=diffPlan(proposed,base).filter(change=>{const actual=changeValue(current,change);return actual.exists!==change.beforeExists || !isDeepStrictEqual(actual.value,change.beforeExists?change.before:undefined);});
+    const merged=undoPlan(current,inverse,true);
+    if(resolutions===undefined)return merged;
+    const key=(r:{target:string;path:string[]})=>JSON.stringify([r.target,r.path]);
+    const keys=new Set(resolutions.map(key)), conflicts=new Set(merged.conflicts.map(key));
+    if(keys.size!==resolutions.length || keys.size!==conflicts.size || [...keys].some(k=>!conflicts.has(k))) throw new WorkspaceError("INVALID_RESOLUTIONS",422,"请逐项选择全部实际冲突；重复或未知目标不能采纳");
+    const force=resolutions.filter(r=>r.choice==="proposal").map(r=>{const change=inverse.find(c=>key(c)===key(r))!;const actual=changeValue(merged.content,change);return {...change,after:actual.exists?actual.value:null,afterExists:actual.exists};});
+    const result=undoPlan(merged.content,force,true);
+    if(result.conflicts.length)throw new WorkspaceError("INVALID_RESOLUTIONS",422,"所选内容的图片或字段关系不完整，请重新选择");
+    return result;
+}
+/** Resolve saved-head drift against both the persisted working copy and the submitted local copy. */
+export function rebasePlan(base:PlanContent,current:PlanContent,working:PlanContent,proposed:PlanContent,resolutions:DraftResolution[]) {
+    const key=(r:{target:string;path:string[]})=>JSON.stringify([r.target,r.path]);
+    const merged=mergePlan(base,current,proposed);
+    const conflicts=[...new Map([...mergePlan(base,current,working).conflicts,...merged.conflicts].map(c=>[key(c),c])).values()];
+    const keys=new Set(resolutions.map(key));
+    if(keys.size!==resolutions.length||keys.size!==conflicts.length||conflicts.some(c=>!keys.has(key(c))))throw new WorkspaceError("INVALID_RESOLUTIONS",422,"请逐项选择全部保存头冲突；重复或未知目标不能提交");
+    const force=resolutions.map(r=>{const c=conflicts.find(c=>key(c)===key(r))!;const probe:PlanChange={...c,before:null,after:null,beforeExists:false,afterExists:false};const selected=changeValue(r.choice==="current"?current:proposed,probe),actual=changeValue(merged.content,probe);return {...probe,before:selected.exists?selected.value:null,beforeExists:selected.exists,after:actual.exists?actual.value:null,afterExists:actual.exists};});
+    const result=undoPlan(merged.content,force,true);
+    if(result.conflicts.length)throw new WorkspaceError("INVALID_RESOLUTIONS",422,"所选内容的图片或字段关系不完整，请重新选择");
+    return result.content;
 }

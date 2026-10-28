@@ -7,7 +7,8 @@ import { register, tokenHash } from "../../src/server/workspace/auth";
 import { closeDatabase, query, withOwnerLock } from "../../src/server/workspace/db";
 import { migrate } from "../../src/server/workspace/migrate";
 import { putModelConfig, storeCapabilities, deleteModelConfig } from "../../src/server/workspace/config";
-import { createPlan, applyPlanOperations, getPlan, deletePlan, listPlanRevisions } from "../../src/server/workspace/plans";
+import { commitPlanDraft, getPlanDraft } from "../../src/server/workspace/drafts";
+import { createPlan, applyPlanOperations, deletePlan, listPlanRevisions } from "../../src/server/workspace/plans";
 import { saveFeedback, listFeedback, deleteFeedback } from "../../src/server/workspace/feedback";
 import { extractFeedbackCandidates } from "../../src/server/workspace/feedback-extraction";
 import { getLibraryEntry, mutateLibrary, privateApplicable, proposePlanLibraryCandidates, retrievePrivateLibrary, searchLibrary, assertPrivateLibraryCurrent } from "../../src/server/workspace/library";
@@ -200,7 +201,7 @@ database("feedback and private library real PostgreSQL", () => {
     expect(await searchLibrary(b.ownerId)).toEqual([]); expect(await retrievePrivateLibrary(b.ownerId, context)).toEqual([]);
     for (const fn of [() => listFeedback(b.ownerId, a.plan.id), () => getLibraryEntry(b.ownerId, "memory", c.id), () => adopt(b.ownerId, c), () => deleteFeedback(b.ownerId, a.plan.id, { ...identity(1), id: a.feedback.id })]) await expect(fn()).rejects.toMatchObject({ status: 404 });
     const p = await create(a.ownerId, place());
-    await expect(mutateLibrary(b.ownerId, { ...identity(1), action: "reuse", kind: "place", id: p.id, planId: b.plan.id, planVersion: 1 })).rejects.toMatchObject({ status: 404 });
+    await expect(mutateLibrary(b.ownerId, { ...identity(1), action: "reuse", kind: "place", id: p.id, planId: b.plan.id, planVersion: 1,baseDraftVersion:(await getPlanDraft(b.ownerId,b.plan.id)).draftVersion })).rejects.toMatchObject({ status: 404 });
     await expect(mutateLibrary(a.ownerId, { ...identity(0), action: "update", kind: "place", id: p.id, content: place() })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     const ops = [1, 2].map(i => ({ ...identity(1), action: "update", kind: "place", id: p.id, content: place("place", { label: `版本${i}` }) }));
     const settled = await Promise.allSettled(ops.map(o => mutateLibrary(a.ownerId, o))); expect(settled.filter(r => r.status === "fulfilled")).toHaveLength(1);
@@ -210,15 +211,16 @@ database("feedback and private library real PostgreSQL", () => {
     expect(await retrievePrivateLibrary(s.ownerId, context, "旧街")).toEqual([]); const adopted = await adopt(s.ownerId, a);
     const spot = await create(s.ownerId, place("spot", { label: "旧街", placeId: a.id }));
     expect(await searchLibrary(s.ownerId, { query: "旧街" })).toHaveLength(2);
-    const reuseInput = { ...identity(spot.version), action: "reuse", kind: "spot", id: spot.id, planId: s.plan.id, planVersion: 1 };
-    await mutateLibrary(s.ownerId, reuseInput); const reused = await getPlan(s.ownerId, s.plan.id); expect(reused.location).toMatchObject({ latitude: null, longitude: null, placeId: a.id, spotId: spot.id });
-    expect(await mutateLibrary(s.ownerId, reuseInput)).toMatchObject({ plan: { version: 2 } });
+    const reuseInput = { ...identity(spot.version), action: "reuse", kind: "spot", id: spot.id, planId: s.plan.id, planVersion: 1,baseDraftVersion:(await getPlanDraft(s.ownerId,s.plan.id)).draftVersion };
+    await mutateLibrary(s.ownerId, reuseInput); const reused = (await getPlanDraft(s.ownerId, s.plan.id)).plan; expect(reused.location).toMatchObject({ latitude: null, longitude: null, placeId: a.id, spotId: spot.id });
+    expect(await mutateLibrary(s.ownerId, reuseInput)).toMatchObject({ plan: { version: 1 } });
+    const d=await getPlanDraft(s.ownerId,s.plan.id);await commitPlanDraft(s.ownerId,s.plan.id,{...identity(1),baseDraftVersion:d.draftVersion});
     const variant = await create(s.ownerId, place("place", { label: "旧街北口", direction: 180, obstructions: ["树枝"] }));
     const merged = await mutateLibrary(s.ownerId, { ...identity(adopted.version), action: "merge", kind: "place", id: adopted.id, sourceId: variant.id, sourceVersion: 1 }) as LibraryEntry;
     expect(merged.mergedSources[0].content).toMatchObject({ direction: 180, obstructions: ["树枝"] }); expect((await getLibraryEntry(s.ownerId, "place", variant.id)).status).toBe("withdrawn");
     expect(await retrievePrivateLibrary(s.ownerId, context, "旧街", "place")).toHaveLength(1);
     await mutateLibrary(s.ownerId, { ...identity(spot.version), action: "delete", kind: "spot", id: spot.id });
-    await applyPlanOperations(s.ownerId, s.plan.id, { ...identity(reused.version), operations: [{ type: "set-field", field: "title", value: "删除机位后仍可编辑" }] });
+    await applyPlanOperations(s.ownerId, s.plan.id, { ...identity(2), operations: [{ type: "set-field", field: "title", value: "删除机位后仍可编辑" }] });
     expect((await listPlanRevisions(s.ownerId, s.plan.id)).find(r => r.version === 2)?.content.location?.spotId).toBe(spot.id);
     await expect(createPlan(s.ownerId, { ...identity(0), id: randomUUID(), plan: { location: reused.location } })).rejects.toMatchObject({ status: 404 });
   });
@@ -235,8 +237,8 @@ database("feedback and private library real PostgreSQL", () => {
   it("reuses an independent spot after its parent place is deleted without guessing coordinates", async () => {
     const s = await source(false), parent = await create(s.ownerId, place()), spot = await create(s.ownerId, place("spot", { placeId: parent.id }));
     await mutateLibrary(s.ownerId, { ...identity(1), action: "delete", kind: "place", id: parent.id });
-    await mutateLibrary(s.ownerId, { ...identity(1), action: "reuse", kind: "spot", id: spot.id, planId: s.plan.id, planVersion: 1 });
-    expect((await getPlan(s.ownerId, s.plan.id)).location).toMatchObject({ placeId: null, spotId: spot.id, latitude: null, longitude: null });
+    await mutateLibrary(s.ownerId, { ...identity(1), action: "reuse", kind: "spot", id: spot.id, planId: s.plan.id, planVersion: 1,baseDraftVersion:(await getPlanDraft(s.ownerId,s.plan.id)).draftVersion });
+    expect((await getPlanDraft(s.ownerId, s.plan.id)).plan.location).toMatchObject({ placeId: null, spotId: spot.id, latitude: null, longitude: null });
   });
   it("redacts imported merge photos/evidence/history while retaining independent manual content and photos", async () => {
     const s = await source(); const own = await uploadAsset(s.ownerId, { ...identity(0), id: randomUUID() }, png, "image/png"), imported = await uploadAsset(s.ownerId, { ...identity(0), id: randomUUID() }, png, "image/png");

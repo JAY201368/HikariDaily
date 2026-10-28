@@ -150,7 +150,7 @@
 
 完成于2026-10-28：新增可进入真实/planner的纸质策划簿物件；同源AI短全文接入报纸、固定纸面手册、详情、静态及无脚本阅读，配对hash与账户/配置/地点/日期/快照/代次核对，SSR一次生成及页面内尝试复用已实现。定向单元/契约93/93；实际建议服务＋真实Postgres＋显式模型注入的宽屏1/1、窄屏/减少动效2/2分别通过，含纸面容量、无Key回退与真实策划入口。定向ESLint/diff/workflow通过；typecheck仍仅3处基线胶片错误。真实外部模型与部署未验。
 
-### [ ] T08a — 连续草稿与主动保存完整版本
+### [x] T08a — 连续草稿与主动保存完整版本
 **Dependencies:** T06
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 草稿持久化、Agent快照／采纳、来源、图片引用、CAS与自动评估代次跨越服务端和客户端，需要一致性与权限审查。
@@ -163,10 +163,12 @@
 - 自动评估使用已保存版，草稿与结果依据清楚区分；并发、保存失败／不确定结果、恢复、资料候选和评估失效均保持现有闭环，不通过隐式保存绕过。
 **Verification:** targeted real-PostgreSQL plan/Agent/library/asset/assessment contracts, migration and ownership/concurrency/revocation cases as affected; EditorStore draft/save/recovery checks; focused actual-API explicit-save journey; relevant typecheck/lint and diff check. No unrelated full-suite reruns.
 
+完成于2026-10-28：持久草稿／不可变来源快照与图片引用、主动完整版本提交、Agent／恢复／资料复用入草稿、并发差异逐项选择、保存头漂移与发送时快照、来源撤回与净贡献、保存版评估隔离已实现。worker真实Postgres八文件165/165；最后竞态修复后主代理独立两文件38/38通过。fresh001–014旧数据／图片／待采纳提案回填及账户级联检查、受影响ESLint／typecheck／diff通过。API证据为真实鉴权handler，不是浏览器／外部模型／部署；新物件界面仍由T08完成，不以旧草稿接受视觉。
+
 ### [ ] T08 — 全局账户、中央活页与独立拍纸本
 **Dependencies:** T08a
-**Worker:** spec-worker-sol-high
-**Routing rationale:** 用户明确授权高要求界面设计使用Astra；首个Astra/medium专属上下文因服务用量限制在实施前失败。新建Sol/high上下文继续同一任务的全局身份与物件界面；不假称Astra已实施，主代理模型不变。
+**Worker:** spec-worker-astra-medium
+**Routing rationale:** 用户明确允许高要求界面使用Astra。既有T08 Sol/high草稿功能检查通过，但用户指出连接式拍纸本、普通表单／坐标输入及物件材质等八项视觉交互不满足要求；本次按用户确认的新方案与实际生成素材，以全新Astra/medium上下文处理同一T08，主代理模型不变。若运行仍因用量不可用则记录实际结果并回到新Sol/high上下文，不假称Astra已实施。
 **Scope:** global account/config provider and homepage topbar auth/settings; embedded loose-leaf planner and independent pad; direct image manipulation and paper writing controls; image-generated material assets with provenance; T08a draft/version integration; legacy /planner redirect; relevant tests/styles/current design/contracts docs. Draft/server changes belong to T08a; no provider/weather/film/prototype asset changes.
 **Acceptance:**
 - 用户于2026-10-28已同意docs/DESIGN_REFERENCE的完整方案：一张活页一份计划、独立Agent本，评估／反馈／资料／历史回到计划位置，纸面书写与图上操作、动效／状态／宽窄屏按确认方案实现。旧草稿不可直接接受。

@@ -26,7 +26,7 @@ export function assessmentPrerequisites(plan: PlanContent, model: { configured: 
   if (["completed", "cancelled", "archived"].includes(plan.status)) errors.push("PLAN_CLOSED");
   return errors;
 }
-export const manualAssessmentSchema = z.strictObject({ baseVersion: z.number().int().positive(), operationId: z.uuid() });
+export const manualAssessmentSchema = z.strictObject({ baseVersion: z.number().int().nonnegative(), operationId: z.uuid() });
 export const markNotificationSchema = z.strictObject({ id: z.uuid(), read: z.boolean() });
 export const assessmentOutputSchema = z.strictObject({
   conclusion: z.enum(assessmentConclusions), reasons: z.array(z.string().min(1).max(1000)).min(1).max(8),
