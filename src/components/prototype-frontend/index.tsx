@@ -70,10 +70,10 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
    <a className="brand" href="#newspaper" data-nav="paper">逐光<span>HIKARI DAILY</span></a>
    <div className="fixture-label">{b?.localDate??'北京时间'}{(!b||fixture(b))&&<b>{b?'人工合成演示':'先选拍摄地点'}</b>}</div>
    <button className="header-location" ref={locationButton} onClick={()=>picker.current?.showModal()} aria-label="选择拍摄地点">{b?.location.name??'选择拍摄地点'} ↗</button>
-   <button className="header-planner" data-open-notebook>摄影策划簿 ↗</button><WorkspaceAccountButton />
-   {state.place!==null&&<button className="header-refresh" onClick={controller.retry} disabled={state.loading}>刷新 / 重试简报</button>}
-   {b&&<nav aria-label="章节"><a href="#newspaper" data-nav="paper">01 概览</a><a href="#instruments" data-nav="bag">02 详情</a><a href="#handbook" data-nav="book">03 建议</a><a href="#subscribe" data-nav="subscribe">04 订阅</a></nav>}
-   {b&&<button id="motion-toggle" type="button" aria-pressed="false">减少动态</button>}
+   <div className="header-actions">
+    {b&&<button id="motion-toggle" type="button" aria-pressed="false">减少动态</button>}
+    <WorkspaceAccountButton />
+   </div>
   </header>
   <dialog ref={picker} aria-labelledby="location-picker-heading" onClose={()=>locationButton.current?.focus({preventScroll:true})}>
    <div className="dialog-top"><span>逐光 · 拍摄地点</span><button aria-label="关闭地点选择" onClick={()=>picker.current?.close()}>×</button></div>
