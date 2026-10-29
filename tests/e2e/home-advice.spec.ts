@@ -16,6 +16,9 @@ async function bridge(context:BrowserContext,input:Record<string,unknown>){
 }
 test("same real advice service result in newspaper/manual/full reading, then notebook entry without Key",async({page,context},info)=>{
   test.setTimeout(90000);const base=homeBaseBriefing();let calls=0,advice:AdviceEnhancementResult|undefined;
+  const writes:Record<string,string|number|boolean|null>[]=[];const started=new Map<object,number>();
+  page.on('request',request=>{if(/\/(draft|commit)$/.test(new URL(request.url()).pathname)&&['PUT','POST'].includes(request.method())){started.set(request,Date.now());writes.push({method:request.method(),path:new URL(request.url()).pathname,started:Date.now()});}});
+  page.on('response',async response=>{const request=response.request();if(!started.has(request))return;const body=await response.json();writes.push({method:request.method(),path:new URL(request.url()).pathname,status:response.status(),milliseconds:Date.now()-started.get(request)!,version:body.data?.saved?.version??body.data?.plan?.version??null,draftVersion:body.data?.draftVersion??null,error:body.error?.code??null});});
   await api(page,"auth/register","POST",{username:`home_${info.project.name.replaceAll("-","_")}_${Date.now().toString(36)}`,password});
   try{
     expect((await bridge(context,{action:"configure"})).error).toBeUndefined();
@@ -39,14 +42,20 @@ test("same real advice service result in newspaper/manual/full reading, then not
       for(const facet of Object.values(n))await expect(full).toContainText(facet.text);
       await expect(full).toContainText(base.advice[g].film.type);await full.getByText("构图的依据",{exact:true}).click();await expect(full).toContainText("CC BY 4.0");await page.keyboard.press("Escape");
     }
+    await page.keyboard.press("Escape");await expect(page.locator("#peer-reader")).not.toBeVisible();
     if(info.project.name!=="reduced-motion")await page.locator("#motion-toggle").click();
+    await page.emulateMedia({media:"print"});
     await expect(page.locator(".full-advice-reading")).toBeVisible();await expect(page.locator('.full-advice-reading [data-advice-genre="landscape"]')).toContainText(advice!.enhancement.landscape.full!.composition.text);
-    expect(calls).toBe(1);
-    await page.locator(".header-planner").click();if(info.project.name!=="wide")await page.getByRole("button",{name:"☷ 策划案与机位册",exact:true}).click();await page.getByRole("button",{name:"＋ 新建计划",exact:true}).click();await page.getByLabel("计划名称",{exact:true}).fill("报刊刷新仍保留的计划");await page.getByRole("button",{name:"保存版本",exact:true}).click();await expect(page.getByTestId("save-status")).toContainText("已保存版本 1");
+    await page.emulateMedia({media:"screen"});expect(calls).toBe(1);
+    await page.locator(".header-planner").click();if(info.project.name!=="wide")await page.getByRole("button",{name:"☷ 策划案与机位册",exact:true}).click();await page.getByRole("button",{name:"＋ 新建计划",exact:true}).click();await page.getByLabel("计划名称",{exact:true}).fill("报刊刷新仍保留的计划");
+    const committed=page.waitForResponse(response=>/\/commit$/.test(new URL(response.url()).pathname)&&response.request().method()==='POST',{timeout:20000});
+    await page.getByRole("button",{name:"保存版本",exact:true}).click();
+    try{await expect(page.getByTestId("save-status")).toContainText("已保存版本 1");}catch(error){writes.push({failureStatus:await page.getByTestId('save-status').innerText(),disabled:await page.getByRole('button',{name:'保存版本',exact:true}).isDisabled()});await committed.catch(()=>{});await info.attach('plan-save-network',{body:JSON.stringify(writes,null,2),contentType:'application/json'});throw error;}
+    await committed;await info.attach('plan-save-network',{body:JSON.stringify(writes,null,2),contentType:'application/json'});
     await page.getByRole("button",{name:"取出拍纸本"}).click();await page.getByRole("button",{name:"收回 · 返回书页",exact:true}).click();await page.keyboard.press("Escape");expect(calls).toBe(1);
     await page.locator(".header-account").click();await page.getByRole("button",{name:"移除配置",exact:true}).click();await expect(page.getByText("当前为规则建议 · 尚未配置模型",{exact:true})).toBeVisible();await page.keyboard.press("Escape");
     await expect(page.locator(".advice-status")).toHaveCount(0);await expect(page.locator('.full-advice-reading [data-advice-origin="model"]')).toHaveCount(0);expect(calls).toBe(1);
     if(process.env.HIKARI_HOME_CAPTURE===info.project.name)await page.locator(".bag-scene").screenshot({path:info.outputPath("notebook-entry.png")});
-    await page.locator(".notebook-object").click();await expect(page).toHaveURL(/notebook=open/);await expect(page.getByTestId("save-status")).toBeVisible();await expect(page.getByLabel("计划名称",{exact:true})).toHaveValue("报刊刷新仍保留的计划");expect(calls).toBe(1);
+    await page.locator(".notebook-object").click({position:{x:30,y:25}});await expect(page).toHaveURL(/notebook=open/);await expect(page.getByTestId("save-status")).toBeVisible();await expect(page.getByLabel("计划名称",{exact:true})).toHaveValue("报刊刷新仍保留的计划");expect(calls).toBe(1);
   } finally {await bridge(context,{action:"cleanup"});await api(page,"auth/account","DELETE",{password});}
 });

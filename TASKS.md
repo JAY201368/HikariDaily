@@ -197,17 +197,20 @@
 
 完成于2026-10-29：空态一逻辑页、两个纸档案堆及跨50条自动续取、索引抽出、完整Agent正面、移除簿内设置、真正双面翻叶／局部滚轮和整案未读已接受。worker三端纸面与定向账户5通过／4重复场景跳过、原长文／IME／原图2项、tsc与定向lint通过。主代理独立helper7/7及wide纸面／55份档案与55条整案提醒2/2通过（31.8s），并核对宽窄中途叶片、纸堆及空态；diff通过。无服务端／迁移／新依赖，未以此宣称T10或T07完成。
 
-### [ ] T10 — 背包同级物件点击取出与展开
+### [x] T10 — 背包同级物件点击取出与展开
 **Dependencies:** T09
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 解除既有滚动旅程对手册与纸单的耦合，保留真实节点／数据刷新／回收动画和宽窄模式，需Sol/high跨模块实现。
 **Scope:** formal prototype-frontend runtime/index/template/adapter及物件样式，手册／订阅单显式点击取用，策划簿移到空槽与同级协调、状态快照和相关测试。保留报纸折叠、仪表、AI同源建议、印刷规则、订阅预览，不触碰prototype/或后台业务。
 **Acceptance:**
 - 按ARCHITECTURE的T10契约，三个同级物件点击或键盘取出后展开，继续滚动不再开手册／订阅单；策划簿不挡手册和仪表读数／入口。
+- 按最新箭头图塞入真实内仓：策划簿左、手册右后、订阅单前沿，折报左移；下半部受真实前缘遮挡，不挂包外。取消可见“取出”标签，物件本身hover/focus发光并可点击／触摸／键盘取用，命中区域贴合露出部分。
 - 提清袋口、移到阅读层、展开、关闭反向回收完整，重复／切换／Escape／焦点与模态层正确，reduce同一点击语义立即可用。无地点仍可手动策划。
 - 真实手册／纸单节点复用，题材／URL与开合分离；简报或AI刷新、模式切换不丢阅读状态及表单，身份失效不残留旧私有画面。
 - 宽窄屏可读、手册纸内不滚／截句／缩字，详情全文／无脚本完整，订阅仍为现有预览。旧滚动阈值测试改为点击与不隐式打开的断言，不以过期截图接受。
 **Verification:** targeted runtime/adapter checks, actual browser peer object extraction/return/paper wheel/refresh retention and no-scroll-open on wide/narrow/reduced, one long handbook content case; affected lint/typecheck/build as warranted; rendered object slots and motion comparison; diff check.
+
+完成于2026-10-29：按最新箭头图完成包内槽位、真实前缘遮挡、无纸签与物件直接发光取用；三个对象共用取出／展开／反向回收，原节点／刷新快照、模态／焦点、局部翻叶及无脚本／打印保留。worker三端命中及触摸、mode／wheel、窄屏倒翻与长文、首页同源AI及保存v1、目录动效等定向检查通过，tsc／lint通过。主代理独立helper4/4；wide六例中4通过，两个短阶段捕获竞态修正后独立复跑2/2（18.0s）；最终隔离生产build通过（编译3.8s、TypeScript2.7s、18静态页）。最终包内宽窄与倒翻画面已目视，文案／diff通过。无公共API／迁移／新依赖，T07外部验收仍未完成。
 
 ### [ ] T07 — 联合验收、文档及阶段收尾
 **Dependencies:** T10

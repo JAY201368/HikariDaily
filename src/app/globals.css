@@ -571,3 +571,84 @@ noscript [data-source-record]{pointer-events:none;text-decoration:none!important
  .notebook-pull-label { font-size:9px; padding:4px 6px; }
 }
 @media(prefers-reduced-motion:reduce) { .notebook-object { transition:none; } .notebook-object:hover { transform:rotate(7deg); } }
+/* T10: the newspaper journey ends at a stable bag; peers move only on request. */
+body.peer-objects:not(.static) .journey{height:calc(100svh + 3.2 * 100svh)}
+body.peer-objects.compact:not(.static) .journey{height:370svh}
+body.peer-objects .subscribe-section{display:none!important}
+body.peer-objects .static-pocket-book{display:none!important}
+body.peer-objects .handbook.peer-docked{position:absolute!important;left:505px!important;top:290px!important;width:460px!important;height:610px!important;margin:0!important;transform:scale(.23) rotate(3deg);transform-origin:0 0;z-index:24!important;pointer-events:none}
+body.peer-objects .peer-docked .book-cover{display:block!important}
+body.peer-objects .peer-docked .book-shell{display:block!important}
+body.peer-objects .peer-docked .spreads{position:absolute!important;left:-460px!important;width:920px!important;height:610px!important;display:block!important;clip-path:inset(0 0 0 50%)!important}
+body.peer-objects .subscription.peer-docked{position:absolute;left:405px;top:480px;width:500px;height:600px;margin:0;transform:scale(.24) rotate(-5deg);transform-origin:0 0;z-index:26;overflow:hidden;pointer-events:none}
+.peer-pull{position:absolute;padding:0;background:none;border:0;box-shadow:none;pointer-events:auto;transform-origin:0 0;cursor:pointer}
+.peer-pull:focus-visible{outline:0}
+.handbook-pull{left:505px;top:290px;width:106px;height:75px;transform:rotate(3deg);z-index:24}.subscription-pull{left:405px;top:492px;width:63px;height:39px;transform:rotate(-5deg);z-index:26}
+.bag-scene:has(.handbook-pull:is(:hover,:focus)) .handbook.peer-docked,.bag-scene:has(.subscription-pull:is(:hover,:focus)) .subscription.peer-docked{filter:drop-shadow(0 0 7px #f1d692bb) brightness(1.12)}
+body.peer-objects .static-pocket-paper{left:210px}
+.peer-reader{width:min(1020px,calc(100vw - 24px));max-width:none;height:calc(100dvh - 24px);max-height:none;padding:0;border:0;background:transparent;color:#f5ecd7;box-shadow:none;overflow:visible}
+.peer-reader::backdrop{background:#302e27ba;backdrop-filter:blur(5px)}
+.peer-toolbar{height:54px;display:flex;align-items:center;justify-content:center;gap:18px;font:12px var(--sans)}
+.peer-toolbar>span{margin-right:auto;font:10px var(--mono)}
+.peer-toolbar>button{min-height:44px;color:inherit;white-space:nowrap}
+.peer-surface{position:relative;height:calc(100% - 54px);padding:20px 30px 36px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;color:var(--ink)}
+.peer-reader[data-phase]:not([data-phase=reading]) .peer-surface{overflow:visible}
+body.peer-objects .peer-reader .handbook{position:relative!important;left:auto!important;top:auto!important;margin:0 0 0 460px!important;width:460px!important;height:610px!important;transform:none;z-index:auto;perspective:6000px}
+body.peer-objects .peer-reader .book-block{position:absolute;inset:0;width:460px;height:610px;box-shadow:1px 2px 0 #f7edd4,2px 4px 0 #b2a68e,3px 6px 0 #f2e8d0,4px 8px 0 #b9ad93}
+body.peer-objects .peer-reader .spreads{position:absolute!important;left:-460px;top:0;width:920px!important;height:610px;display:block!important;overflow:visible;clip-path:none}
+body.peer-objects .peer-reader .spread{position:absolute;inset:0;height:610px;min-height:610px;grid-template-columns:1fr 1fr;display:none;clip-path:none;visibility:visible}
+body.peer-objects .peer-reader .book-shell{display:block}
+body.peer-objects .peer-reader .book-cover{display:block!important;height:610px}
+body.peer-objects .peer-reader .book-page{overflow:hidden}
+body.peer-objects .peer-reader .book-nav{position:relative!important;inset:auto!important;margin:24px auto 0!important;display:flex;justify-content:center;color:#f5ecd7;visibility:visible!important;background:none!important;border:0!important}
+body.peer-objects .peer-reader .subscription{position:relative;width:min(570px,100%);margin:0 auto;transform:none;min-height:570px}
+@media(max-width:1099px),(max-height:819px){
+ body.peer-objects .handbook.peer-docked{left:237px!important;top:153px!important;transform:scale(.14) rotate(3deg)}
+ body.peer-objects .subscription.peer-docked{left:180px;top:265px;transform:scale(.14) rotate(-5deg)}
+ .handbook-pull{left:237px;top:153px;width:64px;height:38px}
+ .subscription-pull{left:180px;top:276px;width:35px;height:24px}
+ body.peer-objects .static-pocket-paper{left:166px}
+ .peer-reader{width:calc(100vw - 12px)}.peer-toolbar{height:60px;gap:12px;padding:0 8px;font-size:11px;flex-wrap:wrap;justify-content:space-between}.peer-toolbar>span{display:none}
+ .peer-surface{height:calc(100% - 60px);padding:15px 12px 28px}
+ body.peer-objects .peer-reader .handbook{margin:0!important;width:100%!important;height:auto!important;min-height:1220px;perspective:2400px;perspective-origin:0 305px}
+ body.peer-objects .peer-reader .book-block{position:relative;width:100%;height:auto;background:none;box-shadow:none}
+ body.peer-objects .peer-reader .spreads{position:relative!important;left:0!important;width:100%!important;height:1220px;overflow:visible}
+ body.peer-objects .peer-reader .spread{height:1220px;min-height:1220px;grid-template-columns:1fr;grid-template-rows:610px 610px}
+ body.peer-objects .peer-reader .book-page{height:610px;padding:24px 23px 35px}
+ body.peer-objects .peer-reader .book-cover{height:610px}.peer-reader .shell-left{display:none}
+ body.peer-objects .peer-reader .book-nav{flex-wrap:wrap;gap:0;margin-top:28px!important}
+ body.peer-objects .peer-reader .book-nav button{padding:8px 10px}
+ body.peer-objects .peer-reader .subscription{font-size:12px;margin:0 auto;padding:22px 18px}
+}
+@media print{body.peer-objects .subscribe-section{display:block!important}.peer-pull,.peer-toolbar{display:none!important}body.peer-objects .peer-reader{display:block!important;position:relative;inset:auto;height:auto;width:100%;max-height:none}.peer-surface{overflow:visible;height:auto}.peer-docked{display:none!important}}
+
+body.peer-objects .peer-reader .spread[aria-hidden="true"]{display:none!important}
+body.peer-objects .peer-reader .turn-leaf .spread{display:grid!important;position:relative;inset:auto;width:100%;height:100%;min-height:0}
+body.peer-objects .peer-reader .turn-leaf .spread[aria-hidden=true]{display:grid!important}
+@media(max-width:1099px),(max-height:819px){
+ body.peer-objects .peer-reader .turn-leaf .leaf-back{transform:rotateY(180deg)}
+ body.peer-objects .peer-reader .turn-leaf .spread{grid-template-rows:610px 610px}
+}
+@media(max-width:1099px),(max-height:819px){
+ body.peer-objects.compact .peer-reader .spreads{display:flex!important;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory}
+ body.peer-objects.compact .peer-reader .spreads>.spread,body.peer-objects.compact .peer-reader .spreads>.spread[aria-hidden=true]{display:grid!important;position:relative;inset:auto;flex:0 0 100%;width:100%;scroll-snap-align:start}
+}
+body.peer-objects .peer-reader .book-page{overflow:visible}
+body.peer-objects .full-advice-reading{display:none}
+@media print{body.peer-objects .full-advice-reading{display:block}}
+@media print{
+ body.peer-objects .bag-scene,body.peer-objects .world,body.peer-objects .peer-surface{display:block!important;position:relative!important;height:auto!important;inset:auto!important;transform:none!important;overflow:visible!important}
+ body.peer-objects .bag-controls,body.peer-objects .pocket-watch,body.peer-objects .notebook-object,body.peer-objects .notebook-dialog,body.peer-objects .book-nav{display:none!important}
+ body.peer-objects .handbook.peer-docked,body.peer-objects .peer-reader .handbook,body.peer-objects .handbook{display:block!important;position:relative!important;left:0!important;top:auto!important;width:100%!important;height:auto!important;transform:none!important;margin:0!important;visibility:visible!important}
+ body.peer-objects .handbook .book-block,body.peer-objects .handbook .spreads{display:block!important;position:relative!important;left:0!important;top:auto!important;width:100%!important;height:auto!important;clip-path:none!important;overflow:visible!important}
+ body.peer-objects .handbook .spread,body.peer-objects .peer-reader .spreads>.spread[aria-hidden=true],body.peer-objects .handbook.peer-docked .spread{display:grid!important;position:relative!important;inset:auto!important;width:100%!important;height:610px!important;grid-template-columns:1fr 1fr!important;grid-template-rows:auto!important;clip-path:none!important;visibility:visible!important;break-inside:avoid;break-before:page}
+ body.peer-objects .handbook .book-page{height:auto!important;overflow:visible!important}
+ body.peer-objects .handbook .book-cover,body.peer-objects .handbook .book-shell,body.peer-objects .handbook .turn-leaf{display:none!important}
+ body.peer-objects .subscription.peer-docked,body.peer-objects .peer-reader .subscription{display:block!important;position:relative!important;left:0!important;top:auto!important;width:100%!important;height:auto!important;overflow:visible!important;transform:none!important;margin:24px 0!important;break-before:page}
+}
+body.peer-objects.static .handbook.peer-docked{transform:scale(.23) rotate(3deg)!important}
+@media(max-width:1099px),(max-height:819px){body.peer-objects.static .handbook.peer-docked{transform:scale(.14) rotate(3deg)!important}}
+@media print{body.peer-objects.static .handbook.peer-docked{transform:none!important}}
+
+body.peer-objects .bag-scene{z-index:auto}
+body.peer-objects .peer-reader[data-phase]:not([data-phase=reading]) .book-nav{visibility:hidden!important}

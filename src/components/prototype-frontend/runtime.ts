@@ -1,3 +1,6 @@
+import { activePeer, dockLift, forgetPeer, objectMotion, rectTransform, registerPeer, requestPeer, type PeerObject } from './peer-objects';
+import { bindPaperGestures } from '../planner/paper-wheel';
+import { lockModalPage, unlockModalPage } from '../planner/modal-lock';
 import { sourceGroups, sourceRecordHtml, sourceTableHtml, sourceMetricHtml, groupFor, fieldKeys, type FieldKey, type SourceGroup } from './sources-view';
 // Native actions directly transplanted from prototype/app.js. Fixture rendering is replaced by adapter.ts.
 import type { AdviceEnhancementResult } from '../../domain/workspace/advice';
@@ -16,8 +19,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   const compactQuery = matchMedia('(max-width:1099px), (max-height:819px)');
   const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)');
   let compact = compactQuery.matches, staticMode = initialStatic??reducedQuery.matches, hour = initialHour, genre = initialGenre;
-  let genreArmed = false, widePaperFlow=false;
-  let printedProgress:number|null=null, printedFrameTime=0;
+  let widePaperFlow=false;
   let opener: HTMLElement | null = null, activeDetail = '', framePending = false, paperHeight = 760, progress = 0;
   let paperStart={x:0,y:0,scale:1};
   let paperReadingFraction:number|null=0;
@@ -27,24 +29,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   const bag = $('#instruments'), front = $('#bag-front'), book = $('#handbook'), bookNav = $('#book-nav');
   const spreads = $('#spreads'), cover = $('#book-cover'), leaf = $('#turn-leaf'), journey = $('#journey');
   const mobileHome = $('#mobile-paper-home');
-  const mobileBookHome = el('div', 'mobile-book-home');
-  mobileBookHome.id = 'mobile-book-home';
-  journey.after(mobileBookHome);
-  const mobileReader = el('div', 'mobile-book-reader');
-  mobileBookHome.append(mobileReader);
-  const slip = $('#subscription'), slipHome = $('#slip-home'), subscribe = $('#subscribe');
-  const intro = $('.subscribe-intro'), introHome = $('.intro-home');
-  const discovery = el('div', 'discovery-page');
-  const extraLeaf = el('div', 'discovery-leaf');
-  const extraFront = el('div', 'discovery-front'), extraBack = el('div', 'discovery-back');
-  extraLeaf.append(extraFront,extraBack);
-  [discovery,extraLeaf].forEach(n=>{n.setAttribute('aria-hidden','true');n.inert=true;subscribe.prepend(n);});
-  let extraSource: Element | null = null;
-  let readingDistance = 0, slipStart = 0, slipEnd = 0, mobileBase = 1450;
-  let compactChoice = 0;
-  const pocketBook = el('div', 'static-pocket-book');
-  pocketBook.setAttribute('aria-hidden', 'true'); pocketBook.inert = true;
-  bag.append(pocketBook);
+  const slip = $('#subscription');
+  let readingDistance = 0;
   const pocketPaper = foldBack();
   pocketPaper.classList.add('static-pocket-paper');
   pocketPaper.setAttribute('aria-hidden','true'); pocketPaper.inert = true;
@@ -83,7 +69,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     }
     $$('.spread').forEach(spread=>[...spread.children].forEach((page,i)=>{(page as HTMLElement).dataset.pageSide=i===0?'left':'right';}));
     $('.cover-back').replaceChildren(cloneInert($('.spread .book-page')));
-    pocketBook.replaceChildren(cloneInert($('.cover-front')));
+
   }
   function setHour(h:number) {
     hour = ((Math.round(Number(h)) % 24) + 24) % 24;
@@ -169,89 +155,32 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   function setupMode() {
     if(destroyed)return;
     const anchor=resizeAnchor;resizeAnchor=null;
-    endDialGesture();compactChoice=lastPublishedGenre;
-    // Keep the same form DOM and the last horizontally chosen genre across reflow.
-    if (compact && spreads.clientWidth && spreads.scrollLeft > 0) compactChoice = genre;
-    const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    compact = compactQuery.matches;
-    slip.removeAttribute('style'); slipHome.style.height = '';
-    discovery.hidden = extraLeaf.hidden = true; extraSource = null;
-    printedProgress=null; printedFrameTime=0;
-    intro.removeAttribute('style'); intro.removeAttribute('aria-hidden'); introHome.style.height='';
-    $$<HTMLElement>(':scope > *',intro).forEach(n=>n.removeAttribute('style'));
-    activate(slip,true);
+    endDialGesture();cancelTurn();compact = compactQuery.matches;
     document.body.classList.toggle('static',staticMode);
     document.body.classList.toggle('compact',compact);
+    document.body.classList.add('peer-objects');
     mobileHome.style.minHeight='';newspaper.style.position='';newspaper.style.top='';
     $('#motion-toggle').setAttribute('aria-pressed',String(staticMode));
-    $('#motion-toggle').textContent = staticMode ? '动态阅读' : '静态阅读';
+    $('#motion-toggle').textContent=staticMode?'恢复动态':'减少动态';
     const cameraScale=Math.min(1,(innerWidth-60)/1120,(innerHeight-125)/780);
-    const availableHeight=innerHeight-144;
-    widePaperFlow=!compact&&!staticMode&&newspaper.offsetHeight*cameraScale>availableHeight/.75;
+    widePaperFlow=!compact&&!staticMode&&newspaper.offsetHeight*cameraScale>(innerHeight-144)/.75;
     document.body.classList.toggle('flow-paper',widePaperFlow);
-    mobileHome.classList.toggle('mobile-intro',compact && !staticMode);
-    mobileBookHome.hidden = !compact || staticMode;
-    if (compact && !staticMode) {
-      mobileHome.append(newspaper); mobileReader.append(book,bookNav);
-      mobileBookHome.style.setProperty('--handoff-y', `${innerHeight / 2 - 241}px`);
-      journey.style.marginTop = `${-(innerHeight-64)}px`;
-      mobileBookHome.style.minHeight = '';
-    } else {
-      if(widePaperFlow){mobileHome.append(newspaper);journey.style.marginTop=`-${innerHeight-64}px`;}
-      else {paperObject.prepend(newspaper);journey.style.marginTop='0';}
-      $('#world').append(book,bookNav);
-    }
+    mobileHome.classList.toggle('mobile-intro',compact&&!staticMode);
     if((compact||widePaperFlow)&&!staticMode){
-      // Hold the final viewport for reading and keyboard/dialog focus before the
-      // same sheet enters the sticky scene. No wheel or touch interception.
+      mobileHome.append(newspaper);journey.style.marginTop=`-${innerHeight-64}px`;
       mobileHome.style.minHeight=`${mobileHome.offsetHeight+innerHeight*.55}px`;
-      newspaper.style.position='sticky';
-      newspaper.style.top=`${innerHeight-64-newspaper.offsetHeight}px`;
-    }
-    readingDistance = innerHeight * (compact ? 6.8 : 9);
-    journey.dataset.readingDistance = String(readingDistance);
-    if (compact && !staticMode) {
-      // Measure the normal reader before the same book returns to the animation host.
-      book.style.height='auto'; book.style.width='100%';
-      spreads.style.display='flex'; spreads.style.width='100%';
-      $$('.spread').forEach(n=>{n.style.display='grid';});
-      mobileBase = Math.max(1450, mobileReader.offsetHeight + 80);
-      mobileBookHome.style.height = `${mobileBase + innerHeight * 2.5}px`;
-      mobileReader.style.top = `${innerHeight - mobileBase}px`;
-      spreads.scrollLeft = compactChoice * spreads.clientWidth;
-    }
-    mobileReader.style.transform = '';
-    [newspaper,bag,book,bookNav].forEach(n => {activate(n,true);n.style.visibility='visible';});
-    if (staticMode) {
-      bag.append(watch);activate(watch,true);
-      const paperBounds = newspaper.getBoundingClientRect();
-      pocketPaper.style.left = `${compact ? 220 : 260}px`;
-      pocketPaper.style.transform = compact ? `rotate(90deg) scale(${220/paperBounds.height})` : 'scale(.3392857142857143)';
-      pocketPaper.style.width = `${(compact ? paperBounds.width : 1120) / 2}px`;
-      pocketPaper.style.height = `${(compact ? paperBounds.height : 760) / 2}px`;
-      paperObject.style.clipPath='none';paperObject.style.left='0px';
-      book.style.width='100%'; book.style.height='auto'; spreads.style.display=''; spreads.style.width='';
-      $('#book-block').style.overflow='visible';
-      paperObject.style.visibility='visible';
-      paperObject.style.zIndex='30';front.style.visibility='visible';bag.style.transform='none';
-      $$('.spread').forEach(n=>{n.style.display='grid';n.style.clipPath='none';activate(n,true);});
-      spreads.style.clipPath='none'; cover.style.display='none';
-      bookNav.style.visibility='visible'; $('#world').style.transform='none';
-      genreButtons();
-      subscribe.classList.remove('slip-ready');
-      slipHome.style.height='';
-    } else {
-      $('#world').append(watch);
-      book.style.width=compact?'320px':'460px'; book.style.height=compact?'550px':'610px';
-      spreads.style.display='';spreads.style.width=compact?'320px':'920px';
-      cover.style.display='block';
-      $('#world').style.transform=compact?'none':`scale(${cameraScale})`;
-      buildFolds();
-      measurePaperStart();
+      newspaper.style.position='sticky';newspaper.style.top=`${innerHeight-64-newspaper.offsetHeight}px`;
+    }else{paperObject.prepend(newspaper);journey.style.marginTop='0';}
+    readingDistance=innerHeight*(compact?2.7:3.2);
+    journey.dataset.readingDistance=String(readingDistance);
+    if(staticMode){bag.append(watch);watch.style.transform=compact?'translate(14px,414px)':'translate(824px,182px)';watch.style.setProperty('--watch-ui','1');activate(watch,true);bag.style.transform='none';front.style.transform='none';activate(bag,true);activate(newspaper,true);}
+    else{
+      $('#world').append(watch);$('#world').style.transform=compact?'none':`scale(${cameraScale})`;
+      buildFolds();measurePaperStart();
       if(anchor&&anchor.p<.39)scrollTo({top:anchor.reading!==null?journey.offsetTop*anchor.reading:journey.offsetTop+readingDistance*anchor.p,behavior:'instant'});
       renderScene();
     }
-    if(focused?.isConnected){const safe=!focused.closest('[inert]')&&focused.getClientRects().length; (safe?focused:$('#motion-toggle')).focus({preventScroll:true});}
+    if(!reader.open)dockObjects();else layoutReader();
   }
 
   function currentProgress() {
@@ -284,7 +213,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       const centreY=93+(innerHeight-93)/2-($('#world').getBoundingClientRect().top-$('#stage').getBoundingClientRect().top);
       const x=($('#world').clientWidth-newspaper.offsetWidth*(1-fold1/2)*scale)/2-paperObject.offsetLeft;
       const y=mix(paperStart.y,centreY-paperHeight*gatheredScale/2,shrink)+paperHeight*gatheredScale*fold2/4;
-      return {fold1,fold2,x:mix(x,220-paperLeft,align),y:mix(y,230,align)+46*descend,scale:mix(scale,storedScale,align),rotation:90*align,aligned:align===1};
+      return {fold1,fold2,x:mix(x,190-paperLeft,align),y:mix(y,230,align)+46*descend,scale:mix(scale,storedScale,align),rotation:90*align,aligned:align===1};
     }
     const align=ease(range(p,.30,.35)),descend=ease(range(p,.35,.39));
     const gather=ease(range(p,.035,.28));
@@ -296,7 +225,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const x=widePaperFlow?paperStart.x:560-1120*(1-fold1/2)*scale/2;
     const y=widePaperFlow?mix(paperStart.y,0,gather)
       :paperStart.y+paperHeight*paperStart.scale/2-paperHeight*(1-fold2/2)*scale/2;
-    return {fold1,fold2,x:mix(x,260,align),y:mix(y,360,align)+105*descend,scale:mix(scale,190/560,align),rotation:0,aligned:align===1};
+    return {fold1,fold2,x:mix(x,210,align),y:mix(y,360,align)+105*descend,scale:mix(scale,190/560,align),rotation:0,aligned:align===1};
   }
   function renderScene() {
     if(destroyed)return;
@@ -306,10 +235,10 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const p = currentProgress();progress=p;
     $('#stage').dataset.progress=p.toFixed(4);
     const geo = scenePosition(p);
-    const exit = ease(range(p,compact?.69:.66,compact?.79:.75));
+    const exit = 0;
     const bagEnter = compact ? mix(650,0,ease(range(p,.04,.29))) : mix(900,0,ease(range(p,.24,.34)));
     const bagY = bagEnter + exit*(compact?740:1050);
-    bag.style.transform=`translateY(${bagY}px)`;front.style.transform=`translateY(${bagY}px)`;
+    bag.style.transform=bagY===0?'none':`translateY(${bagY}px)`;front.style.transform=`translateY(${bagY}px)`;
     const paperY = geo.y + exit*(compact?740:1050);
     paperObject.style.clipPath = 'none';
     paperObject.style.transform=`translate(${geo.x}px,${paperY}px) scale(${geo.scale}) rotate(${geo.rotation}deg)`;
@@ -330,7 +259,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     // Keep the backside above the completed stack without flattening intermediate 3D hinges.
     $('.fold-row.upper').style.zIndex='1';
     $('.fold-row.lower').style.zIndex='2';
-    const bagReading = p >= (compact?.34:.39) && p <= (compact?.59:.57);
+    const bagReading = p >= (compact?.34:.39);
     if (!bagReading) endDialGesture();
     // The watch remains rendered while the bag is inert: occlusion, never visibility,
     // reveals the same case. It first lifts vertically clear, then travels/grows.
@@ -347,142 +276,156 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     activate(watch,bagReading);
     watch.style.setProperty('--watch-ui',String(watchTravel));
     watch.dataset.lift=watchLift.toFixed(5); watch.dataset.travel=watchTravel.toFixed(5);
-    activate(bag,bagReading);$('.bag-controls').style.visibility=bagReading?'visible':'hidden';$('.scene-title').style.visibility=p> (compact?.26:.34)&&p<.64?'visible':'hidden';
+    activate(bag,bagReading);$('.bag-controls').style.visibility=bagReading?'visible':'hidden';$('.scene-title').style.visibility=p> (compact?.26:.34)?'visible':'hidden';
     activate(newspaper,paperReading);
-    const extract= ease(range(p,compact?.59:.57,compact?.69:.65));
-    const travel= ease(range(p,compact?.69:.65,compact?.77:.70));
-    const open=ease(range(p,compact?.77:.70,compact?.87:.75));
-    book.style.setProperty('--book-open',String(open));
-    book.dataset.open=String(open);
-    const initial = compact ? {x:230,y:168,s:.14,r:3} : {x:495,y:285,s:.19,r:3};
-    const clearY = compact ? 58 : 90;
-    const bx=mix(initial.x,compact?20:560,travel), by=mix(mix(initial.y,clearY,extract),compact?34:70,travel);
-    const bs=mix(initial.s,1,travel), br=mix(initial.r,0,travel);
-    if(extract<1){if(book.parentElement!==bag)bag.append(book);}else if(!compact||p<1){if(book.parentElement!==$('#world'))$('#world').append(book);}
-    if (compact) {
-      // The exact book DOM moves to the normal reading host only once the opening finishes.
-      if (p<1) {
-        if(extract===1&&book.parentElement!==$('#world')) $('#world').append(book); if(bookNav.parentElement!==$('#world'))$('#world').append(bookNav);
-        const settle = ease(range(p,.87,1));
-        const handoffX = mobileBookHome.getBoundingClientRect().left + 16 - $('#world').getBoundingClientRect().left;
-        book.style.width = `${mix(320, mobileBookHome.clientWidth - 32, settle)}px`;
-        spreads.style.width = '100%';
-        book.style.transform=`translate(${mix(bx,handoffX,settle)}px,${by}px) scale(${bs}) rotate(${br}deg)`;
-        book.style.height='550px';
-        bookNav.style.visibility='hidden';activate(book,false);activate(bookNav,false);
-        spreads.style.display='block';spreads.style.clipPath='none';
-        $$('.spread').forEach((n,i)=>{n.style.display=i===0?'grid':'none';n.style.visibility='visible';activate(n,false);});
-        cover.style.display=open===1?'none':'block';cover.style.transform=`rotateY(${-180*open}deg)`;
-        $('#book-block').style.overflow=p<.87?'hidden':'visible';
-      } else {
-        if(book.parentElement!==mobileReader) {
-          mobileReader.append(book,bookNav);
-          spreads.scrollLeft = compactChoice * spreads.clientWidth;
-        }
-        book.style.height='auto';book.style.width='100%';book.style.transform='none';cover.style.display='none';
-        $('#book-block').style.overflow='visible';spreads.style.display='flex';
-        $$('.spread').forEach(n=>{n.style.display='grid';n.style.clipPath='none';activate(n,true);});
-        activate(book,true);activate(bookNav,true);bookNav.style.visibility='visible';
-      }
-      book.style.zIndex=extract===1?'55':'24';
-    } else {
-      book.style.transform=`translate(${bx}px,${by}px) scale(${bs}) rotate(${br}deg)`;
-      book.style.zIndex=extract===1?'55':'24';
-      cover.style.transform=`rotateY(${-180*open}deg)`;
-      // The opened cover stays beneath the printed block, never disappears.
-      cover.style.display='block';cover.style.zIndex=open===1?'0':'8';
-      cover.style.setProperty('--cover-shade',String(Math.sin(Math.PI*open)));
-      spreads.style.clipPath=open===1?'none':'inset(0 0 0 50%)';
-      const bookReading = p>=.75;
-      activate(book,bookReading);activate(bookNav,bookReading);bookNav.style.visibility=bookReading?'visible':'hidden';
-      renderPageTurn(p);
-      // Fixed printed surfaces share a spine; complete long advice opens outside
-      // the object, so neither the paper nor its printed text needs to scroll.
-      leaf.style.height='610px';
-      const scale=Math.min(1,(innerWidth-60)/1120,(innerHeight-125)/780);
-      $('#world').style.transform=`scale(${scale})`;
-    }
-    renderSlip();
-    const chapter=scrollY >= slipEnd-2 ? 'subscribe' : p<(compact?.34:.39)?'paper':p<(compact?.69:.68)?'bag':'book';
+    const chapter=p<(compact?.34:.39)?'paper':'bag';
     $$('[data-nav]').forEach(n=>{if(n.closest('nav'))n.toggleAttribute('aria-current',n.dataset.nav===chapter);});
-    $('#scroll-caption').textContent = p < (compact?.34:.39) ? '往下滚动 · 折好日报 ↓' : p<(compact?.59:.57) ? '选一个小时，或继续抽出手册 ↓' : p<.75 ? '沿袋口抽出 · 展开手册 ↓' : compact ? '继续向下阅读 · 手册可横向滑动 ↓' : '滚动翻页 · 也可使用题材导航 ↓';
-  }
-  let leafPair='';
-  function renderPageTurn(target:number) {
-    // Native wheel events may cross the entire landing interval in one step.
-    // Keep rendering the same leaf until its visual position reaches the target;
-    // never exchange an inclined face for the resting page on that input frame.
-    const now=performance.now();
-    if(printedProgress===null||target<.75||printedProgress<.75){printedProgress=target;}
-    else{
-      const dt=Math.min(16.7,Math.max(0,now-printedFrameTime));
-      let next=mix(printedProgress,target,1-Math.exp(-dt/55));
-      // Bound angular travel even after an idle wheel notch or a large jump.
-      // Reading holds can be crossed quickly; each physical turn must be drawn.
-      const step=.0015*dt/16.7;
-      for(const [start,end] of [[.83,.855],[.91,.935]]){
-        if(next>printedProgress&&printedProgress<end&&next>start)next=Math.min(next,Math.max(printedProgress,start)+step);
-        if(next<printedProgress&&printedProgress>start&&next<end)next=Math.max(next,Math.min(printedProgress,end)-step);
-      }
-      printedProgress=next;
-      if(Math.abs(target-printedProgress)<.000001)printedProgress=target;
-      else scheduleScene();
-    }
-    printedFrameTime=now;
-    const p=printedProgress;
-    book.dataset.pageProgress=String(p);
-    let base=0,t=0;
-    if(p>=.91){base=1;t=range(p,.91,.935);}else if(p>=.83){base=0;t=range(p,.83,.855);}
-    genre=t===1?base+1:base;
-    const pages=$$('.spread');
-    pages.forEach((n,i)=>{n.style.display=i===genre?'grid':'none';n.style.clipPath='none';activate(n,p>=.75&&i===genre);});
-    if(t>0&&t<1){
-      pages[base].style.display='grid';pages[base].style.clipPath='inset(0 50% 0 0)';
-      pages[base+1].style.display='grid';pages[base+1].style.clipPath='inset(0 0 0 50%)';
-      activate(pages[base],false);activate(pages[base+1],false);
-      if(leafPair!==String(base)){
-        $('.leaf-front').replaceChildren(cloneInert(pages[base].children[1]));
-        $('.leaf-back').replaceChildren(cloneInert(pages[base+1].children[0]));leafPair=String(base);
-      }
-      leaf.style.display='block';leaf.style.transform=`rotateY(${-180*ease(t)}deg)`;
-      leaf.style.setProperty('--turn-shade',String(Math.sin(Math.PI*t)));
-    }else {leaf.style.display='none';leafPair='';}
-    genreButtons();
+    $('#scroll-caption').textContent=bagReading?'点击物件取出 · 选择小时查看天气':'往下滚动 · 折好日报 ↓';
   }
   function genreButtons(){
-    if(genreArmed && scrollY>=journey.offsetTop+readingDistance*.75 && genre!==lastPublishedGenre){lastPublishedGenre=genre;onGenre(genre);}
     $$('[data-genre]').forEach(n=>n.toggleAttribute('aria-current',Number(n.dataset.genre)===genre));
     $<HTMLButtonElement>('#prev-page').disabled=genre===0;$<HTMLButtonElement>('#next-page').disabled=genre===2;
   }
-  function goProgress(p:number){printedProgress=null;scrollTo({top:journey.offsetTop+readingDistance*p,behavior:'instant'});renderScene();}
+  function goProgress(p:number){scrollTo({top:journey.offsetTop+readingDistance*p,behavior:'instant'});renderScene();}
+  let turnAnimation:Animation|null=null,turnToken=0;
+  function cancelTurn(){turnToken++;turnAnimation?.cancel();turnAnimation=null;leaf.style.display='none';}
   function goGenre(i:number,publish=true){
-    genre=clamp(i,0,2);if(publish&&genre!==lastPublishedGenre)onGenre(genre);lastPublishedGenre=genre;
+    const previous=genre;genre=clamp(i,0,2);
+    if(publish&&genre!==lastPublishedGenre)onGenre(genre);lastPublishedGenre=genre;
+    const animate=reader.open&&currentObject==='handbook'&&reader.dataset.phase==='reading'&&Math.abs(previous-genre)===1&&!staticMode;
+    // A reverse single-page leaf enters from the left. Keep the old printed
+    // page underneath until that incoming leaf has landed over it.
+    cancelTurn();layoutReader(animate&&compact&&genre<previous?previous:genre);genreButtons();
+    if(animate){void turnPage(previous,genre);}
+  }
+  async function turnPage(previous:number,next:number){
+    const token=turnToken,forward=next>previous,pages=$$('.spread'),left=pages[Math.min(previous,next)],right=pages[Math.max(previous,next)];
+    const source=pages[previous];
     if(compact){
-      if(!staticMode && currentProgress()<1)goProgress(1);
-      const target=$$('.spread')[genre];spreads.scrollTo({left:target.offsetLeft,behavior:'instant'});
-      if(!staticMode)mobileBookHome.scrollIntoView({block:'start',behavior:'instant'});
-      genreButtons();
-    }else if(staticMode){$$('.spread')[genre].scrollIntoView({block:'center',behavior:'instant'});genreButtons();}
-    else goProgress([.785,.875,.96][genre]);
+      // The single-column reader keeps the same left-hand book spine.
+      $('.leaf-front').replaceChildren(cloneInert(forward?source:pages[next]));$('.leaf-back').replaceChildren(cloneInert(forward?pages[next]:source));
+      leaf.style.cssText=`display:block;left:0;top:0;width:${spreads.clientWidth}px;height:1220px;transform-origin:0 50%;`;
+      turnAnimation=leaf.animate([{transform:`rotateY(${forward?0:-180}deg)`},{transform:`rotateY(${forward?-180:0}deg)`}],{duration:420,easing:'ease-in-out'});
+    }else{
+      // Forward: the old right page becomes the next left page. Reverse reuses
+      // exactly those two printed faces, viewed from the opposite side.
+      $('.leaf-front').replaceChildren(cloneInert(left.children[1]));$('.leaf-back').replaceChildren(cloneInert(right.children[0]));
+      [left,right].forEach(n=>{n.style.display='grid';n.style.removeProperty('visibility');activate(n,true);n.inert=true;});
+      left.style.clipPath='inset(0 50% 0 0)';right.style.clipPath='inset(0 0 0 50%)';
+      leaf.style.cssText='display:block;left:0;top:0;width:460px;height:610px;transform-origin:0 50%;';
+      turnAnimation=leaf.animate([{transform:`rotateY(${forward?0:-180}deg)`},{transform:`rotateY(${forward?-180:0}deg)`}],{duration:420,easing:'ease-in-out'});
+    }
+    leaf.style.setProperty('--turn-shade','.7');
+    try{await turnAnimation.finished;}catch{}if(token!==turnToken||destroyed)return;
+    turnAnimation.cancel();turnAnimation=null;layoutReader();
   }
   function navigate(target:'paper'|'bag'|'book'|'subscribe'){
-    $$('nav [data-nav]').forEach(n=>n.toggleAttribute('aria-current',n.dataset.nav===target));
-    if(target==='subscribe'){
-      if(staticMode)subscribe.scrollIntoView({block:'start',behavior:'instant'});
-      else {
-        // Resolve the compact normal reader first; never reset its horizontal selection.
-        if(compact && currentProgress()<1)goProgress(1);
-        renderScene(); scrollTo({top:slipEnd+2,behavior:'instant'});renderScene();
-      }
-      return;
-    }
-    if(staticMode){({paper:newspaper,bag,book})[target].scrollIntoView({block:'start',behavior:'instant'});return;}
-    if(compact && target==='paper'){scrollTo({top:0,behavior:'instant'});return;}
-    if(compact && target==='book'){goProgress(1);mobileBookHome.scrollIntoView({block:'start',behavior:'instant'});return;}
-    if(target==='book'){goGenre(lastPublishedGenre,false);return;}
-    if(target==='paper'){scrollTo({top:0,behavior:'instant'});renderScene();return;}
-    goProgress({bag:compact?.43:.46,book:.785}[target]);
+    if(target==='book'||target==='subscribe'){requestPeer(target==='book'?'handbook':'subscription',document.activeElement as HTMLElement);return;}
+    requestPeer(null);
+    if(staticMode)({paper:newspaper,bag})[target].scrollIntoView({block:'start',behavior:'instant'});
+    else if(target==='paper'){scrollTo({top:0,behavior:'instant'});renderScene();}
+    else goProgress(compact?.43:.46);
   }
+
+  // One native reading layer holds the original book and the original preview form.
+  const reader=el('dialog','peer-reader') as HTMLDialogElement;
+  reader.id='peer-reader';reader.setAttribute('aria-label','随身物件阅读层');
+  const toolbar=el('div','peer-toolbar');
+  toolbar.innerHTML='<span>HIKARI / 随身物件</span><button type="button" data-peer="planner">策划簿</button><button type="button" data-peer="handbook">手册</button><button type="button" data-peer="subscription">订阅单</button><button type="button" data-close-peer aria-label="收回物件">收回包中 ×</button>';
+  const surface=el('div','peer-surface');reader.append(toolbar,surface);journey.after(reader);
+  const bookTrigger=el('button','peer-pull handbook-pull');
+  bookTrigger.dataset.peer='handbook';bookTrigger.setAttribute('aria-label','从背包取出摄影手册');
+  const slipTrigger=el('button','peer-pull subscription-pull');
+  slipTrigger.dataset.peer='subscription';slipTrigger.setAttribute('aria-label','从背包取出订阅单');bag.append(bookTrigger,slipTrigger);
+  const holder=Symbol('peer-reader');
+  let currentObject:'handbook'|'subscription'|null=null, returnFocus:HTMLElement|null=null;
+  let returnScroll=0, subscriptionScroll=0, handbookScroll=0,returnTarget:string|null=null;
+  function phase(value:string){reader.dataset.phase=value;if(currentObject)(currentObject==='handbook'?book:slip).dataset.phase=value;}
+  function dockObjects(){
+    bag.append(book,slip);book.append(bookNav);
+    book.classList.add('peer-docked');slip.classList.add('peer-docked');
+    book.removeAttribute('style');slip.removeAttribute('style');cover.removeAttribute('style');
+    book.style.setProperty('--book-open','0');book.dataset.open='0';
+    spreads.style.clipPath='inset(0 0 0 50%)';cover.style.display='block';
+    activate(book,false);activate(slip,false);bookNav.style.visibility='hidden';
+    bookTrigger.hidden=false;slipTrigger.hidden=false;
+    book.dataset.phase=slip.dataset.phase='docked';
+  }
+  function layoutReader(visibleGenre=genre){
+    if(!reader.open)return;
+    if(currentObject==='handbook'){
+      $$('.spread').forEach((n,i)=>{n.style.display=compact||i===visibleGenre?'grid':'none';n.style.clipPath='none';activate(n,i===visibleGenre);});
+      spreads.style.removeProperty('width');spreads.style.removeProperty('display');spreads.style.clipPath='none';
+      leaf.style.display='none';bookNav.style.visibility='visible';if(compact)spreads.scrollLeft=visibleGenre*spreads.clientWidth;
+      book.dataset.open='1';book.style.setProperty('--book-open','1');cover.style.transform='rotateY(-180deg)';
+      cover.style.zIndex='0';genreButtons();
+    }
+  }
+  async function openObject(value:'handbook'|'subscription',trigger:HTMLElement|null,immediate:boolean){
+    if(destroyed)return;
+    if(!immediate)returnScroll=scrollY;
+    if(!immediate){if(staticMode)bag.scrollIntoView({block:'center',behavior:'instant'});else goProgress(compact?.43:.46);}
+    const node=value==='handbook'?book:slip;
+    returnFocus=trigger;
+    if(trigger?.dataset.nav)returnTarget=`${trigger.closest('#newspaper')?'#newspaper':'.site-header'} [data-nav="${trigger.dataset.nav}"]`;
+    else returnTarget=value==='handbook'?'.handbook-pull':'.subscription-pull';
+    currentObject=value;phase('extracting');lockModalPage(holder);
+    const lift=dockLift(node);
+    await objectMotion(node,[{transform:lift.pose},{transform:lift.raised}],220,immediate||activePeer()!==value);
+    if(destroyed)return;
+    node.style.transform=lift.raised;
+    const raised=node.getBoundingClientRect();
+    node.classList.remove('peer-docked');node.removeAttribute('style');surface.append(node);if(value==='handbook')surface.append(bookNav);
+    reader.dataset.object=value;reader.showModal();activate(node,true);
+    (value==='handbook'?bookTrigger:slipTrigger).hidden=true;
+    surface.scrollTop=0;layoutReader();
+    if(value==='handbook'){cover.style.zIndex='8';cover.style.transform='rotateY(0deg)';book.style.setProperty('--book-open','0');spreads.style.clipPath='inset(0 0 0 50%)';}
+    const to=node.getBoundingClientRect();
+    phase('travelling');surface.inert=true;
+    await objectMotion(node,[{transform:rectTransform(raised,to)},{transform:'none'}],260,immediate||activePeer()!==value);
+    if(destroyed)return;
+    phase('opening');
+    if(value==='handbook'){
+      book.style.setProperty('--book-open','1');spreads.style.clipPath='none';
+      await Promise.all([objectMotion(cover,[{transform:'rotateY(0deg)'},{transform:'rotateY(-180deg)'}],280,immediate||activePeer()!==value),objectMotion($('.shell-left',book),[{transform:'rotateY(180deg)'},{transform:'rotateY(0deg)'}],280,immediate||activePeer()!==value)]);
+    }else await objectMotion(node,[{transform:'perspective(1200px) rotateX(-15deg)'},{transform:'none'}],220,immediate||activePeer()!==value);
+    if(destroyed)return;
+    layoutReader();phase('reading');surface.inert=false;
+    surface.scrollTop=value==='handbook'?handbookScroll:subscriptionScroll;
+    if(!immediate)$<HTMLElement>('[data-close-peer]',toolbar).focus({preventScroll:true});
+  }
+  async function closeObject(immediate:boolean){
+    if(destroyed||!currentObject)return;
+    const value=currentObject,node=value==='handbook'?book:slip;
+    if(value==='handbook')handbookScroll=surface.scrollTop;else subscriptionScroll=surface.scrollTop;
+    cancelTurn();surface.inert=true;phase('opening');
+    if(value==='handbook'){
+      await Promise.all([objectMotion(cover,[{transform:'rotateY(-180deg)'},{transform:'rotateY(0deg)'}],240,immediate),objectMotion($('.shell-left',book),[{transform:'rotateY(0deg)'},{transform:'rotateY(180deg)'}],240,immediate)]);
+      if(destroyed)return;cover.style.zIndex='8';cover.style.transform='rotateY(0deg)';book.style.setProperty('--book-open','0');spreads.style.clipPath='inset(0 0 0 50%)';bookNav.style.visibility='hidden';
+    }else await objectMotion(node,[{transform:'none'},{transform:'perspective(1200px) rotateX(-15deg)'}],180,immediate);
+    const from=node.getBoundingClientRect();
+    // Measure both real bag positions, with the source behind the same leather lip.
+    const before=node.nextSibling;bag.append(node);node.classList.add('peer-docked');node.removeAttribute('style');
+    const lift=dockLift(node);node.style.transform=lift.raised;const raised=node.getBoundingClientRect();
+    node.classList.remove('peer-docked');node.removeAttribute('style');surface.insertBefore(node,before?.parentNode===surface?before:null);
+    const to=node.getBoundingClientRect();
+    phase('travelling');await objectMotion(node,[{transform:rectTransform(from,to)},{transform:rectTransform(raised,to)}],260,immediate);
+    if(destroyed)return;
+    reader.close();bag.append(node);node.classList.add('peer-docked');node.removeAttribute('style');node.style.transform=lift.raised;activate(node,false);
+    phase('extracting');await objectMotion(node,[{transform:lift.raised},{transform:lift.pose}],220,immediate);
+    if(destroyed)return;
+    unlockModalPage(holder);currentObject=null;surface.inert=false;dockObjects();
+    scrollTo({top:returnScroll,behavior:'instant'});
+    const focus=returnFocus?.isConnected&&returnFocus.getClientRects().length?returnFocus:(returnTarget?document.querySelector<HTMLElement>(returnTarget):null)??(value==='handbook'?bookTrigger:slipTrigger);focus?.focus({preventScroll:true});
+    phase('docked');
+  }
+  const unregister=[registerPeer('handbook',{open:(trigger,instant)=>openObject('handbook',trigger,instant),close:closeObject}),registerPeer('subscription',{open:(trigger,instant)=>openObject('subscription',trigger,instant),close:closeObject})];
+  on(window,'hikari:peer-dock' as 'scroll',()=>{if(staticMode)bag.scrollIntoView({block:'center',behavior:'instant'});else goProgress(compact?.43:.46);});
+  const unbindPaper=bindPaperGestures(spreads,delta=>{if(!reader.open||currentObject!=='handbook'||reader.dataset.phase!=='reading'||turnAnimation||genre+delta<0||genre+delta>2)return false;goGenre(genre+delta);return true;});
+  on(document,'keydown',event=>{if(event.key==='Escape'&&currentObject&&!reader.open){event.preventDefault();requestPeer(null);}});
+  on(reader,'cancel',event=>{event.preventDefault();requestPeer(null);});
+  on(toolbar,'click',event=>{const target=(event.target as Element).closest<HTMLElement>('[data-peer],[data-close-peer]');if(target)requestPeer(target.dataset.peer as PeerObject??null,target);});
+  on(bag,'click',event=>{const target=(event.target as Element).closest<HTMLElement>('[data-peer]');if(target)requestPeer(target.dataset.peer as PeerObject,target);});
 
   const sourceDialog=$<HTMLDialogElement>('#source-record');
   let sourceOpener:HTMLElement|null=null,sourceParentTop=0;
@@ -667,16 +610,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     else if(gn)goGenre(Number(gn.dataset.genre));
   });
   on($('#prev-page'),'click',()=>goGenre(genre-1));on($('#next-page'),'click',()=>goGenre(genre+1));
-  on(spreads,'scroll',()=>{if(compact && (staticMode || book.parentElement===mobileReader)){const next=clamp(Math.round(spreads.scrollLeft/spreads.clientWidth),0,2);genre=next;compactChoice=genre;
-    // A horizontal swipe is an explicit choice; it must not wait for the vertical reading gate, whose reach depends on page height.
-    if(genreArmed&&genre!==lastPublishedGenre){lastPublishedGenre=genre;onGenre(genre);}
-    genreButtons();scheduleScene();}},{passive:true});
-  on($('#motion-toggle'),'click',()=>{
-    const previous=progress, atSlip=staticMode ? scrollY>=subscribe.offsetTop-200 : scrollY>=slipStart;
-    staticMode=!staticMode;setupMode();
-    if(atSlip)navigate('subscribe');
-    else if(staticMode)navigate(previous<.3?'paper':previous<.68?'bag':'book');else navigate('paper');
-  });
+  on(spreads,'scroll',()=>{if(turnAnimation||!compact||!reader.open||currentObject!=='handbook'||!spreads.clientWidth)return;const selected=clamp(Math.round(spreads.scrollLeft/spreads.clientWidth),0,2);if(selected!==genre){genre=selected;lastPublishedGenre=genre;onGenre(genre);$$('.spread').forEach((n,i)=>activate(n,i===genre));genreButtons();}},{passive:true});
+  on($('#motion-toggle'),'click',()=>{staticMode=!staticMode;setupMode();});
   on(compactQuery,'change',scheduleResize);
   on(reducedQuery,'change',()=>{staticMode=reducedQuery.matches;setupMode();});
   function scheduleScene(){if(!destroyed&&!framePending&&!resizeAnchor){framePending=true;rafId=requestAnimationFrame(renderScene);}}
@@ -698,85 +633,24 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   on($('#edit-preview'),'click',()=>{$('#registration').hidden=true;$('#subscription-status').textContent='可调整地点与时段，再预览。';$<HTMLInputElement>('#place').focus();scheduleScene();});
   on($('#stop-preview'),'click',()=>{$('#registration').hidden=true;$('#registration-text').textContent='';$('#subscription-status').textContent='已停止本次预览。';$('button[type="submit"]',form).focus();scheduleScene();});
 
-  // The canonical form is the complete loose sheet, covered by one extra leaf.
-  // All phases use the same native-scroll q in both directions; no clipped slit.
-  function renderSlip(){
-    mobileReader.style.transform='none';
-    slipEnd = subscribe.offsetTop;
-    slipStart = compact ? mobileBookHome.offsetTop + mobileBase - innerHeight : journey.offsetTop + readingDistance;
-    const q=range(scrollY,slipStart,slipEnd);
-    subscribe.dataset.extraction=q.toFixed(5);
-    subscribe.dataset.extractionStart=String(slipStart);
-    subscribe.dataset.extractionEnd=String(slipEnd);
-    const available = compact ? progress===1 : (printedProgress??progress)>=.935;
-    const turn=ease(range(q,.04,.34)), lift=ease(range(q,.46,.62));
-    const travel=ease(range(q,.62,compact?.82:.90));
-    const settle=compact?ease(range(q,.82,.96)):travel;
-    const ready = q===1;
-    subscribe.classList.toggle('slip-ready',ready);
-    subscribe.dataset.leafTurn=turn.toFixed(5);
-    subscribe.dataset.slipLift=lift.toFixed(5);
-    subscribe.dataset.slipSettle=settle.toFixed(5);
-    // Reserve both final columns before fixing either object, preserving layout.
-    slipHome.style.height=`${slip.offsetHeight}px`;
-    intro.removeAttribute('style');
-    introHome.style.height=`${intro.offsetHeight}px`;
-    const introRect=intro.getBoundingClientRect();
-    const introY=introRect.top+scrollY-slipEnd;
-    if(!ready)intro.style.cssText=`position:fixed;left:${introRect.left}px;top:${introY}px;width:${introRect.width}px;z-index:4;`;
-    intro.setAttribute('aria-hidden',String(!ready));
-    $$<HTMLElement>(':scope > *',intro).forEach((n,i)=>{
-      const entrance=ease(range(q,compact?.82+i*.025:.66+i*.04,compact?.88+i*.035:.79+i*.055));
-      n.style.opacity=String(entrance);
-      n.style.transform=`translateY(${(1-entrance)*18}px)`;
-    });
-    // Do not replace the last printed page until the extra leaf actually moves.
-    // At rest the live page remains the only visible copy.
-    discovery.hidden=extraLeaf.hidden=!available||ready||q<=.04;
-    if(ready){
-      slip.removeAttribute('style'); activate(slip,true);
-    }else{
-      activate(slip,false);
-      const page=$$('.spread')[compact ? compactChoice : 2].lastElementChild as HTMLElement;
-      const r=page.getBoundingClientRect(), home=slipHome.getBoundingClientRect();
-      const width=home.width, height=slip.offsetHeight;
-      // Fit every edge of the whole paper onto the real page, including a saved preview.
-      const scale=Math.min((r.width-48)/width,(r.height-52)/height,.76);
-      const sx=r.left+(r.width-width*scale)/2, sy=r.top+(r.height-height*scale)/2;
-      const targetY=home.top+scrollY-slipEnd;
-      const x=mix(sx+lift*12,home.left,travel);
-      const liftedY=compact?mix(sy,Math.max(128,sy-32),lift):sy-lift*74;
-      const y=mix(liftedY,targetY+(compact?14:0),travel)-(compact?14*settle:0);
-      const s=mix(scale*(1+lift*.07),1,travel), rotation=-2.5*lift*(1-travel);
-      slip.style.cssText=`position:fixed;left:0;top:0;width:${width}px;margin:0;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${s}) rotate(${rotation}deg);visibility:${available&&q>.04?'visible':'hidden'};z-index:2;--slip-lift:${lift};`;
-      if(extraSource!==page){
-        extraFront.replaceChildren(cloneInert(page)); extraSource=page;
-      }
-      const leave=travel*(compact?-innerHeight*1.1:innerHeight);
-      // Layout clones in source CSS pixels, then apply the same camera scale.
-      // Using the screen rect as layout width reflowed and enlarged street text.
-      const sourceWidth=page.offsetWidth||r.width, sourceHeight=page.offsetHeight||r.height;
-      const camera=sourceWidth?r.width/sourceWidth:1;
-      const surface=`left:${r.left}px;top:${r.top+leave}px;width:${sourceWidth}px;height:${sourceHeight}px;transform-origin:0 0;`;
-      discovery.style.cssText=surface+`transform:scale(${camera});`;
-      extraLeaf.style.cssText=surface+`transform:scale(${camera}) perspective(6000px) rotateY(${-180*turn}deg);--leaf-shade:${Math.sin(Math.PI*turn)};`;
-    }
-    if(compact)mobileReader.style.transform=travel===0?'none':`translateY(${-travel*innerHeight*1.1}px)`;
-    else book.style.transform+=` translateY(${travel*innerHeight}px)`;
-    if(q>0){activate(book,false);activate(bookNav,false);bookNav.style.visibility='hidden';}
-    $('#scroll-caption').style.visibility=q>0?'hidden':'visible';
-  }
-
   renderHours();renderReadings();setupMode();
-  lastPublishedGenre=initialGenre; compactChoice=initialGenre; genre=initialGenre;
+  lastPublishedGenre=initialGenre; genre=initialGenre;
   // Measurement never publishes the initial landscape frame over a URL genre.
-  if(initialGenre>0) goGenre(initialGenre,false);
-  genreArmed=true;
+  goGenre(initialGenre,false);
   on(window,'load',()=>{if(!staticMode){buildFolds();measurePaperStart();renderScene();}});
   return {
     isStatic(){return staticMode;},
     selectHour(value:number){hour=value;renderReadings();},
     selectGenre(value:number){if(value!==lastPublishedGenre){lastPublishedGenre=value;goGenre(value,false);}},
-    destroy(){destroyed=true;closeSourceRecord(false);closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();mobileBookHome.remove();discovery.remove();extraLeaf.remove();pocketBook.remove();pocketPaper.remove();document.body.classList.remove('compact','flow-paper');document.body.classList.add('static');}
+    snapshot():ObjectSnapshot{return {activeObject:activePeer(),genre,place:$<HTMLInputElement>('#place').value,slot:$<HTMLInputElement>('input[name="slot"]:checked',slip).value,preview:!$('#registration').hidden,previewText:$('#registration-text').textContent??'',status:$('#subscription-status').textContent??'',returnScroll,returnTarget,handbookScroll:currentObject==='handbook'?surface.scrollTop:handbookScroll,subscriptionScroll:currentObject==='subscription'?surface.scrollTop:subscriptionScroll};},
+    restore(saved:ObjectSnapshot){
+      genre=saved.genre;goGenre(genre,false);$<HTMLInputElement>('#place').value=saved.place;
+      const radio=slip.querySelector<HTMLInputElement>(`input[name="slot"][value="${saved.slot}"]`);if(radio)radio.checked=true;
+      $('#registration').hidden=!saved.preview;$('#registration-text').textContent=saved.previewText;$('#subscription-status').textContent=saved.status;
+      returnScroll=saved.returnScroll;returnTarget=saved.returnTarget;handbookScroll=saved.handbookScroll;subscriptionScroll=saved.subscriptionScroll;
+      if(saved.activeObject==='handbook'||saved.activeObject==='subscription')requestPeer(saved.activeObject,saved.returnTarget?document.querySelector<HTMLElement>(saved.returnTarget):null,true);
+    },
+    destroy(){destroyed=true;cancelTurn();unbindPaper();unregister.forEach(fn=>fn());forgetPeer('handbook');forgetPeer('subscription');closeSourceRecord(false);closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);[...reader.getAnimations({subtree:true}),...book.getAnimations(),...slip.getAnimations()].forEach(a=>a.cancel());reader.close();unlockModalPage(holder);reader.remove();const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();pocketPaper.remove();document.body.classList.remove('compact','flow-paper','peer-objects');document.body.classList.add('static');}
   };
 }
+export type ObjectSnapshot={activeObject:PeerObject|null;genre:number;place:string;slot:string;preview:boolean;previewText:string;status:string;returnScroll:number;returnTarget:string|null;handbookScroll:number;subscriptionScroll:number};

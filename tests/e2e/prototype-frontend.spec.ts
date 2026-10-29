@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { createInterpretation } from '../../src/content/interpret';
 import { BriefingSchema } from '../../src/domain/schemas';
 import type { Briefing } from '../../src/domain/types';
@@ -7,7 +8,7 @@ import { selectedHourSummary } from '../../src/components/prototype-frontend/ada
 // Fixtures are an explicit test environment, never an application fallback.
 test.skip(process.env.HIKARI_SOURCE_MODE!=='fixture','Requires explicit non-production fixture mode and briefing-browser-preload.mjs');
 const place='geonames:1796236';
-const shots='/tmp/hikari-v02-recovery';
+const shots='/tmp/hikari-t10-review';
 const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字/;
 async function open(page:Page,genre='landscape'){
  await page.goto(`/?place=${place}&genre=${genre}`);
@@ -15,14 +16,13 @@ async function open(page:Page,genre='landscape'){
  await expect(page.locator('#stage')).toBeAttached();
  await expect.poll(()=>page.locator('.dial-marks > line').count()).toBe(24);
 }
-async function nav(page:Page,section:string){await page.locator(`.site-header nav [data-nav="${section}"]`).click();}
+async function nav(page:Page,section:string){await page.locator(`.site-header nav [data-nav="${section}"]`).click();if(section==='book'||section==='subscribe')await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');}
 async function scene(page:Page,p:number){
  await page.evaluate(p=>{const j=document.querySelector<HTMLElement>('#journey')!;window.scrollTo({top:j.offsetTop+Number(j.dataset.readingDistance)*p,behavior:'instant'});},p);
  await expect.poll(async()=>Number(await page.locator('#stage').getAttribute('data-progress'))).toBeCloseTo(p,2);
- if(p>=.75&&await page.locator('body').evaluate(n=>!n.classList.contains('compact')))
-  await expect.poll(()=>page.evaluate(()=>Math.abs(Number((document.querySelector('#handbook') as HTMLElement).dataset.pageProgress)-Number((document.querySelector('#stage') as HTMLElement).dataset.progress))),{intervals:[16]}).toBeLessThan(.00006);
+
 }
-async function screenshot(page:Page,name:string){await mkdir(shots,{recursive:true});await page.screenshot({path:`${shots}/${test.info().project.name}-${name}.png`});}
+async function screenshot(page:Page,name:string){await mkdir(shots,{recursive:true});const path=`${shots}/${test.info().project.name}-${name}.png`;if(!existsSync(path))await page.screenshot({path});}
 
 test('direct prototype structure, authored assets and readable newspaper',async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
@@ -194,7 +194,7 @@ test('genre buttons, URL, history, memory and mobile native horizontal reader',a
  const historyLength=await page.evaluate(()=>history.length);
  await nav(page,'book');expect(await page.evaluate(()=>history.length)).toBe(historyLength);await page.locator('#book-nav button[data-genre="2"]').click();expect(await page.evaluate(()=>history.length)).toBe(historyLength+1);await expect(page).toHaveURL(/genre=street/);
  await expect(page.locator('#spreads > .spread[data-genre="2"]')).toContainText('调整方向');await screenshot(page,'street-book');
- await page.goBack();await expect(page).toHaveURL(/genre=portrait/);await expect(page.locator('#book-nav button[data-genre="1"]')).toHaveAttribute('aria-current','');
+ await page.goBack();await expect(page).toHaveURL(/genre=portrait/);await expect(page.locator('#book-nav button[data-genre="1"]')).toHaveAttribute('aria-current','');await expect(page.locator('#turn-leaf')).toBeHidden();
  if(test.info().project.name!=='wide'){
   if(test.info().project.name==='narrow'){
    const session=await page.context().newCDPSession(page);
@@ -221,7 +221,7 @@ test('runtime mode switches keep focus and no duplicate DOM/listener effect on r
  await open(page);await nav(page,'bag');
  const toggle=page.locator('#motion-toggle');await toggle.click();await expect(toggle).toBeFocused();
  await page.getByRole('button',{name:'刷新 / 重试简报'}).click();await expect(page.getByRole('button',{name:'刷新 / 重试简报'})).toBeEnabled();
- await expect(page.locator('#mobile-book-home')).toHaveCount(1);await expect(page.locator('.dial-marks line')).toHaveCount(24);await expect(page.locator('.discovery-leaf')).toHaveCount(1);
+ await expect(page.locator('#peer-reader')).toHaveCount(1);await expect(page.locator('.dial-marks line')).toHaveCount(24);await expect(page.locator('.discovery-leaf')).toHaveCount(0);
  await nav(page,'bag');await page.locator('#hour-dial').focus();await page.locator('#hour-dial').press('Home');await page.locator('#next-hour').click();await expect(page.locator('#hour-dial')).toHaveAttribute('aria-valuenow','1');
  const ids=await page.evaluate(()=>{const ids=[...document.querySelectorAll('[id]')].map(n=>n.id);return ids.filter((id,i)=>ids.indexOf(id)!==i);});expect(ids).toEqual([]);
  await page.emulateMedia({reducedMotion:'no-preference'});await page.emulateMedia({reducedMotion:'reduce'});await expect(page.locator('body')).toHaveClass(/static/);await expect(page.locator('#spreads > .spread')).toHaveCount(3);
@@ -259,22 +259,13 @@ test('missing/conflicting/stale/unavailable payload preserves semantics and sola
  }
 });
 
-test('native reversible fold, extraction, double-sided turn and complete loose sheet',async({page})=>{
- await open(page);
- if(test.info().project.name==='reduced-motion')await page.locator('#motion-toggle').click();
- const compact=test.info().project.name!=='wide';
- await scene(page,compact?.09:.18);expect(await page.locator('.fold-panel.right').first().evaluate(n=>n.style.transform)).toContain('rotateY');await screenshot(page,'fold-one');
- await scene(page,compact?.18:.26);expect(await page.locator('.fold-row.lower').evaluate(n=>n.style.transform)).toContain('rotateX');await screenshot(page,'fold-two');
- await scene(page,compact?.27:.33);await expect(page.locator('#paper-object')).toHaveAttribute('data-aligned','false');
- await scene(page,compact?.43:.46);await expect(page.locator('#paper-object')).toHaveAttribute('data-aligned','true');await expect(page.locator('.pocket-watch')).toHaveAttribute('data-lift','1.00000');await expect(page.locator('.pocket-watch')).toHaveAttribute('data-travel','1.00000');
- await scene(page,compact?.695:.655);expect(await page.locator('#handbook').evaluate(n=>n.parentElement?.id)).toBe('world');await screenshot(page,'extracted-cover');
- if(!compact){await scene(page,.8425);await expect(page.locator('#turn-leaf')).toBeVisible();await expect(page.locator('.leaf-front .book-page')).toHaveCount(1);await expect(page.locator('.leaf-back .book-page')).toHaveCount(1);await screenshot(page,'turn');}
- await nav(page,'subscribe');await expect(page.locator('#subscribe')).toHaveClass(/slip-ready/);await expect(page.locator('#subscription')).not.toHaveAttribute('inert','');
- const end=Number(await page.locator('#subscribe').getAttribute('data-extraction-end')),start=Number(await page.locator('#subscribe').getAttribute('data-extraction-start'));
- await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),start+(end-start)*.56);await expect.poll(async()=>Number(await page.locator('#subscribe').getAttribute('data-slip-lift'))).toBeGreaterThan(0);
- await expect(page.locator('#subscription')).toHaveAttribute('inert','');await screenshot(page,'loose-sheet-lift');
- await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),end+2);await expect(page.locator('#subscribe')).toHaveClass(/slip-ready/);
- await nav(page,'paper');await expect(page.locator('#newspaper')).not.toHaveAttribute('inert','');await screenshot(page,'reverse-newspaper');
+test('native reversible fold ends in the bag and scrolling never extracts a peer',async({page})=>{
+ await open(page);if(test.info().project.name==='reduced-motion')await page.locator('#motion-toggle').click();await nav(page,'bag');
+ for(const p of [.46,.59,.75,.96,1,.75,.46]){await scene(page,p);await expect(page.locator('#handbook')).toHaveAttribute('data-phase','docked');await expect(page.locator('#peer-reader')).not.toBeVisible();await expect(page.locator('#subscription')).toHaveAttribute('data-phase','docked');}
+ await nav(page,'book');await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
+ await page.keyboard.press('Escape');await expect(page.locator('#handbook')).toHaveAttribute('data-phase','docked');
+ await nav(page,'subscribe');await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');await expect(page.locator('#place')).toBeEditable();
+ await page.keyboard.press('Escape');await expect(page.locator('#subscription')).toHaveAttribute('data-phase','docked');
 });
 
 test('the visible newspaper hands off in place and both hinges reverse continuously',async({page})=>{
@@ -384,45 +375,20 @@ test('printed advice stays on the paper and complete long advice opens outside t
  await screenshot(page,'printed-advice');
 });
 
-test('manual stays anchored through both page turns with fixed printed faces',async({page})=>{
- test.setTimeout(60_000); // Sixty forward/reverse positions now await physical settling.
- await open(page);await nav(page,'book');
- const book=page.locator('#handbook'),spreads=page.locator('#spreads');
- if(test.info().project.name!=='wide'){
-  const before=(await book.boundingBox())!,y=await page.evaluate(()=>scrollY);
-  await spreads.evaluate(n=>n.scrollTo({left:n.clientWidth*2,behavior:'instant'}));await expect(page.locator('#book-nav button[data-genre="2"]')).toHaveAttribute('aria-current','');
-  expect((await book.boundingBox())!.y).toBeCloseTo(before.y,1);expect(await page.evaluate(()=>scrollY)).toBe(y);return;
+test('manual stays anchored through local paper wheel and both printed turns',async({page})=>{
+ await open(page);await nav(page,'book');await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
+ const book=page.locator('#handbook'),anchor=(await book.boundingBox())!,scroll=await page.evaluate(()=>scrollY);
+ for(const i of [1,2,1,0]){
+  await page.locator(`#book-nav [data-genre="${i}"]`).click();
+  await expect(page.locator('#turn-leaf')).toBeHidden();
+  expect((await book.boundingBox())!.x).toBeCloseTo(anchor.x,1);expect(await page.evaluate(()=>scrollY)).toBe(scroll);
+  const paper=page.locator(`#spreads>.spread[data-genre="${i}"]>.book-page`);
+  for(const n of await paper.all())expect(await n.evaluate(n=>({scroll:n.scrollTop,content:n.scrollHeight,height:n.clientHeight}))).toEqual({scroll:0,content:await n.evaluate(n=>n.clientHeight),height:await n.evaluate(n=>n.clientHeight)});
  }
- const samples=[.755,.785,.825,.83,.8425,.8548,.855,.875,.905,.91,.9225,.9348,.935,.96,.995];
- for(const viewport of [{width:1440,height:1000},{width:1366,height:900}]){
-  await page.setViewportSize(viewport);await page.waitForTimeout(150);await scene(page,samples[0]);
-  const anchor=(await book.boundingBox())!;
-  for(const p of [...samples,...samples.toReversed()]){
-   await scene(page,p);const box=(await book.boundingBox())!;
-   for(const key of ['x','y','width','height'] as const)expect(Math.abs(box[key]-anchor[key]),`${viewport.height}, ${p}, ${key}`).toBeLessThan(1);
-   if(p===.8425||p===.9225){await expect(page.locator('#turn-leaf')).toBeVisible();expect(await page.locator('#turn-leaf').evaluate(n=>(n as HTMLElement).offsetHeight)).toBe(610);}
-  }
-  for(const [i,p] of [.785,.875,.96].entries()){
-   await scene(page,p);
-   const layout=await page.locator(`#spreads>.spread[data-genre="${i}"]>.book-page`).evaluateAll(ns=>ns.map(n=>{
-    const paper=n as HTMLElement,r=paper.getBoundingClientRect(),footer=paper.querySelector('.page-number')!.getBoundingClientRect();
-    return {scroll:paper.scrollTop,height:paper.clientHeight,content:paper.scrollHeight,overflow:getComputedStyle(paper).overflowY,
-     inside:[...paper.children].every(c=>{const b=c.getBoundingClientRect();return b.top>=r.top&&b.bottom<=r.bottom&&b.left>=r.left&&b.right<=r.right;}),
-     clear:[...paper.children].filter(c=>!c.classList.contains('page-number')).every(c=>c.getBoundingClientRect().bottom<footer.top)};
-   }));
-   for(const paper of layout){expect(paper.inside).toBe(true);expect(paper.clear).toBe(true);expect(paper.content).toBe(paper.height);expect(paper.overflow).toBe('visible');expect(paper.scroll).toBe(0);}
-  }
- }
- await scene(page,.785);const y=await page.evaluate(()=>scrollY),r=(await page.locator('#spreads>.spread[data-genre="0"]>.book-page').first().boundingBox())!;
- await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.wheel(0,120);
- await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(y);expect(await page.locator('#spreads>.spread[data-genre="0"]>.book-page').first().evaluate(n=>n.scrollTop)).toBe(0);
- await scene(page,.8425);await expect(page.locator('.leaf-front [data-diagram="horizon"]')).toHaveCount(1);await expect(page.locator('.leaf-back .genre-heading')).toContainText('人像');
- await expect(page.locator('#turn-leaf details')).toHaveCount(0);
- expect(await page.locator('#turn-leaf button').evaluateAll(ns=>ns.every(n=>n.tabIndex===-1&&!!n.closest('[inert]')))).toBe(true);
- await screenshot(page,'fixed-printed-turn');
- await scene(page,1);const start=Number(await page.locator('#subscribe').getAttribute('data-extraction-start')),end=Number(await page.locator('#subscribe').getAttribute('data-extraction-end'));
- await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),start+(end-start)*.15);
- await expect(page.locator('.discovery-front details')).toHaveCount(0);expect(await page.locator('.discovery-front>.book-page').evaluate(n=>n.scrollTop)).toBe(0);
+ await page.locator('#spreads').dispatchEvent('wheel',{deltaY:120});await expect(page).toHaveURL(/genre=portrait/);
+ await expect(page.locator('#turn-leaf')).toBeHidden();await page.waitForTimeout(230);
+ await page.locator('#spreads').dispatchEvent('wheel',{deltaY:120,ctrlKey:true});await expect(page).toHaveURL(/genre=portrait/);
+ await page.locator('#spreads').dispatchEvent('wheel',{deltaX:180,deltaY:10});await expect(page).toHaveURL(/genre=portrait/);
 });
 
 test('no-script reading retains complete advice for all three genres',async({browser,request})=>{
@@ -437,6 +403,7 @@ test('no-script reading retains complete advice for all three genres',async({bro
    await expect(section).toContainText('时段记录（含已经过去的）');
   }
   const raw=page.locator('noscript .sources-static');
+  await expect(page.locator('#spreads>.spread>.book-page')).toHaveCount(6);await expect(page.locator('#subscription')).toBeVisible();await expect(page.locator('#subscription')).toContainText('逐 光 日 刊 · 订 阅 单');
   await expect(raw.locator('details[id^="hour-"]')).toHaveCount(24);
   for(let h=0;h<24;h++)await expect(page.locator(`#hour-${h}`)).toHaveCount(1);
   await raw.locator('#hour-0 > summary').click();await raw.locator('#hour-0 > details').filter({has:page.getByText('参考 AQI',{exact:true})}).locator('summary').click();await expect(raw.locator('#hour-0')).toContainText('参考 AQI');
@@ -555,93 +522,33 @@ test('eight-column hourly table uses generated time, readable marks, plain detai
  await page.unroute('**/api/briefing?*');
 });
 
-test('physical handbook keeps its cover and street leaf uses the source print scale',async({page})=>{
- await open(page);await nav(page,'book');
- if(test.info().project.name!=='wide'){
-  await expect(page.locator('#spreads .spread')).toHaveCount(3);
-  await page.locator('#spreads').evaluate(n=>n.scrollTo({left:n.clientWidth*2,behavior:'instant'}));
-  await expect(page.locator('#book-nav [data-genre="2"]')).toHaveAttribute('aria-current','');
-  await mkdir('/tmp/hikari-v09',{recursive:true});
-  await page.screenshot({path:`/tmp/hikari-v09/${test.info().project.name}.png`});
-  return;
- }
- await mkdir('/tmp/hikari-v09',{recursive:true});
- for(const [name,p] of [['closed',.70],['opening',.728],['open',.785],['turn',.838],['street',.96]] as const){
-  await scene(page,p);
-  if(name==='street')await expect(page.locator('#subscription')).toBeHidden();
-  await page.screenshot({path:`/tmp/hikari-v09/${name}.png`});
- }
- for(const p of [.7498,.75,.7502,.84,.92,.96,.7502,.75,.7498]){
-  await scene(page,p);
-  expect(await page.locator('#book-cover').evaluate(n=>getComputedStyle(n).display)).toBe('block');
- }
- await page.setViewportSize({width:1366,height:900});await page.waitForTimeout(150);await scene(page,1);
- const start=Number(await page.locator('#subscribe').getAttribute('data-extraction-start'));
- const end=Number(await page.locator('#subscribe').getAttribute('data-extraction-end'));
- for(const q of [.039,.0401,.15,.0401,.039]){
-  await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),start+(end-start)*q);
-  await expect.poll(async()=>Number(await page.locator('#subscribe').getAttribute('data-extraction'))).toBeCloseTo(q,2);
-  const geometry=await page.evaluate(()=>{
-   const source=document.querySelector<HTMLElement>('#spreads>.spread[data-genre="2"]>.book-page:last-child')!;
-   const copy=document.querySelector<HTMLElement>('.discovery-front>.book-page')!;
-   return {source:[source.offsetWidth,source.offsetHeight],copy:[copy.offsetWidth,copy.offsetHeight],
-    text:source.textContent===copy.textContent,
-    font:[getComputedStyle(source.querySelector('.film-heading')!).fontSize,getComputedStyle(copy.querySelector('.film-heading')!).fontSize],
-    hidden:(document.querySelector('.discovery-leaf') as HTMLElement).hidden};
-  });
-  expect(geometry.text).toBe(true);expect(geometry.font[0]).toBe(geometry.font[1]);
-  if(!geometry.hidden)expect(geometry.copy).toEqual(geometry.source);
- }
- await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),start+(end-start)*.15);
- await page.screenshot({path:'/tmp/hikari-v09/street-leaf.png'});
-});
-
-test('turning left face lands on the exact resting paper geometry',async({page})=>{
- test.skip(test.info().project.name!=='wide','Desktop 3D leaf geometry');
- await open(page);await nav(page,'book');
- for(const viewport of [{width:1440,height:1000},{width:1366,height:900}]){
-  await page.setViewportSize(viewport);await page.waitForTimeout(150);
-  for(const [end,genre] of [[.855,1],[.935,2]]){
-   await scene(page,end-.0005);
-   const before=await page.locator('.leaf-back>.book-page').evaluate(n=>({page:n.getBoundingClientRect().toJSON(),children:[...n.children].map(c=>c.getBoundingClientRect().toJSON())}));
-   await scene(page,end+.0005);
-   const after=await page.locator(`#spreads>.spread[data-genre="${genre}"]>.book-page`).first().evaluate(n=>({page:n.getBoundingClientRect().toJSON(),children:[...n.children].map(c=>c.getBoundingClientRect().toJSON())}));
-
-   for(const [i,b] of [before.page,...before.children].entries()){
-    const a=[after.page,...after.children][i];
-    for(const key of ['x','y','width','height'])expect(Math.abs(b[key]-a[key]),`${end} item ${i} ${key}`).toBeLessThan(1);
-   }
+test('physical handbook keeps its shell and correct double-sided leaf at print scale',async({page})=>{
+ await open(page);await nav(page,'book');await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
+ await expect(page.locator('#book-cover')).toBeAttached();
+ const surfaces=await page.locator('.paper-stack').evaluateAll(ns=>ns.map(n=>({clipped:!!n.closest('#spreads'),shadow:getComputedStyle(n).boxShadow})));
+ expect(surfaces).toHaveLength(2);for(const n of surfaces){expect(n.clipped).toBe(false);expect(n.shadow).not.toBe('none');}
+ await page.locator('#book-nav [data-genre="1"]').click();
+ if(test.info().project.name!=='reduced-motion'){
+  await expect(page.locator('#turn-leaf')).toBeVisible();
+  expect(await page.locator('#turn-leaf').evaluate(n=>n.getAnimations().some(a=>a.playState==='running'))).toBe(true);
+  const clone=page.locator('.leaf-front>.book-page');
+  if(test.info().project.name==='wide'){
+   expect(await clone.evaluate(n=>({width:(n as HTMLElement).offsetWidth,height:(n as HTMLElement).offsetHeight}))).toEqual({width:460,height:598});
+   await expect(page.locator('.leaf-front [data-diagram="horizon"]')).toHaveCount(1);await expect(page.locator('.leaf-back .genre-heading')).toContainText('人像');
   }
+  if(test.info().project.name==='narrow'){await expect(page.locator('.leaf-front>.spread[data-genre="0"]')).toHaveCount(1);await expect(page.locator('.leaf-back>.spread[data-genre="1"]')).toHaveCount(1);}
+  expect(await page.locator('#turn-leaf button').evaluateAll(ns=>ns.every(n=>n.tabIndex===-1&&!!n.closest('[inert]')))).toBe(true);
  }
- // A coarse wheel step crosses the end while the page is still inclined.
- await scene(page,.929);
- const landing=await page.evaluate(async()=>{
-  const j=document.querySelector<HTMLElement>('#journey')!;
-  scrollTo({top:j.offsetTop+Number(j.dataset.readingDistance)*.96,behavior:'instant'});
-  await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
-  return {progress:Number((document.querySelector('#handbook') as HTMLElement).dataset.pageProgress),display:getComputedStyle(document.querySelector('#turn-leaf')!).display};
- });
- expect(landing.progress).toBeLessThan(.935);expect(landing.display).toBe('block');
- await expect.poll(async()=>Number(await page.locator('#handbook').getAttribute('data-page-progress'))).toBeGreaterThan(.9599);
  await expect(page.locator('#turn-leaf')).toBeHidden();
- await mkdir('/tmp/hikari-v09-landing',{recursive:true});
- await page.screenshot({path:'/tmp/hikari-v09-landing/landed.png'});
-});
-
-test('paper thickness persists independently of clipped printed spreads',async({page})=>{
- test.skip(test.info().project.name!=='wide','Desktop cover and leaf stack');
- await open(page);await nav(page,'book');
- await mkdir('/tmp/hikari-v09-paper-stack',{recursive:true});
- for(const [name,p] of [['cover-before',.7495],['cover-after',.7505],['portrait-before',.8545],['portrait-after',.8555],['street-before',.9345],['street-after',.9355]] as const){
-  await scene(page,p);
-  const surfaces=await page.evaluate(()=>({
-   shadows:[...document.querySelectorAll('#spreads>.spread')].map(n=>getComputedStyle(n).boxShadow),
-   stacks:[...document.querySelectorAll('.paper-stack')].map(n=>({shadow:getComputedStyle(n).boxShadow,clip:getComputedStyle(n).clipPath,display:getComputedStyle(n).display,clipped:!!n.closest('#spreads')}))
-  }));
-  expect(surfaces.shadows).toEqual(['none','none','none']);
-  expect(surfaces.stacks).toHaveLength(2);
-  for(const stack of surfaces.stacks){expect(stack.shadow).not.toBe('none');expect(stack.clip).toBe('none');expect(stack.display).not.toBe('none');expect(stack.clipped).toBe(false);}
-  const r=(await page.locator('#handbook').boundingBox())!;
-  await page.screenshot({path:`/tmp/hikari-v09-paper-stack/${name}.png`,clip:{x:r.x-r.width-20,y:r.y+r.height-80,width:r.width*2+40,height:110}});
+ await expect(page.locator('#book-nav [data-genre="1"]')).toHaveAttribute('aria-current','');
+ await page.locator('#book-nav [data-genre="0"]').click();
+ if(test.info().project.name==='narrow'){
+  await expect(page.locator('#turn-leaf')).toBeVisible();
+  await page.locator('#turn-leaf').evaluate(n=>{const a=n.getAnimations()[0];a.pause();a.currentTime=270;});
+  await expect(page.locator('.leaf-front>.spread[data-genre="0"]')).toHaveCount(1);await expect(page.locator('.leaf-back>.spread[data-genre="1"]')).toHaveCount(1);
+  expect(await page.locator('#turn-leaf').evaluate(n=>getComputedStyle(n).transformOrigin)).toMatch(/^0px /);
+  if(!existsSync('/tmp/hikari-t10-review/mid-reverse-narrow.png'))await page.screenshot({path:'/tmp/hikari-t10-review/mid-reverse-narrow.png'});
+  await page.locator('#turn-leaf').evaluate(n=>n.getAnimations()[0].play());
  }
+ await expect(page.locator('#turn-leaf')).toBeHidden();
 });

@@ -1,3 +1,3 @@
 /** The same physical cover is stored in the live bag and in the location-free bag. */
-export const notebookObjectHtml = `<button type="button" class="notebook-object" data-open-notebook aria-label="从背包取出摄影策划簿"><img src="/objects/planner/closed-binder-v1.png" alt=""><span class="notebook-cover-title">摄影<br>策划簿</span><span class="notebook-pull-label">策划簿 · 取出 ↗</span></button>`;
+export const notebookObjectHtml = `<button type="button" class="notebook-object" data-open-notebook aria-label="从背包取出摄影策划簿"><img src="/objects/planner/closed-binder-v1.png" alt=""><span class="notebook-cover-title">摄影<br>策划簿</span></button>`;
 export const notebookHtml = `<section class="notebook-section" id="planning-notebook" aria-label="随身摄影策划簿"><div class="notebook-entry-bag"><div class="bag-art bag-back" aria-hidden="true"></div>${notebookObjectHtml}<div class="bag-art bag-front" aria-hidden="true"></div></div><p class="notebook-entry-caption">摄影策划簿 · 点击封面取出</p></section>`;

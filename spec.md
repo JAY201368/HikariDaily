@@ -429,6 +429,7 @@ type Briefing = {
 
 - 两次折叠是两个独立状态，不能用整体缩小或单次翻转代替。纸张局部围绕折痕做 transform，随后再整体收纳。
 - 报纸阅读与背包留有稳定区间；倒向滚动能够回看报纸。手册、策划簿、订阅单及仪表都是同级对象，取用区域不互相遮挡；继续下滑不再隐式打开手册或订阅单。
+- 按用户箭头图，策划簿收在左内仓、手册收在右后夹层、订阅单放在前沿空位，折报左移；物件下部被对应前缘遮挡。取消可见“取出”标签，直接悬浮／键盘聚焦封面或纸面发光，点击／触摸取用。
 - 正式前端 runtime 将文档滚动映射到报纸折叠／收纳；只平滑视觉进度，不全局接管滚轮。三个阅读物件共用取出／展开／反向回收阶段，同时仅取出一个；关闭恢复原触发器焦点与阅读位置。
 - 紧凑与宽布局断点以当前样式与场景 runtime 为准；不将旧版 `48rem` 计划强加于原型移植后的布局。
 - 打开的书本用真实正反叶绕轴翻页，箭头与悬浮纸面时的滚轮共用边界；纸外滚轮不触发，一次手势只翻一次。编辑、IME、拖拽、缩放及可原生滚动控件保留原操作，键盘与触摸提供同等取用和翻页能力。
@@ -587,7 +588,7 @@ type Briefing = {
 
 ## 13. AI 建议与策划簿契约
 
-本节对应 R-10–R-16、E-06。R-10–R-16的本地功能基础已有实现，T08a持久草稿／主动完整版本及T08用户手绘的双页／单页策划簿、模态Agent上下分页已实现并通过本地验收；精确既有API见[src/server/workspace/README.md](src/server/workspace/README.md)，当前证据见[PROGRESS.md](PROGRESS.md)。验收覆盖整个闭环，实际用户模型、目标宿主及大陆网络证据仍未取得。
+本节对应 R-10–R-16、E-06。R-10–R-16的本地功能基础已有实现，T08a持久草稿／主动完整版本、T08手绘分页与模态Agent、T09纸质档案及真实翻叶和T10包内直接取物已通过本地验收；精确既有API见[src/server/workspace/README.md](src/server/workspace/README.md)，当前证据见[PROGRESS.md](PROGRESS.md)。验收覆盖整个闭环，实际用户模型、目标宿主及大陆网络证据仍未取得。
 
 已确认向其他摄影用户开放注册，并支持中国大陆网络直接访问。AI 能力以当前用户自行填写且可用的 OpenAI 兼容模型配置为前提，支持自定义 base URL、API Key 和模型名；Key 按账户加密保存，用户可更新或删除。无有效配置时，现有天气网站、策划簿手动编辑及历史资料查看恢复继续可用，仅关闭 AI 建议、Agent 协作和自动评估；不使用平台或其他用户凭证代为生成，也不删除已保存资料。
 
@@ -713,7 +714,7 @@ AI 质量用版本化评估样例记录事实一致性、知识适用性、题�
 | R-14 | [持久评估契约](tests/contracts/workspace-assessments.test.ts)以独立Node进程和真实数据库验证竞争、无页面队列、租约、取消／重试／错过／唯一未读；最终证据锁及写入等待后的取消回滚另有回归；目标宿主与实际模型自动执行未验 |
 | R-15 | [反馈与私人库](tests/contracts/workspace-library.test.ts)及Agent契约覆盖反馈→候选→采纳→后续引用→纠正／删除；知识测试独立对比条件召回并验证连续增版回退。实际模型／提示更新的人工对比仍待用户模型环境 |
 | R-16 | 私人库及协作浏览器流程覆盖地点／机位候选、采纳、检索／复用、合并、撤回与删除，未知坐标保持null |
-| E-06 | [首页书本与全局账户](tests/e2e/notebook-embedded.spec.ts)、[报刊同源建议](tests/e2e/home-advice.spec.ts)、[编辑闭环](tests/e2e/planner-editor.spec.ts)及[完整协作](tests/e2e/planner-collaboration.spec.ts)及[新分页流程](tests/e2e/notebook-paged.spec.ts)构成本地证据。T08a草稿／显式版本、真实续页／中文输入与选区、宽窄及减少动效、模态／案尾归属、直接图上操作及实际服务桥接协作已验证；目标环境仍另验。精确结果见[PROGRESS](PROGRESS.md) |
+| E-06 | [首页书本与全局账户](tests/e2e/notebook-embedded.spec.ts)、[报刊同源建议](tests/e2e/home-advice.spec.ts)、[编辑闭环](tests/e2e/planner-editor.spec.ts)、[完整协作](tests/e2e/planner-collaboration.spec.ts)、[分页流程](tests/e2e/notebook-paged.spec.ts)、[纸档案与整案未读](tests/e2e/planner-paper.spec.ts)及[包内物件取用](tests/e2e/peer-objects.spec.ts)构成本地证据。草稿／显式版本、续页／中文选择、纸堆／真实翻叶、包内无标签直接取用、宽窄／减少动效、模态／案尾归属及实际服务桥接已验证；目标环境仍另验。精确结果见[PROGRESS](PROGRESS.md) |
 | Q-04 | [基础](tests/contracts/workspace-foundation.test.ts)、[传输](tests/contracts/workspace-transport.test.ts)、计划／Agent／评估／私人库契约覆盖账户隔离、加密配置、SSRF／DNS／重定向拒绝、撤销和迟到提交；真实宿主备份及大陆网络未验 |
 
 ### 13.9 已实施选择与环境待验
