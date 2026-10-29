@@ -1094,3 +1094,22 @@ transition:none!important}
 .notebook-dialog .notebook-motion-cover{position:absolute;left:28%;top:10%;width:45%;height:84%;background:url('/objects/planner/closed-binder-v1.png') center/contain no-repeat;transform-origin:0 0;pointer-events:none;z-index:4}
 .notebook-dialog[data-phase=reading] .notebook-motion-cover{display:none}
 .notebook-dialog[open][data-phase]:before{display:none}
+
+/* Center the visible objects, accounting for the spread asset's transparent edges. */
+.notebook-page-holder:has(.planner-book-interior) { height:calc(100% - 56px); margin-top:28px; }
+.planner-book-interior > .planner-writing-page { height:calc(100% + 110px); margin-top:-55px; }
+.planner-writing-page > .planner-paged-paper > .planner-toolbar { position:absolute; z-index:2; top:auto; bottom:7%; left:auto; right:9%; min-height:32px; padding:0; margin:0; gap:8px; flex-wrap:nowrap; }
+.planner-writing-page .planner-toolbar > button { min-height:32px; padding:5px 13px; border:1px solid #a58b5e; border-radius:2px; background:linear-gradient(#eadfc3,#d2bd92); color:#354c3d; font:500 12px/1.5 var(--serif); text-decoration:none; box-shadow:inset 0 1px #fff8,0 1px 3px #101c12a6; }
+.planner-writing-page .planner-toolbar > button:hover { background:linear-gradient(#f2e8ce,#dccaa5); }
+.planner-writing-page .planner-toolbar > button:focus-visible { outline:2px solid #f2dc9d; outline-offset:3px; }
+.planner-writing-page .planner-toolbar > button:disabled { opacity:.6; }
+.planner-save-status { position:absolute; top:11%; right:9%; left:54%; color:#65725c; font-size:10px; }
+.planner-workspace-message:empty { display:none; }
+@media(max-width:700px) {
+ .notebook-page-holder:has(.planner-book-interior) { height:calc(100% - 78px); margin-top:20px; }
+ .planner-book-interior > .planner-writing-page { height:calc(100% + 38px); margin-top:-19px; }
+ .planner-writing-page > .planner-paged-paper > .planner-toolbar { bottom:7%; right:13%; gap:6px; }
+ .planner-writing-page .planner-toolbar > button { min-height:30px; padding:4px 10px; font-size:11px; }
+ .planner-save-status { top:11%; left:15%; right:13%; font-size:9px; }
+ .planner-writing-page > .planner-paged-paper.horizontal:has(> .planner-save-status) { padding-top:calc(19% + 44px); }
+}

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import { planContentSchema, planDraftContentSchema, type ShootPlan, type PlanSummary, type PlanDraft, type PlanCommitResult } from "@/domain/workspace/plans";
 import { workspaceApi, WorkspaceError } from "./api";
-import { clearOwnerRecovery, contentOf, EditorStore, recoveryKey, type Recovery } from "./editor-state";
+import { clearOwnerRecovery, contentOf, EditorStore, operationsBetween, recoveryKey, type Recovery } from "./editor-state";
 import { PlannerContext, type PlannerSelection } from "./context";
 import { useWorkspaceAccount } from "./account";
 import { capturePaperSelection, restorePaperSelection, type PaperSelection } from "./paper-writing";
@@ -23,7 +23,7 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
   const [leafFace,setLeafFace]=useState<"front"|"review"|"back"|"history"|"pocket">("front"), [libraryEpoch,setLibraryEpoch]=useState(0), [directoryOpen,setDirectoryOpen]=useState(false);
   const [leafMotion,setLeafMotion]=useState("rest");
   const leafRef=useRef<HTMLDivElement>(null);
-  const [unreadState, setUnreadState] = useState<{id:string|null;count:number|null}>({id:null,count:null}), [libraryVisible,setLibraryVisible]=useState(false);
+  const [libraryVisible,setLibraryVisible]=useState(false);
   const [morePlans,setMorePlans]=useState(false),[listBusy,setListBusy]=useState(false),[listError,setListError]=useState("");
   const listBusyRef=useRef(false),loadedPlanCount=useRef(50);
   const [assessmentFocusEpoch,setAssessmentFocusEpoch]=useState(0);
@@ -52,13 +52,11 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
   const [epochs, setEpochs] = useState({ account: 0, resource: 0 });
   const [uploads, setUploads] = useState(() => new Map<string, import("./uploads").UploadDraft>());
   const state = useSyncExternalStore(store?.subscribe || emptySubscribe, store?.getSnapshot || emptySnapshot, emptySnapshot);
-  const unreadCount=unreadState.id===state?.saved.id?unreadState.count:null;
-  const setUnreadCount=useCallback((count:number|null)=>setUnreadState({id:storeRef.current?.state.saved.id||null,count}),[]);
   useEffect(()=>{if(leafFace!=="front"&&!(leafFace==="review"&&targetAssessmentId)){const frame=requestAnimationFrame(()=>turnToPaperAnchor(leafRef.current?.querySelector(({review:'[data-tail="assessment"]',back:'[data-tail="feedback"]',history:'[data-tail="history"]',pocket:'[data-tail="library"]'} as const)[leafFace])||null));return()=>cancelAnimationFrame(frame);}},[leafFace,state?.saved.id,targetAssessmentId]);
   const createPending = useRef<{ id: string; operationId: string; } | null>(null), deletePending = useRef<{ baseVersion: number; operationId: string; } | null>(null);
   const replaceOwner = useCallback((next: Account | null) => {
     if (next?.id === ownerRef.current?.id) return;
-    navigationLocks.current.clear(); setTargetAssessmentId(null); setUnreadState({id:null,count:null});setLibraryVisible(false); setSide("editor"); setLeafFace("front"); setDirectoryOpen(false); padScroll.current = 0; padFocusPending.current = false;
+    navigationLocks.current.clear(); setTargetAssessmentId(null); setLibraryVisible(false); setSide("editor"); setLeafFace("front"); setDirectoryOpen(false); padScroll.current = 0; padFocusPending.current = false;
     const previous = ownerRef.current; accountGeneration.current++; resourceGeneration.current++; listGeneration.current++; openGeneration.current++; setUploads(new Map());
     setEpochs({ account: accountGeneration.current, resource: resourceGeneration.current }); storeRef.current?.dispose(); storeRef.current = null; setStore(null); setSelection(noSelection); setPlans([]); setMessage(""); searchRef.current = ""; loadedPlanCount.current=50;setMorePlans(false);listBusyRef.current=false;setListBusy(false);setListError("");setSearch(""); setDeleteConfirm(false); createPending.current = null; deletePending.current = null;
     setLoading(false); if (previous) { try { clearOwnerRecovery(localStorage, previous.id); } catch { } }
@@ -162,18 +160,16 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
           <div className="planner-plan-list"><PaperFileStack items={plans} label="计划目录" resetKey={search} currentId={state?.saved.id} busy={listBusy} more={morePlans} error={listError} onMore={()=>void refreshPlans(true)} onOpen={plan=>void openPlan(plan.id)} render={plan=><><b>{plan.title||"未命名计划"}</b><small>{statusNames[plan.status]} · {plan.version===0?"尚未保存版本":`v${plan.version}`}{plan.unsaved&&" · 草稿"}{plan.unreadAssessmentCount>0&&` · 未读评估 ${plan.unreadAssessmentCount}`}</small><span className="planner-file-open">打开档案 ↗</span></>}/></div>
           <div ref={setCatalogueHost} className="planner-spot-catalogue" />
           <button onClick={()=>jump('[data-tail="library"]')}>私人资料 · 候选与来源 ↗</button>
-          {NotificationPanel&&<NotificationPanel key={`${owner.id}:${state?.saved.id||"global"}`} onUnreadCount={setUnreadCount}/>}
+          {NotificationPanel&&<NotificationPanel key={`${owner.id}:${state?.saved.id||"global"}`}/>}
         </aside>
         <main ref={leafRef} className="planner-writing-page" data-motion={leafMotion} onAnimationEnd={()=>setLeafMotion("rest")}>
-          <div className="planner-toolbar">
-            <span className="planner-book-mark">逐光 · 策划案</span><div role="status" aria-live="polite" data-testid="save-status">{state?`${state.message}${state.saved.version?` · 已保存版本 ${state.saved.version}`:" · 尚未保存版本"}`:"选择或新建计划"}</div>
-            <button disabled={!store||state?.phase==="saving"||!!state?.conflicts.length||loading} onClick={()=>void store?.save()}>{state?.phase==="saving"?"保存中…":state?.pending?"确认并重试保存":"保存版本"}</button>
-            <button disabled={!store} onClick={()=>jump('[data-tail="assessment"]')}>案尾{unreadCount!==null?` · 未读 ${unreadCount}`:""} ↓</button>
-            {store&&<button className="planner-quiet" onClick={()=>setDeleteConfirm(!deleteConfirm)}>删除计划</button>}
-          </div>
           {deleteConfirm&&<div className="planner-delete-confirm">删除计划、图片引用与全部历史？ <button className="planner-danger" disabled={loading} onClick={()=>void remove()}>确认删除计划</button><button onClick={()=>setDeleteConfirm(false)}>保留计划</button></div>}
           <p className="planner-workspace-message" role="alert">{message}</p>
-          <PagedPaper label="策划簿" resetKey={state?.saved.id||"empty"} singlePage={!store&&!libraryVisible}>
+          <PagedPaper label="策划簿" resetKey={state?.saved.id||"empty"} singlePage={!store&&!libraryVisible} toolbar={store && state && !libraryVisible ? <>
+            <div className="planner-save-status" role="status" aria-live="polite" data-testid="save-status">{`${state.message}${state.saved.version ? ` · 已保存版本 ${state.saved.version}` : " · 尚未保存版本"}`}</div>
+            <div className="planner-toolbar">{operationsBetween(state.saved, state.draft).length > 0 && <button disabled={state.phase === "saving" || !!state.conflicts.length || loading} onClick={() => void store.save()}>{state.phase === "saving" ? "保存中…" : state.pending ? "确认并重试保存" : "保存版本"}</button>}
+            <button className="planner-quiet" onClick={() => setDeleteConfirm(!deleteConfirm)}>删除计划</button>
+          </div></> : null}>
             {!store&&!libraryVisible&&<section className="planner-empty-page"><p className="planner-eyebrow">A NEW DEPARTURE</p><h2>下一次出发，<br/>从这一页开始。</h2><p>从左侧档案中打开策划案或机位，<br/>也可以新建一份计划。</p></section>}
             <section hidden={!store||libraryVisible} className="planner-editor-side" aria-label="计划编辑侧"><ConflictPanel/><PlanEditor key={`${owner.id}:${state?.saved.id||"empty"}`}/></section>
             <section hidden={!store||libraryVisible} className="planner-plan-tail" data-tail="assessment" data-page-anchor="tail-assessment"><p className="planner-eyebrow">AFTER THE PLAN / 案尾</p><AssessmentPanel focusEpoch={assessmentFocusEpoch} key={`${owner.id}:${state?.saved.id||"empty"}`}/></section>
@@ -182,7 +178,7 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
             <section hidden={!store||libraryVisible} className="planner-plan-tail" data-tail="history" data-page-anchor="tail-history"><HistoryPanel key={`${owner.id}:${state?.saved.id||"empty"}`}/></section>
           </PagedPaper>
         </main>
-        <button ref={padPullRef} className="planner-pad-pull" aria-label="取出拍纸本" aria-expanded={side==="collaboration"} onPointerDown={()=>{padReturnFocus.current=document.activeElement as HTMLElement;padReturnRange.current=capturePaperSelection();}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){padReturnFocus.current=e.currentTarget;padReturnRange.current=capturePaperSelection();}}} onClick={()=>changeSide("collaboration")}><span className="planner-pad-front" aria-hidden="true"/><span className="planner-pad-caption"><b>拍纸本</b><small>AGENT ↗</small></span></button>
+        <button ref={padPullRef} className="planner-pad-pull" aria-label="取出拍纸本" aria-expanded={side==="collaboration"} onPointerDown={()=>{padReturnFocus.current=document.activeElement as HTMLElement;padReturnRange.current=capturePaperSelection();}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){padReturnFocus.current=e.currentTarget;padReturnRange.current=capturePaperSelection();}}} onClick={()=>changeSide("collaboration")}><span className="planner-pad-front" aria-hidden="true"/><span className="planner-pad-caption"><small>AGENT ↗</small></span></button>
       </div>
       <dialog ref={padRef} className="planner-agent-dialog" aria-label="独立 Agent 拍纸本" onCancel={e=>{e.preventDefault();changeSide("editor");}} onClose={()=>{if(side!=="editor")changeSide("editor");}}>
         <div className="planner-pad-heading"><span>随手拍纸本 <small>FIELD PAD / AGENT</small></span><button onClick={()=>changeSide("editor")}>收回 · 返回书页</button></div>

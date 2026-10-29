@@ -23,7 +23,7 @@ function columnLeft(viewport: HTMLElement, rect: DOMRect) {
 }
 
 /** CSS fragments the continuously mounted semantic stream; only the reading window moves. */
-export function PagedPaper({ children, axis = "horizontal", label, resetKey, singlePage = false }: { children: ReactNode; axis?: "horizontal" | "vertical"; label: string; resetKey?: string; singlePage?: boolean }) {
+export function PagedPaper({ children, axis = "horizontal", label, resetKey, singlePage = false, toolbar }: { toolbar?: ReactNode; children: ReactNode; axis?: "horizontal" | "vertical"; label: string; resetKey?: string; singlePage?: boolean }) {
   const viewport = useRef<HTMLDivElement>(null), flow = useRef<HTMLDivElement>(null), remembered = useRef<{ node: Element; offset: number } | null>(null);
   const followCaret=useRef(false), stage=useRef<HTMLDivElement>(null), cancelTurn=useRef<(() => void) | null>(null);
   const cancel=useCallback(()=>{cancelTurn.current?.();cancelTurn.current=null;},[]);
@@ -118,6 +118,7 @@ export function PagedPaper({ children, axis = "horizontal", label, resetKey, sin
   useLayoutEffect(()=>{const v=viewport.current;if(v)return bindPaperGestures(v,turn);},[turn]);
   useLayoutEffect(()=>{const dialog=viewport.current?.closest('dialog');if(!dialog)return;const observer=new MutationObserver(()=>{if(!dialog.open)cancel();});observer.observe(dialog,{attributes:true,attributeFilter:['open']});return()=>observer.disconnect();},[cancel]);
   return <Pages.Provider value={{ ...reading, turn, go }}><div className={`planner-paged-paper ${axis}`} aria-label={label} data-page={reading.page + 1} data-pages={reading.count} data-visible-pages={reading.visible} style={{ "--visible-pages": reading.visible } as CSSProperties}>
+    {toolbar}
     <div ref={stage} className="planner-page-stage"><div ref={viewport} tabIndex={0} className="planner-page-window" onScroll={e => { if (e.currentTarget.scrollTop) e.currentTarget.scrollTop = 0; }}><div ref={flow} className="planner-page-flow">{children}</div></div></div>
     {!singlePage && <nav className="planner-page-turns" aria-label={`${label}翻页`}><button aria-label={`${label === "拍纸本对话" ? "拍纸本" : label}上一页`} disabled={reading.page === 0} onClick={() => turn(-1)}>{axis === "vertical" ? "↑" : "←"}</button><output aria-live="polite">{reading.page + 1}{reading.visible === 2 && reading.page + 1 < reading.count ? `–${Math.min(reading.count, reading.page + 2)}` : ""} / {reading.count}</output><button aria-label={`${label === "拍纸本对话" ? "拍纸本" : label}下一页`} disabled={reading.page + reading.visible >= reading.count} onClick={() => turn(1)}>{axis === "vertical" ? "↓" : "→"}</button></nav>}
   </div></Pages.Provider>;

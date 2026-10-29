@@ -12,7 +12,7 @@ test('explicit whole-plan versions, draft recovery and history preserve later in
     const section=page.getByRole('region',{name:'主题与场景',exact:true});const add=section.getByRole('button',{name:'＋ 场景',exact:true});await reveal(add);await add.click();
     const body=section.getByRole('textbox',{name:'主题与场景 正文 1',exact:true});await reveal(body);await body.fill('等待行人经过树影边缘。');
     await expect.poll(async()=>(await api(page,'plans'))[0]?.unsaved).toBe(true);const id=(await api(page,'plans'))[0].id;
-    expect((await api(page,`plans/${id}/draft`)).saved.version).toBe(0);await save(page,1);await save(page,1);
+    expect((await api(page,`plans/${id}/draft`)).saved.version).toBe(0);await save(page,1);await expect(page.getByRole('button',{name:'保存版本',exact:true})).toHaveCount(0);
     await page.getByLabel('计划名称',{exact:true}).fill('后来写的标题');await save(page,2);const genre=page.getByLabel('题材',{exact:true});await reveal(genre);await genre.fill('人像');await save(page,3);
     const history=page.getByRole('heading',{name:'版本与选区',exact:true});await reveal(history);
     const revision=page.locator('.planner-history li').filter({has:page.getByText('版本 2',{exact:true})});const undo=revision.getByRole('button',{name:'选择性撤销',exact:true});await reveal(undo);await undo.click();
