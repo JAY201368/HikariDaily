@@ -7,7 +7,7 @@ async function save(page:Page,version:number){await page.getByRole('button',{nam
 test('explicit whole-plan versions, draft recovery and history preserve later input',async({page},info)=>{
   const narrow=info.project.name!=='wide';await api(page,'auth/register','POST',{username:`version_${info.project.name.replaceAll('-','_')}_${Date.now().toString(36)}`,password});
   try{
-    await page.goto('/planner');await directory(page,narrow);await page.getByRole('button',{name:'＋ 新建计划',exact:true}).click();
+    await page.goto('/planner');await directory(page,narrow);await page.getByRole('button',{name:'新建计划',exact:true}).click();
     await expect(page.getByLabel('计划名称',{exact:true})).toBeVisible();await page.locator('.notebook-dialog').evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{}))));if(info.project.name==='wide')await page.screenshot({path:'/tmp/hikari-t08-loose-leaf/blank-book-wide.png'});await page.getByLabel('计划名称',{exact:true}).fill('树影记录');
     const section=page.getByRole('region',{name:'主题与场景',exact:true});const add=section.getByRole('button',{name:'＋ 场景',exact:true});await reveal(add);await add.click();
     const body=section.getByRole('textbox',{name:'主题与场景 正文 1',exact:true});await reveal(body);await body.fill('等待行人经过树影边缘。');

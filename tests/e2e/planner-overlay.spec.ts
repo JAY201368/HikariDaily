@@ -56,7 +56,7 @@ test('signed-in planner keeps its book controls inside the enlarged reader', asy
     await expect(dialog.locator('.planner-toolbar')).toHaveCount(0);
     await expect(dialog.locator('.planner-pad-caption')).toHaveText('AGENT ↗');
     if (test.info().project.name !== 'wide') await dialog.getByRole('button', { name: '☷ 策划案与机位册', exact: true }).click();
-    await dialog.getByRole('button', { name: '＋ 新建计划', exact: true }).click();
+    await dialog.getByRole('button', { name: '新建计划', exact: true }).click();
     const title = dialog.getByLabel('计划名称', { exact: true });
     await expect(title).toBeVisible();
     await expect(save).toHaveCount(0);

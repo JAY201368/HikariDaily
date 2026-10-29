@@ -23,7 +23,7 @@ export function paperGestureProtected(target: EventTarget | null, boundary: HTML
   return false;
 }
 /** Native non-passive listener belongs to this paper window, never the document. */
-export function bindPaperGestures(node: HTMLElement, move: (delta: number) => boolean) {
+export function bindPaperGestures(node: HTMLElement, move: (delta: number) => boolean, contain = false) {
   const wheel = new PaperWheelGesture(); let composing = false, dragging = false;
   let touch: { x: number; y: number; protected: boolean } | null = null;
   const compositionStart = () => { composing = true; }, compositionEnd = () => { composing = false; };
@@ -34,6 +34,7 @@ export function bindPaperGestures(node: HTMLElement, move: (delta: number) => bo
     if (event.ctrlKey || event.metaKey || Math.abs(event.deltaX)>Math.abs(event.deltaY) || blocked(event)) return;
     const delta = wheel.consume(event.deltaY,event.deltaMode,node.clientHeight,event.timeStamp);
     if (delta && move(delta)) event.preventDefault();
+    else if (contain) event.preventDefault();
   };
   const key = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || blocked(event)) return;

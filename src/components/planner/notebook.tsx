@@ -48,8 +48,8 @@ export function EmbeddedNotebook() {
     const click=(event:MouseEvent)=>{const target=(event.target as Element).closest<HTMLElement>('[data-open-notebook]');if(target){event.preventDefault();requestPeer('planner',target);}};
     const navigate=()=>{if(new URL(location.href).searchParams.get('notebook')==='open')requestPeer('planner');};
     const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!node.open&&node.dataset.phase!=='docked'){event.preventDefault();requestPeer(null);}};
-    const cancel=(event:Event)=>{event.preventDefault();requestPeer(null);};
-    const isContent=(target:EventTarget|null)=>target instanceof Element&&!!target.closest('.planner-directory,.planner-writing-page,.planner-pad-pull,.planner-mobile-directory,.planner-welcome-page,.planner-agent-dialog');
+    const cancel=(event:Event)=>{if(event.target!==node)return;event.preventDefault();requestPeer(null);};
+    const isContent=(target:EventTarget|null)=>target instanceof Element&&!!target.closest('.planner-directory,.planner-writing-page,.planner-pad-pull,.planner-mobile-directory,.planner-welcome-page,.planner-agent-dialog,.planner-tools-dialog');
     let backgroundPointerDown=false;
     const backgroundPointer=(event:PointerEvent)=>{backgroundPointerDown=!isContent(event.target);};
     const backgroundClick=(event:MouseEvent)=>{
