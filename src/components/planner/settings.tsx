@@ -47,7 +47,9 @@ export function Settings({ onLogout, onClose }: { onLogout: () => void; onClose:
     </div>
     <p>{owner?.username} · 全局账户</p>
     <form onSubmit={e => { e.preventDefault(); void action(async () => { await workspaceApi<ModelConfigView>("model", "PUT", { baseVersion: config?.version ?? 0, baseUrl: url, model, apiKey: key }); setKey(""); announce(); }, "配置已保存；请检测所需能力"); }}>
-      <h3>共用模型</h3><p>同一配置用于报纸、摄影手册、策划 Agent 和自动评估。</p>
+      <h3>共用模型</h3>
+      <p role="status">{config ? config.configured ? `已配置 · 版本 ${config.version}` : "当前为规则建议 · 尚未配置模型" : "正在读取模型配置…"}</p>
+      <p>同一配置用于报纸、摄影手册、策划 Agent 和自动评估。</p>
       <p>你发起模型任务时，相关计划内容、所选图片、批注及关联反馈将发送至你配置的模型服务。手动编辑不会调用模型。</p>
       <label>服务地址<input type="url" value={url} onChange={e => { urlEdited.current = true; setUrl(e.target.value); }} placeholder="https://…/v1" required />
       </label>
@@ -61,7 +63,6 @@ export function Settings({ onLogout, onClose }: { onLogout: () => void; onClose:
         <button type="button" disabled={busy || accountBusy || !config?.configured} onClick={() => void action(async () => { await workspaceApi("model/probe", "POST"); announce(); }, "能力检测已完成")}>检测三项能力</button>
       </div>
       <small>能力检测会向所配置服务发送文本、图像、工具三次请求。</small>
-      <p>{config?.configured ? `已配置 · 版本 ${config.version}` : "未配置模型 · 手动编辑可用"}</p>
       <ul className="planner-capabilities">{([["text", "文本"], ["image", "图像"], ["tools", "工具"]] as const).map(([id, name]) => <li key={id}>{name}：{({ available: "可用", unavailable: "检测未通过", untested: "未检测" })[config?.capabilities[id] || "untested"]}</li>)}</ul>
     </form>
     <details>
