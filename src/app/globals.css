@@ -592,6 +592,8 @@ body.peer-objects .static-pocket-paper{left:210px}
 .peer-toolbar>span{margin-right:auto;font:10px var(--mono)}
 .peer-toolbar>button{min-height:44px;color:inherit;white-space:nowrap}
 .peer-surface{position:relative;height:calc(100% - 54px);padding:20px 30px 36px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;color:var(--ink)}
+.peer-reader[data-object=handbook] .peer-toolbar{display:none}
+.peer-reader[data-object=handbook] .peer-surface{height:100%}
 .peer-reader[data-phase]:not([data-phase=reading]) .peer-surface{overflow:visible}
 body.peer-objects .peer-reader .handbook{position:relative!important;left:auto!important;top:auto!important;margin:0 0 0 460px!important;width:460px!important;height:610px!important;transform:none;z-index:auto;perspective:6000px}
 body.peer-objects .peer-reader .book-block{position:absolute;inset:0;width:460px;height:610px;box-shadow:1px 2px 0 #f7edd4,2px 4px 0 #b2a68e,3px 6px 0 #f2e8d0,4px 8px 0 #b9ad93}
@@ -602,6 +604,12 @@ body.peer-objects .peer-reader .book-cover{display:block!important;height:610px}
 body.peer-objects .peer-reader .book-page{overflow:hidden}
 body.peer-objects .peer-reader .book-nav{position:relative!important;inset:auto!important;margin:24px auto 0!important;display:flex;justify-content:center;color:#f5ecd7;visibility:visible!important;background:none!important;border:0!important}
 body.peer-objects .peer-reader .subscription{position:relative;width:min(570px,100%);margin:0 auto;transform:none;min-height:570px}
+@media(min-width:1100px) and (min-height:820px){
+ .peer-reader[data-object=handbook]{width:min(1180px,calc(100vw - 24px));height:calc(100dvh - 12px)}
+ .peer-reader[data-object=handbook] .peer-surface{padding:clamp(70px,10dvh,104px) 42px 28px}
+ body.peer-objects .peer-reader[data-object=handbook] .handbook{zoom:1.16}
+ body.peer-objects .peer-reader[data-object=handbook] .book-nav{margin-top:18px!important}
+}
 @media(max-width:1099px),(max-height:819px){
  body.peer-objects .handbook.peer-docked{left:237px!important;top:153px!important;transform:scale(.14) rotate(3deg)}
  body.peer-objects .subscription.peer-docked{left:180px;top:265px;transform:scale(.14) rotate(-5deg)}

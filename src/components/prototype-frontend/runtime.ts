@@ -319,8 +319,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     try{await turnAnimation.finished;}catch{}if(token!==turnToken||destroyed)return;
     turnAnimation.cancel();turnAnimation=null;layoutReader();
   }
-  function navigate(target:'paper'|'bag'|'book'|'subscribe'){
-    if(target==='book'||target==='subscribe'){requestPeer(target==='book'?'handbook':'subscription',document.activeElement as HTMLElement);return;}
+  function navigate(target:'paper'|'bag'|'book'|'subscribe',opener:HTMLElement){
+    if(target==='book'||target==='subscribe'){requestPeer(target==='book'?'handbook':'subscription',opener);return;}
     requestPeer(null);
     if(staticMode)({paper:newspaper,bag})[target].scrollIntoView({block:'start',behavior:'instant'});
     else if(target==='paper'){scrollTo({top:0,behavior:'instant'});renderScene();}
@@ -392,7 +392,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(destroyed)return;
     layoutReader();phase('reading');surface.inert=false;
     surface.scrollTop=value==='handbook'?handbookScroll:subscriptionScroll;
-    if(!immediate)$<HTMLElement>('[data-close-peer]',toolbar).focus({preventScroll:true});
+    if(!immediate)(value==='handbook'?bookNav.querySelector<HTMLElement>('[aria-current]'):$<HTMLElement>('[data-close-peer]',toolbar))?.focus({preventScroll:true});
   }
   async function closeObject(immediate:boolean){
     if(destroyed||!currentObject)return;
@@ -416,7 +416,11 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(destroyed)return;
     unlockModalPage(holder);currentObject=null;surface.inert=false;dockObjects();
     scrollTo({top:returnScroll,behavior:'instant'});
-    const focus=returnFocus?.isConnected&&returnFocus.getClientRects().length?returnFocus:(returnTarget?document.querySelector<HTMLElement>(returnTarget):null)??(value==='handbook'?bookTrigger:slipTrigger);focus?.focus({preventScroll:true});
+    renderScene();
+    const fallback=value==='handbook'?bookTrigger:slipTrigger;
+    const target=returnFocus?.isConnected?returnFocus:(returnTarget?document.querySelector<HTMLElement>(returnTarget):null);
+    const focus=target?.getClientRects().length&&!target.closest('[inert]')?target:fallback;
+    focus.focus({preventScroll:true});
     phase('docked');
   }
   const unregister=[registerPeer('handbook',{open:(trigger,instant)=>openObject('handbook',trigger,instant),close:closeObject}),registerPeer('subscription',{open:(trigger,instant)=>openObject('subscription',trigger,instant),close:closeObject})];
@@ -424,6 +428,11 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   const unbindPaper=bindPaperGestures(spreads,delta=>{if(!reader.open||currentObject!=='handbook'||reader.dataset.phase!=='reading'||turnAnimation||genre+delta<0||genre+delta>2)return false;goGenre(genre+delta);return true;});
   on(document,'keydown',event=>{if(event.key==='Escape'&&currentObject&&!reader.open){event.preventDefault();requestPeer(null);}});
   on(reader,'cancel',event=>{event.preventDefault();requestPeer(null);});
+  on(reader,'click',event=>{
+    if(currentObject!=='handbook'||reader.dataset.phase!=='reading')return;
+    const target=event.target;
+    if(target instanceof Element&&!target.closest('.handbook,.book-nav'))requestPeer(null);
+  });
   on(toolbar,'click',event=>{const target=(event.target as Element).closest<HTMLElement>('[data-peer],[data-close-peer]');if(target)requestPeer(target.dataset.peer as PeerObject??null,target);});
   on(bag,'click',event=>{const target=(event.target as Element).closest<HTMLElement>('[data-peer]');if(target)requestPeer(target.dataset.peer as PeerObject,target);});
 
@@ -606,7 +615,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const detail=e.target.closest<HTMLElement>('[data-detail]'), device=e.target.closest<HTMLElement>('[data-device]'),nav=e.target.closest<HTMLElement>('[data-nav]'),gn=e.target.closest<HTMLElement>('button[data-genre]');
     if(detail)openDetail(detail.dataset.detail!,detail);
     else if(device)openDetail(device.dataset.device!,device);
-    else if(nav){e.preventDefault();navigate(nav.dataset.nav as 'paper'|'bag'|'book'|'subscribe');}
+    else if(nav){e.preventDefault();navigate(nav.dataset.nav as 'paper'|'bag'|'book'|'subscribe',nav);}
     else if(gn)goGenre(Number(gn.dataset.genre));
   });
   on($('#prev-page'),'click',()=>goGenre(genre-1));on($('#next-page'),'click',()=>goGenre(genre+1));
