@@ -90,8 +90,10 @@ test('signed-in planner keeps its book controls inside the enlarged reader', asy
     expect(status!.y + status!.height).toBeLessThan(content!.y);
     await page.screenshot({ path: `test-results/planner-adjustment-${test.info().project.name}.png` });
     await dialog.getByRole('button', { name: '删除计划', exact: true }).click();
-    await expect(dialog.getByRole('button', { name: '确认删除计划', exact: true })).toBeVisible();
-    await dialog.getByRole('button', { name: '保留计划', exact: true }).click();
+    await expect(dialog.locator('.planner-toolbar').getByRole('button', { name: '确认删除', exact: true })).toBeVisible();
+    await expect(dialog.locator('.planner-delete-confirm')).toHaveCount(0);
+    await dialog.getByRole('button', { name: '删除计划', exact: true }).click();
+    await expect(dialog.getByRole('button', { name: '确认删除', exact: true })).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: '取出拍纸本' })).toBeVisible();
     const paper = await dialog.locator('.planner-writing-page > .planner-paged-paper').boundingBox();
     expect(paper).not.toBeNull();

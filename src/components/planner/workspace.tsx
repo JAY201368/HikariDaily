@@ -179,12 +179,12 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
           <div ref={setCatalogueHost} className="planner-spot-catalogue" />
         </aside>
         <main ref={leafRef} className="planner-writing-page" data-motion={leafMotion} onAnimationEnd={()=>setLeafMotion("rest")}>
-          {deleteConfirm&&<div className="planner-delete-confirm">删除计划、图片引用与全部历史？ <button className="planner-danger" disabled={loading} onClick={()=>void remove()}>确认删除计划</button><button onClick={()=>setDeleteConfirm(false)}>保留计划</button></div>}
           <p className="planner-workspace-message" role="alert">{message}</p>
           <PagedPaper label="策划簿" resetKey={state?.saved.id||"empty"} singlePage={!store&&!libraryVisible} toolbar={store && state && !libraryVisible ? <>
             <div className="planner-save-status" role="status" aria-live="polite" data-testid="save-status">{`${state.message}${state.saved.version ? ` · 已保存版本 ${state.saved.version}` : " · 尚未保存版本"}`}</div>
             <div className="planner-toolbar">{operationsBetween(state.saved, state.draft).length > 0 && <button disabled={state.phase === "saving" || !!state.conflicts.length || loading} onClick={() => void store.save()}>{state.phase === "saving" ? "保存中…" : state.pending ? "确认并重试保存" : "保存版本"}</button>}
-            <button className="planner-quiet" onClick={() => setDeleteConfirm(!deleteConfirm)}>删除计划</button>
+            <button className="planner-quiet" disabled={loading} aria-expanded={deleteConfirm} title={deleteConfirm ? "再次点击取消删除" : "删除计划"} onClick={() => setDeleteConfirm(!deleteConfirm)}>删除计划</button>
+            {deleteConfirm && <button className="planner-danger" disabled={loading} onClick={()=>void remove()}>确认删除</button>}
           </div></> : null}>
             {!store&&!libraryVisible&&<section className="planner-empty-page"><p className="planner-eyebrow">A NEW DEPARTURE</p><h2>下一次出发，<br/>从这一页开始。</h2><p>从左侧档案中打开策划案或机位，<br/>也可以新建一份计划。</p></section>}
             <section hidden={!store||libraryVisible} className="planner-editor-side" aria-label="计划编辑侧"><ConflictPanel/><PlanEditor key={`${owner.id}:${state?.saved.id||"empty"}`}/></section>
