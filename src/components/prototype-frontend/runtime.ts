@@ -383,7 +383,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     reader.dataset.object=value;reader.showModal();activate(node,true);
     (value==='handbook'?bookTrigger:slipTrigger).hidden=true;
     surface.scrollTop=0;layoutReader();
-    if(value==='handbook'){cover.style.zIndex='8';cover.style.transform='rotateY(0deg)';book.style.setProperty('--book-open','0');spreads.style.clipPath='inset(0 0 0 50%)';}
+    if(value==='handbook'){if(!compact)$('.cover-back').replaceChildren(cloneInert($$('.spread',spreads)[genre].children[0]));cover.style.zIndex='8';cover.style.transform='rotateY(0deg)';book.style.setProperty('--book-open','0');spreads.style.clipPath='inset(0 0 0 50%)';}
     const to=node.getBoundingClientRect();
     phase('travelling');surface.inert=true;
     await objectMotion(node,[{transform:rectTransform(raised,to)},{transform:'none'}],260,immediate||activePeer()!==value);
@@ -391,7 +391,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     phase('opening');
     if(value==='handbook'){
       book.style.setProperty('--book-open','1');spreads.style.clipPath='none';
-      await Promise.all([objectMotion(cover,[{transform:'rotateY(0deg)'},{transform:'rotateY(-180deg)'}],280,immediate||activePeer()!==value),objectMotion($('.shell-left',book),[{transform:'rotateY(180deg)'},{transform:'rotateY(0deg)'}],280,immediate||activePeer()!==value)]);
+      await Promise.all([objectMotion(cover,[{transform:'rotateY(0deg)'},{transform:'rotateY(-180deg)'}],280,immediate||activePeer()!==value),...['.shell-left','.paper-stack-left'].map(selector=>objectMotion($(selector,book),[{transform:'rotateY(180deg)'},{transform:'rotateY(0deg)'}],280,immediate||activePeer()!==value))]);
     }else await objectMotion(node,[{transform:'perspective(1200px) rotateX(-15deg)'},{transform:'none'}],220,immediate||activePeer()!==value);
     if(destroyed)return;
     layoutReader();phase('reading');surface.inert=false;
@@ -404,7 +404,14 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(value==='handbook')handbookScroll=surface.scrollTop;else subscriptionScroll=surface.scrollTop;
     cancelTurn();surface.inert=true;phase('opening');
     if(value==='handbook'){
-      await Promise.all([objectMotion(cover,[{transform:'rotateY(-180deg)'},{transform:'rotateY(0deg)'}],240,immediate),objectMotion($('.shell-left',book),[{transform:'rotateY(0deg)'},{transform:'rotateY(180deg)'}],240,immediate)]);
+      if(!compact){
+        // Carry the current printed left page on the cover's inward face.
+        // Clip its stationary copy before the first closing frame is painted.
+        $('.cover-back').replaceChildren(cloneInert($$('.spread',spreads)[genre].children[0]));
+        spreads.style.clipPath='inset(0 0 0 50%)';
+      }
+      cover.style.zIndex='8';bookNav.style.visibility='hidden';
+      await Promise.all([objectMotion(cover,[{transform:'rotateY(-180deg)'},{transform:'rotateY(0deg)'}],240,immediate),...['.shell-left','.paper-stack-left'].map(selector=>objectMotion($(selector,book),[{transform:'rotateY(0deg)'},{transform:'rotateY(180deg)'}],240,immediate))]);
       if(destroyed)return;cover.style.zIndex='8';cover.style.transform='rotateY(0deg)';book.style.setProperty('--book-open','0');spreads.style.clipPath='inset(0 0 0 50%)';bookNav.style.visibility='hidden';
     }else await objectMotion(node,[{transform:'none'},{transform:'perspective(1200px) rotateX(-15deg)'}],180,immediate);
     const from=node.getBoundingClientRect();
