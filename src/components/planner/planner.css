@@ -826,8 +826,8 @@ transition:none!important}
 }
 
 /* T08: one semantic plan, measured facing pages, independent modal writing pad. */
-.notebook-dialog { width:min(1600px,calc(100vw - 24px)); height:calc(100dvh - 24px); max-height:none; }
-.notebook-dialog-heading { height:64px; padding:0 12px 10px; }
+.notebook-dialog { width:min(1760px,calc(100vw - 24px)); height:calc(100dvh - 16px); max-height:none; }
+.notebook-dialog:focus-visible { outline:0; }
 .planner-bound-book { height:calc(100% - 64px); }
 .planner-book-interior,.planner-book-interior[data-side=collaboration] { height:100%; min-height:0; display:grid; grid-template-columns:218px minmax(0,1fr) 40px; gap:18px; align-items:stretch; }
 .planner-directory { height:100%; max-height:none; overflow:hidden; padding:16px 12px; background:#eae1cc; box-shadow:2px 5px 12px #0003; display:flex; flex-direction:column; font-size:12px; }
@@ -929,7 +929,6 @@ transition:none!important}
 }
 @media(max-width:700px) {
  .notebook-dialog { height:calc(100dvh - 12px); width:calc(100vw - 10px); }
- .notebook-dialog-heading { height:58px; }
  .planner-bound-book { height:calc(100% - 58px); }
  .planner-book-interior,.planner-book-interior[data-side=collaboration] { display:grid; grid-template-columns:minmax(0,1fr) 26px; grid-template-rows:32px minmax(0,1fr); gap:6px; }
  .planner-app .planner-mobile-directory { display:block; grid-column:1; grid-row:1; margin:0; font-size:12px; }
@@ -1012,9 +1011,10 @@ transition:none!important}
 .planner-app .annotation-handle { width:44px; height:44px; min-height:44px; padding:17px; }
 .planner-app input[type=checkbox] { accent-color:#49654c; }
 @media(min-width:701px) { .planner-agent-conversation { padding-left:21%; } }
-.notebook-page-holder { height:calc(100% - 64px); }
+.notebook-page-holder { height:calc(100% - 90px); margin-top:82px; }
 .notebook-page-holder>.planner-bound-book { height:100%; }
-@media(max-width:700px) { .notebook-page-holder { height:calc(100% - 58px); } }
+.notebook-page-holder .planner-welcome-page { width:min(900px,100%); max-width:900px; min-height:calc(100dvh - 178px); }
+@media(max-width:700px) { .notebook-page-holder { height:calc(100% - 80px); margin-top:74px; } .notebook-page-holder .planner-welcome-page { min-height:calc(100dvh - 164px); } }
 .planner-writing-page .planner-page-turns { position:relative; }
 .planner-writing-page .planner-page-turns output { position:absolute; left:24%; transform:translateX(-50%); }
 @media(max-width:700px) { .planner-writing-page .planner-page-turns output { left:50%; } }

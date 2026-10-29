@@ -87,7 +87,7 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
    {state.advice&&<details className="advice-generation-status"><summary>三种题材的生成状态</summary><ul>{genres.map(g=>{const x=state.advice!.enhancement[g];return <li key={g}>{genreNames[g]}：{x.status==='generated'?'AI 建议已生成':`${adviceReasons[x.reason??'']??'本次 AI 建议未生成'}，使用规则建议`}</li>;})}</ul></details>}
    <PrototypeSheet briefing={b} controller={controller} hour={state.selectedHour} genre={state.genre} advice={state.advice} /></>}
   {!b&&<div dangerouslySetInnerHTML={{__html:notebookHtml}} />}
-  <EmbeddedNotebook weatherAvailable={!!b} />
+  <EmbeddedNotebook />
  </>;
 }
 
