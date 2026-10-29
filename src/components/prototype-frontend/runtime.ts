@@ -173,6 +173,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     }else{paperObject.prepend(newspaper);journey.style.marginTop='0';}
     readingDistance=innerHeight*(compact?2.7:3.2);
     journey.dataset.readingDistance=String(readingDistance);
+    journey.style.height=staticMode?'':`${innerHeight+readingDistance*(compact?.34:.39)+2}px`;
     if(staticMode){bag.append(watch);watch.style.transform=compact?'translate(14px,414px)':'translate(824px,182px)';watch.style.setProperty('--watch-ui','1');activate(watch,true);bag.style.transform='none';front.style.transform='none';activate(bag,true);activate(newspaper,true);}
     else{
       $('#world').append(watch);$('#world').style.transform=compact?'none':`scale(${cameraScale})`;
@@ -267,7 +268,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const watchTravel = ease(range(p,compact?.28:.35,compact?.34:.39));
     const watchStart = compact ? {x:64,y:260,s:.43,clear:85} : {x:175,y:470,s:.42,clear:130};
     const watchX = mix(watchStart.x,compact?14:824,watchTravel);
-    const watchY = mix(mix(watchStart.y,watchStart.clear,watchLift),compact?414:182,watchTravel);
+    const watchY = mix(mix(watchStart.y,watchStart.clear,watchLift),compact?350:182,watchTravel);
     const watchScale = mix(watchStart.s,1,watchTravel);
     watch.style.transform=`translate(${watchX}px,${watchY+bagY}px) scale(${watchScale})`;
     // Once its entire case has cleared every front surface, it passes in front
@@ -280,7 +281,10 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     activate(newspaper,paperReading);
     const chapter=p<(compact?.34:.39)?'paper':'bag';
     $$('[data-nav]').forEach(n=>{if(n.closest('nav'))n.toggleAttribute('aria-current',n.dataset.nav===chapter);});
-    $('#scroll-caption').textContent=bagReading?'点击物件取出 · 选择小时查看天气':'往下滚动 · 折好日报 ↓';
+    const scrollCaption=$<HTMLElement>('#scroll-caption');
+    scrollCaption.hidden=bagReading;
+    if(!bagReading)scrollCaption.textContent='往下滚动 · 折好日报 ↓';
+    document.body.classList.toggle('bag-footer-visible',bagReading);
   }
   function genreButtons(){
     $$('[data-genre]').forEach(n=>n.toggleAttribute('aria-current',Number(n.dataset.genre)===genre));
@@ -659,7 +663,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       returnScroll=saved.returnScroll;returnTarget=saved.returnTarget;handbookScroll=saved.handbookScroll;subscriptionScroll=saved.subscriptionScroll;
       if(saved.activeObject==='handbook'||saved.activeObject==='subscription')requestPeer(saved.activeObject,saved.returnTarget?document.querySelector<HTMLElement>(saved.returnTarget):null,true);
     },
-    destroy(){destroyed=true;cancelTurn();unbindPaper();unregister.forEach(fn=>fn());forgetPeer('handbook');forgetPeer('subscription');closeSourceRecord(false);closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);[...reader.getAnimations({subtree:true}),...book.getAnimations(),...slip.getAnimations()].forEach(a=>a.cancel());reader.close();unlockModalPage(holder);reader.remove();const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();pocketPaper.remove();document.body.classList.remove('compact','flow-paper','peer-objects');document.body.classList.add('static');}
+    destroy(){destroyed=true;cancelTurn();unbindPaper();unregister.forEach(fn=>fn());forgetPeer('handbook');forgetPeer('subscription');closeSourceRecord(false);closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);[...reader.getAnimations({subtree:true}),...book.getAnimations(),...slip.getAnimations()].forEach(a=>a.cancel());reader.close();unlockModalPage(holder);reader.remove();const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();pocketPaper.remove();document.body.classList.remove('compact','flow-paper','peer-objects','bag-footer-visible');document.body.classList.add('static');}
   };
 }
 export type ObjectSnapshot={activeObject:PeerObject|null;genre:number;place:string;slot:string;preview:boolean;previewText:string;status:string;returnScroll:number;returnTarget:string|null;handbookScroll:number;subscriptionScroll:number};

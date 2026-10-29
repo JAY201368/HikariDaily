@@ -660,3 +660,8 @@ body.peer-objects.static .handbook.peer-docked{transform:scale(.23) rotate(3deg)
 
 body.peer-objects .bag-scene{z-index:auto}
 body.peer-objects .peer-reader[data-phase]:not([data-phase=reading]) .book-nav{visibility:hidden!important}
+body.peer-objects:not(.static) .site-footer{position:fixed;inset:auto 0 0;z-index:60;visibility:hidden;pointer-events:none;background:var(--paper-image)}
+body.peer-objects:not(.static).bag-footer-visible .site-footer{visibility:visible;pointer-events:auto}
+@media(max-width:1099px),(max-height:819px){body.peer-objects.compact:not(.static) .scene-title p{left:163px;width:180px;text-align:left}}
+@media(max-height:760px){body.peer-objects.compact:not(.static) .world{transform:scale(.9)!important}}
+@media(max-height:720px){body.peer-objects.compact:not(.static) .world{transform:scale(.8)!important}}
