@@ -396,7 +396,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(destroyed)return;
     layoutReader();phase('reading');surface.inert=false;
     surface.scrollTop=value==='handbook'?handbookScroll:subscriptionScroll;
-    if(!immediate)(value==='handbook'?bookNav.querySelector<HTMLElement>('[aria-current]'):$<HTMLElement>('[data-close-peer]',toolbar))?.focus({preventScroll:true});
+    if(!immediate)(value==='handbook'?bookNav.querySelector<HTMLElement>('[aria-current]'):$<HTMLElement>('#place',slip))?.focus({preventScroll:true});
   }
   async function closeObject(immediate:boolean){
     if(destroyed||!currentObject)return;
@@ -440,9 +440,10 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   on(document,'keydown',event=>{if(event.key==='Escape'&&currentObject&&!reader.open){event.preventDefault();requestPeer(null);}});
   on(reader,'cancel',event=>{event.preventDefault();requestPeer(null);});
   on(reader,'click',event=>{
-    if(currentObject!=='handbook'||reader.dataset.phase!=='reading')return;
+    if(!currentObject||reader.dataset.phase!=='reading')return;
     const target=event.target;
-    if(target instanceof Element&&!target.closest('.handbook,.book-nav'))requestPeer(null);
+    const content=currentObject==='handbook'?'.handbook,.book-nav':'.subscription';
+    if(target instanceof Element&&!target.closest(content))requestPeer(null);
   });
   on(toolbar,'click',event=>{const target=(event.target as Element).closest<HTMLElement>('[data-peer],[data-close-peer]');if(target)requestPeer(target.dataset.peer as PeerObject??null,target);});
   on(bag,'click',event=>{const target=(event.target as Element).closest<HTMLElement>('[data-peer]');if(target)requestPeer(target.dataset.peer as PeerObject,target);});

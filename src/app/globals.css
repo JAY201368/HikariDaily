@@ -604,6 +604,10 @@ body.peer-objects .peer-reader .book-cover{display:block!important;height:610px}
 body.peer-objects .peer-reader .book-page{overflow:hidden}
 body.peer-objects .peer-reader .book-nav{position:relative!important;inset:auto!important;margin:24px auto 0!important;display:flex;justify-content:center;color:#f5ecd7;visibility:visible!important;background:none!important;border:0!important}
 body.peer-objects .peer-reader .subscription{position:relative;width:min(570px,100%);margin:0 auto;transform:none;min-height:570px}
+.peer-reader[data-object=subscription] .peer-toolbar{display:none}
+.peer-reader[data-object=subscription] .peer-surface{height:100%;display:flex;flex-direction:column;padding:32px 24px}
+body.peer-objects .peer-reader[data-object=subscription] .subscription{flex-shrink:0;width:min(760px,100%);min-height:min(720px,calc(100dvh - 88px));margin:auto;padding:36px;font-size:15px}
+.peer-reader[data-object=subscription] .subscription>header>span{font-size:28px}
 @media(min-width:1100px) and (min-height:820px){
  .peer-reader[data-object=handbook]{width:min(1180px,calc(100vw - 24px));height:calc(100dvh - 12px)}
  .peer-reader[data-object=handbook] .peer-surface{padding:clamp(70px,10dvh,104px) 42px 28px}
@@ -627,6 +631,9 @@ body.peer-objects .peer-reader .subscription{position:relative;width:min(570px,1
  body.peer-objects .peer-reader .book-nav{flex-wrap:wrap;gap:0;margin-top:28px!important}
  body.peer-objects .peer-reader .book-nav button{padding:8px 10px}
  body.peer-objects .peer-reader .subscription{font-size:12px;margin:0 auto;padding:22px 18px}
+ .peer-reader[data-object=subscription] .peer-surface{padding:24px 16px}
+ body.peer-objects .peer-reader[data-object=subscription] .subscription{padding:26px 20px;font-size:13px}
+ .peer-reader[data-object=subscription] .subscription>header>span{font-size:22px}
 }
 @media print{body.peer-objects .subscribe-section{display:block!important}.peer-pull,.peer-toolbar{display:none!important}body.peer-objects .peer-reader{display:block!important;position:relative;inset:auto;height:auto;width:100%;max-height:none}.peer-surface{overflow:visible;height:auto}.peer-docked{display:none!important}}
 
