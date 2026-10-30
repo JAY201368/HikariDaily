@@ -1120,7 +1120,11 @@ transition:none!important}
 .planner-directory-tools svg,.planner-tools-dialog header svg { display:block; width:23px; height:23px; }
 .planner-directory-tools button:hover { background:#47634c12; border-radius:50%; }
 .planner-unread-dot { position:absolute; width:6px; height:6px; border-radius:50%; background:#a34c3b; right:8px; top:7px; }
-.planner-directory-section { font-size:17px; font-weight:500; margin:0 0 4px; }
+.planner-directory-section-heading { display:flex; align-items:center; justify-content:space-between; flex:0 0 auto; min-height:44px; margin:0 0 4px; color:#355e4f; }
+.planner-directory-section { font-size:17px; font-weight:500; margin:0; }
+.planner-app .planner-directory-section-heading button { display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; min-height:44px; padding:10px; border:0; color:inherit; background:none; }
+.planner-directory-section-heading button svg { display:block; width:23px; height:23px; }
+.planner-directory-section-heading button:hover { background:#47634c12; border-radius:50%; }
 .planner-directory { overflow:hidden; }
 .planner-directory .planner-plan-list,.planner-directory .planner-spot-list { display:flex; flex:1 1 0; flex-direction:column; min-height:0; height:auto; overflow:hidden; padding:8px 0 12px; }
 .planner-directory .planner-spot-catalogue { display:flex; flex:1 1 0; flex-direction:column; min-height:0; height:auto; margin-top:12px; padding:16px 0 0; }

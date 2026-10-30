@@ -169,12 +169,14 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
         <aside className="planner-directory" aria-label="策划簿目录">
           <p className="planner-eyebrow">HIKARI / INDEX</p><h2>出发档案</h2>
           <div className="planner-directory-tools" role="group" aria-label="档案工具">
-            <button aria-label="新建计划" title="新建计划" disabled={loading} onClick={()=>void create()}><DirectoryIcon name="plus"/></button>
             <button aria-label="搜索" title="搜索策划案与机位册" aria-haspopup="dialog" onClick={e=>openTools("search",e.currentTarget)}><DirectoryIcon name="search"/></button>
             <button aria-label={hasUnread?"通知 · 有未读提醒":"通知"} title={hasUnread?"通知 · 有未读提醒":"通知"} aria-haspopup="dialog" onClick={e=>openTools("notifications",e.currentTarget)}><DirectoryIcon name="bell"/>{hasUnread===1&&<i className="planner-unread-dot"/>}</button>
             <button aria-label="档案" title="私人资料、候选与来源" aria-haspopup="dialog" onClick={e=>openTools("library",e.currentTarget)}><DirectoryIcon name="archive"/></button>
           </div>
-          <h3 className="planner-directory-section">策划案</h3>
+          <div className="planner-directory-section-heading">
+            <h3 className="planner-directory-section">策划案</h3>
+            <button aria-label="新建策划案" title="新建策划案" disabled={loading} onClick={()=>void create()}><DirectoryIcon name="plus"/></button>
+          </div>
           <div className="planner-plan-list"><PaperFileStack items={plans} label="计划目录" resetKey={search} currentId={state?.saved.id} busy={listBusy} more={morePlans} error={listError} onMore={()=>void refreshPlans(true)} onOpen={plan=>void openPlan(plan.id)} render={plan=><><b>{plan.title||"未命名计划"}</b><small>{statusNames[plan.status]} · {plan.version===0?"尚未保存版本":`v${plan.version}`}{plan.unsaved&&" · 草稿"}{plan.unreadAssessmentCount>0&&` · 未读评估 ${plan.unreadAssessmentCount}`}</small><span className="planner-file-open">打开档案 ↗</span></>}/></div>
           <div ref={setCatalogueHost} className="planner-spot-catalogue" />
         </aside>
