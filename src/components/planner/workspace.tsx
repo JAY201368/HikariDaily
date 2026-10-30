@@ -27,16 +27,17 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
   const [libraryVisible,setLibraryVisible]=useState(false);
   const [morePlans,setMorePlans]=useState(false),[listBusy,setListBusy]=useState(false),[listError,setListError]=useState("");
   const listBusyRef=useRef(false),loadedPlanCount=useRef(50);
+  const planSearchResultsRef=useRef<HTMLUListElement>(null);
   const [assessmentFocusEpoch,setAssessmentFocusEpoch]=useState(0);
   const [targetAssessmentId, setTargetAssessmentId] = useState<string | null>(null), [notificationEpoch, setNotificationEpoch] = useState(0);
   const padRef = useRef<HTMLDialogElement>(null), padPullRef = useRef<HTMLButtonElement>(null), padScroll = useRef(0), padFocusPending = useRef(false);
   const padReturnFocus = useRef<HTMLElement | null>(null), padReturnRange = useRef<PaperSelection | null>(null);
   const [catalogueHost, setCatalogueHost] = useState<HTMLDivElement | null>(null);
-  const [overlay,setOverlay]=useState<"search"|"notifications"|"library"|null>(null), [searchKind,setSearchKind]=useState<"plans"|"spots">("plans"), [spotSearch,setSpotSearch]=useState("");
+  const [overlay,setOverlay]=useState<"search"|"notifications"|"library"|null>(null), [searchKind,setSearchKind]=useState<"plans"|"spots">("plans"), [spotSearch,setSpotSearch]=useState(""), [searchOpenError,setSearchOpenError]=useState("");
   const [libraryHost,setLibraryHost]=useState<HTMLElement|null>(null), [inspectionHost,setInspectionHost]=useState<HTMLDivElement|null>(null), [spotSearchHost,setSpotSearchHost]=useState<HTMLElement|null>(null);
   const [hasUnread,setHasUnread]=useState<number|null>(null);
   const toolsDialog=useRef<HTMLDialogElement>(null),toolsTrigger=useRef<HTMLElement|null>(null);
-  function openTools(next: "search"|"notifications"|"library", trigger:HTMLElement) { toolsTrigger.current=trigger;setOverlay(next); }
+  function openTools(next: "search"|"notifications"|"library", trigger:HTMLElement) { toolsTrigger.current=trigger;if(next==="search")setSearchOpenError("");setOverlay(next); }
   useLayoutEffect(()=>{
     const dialog=toolsDialog.current;if(!dialog)return;
     const escape=(event:KeyboardEvent)=>{if(event.key==="Escape"&&!event.isComposing){event.preventDefault();event.stopPropagation();setOverlay(null);}};
@@ -119,13 +120,13 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
     const next = new EditorStore(plan, null, value => { if (token !== accountGeneration.current || resource !== resourceGeneration.current) return; try { const key = recoveryKey(account.id, plan.id); if (value) localStorage.setItem(key, JSON.stringify(value)); else localStorage.removeItem(key); } catch { setMessage("浏览器未能保存恢复副本，请保持页面打开并保存到服务器"); } }, recovery, {initial:draft,stash:(id,input)=>workspaceApi<PlanDraft>(`plans/${id}/draft`,"PUT",input),commit:(id,input)=>workspaceApi<PlanCommitResult>(`plans/${id}/commit`,"POST",input)});
     storeRef.current = next; setStore(next); setSelection(noSelection); changeSide("editor"); setMessage(""); setDeleteConfirm(false); deletePending.current = null;
   }
-  async function openPlan(id: string, assessmentId?: string) {
+  async function openPlan(id: string, assessmentId?: string, onOpenError?: (message:string)=>void) {
     if (id === storeRef.current?.state.saved.id) { setOverlay(null);setLibraryVisible(false);if(assessmentId)setAssessmentFocusEpoch(n=>n+1); setTargetAssessmentId(assessmentId || null); if (assessmentId) { setLeafFace("review"); changeSide("editor"); setDirectoryOpen(false); }; return; }
-    if (!navigationReady()) return;
-    if(storeRef.current){try{await storeRef.current.stash();}catch{setMessage("请先重试暂存并处理差异，输入已保留");return;}if(storeRef.current.state.pending||storeRef.current.state.pendingStash||storeRef.current.state.conflicts.length)return;}
+    if (!navigationReady()) { onOpenError?.("请先保存或明确放弃当前协作输入，再打开策划案。");return; }
+    if(storeRef.current){try{await storeRef.current.stash();}catch{const reason="请先重试暂存并处理差异，输入已保留";setMessage(reason);onOpenError?.(reason);return;}if(storeRef.current.state.pending||storeRef.current.state.pendingStash||storeRef.current.state.conflicts.length){const reason="请先重试暂存并处理草稿差异，再打开策划案。";setMessage(reason);onOpenError?.(reason);return;}}
     const token = accountGeneration.current, request = ++openGeneration.current; setLoading(true); setMessage("");
-    try { setLeafMotion("return"); const plan = await workspaceApi<PlanDraft>(`plans/${id}/draft`); if (token === accountGeneration.current && request === openGeneration.current && navigationReady()) { mountPlan(plan); setTargetAssessmentId(assessmentId || null); if (assessmentId) { setLeafFace("review"); changeSide("editor"); setDirectoryOpen(false); }; } }
-    catch (error) { if (token === accountGeneration.current && request === openGeneration.current) setMessage((error as Error).message); }
+    try { setLeafMotion("return"); const plan = await workspaceApi<PlanDraft>(`plans/${id}/draft`); if (token === accountGeneration.current && request === openGeneration.current) { if(navigationReady()){ mountPlan(plan); setTargetAssessmentId(assessmentId || null); if (assessmentId) { setLeafFace("review"); changeSide("editor"); setDirectoryOpen(false); }; } else onOpenError?.("请先处理当前协作输入，再打开策划案。"); } }
+    catch (error) { if (token === accountGeneration.current && request === openGeneration.current) { const reason=(error as Error).message;setMessage(reason);onOpenError?.(reason); } }
     finally { if (token === accountGeneration.current && (request === openGeneration.current || storeRef.current?.state.saved.id === id)) setLoading(false); }
   }
   async function create(): Promise<ShootPlan | null> {
@@ -201,13 +202,23 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
       <dialog ref={toolsDialog} className="planner-tools-dialog" aria-label={overlay==="search"?"搜索档案":overlay==="notifications"?"账户通知":"私人档案"} onCancel={e=>{e.preventDefault();e.stopPropagation();setOverlay(null);}} onClose={()=>setOverlay(null)} onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)setOverlay(null);}}}>
         <header><p className="planner-eyebrow">HIKARI / {overlay==="search"?"SEARCH":overlay==="notifications"?"INBOX":"ARCHIVE"}</p><button data-tools-close aria-label="关闭浮层" title="关闭" onClick={()=>setOverlay(null)}><DirectoryIcon name="close"/></button></header>
         <section hidden={overlay!=="search"} className="planner-search-sheet"><h2>查找档案</h2><div className="planner-search-kinds" role="group" aria-label="搜索类别"><button aria-pressed={searchKind==="plans"} onClick={()=>setSearchKind("plans")}>策划案</button><button aria-pressed={searchKind==="spots"} onClick={()=>setSearchKind("spots")}>机位册</button></div>
-          <section hidden={searchKind!=="plans"}><label>查找计划<input aria-label="查找计划" type="search" value={search} maxLength={200} onChange={e=>{searchRef.current=e.target.value;loadedPlanCount.current=50;listGeneration.current++;setPlans([]);setMorePlans(false);setSearch(e.target.value);}} placeholder="名称、地点或正文"/></label><p role="status">{listBusy?"正在查找…":listError||`已找到 ${plans.length}${morePlans?'＋':''} 份策划案`}</p></section>
-          <section hidden={searchKind!=="spots"} ref={setSpotSearchHost}/><button className="planner-search-return" onClick={()=>setOverlay(null)}>返回目录查看结果 ↗</button>
+          <section hidden={searchKind!=="plans"} aria-label="策划案搜索">
+            <label>查找计划<input aria-label="查找计划" type="search" value={search} maxLength={200} onChange={e=>{planSearchResultsRef.current?.scrollTo({top:0});setSearchOpenError("");searchRef.current=e.target.value;loadedPlanCount.current=50;listGeneration.current++;setPlans([]);setMorePlans(false);setListError("");setListBusy(true);setSearch(e.target.value);}} placeholder="名称、地点或正文"/></label>
+            <p role="status" aria-live="polite">{loading?"正在打开策划案…":listBusy?"正在查找…":`已找到 ${plans.length}${morePlans?'＋':''} 份策划案`}</p>
+            <ul ref={planSearchResultsRef} className="planner-search-results" aria-label="策划案搜索结果" onScroll={event=>{const list=event.currentTarget;if(list.scrollHeight-list.scrollTop-list.clientHeight<72&&morePlans&&!listBusy)void refreshPlans(true);}}>
+              {plans.map(plan=><li key={plan.id}><button className="planner-search-result" disabled={loading} onClick={()=>{setSearchOpenError("");void openPlan(plan.id,undefined,setSearchOpenError);}}><span className="planner-search-result-copy"><b>{plan.title||"未命名计划"}</b><small>{plan.location?.name&&`${plan.location.name} · `}{statusNames[plan.status]} · {plan.version===0?"尚未保存版本":`v${plan.version}`}{plan.unsaved&&" · 草稿"}{plan.unreadAssessmentCount>0&&` · 未读评估 ${plan.unreadAssessmentCount}`}</small></span><span className="planner-search-result-open">打开策划案 ↗</span></button></li>)}
+              {!plans.length&&!listBusy&&!listError&&<li className="planner-search-empty" role="status">没有找到策划案</li>}
+              {listError&&<li className="planner-search-retry" role="alert"><span>{listError}</span><button onClick={()=>void refreshPlans(morePlans)}>重试查找策划案</button></li>}
+              {searchOpenError&&<li className="planner-search-retry" role="alert">{searchOpenError}</li>}
+              {morePlans&&!listError&&<li><button className="planner-search-more" disabled={listBusy} onClick={()=>void refreshPlans(true)}>{listBusy?"正在续取…":"继续加载策划案"}</button></li>}
+            </ul>
+          </section>
+          <section hidden={searchKind!=="spots"} ref={setSpotSearchHost}/>
         </section>
         <section hidden={overlay!=="notifications"}><h2>账户通知</h2>{NotificationPanel&&<NotificationPanel key={owner.id} onUnreadCount={setHasUnread}/>}</section>
         <section hidden={overlay!=="library"} ref={setLibraryHost}/>
       </dialog>
-      <LibraryPanel key={owner.id} epoch={libraryEpoch} catalogueHost={catalogueHost} contentHost={libraryHost} inspectionHost={inspectionHost} onManage={trigger=>openTools("library",trigger)} searchHost={spotSearchHost} catalogueQuery={spotSearch} onCatalogueQuery={setSpotSearch} onInspect={()=>{setLibraryVisible(true);setDirectoryOpen(false);}}/>
+      <LibraryPanel key={owner.id} epoch={libraryEpoch} catalogueHost={catalogueHost} contentHost={libraryHost} inspectionHost={inspectionHost} onManage={trigger=>openTools("library",trigger)} searchHost={spotSearchHost} catalogueQuery={spotSearch} onCatalogueQuery={setSpotSearch} onInspect={()=>{setOverlay(null);setLibraryVisible(true);setDirectoryOpen(false);}}/>
       <dialog ref={padRef} className="planner-agent-dialog" aria-label="独立 Agent 拍纸本" onCancel={e=>{e.preventDefault();changeSide("editor");}} onClose={()=>{if(side!=="editor")changeSide("editor");}} onClick={e=>{
         const target=e.target;
         if(!(target instanceof Element)||target.closest(".planner-agent-settings"))return;

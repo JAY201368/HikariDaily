@@ -1141,13 +1141,25 @@ transition:none!important}
 .planner-search-kinds { display:flex; gap:24px; margin-bottom:18px; }
 .planner-search-kinds button { border-bottom:2px solid transparent; }
 .planner-search-kinds button[aria-pressed=true] { border-bottom-color:#486552; }
-.planner-search-return { margin-top:20px; }
+.planner-search-results { display:block; max-height:min(52dvh,520px); overflow-y:auto; overflow-x:hidden; margin:8px 0 0; padding:0 6px 3px 0; list-style:none; border-top:1px solid #a28d6444; overscroll-behavior:contain; scrollbar-color:#a99b7b transparent; }
+.planner-search-results li { margin:0; }
+.planner-search-result { display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; min-height:76px!important; padding:12px 10px; border:0; border-bottom:1px solid #a28d6444; background:#fffaf020; text-align:left; }
+.planner-search-result:hover { background:#4865520b; }
+.planner-search-result:focus-visible,.planner-search-more:focus-visible,.planner-search-retry button:focus-visible { outline:2px solid #486552; outline-offset:-2px; }
+.planner-search-result-copy { display:grid; min-width:0; gap:4px; }
+.planner-search-result-copy b { color:#393c31; font:500 17px/1.45 var(--serif); overflow-wrap:anywhere; }
+.planner-search-result-copy small { color:#786f5a; font-size:11px; line-height:1.6; overflow-wrap:anywhere; }
+.planner-search-result-open { flex:0 0 auto; color:#426351; font:12px var(--serif); }
+.planner-search-empty,.planner-search-retry,.planner-search-more { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:54px; padding:10px; color:#786f5a; font-size:12px; }
+.planner-search-retry { color:#8a4535; border-bottom:1px solid #a28d6444; }
+.planner-search-more { width:100%; border:0; border-bottom:1px solid #a28d6444; background:none; color:#355e4f!important; text-align:left; }
+.planner-search-more:disabled { opacity:.7; }
 .planner-tools-dialog .planner-notifications { margin:0; padding:0; border:0; background:none; }
 .planner-tools-dialog .planner-notifications ul { padding-left:20px; }
 .planner-tools-dialog .planner-notifications li { padding:12px 0; border-bottom:1px solid #a28d6433; }
 .planner-tools-dialog .planner-notifications li button { text-align:left; }
 @media(min-width:701px) { .planner-file-empty { padding-inline:12px; font-size:14px; } }
-@media(max-width:700px) { .planner-tools-dialog { padding:18px 20px 24px; max-height:calc(100dvh - 24px); } .planner-directory-tools { justify-content:flex-start; gap:6px; } }
+@media(max-width:700px) { .planner-tools-dialog { padding:18px 20px 24px; max-height:calc(100dvh - 24px); } .planner-directory-tools { justify-content:flex-start; gap:6px; } .planner-search-results { max-height:min(48dvh,460px); } .planner-search-result { align-items:flex-start; flex-direction:column; gap:2px; } .planner-search-result-open { align-self:flex-end; } }
 @media(prefers-reduced-motion:reduce) { .planner-file-top { transition:none!important; } }
 /* Keep the dismissal control available while reading a long archive. */
 .planner-tools-dialog header { position:sticky; top:-24px; z-index:20; padding:4px 0; background:#f3ecda; }
