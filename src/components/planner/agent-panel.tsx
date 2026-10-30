@@ -56,7 +56,7 @@ export function AgentPanel() {
       setMessage(`${error.message}；问题与建议保留。${pending.current ? "重试将确认相同请求" : "可刷新对话，依据当前内容开启新一轮"}`); void load();
     } finally { if (guard()) setBusy(false); }
   }
-  if (!c.state) return <p>打开计划后，与 Agent 讨论选区和整份计划。</p>;
+  if (!c.state) return <section className="planner-agent-layout" aria-label="Agent 协作"><div className="planner-agent-conversation"><div className="planner-panel"><p>打开计划后，与 Agent 讨论选区和整份计划。</p></div></div></section>;
   const selected = selectionFor({...c.state.saved,...c.state.draft}, c.selection, whole, text), canCall = c.config?.configured && c.config.capabilities.text === "available" && c.config.capabilities.tools === "available";
   const changeScope = <K extends keyof AgentInput["scope"]>(key: K, id: AgentInput["scope"][K][number], checked: boolean) => setScope(old => ({ ...old, [key]: checked ? [...old[key], id] : old[key].filter(v => v !== id) }));
   return <section className="planner-agent-layout" aria-label="Agent 协作">

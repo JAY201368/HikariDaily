@@ -735,9 +735,6 @@ transition:none!important}
 .planner-bound-book .planner-side-pad { position:relative; top:auto; margin:24px 0 0; padding:90px 25px 30px 40px; height:calc(100% - 45px); max-height:none; overflow:auto; background:url('/objects/planner/agent-pad-v1.png') center top/100% 100%; border:0; border-radius:0; box-shadow:9px 16px 25px #0005; animation:pad-take .25s ease-out; scrollbar-width:thin; }
 @keyframes pad-take { from { opacity:0; transform:translateY(35px) rotate(4deg); } }
 .planner-side-pad[hidden],.planner-app [hidden] { display:none!important; }
-.planner-pad-heading { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid #997e6255; font-size:18px; }
-.planner-pad-heading small { display:block; font:9px var(--mono); margin-top:6px; }
-.planner-pad-heading button { font-size:11px; }
 .planner-panel { font-size:14px; }
 .planner-panel fieldset { border:0; border-left:1px solid #aaa18b80; padding:10px 0 10px 12px; }
 .planner-panel h2 { font-size:22px; font-weight:500; }
@@ -898,12 +895,9 @@ transition:none!important}
 .planner-bound-book .planner-pad-pull,.planner-book-interior[data-side=collaboration]>.planner-pad-pull { display:block; align-self:stretch; margin:80px 0 50px; width:40px; min-height:0; padding:30px 7px; background:url('/objects/planner/agent-pad-v1.png') right center/180px 100%; transform:rotate(1deg); border-radius:3px; color:#4e3b28; box-shadow:5px 8px 12px #0004; writing-mode:vertical-rl; }
 .planner-pad-pull b { font-size:17px; letter-spacing:.3em; }
 .planner-pad-pull small { margin:16px 0 0; font:9px var(--mono); }
-.planner-agent-dialog { width:min(1100px,calc(100vw - 42px)); height:calc(100dvh - 68px); max-height:none; max-width:none; padding:75px 32px 24px; border:0; border-radius:8px; background:#f4f0e4 url('/objects/planner/agent-pad-v1.png') left top/67% 100% no-repeat; color:#38372f; box-shadow:8px 15px 40px #0006; overflow:visible; }
+.planner-agent-dialog { width:min(1100px,calc(100vw - 42px)); height:calc(100dvh - 32px); max-height:none; max-width:none; padding:75px 32px 24px; border:0; border-radius:8px; background:#f4f0e4 url('/objects/planner/agent-pad-v1.png') left top/67% 100% no-repeat; color:#38372f; box-shadow:8px 15px 40px #0006; overflow:visible; }
 .planner-agent-dialog::backdrop { background:#3b3b335c; backdrop-filter:blur(11px); }
-.planner-pad-heading { height:48px; padding:0 5px 12px; margin-bottom:12px; border-bottom:1px solid #9a81604a; }
-.planner-pad-heading>span { font-size:19px; }
-.planner-pad-heading small { display:inline; margin-left:12px; }
-.planner-agent-layout { height:calc(100% - 60px); display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:32px; min-height:0; }
+.planner-agent-layout { height:100%; display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:32px; min-height:0; }
 .planner-agent-conversation { min-height:0; display:flex; }
 .planner-agent-dialog .planner-paged-paper { border:0; border-radius:0; background:transparent; box-shadow:none; padding:6px 16px 0; }
 .planner-agent-dialog .planner-paged-paper:before { display:none; }
@@ -949,12 +943,8 @@ transition:none!important}
  .planner-bound-book .planner-pad-pull,.planner-book-interior[data-side=collaboration]>.planner-pad-pull { grid-row:2; grid-column:2; margin:90px 0 35px; width:26px; padding:24px 3px; background-size:120px 100%; }
  .planner-pad-pull b { font-size:14px; }
  .planner-pad-pull small { font-size:8px; }
- .planner-agent-dialog { width:calc(100vw - 16px); height:calc(100dvh - 24px); padding:63px 12px 12px; background-size:100% 100%; }
- .planner-pad-heading { height:47px; padding-bottom:8px; margin-bottom:8px; }
- .planner-pad-heading>span { font-size:17px; }
- .planner-pad-heading small { display:none; }
- .planner-pad-heading button { min-height:40px; font-size:12px; }
- .planner-agent-layout { display:block; height:calc(100% - 85px); position:relative; }
+ .planner-agent-dialog { width:calc(100vw - 16px); height:calc(100dvh - 24px); padding:0; background-size:100% 100%; }
+ .planner-agent-layout { display:block; height:100%; position:relative; }
  .planner-agent-conversation { height:100%; }
  .planner-agent-dialog .planner-paged-paper { padding:8px 10px 0; }
  .planner-agent-settings { position:absolute; top:0; bottom:0; right:0; width:100%; padding:0 12px; z-index:2; background:#eae0ca; }
@@ -976,8 +966,7 @@ transition:none!important}
 @media(prefers-reduced-motion:reduce) { .notebook-dialog[open]:before { display:none; } }
 /* Each physical pad owns its paper bounds; parameters are a separate paper sheet. */
 .planner-agent-dialog { background:transparent; padding:0; box-shadow:none; }
-.planner-agent-dialog>.planner-pad-heading { height:46px; margin:0 4px 10px; padding:0 10px; border:0; color:#fff2d7; }
-.planner-agent-layout { height:calc(100% - 56px); grid-template-columns:minmax(0,1fr) 300px; gap:22px; }
+.planner-agent-layout { height:100%; grid-template-columns:minmax(0,1fr) 300px; gap:22px; }
 .planner-agent-conversation { background:url('/objects/planner/agent-pad-v1.png') center/100% 100% no-repeat; padding:24% 13% 10% 15%; }
 .planner-agent-dialog .planner-agent-conversation>.planner-paged-paper { padding:0; }
 .planner-agent-settings { height:100%; display:flex; flex-direction:column; background:#eee4cd; padding:12px 16px; box-shadow:4px 7px 16px #0003; }
@@ -987,11 +976,10 @@ transition:none!important}
 @media(min-width:701px) { .planner-agent-settings[data-open=false] { height:66px; } }
 @media(max-width:700px) {
  .planner-agent-dialog { width:calc(100vw - 10px); height:calc(100dvh - 18px); padding:0; }
- .planner-agent-dialog>.planner-pad-heading { height:44px; margin:0 3px 4px; padding-inline:7px; }
- .planner-agent-layout { height:calc(100% - 87px); }
+ .planner-agent-layout { height:100%; }
  .planner-agent-conversation { padding:40% 13% 12% 20%; }
  .planner-agent-settings { top:0; bottom:0; height:100%; padding:8px 14px; }
- .planner-agent-settings[data-open=false] { top:auto; bottom:-39px; height:36px; padding:0 12px; background:#e8dcc2; }
+ .planner-agent-settings[data-open=false] { top:auto; bottom:0; height:39px; padding:0 12px; background:#e8dcc2; }
  .planner-agent-settings-toggle { font-size:12px!important; min-height:36px!important; flex-basis:36px; }
 }
 /* Native File identities stay in the mounted input; the visible action belongs to paper. */
@@ -1006,7 +994,6 @@ transition:none!important}
  .planner-agent-settings[data-open=true] { top:0; bottom:0; height:100%; }
  .planner-writing-page>.planner-paged-paper.horizontal { padding-bottom:19%; }
 }
-.planner-agent-dialog>.planner-pad-heading button { color:#fff2d7; }
 .planner-image-toolbar button { width:44px; height:44px; min-height:44px; }
 .planner-app .annotation-handle { width:44px; height:44px; min-height:44px; padding:17px; }
 .planner-app input[type=checkbox] { accent-color:#49654c; }

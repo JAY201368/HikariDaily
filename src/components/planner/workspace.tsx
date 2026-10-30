@@ -196,7 +196,7 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
             <section hidden={!store||libraryVisible} className="planner-plan-tail" data-tail="history" data-page-anchor="tail-history"><HistoryPanel key={`${owner.id}:${state?.saved.id||"empty"}`}/></section>
           </PagedPaper>
         </main>
-        <button ref={padPullRef} className="planner-pad-pull" aria-label="取出拍纸本" aria-expanded={side==="collaboration"} onPointerDown={()=>{padReturnFocus.current=document.activeElement as HTMLElement;padReturnRange.current=capturePaperSelection();}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){padReturnFocus.current=e.currentTarget;padReturnRange.current=capturePaperSelection();}}} onClick={()=>changeSide("collaboration")}><span className="planner-pad-front" aria-hidden="true"/><span className="planner-pad-caption"><small>AGENT ↗</small></span></button>
+        <button ref={padPullRef} className="planner-pad-pull" aria-label="取出拍纸本" aria-expanded={side==="collaboration"} onPointerDown={e=>{padReturnFocus.current=e.currentTarget;padReturnRange.current=capturePaperSelection();}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){padReturnFocus.current=e.currentTarget;padReturnRange.current=capturePaperSelection();}}} onClick={()=>changeSide("collaboration")}><span className="planner-pad-front" aria-hidden="true"/><span className="planner-pad-caption"><small>AGENT ↗</small></span></button>
       </div>
       <dialog ref={toolsDialog} className="planner-tools-dialog" aria-label={overlay==="search"?"搜索档案":overlay==="notifications"?"账户通知":"私人档案"} onCancel={e=>{e.preventDefault();e.stopPropagation();setOverlay(null);}} onClose={()=>setOverlay(null)} onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)setOverlay(null);}}}>
         <header><p className="planner-eyebrow">HIKARI / {overlay==="search"?"SEARCH":overlay==="notifications"?"INBOX":"ARCHIVE"}</p><button data-tools-close aria-label="关闭浮层" title="关闭" onClick={()=>setOverlay(null)}><DirectoryIcon name="close"/></button></header>
@@ -208,8 +208,13 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
         <section hidden={overlay!=="library"} ref={setLibraryHost}/>
       </dialog>
       <LibraryPanel key={owner.id} epoch={libraryEpoch} catalogueHost={catalogueHost} contentHost={libraryHost} inspectionHost={inspectionHost} onManage={trigger=>openTools("library",trigger)} searchHost={spotSearchHost} catalogueQuery={spotSearch} onCatalogueQuery={setSpotSearch} onInspect={()=>{setLibraryVisible(true);setDirectoryOpen(false);}}/>
-      <dialog ref={padRef} className="planner-agent-dialog" aria-label="独立 Agent 拍纸本" onCancel={e=>{e.preventDefault();changeSide("editor");}} onClose={()=>{if(side!=="editor")changeSide("editor");}}>
-        <div className="planner-pad-heading"><span>随手拍纸本 <small>FIELD PAD / AGENT</small></span><button onClick={()=>changeSide("editor")}>收回 · 返回书页</button></div>
+      <dialog ref={padRef} className="planner-agent-dialog" aria-label="独立 Agent 拍纸本" onCancel={e=>{e.preventDefault();changeSide("editor");}} onClose={()=>{if(side!=="editor")changeSide("editor");}} onClick={e=>{
+        const target=e.target;
+        if(!(target instanceof Element)||target.closest(".planner-agent-settings"))return;
+        const conversation=target.closest<HTMLElement>(".planner-agent-conversation");
+        if(conversation){const bounds=conversation.getBoundingClientRect(),x=(e.clientX-bounds.left)/bounds.width,y=(e.clientY-bounds.top)/bounds.height;if(x>=.08&&x<=.92&&y>=.085&&y<=.925)return;}
+        changeSide("editor");
+      }}>
         <CollaborationPanel key={`${owner.id}:${state?.saved.id||"empty"}`}/>
       </dialog>
     </PlannerContext.Provider>}</div>;
