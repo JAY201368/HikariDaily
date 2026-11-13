@@ -9,7 +9,7 @@ export function chapterEdge(chapterPage: number, firstPage: number, visible: num
 }
 
 /** Transfer the flags crossing the fold to both faces of the moving paper. */
-export function attachTurningChapterTabs(stage: HTMLElement, leaf: HTMLElement, geometry: PaperGeometry, next: number) {
+export function attachTurningChapterTabs(stage: HTMLElement, leaf: HTMLElement, geometry: PaperGeometry, next: number, faces: { front: number; back: number }) {
   const tabs = stage.parentElement?.querySelectorAll<HTMLElement>(":scope > .planner-chapter-tabs > button") || [];
   const frame = stage.getBoundingClientRect(), bounds = leaf.getBoundingClientRect(), scale = frame.width / stage.clientWidth || 1;
   const restore: (() => void)[] = [];
@@ -21,6 +21,7 @@ export function attachTurningChapterTabs(stage: HTMLElement, leaf: HTMLElement, 
       const copy = tab.cloneNode(true) as HTMLElement;
       copy.classList.add("planner-turn-tab", `planner-turn-tab-${face}`);
       copy.dataset.edge = face === "front" ? before : after;
+      copy.dataset.exposed = String(page === faces[face]);
       copy.removeAttribute("aria-current");
       copy.tabIndex = -1; copy.inert = true; copy.setAttribute("aria-hidden", "true");
       Object.assign(copy.style, { left: `${(rect.left - bounds.left) / scale}px`, right: "auto", top: `${(rect.top - bounds.top) / scale}px`, width: `${rect.width / scale}px`, height: `${rect.height / scale}px` });

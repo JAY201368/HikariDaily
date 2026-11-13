@@ -18,6 +18,20 @@ async function openPlan(page: Page) {
   await expect(page.locator(".notebook-dialog")).toHaveAttribute("data-phase", "reading");
   await expect(page.locator(".planner-writing-page")).toHaveAttribute("data-motion", "rest");
 }
+async function verifyTabLayers(paper: Locator) {
+  const layers = await paper.evaluate(book => {
+    const first = Number((book as HTMLElement).dataset.page) - 1, visible = Number((book as HTMLElement).dataset.visiblePages);
+    return [...book.querySelectorAll<HTMLElement>(".planner-chapter-tabs > button")].map(tab => {
+      const page = Number(tab.dataset.chapterPage), head = tab.querySelector(".planner-chapter-tab-head")!.getBoundingClientRect(), label = tab.querySelector(".planner-chapter-tab-label")!.getBoundingClientRect();
+      const ownsPoint = (x: number, y: number) => document.elementFromPoint(x, y)?.closest("button") === tab;
+      return { chapter: tab.dataset.chapter, exposed: page >= first && page < first + visible, headVisible: ownsPoint(head.left + head.width / 2, head.top + head.height / 2), labelClickable: ownsPoint(label.left + label.width / 2, label.top + label.height / 2) };
+    });
+  });
+  for (const layer of layers) {
+    expect(layer.headVisible, `${layer.chapter}: only the owning page exposes its adhesive head`).toBe(layer.exposed);
+    expect(layer.labelClickable, `${layer.chapter}: the entire index stays available`).toBe(true);
+  }
+}
 
 test("chapter flags start on fresh pages and travel with both faces of their sheet", async ({ page }, info) => {
   test.skip(info.project.name !== "wide", "Desktop chapter changes");
@@ -29,6 +43,7 @@ test("chapter flags start on fresh pages and travel with both faces of their she
     const paper = page.locator(".planner-writing-page > .planner-paged-paper"), flags = paper.locator(".planner-chapter-tabs > button");
     await expect(flags).toHaveCount(6);
     await expect(paper.locator(".planner-page-index")).toHaveCount(0);
+    await verifyTabLayers(paper);
     await paper.locator(".planner-page-flow").evaluate(node => node.setAttribute("data-live-flow", "preserved"));
     if (process.env.HIKARI_VISUAL_REVIEW === "1") await page.screenshot({ path: info.outputPath("chapter-flags-desktop.png") });
     const attached = await flags.evaluateAll(nodes => nodes.map(node => ({ chapter: (node as HTMLElement).dataset.chapter!, page: Number((node as HTMLElement).dataset.chapterPage) })));
@@ -46,6 +61,8 @@ test("chapter flags start on fresh pages and travel with both faces of their she
     await expect(flag).toHaveCSS("visibility", "hidden");
     await expect(leaf.locator(`.planner-turn-tab-front[data-chapter="${moving.chapter}"]`)).toHaveAttribute("data-edge", "right");
     await expect(leaf.locator(`.planner-turn-tab-back[data-chapter="${moving.chapter}"]`)).toHaveAttribute("data-edge", "left");
+    await expect(leaf.locator(`.planner-turn-tab-front[data-chapter="${moving.chapter}"]`)).toHaveAttribute("data-exposed", "false");
+    await expect(leaf.locator(`.planner-turn-tab-back[data-chapter="${moving.chapter}"]`)).toHaveAttribute("data-exposed", "true");
     expect((await leaf.evaluate(node => getComputedStyle(node).transform))).toMatch(/^matrix3d/);
     const during = await copies.first().boundingBox();
     expect(Math.abs(during!.x - before!.x)).toBeGreaterThan(20);
@@ -57,9 +74,13 @@ test("chapter flags start on fresh pages and travel with both faces of their she
     await finish(page);
     await expect(flag).toHaveAttribute("data-edge", "left");
     await expect(flag).toHaveCSS("visibility", "visible");
+    await verifyTabLayers(paper);
+    if (process.env.HIKARI_VISUAL_REVIEW === "1") await page.screenshot({ path: info.outputPath("chapter-head-on-owning-page.png") });
     await paper.getByRole("button", { name: "策划簿上一页", exact: true }).click();
     await expect(paper.locator(".planner-turn-leaf.is-reverse")).toHaveCount(1);
     await expect(paper.locator(`.planner-turn-tab[data-chapter="${moving.chapter}"]`)).toHaveCount(2);
+    await expect(paper.locator(`.planner-turn-tab-front[data-chapter="${moving.chapter}"]`)).toHaveAttribute("data-exposed", "true");
+    await expect(paper.locator(`.planner-turn-tab-back[data-chapter="${moving.chapter}"]`)).toHaveAttribute("data-exposed", "false");
     await finish(page);
     for (const chapter of attached) {
       const current = paper.locator(`.planner-chapter-tabs > [data-chapter="${chapter.chapter}"]`);
@@ -67,6 +88,7 @@ test("chapter flags start on fresh pages and travel with both faces of their she
       const offset = await paper.locator(`[data-section="${chapter.chapter}"] > header`).evaluate(node => node.getBoundingClientRect().top - node.closest(".planner-paged-paper")!.querySelector(".planner-page-window")!.getBoundingClientRect().top);
       expect(Math.abs(offset)).toBeLessThan(2);
       await expect(current).toHaveAttribute("aria-current", "location");
+      await verifyTabLayers(paper);
     }
     const count = Number(await paper.getAttribute("data-pages")), initialTheme = Number(await flags.first().getAttribute("data-chapter-page"));
     const aesthetic = page.getByRole("textbox", { name: "审美目标", exact: true }); await reveal(aesthetic);
