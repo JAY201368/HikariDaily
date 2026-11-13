@@ -188,7 +188,7 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
             <button className="planner-quiet" disabled={loading} aria-expanded={deleteConfirm} title={deleteConfirm ? "再次点击取消删除" : "删除计划"} onClick={() => setDeleteConfirm(!deleteConfirm)}>删除计划</button>
             {deleteConfirm && <button className="planner-danger" disabled={loading} onClick={()=>void remove()}>确认删除</button>}
           </div></> : null}>
-            {!store&&!libraryVisible&&<section className="planner-empty-page"><h2 className="planner-handwritten-brand">Hikari Daily</h2><p>从左侧档案库中打开策划案，<br/>也可以新建一份计划。</p></section>}
+            {!store&&!libraryVisible&&<section className="planner-empty-page"><h2 className="planner-handwritten-brand">Hikari Daily</h2><p>从左侧档案库中打开或新建策划案</p></section>}
             <section hidden={!store||libraryVisible} className="planner-editor-side" aria-label="计划编辑侧"><ConflictPanel/><PlanEditor key={`${owner.id}:${state?.saved.id||"empty"}`}/></section>
             <section hidden={!store||libraryVisible} className="planner-plan-tail" data-tail="assessment" data-page-anchor="tail-assessment"><p className="planner-eyebrow">AFTER THE PLAN / 案尾</p><AssessmentPanel focusEpoch={assessmentFocusEpoch} key={`${owner.id}:${state?.saved.id||"empty"}`}/></section>
             <section hidden={!store||libraryVisible} className="planner-plan-tail" data-tail="feedback" data-page-anchor="tail-feedback"><FeedbackPanel key={`${owner.id}:${state?.saved.id||"empty"}`} onLibraryChanged={()=>setLibraryEpoch(n=>n+1)}/></section>
