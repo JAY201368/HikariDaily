@@ -10,10 +10,8 @@ import { mountPrototype, type ObjectSnapshot } from './runtime';
 import { LocationPicker } from './location-picker';
 import type { AdviceContext, AdviceEnhancementResult } from '../../domain/workspace/advice';
 import { WORKSPACE_INVALIDATION_KEY } from '../briefing-client/controller';
-import { notebookHtml } from './notebook';
-import { EmbeddedNotebook } from '../planner/notebook';
-import { WorkspaceAccountProvider, WorkspaceAccountButton, WORKSPACE_EVENT } from '../planner/account';
-import '../planner/planner.css';
+import { WorkspaceAccountProvider, WorkspaceAccountButton, WORKSPACE_EVENT } from '../account/account';
+import '../account/account.css';
 
 const adviceReasons: Record<string,string> = {
  MODEL_NOT_CONFIGURED:'尚未配置模型', TEXT_CAPABILITY_UNVERIFIED:'模型文本能力尚未验证', TEXT_CAPABILITY_UNAVAILABLE:'模型文本能力不可用',
@@ -86,8 +84,6 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
    {adviceStatus!=='当前为规则建议 · 尚未配置模型'&&<aside className="advice-status" aria-label="摄影建议状态"><span role="status">{adviceStatus}</span>{state.adviceContext?.enabled&&<button type="button" className="text-button" onClick={controller.retryAdvice} disabled={state.adviceLoading||state.loading}>重新生成建议</button>}</aside>}
    {state.advice&&<details className="advice-generation-status"><summary>三种题材的生成状态</summary><ul>{genres.map(g=>{const x=state.advice!.enhancement[g];return <li key={g}>{genreNames[g]}：{x.status==='generated'?'AI 建议已生成':`${adviceReasons[x.reason??'']??'本次 AI 建议未生成'}，使用规则建议`}</li>;})}</ul></details>}
    <PrototypeSheet briefing={b} controller={controller} hour={state.selectedHour} genre={state.genre} advice={state.advice} /></>}
-  {!b&&<div dangerouslySetInnerHTML={{__html:notebookHtml}} />}
-  <EmbeddedNotebook />
  </>;
 }
 

@@ -17,9 +17,6 @@
 
 完整历史生成过程及限制：仓库 prototype/assets/PROVENANCE.md、T06-IMAGEGEN-PROMPTS.md、T06A-IMAGEGEN-PROMPTS.md。生成过程记录不替代权利核实。当前未恢复旧气压/日射/GPS素材或链条；也未调用新的 imagegen。气象来源署名与许可由页面来源说明单独呈现，素材许可不代表数据服务用途已核实。
 
-## 策划物件材质（2026-10-28／2026-11-13）
-
-策划簿与独立Agent拍纸本的生成素材记录见 [objects/planner/SOURCES.md](objects/planner/SOURCES.md) 与 [生成元数据](objects/planner/GENERATION.json)。策划簿于2026-11-13按用户确认更新为深墨绿纸封、米色缝线和暖白双页，闭合与展开图用于背包入口、开合与翻页；拍纸本沿用2026-10-28材质。原始RGBA、逐字提示词及旧生成来源保留，文字／编辑控件不进入图像。
 
 ## V09 新手册封皮（2026-10-24）
 
@@ -28,5 +25,3 @@
 最终生成提示词（内置工具，非CLI）：
 
 > Create a production texture image for an original vintage photography field-guide front cover, portrait aspect 460:610. Reference inspiration: 1970s professional photography pocket manuals, dark desaturated navy blue pebbled cloth-coated card, subtle edge wear, warm ivory print, burnt orange and golden yellow camera aperture motif. This is a FLAT full-bleed cover artwork texture, straight orthographic face-on, rectangular fills entire image, no external background, no perspective, no cast shadow, no book/page edges. Top 38 percent entirely blank navy textured area for live HTML title overlay. Lower middle: large beautiful cream circular ring with six swirling orange and golden yellow aperture blades and navy outlines, printed aged ink, center near x50% y66%, circle diameter 70% width. Bottom 8 percent blank navy. Fine tactile worn paper grain, subtle rubbed edges, tasteful authentic printed imperfections, high detail, not cartoon. NO WORDS, NO LETTERS, NO logos, NO Kodak brand, no watermark. The texture will be mapped onto a 3D CSS book cover. Generate a single image.
-
-- `fonts/caveat/Caveat.ttf`: Caveat variable font, Google Fonts repository (`https://github.com/google/fonts/tree/main/ofl/caveat`), downloaded 2026-11-13. SIL Open Font License 1.1; accompanying `fonts/caveat/OFL.txt` retained. Used for the planner’s handwritten “Hikari Daily”.

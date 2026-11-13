@@ -9,7 +9,7 @@ import type { BriefingResult } from "../../server/briefing-service";
 
 export const MEMORY_KEY = "hikari-daily.preferences.v1";
 export const REFRESH_MS = 15 * 60 * 1000;
-export const WORKSPACE_INVALIDATION_KEY = "hikari:planner:invalidate";
+export const WORKSPACE_INVALIDATION_KEY = "hikari:workspace:invalidate";
 const placeId = z.string().regex(/^geonames:[1-9]\d*$/);
 const memorySchema = z.strictObject({ place: placeId.nullable(), genre: GenreSchema });
 const envelope = z.strictObject({ data: BriefingSchema.nullable(), error: z.strictObject({ code: z.string(), message: z.string() }).nullable() });

@@ -9,8 +9,6 @@ import { invalid, WorkspaceError } from "./errors";
 import { modelTransport, type ModelTransport } from "./transport";
 export const MODEL_BUDGETS = {
     advice: { calls: 1, timeoutMs: 60000, textBytes: 24 * 1024, images: 0, imageBytes: 0 },
-    agent: { calls: 3, timeoutMs: 45000, textBytes: 64 * 1024, images: 4, imageBytes: 8 * 1024 * 1024 },
-    assessment: { calls: 1, timeoutMs: 30000, textBytes: 48 * 1024, images: 0, imageBytes: 0 },
     probe: { calls: 3, timeoutMs: 45000, textBytes: 24 * 1024, images: 4, imageBytes: 8 * 1024 * 1024 },
 } as const;
 export type ModelPurpose = keyof typeof MODEL_BUDGETS;
@@ -90,7 +88,7 @@ function validateInput(input: ChatInput, purpose: ModelPurpose) {
         throw new WorkspaceError("MODEL_BUDGET_EXCEEDED", 413, "本轮模型输入超出限制");
     return { textBytes: Buffer.byteLength(encoded), images, imageBytes };
 }
-/** Create ONCE per advice / Agent turn / assessment. Whole run shares time and call budgets. */
+/** Each advice or capability check shares a bounded run budget. */
 export async function createModelRun(ownerId: string, purpose: ModelPurpose, options: {
     transport?: ModelTransport;
     signal?: AbortSignal;

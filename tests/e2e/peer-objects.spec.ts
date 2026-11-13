@@ -50,12 +50,7 @@ test('peer objects use explicit extraction, real nodes, return and retained refr
  await expect(page.locator('#registration-text')).toContainText('<纸单草稿>');
  await page.keyboard.press('Escape');await expect(reader).not.toBeVisible();await expect(page.locator('.subscription-pull')).toBeFocused();
  await page.locator('.subscription-pull').click();await expect(reader).toHaveAttribute('data-phase','reading');await page.keyboard.press('Escape');await expect(reader).not.toBeVisible();
- await page.locator('.notebook-object').click({position:{x:30,y:25}});await expect(page.locator('.notebook-dialog')).toHaveAttribute('data-phase','reading');
- await page.evaluate(()=>document.querySelector<HTMLButtonElement>('.header-refresh')!.click());await expect(page.locator('.header-refresh')).toBeEnabled();await page.keyboard.press('Escape');await expect(page.locator('.notebook-object')).toBeFocused();
- await page.locator('.notebook-object').click({position:{x:30,y:25}});await expect(page.locator('.notebook-dialog')).toHaveAttribute('data-phase','reading');
- await expect(page.locator('.notebook-page-holder')).not.toHaveAttribute('inert','');
- await page.locator('.notebook-dialog-heading button').filter({hasText:'摄影手册'}).click();await expect(reader).toHaveAttribute('data-object','handbook');await expect(reader).toHaveAttribute('data-phase','reading');
- await expect(page.locator('.notebook-dialog')).not.toBeVisible();
+ await page.locator('.handbook-pull').click();await expect(reader).toHaveAttribute('data-phase','reading');
  await page.locator('#book-nav [data-genre="0"]').click();
  await expect(page.locator('#turn-leaf')).toBeHidden();await page.locator('.peer-surface').evaluate(n=>n.scrollTop=0);
  if(!existsSync(`/tmp/hikari-t10-review/handbook-${test.info().project.name}.png`))await page.screenshot({path:`/tmp/hikari-t10-review/handbook-${test.info().project.name}.png`});
@@ -80,7 +75,7 @@ test('refresh during motion keeps the newest intent and global return target; pr
  await expect(page.locator('.header-refresh')).toBeEnabled();await expect(reader).toHaveAttribute('data-phase','reading');
  await page.keyboard.press('Escape');await expect(reader).not.toBeVisible();await expect(nav).toBeFocused();expect(await page.evaluate(()=>scrollY)).toBe(scroll);
  await page.locator('.site-header [data-nav="book"]').click();await expect(reader).toHaveAttribute('data-phase','reading');
- await page.evaluate(()=>{const reader=document.querySelector('#peer-reader')!;reader.querySelector<HTMLButtonElement>('[data-peer="planner"]')!.click();reader.querySelector<HTMLButtonElement>('[data-peer="subscription"]')!.click();reader.querySelector<HTMLButtonElement>('[data-peer="handbook"]')!.click();});
+ await page.evaluate(()=>{const reader=document.querySelector('#peer-reader')!;reader.querySelector<HTMLButtonElement>('[data-peer="subscription"]')!.click();reader.querySelector<HTMLButtonElement>('[data-peer="handbook"]')!.click();});
  await expect(reader).toHaveAttribute('data-object','handbook');await expect(reader).toHaveAttribute('data-phase','reading');await expect(page.locator('dialog[open]')).toHaveCount(1);
  await page.keyboard.press('Escape');await expect(reader).not.toBeVisible();
  await page.emulateMedia({media:'print'});
@@ -94,7 +89,6 @@ test('refresh during motion keeps the newest intent and global return target; pr
   await page.emulateMedia({media:'screen'});await page.keyboard.press('Escape');await expect(reader).not.toBeVisible();
   await page.locator('.site-header [data-nav="book"]').click();await expect(reader).toHaveAttribute('data-phase','reading');
   await page.evaluate(()=>{history.pushState(null,'','/');dispatchEvent(new PopStateEvent('popstate'));});await expect(page.locator('#newspaper')).toHaveCount(0);
-  await page.locator('.header-planner').click();await expect(page.locator('.notebook-dialog')).toHaveAttribute('data-phase','reading');await expect(page.locator('.notebook-dialog-heading').getByRole('button',{name:'摄影手册',exact:true})).toHaveCount(0);await page.keyboard.press('Escape');await expect(page.locator('.header-planner')).toBeFocused();
   await page.goBack();await expect(page.locator('.dial-marks line')).toHaveCount(24);await expect(reader).not.toBeVisible();await expect(page.locator('#handbook')).toHaveAttribute('data-phase','docked');
 
  }
@@ -153,39 +147,17 @@ test('reverse handbook leaf keeps the old printed page until the target lands',a
  await page.keyboard.press('Escape');await expect(reader).not.toBeVisible();
 });
 
-test('planner directory extraction starts only after the peer host has opened',async({page})=>{
- test.skip(test.info().project.name!=='wide','One representative host phase timeline');
- test.skip(!process.env.HIKARI_TEST_DATABASE_URL,'Explicit isolated database required for the real directory');
- const password='peer-directory-isolated-test-password',username=`peer_motion_${Date.now().toString(36)}`;
- const registration=await page.request.post('/api/workspace/auth/register',{headers:{Origin:'http://localhost:3100'},data:{username,password}});expect(registration.status()).toBe(201);
- try{
- await page.goto(`/?place=${place}`);await expect(page.locator('.dial-marks line')).toHaveCount(24);
- const dialog=page.locator('.notebook-dialog'),directory=dialog.locator('.planner-directory');
- await expect(directory).toHaveCount(1);
- const travelling=await stopAtPhase(page,'.notebook-dialog','travelling','.notebook-motion-cover');
- await page.locator('.header-planner').click();await travelling.wait();await expect(directory).toHaveCSS('animation-name','none');
- const opening=await stopAtPhase(page,'.notebook-dialog','opening','.notebook-motion-cover');
- await travelling.release('finish');await opening.wait();await expect(directory).toHaveCSS('animation-name','none');
- const reading=await stopAtPhase(page,'.notebook-dialog','reading','.notebook-dialog .planner-directory');
- await opening.release('finish');await reading.wait();
- await expect(directory).toHaveCSS('animation-name','planner-index-extract');
- const times=await directory.evaluate(n=>n.getAnimations().map(a=>Number(a.currentTime)));expect(times).toHaveLength(1);expect(times[0]).toBeLessThan(200);
- await reading.release('play');
- await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();
- }finally{const removed=await page.request.delete('/api/workspace/auth/account',{headers:{Origin:'http://localhost:3100'},data:{password}});expect(removed.ok()).toBe(true);}
-});
-
 test('peer covers occupy real inner slots with direct hits and unblocked instrument readings',async({page})=>{
  await page.goto(`/?place=${place}`);await expect(page.locator('.dial-marks line')).toHaveCount(24);await page.locator('.site-header [data-nav="bag"]').click();
- for(const selector of ['.notebook-object','.handbook-pull','.subscription-pull']){
-  const hit=await page.locator(selector).evaluate(n=>{const r=n.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height*(n.matches('.notebook-object')?.25:.5))?.closest('[data-peer],[data-open-notebook]')===n;});expect(hit,selector).toBe(true);
+ for(const selector of ['.handbook-pull','.subscription-pull']){
+  const hit=await page.locator(selector).evaluate(n=>{const r=n.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height*.5)?.closest('[data-peer]')===n;});expect(hit,selector).toBe(true);
  }
- await expect(page.locator('.notebook-pull-label')).toHaveCount(0);await expect(page.locator('.peer-pull')).toHaveText(['','']);
+ await expect(page.locator('.bag-reserved-slot')).toHaveCount(1);await expect(page.locator('.peer-pull')).toHaveText(['','']);
  const readings=await page.locator('.devices>button .lcd').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {name:n.closest<HTMLElement>('[data-device]')?.dataset.device,clear:document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('[data-device]')===n.closest('[data-device]')};}));
  for(const reading of readings)expect(reading.clear,reading.name).toBe(true);
  const occlusion=await page.evaluate(async()=>{
   const result=[];
-  for(const [selector,layer] of [['.notebook-object','#bag-front'],['#handbook','.bag-mid'],['#subscription','#bag-front']]){
+  for(const [selector,layer] of [['#handbook','.bag-mid'],['#subscription','#bag-front']]){
    const node=document.querySelector<HTMLElement>(selector)!,lip=document.querySelector<HTMLElement>(layer)!,r=node.getBoundingClientRect();
    // Reduced motion uses the identical front image in the bag's ::after layer.
    const b=lip.getBoundingClientRect().width?lip.getBoundingClientRect():document.querySelector('.bag-back')!.getBoundingClientRect();
@@ -199,8 +171,8 @@ test('peer covers occupy real inner slots with direct hits and unblocked instrum
  await page.locator('.handbook-pull').focus();await expect(page.locator('#handbook')).toHaveCSS('filter',/brightness/);
  await page.locator('.site-header [data-nav="bag"]').click();
  if(test.info().project.name!=='reduced-motion'){await mkdir('/tmp/hikari-t10-review',{recursive:true});const path=`/tmp/hikari-t10-review/slots-in-bag-title-${test.info().project.name}.png`;if(!existsSync(path))await page.screenshot({path});}
- if(test.info().project.name==='narrow')for(const selector of ['.notebook-object','.handbook-pull','.subscription-pull']){
-  const r=(await page.locator(selector).boundingBox())!;await page.touchscreen.tap(r.x+r.width/2,r.y+r.height*(selector==='.notebook-object'?.25:.5));
+ if(test.info().project.name==='narrow')for(const selector of ['.handbook-pull','.subscription-pull']){
+  const r=(await page.locator(selector).boundingBox())!;await page.touchscreen.tap(r.x+r.width/2,r.y+r.height*.5);
   await expect(page.locator('dialog[open][data-phase="reading"]')).toHaveCount(1);await page.keyboard.press('Escape');await expect(page.locator('dialog[open]')).toHaveCount(0);await expect(page.locator(selector)).toBeFocused();
  }
 });

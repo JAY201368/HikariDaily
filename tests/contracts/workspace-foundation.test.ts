@@ -183,7 +183,7 @@ database("workspace foundation real PostgreSQL (explicit HIKARI_TEST_DATABASE_UR
         expect(results.filter(r => r.status === "fulfilled")).toHaveLength(3);
         await query("DELETE FROM workspace_rate_limits WHERE key_hash=$1", [tokenHash(key)]);
     });
-    it("encrypts isolated config, never returns Key, advances CAS versions, invalidates jobs and deletes credentials", async () => {
+    it("encrypts isolated config, never returns Key, advances CAS versions and deletes credentials", async () => {
         const { account: a, token } = await configured();
         const { account: b } = await account();
         expect(await getModelConfig(b.id)).toMatchObject({ configured: false, version: 0 });
@@ -193,10 +193,8 @@ database("workspace foundation real PostgreSQL (explicit HIKARI_TEST_DATABASE_UR
         const row = (await query("SELECT credential FROM model_configs WHERE owner_id=$1", [a.id])).rows[0];
         expect(JSON.stringify(row)).not.toContain("private-test-api-key");
         await expect(deleteModelConfig(a.id, 0)).rejects.toMatchObject({ status: 409 });
-        await query("INSERT INTO jobs(id,owner_id,kind,identity,payload,due_at) VALUES($1,$2,'assessment','test','{}',now())", [randomUUID(), a.id]);
         const deleted = await deleteModelConfig(a.id, 1);
         expect(deleted).toMatchObject({ configured: false, version: 2 });
-        expect((await query("SELECT status FROM jobs WHERE owner_id=$1", [a.id])).rows[0].status).toBe("cancelled");
         expect((await query("SELECT 1 FROM model_configs WHERE owner_id=$1", [a.id])).rowCount).toBe(0);
         await expect(withOwnerLock(a.id, client => assertConfigVersion(client, a.id, 1))).rejects.toThrow();
         const restored = await putModelConfig(a.id, { baseVersion: 2, baseUrl: "https://8.8.8.8/v1", model: "other", apiKey: "changed-private-key" });
@@ -208,7 +206,7 @@ database("workspace foundation real PostgreSQL (explicit HIKARI_TEST_DATABASE_UR
         const started = new Promise<void>(r => { entered = r; });
         let aborted = false;
         const transport: ModelTransport = async (_url, _key, _body, signal) => { entered(); signal.addEventListener("abort", () => { aborted = true; }); return new Promise(() => { }); };
-        const run = await createModelRun(a.id, "agent", { transport });
+        const run = await createModelRun(a.id, "probe", { transport });
         const result = run.call(input);
         const checked = expect(result).rejects.toMatchObject({ code: "CONFIG_CHANGED" });
         await started;
@@ -340,36 +338,36 @@ database("workspace foundation real PostgreSQL (explicit HIKARI_TEST_DATABASE_UR
         expect((await run.call(input)).configVersion).toBe(1);
         await expect(run.call(input)).rejects.toMatchObject({ code: "MODEL_BUDGET_EXCEEDED" });
         expect(calls).toBe(1);
-        const oversized = await createModelRun(a.id, "agent", { transport });
+        const oversized = await createModelRun(a.id, "probe", { transport });
         await expect(oversized.call({ messages: [{ role: "user", content: "x".repeat(65536) }] })).rejects.toMatchObject({ status: 413 });
-        const failing = await createModelRun(a.id, "agent", { transport: async () => { throw Error("upstream private-test-api-key private body"); } });
+        const failing = await createModelRun(a.id, "probe", { transport: async () => { throw Error("upstream private-test-api-key private body"); } });
         await expect(failing.call(input)).rejects.toMatchObject({ code: "MODEL_UNAVAILABLE", message: "模型调用失败，请检查配置或稍后重试" });
-        const output = await createModelRun(a.id, "agent", { transport: async () => ({ choices: [{ message: { content: "x".repeat(300000) } }] }) });
+        const output = await createModelRun(a.id, "probe", { transport: async () => ({ choices: [{ message: { content: "x".repeat(300000) } }] }) });
         await expect(output.call(input)).rejects.toMatchObject({ status: 400 });
-        const stale = await createModelRun(a.id, "agent", { transport });
+        const stale = await createModelRun(a.id, "probe", { transport });
         await putModelConfig(a.id, { baseVersion: 1, baseUrl: "https://8.8.4.4/v1", model: "changed", apiKey: "next-secret" });
         await expect(stale.call(input)).rejects.toMatchObject({ code: "CONFIG_CHANGED" });
     });
     it("enforces whole-run deadline, cancellation and cumulative input/image limits", async () => {
         const { account: a } = await configured();
-        const expired = await createModelRun(a.id, "agent", { transport: async () => success });
+        const expired = await createModelRun(a.id, "probe", { transport: async () => success });
         const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 46000);
         await expect(expired.call(input)).rejects.toMatchObject({ code: "MODEL_BUDGET_EXCEEDED" });
         clock.mockRestore();
         const controller = new AbortController();
         let entered!: () => void;
         const started = new Promise<void>(r => { entered = r; });
-        const pending = await createModelRun(a.id, "agent", { signal: controller.signal, transport: async () => { entered(); return new Promise(() => { }); } });
+        const pending = await createModelRun(a.id, "probe", { signal: controller.signal, transport: async () => { entered(); return new Promise(() => { }); } });
         const result = pending.call(input);
         const checked = expect(result).rejects.toMatchObject({ code: "MODEL_CANCELLED" });
         await started;
         controller.abort();
         await checked;
-        const cumulative = await createModelRun(a.id, "agent", { transport: async () => success });
-        const medium: ChatInput = { messages: [{ role: "user", content: "x".repeat(34000) }] };
+        const cumulative = await createModelRun(a.id, "probe", { transport: async () => success });
+        const medium: ChatInput = { messages: [{ role: "user", content: "x".repeat(13000) }] };
         await cumulative.call(medium);
         await expect(cumulative.call(medium)).rejects.toMatchObject({ status: 413 });
-        const images = await createModelRun(a.id, "agent", { transport: async () => success });
+        const images = await createModelRun(a.id, "probe", { transport: async () => success });
         await expect(images.call({ messages: [{ role: "user", content: Array.from({ length: 5 }, () => ({ type: "image_url" as const, image_url: { url: "data:image/png;base64,aGVsbG8=" } })) }] })).rejects.toMatchObject({ status: 413 });
         await expect(images.call({ messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: "https://attacker.example/image.png" } }] }] })).rejects.toMatchObject({ status: 400 });
     });
@@ -430,13 +428,11 @@ database("workspace foundation real PostgreSQL (explicit HIKARI_TEST_DATABASE_UR
         const result = await probeModel(a.id, { transport: async () => { throw modelHttpError(400); } });
         expect(result.capabilities).toEqual({ text: "unavailable", image: "unavailable", tools: "unavailable" });
     });
-    it("deletes account/session/config and all private foundation rows without touching other owners", async () => {
+    it("deletes account/session/config and account foundation rows without touching other owners", async () => {
         const { account: a } = await configured();
         const b = await account();
-        await query("INSERT INTO records(owner_id,kind,id,data) VALUES($1,'test',$2,'{}')", [a.id, randomUUID()]);
-        await query("INSERT INTO assets(owner_id,id,mime_type,bytes) VALUES($1,$2,'image/png',$3)", [a.id, randomUUID(), Buffer.from("test")]);
         await deleteAccount(a.id, password);
-        for (const table of ["accounts", "sessions", "model_configs", "records", "assets"]) {
+        for (const table of ["accounts", "sessions", "model_configs"]) {
             const result = await query(`SELECT 1 FROM ${table} WHERE ${table === "accounts" ? "id" : "owner_id"}=$1`, [a.id]);
             expect(result.rowCount).toBe(0);
         }

@@ -1,5 +1,4 @@
 import "server-only";
-import { refreshOwnerAssessments } from "./assessment-lifecycle";
 import type { PoolClient } from "pg";
 import { modelInputSchema, type ModelCapabilities, type ModelConfigView } from "../../domain/workspace/model";
 import { lockOwner, query, transaction } from "./db";
@@ -30,16 +29,10 @@ export async function putModelConfig(ownerId: string, input: unknown) {
         await client.query(`INSERT INTO model_configs(owner_id,version,endpoint,model,credential) VALUES($1,$2,$3,$4,$5)
       ON CONFLICT(owner_id) DO UPDATE SET version=$2,endpoint=$3,model=$4,credential=$5,capabilities=$6,updated_at=now()`, [ownerId, version, url.href, value.model, credential, untestedCapabilities()]);
         await client.query("UPDATE accounts SET model_version=$2 WHERE id=$1", [ownerId, version]);
-        await invalidateJobs(client, ownerId);
         return version;
     });
     cancelOwnerCalls(ownerId, version);
     return getModelConfig(ownerId);
-}
-async function invalidateJobs(client: PoolClient, ownerId: string, reason = "model-config-changed") {
-    // AI jobs alone; non-AI future jobs remain untouched. No Key is in job payloads.
-    await client.query("UPDATE jobs SET status='cancelled',lease_token=NULL,lease_until=NULL,updated_at=now() WHERE owner_id=$1 AND kind IN ('assessment','agent','advice') AND status IN ('pending','running','retry')", [ownerId]);
-    await refreshOwnerAssessments(client, ownerId, reason, true);
 }
 export async function deleteModelConfig(ownerId: string, baseVersion: number) {
     if (!Number.isSafeInteger(baseVersion) || baseVersion < 0)
@@ -50,7 +43,6 @@ export async function deleteModelConfig(ownerId: string, baseVersion: number) {
             throw new WorkspaceError("VERSION_CONFLICT", 409, "配置已更新，请重新载入", { currentVersion: account.model_version });
         await client.query("DELETE FROM model_configs WHERE owner_id=$1", [ownerId]);
         await client.query("UPDATE accounts SET model_version=model_version+1 WHERE id=$1", [ownerId]);
-        await invalidateJobs(client, ownerId);
         return account.model_version + 1;
     });
     cancelOwnerCalls(ownerId, version);
@@ -72,8 +64,6 @@ export async function checkConfigVersion(ownerId: string, version: number) {
 export async function storeCapabilities(ownerId: string, version: number, capabilities: ModelCapabilities) {
     await transaction(async (client) => {
         await assertConfigVersion(client, ownerId, version);
-        const before = (await client.query("SELECT capabilities FROM model_configs WHERE owner_id=$1 AND version=$2", [ownerId, version])).rows[0].capabilities as ModelCapabilities;
         await client.query("UPDATE model_configs SET capabilities=$3 WHERE owner_id=$1 AND version=$2", [ownerId, version, capabilities]);
-        if (before.text !== capabilities.text) await invalidateJobs(client, ownerId, "model-text-capability-changed");
     });
 }

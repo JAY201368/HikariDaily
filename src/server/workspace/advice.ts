@@ -8,7 +8,7 @@ import { withOwnerLock } from "./db";
 import { WorkspaceError } from "./errors";
 import { createModelRun } from "./model";
 import type { ModelTransport } from "./transport";
-import { requestHash } from "./receipts";
+import { requestHash } from "./request-hash";
 import { assertKnowledgeActive, evidenceReference, referenceKey, retrieveKnowledge } from "./knowledge";
 import { adviceContext, buildAdviceFacts, GENRES, validateGenreNarrative } from "./advice-policy";
 export const ADVICE_INSTRUCTIONS = `你是摄影编辑。只输出JSON对象，键landscape、portrait、street，每题材独立生成七个完整字段timing/light/subject/composition/viewpoint/alternative/film。

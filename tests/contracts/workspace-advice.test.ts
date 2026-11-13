@@ -18,7 +18,7 @@ import { enhanceBriefing, buildAdviceInput } from "../../src/server/workspace/ad
 import { GENRES, adviceContext, buildAdviceFacts, unsafeAdviceText, validateGenreNarrative } from "../../src/server/workspace/advice-policy";
 import { applicable, assertKnowledgeActive, importKnowledge, rankKnowledge, retrieveKnowledge, withdrawKnowledge } from "../../src/server/workspace/knowledge";
 import { handleAdvice, handleKnowledge } from "../../src/server/workspace/advice-routes";
-import { requestHash } from "../../src/server/workspace/receipts";
+import { requestHash } from "../../src/server/workspace/request-hash";
 import { MODEL_BUDGETS } from "../../src/server/workspace/model";
 import type { ModelTransport } from "../../src/server/workspace/transport";
 const enhanced = (ownerId: string, base: Parameters<typeof enhanceBriefing>[1], options: Parameters<typeof enhanceBriefing>[2] = {}) => enhanceBriefing(ownerId, base, { now: () => Date.parse(base.generatedAt), ...options });
