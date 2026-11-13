@@ -1,3 +1,4 @@
+import { attachTurningChapterTabs } from "./paper-chapters";
 export type PaperGeometry = {width:number;gap:number;visible:number;count:number;page:number};
 /** Pure geometry also drives tests: a forward front is the outgoing right page. */
 export function leafPages(old:number,next:number,visible:number) {
@@ -66,8 +67,9 @@ function animateSewnLeaf(stage:HTMLElement,flow:HTMLElement,g:PaperGeometry,next
     if(index)animations.push(strip.animate([{transform:'rotateY(0deg)'},{transform:`rotateY(${(pages.forward?1:-1)*(4+index*1.5)}deg)`,offset:.5},{transform:'rotateY(0deg)'}],{duration:660,easing:'ease-in-out',fill:'both'}));
   }
   overlay.append(leaf);stage.append(overlay);
+  const restoreTabs=attachTurningChapterTabs(stage,leaf,g,next);
   const animation=leaf.animate([{transform:'rotateY(0deg)'},{transform:`rotateY(${pages.forward?-180:180}deg)`}],{duration:660,easing:'cubic-bezier(.3,.12,.25,1)',fill:'both'});
-  let stopped=false;const cleanup=()=>{if(stopped)return;stopped=true;animation.cancel();animations.forEach(value=>value.cancel());overlay.remove();done();};
+  let stopped=false;const cleanup=()=>{if(stopped)return;stopped=true;animation.cancel();animations.forEach(value=>value.cancel());overlay.remove();restoreTabs();done();};
   animation.finished.then(cleanup,()=>{});return cleanup;
 }
 export function animatePaperLeaf(stage:HTMLElement,flow:HTMLElement,g:PaperGeometry,next:number,axis:'horizontal'|'vertical',done:()=>void) {
@@ -88,10 +90,11 @@ export function animatePaperLeaf(stage:HTMLElement,flow:HTMLElement,g:PaperGeome
   const shades:Animation[]=[];
   for(const [face,page] of [['front',pages.front],['back',pages.back]] as const){const surface=document.createElement('div');surface.className=`planner-turn-face planner-turn-${face}`;surface.append(cut(page));const shadow=document.createElement('div');shadow.className='planner-turn-shade';surface.append(shadow);shades.push(shadow.animate([{opacity:0},{opacity:.18,offset:.5},{opacity:0}],{duration:660,fill:'forwards'}));leaf.append(surface);}
   overlay.append(leaf);stage.append(overlay);
+  const restoreTabs=axis==='horizontal'?attachTurningChapterTabs(stage,leaf,g,next):()=>{};
   const end=axis==='vertical'?(pages.forward?180:-180):(pages.forward?-180:180);
   const transform=(angle:number)=>`${axis==='vertical'?'rotateX':'rotateY'}(${angle}deg)`;
   const animation=leaf.animate([{transform:transform(0)},{transform:transform(end)}],{duration:660,easing:'cubic-bezier(.3,.12,.25,1)',fill:'forwards'});
   let stopped=false;
-  const cleanup=()=>{if(stopped)return;stopped=true;animation.cancel();shades.forEach(shade=>shade.cancel());overlay.remove();done();};
+  const cleanup=()=>{if(stopped)return;stopped=true;animation.cancel();shades.forEach(shade=>shade.cancel());overlay.remove();restoreTabs();done();};
   animation.finished.then(cleanup,()=>{});return cleanup;
 }

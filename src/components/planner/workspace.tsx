@@ -8,7 +8,8 @@ import { useWorkspaceAccount } from "./account";
 import { capturePaperSelection, restorePaperSelection, type PaperSelection } from "./paper-writing";
 import { PagedPaper, turnToPaperAnchor } from "./paged-paper";
 import { PaperFileStack, mergePaperFiles } from "./paper-file-stack";
-import { PlanEditor, statusNames } from "./editor";
+import { PlanEditor, sectionNames, statusNames } from "./editor";
+import { PlanLocationSearch } from "./location-search";
 import { AssessmentPanel } from "./assessment-panel";
 import { FeedbackPanel } from "./feedback-panel";
 import { LibraryPanel } from "./library-panel";
@@ -17,6 +18,7 @@ import { DirectoryIcon } from "./directory-icon";
 type Account = { id: string; username: string; };
 const emptySubscribe = () => () => { }, emptySnapshot = () => null;
 const noSelection = { blockId: null, assetId: null, annotationId: null };
+const planChapters = Object.entries(sectionNames).map(([id, label]) => ({ id, label, target: `[data-section="${id}"] > header` }));
 /** Supply a mounted collaboration panel in T06b; it shares this provider with the editor. */
 export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, NotificationPanel }: { CollaborationPanel?: ComponentType; NotificationPanel?: ComponentType<{onUnreadCount?:(count:number|null)=>void}>; }) {
   const { owner, booting, config, refreshConfig } = useWorkspaceAccount();
@@ -182,8 +184,8 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
         </aside>
         <main ref={leafRef} className="planner-writing-page" data-motion={leafMotion} onAnimationEnd={()=>setLeafMotion("rest")}>
           <p className="planner-workspace-message" role="alert">{message}</p>
-          <PagedPaper label="策划簿" resetKey={state?.saved.id||"empty"} singlePage={!store&&!libraryVisible} toolbar={store && state && !libraryVisible ? <>
-            <div className="planner-save-status" role="status" aria-live="polite" data-testid="save-status">{`${state.message}${state.saved.version ? ` · 已保存版本 ${state.saved.version}` : " · 尚未保存版本"}`}</div>
+          <PagedPaper label="策划簿" resetKey={state?.saved.id||"empty"} singlePage={!store&&!libraryVisible} chapters={store && !libraryVisible ? planChapters : undefined} toolbar={store && state && !libraryVisible ? <>
+            <div className="planner-save-status" role="status" aria-live="polite" data-testid="save-status">{state.phase === "saved" ? state.saved.version ? `已保存版本 ${state.saved.version}` : "工作草稿 · 尚未保存版本" : `${state.message}${state.saved.version ? ` · 当前版本 ${state.saved.version}` : ""}`}</div>
             <div className="planner-toolbar">{operationsBetween(state.saved, state.draft).length > 0 && <button disabled={state.phase === "saving" || !!state.conflicts.length || loading} onClick={() => void store.save()}>{state.phase === "saving" ? "保存中…" : state.pending ? "确认并重试保存" : "保存版本"}</button>}
             <button className="planner-quiet" disabled={loading} aria-expanded={deleteConfirm} title={deleteConfirm ? "再次点击取消删除" : "删除计划"} onClick={() => setDeleteConfirm(!deleteConfirm)}>删除计划</button>
             {deleteConfirm && <button className="planner-danger" disabled={loading} onClick={()=>void remove()}>确认删除</button>}
@@ -215,7 +217,7 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
           <section hidden={searchKind!=="spots"} ref={setSpotSearchHost}/>
         </section>
         <section hidden={overlay!=="notifications"}><h2>账户通知</h2>{NotificationPanel&&<NotificationPanel key={owner.id} onUnreadCount={setHasUnread}/>}</section>
-        <section hidden={overlay!=="locations"}><h2>选择地点与机位</h2><div ref={setLocationHost}/></section>
+        <section hidden={overlay!=="locations"}><h2>选择地点与机位</h2>{overlay === "locations" && store && <PlanLocationSearch key={`${owner.id}:${state?.saved.id}`} onSelect={() => setOverlay(null)}/>}<h3>从机位册选用</h3><div ref={setLocationHost}/></section>
         <section hidden={overlay!=="library"} ref={setLibraryHost}/>
       </dialog>
       <LibraryPanel key={owner.id} epoch={libraryEpoch} contentHost={libraryHost} inspectionHost={inspectionHost} onManage={trigger=>openTools("library",trigger)} locationMode={overlay==="locations"} searchHost={overlay==="locations"?locationHost:spotSearchHost} catalogueQuery={spotSearch} onCatalogueQuery={setSpotSearch} onInspect={()=>{setOverlay(null);setLibraryVisible(true);setDirectoryOpen(false);}}/>

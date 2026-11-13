@@ -2,7 +2,6 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { planSections, type PlanBlock, type PlanContent } from "@/domain/workspace/plans";
 import { PaperWriting } from "./paper-writing";
-import { turnToPaperAnchor } from "./paged-paper";
 import { usePlanner } from "./context";
 import { AnnotatedImage, ImageUpload } from "./images";
 export const sectionNames = { theme: "主题与场景", time: "时间与行程", equipment: "器材与镜头", styling: "道具与妆造", references: "样片与灵感", notes: "备注与准备" };
@@ -16,7 +15,6 @@ export function PlanEditor() {
   const draft = state.draft;
   function field<K extends keyof PlanContent>(key: K, value: PlanContent[K]) { editor!.edit(d => { d[key] = value; }); }
   return <>
-    <nav className="planner-page-index" aria-label="书页栏目"><span>本页</span>{Object.entries(sectionNames).map(([id, name], i) => <button key={id} onClick={e => turnToPaperAnchor(e.currentTarget.closest(".planner-page-flow")?.querySelector(`[data-section="${id}"]`) || null)}>{String(i + 1).padStart(2, "0")} {name}</button>)}</nav>
     <div className="planner-plan-heading">
       <p className="planner-eyebrow">SHOOTING NOTEBOOK / 北京时间</p>
       <label className="planner-title-label">计划名称<input aria-label="计划名称" className="planner-title-input" value={draft.title} maxLength={200} onChange={e => field("title", e.target.value)} />
@@ -30,11 +28,10 @@ export function PlanEditor() {
         </label>
         <label className="planner-span">器材（每行一项）<PaperWriting aria-label="器材（每行一项）" value={draft.equipment.join("\n")} onChange={e => field("equipment", e.target.value.split("\n").slice(0, 100).map(v => v.slice(0, 500)))} />
         </label>
-        <label>地点<input value={draft.location?.name || ""} maxLength={500} onChange={e => field("location", { name: e.target.value || null, latitude: draft.location?.latitude ?? null, longitude: draft.location?.longitude ?? null, placeId: draft.location?.placeId ?? null, spotId: draft.location?.spotId ?? null })} />
+        <label>地点<input aria-label="地点" value={draft.location?.name || ""} maxLength={500} placeholder="写下拍摄地点，或按名称查找" onChange={e => field("location", e.target.value ? { name: e.target.value, latitude: null, longitude: null, placeId: null, spotId: null } : null)} />
         </label>
-        <button className="planner-location-picker" aria-haspopup="dialog" onClick={e=>openLocations?.(e.currentTarget)}>选择地点与机位 ↗</button>
-        <div className="planner-coordinates">{([["latitude", "纬度", -90, 90], ["longitude", "经度", -180, 180]] as const).map(([key, name, min, max]) => <label key={key}>{name}<input aria-label={name} type="number" min={min} max={max} step="any" value={draft.location?.[key] ?? ""} onChange={e => field("location", { name: draft.location?.name ?? null, latitude: draft.location?.latitude ?? null, longitude: draft.location?.longitude ?? null, placeId: draft.location?.placeId ?? null, spotId: draft.location?.spotId ?? null, [key]: e.target.value === "" ? null : Number(e.target.value) })} />
-        </label>)}</div>{([["departureAt", "出发时间"], ["shootStart", "拍摄开始"], ["shootEnd", "拍摄结束"]] as const).map(([key, name]) => <label key={key}>{name}<input aria-label={name} type="datetime-local" value={localTime(draft[key])} onChange={e => field(key, e.target.value ? `${e.target.value}:00+08:00` : null)} />
+        <button className="planner-location-picker" aria-haspopup="dialog" onClick={e=>openLocations?.(e.currentTarget)}>查找地点与机位 ↗</button>
+        {([["departureAt", "出发时间"], ["shootStart", "拍摄开始"], ["shootEnd", "拍摄结束"]] as const).map(([key, name]) => <label key={key}>{name}<input aria-label={name} type="datetime-local" value={localTime(draft[key])} onChange={e => field(key, e.target.value ? `${e.target.value}:00+08:00` : null)} />
         </label>)}</div>
     </div>{planSections.map((section, index) => <Section key={section} section={section} index={index} />)}</>;
 }

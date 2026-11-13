@@ -86,7 +86,7 @@ test('signed-in planner keeps its book controls inside the enlarged reader', asy
     }
     expect(bounds!.x + bounds!.width).toBeLessThan(book!.x + book!.width);
     const status = await dialog.getByTestId('save-status').boundingBox();
-    const content = await dialog.locator('.planner-page-index').boundingBox();
+    const content = await dialog.locator('.planner-plan-heading > .planner-eyebrow').boundingBox();
     expect(status!.y + status!.height).toBeLessThan(content!.y);
     await page.screenshot({ path: `test-results/planner-adjustment-${test.info().project.name}.png` });
     await dialog.getByRole('button', { name: '删除计划', exact: true }).click();

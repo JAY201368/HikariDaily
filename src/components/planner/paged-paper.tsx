@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useLayoutEffect, useRef, useSta
 import { pageAt, pageCount, spreadStart } from "./pagination";
 import { animatePaperLeaf } from "./paper-leaf";
 import { bindPaperGestures } from "./paper-wheel";
+import { chapterEdge, type MeasuredChapter, type PaperChapter } from "./paper-chapters";
 type Reading = { page: number; count: number; visible: number; turn: (delta: number) => void; go: (target: string | Element) => void };
 const Pages = createContext<Reading | null>(null);
 export function usePaperPages() { return useContext(Pages); }
@@ -23,12 +24,13 @@ function columnLeft(viewport: HTMLElement, rect: DOMRect) {
 }
 
 /** CSS fragments the continuously mounted semantic stream; only the reading window moves. */
-export function PagedPaper({ children, axis = "horizontal", label, resetKey, singlePage = false, toolbar }: { toolbar?: ReactNode; children: ReactNode; axis?: "horizontal" | "vertical"; label: string; resetKey?: string; singlePage?: boolean }) {
+export function PagedPaper({ children, axis = "horizontal", label, resetKey, singlePage = false, toolbar, chapters }: { toolbar?: ReactNode; children: ReactNode; axis?: "horizontal" | "vertical"; label: string; resetKey?: string; singlePage?: boolean; chapters?: readonly PaperChapter[] }) {
   const viewport = useRef<HTMLDivElement>(null), flow = useRef<HTMLDivElement>(null), remembered = useRef<{ node: Element; offset: number } | null>(null);
   const followCaret=useRef(false), stage=useRef<HTMLDivElement>(null), cancelTurn=useRef<(() => void) | null>(null);
   const cancel=useCallback(()=>{cancelTurn.current?.();cancelTurn.current=null;},[]);
   const geometry = useRef({ width: 1, gap: 44, visible: 1, count: 1, page: 0 });
   const [reading, setReading] = useState({ page: 0, count: 1, visible: 1 });
+  const [chapterPages, setChapterPages] = useState<MeasuredChapter[]>([]);
   const goPage = useCallback((page: number) => {
     const g = geometry.current, start = spreadStart(page, g.count, g.visible); g.page = start;
     if (viewport.current) { viewport.current.scrollLeft = start * (g.width + g.gap); viewport.current.scrollTop = 0; }
@@ -56,21 +58,34 @@ export function PagedPaper({ children, axis = "horizontal", label, resetKey, sin
       if (f.style.height !== `${v.clientHeight}px`) f.style.height = `${v.clientHeight}px`;
       if (f.style.width !== `${v.clientWidth}px`) f.style.width = `${v.clientWidth}px`;
       v.style.setProperty("--paper-height", `${v.clientHeight}px`);
-      const count=singlePage?1:pageCount(f.scrollWidth,width,gap);if(count!==geometry.current.count)cancel();
+      const count=singlePage?1:pageCount(f.scrollWidth,width,gap);
       geometry.current = { ...geometry.current, width, gap, visible, count };
+      const settlePage = (page: number) => {
+        if (spreadStart(page, count, visible) !== geometry.current.page) cancel();
+        goPage(page);
+      };
+      const measured = (chapters || []).flatMap(chapter => {
+        const node = f.querySelector(chapter.target), rect = node?.getClientRects()[0];
+        return rect ? [{ ...chapter, page: pageAt(columnLeft(v, rect) + gap / 2, width, gap) }] : [];
+      });
+      setChapterPages(previous => JSON.stringify(previous) === JSON.stringify(measured) ? previous : measured);
       const selection = window.getSelection();
       const caret = selection?.rangeCount && f.contains(selection.focusNode) ? selection.getRangeAt(0).cloneRange() : null;
       if (followCaret.current && caret && document.activeElement?.matches("[contenteditable=plaintext-only]")) {
         caret.collapse(false); const rect = caret.getClientRects()[0];
-        if (rect) { goPage(pageAt(columnLeft(v,rect), width, gap)); return; }
+        if (rect) { settlePage(pageAt(columnLeft(v,rect), width, gap)); return; }
       }
       if (remembered.current?.node.isConnected && f.contains(remembered.current.node)) {
         const {node,offset}=remembered.current,rect=textRect(node,offset)||node.getClientRects()[0];
-        if(rect)goPage(pageAt(columnLeft(v,rect)+gap/2,width,gap));else goPage(geometry.current.page);
+        if(rect)settlePage(pageAt(columnLeft(v,rect)+gap/2,width,gap));else settlePage(geometry.current.page);
       }
-      else goPage(geometry.current.page);
+      else settlePage(geometry.current.page);
     };
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
+    // Extraction briefly rotates the whole book; measure again once its paper is flat.
+    const carrier = v.closest(".planner-writing-page");
+    carrier?.addEventListener("animationend", schedule);
+    carrier?.addEventListener("animationcancel", schedule);
     const resize = new ResizeObserver(schedule); resize.observe(v);
     const mutation = new MutationObserver(records=>{
       const changed=records.some(record=>{
@@ -82,7 +97,9 @@ export function PagedPaper({ children, axis = "horizontal", label, resetKey, sin
         before.removeProperty('caret-color');after.removeProperty('caret-color');
         return before.cssText!==after.cssText;
       });
-      if(changed){cancel();schedule();}
+      // A record loading elsewhere in the book must not interrupt the moving leaf.
+      // Measurement cancels geometry changes; direct input still cancels immediately.
+      if(changed)schedule();
     }); mutation.observe(f, { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue:true, attributeFilter: ["open", "hidden", "src", "style"] });
     const focus = (event: FocusEvent) => {
       if (!(event.target instanceof Element)) return;
@@ -98,8 +115,8 @@ export function PagedPaper({ children, axis = "horizontal", label, resetKey, sin
     document.addEventListener('selectionchange',caret);
     f.addEventListener('input',input);
     document.fonts?.ready.then(schedule); measure();
-    return () => { cancel(); cancelAnimationFrame(frame); resize.disconnect(); mutation.disconnect(); f.removeEventListener("focusin", focus); f.removeEventListener("load", schedule, true); document.removeEventListener('selectionchange',caret);f.removeEventListener('input',input); };
-  }, [axis, go, goPage, singlePage, cancel]);
+    return () => { cancel(); cancelAnimationFrame(frame); resize.disconnect(); mutation.disconnect(); carrier?.removeEventListener("animationend", schedule); carrier?.removeEventListener("animationcancel", schedule); f.removeEventListener("focusin", focus); f.removeEventListener("load", schedule, true); document.removeEventListener('selectionchange',caret);f.removeEventListener('input',input); };
+  }, [axis, go, goPage, singlePage, cancel, chapters]);
   useLayoutEffect(() => { cancel(); remembered.current = null; goPage(0); }, [resetKey, goPage, cancel]);
   const turn=useCallback((delta: number) => {
     const g={...geometry.current}, next=spreadStart(g.page+delta*g.visible,g.count,g.visible);
@@ -117,8 +134,20 @@ export function PagedPaper({ children, axis = "horizontal", label, resetKey, sin
   },[axis,goPage]);
   useLayoutEffect(()=>{const v=viewport.current;if(v)return bindPaperGestures(v,turn);},[turn]);
   useLayoutEffect(()=>{const dialog=viewport.current?.closest('dialog');if(!dialog)return;const observer=new MutationObserver(()=>{if(!dialog.open)cancel();});observer.observe(dialog,{attributes:true,attributeFilter:['open']});return()=>observer.disconnect();},[cancel]);
+  function openChapter(chapter: MeasuredChapter) {
+    const node = flow.current?.querySelector(chapter.target), f = flow.current, v = viewport.current, s = stage.current;
+    if (!node || !f || !v || !s) return;
+    cancel(); followCaret.current = false;
+    const g = { ...geometry.current }, rect = node.getClientRects()[0];
+    if (!rect) return;
+    const next = spreadStart(pageAt(columnLeft(v, rect) + g.gap / 2, g.width, g.gap), g.count, g.visible);
+    remembered.current = { node, offset: 0 };
+    if (next !== g.page && !matchMedia('(prefers-reduced-motion:reduce)').matches) cancelTurn.current = animatePaperLeaf(s, f, g, next, axis, () => { cancelTurn.current = null; });
+    goPage(next);
+  }
   return <Pages.Provider value={{ ...reading, turn, go }}><div className={`planner-paged-paper ${axis}`} aria-label={label} data-page={reading.page + 1} data-pages={reading.count} data-visible-pages={reading.visible} style={{ "--visible-pages": reading.visible } as CSSProperties}>
     {toolbar}
+    {!!chapters?.length && chapterPages.length > 0 && <nav className="planner-chapter-tabs" aria-label="章节便利贴">{chapterPages.map((chapter, index) => <button type="button" key={chapter.id} className="planner-chapter-tab" data-chapter={chapter.id} data-chapter-page={chapter.page} data-edge={chapterEdge(chapter.page, reading.page, reading.visible)} aria-label={`翻到${chapter.label}`} aria-current={chapter.page < reading.page + reading.visible && (chapterPages[index + 1]?.page ?? reading.count) > reading.page ? "location" : undefined} style={{ "--chapter-index": index } as CSSProperties} onClick={() => openChapter(chapter)}><span>{String(index + 1).padStart(2, "0")}</span>{chapter.label}</button>)}</nav>}
     <div ref={stage} className="planner-page-stage"><div ref={viewport} tabIndex={0} className="planner-page-window" onScroll={e => { if (e.currentTarget.scrollTop) e.currentTarget.scrollTop = 0; }}><div ref={flow} className="planner-page-flow">{children}</div></div></div>
     {!singlePage && <nav className="planner-page-turns" aria-label={`${label}翻页`}><button aria-label={`${label === "拍纸本对话" ? "拍纸本" : label}上一页`} disabled={reading.page === 0} onClick={() => turn(-1)}>{axis === "vertical" ? "↑" : "←"}</button><output aria-live="polite">{reading.page + 1}{reading.visible === 2 && reading.page + 1 < reading.count ? `–${Math.min(reading.count, reading.page + 2)}` : ""} / {reading.count}</output><button aria-label={`${label === "拍纸本对话" ? "拍纸本" : label}下一页`} disabled={reading.page + reading.visible >= reading.count} onClick={() => turn(1)}>{axis === "vertical" ? "↓" : "→"}</button></nav>}
   </div></Pages.Provider>;

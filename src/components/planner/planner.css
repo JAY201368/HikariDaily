@@ -696,8 +696,6 @@ transition:none!important}
 .planner-review-slip { transform:rotate(-2deg); background:#ded6ad70!important; }
 .planner-spread { display:block; margin:0; }
 .planner-editor-side { padding:0; background:none; border:0; box-shadow:none; }
-.planner-page-index { display:flex; flex-wrap:wrap; align-items:center; gap:0 10px; padding-bottom:22px; font-size:10px; }
-.planner-page-index button { font-size:11px; padding:5px 0; }
 .planner-plan-heading { border-bottom:0; padding-bottom:20px; }
 .planner-app .planner-title-input { font-size:32px; font-weight:500; margin:8px 0 26px; padding:12px; }
 .planner-fields { gap:24px 22px; }
@@ -778,8 +776,6 @@ transition:none!important}
  .planner-toolbar { gap:3px 8px; font-size:10px; }
  .planner-toolbar>button:first-of-type { font-size:14px; }
  .planner-leaf-actions { font-size:11px; gap:2px; }
- .planner-page-index { gap:0 10px; padding-bottom:12px; }
- .planner-page-index button { font-size:10px; }
  .planner-section>header>h2 { font-size:19px; }
  .planner-canvas { height:auto!important; display:flex; flex-direction:column; gap:16px; }
  .planner-block { position:relative; width:var(--block-width); margin-left:var(--block-x); left:0; top:0; margin-top:calc(var(--block-y) * .08); padding:10px 4px 40px; }
@@ -861,8 +857,6 @@ transition:none!important}
 .planner-page-flow .planner-row { display:flex; }
 .planner-page-flow fieldset:disabled .planner-paper-writing { pointer-events:none; opacity:.6; }
 .planner-page-flow .planner-plan-heading { padding:0; }
-.planner-page-flow .planner-page-index { display:flex; gap:0 8px; font-size:10px; margin:0 0 18px; padding:0; }
-.planner-page-index button { min-height:32px; }
 .planner-page-flow .planner-section { break-before:column; margin:0; padding:0; border:0; }
 .planner-page-flow .planner-section>header { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
 .planner-page-flow .planner-section>header h2 { margin:0; flex:1 1 170px; font-size:21px; }
@@ -1057,6 +1051,26 @@ transition:none!important}
 .planner-sewn-strip { position:absolute; top:0; height:100%; transform-style:preserve-3d; transform-origin:left center; }
 .planner-sewn-strip.is-reverse { transform-origin:right center; }
 .planner-turn-overlay.sewn .planner-turn-shade { position:absolute; inset:0; pointer-events:none; background:#5a4f38; }
+/* Flags are attached to chapter leaves, outside the clipped writing window. */
+.planner-chapter-tabs { position:absolute; inset:0; z-index:3; pointer-events:none; }
+.planner-app .planner-chapter-tab { position:absolute; top:calc(22% + var(--chapter-index) * 9.5%); width:108px; height:34px; min-height:34px; display:flex; align-items:center; justify-content:center; gap:6px; padding:0 7px; border:0; border-radius:1px 3px 3px 1px; color:#3d463a; background:linear-gradient(var(--tab-gradient,90deg),#645b3426,transparent 42%),var(--tab-paper,#dbcea7); box-shadow:0 2px 3px #423b272b,inset 0 1px #ffffff40; font:500 11px/1.25 var(--serif); white-space:nowrap; pointer-events:auto; text-decoration:none; }
+.planner-chapter-tab[data-edge=right] { right:calc(5.5% - 72px); }
+.planner-chapter-tab[data-edge=left] { left:calc(5.5% - 72px); --tab-gradient:270deg; }
+.planner-chapter-tab[data-chapter=time] { --tab-paper:#c6ceb5; }
+.planner-chapter-tab[data-chapter=equipment] { --tab-paper:#bdcdd1; }
+.planner-chapter-tab[data-chapter=styling] { --tab-paper:#dcc0b4; }
+.planner-chapter-tab[data-chapter=references] { --tab-paper:#cdc3d3; }
+.planner-chapter-tab[data-chapter=notes] { --tab-paper:#d9c9af; }
+.planner-chapter-tab>span { font:9px var(--mono); opacity:.7; }
+.planner-app .planner-chapter-tab[aria-current] { color:#233d2c; text-decoration:underline; text-underline-offset:4px; box-shadow:0 2px 4px #423b2745,inset 0 0 0 1px #53614e55; }
+.planner-app .planner-chapter-tab:hover { filter:brightness(1.05); }
+.planner-app .planner-chapter-tab:focus-visible { outline:2px solid #355e4f; outline-offset:3px; }
+.planner-app .planner-turn-tab { z-index:2; pointer-events:none; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
+.planner-turn-tab-back { transform:rotateY(180deg); }
+.planner-location-search { padding-bottom:20px; margin-bottom:22px; border-bottom:1px solid #b3a58766; }
+.planner-location-results { list-style:none; padding:0; margin:12px 0; }
+.planner-location-results>li { border-bottom:1px dotted #b3a58766; }
+.planner-location-source { color:#746c5b; font-size:10px; }
 @media(min-width:701px) and (max-width:1150px) {
  .planner-book-interior,.planner-book-interior[data-side=collaboration] { grid-template-columns:175px minmax(0,1fr) 82px; gap:12px; }
  .planner-bound-book .planner-pad-pull,.planner-book-interior[data-side=collaboration]>.planner-pad-pull { width:82px; }
@@ -1106,8 +1120,7 @@ transition:none!important}
 .planner-writing-page .planner-toolbar > button:hover { background:linear-gradient(#f2e8ce,#dccaa5); }
 .planner-writing-page .planner-toolbar > button:focus-visible { outline:2px solid #f2dc9d; outline-offset:3px; }
 .planner-writing-page .planner-toolbar > button:disabled { opacity:.6; }
-.planner-save-status { position:absolute; top:11%; right:9%; left:54%; color:#65725c; font-size:10px; }
-.planner-writing-page > .planner-paged-paper.horizontal:has(> .planner-save-status) { padding-top:calc(9% + 28px); }
+.planner-save-status { align-self:flex-end; flex:0 0 auto; width:44%; margin-bottom:12px; color:#65725c; font-size:10px; }
 .planner-workspace-message:empty { display:none; }
 .notebook-page-holder:has(.planner-welcome-page),.notebook-page-holder:has(.planner-loading) { height:calc(100% - 56px); margin-top:28px; }
 .notebook-page-holder .planner-welcome-page,.notebook-page-holder .planner-loading { position:relative; box-sizing:border-box; width:min(1260px,100%); max-width:none; height:100%; min-height:0; margin:0 auto; padding:0; background:url('/objects/planner/sewn-journal-open-v1.png') center/100% 100% no-repeat; box-shadow:none; filter:drop-shadow(6px 10px 12px #0004); }
@@ -1118,7 +1131,7 @@ transition:none!important}
  .planner-book-interior > .planner-writing-page { height:calc(100% + 38px); margin-top:-19px; }
  .planner-writing-page > .planner-paged-paper > .planner-toolbar { bottom:7%; right:13%; gap:6px; }
  .planner-writing-page .planner-toolbar > button { min-height:30px; padding:4px 10px; font-size:11px; }
- .planner-save-status { top:11%; left:15%; right:13%; font-size:9px; }
+ .planner-save-status { position:absolute; top:11%; left:15%; right:13%; width:auto; margin:0; font-size:9px; }
  .planner-writing-page > .planner-paged-paper.horizontal:has(> .planner-save-status) { padding-top:calc(19% + 44px); }
 }
 
