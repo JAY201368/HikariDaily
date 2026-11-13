@@ -17,7 +17,7 @@
 
 ## Visual design delivery
 
-- For new requirements, features, or pages that introduce or materially change a user-facing interface, treat visual and interaction design as a prerequisite to implementation, alongside functional and backend design. First discuss the intended interface with the user and obtain agreement on its overall style, physical or visual carrier, content hierarchy and presentation, control language, motion and transitions, key states, and wide/narrow layouts. Record the agreed design in the relevant current requirements or design documents as explicit requirements and acceptance criteria before starting implementation. Do not infer agreement from existing code or begin with a placeholder interface.
+- For new requirements, features, or pages that introduce or materially change a user-facing interface, treat visual and interaction design as a prerequisite to implementation, alongside functional and backend design. First discuss the intended interface with the user and obtain agreement on its overall style, physical or visual carrier, content hierarchy and presentation, control language, motion and transitions, key states, and desktop layouts. Record the agreed design in the relevant current requirements or design documents as explicit requirements and acceptance criteria before starting implementation. Do not infer agreement from existing code or begin with a placeholder interface.
 - For this design discussion, read the relevant requirements and [current design reference](docs/DESIGN_REFERENCE.md), then inspect the adjacent existing surface and its styles. Resolve conflicts between active documents and the user's latest direction before recording the agreed design.
 - Review the rendered result when visual correctness is central to the task. Compare the changed surface with the established materials, type, spacing, controls, and object transitions, including the relevant empty, populated, pending, and error states. Functional tests, typecheck, and build do not by themselves establish visual consistency. Record concrete mismatches and correct them before accepting the task; stop visual checks once the distinct changed layouts are sufficiently checked.
 - New controls must belong to the surrounding visual system while remaining readable and operable by keyboard and touch. A generic form or card layout is not a substitute for a specified physical object or page composition.
@@ -40,6 +40,10 @@
 - 数据缺失、来源分歧、旧数据状态、预报/天文计算/摄影推断的类型标识、具体天气风险及必要的来源和许可信息应如实保留。它们必须陈述具体事实，不得附加上述免责尾句，也不得用删除免责声明作为编造确定结论或隐藏缺失数据的理由。
 - **验收硬门槛：交付内容中只要出现任意一处上述防御性免责声明或同义表述，本次交付立即判定为验收失败，不得标记完成或通过。功能正常、测试通过、构建成功均不能抵消此项失败；必须清除全部违规文案并重新检查后，才可重新提交验收。**
 - 修改产品文案时，交付前检查相关文案来源及其展示出口，确认没有新增或残留违规表述。检查以语义为准，不能仅靠示例关键词匹配；文档中的禁止示例和用于识别违规内容的测试文本不属于产品文案。
+
+## Layout scope
+
+- Desktop layout is the current design and acceptance target. Do not perform narrow-screen/mobile layout checks or add mobile adaptation requirements unless the user explicitly restores that scope (2026-11-13).
 
 ## Proportionate verification
 

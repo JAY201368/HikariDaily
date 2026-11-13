@@ -1166,3 +1166,9 @@ transition:none!important}
 .planner-library-index { margin:18px 0; border-top:1px solid #b7a78466; padding-top:12px; }
 .planner-library-index summary { cursor:pointer; min-height:44px; color:#355e4f; }
 @media(max-width:700px) { .planner-tools-dialog header { top:-18px; } }
+
+@font-face { font-family:"Hikari Caveat"; src:url("/fonts/caveat/Caveat.ttf") format("truetype"); font-weight:400 700; font-style:normal; font-display:swap; }
+/* The plan archive owns all remaining index height; locations live in the plan. */
+.planner-app .planner-handwritten-brand { margin:18px 0 30px; font:400 clamp(32px,4vw,60px)/1.5 "Hikari Caveat","Snell Roundhand","Segoe Script",cursive; color:#355e4f; transform:rotate(-4deg); transform-origin:left center; }
+.planner-app .planner-location-picker { align-self:end; justify-self:start; min-height:44px; color:#355e4f; }
+@media(max-width:700px) { .planner-app .planner-handwritten-brand { font-size:36px; } }

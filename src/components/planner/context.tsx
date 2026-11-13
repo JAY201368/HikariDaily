@@ -9,6 +9,7 @@ export interface PlannerContextValue {
   isCurrent: (accountGeneration: number, resourceGeneration: number) => boolean;
   editor: EditorStore | null; state: EditorState | null; dirty: boolean;
   selection: PlannerSelection; select: (selection: PlannerSelection) => void;
+  openLocations?: (trigger: HTMLElement) => void;
   save: () => Promise<void>; integrateExternal: (base: ShootPlan, plan: ShootPlan) => void;
   config: ModelConfigView | null; refreshConfig: () => Promise<void>;
   reuseInNewPlan: (entry: import("@/domain/workspace/library").LibraryEntry) => Promise<void>;

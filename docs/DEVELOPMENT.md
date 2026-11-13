@@ -22,7 +22,7 @@ Node.js `>=24.3.0 <25`，`.nvmrc` 为 `24.3.0`；pnpm `11.26.0`。依赖精确�
 
 按 [AGENTS](../AGENTS.md) 的风险分级选择验证，不必逐条运行上表。文档、文案和纯样式小改动通常只需 diff 检查；视觉/交互任务才按实际风险使用浏览器。
 
-Playwright 配置有宽屏、窄屏触摸和减少动效三个 project，可用 `--project` / `--grep` 定向执行。它通过 `HIKARI_E2E_DIST=1` 与 [独立 tsconfig](../tsconfig.e2e.json) 使用 `.next-e2e/`，不占用普通 `.next/` 服务；不能停止其他会话的进程来释放目录锁。类型生成和构建共享生成文件，避免同时运行。
+当前仅核对桌面布局；界面定向检查使用 `--project=wide` / `--grep`。现有其他 project 配置保留，不作为当前验收要求，不执行窄屏检查。它通过 `HIKARI_E2E_DIST=1` 与 [独立 tsconfig](../tsconfig.e2e.json) 使用 `.next-e2e/`，不占用普通 `.next/` 服务；不能停止其他会话的进程来释放目录锁。类型生成和构建共享生成文件，避免同时运行。
 
 ## 后端图与能力扩展
 

@@ -9,7 +9,7 @@ export const sectionNames = { theme: "主题与场景", time: "时间与行程",
 export const statusNames = { draft: "草稿", scheduled: "已安排", completed: "已完成", cancelled: "已取消", archived: "已归档" };
 function localTime(value: string | null) { return value ? new Date(Date.parse(value) + 8 * 3600000).toISOString().slice(0, 16) : ""; }
 export function PlanEditor() {
-  const { state, editor } = usePlanner(); if (!state || !editor) return <div className="planner-empty">
+  const { state, editor, openLocations } = usePlanner(); if (!state || !editor) return <div className="planner-empty">
     <h2>今天想拍些什么？</h2>
     <p>新建一页计划，从一句想法或一张样片开始。</p>
   </div>;
@@ -32,6 +32,7 @@ export function PlanEditor() {
         </label>
         <label>地点<input value={draft.location?.name || ""} maxLength={500} onChange={e => field("location", { name: e.target.value || null, latitude: draft.location?.latitude ?? null, longitude: draft.location?.longitude ?? null, placeId: draft.location?.placeId ?? null, spotId: draft.location?.spotId ?? null })} />
         </label>
+        <button className="planner-location-picker" aria-haspopup="dialog" onClick={e=>openLocations?.(e.currentTarget)}>选择地点与机位 ↗</button>
         <div className="planner-coordinates">{([["latitude", "纬度", -90, 90], ["longitude", "经度", -180, 180]] as const).map(([key, name, min, max]) => <label key={key}>{name}<input aria-label={name} type="number" min={min} max={max} step="any" value={draft.location?.[key] ?? ""} onChange={e => field("location", { name: draft.location?.name ?? null, latitude: draft.location?.latitude ?? null, longitude: draft.location?.longitude ?? null, placeId: draft.location?.placeId ?? null, spotId: draft.location?.spotId ?? null, [key]: e.target.value === "" ? null : Number(e.target.value) })} />
         </label>)}</div>{([["departureAt", "出发时间"], ["shootStart", "拍摄开始"], ["shootEnd", "拍摄结束"]] as const).map(([key, name]) => <label key={key}>{name}<input aria-label={name} type="datetime-local" value={localTime(draft[key])} onChange={e => field(key, e.target.value ? `${e.target.value}:00+08:00` : null)} />
         </label>)}</div>

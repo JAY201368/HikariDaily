@@ -32,17 +32,17 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
   const [targetAssessmentId, setTargetAssessmentId] = useState<string | null>(null), [notificationEpoch, setNotificationEpoch] = useState(0);
   const padRef = useRef<HTMLDialogElement>(null), padPullRef = useRef<HTMLButtonElement>(null), padScroll = useRef(0), padFocusPending = useRef(false);
   const padReturnFocus = useRef<HTMLElement | null>(null), padReturnRange = useRef<PaperSelection | null>(null);
-  const [catalogueHost, setCatalogueHost] = useState<HTMLDivElement | null>(null);
-  const [overlay,setOverlay]=useState<"search"|"notifications"|"library"|null>(null), [searchKind,setSearchKind]=useState<"plans"|"spots">("plans"), [spotSearch,setSpotSearch]=useState(""), [searchOpenError,setSearchOpenError]=useState("");
+  const [locationHost, setLocationHost] = useState<HTMLElement | null>(null);
+  const [overlay,setOverlay]=useState<"search"|"notifications"|"library"|"locations"|null>(null), [searchKind,setSearchKind]=useState<"plans"|"spots">("plans"), [spotSearch,setSpotSearch]=useState(""), [searchOpenError,setSearchOpenError]=useState("");
   const [libraryHost,setLibraryHost]=useState<HTMLElement|null>(null), [inspectionHost,setInspectionHost]=useState<HTMLDivElement|null>(null), [spotSearchHost,setSpotSearchHost]=useState<HTMLElement|null>(null);
   const [hasUnread,setHasUnread]=useState<number|null>(null);
   const toolsDialog=useRef<HTMLDialogElement>(null),toolsTrigger=useRef<HTMLElement|null>(null);
-  function openTools(next: "search"|"notifications"|"library", trigger:HTMLElement) { toolsTrigger.current=trigger;if(next==="search")setSearchOpenError("");setOverlay(next); }
+  function openTools(next: "search"|"notifications"|"library"|"locations", trigger:HTMLElement) { if(overlay!=="locations")toolsTrigger.current=trigger;if(next==="search")setSearchOpenError("");setOverlay(next); }
   useLayoutEffect(()=>{
     const dialog=toolsDialog.current;if(!dialog)return;
     const escape=(event:KeyboardEvent)=>{if(event.key==="Escape"&&!event.isComposing){event.preventDefault();event.stopPropagation();setOverlay(null);}};
     dialog.addEventListener("keydown",escape,true);
-    if(overlay){if(!dialog.open)dialog.showModal();requestAnimationFrame(()=>{if(!dialog.open)return;const target=overlay==='search'?[...dialog.querySelectorAll<HTMLInputElement>('input[type=search]')].find(input=>input.getClientRects().length):dialog.querySelector<HTMLElement>('[data-tools-close]');target?.focus({preventScroll:true});});}
+    if(overlay){if(!dialog.open)dialog.showModal();requestAnimationFrame(()=>{if(!dialog.open)return;const target=(overlay==='search'||overlay==='locations')?[...dialog.querySelectorAll<HTMLInputElement>('input[type=search]')].find(input=>input.getClientRects().length):dialog.querySelector<HTMLElement>('[data-tools-close]');target?.focus({preventScroll:true});});}
     else if(dialog.open){dialog.close();toolsTrigger.current?.focus({preventScroll:true});}
     return()=>dialog.removeEventListener("keydown",escape,true);
   },[overlay,searchKind]);
@@ -163,12 +163,12 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
   }
   return <div className="planner-app planner-bound-book">
     {booting ? <p className="planner-loading">正在打开策划簿…</p> : !owner ? <section className="planner-welcome-page">
-      <p className="planner-eyebrow">FIELD NOTES / 逐光随身记录</p><h2>下一次出发，<br />从这一页开始。</h2><p>在书页里记下地点、灵感与样片。登录后可继续你的图文计划。</p><p>从主页顶栏登录或注册账户后打开你的档案。</p>
-    </section> : <PlannerContext.Provider value={{ owner, accountGeneration: epochs.account, resourceGeneration: epochs.resource, isCurrent: (account, resource) => account === accountGeneration.current && resource === resourceGeneration.current, editor: store, state, dirty: !!store?.dirty, selection, select: setSelection, save: async () => { await storeRef.current?.save(); }, integrateExternal: (base, plan) => storeRef.current?.integrateExternal(base, plan), config, refreshConfig, refreshPlans, refreshCurrent, uploads, reuseInNewPlan, openPlan, createPlan: create, targetAssessmentId, notificationEpoch, refreshNotifications, lockNavigation }}>
+      <h2 className="planner-handwritten-brand">Hikari Daily</h2><p>在书页里记下地点、灵感与样片。登录后可继续你的图文计划。</p><p>从主页顶栏登录或注册账户后打开你的档案。</p>
+    </section> : <PlannerContext.Provider value={{ openLocations:trigger=>openTools("locations",trigger), owner, accountGeneration: epochs.account, resourceGeneration: epochs.resource, isCurrent: (account, resource) => account === accountGeneration.current && resource === resourceGeneration.current, editor: store, state, dirty: !!store?.dirty, selection, select: setSelection, save: async () => { await storeRef.current?.save(); }, integrateExternal: (base, plan) => storeRef.current?.integrateExternal(base, plan), config, refreshConfig, refreshPlans, refreshCurrent, uploads, reuseInNewPlan, openPlan, createPlan: create, targetAssessmentId, notificationEpoch, refreshNotifications, lockNavigation }}>
       <div className="planner-book-interior" data-side={side} data-directory={directoryOpen} inert={side === "collaboration"}>
-        <button className="planner-mobile-directory" onClick={()=>setDirectoryOpen(!directoryOpen)}>{directoryOpen?"返回策划书页 ↗":"☷ 策划案与机位册"}</button>
+        <button className="planner-mobile-directory" onClick={()=>setDirectoryOpen(!directoryOpen)}>{directoryOpen?"返回策划书页 ↗":"☷ 策划档案库"}</button>
         <aside className="planner-directory" aria-label="策划簿目录">
-          <p className="planner-eyebrow">HIKARI / INDEX</p><h2>出发档案</h2>
+          <p className="planner-eyebrow">HIKARI / INDEX</p><h2>策划档案库</h2>
           <div className="planner-directory-tools" role="group" aria-label="档案工具">
             <button aria-label="搜索" title="搜索策划案与机位册" aria-haspopup="dialog" onClick={e=>openTools("search",e.currentTarget)}><DirectoryIcon name="search"/></button>
             <button aria-label={hasUnread?"通知 · 有未读提醒":"通知"} title={hasUnread?"通知 · 有未读提醒":"通知"} aria-haspopup="dialog" onClick={e=>openTools("notifications",e.currentTarget)}><DirectoryIcon name="bell"/>{hasUnread===1&&<i className="planner-unread-dot"/>}</button>
@@ -179,7 +179,6 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
             <button aria-label="新建策划案" title="新建策划案" disabled={loading} onClick={()=>void create()}><DirectoryIcon name="plus"/></button>
           </div>
           <div className="planner-plan-list"><PaperFileStack items={plans} label="计划目录" resetKey={search} currentId={state?.saved.id} busy={listBusy} more={morePlans} error={listError} onMore={()=>void refreshPlans(true)} onOpen={plan=>void openPlan(plan.id)} render={plan=><><b>{plan.title||"未命名计划"}</b><small>{statusNames[plan.status]} · {plan.version===0?"尚未保存版本":`v${plan.version}`}{plan.unsaved&&" · 草稿"}{plan.unreadAssessmentCount>0&&` · 未读评估 ${plan.unreadAssessmentCount}`}</small><span className="planner-file-open">打开档案 ↗</span></>}/></div>
-          <div ref={setCatalogueHost} className="planner-spot-catalogue" />
         </aside>
         <main ref={leafRef} className="planner-writing-page" data-motion={leafMotion} onAnimationEnd={()=>setLeafMotion("rest")}>
           <p className="planner-workspace-message" role="alert">{message}</p>
@@ -189,7 +188,7 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
             <button className="planner-quiet" disabled={loading} aria-expanded={deleteConfirm} title={deleteConfirm ? "再次点击取消删除" : "删除计划"} onClick={() => setDeleteConfirm(!deleteConfirm)}>删除计划</button>
             {deleteConfirm && <button className="planner-danger" disabled={loading} onClick={()=>void remove()}>确认删除</button>}
           </div></> : null}>
-            {!store&&!libraryVisible&&<section className="planner-empty-page"><p className="planner-eyebrow">A NEW DEPARTURE</p><h2>下一次出发，<br/>从这一页开始。</h2><p>从左侧档案中打开策划案或机位，<br/>也可以新建一份计划。</p></section>}
+            {!store&&!libraryVisible&&<section className="planner-empty-page"><h2 className="planner-handwritten-brand">Hikari Daily</h2><p>从左侧档案库中打开策划案，<br/>也可以新建一份计划。</p></section>}
             <section hidden={!store||libraryVisible} className="planner-editor-side" aria-label="计划编辑侧"><ConflictPanel/><PlanEditor key={`${owner.id}:${state?.saved.id||"empty"}`}/></section>
             <section hidden={!store||libraryVisible} className="planner-plan-tail" data-tail="assessment" data-page-anchor="tail-assessment"><p className="planner-eyebrow">AFTER THE PLAN / 案尾</p><AssessmentPanel focusEpoch={assessmentFocusEpoch} key={`${owner.id}:${state?.saved.id||"empty"}`}/></section>
             <section hidden={!store||libraryVisible} className="planner-plan-tail" data-tail="feedback" data-page-anchor="tail-feedback"><FeedbackPanel key={`${owner.id}:${state?.saved.id||"empty"}`} onLibraryChanged={()=>setLibraryEpoch(n=>n+1)}/></section>
@@ -199,8 +198,8 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
         </main>
         <button ref={padPullRef} className="planner-pad-pull" aria-label="取出拍纸本" aria-expanded={side==="collaboration"} onPointerDown={e=>{padReturnFocus.current=e.currentTarget;padReturnRange.current=capturePaperSelection();}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){padReturnFocus.current=e.currentTarget;padReturnRange.current=capturePaperSelection();}}} onClick={()=>changeSide("collaboration")}><span className="planner-pad-front" aria-hidden="true"/><span className="planner-pad-caption"><small>AGENT ↗</small></span></button>
       </div>
-      <dialog ref={toolsDialog} className="planner-tools-dialog" aria-label={overlay==="search"?"搜索档案":overlay==="notifications"?"账户通知":"私人档案"} onCancel={e=>{e.preventDefault();e.stopPropagation();setOverlay(null);}} onClose={()=>setOverlay(null)} onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)setOverlay(null);}}}>
-        <header><p className="planner-eyebrow">HIKARI / {overlay==="search"?"SEARCH":overlay==="notifications"?"INBOX":"ARCHIVE"}</p><button data-tools-close aria-label="关闭浮层" title="关闭" onClick={()=>setOverlay(null)}><DirectoryIcon name="close"/></button></header>
+      <dialog ref={toolsDialog} className="planner-tools-dialog" aria-label={overlay==="search"?"搜索档案":overlay==="notifications"?"账户通知":overlay==="locations"?"选择地点与机位":"私人档案"} onCancel={e=>{e.preventDefault();e.stopPropagation();setOverlay(null);}} onClose={()=>setOverlay(null)} onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)setOverlay(null);}}}>
+        <header><p className="planner-eyebrow">HIKARI / {overlay==="search"?"SEARCH":overlay==="notifications"?"INBOX":overlay==="locations"?"LOCATIONS":"ARCHIVE"}</p><button data-tools-close aria-label="关闭浮层" title="关闭" onClick={()=>setOverlay(null)}><DirectoryIcon name="close"/></button></header>
         <section hidden={overlay!=="search"} className="planner-search-sheet"><h2>查找档案</h2><div className="planner-search-kinds" role="group" aria-label="搜索类别"><button aria-pressed={searchKind==="plans"} onClick={()=>setSearchKind("plans")}>策划案</button><button aria-pressed={searchKind==="spots"} onClick={()=>setSearchKind("spots")}>机位册</button></div>
           <section hidden={searchKind!=="plans"} aria-label="策划案搜索">
             <label>查找计划<input aria-label="查找计划" type="search" value={search} maxLength={200} onChange={e=>{planSearchResultsRef.current?.scrollTo({top:0});setSearchOpenError("");searchRef.current=e.target.value;loadedPlanCount.current=50;listGeneration.current++;setPlans([]);setMorePlans(false);setListError("");setListBusy(true);setSearch(e.target.value);}} placeholder="名称、地点或正文"/></label>
@@ -216,9 +215,10 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
           <section hidden={searchKind!=="spots"} ref={setSpotSearchHost}/>
         </section>
         <section hidden={overlay!=="notifications"}><h2>账户通知</h2>{NotificationPanel&&<NotificationPanel key={owner.id} onUnreadCount={setHasUnread}/>}</section>
+        <section hidden={overlay!=="locations"}><h2>选择地点与机位</h2><div ref={setLocationHost}/></section>
         <section hidden={overlay!=="library"} ref={setLibraryHost}/>
       </dialog>
-      <LibraryPanel key={owner.id} epoch={libraryEpoch} catalogueHost={catalogueHost} contentHost={libraryHost} inspectionHost={inspectionHost} onManage={trigger=>openTools("library",trigger)} searchHost={spotSearchHost} catalogueQuery={spotSearch} onCatalogueQuery={setSpotSearch} onInspect={()=>{setOverlay(null);setLibraryVisible(true);setDirectoryOpen(false);}}/>
+      <LibraryPanel key={owner.id} epoch={libraryEpoch} contentHost={libraryHost} inspectionHost={inspectionHost} onManage={trigger=>openTools("library",trigger)} locationMode={overlay==="locations"} searchHost={overlay==="locations"?locationHost:spotSearchHost} catalogueQuery={spotSearch} onCatalogueQuery={setSpotSearch} onInspect={()=>{setOverlay(null);setLibraryVisible(true);setDirectoryOpen(false);}}/>
       <dialog ref={padRef} className="planner-agent-dialog" aria-label="独立 Agent 拍纸本" onCancel={e=>{e.preventDefault();changeSide("editor");}} onClose={()=>{if(side!=="editor")changeSide("editor");}} onClick={e=>{
         const target=e.target;
         if(!(target instanceof Element)||target.closest(".planner-agent-settings"))return;
