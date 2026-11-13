@@ -4,7 +4,7 @@ The homepage owns `WorkspaceAccountProvider`; login/register/model settings are 
 
 ## Book, pad and retained state
 
-The current interface follows the user's hand-drawn design in [DESIGN_REFERENCE](../../../docs/DESIGN_REFERENCE.md#已确认的策划簿设计). The generated closed planner sits in the existing satchel, including an entry before a weather location is selected. `EmbeddedNotebook` is mounted beside the replaceable imperative `PrototypeSheet`; weather updates cannot destroy the editor.
+The current interface follows the user's hand-drawn design in [DESIGN_REFERENCE](../../../docs/DESIGN_REFERENCE.md#已确认的策划簿设计). The generated closed planner sits in the existing satchel, including an entry before a weather location is selected. Its dark green matte paper cover, cream sewn fold and blank facing pages share the `sewn-journal` assets recorded in [SOURCES](../../../public/objects/planner/SOURCES.md). The opening cover aligns with the measured reader, and horizontal leaves bend around the same fold while retaining the original editing stream. `EmbeddedNotebook` is mounted beside the replaceable imperative `PrototypeSheet`; weather updates cannot destroy the editor.
 
 The central book displays two facing pages on wide layouts and one on narrow layouts. The left plan and spot catalogues search and scroll independently. Selecting a spot opens its full record in the central book; reuse is a separate explicit action. Assessment, scheduling, feedback, private materials and history live at the plan's end.
 

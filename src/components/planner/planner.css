@@ -645,7 +645,7 @@ transition:none!important}
 .planner-collaboration-side [hidden] { display: none; }
 @media(max-width:700px) { .planner-diff-pair { grid-template-columns: 1fr; } .planner-panel-tabs { position: static; } }
 
-/* The desk holds three distinct objects: storage binder, detached plan, Agent pad. */
+/* The desk holds the plan archive, sewn journal and independent Agent pad. */
 .notebook-dialog { width:min(1660px,calc(100vw - 28px)); max-width:none; max-height:calc(100dvh - 24px); padding:0; border:0; border-radius:0; background:transparent; overflow:visible; color:#302f2a; box-shadow:none; }
 .notebook-dialog::backdrop,.workspace-account-dialog::backdrop { background:#302e27ba; backdrop-filter:blur(5px); }
 .notebook-dialog-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:4px 14px 15px; color:#f6efdd; }
@@ -664,7 +664,7 @@ transition:none!important}
 .planner-app :is(input,textarea,select):focus-visible { outline:1px dashed var(--blue); outline-offset:3px; }
 .planner-book-interior { display:grid; grid-template-columns:260px minmax(0,1fr) 124px; gap:30px; align-items:start; height:calc(100dvh - 105px); min-height:320px; }
 .planner-book-interior[data-side=collaboration] { grid-template-columns:235px minmax(0,1fr) 345px; }
-.planner-directory { position:relative; min-width:0; max-height:100%; overflow:auto; padding:16px 15px 20px; background:url('/objects/planner/loose-leaf-binder-v1.png') center 45px/100% auto no-repeat; scrollbar-width:thin; }
+.planner-directory { position:relative; min-width:0; max-height:100%; overflow:auto; padding:16px 15px 20px; background:#eae1cc; scrollbar-width:thin; }
 .planner-directory>summary { color:#f4ecd5; font-size:24px; list-style:none; padding:0 0 180px; }
 .planner-directory>summary span { display:block; margin-top:4px; color:#d0c9ae; font:9px var(--mono); letter-spacing:.1em; }
 .planner-bound-book .planner-shelf { display:block; margin:0 0 0 16px; padding:20px 16px; background:#f3eddd; box-shadow:3px 4px 0 #c9c0ad,6px 9px 20px #0003; transform:rotate(-1deg); }
@@ -681,7 +681,7 @@ transition:none!important}
 .planner-binder-pocket button { color:#f5e6c5; }
 .planner-binder-pocket small { display:block; color:#d2c5a4; padding-left:9px; }
 .planner-directory .planner-notifications { background:#f1e8cd; font-size:12px; padding:12px; border:0; transform:rotate(1deg); }
-.planner-writing-page { position:relative; height:100%; overflow:auto; padding:22px 32px 60px 50px; background:radial-gradient(circle at 17px 72px,#38372f 0 5px,#d1c6ae 5px 6px,transparent 7px) 0 0/100% 160px repeat-y,linear-gradient(90deg,transparent 34px,#bba58244 34px 35px,transparent 35px),url('/objects/planner/loose-leaf-binder-v1.png') 91% 43%/250% 1200px; border-radius:1px; box-shadow:1px 2px 0 #d8cdb8,3px 5px 0 #eae2d3,8px 14px 28px #0004; scrollbar-width:thin; }
+.planner-writing-page { position:relative; height:100%; overflow:auto; padding:22px 32px 60px 50px; background:#f5f0e5; border-radius:1px; box-shadow:1px 2px 0 #d8cdb8,3px 5px 0 #eae2d3,8px 14px 28px #0004; scrollbar-width:thin; }
 .planner-writing-page[data-motion=return] { animation:leaf-return .17s ease-in both; }
 .planner-writing-page[data-motion=extract] { animation:leaf-extract .28s ease-out both; }
 @keyframes leaf-return { to { opacity:0; transform:translateX(-35px) rotate(-2deg) scale(.96); } }
@@ -847,7 +847,7 @@ transition:none!important}
 .planner-book-mark { display:none; }
 .planner-workspace-message:not(:empty),.planner-delete-confirm { padding:10px 14px; background:#f7e6c8; font-size:12px; margin:0; }
 .planner-paged-paper { flex:1 1 0; min-height:0; min-width:0; display:flex; flex-direction:column; position:relative; padding:29px 32px 8px; background:linear-gradient(90deg,#ede5d3 0,#f8f4e9 4%,#fbf8ef 46%,#c8bda2 50%,#f5f0e3 53%,#faf6eb 96%,#d4c7ab 100%); border:12px solid #234c3d; border-radius:12px 18px 15px 10px; box-shadow:3px 4px 0 #8d856b,5px 7px 0 #ddd3bd,9px 15px 30px #0005; }
-.planner-paged-paper.horizontal:before { content:''; position:absolute; pointer-events:none; width:26px; left:calc(50% - 13px); top:30px; bottom:42px; background:radial-gradient(ellipse at center,#e4ca7c 0 18%,#8d632d 25%,#d1ae58 30%,transparent 35%) center/26px 150px repeat-y; z-index:1; }
+.planner-paged-paper.horizontal:before { content:''; position:absolute; pointer-events:none; width:2px; left:calc(50% - 1px); top:30px; bottom:42px; background:#d3c6ab; z-index:1; }
 .planner-page-window { min-height:0; flex:1 1 0; overflow:hidden; position:relative; overscroll-behavior:none; scrollbar-width:none; }
 .planner-page-flow { column-fill:auto; column-count:auto; font-size:14px; line-height:1.85; overflow:visible; }
 .planner-page-flow :is(p,pre,blockquote,del,ins) { white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -954,16 +954,13 @@ transition:none!important}
 }
 @media(prefers-reduced-motion:reduce) { .notebook-dialog,.planner-agent-dialog { animation:none!important; } }
 /* Generated spread: keep live text inside the two real paper rectangles. */
-.planner-writing-page>.planner-paged-paper.horizontal { border:0; border-radius:13px; background:url('/objects/planner/two-page-spread-v2.png') center/100% 100% no-repeat; padding:9% 9% 5.5%; box-shadow:8px 14px 30px #0004; }
+.planner-writing-page>.planner-paged-paper.horizontal { --journal-paper-left:.055; --journal-paper-top:.089; --journal-paper-right:.945; --journal-paper-bottom:.911; border:0; border-radius:4px; background:url('/objects/planner/sewn-journal-open-v1.png') center/100% 100% no-repeat; padding:9% 9% 5.5%; box-shadow:8px 14px 30px #0004; }
 .planner-writing-page>.planner-paged-paper.horizontal:before { display:none; }
 .planner-page-flow fieldset { display:contents; }
 @media(max-width:700px) {
  .planner-writing-page>.planner-paged-paper.horizontal { background-size:200% 100%; background-position:left center; padding:19% 11% 12% 15%; }
  .planner-agent-settings[open]>summary:after { content:' · 收起 ×'; }
 }
-.notebook-dialog[open]:before { content:''; pointer-events:none; position:absolute; z-index:3; width:45%; height:85%; left:29%; top:12%; background:url('/objects/planner/closed-binder-v1.png') center/contain no-repeat; transform-origin:left center; animation:planner-cover-open .62s .08s both; }
-@keyframes planner-cover-open { 0%,20% { opacity:1; transform:perspective(1500px) rotateY(0); } 85% { opacity:1; } 100% { opacity:0; transform:perspective(1500px) rotateY(-100deg); visibility:hidden; } }
-@media(prefers-reduced-motion:reduce) { .notebook-dialog[open]:before { display:none; } }
 /* Each physical pad owns its paper bounds; parameters are a separate paper sheet. */
 .planner-agent-dialog { background:transparent; padding:0; box-shadow:none; }
 .planner-agent-layout { height:100%; grid-template-columns:minmax(0,1fr) 300px; gap:22px; }
@@ -1052,6 +1049,14 @@ transition:none!important}
 .planner-turn-leaf.vertical .planner-turn-back { transform:rotateX(180deg); }
 .planner-turn-face:after { content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(90deg,#5b482425,transparent 14%,transparent 88%,#5b482418); }
 .planner-turn-crop { position:absolute; inset:0; overflow:hidden; }
+.planner-turn-overlay.sewn .planner-turn-face { overflow:hidden; box-shadow:none; }
+.planner-turn-overlay.sewn .planner-turn-face:after { background:none; }
+.planner-writing-page .planner-page-stage { perspective:none; }
+.planner-turn-overlay.sewn { perspective:4200px; }
+.planner-sewn-stationary { overflow:hidden; }
+.planner-sewn-strip { position:absolute; top:0; height:100%; transform-style:preserve-3d; transform-origin:left center; }
+.planner-sewn-strip.is-reverse { transform-origin:right center; }
+.planner-turn-overlay.sewn .planner-turn-shade { position:absolute; inset:0; pointer-events:none; background:#5a4f38; }
 @media(min-width:701px) and (max-width:1150px) {
  .planner-book-interior,.planner-book-interior[data-side=collaboration] { grid-template-columns:175px minmax(0,1fr) 82px; gap:12px; }
  .planner-bound-book .planner-pad-pull,.planner-book-interior[data-side=collaboration]>.planner-pad-pull { width:82px; }
@@ -1072,27 +1077,42 @@ transition:none!important}
 
 .planner-turn-shade { position:absolute; inset:0; pointer-events:none; background:#372a13; opacity:0; }
 /* T10: the cover sits inside the left compartment, behind the actual front lip. */
-.bag-scene .notebook-object{left:250px!important;top:370px!important;width:120px!important;height:210px!important;transform:rotate(-7deg);z-index:26;transition:filter .18s;clip-path:polygon(0 0,100% 0,100% 48%,0 41%)}
-.bag-scene .notebook-object[data-phase]:not([data-phase=docked]){clip-path:none}
+.notebook-closed-cover { position:absolute; inset:0; overflow:hidden; border-radius:2px 8px 8px 2px; backface-visibility:hidden; -webkit-backface-visibility:hidden; container-type:inline-size; }
+.notebook-closed-cover>img { display:block; position:absolute; left:-11.1%; top:-5.13%; width:122%; height:110.66%; max-width:none; }
+.notebook-closed-cover .notebook-cover-title { top:22%; left:22%; right:17%; color:#e5ddc1; font-size:11.667cqw; line-height:1.6; text-shadow:none; }
+.notebook-entry-bag>.notebook-object { left:31.25%; top:50%; width:15%; height:auto; aspect-ratio:907/1285; transform:rotate(-7deg); clip-path:polygon(0% 0%,100% 0%,100% 57%,0% 49%); }
+.notebook-entry-bag>.notebook-object:is(:hover,:focus-visible) { transform:rotate(-7deg); outline:0; filter:drop-shadow(0 0 7px #f1d692bb) brightness(1.12); }
+.bag-scene .notebook-object{left:250px!important;top:370px!important;width:120px!important;height:170px!important;transform:rotate(-7deg);z-index:26;transition:filter .18s;clip-path:polygon(0% 0%,100% 0%,100% 57%,0% 49%)}
+.notebook-object[data-phase]:not([data-phase=docked]){clip-path:polygon(0% 0%,100% 0%,100% 100%,0% 100%)}
 .bag-scene .notebook-cover-title{top:22%;font-size:14px;line-height:1.6}
 .bag-scene .notebook-object:is(:hover,:focus-visible){transform:rotate(-7deg);outline:0;filter:drop-shadow(0 0 7px #f1d692bb) brightness(1.12)}
-@media(max-width:1099px),(max-height:819px){.bag-scene .notebook-object{left:95px!important;top:215px!important;width:66px!important;height:125px!important;clip-path:polygon(0 0,100% 0,100% 52%,0 46%)}.bag-scene .notebook-cover-title{font-size:8px}}
+@media(max-width:1099px),(max-height:819px){.bag-scene .notebook-object{left:95px!important;top:215px!important;width:66px!important;height:94px!important;clip-path:polygon(0% 0%,100% 0%,100% 69%,0% 61%)}.bag-scene .notebook-cover-title{font-size:8px}}
 .notebook-dialog[data-phase]:not([data-phase=reading]) .notebook-page-holder{visibility:hidden}
 .notebook-dialog[data-phase]:not([data-phase=reading]) .planner-directory{animation:none}
-.notebook-dialog .notebook-motion-cover{position:absolute;left:28%;top:10%;width:45%;height:84%;background:url('/objects/planner/closed-binder-v1.png') center/contain no-repeat;transform-origin:0 0;pointer-events:none;z-index:4}
-.notebook-dialog[data-phase=reading] .notebook-motion-cover{display:none}
-.notebook-dialog[open][data-phase]:before{display:none}
+.notebook-motion-book { position:absolute; pointer-events:none; z-index:4; perspective:4200px; }
+.notebook-motion-paper { position:absolute; inset:0; background:url('/objects/planner/sewn-journal-open-v1.png') center/100% 100% no-repeat; clip-path:inset(0 0 0 50%); }
+.notebook-dialog .notebook-motion-cover { position:absolute; left:50%; top:7.42%; width:45.57%; height:84.96%; transform-origin:0 0; transform-style:preserve-3d; }
+.notebook-motion-flap { position:absolute; inset:0; transform-origin:left center; transform-style:preserve-3d; }
+.notebook-motion-cover .notebook-cover-title { font-size:11.667cqw; line-height:1.6; letter-spacing:.15em; }
+.notebook-motion-back { position:absolute; inset:0; transform:rotateY(180deg); backface-visibility:hidden; -webkit-backface-visibility:hidden; background:url('/objects/planner/sewn-journal-open-v1.png') 8.15% 49.34%/219.44% 117.7% no-repeat; }
+.notebook-dialog[data-phase=reading] .notebook-motion-book { display:none; }
+.notebook-dialog:not([data-phase=opening]) .notebook-motion-paper { visibility:hidden; }
 
 /* Center the visible objects, accounting for the spread asset's transparent edges. */
 .notebook-page-holder:has(.planner-book-interior) { height:calc(100% - 56px); margin-top:28px; }
 .planner-book-interior > .planner-writing-page { height:calc(100% + 110px); margin-top:-55px; }
-.planner-writing-page > .planner-paged-paper > .planner-toolbar { position:absolute; z-index:2; top:auto; bottom:7%; left:auto; right:9%; min-height:32px; padding:0; margin:0; gap:8px; flex-wrap:nowrap; }
+.planner-writing-page > .planner-paged-paper > .planner-toolbar { position:absolute; z-index:2; top:auto; bottom:8.6%; left:auto; right:9%; min-height:32px; padding:0; margin:0; gap:8px; flex-wrap:nowrap; }
 .planner-writing-page .planner-toolbar > button { min-height:32px; padding:5px 13px; border:1px solid #a58b5e; border-radius:2px; background:linear-gradient(#eadfc3,#d2bd92); color:#354c3d; font:500 12px/1.5 var(--serif); text-decoration:none; box-shadow:inset 0 1px #fff8,0 1px 3px #101c12a6; }
 .planner-writing-page .planner-toolbar > button:hover { background:linear-gradient(#f2e8ce,#dccaa5); }
 .planner-writing-page .planner-toolbar > button:focus-visible { outline:2px solid #f2dc9d; outline-offset:3px; }
 .planner-writing-page .planner-toolbar > button:disabled { opacity:.6; }
 .planner-save-status { position:absolute; top:11%; right:9%; left:54%; color:#65725c; font-size:10px; }
+.planner-writing-page > .planner-paged-paper.horizontal:has(> .planner-save-status) { padding-top:calc(9% + 28px); }
 .planner-workspace-message:empty { display:none; }
+.notebook-page-holder:has(.planner-welcome-page),.notebook-page-holder:has(.planner-loading) { height:calc(100% - 56px); margin-top:28px; }
+.notebook-page-holder .planner-welcome-page,.notebook-page-holder .planner-loading { position:relative; box-sizing:border-box; width:min(1260px,100%); max-width:none; height:100%; min-height:0; margin:0 auto; padding:0; background:url('/objects/planner/sewn-journal-open-v1.png') center/100% 100% no-repeat; box-shadow:none; filter:drop-shadow(6px 10px 12px #0004); }
+.planner-welcome-copy { position:absolute; top:18%; left:10%; right:54%; }
+.notebook-page-holder .planner-loading { padding:10%; }
 @media(max-width:700px) {
  .notebook-page-holder:has(.planner-book-interior) { height:calc(100% - 78px); margin-top:20px; }
  .planner-book-interior > .planner-writing-page { height:calc(100% + 38px); margin-top:-19px; }

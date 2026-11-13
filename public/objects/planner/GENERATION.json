@@ -3,7 +3,7 @@
   "tool": "built-in image_gen",
   "model": "not reported by tool",
   "transparency": "original RGBA preserved; no pixel changes",
-  "promptRecordNote": "The earlier generation call survives in the chat, but its literal prompt is not available in the current execution context. These are explicitly normalized descriptions, not claimed verbatim prompts.",
+  "promptRecordNote": "Each promptRecord distinguishes a verbatim prompt file from a normalized summary. Initial loose-leaf binder and Agent pad summaries are retained; the sewn-journal prompt files preserve the exact 2026-11-13 calls.",
   "assets": [
     {
       "file": "loose-leaf-binder-v1.png",
@@ -23,7 +23,7 @@
           "source": "approved deep-green binder material direction"
         }
       ],
-      "status": "approved material/generation source; current two-facing-page frame is two-page-spread-v2.png"
+      "status": "retained generation source; superseded in the interface by sewn-journal assets on 2026-11-13"
     },
     {
       "file": "agent-pad-v1.png",
@@ -59,7 +59,7 @@
           "source": "loose-leaf-binder-v1.png"
         }
       ],
-      "status": "integrated homepage satchel entry and opening cover; locally verified"
+      "status": "retained generation source; superseded in the interface by sewn-journal assets on 2026-11-13"
     },
     {
       "file": "two-page-spread-v2.png",
@@ -75,7 +75,44 @@
           "source": "loose-leaf-binder-v1.png"
         }
       ],
-      "status": "integrated desktop facing pages and mobile single page; locally verified"
+      "status": "retained generation source; superseded in the interface by sewn-journal assets on 2026-11-13"
+    },
+    {
+      "file": "sewn-journal-open-v1.png",
+      "generatedOn": "2026-11-13",
+      "tool": "built-in image_gen",
+      "generationArtifact": "exec-9acdd7ed-4589-4b50-8a3f-75f768f40ffd.png",
+      "sha256": "b105f4a1286cfc0fe1f479bd7db1203a2ffafb89e4bee6b534a01fd7adc7d16c",
+      "promptRecord": {
+        "type": "verbatim",
+        "file": "sewn-journal-open.prompt.txt"
+      },
+      "references": [
+        {
+          "role": "composition-only reference; all materials and binding replaced",
+          "source": "two-page-spread-v2.png"
+        }
+      ],
+      "status": "integrated shared sewn journal; desktop fixture rendering and object/paper interactions verified on 2026-11-13"
+    },
+    {
+      "file": "sewn-journal-closed-v1.png",
+      "generatedOn": "2026-11-13",
+      "tool": "built-in image_gen",
+      "generationArtifact": "exec-ef0e9303-81bc-4a48-a30f-10a59cccccd5.png",
+      "sha256": "602df93dc8cd2cf3debfd934f72c1b1b33871e18b89f2a4ac3f7968003c63611",
+      "promptRecord": {
+        "type": "verbatim",
+        "file": "sewn-journal-closed.prompt.txt"
+      },
+      "references": [
+        {
+          "role": "journal identity and paper material reference",
+          "source": "sewn-journal-open-v1.png"
+        }
+      ],
+      "status": "integrated shared sewn journal; desktop fixture rendering and object/paper interactions verified on 2026-11-13"
     }
-  ]
+  ],
+  "updatedOn": "2026-11-13"
 }

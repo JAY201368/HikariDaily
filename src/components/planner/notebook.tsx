@@ -1,43 +1,66 @@
 "use client";
 import { lockModalPage, unlockModalPage } from "./modal-lock";
 import { useEffect, useRef } from "react";
+import Image from "next/image";
 import { CollaborativeWorkspace } from "./collaboration";
-import { activePeer, dockLift, forgetPeer, objectMotion, preparePeerDock, rectTransform, registerPeer, requestPeer } from "../prototype-frontend/peer-objects";
+import { activePeer, dockLift, forgetPeer, objectMotion, preparePeerDock, registerPeer, requestPeer } from "../prototype-frontend/peer-objects";
+/** Match the dock's transformed corners, including its tilt and the scene scale. */
+function dockedCoverTransform(source:HTMLElement,target:DOMRect) {
+  const points=[[0,0],[100,0],[0,100]].map(([left,top])=>{
+    const marker=document.createElement('span');marker.style.cssText=`position:absolute;left:${left}%;top:${top}%;width:0;height:0;pointer-events:none`;source.append(marker);return marker;
+  });
+  const [origin,right,bottom]=points.map(point=>point.getBoundingClientRect());points.forEach(point=>point.remove());
+  return `matrix(${(right.left-origin.left)/target.width},${(right.top-origin.top)/target.width},${(bottom.left-origin.left)/target.height},${(bottom.top-origin.top)/target.height},${origin.left-target.left},${origin.top-target.top})`;
+}
 /** Lives beside the imperative weather sheet, never inside its replaceable HTML. */
 export function EmbeddedNotebook() {
-  const dialog=useRef<HTMLDialogElement>(null),cover=useRef<HTMLDivElement>(null),returnFocus=useRef<HTMLElement|null>(null),scrollLock=useRef(Symbol('notebook'));
+  const dialog=useRef<HTMLDialogElement>(null),book=useRef<HTMLDivElement>(null),cover=useRef<HTMLDivElement>(null),flap=useRef<HTMLDivElement>(null),returnFocus=useRef<HTMLElement|null>(null),scrollLock=useRef(Symbol('notebook'));
   useEffect(()=>{
-    const node=dialog.current!,art=cover.current!,holder=scrollLock.current;
-    let disposed=false,returnScroll=0;
+    const node=dialog.current!,motionBook=book.current!,art=cover.current!,paperCover=flap.current!,holder=scrollLock.current;
+    let disposed=false,returnScroll=0,dockedClip='none';
+    const fullClip='polygon(0% 0%,100% 0%,100% 100%,0% 100%)';
     const phase=(value:string)=>{node.dataset.phase=value;document.querySelector<HTMLElement>('.notebook-object')?.setAttribute('data-phase',value);node.querySelector<HTMLElement>('.notebook-page-holder')!.inert=value!=='reading';};
+    const alignBook=()=>{
+      const surface=node.querySelector<HTMLElement>('.planner-writing-page>.planner-paged-paper,.planner-welcome-page,.planner-loading');
+      if(!surface)return;
+      const rect=surface.getBoundingClientRect(),frame=node.getBoundingClientRect();
+      Object.assign(motionBook.style,{left:`${rect.left-frame.left}px`,top:`${rect.top-frame.top}px`,width:`${rect.width}px`,height:`${rect.height}px`});
+    };
+    const turnCover=async(opening:boolean,immediate:boolean)=>{
+      const frames:Keyframe[]=[{transform:'rotateY(0deg)'},{transform:'rotateY(-48deg) skewY(-.4deg)',offset:.32},{transform:'rotateY(-132deg) skewY(.3deg)',offset:.72},{transform:'rotateY(-180deg)'}];
+      paperCover.style.transform=opening?'rotateY(-180deg)':'none';
+      await objectMotion(paperCover,opening?frames:frames.map(frame=>({...frame,offset:frame.offset==null?undefined:1-frame.offset})).reverse(),520,immediate);
+    };
     async function open(trigger:HTMLElement|null,immediate:boolean){
       if(disposed||node.open)return;
       returnFocus.current=trigger??document.activeElement as HTMLElement;
       returnScroll=scrollY;if(!immediate)preparePeerDock();
       const source=document.querySelector<HTMLElement>('.notebook-object');
+      if(source)dockedClip=getComputedStyle(source).clipPath;
+      paperCover.style.transform='none';
       phase('extracting');lockModalPage(holder);
       const lift=source?dockLift(source):null;
-      if(source&&lift){await objectMotion(source,[{transform:lift.pose},{transform:lift.raised}],220,immediate||activePeer()!=='planner');source.style.transform=lift.raised;}
+      if(source&&lift){await objectMotion(source,[{transform:lift.pose,clipPath:dockedClip},{transform:lift.raised,clipPath:fullClip}],280,immediate||activePeer()!=='planner');source.style.transform=lift.raised;}
       if(disposed)return;
-      const from=source?.getBoundingClientRect();
       node.showModal();if(source)source.style.visibility='hidden';
+      alignBook();
       const to=art.getBoundingClientRect();
-      phase('travelling');await objectMotion(art,[{transform:from?rectTransform(from,to):'scale(.14)'},{transform:'none'}],260,immediate||activePeer()!=='planner');if(disposed)return;
-      phase('opening');await objectMotion(art,[{transform:'perspective(1800px) rotateY(0deg)',opacity:1},{transform:'perspective(1800px) rotateY(-100deg)',opacity:0}],280,immediate||activePeer()!=='planner');if(disposed)return;
+      phase('travelling');await objectMotion(art,[{transform:source?dockedCoverTransform(source,to):'scale(.14)'},{transform:'none'}],260,immediate||activePeer()!=='planner');if(disposed)return;
+      phase('opening');await turnCover(true,immediate||activePeer()!=='planner');if(disposed)return;
       phase('reading');node.focus({preventScroll:true});
       const url=new URL(location.href);url.searchParams.set('notebook','open');history.replaceState(null,'',url);
     }
     async function close(immediate:boolean){
       if(disposed||!node.open)return;
+      alignBook();
       phase('opening');
-      await objectMotion(art,[{transform:'perspective(1800px) rotateY(-100deg)',opacity:0},{transform:'none',opacity:1}],240,immediate);if(disposed)return;
+      await turnCover(false,immediate);if(disposed)return;
       const source=document.querySelector<HTMLElement>('.notebook-object'),to=art.getBoundingClientRect();
       if(source)source.style.transform='';const lift=source?dockLift(source):null;
       if(source&&lift)source.style.transform=lift.raised;
-      const raised=source?.getBoundingClientRect();
-      phase('travelling');await objectMotion(art,[{transform:'none'},{transform:raised?rectTransform(raised,to):'scale(.14)'}],260,immediate);if(disposed)return;
+      phase('travelling');await objectMotion(art,[{transform:'none'},{transform:source?dockedCoverTransform(source,to):'scale(.14)'}],260,immediate);if(disposed)return;
       node.close();if(source)source.style.visibility='';phase('extracting');
-      if(source&&lift)await objectMotion(source,[{transform:lift.raised},{transform:lift.pose}],220,immediate);
+      if(source&&lift)await objectMotion(source,[{transform:lift.raised,clipPath:fullClip},{transform:lift.pose,clipPath:dockedClip}],280,immediate);
       if(disposed)return;
       if(source)source.style.transform='';unlockModalPage(holder);phase('docked');scrollTo({top:returnScroll,behavior:'instant'});
       const url=new URL(location.href);url.searchParams.delete('notebook');history.replaceState(null,'',url);
@@ -61,7 +84,13 @@ export function EmbeddedNotebook() {
     return()=>{disposed=true;unregister();forgetPeer('planner');node.getAnimations({subtree:true}).forEach(a=>a.cancel());node.close();unlockModalPage(holder);document.removeEventListener('click',click);document.removeEventListener('keydown',escape);window.removeEventListener('popstate',navigate);node.removeEventListener('cancel',cancel);node.removeEventListener('pointerdown',backgroundPointer);node.removeEventListener('click',backgroundClick);};
   },[]);
   return <dialog ref={dialog} className="notebook-dialog" data-phase="docked" aria-label="摄影策划簿" tabIndex={-1}>
-    <div ref={cover} className="notebook-motion-cover" aria-hidden="true" />
+    <div ref={book} className="notebook-motion-book" aria-hidden="true">
+      <div className="notebook-motion-paper"/>
+      <div ref={cover} className="notebook-motion-cover"><div ref={flap} className="notebook-motion-flap">
+        <div className="notebook-closed-cover"><Image src="/objects/planner/sewn-journal-closed-v1.png" width={1106} height={1422} loading="eager" unoptimized alt=""/><span className="notebook-cover-title">摄影<br/>策划簿</span></div>
+        <div className="notebook-motion-back"/>
+      </div></div>
+    </div>
     <div className="notebook-page-holder"><CollaborativeWorkspace /></div>
   </dialog>;
 }

@@ -163,7 +163,7 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
   }
   return <div className="planner-app planner-bound-book">
     {booting ? <p className="planner-loading">正在打开策划簿…</p> : !owner ? <section className="planner-welcome-page">
-      <h2 className="planner-handwritten-brand">Hikari Daily</h2><p>在书页里记下地点、灵感与样片。登录后可继续你的图文计划。</p><p>从主页顶栏登录或注册账户后打开你的档案。</p>
+      <div className="planner-welcome-copy"><h2 className="planner-handwritten-brand">Hikari Daily</h2><p>在书页里记下地点、灵感与样片。登录后可继续你的图文计划。</p><p>从主页顶栏登录或注册账户后打开你的档案。</p></div>
     </section> : <PlannerContext.Provider value={{ openLocations:trigger=>openTools("locations",trigger), owner, accountGeneration: epochs.account, resourceGeneration: epochs.resource, isCurrent: (account, resource) => account === accountGeneration.current && resource === resourceGeneration.current, editor: store, state, dirty: !!store?.dirty, selection, select: setSelection, save: async () => { await storeRef.current?.save(); }, integrateExternal: (base, plan) => storeRef.current?.integrateExternal(base, plan), config, refreshConfig, refreshPlans, refreshCurrent, uploads, reuseInNewPlan, openPlan, createPlan: create, targetAssessmentId, notificationEpoch, refreshNotifications, lockNavigation }}>
       <div className="planner-book-interior" data-side={side} data-directory={directoryOpen} inert={side === "collaboration"}>
         <button className="planner-mobile-directory" onClick={()=>setDirectoryOpen(!directoryOpen)}>{directoryOpen?"返回策划书页 ↗":"☷ 策划档案库"}</button>

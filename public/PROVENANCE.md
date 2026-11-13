@@ -17,9 +17,9 @@
 
 完整历史生成过程及限制：仓库 prototype/assets/PROVENANCE.md、T06-IMAGEGEN-PROMPTS.md、T06A-IMAGEGEN-PROMPTS.md。生成过程记录不替代权利核实。当前未恢复旧气压/日射/GPS素材或链条；也未调用新的 imagegen。气象来源署名与许可由页面来源说明单独呈现，素材许可不代表数据服务用途已核实。
 
-## T08 策划物件材质（2026-10-28）
+## 策划物件材质（2026-10-28／2026-11-13）
 
-策划簿与独立Agent拍纸本的新生成素材记录见 [objects/planner/SOURCES.md](objects/planner/SOURCES.md) 与 [生成元数据](objects/planner/GENERATION.json)；2026-10-28用户已认可材质方向，原始RGBA保留，文字／编辑控件不进入图像。
+策划簿与独立Agent拍纸本的生成素材记录见 [objects/planner/SOURCES.md](objects/planner/SOURCES.md) 与 [生成元数据](objects/planner/GENERATION.json)。策划簿于2026-11-13按用户确认更新为深墨绿纸封、米色缝线和暖白双页，闭合与展开图用于背包入口、开合与翻页；拍纸本沿用2026-10-28材质。原始RGBA、逐字提示词及旧生成来源保留，文字／编辑控件不进入图像。
 
 ## V09 新手册封皮（2026-10-24）
 

@@ -75,5 +75,5 @@ test('the generated planning cover is taken from the existing weather bag',async
   test.skip(info.project.name!=='wide','One completed bag composition is sufficient');
   const base=homeBaseBriefing();await page.clock.setFixedTime(new Date(base.generatedAt));await page.addInitScript(place=>localStorage.setItem('hikari-daily.preferences.v1',JSON.stringify({place,genre:'landscape'})),base.location.id);
   await page.route('**/api/briefing?*',route=>route.fulfill({json:{data:base,error:null}}));await page.goto('/');await page.getByRole('button',{name:'静态阅读',exact:true}).click();
-  const cover=page.locator('.bag-scene>.notebook-object');await expect(cover.locator('img')).toHaveAttribute('src','/objects/planner/closed-binder-v1.png');await cover.scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/hikari-t08-loose-leaf/home-weather-bag-wide.png'});await cover.click();await expect(page.getByRole('dialog',{name:'摄影策划簿',exact:true})).toBeVisible();
+  const cover=page.locator('.bag-scene>.notebook-object');await expect(cover.locator('img')).toHaveAttribute('src','/objects/planner/sewn-journal-closed-v1.png');await cover.scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/hikari-t08-loose-leaf/home-weather-bag-wide.png'});await cover.click();await expect(page.getByRole('dialog',{name:'摄影策划簿',exact:true})).toBeVisible();
 });
