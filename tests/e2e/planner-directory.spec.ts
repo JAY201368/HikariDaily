@@ -34,7 +34,7 @@ test('plan archive fills the index and manages spots from the plan location',asy
   const sizing=await page.locator('.planner-plan-list').evaluate(el=>({bottom:el.getBoundingClientRect().bottom,parent:el.parentElement!.getBoundingClientRect().bottom,height:el.getBoundingClientRect().height,total:el.parentElement!.getBoundingClientRect().height}));expect(sizing.parent-sizing.bottom).toBeLessThan(30);expect(sizing.height/sizing.total).toBeGreaterThan(.55);
   await flow.focus();for(let i=0;i<48;i++)await page.keyboard.press('ArrowDown');await expect(flow).toHaveAttribute('data-file-count','55');
   await page.screenshot({path:`/tmp/hikari-archive-${info.project.name}.png`});
-  await page.getByRole('button',{name:'搜索',exact:true}).click();const search=page.getByRole('dialog',{name:'搜索档案',exact:true});await search.getByLabel('查找计划',{exact:true}).fill('树影计划 0');await search.getByRole('button',{name:/树影计划 0/}).click();
+  await page.getByRole('button',{name:'搜索策划案',exact:true}).click();const search=page.getByRole('dialog',{name:'搜索策划案',exact:true});await search.getByLabel('查找计划',{exact:true}).fill('树影计划 0');await search.getByRole('button',{name:/树影计划 0/}).click();
   const picker=page.getByRole('button',{name:'选择地点与机位 ↗',exact:true});await picker.evaluate(el=>el.dispatchEvent(new CustomEvent('paper:anchor',{bubbles:true,detail:el})));await picker.click();
   const menu=page.getByRole('dialog',{name:'选择地点与机位',exact:true});await expect(menu.getByLabel('查找机位',{exact:true})).toBeFocused();
   await menu.getByRole('button',{name:'继续加载机位资料',exact:true}).click();await expect(menu.getByRole('button',{name:'选用此机位',exact:true})).toHaveCount(55);

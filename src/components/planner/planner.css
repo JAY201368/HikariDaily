@@ -1176,9 +1176,6 @@ transition:none!important}
 .planner-tools-dialog label { display:block; margin:12px 0; }
 .planner-tools-dialog input:not([type=checkbox]),.planner-tools-dialog select,.planner-tools-dialog textarea { width:100%; min-height:44px; padding:8px 10px; border:0; border-bottom:1px solid #a28d6455; background:#fffaf030; }
 .planner-tools-dialog button { min-height:44px; color:#355e4f; }
-.planner-search-kinds { display:flex; gap:24px; margin-bottom:18px; }
-.planner-search-kinds button { border-bottom:2px solid transparent; }
-.planner-search-kinds button[aria-pressed=true] { border-bottom-color:#486552; }
 .planner-search-results { display:block; max-height:min(52dvh,520px); overflow-y:auto; overflow-x:hidden; margin:8px 0 0; padding:0 6px 3px 0; list-style:none; border-top:1px solid #a28d6444; overscroll-behavior:contain; scrollbar-color:#a99b7b transparent; }
 .planner-search-results li { margin:0; }
 .planner-search-result { display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; min-height:76px!important; padding:12px 10px; border:0; border-bottom:1px solid #a28d6444; background:#fffaf020; text-align:left; }
