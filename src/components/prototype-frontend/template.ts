@@ -9,7 +9,6 @@ export const template = `<main>
           <div id="folding" class="folding" aria-hidden="true" inert></div>
         </div>
         <section class="bag-scene" id="instruments" tabindex="-1" aria-label="随身仪表">
-          <header class="scene-title"><div><h2>把天气带在身边。</h2></div><p><b class="selected-time">@@HOUR@@</b> · 这一小时的天气和光线<br><span>点击仪器查看示数及解析</span></p></header>
           <div class="bag-art bag-back" aria-hidden="true"></div>
           <div class="devices">
             <button class="device wind-device" type="button" data-device="wind" data-model="HF-96" data-maker="HIKARI FIELD" data-owner="H.K."><img src="/objects/wind-photo-v3.png" alt=""><span class="lcd wind-lcd"><small>风</small><strong data-value="wind-label">@@WIND_LABEL@@</strong><span data-value="wind-short">@@WIND_SHORT@@</span></span></button>
@@ -20,6 +19,7 @@ export const template = `<main>
           <div class="bag-art bag-mid" aria-hidden="true"></div>
           @@NOTEBOOK@@
           <div class="pocket-watch">
+              <header class="scene-title"><p><b class="selected-time">@@HOUR@@</b> · 这一小时的天气和光线<br><span>点击仪器查看示数及解析</span></p></header>
               <div class="watch-case">
                 <div id="hour-dial" class="hour-dial" role="slider" tabindex="0" aria-label="拨针选择小时，北京时间" aria-describedby="watch-help" aria-valuemin="0" aria-valuemax="23" aria-valuenow="@@HOUR_INDEX@@" aria-valuetext="@@HOUR_READING@@">
                   <svg class="dial-marks" viewBox="0 0 240 240" aria-hidden="true"></svg>
@@ -30,11 +30,11 @@ export const template = `<main>
               </div>
               <div class="watch-actions"><button id="prev-hour" type="button" aria-label="上一小时">−1 时</button><span id="watch-help">拨针选时 · 24h</span><button id="next-hour" type="button" aria-label="下一小时">+1 时</button></div>
               <button type="button" class="text-button hour-details" data-detail="hours">24 小时明细 ↗</button>
+              <div class="bag-controls">
+                <div class="reading-index" aria-live="polite">@@SENTENCES@@</div>
+                <div class="state-line"><span id="state-note"@@STATE_HIDDEN@@>@@STATE@@</span></div>
+              </div>
             </div>
-          <div class="bag-controls">
-            <div class="reading-index" aria-live="polite">@@SENTENCES@@</div>
-            <div class="state-line"><span id="state-note"@@STATE_HIDDEN@@>@@STATE@@</span></div>
-          </div>
         </section>
         <div class="bag-art bag-front" id="bag-front" aria-hidden="true"></div>
         <section class="handbook" id="handbook" tabindex="-1" aria-label="当天摄影手册">

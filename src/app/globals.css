@@ -61,11 +61,14 @@ body.static .journey{height:auto;padding:110px 24px 50px;max-width:1168px;margin
 .gps-device .maker{left:29%;top:28.5%;width:48%;font-size:6px;letter-spacing:.07em;transform:rotate(-1deg)}
 .gps-device .model{left:30%;top:92%;width:46%;font:5px var(--mono);color:#312f22b8;text-shadow:0 1px #e5dba02e;letter-spacing:.05em}
 .bag-controls{inset:0;pointer-events:none}
-.pocket-watch{position:absolute;left:0;top:0;width:280px;z-index:33;transform-origin:0 0;pointer-events:none;filter:drop-shadow(3px 10px 6px #392a1a40)}
+.pocket-watch{position:absolute;left:0;top:0;width:280px;z-index:33;transform-origin:0 0;pointer-events:none}
+.pocket-watch .scene-title{top:-88px;left:50%;right:auto;width:calc(100% + 40px);display:block;transform:translateX(-50%);text-align:center;opacity:var(--watch-ui,0)}
+.pocket-watch .scene-title p{position:static;width:auto}
+.pocket-watch .bag-controls{position:static;margin-top:24px;text-align:center;opacity:var(--watch-ui,0)}
 .watch-chain{position:absolute;width:400px;height:210px;left:-200px;top:-91px;z-index:-1;overflow:visible;pointer-events:none}
 .watch-bow{position:absolute;left:112px;top:-52px;width:56px;height:55px;border:7px solid #8f754b;border-radius:50%;box-shadow:inset 1px 1px 2px #392a18,1px -1px 0 #d9c290,2px 3px 2px #3d2b19}
 .watch-crown{position:absolute;left:121px;top:-20px;width:38px;height:27px;border-radius:5px 5px 2px 2px;background:repeating-linear-gradient(90deg,#624a30 0 2px,#bb9e69 2px 4px,#8b6b42 4px 6px);border:2px solid #695034;box-shadow:0 2px 3px #302216}
-.watch-case{width:280px;height:280px;padding:12px;border:5px solid #ad905d;border-radius:50%;background:conic-gradient(from 20deg,#6b5031,#d3b981 12%,#907149 27%,#665033 43%,#c4a97a 60%,#e5cda0 75%,#765936 92%,#6b5031);box-shadow:inset 1px 1px 2px #f2ddb2,inset -2px -2px 3px #3e2d1b,0 2px 0 2px #705433,0 5px 0 3px #4f3b26,4px 12px 15px #3928174d;position:relative}
+.watch-case{width:280px;height:280px;padding:12px;border:5px solid #ad905d;border-radius:50%;background:conic-gradient(from 20deg,#6b5031,#d3b981 12%,#907149 27%,#665033 43%,#c4a97a 60%,#e5cda0 75%,#765936 92%,#6b5031);box-shadow:inset 1px 1px 2px #f2ddb2,inset -2px -2px 3px #3e2d1b,0 2px 0 2px #705433,0 5px 0 3px #4f3b26,4px 12px 15px #3928174d;filter:drop-shadow(3px 10px 6px #392a1a40);position:relative}
 .hour-dial{position:relative;width:100%;height:100%;border-radius:50%;border:2px solid #514c3b;background:radial-gradient(ellipse at 36% 24%,#faf1d9f5,#e2d4b9e8 70%,#a69a7f),url('/textures/paper-texture.webp') center/320px;box-shadow:inset 2px 3px 6px #4d423a66,0 0 0 2px #d4be90;cursor:grab;touch-action:none;pointer-events:auto;user-select:none;-webkit-user-select:none}
 .hour-dial.dragging{cursor:grabbing}
 .hour-dial:focus-visible{outline:3px solid var(--red);outline-offset:13px}
@@ -82,14 +85,16 @@ body.static .journey{height:auto;padding:110px 24px 50px;max-width:1168px;margin
 .watch-actions{opacity:var(--watch-ui,0);display:flex;align-items:center;justify-content:space-between;margin:17px -7px 0;font:10px var(--sans);color:#6e614d;white-space:nowrap}
 .watch-actions button{pointer-events:auto;min-height:44px;min-width:54px;border:1px solid #8e7a5566;border-radius:50%;background:linear-gradient(#f1e6cc,#d9caac);box-shadow:0 2px 1px #6a57362e;font:12px var(--mono)}
 .hour-details{opacity:var(--watch-ui,0);pointer-events:auto;display:block;margin:3px auto 0;font-size:11px}
-.reading-index{position:absolute;left:808px;right:0;top:573px;display:block;font:12px/1.9 var(--sans);padding:0 0 0 16px;border-left:1px solid #8e7a5555;pointer-events:auto}
+.pocket-watch .reading-index{position:static;width:calc(100% + 64px);max-width:none;margin:0 -32px;display:block;font:10.5px/1.65 var(--sans);padding:0;border:0;text-align:center;pointer-events:auto}
 .reading-index p+p{border:0;padding:5px 0 0}.reading-index p:last-child{color:var(--red);font-size:11px;line-height:1.8}
 .state-line{position:absolute;left:48px;right:0;top:743px;line-height:1.7;pointer-events:auto}
+.pocket-watch .state-line{position:static;margin-top:12px;padding:0;border:0}
 .static-pocket-paper{position:absolute;left:183px;top:478px;width:560px;height:380px;padding:24px 30px;background:var(--paper-image);border:1px solid #b9aa87;transform:scale(.42);transform-origin:0 0;z-index:32;pointer-events:none;display:none}
 .static .static-pocket-paper{display:block}
 .static-pocket-book{left:655px;top:310px;width:96.6px;height:128.1px;transform-origin:0 0}
 .static-pocket-book>.cover-front{transform:scale(.21)}
 body.static .bag-scene{height:840px}
+body.static:not(.compact) .bag-scene{height:800px;margin-top:45px}
 body.static .bag-front{display:none}
 body.static .bag-scene:after{content:'';position:absolute;left:0;top:80px;width:800px;height:680px;background:url('/objects/backpack-photo-front.png') 0 0/100% 100%;pointer-events:none;z-index:40}
 body.static .bag-controls{inset:0}

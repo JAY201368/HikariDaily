@@ -238,9 +238,10 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const geo = scenePosition(p);
     const exit = 0;
     const bagEnter = compact ? mix(650,0,ease(range(p,.04,.29))) : mix(900,0,ease(range(p,.24,.34)));
-    const bagY = bagEnter + exit*(compact?740:1050);
+    const bagInset = compact ? 0 : -40;
+    const bagY = bagEnter + exit*(compact?740:1050) + bagInset;
     bag.style.transform=bagY===0?'none':`translateY(${bagY}px)`;front.style.transform=`translateY(${bagY}px)`;
-    const paperY = geo.y + exit*(compact?740:1050);
+    const paperY = geo.y + exit*(compact?740:1050) + bagInset*ease(range(p,.30,.35));
     paperObject.style.clipPath = 'none';
     paperObject.style.transform=`translate(${geo.x}px,${paperY}px) scale(${geo.scale}) rotate(${geo.rotation}deg)`;
     paperObject.style.visibility='visible';
