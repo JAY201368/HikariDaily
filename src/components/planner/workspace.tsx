@@ -30,6 +30,7 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
   const [morePlans,setMorePlans]=useState(false),[listBusy,setListBusy]=useState(false),[listError,setListError]=useState("");
   const listBusyRef=useRef(false),loadedPlanCount=useRef(50);
   const planSearchResultsRef=useRef<HTMLUListElement>(null);
+  const hasPlanSearchQuery=search.trim().length>0;
   const [assessmentFocusEpoch,setAssessmentFocusEpoch]=useState(0);
   const [targetAssessmentId, setTargetAssessmentId] = useState<string | null>(null), [notificationEpoch, setNotificationEpoch] = useState(0);
   const padRef = useRef<HTMLDialogElement>(null), padPullRef = useRef<HTMLButtonElement>(null), padScroll = useRef(0), padFocusPending = useRef(false);
@@ -85,7 +86,7 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
     const requested=more?loadedPlanCount.current+50:loadedPlanCount.current;
     try {
       let result:PlanSummary[]=[],last:PlanSummary[]=[];
-      for(let offset=0;offset<requested;offset+=50){last=await workspaceApi<PlanSummary[]>(`plans?search=${encodeURIComponent(searchRef.current)}&limit=50&offset=${offset}`);if(token!==accountGeneration.current||listToken!==listGeneration.current)return;result=mergePaperFiles(result,last);if(last.length<50)break;}
+      for(let offset=0;offset<requested;offset+=50){last=await workspaceApi<PlanSummary[]>(`plans?search=${encodeURIComponent(searchRef.current.trim())}&limit=50&offset=${offset}`);if(token!==accountGeneration.current||listToken!==listGeneration.current)return;result=mergePaperFiles(result,last);if(last.length<50)break;}
       if(token===accountGeneration.current&&listToken===listGeneration.current){loadedPlanCount.current=Math.max(50,Math.ceil(result.length/50)*50);setPlans(result);setMorePlans(last.length===50);}
     } catch(error){if(token===accountGeneration.current&&listToken===listGeneration.current)setListError((error as Error).message);}
     finally{if(token===accountGeneration.current&&listToken===listGeneration.current){listBusyRef.current=false;setListBusy(false);}}
@@ -205,13 +206,13 @@ export function PlannerWorkspace({ CollaborationPanel = HistoryPanel, Notificati
         <section hidden={overlay!=="search"} className="planner-search-sheet"><h2>查找策划案</h2>
           <section aria-label="策划案搜索">
             <label>查找计划<input aria-label="查找计划" type="search" value={search} maxLength={200} onChange={e=>{planSearchResultsRef.current?.scrollTo({top:0});setSearchOpenError("");searchRef.current=e.target.value;loadedPlanCount.current=50;listGeneration.current++;setPlans([]);setMorePlans(false);setListError("");setListBusy(true);setSearch(e.target.value);}} placeholder="名称、地点或正文"/></label>
-            <p role="status" aria-live="polite">{loading?"正在打开策划案…":listBusy?"正在查找…":`已找到 ${plans.length}${morePlans?'＋':''} 份策划案`}</p>
-            <ul ref={planSearchResultsRef} className="planner-search-results" aria-label="策划案搜索结果" onScroll={event=>{const list=event.currentTarget;if(list.scrollHeight-list.scrollTop-list.clientHeight<72&&morePlans&&!listBusy)void refreshPlans(true);}}>
-              {plans.map(plan=><li key={plan.id}><button className="planner-search-result" disabled={loading} onClick={()=>{setSearchOpenError("");void openPlan(plan.id,undefined,setSearchOpenError);}}><span className="planner-search-result-copy"><b>{plan.title||"未命名计划"}</b><small>{plan.location?.name&&`${plan.location.name} · `}{statusNames[plan.status]} · {plan.version===0?"尚未保存版本":`v${plan.version}`}{plan.unsaved&&" · 草稿"}{plan.unreadAssessmentCount>0&&` · 未读评估 ${plan.unreadAssessmentCount}`}</small></span><span className="planner-search-result-open">打开策划案 ↗</span></button></li>)}
-              {!plans.length&&!listBusy&&!listError&&<li className="planner-search-empty" role="status">没有找到策划案</li>}
-              {listError&&<li className="planner-search-retry" role="alert"><span>{listError}</span><button onClick={()=>void refreshPlans(morePlans)}>重试查找策划案</button></li>}
-              {searchOpenError&&<li className="planner-search-retry" role="alert">{searchOpenError}</li>}
-              {morePlans&&!listError&&<li><button className="planner-search-more" disabled={listBusy} onClick={()=>void refreshPlans(true)}>{listBusy?"正在续取…":"继续加载策划案"}</button></li>}
+            <p role="status" aria-live="polite">{!hasPlanSearchQuery?"输入关键词查找策划案":loading?"正在打开策划案…":listBusy?"正在查找…":`已找到 ${plans.length}${morePlans?'＋':''} 份策划案`}</p>
+            <ul hidden={!hasPlanSearchQuery} ref={planSearchResultsRef} className="planner-search-results" aria-label="策划案搜索结果" onScroll={event=>{const list=event.currentTarget;if(list.scrollHeight-list.scrollTop-list.clientHeight<72&&morePlans&&!listBusy)void refreshPlans(true);}}>
+              {hasPlanSearchQuery&&plans.map(plan=><li key={plan.id}><button className="planner-search-result" disabled={loading} onClick={()=>{setSearchOpenError("");void openPlan(plan.id,undefined,setSearchOpenError);}}><span className="planner-search-result-copy"><b>{plan.title||"未命名计划"}</b><small>{plan.location?.name&&`${plan.location.name} · `}{statusNames[plan.status]} · {plan.version===0?"尚未保存版本":`v${plan.version}`}{plan.unsaved&&" · 草稿"}{plan.unreadAssessmentCount>0&&` · 未读评估 ${plan.unreadAssessmentCount}`}</small></span><span className="planner-search-result-open">打开策划案 ↗</span></button></li>)}
+              {hasPlanSearchQuery&&!plans.length&&!listBusy&&!listError&&<li className="planner-search-empty" role="status">没有找到策划案</li>}
+              {hasPlanSearchQuery&&listError&&<li className="planner-search-retry" role="alert"><span>{listError}</span><button onClick={()=>void refreshPlans(morePlans)}>重试查找策划案</button></li>}
+              {hasPlanSearchQuery&&searchOpenError&&<li className="planner-search-retry" role="alert">{searchOpenError}</li>}
+              {hasPlanSearchQuery&&morePlans&&!listError&&<li><button className="planner-search-more" disabled={listBusy} onClick={()=>void refreshPlans(true)}>{listBusy?"正在续取…":"继续加载策划案"}</button></li>}
             </ul>
           </section>
         </section>
