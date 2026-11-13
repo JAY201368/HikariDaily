@@ -283,7 +283,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     $$('[data-nav]').forEach(n=>{if(n.closest('nav'))n.toggleAttribute('aria-current',n.dataset.nav===chapter);});
     const scrollCaption=$<HTMLElement>('#scroll-caption');
     scrollCaption.hidden=bagReading;
-    if(!bagReading)scrollCaption.textContent='往下滚动 · 折好日报 ↓';
+    if(!bagReading)scrollCaption.textContent='打开摄影包 ↓';
     document.body.classList.toggle('bag-footer-visible',bagReading);
   }
   function genreButtons(){
