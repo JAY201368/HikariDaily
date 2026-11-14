@@ -8,6 +8,7 @@
   const uid = () => window.crypto?.randomUUID?.() || `item-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const samplePhoto = 'assets/riverside-film.webp';
+  const plansPerIndexPage = 4;
   let saveTimer;
   let toastTimer;
   let annotation;
@@ -145,22 +146,34 @@
     return `<article class="page ${side}" data-page-id="${escapeHtml(pageId)}" aria-label="${escapeHtml(label)}"><div class="page-body">${content}</div>${endAction}<div class="page-number"><span>${escapeHtml(label)}</span><span>${escapeHtml(number)}</span></div></article>`;
   }
 
-  function indexPages() {
-    const plans = matchingPlans();
-    const maxSpread = Math.max(0, Math.ceil(plans.length / 4) - 1);
-    state.spread = Math.min(state.spread, maxSpread);
-    const entries = plans.slice(state.spread * 4, state.spread * 4 + 4);
-    const left = `<div class="page-header"><span>HIKARI DAILY</span><span>2026</span></div><h1 class="index-title">拍摄计划本</h1><p class="index-subtitle">PHOTOGRAPHY JOURNAL</p><div class="index-rule"></div><div class="index-month"><b>11</b><span>月的拍摄</span></div><figure class="index-photo"><img src="${samplePhoto}" alt="外滩江岸与远处城市天际线"><figcaption>江岸的午后 · 参考照片</figcaption></figure>`;
+  function indexPages(plans) {
+    return [0, 1].map((offset) => {
+      const physicalIndex = state.spread * 2 + offset;
+      const side = offset === 0 ? 'left' : 'right';
+      if (physicalIndex === 0) {
+        const title = `<div class="page-header"><span>HIKARI DAILY</span><span>2026</span></div><h1 class="index-title">拍摄计划本</h1><p class="index-subtitle">PHOTOGRAPHY JOURNAL</p><div class="index-rule"></div><div class="index-month"><b>11</b><span>月的拍摄</span></div><figure class="index-photo"><img src="${samplePhoto}" alt="外滩江岸与远处城市天际线"><figcaption>江岸的午后 · 参考照片</figcaption></figure>`;
+        return page(title, side, 'I', '拍摄计划本', '', 'index-title');
+      }
+      const firstEntry = (physicalIndex - 1) * plansPerIndexPage;
+      if (firstEntry >= plans.length && physicalIndex > 1) {
+        return `<article class="page ${side}" data-page-id="index-blank" aria-label="空白页"><div class="page-body"></div></article>`;
+      }
+      const content = indexPageContent(plans, firstEntry, physicalIndex);
+      return page(content, side, String(physicalIndex).padStart(2, '0'), state.trash ? '回收夹' : '目录', '', `index-${physicalIndex}`);
+    });
+  }
+
+  function indexPageContent(plans, firstEntry, pageNumber) {
+    const entries = plans.slice(firstEntry, firstEntry + plansPerIndexPage);
     const list = entries.map((plan, index) => {
       const date = dateParts(plan.date);
       const queryText = searchableText(plan);
       const position = queryText.toLocaleLowerCase().indexOf(state.query.toLocaleLowerCase());
       const snippet = state.query && position >= 0 ? queryText.slice(Math.max(0, position - 10), position + 35).replace(/\n/g, ' · ') : '';
       const deleteButton = state.trash ? '' : `<button class="plan-delete" data-delete-plan="${escapeHtml(plan.id)}" aria-label="删除计划 ${escapeHtml(plan.title)}">删除</button>`;
-      return `<div class="plan-row"><button class="plan-entry" data-${state.trash ? 'restore' : 'open'}="${escapeHtml(plan.id)}"><span class="plan-date">${escapeHtml(date.day)}<small>${escapeHtml(date.month)}</small></span><span><strong>${highlight(plan.title || '未命名拍摄计划')}</strong><span class="plan-meta">${escapeHtml(plan.location || '地点待定')} · ${escapeHtml(plan.genre)}</span>${snippet ? `<span class="search-snippet">${highlight(snippet)}</span>` : ''}</span><span class="page-ref">${state.trash ? '恢复' : String(state.spread * 4 + index + 1).padStart(2, '0')}</span></button>${deleteButton}</div>`;
+      return `<div class="plan-row"><button class="plan-entry" data-${state.trash ? 'restore' : 'open'}="${escapeHtml(plan.id)}"><span class="plan-date">${escapeHtml(date.day)}<small>${escapeHtml(date.month)}</small></span><span><strong>${highlight(plan.title || '未命名拍摄计划')}</strong><span class="plan-meta">${escapeHtml(plan.location || '地点待定')} · ${escapeHtml(plan.genre)}</span>${snippet ? `<span class="search-snippet">${highlight(snippet)}</span>` : ''}</span><span class="page-ref">${state.trash ? '恢复' : String(firstEntry + index + 1).padStart(2, '0')}</span></button>${deleteButton}</div>`;
     }).join('');
-    const right = `<div class="index-heading-row"><h2>${state.trash ? '回收夹' : '目录'}</h2><button class="small-link" data-action="trash">${state.trash ? '返回全部计划' : '回收夹'}</button></div><label class="search-field"><input id="plan-search" type="search" aria-label="搜索计划、文字与批注" placeholder="搜索计划、文字与批注" value="${escapeHtml(state.query)}"><span aria-hidden="true">⌕</span></label><div class="plan-list">${list || '<div class="empty-page"><h3>这里还没有计划</h3><p>写下一个想去拍摄的地方。</p></div>'}</div>${state.trash ? '' : '<button class="new-plan-button" data-action="new">＋ 新建一份拍摄计划</button>'}<div class="index-bottom"><span>${plans.length} 份${state.trash ? '已删除' : '拍摄'}计划</span><span>${state.query ? '检索标题、正文与文字批注' : '按拍摄日期整理'}</span></div>`;
-    return [page(left, 'left', 'I', '拍摄计划本'), page(right, 'right', 'II', '目录')];
+    return `<div class="index-heading-row"><h2>${state.trash ? '回收夹' : '目录'}</h2><button class="small-link" data-action="trash">${state.trash ? '返回全部计划' : '回收夹'}</button></div><label class="search-field"><input id="plan-search-${pageNumber}" data-plan-search type="search" aria-label="搜索计划、文字与批注" placeholder="搜索计划、文字与批注" value="${escapeHtml(state.query)}"><span aria-hidden="true">⌕</span></label><div class="plan-list">${list || '<div class="empty-page"><h3>这里还没有计划</h3><p>写下一个想去拍摄的地方。</p></div>'}</div>${state.trash ? '' : '<button class="new-plan-button" data-action="new">＋ 新建一份拍摄计划</button>'}<div class="index-bottom"><span>${plans.length} 份${state.trash ? '已删除' : '拍摄'}计划</span><span>${state.query ? '检索标题、正文与文字批注' : '按拍摄日期整理'}</span></div>`;
   }
 
   function safeTextCut(text, index) {
@@ -484,11 +497,17 @@
     byId('previous-page').hidden = state.closed;
     byId('next-page').hidden = state.closed;
     if (!plan) {
-      byId('spread').innerHTML = indexPages().join('');
+      const plans = matchingPlans();
+      const directoryPages = Math.max(1, Math.ceil(plans.length / plansPerIndexPage));
+      state.spread = Math.max(0, Math.min(state.spread, Math.floor(directoryPages / 2)));
+      const firstDirectoryPage = Math.max(1, state.spread * 2);
+      const lastDirectoryPage = Math.min(directoryPages, state.spread * 2 + 1);
+      const visiblePages = firstDirectoryPage === lastDirectoryPage ? String(firstDirectoryPage) : `${firstDirectoryPage} – ${lastDirectoryPage}`;
+      byId('spread').innerHTML = indexPages(plans).join('');
       byId('section-tabs').innerHTML = '';
-      byId('page-counter').textContent = state.closed ? '封面' : '目录';
+      byId('page-counter').textContent = state.closed ? '封面' : `${state.trash ? '回收夹' : '目录'} ${visiblePages} / ${directoryPages}`;
       byId('previous-page').disabled = state.spread === 0;
-      byId('next-page').disabled = (state.spread + 1) * 4 >= matchingPlans().length;
+      byId('next-page').disabled = lastDirectoryPage >= directoryPages;
     } else {
       const pages = makePlanPages(plan);
       if (anchor?.planId === plan.id) {
@@ -904,13 +923,13 @@
       updateInlineField(event.target);
       return;
     }
-    if (event.target.id === 'plan-search') {
+    if (event.target.matches('[data-plan-search]')) {
       const position = event.target.selectionStart;
       state.query = event.target.value;
       state.spread = 0;
       render();
-      byId('plan-search').focus();
-      try { byId('plan-search').setSelectionRange(position, position); } catch { /* Search inputs can omit selection controls. */ }
+      byId('plan-search-1').focus();
+      try { byId('plan-search-1').setSelectionRange(position, position); } catch { /* Search inputs can omit selection controls. */ }
     }
   });
   document.addEventListener('change', (event) => {
