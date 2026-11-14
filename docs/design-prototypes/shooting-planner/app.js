@@ -339,10 +339,10 @@
     const pages = [];
     const height = 538;
     let body = '';
-    const header = () => `<div class="page-header"><span>SHOOTING NOTES</span><span>${escapeHtml(date.month)} · ${escapeHtml(date.day)}</span></div><h2 class="section-heading">${pages.length ? '拍摄安排 · 续' : '拍摄安排'}</h2>`;
+    const header = () => pages.length ? '' : `<div class="page-header"><span>SHOOTING NOTES</span><span>${escapeHtml(date.month)} · ${escapeHtml(date.day)}</span></div><h2 class="section-heading">拍摄安排</h2>`;
     const flush = () => {
       if (!body) return;
-      pages.push({ id: pages.length ? `schedule-${pages.length}` : 'schedule', section: '安排', title: pages.length ? '拍摄安排 · 续' : '拍摄安排', content: header() + body });
+      pages.push({ id: pages.length ? `schedule-${pages.length}` : 'schedule', section: '安排', title: '拍摄安排', content: header() + body });
       body = '';
     };
     const append = (markup) => {
@@ -352,9 +352,9 @@
     for (const entry of plan.schedule) {
       const entryMarkup = (text, start = 0) => `
         <div class="schedule-entry">
-          ${inlineField('schedule', entry.id, 'time', entry.time, { type: 'time', label: '拍摄时间', className: 'schedule-time' })}
+          ${start === 0 ? inlineField('schedule', entry.id, 'time', entry.time, { type: 'time', label: '拍摄时间', className: 'schedule-time' }) : '<span aria-hidden="true"></span>'}
           <div class="schedule-content">
-            ${inlineField('schedule', entry.id, 'title', entry.title, { placeholder: '拍摄安排', className: 'schedule-title' })}
+            ${start === 0 ? inlineField('schedule', entry.id, 'title', entry.title, { placeholder: '拍摄安排', className: 'schedule-title' }) : ''}
             ${inlineField('schedule', entry.id, 'detail', entry.detail, { text, start, multiline: true, placeholder: '写下画面与操作……', className: 'schedule-detail' })}
           </div>
           <button class="row-remove" data-remove-schedule="${escapeHtml(entry.id)}" aria-label="删除这条拍摄安排">×</button>
@@ -364,9 +364,9 @@
         continue;
       }
       flush();
-      const chunks = splitMarkupText(entry.detail, (text) => header() + entryMarkup(text), height);
       let start = 0;
-      for (const text of chunks) {
+      while (start < entry.detail.length) {
+        const text = splitMarkupText(entry.detail.slice(start), (chunk) => header() + entryMarkup(chunk, start), height, 1)[0];
         append(entryMarkup(text, start));
         start += text.length;
         flush();
@@ -374,8 +374,9 @@
     }
     append('<button class="small-link" data-action="add-schedule">＋ 添加拍摄安排</button>');
 
+    let checklistStarted = false;
     const checklistMarkup = (rows, isLast = false) => `
-      <h2 class="section-heading preparation-heading">出发准备</h2>
+      ${checklistStarted ? '' : '<h2 class="section-heading preparation-heading">出发准备</h2>'}
       <ul class="checklist">${rows.join('')}</ul>
       ${isLast ? '<button class="small-link" data-action="add-checklist">＋ 添加准备事项</button>' : ''}`;
     const items = plan.checklist.map((item) => `<li>
@@ -387,6 +388,7 @@
     for (const item of items) {
       if (rows.length && measureMarkup(header() + checklistMarkup([...rows, item], true)) > height) {
         append(checklistMarkup(rows));
+        checklistStarted = true;
         flush();
         rows = [];
       }
@@ -426,16 +428,16 @@
     const firstIntent = splitMarkupText(plan.intent, (text) => intro({ text, start: 0 }), 558, 1)[0] || '';
     pages.push({ id: 'overview', section: '概况', title: plan.title || '拍摄计划', content: intro({ text: firstIntent, start: 0 }) });
     const remainingIntent = plan.intent.slice(firstIntent.length);
-    const continuations = remainingIntent ? textSegments(remainingIntent, 455).map((segment) => ({ ...segment, start: segment.start + firstIntent.length })) : [];
+    const continuations = remainingIntent ? textSegments(remainingIntent, 538).map((segment) => ({ ...segment, start: segment.start + firstIntent.length })) : [];
     continuations.forEach((segment, index) => pages.push({
-      id: `intent-${index}`, section: '概况', title: '拍摄想法 · 续',
-      content: `<h2 class="continuation-title">拍摄想法 · 续</h2>${planField('intent', { ...segment, multiline: true, placeholder: '接着写下拍摄想法……', className: 'text-lines' })}`,
+      id: `intent-${index}`, section: '概况', title: '拍摄想法',
+      content: planField('intent', { ...segment, multiline: true, placeholder: '接着写下拍摄想法……', className: 'text-lines' }),
     }));
     pages.push(...makeSchedulePages(plan, date));
 
     for (const photo of plan.photos) {
       const annotationMatch = photoAnnotationMatch(photo);
-      const captions = textSegments(photo.caption, annotationMatch ? 57 : 86, 426);
+      const captions = textSegments(photo.caption, annotationMatch ? 57 : 86, 500);
       const photoField = (name, options) => inlineField('photos', photo.id, name, photo[name], options);
       const matchHint = annotationMatch ? `<p class="annotation-search-hit">文字批注 · ${highlight(annotationMatchSnippet(annotationMatch))}</p>` : '';
       pages.push({
@@ -453,28 +455,25 @@
           <button class="photo-link" data-remove-photo="${escapeHtml(photo.id)}">移除</button>`,
       });
       captions.slice(1).forEach((segment, index) => pages.push({
-        id: `${photo.id}-caption-${index}`, section: '参考', title: `${photo.name || '参考照片'} · 说明续页`,
-        content: `<div class="page-header"><span>参考图说明 · 续</span><span>关联原图</span></div>
-          <h2 class="continuation-title">${photoField('name', { placeholder: '图片名称' })}</h2>
-          ${photoField('caption', { ...segment, multiline: true, placeholder: '接着写下图片说明……', className: 'text-lines' })}
+        id: `${photo.id}-caption-${index}`, section: '参考', title: `${photo.name || '参考照片'} · 说明`,
+        content: `${photoField('caption', { ...segment, multiline: true, placeholder: '接着写下图片说明……', className: 'text-lines' })}
           <button class="photo-link" data-annotate="${escapeHtml(photo.id)}">查看原图与批注 ↗</button>`,
       }));
     }
     if (!plan.photos.length) pages.push({ id: 'empty-reference', section: '参考', title: '参考资料', content: '<div class="page-header"><span>VISUAL REFERENCES</span><span>参考资料</span></div><div class="empty-page"><h3>留一页给喜欢的画面</h3><p>参考照片、构图草图、现场记录</p><button data-action="upload">＋ 贴入第一张图片</button></div>' });
     if (uploadError) pages.push({ id: 'upload-error', section: '参考', title: '图片上传失败', content: '<h2 class="continuation-title">参考资料</h2><div class="status-slip"><p>图片未能读取，已保留插入位置。</p><button data-action="retry-upload">重新选择图片</button></div><div class="empty-page"><h3>图片等待重新读取</h3></div>' });
     if (plan.photos.length && !uploadError) pages.at(-1).endAction = '<button class="page-end-action" data-action="upload">＋ 贴入参考图片</button>';
-    textSegments(plan.notes, 455).forEach((segment, index) => pages.push({
-      id: `notes-${index}`, section: '笔记', title: index ? '拍摄备注 · 续' : '拍摄备注',
-      content: `<div class="page-header"><span>FIELD NOTES</span><span>拍摄备注</span></div>
-        <h2 class="continuation-title">${index ? '拍摄备注 · 续' : '再记几笔'}</h2>
+    textSegments(plan.notes, 455, 538).forEach((segment, index) => pages.push({
+      id: `notes-${index}`, section: '笔记', title: '拍摄备注',
+      content: `${index === 0 ? '<div class="page-header"><span>FIELD NOTES</span><span>拍摄备注</span></div><h2 class="continuation-title">再记几笔</h2>' : ''}
         ${planField('notes', { ...segment, multiline: true, placeholder: '写下拍摄备注……', className: 'text-lines note-field' })}`,
     }));
     for (const extra of plan.extraPages) {
-      textSegments(extra.text, 455).forEach((segment, index) => pages.push({
+      textSegments(extra.text, 455, 500).forEach((segment, index) => pages.push({
         id: `${extra.id}-${index}`, section: '笔记', title: extra.title || '拍摄资料',
-        content: `<div class="page-header"><span>${index ? 'INSERTED PAGE · 续' : 'INSERTED PAGE'}</span>
+        content: `<div class="page-header"><span>${index === 0 ? 'INSERTED PAGE' : ''}</span>
           <button class="page-delete" data-remove-extra="${escapeHtml(extra.id)}">删除资料页</button></div>
-          <h2 class="continuation-title">${inlineField('extraPages', extra.id, 'title', extra.title, { placeholder: '资料页标题' })}</h2>
+          ${index === 0 ? `<h2 class="continuation-title">${inlineField('extraPages', extra.id, 'title', extra.title, { placeholder: '资料页标题' })}</h2>` : ''}
           ${inlineField('extraPages', extra.id, 'text', extra.text, { ...segment, multiline: true, placeholder: '写下资料内容……', className: 'text-lines note-field' })}`,
       }));
     }
