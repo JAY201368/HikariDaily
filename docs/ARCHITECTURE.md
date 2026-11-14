@@ -34,6 +34,7 @@ SSR 直接调用简报服务，不请求自己的 HTTP API；SSR/API 均由同�
 | 白话解释、时态、分档及胶片内容 | [content](../src/content/)、[interpret](../src/content/interpret/) |
 | URL/记忆、刷新、跨日及迟到请求控制 | [controller.ts](../src/components/briefing-client/controller.ts) |
 | React 宿主、Briefing 映射、原生物件动作与出处表 | [prototype-frontend](../src/components/prototype-frontend/) |
+| 拍摄计划本、独立纸页编辑器、本机保存与账户同步 | [shooting-planner](../src/components/shooting-planner/)、[文档契约](../src/domain/planner/)、[私有服务](../src/server/workspace/planner/) |
 | 正式全局样式 | [globals.css](../src/app/globals.css) |
 
 前端来自原型移植后的独立实现：React 管理宿主与请求状态，原生 runtime 管理物件子树、动作与销毁；adapter 安全生成文本与详情，sources-view 组织来源表和单项依据。正式应用不加载 `prototype/data.js`、`solar.js` 或原型全局变量。
@@ -66,3 +67,15 @@ SSR 直接调用简报服务，不请求自己的 HTTP API；SSR/API 均由同�
 - 模型生成七类摄影叙述。天气数值、风险资格、分数、窗口与胶片类型由规则服务提供。SSR 复用同一事实生成一次，客户端核对账户、配置、时间、请求代次与配对 hash。
 - PostgreSQL 保存账户、模型配置、限流、公共摄影知识和可选来源缓存。迁移005、013、015建立当前使用的表；旧数据库中的历史资料保留。
 - AI 建议预算为一次调用、60秒、24 KiB 输入，能力检测保留独立文本、图像和工具探测。精确服务契约见[服务说明](../src/server/workspace/README.md)。
+
+## 拍摄计划本
+
+`ShootingPlanner` 位于账户提供者内，拥有独立于天气 HTML 子树的稳定宿主。纸页模板和编辑状态位于 ShadowRoot，正式纸张样式从 `public/planner/planner.css` 加载。背包入口和阅读层通过 `peer-objects` 与手册、订阅单协调取放。天气刷新只向计划本传递新的可收录快照。
+
+`domain/planner` 定义版本为1的文档契约，分页结果由编辑器按固定纸幅计算。IndexedDB 保存本机原稿、账户缓存、原图、批注草稿和阅读位置。账户同步由该账户的显式选择开启，导入使用来源身份去重。本机原稿持续保留，账户缓存与资源按账户 ID 分区。
+
+`/api/workspace/planner` 读写整个文档快照，写入使用基础版本与操作 UUID。客户端先保存本机，再上传引用图片，最后提交快照。未确认的请求保留操作身份，迟到响应只确认对应版本。多窗口写入通过本机时钟检测，账户写入通过数据库版本检测，合并保留双方不同内容。
+
+迁移016建立 `planner_notebooks` 和 `planner_images`。图片服务当前使用 PostgreSQL bytea，独立适配器可按部署环境更换。原图以 SHA-256 寻址，引用实例独立保存批注、裁剪与旋转。图片上传校验类型、字节、尺寸与摘要，每张限15 MB、4000万像素。读写均核对会话账户及请求预期账户，响应禁止缓存，账户删除级联清理。回收夹与撤销使用到的原图继续保留。
+
+报纸选时仪表与手册可将当前地点、日期时段、建议正文和来源收进已有或新建计划。引用保存快照，匹配地点与日期的新内容由用户主动更新。天气、天文计算和摄影推断分别标识。

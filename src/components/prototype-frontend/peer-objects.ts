@@ -1,5 +1,5 @@
 /** Page-local coordination. No private content or persisted HTML crosses this boundary. */
-export type PeerObject = 'handbook' | 'subscription';
+export type PeerObject = 'handbook' | 'subscription' | 'planner';
 export type PeerPhase = 'docked' | 'extracting' | 'travelling' | 'opening' | 'reading';
 type Handler = { open: (trigger: HTMLElement | null, immediate: boolean) => Promise<void>; close: (immediate: boolean) => Promise<void> };
 const handlers=new Map<PeerObject,Handler>();

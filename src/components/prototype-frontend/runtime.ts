@@ -336,7 +336,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   const reader=el('dialog','peer-reader') as HTMLDialogElement;
   reader.id='peer-reader';reader.setAttribute('aria-label','随身物件阅读层');
   const toolbar=el('div','peer-toolbar');
-  toolbar.innerHTML='<span>HIKARI / 随身物件</span><button type="button" data-peer="handbook">手册</button><button type="button" data-peer="subscription">订阅单</button><button type="button" data-close-peer aria-label="收回物件">收回包中 ×</button>';
+  toolbar.innerHTML='<span>HIKARI / 随身物件</span><button type="button" data-peer="handbook">手册</button><button type="button" data-peer="subscription">订阅单</button><button type="button" data-peer="planner">计划本</button><button type="button" data-close-peer aria-label="收回物件">收回包中 ×</button>';
   const surface=el('div','peer-surface');reader.append(toolbar,surface);journey.after(reader);
   const bookTrigger=el('button','peer-pull handbook-pull');
   bookTrigger.dataset.peer='handbook';bookTrigger.setAttribute('aria-label','从背包取出摄影手册');

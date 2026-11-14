@@ -17,7 +17,7 @@ export const template = `<main>
             <button class="device weather-card" type="button" data-device="weather" data-model="WC-21" data-maker="逐光记录" data-owner="H.K."><span class="card-heading">气象记录 <small>@@LOCATION_DATE@@</small></span><span class="card-hour"><b class="selected-time">@@HOUR@@</b> 北京时间 · 预报参考</span><span class="lcd card-grid"><span>天色 <b data-value="sky-label">@@SKY_LABEL@@</b></span><span>雨 <b data-value="rain-label">@@RAIN_LABEL@@</b></span><span>远景 <b data-value="visibility-label">@@VISIBILITY_LABEL@@</b></span><span>空气 <b><em data-value="air-label">@@AIR_LABEL@@</em><small>美国标准</small></b></span></span><span class="card-source">@@SOURCE@@</span></button>
           </div>
           <div class="bag-art bag-mid" aria-hidden="true"></div>
-          <div class="bag-reserved-slot" aria-hidden="true"></div>
+          <button class="planner-pull" type="button" data-peer="planner" aria-label="从背包取出拍摄计划本"><span>逐光</span><strong>拍摄<br>计划本</strong><small>PHOTOGRAPHY JOURNAL</small></button>
           <div class="pocket-watch">
               <header class="scene-title"><p><b class="selected-time">@@HOUR@@</b> · 这一小时的天气和光线<br><span>点击仪器查看示数及解析</span></p></header>
               <div class="watch-case">
@@ -29,7 +29,7 @@ export const template = `<main>
                 </div>
               </div>
               <div class="watch-actions"><button id="prev-hour" type="button" aria-label="上一小时">−1 时</button><span id="watch-help">拨针选时 · 24h</span><button id="next-hour" type="button" aria-label="下一小时">+1 时</button></div>
-              <button type="button" class="text-button hour-details" data-detail="hours">24 小时明细 ↗</button>
+              <button type="button" class="text-button hour-details" data-detail="hours">24 小时明细 ↗</button><button type="button" class="text-button" data-collect-planner>把当前时段收进计划 ↗</button>
               <div class="bag-controls">
                 <div class="reading-index" aria-live="polite">@@SENTENCES@@</div>
                 <div class="state-line"><span id="state-note"@@STATE_HIDDEN@@>@@STATE@@</span></div>
@@ -41,7 +41,7 @@ export const template = `<main>
           <div class="book-shell" aria-hidden="true"><div class="shell-left"></div><div class="shell-right"></div><div class="binding"></div><div class="paper-stack paper-stack-left"></div><div class="paper-stack paper-stack-right"></div></div><div class="book-block" id="book-block"><div class="spreads" id="spreads">@@BOOK@@</div><div class="turn-leaf" id="turn-leaf" aria-hidden="true" inert><div class="leaf-front"></div><div class="leaf-back"></div></div></div>
           <div class="book-cover" id="book-cover" aria-hidden="true"><div class="cover-front"><p>逐光 · 随身丛书　01</p><h2>外拍<br>手册</h2><div class="cover-band">读懂天气<br>把判断带到现场</div><svg viewBox="0 0 300 110"><path d="M15 88H285M48 88V57H83V88M102 88V25H131V88M155 88V45H185V88M208 88V12H233V88" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="75" cy="23" r="14" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 98H285" stroke="currentColor" stroke-width="1"/></svg><footer>风光 / 人像 / 街拍<br>@@LOCATION_DATE@@</footer></div><div class="cover-back"><span>逐光 · 外拍手册</span><h2>先读天空，<br>再按快门。</h2><p>今日天气，三种拍法。<br>三种题材，同一份天气。</p></div></div>
         </section>
-        <div class="book-nav" id="book-nav" aria-label="手册翻页"><button type="button" id="prev-page" aria-label="上一题材">←</button><button type="button" data-genre="0">01 风光</button><button type="button" data-genre="1">02 人像</button><button type="button" data-genre="2">03 街拍</button><button type="button" id="next-page" aria-label="下一题材">→</button></div>
+        <div class="book-nav" id="book-nav" aria-label="手册翻页"><button type="button" id="prev-page" aria-label="上一题材">←</button><button type="button" data-genre="0">01 风光</button><button type="button" data-genre="1">02 人像</button><button type="button" data-genre="2">03 街拍</button><button type="button" id="next-page" aria-label="下一题材">→</button><button type="button" data-collect-planner>收进计划 ↗</button></div>
       </div>
       <div class="scroll-caption" id="scroll-caption" aria-hidden="true">打开摄影包 <span>↓</span></div>
     </div>

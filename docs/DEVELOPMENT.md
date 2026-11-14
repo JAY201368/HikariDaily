@@ -95,3 +95,11 @@ HIKARI_TEST_DATABASE_URL=postgresql://user@127.0.0.1:port/hikari_test pnpm test:
 ```
 
 命令要求显式独立测试库，拒绝名称不含 test 的数据库，不加载用户环境文件。知识修订与撤回检查串行运行，具体文件按变更选择。模型和天气注入样例只证明本地服务行为，真实模型质量与目标环境另验。
+
+## 拍摄计划本的本机与账户保存
+
+未登录即可在浏览器使用计划本。文字、图片、批注草稿和阅读位置保存在 IndexedDB，数据库名为 `hikari-shooting-planner`。登录后在计划本外侧的“导入与同步”中选择目标操作。开启同步后，导入与保存写入当前账户。
+
+运行 `pnpm workspace:migrate` 应用迁移016。当前私有图片与计划文档共用 `HIKARI_DATABASE_URL` 指定的 PostgreSQL。部署时可替换 `src/server/workspace/planner/images.ts` 的图片存储适配器，保持账户校验、内容摘要与私有读取约定。
+
+针对计划本的本机存储和分页检查可运行 `pnpm exec vitest run tests/unit/shooting-planner-storage.test.ts tests/unit/shooting-planner-pagination.test.ts tests/unit/peer-objects.test.ts`。账户、版本和图片隔离检查使用显式隔离数据库运行 `pnpm test:workspace tests/contracts/shooting-planner.test.ts`。
