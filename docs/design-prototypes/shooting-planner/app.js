@@ -190,13 +190,13 @@
     let remaining = text;
     while (remaining) {
       const height = segments.length ? continuationHeight : maxHeight;
-      measure.textContent = remaining;
+      measure.value = remaining;
       if (measure.scrollHeight <= height) { segments.push(remaining); break; }
       let low = 1;
       let high = remaining.length;
       while (low < high) {
         const middle = Math.ceil((low + high) / 2);
-        measure.textContent = remaining.slice(0, middle);
+        measure.value = remaining.slice(0, middle);
         if (measure.scrollHeight <= height) low = middle;
         else high = middle - 1;
       }
@@ -223,13 +223,6 @@
     root.querySelectorAll('textarea[data-inline]').forEach((input) => {
       input.style.height = '0px';
       input.style.height = `${input.scrollHeight}px`;
-      const body = input.closest('.page')?.querySelector('.page-body');
-      if (body) {
-        const bounds = body.getBoundingClientRect();
-        const scale = bounds.height / body.clientHeight;
-        const available = (bounds.bottom - input.getBoundingClientRect().top) / scale;
-        input.style.maxHeight = `${Math.max(28, available)}px`;
-      }
     });
   }
 

@@ -108,7 +108,7 @@ h1, h2, h3, p, figure { margin: 0; }
 .inline-field::placeholder { color: #a09c8b; opacity: 1; }
 .inline-field:hover { background-color: #b9bc9a0c; }
 .inline-field:focus { outline: 1px solid #a6ad8d88; outline-offset: 4px; background-color: #fcfaef66; }
-textarea.inline-field { resize: none; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+textarea.inline-field { resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
 .inline-field.search-match { background-color: #dfd9ab77; }
 .title-date .inline-field { width: 160px; }
 .plan-title .inline-field { height: 49px; }
@@ -209,7 +209,7 @@ dialog::backdrop { background: #39423466; backdrop-filter: blur(3px); }
 .state-buttons { display: flex; flex-wrap: wrap; gap: 9px; }
 .state-buttons button { border: 1px solid #c4c8b4; padding: 6px 10px; font: 11px var(--sans); }
 .about-dialog .keyboard-note { margin: 23px 0 0; font: 10px var(--sans); color: #8a8e7b; }
-.measure-page { position: fixed; left: -9999px; top: 0; width: 392px; height: auto; visibility: hidden; white-space: pre-wrap; font: 14px/2.05 var(--serif); overflow-wrap: anywhere; }
+.measure-page { position: fixed; left: -9999px; top: 0; width: 392px; height: 0; visibility: hidden; font: 14px/2.05 var(--serif); }
 .layout-measure { position: fixed; left: -9999px; top: 0; width: 392px; height: auto; visibility: hidden; display: flow-root; overflow: visible; }
 .preparation-heading { margin-top: 25px; }
 .schedule-empty { height: 290px; padding-top: 60px; }
