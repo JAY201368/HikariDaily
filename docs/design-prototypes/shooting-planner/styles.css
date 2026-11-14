@@ -103,23 +103,32 @@ h1, h2, h3, p, figure { margin: 0; }
 .section-heading { font-size: 17px; font-weight: 500; letter-spacing: .12em; margin-bottom: 15px; }
 .field-label { display: block; font: 10px var(--sans); color: #91927e; margin-bottom: 9px; letter-spacing: .07em; }
 .field-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 2.05; color: #555c4e; }
-.field-edit { width: 100%; padding: 0; text-align: left; display: block; }
-.inline-edit { padding: 0; text-align: left; font: inherit; color: inherit; letter-spacing: inherit; }
-.schedule-entry.field-edit { display: grid; }
-.field-edit .schedule-title { display: block; font-size: 16px; font-weight: 500; margin-bottom: 6px; }
-.field-edit .schedule-detail { display: block; font-size: 12px; line-height: 1.95; color: #747968; white-space: pre-wrap; }
-.field-edit:hover .field-text { color: #86664c; }
+.inline-field { display: block; width: 100%; min-width: 0; padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; line-height: inherit; letter-spacing: inherit; }
+.inline-field.field-text { font-size: 14px; line-height: 2.05; }
+.inline-field::placeholder { color: #a09c8b; opacity: 1; }
+.inline-field:hover { background-color: #b9bc9a0c; }
+.inline-field:focus { outline: 1px solid #a6ad8d88; outline-offset: 4px; background-color: #fcfaef66; }
+textarea.inline-field { resize: none; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.inline-field.search-match { background-color: #dfd9ab77; }
+.title-date .inline-field { width: 160px; }
+.plan-title .inline-field { height: 49px; }
+.schedule-content { min-width: 0; }
+.inline-field.schedule-time { color: #7d8b70; font: 13px/1.8 var(--sans); }
+.inline-field.schedule-title { font-size: 16px; line-height: 1.8; margin-bottom: 6px; }
+.inline-field.schedule-detail { font-size: 12px; line-height: 1.95; color: #747968; }
+.checklist .inline-field { flex: 1; line-height: 1.8; }
+.row-remove { flex: 0 0 18px; align-self: start; padding: 2px 0; color: #a49b88; font: 16px/1.5 var(--sans); }
+.page-delete { padding: 0; color: #9a8b7b; font: 10px/1.5 var(--sans); letter-spacing: 0; }
+.note-field { min-height: 115px; }
 .field-block { margin-bottom: 24px; }
 .weather-slip { border-left: 2px solid #b9bf9f; background: #e7e9dc77; padding: 13px 16px; margin-top: 25px; }
 .weather-slip p { font-size: 12px; line-height: 1.9; margin-top: 6px; }
 .weather-slip small { font: 9px var(--sans); color: #90917c; }
-.schedule-entry { display: grid; grid-template-columns: 53px 1fr; gap: 14px; padding: 17px 0; border-bottom: 1px solid var(--line); }
+.schedule-entry { display: grid; grid-template-columns: 76px minmax(0, 1fr) 18px; gap: 10px; padding: 17px 0; border-bottom: 1px solid var(--line); }
 .schedule-entry time { font: 16px Georgia, serif; color: #7d8b70; padding-top: 3px; }
-.schedule-entry h3 { font-size: 16px; font-weight: 500; margin-bottom: 6px; }
-.schedule-entry p { font-size: 12px; line-height: 1.95; color: #747968; white-space: pre-wrap; }
 .checklist { padding: 0; margin: 19px 0; list-style: none; }
-.checklist li { display: flex; align-items: baseline; gap: 10px; margin-bottom: 11px; font-size: 13px; color: #626a58; }
-.checklist input { accent-color: #818c70; width: 12px; height: 12px; margin: 0; }
+.checklist li { display: flex; align-items: center; gap: 10px; margin-bottom: 11px; font-size: 13px; color: #626a58; }
+.checklist input[type="checkbox"] { flex: 0 0 12px; accent-color: #818c70; width: 12px; height: 12px; margin: 0; }
 .photo-card { position: relative; margin: 27px 0 14px; padding: 9px; background: #fffdf7; box-shadow: 0 2px 7px #64594520; transform: rotate(-1deg); }
 .photo-card .photo-button { display: block; width: 100%; padding: 0; text-align: left; position: relative; }
 .photo-card img { width: 100%; height: 214px; object-fit: contain; display: block; background: #e1e0d5; }

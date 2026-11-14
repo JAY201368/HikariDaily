@@ -10,15 +10,20 @@
   const samplePhoto = 'assets/riverside-film.webp';
   let saveTimer;
   let toastTimer;
-  let editor;
   let annotation;
   let pendingConfirm;
+  let inlineComposition = null;
+  let inlineBeforeInput = null;
+  let pageTurnAnimation = null;
   let writingHistory = [];
   let writingFuture = [];
   let forceSaveFailure = false;
   let uploadError = false;
   let store = loadStore();
-  const state = { planId: null, spread: 0, query: '', trash: false, closed: false, turning: false, thumbs: false };
+  for (const plan of [...store.plans, ...store.trash]) {
+    for (const item of plan.checklist) item.id ||= uid();
+  }
+  const state = { planId: null, spread: 0, query: '', trash: false, closed: false, thumbs: false };
 
   function blankPlan(title = '新的拍摄计划') {
     return {
@@ -45,6 +50,9 @@
     Object.assign(second, { id: 'sample-street', date: '2026-11-23', location: '上海 · 衡山路', genre: '街拍', intent: '在街角寻找树影和慢下来的行人。用一支定焦镜头走完这段路。', notes: '留意橱窗的倒影与落叶。', checklist: [{ label: '相机与一支定焦镜头', checked: false }] });
     const third = blankPlan('阴天的人像练习');
     Object.assign(third, { id: 'sample-portrait', date: '2026-11-28', location: '地点待定', genre: '人像', intent: '柔和的光，简单的衣服，放松的动作。\n\n练习把注意力留给人物的表情。', checklist: [{ label: '浅色外套', checked: false }, { label: '反光板', checked: false }] });
+    for (const plan of [first, second, third]) {
+      plan.checklist.forEach((item) => { item.id = uid(); });
+    }
     return { version: 1, plans: [first, second, third], trash: [] };
   }
 
@@ -81,10 +89,10 @@
     else saveTimer = setTimeout(commit, 450);
   }
 
-  function rememberChange() {
+  function rememberChange(anchor = captureInlineSelection()) {
     byId('toast').hidden = true;
     clearTimeout(toastTimer);
-    writingHistory.push(clone(store));
+    writingHistory.push({ store: clone(store), anchor });
     if (writingHistory.length > 30) writingHistory.shift();
     writingFuture = [];
   }
@@ -125,7 +133,7 @@
   }
 
   function searchableText(plan) {
-    return [plan.title, plan.location, plan.genre, plan.intent, plan.notes, ...plan.schedule.flatMap((entry) => [entry.title, entry.detail]), ...plan.photos.flatMap((photo) => [photo.caption, photo.name, ...photo.annotations.filter((item) => item.type === 'text').map((item) => item.text)]), ...plan.extraPages.map((page) => page.text)].join('\n');
+    return [plan.title, plan.location, plan.genre, plan.intent, plan.notes, ...plan.checklist.map((item) => item.label), ...plan.schedule.flatMap((entry) => [entry.title, entry.detail]), ...plan.photos.flatMap((photo) => [photo.caption, photo.name, ...photo.annotations.filter((item) => item.type === 'text').map((item) => item.text)]), ...plan.extraPages.flatMap((page) => [page.title, page.text])].join('\n');
   }
 
   function matchingPlans() {
@@ -133,8 +141,8 @@
     return plans.filter((plan) => searchableText(plan).toLocaleLowerCase().includes(state.query.toLocaleLowerCase()));
   }
 
-  function page(content, side, number, label, endAction = '') {
-    return `<article class="page ${side}" aria-label="${escapeHtml(label)}"><div class="page-body">${content}</div>${endAction}<div class="page-number"><span>${escapeHtml(label)}</span><span>${escapeHtml(number)}</span></div></article>`;
+  function page(content, side, number, label, endAction = '', pageId = '') {
+    return `<article class="page ${side}" data-page-id="${escapeHtml(pageId)}" aria-label="${escapeHtml(label)}"><div class="page-body">${content}</div>${endAction}<div class="page-number"><span>${escapeHtml(label)}</span><span>${escapeHtml(number)}</span></div></article>`;
   }
 
   function indexPages() {
@@ -149,35 +157,133 @@
       const position = queryText.toLocaleLowerCase().indexOf(state.query.toLocaleLowerCase());
       const snippet = state.query && position >= 0 ? queryText.slice(Math.max(0, position - 10), position + 35).replace(/\n/g, ' · ') : '';
       const deleteButton = state.trash ? '' : `<button class="plan-delete" data-delete-plan="${escapeHtml(plan.id)}" aria-label="删除计划 ${escapeHtml(plan.title)}">删除</button>`;
-      return `<div class="plan-row"><button class="plan-entry" data-${state.trash ? 'restore' : 'open'}="${escapeHtml(plan.id)}"><span class="plan-date">${escapeHtml(date.day)}<small>${escapeHtml(date.month)}</small></span><span><strong>${highlight(plan.title)}</strong><span class="plan-meta">${escapeHtml(plan.location || '地点待定')} · ${escapeHtml(plan.genre)}</span>${snippet ? `<span class="search-snippet">${highlight(snippet)}</span>` : ''}</span><span class="page-ref">${state.trash ? '恢复' : String(state.spread * 4 + index + 1).padStart(2, '0')}</span></button>${deleteButton}</div>`;
+      return `<div class="plan-row"><button class="plan-entry" data-${state.trash ? 'restore' : 'open'}="${escapeHtml(plan.id)}"><span class="plan-date">${escapeHtml(date.day)}<small>${escapeHtml(date.month)}</small></span><span><strong>${highlight(plan.title || '未命名拍摄计划')}</strong><span class="plan-meta">${escapeHtml(plan.location || '地点待定')} · ${escapeHtml(plan.genre)}</span>${snippet ? `<span class="search-snippet">${highlight(snippet)}</span>` : ''}</span><span class="page-ref">${state.trash ? '恢复' : String(state.spread * 4 + index + 1).padStart(2, '0')}</span></button>${deleteButton}</div>`;
     }).join('');
     const right = `<div class="index-heading-row"><h2>${state.trash ? '回收夹' : '目录'}</h2><button class="small-link" data-action="trash">${state.trash ? '返回全部计划' : '回收夹'}</button></div><label class="search-field"><input id="plan-search" type="search" aria-label="搜索计划、文字与批注" placeholder="搜索计划、文字与批注" value="${escapeHtml(state.query)}"><span aria-hidden="true">⌕</span></label><div class="plan-list">${list || '<div class="empty-page"><h3>这里还没有计划</h3><p>写下一个想去拍摄的地方。</p></div>'}</div>${state.trash ? '' : '<button class="new-plan-button" data-action="new">＋ 新建一份拍摄计划</button>'}<div class="index-bottom"><span>${plans.length} 份${state.trash ? '已删除' : '拍摄'}计划</span><span>${state.query ? '检索标题、正文与文字批注' : '按拍摄日期整理'}</span></div>`;
     return [page(left, 'left', 'I', '拍摄计划本'), page(right, 'right', 'II', '目录')];
   }
 
-  function splitText(text, maxHeight) {
+  function safeTextCut(text, index) {
+    const previous = text.charCodeAt(index - 1);
+    const next = text.charCodeAt(index);
+    if (previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) return index > 1 ? index - 1 : index + 1;
+    return index;
+  }
+
+  function splitText(text, maxHeight, continuationHeight = maxHeight) {
     if (!text) return [''];
     const measure = byId('measure-page');
     const segments = [];
     let remaining = text;
     while (remaining) {
+      const height = segments.length ? continuationHeight : maxHeight;
       measure.textContent = remaining;
-      if (measure.scrollHeight <= maxHeight) { segments.push(remaining); break; }
+      if (measure.scrollHeight <= height) { segments.push(remaining); break; }
       let low = 1;
       let high = remaining.length;
       while (low < high) {
         const middle = Math.ceil((low + high) / 2);
         measure.textContent = remaining.slice(0, middle);
-        if (measure.scrollHeight <= maxHeight) low = middle;
+        if (measure.scrollHeight <= height) low = middle;
         else high = middle - 1;
       }
       let cut = Math.max(1, low);
       const previousBreak = remaining.slice(0, cut).lastIndexOf('\n');
       if (previousBreak > cut * .65) cut = previousBreak + 1;
+      cut = safeTextCut(remaining, cut);
       segments.push(remaining.slice(0, cut));
       remaining = remaining.slice(cut);
     }
     return segments;
+  }
+
+  function inlineField(scope, targetId, fieldName, value, options = {}) {
+    const text = options.text ?? String(value || '');
+    const start = options.start || 0;
+    const key = `${scope}/${targetId}/${fieldName}`;
+    const attributes = `class="inline-field ${options.className || ''}" data-inline="${scope}" data-inline-key="${escapeHtml(key)}" data-target="${escapeHtml(targetId)}" data-field="${fieldName}" data-start="${start}" data-end="${start + text.length}" aria-label="${escapeHtml(options.label || options.placeholder || fieldName)}" placeholder="${escapeHtml(options.placeholder || '')}"`;
+    if (options.multiline) return `<textarea ${attributes} rows="1" spellcheck="false">\n${escapeHtml(text)}</textarea>`;
+    return `<input ${attributes} type="${options.type || 'text'}" value="${escapeHtml(text)}">`;
+  }
+
+  function fitInlineFields(root) {
+    root.querySelectorAll('textarea[data-inline]').forEach((input) => {
+      input.style.height = '0px';
+      input.style.height = `${input.scrollHeight}px`;
+      const body = input.closest('.page')?.querySelector('.page-body');
+      if (body) {
+        const bounds = body.getBoundingClientRect();
+        const scale = bounds.height / body.clientHeight;
+        const available = (bounds.bottom - input.getBoundingClientRect().top) / scale;
+        input.style.maxHeight = `${Math.max(28, available)}px`;
+      }
+    });
+  }
+
+  function inlineTarget(input) {
+    const plan = currentPlan();
+    if (!plan) return null;
+    if (input.dataset.inline === 'plan') return plan;
+    return plan[input.dataset.inline]?.find((item) => item.id === input.dataset.target);
+  }
+
+  function captureInlineSelection(input = document.activeElement) {
+    if (!input?.matches('[data-inline]') || !byId('spread').contains(input)) return null;
+    const start = Number(input.dataset.start);
+    return {
+      planId: state.planId, key: input.dataset.inlineKey,
+      pageId: input.closest('.page').dataset.pageId,
+      start: start + (input.selectionStart || 0),
+      end: start + (input.selectionEnd || 0),
+      direction: input.selectionDirection || 'none',
+    };
+  }
+
+  function matchingInlineField(root, anchor) {
+    const matches = [...root.querySelectorAll('[data-inline]')].filter((input) => {
+      const start = Number(input.dataset.start);
+      const end = Number(input.dataset.end);
+      return input.dataset.inlineKey === anchor.key && anchor.end >= start && anchor.end <= end;
+    });
+    return matches.find((input) => input.closest('.page')?.dataset.pageId === anchor.pageId) || matches[0];
+  }
+
+  function restoreInlineSelection(anchor) {
+    if (!anchor || anchor.planId !== state.planId) return;
+    const input = matchingInlineField(byId('spread'), anchor);
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    const offset = Number(input.dataset.start);
+    try { input.setSelectionRange(Math.max(0, anchor.start - offset), anchor.end - offset, anchor.direction); } catch { /* Date and time fields use the browser's own selection. */ }
+  }
+
+  function updateInlineField(input) {
+    const target = inlineTarget(input);
+    if (!target) return;
+    const fieldName = input.dataset.field;
+    const before = String(target[fieldName] || '');
+    const start = Number(input.dataset.start);
+    const end = Number(input.dataset.end);
+    const after = before.slice(0, start) + input.value + before.slice(end);
+    if (before === after) return;
+    if (!inlineComposition?.recorded) rememberChange(inlineBeforeInput);
+    if (inlineComposition) inlineComposition.recorded = true;
+    target[fieldName] = after;
+    input.dataset.end = String(start + input.value.length);
+    currentPlan().updatedAt = Date.now();
+    if (inlineComposition) { fitInlineFields(byId('spread')); return; }
+    const anchor = captureInlineSelection(input);
+    save();
+    render(anchor);
+  }
+
+  function textSegments(value, firstHeight, continuationHeight = firstHeight) {
+    let start = 0;
+    return splitText(value, firstHeight, continuationHeight).map((text) => {
+      const segment = { text, start };
+      start += text.length;
+      return segment;
+    });
   }
 
   function measureMarkup(markup) {
@@ -190,13 +296,14 @@
       document.body.append(measure);
     }
     measure.innerHTML = markup;
+    fitInlineFields(measure);
     return measure.getBoundingClientRect().height;
   }
 
-  function splitMarkupText(text, renderChunk, maxHeight) {
+  function splitMarkupText(text, renderChunk, maxHeight, maxChunks = Infinity) {
     const chunks = [];
     let remaining = text;
-    while (remaining) {
+    while (remaining && chunks.length < maxChunks) {
       if (measureMarkup(renderChunk(remaining)) <= maxHeight) {
         chunks.push(remaining);
         break;
@@ -208,8 +315,9 @@
         if (measureMarkup(renderChunk(remaining.slice(0, middle))) <= maxHeight) low = middle;
         else high = middle - 1;
       }
-      chunks.push(remaining.slice(0, Math.max(1, low)));
-      remaining = remaining.slice(Math.max(1, low));
+      const cut = safeTextCut(remaining, Math.max(1, low));
+      chunks.push(remaining.slice(0, cut));
+      remaining = remaining.slice(cut);
     }
     return chunks;
   }
@@ -218,7 +326,7 @@
     const pages = [];
     const height = 538;
     let body = '';
-    const header = () => `<div class="page-header"><span>SHOOTING NOTES</span><span>${escapeHtml(date.month)} · ${escapeHtml(date.day)}</span></div><div class="index-heading-row"><h2 class="section-heading"><button class="inline-edit" data-edit="schedule">${pages.length ? '拍摄安排 · 续' : '拍摄安排'}</button></h2></div>`;
+    const header = () => `<div class="page-header"><span>SHOOTING NOTES</span><span>${escapeHtml(date.month)} · ${escapeHtml(date.day)}</span></div><h2 class="section-heading">${pages.length ? '拍摄安排 · 续' : '拍摄安排'}</h2>`;
     const flush = () => {
       if (!body) return;
       pages.push({ id: pages.length ? `schedule-${pages.length}` : 'schedule', section: '安排', title: pages.length ? '拍摄安排 · 续' : '拍摄安排', content: header() + body });
@@ -229,36 +337,49 @@
       body += markup;
     };
     for (const entry of plan.schedule) {
-      const normal = `<button class="schedule-entry field-edit" data-edit="schedule"><time>${escapeHtml(entry.time)}</time><span><span class="schedule-title">${highlight(entry.title)}</span><span class="schedule-detail">${highlight(entry.detail)}</span></span></button>`;
-      if (measureMarkup(header() + normal) <= height) {
-        append(normal);
+      const entryMarkup = (text, start = 0) => `
+        <div class="schedule-entry">
+          ${inlineField('schedule', entry.id, 'time', entry.time, { type: 'time', label: '拍摄时间', className: 'schedule-time' })}
+          <div class="schedule-content">
+            ${inlineField('schedule', entry.id, 'title', entry.title, { placeholder: '拍摄安排', className: 'schedule-title' })}
+            ${inlineField('schedule', entry.id, 'detail', entry.detail, { text, start, multiline: true, placeholder: '写下画面与操作……', className: 'schedule-detail' })}
+          </div>
+          <button class="row-remove" data-remove-schedule="${escapeHtml(entry.id)}" aria-label="删除这条拍摄安排">×</button>
+        </div>`;
+      if (measureMarkup(header() + entryMarkup(entry.detail)) <= height) {
+        append(entryMarkup(entry.detail));
         continue;
       }
       flush();
-      const renderChunk = (text) => `<button class="schedule-entry field-edit" data-edit="schedule"><time>${escapeHtml(entry.time)}</time><span class="schedule-detail">${highlight(text)}</span></button>`;
-      const text = `${entry.title}\n${entry.detail}`;
-      const chunks = splitMarkupText(text, (chunk) => header() + renderChunk(chunk), height);
-      for (const chunk of chunks) { append(renderChunk(chunk)); flush(); }
-    }
-    if (!plan.schedule.length) {
-      body = '<div class="empty-page schedule-empty"><h3>给这次拍摄留一点想象</h3><button data-edit="schedule">＋ 写下第一段安排</button></div>';
-    }
-    if (plan.checklist.length) {
-      const items = plan.checklist.map((item, index) => `<li><input type="checkbox" data-check="${index}" ${item.checked ? 'checked' : ''} aria-label="${escapeHtml(item.label)}"><span>${escapeHtml(item.label)}</span></li>`);
-      const checklist = (rows) => `<h2 class="section-heading preparation-heading">出发准备</h2><ul class="checklist">${rows.join('')}</ul>`;
-      if (measureMarkup(header() + checklist(items)) <= height) append(checklist(items));
-      else {
+      const chunks = splitMarkupText(entry.detail, (text) => header() + entryMarkup(text), height);
+      let start = 0;
+      for (const text of chunks) {
+        append(entryMarkup(text, start));
+        start += text.length;
         flush();
-        let rows = [];
-        for (const item of items) {
-          if (rows.length && measureMarkup(header() + checklist([...rows, item])) > height) {
-            append(checklist(rows)); flush(); rows = [];
-          }
-          rows.push(item);
-        }
-        if (rows.length) append(checklist(rows));
       }
     }
+    append('<button class="small-link" data-action="add-schedule">＋ 添加拍摄安排</button>');
+
+    const checklistMarkup = (rows, isLast = false) => `
+      <h2 class="section-heading preparation-heading">出发准备</h2>
+      <ul class="checklist">${rows.join('')}</ul>
+      ${isLast ? '<button class="small-link" data-action="add-checklist">＋ 添加准备事项</button>' : ''}`;
+    const items = plan.checklist.map((item) => `<li>
+      <input type="checkbox" data-check="${escapeHtml(item.id)}" ${item.checked ? 'checked' : ''} aria-label="完成 ${escapeHtml(item.label || '准备事项')}">
+      ${inlineField('checklist', item.id, 'label', item.label, { placeholder: '写下准备事项……', label: '准备事项' })}
+      <button class="row-remove" data-remove-checklist="${escapeHtml(item.id)}" aria-label="删除这条准备事项">×</button>
+    </li>`);
+    let rows = [];
+    for (const item of items) {
+      if (rows.length && measureMarkup(header() + checklistMarkup([...rows, item], true)) > height) {
+        append(checklistMarkup(rows));
+        flush();
+        rows = [];
+      }
+      rows.push(item);
+    }
+    append(checklistMarkup(rows, true));
     flush();
     return pages;
   }
@@ -275,37 +396,89 @@
 
   function makePlanPages(plan) {
     const pages = [];
-    const introChunks = splitText(plan.intent, 172);
     const date = dateParts(plan.date);
-    const intro = `<div class="page-header"><span>拍摄计划</span><span>${escapeHtml(plan.genre)}</span></div><p class="title-date"><button class="inline-edit" data-edit="basic" data-focus="date">${escapeHtml(date.full)}</button></p><h1 class="plan-title"><button class="inline-edit" data-edit="basic" data-focus="title">${escapeHtml(plan.title)}</button></h1><dl class="plan-basics"><div><dt>地点</dt><dd><button class="inline-edit" data-edit="basic" data-focus="location">${escapeHtml(plan.location || '地点待定')}</button></dd></div><div><dt>题材</dt><dd><button class="inline-edit" data-edit="basic" data-focus="genre">${escapeHtml(plan.genre)}</button></dd></div></dl><div class="field-block"><span class="field-label">想拍的画面</span><button class="field-edit" data-edit="intent"><span class="field-text">${highlight(introChunks[0] || '写下这次拍摄的想法……')}</span></button></div><div class="weather-slip"><small>天气引用</small><p>尚未添加该日天气资料</p><small>可在正式组件中收进报纸与手册的建议</small></div>`;
-    pages.push({ id: 'overview', section: '概况', title: plan.title, content: intro });
+    const planField = (name, options) => inlineField('plan', plan.id, name, plan[name], options);
+    const intro = (first) => `
+      <div class="page-header"><span>拍摄计划</span><span>拍摄概况</span></div>
+      <div class="title-date">${planField('date', { type: 'date', label: '拍摄日期' })}</div>
+      <h1 class="plan-title">${planField('title', { placeholder: '写下计划标题' })}</h1>
+      <dl class="plan-basics">
+        <div><dt>地点</dt><dd>${planField('location', { placeholder: '拍摄地点' })}</dd></div>
+        <div><dt>题材</dt><dd>${planField('genre', { placeholder: '拍摄题材' })}</dd></div>
+      </dl>
+      <div class="field-block"><span class="field-label">想拍的画面</span>
+        ${planField('intent', { ...first, multiline: true, placeholder: '写下这次拍摄的想法……', className: 'field-text' })}
+      </div>
+      <div class="weather-slip"><small>天气引用</small><p>尚未添加该日天气资料</p><small>可在正式组件中收进报纸与手册的建议</small></div>`;
+    const firstIntent = splitMarkupText(plan.intent, (text) => intro({ text, start: 0 }), 558, 1)[0] || '';
+    pages.push({ id: 'overview', section: '概况', title: plan.title || '拍摄计划', content: intro({ text: firstIntent, start: 0 }) });
+    const remainingIntent = plan.intent.slice(firstIntent.length);
+    const continuations = remainingIntent ? textSegments(remainingIntent, 455).map((segment) => ({ ...segment, start: segment.start + firstIntent.length })) : [];
+    continuations.forEach((segment, index) => pages.push({
+      id: `intent-${index}`, section: '概况', title: '拍摄想法 · 续',
+      content: `<h2 class="continuation-title">拍摄想法 · 续</h2>${planField('intent', { ...segment, multiline: true, placeholder: '接着写下拍摄想法……', className: 'text-lines' })}`,
+    }));
     pages.push(...makeSchedulePages(plan, date));
-    introChunks.slice(1).forEach((text, index) => pages.push({ id: `intent-${index}`, section: '概况', title: '拍摄想法 · 续', content: `<h2 class="continuation-title">拍摄想法 · 续</h2><button class="field-edit" data-edit="intent"><span class="text-lines">${highlight(text)}</span></button>` }));
+
     for (const photo of plan.photos) {
       const annotationMatch = photoAnnotationMatch(photo);
-      const captions = splitText(photo.caption, annotationMatch ? 57 : 86);
+      const captions = textSegments(photo.caption, annotationMatch ? 57 : 86, 426);
+      const photoField = (name, options) => inlineField('photos', photo.id, name, photo[name], options);
       const matchHint = annotationMatch ? `<p class="annotation-search-hit">文字批注 · ${highlight(annotationMatchSnippet(annotationMatch))}</p>` : '';
-      pages.push({ id: photo.id, section: '参考', title: photo.name || '参考照片', content: `<div class="page-header"><span>VISUAL REFERENCES</span><span>参考资料</span></div><h2 class="section-heading"><button class="inline-edit" data-caption="${escapeHtml(photo.id)}" data-focus="name">${highlight(photo.name || '参考照片')}</button></h2>${matchHint}<figure class="photo-card${annotationMatch ? ' search-match' : ''}"><button class="photo-button" data-annotate="${escapeHtml(photo.id)}" aria-label="批注${escapeHtml(photo.name)}"><img src="${escapeHtml(photo.source)}" alt="${escapeHtml(photo.name)}"><canvas data-photo-canvas="${escapeHtml(photo.id)}" aria-hidden="true"></canvas></button><figcaption class="photo-meta"><span>${photo.annotations.length} 条批注</span><span>点击照片进行批注</span></figcaption></figure><button class="field-edit photo-caption" data-caption="${escapeHtml(photo.id)}" data-focus="text">${highlight(captions[0] || '写下图片说明……')}</button><button class="photo-link" data-annotate="${escapeHtml(photo.id)}">写批注 ↗</button><button class="photo-link" data-remove-photo="${escapeHtml(photo.id)}">移除</button>` });
-      captions.slice(1).forEach((text, index) => pages.push({ id: `${photo.id}-caption-${index}`, section: '参考', title: `${photo.name} · 说明续页`, content: `<div class="page-header"><span>参考图说明</span><span>关联原图</span></div><h2 class="continuation-title"><button class="inline-edit" data-caption="${escapeHtml(photo.id)}" data-focus="name">${escapeHtml(photo.name)} · 续</button></h2><button class="field-edit" data-caption="${escapeHtml(photo.id)}" data-focus="text"><span class="text-lines">${highlight(text)}</span></button><button class="photo-link" data-annotate="${escapeHtml(photo.id)}">查看原图与批注 ↗</button>` }));
+      pages.push({
+        id: photo.id, section: '参考', title: photo.name || '参考照片',
+        content: `<div class="page-header"><span>VISUAL REFERENCES</span><span>参考资料</span></div>
+          <h2 class="section-heading">${photoField('name', { placeholder: '图片名称' })}</h2>${matchHint}
+          <figure class="photo-card${annotationMatch ? ' search-match' : ''}">
+            <button class="photo-button" data-annotate="${escapeHtml(photo.id)}" aria-label="批注${escapeHtml(photo.name || '参考照片')}">
+              <img src="${escapeHtml(photo.source)}" alt="${escapeHtml(photo.name)}"><canvas data-photo-canvas="${escapeHtml(photo.id)}" aria-hidden="true"></canvas>
+            </button>
+            <figcaption class="photo-meta"><span>${photo.annotations.length} 条批注</span><span>点击照片进行批注</span></figcaption>
+          </figure>
+          ${photoField('caption', { ...captions[0], multiline: true, placeholder: '写下图片说明……', className: 'photo-caption' })}
+          <button class="photo-link" data-annotate="${escapeHtml(photo.id)}">写批注 ↗</button>
+          <button class="photo-link" data-remove-photo="${escapeHtml(photo.id)}">移除</button>`,
+      });
+      captions.slice(1).forEach((segment, index) => pages.push({
+        id: `${photo.id}-caption-${index}`, section: '参考', title: `${photo.name || '参考照片'} · 说明续页`,
+        content: `<div class="page-header"><span>参考图说明 · 续</span><span>关联原图</span></div>
+          <h2 class="continuation-title">${photoField('name', { placeholder: '图片名称' })}</h2>
+          ${photoField('caption', { ...segment, multiline: true, placeholder: '接着写下图片说明……', className: 'text-lines' })}
+          <button class="photo-link" data-annotate="${escapeHtml(photo.id)}">查看原图与批注 ↗</button>`,
+      }));
     }
     if (!plan.photos.length) pages.push({ id: 'empty-reference', section: '参考', title: '参考资料', content: '<div class="page-header"><span>VISUAL REFERENCES</span><span>参考资料</span></div><div class="empty-page"><h3>留一页给喜欢的画面</h3><p>参考照片、构图草图、现场记录</p><button data-action="upload">＋ 贴入第一张图片</button></div>' });
     if (uploadError) pages.push({ id: 'upload-error', section: '参考', title: '图片上传失败', content: '<h2 class="continuation-title">参考资料</h2><div class="status-slip"><p>图片未能读取，已保留插入位置。</p><button data-action="retry-upload">重新选择图片</button></div><div class="empty-page"><h3>图片等待重新读取</h3></div>' });
     if (plan.photos.length && !uploadError) pages.at(-1).endAction = '<button class="page-end-action" data-action="upload">＋ 贴入参考图片</button>';
-    splitText(plan.notes, 455).forEach((text, index) => pages.push({ id: `notes-${index}`, section: '笔记', title: index ? '拍摄备注 · 续' : '拍摄备注', content: `<div class="page-header"><span>FIELD NOTES</span><span>拍摄备注</span></div><h2 class="continuation-title">${index ? '拍摄备注 · 续' : '再记几笔'}</h2>${text ? `<button class="field-edit" data-edit="notes"><span class="text-lines">${highlight(text)}</span></button>` : '<div class="empty-page"><h3>想到的，写下来</h3><button data-edit="notes">写下拍摄备注……</button></div>'}` }));
+    textSegments(plan.notes, 455).forEach((segment, index) => pages.push({
+      id: `notes-${index}`, section: '笔记', title: index ? '拍摄备注 · 续' : '拍摄备注',
+      content: `<div class="page-header"><span>FIELD NOTES</span><span>拍摄备注</span></div>
+        <h2 class="continuation-title">${index ? '拍摄备注 · 续' : '再记几笔'}</h2>
+        ${planField('notes', { ...segment, multiline: true, placeholder: '写下拍摄备注……', className: 'text-lines note-field' })}`,
+    }));
     for (const extra of plan.extraPages) {
-      const chunks = splitText(extra.text, 455);
-      chunks.forEach((text, index) => pages.push({ id: `${extra.id}-${index}`, section: '笔记', title: extra.title, content: `<div class="page-header"><span>INSERTED PAGE</span><span>手动保留</span></div><h2 class="continuation-title"><button class="inline-edit" data-extra="${escapeHtml(extra.id)}" data-focus="name">${escapeHtml(extra.title)}${index ? ' · 续' : ''}</button></h2>${text ? `<button class="field-edit" data-extra="${escapeHtml(extra.id)}" data-focus="text"><span class="text-lines">${highlight(text)}</span></button>` : `<div class="empty-page"><h3>一张新的资料页</h3><button data-extra="${escapeHtml(extra.id)}" data-focus="text">写下资料内容……</button></div>`}` }));
+      textSegments(extra.text, 455).forEach((segment, index) => pages.push({
+        id: `${extra.id}-${index}`, section: '笔记', title: extra.title || '拍摄资料',
+        content: `<div class="page-header"><span>${index ? 'INSERTED PAGE · 续' : 'INSERTED PAGE'}</span>
+          <button class="page-delete" data-remove-extra="${escapeHtml(extra.id)}">删除资料页</button></div>
+          <h2 class="continuation-title">${inlineField('extraPages', extra.id, 'title', extra.title, { placeholder: '资料页标题' })}</h2>
+          ${inlineField('extraPages', extra.id, 'text', extra.text, { ...segment, multiline: true, placeholder: '写下资料内容……', className: 'text-lines note-field' })}`,
+      }));
     }
     return pages;
   }
 
-  function render() {
+  function render(anchor = captureInlineSelection()) {
+    if (inlineComposition) return;
+    pageTurnAnimation?.cancel();
+    pageTurnAnimation = null;
+    byId('book').querySelector('.turning-leaf')?.remove();
     const plan = currentPlan();
     byId('book').hidden = state.closed;
     byId('cover').hidden = !state.closed;
     byId('close-book').hidden = state.closed;
     byId('back-button').hidden = !plan || state.closed;
-    byId('breadcrumb').textContent = plan ? plan.title : '我的拍摄计划';
+    byId('breadcrumb').textContent = plan ? plan.title || '未命名拍摄计划' : '我的拍摄计划';
     byId('section-tabs').hidden = !plan;
     byId('thumb-toggle').hidden = !plan || state.closed;
     byId('previous-page').hidden = state.closed;
@@ -318,13 +491,23 @@
       byId('next-page').disabled = (state.spread + 1) * 4 >= matchingPlans().length;
     } else {
       const pages = makePlanPages(plan);
+      if (anchor?.planId === plan.id) {
+        const template = document.createElement('template');
+        const containsAnchor = (item) => {
+          template.innerHTML = item.content;
+          return Boolean(matchingInlineField(template.content, anchor));
+        };
+        const preferred = pages.findIndex((item) => item.id === anchor.pageId);
+        const target = preferred >= 0 && containsAnchor(pages[preferred]) ? preferred : pages.findIndex(containsAnchor);
+        if (target >= 0) state.spread = Math.floor(target / 2);
+      }
       state.spread = Math.max(0, Math.min(state.spread, Math.ceil(pages.length / 2) - 1));
       const first = state.spread * 2;
       byId('spread').innerHTML = [0, 1].map((offset) => {
         const item = pages[first + offset];
         const isLastPage = first + offset === pages.length - 1;
         const endAction = isLastPage ? '<button class="page-end-action" data-action="add-page">＋ 加一页</button>' : item?.endAction;
-        return page(item?.content || '<div class="blank-spread"><p>这一页留给下一次灵感。</p></div>', offset === 0 ? 'left' : 'right', String(first + offset + 1).padStart(2, '0'), item?.title || plan.title, endAction);
+        return page(item?.content || '<div class="blank-spread"><p>这一页留给下一次灵感。</p></div>', offset === 0 ? 'left' : 'right', String(first + offset + 1).padStart(2, '0'), item?.title || plan.title, endAction, item?.id || 'blank');
       }).join('');
       byId('page-counter').textContent = `${first + 1} – ${Math.min(first + 2, pages.length)} / ${pages.length}`;
       byId('previous-page').disabled = state.spread === 0;
@@ -332,6 +515,11 @@
       const sections = ['概况', '安排', '参考', '笔记'];
       byId('section-tabs').innerHTML = sections.map((section) => `<button data-section="${section}" aria-current="${pages[first]?.section === section || pages[first + 1]?.section === section}">${section}</button>`).join('');
       byId('thumbnail-strip').innerHTML = pages.map((item, index) => `<button class="thumbnail ${Math.floor(index / 2) === state.spread ? 'current' : ''}" data-page="${index}" aria-label="第${index + 1}页，${escapeHtml(item.title)}"><strong>${escapeHtml(item.title)}</strong><i></i><i></i><i></i><i></i><span>${String(index + 1).padStart(2, '0')}</span></button>`).join('');
+      fitInlineFields(byId('spread'));
+      byId('spread').querySelectorAll('[data-inline]').forEach((input) => {
+        input.classList.toggle('search-match', Boolean(state.query) && input.value.toLocaleLowerCase().includes(state.query.toLocaleLowerCase()));
+      });
+      restoreInlineSelection(anchor);
       drawVisibleAnnotations();
     }
     byId('thumbnail-strip').hidden = !state.thumbs || !plan || state.closed;
@@ -340,8 +528,6 @@
   }
 
   async function turn(change, direction = 1) {
-    if (state.turning) return;
-    state.turning = true;
     const old = byId('spread').children[direction > 0 ? 1 : 0]?.cloneNode(true);
     change();
     render();
@@ -361,10 +547,11 @@
       leaf.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
       byId('book').append(leaf);
       const animation = leaf.animate([{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${direction > 0 ? -180 : 180}deg)` }], { duration: 620, easing: 'cubic-bezier(.25,.6,.3,1)' });
+      pageTurnAnimation = animation;
       try { await animation.finished; } catch { /* A closed page can cancel the decorative animation. */ }
       leaf.remove();
+      if (pageTurnAnimation === animation) pageTurnAnimation = null;
     }
-    state.turning = false;
   }
 
   function openPlan(id) {
@@ -375,7 +562,11 @@
       const plan = currentPlan();
       if (state.query && plan) {
         const pages = makePlanPages(plan);
-        const found = pages.findIndex((item) => item.content.toLocaleLowerCase().includes('<mark>'));
+        const template = document.createElement('template');
+        const found = pages.findIndex((item) => {
+          template.innerHTML = item.content;
+          return item.content.includes('<mark>') || [...template.content.querySelectorAll('[data-inline]')].some((input) => input.value.toLocaleLowerCase().includes(state.query.toLocaleLowerCase()));
+        });
         if (found >= 0) state.spread = Math.floor(found / 2);
       }
     });
@@ -397,73 +588,29 @@
     return `<label class="writing-field"><span>${label}</span>${input}</label>`;
   }
 
-  function startWriting(kind, targetId, focusName) {
-    const plan = currentPlan();
-    if (!plan && kind !== 'new') return;
-    editor = { kind, targetId };
-    let fields = '';
-    let title = '';
-    if (kind === 'new' || kind === 'basic') {
-      title = kind === 'new' ? '新建一份拍摄计划' : '这次拍摄';
-      fields = field('计划标题', 'title', kind === 'new' ? '' : plan.title) + `<div class="writing-grid">${field('拍摄日期', 'date', kind === 'new' ? '' : plan.date, 'date')}${field('题材', 'genre', kind === 'new' ? '街拍' : plan.genre)}</div>` + field('拍摄地点', 'location', kind === 'new' ? '' : plan.location) + field('想拍的画面', 'intent', kind === 'new' ? '' : plan.intent, 'textarea');
-    } else if (kind === 'schedule') {
-      title = '安排拍摄时段';
-      const rows = plan.schedule.length ? plan.schedule : [{ time: '', title: '', detail: '' }];
-      fields = rows.map((item, index) => `<div class="writing-grid">${field('时间', `time-${index}`, item.time, 'time')}${field('拍摄安排', `shot-${index}`, item.title)}</div>${field('画面与操作', `detail-${index}`, item.detail)}`).join('') + '<button type="button" class="small-link" id="add-schedule-row">＋ 再加一个时段</button>';
-      editor.rows = rows.length;
-    } else if (kind === 'caption') {
-      const photo = plan.photos.find((item) => item.id === targetId);
-      title = '写下图片说明';
-      fields = field('图片名称', 'name', photo.name) + field('图片说明', 'text', photo.caption, 'textarea');
-    } else if (kind === 'extra') {
-      const extra = plan.extraPages.find((item) => item.id === targetId);
-      title = extra.title;
-      fields = field('页标题', 'name', extra.title) + field('资料内容', 'text', extra.text, 'textarea');
-    } else {
-      title = kind === 'notes' ? '再记几笔' : '想拍的画面';
-      fields = field(title, 'text', plan[kind], 'textarea');
-    }
-    byId('writing-title').textContent = title;
-    byId('writing-fields').innerHTML = fields;
+  function startWriting() {
+    byId('writing-title').textContent = '新建一份拍摄计划';
+    byId('writing-fields').innerHTML = field('计划标题', 'title', '')
+      + `<div class="writing-grid">${field('拍摄日期', 'date', '', 'date')}${field('题材', 'genre', '街拍')}</div>`
+      + field('拍摄地点', 'location', '') + field('想拍的画面', 'intent', '', 'textarea');
     byId('writing-dialog').showModal();
-    const inputs = [...byId('writing-fields').querySelectorAll('input, textarea')];
-    (inputs.find((input) => input.name === focusName) || inputs[0])?.focus();
+    byId('writing-fields').querySelector('input').focus();
   }
 
   function commitWriting(event) {
     event.preventDefault();
     const data = new FormData(byId('writing-form'));
     rememberChange();
-    let plan = currentPlan();
-    if (editor.kind === 'new') {
-      plan = blankPlan(String(data.get('title')).trim() || '未命名拍摄计划');
-      store.plans.push(plan);
-      state.planId = plan.id;
-      state.spread = 0;
-      state.query = '';
-    }
-    if (editor.kind === 'new' || editor.kind === 'basic') {
-      for (const key of ['title', 'date', 'location', 'genre', 'intent']) plan[key] = String(data.get(key) || '').trim();
-      plan.title ||= '未命名拍摄计划';
-      plan.genre ||= '题材待定';
-    } else if (editor.kind === 'schedule') {
-      plan.schedule = [];
-      for (let index = 0; index < editor.rows; index++) {
-        const title = String(data.get(`shot-${index}`) || '').trim();
-        const detail = String(data.get(`detail-${index}`) || '').trim();
-        if (title || detail) plan.schedule.push({ id: uid(), time: String(data.get(`time-${index}`) || ''), title: title || '拍摄安排', detail });
-      }
-    } else if (editor.kind === 'caption') {
-      const photo = plan.photos.find((item) => item.id === editor.targetId);
-      photo.name = String(data.get('name') || '参考照片');
-      photo.caption = String(data.get('text') || '');
-    } else if (editor.kind === 'extra') {
-      const extra = plan.extraPages.find((item) => item.id === editor.targetId);
-      extra.title = String(data.get('name') || '资料页');
-      extra.text = String(data.get('text') || '');
-    } else plan[editor.kind] = String(data.get('text') || '');
+    const plan = blankPlan();
+    for (const key of ['title', 'date', 'location', 'genre', 'intent']) plan[key] = String(data.get(key) || '').trim();
+    plan.title ||= '未命名拍摄计划';
+    store.plans.push(plan);
+    state.planId = plan.id;
+    state.spread = 0;
+    state.query = '';
+    state.trash = false;
     byId('writing-dialog').close();
-    finishChange('书写已收进计划本');
+    finishChange('拍摄计划已创建');
   }
 
   function confirmAction(title, copy, action) {
@@ -481,7 +628,9 @@
     plan.extraPages.push(extra);
     const pages = makePlanPages(plan);
     const index = pages.findIndex((item) => item.id === `${extra.id}-0`);
-    turn(() => { state.spread = Math.floor(index / 2); });
+    const target = Math.floor(index / 2);
+    if (target === state.spread) render();
+    else turn(() => { state.spread = target; });
     save();
     toast('已加一张资料页，空白页将保留', true);
   }
@@ -644,7 +793,18 @@
   }
 
   function handleAction(action) {
-    if (action === 'new') startWriting('new');
+    if (action === 'new') startWriting();
+    if (action === 'add-schedule' || action === 'add-checklist') {
+      const plan = currentPlan();
+      const isSchedule = action === 'add-schedule';
+      const scope = isSchedule ? 'schedule' : 'checklist';
+      const item = isSchedule ? { id: uid(), time: '', title: '', detail: '' } : { id: uid(), label: '', checked: false };
+      rememberChange();
+      plan[scope].push(item);
+      const fieldName = isSchedule ? 'title' : 'label';
+      render({ planId: plan.id, key: `${scope}/${item.id}/${fieldName}`, start: 0, end: 0 });
+      save();
+    }
     if (action === 'upload') selectPhotos();
     if (action === 'retry-upload') { uploadError = false; selectPhotos(); }
     if (action === 'add-page') addPage();
@@ -653,10 +813,11 @@
       const history = action === 'undo' ? writingHistory : writingFuture;
       const destination = action === 'undo' ? writingFuture : writingHistory;
       if (!history.length) { toast(action === 'undo' ? '当前没有可撤销的修改' : '当前没有可重做的修改'); return; }
-      destination.push(clone(store));
-      store = history.pop();
+      destination.push({ store: clone(store), anchor: captureInlineSelection() });
+      const previous = history.pop();
+      store = previous.store;
       if (!currentPlan()) state.planId = null;
-      save(); render(); toast(action === 'undo' ? '已撤销上一次修改' : '已重做上一次修改');
+      save(); render(previous.anchor); toast(action === 'undo' ? '已撤销上一次修改' : '已重做上一次修改');
     }
   }
 
@@ -665,10 +826,22 @@
     if (!button) return;
     if (button.dataset.action) handleAction(button.dataset.action);
     if (button.dataset.open) openPlan(button.dataset.open);
-    if (button.dataset.edit) startWriting(button.dataset.edit, undefined, button.dataset.focus);
-    if (button.dataset.caption) startWriting('caption', button.dataset.caption, button.dataset.focus);
-    if (button.dataset.extra) startWriting('extra', button.dataset.extra, button.dataset.focus);
     if (button.dataset.annotate) startAnnotation(button.dataset.annotate);
+    if (button.dataset.removeSchedule || button.dataset.removeChecklist) {
+      const scope = button.dataset.removeSchedule ? 'schedule' : 'checklist';
+      const id = button.dataset.removeSchedule || button.dataset.removeChecklist;
+      rememberChange();
+      currentPlan()[scope] = currentPlan()[scope].filter((item) => item.id !== id);
+      finishChange(scope === 'schedule' ? '拍摄安排已删除' : '准备事项已删除');
+    }
+    if (button.dataset.removeExtra) {
+      const extra = currentPlan().extraPages.find((item) => item.id === button.dataset.removeExtra);
+      confirmAction('删除资料页', `“${extra.title || '拍摄资料'}”及其全部续页内容将一起删除，可通过撤销恢复。`, () => {
+        rememberChange({ planId: state.planId, key: `extraPages/${extra.id}/text`, pageId: `${extra.id}-0`, start: 0, end: 0 });
+        currentPlan().extraPages = currentPlan().extraPages.filter((item) => item.id !== extra.id);
+        finishChange('资料页及其续页已删除');
+      });
+    }
     if (button.dataset.deletePlan) {
       const plan = store.plans.find((item) => item.id === button.dataset.deletePlan);
       confirmAction('移入回收夹', `“${plan.title}”及其全部文字、图片和批注将移入回收夹，可以从目录恢复。`, () => {
@@ -712,7 +885,25 @@
     }
   });
 
+  document.addEventListener('beforeinput', (event) => {
+    if (event.target.matches('[data-inline]')) inlineBeforeInput = captureInlineSelection(event.target);
+  });
+  document.addEventListener('compositionstart', (event) => {
+    if (event.target.matches('[data-inline]')) inlineComposition = { input: event.target, recorded: false };
+  });
+  document.addEventListener('compositionend', (event) => {
+    if (!inlineComposition) return;
+    updateInlineField(event.target);
+    const anchor = captureInlineSelection(event.target);
+    inlineComposition = null;
+    save();
+    render(anchor);
+  });
   document.addEventListener('input', (event) => {
+    if (event.target.matches('[data-inline]') && byId('spread').contains(event.target)) {
+      updateInlineField(event.target);
+      return;
+    }
     if (event.target.id === 'plan-search') {
       const position = event.target.selectionStart;
       state.query = event.target.value;
@@ -725,18 +916,13 @@
   document.addEventListener('change', (event) => {
     if (event.target.dataset.check !== undefined) {
       rememberChange();
-      currentPlan().checklist[Number(event.target.dataset.check)].checked = event.target.checked;
+      currentPlan().checklist.find((item) => item.id === event.target.dataset.check).checked = event.target.checked;
       save();
     }
   });
 
   byId('writing-form').addEventListener('submit', commitWriting);
   byId('writing-cancel').addEventListener('click', () => byId('writing-dialog').close());
-  byId('writing-fields').addEventListener('click', (event) => {
-    if (event.target.id !== 'add-schedule-row') return;
-    const index = editor.rows++;
-    event.target.insertAdjacentHTML('beforebegin', `<div class="writing-grid">${field('时间', `time-${index}`, '', 'time')}${field('拍摄安排', `shot-${index}`, '')}</div>${field('画面与操作', `detail-${index}`, '')}`);
-  });
   byId('confirm-cancel').addEventListener('click', () => byId('confirm-dialog').close());
   byId('confirm-done').addEventListener('click', () => { byId('confirm-dialog').close(); pendingConfirm?.(); pendingConfirm = null; });
   byId('back-button').addEventListener('click', backToIndex);
@@ -839,12 +1025,13 @@
   }
 
   document.addEventListener('keydown', (event) => {
-    if (document.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return;
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+    if (event.isComposing || inlineComposition || document.querySelector('dialog[open]')) return;
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z' && (event.target.matches('[data-inline]') || !/INPUT|TEXTAREA|SELECT/.test(event.target.tagName))) {
       event.preventDefault();
       handleAction(event.shiftKey ? 'redo' : 'undo');
       return;
     }
+    if (/INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return;
     if (event.key === 'ArrowLeft') byId('previous-page').click();
     if (event.key === 'ArrowRight') byId('next-page').click();
     if (event.key === 'Escape' && currentPlan()) backToIndex();

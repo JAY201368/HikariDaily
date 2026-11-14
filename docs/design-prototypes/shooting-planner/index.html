@@ -55,9 +55,9 @@
 
   <dialog class="writing-dialog" id="writing-dialog">
     <form id="writing-form">
-      <div class="dialog-heading"><div><span class="eyebrow">原型书写编辑</span><h2 id="writing-title">写下拍摄想法</h2></div><button type="button" class="icon-button" id="writing-cancel" aria-label="取消书写">×</button></div>
+      <div class="dialog-heading"><div><span class="eyebrow">新建计划</span><h2 id="writing-title">写下拍摄想法</h2></div><button type="button" class="icon-button" id="writing-cancel" aria-label="取消书写">×</button></div>
       <div id="writing-fields"></div>
-      <div class="writing-bottom"><span>完成书写后按固定纸幅接续排版</span><button class="primary-button" type="submit">完成书写</button></div>
+      <div class="writing-bottom"><span>创建后可直接在纸页上填写</span><button class="primary-button" type="submit">创建计划</button></div>
     </form>
   </dialog>
 
@@ -90,7 +90,7 @@
   <dialog class="about-dialog" id="about-dialog">
     <div class="dialog-heading"><h2>原型说明</h2><button class="icon-button" id="about-close" aria-label="关闭说明">×</button></div>
     <p>这是逐光日刊拍摄计划本的桌面设计原型。可以翻阅目录、创建和编辑计划、贴图、批注、搜索及恢复删除的计划。</p>
-    <h3>数据与排版</h3><p>全部修改保存在当前浏览器。文字采用完整字段书写浮层，完成后按固定纸页重新排版；纸页展示支持文字续页与图片说明续页。正式组件的跨纸页连续输入、中文输入法与账号同步行为见完整设计方案。</p>
+    <h3>数据与排版</h3><p>全部修改保存在当前浏览器。点击文字即可原处编辑当前字段，空白处显示填写提示。长文按固定纸幅自动续页，拍摄想法的续页紧接首页。准备事项可以新增、修改、勾选和删除，手动添加的资料页可以整组删除并撤销恢复。</p>
     <h3>状态预览</h3><div class="state-buttons"><button data-preview="empty">空计划</button><button data-preview="long">长文续页</button><button data-preview="save-error">保存失败</button><button data-preview="upload-error">上传失败</button><button id="reset-demo">恢复示例内容</button></div>
     <h3>参考图来源</h3><p>江岸参考图与纸纹沿用项目已有本地设计素材，出处见项目 public/PROVENANCE.md。计划日期、安排及说明为原型示例。</p>
     <p class="keyboard-note">← → 翻页　Esc 关闭当前浮层　Tab 依次访问控件<br>⌘ / Ctrl + Z 撤销修改　⌘ / Ctrl + Shift + Z 重做</p>
