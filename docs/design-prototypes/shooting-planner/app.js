@@ -82,6 +82,8 @@
   }
 
   function rememberChange() {
+    byId('toast').hidden = true;
+    clearTimeout(toastTimer);
     writingHistory.push(clone(store));
     if (writingHistory.length > 30) writingHistory.shift();
     writingFuture = [];
@@ -92,14 +94,20 @@
     if (plan) plan.updatedAt = Date.now();
     save();
     render();
-    if (message) toast(message);
+    if (message) toast(message, true);
   }
 
-  function toast(message) {
+  function toast(message, canUndo = false) {
     byId('toast').textContent = message;
+    if (canUndo) {
+      const undo = document.createElement('button');
+      undo.dataset.action = 'undo';
+      undo.textContent = '撤销';
+      byId('toast').append(undo);
+    }
     byId('toast').hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { byId('toast').hidden = true; }, 3200);
+    toastTimer = setTimeout(() => { byId('toast').hidden = true; }, canUndo ? 6000 : 3200);
   }
 
   function dateParts(date) {
@@ -125,8 +133,8 @@
     return plans.filter((plan) => searchableText(plan).toLocaleLowerCase().includes(state.query.toLocaleLowerCase()));
   }
 
-  function page(content, side, number, label) {
-    return `<article class="page ${side}" aria-label="${escapeHtml(label)}"><div class="page-body">${content}</div><div class="page-number"><span>${escapeHtml(label)}</span><span>${escapeHtml(number)}</span></div></article>`;
+  function page(content, side, number, label, endAction = '') {
+    return `<article class="page ${side}" aria-label="${escapeHtml(label)}"><div class="page-body">${content}</div>${endAction}<div class="page-number"><span>${escapeHtml(label)}</span><span>${escapeHtml(number)}</span></div></article>`;
   }
 
   function indexPages() {
@@ -140,7 +148,8 @@
       const queryText = searchableText(plan);
       const position = queryText.toLocaleLowerCase().indexOf(state.query.toLocaleLowerCase());
       const snippet = state.query && position >= 0 ? queryText.slice(Math.max(0, position - 10), position + 35).replace(/\n/g, ' · ') : '';
-      return `<button class="plan-entry" data-${state.trash ? 'restore' : 'open'}="${escapeHtml(plan.id)}"><span class="plan-date">${escapeHtml(date.day)}<small>${escapeHtml(date.month)}</small></span><span><strong>${highlight(plan.title)}</strong><span class="plan-meta">${escapeHtml(plan.location || '地点待定')} · ${escapeHtml(plan.genre)}</span>${snippet ? `<span class="search-snippet">${highlight(snippet)}</span>` : ''}</span><span class="page-ref">${state.trash ? '恢复' : String(state.spread * 4 + index + 1).padStart(2, '0')}</span></button>`;
+      const deleteButton = state.trash ? '' : `<button class="plan-delete" data-delete-plan="${escapeHtml(plan.id)}" aria-label="删除计划 ${escapeHtml(plan.title)}">删除</button>`;
+      return `<div class="plan-row"><button class="plan-entry" data-${state.trash ? 'restore' : 'open'}="${escapeHtml(plan.id)}"><span class="plan-date">${escapeHtml(date.day)}<small>${escapeHtml(date.month)}</small></span><span><strong>${highlight(plan.title)}</strong><span class="plan-meta">${escapeHtml(plan.location || '地点待定')} · ${escapeHtml(plan.genre)}</span>${snippet ? `<span class="search-snippet">${highlight(snippet)}</span>` : ''}</span><span class="page-ref">${state.trash ? '恢复' : String(state.spread * 4 + index + 1).padStart(2, '0')}</span></button>${deleteButton}</div>`;
     }).join('');
     const right = `<div class="index-heading-row"><h2>${state.trash ? '回收夹' : '目录'}</h2><button class="small-link" data-action="trash">${state.trash ? '返回全部计划' : '回收夹'}</button></div><label class="search-field"><input id="plan-search" type="search" aria-label="搜索计划、文字与批注" placeholder="搜索计划、文字与批注" value="${escapeHtml(state.query)}"><span aria-hidden="true">⌕</span></label><div class="plan-list">${list || '<div class="empty-page"><h3>这里还没有计划</h3><p>写下一个想去拍摄的地方。</p></div>'}</div>${state.trash ? '' : '<button class="new-plan-button" data-action="new">＋ 新建一份拍摄计划</button>'}<div class="index-bottom"><span>${plans.length} 份${state.trash ? '已删除' : '拍摄'}计划</span><span>${state.query ? '检索标题、正文与文字批注' : '按拍摄日期整理'}</span></div>`;
     return [page(left, 'left', 'I', '拍摄计划本'), page(right, 'right', 'II', '目录')];
@@ -209,7 +218,7 @@
     const pages = [];
     const height = 538;
     let body = '';
-    const header = () => `<div class="page-header"><span>SHOOTING NOTES</span><span>${escapeHtml(date.month)} · ${escapeHtml(date.day)}</span></div><div class="index-heading-row"><h2 class="section-heading">${pages.length ? '拍摄安排 · 续' : '拍摄安排'}</h2><button class="small-link" data-edit="schedule">编辑安排</button></div>`;
+    const header = () => `<div class="page-header"><span>SHOOTING NOTES</span><span>${escapeHtml(date.month)} · ${escapeHtml(date.day)}</span></div><div class="index-heading-row"><h2 class="section-heading"><button class="inline-edit" data-edit="schedule">${pages.length ? '拍摄安排 · 续' : '拍摄安排'}</button></h2></div>`;
     const flush = () => {
       if (!body) return;
       pages.push({ id: pages.length ? `schedule-${pages.length}` : 'schedule', section: '安排', title: pages.length ? '拍摄安排 · 续' : '拍摄安排', content: header() + body });
@@ -220,13 +229,13 @@
       body += markup;
     };
     for (const entry of plan.schedule) {
-      const normal = `<div class="schedule-entry"><time>${escapeHtml(entry.time)}</time><div><h3>${highlight(entry.title)}</h3><p>${highlight(entry.detail)}</p></div></div>`;
+      const normal = `<button class="schedule-entry field-edit" data-edit="schedule"><time>${escapeHtml(entry.time)}</time><span><span class="schedule-title">${highlight(entry.title)}</span><span class="schedule-detail">${highlight(entry.detail)}</span></span></button>`;
       if (measureMarkup(header() + normal) <= height) {
         append(normal);
         continue;
       }
       flush();
-      const renderChunk = (text) => `<div class="schedule-entry"><time>${escapeHtml(entry.time)}</time><div><p>${highlight(text)}</p></div></div>`;
+      const renderChunk = (text) => `<button class="schedule-entry field-edit" data-edit="schedule"><time>${escapeHtml(entry.time)}</time><span class="schedule-detail">${highlight(text)}</span></button>`;
       const text = `${entry.title}\n${entry.detail}`;
       const chunks = splitMarkupText(text, (chunk) => header() + renderChunk(chunk), height);
       for (const chunk of chunks) { append(renderChunk(chunk)); flush(); }
@@ -268,7 +277,7 @@
     const pages = [];
     const introChunks = splitText(plan.intent, 172);
     const date = dateParts(plan.date);
-    const intro = `<div class="page-header"><span>拍摄计划</span><span>${escapeHtml(plan.genre)}</span></div><p class="title-date">${escapeHtml(date.full)}</p><h1 class="plan-title">${escapeHtml(plan.title)}</h1><dl class="plan-basics"><div><dt>地点</dt><dd>${escapeHtml(plan.location || '地点待定')}</dd></div><div><dt>题材</dt><dd>${escapeHtml(plan.genre)}</dd></div></dl><div class="field-block"><span class="field-label">想拍的画面</span><button class="field-edit" data-edit="intent"><span class="field-text">${highlight(introChunks[0] || '写下这次拍摄的想法……')}</span></button></div><div class="weather-slip"><small>天气引用</small><p>尚未添加该日天气资料</p><small>可在正式组件中收进报纸与手册的建议</small></div>`;
+    const intro = `<div class="page-header"><span>拍摄计划</span><span>${escapeHtml(plan.genre)}</span></div><p class="title-date"><button class="inline-edit" data-edit="basic" data-focus="date">${escapeHtml(date.full)}</button></p><h1 class="plan-title"><button class="inline-edit" data-edit="basic" data-focus="title">${escapeHtml(plan.title)}</button></h1><dl class="plan-basics"><div><dt>地点</dt><dd><button class="inline-edit" data-edit="basic" data-focus="location">${escapeHtml(plan.location || '地点待定')}</button></dd></div><div><dt>题材</dt><dd><button class="inline-edit" data-edit="basic" data-focus="genre">${escapeHtml(plan.genre)}</button></dd></div></dl><div class="field-block"><span class="field-label">想拍的画面</span><button class="field-edit" data-edit="intent"><span class="field-text">${highlight(introChunks[0] || '写下这次拍摄的想法……')}</span></button></div><div class="weather-slip"><small>天气引用</small><p>尚未添加该日天气资料</p><small>可在正式组件中收进报纸与手册的建议</small></div>`;
     pages.push({ id: 'overview', section: '概况', title: plan.title, content: intro });
     pages.push(...makeSchedulePages(plan, date));
     introChunks.slice(1).forEach((text, index) => pages.push({ id: `intent-${index}`, section: '概况', title: '拍摄想法 · 续', content: `<h2 class="continuation-title">拍摄想法 · 续</h2><button class="field-edit" data-edit="intent"><span class="text-lines">${highlight(text)}</span></button>` }));
@@ -276,16 +285,17 @@
       const annotationMatch = photoAnnotationMatch(photo);
       const captions = splitText(photo.caption, annotationMatch ? 57 : 86);
       const matchHint = annotationMatch ? `<p class="annotation-search-hit">文字批注 · ${highlight(annotationMatchSnippet(annotationMatch))}</p>` : '';
-      pages.push({ id: photo.id, section: '参考', title: photo.name || '参考照片', content: `<div class="page-header"><span>VISUAL REFERENCES</span><span>参考资料</span></div><h2 class="section-heading">${highlight(photo.name || '参考照片')}</h2>${matchHint}<figure class="photo-card${annotationMatch ? ' search-match' : ''}"><button class="photo-button" data-annotate="${escapeHtml(photo.id)}" aria-label="批注${escapeHtml(photo.name)}"><img src="${escapeHtml(photo.source)}" alt="${escapeHtml(photo.name)}"><canvas data-photo-canvas="${escapeHtml(photo.id)}" aria-hidden="true"></canvas></button><figcaption class="photo-meta"><span>${photo.annotations.length} 条批注</span><span>点击照片进行批注</span></figcaption></figure><p class="photo-caption">${highlight(captions[0])}</p><button class="photo-link" data-annotate="${escapeHtml(photo.id)}">写批注 ↗</button><button class="photo-link" data-caption="${escapeHtml(photo.id)}">编辑说明</button><button class="photo-link" data-remove-photo="${escapeHtml(photo.id)}">移除</button>` });
-      captions.slice(1).forEach((text, index) => pages.push({ id: `${photo.id}-caption-${index}`, section: '参考', title: `${photo.name} · 说明续页`, content: `<div class="page-header"><span>参考图说明</span><span>关联原图</span></div><h2 class="continuation-title">${escapeHtml(photo.name)} · 续</h2><p class="text-lines">${highlight(text)}</p><button class="photo-link" data-annotate="${escapeHtml(photo.id)}">查看原图与批注 ↗</button>` }));
+      pages.push({ id: photo.id, section: '参考', title: photo.name || '参考照片', content: `<div class="page-header"><span>VISUAL REFERENCES</span><span>参考资料</span></div><h2 class="section-heading"><button class="inline-edit" data-caption="${escapeHtml(photo.id)}" data-focus="name">${highlight(photo.name || '参考照片')}</button></h2>${matchHint}<figure class="photo-card${annotationMatch ? ' search-match' : ''}"><button class="photo-button" data-annotate="${escapeHtml(photo.id)}" aria-label="批注${escapeHtml(photo.name)}"><img src="${escapeHtml(photo.source)}" alt="${escapeHtml(photo.name)}"><canvas data-photo-canvas="${escapeHtml(photo.id)}" aria-hidden="true"></canvas></button><figcaption class="photo-meta"><span>${photo.annotations.length} 条批注</span><span>点击照片进行批注</span></figcaption></figure><button class="field-edit photo-caption" data-caption="${escapeHtml(photo.id)}" data-focus="text">${highlight(captions[0] || '写下图片说明……')}</button><button class="photo-link" data-annotate="${escapeHtml(photo.id)}">写批注 ↗</button><button class="photo-link" data-remove-photo="${escapeHtml(photo.id)}">移除</button>` });
+      captions.slice(1).forEach((text, index) => pages.push({ id: `${photo.id}-caption-${index}`, section: '参考', title: `${photo.name} · 说明续页`, content: `<div class="page-header"><span>参考图说明</span><span>关联原图</span></div><h2 class="continuation-title"><button class="inline-edit" data-caption="${escapeHtml(photo.id)}" data-focus="name">${escapeHtml(photo.name)} · 续</button></h2><button class="field-edit" data-caption="${escapeHtml(photo.id)}" data-focus="text"><span class="text-lines">${highlight(text)}</span></button><button class="photo-link" data-annotate="${escapeHtml(photo.id)}">查看原图与批注 ↗</button>` }));
     }
     if (!plan.photos.length) pages.push({ id: 'empty-reference', section: '参考', title: '参考资料', content: '<div class="page-header"><span>VISUAL REFERENCES</span><span>参考资料</span></div><div class="empty-page"><h3>留一页给喜欢的画面</h3><p>参考照片、构图草图、现场记录</p><button data-action="upload">＋ 贴入第一张图片</button></div>' });
-    splitText(plan.notes, 455).forEach((text, index) => pages.push({ id: `notes-${index}`, section: '笔记', title: index ? '拍摄备注 · 续' : '拍摄备注', content: `<div class="page-header"><span>FIELD NOTES</span><span>拍摄备注</span></div><h2 class="continuation-title">${index ? '拍摄备注 · 续' : '再记几笔'}</h2>${text ? `<button class="field-edit" data-edit="notes"><span class="text-lines">${highlight(text)}</span></button>` : '<div class="empty-page"><h3>想到的，写下来</h3><button data-edit="notes">开始书写</button></div>'}` }));
+    if (uploadError) pages.push({ id: 'upload-error', section: '参考', title: '图片上传失败', content: '<h2 class="continuation-title">参考资料</h2><div class="status-slip"><p>图片未能读取，已保留插入位置。</p><button data-action="retry-upload">重新选择图片</button></div><div class="empty-page"><h3>图片等待重新读取</h3></div>' });
+    if (plan.photos.length && !uploadError) pages.at(-1).endAction = '<button class="page-end-action" data-action="upload">＋ 贴入参考图片</button>';
+    splitText(plan.notes, 455).forEach((text, index) => pages.push({ id: `notes-${index}`, section: '笔记', title: index ? '拍摄备注 · 续' : '拍摄备注', content: `<div class="page-header"><span>FIELD NOTES</span><span>拍摄备注</span></div><h2 class="continuation-title">${index ? '拍摄备注 · 续' : '再记几笔'}</h2>${text ? `<button class="field-edit" data-edit="notes"><span class="text-lines">${highlight(text)}</span></button>` : '<div class="empty-page"><h3>想到的，写下来</h3><button data-edit="notes">写下拍摄备注……</button></div>'}` }));
     for (const extra of plan.extraPages) {
       const chunks = splitText(extra.text, 455);
-      chunks.forEach((text, index) => pages.push({ id: `${extra.id}-${index}`, section: '笔记', title: extra.title, content: `<div class="page-header"><span>INSERTED PAGE</span><span>手动保留</span></div><h2 class="continuation-title">${escapeHtml(extra.title)}${index ? ' · 续' : ''}</h2>${text ? `<button class="field-edit" data-extra="${escapeHtml(extra.id)}"><span class="text-lines">${highlight(text)}</span></button>` : `<div class="empty-page"><h3>一张新的资料页</h3><button data-extra="${escapeHtml(extra.id)}">开始书写</button><button data-action="upload">贴入图片</button></div>`}` }));
+      chunks.forEach((text, index) => pages.push({ id: `${extra.id}-${index}`, section: '笔记', title: extra.title, content: `<div class="page-header"><span>INSERTED PAGE</span><span>手动保留</span></div><h2 class="continuation-title"><button class="inline-edit" data-extra="${escapeHtml(extra.id)}" data-focus="name">${escapeHtml(extra.title)}${index ? ' · 续' : ''}</button></h2>${text ? `<button class="field-edit" data-extra="${escapeHtml(extra.id)}" data-focus="text"><span class="text-lines">${highlight(text)}</span></button>` : `<div class="empty-page"><h3>一张新的资料页</h3><button data-extra="${escapeHtml(extra.id)}" data-focus="text">写下资料内容……</button></div>`}` }));
     }
-    if (uploadError) pages.push({ id: 'upload-error', section: '参考', title: '图片上传失败', content: '<h2 class="continuation-title">参考资料</h2><div class="status-slip"><p>图片未能读取，已保留插入位置。</p><button data-action="retry-upload">重新选择图片</button></div><div class="empty-page"><h3>图片等待重新读取</h3></div>' });
     return pages;
   }
 
@@ -296,14 +306,12 @@
     byId('close-book').hidden = state.closed;
     byId('back-button').hidden = !plan || state.closed;
     byId('breadcrumb').textContent = plan ? plan.title : '我的拍摄计划';
-    byId('page-toolbar').hidden = !plan;
     byId('section-tabs').hidden = !plan;
     byId('thumb-toggle').hidden = !plan || state.closed;
     byId('previous-page').hidden = state.closed;
     byId('next-page').hidden = state.closed;
     if (!plan) {
       byId('spread').innerHTML = indexPages().join('');
-      byId('page-toolbar').innerHTML = '';
       byId('section-tabs').innerHTML = '';
       byId('page-counter').textContent = state.closed ? '封面' : '目录';
       byId('previous-page').disabled = state.spread === 0;
@@ -314,12 +322,13 @@
       const first = state.spread * 2;
       byId('spread').innerHTML = [0, 1].map((offset) => {
         const item = pages[first + offset];
-        return page(item?.content || '<div class="blank-spread"><p>这一页留给下一次灵感。</p><button class="small-link" data-action="add-page">＋ 加一张资料页</button></div>', offset === 0 ? 'left' : 'right', String(first + offset + 1).padStart(2, '0'), item?.title || plan.title);
+        const isLastPage = first + offset === pages.length - 1;
+        const endAction = isLastPage ? '<button class="page-end-action" data-action="add-page">＋ 加一页</button>' : item?.endAction;
+        return page(item?.content || '<div class="blank-spread"><p>这一页留给下一次灵感。</p></div>', offset === 0 ? 'left' : 'right', String(first + offset + 1).padStart(2, '0'), item?.title || plan.title, endAction);
       }).join('');
       byId('page-counter').textContent = `${first + 1} – ${Math.min(first + 2, pages.length)} / ${pages.length}`;
       byId('previous-page').disabled = state.spread === 0;
       byId('next-page').disabled = first + 2 >= pages.length;
-      byId('page-toolbar').innerHTML = '<button data-action="write">书写</button><button data-action="upload">贴图</button><button data-action="add-page">加页</button><button data-action="undo" title="撤销修改" aria-label="撤销修改">↶</button><button data-action="delete" title="删除计划" aria-label="删除计划">⋯</button>';
       const sections = ['概况', '安排', '参考', '笔记'];
       byId('section-tabs').innerHTML = sections.map((section) => `<button data-section="${section}" aria-current="${pages[first]?.section === section || pages[first + 1]?.section === section}">${section}</button>`).join('');
       byId('thumbnail-strip').innerHTML = pages.map((item, index) => `<button class="thumbnail ${Math.floor(index / 2) === state.spread ? 'current' : ''}" data-page="${index}" aria-label="第${index + 1}页，${escapeHtml(item.title)}"><strong>${escapeHtml(item.title)}</strong><i></i><i></i><i></i><i></i><span>${String(index + 1).padStart(2, '0')}</span></button>`).join('');
@@ -388,7 +397,7 @@
     return `<label class="writing-field"><span>${label}</span>${input}</label>`;
   }
 
-  function startWriting(kind, targetId) {
+  function startWriting(kind, targetId, focusName) {
     const plan = currentPlan();
     if (!plan && kind !== 'new') return;
     editor = { kind, targetId };
@@ -417,7 +426,8 @@
     byId('writing-title').textContent = title;
     byId('writing-fields').innerHTML = fields;
     byId('writing-dialog').showModal();
-    byId('writing-fields').querySelector('input, textarea')?.focus();
+    const inputs = [...byId('writing-fields').querySelectorAll('input, textarea')];
+    (inputs.find((input) => input.name === focusName) || inputs[0])?.focus();
   }
 
   function commitWriting(event) {
@@ -473,7 +483,7 @@
     const index = pages.findIndex((item) => item.id === `${extra.id}-0`);
     turn(() => { state.spread = Math.floor(index / 2); });
     save();
-    toast('已加一张资料页，空白页将保留');
+    toast('已加一张资料页，空白页将保留', true);
   }
 
   function selectPhotos() {
@@ -630,32 +640,23 @@
     byId('annotation-text-entry').hidden = true;
     byId('annotation-dialog').close();
     render();
-    if (commit) toast('批注已收进这张照片');
+    if (commit) toast('批注已收进这张照片', true);
   }
 
   function handleAction(action) {
     if (action === 'new') startWriting('new');
-    if (action === 'write') startWriting(state.spread === 0 ? 'basic' : 'notes');
     if (action === 'upload') selectPhotos();
     if (action === 'retry-upload') { uploadError = false; selectPhotos(); }
     if (action === 'add-page') addPage();
     if (action === 'trash') { state.trash = !state.trash; state.spread = 0; state.query = ''; render(); }
-    if (action === 'undo') {
-      if (!writingHistory.length) { toast('当前没有可撤销的修改'); return; }
-      writingFuture.push(clone(store));
-      store = writingHistory.pop();
+    if (action === 'undo' || action === 'redo') {
+      const history = action === 'undo' ? writingHistory : writingFuture;
+      const destination = action === 'undo' ? writingFuture : writingHistory;
+      if (!history.length) { toast(action === 'undo' ? '当前没有可撤销的修改' : '当前没有可重做的修改'); return; }
+      destination.push(clone(store));
+      store = history.pop();
       if (!currentPlan()) state.planId = null;
-      save(); render(); toast('已撤销上一次修改');
-    }
-    if (action === 'delete') {
-      const plan = currentPlan();
-      confirmAction('移入回收夹', `“${plan.title}”及其全部文字、图片和批注将移入回收夹，可以从目录恢复。`, () => {
-        rememberChange();
-        store.trash.push(plan);
-        store.plans = store.plans.filter((item) => item.id !== plan.id);
-        state.planId = null; state.spread = 0;
-        finishChange('计划已移入回收夹');
-      });
+      save(); render(); toast(action === 'undo' ? '已撤销上一次修改' : '已重做上一次修改');
     }
   }
 
@@ -664,10 +665,19 @@
     if (!button) return;
     if (button.dataset.action) handleAction(button.dataset.action);
     if (button.dataset.open) openPlan(button.dataset.open);
-    if (button.dataset.edit) startWriting(button.dataset.edit);
-    if (button.dataset.caption) startWriting('caption', button.dataset.caption);
-    if (button.dataset.extra) startWriting('extra', button.dataset.extra);
+    if (button.dataset.edit) startWriting(button.dataset.edit, undefined, button.dataset.focus);
+    if (button.dataset.caption) startWriting('caption', button.dataset.caption, button.dataset.focus);
+    if (button.dataset.extra) startWriting('extra', button.dataset.extra, button.dataset.focus);
     if (button.dataset.annotate) startAnnotation(button.dataset.annotate);
+    if (button.dataset.deletePlan) {
+      const plan = store.plans.find((item) => item.id === button.dataset.deletePlan);
+      confirmAction('移入回收夹', `“${plan.title}”及其全部文字、图片和批注将移入回收夹，可以从目录恢复。`, () => {
+        rememberChange();
+        store.trash.push(plan);
+        store.plans = store.plans.filter((item) => item.id !== plan.id);
+        finishChange('计划已移入回收夹');
+      });
+    }
     if (button.dataset.restore) {
       rememberChange();
       const plan = store.trash.find((item) => item.id === button.dataset.restore);
@@ -685,7 +695,7 @@
       turn(() => { state.spread = target; }, target > state.spread ? 1 : -1);
     }
     if (button.dataset.removePhoto) {
-      confirmAction('移除图片', '这次插入的图片与批注会一起移除，随后可以用工具条撤销。', () => {
+      confirmAction('移除图片', '这次插入的图片与批注会一起移除，随后可点击提示中的“撤销”恢复。', () => {
         rememberChange();
         currentPlan().photos = currentPlan().photos.filter((photo) => photo.id !== button.dataset.removePhoto);
         finishChange('图片已移除');
@@ -823,13 +833,18 @@
       if (!currentPlan()) state.planId = store.plans[0]?.id;
       if (!currentPlan()) return;
       uploadError = true;
-      state.spread = Math.floor((makePlanPages(currentPlan()).length - 1) / 2);
+      state.spread = Math.floor(makePlanPages(currentPlan()).findIndex((item) => item.id === 'upload-error') / 2);
       state.closed = false; render();
     }
   }
 
   document.addEventListener('keydown', (event) => {
     if (document.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return;
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      handleAction(event.shiftKey ? 'redo' : 'undo');
+      return;
+    }
     if (event.key === 'ArrowLeft') byId('previous-page').click();
     if (event.key === 'ArrowRight') byId('next-page').click();
     if (event.key === 'Escape' && currentPlan()) backToIndex();
