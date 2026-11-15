@@ -29,7 +29,7 @@ export const template = `<main>
                 </div>
               </div>
               <div class="watch-actions"><button id="prev-hour" type="button" aria-label="上一小时">−1 时</button><span id="watch-help">拨针选时 · 24h</span><button id="next-hour" type="button" aria-label="下一小时">+1 时</button></div>
-              <button type="button" class="text-button hour-details" data-detail="hours">24 小时明细 ↗</button><button type="button" class="text-button" data-collect-planner>把当前时段收进计划 ↗</button>
+              <button type="button" class="text-button hour-details" data-detail="hours">24 小时明细 ↗</button>
               <div class="bag-controls">
                 <div class="reading-index" aria-live="polite">@@SENTENCES@@</div>
                 <div class="state-line"><span id="state-note"@@STATE_HIDDEN@@>@@STATE@@</span></div>
