@@ -501,7 +501,6 @@ export function mountPlanner(root, options) {
     const plan = currentPlan();
     byId('book').hidden = state.closed;
     byId('cover').hidden = !state.closed;
-    byId('close-book').hidden = state.closed;
     byId('back-button').hidden = !plan || state.closed;
     byId('section-tabs').hidden = !plan;
     byId('thumb-toggle').hidden = !plan || state.closed;
@@ -1088,7 +1087,6 @@ export function mountPlanner(root, options) {
   byId('back-button').addEventListener('click', backToIndex);
   byId('previous-page').addEventListener('click', () => { if (!byId('previous-page').disabled) turn(() => state.spread--, -1); });
   byId('next-page').addEventListener('click', () => { if (!byId('next-page').disabled) turn(() => state.spread++); });
-  byId('close-book').addEventListener('click', options.onClose);
   byId('open-book').addEventListener('click', () => { state.closed = false; state.planId = null; state.spread = 0; state.query = ''; state.trash = false; render(); });
   byId('thumb-toggle').addEventListener('click', () => { state.thumbs = !state.thumbs; render(); });
   byId('photo-input').addEventListener('change', (event) => uploadPhotos(Array.from(event.target.files)));

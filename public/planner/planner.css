@@ -34,7 +34,6 @@ h1, h2, h3, p, figure { margin: 0; }
 .book-viewport { position: relative; width: 1120px; height: 780px; }
 .book-scene { position: absolute; top: 0; left: 50%; width: 960px; transform: translateX(-50%) scale(var(--scale)); transform-origin: top center; }
 .book-actions { display: flex; align-items: center; gap: 18px; height: 36px; margin-bottom: 16px; font: 11px var(--sans); color: #797b6f; }
-.book-actions > button:last-child { margin-left: auto; }
 .book-actions > span { padding-left: 15px; border-left: 1px solid #c2beae; }
 .back-to-index { color: #5f6959; }
 .book { width: 960px; height: 680px; position: relative; isolation: isolate; perspective: 2500px; }

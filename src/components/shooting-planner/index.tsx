@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useWorkspaceAccount } from '../account/account';
 import { activePeer, dockLift, forgetPeer, objectMotion, preparePeerDock, rectTransform, registerPeer, requestPeer } from '../prototype-frontend/peer-objects';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
@@ -117,7 +117,7 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
         jacket.hidden = true; paper.style.clipPath = '';
       }
       reader.dataset.phase = 'reading';
-      root.current?.getElementById('close-book')?.focus({ preventScroll: true });
+      root.current?.querySelector<HTMLElement>('.search-field input')?.focus({ preventScroll: true });
       if (pendingReference.current && runtime.current) { runtime.current.receiveReference(pendingReference.current); pendingReference.current = null; }
     }
     async function close(immediate: boolean) {
@@ -220,12 +220,21 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
     document.addEventListener('click', collect);
     return () => document.removeEventListener('click', collect);
   });
+  const visibleMessage = !owner && message === '本机计划 · 自动保存到此浏览器' ? '未登录，计划保存到本地' : message;
+  function closeOnGlassClick(event: ReactMouseEvent<HTMLDialogElement>) {
+    if (root.current?.querySelector('dialog[open]')) return;
+    const path = event.nativeEvent.composedPath();
+    const scene = root.current?.querySelector('.book-scene');
+    const statuses = event.currentTarget.querySelectorAll('.shooting-storage-status');
+    if ((scene && path.includes(scene)) || Array.from(statuses).some(status => path.includes(status))) return;
+    requestPeer(null);
+  }
   return <>
     {!briefing && <div className="planner-entry-actions">
       <button className="text-button" data-peer="planner">打开拍摄计划本 ↗</button>
     </div>}
-    <dialog ref={dialog} className="shooting-reader" aria-label="拍摄计划本" onCancel={event => { event.preventDefault(); requestPeer(null); }}>
-      <p className={`shooting-storage-status${failed ? ' error' : ''}`} role="status">{message}{failed && <button onClick={() => void retryOrMerge()}>{message.includes('另一') ? '保留两份并合并' : '重试'}</button>}</p>
+    <dialog ref={dialog} className="shooting-reader" aria-label="拍摄计划本" onClick={closeOnGlassClick} onCancel={event => { event.preventDefault(); requestPeer(null); }}>
+      <p className={`shooting-storage-status${failed ? ' error' : ''}`} role="status">{visibleMessage}{failed && <button onClick={() => void retryOrMerge()}>{message.includes('另一') ? '保留两份并合并' : '重试'}</button>}</p>
       {remoteChanged && <p className="shooting-storage-status">另一处有更新 <button onClick={() => void storage.current?.flush().then(() => { setRemoteChanged(false); setReload(value => value + 1); }).catch(error => { setFailed(true); setMessage(error.message); })}>载入最新计划</button></p>}
       <div ref={host} className="shooting-reader-host" hidden={!ready} />
     </dialog>

@@ -3,7 +3,6 @@ export const plannerHtml = `<div class="planner-app">  <main class="workspace" a
       <div class="book-scene" id="book-scene">
         <div class="book-actions">
           <button class="quiet-button back-to-index" id="back-button">← 回到目录</button>
-          <button class="quiet-button" id="close-book">合上计划本 ↗</button>
         </div>
         <div class="book" id="book">
           <div class="book-board" aria-hidden="true"></div>
