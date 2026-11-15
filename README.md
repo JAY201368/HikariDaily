@@ -6,7 +6,7 @@
 
 摄影天气日报 · 随身仪表 · 外拍手册 · 拍摄计划本
 
-[交互展示](http://localhost:3000/showcase) · [本地运行](#本地运行) · [开发文档](docs/DEVELOPMENT.md)
+[交互展示](https://jay201368.github.io/HikariDaily/) · [本地运行](#本地运行) · [开发文档](docs/DEVELOPMENT.md)
 
 </div>
 
@@ -55,7 +55,7 @@
 
 ## 交互展示
 
-启动项目后打开 **[localhost:3000/showcase](http://localhost:3000/showcase)**。
+直接打开 **[在线交互展示](https://jay201368.github.io/HikariDaily/)**，也可在本地启动项目后访问 `/showcase`。
 
 展示页沿用正式产品的物件素材、折报动作、仪表、手册翻页和计划本编辑器。可滚动收报、取用器材、拨针选时、翻阅三种题材，并编辑「江边的午后」示例计划。
 
