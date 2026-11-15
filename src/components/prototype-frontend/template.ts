@@ -17,7 +17,7 @@ export const template = `<main>
             <button class="device weather-card" type="button" data-device="weather" data-model="WC-21" data-maker="逐光记录" data-owner="H.K."><span class="card-heading">气象记录 <small>@@LOCATION_DATE@@</small></span><span class="card-hour"><b class="selected-time">@@HOUR@@</b> 北京时间 · 预报参考</span><span class="lcd card-grid"><span>天色 <b data-value="sky-label">@@SKY_LABEL@@</b></span><span>雨 <b data-value="rain-label">@@RAIN_LABEL@@</b></span><span>远景 <b data-value="visibility-label">@@VISIBILITY_LABEL@@</b></span><span>空气 <b><em data-value="air-label">@@AIR_LABEL@@</em><small>美国标准</small></b></span></span><span class="card-source">@@SOURCE@@</span></button>
           </div>
           <div class="bag-art bag-mid" aria-hidden="true"></div>
-          <button class="planner-pull" type="button" data-peer="planner" aria-label="从背包取出拍摄计划本"><span>逐光</span><strong>拍摄<br>计划本</strong><small>PHOTOGRAPHY JOURNAL</small></button>
+          <button class="planner-pull" type="button" data-peer="planner" aria-label="从背包取出拍摄计划本"><span>逐光</span><strong>拍摄<br>计划本</strong></button>
           <div class="pocket-watch">
               <header class="scene-title"><p><b class="selected-time">@@HOUR@@</b> · 这一小时的天气和光线<br><span>点击仪器查看示数及解析</span></p></header>
               <div class="watch-case">

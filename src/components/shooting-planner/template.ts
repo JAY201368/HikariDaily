@@ -3,7 +3,6 @@ export const plannerHtml = `<div class="planner-app">  <main class="workspace" a
       <div class="book-scene" id="book-scene">
         <div class="book-actions">
           <button class="quiet-button back-to-index" id="back-button">← 回到目录</button>
-          <span id="breadcrumb">我的拍摄计划</span>
           <button class="quiet-button" id="close-book">合上计划本 ↗</button>
         </div>
         <div class="book" id="book">
@@ -18,7 +17,6 @@ export const plannerHtml = `<div class="planner-app">  <main class="workspace" a
           <button id="open-book" aria-label="打开拍摄计划本，查看目录">
             <span class="cover-imprint">逐光</span>
             <span class="cover-title">拍摄计划本</span>
-            <span class="cover-subtitle">PHOTOGRAPHY JOURNAL</span>
             <span class="cover-year">2026</span>
             <span class="cover-open">打开计划本 →</span>
           </button>
@@ -26,7 +24,6 @@ export const plannerHtml = `<div class="planner-app">  <main class="workspace" a
         <footer class="book-footer">
           <button class="quiet-button" id="thumb-toggle" aria-expanded="false">▦ 页览</button>
           <div class="page-navigation"><button id="previous-page" aria-label="上一对页">←</button><span id="page-counter">目录</span><button id="next-page" aria-label="下一对页">→</button></div>
-          <button class="save-status" id="save-status" aria-live="polite">正在载入本机计划</button>
         </footer>
         <div class="thumbnail-strip" id="thumbnail-strip" hidden aria-label="页面缩略图"></div>
       </div>

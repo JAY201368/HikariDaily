@@ -98,7 +98,7 @@ HIKARI_TEST_DATABASE_URL=postgresql://user@127.0.0.1:port/hikari_test pnpm test:
 
 ## 拍摄计划本的本机与账户保存
 
-未登录即可在浏览器使用计划本。文字、图片、批注草稿和阅读位置保存在 IndexedDB，数据库名为 `hikari-shooting-planner`。登录后在计划本外侧的“导入与同步”中选择目标操作。开启同步后，导入与保存写入当前账户。
+未登录即可在浏览器使用计划本。文字、图片、批注草稿和阅读位置保存在 IndexedDB，数据库名为 `hikari-shooting-planner`。登录后在账户管理的“拍摄计划”区域选择导入与同步操作。开启同步后，导入与保存写入当前账户。
 
 运行 `pnpm workspace:migrate` 应用迁移016。当前私有图片与计划文档共用 `HIKARI_DATABASE_URL` 指定的 PostgreSQL。部署时可替换 `src/server/workspace/planner/images.ts` 的图片存储适配器，保持账户校验、内容摘要与私有读取约定。
 

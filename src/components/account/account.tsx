@@ -12,7 +12,8 @@ export function announceWorkspaceChange() {
 }
 type Account = { id: string; username: string };
 type AccountContext = { owner: Account | null; config: ModelConfigView | null; booting: boolean; epoch: number;
-  accountBusy: boolean; runAccountAction: (task: () => Promise<unknown>) => Promise<void>; refreshConfig: () => Promise<void>; openAccount: () => void; };
+  accountBusy: boolean; runAccountAction: (task: () => Promise<unknown>) => Promise<void>; refreshConfig: () => Promise<void>; openAccount: () => void;
+  requestPlannerSync: () => void; registerPlannerSync: (handler: () => void) => () => void; };
 const Context = createContext<AccountContext | null>(null);
 export function useWorkspaceAccount() { const value = useContext(Context); if (!value) throw Error("WorkspaceAccountProvider missing"); return value; }
 /** One authoritative client identity; private readers still fence every resource response. */
@@ -30,6 +31,7 @@ export function WorkspaceAccountProvider({ children }: { children: ReactNode }) 
   const latestConfig = useRef<ModelConfigView | null>(null);
   const ownerRef = useRef<Account | null>(null), generation = useRef(0), request = useRef(0), modelRequest = useRef(0);
   const dialog = useRef<HTMLDialogElement>(null), returnFocus = useRef<HTMLElement | null>(null), scrollLock = useRef(Symbol("account"));
+  const plannerSyncAction = useRef<(() => void) | null>(null);
   const replaceOwner = useCallback((next: Account | null) => {
     if (ownerRef.current?.id === next?.id) return;
     generation.current++; modelRequest.current++;
@@ -47,6 +49,14 @@ export function WorkspaceAccountProvider({ children }: { children: ReactNode }) 
     finally { if (token === request.current) setBooting(false); }
   }, [replaceOwner, refreshConfig]);
   const invalidateRequests = useCallback(() => { request.current++; modelRequest.current++; }, []);
+  const registerPlannerSync = useCallback((handler: () => void) => {
+    plannerSyncAction.current = handler;
+    return () => { if (plannerSyncAction.current === handler) plannerSyncAction.current = null; };
+  }, []);
+  const requestPlannerSync = useCallback(() => {
+    if (plannerSyncAction.current) plannerSyncAction.current();
+    else setMessage("拍摄计划本正在载入，请稍后重试");
+  }, []);
   useEffect(() => {
     queueMicrotask(() => void revalidate()); const changed = () => { setConfig(null); void revalidate(); };
     const storage = (event: StorageEvent) => { if (event.key === WORKSPACE_STORAGE || event.key === null) changed(); };
@@ -58,7 +68,7 @@ export function WorkspaceAccountProvider({ children }: { children: ReactNode }) 
   const close = () => { unlockModalPage(scrollLock.current); setAccountOpen(false); dialog.current?.close(); };
   function signedIn(next: Account) { request.current++; replaceOwner(next); setBooting(false); void refreshConfig(); announceWorkspaceChange(); close(); }
   function signedOut() { request.current++; replaceOwner(null); announceWorkspaceChange(); }
-  return <Context.Provider value={{ owner, config, booting, epoch, refreshConfig, openAccount, accountBusy, runAccountAction }}>{children}
+  return <Context.Provider value={{ owner, config, booting, epoch, refreshConfig, openAccount, accountBusy, runAccountAction, requestPlannerSync, registerPlannerSync }}>{children}
     <dialog ref={dialog} className="workspace-account-dialog account-app" aria-label="全局账户与模型设置" onCancel={() => { unlockModalPage(scrollLock.current); setAccountOpen(false); }} onClose={() => { if (dialog.current?.open) return; setAccountOpen(false); unlockModalPage(scrollLock.current); const target = returnFocus.current?.isConnected ? returnFocus.current : document.querySelector<HTMLElement>(".header-account"); target?.focus({ preventScroll: true }); }}>
       <div className="workspace-account-heading"><span>逐光 · 通行与工具</span><button aria-label="关闭账户设置" onClick={close}>×</button></div>
       {accountOpen && (owner ? <Settings key={`${owner.id}:${epoch}:${formEpoch}`} onClose={close} onLogout={signedOut} /> : <AccountGate key={`${epoch}:${formEpoch}`} onAccount={signedIn} />)}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useWorkspaceAccount } from '../account/account';
 import { activePeer, dockLift, forgetPeer, objectMotion, preparePeerDock, rectTransform, registerPeer, requestPeer } from '../prototype-frontend/peer-objects';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
@@ -15,7 +15,7 @@ import './shell.css';
 
 type Props = { briefing?: Briefing; hour: number | null; genre: Genre; advice: AdviceEnhancementResult | null };
 export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
-  const { owner, booting, openAccount } = useWorkspaceAccount();
+  const { owner, openAccount, registerPlannerSync } = useWorkspaceAccount();
   const dialog = useRef<HTMLDialogElement>(null);
   const syncDialog = useRef<HTMLDialogElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -57,13 +57,13 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
     window.addEventListener('focus', focus);
     const refreshTimer = window.setInterval(() => { if (document.visibilityState === 'visible' && dialog.current?.open) focus(); }, 30000);
     window.addEventListener('online', online);
-    session.onStatus = (text, error = false) => { if (disposed) return; if (error) loadFailed = true; setMessage(text); setFailed(error); runtime.current?.setStatus(text, error); };
+    session.onStatus = (text, error = false) => { if (disposed) return; if (error) loadFailed = true; setMessage(text); setFailed(error); };
     queueMicrotask(() => { if (!disposed) { setReady(false); setRemoteChanged(false); setMessage('正在载入计划'); setFailed(false); } });
     void (async () => {
       try {
         const [notebook, draft, view] = await Promise.all([session.load(), session.draft(), session.view(), loaded]);
         if (disposed) return;
-        const controller = mountPlanner(root.current!, { notebook, draft, view, storage: session, onClose: () => requestPeer(null), onRetry: () => void session.retry() });
+        const controller = mountPlanner(root.current!, { notebook, draft, view, storage: session, onClose: () => requestPeer(null), onStatus: session.onStatus });
         runtime.current = controller;
         setReady(true);
         if (!loadFailed) session.onStatus(scope ? '账户计划 · 已载入本机副本' : '本机计划 · 自动保存到此浏览器');
@@ -155,14 +155,17 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
     return () => { disposed = true; observer.disconnect(); unregister(); forgetPeer('planner'); document.removeEventListener('click', click); reader.close(); unlockModalPage(lock); };
   }, []);
 
-  async function syncChoices() {
+  const syncChoices = useCallback(async () => {
     if (!owner) { openAccount(); return; }
-    await storage.current?.flush();
-    const guest = await localGet<LocalRecord>('notebooks', 'guest');
-    setGuestCount((guest?.notebook.plans.length ?? 0) + (guest?.notebook.trash.length ?? 0));
-    setSyncMessage('');
+    try {
+      await storage.current?.flush();
+      const guest = await localGet<LocalRecord>('notebooks', 'guest');
+      setGuestCount((guest?.notebook.plans.length ?? 0) + (guest?.notebook.trash.length ?? 0));
+      setSyncMessage('');
+    } catch (error) { setSyncMessage((error as Error).message); }
     syncDialog.current?.showModal();
-  }
+  }, [owner, openAccount]);
+  useEffect(() => registerPlannerSync(() => { void syncChoices(); }), [registerPlannerSync, syncChoices]);
   async function enableSync(importLocal: boolean) {
     if (!owner || busy) return;
     const ownerId = owner.id;
@@ -223,22 +226,19 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
     </div>}
     <dialog ref={dialog} className="shooting-reader" aria-label="拍摄计划本" onCancel={event => { event.preventDefault(); requestPeer(null); }}>
       <div className="shooting-reader-tools">
-        <span>{scope ? `${owner?.username} · 账户计划` : '本机计划'}</span>
-        {briefing && <button onClick={() => requestPeer('handbook')}>摄影手册</button>}
-        <button disabled={booting || busy} onClick={() => void syncChoices().catch(error => { setFailed(true); setMessage(error.message); })}>{scope ? '导入本机计划' : owner ? '导入与同步' : '登录并同步'}</button>
         <button data-planner-close onClick={() => requestPeer(null)}>收回包中 ×</button>
       </div>
       <p className={`shooting-storage-status${failed ? ' error' : ''}`} role="status">{message}{failed && <button onClick={() => void retryOrMerge()}>{message.includes('另一') ? '保留两份并合并' : '重试'}</button>}</p>
       {remoteChanged && <p className="shooting-storage-status">另一处有更新 <button onClick={() => void storage.current?.flush().then(() => { setRemoteChanged(false); setReload(value => value + 1); }).catch(error => { setFailed(true); setMessage(error.message); })}>载入最新计划</button></p>}
       <div ref={host} className="shooting-reader-host" hidden={!ready} />
-      <dialog ref={syncDialog} className="shooting-sync" aria-label="导入与同步">
-        <h2>同步到 {owner?.username}</h2><p>本机共有 {guestCount} 份计划。导入后，本机原稿继续保留，账户副本自动同步。</p>
-        <button disabled={busy} onClick={() => void enableSync(true)}>导入本机计划并开启同步</button>
-        <button disabled={busy} onClick={() => void enableSync(false)}>仅开启账户同步</button>
-        {syncMessage && <p role="alert">{syncMessage}</p>}
-        {scope && <button disabled={busy} onClick={() => void storage.current?.flush().then(async () => { await localPut('settings', `sync:${scope}`, false); setEnabledOwner(null); syncDialog.current?.close(); }).catch(error => setSyncMessage(error.message))}>使用本机计划</button>}
-        <button disabled={busy} onClick={() => syncDialog.current?.close()}>{scope ? '返回账户计划' : '继续本机使用'}</button>
-      </dialog>
+    </dialog>
+    <dialog ref={syncDialog} className="shooting-sync" aria-label="导入与同步">
+      <h2>同步到 {owner?.username}</h2><p>本机共有 {guestCount} 份计划。导入后，本机原稿继续保留，账户副本自动同步。</p>
+      <button disabled={busy} onClick={() => void enableSync(true)}>导入本机计划并开启同步</button>
+      <button disabled={busy} onClick={() => void enableSync(false)}>仅开启账户同步</button>
+      {syncMessage && <p role="alert">{syncMessage}</p>}
+      {scope && <button disabled={busy} onClick={() => void storage.current?.flush().then(async () => { await localPut('settings', `sync:${scope}`, false); setEnabledOwner(null); syncDialog.current?.close(); }).catch(error => setSyncMessage(error.message))}>使用本机计划</button>}
+      <button disabled={busy} onClick={() => syncDialog.current?.close()}>{scope ? '返回账户计划' : '继续本机使用'}</button>
     </dialog>
   </>;
 }

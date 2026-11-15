@@ -58,8 +58,7 @@ export function mountPlanner(root, options) {
   }
 
   function setSaveStatus(message, error = false) {
-    byId('save-status').textContent = message;
-    byId('save-status').classList.toggle('error', error);
+    options.onStatus?.(message, error);
   }
 
   function save() {
@@ -140,7 +139,7 @@ export function mountPlanner(root, options) {
       const physicalIndex = state.spread * 2 + offset;
       const side = offset === 0 ? 'left' : 'right';
       if (physicalIndex === 0) {
-        const title = `<div class="page-header"><span>HIKARI DAILY</span><span>PHOTOGRAPHY</span></div><h1 class="index-title">拍摄计划本</h1><p class="index-subtitle">PHOTOGRAPHY JOURNAL</p><div class="index-rule"></div><p class="index-note">把想拍的画面，写在出发之前。</p><figure class="index-photo"><img src="/textures/riverside-film.webp" alt="江岸光影"><figcaption>江岸光影 · 扉页</figcaption></figure>`;
+        const title = `<div class="page-header"><span>HIKARI DAILY</span><span>PHOTOGRAPHY</span></div><h1 class="index-title">拍摄计划本</h1><div class="index-rule"></div><figure class="index-photo"><img src="/textures/riverside-film.webp" alt="江岸光影"><figcaption>江岸光影 · 扉页</figcaption></figure>`;
         return page(title, side, 'I', '拍摄计划本', '', 'index-title');
       }
       const firstEntry = (physicalIndex - 1) * plansPerIndexPage;
@@ -167,7 +166,7 @@ export function mountPlanner(root, options) {
       const status = { draft: '草稿', planned: '待拍', done: '已拍' }[plan.status || 'draft'];
       return `<div class="plan-row"><button class="plan-entry" data-${state.trash ? 'restore' : 'open'}="${escapeHtml(plan.id)}"><span class="plan-date">${escapeHtml(date.day)}<small>${escapeHtml(date.month)}</small></span><span><strong>${highlight(plan.title || '未命名拍摄计划')}</strong><span class="plan-meta">${escapeHtml(plan.location || '地点待定')} · ${escapeHtml(plan.genre)} · ${count.pages}页 · ${status}</span>${snippet ? `<span class="search-snippet">${highlight(snippet)}</span>` : ''}</span><span class="page-ref">${state.trash ? '恢复' : String(firstEntry + index + 1).padStart(2, '0')}</span></button>${deleteButton}</div>`;
     }).join('');
-    return `<div class="index-heading-row"><h2>${state.trash ? '回收夹' : '目录'}</h2><button class="small-link" data-action="trash">${state.trash ? '返回全部计划' : '回收夹'}</button></div><label class="search-field"><input id="plan-search-${pageNumber}" data-plan-search type="search" aria-label="搜索计划、文字与批注" placeholder="搜索计划、文字与批注" value="${escapeHtml(state.query)}"><span aria-hidden="true">⌕</span></label><div class="plan-list">${list || '<div class="empty-page"><h3>这里还没有计划</h3><p>写下一个想去拍摄的地方。</p></div>'}</div>${state.trash ? '' : '<button class="new-plan-button" data-action="new">＋ 新建一份拍摄计划</button>'}<div class="index-bottom"><span>${plans.length} 份${state.trash ? '已删除' : '拍摄'}计划</span><span>${state.query ? '检索标题、正文与文字批注' : '按拍摄日期整理'}</span></div>`;
+    return `<div class="index-heading-row"><h2>${state.trash ? '回收夹' : '目录'}</h2><button class="small-link" data-action="trash">${state.trash ? '返回全部计划' : '回收夹'}</button></div><label class="search-field"><input id="plan-search-${pageNumber}" data-plan-search type="search" aria-label="搜索计划、文字与批注" placeholder="搜索计划、文字与批注" value="${escapeHtml(state.query)}"><span aria-hidden="true">⌕</span></label><div class="plan-list">${list || '<div class="empty-page"><h3>这里还没有计划</h3></div>'}</div>${state.trash ? '' : '<button class="new-plan-button" data-action="new">＋ 新建一份拍摄计划</button>'}<div class="index-bottom"><span>${plans.length} 份${state.trash ? '已删除' : '拍摄'}计划</span><span>${state.query ? '检索标题、正文与文字批注' : '按拍摄日期整理'}</span></div>`;
   }
 
   function safeTextCut(text, index) {
@@ -464,12 +463,12 @@ export function mountPlanner(root, options) {
           <button class="photo-link" data-annotate="${escapeHtml(photo.id)}">查看原图与批注 ↗</button>`,
       }));
     }
-    if (!plan.photos.length) pages.push({ id: 'empty-reference', section: '参考', title: '参考资料', content: '<div class="page-header"><span>VISUAL REFERENCES</span><span>参考资料</span></div><div class="empty-page"><h3>留一页给喜欢的画面</h3><p>参考照片、构图草图、现场记录</p><button data-action="upload">＋ 贴入第一张图片</button></div>' });
+    if (!plan.photos.length) pages.push({ id: 'empty-reference', section: '参考', title: '参考资料', content: '<div class="page-header"><span>VISUAL REFERENCES</span><span>参考资料</span></div><div class="empty-page"><h3>暂无参考照片</h3><button data-action="upload">＋ 添加参考照片</button></div>' });
     if (uploadErrors.has(plan.id)) pages.push({ id: 'upload-error', section: '参考', title: '图片上传失败', content: '<h2 class="continuation-title">参考资料</h2><div class="status-slip"><p>有图片未能读取，请重新选择失败的文件。</p><button data-action="retry-upload">重新选择图片</button></div><div class="empty-page"><h3>图片等待重新读取</h3></div>' });
     if (plan.photos.length && !uploadErrors.has(plan.id)) pages.at(-1).endAction = '<button class="page-end-action" data-action="upload">＋ 贴入参考图片</button>';
     textSegments(plan.notes, 455, 538, plan.breaks?.[`plan/${plan.id}/notes`] || []).forEach((segment, index) => pages.push({
       id: `notes-${index}`, section: '笔记', title: '拍摄备注',
-      content: `${index === 0 ? '<div class="page-header"><span>FIELD NOTES</span><span>拍摄备注</span></div><h2 class="continuation-title">再记几笔</h2>' : ''}
+        content: `${index === 0 ? '<div class="page-header"><span>FIELD NOTES</span><span>拍摄备注</span></div>' : ''}
         ${planField('notes', { ...segment, multiline: true, placeholder: '写下拍摄备注……', className: 'text-lines note-field' })}`,
     }));
     for (const reference of plan.references || []) {
@@ -501,7 +500,6 @@ export function mountPlanner(root, options) {
     byId('cover').hidden = !state.closed;
     byId('close-book').hidden = state.closed;
     byId('back-button').hidden = !plan || state.closed;
-    byId('breadcrumb').textContent = plan ? plan.title || '未命名拍摄计划' : '我的拍摄计划';
     byId('section-tabs').hidden = !plan;
     byId('thumb-toggle').hidden = !plan || state.closed;
     byId('previous-page').hidden = state.closed;
@@ -1090,7 +1088,6 @@ export function mountPlanner(root, options) {
   byId('close-book').addEventListener('click', options.onClose);
   byId('open-book').addEventListener('click', () => { state.closed = false; state.planId = null; state.spread = 0; state.query = ''; state.trash = false; render(); });
   byId('thumb-toggle').addEventListener('click', () => { state.thumbs = !state.thumbs; render(); });
-  byId('save-status').addEventListener('click', options.onRetry);
   byId('photo-input').addEventListener('change', (event) => uploadPhotos(Array.from(event.target.files)));
 
   const annotationCanvas = byId('annotation-canvas');
@@ -1345,7 +1342,6 @@ export function mountPlanner(root, options) {
   document.fonts?.ready.then(() => { if (!destroyed) render(); });
   render();
   return {
-    setStatus: setSaveStatus,
     refresh() { pageCounts.clear(); render(); },
     showIndex() { pageCounts.clear(); state.closed = false; state.planId = null; state.spread = 0; state.query = ''; state.trash = false; render(); },
     replace(notebook) { const anchor = captureInlineSelection(); store = clone(notebook); if (!currentPlan()) state.planId = null; writingHistory = []; writingFuture = []; render(anchor); },

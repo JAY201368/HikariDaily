@@ -1,7 +1,6 @@
 import type { Notebook, Reference } from '@/domain/planner';
 import type { PlannerStorage } from './storage';
 export type PlannerRuntime = {
-  setStatus(message: string, error?: boolean): void;
   showIndex(): void;
   refresh(): void;
   replace(notebook: Notebook): void;
@@ -11,5 +10,5 @@ export type PlannerRuntime = {
 };
 export function mountPlanner(root: ShadowRoot, options: {
   notebook: Notebook; storage: PlannerStorage; draft: unknown; view: unknown;
-  onClose(): void; onRetry(): void;
+  onClose(): void; onStatus?(message: string, error?: boolean): void;
 }): PlannerRuntime;

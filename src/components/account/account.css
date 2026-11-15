@@ -77,6 +77,18 @@ display:flex;
 flex-wrap:wrap;
 gap:8px;
 align-items:center}
+.account-planner-settings{
+display:grid;
+grid-template-columns:minmax(0,1fr) auto;
+gap:5px 24px;
+align-items:center;
+padding:17px 0;
+margin:17px 0 21px;
+border-top:1px solid #b4ab96;
+border-bottom:1px solid #b4ab96}
+.account-planner-settings h3{margin:0 0 4px}
+.account-planner-settings p{margin:0;color:var(--muted);font-size:13px}
+.account-planner-settings button{grid-column:2;grid-row:1/3;white-space:nowrap}
 .account-app .account-quiet{
 background:transparent;
 border-color:transparent;

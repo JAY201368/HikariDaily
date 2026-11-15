@@ -32,7 +32,7 @@ export function AccountGate({ onAccount }: { onAccount: (account: { id: string; 
   </section>;
 }
 export function Settings({ onLogout, onClose }: { onLogout: () => void; onClose: () => void; }) {
-  const { owner, config, refreshConfig, accountBusy, runAccountAction } = useWorkspaceAccount();
+  const { owner, config, refreshConfig, accountBusy, runAccountAction, requestPlannerSync } = useWorkspaceAccount();
   const [key, setKey] = useState(""), [url, setUrl] = useState(config?.baseUrl || ""), [model, setModel] = useState(config?.model || ""), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const urlEdited = useRef(false), modelEdited = useRef(false);
   useEffect(() => { if (!config) return; queueMicrotask(() => { if (!urlEdited.current) setUrl(config.baseUrl || ""); if (!modelEdited.current) setModel(config.model || ""); }); }, [config]);
@@ -46,6 +46,10 @@ export function Settings({ onLogout, onClose }: { onLogout: () => void; onClose:
       <button onClick={onClose}>收起</button>
     </div>
     <p>{owner?.username} · 全局账户</p>
+    <section className="account-planner-settings" aria-label="拍摄计划同步">
+      <div><h3>拍摄计划</h3><p>导入本机计划并开启账户同步，或继续在此浏览器使用。</p></div>
+      <button type="button" disabled={busy || accountBusy} onClick={requestPlannerSync}>导入与同步</button>
+    </section>
     <form onSubmit={e => { e.preventDefault(); void action(async () => { await workspaceApi<ModelConfigView>("model", "PUT", { baseVersion: config?.version ?? 0, baseUrl: url, model, apiKey: key }); setKey(""); announce(); }, "配置已保存；请检测所需能力"); }}>
       <h3>共用模型</h3>
       <p role="status">{config ? config.configured ? `已配置 · 版本 ${config.version}` : "当前为规则建议 · 尚未配置模型" : "正在读取模型配置…"}</p>
