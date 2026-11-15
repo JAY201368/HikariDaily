@@ -117,7 +117,7 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
         jacket.hidden = true; paper.style.clipPath = '';
       }
       reader.dataset.phase = 'reading';
-      reader.querySelector<HTMLButtonElement>('[data-planner-close]')?.focus({ preventScroll: true });
+      root.current?.getElementById('close-book')?.focus({ preventScroll: true });
       if (pendingReference.current && runtime.current) { runtime.current.receiveReference(pendingReference.current); pendingReference.current = null; }
     }
     async function close(immediate: boolean) {
@@ -225,9 +225,6 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
       <button className="text-button" data-peer="planner">打开拍摄计划本 ↗</button>
     </div>}
     <dialog ref={dialog} className="shooting-reader" aria-label="拍摄计划本" onCancel={event => { event.preventDefault(); requestPeer(null); }}>
-      <div className="shooting-reader-tools">
-        <button data-planner-close onClick={() => requestPeer(null)}>收回包中 ×</button>
-      </div>
       <p className={`shooting-storage-status${failed ? ' error' : ''}`} role="status">{message}{failed && <button onClick={() => void retryOrMerge()}>{message.includes('另一') ? '保留两份并合并' : '重试'}</button>}</p>
       {remoteChanged && <p className="shooting-storage-status">另一处有更新 <button onClick={() => void storage.current?.flush().then(() => { setRemoteChanged(false); setReload(value => value + 1); }).catch(error => { setFailed(true); setMessage(error.message); })}>载入最新计划</button></p>}
       <div ref={host} className="shooting-reader-host" hidden={!ready} />
