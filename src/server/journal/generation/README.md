@@ -59,7 +59,9 @@ Model-facing long identities use reversible `oN`, `wN`, `eN`, `fN`, `kN`, `pN`
 aliases. The complete mapping is saved in the audit and results are decoded before
 semantic validation. Source support groups (`sN`) remain groups. Generic phase
 names such as `day` are preserved. Exact serialized input, including instructions
-and output JSON schema, is checked against 128 KiB before dispatch.
+and output JSON schema, is measured in UTF-8 bytes and checked against 256 KiB
+before dispatch. This matches the site model input limit, enforced by a consistency
+regression, and accommodates the measured 138057-byte T09 spatial analysis envelope.
 
 Knowledge uses the workspace public corpus, condition filtering before ranking,
 and current source-version checks before/after calls and before completion.

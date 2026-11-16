@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { createJournalGenerator } from '../../src/server/journal/generation/graph';
 import { prepareJournalModels, analyzeJournalEvidence } from '../../src/server/journal/generation/service';
-import { AIAnalysisSchema, JournalContentSchema, JournalAnalysisSchema, JournalProjectionSchema, FusionSchema } from '../../src/server/journal/generation/contracts';
+import { AIAnalysisSchema, JournalContentSchema, JournalAnalysisSchema, JournalProjectionSchema, FusionSchema, JOURNAL_GENERATION_BUDGET } from '../../src/server/journal/generation/contracts';
 import { validateAIAnalysis, validateEditorial, checkJournal, proseIssues, analysisReasonIssues } from '../../src/server/journal/generation/validation';
 import { summarizeModels } from '../../src/server/journal/generation/evidence';
 import { fuseJournalAnalysis, DEFAULT_FUSION_PARAMETERS, FusionParametersSchema } from '../../src/domain/photography/fusion';
@@ -46,7 +46,7 @@ describe('normal real LangGraph journal generation', () => {
         }).success).toBe(false);
         expect(JournalAnalysisSchema.safeParse(c.analysis).success).toBe(true);
         expect(JournalProjectionSchema.safeParse(c.projection).success).toBe(true);
-        expect(c.analysis.prompts.every(p => p.serializedBytes <= 128 * 1024)).toBe(true);
+        expect(c.analysis.prompts.every(p => p.serializedBytes <= JOURNAL_GENERATION_BUDGET.inputBytes)).toBe(true);
         expect(JSON.stringify(c.analysis.prompts)).not.toMatch(/ownerId|privatePlan|apiKey|authDirectory/);
     });
     it('deduplicates simultaneous and repeated calls, rejects conflicting identity', async () => {
@@ -109,12 +109,12 @@ describe('bounded correction, failure and invalidation', () => {
         });
         expect(missing.status === 'foundation' && missing.reason).toBe('model-unavailable');
         const large = generationFixture('serialized-budget');
-        large.evidence.series[0].sourceId = 'x'.repeat(140000);
+        large.evidence.series[0].sourceId = 'x'.repeat(JOURNAL_GENERATION_BUDGET.inputBytes + 1);
         const exceeded = await createJournalGenerator(dependencies(mock))(large);
         expect(exceeded.status === 'foundation' && exceeded.reason).toBe('budget-exceeded');
         expect(mock.calls).toHaveLength(0);
         if (exceeded.status === 'foundation')
-            expect(exceeded.analysis.prompts[0].serializedBytes).toBeGreaterThan(128 * 1024);
+            expect(exceeded.analysis.prompts[0].serializedBytes).toBeGreaterThan(JOURNAL_GENERATION_BUDGET.inputBytes);
     });
     it('shares one correction across malformed analysis and editorial', async () => {
         const m = syntheticModel((r, count) => {

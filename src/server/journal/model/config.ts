@@ -7,7 +7,7 @@ import { pinEndpoint } from "../../workspace/endpoint";
 import { cancelSiteCalls } from "./inflight";
 import { SiteModelError } from "./errors";
 
-export const SITE_MODEL_BUDGET = Object.freeze({ timeoutMs: 180_000, inputBytes: 128 * 1024, outputBytes: 256 * 1024, totalUsageLimit: null });
+export const SITE_MODEL_BUDGET = Object.freeze({ timeoutMs: 180_000, inputBytes: 256 * 1024, outputBytes: 256 * 1024, totalUsageLimit: null });
 const common = { baseVersion: z.number().int().nonnegative(), model: z.string().trim().min(1).max(200), timeoutMs: z.number().int().min(1000).max(900_000).default(SITE_MODEL_BUDGET.timeoutMs) };
 export const siteConfigInputSchema = z.discriminatedUnion("provider", [
     z.object({ ...common, provider: z.literal("codex-subscription"), model: common.model.default("gpt-6-luna"), effort: z.enum(["low", "medium", "high", "xhigh", "max"]).default("max"), runtimeRef: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) }).strict(),

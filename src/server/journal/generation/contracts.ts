@@ -10,7 +10,7 @@ export const JOURNAL_CONTENT_VERSION = 'journal-content-v1' as const;
 export const JOURNAL_PROMPT_VERSION = 'journal-prompts-v2' as const;
 export const JOURNAL_VALIDATOR_VERSION = 'journal-validator-v2' as const;
 export const JOURNAL_GENERATION_BUDGET = Object.freeze({
-    calls: 3, corrections: 1, durationMs: 1800000, inputBytes: 128 * 1024
+    calls: 3, corrections: 1, durationMs: 1800000, inputBytes: 256 * 1024
 });
 const text = z.string().min(1), ids = z.array(text), genre = z.enum(['landscape', 'portrait', 'street']);
 export const FactSchema = z.strictObject({
