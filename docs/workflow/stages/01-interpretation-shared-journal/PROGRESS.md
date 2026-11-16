@@ -15,7 +15,7 @@ T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T07/T07A/T14已接受，共12/19。T03完
 
 ## 活动所有权与尝试
 
-主代理负责共享文档、集成、验收和本地检查点。活动worker为1，累计派发次数为14。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
+主代理负责共享文档、集成、验收和本地检查点。活动worker为1，累计派发次数为15。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
 
 | 任务 | worker身份 | 配置 | 所有权与状态 |
 | --- | --- | --- | --- |
@@ -30,11 +30,13 @@ T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T07/T07A/T14已接受，共12/19。T03完
 
 | T05 | /root/t05_sunset_physics | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，0e727bf/T05-E1；参数待T09校准，完整物理记录与摘要边界交接T08 |
 | T07 | /root/t07_journal_store | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，4ed0a5a/T07-E1，020已应用主库 |
-| T08 | /root/t08_journal_generation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | generation/fusion/content-journal及专属检查，执行中；依赖T04/T05/T06/T07已验收 |
+| T08 | /root/t08_journal_generation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已停止并退休；保留未提交T08实现，长时间无返件且中断续醒未恢复，由新上下文接续 |
 | T03（续） | /root/t03_dataset_finalize | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，30a8c11/T03-E1，全部冻结标签/划分与最终209点输入可交接T09 |
 | T06A | /root/t06a_failed_call_usage | spec-worker-sol-medium，gpt-6.1-sol/medium，fresh context | 已接受并退休，9cf4dee/T06A-E1，T08消费execution接口 |
 
 | T07A | /root/t07a_generation_audit_store | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，6210dbd/T07A-E1，36/36隔离检查与联合typecheck通过，021已应用主库 |
+
+| T08（续） | /root/t08_generation_finalize | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 续接原T08全部归属文件，完成最近语义修正/安全输出记录、真实整期及持久验收 |
 
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
 
@@ -89,3 +91,5 @@ T08接入发现生成后AI/融合/提示/检查缺少独立持久位置。新增
 T08首轮真实无知识整期分析180625ms超时，未收到provider用量，完整基础版返回。主代理按实测将本机站点配置升version2/300000ms单次，整期900000ms/最多3次调用；T08继续压缩重复摘要并补有知识真实生成。
 
 第二轮有知识整期分析触及300s，主代理复查最小调用及同原始109240bytes输入的最小输出，分别11.449s/14.562s成功，排除认证、网络及大输入传输故障。当前站点version3/600000ms单次，整期1800000ms/最多3次；T08先降低ID和schema冗余再完整重试。诊断实际用量分别883与44578tokens，完整分析超时用量未知。
+
+T08第三轮收到两份真实分析，分别340415/328426ms，实际用量59033/58421tokens，因校验误报与引用问题返回invalid-analysis，无编辑/候选。原无效正文未留存，不能离线重验该正文；最近补安全parsed outputs记录与精准issues。原worker超过45分钟未返件，主代理一次环境诊断确认无活动生成/验证进程，相关源码/产物无进展，中断续醒仍未回复。保留全部实现，以同档全新上下文续接T08，不把任务判为完成或降低目标。
