@@ -69,7 +69,7 @@
 **Routing rationale:** 历史预报与影像标注需要防止时间泄漏并正确适配输入，采用gpt-6.1-sol/high。
 **Requirements:** [I13/I14](REQUIREMENTS.md)，设计§9.2。
 **Scope:** 新增scripts/interpretation-evaluation下的数据准备程序、research/interpretation下的清单/标注/许可与数据格式，相关定向测试。大体积原始影像放本机数据目录，通过清单和摘要定位，派发时确定可提交小型样本的许可。
-**Behavior:** 接收T01确认的Eye2Sky站点/日期范围和历史GFS来源，筛选缺帧、曝光切换/欠曝、遮挡与视野，保存校准/地平线掩罩及发生、强弱、方向、范围、时段标注。预报配对保留起报、有效时间和提前量，观测发生前已发布。固定校准和独立评估清单，保留正负例及筛除理由。
+**Behavior:** 接收T01确认的Eye2Sky站点/日期范围和历史GFS来源，筛选缺帧、曝光切换/欠曝、遮挡与视野，保存校准/地平线掩罩及发生、强弱、方向、范围、时段标注。预报配对保留起报、有效时间和提前量，观测发生前已发布。固定校准和独立评估清单，保留正负例及筛除理由。全窗与连续可判区间标签分开，区间筛选在模型评估前冻结，定量单位遵循ARCHITECTURE的T03可观测范围合同。
 **Boundaries:** 下载可重试且按摘要去重，缺失/损坏样本有状态。版权与访问限制如实处理。样本规模与标签判据先由T01报告并经主代理确定，再执行采集。独立集冻结后调参不得读取其结果。数据不足反馈主代理扩充本阶段样本，完整定量交付保留。
 **Acceptance:**
 - A1. 可复查样本/标注清单包含站点日期、来源许可、质量筛选、相机视野及正负例。人工检查标签依据。
@@ -100,7 +100,7 @@
 **Worker:** spec-worker-sol-xhigh
 **Routing rationale:** 多层云几何、双路径消光、空间时序及缺失传播耦合，采用gpt-6.1-sol/xhigh。
 **Requirements:** [I03/I04/I14](REQUIREMENTS.md)，设计§4，spec§6.4。
-**Scope:** src/domain/photography/sunset*及新增纯物理模块、src/content/interpret/sunset-words.ts，晚霞定向测试和方法注释。保留版本化现有算法作为评估基线，基线调用路径由主代理固定。
+**Scope:** src/domain/photography/sunset-physics/新增纯物理模块、photography/index.ts导出、src/content/interpret/sunset-words.ts及必要新表达模块，晚霞定向测试和方法注释。现有sunset.ts/sunset-input.ts作为冻结基线，精确新入口/基线/采样合同见ARCHITECTURE的T05节。
 **Behavior:** 从T02证据计算太阳到各云层与云到观察者的几何、遮挡、瑞利/气溶胶消光，综合可见方向和完整有效序列输出霞色表现、五档等级、方向、范围、峰值与整体关系、等待窗口和分项解释。近似与参数进入版本化模型记录。
 **Boundaries:** 柱积分AOD的高度近似、缺层/缺时段、旧值、来源冲突及无有效太阳几何按输入覆盖处理。未知独立于最低档。部分可用分项保留，禁止用局部最优值代替整体持续性。日落后窗口仍有效时继续推荐。纯函数保持确定性。
 **Acceptance:**
