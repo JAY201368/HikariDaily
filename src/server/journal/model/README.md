@@ -1,0 +1,62 @@
+# Public inference boundary
+
+Only trusted server services import this module. There is no site-model HTTP write route. Account model APIs continue to use their own tables, version, encryption identity and cancellation map.
+
+`generateStructured<T>({configVersion,requestId,purpose,promptVersion,input,outputSchema,instructions?,signal?,deadline?,authorize?})` makes one external generation, validates the result with the supplied Zod schema, and returns `StructuredResult<T>`. `instructions` and `outputSchema` come from a fixed trusted service; an HTTP handler must never forward client prompts, instructions, schema, runtime paths or environment variables. `input` contains only validated public weather/model/knowledge evidence. T08 owns analysis, editing and at most one correction per edition; this adapter does not add generation retries. The CLI may perform its own bounded connection/authentication recovery inside the single call deadline.
+
+The result records requested provider/model/effort separately from observed model/effort, actual runtime version, token usage, duration and finish time. Unreported fields are null. CLI JSONL 0.165.0 does not report observed model/effort; those stay null. The CLI total token count is the sum of reported input and output tokens. No site-wide usage cap is applied.
+
+T07 must call `assertSiteConfigVersion(client, version)` inside its publishing transaction. The function holds a SHARE lock on the singleton until commit. Config mutations hold the same row FOR UPDATE and compare `baseVersion`; disable retains an incremented tombstone. The adapter checks before dispatch and after response. Its optional `authorize(client)` additionally checks the caller's lease/fencing token in the same dispatch transaction. Cross-process revocation rejects old results even when a remote call cannot be cancelled. Local revocation also aborts the independent site cancellation map.
+
+Initial per-call budgets are 180 seconds, 128 KiB serialized public input/schema/instructions and 256 KiB output. `deadline` can only shorten the configured timeout. Trusted operators can adjust timeout from 1–900 seconds based on measured workload. The timeout includes credential-lock queuing, preflight and process termination. HTTP reuses the existing public HTTPS/DNS/TLS peer pinning and redirect rejection; HTTP requests never use the subscription proxy.
+
+## Operator entry point
+
+Apply migration `019_site_inference_configs.sql` through the existing migration command, then initialize explicitly. No request or fixture auto-seeds a model configuration.
+
+```sh
+pnpm journal:model status
+pnpm journal:model update /private/config.json
+pnpm journal:model update - < /private/config.json
+pnpm journal:model disable 1
+pnpm journal:model recover-runtime default
+pnpm journal:model recover-runtime default --keep-current-auth
+```
+
+Update JSON is one of:
+
+```json
+{"baseVersion":0,"provider":"codex-subscription","runtimeRef":"default","model":"gpt-6-luna","effort":"max"}
+```
+
+```json
+{"baseVersion":1,"provider":"openai-compatible","endpoint":"https://provider.example/v1","model":"selected-model","apiKey":"supply-in-private-file-or-stdin"}
+```
+
+Optional `timeoutMs` defaults to 180000. Status returns no endpoint, key, credential ciphertext, runtime reference, auth directory or executable. Errors contain stable codes, never upstream bodies. HTTP credentials use AES-GCM with independent `hikari:site-inference:site:<version>` associated identity; disabling removes the ciphertext.
+
+## Trusted Codex runner
+
+`HIKARI_CODEX_RUNTIMES` is a server-only JSON map from runtime references to `{executable,authDirectory,proxyUrl?}`. Use an absolute **native** Codex executable and a dedicated canonical 0700 auth directory outside the repository, with a 0600 file-backed ChatGPT `auth.json`. Seed authentication once through trusted operations; do not copy an old seed over the runner's refreshed file for each call. API-key auth is rejected. Separate runner credential streams must have separate authenticated sessions. The service never writes to the user's desktop login directory.
+
+An optional `proxyUrl` accepts only a credential-free HTTP loopback URL with an explicit port. It sets only the child `HTTPS_PROXY`. Public input cannot override it. The current local test route is `http://127.0.0.1:7890`; it uses the existing system proxy without changing system settings.
+
+The trusted supervisor requires Python 3.9+ with POSIX `fcntl.flock` (verified locally with `/usr/bin/python3` 3.9.6), the native CLI, and durable storage supporting reliable OS file locks and atomic rename/fsync. `HIKARI_CODEX_PYTHON` may set an absolute trusted interpreter path. `HIKARI_CODEX_SUPERVISOR_PATH` may set an absolute packaged copy of `supervisor.py`; the default resolves beside `codex.ts`. Deployment packaging must include this file (for a standalone Next artifact, explicitly include/copy `src/server/journal/model/supervisor.py` and configure its deployed absolute path). The deployment host is not yet selected or verified.
+
+Each supervisor holds a POSIX advisory lock on `.hikari-inference.flock`. Every native CLI process inherits the lock descriptor. Recovery waits for the OS lock; it never treats a PID on the current host as proof that a writer on another host has died. Unsupported locking fails closed. Distinct runner credential streams require distinct sessions; shared storage must provide reliable flock semantics.
+
+The isolated HOME lives at `authDirectory/runs/<uuid>/home`, with private cwd/tmp siblings and a durable manifest containing only a seed digest/state. CLI refreshes write directly to that persistent auth file. Under the OS lock, success/failure and the next startup compare the seed, validate the bundle, and atomically promote the latest auth to the runner's root `auth.json`. Completed runs are removed after promotion. If the JS parent dies, the supervisor's own deadline stops its CLI. If the whole group is killed or the host restarts, the next lock holder recovers the persisted bundle before any new inference. A live orphan CLI continues to hold the OS lock; queued work times out until that writer exits.
+
+An external root-auth change creates a conflict: the current login stays in place, and the latest refreshed bundle remains in its private run directory. Normal recovery returns `SITE_MODEL_AUTH_FAILED`. The explicit operator option `--keep-current-auth` retires that conflict without deleting the recovered bundle or overwriting the current login, allowing the current session to continue. Operators retain/reconcile the private retired bundle under their secret-storage policy. No token, auth path or bundle is printed by the recovery CLI.
+
+The child environment is minimal, with no daemon, inherited user config/rules, persisted sessions or project instructions. Credentials are never part of model input. The parent authorizes dispatch after credential queuing and preflight, immediately before actual inference. Cancellation kills the supervisor process group, including the native CLI; its durable run remains recoverable.
+
+This implementation is pinned to **codex-cli 0.165.0**. Its bundled luna metadata forces code-mode and multi-agent tools even when ordinary feature toggles are off. The runner uses the documented `model_catalog_json` setting to load a local copy of the bundled model record with tool routing, collaboration, patching and extra tools removed, while preserving the model slug and supported effort. Fixed model instructions replace coding-agent instructions. Skills/apps/plugins/MCP/browser/shell/web tools are disabled or absent. Before actual exec, `debug prompt-input` must contain exactly the fixed developer message and a sentinel user message; any tool definition or extra context fails closed. Actual JSONL permits only assistant/reasoning/error items; any capability event terminates the process group. The effective catalog SHA-256 and isolation policy version are returned as non-secret evidence.
+
+To update the executable, update the pinned version deliberately, inspect new bundled routing fields and configuration precedence, and rerun the process boundary, injection/canary and actual subscription checks before enabling it. A version change is rejected automatically. Runtime paths and proxy values remain operator configuration, never public config input.
+
+Official references: [configuration](https://learn.chatgpt.com/docs/config-file/config-reference), [non-interactive JSONL and schemas](https://learn.chatgpt.com/docs/non-interactive-mode), [persistent runner authentication](https://learn.chatgpt.com/docs/auth/ci-cd-auth).
+
+## Stable errors
+
+`SiteModelError.code` is one of `SITE_MODEL_NOT_CONFIGURED`, `SITE_MODEL_DISABLED`, `SITE_CONFIG_CONFLICT`, `SITE_CONFIG_CHANGED`, `SITE_MODEL_INVALID_INPUT`, `SITE_MODEL_BUDGET_EXCEEDED`, `SITE_MODEL_TIMEOUT`, `SITE_MODEL_CANCELLED`, `SITE_MODEL_UNAVAILABLE`, `SITE_MODEL_AUTH_FAILED`, `SITE_MODEL_QUOTA_EXCEEDED`, `SITE_MODEL_RATE_LIMITED`, `SITE_MODEL_REDIRECT_REJECTED`, `SITE_MODEL_REQUEST_REJECTED`, `SITE_MODEL_INVALID_OUTPUT`, `SITE_MODEL_RUNTIME_UNAVAILABLE`, `SITE_MODEL_ISOLATION_FAILED`. A config conflict also exposes only `currentVersion`.
