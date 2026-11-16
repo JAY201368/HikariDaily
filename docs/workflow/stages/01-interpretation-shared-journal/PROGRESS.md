@@ -40,6 +40,9 @@ T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T08/T08A/T10P/T14已�
 
 | T09 | /root/t09_calibration_evaluation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 评估scripts/research及指定参数配置；先提交指标/校准冻结/AI调用协议，禁止参数冻结前读独立逐例标签 |
 | T07B | /root/t07b_generation_target | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，2c4b31b/T07B-E1；58项隔离PG检查与typecheck，022已应用主库 |
+| T08A | /root/t08a_spatial_validation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，8f68f4b/T08A-E1；49项定向检查及完整空间原响应离线复验 |
+| T10P | /root/t10p_runtime_contracts | spec-worker-astra-high，gpt-6-astra/high，fresh context | 已接受并退休，9efa467/T10P-E1；宿主/天气/存储/吞吐合同已落架构 |
+| T02B | /root/t02b_weather_runtime | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 天气分区/验证/持久租约额度及place-evidence接口，独占023迁移，与T09独立 |
 
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
 
@@ -126,3 +129,5 @@ T10P已接受并退休，T10P-E1。单槽23地点每轮实测估算约5.91小时
 
 
 T08A已接受并退休，8f68f4b/T08A-E1。49项定向检查、typecheck和两例完整209点/12层/24帧/12540series mock图通过，新信封186434/186485bytes。原四份响应仍失败，实际错引与免责声明继续拒绝，原审计摘要保持。T09现恢复独立ai-v3系列，先真实首例，通过后继续固定cal队列；原2例4calls/331139tokens保留。新增T02B准备派发，T07C等待下一实现槽位。
+
+T02B已派发 /root/t02b_weather_runtime，预计45–90分钟，拥有卡列provider/cache/source-loader及023迁移，主库只读。当前两实现worker为T09/T02B，T07C等待空闲槽位。
