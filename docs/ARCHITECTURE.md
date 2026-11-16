@@ -298,4 +298,50 @@ T09首例完整209点/12层/24frame的实际分析信封为138057bytes，原128K
 
 T09校准协议保留逐次修订证据。v1发生/序数目标选取brightness与等级阈值；v2根据校准代表正帧全部空范围的诊断扩展cell阈值，独立目标为正例代表帧像素IoU损失与负例全可判区间时间加权预测面积比例的等权和，站点日等权、未知另计。v2最优仍出现overall有色等级但activeMinutes=0及空范围，与正常读者“有可拍云层”标题矛盾。v3增加参数合法域opportunityCellScore<=levelThresholds[0]，在已选brightness/levels及候选cell网格内按同一面积目标择优，保留面积/误报代价。校准全量正常入口须检查frame、overall、窗口、范围和读者结论一致；部分支持下的未知方向不能表示为确定零范围。全部修订在独立逐例标签读取之前完成，旧结果不得覆盖。
 
-T08A针对T09完整空间真实分析补齐摘要合同。观察者本地证据与远点空间统计采用可区分的支持组，模型提供的本地事实必须能用实际本地series引用，不能因同字段的远点被同组展开而误判越界。保留全部空间时段/字段/层及原始series映射；校验仍拒绝真实错点、错时段、不相关引用和免责声明。数值支持统一读取同机会/时段的程序事实，包括程序已输出的明确单位换算与精度表述，不接受任意数字或仅凭其它地点存在该值就认定支持。新提示/校验版本与历史审计分开，旧sN引用必须使用原supportIndex解释，禁止以新分组序号重解释历史响应。原真实失败保持原状态，离线复验单独记录原因，正常新版完整空间调用由T09补证。
+T08A针对T09完整空间真实分析补齐摘要合同。观察者本地证据与远点空间统计采用可区分的支持组，模型提供的本地事实必须能用实际本地series引用，不能因同字段的远点被同组展开而误判越界。支持组进一步按有效时间向量和实际physical.evidenceIds区分physical/context，机会组的全部成员必须适用该机会窗口。保留全部空间时段/字段/层及原始series映射；校验仍拒绝真实错点、错时段、不相关引用和免责声明。数值支持统一读取同机会/时段的程序事实，包括程序已输出的明确单位换算与精度表述，不接受任意数字或仅凭其它地点存在该值就认定支持。新提示/校验版本与历史审计分开，旧sN引用必须使用原supportIndex解释，禁止以新分组序号重解释历史响应。原真实失败保持原状态，离线复验单独记录原因，正常新版完整空间调用由T09补证。
+
+T08A采用prompt/validator v3，并保留旧版本解析。分析与生成审计新增可选analysisChecks={version,passed,issues}，表示最后实际执行的分析语义检查，issues只含稳定代码/受控定位。原checks继续表示基础版/正文检查，因此失败分析与可用基础版可分别记录false/true。未执行语义检查不填成功，旧审计未包含该字段时解析保持缺省，不能新增默认值改变已存摘要。原始修正提示、输出与尝试继续保留。
+
+
+### T02B持久天气分区与验证合同
+
+T10P核查确认23常用地点的整套空间场不能按每小时全量重复请求。新增T02B实现独立天气基础设施，采样点与层仍由可信调用者提供，不依赖T09最终数值。保留loadWeatherEvidence原签名，新增loadWeatherEvidenceWithValidation返回{evidence,validation}，并由source-loader/index导出。新生产分区包含所有采样点的压力云量/位势高度与CAMS AOD，观察点的其余GFS、CAMS污染物、ECMWF及MET字段。低层旧入口仍需支持原完整字段请求，分区模式通过服务端显式策略选择并进入缓存身份，HTTP调用者不得覆盖。
+
+GFS空间压力组依赖ncep_gfs025元数据，观察点GFS组保守依赖ncep_gfs013/ncep_gfs025/ncep_gefs025/ncep_gefs05，CAMS依赖cams_global，ECMWF依赖ecmwf_ifs。每组保存实际已消费的初始化/修改/可用时间组合身份，成功验证相同身份时复用原场，新身份可用时间加10分钟后刷新对应组。元数据只作缓存更新提示，普通响应仍为latest-composite/issuedAt=null，原生分辨率/步长保持真实字段证据。成功元数据验证有效期90分钟，最迟在已消费可用时间+更新间隔+70分钟或实际覆盖结束时强制取数，以较早者为准。元数据或取数失败进入原获取时间起最多3小时的失败旧值规则，保留具体失败和Retry-After。
+
+每个分区/请求身份使用PostgreSQL持久取数租约及fence。跨进程同一请求合并，过期租约可接管，迟到写入拒绝。网络在事务外，取消/超时释放或自然过期。按实际请求的locations×max(1,fields/10×max(1,days/14))事务预留用量，账户额度桶由端点账户档位划分，跨分/小时/日/月同时核对。请求派发前可撤销预留，已交给传输层的请求包括失败/超时均计入保守实际消耗；Retry-After及配额不足返回稳定状态且不发请求。额度按配置可切换，免费默认600/分、5000/时、10000/日、300000/月，customer端点及密钥仅服务器配置，未获授权不启用付费服务。无持久配额/租约设施时增强生产入口明确不可用，旧4秒/6秒简报路径保持现有行为。
+
+validation为严格服务端回执，包含checkedAt、整体method（metadata/fetch/cache/failed）、weatherContentIdentity、逐分区sourceValidations及observedSeriesClocks。分区记录来源/分区、检查方法/时间、元数据身份及有效期、实际获取时间、稳定失败码；series时钟以稳定series ID关联。内容身份由实际WeatherEvidence去除顶层id与series fetchedAt/checkedAt重新计算，其他内容全部参与。保留原fetchedAt，新检查不得制造重新获取事实。回执排除密钥、认证URL、原错误文本。T10将回执显式映射到journal存储校验结构。
+
+迁移023_weather_evidence_runtime.sql由T02B独占。该卡实现source-loader/evidence-service及相关provider/cache/配额模块，旧cache schema和键隔离兼容；T10负责地点解析及最终采样策略，T13消费T10共同的可信生产天气装配接口。天气服务自身不选择地点名单、不调模型、不启用后台或部署。
+
+### T07C证据对象复用与小时检查合同
+
+T10P发现每小时completeCheck重复保存完整weather和analysis.models.evidence。新增T07C采用固定weather/analysis两类不可变压缩对象、证据清单和独立检查投影。journal_artifact_objects以规范化未压缩存储表示的摘要寻址，kind/codec/压缩与解压长度均保存；异步gzip和业务校验在事务外完成，读取核对长度、摘要、schema和原逻辑证据摘要。新对象使用canonical-json-gzip-v1，同摘要插入需核对既有内容，未知codec或损坏内容拒绝。journal_evidence支持原inline-v1和新objects-v1互斥表示，既有行及原id=digest({weather,analysis,projection})不重写。getEvidence恢复与原入口完全相同的对象。
+
+可选服务端analysisStorageCodec只由generation/persistence.ts注册，固定替换analysis.models.evidence为外部weather对象引用。encode前验证深度内容相同，decode后通过原JournalAnalysisSchema及逻辑摘要。默认泛型store继续完整analysis存储。此codec不改变候选、生成审计或证据逻辑摘要，generation/store.ts仅增加注册，不侵入分析/提示合同。
+
+completeCheck新增可选reuseContext={computationInputs,verification}，原调用方行为保持，未记录该上下文的旧证据不参与计算复用。computationInputs为严格服务端结构，包含weatherContentIdentity、solar、observerPointId、goals、模型版本、实际完整photography/sunset/fusion参数、promptVersion、siteConfigVersion、knowledgeReferences及knowledgeContentDigest；排除投影时刻now，其余影响分析的值必须传入，默认参数先展开。store重新计算computationIdentity，核对实际weather内容身份及当前配置/知识断言。原assessedAt/inputHash保留，不能称为当前时刻重新计算的完整模型。
+
+新增completeReusedCheck(lease,{expectedLatest:{evidenceId,checkSequence},evidenceId,weather,projection,computationInputs,verification,retainGeneration?})，按day→job锁顺序核对当前最新检查CAS、租约/fence/小时、同地点同日证据、实际天气内容及计算输入身份。校验通过仅写新check的projection/computationIdentity/verification及verificationDigest，推进latest_check_sequence/weatherCheckedAt，复用旧evidenceId。实际字段值/状态/缺失/来源/范围/采样/失败或参数/知识变化均拒绝。retainGeneration继续T07B完整CAS，省略时保持原目标失效语义，复用接口不能绕过目标授权。
+
+read().latest新增checkSequence，并读取最新已完成check的projection，旧check空列回退原evidence.projection。验证回执保存实际series时钟变化，必须能与原normalized weather重建该次相同内容的获取结果。新check与证据、地点、日期、序号绑定。T10负责重新投影时段/风险及正文适用性，生成仍绑定原证据和原assessedAt。
+
+迁移024_journal_artifact_reuse.sql由T07C独占。backup-v4只导出每个对象一次，明确二进制编码及长度；v1/v2/v3按各自原列清单/摘要规则继续导入。v4额外验证对象引用/解压/schema/原逻辑摘要、检查记录关系及最新投影来源，重算外层checksum不能绕过。恢复继续隔离所有旧任务、清空实时生成目标、推进fence，按当前配置/知识决定head，原候选及审计绑定保留。对象不可自动清理，保留策略由目标容量实测后在T15明确。
+
+
+### T10P运行宿主与调度合同
+
+目标采用Railway Hobby单副本应用服务、持久卷和短定时服务。应用PID1监督Next进程与独立journal worker，HTTP只登记/唤醒，模型调用在独立worker执行。卷保存独立Codex认证及Unix唤醒socket，认证目录0700/认证文件0600，实际刷新写回同一持久卷；同认证全局一个生成槽，检查队列独立有界执行。应用无待执行工作时可按平台机制睡眠，定时服务每5分钟查询PG，只在新小时、到期重试、过期租约或待执行工作存在时调用受保护tick，关闭连接并退出。POST /api/internal/journal/tick使用服务器Bearer密钥、常量时间比较与有界正文。POST /api/journal/visit只接收placeId，正常网页真实访问登记rolling72h；查询、轮询、预取和cron均不续期。重试沿用1/5/15分钟及每cycle最多4次，认证错误等待修复，禁止无限自动重启失败cycle。
+
+生成按地点轮转，每轮最多一次尝试。每地点只保留最新待生成目标，目标替换保留首次待服务时间及轮转次序，退避不会长期占槽。实际领取前核对最新检查和适用窗口，当前日/活跃地点之外的未完成任务退出。实际天气改变立即使旧目标失效并取消在途调用，保留可得用量/审计；同天气且计算依据不变才按T07B/T07C显式保留。生成使用原证据的assessedAt，发布及读取另按当前风险/窗口/知识/配置核验，过期的正文时态不能作为当前建议继续展示。有效旧期可复用，否则显示完整基础版与实际准备/更新状态。
+
+现有T08整期两次分析+编辑实测15.41分钟，单槽23地点一轮约5.91小时，每天四轮约23.62小时，尚未计入取消/失败/检查/停机。每期30分钟预算时一轮11.5小时。错峰来源或风险改变可产生更多目标。公平轮转只证明执行机会，及时出刊还需实际吞吐与足够长的证据稳定窗口。需求未给定每6小时每地点全部出刊时限，不由实现制造该承诺；T10/T15须记录排队年龄、最长成功间隔、取消占槽与有效吞吐，实测所有23地点最终被服务，负载持续超容量时提交具体资源/模型选择。保持用户指定luna/max与现有单认证，不自行新增账号或降低模型档位。
+
+Taipei正常地点入口增加精确支持GeoNames1668341、25.05306/121.52639、PPLC、TW、admin1_id7280291、Asia/Taipei及台北/臺北/Taipei检索，保留上游地理事实，产品日界仍Asia/Shanghai。其他范围沿现有合同，地点缓存版本随归一化调整。T10拥有src/server/providers/geocoding必要修改和地点回归。
+
+T10拥有新增src/server/journal/runtime、scheduler、reader、places模块，internal/journal/tick与journal/visit路由、必要store公平调度扩展、scripts/journal-worker与cron/容器监督入口、Dockerfile/运行配置样例及部署说明。实际公网部署/资源开通需用户授权，本地容器/进程/持久卷/短定时唤醒可先验证。依赖锁或package scripts只按实际打包需要修改。T07C接受后再改store，T08A接受后再接生成。
+
+T02B同时拥有src/server/source-loader/place-evidence.ts，提供可信loadPlaceWeatherEvidence({location,range,signal,deadline})，location为已解析SourceTarget，采用当前正常createPhysicalSunsetSamplingPlan及默认版本化参数、pointId=observer、latest-composite和固定生产分区，返回{evidence,checkedAt,availability,validation}。availability由真实coverage/failures推导。该helper读取实际参数，无HTTP覆盖。T10/T13共享此入口，从而T13无需等待调度实现。
+
+T13固定POST /api/capabilities/weather与POST /api/capabilities/analysis。输入严格{placeId,localDate,range?}，range为绝对ISO起止且必须在该北京时间日期内，省略时完整当天。跨日返回稳定输入错误及需拆分的日期，反向/空/越界范围拒绝。resolveLocation走正常地点解析，分析使用同一prepareJournalModels、明确服务器now和对应太阳计算，输出实际支持/缺失/版本。公开输入不得覆写模型参数、源、端点或时钟，不接受自由prompt或账户资料。重复只读请求共享天气基础设施，取消传播，配额/源失败转为稳定输出。

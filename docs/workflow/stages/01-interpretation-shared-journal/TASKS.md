@@ -221,7 +221,7 @@
 **Worker:** spec-worker-sol-xhigh
 **Routing rationale:** 真实多点摘要、可逆引用、语义白名单及不可变历史审计相互约束，需要保留严格拒绝边界，采用gpt-6.1-sol/xhigh。
 **Requirements:** [I01/I05/I06/I14](REQUIREMENTS.md)，完整空间输入经正常分析与发布检查。
-**Scope:** src/server/journal/generation/{evidence,validation,aliases,contracts}.ts、必要service.ts、对应generation单元/fixture及README。T09研究脚本/参数/原审计只读；共享记录归主代理。
+**Scope:** src/server/journal/generation/{evidence,validation,aliases,contracts}.ts、必要service.ts、src/content/journal/prompts.ts的引用/数值说明、对应generation单元/fixture及README。T09研究脚本/参数/原审计只读；共享记录归主代理。
 **Behavior:** T09真实209点分析发现summary把本地与远点同字段合为sN，机会引用该组被本地范围校验拒绝。修正摘要/引用合同使程序提供的本地事实可由合法本地引用支持，远点保留真实空间范围；核对模型已给出的能见度单位换算表述被unsupported-number拒绝的原因，统一事实与数值允许规则。通过冻结原响应离线复验与正常多点入口回归确认，保留真实不相关引用及违规文案拒绝。
 **Boundaries:** 不放宽任意跨点/时段引用、不编造数值、不删除必要空间证据。新生成提示/校验版本可追溯，历史审计可读且不改变摘要，原失败不可重标成成功。没有完整正常成功证据前不重启整批AI。真实运行由T09继续，修复worker只读原审计并使用mock/离线验证。
 **Acceptance:**
@@ -279,7 +279,7 @@
 
 **Evidence:** [T07B-E1](ACCEPTANCE.md)，代码2c4b31b，58项隔离PG检查、类型检查及主库022迁移保留核对通过。
 
-### [ ] T10P — 落实后台运行与资源衔接合同
+### [x] T10P — 落实后台运行与资源衔接合同
 
 **Dependencies:** T07B, T08
 **Worker:** spec-worker-astra-high
@@ -293,10 +293,41 @@
 - A2. 使用实际字段/点数/更新次数/串行耗时推导容量与配额，明确实测、文档事实与估计；识别必要付费或认证边界。
 - A3. T10/T13所有权和共享稳定接口明确，主代理将认可方案写入当前合同。
 **Verification:** L1只读。代码调用链、官方资料和低量元数据，复用已有实测调用与T07B证据。无模型、浏览器、构建或全套测试。
+**Evidence:** [T10P-E1](ACCEPTANCE.md)，主代理已落实运行、天气/存储基础设施及T10/T13合同。目标托管平台和最终吞吐仍由实现卡实测。
+
+### [ ] T02B — 按来源更新复用空间天气并持久计量
+
+**Dependencies:** T02, T02A, T05, T10P
+**Worker:** spec-worker-sol-xhigh
+**Routing rationale:** 元数据验证、跨进程取数租约、真实加权配额和多分区兼容同时影响证据完整性及费用，采用gpt-6.1-sol/xhigh。
+**Requirements:** [I01/I07/I08/I09/I11/I14](REQUIREMENTS.md)，设计§2/6/8及ARCHITECTURE的T02B合同。
+**Scope:** src/server/providers/weather-evidence/**、source-loader/evidence.ts及新增evidence-service/place-evidence/metadata/validation模块、source-loader/index.ts必要导出、cache/evidence-key/evidence-store及新的持久租约/额度模块、postgres-source-store的增强适配、providers/shared/http.ts必要固定customer端点支持、source-loader/config.ts相关服务端配置、新迁移023_weather_evidence_runtime.sql及定向测试/模块README。旧Vercel适配仅在类型兼容需要时调整。不得修改journal、geocoding、T09参数、公开路由、Railway或共享流程文档。
+**Behavior:** 保留loadWeatherEvidence旧完整字段调用，新增loadWeatherEvidenceWithValidation返回evidence及严格验证回执。显式生产策略按实际采样点/层分区为全点压力云高/AOD和观察点其他天气，按对应元数据身份合并刷新。正常生产入口使用持久租约和事务加权额度预留，真实请求、失败、Retry-After和额度耗尽可追溯。免费默认限额生效，customer配置可切换且凭证仅服务器可见。T10/T13共同消费该入口，HTTP不接受provider/字段/采样/密钥覆盖。
+**Boundaries:** 旧缓存/旧4秒6秒调用兼容，fixture必须显式。元数据成功延长验证不改fetchedAt/run；90分钟验证期限、availability+interval+70分钟强制刷新及实际覆盖截止生效。失败沿原获取时间3小时，字段缺失保留。跨进程并发/崩溃/旧fence/取消不可重复计费或覆盖，已发失败请求计量，未发预留可释放。缺持久设施返回明确状态，不降为无额度控制的生产取数。无需T09冻结值，采样参数化且所有点/层完整。
+**Acceptance:**
+- A1. 正常服务入口对61/209点及可变层数完成精确分区、实际字段/日期加权计量和回执，旧完整字段入口兼容，所有点/层保留。
+- A2. 注入时钟证明未更新复用、新token/修订/截止刷新、失败3小时/Retry-After/部分缺失/覆盖不足/取消，原获取及来源身份真实。
+- A3. 隔离PG多实例只发一个同目标请求，租约恢复及旧写入拒绝，分钟/小时/日/月额度并发预留无超额，密钥/URL/原错误不泄漏。最小免费真实探测通过正常入口，付费配置只做离线验证。
+**Verification:** L3费用与并发。A1/A2定向provider/source-loader与计量测试，复用T02真实字段证据并补最小分区/metadata真实请求。A3隔离数据库并发/恢复测试、定向安全检查、pnpm typecheck及git diff --check。无需完整23地点取数、真实模型、浏览器、部署或付费服务。
+
+### [ ] T07C — 复用压缩证据与独立小时检查投影
+
+**Dependencies:** T07, T07A, T07B, T10P
+**Worker:** spec-worker-sol-xhigh
+**Routing rationale:** 内容寻址、旧摘要/多版本备份、租约CAS及时间投影关系跨越不可变持久状态，采用gpt-6.1-sol/xhigh。
+**Requirements:** [I06/I08/I09/I14](REQUIREMENTS.md)，设计§6/9及ARCHITECTURE的T07C合同。
+**Scope:** src/server/journal/store/**、新增generation/persistence.ts及generation/store.ts的codec注册、新迁移024_journal_artifact_reuse.sql、journal-store/generation-store定向测试与备份fixture。不得修改generation contracts/service/evidence/validation/prompts、T09参数/研究、weather loader、调度、公开路由或共享文档。
+**Behavior:** 新证据以weather/analysis固定压缩对象和不可变清单保存，旧inline证据可读，getEvidence重建同一逻辑对象及摘要。可选analysis codec固定去掉models.evidence重复值，原摘要公式保持。completeCheck可记录reuseContext，新增completeReusedCheck核对实际天气与完整计算输入、最新check CAS和可选T07B目标保留。read最新投影来自新check，两个时间分别保持。backup-v4对象去重，兼容v1/v2/v3读取/恢复。
+**Boundaries:** 原调用方继续使用原语义，旧证据缺计算输入时拒绝显式复用。仅获取/检查时钟变化允许复用，当前真实时钟保存回执可重建。参数内容变化即使version未改也拒绝，配置/知识撤销、跨日/地点、迟到租约/重复CAS保持严格。事务外gzip，解压长度/摘要/schema/codec必须校验，不能改变原候选/审计摘要。恢复隔离全部旧任务并清空实时目标，缺对象/篡改/重算外层checksum均拒绝，无自动删除留存数据。
+**Acceptance:**
+- A1. 原内联与新压缩证据深度相等及原摘要一致，正常generation/store读取兼容；相同依据24次检查大对象数量/字节稳定，新投影/回执增长实测。
+- A2. 实际天气、参数、知识变化与并发CAS/租约/撤销均按合同处理，时钟重建/原assessedAt/inputHash/独立最新投影可核验，原T07B同天气跨小时语义保持。
+- A3. v1/v2/v3/v4真实隔离恢复、破损对象和关系伪造回归通过，任务保持隔离。现有209点研究大对象压缩耗时/峰值内存/PG占用实测，注明其范围，不外推最终全天容量。
+**Verification:** L3持久迁移。定向journal-store/generation-store隔离PG测试及新对象/复用/恢复回归，pnpm typecheck、git diff --check。真实研究资产只读使用明确weather/physical输入路径，禁止读取独立标签。主库迁移由主代理在接受后应用，不执行模型/网络/浏览器/部署。
 
 ### [ ] T10 — 实现每小时检查、活跃地点和共享发布生命周期
 
-**Dependencies:** T07, T07B, T08, T09, T10P
+**Dependencies:** T07, T07B, T07C, T08, T08A, T09, T10P, T02B
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 调度、时效、风险、任务重试和原子发布跨持久状态，采用gpt-6.1-sol/high。
 **Requirements:** [I03/I06/I08/I09/I14](REQUIREMENTS.md)，设计§6。
@@ -342,11 +373,11 @@
 
 ### [ ] T13 — 交付天气查询和模型分析可调用能力
 
-**Dependencies:** T02, T04, T05, T09
+**Dependencies:** T02, T02B, T04, T05, T09
 **Worker:** spec-worker-sol-medium
 **Routing rationale:** 已冻结证据/模型接口后的适配入口较明确，采用gpt-6.1-sol/medium。
 **Requirements:** [I11/I14](REQUIREMENTS.md)，设计§8，spec§13.5。
-**Scope:** 新增src/server/capabilities天气/分析服务与src/app/api/capabilities相应路由、必要输入schema及契约测试，路由名在T01合同中固定。
+**Scope:** 新增src/server/capabilities天气/分析服务与src/app/api/capabilities/weather/route.ts、analysis/route.ts、必要输入schema及契约测试。天气共享装配入口由T02B提供参数化低层合同，最终生产采样/地点合同由主代理在派发前固定，不由本卡占用T10调度文件。
 **Behavior:** 天气输入解析地点/日期/时段，返回实际覆盖与证据/来源/时效/分歧/缺项。分析调用同一套确定性模型与明确now，返回分项、依据、适用范围与版本。普通业务调用和未来工具适配共享入口。
 **Boundaries:** 非法地点、反向/越界时间范围、超出真实预报覆盖、部分缺项、源失败、取消与重复只读请求有稳定状态。旧自由文本参数不足返回缺项，由调用者补充。固定provider和服务器安全边界保留。无授权私人资料参与。
 **Acceptance:**

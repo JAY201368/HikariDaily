@@ -176,3 +176,14 @@
 - `pnpm exec vitest run tests/unit/journal-input-budget.test.ts tests/unit/journal-generation.test.ts`最终39/39通过。覆盖精确262144字节可到mock provider、超出1字节、多字节和完整信封附加开销超限在调用前拒绝、未知用量、输出预算、600秒超时/更早deadline及既有修正/取消/错误路径。`pnpm typecheck`、`git diff --check`退出0。Node24.3.0/pnpm11.26.0/Vitest5.0.5，无DB、天气或真实模型调用。
 - 一次 `pnpm test -- <文件>` 误触发全套，1740通过、141跳过、1失败。失败为tests/unit/home-advice.test.ts:111:209要求page包含class="bag-reserved-slot"，实际false；改前状态未验证，未称既有失败，也未改范围外前端。后续使用明确vitest文件参数。该未验证断言留T12/T15在相关前端集成时核对，不扩大本卡预算验证。
 - 主代理复用最终定向证据，通知T09恢复预登记真实分析并保留原预算失败。worker配置spec-worker-sol-medium/gpt-6.1-sol/medium，独立运行模型元数据未提供。
+
+
+## T10P-E1 — 后台运行与资源合同调查
+
+- 覆盖A1–A3。只读worker报告经主代理审查，ARCHITECTURE落实Railway单副本应用/独立worker/持久卷、短cron唤醒、访问续期、地点轮转、原assessedAt及当前投影/发布检查、台北与T10/T13精确接口。新增T02B天气分区/持久租约额度及T07C压缩证据复用，迁移023/024独立，参数化基础设施可在T09冻结前实施。
+- worker核对当前store/generation/source-loader/geocoding/配置调用链、官方元数据与计量实现。主代理抽查evidence.ts、fields.ts、cache与generation/store.ts确认当前确有全点全字段请求及analysis.models.evidence重复。基于实际209点研究资产，weather gzip1479226bytes/JSON28511537bytes，physical gzip2541291bytes/JSON15540732bytes；仅对应约115分钟历史输入，不代表61点全天生产容量。
+- 官方计量locations×max(1,variables×models/10×max(1,days/14))。23地点12压力层，分区后61点基础约495696/30天，局地GFS四domain错峰保守509772；209点分别1680288/1694364。失败/额外修订/新增活跃地点/能力请求另计。免费300000/月不足。价格表Standard €29/月含1M、Professional €99/月含5M（2026-11-17读取），购买未授权。[官方价格](https://open-meteo.com/en/pricing)；计量网页源码5abec50cf4bdd0959881aad670b90594429ef2e0。
+- 元数据核实GFS013/GFS025/IFS为21600秒，CAMS43200秒，GEFS025/05为21600更新/10800分辨率。metadata只作缓存提示，不能填充字段issuedAt/nativeStep。官方要求可用后等10分钟。[模型更新](https://open-meteo.com/en/docs/model-updates)。已落实90分钟元数据有效验证及availability+interval+70分钟强制刷新和失败3小时边界，具体代码由T02B验证。
+- 宿主Hobby最低$5/月含等额使用，RAM$10/GB月、CPU$20/vCPU月、egress$0.05/GB、volume$0.15/GB，默认5GB卷不能代表长期容量充足。[Railway价格](https://docs.railway.com/pricing/plans)。本机Docker daemon28.4.0/Node24.3.0可用，Railway CLI未装，未构建/开通/部署。实际资源及平台触发仍待T10/T15验证。
+- 容量复核使用T08真实397179+386365+140781ms，两分析+编辑15.41分钟，单槽理论93.5期/日、23地点5.91小时。若每天四轮需23.62小时且未计取消/失败。单期预算30分钟时48期/日，四次失败可占每目标120分钟。公平队列仅保证机会，不能保证过载或持续变化下成功。主代理保留全部地点/每小时检查/luna-max，要求实现合并过时等待目标、轮转、公平年龄及实际吞吐指标，不宣称每6小时全部出刊。
+- worker配置spec-worker-astra-high/gpt-6-astra/high，独立运行元数据未提供。无仓库修改、标签读取、模型调用、测试、构建或浏览器。主代理检查文本diff并运行git diff --check及validate_workflow.py，退出0，25卡结构有效。该证据接受调查与精确合同，未接受尚未实现的网络/存储/宿主运行结果。
