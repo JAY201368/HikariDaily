@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { WeatherEvidenceSchema, EvidenceSeriesSchema, SamplingPlanSchema } from "../../src/domain/schemas/evidence";
 import { metSnapshotEvidence } from "../../src/server/source-loader/evidence-met";
-import { compareEvidenceSeries } from "../../src/domain/normalization/evidence";
-import { evidenceCacheKey, evidenceDigest } from "../../src/server/cache/evidence-key";
+import { compareEvidenceSeries, evidenceCoverage } from "../../src/domain/normalization/evidence";
+import { evidenceCacheKey, evidenceDigest, weatherEvidenceId } from "../../src/server/cache/evidence-key";
 import { EvidenceRecordSchema, type WeatherEvidenceStore } from "../../src/server/cache/evidence-store";
 import { INITIAL_PRESSURE_LEVELS_HPA, evidenceFields, evidenceNativeStepSeconds, type EvidenceProfile } from "../../src/server/providers/weather-evidence/fields";
 import { parseWeatherEvidence } from "../../src/server/providers/weather-evidence/adapter";
@@ -42,6 +42,61 @@ function fetcher() {
 }
 afterEach(() => vi.useRealTimers());
 describe("enhanced weather evidence (synthetic regression, not live coverage)", () => {
+  it.each([3, 6])("preserves %ih statistics across midnight and partial requested coverage", (hours) => {
+    for (const temporalSemantics of ["interval-mean", "interval-sum"] as const) {
+      const original = parseWeatherEvidence(raw(), "gfs", request, FETCHED_AT).series.find((s) => s.field === "shortwaveRadiation")!;
+      const range = { start: new Date(start - 3600000).toISOString(), end: new Date(start + (hours - 1) * 3600000).toISOString() };
+      const series = EvidenceSeriesSchema.parse({ ...original, temporalSemantics, nativeStepSeconds: null, outputStepSeconds: 10800,
+        samples: [{ ...original.samples[0], validTime: range.end, validRange: range, value: 71.25 }] });
+      const before = structuredClone(series);
+      expect(evidenceCoverage([series], request.range)).toEqual([{ evidenceId: series.id, ranges: [{ start: request.range.start,
+        end: new Date(Math.min(Date.parse(range.end), Date.parse(request.range.end))).toISOString() }] }]);
+      expect(series).toEqual(before);
+      expect(series).toMatchObject({ unit: original.unit, rawUnit: original.rawUnit, sourceId: original.sourceId, samples: [{ value: 71.25, validRange: range }] });
+      expect(EvidenceSeriesSchema.safeParse({ ...series, samples: [{ ...series.samples[0], validRange: null }] }).success).toBe(false);
+      expect(EvidenceSeriesSchema.safeParse({ ...series, samples: [{ ...series.samples[0], validTime: range.start }] }).success).toBe(false);
+    }
+  });
+  it("unions overlapping coverage without filling missing gaps or changing original support", () => {
+    const series = parseWeatherEvidence(raw(), "gfs", request, FETCHED_AT).series[0];
+    series.temporalSemantics = "interval-sum";
+    series.samples = [[-1, 1], [-1, 2]].map(([a, b]) => ({ validTime: new Date(start + b * 3600000).toISOString(),
+      validRange: { start: new Date(start + a * 3600000).toISOString(), end: new Date(start + b * 3600000).toISOString() }, value: 1, state: "ok", reasonCode: null }));
+    expect(evidenceCoverage([series], request.range)[0].ranges).toEqual([{ start: request.range.start, end: new Date(start + 2 * 3600000).toISOString() }]);
+  });
+  it.each(["interval-mean", "interval-sum"] as const)("compares only matching actual %s support and leaves uncalibrated divergence unknown", (temporalSemantics) => {
+    const a = parseWeatherEvidence(raw(), "gfs", request, FETCHED_AT).series.find((s) => s.field === (temporalSemantics === "interval-sum" ? "precipitation" : "shortwaveRadiation"))!;
+    a.temporalSemantics = temporalSemantics;
+    a.samples = [{ ...a.samples[0], value: 2, validTime: request.range.end, validRange: request.range }];
+    const b = structuredClone(a); b.id += "-other"; b.sourceId = "other"; b.samples[0].value = 32;
+    const comparison = compareEvidenceSeries([a, b], evidenceDigest);
+    expect(comparison).toHaveLength(1);
+    expect(comparison[0]).toMatchObject({ difference: 30, validRange: request.range, validTime: request.range.end, threshold: null, diverged: null });
+    const e = { schemaVersion: "weather-evidence-v1" as const, target: request.target, requestedRange: request.range, samplingPlan: request.samplingPlan,
+      series: [a, b], comparisons: comparison, actualCoverage: evidenceCoverage([a, b], request.range), failures: [] };
+    expect(WeatherEvidenceSchema.safeParse({ ...e, id: weatherEvidenceId(e) }).success).toBe(true);
+    const initialId = weatherEvidenceId(e);
+    b.samples[0].validRange!.start = new Date(start + 3600000).toISOString();
+    expect(compareEvidenceSeries([a, b], evidenceDigest)).toEqual([]);
+    expect(weatherEvidenceId(e)).not.toBe(initialId);
+    b.samples[0].validRange!.start = new Date(start - 3600000).toISOString();
+    b.samples[0].validRange!.end = new Date(start + 2 * 3600000).toISOString(); b.samples[0].validTime = b.samples[0].validRange!.end;
+    expect(compareEvidenceSeries([a, b], evidenceDigest)).toEqual([]);
+    b.samples[0].validRange = request.range; b.samples[0].validTime = request.range.end; b.unit = "different";
+    expect(compareEvidenceSeries([a, b], evidenceDigest)).toEqual([]);
+  });
+  it("keeps hourly comparisons compatible while matching generic one-hour statistics by support", () => {
+    const original = parseWeatherEvidence(raw(), "gfs", request, FETCHED_AT).series;
+    const a = original.find((s) => s.field === "precipitation")!, b = structuredClone(a);
+    b.id += "-other"; b.sourceId = "other"; b.temporalSemantics = "interval-sum";
+    a.samples.forEach((s) => { s.value = 0; }); b.samples.forEach((s) => { s.value = 2; });
+    expect(compareEvidenceSeries([a, b], evidenceDigest).every((c) => c.diverged === true && c.threshold === 0.9)).toBe(true);
+    b.temporalSemantics = "interval-mean";
+    expect(compareEvidenceSeries([a, b], evidenceDigest)).toEqual([]);
+    const radiation = original.find((s) => s.field === "shortwaveRadiation")!, otherRadiation = structuredClone(radiation);
+    otherRadiation.id += "-other"; otherRadiation.sourceId = "other";
+    expect(compareEvidenceSeries([radiation, otherRadiation], evidenceDigest)).toEqual([]);
+  });
   it("loads all 12 pressure pairs, four radiations, AOD and existing weather through the normal loader", async () => {
     const { store } = memory();
     const result = await createWeatherEvidenceLoader({ store, config, fetcher: fetcher(), clock: () => FETCHED_AT })(request);
@@ -304,6 +359,31 @@ describe("enhanced weather evidence (synthetic regression, not live coverage)", 
 });
 
 describe("captured provider responses (2026-11-16, fixed historical evidence)", () => {
+  it("retains real 2022 GRIB 3/6-hour means and 3/6/9/12-hour totals without scaling partial-day coverage", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const fixture = JSON.parse(await readFile(new URL("../fixtures/weather-evidence-intervals.json", import.meta.url), "utf8"));
+    expect(fixture.examples).toHaveLength(6);
+    for (const example of fixture.examples) {
+      const { decoded, coordinate, value } = example;
+      const template = parseWeatherEvidence(raw(), "gfs", request, FETCHED_AT).series[0];
+      const series = EvidenceSeriesSchema.parse({ ...template, sourceId: "noaa-gfs", provider: "NOAA", dataset: "GFS 0.25 degree GRIB2", model: "gfs-global",
+        field: example.index.parameter === "DSWRF" ? "shortwaveRadiation" : "precipitation", unit: decoded.grib.units, rawUnit: decoded.grib.units,
+        temporalSemantics: decoded.grib.stepType === "avg" ? "interval-mean" : "interval-sum",
+        nativeStepSeconds: null, outputStepSeconds: null, issuedAt: decoded.runTime, runIdentity: "exact-run",
+        fetchedAt: example.source.retrievedAt, checkedAt: example.source.retrievedAt,
+        grid: { ...template.grid, requested: { latitude: coordinate[0], longitude: coordinate[1] }, responseReference: { latitude: coordinate[0], longitude: coordinate[1] },
+          nativeCell: { latitude: coordinate[0], longitude: coordinate[1] }, nativeCellStatus: "verified" },
+        attributionUrl: example.source.url, notes: [example.index.indexLine, example.source.sha256, example.extractedInputSha256],
+        samples: [{ validTime: decoded.validTime, validRange: { start: decoded.validRange[0], end: decoded.validRange[1] }, value, state: "ok", reasonCode: null }] });
+      const croppedDay = { start: "2022-04-02T13:00:00Z", end: "2022-04-02T16:00:00Z" };
+      expect(evidenceCoverage([series], croppedDay)[0].ranges).toEqual([{ start: new Date(croppedDay.start).toISOString(),
+        end: new Date(Math.min(Date.parse(croppedDay.end), Date.parse(decoded.validTime))).toISOString() }]);
+      expect(series.samples[0]).toMatchObject({ value, validTime: decoded.validTime, validRange: { start: decoded.validRange[0], end: decoded.validRange[1] } });
+      expect(series.unit).toBe(decoded.grib.units);
+      expect(Date.parse(decoded.validTime) - Date.parse(decoded.runTime)).toBe(decoded.grib.endStep * 3600000);
+      expect(Date.parse(decoded.validRange[0]) - Date.parse(decoded.runTime)).toBe(decoded.grib.startStep * 3600000);
+    }
+  });
   it("retains the real GFS/IFS/CAMS units, coverage and explicit origin timestamps", async () => {
     const { readFile } = await import("node:fs/promises");
     const captures = await Promise.all(["gfs", "ecmwf", "cams"].map(async (profile) => ({ profile: profile as EvidenceProfile,

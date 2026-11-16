@@ -5,50 +5,66 @@ import { HOUR_MS } from "../schemas/primitives";
 export function evidenceCoverage(series: EvidenceSeries[], requested: WeatherEvidence["requestedRange"]): WeatherEvidence["actualCoverage"] {
   return series.map((s) => {
     const ranges: { start: string; end: string }[] = [];
-    for (const sample of s.samples) {
-      if (sample.value === null) continue;
+    const clipped = s.samples.flatMap((sample) => {
+      if (sample.value === null || (!sample.validRange && s.outputStepSeconds === null)) return [];
       const start = Math.max(Date.parse(sample.validRange?.start ?? sample.validTime), Date.parse(requested.start));
-      const end = Math.min(sample.validRange ? Date.parse(sample.validRange.end) : Date.parse(sample.validTime) + (s.outputStepSeconds ?? 3600) * 1000, Date.parse(requested.end));
-      if (start >= end) continue;
+      const end = Math.min(sample.validRange ? Date.parse(sample.validRange.end) : Date.parse(sample.validTime) + s.outputStepSeconds! * 1000, Date.parse(requested.end));
+      return start < end ? [{ start, end }] : [];
+    }).sort((a, b) => a.start - b.start || a.end - b.end);
+    for (const { start, end } of clipped) {
       const last = ranges.at(-1);
-      if (last && Date.parse(last.end) === start) last.end = new Date(end).toISOString();
+      if (last && Date.parse(last.end) >= start) last.end = new Date(Math.max(Date.parse(last.end), end)).toISOString();
       else ranges.push({ start: new Date(start).toISOString(), end: new Date(end).toISOString() });
     }
     return { evidenceId: s.id, ranges };
   });
 }
 const thresholds: Record<string, number> = { temperature: 5, windSpeed: 4, cloudTotal: 30, precipitation: 0.9 };
-function comparisonKey(series: EvidenceSeries, sample: EvidenceSample, accumulation: boolean): string | null {
-  if (!accumulation) return `${Date.parse(sample.validTime)}:${sample.validRange ? `${Date.parse(sample.validRange.start)}/${Date.parse(sample.validRange.end)}` : "instant"}`;
-  if (!sample.validRange) return null;
-  const start = Date.parse(sample.validRange.start), end = Date.parse(sample.validRange.end);
-  const boundary = series.temporalSemantics === "preceding-hour-sum" ? end : start;
-  if (end - start !== HOUR_MS || Date.parse(sample.validTime) !== boundary) return null;
-  return `${start}/${end}`;
+const thresholdUnits: Record<string, string> = { temperature: "°C", windSpeed: "m/s", cloudTotal: "%", precipitation: "mm" };
+function statistic(series: EvidenceSeries): string {
+  if (["preceding-hour-sum", "following-hour-sum", "interval-sum"].includes(series.temporalSemantics)) return "sum";
+  if (["preceding-hour-mean", "interval-mean"].includes(series.temporalSemantics)) return "mean";
+  return series.temporalSemantics;
+}
+function comparisonKey(series: EvidenceSeries, sample: EvidenceSample): string | null {
+  const kind = statistic(series);
+  if (kind === "sum" || kind === "mean") {
+    if (!sample.validRange) return null;
+    const start = Date.parse(sample.validRange.start), end = Date.parse(sample.validRange.end);
+    const boundary = series.temporalSemantics === "following-hour-sum" ? start : end;
+    if (Date.parse(sample.validTime) !== boundary || end <= start) return null;
+    if ((series.temporalSemantics.startsWith("preceding-hour") || series.temporalSemantics === "following-hour-sum") && end - start !== HOUR_MS) return null;
+    return `${start}/${end}`;
+  }
+  return `${Date.parse(sample.validTime)}:${sample.validRange ? `${Date.parse(sample.validRange.start)}/${Date.parse(sample.validRange.end)}` : "instant"}`;
 }
 export function compareEvidenceSeries(series: EvidenceSeries[], digest: (value: unknown) => string): WeatherEvidence["comparisons"] {
   const comparisons: WeatherEvidence["comparisons"] = [];
   for (let i = 0; i < series.length; i++) for (let j = i + 1; j < series.length; j++) {
-    const a = series[i], b = series[j], threshold = thresholds[a.field];
-    if (threshold === undefined || a.sourceId === b.sourceId || a.field !== b.field || a.pointId !== b.pointId || a.unit !== b.unit || a.pressureHpa !== b.pressureHpa) continue;
-    const sumSemantics = ["preceding-hour-sum", "following-hour-sum"];
-    const accumulation = a.field === "precipitation" && sumSemantics.includes(a.temporalSemantics) && sumSemantics.includes(b.temporalSemantics);
-    if (!accumulation && a.temporalSemantics !== b.temporalSemantics) continue;
+    const a = series[i], b = series[j];
+    if (a.sourceId === b.sourceId || a.field !== b.field || a.pointId !== b.pointId || a.unit !== b.unit || a.pressureHpa !== b.pressureHpa || statistic(a) !== statistic(b)) continue;
+    // Keep existing instant/hourly thresholds; generic interval statistics can be
+    // compared numerically even when their divergence threshold is uncalibrated.
+    if (thresholds[a.field] === undefined && ![a, b].some((s) => s.temporalSemantics.startsWith("interval-"))) continue;
     const commonUpstream = a.upstreamLineage.filter((upstream) => b.upstreamLineage.includes(upstream));
     const other = new Map(b.samples.flatMap((sample) => {
-      const key = comparisonKey(b, sample, accumulation);
+      const key = comparisonKey(b, sample);
       return key === null ? [] : [[key, sample] as const];
     }));
     for (const sample of a.samples) {
-      const key = comparisonKey(a, sample, accumulation);
+      const key = comparisonKey(a, sample);
       const alternative = key === null ? undefined : other.get(key);
       if (sample.value === null || !alternative || alternative.value === null) continue;
       const difference = Math.abs(sample.value - alternative.value);
-      const diverged = a.field === "precipitation" ? Math.max(sample.value, alternative.value) >= 1 && Math.min(sample.value, alternative.value) <= 0.1 : difference >= threshold;
+      const hourly = sample.validRange !== null && Date.parse(sample.validRange.end) - Date.parse(sample.validRange.start) === HOUR_MS;
+      const threshold = (["mean", "sum"].includes(statistic(a)) && !hourly) || a.unit !== thresholdUnits[a.field] ? null : thresholds[a.field] ?? null;
+      const diverged = threshold === null ? null : a.field === "precipitation"
+        ? Math.max(sample.value, alternative.value) >= 1 && Math.min(sample.value, alternative.value) <= 0.1 : difference >= threshold;
       const result = { evidenceIds: [a.id, b.id] as [string, string], field: a.field, pointId: a.pointId,
-        // Accumulations use their actual interval's right boundary, regardless of provider timestamp convention.
-        validTime: accumulation ? new Date(sample.validRange!.end).toISOString() : sample.validTime,
-        validRange: sample.validRange ? { start: new Date(sample.validRange.start).toISOString(), end: new Date(sample.validRange.end).toISOString() } : null, difference, independent: commonUpstream.length === 0, commonUpstream, diverged, threshold };
+        // Statistics use their actual interval's right boundary, independent of provider timestamp convention.
+        validTime: ["mean", "sum"].includes(statistic(a)) ? new Date(sample.validRange!.end).toISOString() : sample.validTime,
+        validRange: sample.validRange ? { start: new Date(sample.validRange.start).toISOString(), end: new Date(sample.validRange.end).toISOString() } : null,
+        difference, independent: commonUpstream.length === 0, commonUpstream, diverged, threshold };
       comparisons.push({ id: `comparison:${digest(result)}`, ...result });
     }
   }

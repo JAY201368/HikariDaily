@@ -32,7 +32,7 @@ export const EvidenceSeriesSchema = z.strictObject({
   issuedAt: InstantSchema.nullable(), runIdentity: z.enum(["exact-run", "latest-composite", "unavailable"]),
   fetchedAt: InstantSchema, checkedAt: InstantSchema,
   nativeStepSeconds: z.number().positive().nullable(), outputStepSeconds: z.number().positive().nullable(),
-  temporalSemantics: z.enum(["instant", "preceding-hour-mean", "preceding-hour-sum", "preceding-hour-maximum", "preceding-hour-probability", "following-hour-sum"]),
+  temporalSemantics: z.enum(["instant", "preceding-hour-mean", "preceding-hour-sum", "preceding-hour-maximum", "preceding-hour-probability", "following-hour-sum", "interval-mean", "interval-sum"]),
   derivation: z.strictObject({ status: z.enum(["native", "derived", "unresolved"]), method: TextSchema.nullable(), inputFields: z.array(TextSchema), references: z.array(z.url()) }),
   attributionUrl: z.url(), notes: z.array(TextSchema), samples: z.array(EvidenceSampleSchema).max(4096),
 }).superRefine((s, ctx) => {
@@ -42,13 +42,15 @@ export const EvidenceSeriesSchema = z.strictObject({
     if (s.temporalSemantics.startsWith("preceding-hour") && (!sample.validRange ||
       Date.parse(sample.validRange.end) !== Date.parse(sample.validTime) || Date.parse(sample.validRange.start) !== Date.parse(sample.validTime) - 3_600_000))
       ctx.addIssue({ code: "custom", message: "前一小时量必须保留[t-1h,t)区间", path: ["samples", i] });
+    if (s.temporalSemantics.startsWith("interval-") && (!sample.validRange || Date.parse(sample.validRange.end) !== Date.parse(sample.validTime)))
+      ctx.addIssue({ code: "custom", message: "区间统计量必须保留真实起止，validTime为区间终点", path: ["samples", i] });
   });
 });
 export const EvidenceComparisonSchema = z.strictObject({
   id: TextSchema, evidenceIds: z.tuple([TextSchema, TextSchema]), field: TextSchema, pointId: TextSchema,
   validTime: InstantSchema, validRange: TimeRangeSchema.nullable(), difference: z.number().nonnegative(),
-  independent: z.boolean(), commonUpstream: z.array(TextSchema), diverged: z.boolean(), threshold: z.number().nonnegative(),
-});
+  independent: z.boolean(), commonUpstream: z.array(TextSchema), diverged: z.boolean().nullable(), threshold: z.number().nonnegative().nullable(),
+}).refine((c) => (c.threshold === null) === (c.diverged === null), "未标定阈值时分歧判断必须为null");
 export const EvidenceFailureSchema = z.strictObject({
   sourceId: TextSchema, field: TextSchema.nullable(), pointId: TextSchema.nullable(), range: TimeRangeSchema,
   code: TextSchema, message: TextSchema,

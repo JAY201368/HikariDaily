@@ -17,7 +17,7 @@ const sameRadiationContext = (a: EvidenceReading, b: EvidenceReading) =>
 
 /** Cloud fractions describe coverage; maximum-overlap is an explicit fallback,
  * not an optical-depth conversion. Radiation ratios use horizontal components
- * from one model and the same preceding-hour interval. NOAA/Open-Meteo field
+ * from one model and the same actual mean interval. NOAA/Open-Meteo field
  * semantics are carried by each evidence series' derivation.references. */
 export function assessEvidenceLight(range: EvidenceRange, readings: EvidenceReading[], next: EvidenceReading[],
   solar: SolarEvents, coordinates: { latitude: number; longitude: number }, p: EvidencePhotographyParameters): EvidenceLight {
@@ -29,8 +29,10 @@ export function assessEvidenceLight(range: EvidenceRange, readings: EvidenceRead
         : position.altitude >= 0 ? "day" : "twilight";
   const unknowns: string[] = [], approximations: string[] = [];
   const used: EvidenceReading[] = [];
-  const radiationReadings = readings.filter((r) => r.series.temporalSemantics === "preceding-hour-mean" && r.sample.validRange !== null);
-  const direct = chooseReading(radiationReadings, "directRadiationHorizontal", "W/m2");
+  const radiationReadings = readings.filter((r) => ["preceding-hour-mean", "interval-mean"].includes(r.series.temporalSemantics) && r.sample.validRange !== null);
+  const pairedDirects = fieldReadings(radiationReadings, "directRadiationHorizontal", "W/m2")
+    .filter((d) => fieldReadings(radiationReadings, "diffuseRadiation", "W/m2").some((r) => sameRadiationContext(d, r)));
+  const direct = chooseReading(pairedDirects.length ? pairedDirects : radiationReadings, "directRadiationHorizontal", "W/m2");
   const diffuse = direct && fieldReadings(radiationReadings, "diffuseRadiation", "W/m2").find((r) => sameRadiationContext(direct, r));
   const paired = !!direct && !!diffuse;
   const matchingTotals = paired ? radiationReadings.filter((r) => sameRadiationContext(direct, r)) : [];
@@ -104,11 +106,13 @@ export function assessEvidenceLight(range: EvidenceRange, readings: EvidenceRead
   if (aod) approximations.push("AOD采用550纳米整柱量表征气溶胶消光趋势，高度分布未展开。");
   const nextCloud = chooseReading(next, "cloudTotal", "%");
   const nextDirect = direct && fieldReadings(next, "directRadiationHorizontal", "W/m2").find((r) => r.series.id === direct.series.id);
-  const nextDiffuse = diffuse && fieldReadings(next, "diffuseRadiation", "W/m2").find((r) => r.series.id === diffuse.series.id);
+  const nextDiffuse = nextDirect && diffuse && fieldReadings(next, "diffuseRadiation", "W/m2").find((r) => r.series.id === diffuse.series.id && sameRadiationContext(nextDirect, r));
   const nextRatio = nextDirect && nextDiffuse && nextDirect.sample.value! + nextDiffuse.sample.value! > 0
     ? nextDirect.sample.value! / (nextDirect.sample.value! + nextDiffuse.sample.value!) : null;
   const canCloudCompare = cloud && nextCloud && cloud.series.id === nextCloud.series.id && cloud.sample !== nextCloud.sample;
-  const canRadiationCompare = ratio !== null && nextRatio !== null && direct?.sample !== nextDirect?.sample;
+  const span = (r: EvidenceReading) => Date.parse(r.sample.validRange!.end) - Date.parse(r.sample.validRange!.start);
+  const canRadiationCompare = ratio !== null && nextRatio !== null && direct && nextDirect &&
+    Date.parse(direct.sample.validRange!.end) === Date.parse(nextDirect.sample.validRange!.start) && span(direct) === span(nextDirect);
   const changing = !!((canCloudCompare && Math.abs(cloud.sample.value! - nextCloud.sample.value!) >= p.cloudChangePercent) ||
     (canRadiationCompare && Math.abs(ratio! - nextRatio!) >= p.fractionChange));
   const changeReadings = [...(canCloudCompare ? [cloud, nextCloud] : []), ...(canRadiationCompare ? [direct!, diffuse!, nextDirect!, nextDiffuse!] : [])];

@@ -2,13 +2,13 @@ import { AIR_FIELDS, missing, WEATHER_FIELDS, type NormalizedHour } from "../nor
 import type { Metric, SolarEvents } from "../types";
 import { shanghaiIso, toEpoch, windowStatus } from "../time";
 import { assessRecommendationEligibility } from "./risks";
-import { chooseReading, stableIdentity, uniqueStrings, type EvidenceReading } from "./evidence-sampling";
+import { chooseReading, hourlyPrecipitationReadings, stableIdentity, uniqueStrings, type EvidenceReading } from "./evidence-sampling";
 import { PHOTOGRAPHY_GOAL_UNITS } from "./evidence-units";
 import type { EvidenceOpportunity, EvidencePhotographyParameters, EvidenceRange, EvidenceWindow } from "./evidence-types";
 
 function metric(readings: EvidenceReading[], field: string): Metric<number> {
   const unit = PHOTOGRAPHY_GOAL_UNITS[field];
-  const reading = unit ? chooseReading(readings, field, unit) : undefined;
+  const reading = unit ? chooseReading(field === "precipitation" ? hourlyPrecipitationReadings(readings) : readings, field, unit) : undefined;
   return reading ? { value: reading.sample.value, state: reading.sample.state, sourceIds: [reading.series.sourceId], notes: [] } : missing(`${field}预报缺失`);
 }
 /** Convert only for the existing pure per-source risk gate. No weather normalization,
@@ -27,7 +27,8 @@ export function qualifyEvidenceWindow(range: EvidenceRange, readings: EvidenceRe
   });
   const merged = weather(readings);
   const gate = assessRecommendationEligibility({ ...range, weather: merged, primaryWeather: merged, air: air(readings), riskInputs });
-  const unknowns = ["weatherCode", "precipitation", "windSpeed"].filter((f) => metric(readings, f).value === null).map((f) => `${f}预报缺失，风险资格未知。`);
+  const unknowns = ["weatherCode", "precipitation", "windSpeed"].filter((f) => metric(readings, f).value === null).map((f) =>
+    f === "precipitation" ? "缺少一小时降水量，小时降水风险资格未知。" : `${f}预报缺失，风险资格未知。`);
   return { ...gate, unknowns, qualification: !gate.eligible ? "blocked" as const : unknowns.length ? "unknown" as const : "eligible" as const };
 }
 

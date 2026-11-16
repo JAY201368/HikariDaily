@@ -4,6 +4,8 @@ import { createEvidenceInterpretation } from "../../src/content/interpret";
 import { calculateSolarEvents } from "../../src/domain/solar";
 import { createScoredSlices } from "../../src/domain/photography/windows";
 import { shanghaiIso } from "../../src/domain/time";
+import { evidenceCoverage, compareEvidenceSeries } from "../../src/domain/normalization/evidence";
+import { readingsAt, stableIdentity } from "../../src/domain/photography/evidence-sampling";
 import type { EvidenceSeries, WeatherEvidence } from "../../src/domain/schemas/evidence";
 import { PHOTO_DATE, PHOTO_NOW, photoDay, photoLocation, photoSolar } from "../fixtures/photography-synthetic";
 
@@ -53,6 +55,78 @@ function backup(e: WeatherEvidence, field: string, value: number) {
 }
 
 describe("evidence photography goals, light and shared window semantics", () => {
+  it.each([3, 6])("uses matched %ih radiation means with original support in readings and windows", (hours) => {
+    const e = evidence(10, 12);
+    const range = { start: shanghaiIso(Date.parse(e.requestedRange.end) - hours * 3600000), end: e.requestedRange.end };
+    for (const s of e.series.filter((s) => s.unit === "W/m2")) {
+      s.temporalSemantics = "interval-mean"; s.nativeStepSeconds = null; s.outputStepSeconds = 10800;
+      s.samples = [{ ...s.samples[0], validTime: range.end, validRange: range }];
+    }
+    e.actualCoverage = evidenceCoverage(e.series, e.requestedRange);
+    const before = structuredClone(e), a = analyze(e);
+    expect(a.components.every((c) => c.directDiffuse.value === "direct")).toBe(true);
+    expect(a.components.every((c) => !c.unknowns.some((u) => u.includes("辐射配对")))).toBe(true);
+    expect(a.opportunities.some((o) => o.goal === "hard-light-portrait")).toBe(true);
+    expect(readingsAt(e, "local", Date.parse(e.requestedRange.start)).find((r) => r.series.field === "directRadiationHorizontal")!.sample.validRange).toEqual(range);
+    const coverage = a.windows.flatMap((w) => w.weatherCoverage).filter((r) => r.evidenceId === "directRadiationHorizontal-surface");
+    expect(coverage.length).toBeGreaterThan(0);
+    expect(coverage.every((r) => r.validTime === range.end && JSON.stringify(r.validRange) === JSON.stringify(range) && r.outputStepSeconds === 10800 && r.nativeStepSeconds === null)).toBe(true);
+    expect(e).toEqual(before);
+  });
+  it.each(["length", "boundary", "source", "run"])("does not pair radiation with a different %s", (difference) => {
+    const e = evidence(10, 12);
+    for (const s of e.series.filter((s) => s.unit === "W/m2")) {
+      s.temporalSemantics = "interval-mean";
+      s.samples = [{ ...s.samples[0], validTime: e.requestedRange.end, validRange: { ...e.requestedRange } }];
+    }
+    const diffuse = e.series.find((s) => s.field === "diffuseRadiation")!;
+    if (difference === "length") diffuse.samples[0].validRange!.start = shanghaiIso(Date.parse(e.requestedRange.start) - 3600000);
+    if (difference === "boundary") {
+      diffuse.samples[0].validRange = { start: shanghaiIso(Date.parse(e.requestedRange.start) - 1800000), end: shanghaiIso(Date.parse(e.requestedRange.end) - 1800000) };
+      diffuse.samples[0].validTime = diffuse.samples[0].validRange.end;
+    }
+    if (difference === "source") diffuse.sourceId = "different";
+    if (difference === "run") { diffuse.issuedAt = `${PHOTO_DATE}T00:00:00Z`; diffuse.runIdentity = "exact-run"; }
+    for (const field of ["cloudTotal", "cloudCoverPressure"]) set(e, field, null);
+    const a = analyze(e);
+    expect(a.components.every((c) => c.directDiffuse.value === null)).toBe(true);
+    expect(a.components.every((c) => c.unknowns.some((u) => u.includes("辐射配对")))).toBe(true);
+  });
+  it.each([0, 2, 6, 30])("keeps a long rain total of %imm out of hourly risk and rain-intensity predicates", (value) => {
+    const e = evidence(10, 12); set(e, "weatherCode", 61);
+    const rain = e.series.find((s) => s.field === "precipitation")!;
+    rain.temporalSemantics = "interval-sum"; rain.outputStepSeconds = 10800;
+    rain.samples = [{ ...rain.samples[0], validTime: e.requestedRange.end,
+      validRange: { start: shanghaiIso(Date.parse(e.requestedRange.start) - 4 * 3600000), end: e.requestedRange.end }, value }];
+    const a = analyze(e);
+    expect(a.risks.some((r) => r.code === "heavy-rain")).toBe(false);
+    expect(a.eligibility.every((r) => r.qualification === "unknown")).toBe(true);
+    expect(a.opportunities.some((o) => o.goal === "rain-reflections")).toBe(false);
+    expect(a.selection.main).toEqual([]);
+    for (const [field, hazard, expected] of [["windSpeed", 18, "strong-wind"], ["weatherCode", 95, "thunderstorm"]] as const) {
+      const dangerous = structuredClone(e); backup(dangerous, field, hazard);
+      const blocked = analyze(dangerous);
+      expect(blocked.risks.some((r) => r.code === expected)).toBe(true);
+      expect(blocked.eligibility.every((r) => r.qualification === "blocked")).toBe(true);
+    }
+    const hourly = structuredClone(e); backup(hourly, "precipitation", 1);
+    const hourlyRain = hourly.series.at(-1)!; hourlyRain.temporalSemantics = "interval-sum";
+    hourlyRain.samples = evidence(10, 12).series.find((s) => s.field === "precipitation")!.samples.map((s) => ({ ...s, value: 1 }));
+    expect(analyze(hourly).opportunities.some((o) => o.goal === "rain-reflections")).toBe(true);
+    expect(analyze(hourly).eligibility.every((r) => r.qualification === "eligible")).toBe(true);
+  });
+  it("preserves actual long-total difference and uncalibrated state in model unknowns", () => {
+    const e = evidence(10, 12), rain = e.series.find((s) => s.field === "precipitation")!;
+    rain.temporalSemantics = "interval-sum";
+    rain.samples = [{ ...rain.samples[0], validTime: e.requestedRange.end, validRange: e.requestedRange, value: 0 }];
+    backup(e, "precipitation", 9);
+    e.comparisons = compareEvidenceSeries(e.series, stableIdentity);
+    const a = analyze(e);
+    expect(e.comparisons[0]).toMatchObject({ difference: 9, threshold: null, diverged: null });
+    expect(a.unknowns.join(" ")).toContain("降水量同区间来源差值为9 mm，分歧阈值未标定");
+    expect(a.opportunities.every((o) => o.unknowns.some((u) => u.includes("分歧阈值未标定")))).toBe(true);
+    expect(a.unknowns.join(" ")).not.toContain("达到显著分歧阈值");
+  });
   it("keeps diffuse light and soft portraits when low cloud is clear and upper cloud is thick", () => {
     const e = evidence(); set(e, "directRadiationHorizontal", 50); set(e, "diffuseRadiation", 450);
     set(e, "cloudCoverPressure", 10, 850); set(e, "cloudCoverPressure", 95, 500);

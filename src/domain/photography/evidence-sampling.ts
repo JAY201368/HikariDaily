@@ -34,6 +34,13 @@ export function chooseReading(readings: EvidenceReading[], field: string, unit: 
     Number(a.series.derivation.status === "unresolved") - Number(b.series.derivation.status === "unresolved") ||
     a.series.id.localeCompare(b.series.id))[0];
 }
+/** Only an explicitly supported one-hour accumulation is an hourly rain amount.
+ * Never divide a longer total or reinterpret an instantaneous value as a rate. */
+export function hourlyPrecipitationReadings(readings: EvidenceReading[]): EvidenceReading[] {
+  return fieldReadings(readings, "precipitation", "mm").filter(({ series, sample }) =>
+    ["preceding-hour-sum", "following-hour-sum", "interval-sum"].includes(series.temporalSemantics) &&
+    sample.validRange !== null && Date.parse(sample.validRange.end) - Date.parse(sample.validRange.start) === 3_600_000);
+}
 export function stableIdentity(value: unknown): string {
   const canonical = (item: unknown): string => item === null || typeof item !== "object" ? JSON.stringify(item)
     : Array.isArray(item) ? `[${item.map(canonical).join(",")}]`

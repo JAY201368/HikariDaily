@@ -84,14 +84,21 @@ export function analyzeEvidencePhotography(input: EvidencePhotographyInput): Evi
     const expectedLayers = evidence.samplingPlan.pressureLevelsHpa;
     if (expectedLayers.some((level) => !readings.some((r) => r.series.field === "cloudCoverPressure" && r.series.pressureHpa === level) ||
       !readings.some((r) => r.series.field === "geopotentialHeight" && r.series.pressureHpa === level))) unknowns.push("部分请求压力层的云量或位势高度缺失。");
-    const diverged = evidence.comparisons.filter((c) => c.pointId === point.id && c.diverged &&
+    const comparisons = evidence.comparisons.filter((c) => c.pointId === point.id &&
       (c.validRange ? Date.parse(c.validRange.start) < to && Date.parse(c.validRange.end) > from
         : readings.some((r) => c.evidenceIds.includes(r.series.id) && Date.parse(r.sample.validTime) === Date.parse(c.validTime))));
+    const diverged = comparisons.filter((c) => c.diverged === true);
+    const uncalibrated = comparisons.filter((c) => c.diverged === null).map((c) => {
+      const field = c.field === "precipitation" ? "降水量" : c.field.includes("Radiation") ? "辐射" : "天气量";
+      const unit = evidence.series.find((s) => s.id === c.evidenceIds[0])!.unit;
+      return `${field}同区间来源差值为${c.difference} ${unit}，分歧阈值未标定。`;
+    });
+    unknowns.push(...uncalibrated);
     if (diverged.length) unknowns.push("部分天气来源在本时段达到显著分歧阈值。");
     for (const match of matchPhotographyGoals(light, readings, goals, p)) {
       const info = PHOTOGRAPHY_GOALS[match.goal];
       const evidenceIds = uniqueStrings([...match.evidenceIds, ...readings.filter((r) => ["weatherCode", "precipitation", "windSpeed", "windGust", "referenceAqi"].includes(r.series.field)).map((r) => r.series.id)]);
-      const partUnknowns = uniqueStrings([...light.unknowns, ...gate.unknowns, ...(diverged.length ? ["本时段存在来源分歧。"] : [])]);
+      const partUnknowns = uniqueStrings([...light.unknowns, ...gate.unknowns, ...uncalibrated, ...(diverged.length ? ["本时段存在来源分歧。"] : [])]);
       const level = diverged.length || partUnknowns.some((s) => /旧预报/.test(s)) ? Math.min(match.level, 3) as 1 | 2 | 3
         : partUnknowns.length ? Math.min(match.level, 4) as 1 | 2 | 3 | 4 : match.level;
       const reasons = uniqueStrings([...match.reasons, ...gate.risks.map((r) => r.message)]);

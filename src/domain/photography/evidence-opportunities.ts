@@ -1,6 +1,6 @@
 import type { Genre } from "../types";
 import type { EvidenceLight, EvidencePhotographyParameters, PhotographyGoal } from "./evidence-types";
-import { chooseReading, type EvidenceReading } from "./evidence-sampling";
+import { chooseReading, hourlyPrecipitationReadings, type EvidenceReading } from "./evidence-sampling";
 
 type GoalDefinition = { genre: Genre; title: string; action: string; alternative: string };
 export const PHOTOGRAPHY_GOALS: Record<PhotographyGoal, GoalDefinition> = {
@@ -21,7 +21,7 @@ export type GoalMatch = { goal: PhotographyGoal; level: 1 | 2 | 3 | 4 | 5; reaso
 export function matchPhotographyGoals(light: EvidenceLight, readings: EvidenceReading[], goals: PhotographyGoal[], p: EvidencePhotographyParameters): GoalMatch[] {
   if (light.phase === "night" || light.phase === "unknown" || light.altitude === null) return [];
   const get = (field: string, unit: string) => chooseReading(readings, field, unit);
-  const vis = get("visibility", "m"), rain = get("precipitation", "mm"), humidity = get("humidity", "%"), code = get("weatherCode", "wmo code");
+  const vis = get("visibility", "m"), rain = chooseReading(hourlyPrecipitationReadings(readings), "precipitation", "mm"), humidity = get("humidity", "%"), code = get("weatherCode", "wmo code");
   const wet = rain !== undefined && rain.sample.value! > 0.1 && rain.sample.value! < 5 &&
     !!code && [51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code.sample.value!);
   const daylight = light.altitude >= 0;
