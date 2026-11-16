@@ -2,7 +2,7 @@
 
 本页描述当前源码的模块关系及本阶段目标合同；产品目标见 [需求](../requirement.md)，详细约定见 [规格](../spec.md)。依赖版本由 [package.json](../package.json) 与锁文件决定。
 
-2026-11-16已确认的[解释层与共享日刊设计](INTERPRETATION_DESIGN.md)已进入[新版流程执行](workflow/current.md)，T01技术调查已完成，继续按依赖实施。本页前半部分记录当前按请求装配与账户私有增强的实现，末节记录本阶段目标合同。
+2026-11-16已确认的[解释层与共享日刊设计](INTERPRETATION_DESIGN.md)已进入[新版流程执行](workflow/current.md)，T01/T02/T14已完成，继续按依赖实施。本页前半部分记录当前按请求装配与账户私有增强的实现，末节记录本阶段目标合同。
 
 ## 数据流
 
@@ -116,7 +116,7 @@ T01报告须覆盖以下内容，主代理将接受的具体值写入本页和�
 
 #### 天气证据与旧调用方
 
-T02新增`src/domain/schemas/evidence.ts`、类型导出和`loadWeatherEvidence`入口，保留Briefing schemaVersion="2"供现有SSR/API/客户端/showcase使用。增强证据版本为`weather-evidence-v1`，旧缓存独立读取，增强记录使用新的schema与键前缀。
+T02已新增`src/domain/schemas/evidence.ts`、类型导出和`loadWeatherEvidence`入口，保留Briefing schemaVersion="2"供现有SSR/API/客户端/showcase使用。增强证据版本为`weather-evidence-v1`，旧缓存独立读取，增强记录使用新的schema与键前缀。
 
 | 对象 | 冻结的字段与语义 |
 | --- | --- |
@@ -171,3 +171,9 @@ Serverless平台尚待选择。Vercel Schedules beta当前支持Hobby最短15分
 T03采用64站点日初始候选，校准OLUOL/OLDLR在2022年4–7月每月2/9/16/23日，独立ESENS/LEEER每月5/12/19/26日。先冻结候选及扩充顺序，再按影像质量筛选，正负/等级不足继续按预定顺序扩充。每例日落前60分钟至后45分钟，保存UTC原始时间、有效标定、曝光切换、mask、缺帧/遮挡。标签包含可观测/排除理由、发生、0–4强弱、方向/高度范围、可见面积比例、起止/峰值、标注者/置信/证据帧/规则版本。
 
 影像CC BY-SA 3.0，气象/云高仪CDLA Sharing 1.0。本地数据使用仓库外可恢复目录并保留清单/摘要，按Range读取所需内容，T03落实实际体积及可重试下载。历史GFS从原始0.25°产品配对，记录run/forecastStep/validTime/availableAt与发布可用性证据、URL/ETag/SHA256/GRIB层/裁剪/插值/单位转换。起报至少早于日落12小时只是选择规则，历史公开时间证据仍需补齐。缺历史AOD另寻可追溯资料，完整输入评估保留为本阶段目标。T03调查实际许可/访问/体积后执行免费数据获取，新的付费数据访问需授权。[Eye2Sky许可](https://eye2sky.de/data/license/) [说明](https://eye2sky.de/data/data_description/index.html) [历史GFS](https://gdex.ucar.edu/datasets/d084001/)
+
+### T02/T14已接入状态
+
+天气增强入口为source-loader导出的loadWeatherEvidence/createWeatherEvidenceLoader和显式loadSources(target,options)。公开证据schema weather-evidence-v1，适配版本open-meteo-evidence-v2。当前实际GFS请求gfs_seamless，原生子模型粒度未绑定时为null，区别T01调查使用的gfs_global。公开结构的temporalSemantics保留前一小时均值/累计/最大值/概率和MET后一小时累计，比较按真实区间对齐。压力原生格点仍未知，响应参考坐标经过位置/批量归属验证。真实响应及摘要见tests/fixtures/weather-evidence-live。
+
+计划能力正式导出getActivePlannerCapabilities，绑定当前ShootingPlanner会话并在离开时撤销。结构化update自动推进updatedAt，context.intent.genre为三题材枚举或null。旧数据读取容许历史子ID重复，结构操作校验所写计划。账户旧PUT紧凑回执使用请求摘要/版本/context补全映射重建原始响应，本机回执使用SHA256。迁移018与IndexedDB v2已落实，本机工作库已应用018。

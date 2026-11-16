@@ -39,3 +39,21 @@ T01–T15均未执行，尚无产品验收证据。当前变更属于L0文档初
 - 实际方法为git status/rev-parse、定向源码读取、Python urllib低量GET/Range、Node加载配置存在性并执行BEGIN READ ONLY/version/schema表名/ROLLBACK、Codex help/status与缓存模型能力读取、官方原文核实。无凭证明文输出、数据库写入、模型调用或源码改动。
 - 保留失败。Sunsetbot指定原文超时，GitHub目录TLS EOF、旧路径404，散射字段文档冲突，9压力层为空，原生格点/历史发布时间/历史AOD待核实。实际模型生成和Serverless宿主待验证。上述缺口分别进入T02/T03/T05/T06/T09/T15。
 - 结果为调查交付接受，T01全部标准已有调查证据或明确缺口去向，产品实现验收尚待对应任务。当前官方来源及建议合同见ARCHITECTURE的T01节。配置/环境/字段发生变化时定向刷新，未变化源码链与已获响应定义可复用。
+
+## T02-E1 — 天气证据接入及交汇检查
+
+- 覆盖T02 A1/A2/A3。worker /root/t02_weather_evidence，配置Sol high。基线0c01429上的本次天气改动，具体实现weather-evidence-v1 / open-meteo-evidence-v2，Briefing v2保留。
+- 原定向命令`pnpm exec vitest run tests/contracts/weather-evidence.test.ts tests/contracts/weather-sources.test.ts tests/contracts/sunset-source.test.ts tests/contracts/source-loader.test.ts tests/contracts/source-graph.test.ts tests/unit/schemas.test.ts --maxWorkers=2`为6文件169项通过。主代理发现坐标归属、MET/GFS累计时间比较和原生粒度规则问题，同一worker定向修正后`pnpm exec vitest run tests/contracts/weather-evidence.test.ts --maxWorkers=2`33项通过，未受改的其余141项证据继续适用。
+- 真实provider捕获见tests/fixtures/weather-evidence-live/manifest.json及原始响应。CAMS200/1691ms，GFS/IFS初始日期参数400后按单起报协议修正，GFS200/5622ms、IFS200/4932ms，共5个真实请求。GFS12层云/高度各48非空、四辐射各47非空，CAMS AOD24非空。旧降水概率字段缺失保持null。
+- 主代理审查schema/loader/provider/缓存/hash/归一化与修正diff，确认明确模型gfs_seamless、坐标验证、未知原生格点、实际时段比较和真实来源。托管部署版本/辐射派生冲突保留unresolved，GFS混合原生步长保留null，IFS按已核实90/144h跨度，CAMS原生3h。
+- 主代理在T02/T14最终交汇状态运行`pnpm typecheck`通过，next typegen与tsc退出码0。worker及主代理git diff --check通过。无需重跑已有效的行为证据。
+- 环境macOS arm64、Node24.3.0、pnpm11.26.0、Vitest5.0.5。实际推理运行元数据未提供。真实MET、Vercel缓存、跨实例配额/目标部署留对应任务。字段/源/缓存/配置变化时定向补证。
+
+## T14-E1 — 计划能力、存量兼容与事务验证
+
+- 覆盖T14 A1/A2/A3。worker /root/t14_planner_capabilities，配置Sol high。基线0c01429上的本次计划域/本机宿主/服务/API/018迁移及定向测试。
+- worker原完整定向集合39项通过，随后修正与补例以受影响检查覆盖。最终`node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/shooting-planner.test.ts tests/unit/planner-operations.test.ts tests/unit/shooting-planner-storage.test.ts`38项通过（contracts7、operations6、storage25）。最后本机SHA256摘要修正后storage25项复跑通过。未变pagination6项继续适用，总有效44项行为证据。
+- 主代理审查并要求修正context genre枚举/null、updatedAt派生、旧PUT回执紧凑化、本机真实摘要和存量重复子ID读取兼容。同任务修正后检查代码，正常保存、幂等重放/冲突、删除/图片隔离、上传中编辑与失败状态有对应证据。
+- worker使用正式宿主1440×1000 Chromium，`node /tmp/hikari-t14-browser.mjs`调用实际活动getter，覆盖中文创建/编辑、结构修改、A→B→A、合成composition等待与刷新持久化，最终0 pageerror。临时浏览器响应暴露getter，仓库未增加测试全局。最初等待方式超时后调整就绪条件通过。runtime未再修改，复用该证据。操作系统中文候选窗未实测，原CURRENT中该事项继续保留。
+- 受改文件定向ESLint与diff --check通过。主代理交汇`pnpm typecheck`通过。隔离库先应用018并通过账户/图片/撤销与并发回归，主代理审查新增表与外键后运行`pnpm workspace:migrate`成功应用本机工作库迁移。迁移为新增回执表，当前账户/计划资料保留。
+- 环境macOS arm64、Node24.3.0、pnpm11.26.0、PostgreSQL18.4。实际推理运行元数据未提供。代码/迁移/身份/存储配置或宿主行为变化时补相关证据。未执行build或全套浏览器检查。
