@@ -44,6 +44,22 @@
 
 **Evidence:** [T02-E1](ACCEPTANCE.md)，主代理审查、定向行为证据及交汇类型检查通过。
 
+
+### [ ] T02A — 保留历史预报的通用均值与累计区间
+
+**Dependencies:** T02, T04
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 历史真实数据揭示跨证据schema、归一化与模型消费的区间合同缺口，需保持时间与风险语义，采用gpt-6.1-sol/high的新worker。
+**Requirements:** [I01/I03/I13/I14](REQUIREMENTS.md)，设计§2/3/9.2。属于既定真实原生时间粒度和观测配对范围。
+**Scope:** src/domain/schemas/evidence.ts、normalization/evidence.ts、photography/evidence-sampling/light/windows/opportunities及必要类型、src/server/cache/evidence-key和证据定向测试。与T03 scripts/research文件独立，T03负责研究数据适配。
+**Behavior:** temporalSemantics增加interval-mean/interval-sum，要求真实validRange和对应结束validTime，保存单位、原生与输出步长。覆盖、读取、均值配对和比较按实际区间处理。3/6小时辐射可作为该区间均值分析，窗口保留实际天气时间覆盖。累计降水不均摊为小时值。
+**Boundaries:** 跨日原始区间可保留并对请求范围裁剪覆盖，数值不能因裁剪而缩放。不同长度/边界区间不混合。同源辐射配对必须同区间。长累计不能进入每小时降水风险或目标强度判据，缺小时量时标资格未知，保留其他已知风险。长累计分歧不能套小时阈值，记录实际可比较差值及未标定状态。现有hourly/instant与旧Briefing路径兼容。
+**Acceptance:**
+- A1. 真实3/6小时均值、累计、跨日和部分相交区间可通过schema并保留原值/原范围/来源。
+- A2. 光线均值配对、覆盖与窗口不伪造小时粒度，长累计的小时风险/强度维持未知，已知危险仍阻断。
+- A3. 同实际区间比较、不同区间隔离及既有hourly路径有回归，T03获得可调用适配合同。
+**Verification:** L2。A1证据schema/coverage定向检查和T03实际GRIB元数据例；A2模型采样/光线/资格测试；A3比较/旧hourly回归与pnpm typecheck。复用T02真实API响应，新增区间证据不重复天气请求。
+
 ### [ ] T03 — 建立可复查观测与历史预报案例集
 
 **Dependencies:** T01, T02
@@ -59,7 +75,7 @@
 - A3. 校准/独立集按日期/站点隔离且可重建，失败下载与排除样本可追踪。
 **Verification:** L2数据。A1影像与元数据人工抽查。A2时间配对和输入适配定向测试。A3清单重建、摘要与分组泄漏检查。记录实际样本数、地域和覆盖。数据准备程序的试运行范围与下载成本明确。
 
-### [ ] T04 — 实现光线、摄影机会与统一窗口语义
+### [x] T04 — 实现光线、摄影机会与统一窗口语义
 
 **Dependencies:** T02
 **Worker:** spec-worker-sol-high
@@ -74,9 +90,11 @@
 - A3. 风险不可被分数覆盖，雨天、未知及边界案例通过。基础版文案符合红线。
 **Verification:** L2。A1 photography-modules及目标机会定向检查。A2 time、interpret-temporal和窗口测试。A3 photography风险、interpret-consistency/wording定向测试与人工语义检查。pnpm typecheck。
 
+**Evidence:** [T04-E1](ACCEPTANCE.md)，目标模型、风险/时段回归、审查修正与类型检查通过，参数等待T09实证校准。
+
 ### [ ] T05 — 实现可复现的自建晚霞物理模型
 
-**Dependencies:** T02, T04
+**Dependencies:** T02, T02A, T04
 **Worker:** spec-worker-sol-xhigh
 **Routing rationale:** 多层云几何、双路径消光、空间时序及缺失传播耦合，采用gpt-6.1-sol/xhigh。
 **Requirements:** [I03/I04/I14](REQUIREMENTS.md)，设计§4，spec§6.4。

@@ -177,3 +177,17 @@ T03采用64站点日初始候选，校准OLUOL/OLDLR在2022年4–7月每月2/9/
 天气增强入口为source-loader导出的loadWeatherEvidence/createWeatherEvidenceLoader和显式loadSources(target,options)。公开证据schema weather-evidence-v1，适配版本open-meteo-evidence-v2。当前实际GFS请求gfs_seamless，原生子模型粒度未绑定时为null，区别T01调查使用的gfs_global。公开结构的temporalSemantics保留前一小时均值/累计/最大值/概率和MET后一小时累计，比较按真实区间对齐。压力原生格点仍未知，响应参考坐标经过位置/批量归属验证。真实响应及摘要见tests/fixtures/weather-evidence-live。
 
 计划能力正式导出getActivePlannerCapabilities，绑定当前ShootingPlanner会话并在离开时撤销。结构化update自动推进updatedAt，context.intent.genre为三题材枚举或null。旧数据读取容许历史子ID重复，结构操作校验所写计划。账户旧PUT紧凑回执使用请求摘要/版本/context补全映射重建原始响应，本机回执使用SHA256。迁移018与IndexedDB v2已落实，本机工作库已应用018。
+
+### T04光线与机会模型接口合同
+
+T04使用domain/photography/evidence-types、sampling、light、opportunities、windows、analysis及content/interpret/evidence模块，从photography/index导出analyzeEvidencePhotography。输入包含evidence、solar、now、pointId、可选goals和可选EvidencePhotographyParameters，默认参数与parameterVersion独立导出。输入为目标地点单日，半开结束可到次日00，跨日分析由能力层按日组合。pointId对应实际目标坐标，太阳输入与目标日期/地点一致。参数有限性与范围校验明确。
+
+输出统一模型/参数/输入身份、覆盖/分项/风险/未知/近似、稳定机会ID和原始窗口、剩余窗口、候选/主推/等待/已过投影及完整天文范围。now变化只投影时间，不重新命名同一机会。风险复用assessSourceRisks与excludesOutdoor，新主推资格函数同时用于旧窗口，防止备用来源的冻雨/阵风绕过资格约束。初始参数记录为待T09校准，增强光线实际消费垂直云场、辐射和AOD并保留缺项。
+
+T03工程可评估覆盖门槛为每个split至少2个正式可评价正例与2个正式负例，两split合计至少2个非零强弱等级。完成冻结64候选后按预定顺序补充，初始与追加队列分开报告，说明追加原因与停止规则，保留实际分母/置信区间。该门槛保证指标可计算，观测未覆盖等级继续明确记录。影像已目击可判发生，后段缺失/欠曝时不能把未见当整窗负例。+45分钟为采样范围，分项保存可观测覆盖，尾段缺口不抹去已有效的强弱/方向证据。
+
+T04已接入analyzeEvidencePhotography、projectEvidenceWindows、readingsAt、qualifyEvidenceWindow与createEvidenceInterpretation，10类目标共享风险/窗口。顶层eligibility供晚霞/融合直接复用。phase包含明确twilight阶段，辐射约束限定同源/模型/起报/区间，低云少不单独否定高云条件下的漫射。
+
+### T02A历史原始区间合同
+
+T03实测2022 GFS辐射为3/6小时均值，降水含3/6小时累计。新增interval-mean/interval-sum，validTime表示区间终点，validRange记录真实起止，单位/数值完整保留。输出步长和统计区间分别记录，区间部分相交时只裁剪coverage，不缩放观测值。模型可按同源同run同区间辐射均值判断该时段倾向，weatherCoverage保留原范围。长累计不均摊为小时量，也不直接套小时风险/分歧阈值。缺小时降水时风险资格未知，已有雷暴/风等风险继续阻断。通用区间比较仅相同范围/单位/物理量，未标定阈值可记录未知。旧hourly/instant兼容。

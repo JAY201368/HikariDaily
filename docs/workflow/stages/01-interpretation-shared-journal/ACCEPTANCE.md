@@ -57,3 +57,12 @@ T01–T15均未执行，尚无产品验收证据。当前变更属于L0文档初
 - worker使用正式宿主1440×1000 Chromium，`node /tmp/hikari-t14-browser.mjs`调用实际活动getter，覆盖中文创建/编辑、结构修改、A→B→A、合成composition等待与刷新持久化，最终0 pageerror。临时浏览器响应暴露getter，仓库未增加测试全局。最初等待方式超时后调整就绪条件通过。runtime未再修改，复用该证据。操作系统中文候选窗未实测，原CURRENT中该事项继续保留。
 - 受改文件定向ESLint与diff --check通过。主代理交汇`pnpm typecheck`通过。隔离库先应用018并通过账户/图片/撤销与并发回归，主代理审查新增表与外键后运行`pnpm workspace:migrate`成功应用本机工作库迁移。迁移为新增回执表，当前账户/计划资料保留。
 - 环境macOS arm64、Node24.3.0、pnpm11.26.0、PostgreSQL18.4。实际推理运行元数据未提供。代码/迁移/身份/存储配置或宿主行为变化时补相关证据。未执行build或全套浏览器检查。
+
+## T04-E1 — 光线、目标机会与统一窗口
+
+- 覆盖T04 A1/A2/A3。worker /root/t04_light_opportunities，配置Sol high，实际推理运行元数据未提供。13个摄影/确定性表达/测试文件，schema photography-analysis-v1，model evidence-photography-v1，默认参数photo-opportunity-parameters-v1-uncalibrated。
+- worker运行photography-modules、photography、photography-v02、evidence-photography、time、interpret-temporal、interpret-consistency、interpret-wording八文件798项通过，随后最终行为变更对应evidence-photography19项通过。pnpm typecheck通过。
+- 主代理检查入口、光线/机会/窗口/资格/文字后指出低云少误判漫射矛盾、异源总辐射混用和已知晨昏被标unknown。同worker修正3文件，命令`pnpm exec vitest run tests/unit/evidence-photography.test.ts -t 'keeps diffuse light|unrelated zero total|known twilight gap|unresolved derivations'`4项通过，19项按筛选跳过，pnpm typecheck再次通过。复用未受改风险/窗口/旧接口证据。
+- 主代理复核修正diff及产品文字，git diff --check通过。新增phase=twilight，旧blue范围真实保留，结构化unresolved与可读未知说明各自保留。
+- 真实字段证据复用T02，未运行浏览器/build或额外外部请求。初始参数实际校准归T09。T03发现历史通用区间缺口，新增T02A独立卡扩展，已有小时证据模型保持已验状态。
+- 最后修正3文件SHA256 9fe6574bfc022092444f3c1b62963afa6d87bc3e5046d7e350c3f40b7d49182f。环境Node24.3.0/pnpm11.26.0。相关模型/参数/来源变化后定向补证。
