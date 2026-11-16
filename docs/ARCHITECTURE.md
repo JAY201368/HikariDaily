@@ -164,7 +164,9 @@ T01确认本机Codex 0.165.0使用ChatGPT登录，缓存列出luna/max。正式�
 
 任务状态queued→leased→generating→validating→ready→published，错误进入retry_wait/failed/superseded。初始失败退避1/5/15分钟，遵守更长Retry-After，后续小时检查可建立新尝试。每次真实网页访问续rolling72h，后台/健康检查不续期，pinned地点持续。新风险先更新推荐资格，读取时投影时间/风险，正文在随后整期更新。
 
-Serverless平台尚待选择。Vercel Schedules beta当前支持Hobby最短15分钟、每计费期5000次、15分钟jitter，可用单小时fan-out约720次/月。函数实际时限、Codex运行隔离/认证回写与持久重试需验证后才确定宿主。每个地点/生成阶段分任务，不能将23城全部推理塞入一个调用。[Schedules限制](https://vercel.com/docs/schedules/limits) [运行语义](https://vercel.com/docs/schedules/handle-runs) [函数限制](https://vercel.com/docs/functions/limitations)
+用户2026-11-17选择Railway Hobby作为目标。按需服务承载Next.js与受保护后台入口，持久磁盘保存独立Codex认证，PostgreSQL保存期刊与任务。平台定时任务触发每小时检查，首访可唤醒服务并发起后台准备，重试从持久任务恢复。T10在派发前落实具体唤醒、任务排空、冷启动重试和连接关闭合同，每个地点/生成阶段分任务。使用磁盘的服务单副本，重新部署存在短暂停机，租约与恢复覆盖中断。实际磁盘flock/原子写及Linux原生CLI由T10/T15目标环境验证。[定时任务](https://docs.railway.com/cron-jobs) [持久磁盘](https://docs.railway.com/volumes/reference)
+
+Railway按出站流量检测空闲，通常最后流量后5–10分钟休眠，HTTP或同项目私网请求唤醒。数据库连接/遥测需允许空闲，首个唤醒请求可能502，触发端采用有界重试。Hobby每月最低5美元含等额用量，超额按实际资源计费。当前仅确认部署目标，资源开通、数据迁移和公开上线按用户授权执行，目标成本以实测负载记录。[按需服务](https://docs.railway.com/deployments/serverless) [套餐与用量](https://docs.railway.com/pricing/plans)
 
 #### 观测实施方案与仍待核实的数据
 
@@ -232,8 +234,8 @@ publish在同一事务锁定地点日状态与任务，校验当前fencing/租�
 
 主代理通过正式calculateSolarEvents复现，德国53.14N/8.22E的2022-04-02T18:03:38Z日落属于北京时间4/3，但函数仅取北京时间4/3中午对应的当地太阳周期，将日落错误置null。T04A改为在相邻太阳周期中按目标北京时间日选择实际事件，并按同一晨/昏周期组成完整天文范围。日内可先日落后日出，各组内部时序保持有效；跨午夜范围只要实际相交即保留原范围。Briefing校验据此接纳完整范围。T03观测采样的Astral相机海拔日落与SunCalc海平面日落是不同方法，差异记录到评估适配，不能改动原时间或绕过正式入口。
 
+T04A同时复现53.14N/166.5W在北京时间2022-04-03相交两组晨光。SolarEvents向后兼容新增可选occurrences，分别保存sunrise/sunset瞬时数组及morningBlue/morningGolden/eveningGolden/eveningBlue完整范围数组，按实际时刻排序去重。瞬时归目标日，范围按相交保留。兼容单字段优先使用本日日出/日落所在周期，多个同类日内事件取最早并在notes指出，全部实际事件保留在occurrences。旧记录缺occurrences时消费者回退单字段。T04新分析阶段/范围使用完整列表，T05同样消费全部适用日落周期。
+
 ### T06已接入接口与运行条件
 
 generateStructured采用Zod outputSchema，返回结构化output与requested/observed、runtimeVersion、usage、耗时、结束时间及隔离摘要。CLI0.165.0真实受控luna/max已验证，未报告的模型/effort保持null。固定Python supervisor持有并向CLI继承POSIX flock，认证直接刷新到受限持久run目录。正常退出、失败、下次启动均在锁内恢复并原子提升认证；外部登录冲突保留两份，通过运维recover-runtime显式处理。固定无工具catalog、提示预检、版本验证和实际工具事件拒绝形成调用边界。部署携带supervisor.py、Python3.9+及可靠持久锁/原子写目录。019的assertSiteConfigVersion在发布事务内持SHARE锁，与配置CAS更新互斥。单调用初始180s可运维调整，站点总量上限null，每期调用数量归T08。
-
-T04A同时复现53.14N/166.5W在北京时间2022-04-03相交两组晨光。SolarEvents向后兼容新增可选occurrences，分别保存sunrise/sunset瞬时数组及morningBlue/morningGolden/eveningGolden/eveningBlue完整范围数组，按实际时刻排序去重。瞬时归目标日，范围按相交保留。兼容单字段优先使用本日日出/日落所在周期，多个同类日内事件取最早并在notes指出，全部实际事件保留在occurrences。旧记录缺occurrences时消费者回退单字段。T04新分析阶段/范围使用完整列表，T05同样消费全部适用日落周期。
