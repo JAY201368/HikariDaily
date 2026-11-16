@@ -1,0 +1,121 @@
+import 'server-only';
+import type { Pool, PoolClient } from 'pg';
+import { z } from 'zod';
+import { WeatherEvidenceSchema } from '../../../domain/schemas/evidence';
+import { SourceTargetSchema, InstantSchema } from '../../../domain/schemas/primitives';
+import { assertSiteConfigVersion } from '../model/config';
+import { assertKnowledgeActive } from '../../workspace/knowledge';
+import { GenerationVersionsSchema, RunMetadataSchema, digest, fail, parsePublic } from './contracts';
+import type { JournalStore } from './index';
+
+// Fixed journal-only allowlist: no pg_restore of accounts, site config, knowledge or whole application DB.
+const columns = {
+  journal_places: ['id','target','pinned','last_visited_at','active_until'],
+  journal_days: ['place_id','local_date','check_sequence','latest_check_sequence','latest_evidence_id','generation_version','desired_identity','head_id','weather_checked_at'],
+  journal_evidence: ['id','place_id','local_date','source_identity','weather','analysis','projection','captured_at'],
+  journal_checks: ['id','place_id','local_date','check_hour','sequence','checked_at','evidence_id'],
+  journal_jobs: ['id','place_id','local_date','kind','dedupe_key','target_identity','check_id','generation_version','evidence_id','versions','status','attempt','retry_cycle','fence','lease_token','lease_expires_at','available_at','created_at','updated_at','failure'],
+  journal_attempts: ['job_id','attempt','retry_cycle','fence','started_at','finished_at','outcome','failure'],
+  journal_candidates: ['job_id','fence','digest','payload','content_generated_at','saved_at','validation','validation_version','validated_at'],
+  journal_editions: ['id','place_id','local_date','edition','job_id','operation_id','generation_version','identity','evidence_id','digest','payload','content_generated_at','weather_checked_at','published_at','validation_version','validated_at'],
+} as const;
+type Table = keyof typeof columns;
+type Tables = Record<Table,Record<string,unknown>[]>;
+export type JournalBackup = {schemaVersion:'journal-backup-v1';createdAt:string;tables:Tables;checksum:string};
+const tables = Object.keys(columns) as Table[];
+async function identity(client: PoolClient) {
+  return (await client.query<{database:string;schema:string;instance:string}>("SELECT current_database() AS database,current_schema() AS schema,pg_postmaster_start_time()::text AS instance")).rows[0];
+}
+/** Consistent logical backup. Never logs or exports any non-journal table or connection secret. */
+export async function exportJournalBackup<B,A,P>(store: JournalStore<B,A,P>): Promise<JournalBackup> {
+  return store.transaction(async client => {
+    await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+    const data = {} as Tables;
+    for (const table of tables) data[table] = (await client.query<{row:Record<string,unknown>}>(`SELECT to_jsonb(t) AS row FROM ${table} t ORDER BY to_jsonb(t)::text`)).rows.map(r => r.row);
+    const body = {schemaVersion:'journal-backup-v1' as const,createdAt:store.instant().toISOString(),tables:data};
+    return {...body,checksum:digest(body)};
+  });
+}
+function validateBackup<B,A,P>(store: JournalStore<B,A,P>, input: JournalBackup): JournalBackup {
+  const shape = z.strictObject({schemaVersion:z.literal('journal-backup-v1'),createdAt:InstantSchema,tables:z.strictObject(Object.fromEntries(tables.map(t => [t,z.array(z.record(z.string(),z.unknown()))]))),checksum:z.string().regex(/^[a-f0-9]{64}$/)});
+  parsePublic(shape,input);
+  const {checksum,...body} = input;
+  if (digest(body)!==checksum) fail('RESTORE_INVALID');
+  for (const table of tables) for (const row of input.tables[table]) {
+    const expected: readonly string[] = columns[table];
+    if (Object.keys(row).length!==expected.length || Object.keys(row).some(k => !expected.includes(k))) fail('RESTORE_INVALID');
+  }
+  for (const row of input.tables.journal_places) parsePublic(SourceTargetSchema,row.target);
+  for (const row of input.tables.journal_evidence) {
+    const weather = parsePublic(WeatherEvidenceSchema,row.weather), analysis = parsePublic(store.options.analysisSchema,row.analysis), projection = parsePublic(store.options.projectionSchema,row.projection);
+    if (digest({weather,analysis,projection})!==row.id || weather.target.locationId!==row.place_id || weather.target.localDate!==row.local_date || weather.id!==row.source_identity) fail('RESTORE_INVALID');
+  }
+  for (const row of input.tables.journal_jobs) if (row.versions) parsePublic(GenerationVersionsSchema,row.versions);
+  for (const row of [...input.tables.journal_candidates,...input.tables.journal_editions]) {
+    const payload = parsePublic(z.strictObject({schemaVersion:z.literal('journal-public-v1'),versions:GenerationVersionsSchema,body:store.options.bodySchema,runs:z.array(RunMetadataSchema)}),row.payload);
+    if (digest({snapshot:payload,generatedAt:new Date(row.content_generated_at as string).toISOString()})!==row.digest) fail('RESTORE_INVALID');
+  }
+  return input;
+}
+async function insert(client: PoolClient, table: Table, row: Record<string,unknown>) {
+  const names: readonly string[] = columns[table];
+  // Composite JSON population preserves JSON scalars/objects and absolute date/timestamp semantics.
+  await client.query(`INSERT INTO ${table} (${names.join(',')}) SELECT ${names.join(',')} FROM jsonb_populate_record(NULL::${table},$1::jsonb)`,[JSON.stringify(row)]);
+}
+/**
+ * Quarantine restore, not a production promotion tool.
+ * - target must be a different, explicitly isolated database/schema with empty journal tables;
+ * - authority is the CURRENT environment, never the backed-up config/knowledge;
+ * - no account/config/knowledge/plan rows are imported;
+ * - all jobs are superseded, and only currently authorized edition heads are restored.
+ * Operator must independently configure current site/knowledge in the isolated target before scheduling.
+ */
+export async function restoreJournalBackup<B,A,P>(store: JournalStore<B,A,P>, input: JournalBackup, options: {authority: Pool; isolatedTarget: true}) {
+  if (options.isolatedTarget!==true || options.authority===store.pool()) fail('RESTORE_REQUIRES_ISOLATION');
+  const backup = validateBackup(store,input), authority = await options.authority.connect();
+  try {
+    // SHARE row locks require a read/write transaction; no authority rows are modified.
+    await authority.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    const source = await identity(authority);
+    const result = await store.transaction(async target => {
+      const destination = await identity(target);
+      if (source.instance===destination.instance && source.database===destination.database && source.schema===destination.schema) fail('RESTORE_REQUIRES_ISOLATION');
+      await target.query('SELECT pg_advisory_xact_lock(74190107)');
+      // Acquire the same immutable table set so an empty-target check cannot race ordinary writes.
+      await target.query(`LOCK TABLE ${tables.join(',')} IN ACCESS EXCLUSIVE MODE`);
+      for (const table of tables) if ((await target.query(`SELECT 1 FROM ${table} LIMIT 1`)).rowCount) fail('RESTORE_REQUIRES_ISOLATION');
+      const now = store.instant().toISOString();
+      const data: Tables = structuredClone(backup.tables);
+      const originalDays = structuredClone(data.journal_days);
+      for (const d of data.journal_days) { d.head_id=null; d.latest_evidence_id=null; d.desired_identity=null; }
+      for (const c of data.journal_checks) c.evidence_id=null;
+      for (const j of data.journal_jobs) { j.status='superseded';j.lease_token=null;j.lease_expires_at=null;j.updated_at=now; }
+      for (const a of data.journal_attempts) if (!a.finished_at) { a.finished_at=now;a.outcome='restored'; }
+      for (const table of tables) for (const row of data[table]) await insert(target,table,row);
+      // Restore check history references after evidence import (including null ones).
+      for (const c of backup.tables.journal_checks) await target.query('UPDATE journal_checks SET evidence_id=$2 WHERE id=$1',[c.id,c.evidence_id]);
+      let restoredHeads=0, quarantinedHeads=0;
+      for (const d of originalDays) {
+        const head = backup.tables.journal_editions.find(e => e.id===d.head_id);
+        let eligible=false;
+        if (head) {
+          const payload = head.payload as {versions:z.infer<typeof GenerationVersionsSchema>};
+          // SAVEPOINT keeps a rejected authority assertion from aborting the authority transaction.
+          await authority.query('SAVEPOINT journal_restore_authorization');
+          try { await assertSiteConfigVersion(authority,payload.versions.siteConfig); await assertKnowledgeActive(authority,payload.versions.knowledgeReferences); eligible=true; }
+          catch (error) {
+            await authority.query('ROLLBACK TO SAVEPOINT journal_restore_authorization');
+            if (!['SITE_CONFIG_CHANGED','KNOWLEDGE_CHANGED'].includes((error as {code?:string}).code ?? '')) throw error;
+          } finally { await authority.query('RELEASE SAVEPOINT journal_restore_authorization'); }
+          if (eligible) restoredHeads++; else quarantinedHeads++;
+        }
+        await target.query('UPDATE journal_days SET latest_evidence_id=$3,head_id=$4 WHERE place_id=$1 AND local_date=$2',[d.place_id,d.local_date,d.latest_evidence_id,eligible ? d.head_id : null]);
+      }
+      // Preserve strictly monotonic fencing even after restoring attempts with larger old fences.
+      await target.query("SELECT setval('journal_fence_seq',GREATEST((SELECT last_value FROM journal_fence_seq),(SELECT COALESCE(MAX(fence),0)+1 FROM journal_jobs)),true)");
+      return {restoredHeads,quarantinedHeads,restoredJobs:data.journal_jobs.length,status:'quarantined' as const};
+    });
+    await authority.query('COMMIT'); return result;
+  } catch (error) { await authority.query('ROLLBACK'); throw error; }
+  finally { authority.release(); }
+}
