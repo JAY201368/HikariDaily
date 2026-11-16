@@ -139,8 +139,12 @@ textarea.inline-field { resize: none; overflow: hidden; white-space: pre-wrap; o
 .text-lines { font-size: 14px; line-height: 2.05; white-space: pre-wrap; overflow-wrap: anywhere; }
 .blank-spread { display: flex; height: 100%; flex-direction: column; justify-content: center; align-items: center; gap: 20px; color: #a7a290; }
 .blank-spread p { font-size: 13px; }
-.cover { position: relative; margin: 0 auto; width: 480px; height: 680px; border-radius: 4px 10px 10px 4px; background: #d3cdbb; background-image: linear-gradient(90deg, #a6a08e 0, #c6c0ac 3%, #d3cdbb 8%, #d8d2bf 25%, #d3cdbb); box-shadow: inset 3px 0 4px #7d836c40, inset -2px 0 2px #a2a58e80, 6px 7px 0 #f6f0e2, 7px 8px 0 #9da18c, 12px 17px 30px #5f614f38; }
-.cover::after { position: absolute; inset: 0; content: ''; background: url('/textures/paper-texture.webp') center/500px; mix-blend-mode: multiply; opacity: .15; pointer-events: none; border-radius: inherit; }
+.cover { position: relative; margin: 0 auto; width: 480px; height: 680px; transform-style: preserve-3d; }
+.cover-front-face, .cover-back-face { position: absolute; inset: 0; backface-visibility: hidden; }
+.cover-front-face { border-radius: 4px 10px 10px 4px; background: #d3cdbb; background-image: linear-gradient(90deg, #a6a08e 0, #c6c0ac 3%, #d3cdbb 8%, #d8d2bf 25%, #d3cdbb); box-shadow: inset 3px 0 4px #7d836c40, inset -2px 0 2px #a2a58e80, 6px 7px 0 #f6f0e2, 7px 8px 0 #9da18c, 12px 17px 30px #5f614f38; }
+.cover-front-face::after { position: absolute; inset: 0; content: ''; background: url('/textures/paper-texture.webp') center/500px; mix-blend-mode: multiply; opacity: .15; pointer-events: none; border-radius: inherit; }
+.cover-back-face { transform: rotateY(180deg); overflow: hidden; }
+.book-scene.cover-in-motion .book-actions, .book-scene.cover-in-motion .book-footer, .book-scene.cover-in-motion .thumbnail-strip { visibility: hidden; }
 .cover button { position: absolute; inset: 0; width: 100%; padding: 60px; text-align: left; }
 .cover-imprint { position: absolute; top: 57px; left: 56px; font-size: 12px; letter-spacing: .4em; color: #858d77; }
 .cover-title { position: absolute; left: 55px; top: 174px; font-size: 29px; letter-spacing: .23em; color: #53634c; }

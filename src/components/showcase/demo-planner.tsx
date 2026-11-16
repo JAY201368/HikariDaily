@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { mountPlanner } from '../shooting-planner/runtime';
 import { plannerHtml } from '../shooting-planner/template';
+import { turnPlannerCover } from '../shooting-planner/cover-motion';
 import { dockLift, forgetPeer, objectMotion, preparePeerDock, rectTransform, registerPeer, requestPeer } from '../prototype-frontend/peer-objects';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
 import { createDemoStorage } from './demo-storage';
@@ -52,17 +53,16 @@ export function DemoPlanner({ inline = false }: { inline?: boolean }) {
       }
       if (abort.signal.aborted) return;
       const reader = dialog.current!;
+      root.getElementById('book-scene')?.classList.add('cover-in-motion');
       reader.showModal(); controller?.showIndex();
       const cover = root.getElementById('cover')!;
       const book = root.getElementById('book')!;
       cover.hidden = false; book.style.opacity = '0';
       if (raised) await objectMotion(cover, [{ transform: rectTransform(raised, cover.getBoundingClientRect()) }, { transform: 'none' }], 260, immediate);
-      book.style.opacity = ''; book.style.clipPath = 'inset(0 0 0 50%)';
-      await Promise.all([
-        objectMotion(cover, [{ transform: 'rotateY(0deg)' }, { transform: 'perspective(1800px) rotateY(-180deg)' }], 280, immediate),
-        objectMotion(book, [{ clipPath: 'inset(0 0 0 50%)' }, { clipPath: 'inset(0)' }], 280, immediate),
-      ]);
-      cover.hidden = true; book.style.clipPath = ''; reader.dataset.phase = 'reading';
+      book.style.opacity = '';
+      await turnPlannerCover(cover, book, true, immediate);
+      root.getElementById('book-scene')?.classList.remove('cover-in-motion');
+      reader.dataset.phase = 'reading';
       root.querySelector<HTMLInputElement>('.search-field input')?.focus({ preventScroll: true });
     }
     async function close(immediate: boolean) {
@@ -70,9 +70,9 @@ export function DemoPlanner({ inline = false }: { inline?: boolean }) {
       const reader = dialog.current;
       const cover = root.getElementById('cover');
       const book = root.getElementById('book');
+      root.getElementById('book-scene')?.classList.add('cover-in-motion');
       if (reader?.open && cover && book && !abort.signal.aborted) {
-        cover.hidden = false;
-        await objectMotion(cover, [{ transform: 'perspective(1800px) rotateY(-180deg)' }, { transform: 'none' }], 240, immediate);
+        await turnPlannerCover(cover, book, false, immediate);
         book.style.opacity = '0';
         if (trigger) {
           trigger.style.transform = '';
@@ -82,9 +82,9 @@ export function DemoPlanner({ inline = false }: { inline?: boolean }) {
           await objectMotion(trigger, [{ transform: lift.raised }, { transform: lift.pose }], 220, immediate);
           trigger.style.transform = '';
         }
-        cover.hidden = true; book.style.opacity = '';
+        cover.hidden = true; book.style.opacity = ''; book.style.clipPath = '';
       }
-      reader?.close(); unlockModalPage(holder); trigger?.focus({ preventScroll: true });
+      reader?.close(); root.getElementById('book-scene')?.classList.remove('cover-in-motion'); unlockModalPage(holder); trigger?.focus({ preventScroll: true });
     }
     const unregister = inline ? () => {} : registerPeer('planner', { open, close });
     return () => {

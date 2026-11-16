@@ -13,12 +13,15 @@ export const plannerHtml = `<div class="planner-app">  <main class="workspace" a
           <div class="ribbon" aria-hidden="true"></div>
         </div>
         <div class="cover" id="cover" hidden>
+          <div class="cover-front-face">
           <button id="open-book" aria-label="打开拍摄计划本，查看目录">
             <span class="cover-imprint">逐光</span>
             <span class="cover-title">拍摄计划本</span>
             <span class="cover-year">2026</span>
             <span class="cover-open">打开计划本 →</span>
           </button>
+          </div>
+          <div class="cover-back-face" aria-hidden="true" inert></div>
         </div>
         <footer class="book-footer">
           <button class="quiet-button" id="thumb-toggle" aria-expanded="false">▦ 页览</button>

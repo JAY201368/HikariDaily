@@ -12,6 +12,7 @@ import { shanghaiIso } from '@/domain/time';
 import { PlannerStorage, localGet, localPut, type LocalRecord } from './storage';
 import { mountPlanner, type PlannerRuntime } from './runtime.js';
 import { plannerHtml } from './template';
+import { turnPlannerCover } from './cover-motion';
 import './shell.css';
 
 type Props = { briefing?: Briefing; hour: number | null; genre: Genre; advice: AdviceEnhancementResult | null };
@@ -111,28 +112,26 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
         trigger.style.transform = lift.raised; raised = trigger.getBoundingClientRect(); trigger.style.visibility = 'hidden';
       }
       if (disposed) return;
+      root.current?.getElementById('book-scene')?.classList.add('cover-in-motion');
       if (!reader.open) reader.showModal();
       runtime.current?.showIndex();
       const jacket = cover(), paper = book();
       if (jacket && paper) {
         jacket.hidden = false; paper.style.opacity = '0';
         if (raised) await objectMotion(jacket, [{ transform: rectTransform(raised, jacket.getBoundingClientRect()) }, { transform: 'none' }], 260, immediate);
-        paper.style.opacity = ''; paper.style.clipPath = 'inset(0 0 0 50%)';
-        await Promise.all([
-          objectMotion(jacket, [{ transform: 'rotateY(0deg)' }, { transform: 'perspective(1800px) rotateY(-180deg)' }], 280, immediate),
-          objectMotion(paper, [{ clipPath: 'inset(0 0 0 50%)' }, { clipPath: 'inset(0)' }], 280, immediate),
-        ]);
-        jacket.hidden = true; paper.style.clipPath = '';
+        paper.style.opacity = '';
+        await turnPlannerCover(jacket, paper, true, immediate);
       }
+      root.current?.getElementById('book-scene')?.classList.remove('cover-in-motion');
       reader.dataset.phase = 'reading';
       root.current?.querySelector<HTMLElement>('.search-field input')?.focus({ preventScroll: true });
       if (pendingReference.current && runtime.current) { runtime.current.receiveReference(pendingReference.current); pendingReference.current = null; }
     }
     async function close(immediate: boolean) {
       const jacket = cover(), paper = book();
+      root.current?.getElementById('book-scene')?.classList.add('cover-in-motion');
       if (jacket && paper && reader.open) {
-        jacket.hidden = false;
-        await objectMotion(jacket, [{ transform: 'perspective(1800px) rotateY(-180deg)' }, { transform: 'none' }], 240, immediate);
+        await turnPlannerCover(jacket, paper, false, immediate);
         paper.style.opacity = '0';
         const target = document.querySelector<HTMLElement>('.planner-pull');
         if (target) {
@@ -143,9 +142,9 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
           await objectMotion(target, [{ transform: lift.raised }, { transform: lift.pose }], 220, immediate);
           target.style.transform = '';
         }
-        jacket.hidden = true; paper.style.opacity = '';
+        jacket.hidden = true; paper.style.opacity = ''; paper.style.clipPath = '';
       }
-      reader.close(); unlockModalPage(lock);
+      reader.close(); root.current?.getElementById('book-scene')?.classList.remove('cover-in-motion'); unlockModalPage(lock);
       if (trigger?.isConnected) { trigger.style.transform = ''; trigger.style.visibility = ''; trigger.focus({ preventScroll: true }); }
       else document.querySelector<HTMLButtonElement>('.planner-pull')?.focus({ preventScroll: true });
     }
