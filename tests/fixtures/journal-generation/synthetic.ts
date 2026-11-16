@@ -1,0 +1,128 @@
+import { z } from 'zod';
+import { calculateSolarEvents } from '../../../src/domain/solar';
+import { evidenceCoverage } from '../../../src/domain/normalization/evidence';
+import type { WeatherEvidence, EvidenceSeries } from '../../../src/domain/schemas/evidence';
+import { DEFAULT_PHYSICAL_SUNSET_PARAMETERS } from '../../../src/domain/photography/sunset-physics/parameters';
+import type { JournalGenerationInput } from '../../../src/server/journal/generation/service';
+import type { StructuredRequest, StructuredResult } from '../../../src/server/journal/model';
+import corpus from '../../../src/content/knowledge/original-fieldcraft.v1.json';
+import { rankKnowledge } from '../../../src/server/workspace/knowledge';
+import type { KnowledgeEvidence } from '../../../src/domain/workspace/knowledge';
+import type { KnowledgeGateway } from '../../../src/server/journal/generation/knowledge';
+export function generationFixture(id = 'synthetic-generation'): JournalGenerationInput {
+    const target = {
+        locationId: 'geonames:1792947', localDate: '2026-11-17', latitude: 31.23, longitude: 121.47
+    };
+    const iso = (hour: number) => new Date(Date.parse(`${target.localDate}T00:00:00+08:00`) + hour * 3600000).toISOString();
+    const fields: [
+        string,
+        string,
+        number,
+        number | null
+    ][] = [['weatherCode', 'wmo code', 1, null], ['windSpeed', 'm/s', 2, null], ['windGust', 'm/s', 3, null], ['precipitation', 'mm', 0, null], ['cloudTotal', '%', 20, null], ['humidity', '%', 60, null], ['visibility', 'm', 25000, null], ['aerosolOpticalDepth550', '1', .1, null], ['shortwaveRadiation', 'W/m2', 500, null], ['directRadiationHorizontal', 'W/m2', 400, null], ['diffuseRadiation', 'W/m2', 100, null], ['cloudCoverPressure', '%', 15, 850], ['geopotentialHeight', 'm', 1500, 850], ['cloudCoverPressure', '%', 30, 500], ['geopotentialHeight', 'm', 5500, 500]];
+    const series: EvidenceSeries[] = fields.map(([field, unit, value, pressureHpa]) => {
+        const interval = field === 'precipitation' || unit === 'W/m2';
+        return {
+            id: `synthetic:${field}:${pressureHpa ?? 'surface'}`, sourceId: field === 'aerosolOpticalDepth550' ? 'synthetic-cams' : 'synthetic-gfs', provider: 'synthetic', dataset: 'Synthetic generation regression only', model: 'synthetic', upstreamLineage: ['synthetic'], field, pressureHpa, unit, rawUnit: unit, pointId: 'local',
+            grid: {
+                requested: {
+                    latitude: target.latitude, longitude: target.longitude
+                }, responseReference: {
+                    latitude: target.latitude, longitude: target.longitude
+                }, nativeResolutionDegrees: .25, nativeCell: null, nativeCellStatus: 'unavailable', selection: 'nearest', elevationM: 10
+            }, issuedAt: null, runIdentity: 'latest-composite', fetchedAt: iso(6), checkedAt: iso(6), nativeStepSeconds: 3600, outputStepSeconds: 3600,
+            temporalSemantics: field === 'precipitation' ? 'preceding-hour-sum' : unit === 'W/m2' ? 'preceding-hour-mean' : 'instant', derivation: {
+                status: 'native', method: null, inputFields: [], references: ['https://example.org/synthetic']
+            }, attributionUrl: 'https://example.org/synthetic', notes: ['Explicit synthetic regression.'],
+            samples: Array.from({
+                length: 24
+            }, (_, i) => ({
+                validTime: iso(i + Number(interval)), validRange: interval ? {
+                    start: iso(i), end: iso(i + 1)
+                } : null, value, state: 'ok' as const, reasonCode: null
+            }))
+        };
+    });
+    const requestedRange = {
+        start: iso(0), end: iso(24)
+    };
+    const evidence: WeatherEvidence = {
+        schemaVersion: 'weather-evidence-v1', id, target, requestedRange, samplingPlan: {
+            id: 'synthetic-local', version: '1', points: [{
+                    id: 'local', latitude: target.latitude, longitude: target.longitude
+                }], pressureLevelsHpa: [850, 500]
+        }, series, actualCoverage: evidenceCoverage(series, requestedRange), comparisons: [], failures: []
+    };
+    return {
+        evidence, solar: calculateSolarEvents(target.localDate, target), now: iso(8), pointId: 'local', configVersion: 1, requestId: id,
+        sunsetParameters: {
+            ...structuredClone(DEFAULT_PHYSICAL_SUNSET_PARAMETERS), parameterVersion: 'synthetic-journal-physics-v1', pressureLevelsHpa: [850, 500], azimuthStepDegrees: 90, elevationEdgesDegrees: [0, 30, 90], geometryStepMinutes: 15, beforeSunsetMinutes: 15, afterSunsetMinutes: 15
+        }
+    };
+}
+export const syntheticKnowledge: KnowledgeGateway = {
+    retrieve: async (context, search, limit) => rankKnowledge(corpus.chunks.map(c => ({
+        ...c, source: corpus.source
+    })) as KnowledgeEvidence[], context, search, limit), assert: async () => { },
+};
+export function outputFor(request: StructuredRequest<unknown>): unknown {
+    const input = request.input as Record<string, unknown>;
+    if (request.purpose === 'journal-analysis') {
+        const os = input.opportunities as {
+            id: string;
+            level: number;
+            evidenceIds: string[];
+        }[], ws = input.windows as {
+            id: string;
+            qualification: string;
+            short: boolean;
+            status: string;
+        }[];
+        return {
+            schemaVersion: 'journal-ai-analysis-v1', opportunities: os.map(o => ({
+                id: o.id, physicalLevel: o.level, imageLevel: Math.min(5, o.level + .8), reason: '先整理主体轮廓，再移动机位拉开前后层次。', evidenceIds: o.evidenceIds, factIds: [o.id], knowledgeKeys: [], factors: [{
+                        kind: 'composition', effect: 'boost', factIds: [o.id]
+                    }]
+            })),
+            sunset: {
+                physicalLevel: null, reason: '保留完整画幅，同时准备近景与背景的组合。', evidenceIds: [], factIds: ['sunset'], knowledgeKeys: [], factors: [{
+                        kind: 'missing', effect: 'neutral', factIds: ['sunset']
+                    }]
+            }, preferredWindowIds: ws.filter(w => w.qualification === 'eligible' && !w.short && w.status !== 'past').slice(0, 1).map(w => w.id),
+            tradeoffs: ws.map(w => ({
+                windowId: w.id, factIds: [w.id], reason: '按该段资格安排拍摄，先选主体再整理边缘。'
+            }))
+        };
+    }
+    return {
+        sections: (input.sectionPlan as {
+            id: string;
+            factIds: string[];
+        }[]).map((p, i) => ({
+            id: p.id, short: `${p.id === 'headline' ? '把日常装进画面' : '先选主体，再整理画面'}。`, full: `${['移动机位', '降低视角', '靠近主体', '留出边缘', '整理轮廓', '检查背景'][i % 6]}，让前后景各自留出间隔。${i % 2 ? '拍下完整画幅，再补一张细节。' : '用横竖画幅比较主体与背景的关系。'}先看${({
+                advice: '主体与环境的关系', light: '受光方向', composition: '画面边缘', operation: '对焦位置', film: '色彩组织', alternative: '室内安排'
+            } as Record<string, string>)[p.id.split(':')[1]] ?? '主要轮廓'}，再完成取景。`, knowledgeKeys: []
+        }))
+    };
+}
+export function syntheticModel(onCall?: (r: StructuredRequest<unknown>, count: number) => unknown | Promise<unknown>) {
+    const calls: StructuredRequest<unknown>[] = [];
+    const model = async <T>(r: StructuredRequest<T>): Promise<StructuredResult<T>> => {
+        calls.push(r as StructuredRequest<unknown>);
+        const override = await onCall?.(r as StructuredRequest<unknown>, calls.length);
+        const output = r.outputSchema.parse(override ?? outputFor(r as StructuredRequest<unknown>));
+        return {
+            output, configVersion: r.configVersion, requestId: r.requestId, purpose: r.purpose, promptVersion: r.promptVersion, requested: {
+                provider: 'codex-subscription', model: 'synthetic-model', effort: 'max'
+            }, observed: {
+                model: null, effort: null
+            }, runtimeVersion: 'synthetic-runtime', usage: {
+                inputTokens: 10, outputTokens: 20, totalTokens: 30, cachedInputTokens: null
+            }, durationMs: 5, finishedAt: '2026-11-17T00:00:00Z', isolation: null
+        };
+    };
+    return {
+        model, calls
+    };
+}
+export { z };

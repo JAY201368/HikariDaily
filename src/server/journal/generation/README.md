@@ -1,0 +1,156 @@
+# Shared journal generation
+
+`generateJournal(input)` is the normal trusted server entry. It runs the actual
+LangGraph in `graph.ts`: evidence/model preparation → public knowledge selection →
+AI analysis → pure fusion → complete issue editing → fact/semantic checks → one
+shared correction → all checks again → candidate encapsulation. Preparation calls
+both `analyzeEvidencePhotography` and `assessPhysicalSunset`; it does not consume a
+legacy Briefing or fixtures. The existing Briefing routes remain separate.
+
+Inputs are validated public `WeatherEvidence`, same-target solar calculations,
+explicit `now`, observer point, site configuration version and an idempotent
+request ID. Optional parameters and authorization callbacks are trusted internal
+dependencies. There is no caller-supplied instruction, command, path or schema.
+`createJournalGenerator(dependencies)` supplies controlled dependencies for tests.
+Repeated request IDs share execution; a different snapshot under the same ID is
+rejected. T07 provides durable task/fence deduplication across processes.
+
+## Contracts and reading
+
+- `JournalContentSchema` / `JournalContent` (`journal-content-v1`) own the complete
+  issue: headline/lead, light sequence, all three genres and goal groups, unified
+  timeline/main/waiting/records, sunset, and six manual facets per genre.
+- Every `JournalCopy` has independently authored `short` and `full`, stable fact
+  references and applicable knowledge references. The editor does not regenerate
+  the immutable fact reference arrays. The program binds them from `sectionPlan`.
+- `renderJournalCopy(body, copy, 'short' | 'full')` is the reading exit. Short
+  rendering composes a brief context from the same weather/time/risk snapshot;
+  full rendering includes every cited fact and knowledge locator. No text slicing
+  or display-dependent truncation creates either variant. `journalShortContext`
+  is also available to adapters that render text and facts separately.
+- `JournalAnalysisSchema` saves the complete original weather and deterministic
+  models, AI analysis, fusion, references, prompts, attempts, usage and checks.
+  `JournalProjectionSchema` keeps risk/time selections without optical paths.
+- `JournalGenerationAuditSchema` stores the final generation audit separately from
+  already persisted weather/models. `generationAudit` binds model input hashes
+  and the trusted stored evidence ID, plus an explicit failure or successful null.
+- Output is either `{status:'generated', candidate}` or
+  `{status:'foundation', reason, body, analysis, projection, candidate:null}`.
+  Missing configuration, cancellation, revocation, input budget or inference
+  failure still returns a complete deterministic issue for valid weather input.
+  Invalid evidence/solar/request identity is rejected before generation.
+
+The newspaper, handbook, timeline and details should use this body and its unified
+selection IDs. `projectFusedWindows` gives every reading exit the same selection;
+it preserves original ranges, coverage, risk eligibility and remaining time.
+T11 owns legacy Briefing adaptation and HTTP exposure.
+
+## Grounding, knowledge and privacy
+
+The model summary covers every original time/field/layer and every physical
+frame/direction, plus overall/peak, actual granularity, source differences,
+missing/stale states and risks. Spatial weather uses local exact values and
+min/max/mean/counts, without resampling intervals or dividing accumulation values.
+Repeated values, metadata, support sets, directions and time vectors use explicit
+dictionaries. `supportIndex` resolves source/entry aliases back to full persisted
+IDs. The original weather and complete optical paths stay in the model artifact.
+
+Model-facing long identities use reversible `oN`, `wN`, `eN`, `fN`, `kN`, `pN`
+aliases. The complete mapping is saved in the audit and results are decoded before
+semantic validation. Source support groups (`sN`) remain groups. Generic phase
+names such as `day` are preserved. Exact serialized input, including instructions
+and output JSON schema, is checked against 128 KiB before dispatch.
+
+Knowledge uses the workspace public corpus, condition filtering before ranking,
+and current source-version checks before/after calls and before completion.
+References carry genre and opportunity/window scope. A condition-specific entry
+cannot be reused for an entire unrelated manual. Empty corpus and unavailable
+corpus have different coverage states. Public generation does not query accounts,
+plans, images or account credentials. External text has no instruction authority;
+recognized injection blocks generation and every public text exit is checked for
+the project copy redline. Original external records remain in server evidence.
+
+Analysis supplies separate physical/image-value levels, specific reasons and
+structured supported factors, plus a decision reason for every window. Reasons
+may explain the referenced physical conditions; they cannot contradict light,
+unknown, risk or overall/peak facts. Editing consumes the unique fused result.
+Facts, real time bounds, source data, missing states and risk eligibility remain
+program-owned. Validator v2 distinguishes explicit absolute assertions, unknowns,
+conditional scenes and actions instead of rejecting every mention of a physics
+word. Reference scope, numerical/time support, unknown promotion, risk denial and
+unobserved wet-surface assertions retain deterministic checks. Complete issue
+review also reads the actual short/full prose.
+
+The normal editor applies `journal-reader-finalization-v1` and records hashed
+before/after edits. It removes production directions from reader prose, preserves
+concrete negative instructions, and represents calculated golden phases as time
+ranges rather than evidence of golden light. Known cache status codes become
+specific Chinese source statements in public content; original codes remain in
+model evidence. Future prompts use `journal-prompts-v2`; revalidated historical
+responses retain their actual `journal-prompts-v1` identity. Optional audit
+`finalization` and `revalidation` fields retain source candidate/prompt/response
+identities and current program digests without materializing fields in old audits.
+The trusted editorial continuation graph reuses production nodes and the recorded
+call/correction/deadline budget; it does not create another analysis allowance. Checks reject incomplete sections, invalid references,
+inapplicable knowledge, inconsistent envelopes, unsafe prose and copy disclaimers.
+
+## Fusion, budget and calibration
+
+`fuseJournalAnalysis` in `domain/photography/fusion` is pure. Initial parameters
+are `journal-fusion-v2-uncalibrated`: physical deterministic weight `0.8`, physical
+maximum adjustment `0.4` on the five-level scale; image-value deterministic weight
+`0.35`, maximum adjustment `1.25`. Both scores contribute equally to ranking.
+Unknown sunset stays null. Only eligible, unfinished, sufficiently long windows
+enter main/waiting selection. Equal ranking scores use valid AI window preferences before the stable start/ID tie break. The versioned `windowDecisions` retain every window tradeoff, and all short/full exits reuse the unified main/waiting order. Weights and caps are executable and versioned;
+T09 owns observational calibration and records a new parameter version.
+
+`analyzeJournalEvidence(input, dependencies?)` is the fixed analysis-only service
+for T09. It uses the same preparation, knowledge, model schema, prompt, lifecycle
+guards and correction budget as the normal graph, without an editing call.
+Persist the returned analysis once and replay `fuseJournalAnalysis` with complete
+parameter objects. It accepts no observation labels. `JournalGenerationError.audit`
+retains safe attempts/prompts/known usage when this service fails.
+
+Each issue has at most three external calls: analysis, editing and one correction.
+Formatting and semantic failures share that correction. There are no hidden
+transport retries. Total deadline is 1,800,000 ms; the site service independently
+enforces its configured single-call timeout, input/output limits and revocation.
+Unknown observed model/effort or usage remains null. Failed calls preserve safe
+T06 execution metadata when a provider result was received; no response means
+usage remains unknown.
+
+## T10 persistence adapter
+
+1. `createGenerationStore({now, pool?})` supplies all strict schemas to T07.
+2. `prepareJournalCheck(input)` creates the complete deterministic check artifact,
+   compact projection and exact generation versions. Pass it to `completeCheck`.
+3. Claim the resulting generation lease and call
+   `executeLeasedJournalGeneration(store, lease, input)`. It maintains a heartbeat
+   and checks token/fence during T06 dispatch authorization.
+4. Success saves the candidate and independent audit atomically, then marks it
+   checked/ready. Failure saves audit without a candidate. The caller owns retry
+   policy and the final `publish` operation; this module does not publish.
+5. `saveJournalGenerationResult` can save an already completed trusted result
+   without repeating inference. It checks the stored weather and both model input
+   hashes against the lease before saving. `getGenerationAnalysis(digest)` reads
+   the full audit; normal edition reads carry only its digest.
+
+## Proportionate verification
+
+```sh
+pnpm exec vitest run tests/unit/journal-generation.test.ts
+node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/journal-generation-store.test.ts
+pnpm typecheck
+```
+
+The PostgreSQL suite requires an explicit isolated test database distinct from
+main and creates/drops only its own schema. The authorized real probe is
+`tests/fixtures/journal-generation/live.ts`; `--prepare` performs one-point public
+weather loading and dry inference, while `--generate` uses the actual public
+configuration/corpus. Evidence and complete reading outputs stay under
+`/tmp/hikari-t08-live` by default, never in committed fixtures. Set
+`HIKARI_JOURNAL_EVIDENCE_DIR` to a saved evidence directory for live, replay,
+finalization and persistence fixtures. Offline `semantic-replay.ts` can verify
+saved responses from that directory without model, weather or database calls.
+A one-point probe records
+the resulting spatial unknowns; it does not establish full spatial coverage.

@@ -1,0 +1,28 @@
+/** Save the approved terminal revision under a new version/fence. No publication. */
+import {readFile,writeFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import {createGenerationStore,saveJournalGenerationResult} from '../../../src/server/journal/generation/store';
+import {GenerationCandidateSchema} from '../../../src/server/journal/generation/contracts';
+const directory=process.env.HIKARI_JOURNAL_EVIDENCE_DIR ?? '/tmp/hikari-t08-live';
+const result=JSON.parse(await readFile(`${directory}/fifth-reader-final-result.json`,'utf8'));assert.equal(result.status,'generated');
+result.candidate=GenerationCandidateSchema.parse(result.candidate);
+const previous=JSON.parse(await readFile(`${directory}/fifth-final-result-persistence.json`,'utf8'));
+const store=createGenerationStore({now:()=>new Date()});
+const target=result.candidate.body.target,key={placeId:target.locationId,localDate:target.localDate};
+const before=await store.read(key);assert.equal(before.status,'available');
+if(before.status!=='available')throw new Error('Storage required');
+assert.equal(before.edition,null);assert.equal(before.generation.version,3);
+const prior=(await store.pool().query('SELECT digest,generation_analysis_digest FROM journal_candidates WHERE job_id=$1',[previous.jobId])).rows[0];
+assert.equal(prior.digest,previous.candidateDigest);assert.equal(prior.generation_analysis_digest,previous.auditDigest);
+const requested=await store.requireGeneration(key,{evidenceId:previous.evidenceId,versions:result.candidate.versions});
+const lease=await store.claim({kind:'generate',leaseMs:60000});assert(lease&&lease.jobId===requested.jobId);
+await store.transition(lease,'generating');
+const saved=await saveJournalGenerationResult(store,lease,result);
+const record=(await store.pool().query('SELECT digest,generation_analysis_digest FROM journal_candidates WHERE job_id=$1 AND fence=$2',[lease.jobId,lease.fence])).rows[0];
+const audit=await store.getGenerationAnalysis(record.generation_analysis_digest);
+const evidence=await store.getEvidence(previous.evidenceId);
+const old=(await store.pool().query('SELECT digest,generation_analysis_digest FROM journal_candidates WHERE job_id=$1',[previous.jobId])).rows[0];
+const report={status:(await store.inspectJob(lease.jobId))?.status,jobId:lease.jobId,fence:lease.fence,evidenceId:previous.evidenceId,candidateDigest:saved.candidate?.digest,auditDigest:record.generation_analysis_digest,auditCandidateDigest:audit?.candidateDigest,sourceIdentityMatches:evidence?.weather.id===audit?.analysis.evidenceIdentity.weatherId,photographyInputMatches:evidence?.analysis.models.photography.inputHash===audit?.analysis.evidenceIdentity.photographyInputHash,sunsetInputMatches:evidence?.analysis.models.sunset.input.hash===audit?.analysis.evidenceIdentity.sunsetInputHash,oldCandidateRetained:old.digest===previous.candidateDigest&&old.generation_analysis_digest===previous.auditDigest,modelBytes:Buffer.byteLength(JSON.stringify(evidence?.analysis.models)),auditBytes:Buffer.byteLength(JSON.stringify(audit?.analysis)),calls:audit?.analysis.calls,published:false};
+assert.equal(report.status,'ready');assert(report.sourceIdentityMatches&&report.photographyInputMatches&&report.sunsetInputMatches&&report.oldCandidateRetained);
+await writeFile(`${directory}/fifth-reader-final-persistence.json`,JSON.stringify(report));
+console.log(JSON.stringify(report));process.exit(0);
