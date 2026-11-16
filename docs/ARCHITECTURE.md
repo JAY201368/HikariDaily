@@ -222,7 +222,7 @@ T03在模型评估前冻结全部连续可判区间及其筛选规则，按区�
 
 迁移020建立journal_*表。地点记录保存已解析SourceTarget、pinned、lastVisitedAt和activeUntil，真实访问按max(旧activeUntil, now+72h)续期，调度读取不续期。placeId/北京时间日期的状态记录保存当前检查序号、最新有效证据身份、所需生成版本和发布指针，检查记录以placeId/localDate/checkHour唯一。
 
-任务领取使用短事务、租约token、到期时刻及单调fencing。租约内每次状态转换、候选保存和发布都检查同一租约与最新目标版本。过期租约可被新worker领取，旧token失效，heartbeat不能复活已被领取的租约。独立check/generate任务复用状态机，retry_wait保存可再领取时刻与结构化失败原因，遵守1/5/15分钟与更长Retry-After。网络/模型运行在事务外。进程退出后的leased/generating/validating/ready任务可恢复，published/superseded为终态。
+任务领取使用短事务、租约token、到期时刻及单调fencing。租约内每次状态转换、候选保存和发布都检查同一租约与最新目标版本。过期租约可被新worker领取，旧token失效，heartbeat不能复活已被领取的租约。check/generate任务共享queued/leased/retry_wait/failed/superseded及租约规则；check成功以completed结束，generate经过generating/validating/ready后published。retry_wait保存可再领取时刻与结构化失败原因，默认一次初始尝试加三次1/5/15分钟重试，尊重更长Retry-After。耗尽后保留failed及尝试历史，后续小时检查可按T10恢复策略显式重启或创建新目标，不能在同次执行中无限重试。网络/模型运行在事务外。进程退出后的leased/generating/validating/ready任务可恢复，completed/published/superseded为终态。
 
 候选与期刊存储使用公共内容快照和显式版本元数据，含证据/模型/参数/融合/知识/提示/站点配置版本、生成时间、天气检查时间、验证状态、调用用量。T07定义持久封装与JSON边界，正文精确类型及生成校验归T08，并通过同一存储入口传入。封装不接收ownerId、账户凭据或私人计划/图片，模型配置只存version与非秘密元数据。证据与正文按内容摘要校验，不可变期刊禁止原地更新。
 
