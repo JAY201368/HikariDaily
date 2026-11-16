@@ -181,7 +181,8 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         };
         const serializedBytes = Buffer.byteLength(JSON.stringify(envelope));
         x.prompts.push({
-            purpose, input: JSON.parse(JSON.stringify(input)) as z.infer<ReturnType<typeof z.json>>, instructions, serializedBytes
+            purpose, input: JSON.parse(JSON.stringify(input)) as z.infer<ReturnType<typeof z.json>>, instructions, serializedBytes,
+            ...(x.lastIssues.length ? {correctionIssues: [...x.lastIssues]} : {})
         });
         if (serializedBytes > JOURNAL_GENERATION_BUDGET.inputBytes)
             throw new JournalGenerationError('budget-exceeded');
@@ -273,7 +274,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             windows: x.models.photography.windows.map(w => ({
                 id: w.id, opportunityId: w.opportunityId, range: w.range, status: w.status, qualification: w.qualification, short: w.short, remainingRange: w.remainingRange, blockers: w.blockers
             })),
-            knowledge: promptKnowledge(x.knowledge), correction: x.lastIssues
+            knowledge: promptKnowledge(x.knowledge), correction: promptAliases(x).correction(x.lastIssues)
         };
     }
     async function analyze(x: GenerationExecution) {
@@ -289,6 +290,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
                 throw new JournalGenerationError('invalid-analysis');
             }
             x.ai = a;
+            x.lastIssues = [];
         }
         catch (error) {
             const invalid = (error as {
@@ -319,7 +321,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
                 target: x.models.evidence.target, fusion: x.fusion, sectionPlan: sectionPlan(x.models), facts: factsFor(x.models).map(f => ({
                     id: f.id, kind: f.kind, text: f.text, range: f.range
                 })), knowledge: promptKnowledge(x.knowledge),
-                risks: x.models.photography.risks, unknowns: x.body.unknowns, correction: x.lastIssues
+                risks: x.models.photography.risks, unknowns: x.body.unknowns, correction: promptAliases(x).correction(x.lastIssues)
             };
             const editorial = await invoke(x, 'journal-editorial', input, EditorialSchema, EDITORIAL_INSTRUCTIONS);
             const plan = sectionPlan(x.models);

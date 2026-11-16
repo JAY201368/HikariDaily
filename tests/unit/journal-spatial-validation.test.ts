@@ -7,6 +7,7 @@ import { AIAnalysisSchema, JournalAnalysisSchema, JournalGenerationAuditSchema, 
 import { summarizeModels, evidenceGroupApplies } from '../../src/server/journal/generation/evidence';
 import { decodePromptAliases } from '../../src/server/journal/generation/aliases';
 import { analysisReasonIssues, validateAIAnalysis } from '../../src/server/journal/generation/validation';
+import { componentQuantities } from '../../src/server/journal/generation/quantities';
 import { generationFixture, syntheticModel, outputFor } from '../fixtures/journal-generation/synthetic';
 
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -78,6 +79,55 @@ describe('complete spatial support groups', () => {
         const input = mock.calls[0].input as {summary:{weather:{scope:string}[]}};
         expect(input.summary.weather.some(row => row.scope === 'spatial')).toBe(true);
     });
+    it('locates and repairs specific opportunity, window and fact IDs on the second normal model call', async () => {
+        let targetOpportunity='', targetWindow='', targetFact='';
+        const mock=syntheticModel((request,count)=>{
+            if (request.purpose!=='journal-analysis') return outputFor(request);
+            const input=request.input as {opportunities:{id:string;windowIds:string[]}[];factIds:string[];correction:{code:string;location:string[];resolved:boolean}[]};
+            const output=AIAnalysisSchema.parse(outputFor(request));
+            if (count===1) {
+                targetOpportunity=input.opportunities[1].id;
+                targetWindow=input.opportunities[1].windowIds[0];
+                targetFact=input.opportunities[0].windowIds[0];
+                output.opportunities.find(item=>item.id===targetOpportunity)!.factIds=[targetFact];
+                output.tradeoffs.find(item=>item.windowId===targetWindow)!.factIds=[targetFact];
+                output.opportunities.find(item=>item.id===targetOpportunity)!.evidenceIds=['unregistered-opportunity:fnv64:0000000000000000'];
+            } else {
+                expect(count).toBe(2);
+                expect(input.opportunities.some(item=>item.id===targetOpportunity)).toBe(true);
+                expect(input.correction).toContainEqual({code:'analysis-fact-scope',location:[targetOpportunity,targetFact],resolved:true});
+                expect(input.correction).toContainEqual({code:'tradeoff-fact-reference',location:[targetWindow,targetFact],resolved:true});
+                expect(input.correction).toContainEqual({code:'analysis-evidence-reference',location:[targetOpportunity,'unresolved'],resolved:false});
+                expect(JSON.stringify(input.correction)).not.toContain('fnv64');
+                // Use the correction's actual short IDs to find and repair only
+                // the corresponding proposal and window in this full response.
+                const proposal=input.correction.find(item=>item.code==='analysis-fact-scope'&&item.location.length)!.location[0];
+                output.opportunities.find(item=>item.id===proposal)!.factIds=[proposal];
+                const window=input.correction.find(item=>item.code==='tradeoff-fact-reference'&&item.location.length)!.location[0];
+                output.tradeoffs.find(item=>item.windowId===window)!.factIds=[window];
+            }
+            return output;
+        });
+        const result=await createJournalGenerator(dependencies(mock))(spatialFixture('spatial-alias-correction'));
+        expect(result.status).toBe('generated');
+        expect(mock.calls).toHaveLength(3);
+        if (result.status!=='generated') return;
+        expect(result.candidate.analysis.analysisChecks).toEqual({version:JOURNAL_VALIDATOR_VERSION,passed:true,issues:[]});
+        expect(result.candidate.analysis.outputs).toHaveLength(3);
+        const original=result.candidate.analysis.outputs[0].output as ReturnType<typeof AIAnalysisSchema.parse>;
+        const semanticOpportunity=result.candidate.analysis.supportIndex[targetOpportunity][0], semanticWindow=result.candidate.analysis.supportIndex[targetWindow][0], semanticFact=result.candidate.analysis.supportIndex[targetFact][0];
+        expect(result.candidate.analysis.prompts[1].correctionIssues).toContain(`analysis-fact-scope:${semanticOpportunity}/${semanticFact}`);
+        expect(result.candidate.analysis.prompts[1].correctionIssues).toContain(`tradeoff-fact-reference:${semanticWindow}/${semanticFact}`);
+        expect(Object.hasOwn(result.candidate.analysis.prompts[0],'correctionIssues')).toBe(false);
+        expect(Object.hasOwn(result.candidate.analysis.prompts[2],'correctionIssues')).toBe(false);
+        expect((mock.calls[2].input as {correction:unknown[]}).correction).toEqual([]);
+        expect(JSON.stringify(mock.calls.map(call=>call.input))).not.toContain('correctionIssues');
+        expect(JSON.stringify(result.candidate.body)).not.toContain('correctionIssues');
+        expect(original.opportunities.some(item=>item.id.startsWith('opportunity:fnv64:')&&item.evidenceIds.includes('unregistered-opportunity:fnv64:0000000000000000'))).toBe(true);
+        // Unknown references are still rejected before correction; the saved
+        // raw output and full semantic IDs are not rewritten into prompt aliases.
+        expect(validateAIAnalysis(original,result.candidate.analysis.models,[],result.candidate.analysis.supportIndex)).toContain('analysis-evidence-reference');
+    });
     it('rejects wrong points, disjoint time, unrelated fields and mixed support membership', () => {
         const models = prepareJournalModels(spatialFixture('spatial-rejections')), summary = summarizeModels(models);
         const baseline = analysisFor(models);
@@ -148,6 +198,50 @@ describe('scoped quantities and analysis diagnostics', () => {
             expect(analysisReasonIssues(text,models,opportunity.id,[range]),text).toEqual([]);
         expect(analysisReasonIssues('直射占比约60%，整理人物轮廓。',models,opportunity.id,[range])).toContain('analysis-unsupported-number');
     });
+    it('checks equivalent Arabic and Chinese ratio expressions using the actual same-interval denominator', () => {
+        const models=prepareJournalModels(generationFixture('ratio-denominator'));
+        const opportunity=models.photography.opportunities.find(item=>item.goal==='hard-light-portrait')!;
+        const window=models.photography.windows.find(item=>item.opportunityId===opportunity.id)!;
+        const component=models.photography.components.find(item=>Date.parse(item.range.start)>=Date.parse(window.range.start)&&Date.parse(item.range.end)<=Date.parse(window.range.end))!;
+        const check=(text:string)=>analysisReasonIssues(text,models,opportunity.id,[component.range]);
+        for (const text of ['水平直射约占直散射合量80%，整理轮廓。','直射占比约百分之八十，整理轮廓。','直射比例约八十%，整理轮廓。','风速二米每秒，稳住机位。']) expect(check(text),text).toEqual([]);
+        const ratio=componentQuantities(models,component).find(item=>item.origin==='ratio')!;
+        expect(ratio.denominator).toEqual({fields:['directRadiationHorizontal','diffuseRadiation'],value:500,unit:'W/m2',range:ratio.range});
+        expect(ratio.pointId).toBe('local');
+        expect(ratio.nativeStatistic).toBe('preceding-hour-mean');
+        for (const text of ['直射占比约六十%，整理轮廓。','直射占比不足八十%，整理轮廓。','直射占比80成，整理轮廓。','直射占比约十八个百分点，整理轮廓。','取景价值九百九十九，整理轮廓。','直射占比超过80%，整理轮廓。','风速十二米每秒，稳住机位。','风速负二米每秒，稳住机位。']) expect(check(text),text).toContain('analysis-unsupported-number');
+        models.evidence.series.filter(series=>series.field==='shortwaveRadiation').forEach(series=>series.samples.forEach(sample=>sample.value=800));
+        expect(check('直射占比约50%，整理轮廓。')).toContain('analysis-unsupported-number');
+        expect(check('直射占比约80%，整理轮廓。')).toEqual([]);
+        models.evidence.series.filter(series=>series.field==='shortwaveRadiation').forEach(series=>series.samples.forEach(sample=>sample.value=0));
+        expect(check('总短波约0，整理轮廓。')).toEqual([]);
+        expect(check('总短波约0使细节受限，整理轮廓。')).toEqual([]);
+        expect(check('总短波约0米，整理轮廓。')).toContain('analysis-unsupported-number');
+    });
+    it('computes window and remaining durations with units, rounding, Chinese numbers and ordered bounds', () => {
+        const models=prepareJournalModels(generationFixture('window-duration'));
+        const opportunity=models.photography.opportunities[0], window=models.photography.windows.find(item=>item.opportunityId===opportunity.id)!;
+        const start=Date.parse(window.range.start);
+        window.range={start:window.range.start,end:new Date(start+828812).toISOString()};
+        window.status='ongoing';window.remainingRange={start:new Date(start+558812).toISOString(),end:window.range.end};
+        const check=(text:string)=>analysisReasonIssues(text,models,opportunity.id,[window.range]);
+        for (const text of ['窗口不足14分钟，先整理边缘。','窗口不足十四分钟，先整理边缘。','窗口约十四分钟，先整理边缘。','窗口十四分钟，先整理边缘。','窗口至少13分钟，先整理边缘。','窗口至多十四分钟，先整理边缘。','窗口超过13分钟，先整理边缘。','窗口828.812秒，先整理边缘。','窗口约零点二三小时，先整理边缘。','剩余不足五分钟，先整理边缘。','可用不足五分钟，先整理边缘。','仍有约4.5分钟，先整理边缘。','剩余约4.5分钟，先整理边缘。']) expect(check(text),text).toEqual([]);
+        for (const text of ['窗口不足13分钟，先整理边缘。','窗口超过十四分钟，先整理边缘。','窗口至少十四分钟，先整理边缘。','窗口至多十三分钟，先整理边缘。','窗口恰好十四分钟，先整理边缘。','窗口十十分钟，先整理边缘。','窗口14分钟整，先整理边缘。','风速十四分钟，先整理边缘。','窗口风速十四分钟，先整理边缘。','剩余约十四分钟，先整理边缘。','可用十四分钟，先整理边缘。','窗口约4.5分钟，先整理边缘。']) expect(check(text),text).toContain('analysis-unsupported-number');
+        window.range.end=new Date(start+112005).toISOString();
+        expect(check('两分钟窗口已处晨昏天光，先整理边缘。')).toEqual([]);
+        expect(check('仅两分钟且晨昏光线条件有限，先整理边缘。')).toEqual([]);
+        for (const text of ['窗口恰好两分钟，先整理边缘。','整两分钟窗口，先整理边缘。','窗口恰好约两分钟，先整理边缘。','窗口精确两分钟，先整理边缘。']) expect(check(text),text).toContain('analysis-unsupported-number');
+        window.range.end=new Date(start+1526468).toISOString();
+        expect(check('约25分钟晨昏天光，先整理边缘。')).toEqual([]);
+        expect(check('窗口约二十五分钟，先整理边缘。')).toEqual([]);
+        expect(check('窗口两分钟，先整理边缘。')).toContain('analysis-unsupported-number');
+        window.range.end=new Date(start+840000).toISOString();
+        for (const text of ['窗口不足十四分钟，先整理边缘。','窗口超过14分钟，先整理边缘。']) expect(check(text),text).toContain('analysis-unsupported-number');
+        for (const text of ['窗口至少十四分钟，先整理边缘。','窗口至多14分钟，先整理边缘。']) expect(check(text),text).toEqual([]);
+        window.remainingRange=null;
+        expect(check('剩余0分钟，先整理边缘。')).toContain('analysis-unsupported-number');
+        expect(analysisReasonIssues('窗口不足十四分钟，先整理边缘。',models,'unknown-opportunity',[window.range])).toContain('analysis-unsupported-number');
+    });
     it('retains failed analysis separately from passing foundation checks, and omits it when no semantic check ran', async () => {
         const mock = syntheticModel(request => {
             const analysis = AIAnalysisSchema.parse(outputFor(request));
@@ -173,11 +267,12 @@ describe('scoped quantities and analysis diagnostics', () => {
         const result = await createJournalGenerator(dependencies())(generationFixture('legacy-digest'));
         if (result.status !== 'generated') throw Error('EXPECTED_GENERATED');
         const {analysisChecks:_checks,...oldAnalysis} = result.candidate.analysis;
-        for (const version of ['v1','v2'] as const) {
+        for (const version of ['v1','v2','v3'] as const) {
             const old = {...oldAnalysis,promptVersion:`journal-prompts-${version}`,checks:{version:`journal-validator-${version}`,passed:true,issues:[]}};
             const parsed = JournalAnalysisSchema.parse(old);
             expect(hash(parsed)).toBe(hash(old));
             expect(Object.hasOwn(parsed,'analysisChecks')).toBe(false);
+            expect(parsed.prompts.every(prompt=>!Object.hasOwn(prompt,'correctionIssues'))).toBe(true);
             const audit = generationAudit(parsed);
             expect(hash(JournalGenerationAuditSchema.parse(audit))).toBe(hash(audit));
         }

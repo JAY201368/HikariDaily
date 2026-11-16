@@ -7,7 +7,7 @@ import { z } from 'zod';
 import type { FusionSchema } from './contracts';
 import { externalInstruction, knowledgeApplies } from './knowledge';
 import { evidenceGroupApplies, type SupportIndex } from './evidence';
-import {readingRange} from '../../../domain/photography/evidence-sampling';
+import { unsupportedQuantities } from './quantities';
 import type {EvidenceRange} from '../../../domain/photography/evidence-types';
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const outdoorInvitation = (value: string) => value.split(/[。！？；，\n]/u).some(clause => {
@@ -85,70 +85,14 @@ export function analysisReasonIssues(value: string, models: ModelArtifact, oppor
     if (/(?:整体|全天|全窗)(?:霞色|着色)?(?:表现|范围)?(?:为|是|呈现|具有|达到|非常|十分|较为)?(?:鲜艳|强烈|大片|广泛)/u.test(value) && !opportunityId && (models.sunset.overall.level === null || models.sunset.overall.level < 4))
         issues.push('analysis-peak-overall-conflict');
     const texts = factsForAnalysis(models, opportunityId, ranges);
-    const times = [...value.matchAll(/\d{1,2}:\d{2}/gu)];
-    for (const quantity of quantities(value)) {
-        if (times.some(time => quantity.index >= time.index && quantity.index < time.index + time[0].length)) continue;
-        const physical = quantities(texts).some(support => sameQuantity(quantity, support));
-        const local = components.length > 0 && components.every(component => {
-            const program = [component.reasons, component.directDiffuse.reasons, component.contrast.reasons, component.transparency.reasons, component.change.reasons].flat().join('；');
-            return quantities(program).some(support => sameQuantity(quantity, support)) || rawQuantitySupported(quantity, models, component.range);
-        });
-        if (!physical && !local) issues.push('analysis-unsupported-number');
-    }
-    for (const time of value.match(/\d{1,2}:\d{2}/gu) ?? [])
+    if (unsupportedQuantities(value, models, opportunityId, ranges, texts)) issues.push('analysis-unsupported-number');
+    for (const time of value.normalize('NFKC').match(/\d{1,2}:\d{2}/gu) ?? [])
         if (!texts.includes(time))
             issues.push('analysis-unsupported-time');
     return [...new Set(issues)];
 }
 const overlaps = (a: EvidenceRange, b: EvidenceRange) => Date.parse(a.start) < Date.parse(b.end) && Date.parse(a.end) > Date.parse(b.start);
 const relevantEvidence = evidenceGroupApplies;
-/** Quantities carry their subject and unit. A number elsewhere in the evidence,
- * another field, or another point is never itself numerical support. */
-type Quantity = {metric: string; value: number; unit: string; approximate: boolean; digits: number; index: number};
-const quantitySubjects: [string, RegExp][] = [
-    ['visibility', /能见度/gu], ['windSpeed', /风速/gu], ['windGust', /阵风/gu], ['temperature', /气温|温度/gu],
-    ['humidity', /相对湿度|湿度/gu], ['cloudTotal', /总云量|云量/gu], ['lowCloud', /低层最大云覆盖/gu], ['effectiveCloud', /有效云覆盖/gu],
-    ['shortwaveRadiation', /总短波(?:辐射)?|短波辐射|总辐射/gu], ['directRadiationHorizontal', /水平(?:面)?直射辐射/gu], ['diffuseRadiation', /散射辐射/gu],
-    ['directFraction', /水平直射占直射与散射之和|直射比例|直射占比/gu],
-    ['hourlyPrecipitation', /小时(?:降水|雨量)/gu], ['precipitation', /降水量|雨量/gu], ['aerosolOpticalDepth550', /AOD|气溶胶光学厚度/giu],
-    ['overallLevel', /整体(?:评估)?(?:等级|评分|评级)?/gu], ['peakLevel', /局部峰值|峰值/gu], ['level', /机会(?:等级)?|物理等级|模型(?:等级|机会)|等级|评分/gu],
-    ['azimuth', /方位(?:角)?/gu], ['elevation', /仰角|高度角/gu], ['pressure', /压力|气压/gu],
-];
-const normalizeUnit = (unit: string) => ({'公里':'km','千米':'km','米':'m','毫米':'mm','米每秒':'m/s','公里每小时':'km/h','瓦/平方米':'W/m2','瓦每平方米':'W/m2','％':'%','℃':'°C','摄氏度':'°C','度':'deg','级':'level','纳米':'nm','百帕':'hPa'} as Record<string,string>)[unit] ?? unit;
-const metricUnits: Record<string,string> = {overallLevel:'level',peakLevel:'level',level:'level',azimuth:'deg',elevation:'deg',pressure:'hPa',wavelength:'nm',directFraction:'%',lowCloud:'%',effectiveCloud:'%',cloudTotal:'%',humidity:'%'};
-function quantities(text: string): Quantity[] {
-    return [...text.matchAll(/-?\d+(?:\.\d+)?/gu)].filter(match => !/W\/m$/u.test(text.slice(0,match.index))).map(match => {
-        const before = text.slice(0, match.index).split(/[。！？；，,\n]/u).at(-1)!;
-        const after = text.slice(match.index + match[0].length);
-        const unit = normalizeUnit(after.match(/^\s*(公里每小时|米每秒|瓦\/平方米|瓦每平方米|摄氏度|公里|千米|毫米|纳米|百帕|级|度|米|km\/h|m\/s|W\/m2|km|mm|m|hPa|°C|℃|%|％)/u)?.[1] ?? '');
-        const subjects = quantitySubjects.flatMap(([metric, expression]) => [...before.matchAll(expression)].map(subject => ({metric, end:subject.index + subject[0].length, length:subject[0].length})));
-        // The longest subject wins a tie: "整体等级" must not become "等级".
-        const subject = subjects.sort((a,b) => b.end-a.end || b.length-a.length)[0];
-        const metric = unit === 'nm' ? 'wavelength' : subject?.metric ?? (unit === 'level' ? 'level' : 'unknown');
-        return {metric, value:Number(match[0]), unit:unit || metricUnits[metric] || '', approximate:/约|大约|近/u.test(before.slice(subject?.end ?? 0)), digits:match[0].split('.')[1]?.length ?? 0, index:match.index};
-    });
-}
-function sameQuantity(claim: Quantity, support: Quantity) {
-    return claim.metric !== 'unknown' && claim.metric === support.metric && claim.value === support.value &&
-        (claim.unit === support.unit || claim.unit === '' && !['visibility','windSpeed','windGust','temperature','precipitation','hourlyPrecipitation'].includes(claim.metric) || claim.unit === 'level' && support.unit === '' || claim.unit === '' && support.unit === 'level');
-}
-function rawQuantitySupported(claim: Quantity, models: ModelArtifact, range: EvidenceRange) {
-    const field = claim.metric === 'hourlyPrecipitation' ? 'precipitation' : claim.metric;
-    return models.evidence.series.some(series => {
-        if (series.pointId !== models.sunset.input.pointId || series.field !== field) return false;
-        return series.samples.some(sample => {
-            const support = readingRange(series, sample);
-            if (sample.value === null || sample.state === 'missing' || !support || Date.parse(support.start) > Date.parse(range.start) || Date.parse(support.end) < Date.parse(range.end)) return false;
-            if (claim.metric === 'hourlyPrecipitation' && (!['preceding-hour-sum','following-hour-sum','interval-sum'].includes(series.temporalSemantics) || Date.parse(support.end)-Date.parse(support.start)!==3600000)) return false;
-            let value = sample.value;
-            const unit = claim.unit || series.unit;
-            if (series.unit === 'm' && unit === 'km') value /= 1000;
-            else if (series.unit === 'm/s' && unit === 'km/h') value *= 3.6;
-            else if (unit !== series.unit) return false;
-            return Math.abs(value-claim.value)<1e-9 || claim.approximate && claim.digits<=6 && Math.round(value*10**claim.digits)/10**claim.digits === claim.value;
-        });
-    });
-}
 function factsForAnalysis(models: ModelArtifact, opportunityId: string | null, ranges: EvidenceRange[]) {
     const opportunities = models.photography.opportunities.filter(o => o.id === opportunityId);
     const windows = models.photography.windows.filter(w => opportunities.some(o => o.windowIds.includes(w.id)) && ranges.some(range => overlaps(w.range, range)));

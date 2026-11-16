@@ -64,7 +64,15 @@ IDs. The original weather and complete optical paths stay in the model artifact.
 Model-facing long identities use reversible `oN`, `wN`, `eN`, `fN`, `kN`, `pN`
 aliases. The complete mapping is saved in the audit and results are decoded before
 semantic validation. Source support groups (`sN`) remain groups. Generic phase
-names such as `day` are preserved. Exact serialized input, including instructions
+names such as `day` are preserved. Correction input uses controlled
+`{code, location, resolved}` records. Each slash-delimited semantic path token is
+mapped to the same prompt's short ID; unknown tokens become `unresolved` and
+cannot acquire a valid reference by alias guessing. Internal validation issues
+retain their full semantic IDs in the optional audit-only `prompts[].correctionIssues`
+for a correction call, even after the final `analysisChecks` passes. That audit
+field is not part of the dispatched input. Historical prompts are never rewritten
+and old audits do not gain the optional field on parsing.
+Exact serialized input, including instructions
 and output JSON schema, is measured in UTF-8 bytes and checked against 256 KiB
 before dispatch. This matches the site model input limit, enforced by a consistency
 regression. The complete 209-point/12-layer/24-frame T08A mock envelopes fit this
@@ -84,17 +92,35 @@ structured supported factors, plus a decision reason for every window. Reasons
 may explain the referenced physical conditions; they cannot contradict light,
 unknown, risk or overall/peak facts. Editing consumes the unique fused result.
 Facts, real time bounds, source data, missing states and risk eligibility remain
-program-owned. Validator v3 retains v2's distinctions between explicit absolute assertions, unknowns,
+program-owned. Validator v4 retains v2/v3's distinctions between explicit absolute assertions, unknowns,
 conditional scenes and actions instead of rejecting every mention of a physics
 word. Reference scope, numerical/time support, unknown promotion, risk denial and
 unobserved wet-surface assertions retain deterministic checks. Complete issue
 review also reads the actual short/full prose.
 
-Numeric claims carry their field and unit. Validation uses the observer's actual
-samples or the overlapping program component reasons, including supplied derived
-ratios, converted units and precision. Every component in the referenced window
-must support the claim. A coincidental value in another point, time or field does
-not qualify, and a longer accumulation cannot support an hourly rain claim.
+Numeric claims carry their field and unit. `quantities.ts` builds typed support
+records from the observer's actual samples and overlapping program facts. Records
+keep the original value, field, unit, support interval, native statistic, source
+IDs and program precision. Direct fraction retains its same-source/same-interval
+horizontal-direct numerator and direct-plus-diffuse denominator. Unit conversion
+and rounding operate on these scoped quantities, never a global list of digits.
+Every component in the referenced window must support the claim. A coincidental
+value in another point, time or field does not qualify, and a longer accumulation
+cannot support an hourly rain claim.
+
+The supported prose grammar includes Arabic and ordinary positional Chinese
+numbers, decimal `点`, `百分之`, declared units, `约/近`, and `不足/超过/至少/至多`
+comparisons (including their explicit synonyms). Strict bounds compare original
+values; rounded program facts must prove the bound over their precision interval.
+Window duration comes from `range`; remaining duration comes only from a present
+`remainingRange`. Ordinary duration shorthand rounds to the written unit's
+precision: 1.86675 minutes supports `两分钟`, 13.813533 minutes supports
+`不足十四分钟`, and 25.441133 minutes supports `约25分钟`. `恰好/精确/整` requires
+exact equality, and total and remaining durations cannot support each other.
+Historical bare native values such as `总短波约0` remain supported when the
+field and following separator/predicate make the omitted native unit clear.
+Unknown fields, incompatible units and unsupported numerical constructions fail
+the same stable `analysis-unsupported-number` check.
 `analysisChecks` is optional and records the last analysis semantic check that
 actually ran. `checks` describes the body/foundation, which can pass after an
 analysis failure; it does not establish analysis success. Old audits do not gain
@@ -105,8 +131,8 @@ before/after edits. It removes production directions from reader prose, preserve
 concrete negative instructions, and represents calculated golden phases as time
 ranges rather than evidence of golden light. Known cache status codes become
 specific Chinese source statements in public content; original codes remain in
-model evidence. New prompts use `journal-prompts-v3`; historical responses retain
-their actual v1/v2 identity. `decodePromptAliases` reads a saved response using
+model evidence. New prompts use `journal-prompts-v4`; historical responses retain
+their actual v1/v2/v3 identity. `decodePromptAliases` reads a saved response using
 only its original `supportIndex`; old `sN` groups must never be interpreted using
 new group numbers. Optional audit
 `finalization` and `revalidation` fields retain source candidate/prompt/response
@@ -181,7 +207,11 @@ calibration artifact/hash, original raw response decoding, original audit digest
 compatibility, and each old citation's actual members. It then executes the full
 normal graph against the saved complete weather with a mock provider. Run with
 `node --conditions=react-server --import tsx tests/fixtures/journal-generation/spatial-replay.ts <case>`.
-The new report lives under the evaluation cache's `T08A/journal-validator-v3`
+Append `ai-v3` only for the explicitly frozen OLUOL v3 case. That replay checks
+both original v3 responses, confirms supported ratio/duration claims, preserves
+the true s133/s103 failures, and runs a complete three-call mock graph whose second
+analysis uses the structured correction locations to repair a specific fact.
+The new report lives under the evaluation cache's `T08A/journal-validator-v4`
 directory, or `HIKARI_SPATIAL_REPLAY_DIR`; it refuses to overwrite a prior report.
 It never updates T09 manifests, prompts, outputs, failures or independent labels.
 Original mixed groups remain rejected even when diagnostics identify useful

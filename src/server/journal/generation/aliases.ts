@@ -1,5 +1,5 @@
 import type { GenerationExecution } from './service';
-import { factsFor } from '../../../content/journal';
+import { factsFor, sectionPlan } from '../../../content/journal';
 import type { SupportIndex } from './evidence';
 const transform = (value: unknown, mapping: Map<string, string>): unknown => {
     if (typeof value === 'string') return mapping.get(value) ?? value;
@@ -32,7 +32,30 @@ export function promptAliases(execution: GenerationExecution) {
     factsFor(execution.models).forEach((fact, i) => register(fact.id, `f${i}`));
     execution.knowledge.forEach((entry, i) => register(entry.key, `k${i}`));
     execution.models.sunset.sequence.forEach((frame, i) => register(frame.id, `p${i}`));
+    const known = new Set([
+        ...forward.keys(), ...forward.values(), ...Object.keys(execution.supportIndex),
+        ...factsFor(execution.models).map(fact => fact.id), ...sectionPlan(execution.models).map(section => section.id)
+    ]);
     return {
-        encode: (value: unknown) => transform(value, forward), decode: (value: unknown) => transform(value, reverse)
+        encode: (value: unknown) => transform(value, forward), decode: (value: unknown) => transform(value, reverse),
+        /** Only controlled issue paths are encoded, never substrings in prose.
+         * Audit issues retain their original semantic IDs. Unknown references
+         * stay unresolved rather than being guessed into a valid input alias. */
+        correction: (issues: string[]) => issues.map(issue => {
+            const separator = issue.indexOf(':');
+            const code = separator < 0 ? issue : issue.slice(0, separator);
+            const parts = separator < 0 ? [] : issue.slice(separator + 1).split('/');
+            let resolved = true;
+            const location = parts.map(part => {
+                if (known.has(part)) return forward.get(part) ?? part;
+                if (/^(?:sunset(?:\.(?:reason|physicalLevel|knowledgeKeys))?|factors\[\d+\]|expected=\d+,received=\d+)$/u.test(part)) return part;
+                // Editorial checks append :short/:full to an actual section ID.
+                const variant = part.match(/^(.*):(short|full)$/u);
+                if (variant && known.has(variant[1])) return part;
+                resolved = false;
+                return 'unresolved';
+            });
+            return {code: /^[a-z][a-z0-9-]*$/u.test(code) ? code : 'invalid-issue', location, resolved};
+        })
     };
 }
