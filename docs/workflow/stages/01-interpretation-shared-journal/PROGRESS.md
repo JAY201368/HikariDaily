@@ -11,7 +11,7 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T08/T08A/T10P/T14已接受，共18/25（T08A重开修正已由E2接受，原E1证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
+T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T10P/T14已接受，共19/25（T08A重开修正已由E2接受，原E1证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
 
 ## 活动所有权与尝试
 
@@ -45,7 +45,7 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T08/T08A/T10P/T14
 | T02B | /root/t02b_weather_runtime | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，15efc1a+7e8078e/T02B-E1；111项定向及1真实probe，主库023已应用 |
 | T08A（重开） | /root/t08a_numeric_semantics | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，1f03ab7/T08A-E2；52项及r6完整空间纠错/原响应重验，联合typecheck通过 |
 
-| T07C | /root/t07c_evidence_reuse | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 压缩证据/24小时显式复用/备份恢复实施与实测中，尚未接受 |
+| T07C | /root/t07c_evidence_reuse | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，837a675/T07C-E1；73项PG、真实24次重放，024已应用本机主库 |
 
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
 
@@ -76,7 +76,8 @@ T03已完成全部影像/GFS/CAMS及空间输入验证并接受。T05已接受�
 | T04接受 | T05。T03/不重叠基础设施任务可独立推进 |
 | T04/T05/T06/T07接受 | T08，并补齐T06A/T07A接口验收后，与T03汇合进入T09 |
 | T10P接受且有空闲实现槽位 | T02B/T07C可独立推进，采样/参数以实际输入传入 |
-| T09/T08A/T02B/T07C接受 | T10与T13可在调度/能力入口文件独立时并行；精确依赖见TASKS |
+| T02/T02B/T04/T05/T08接受且有槽位 | T13按现有稳定接口独立实现，参数始终正常导入；T09冻结后T15复核数值一致性 |
+| T09/T08A/T02B/T07C接受 | T10生命周期/宿主实现；精确依赖见TASKS |
 | T10接受 | T11再T12。T14若仍进行，共享宿主改动串行交接 |
 | T12/T13/T14接受 | T15集成，主代理接受后准备交接和用户归档确认 |
 

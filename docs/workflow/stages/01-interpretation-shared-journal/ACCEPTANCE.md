@@ -221,3 +221,12 @@ T09随后真实ai-v3首例仍失败，原artifact SHA2785eae9b30154085efbd9c55b6
 - 最终报告为/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v4-20261117-r6。三份spatial-replay与semantic-replay均退出0，主代理核对报告、版本、原件摘要及完整mock结果。每份空间输入209点/12层/24帧/12540series，145支持组，全部series保留。v3首例正常完整mock为3calls/1correction，信封187182/187312/23739bytes，均小于256KiB；总30分钟及单次600秒预算保持。
 - ai-v3原两响应分别4→2、6→2项，仅保留s133跨时段及sunset s103无物理支持及定位。原artifact SHA2785eae9b30154085efbd9c55b6b295d592a029361a97de7aff89a80bbcaa08d保持，原343676/522802ms、199275tokens及失败不变。旧OLUOL/OLDLR四响应问题列表仍45/73/61/43。T08更早响应新增检出“约十八分钟”与18.55755分钟的精度不一致，旧原件及状态保留。
 - 无新真实模型/天气/数据库调用、全套/build/浏览器。本卡证明实现与离线正常路径，真实v4质量由T09继续。worker配置spec-worker-sol-xhigh/gpt-6.1-sol/xhigh，独立运行模型元数据未提供。
+
+## T07C-E1 — 压缩证据、小时复用与多版本恢复
+
+- 覆盖A1–A3，代码837a675。主代理审查对象codec/逻辑摘要、事务/CAS、生成目标保留、最新check读取、迁移及备份关系。新canonical-json-gzip-v1对象固定weather/analysis两类，生产codec仅替换经深度相等核对的models.evidence，旧inline-v1及原候选/审计摘要保持。新completeReusedCheck省略retain时使当前目标失效，旧completeCheck相同ID条件保持。
+- 主审纠正了压缩字节被用作逻辑内容身份的问题，不同合法gzip表示现在保留已存表示并核对规范内容摘要。恢复验证原始UTF-8/长度/codec/业务schema/逻辑摘要/对象引用/check绑定/最新序号及权限；v1/v2/v3/v4隔离恢复、孤立对象/篡改拒绝、原inline再写和全部旧任务隔离有回归。
+- 最终运行HIKARI_TEST_DATABASE_URL=postgresql://weather_test@127.0.0.1:55439/hikari_weather_test node scripts/test-workspace.mjs tests/contracts/journal-store.test.ts tests/contracts/journal-store-reuse.test.ts tests/contracts/journal-generation-store.test.ts，73/73通过（17.76s）。同隔离库加HIKARI_JOURNAL_RESEARCH_MEASURE=1运行journal-store-research.test.ts，1/1通过（118.19s）。pnpm typecheck、git diff --check均退出0。环境PG18.4/Node24.3.0/pnpm11.26.0，测试库与主库端口/数据库不同。
+- 测量存档/Users/jay/Library/Caches/HikariDaily/journal-store-verification/T07C-20261117/research-measure.json包含原件gzip/JSON SHA。209点/12层/12540series天气请求105分钟，cached physical评价115分钟/24帧。weather/physical canonical gzip为1502551/2561907bytes，24次重放前后2对象/4064458bytes不变。对象关系4308992→4317184bytes为8KiB维护页。
+- 实际JournalProjectionSchema含10windows/6eligibility，JSON149686bytes；24行投影PG占用1436160bytes，验证回执21545729bytes，checks关系24010752bytes。压缩1163.724ms，23次显式复用111851.394ms。测量进程峰值RSS1358462976bytes，资产读取前基线93274112bytes；此为全测量进程峰值。原时刻投影存储重放与生产完整JournalAnalysis codec的独立PG证据分别记录，全天生产容量留T10/T15实测。
+- 主代理接受后执行pnpm workspace:migrate，退出0，024已应用本机主库。无真实天气/模型、浏览器、全套、部署或费用。早期错误fixture/维护页恒定断言及类型错误均已修正，最终证据以上述状态为准。worker配置spec-worker-sol-xhigh/gpt-6.1-sol/xhigh，独立运行元数据未提供。

@@ -313,7 +313,7 @@
 **Verification:** L3费用与并发。A1/A2定向provider/source-loader与计量测试，复用T02真实字段证据并补最小分区/metadata真实请求。A3隔离数据库并发/恢复测试、定向安全检查、pnpm typecheck及git diff --check。无需完整23地点取数、真实模型、浏览器、部署或付费服务。
 **Evidence:** [T02B-E1](ACCEPTANCE.md)，15efc1a及7e8078e，111项分批定向、最小免费真实probe、typecheck，主库023已应用。
 
-### [ ] T07C — 复用压缩证据与独立小时检查投影
+### [x] T07C — 复用压缩证据与独立小时检查投影
 
 **Dependencies:** T07, T07A, T07B, T10P, T02B
 **Worker:** spec-worker-sol-xhigh
@@ -327,6 +327,8 @@
 - A2. 实际天气、参数、知识变化与并发CAS/租约/撤销均按合同处理，时钟重建/原assessedAt/inputHash/独立最新投影可核验，原T07B同天气跨小时语义保持。
 - A3. v1/v2/v3/v4真实隔离恢复、破损对象和关系伪造回归通过，任务保持隔离。现有209点研究大对象压缩耗时/峰值内存/PG占用实测，注明其范围，不外推最终全天容量。
 **Verification:** L3持久迁移。定向journal-store/generation-store隔离PG测试及新对象/复用/恢复回归，pnpm typecheck、git diff --check。真实研究资产只读使用明确weather/physical输入路径，禁止读取独立标签。主库迁移由主代理在接受后应用，不执行模型/网络/浏览器/部署。
+
+**Evidence:** [T07C-E1](ACCEPTANCE.md)，代码837a675，73项定向PG及真实空间24次存储重放、typecheck通过，024已应用本机主库。
 
 ### [ ] T10 — 实现每小时检查、活跃地点和共享发布生命周期
 
@@ -376,11 +378,12 @@
 
 ### [ ] T13 — 交付天气查询和模型分析可调用能力
 
-**Dependencies:** T02, T02B, T04, T05, T09
+**Dependencies:** T02, T02B, T04, T05, T08
 **Worker:** spec-worker-sol-medium
 **Routing rationale:** 已冻结证据/模型接口后的适配入口较明确，采用gpt-6.1-sol/medium。
 **Requirements:** [I11/I14](REQUIREMENTS.md)，设计§8，spec§13.5。
-**Scope:** 新增src/server/capabilities天气/分析服务与src/app/api/capabilities/weather/route.ts、analysis/route.ts、必要输入schema及契约测试。天气共享装配入口由T02B提供参数化低层合同，最终生产采样/地点合同由主代理在派发前固定，不由本卡占用T10调度文件。
+**Scope:** 新增src/server/capabilities天气/分析服务与src/app/api/capabilities/weather/route.ts、analysis/route.ts、必要输入schema及契约测试。天气共享装配入口由T02B提供参数化低层合同，生产采样使用loadPlaceWeatherEvidence实时导入的版本化默认参数，地点复用正常resolveLocation，不占用T10调度/地理模块。
+**Dependency clarification:** T09校准不改变已接受的天气/模型接口，本卡按实际导入参数执行并返回版本，无复制或固定校准值。原T09整卡前置调整为T15最终集成时复核采用参数一致性，避免将数值冻结误作路由实现前置。T10后续台北解析补齐时由T15覆盖正常入口。
 **Behavior:** 天气输入解析地点/日期/时段，返回实际覆盖与证据/来源/时效/分歧/缺项。分析调用同一套确定性模型与明确now，返回分项、依据、适用范围与版本。普通业务调用和未来工具适配共享入口。
 **Boundaries:** 非法地点、反向/越界时间范围、超出真实预报覆盖、部分缺项、源失败、取消与重复只读请求有稳定状态。旧自由文本参数不足返回缺项，由调用者补充。固定provider和服务器安全边界保留。无授权私人资料参与。
 **Acceptance:**
