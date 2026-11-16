@@ -239,3 +239,7 @@ T04A同时复现53.14N/166.5W在北京时间2022-04-03相交两组晨光。Solar
 ### T06已接入接口与运行条件
 
 generateStructured采用Zod outputSchema，返回结构化output与requested/observed、runtimeVersion、usage、耗时、结束时间及隔离摘要。CLI0.165.0真实受控luna/max已验证，未报告的模型/effort保持null。固定Python supervisor持有并向CLI继承POSIX flock，认证直接刷新到受限持久run目录。正常退出、失败、下次启动均在锁内恢复并原子提升认证；外部登录冲突保留两份，通过运维recover-runtime显式处理。固定无工具catalog、提示预检、版本验证和实际工具事件拒绝形成调用边界。部署携带supervisor.py、Python3.9+及可靠持久锁/原子写目录。019的assertSiteConfigVersion在发布事务内持SHARE锁，与配置CAS更新互斥。单调用初始180s可运维调整，站点总量上限null，每期调用数量归T08。
+
+### T10空间取数与配额核算
+
+T05当前未校准采样计划为61点/12压力层，T09可能依据案例修改参数。T10按最终计划核算23常用地点及活跃地点的真实加权用量，按上游实际更新身份共享缓存和合并取数。每小时检查必须保留，天气来源尚无新版本时复用仍有效原场并重新投影时段。Open-Meteo官方2026-11-17页面规定免费600次/分、5000次/小时、10000次/日及300000次/月，超过10变量按变量数加权，不能按HTTP批次数计量。T10/T15使用最终变量、地点、请求日期和缓存实测确认用量与失败恢复；若完整需求超出免费额度，向用户提交实际方案与费用，保留完整采样需求。[官方额度与计量](https://open-meteo.com/en/pricing)
