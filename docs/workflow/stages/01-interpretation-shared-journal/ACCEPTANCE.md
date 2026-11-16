@@ -202,3 +202,13 @@
 ### T08A-E1适用性补充
 
 T09随后真实ai-v3首例仍失败，原artifact SHA2785eae9b30154085efbd9c55b6b295d592a029361a97de7aff89a80bbcaa08d。主代理审查research/interpretation/evaluation/OLUOL-2022-04-02-ai-v3-analysis-validation-issues.json及analysis-diagnostics.json，确认18%等义比例和13.8135/25.4411分钟的合理比较/约数未被识别。原49项检查及支持分组/审计不变证据仍有效，A2真实数值表达范围不足，T08A重开以新上下文修正。真实s133跨时段、sunset s103无物理支持须继续失败，原两次调用及199275tokens不重标成功。
+
+
+## T02B-E1 — 持久天气分区、验证与额度
+
+- 覆盖A1–A3，15efc1a及7e8078e。主代理审查分区、元数据/回执、生产place helper、固定端点、账户四周期计量/租约及023迁移，复核跨周期dispatch修正、partial缓存身份和metadata失败留存。旧loader保持兼容，生产层采用完整空间压力/AOD及观察点天气，持久设施缺失显式不可用。
+- `pnpm exec vitest run tests/contracts/weather-evidence.test.ts tests/contracts/source-loader.test.ts`为77项；`pnpm exec vitest run tests/contracts/weather-evidence-runtime.test.ts`最终20项；`HIKARI_TEST_DATABASE_URL=postgresql://weather_test@127.0.0.1:55439/hikari_weather_test pnpm exec vitest run tests/contracts/weather-runtime-postgres.test.ts`最终14项，合计111项分批通过。最后pnpm typecheck与git diff --check退出0。正常新服务覆盖取消、15秒传输/60秒装配、11秒同源排队、3小时恰好边界、metadata失败与partial缓存身份；PG覆盖真实两个Node进程、旧fence/崩溃/撤销、四周期并发及跨分钟/月实际派发重计。
+- 两实际独立进程回归在weather-runtime-postgres.test.ts及tests/fixtures/weather-runtime-process.ts。两个不同PID/独立Pool取得相同证据，合计11传输=6metadata+5weather，与PG账本一致。主代理复用该证据，不重复相同进程验收。最初审查发现dispatch按预留旧周期计数，现同事务检查实际周期并转移预留，额度不足释放未发预留；已发失败不退款。
+- `HIKARI_TEST_DATABASE_URL=postgresql://weather_test@127.0.0.1:55439/hikari_weather_test HIKARI_WEATHER_LIVE_PROBE=1 pnpm exec vitest run tests/contracts/weather-runtime-live.test.ts`另1项通过。无.env加载，隔离库新schema，南昌1点/850hPa/北京时间2026-11-17 07:00–08:00，GFS/CAMS四天气组与5metadata成功，23series；重复读cache且不新增费用。用例2903.711ms，缓存运行起点2026-11-16T22:29:36.060Z。实际参数天气4.7单位、metadata5请求，分钟/小时9.7、日/月4.7。逐源精确fetchedAt及metadata原JSON仅输出到测试console，工具结果未保留、未落盘，不能补报其精确值。通过状态/时间在Vitest结果缓存，T02已有真实字段原件继续适用。ECMWF/MET在该最小probe显式关闭，MET新增合成入口定向已覆盖。
+- 主代理检查并提交free空key配置回归，free忽略空密钥、customer空密钥明确拒绝。服务端环境样例及DEVELOPMENT由主代理补全；未启用customer或付费。023仅新增四类独立表/索引，主代理运行pnpm workspace:migrate成功应用本机主库。无23地点持续取数/部署/全套/build/浏览器。生产61点23地点正常约16569.2单位/日，免费限额会明确阻断超额，资源授权留运行交付。
+- 环境macOS arm64/Node24.3.0/pnpm11.26.0/独立PostgreSQL18实例，host及database与主库不同。测试集群临时目录/tmp/hikari-weather-pg.3le3MJ，全部测试schema已清理。profile spec-worker-sol-xhigh/gpt-6.1-sol/xhigh，独立模型元数据未提供。相关生产网络/缓存/计量/schema或运行环境改变时复核适用性。

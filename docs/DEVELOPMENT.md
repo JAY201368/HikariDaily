@@ -66,6 +66,10 @@ preload 提供测试地名，仅用于非生产检查。fixture 明确标记人�
 
 Open-Meteo免费托管API无需密钥，但仅限非商业用途，当前条款要求每日少于10,000次、每小时5,000次、每分钟600次；16点晚霞请求按16个地点计量，不能按一条HTTP请求估算额度。数据的CC BY 4.0许可不替代免费服务的用途与配额限制，见[官方条款](https://open-meteo.com/en/terms)。
 
+增强日刊天气入口使用 `loadPlaceWeatherEvidence`，需要 `HIKARI_SOURCE_CACHE=postgres`、数据库及迁移023。它按来源更新复用空间场，用持久租约合并请求，并在实际派发时核对分钟、小时、日、月额度。`HIKARI_OPEN_METEO_TIER` 默认 `free`，`customer` 选择固定付费主机并要求服务端 `HIKARI_OPEN_METEO_API_KEY`。四项 `HIKARI_OPEN_METEO_LIMIT_{MINUTE,HOUR,DAY,MONTH}` 默认600、5000、10000、300000，必须为有限正数。空密钥适用于free配置。开通及启用付费服务仍需具体授权。
+
+当前61点/12层、23省会按正常来源更新约需16569.2加权单位/日，超出免费日额度。取数失败、修订、首次填充及其他活跃地点另计，生产额度须按实际配置和用量确定。元数据日/月免计量，分钟/小时各保守计1单位。逐源与元数据验证回执保留实际时间、缺口、失败及计量，详见[增强天气运行合同](../src/server/providers/weather-evidence/README.md)。
+
 原型单独离线运行的方法见 [prototype/README](../prototype/README.md)。微信订阅与发送仍未接通；账户与模型配置服务当前 AI 摄影建议。
 
 ## 产品展示

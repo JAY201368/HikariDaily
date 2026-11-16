@@ -11,7 +11,7 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T08/T10P/T14已接受，共16/25（T08A因真实数值语义缺口重开，原E1证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
+T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T08/T10P/T14已接受，共17/25（T08A因真实数值语义缺口重开，原E1证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
 
 ## 活动所有权与尝试
 
@@ -38,11 +38,12 @@ T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T08/T10P/T14已接受�
 
 | T08（续） | /root/t08_generation_finalize | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，ec5229c/T08-E1；31单元/2PG/真实三调用及独立ready审计，模型参数交接T09 |
 
-| T09 | /root/t09_calibration_evaluation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 评估scripts/research及指定参数配置；先提交指标/校准冻结/AI调用协议，禁止参数冻结前读独立逐例标签 |
+| T09 | /root/t09_calibration_evaluation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 校准统计/核验完成、AI原件保留；当前等待T08A后followup，独立逐例标签未读 |
 | T07B | /root/t07b_generation_target | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，2c4b31b/T07B-E1；58项隔离PG检查与typecheck，022已应用主库 |
 | T08A | /root/t08a_spatial_validation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，8f68f4b/T08A-E1；49项定向检查及完整空间原响应离线复验 |
 | T10P | /root/t10p_runtime_contracts | spec-worker-astra-high，gpt-6-astra/high，fresh context | 已接受并退休，9efa467/T10P-E1；宿主/天气/存储/吞吐合同已落架构 |
-| T02B | /root/t02b_weather_runtime | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 天气分区/验证/持久租约额度及place-evidence接口，独占023迁移，与T09独立 |
+| T02B | /root/t02b_weather_runtime | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，15efc1a+7e8078e/T02B-E1；111项定向及1真实probe，主库023已应用 |
+| T08A（重开） | /root/t08a_numeric_semantics | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 数量语义及correction别名修正，原worker退休；T09等待本卡后续接 |
 
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
 
@@ -136,3 +137,8 @@ T02B已派发 /root/t02b_weather_runtime，预计45–90分钟，拥有卡列pro
 T09首例ai-v3仍invalid-analysis，343676/522802ms、199275tokens，已暂停下一例且原件保留。主代理复查18%直射比例与不足14分钟/约25分钟（实际13.8135/25.4411）确为同窗口程序支持，数值校验漏识别；同时s133跨时段和sunset引用未消费visibility确属模型错误。T08A重开，原worker保持退休，等待T02B返件释放实现槽后派发新上下文。新尝试采用绑定窗口的类型化程序数量支持，原A1/审计兼容证据保持。T09继续独立可完成的校准方法/统计与案例，独立标签封存。
 
 T02B主代理首轮审查要求补跨配额周期dispatch重计、顶层id排除的内容身份、metadata失败回执、partial缺口缓存身份稳定及慢同源队列租约。worker正在修正，尚未验收。实际生产策略CAMS观察者污染分组单独请求，较先前合并估算每地点每日多2单位，23地点每日多46，最终资源估算按实际分区修正。
+
+
+T02B已接受并退休，T02B-E1，代码15efc1a及free空key入口修正7e8078e。111项定向分批通过及最小免费真实probe通过，主代理正常workspace:migrate已应用023。测试cluster /tmp/hikari-weather-pg.3le3MJ及端口55439留给必要隔离验证，测试schema均清理。T08A重开已派发新worker /root/t08a_numeric_semantics，T09结束当前轮待followup，独立标签封存，6次真实AI总530414tokens。T07C现在可占第二实现槽。
+
+T07C已派发 /root/t07c_evidence_reuse，spec-worker-sol-xhigh/gpt-6.1-sol/xhigh/fresh context，独占store/**、generation/persistence及store codec注册、024迁移和存储测试。验证回执复用T02B已接受schema。当前两个实现worker为T08A重开/T07C，T09上下文保留待续接。

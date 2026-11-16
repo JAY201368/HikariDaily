@@ -311,7 +311,7 @@ GFS空间压力组依赖ncep_gfs025元数据，观察点GFS组保守依赖ncep_g
 
 每个分区/请求身份使用PostgreSQL持久取数租约及fence。跨进程同一请求合并，过期租约可接管，迟到写入拒绝。网络在事务外，取消/超时释放或自然过期。按实际请求的locations×max(1,fields/10×max(1,days/14))事务预留用量，账户额度桶由端点账户档位划分，跨分/小时/日/月同时核对。请求派发前可撤销预留，已交给传输层的请求包括失败/超时均计入保守实际消耗；Retry-After及配额不足返回稳定状态且不发请求。额度按配置可切换，免费默认600/分、5000/时、10000/日、300000/月，customer端点及密钥仅服务器配置，未获授权不启用付费服务。无持久配额/租约设施时增强生产入口明确不可用，旧4秒/6秒简报路径保持现有行为。
 
-validation为严格服务端回执，包含checkedAt、整体method（metadata/fetch/cache/failed）、weatherContentIdentity、逐分区sourceValidations及observedSeriesClocks。分区记录来源/分区、检查方法/时间、元数据身份及有效期、实际获取时间、稳定失败码；series时钟以稳定series ID关联。内容身份由实际WeatherEvidence去除顶层id与series fetchedAt/checkedAt重新计算，其他内容全部参与。保留原fetchedAt，新检查不得制造重新获取事实。回执排除密钥、认证URL、原错误文本。T10将回执显式映射到journal存储校验结构。
+validation为严格服务端回执，包含checkedAt、整体method（metadata/fetch/cache/failed）、weatherContentIdentity、逐分区sourceValidations及observedSeriesClocks。分区记录来源/分区、检查方法/时间、元数据身份及有效期、实际获取时间、稳定失败码；series时钟以稳定series ID关联。内容身份由实际WeatherEvidence去除顶层id与series fetchedAt/checkedAt重新计算，其他内容全部参与。保留原fetchedAt，新检查不得制造重新获取事实。回执排除密钥、认证URL、原错误文本。T07C在存储边界复用并校验该回执schema，T10传入实际结果。
 
 迁移023_weather_evidence_runtime.sql由T02B独占。该卡实现source-loader/evidence-service及相关provider/cache/配额模块，旧cache schema和键隔离兼容；T10负责地点解析及最终采样策略，T13消费T10共同的可信生产天气装配接口。天气服务自身不选择地点名单、不调模型、不启用后台或部署。
 
@@ -325,7 +325,7 @@ completeCheck新增可选reuseContext={computationInputs,verification}，原调�
 
 新增completeReusedCheck(lease,{expectedLatest:{evidenceId,checkSequence},evidenceId,weather,projection,computationInputs,verification,retainGeneration?})，按day→job锁顺序核对当前最新检查CAS、租约/fence/小时、同地点同日证据、实际天气内容及计算输入身份。校验通过仅写新check的projection/computationIdentity/verification及verificationDigest，推进latest_check_sequence/weatherCheckedAt，复用旧evidenceId。实际字段值/状态/缺失/来源/范围/采样/失败或参数/知识变化均拒绝。retainGeneration继续T07B完整CAS，省略时保持原目标失效语义，复用接口不能绕过目标授权。
 
-read().latest新增checkSequence，并读取最新已完成check的projection，旧check空列回退原evidence.projection。验证回执保存实际series时钟变化，必须能与原normalized weather重建该次相同内容的获取结果。新check与证据、地点、日期、序号绑定。T10负责重新投影时段/风险及正文适用性，生成仍绑定原证据和原assessedAt。
+read().latest新增checkSequence，并读取最新已完成check的projection，旧check空列回退原evidence.projection。验证回执复用已接受T02B的WeatherValidationSchema（含metadataValidations），在journal写入/恢复边界再次严格校验；保存实际series时钟变化，必须能与原normalized weather重建该次相同内容的获取结果。新check与证据、地点、日期、序号绑定。T10负责重新投影时段/风险及正文适用性，生成仍绑定原证据和原assessedAt。
 
 迁移024_journal_artifact_reuse.sql由T07C独占。backup-v4只导出每个对象一次，明确二进制编码及长度；v1/v2/v3按各自原列清单/摘要规则继续导入。v4额外验证对象引用/解压/schema/原逻辑摘要、检查记录关系及最新投影来源，重算外层checksum不能绕过。恢复继续隔离所有旧任务、清空实时生成目标、推进fence，按当前配置/知识决定head，原候选及审计绑定保留。对象不可自动清理，保留策略由目标容量实测后在T15明确。
 
@@ -348,3 +348,8 @@ T13固定POST /api/capabilities/weather与POST /api/capabilities/analysis。输�
 
 
 T08A真实v3补证发现程序数量的同义表述与窗口计算尚不完整。数值校验的权威来源应为绑定同一机会/窗口的类型化程序值（字段、单位、支持区间、原生统计、数量或比例），窗口时间以真实range/remainingRange计算。支持有依据的单位转换、精度舍入和严格上/下界比较，明确总时长与剩余时长，常用中文数词与阿拉伯数字使用同一核对规则。18%水平直射比例、13.8135分钟写不足14分钟、25.4411分钟写约25分钟均有可计算依据；不能因此接受错时段/错字段/错点或无关数字。原真实响应和失败保持，仅新增离线重验。新校验版本及实际提示变更分别记录。
+
+实际模型修正提示须与同次输入的ID表示一致。内部校验保留完整受控定位，送入模型的correction显式映射其机会/窗口/事实/支持ID为同次promptAliases短别名，不能仅转换整个字符串而遗留嵌入hash。采用可测试的结构化定位或受控编码，拒绝未知定位时仍保留稳定错误码。历史提示/别名/审计不重写，新版本修正输入可追溯。
+
+
+T02B已实现loadWeatherEvidenceWithValidation与place-evidence接口，采用独立023表。WeatherValidation增加按model去重的metadataValidations，保存实际metadata方法/checkedAt/identity/有效期/retry/error及当次chargedUnits；天气成功也保留metadata失败，缓存回执当次费用为零。metadata日/月免计量，分钟/小时保守各1，天气实际派发跨周期时同事务转移预留并复核当前桶。生产CAMS AOD与观察点污染分别请求，12层同时全刷为3.4P+3.7单位，正常更新日量为11.6P+12.8/地点。23地点61点计划约16569.2/日、497076/30日，209点约56055.6/日、1681668/30日，错峰局地GFS/失败/额外修订及其它活跃地点另计。先前T10P合并CAMS估算保留调查身份，实际部署使用本实现计量。
