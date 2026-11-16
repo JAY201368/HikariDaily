@@ -49,7 +49,8 @@ export type EvidenceRuntimeConfig = {
 export function readEvidenceRuntimeConfig(env: Record<string, string | undefined> = process.env): EvidenceRuntimeConfig {
   const parsed = z.object({
     HIKARI_OPEN_METEO_TIER: z.enum(["free", "customer"]).default("free"),
-    HIKARI_OPEN_METEO_API_KEY: z.string().min(1).max(512).regex(/^[A-Za-z0-9_-]+$/).optional(),
+    HIKARI_OPEN_METEO_API_KEY: z.preprocess((value) => value === "" ? undefined : value,
+      z.string().min(1).max(512).regex(/^[A-Za-z0-9_-]+$/).optional()),
     HIKARI_OPEN_METEO_LIMIT_MINUTE: z.coerce.number().positive().finite().default(600),
     HIKARI_OPEN_METEO_LIMIT_HOUR: z.coerce.number().positive().finite().default(5000),
     HIKARI_OPEN_METEO_LIMIT_DAY: z.coerce.number().positive().finite().default(10000),

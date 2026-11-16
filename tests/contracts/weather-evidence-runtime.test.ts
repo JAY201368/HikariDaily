@@ -229,6 +229,11 @@ describe("production weather evidence runtime", () => {
     expect(readEvidenceRuntimeConfig({}).limits).toEqual({ minute: 600, hour: 5000, day: 10000, month: 300000 });
     expect(() => readEvidenceRuntimeConfig({ HIKARI_OPEN_METEO_TIER: "customer" })).toThrow("INVALID_EVIDENCE_RUNTIME_CONFIG");
   });
+  it("accepts the sample's empty key for free mode and rejects it for customer mode", () => {
+    expect(readEvidenceRuntimeConfig({ HIKARI_OPEN_METEO_API_KEY: "" })).toEqual(readEvidenceRuntimeConfig({}));
+    expect(readEvidenceRuntimeConfig({ HIKARI_OPEN_METEO_TIER: "free", HIKARI_OPEN_METEO_API_KEY: "" })).toEqual(readEvidenceRuntimeConfig({}));
+    expect(() => readEvidenceRuntimeConfig({ HIKARI_OPEN_METEO_TIER: "customer", HIKARI_OPEN_METEO_API_KEY: "" })).toThrow("INVALID_EVIDENCE_RUNTIME_CONFIG");
+  });
   it("keeps explicit fixtures separate and rejects corrupted runtime records", async () => {
     const s = setup(); await s.service(s.req);
     for (const row of s.entries.values()) if (RuntimeEvidenceRecordSchema.safeParse(row.record).success) (row.record as { series: unknown[] }).series = [];
