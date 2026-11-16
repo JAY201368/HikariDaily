@@ -85,3 +85,5 @@ T08接入发现T06对已返回但JSON/schema无效的响应丢弃用量。新增
 T08接入发现生成后AI/融合/提示/检查缺少独立持久位置。新增T07A补齐原可追溯需求，采用021迁移与独立不可变产物，普通读取只返回摘要。T08继续独立工作，持久适配等待T07A接受。T06A已接受，T07A已派发，与T08并行。
 
 主代理核实本机knowledge_sources完全为空后，审查仓库已有original-fieldcraft.v1.json全部30条正式原创正文，执行workspace:knowledge import成功（hikari-original-fieldcraft/version1/30chunks）。来源及CC BY4.0许可保持原文件记录。T08保留空知识真实调用证据，并补有知识的正常整期验证。
+
+T08首轮真实无知识整期分析180625ms超时，未收到provider用量，完整基础版返回。主代理按实测将本机站点配置升version2/300000ms单次，整期900000ms/最多3次调用；T08继续压缩重复摘要并补有知识真实生成。
