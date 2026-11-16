@@ -51,6 +51,12 @@ The model summary covers every original time/field/layer and every physical
 frame/direction, plus overall/peak, actual granularity, source differences,
 missing/stale states and risks. Spatial weather uses local exact values and
 min/max/mean/counts, without resampling intervals or dividing accumulation values.
+`journal-evidence-summary-v2` gives each observer series its own lossless support
+group. Remote groups have the same source/field/layer metadata and exact native
+time vector, and separate physical-model members from context-only members.
+Every remote point remains present. `physicalSupport` resolves through
+`supportSets` to exactly the physical model's evidence; opportunity inputs list
+only local groups whose entire membership applies to that opportunity's windows.
 Repeated values, metadata, support sets, directions and time vectors use explicit
 dictionaries. `supportIndex` resolves source/entry aliases back to full persisted
 IDs. The original weather and complete optical paths stay in the model artifact.
@@ -61,7 +67,8 @@ semantic validation. Source support groups (`sN`) remain groups. Generic phase
 names such as `day` are preserved. Exact serialized input, including instructions
 and output JSON schema, is measured in UTF-8 bytes and checked against 256 KiB
 before dispatch. This matches the site model input limit, enforced by a consistency
-regression, and accommodates the measured 138057-byte T09 spatial analysis envelope.
+regression. The complete 209-point/12-layer/24-frame T08A mock envelopes fit this
+limit with every source series preserved.
 
 Knowledge uses the workspace public corpus, condition filtering before ranking,
 and current source-version checks before/after calls and before completion.
@@ -77,19 +84,31 @@ structured supported factors, plus a decision reason for every window. Reasons
 may explain the referenced physical conditions; they cannot contradict light,
 unknown, risk or overall/peak facts. Editing consumes the unique fused result.
 Facts, real time bounds, source data, missing states and risk eligibility remain
-program-owned. Validator v2 distinguishes explicit absolute assertions, unknowns,
+program-owned. Validator v3 retains v2's distinctions between explicit absolute assertions, unknowns,
 conditional scenes and actions instead of rejecting every mention of a physics
 word. Reference scope, numerical/time support, unknown promotion, risk denial and
 unobserved wet-surface assertions retain deterministic checks. Complete issue
 review also reads the actual short/full prose.
+
+Numeric claims carry their field and unit. Validation uses the observer's actual
+samples or the overlapping program component reasons, including supplied derived
+ratios, converted units and precision. Every component in the referenced window
+must support the claim. A coincidental value in another point, time or field does
+not qualify, and a longer accumulation cannot support an hourly rain claim.
+`analysisChecks` is optional and records the last analysis semantic check that
+actually ran. `checks` describes the body/foundation, which can pass after an
+analysis failure; it does not establish analysis success. Old audits do not gain
+this optional field when parsed, so their persisted digests remain unchanged.
 
 The normal editor applies `journal-reader-finalization-v1` and records hashed
 before/after edits. It removes production directions from reader prose, preserves
 concrete negative instructions, and represents calculated golden phases as time
 ranges rather than evidence of golden light. Known cache status codes become
 specific Chinese source statements in public content; original codes remain in
-model evidence. Future prompts use `journal-prompts-v2`; revalidated historical
-responses retain their actual `journal-prompts-v1` identity. Optional audit
+model evidence. New prompts use `journal-prompts-v3`; historical responses retain
+their actual v1/v2 identity. `decodePromptAliases` reads a saved response using
+only its original `supportIndex`; old `sN` groups must never be interpreted using
+new group numbers. Optional audit
 `finalization` and `revalidation` fields retain source candidate/prompt/response
 identities and current program digests without materializing fields in old audits.
 The trusted editorial continuation graph reuses production nodes and the recorded
@@ -140,7 +159,7 @@ usage remains unknown.
 ## Proportionate verification
 
 ```sh
-pnpm exec vitest run tests/unit/journal-generation.test.ts
+pnpm exec vitest run tests/unit/journal-generation.test.ts tests/unit/journal-input-budget.test.ts tests/unit/journal-spatial-validation.test.ts
 node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/journal-generation-store.test.ts
 pnpm typecheck
 ```
@@ -156,3 +175,14 @@ finalization and persistence fixtures. Offline `semantic-replay.ts` can verify
 saved responses from that directory without model, weather or database calls.
 A one-point probe records
 the resulting spatial unknowns; it does not establish full spatial coverage.
+
+`spatial-replay.ts OLUOL-2022-04-02` (or `OLDLR-2022-04-02`) verifies the frozen
+calibration artifact/hash, original raw response decoding, original audit digest
+compatibility, and each old citation's actual members. It then executes the full
+normal graph against the saved complete weather with a mock provider. Run with
+`node --conditions=react-server --import tsx tests/fixtures/journal-generation/spatial-replay.ts <case>`.
+The new report lives under the evaluation cache's `T08A/journal-validator-v3`
+directory, or `HIKARI_SPATIAL_REPLAY_DIR`; it refuses to overwrite a prior report.
+It never updates T09 manifests, prompts, outputs, failures or independent labels.
+Original mixed groups remain rejected even when diagnostics identify useful
+members inside them. A normal new real analysis is separate T09 evidence.

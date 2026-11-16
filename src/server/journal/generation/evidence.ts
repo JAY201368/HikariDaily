@@ -1,7 +1,19 @@
 import { createHash } from 'node:crypto';
 import type { ModelArtifact } from './contracts';
+import { readingRange } from '../../../domain/photography/evidence-sampling';
+import type { EvidenceRange } from '../../../domain/photography/evidence-types';
 const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 export type SupportIndex = Record<string, string[]>;
+export function evidenceGroupApplies(models: ModelArtifact, ids: string[], ranges: EvidenceRange[], spatial: boolean, allowed?: Set<string>) {
+    return ids.length > 0 && ids.every(id => {
+        const series = models.evidence.series.find(series => series.id === id);
+        return !!series && (!allowed || allowed.has(id)) && (spatial || series.pointId === models.sunset.input.pointId) && series.samples.some(sample => {
+            const support = readingRange(series, sample);
+            return ranges.some(range => support ? Date.parse(support.start) < Date.parse(range.end) && Date.parse(support.end) > Date.parse(range.start)
+                : Date.parse(sample.validTime) >= Date.parse(range.start) && Date.parse(sample.validTime) < Date.parse(range.end));
+        });
+    });
+}
 /** Lossless local forecast, spatial statistics for EVERY actual time/field/layer,
  * and EVERY physical frame/direction. Never takes only favourable/peak samples.
  * Raw records and this support resolver remain in the analysis artifact. */
@@ -19,8 +31,15 @@ export function summarizeModels(models: ModelArtifact) {
     const timeIndex: unknown[] = [];
     const timeKeys = new Map<string, number>();
     const groups = new Map<string, typeof e.series>();
+    const physicalSupport = new Set(s.evidenceIds);
     for (const series of e.series) {
-        const key = JSON.stringify([series.sourceId, series.model, series.field, series.pressureHpa, series.unit, series.temporalSemantics, series.nativeStepSeconds, series.outputStepSeconds, series.runIdentity, series.issuedAt, series.derivation.status]);
+        const definition = [series.sourceId, series.model, series.field, series.pressureHpa, series.unit, series.temporalSemantics, series.nativeStepSeconds, series.outputStepSeconds, series.runIdentity, series.issuedAt, series.derivation.status];
+        // A support ID must never silently broaden a local fact to remote points,
+        // or to another series with a disjoint accumulation/forecast interval.
+        // Local rows stay lossless even if a provider has several runs/intervals
+        // with the same metadata. Remote statistics share an exact time vector.
+        const local = series.pointId === s.input.pointId;
+        const key = JSON.stringify([definition, local ? 'observer' : 'spatial', local ? series.id : series.samples.map(sample => [sample.validTime, sample.validRange]), physicalSupport.has(series.id)]);
         groups.set(key, [...(groups.get(key) ?? []), series]);
     }
     const timeVectors: number[][] = [];
@@ -55,7 +74,7 @@ export function summarizeModels(models: ModelArtifact) {
                 }
                 times.set(t, v);
             }
-        const localOnly = series.length === 1 && series[0].pointId === s.input.pointId;
+        const localOnly = series[0].pointId === s.input.pointId;
         const entries = [...times].sort(([a], [b]) => a.localeCompare(b));
         for (const [key] of entries)
             if (!timeKeys.has(key)) {
@@ -69,15 +88,17 @@ export function summarizeModels(models: ModelArtifact) {
             timeVectors.push(vector);
         }
         return {
-            id, definition: JSON.parse(key) as unknown[], pointCount: series.length, sampleFormat: localOnly ? 'local-values' : 'spatial', timeVector: timeVectorKeys.get(vectorKey),
+            id, definition: (JSON.parse(key) as unknown[][])[0], scope: localOnly ? 'observer' : 'spatial',
+            pointId: localOnly ? s.input.pointId : null, pointCount: new Set(series.map(row => row.pointId)).size, seriesCount: series.length,
+            physicalSupport: physicalSupport.has(series[0].id),
+            sampleFormat: localOnly ? 'local-values' : 'spatial', timeVector: timeVectorKeys.get(vectorKey),
             stateOverrides: localOnly ? entries.flatMap(([, value], index) => value.localState !== 'ok' || value.localReason ? [[index, value.localState, value.localReason]] : []) : [],
             fetchedAt: [...new Set(series.map(s => s.fetchedAt))], gridResolutions: [...new Set(series.map(s => s.grid.nativeResolutionDegrees))],
             // Tuple header is explicit in the prompt; no hourly resampling or accumulation division.
             samples: entries.map(([t, v]) => {
                 const minimum = v.values.length ? Math.min(...v.values) : null, maximum = v.values.length ? Math.max(...v.values) : null;
                 const mean = v.values.length ? v.values.reduce((a, b) => a + b, 0) / v.values.length : null;
-                const compactNumber = (n: number | null) => n !== null && n === v.local ? '=local' : n;
-                return localOnly ? v.local : [timeKeys.get(t), v.local, v.localState, compactNumber(minimum), compactNumber(maximum), compactNumber(mean), v.values.length, v.missing, v.stale];
+                return localOnly ? v.local : [timeKeys.get(t), minimum, maximum, mean, v.values.length, v.missing, v.stale];
             })
         };
     });
@@ -128,7 +149,7 @@ export function summarizeModels(models: ModelArtifact) {
             supportSets.push(aliases);
         }
         return {
-            supportSet: supportSetKeys.get(key)
+            supportSet: supportSetKeys.get(key)!
         };
     };
     const component = (v: {
@@ -152,17 +173,19 @@ export function summarizeModels(models: ModelArtifact) {
     };
     return {
         supportIndex, input: {
+            version: 'journal-evidence-summary-v2', observerPointId: s.input.pointId,
             target: e.target, evidenceId: e.id, range: e.requestedRange, solar: models.solar,
             timeIndex, timeVectors, supportSets, weatherTupleDefinitions: {
                 definition: ['sourceId', 'model', 'field', 'pressureHpa', 'unit', 'temporalSemantics', 'nativeStepSeconds', 'outputStepSeconds', 'runIdentity', 'issuedAt', 'derivation'],
                 localSample: 'samples contains exact local values in timeVectors[row.timeVector] order; null is missing; other state is ok unless stateOverrides[index,state,reasonCode] says otherwise',
-                spatialSample: ['timeIndex', 'localValue', 'localState', 'spatialMin (=local means exactly localValue)', 'spatialMax', 'spatialMean', 'knownCount', 'missingCount', 'staleCount'],
+                scope: 'observer rows support only observerPointId; spatial rows exclude the observer and support only their mapped remote series; all rows retain exact native intervals',
+                spatialSample: ['timeIndex', 'spatialMin', 'spatialMax', 'spatialMean', 'knownCount', 'missingCount', 'staleCount'],
                 direction: ['azimuthRange', 'score', 'coverage', 'cells'], cell: ['elevationRange', 'state', 'score', 'knownLowerBound']
             },
             weather, comparisonTupleDefinitions: ['id', 'supportIds', 'field', 'pointId', 'validTime', 'validRange', 'difference', 'independent', 'commonUpstream', 'diverged', 'threshold'],
             comparisons: e.comparisons.map((c, i) => { const id = `comparison:${i}`; supportIndex[id] = [c.id]; return [id, supports(c.evidenceIds), c.field, c.pointId, c.validTime, c.validRange, c.difference, c.independent, c.commonUpstream, c.diverged, c.threshold]; }), failures: e.failures,
             photography, textIndex,
-            physical: compact, extentIndex, directionIndex
+            physical: compact, physicalSupport: supports(s.evidenceIds), extentIndex, directionIndex
         }
     };
 }

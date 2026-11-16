@@ -11,11 +11,11 @@ import type { EvidencePhotographyParameters } from '../../../domain/photography/
 import type { PhysicalSunsetParameters } from '../../../domain/photography/sunset-physics/types';
 import { DEFAULT_FUSION_PARAMETERS, fuseJournalAnalysis, projectFusedWindows, type FusionParameters } from '../../../domain/photography/fusion';
 import { generateStructured, checkSiteConfigVersion, type StructuredResult, type StructuredRequest } from '../model';
-import { JournalAnalysisSchema, JournalContentSchema, JournalProjectionSchema, ModelArtifactSchema, AIAnalysisSchema, EditorialSchema,GenerationOutputSchema, JOURNAL_GENERATION_BUDGET, JOURNAL_PROMPT_VERSION, generationAudit, type JournalAnalysis, type JournalGenerationAudit, type ModelArtifact, type AIAnalysis, type GenerationFailure, type JournalContent, type KnowledgeSelection, type JournalGenerationResult } from './contracts';
+import { JournalAnalysisSchema, JournalContentSchema, JournalProjectionSchema, ModelArtifactSchema, AIAnalysisSchema, EditorialSchema,GenerationOutputSchema, JOURNAL_GENERATION_BUDGET, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, generationAudit, type JournalAnalysis, type JournalGenerationAudit, type ModelArtifact, type AIAnalysis, type GenerationFailure, type JournalContent, type KnowledgeSelection, type JournalGenerationResult } from './contracts';
 import {assertPublicJson,type GenerationVersions,type RunMetadata} from '../store/contracts';
 import { createFoundation, factsFor, sectionPlan, allCopies, applyEditorial } from '../../../content/journal';
 import { ANALYSIS_INSTRUCTIONS, EDITORIAL_INSTRUCTIONS } from '../../../content/journal/prompts';
-import { summarizeModels, type SupportIndex } from './evidence';
+import { summarizeModels, evidenceGroupApplies, type SupportIndex } from './evidence';
 import { publicKnowledge, selectKnowledge, knowledgeReferences, assertSafeExternal, type KnowledgeGateway } from './knowledge';
 import { validateAIAnalysis, validateEditorial, checkJournal } from './validation';
 import { promptAliases } from './aliases';
@@ -67,6 +67,7 @@ export type GenerationExecution = {
     trace: string[];
     failure: GenerationFailure | null;
     checks: ReturnType<typeof checkJournal>;
+    analysisChecks?: JournalAnalysis['analysisChecks'];
     result?: JournalGenerationResult;
     deadline: number;
     lastIssues: string[];
@@ -266,7 +267,8 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
                 ...x.summary, photography
             }, factIds: factsFor(x.models).map(f => f.id),
             opportunities: x.models.photography.opportunities.map(o => ({
-                id: o.id, genre: o.genre, goal: o.goal, level: o.level, windowIds: o.windowIds, reasons: o.reasons, unknowns: o.unknowns, evidenceIds: Object.entries(x.supportIndex).filter(([id, ids]) => /^s\d+$/.test(id) && ids.some(id => o.evidenceIds.includes(id))).map(([id]) => id)
+                id: o.id, genre: o.genre, goal: o.goal, level: o.level, windowIds: o.windowIds, reasons: o.reasons, unknowns: o.unknowns,
+                evidenceIds: Object.entries(x.supportIndex).filter(([id, ids]) => /^s\d+$/.test(id) && ids.some(id => o.evidenceIds.includes(id)) && evidenceGroupApplies(x.models, ids, x.models.photography.windows.filter(window => o.windowIds.includes(window.id)).map(window => window.range), false)).map(([id]) => id)
             })),
             windows: x.models.photography.windows.map(w => ({
                 id: w.id, opportunityId: w.opportunityId, range: w.range, status: w.status, qualification: w.qualification, short: w.short, remainingRange: w.remainingRange, blockers: w.blockers
@@ -281,6 +283,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         try {
             const a = await invoke(x, 'journal-analysis', analysisInput(x), AIAnalysisSchema, ANALYSIS_INSTRUCTIONS);
             const issues = validateAIAnalysis(a, x.models, x.knowledge, x.supportIndex);
+            x.analysisChecks = {version: JOURNAL_VALIDATOR_VERSION, passed: issues.length === 0, issues};
             if (issues.length) {
                 x.lastIssues = issues;
                 throw new JournalGenerationError('invalid-analysis');
@@ -384,6 +387,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         const analysis = JournalAnalysisSchema.parse({
             schemaVersion: 'journal-analysis-v1', models: x.models, ai: x.ai, fusion: x.fusion, knowledge: x.knowledge,
             supportIndex: x.supportIndex, attempts: x.attempts,outputs:x.outputs, promptVersion: JOURNAL_PROMPT_VERSION, prompts: x.prompts, calls: x.calls, runs: x.runs, trace: x.trace, checks: x.checks,
+            ...(x.analysisChecks ? {analysisChecks: x.analysisChecks} : {}),
             ...(x.revalidation ? {revalidation: x.revalidation} : {}), ...(x.finalization ? {finalization:x.finalization} : {})
         });
         const projection = projectJournalModels(x.models, x.fusion);

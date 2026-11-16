@@ -1,0 +1,153 @@
+/** T08A: immutable calibration-response replay and a complete normal mock run.
+ * Opens only the explicitly named calibration cases, never observation labels.
+ * No real model, weather, database, browser, or T09 artifact writes. */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { homedir } from 'node:os';
+import { resolve } from 'node:path';
+import { z } from 'zod';
+import { calculateSolarEvents } from '../../../src/domain/solar';
+import { analyzeEvidencePhotography } from '../../../src/domain/photography/evidence-analysis';
+import { readingRange } from '../../../src/domain/photography/evidence-sampling';
+import { AIAnalysisSchema, JournalGenerationAuditSchema, ModelArtifactSchema, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, JOURNAL_GENERATION_BUDGET } from '../../../src/server/journal/generation/contracts';
+import { decodePromptAliases } from '../../../src/server/journal/generation/aliases';
+import { validateAIAnalysis, analysisReasonIssues } from '../../../src/server/journal/generation/validation';
+import { evidenceGroupApplies, summarizeModels } from '../../../src/server/journal/generation/evidence';
+import { createJournalGenerator } from '../../../src/server/journal/generation/graph';
+import { syntheticModel } from './synthetic';
+
+const caseId = process.argv[2] ?? 'OLUOL-2022-04-02';
+assert(['OLUOL-2022-04-02','OLDLR-2022-04-02'].includes(caseId),'ONLY_EXPLICIT_CALIBRATION_CASES');
+const root = resolve('research/interpretation');
+const cache = process.env.HIKARI_EVALUATION_CACHE ?? resolve(homedir(),'Library/Caches/HikariDaily/interpretation-evaluation');
+const sha = (value: Buffer | string) => createHash('sha256').update(value).digest('hex');
+const digest = (value: unknown) => sha(JSON.stringify(value));
+const json = (path:string) => JSON.parse(readFileSync(path,'utf8'));
+const tracked = new Map<string,string>();
+function frozen(path:string) {const bytes=readFileSync(path);tracked.set(path,sha(bytes));return bytes;}
+const manifestPath=resolve(root,'evaluation/ai',caseId+'.json'),manifest=JSON.parse(frozen(manifestPath).toString());
+assert.equal(manifest.split,'calibration');
+const artifactPath=resolve(cache,manifest.asset.cachePath),artifact=frozen(artifactPath);
+assert.equal(sha(artifact),manifest.asset.sha256);
+const record=JSON.parse(gunzipSync(artifact).toString()),rawAudit=record.outcome.audit;
+const audit=JournalGenerationAuditSchema.parse(rawAudit);
+assert.equal(record.outcome.status,'failed');assert.equal(record.outcome.code,'invalid-analysis');
+assert.equal(digest(audit),digest(rawAudit),'OLD_AUDIT_PARSE_DIGEST_CHANGED');
+assert(!Object.hasOwn(audit,'analysisChecks'));
+const weatherManifest=JSON.parse(frozen(resolve(root,'exports-spatial',caseId+'.json')).toString());
+const weatherBytes=frozen(resolve(cache,weatherManifest.asset.cachePath));
+assert.equal(sha(weatherBytes),weatherManifest.asset.sha256);
+const evidence=JSON.parse(gunzipSync(weatherBytes).toString()),solar=calculateSolarEvents(evidence.target.localDate,evidence.target);
+const sunset=JSON.parse(gunzipSync(frozen(resolve(cache,'T09/normal',caseId+'.json.gz'))).toString());
+const models=ModelArtifactSchema.parse({schemaVersion:'journal-model-artifact-v1',evidence,solar,
+    photography:analyzeEvidencePhotography({evidence,solar,now:evidence.requestedRange.start,pointId:'observer'}),sunset});
+assert.equal(models.evidence.id,audit.evidenceIdentity.weatherId);
+assert.equal(models.photography.inputHash,audit.evidenceIdentity.photographyInputHash);
+assert.equal(models.sunset.input.hash,audit.evidenceIdentity.sunsetInputHash);
+const previousPath=resolve(root,'evaluation',caseId+'-analysis-validation-issues.json');
+const previous=existsSync(previousPath)?JSON.parse(frozen(previousPath).toString()):null;
+const byId=new Map(models.evidence.series.map(series=>[series.id,series]));
+const actualPhysical=new Set(models.sunset.evidenceIds);
+const overlap=(a:{start:string;end:string},b:{start:string;end:string})=>Date.parse(a.start)<Date.parse(b.end)&&Date.parse(a.end)>Date.parse(b.start);
+
+const outputs=audit.outputs.map((output:{output:unknown;digest:string},index:number)=>{
+    const raw=record.captured[index].result.output;
+    assert.equal(digest(raw),output.digest);
+    const analysis=AIAnalysisSchema.parse(decodePromptAliases(raw,audit.supportIndex));
+    assert.deepEqual(analysis,output.output,'RAW_AND_DECODED_FROZEN_OUTPUT_DIFFER');
+    const issues=validateAIAnalysis(analysis,models,audit.knowledge,audit.supportIndex);
+    const references=[];
+    for(const proposal of analysis.opportunities) for(const id of proposal.evidenceIds) {
+        const underlying=byId.has(id)?[id]:audit.supportIndex[id]??[];
+        const observer=underlying.filter((member:string)=>byId.get(member)?.pointId==='observer');
+        const applicable=observer.filter((member:string)=>{
+            const single=structuredClone(analysis);single.opportunities.find(item=>item.id===proposal.id)!.evidenceIds=[member];
+            return !validateAIAnalysis(single,models,audit.knowledge,audit.supportIndex).includes(`analysis-evidence-scope:${proposal.id}/${member}`);
+        });
+        references.push({scope:proposal.id,id,memberCount:underlying.length,observerCount:observer.length,applicableObserverCount:applicable.length,
+            classification:applicable.length?'supplied-group-broadens-valid-local-support':'unsupported-field-or-time',
+            originalGroupDigest:digest(underlying)});
+    }
+    for(const id of analysis.sunset.evidenceIds) {
+        const underlying=byId.has(id)?[id]:audit.supportIndex[id]??[];
+        const actual=underlying.filter((member:string)=>actualPhysical.has(member));
+        const applicable=actual.filter((member:string)=>evidenceGroupApplies(models,[member],models.sunset.evaluationRanges,true));
+        references.push({scope:'sunset',id,memberCount:underlying.length,physicalMemberCount:actual.length,applicablePhysicalMemberCount:applicable.length,
+            classification:applicable.length?'supplied-group-broadens-valid-physical-support':'unsupported-field-or-time',originalGroupDigest:digest(underlying)});
+    }
+    const quantities=analysis.opportunities.filter(proposal=>/\d/u.test(proposal.reason)).map(proposal=>{
+        const ranges=models.photography.windows.filter(window=>window.opportunityId===proposal.id).map(window=>window.range);
+        const components=models.photography.components.filter(component=>ranges.some(range=>overlap(component.range,range)));
+        return {scope:proposal.id,reason:proposal.reason,numericalIssues:analysisReasonIssues(proposal.reason,models,proposal.id).filter(issue=>issue.includes('number')||issue.includes('time')),
+            visibilitySupport:models.evidence.series.filter(series=>series.pointId==='observer'&&series.field==='visibility').flatMap(series=>series.samples.flatMap(sample=>{
+                const range=readingRange(series,sample);return range&&ranges.some(window=>overlap(range,window))?[{seriesId:series.id,unit:series.unit,value:sample.value,range}]:[];
+            })),programTransparencyReasons:[...new Set(components.flatMap(component=>component.transparency.reasons))]};
+    });
+    const original=previous?.outputs.find((item:{digest:string})=>item.digest===output.digest)?.issues??null;
+    if(caseId==='OLUOL-2022-04-02'&&index===0) {
+        assert(original?.includes('analysis-unsupported-number'));
+        assert(quantities.filter(item=>item.reason.includes('24.1')).length===4);
+        assert(quantities.every(item=>item.numericalIssues.length===0));
+        assert(references.some(item=>item.scope==='sunset'&&item.id==='s31'&&item.classification==='supplied-group-broadens-valid-physical-support'));
+    }
+    if(caseId==='OLUOL-2022-04-02'&&index===1)assert(issues.includes('defensive-disclaimer'));
+    if(caseId==='OLDLR-2022-04-02'&&index===0) {
+        assert(issues.includes('sunset-reference:s34'));
+        assert(references.some(item=>item.scope==='sunset'&&item.id==='s34'&&item.classification==='unsupported-field-or-time'));
+    }
+    assert(issues.length>0,'ORIGINAL_FAILURE_MUST_REMAIN_A_FAILURE');
+    return {index,digest:output.digest,rawOutputDigest:digest(raw),oldPromptDigest:digest(audit.prompts[index]),originalIssues:original,
+        newIssues:issues,references,quantities,disclaimerScopes:analysis.tradeoffs.filter(tradeoff=>analysisReasonIssues(tradeoff.reason,models,models.photography.windows.find(window=>window.id===tradeoff.windowId)?.opportunityId??null).includes('defensive-disclaimer')).map(tradeoff=>tradeoff.windowId)};
+});
+
+const summary=summarizeModels(models);
+assert.deepEqual(summary,summarizeModels(models),'UNSTABLE_SUMMARY_OR_GROUP_NUMBERING');
+assert.deepEqual(Object.values(summary.supportIndex).flat().sort(),models.evidence.series.map(series=>series.id).concat(models.evidence.comparisons.map(comparison=>comparison.id)).sort());
+for(const row of summary.input.weather) {
+    const members=summary.supportIndex[row.id].map(id=>byId.get(id)!);
+    assert(members.every(series=>(series.pointId==='observer')===(row.scope==='observer')));
+    assert(members.every(series=>actualPhysical.has(series.id)===row.physicalSupport));
+    if(row.scope==='observer'){assert.equal(members.length,1);assert.deepEqual(row.samples,members[0].samples.map(sample=>sample.value));}
+}
+const physicalIds=summary.input.supportSets[summary.input.physicalSupport.supportSet];
+assert.deepEqual(physicalIds.flatMap(id=>summary.supportIndex[id]).sort(),[...actualPhysical].sort());
+assert(physicalIds.every(id=>evidenceGroupApplies(models,summary.supportIndex[id],models.sunset.evaluationRanges,true,actualPhysical)));
+
+// The public normal graph computes its models itself and sends the complete
+// 209-point/12-layer/24-frame input to a mock, then produces every editorial
+// section. This is new mock evidence, never a successful real model response.
+const mock=syntheticModel();
+const generated=await createJournalGenerator({model:mock.model,checkConfig:async()=>{},knowledge:{retrieve:async()=>[],assert:async()=>{}}})({
+    evidence:models.evidence,solar:models.solar,now:models.photography.assessedAt,pointId:'observer',configVersion:record.config.version,
+    requestId:'t08a-mock-'+caseId,sunsetParameters:models.sunset.parameters});
+assert.equal(generated.status,'generated',generated.status==='foundation'?JSON.stringify({reason:generated.reason,issues:generated.analysis.analysisChecks?.issues??generated.analysis.checks.issues}):'');
+if(generated.status!=='generated')throw Error('NORMAL_MOCK_FAILED');
+assert.deepEqual(generated.candidate.analysis.models,models,'NORMAL_MODEL_INPUT_DRIFT');
+assert.equal(mock.calls.length,2);
+assert(generated.candidate.analysis.analysisChecks?.passed);
+assert(generated.candidate.analysis.checks.passed);
+const envelopes=mock.calls.map(request=>{
+    const bytes=Buffer.byteLength(JSON.stringify({purpose:request.purpose,promptVersion:request.promptVersion,instructions:request.instructions,input:request.input,outputSchema:z.toJSONSchema(request.outputSchema)}));
+    assert(bytes<=JOURNAL_GENERATION_BUDGET.inputBytes);return {purpose:request.purpose,promptVersion:request.promptVersion,serializedBytes:bytes};
+});
+for(const [path,before]of tracked)assert.equal(sha(readFileSync(path)),before,'FROZEN_SOURCE_MUTATED:'+path);
+const programFiles=['evidence','validation','aliases','contracts','service'].map(name=>'src/server/journal/generation/'+name+'.ts').concat('src/content/journal/prompts.ts');
+const report={version:'t08a-spatial-validation-replay-v3',caseId,originalArtifactSha256:manifest.asset.sha256,
+    originalStatus:record.outcome.status,originalFailure:record.outcome.code,originalCalls:audit.calls,
+    originalPromptVersion:audit.promptVersion,originalAuditChecks:audit.checks,
+    auditChecksMeaning:'Foundation/body checks after the invalid-analysis fallback; analysis was not accepted',
+    originalSupportIndexDigest:digest(audit.supportIndex),originalAuditDigest:digest(audit),historicalAuditParseDigestUnchanged:true,
+    validatorVersion:JOURNAL_VALIDATOR_VERSION,promptVersion:JOURNAL_PROMPT_VERSION,programDigests:Object.fromEntries(programFiles.map(path=>[path,sha(readFileSync(path))])),
+    originalRequested:record.config,originalObserved:audit.runs.map((run:{observed:unknown})=>run.observed),outputs,
+    newSummary:{version:summary.input.version,groups:summary.input.weather.length,localGroups:summary.input.weather.filter(row=>row.scope==='observer').length,spatialGroups:summary.input.weather.filter(row=>row.scope==='spatial').length,
+        points:models.evidence.samplingPlan.points.length,layers:models.evidence.samplingPlan.pressureLevelsHpa.length,frames:models.sunset.sequence.length,series:models.evidence.series.length,
+        allSeriesPreserved:true,physicalSupportExact:true,stableNumbering:true},
+    normalMock:{status:generated.status,calls:mock.calls.length,envelopes,analysisChecks:generated.candidate.analysis.analysisChecks,bodyChecks:generated.candidate.analysis.checks,limits:JOURNAL_GENERATION_BUDGET},
+    providerCalls:0,weatherCalls:0,databaseCalls:0,originalSourcesUnchanged:Object.fromEntries(tracked)};
+const directory=process.env.HIKARI_SPATIAL_REPLAY_DIR??resolve(cache,'T08A/journal-validator-v3');
+mkdirSync(directory,{recursive:true});const outputPath=resolve(directory,caseId+'-spatial-replay.json');
+assert(!existsSync(outputPath),'REFUSE_TO_OVERWRITE_PRIOR_REPLAY: '+outputPath);
+writeFileSync(outputPath,JSON.stringify(report,null,2)+'\n');
+console.log(JSON.stringify({caseId,outputPath,originalFailure:report.originalFailure,outputs:outputs.map(output=>({digest:output.digest,issues:output.newIssues.length,trueUnsupportedReferences:output.references.filter(reference=>reference.classification==='unsupported-field-or-time').map(reference=>({scope:reference.scope,id:reference.id})),disclaimerScopes:output.disclaimerScopes})),newSummary:report.newSummary,normalMock:report.normalMock,providerCalls:0}));

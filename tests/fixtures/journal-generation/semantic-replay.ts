@@ -2,8 +2,7 @@
 import {readFile, writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {createGenerationServices} from '../../../src/server/journal/generation/service';
-import {promptAliases} from '../../../src/server/journal/generation/aliases';
+import {decodePromptAliases} from '../../../src/server/journal/generation/aliases';
 import {AIAnalysisSchema,JOURNAL_VALIDATOR_VERSION} from '../../../src/server/journal/generation/contracts';
 import {validateAIAnalysis,validateEditorial} from '../../../src/server/journal/generation/validation';
 import {sectionPlan} from '../../../src/content/journal';
@@ -19,11 +18,8 @@ for (const entry of manifest) {
     const response=JSON.parse(bytes.toString());
     const old=JSON.parse(await readFile(`${directory}/${entry.file.includes('1794857694879')?'fourth':'fifth'}-invalid-analysis.json`,'utf8'));
     const models=old.analysis.models;
-    const services=createGenerationServices();
-    const execution=await services.prepare({evidence:models.evidence,solar:models.solar,now:models.photography.assessedAt,pointId:models.sunset.input.pointId,configVersion:3,requestId:'semantic-replay'});
-    execution.knowledge=old.analysis.knowledge;
-    const ai=AIAnalysisSchema.parse(promptAliases(execution).decode(response.output));
-    const issues=validateAIAnalysis(ai,execution.models,execution.knowledge,execution.supportIndex);
+    const ai=AIAnalysisSchema.parse(decodePromptAliases(response.output,old.analysis.supportIndex));
+    const issues=validateAIAnalysis(ai,models,old.analysis.knowledge,old.analysis.supportIndex);
     if (entry.file.includes('1794857694879')) assert(issues.includes('analysis-unobserved-surface'));
     else if (entry.file.endsWith(':1.json')) assert.deepEqual(issues,[]);
     else {assert(issues.includes('analysis-fact-scope'));assert(issues.includes('sunset-reference'));}
@@ -37,5 +33,5 @@ const plan=sectionPlan(audit.models);
 const issues=validateEditorial({sections:finalizeReaderSections(editorial.sections.map((section:{id:string;short:string;full:string})=>({...section,factIds:plan.find(sectionPlan=>sectionPlan.id===section.id)?.factIds??[]}))).sections},audit.models,audit.knowledge);
 assert.deepEqual(issues,[]);
 const report={validatorVersion:JOURNAL_VALIDATOR_VERSION,responses:reports,editorialIssues:issues};
-await writeFile(`${directory}/semantic-replay-v2.json`,JSON.stringify(report));
+await writeFile(`${directory}/semantic-replay-v3.json`,JSON.stringify(report));
 console.log(JSON.stringify(report));

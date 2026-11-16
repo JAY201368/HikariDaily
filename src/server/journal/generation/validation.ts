@@ -6,7 +6,7 @@ import { CopySchema, JournalContentSchema, JOURNAL_VALIDATOR_VERSION } from './c
 import { z } from 'zod';
 import type { FusionSchema } from './contracts';
 import { externalInstruction, knowledgeApplies } from './knowledge';
-import type { SupportIndex } from './evidence';
+import { evidenceGroupApplies, type SupportIndex } from './evidence';
 import {readingRange} from '../../../domain/photography/evidence-sampling';
 import type {EvidenceRange} from '../../../domain/photography/evidence-types';
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -41,11 +41,12 @@ export function proseIssues(value: string): string[] {
 /** Analysis is allowed to reason about physics. Each condition must hold across
  * the cited opportunity window; numerical assertions must occur in its support.
  * The model's proposed level remains a proposal, bounded separately by fusion. */
-export function analysisReasonIssues(value: string, models: ModelArtifact, opportunityId: string | null): string[] {
+export function analysisReasonIssues(value: string, models: ModelArtifact, opportunityId: string | null, exactRanges?: EvidenceRange[]): string[] {
     const issues = proseIssues(value).filter(i => !['free-factual-value', 'free-physical-claim'].includes(i));
     const opportunity = models.photography.opportunities.find(o => o.id === opportunityId);
     const windows = models.photography.windows.filter(w => opportunity?.windowIds.includes(w.id));
-    const components = models.photography.components.filter(c => !opportunity || windows.some(w => Date.parse(c.range.start) < Date.parse(w.range.end) && Date.parse(c.range.end) > Date.parse(w.range.start)));
+    const ranges = exactRanges ?? (opportunity ? windows.map(window => window.range) : models.sunset.evaluationRanges);
+    const components = models.photography.components.filter(c => ranges.some(range => overlaps(c.range, range)));
     const all = (test: (c: typeof components[number]) => boolean) => components.length > 0 && components.every(test);
     // Validate explicit state assertions, not every occurrence of a physics word.
     // A technique ("减弱硬影"), relative comparison or named goal does not assert
@@ -83,40 +84,82 @@ export function analysisReasonIssues(value: string, models: ModelArtifact, oppor
             if (!/(?:并非|不是|不能说|不能证明|无法证明|不能断言).{0,2}$/u.test(value.slice(0, denial.index))) issues.push('analysis-risk-denial');
     if (/(?:整体|全天|全窗)(?:霞色|着色)?(?:表现|范围)?(?:为|是|呈现|具有|达到|非常|十分|较为)?(?:鲜艳|强烈|大片|广泛)/u.test(value) && !opportunityId && (models.sunset.overall.level === null || models.sunset.overall.level < 4))
         issues.push('analysis-peak-overall-conflict');
-    const supported = models.evidence.series.filter(s => !opportunity || s.pointId===models.sunset.input.pointId);
-    const numerical = new Set(supported.flatMap(series => series.samples.flatMap(sample => sample.value === null || opportunity&&!sampleOverlaps(series,sample,windows.map(w=>w.range))? [] : [String(sample.value)])));
-    if (opportunity)
-        numerical.add(String(opportunity.level));
-    const texts = factsForAnalysis(models, opportunityId);
-    for (const match of value.matchAll(/[0-9]+(?:\.[0-9]+)?/gu))
-        if (!numerical.has(match[0]) && !((texts.match(/[0-9]+(?:\.[0-9]+)?/gu) ?? []) as string[]).includes(match[0]))
-            issues.push('analysis-unsupported-number');
+    const texts = factsForAnalysis(models, opportunityId, ranges);
+    const times = [...value.matchAll(/\d{1,2}:\d{2}/gu)];
+    for (const quantity of quantities(value)) {
+        if (times.some(time => quantity.index >= time.index && quantity.index < time.index + time[0].length)) continue;
+        const physical = quantities(texts).some(support => sameQuantity(quantity, support));
+        const local = components.length > 0 && components.every(component => {
+            const program = [component.reasons, component.directDiffuse.reasons, component.contrast.reasons, component.transparency.reasons, component.change.reasons].flat().join('；');
+            return quantities(program).some(support => sameQuantity(quantity, support)) || rawQuantitySupported(quantity, models, component.range);
+        });
+        if (!physical && !local) issues.push('analysis-unsupported-number');
+    }
     for (const time of value.match(/\d{1,2}:\d{2}/gu) ?? [])
         if (!texts.includes(time))
             issues.push('analysis-unsupported-time');
     return [...new Set(issues)];
 }
-function sampleOverlaps(series:ModelArtifact['evidence']['series'][number],sample:ModelArtifact['evidence']['series'][number]['samples'][number],ranges:EvidenceRange[]) {
-    const support=readingRange(series,sample);
-    return ranges.some(range=>support?Date.parse(support.start)<Date.parse(range.end)&&Date.parse(support.end)>Date.parse(range.start):Date.parse(sample.validTime)>=Date.parse(range.start)&&Date.parse(sample.validTime)<=Date.parse(range.end));
-}
-function relevantEvidence(models:ModelArtifact,ids:string[],ranges:EvidenceRange[],spatial:boolean) {
-    return ids.length>0&&ids.every(id=>{
-        const series=models.evidence.series.find(s=>s.id===id);
-        return !!series&&(spatial||series.pointId===models.sunset.input.pointId)&&(!series.samples.length||series.samples.some(sample=>sampleOverlaps(series,sample,ranges)));
+const overlaps = (a: EvidenceRange, b: EvidenceRange) => Date.parse(a.start) < Date.parse(b.end) && Date.parse(a.end) > Date.parse(b.start);
+const relevantEvidence = evidenceGroupApplies;
+/** Quantities carry their subject and unit. A number elsewhere in the evidence,
+ * another field, or another point is never itself numerical support. */
+type Quantity = {metric: string; value: number; unit: string; approximate: boolean; digits: number; index: number};
+const quantitySubjects: [string, RegExp][] = [
+    ['visibility', /能见度/gu], ['windSpeed', /风速/gu], ['windGust', /阵风/gu], ['temperature', /气温|温度/gu],
+    ['humidity', /相对湿度|湿度/gu], ['cloudTotal', /总云量|云量/gu], ['lowCloud', /低层最大云覆盖/gu], ['effectiveCloud', /有效云覆盖/gu],
+    ['shortwaveRadiation', /总短波(?:辐射)?|短波辐射|总辐射/gu], ['directRadiationHorizontal', /水平(?:面)?直射辐射/gu], ['diffuseRadiation', /散射辐射/gu],
+    ['directFraction', /水平直射占直射与散射之和|直射比例|直射占比/gu],
+    ['hourlyPrecipitation', /小时(?:降水|雨量)/gu], ['precipitation', /降水量|雨量/gu], ['aerosolOpticalDepth550', /AOD|气溶胶光学厚度/giu],
+    ['overallLevel', /整体(?:评估)?(?:等级|评分|评级)?/gu], ['peakLevel', /局部峰值|峰值/gu], ['level', /机会(?:等级)?|物理等级|模型(?:等级|机会)|等级|评分/gu],
+    ['azimuth', /方位(?:角)?/gu], ['elevation', /仰角|高度角/gu], ['pressure', /压力|气压/gu],
+];
+const normalizeUnit = (unit: string) => ({'公里':'km','千米':'km','米':'m','毫米':'mm','米每秒':'m/s','公里每小时':'km/h','瓦/平方米':'W/m2','瓦每平方米':'W/m2','％':'%','℃':'°C','摄氏度':'°C','度':'deg','级':'level','纳米':'nm','百帕':'hPa'} as Record<string,string>)[unit] ?? unit;
+const metricUnits: Record<string,string> = {overallLevel:'level',peakLevel:'level',level:'level',azimuth:'deg',elevation:'deg',pressure:'hPa',wavelength:'nm',directFraction:'%',lowCloud:'%',effectiveCloud:'%',cloudTotal:'%',humidity:'%'};
+function quantities(text: string): Quantity[] {
+    return [...text.matchAll(/-?\d+(?:\.\d+)?/gu)].filter(match => !/W\/m$/u.test(text.slice(0,match.index))).map(match => {
+        const before = text.slice(0, match.index).split(/[。！？；，,\n]/u).at(-1)!;
+        const after = text.slice(match.index + match[0].length);
+        const unit = normalizeUnit(after.match(/^\s*(公里每小时|米每秒|瓦\/平方米|瓦每平方米|摄氏度|公里|千米|毫米|纳米|百帕|级|度|米|km\/h|m\/s|W\/m2|km|mm|m|hPa|°C|℃|%|％)/u)?.[1] ?? '');
+        const subjects = quantitySubjects.flatMap(([metric, expression]) => [...before.matchAll(expression)].map(subject => ({metric, end:subject.index + subject[0].length, length:subject[0].length})));
+        // The longest subject wins a tie: "整体等级" must not become "等级".
+        const subject = subjects.sort((a,b) => b.end-a.end || b.length-a.length)[0];
+        const metric = unit === 'nm' ? 'wavelength' : subject?.metric ?? (unit === 'level' ? 'level' : 'unknown');
+        return {metric, value:Number(match[0]), unit:unit || metricUnits[metric] || '', approximate:/约|大约|近/u.test(before.slice(subject?.end ?? 0)), digits:match[0].split('.')[1]?.length ?? 0, index:match.index};
     });
 }
-function factsForAnalysis(models: ModelArtifact, opportunityId: string | null) {
+function sameQuantity(claim: Quantity, support: Quantity) {
+    return claim.metric !== 'unknown' && claim.metric === support.metric && claim.value === support.value &&
+        (claim.unit === support.unit || claim.unit === '' && !['visibility','windSpeed','windGust','temperature','precipitation','hourlyPrecipitation'].includes(claim.metric) || claim.unit === 'level' && support.unit === '' || claim.unit === '' && support.unit === 'level');
+}
+function rawQuantitySupported(claim: Quantity, models: ModelArtifact, range: EvidenceRange) {
+    const field = claim.metric === 'hourlyPrecipitation' ? 'precipitation' : claim.metric;
+    return models.evidence.series.some(series => {
+        if (series.pointId !== models.sunset.input.pointId || series.field !== field) return false;
+        return series.samples.some(sample => {
+            const support = readingRange(series, sample);
+            if (sample.value === null || sample.state === 'missing' || !support || Date.parse(support.start) > Date.parse(range.start) || Date.parse(support.end) < Date.parse(range.end)) return false;
+            if (claim.metric === 'hourlyPrecipitation' && (!['preceding-hour-sum','following-hour-sum','interval-sum'].includes(series.temporalSemantics) || Date.parse(support.end)-Date.parse(support.start)!==3600000)) return false;
+            let value = sample.value;
+            const unit = claim.unit || series.unit;
+            if (series.unit === 'm' && unit === 'km') value /= 1000;
+            else if (series.unit === 'm/s' && unit === 'km/h') value *= 3.6;
+            else if (unit !== series.unit) return false;
+            return Math.abs(value-claim.value)<1e-9 || claim.approximate && claim.digits<=6 && Math.round(value*10**claim.digits)/10**claim.digits === claim.value;
+        });
+    });
+}
+function factsForAnalysis(models: ModelArtifact, opportunityId: string | null, ranges: EvidenceRange[]) {
     const opportunities = models.photography.opportunities.filter(o => o.id === opportunityId);
-    const windows = models.photography.windows.filter(w => opportunities.some(o => o.windowIds.includes(w.id)));
+    const windows = models.photography.windows.filter(w => opportunities.some(o => o.windowIds.includes(w.id)) && ranges.some(range => overlaps(w.range, range)));
     const clock = (iso: string) => new Intl.DateTimeFormat('zh-CN', {
         timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false
     }).format(new Date(iso));
-    return JSON.stringify({
-        levels: opportunities.map(o => o.level), times: windows.flatMap(w => [clock(w.range.start), clock(w.range.end)]), sunset: opportunityId ? null : models.sunset.overall, peak: opportunityId ? null : models.sunset.peak ? {
-            score: models.sunset.peak.score, level: models.sunset.peak.level, azimuthRange: models.sunset.peak.azimuthRange, elevationRange: models.sunset.peak.elevationRange, pressureHpa: models.sunset.peak.pressureHpa
-        } : null
-    });
+    return [
+        ...opportunities.map(o => `机会${o.level}级`), ...windows.flatMap(w => [clock(w.range.start), clock(w.range.end)]),
+        ...(opportunityId ? [] : [models.sunset.overall.level === null ? '' : `整体等级${models.sunset.overall.level}级`,
+            ...(models.sunset.peak ? [`局部峰值${models.sunset.peak.level}级`, clock(models.sunset.peak.at), `方位${models.sunset.peak.azimuthRange.join('—')}度`, `仰角${models.sunset.peak.elevationRange.join('—')}度`, `压力${models.sunset.peak.pressureHpa}hPa`] : [])])
+    ].join('；');
 }
 function scopeFor(id: string, models: ModelArtifact): {
     genre: string | null;
@@ -197,6 +240,14 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
         if (id.startsWith('weather:')) return relevantEvidence(models, fact.evidenceIds, ranges, false);
         return !!fact.range && ranges.some(range => Date.parse(fact.range!.start) < Date.parse(range.end) && Date.parse(fact.range!.end) > Date.parse(range.start));
     };
+    const opportunitySupport = (opportunityId: string, ranges: EvidenceRange[], factIds: string[]) => new Set([
+        ...(models.photography.opportunities.find(opportunity => opportunity.id === opportunityId)?.evidenceIds ?? []),
+        ...models.photography.components.filter(component => ranges.some(range => overlaps(component.range, range))).flatMap(component => component.evidenceIds),
+        ...models.photography.eligibility.filter(item => ranges.some(range => overlaps(item.range, range))).flatMap(item => item.evidenceIds),
+        // Weather facts explicitly name their field. A risk fact's source-wide
+        // provenance is not permission to cite every unrelated field upstream.
+        ...factIds.filter(id => id.startsWith('weather:') && factApplies(id, opportunityId, ranges)).flatMap(id => facts.get(id)?.evidenceIds ?? [])
+    ]);
     if (a.opportunities.length !== models.photography.opportunities.length || new Set(a.opportunities.map(o => o.id)).size !== a.opportunities.length)
         add('analysis-opportunity-coverage', `expected=${models.photography.opportunities.length},received=${a.opportunities.length}`);
     for (const opportunity of models.photography.opportunities)
@@ -204,11 +255,12 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
     for (const proposal of a.opportunities) {
         const deterministic = models.photography.opportunities.find(opportunity => opportunity.id === proposal.id);
         const ranges = windows.filter(window => window.opportunityId === proposal.id).map(window => window.range);
+        const allowed = opportunitySupport(proposal.id, ranges, [...proposal.factIds, ...proposal.factors.flatMap(factor => factor.factIds)]);
         if (!deterministic) add('analysis-opportunity-reference', proposal.id);
         for (const id of proposal.evidenceIds) {
             const underlying = resolve(id);
             if (!underlying.length || underlying.some(id => !evidence.has(id))) add('analysis-evidence-reference', `${proposal.id}/${id}`);
-            else if (!relevantEvidence(models, underlying, ranges, false)) add('analysis-evidence-scope', `${proposal.id}/${id}`);
+            else if (!relevantEvidence(models, underlying, ranges, false, allowed)) add('analysis-evidence-scope', `${proposal.id}/${id}`);
         }
         for (const id of proposal.factIds)
             if (!facts.has(id)) add('analysis-fact-reference', `${proposal.id}/${id}`);
@@ -224,7 +276,7 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
     for (const id of a.sunset.factIds)
         if (!facts.has(id)) add('sunset-reference', id);
     for (const id of a.sunset.evidenceIds)
-        if (!relevantEvidence(models, resolve(id), models.sunset.evaluationRanges, true)) add('sunset-reference', id);
+        if (!relevantEvidence(models, resolve(id), models.sunset.evaluationRanges, true, new Set(models.sunset.evidenceIds))) add('sunset-reference', id);
     if (a.sunset.knowledgeKeys.length) add('sunset-knowledge-scope', 'sunset.knowledgeKeys');
     for (const issue of analysisReasonIssues(a.sunset.reason, models, null)) add(issue, 'sunset.reason');
     for (const [index, factor] of a.sunset.factors.entries())
@@ -241,7 +293,7 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
         if (!window) add('tradeoff-window-reference', tradeoff.windowId);
         for (const id of tradeoff.factIds)
             if (!facts.has(id) || window && !factApplies(id, window.opportunityId, [window.range])) add('tradeoff-fact-reference', `${tradeoff.windowId}/${id}`);
-        for (const issue of analysisReasonIssues(tradeoff.reason, models, window?.opportunityId ?? null)) add(issue, tradeoff.windowId);
+        for (const issue of analysisReasonIssues(tradeoff.reason, models, window?.opportunityId ?? null, window ? [window.range] : [])) add(issue, tradeoff.windowId);
     }
     return [...new Set(issues)];
 }
