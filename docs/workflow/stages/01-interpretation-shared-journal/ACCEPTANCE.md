@@ -75,3 +75,13 @@ T01–T15均未执行，尚无产品验收证据。当前变更属于L0文档初
 - tests/fixtures/weather-evidence-intervals.json保存真实2022-04-02 GFS f009/f012的六份单格摘录，覆盖3/6小时辐射与3/6/9/12小时累计，worker核对对应CAS SHA256，含索引、来源、原单位/范围。
 - worker运行pnpm exec vitest run tests/contracts/weather-evidence.test.ts tests/unit/evidence-photography.test.ts --maxWorkers=2，共74项通过；pnpm typecheck与git diff --check通过。首次ISO毫秒格式期望失败经修正后通过。主代理未重复执行已适用测试。
 - 未增加浏览器/build/全套测试/天气请求。产品文案已审阅。T03已获得适配合同。配置spec-worker-sol-high/gpt-6.1-sol/high，实际运行模型元数据未提供。
+
+## T06-E1 — 公共配置与持久订阅运行器
+
+- 代码949d0f4，主代理审查13文件diff、配置CAS/撤销/HTTP边界、固定Python监督器及认证恢复路径，接受A1/A2/A3。初稿临时认证+mkdir锁存在进程退出丢刷新/遗留锁缺口，已定向修正为持久运行目录与继承POSIX flock。
+- 真实Codex CLI0.165.0最终调用gpt-6-luna/max耗时20047ms，usage输入975/缓存0/输出75/总1050，工具数0。requested单列，CLI未报告observed model/effort，保持null。canary未泄漏、外部文件未改、用户原登录摘要未变。有效catalog SHA256为df0a2f62e3f06e2a03e7b67982e265cf6d1ee1ad8a3f1a849e02821a34e5c668。
+- 真实调用曾因启动warning被拒绝，移除无必要实验flag后，直连又约117秒失败；明确现有系统代理并通过受信HTTPS_PROXY后成功。早期临时编排14950ms成功证据由最终持久编排调用补充。
+- 独立hikari_daily_test/PostgreSQL18.4运行journal-model、journal-codex-runtime、workspace-foundation、workspace-transport共124项通过。最后补存储错误脱敏用例，journal-model最终19项通过；未变runner11/foundation29/transport66复用，共125项适用。最终pnpm typecheck、tracked及新增文件diff/空白检查通过。Authing fixture的.invalid discovery预期失败日志保留。
+- 无害CLI fixture验证刷新、并发串行、父进程崩溃、孤立CLI持锁、整组退出后恢复、外部认证冲突保留及显式恢复。真实OAuth刷新未强制触发。主代理复用有效证据，未重复全套测试/浏览器/build或收费HTTP调用。
+- 019迁移仅在隔离库测试，主库迁移和默认运行器初始化待主代理后续实施。部署需Python3.9+、原生CLI、supervisor.py打包、支持可靠flock/原子写的持久目录，目标宿主待验。临时认证副本已清理。无秘密真实调用记录/tmp/hikari-t06-live-evidence.json。
+- worker配置spec-worker-sol-high/gpt-6.1-sol/high，worker实际服务模型元数据未提供。

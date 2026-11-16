@@ -231,3 +231,7 @@ publish在同一事务锁定地点日状态与任务，校验当前fencing/租�
 ### T04A北京时间太阳事件修正
 
 主代理通过正式calculateSolarEvents复现，德国53.14N/8.22E的2022-04-02T18:03:38Z日落属于北京时间4/3，但函数仅取北京时间4/3中午对应的当地太阳周期，将日落错误置null。T04A改为在相邻太阳周期中按目标北京时间日选择实际事件，并按同一晨/昏周期组成完整天文范围。日内可先日落后日出，各组内部时序保持有效；跨午夜范围只要实际相交即保留原范围。Briefing校验据此接纳完整范围。T03观测采样的Astral相机海拔日落与SunCalc海平面日落是不同方法，差异记录到评估适配，不能改动原时间或绕过正式入口。
+
+### T06已接入接口与运行条件
+
+generateStructured采用Zod outputSchema，返回结构化output与requested/observed、runtimeVersion、usage、耗时、结束时间及隔离摘要。CLI0.165.0真实受控luna/max已验证，未报告的模型/effort保持null。固定Python supervisor持有并向CLI继承POSIX flock，认证直接刷新到受限持久run目录。正常退出、失败、下次启动均在锁内恢复并原子提升认证；外部登录冲突保留两份，通过运维recover-runtime显式处理。固定无工具catalog、提示预检、版本验证和实际工具事件拒绝形成调用边界。部署携带supervisor.py、Python3.9+及可靠持久锁/原子写目录。019的assertSiteConfigVersion在发布事务内持SHARE锁，与配置CAS更新互斥。单调用初始180s可运维调整，站点总量上限null，每期调用数量归T08。

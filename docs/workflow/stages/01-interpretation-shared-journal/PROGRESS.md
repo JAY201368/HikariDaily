@@ -1,6 +1,6 @@
 # 摄影解释层与共享日刊进度
 
-更新于2026-11-16，北京时间。
+更新于2026-11-17，北京时间。
 
 ## 当前可观察状态
 
@@ -11,11 +11,11 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T04/T14已接受。T03继续数据准备，T06正在实现公共模型接入。
+T01/T02/T02A/T04/T06/T14已接受。T03继续历史数据对接，T04A正在修正跨时区太阳日期。
 
 ## 活动所有权与尝试
 
-主代理负责共享文档、集成、验收和本地检查点。活动worker为2，累计派发次数为7。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
+主代理负责共享文档、集成、验收和本地检查点。活动worker为2，累计派发次数为8。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
 
 | 任务 | worker身份 | 配置 | 所有权与状态 |
 | --- | --- | --- | --- |
@@ -25,7 +25,8 @@ T01/T02/T02A/T04/T14已接受。T03继续数据准备，T06正在实现公共模
 | T03 | /root/t03_observation_dataset | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 数据准备程序、64候选站点日清单与标注、历史配对，执行中 |
 | T04 | /root/t04_light_opportunities | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，默认参数等待T09校准 |
 | T02A | /root/t02a_interval_evidence | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，证据T02A-E1，代码6d27ee3 |
-| T06 | /root/t06_site_inference | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | journal/model、站点运维CLI、迁移019、配置/安全测试，执行中，依赖T01-E1/T02-E1 |
+| T06 | /root/t06_site_inference | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，949d0f4/T06-E1，主库初始化待接入 |
+| T04A | /root/t04a_solar_day | spec-worker-sol-medium，gpt-6.1-sol/medium，fresh context | solar函数/schema太阳校验与定向回归，执行中，依赖T04-E1 |
 
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
 
@@ -45,7 +46,7 @@ T01/T02/T02A/T04/T14已接受。T03继续数据准备，T06正在实现公共模
 
 ## 就绪队列与排程
 
-T03继续执行数据准备并对接T02A已接受区间合同，T06实现站点配置和真实订阅调用。新复现的T04A太阳日期修正先处理，T05与T07随后按空闲槽位排程，T07使用020迁移并复用T06配置版本断言。目标宿主尚未选择，真实部署证据保留对应任务。用户要求不持续检查worker状态。
+T03完成影像/GFS并对接历史CAMS与应用证据，T04A修复太阳日期。T06已通过真实订阅调用及持久恢复验证。新复现的T04A太阳日期修正先处理，T05与T07随后按空闲槽位排程，T07使用020迁移并复用T06配置版本断言。目标宿主尚未选择，真实部署证据保留对应任务。用户要求不持续检查worker状态。
 
 默认最多两个实现worker。以下为允许的调度方式，依赖被接受及文件独立才生效。
 

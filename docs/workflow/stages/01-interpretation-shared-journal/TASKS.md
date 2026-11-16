@@ -124,7 +124,7 @@
 - A3. 缺失/错位/遮挡/消光/序列边界与基线接口可验证，提供T09校准入口。
 **Verification:** L2。A1公式与量纲人工检查、确定性与合成几何用例。A2/A3定向sunset-spatial和新增物理边界测试、pnpm typecheck。定量观测由T09验收。
 
-### [ ] T06 — 接入站点公共模型配置与安全调用
+### [x] T06 — 接入站点公共模型配置与安全调用
 
 **Dependencies:** T01, T02
 **Worker:** spec-worker-sol-high
@@ -138,6 +138,8 @@
 - A2. 公共与账户配置权限/生命周期隔离。撤销与迟到结果检查成立，账户既有调用可用。
 - A3. SSRF、重定向、凭证泄漏和未授权访问的定向安全用例通过。
 **Verification:** L3。A1获准的最小真实模型调用。A2/A3 workspace-transport/foundation相关测试及公共配置回归、日志/响应脱敏检查、pnpm typecheck。无真实调用条件保留A1待验。
+
+**Evidence:** [T06-E1](ACCEPTANCE.md)，站点配置、持久无工具运行器、真实订阅调用与定向安全证据通过。
 
 ### [ ] T07 — 建立共享期刊持久存储与原子状态转换
 
