@@ -99,3 +99,13 @@
 - 主代理更新本机忽略文件.env.local的受信运行器映射，使用已验原生CLI0.165.0、独立认证目录和现有回环代理。pnpm journal:model update -按baseVersion0初始化成功，version1、gpt-6-luna/max、单次180秒、输入128KiB/输出256KiB、站点总量null。
 - 通过正式generateStructured入口、站点配置version1运行最小结构化请求，返回ready，耗时12326ms，用量输入889/输出31/总920，工具数0。requested为gpt-6-luna/max，CLI仍未回报observed模型/effort，保留null。catalog摘要与T06-E1一致。
 - 无秘密结果存/tmp/hikari-site-runtime-initialization.json。本次验证覆盖实际新认证/运行目录/站点配置，复用T06-E1未变安全与恢复逻辑证据。目标Railway环境另归T10/T15。
+
+## T05-E1 — 自建晚霞物理模型
+
+- 代码0e727bf，覆盖A1/A2/A3。主代理审查完整参数、来源/近似、球面几何、场配对、双路径、空间/时间聚合、风险窗口和表达，冻结旧sunset.ts/sunset-input.ts无修改。配置spec-worker-sol-xhigh/gpt-6.1-sol/xhigh，实际模型运行元数据未提供。
+- 来光/观察双路径分别积分瑞利/气溶胶与显式云消光代理，真实压力高度/地形和云量配对。完整参数控制期望层集，缺层/路径/源分歧保持unknown。五档、整体/局部峰值、全天空面积/持续性和日落后窗口均有结构输出，剩余等级/方向按剩余帧投影。
+- worker运行sunset-spatial与sunset-physics定向检查，15项基线+12项新物理通过；主代理发现期望12层可能被输入2层替代，修正后新增回归1项通过，共28项适用。首次合成身份、窗口条件、缺层诊断传播的测试失败已修正。自有文件ESLint/diff通过。
+- 主代理要求修正仅凭有云就断言受光，以及blocked/unknown窗口仍给行动邀请的问题。最终仅表达文字修正后语义/diff检查通过，原28项逻辑证据复用。自有文件最终聚合SHA256 bb7eea78770658db6ae6892c2c9723269c1757fb1673adc7fc9e8a911cefd8ff。
+- 早期pnpm typecheck通过，后续与进行中T07交汇曾因store/contracts.ts可空对象失败。T07修正后在双方最终代码状态运行完整pnpm typecheck通过，主代理复用该交汇证据。未跑浏览器/build/全套或额外天气请求。
+- 最终合成容量测量195点/12层/24小时输入/19物理帧，Node24.3.0/pnpm11.26.0约4300ms、6474906bytes。默认采样61点。此为容量证据，观测效果由T09评价，T08需可追溯摘要。
+- 所有参数为uncalibrated。默认SunCalc-45/+45分钟窗口与T03 Astral-60/+45窗口不同，T09须预先固定足够覆盖的参数并以共同实际支持比较，完整范围及原天气步长保留。方法/参数/消费者或天气合同改变后补相应证据。

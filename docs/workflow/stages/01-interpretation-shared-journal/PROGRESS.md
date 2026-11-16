@@ -11,11 +11,11 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T04/T04A/T06/T14已接受，共7/17。T03等待扩区CAMS返件与最后验证，T05实现晚霞物理模型，T07开始持久存储。
+T01/T02/T02A/T04/T04A/T05/T06/T14已接受，共8/17。T03等待扩区CAMS返件与最后验证，T05物理模型已实现，T07推进持久存储。
 
 ## 活动所有权与尝试
 
-主代理负责共享文档、集成、验收和本地检查点。活动worker为2，累计派发次数为10。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
+主代理负责共享文档、集成、验收和本地检查点。活动worker为1，累计派发次数为10。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
 
 | 任务 | worker身份 | 配置 | 所有权与状态 |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ T01/T02/T02A/T04/T04A/T06/T14已接受，共7/17。T03等待扩区CAMS返件与�
 | T06 | /root/t06_site_inference | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，949d0f4/T06-E1，019已应用主库，默认配置version1与独立订阅运行器已验证 |
 | T04A | /root/t04a_solar_day | spec-worker-sol-medium，gpt-6.1-sol/medium，fresh context | 已接受并退休，3f807e7/T04A-E1，完整太阳事件接口已交接T03/T05 |
 
-| T05 | /root/t05_sunset_physics | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 新sunset-physics模块、定向测试/方法和表达，执行中，依赖T02/T02A/T04/T04A已验收 |
+| T05 | /root/t05_sunset_physics | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，0e727bf/T05-E1；参数待T09校准，完整物理记录与摘要边界交接T08 |
 | T07 | /root/t07_journal_store | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | journal/store及jobs、020迁移和专属存储测试，执行中；依赖T01/T02/T06已验收 |
 
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
@@ -49,7 +49,7 @@ T01/T02/T02A/T04/T04A/T06/T14已接受，共7/17。T03等待扩区CAMS返件与�
 
 ## 就绪队列与排程
 
-T03已下载完整CAMS并完成影像/GFS采集，继续解码和最终验证。T05已派发并消费T04A太阳事件接口。T06已通过真实订阅调用及持久恢复验证，主库019已应用，默认站点配置version1已完成独立认证及真实调用。T03扩区CAMS仍等待服务端返件，原worker退休，主代理接管收取并保留T03未完成；数据就绪后以fresh T03 worker补最终核验。T07已派发，使用020迁移并复用T06配置版本断言。目标宿主已选Railway Hobby，实际平台触发、持久盘锁/恢复及部署证据保留T10/T15。用户要求不持续检查worker状态。
+T03已下载完整CAMS并完成影像/GFS采集，继续解码和最终验证。T05已接受，消费完整T04A太阳事件接口，预期层集由参数控制。T06已通过真实订阅调用及持久恢复验证，主库019已应用，默认站点配置version1已完成独立认证及真实调用。T03扩区CAMS仍等待服务端返件，原worker退休，主代理接管收取并保留T03未完成；数据就绪后以fresh T03 worker补最终核验。T07已派发，使用020迁移并复用T06配置版本断言。目标宿主已选Railway Hobby，实际平台触发、持久盘锁/恢复及部署证据保留T10/T15。用户要求不持续检查worker状态。
 
 默认最多两个实现worker。以下为允许的调度方式，依赖被接受及文件独立才生效。
 
