@@ -1,4 +1,14 @@
 import "server-only";
+import type { ProviderResult, TokenUsage } from "./codex";
+
+/** Safe execution facts for trusted server consumers; never includes generated content. */
+export type SiteModelExecution = {
+    configVersion: number; requestId: string; purpose: string; promptVersion: string;
+    requested: { provider: "codex-subscription" | "openai-compatible"; model: string; effort: string | null };
+    observed: { model: string | null; effort: string | null }; runtimeVersion: string | null;
+    usage: TokenUsage; durationMs: number; finishedAt: string;
+    isolation: ProviderResult["isolation"] | null;
+};
 export type SiteModelErrorCode =
     | "SITE_MODEL_NOT_CONFIGURED" | "SITE_MODEL_DISABLED" | "SITE_CONFIG_CONFLICT" | "SITE_CONFIG_CHANGED"
     | "SITE_MODEL_INVALID_INPUT" | "SITE_MODEL_BUDGET_EXCEEDED" | "SITE_MODEL_TIMEOUT" | "SITE_MODEL_CANCELLED"
@@ -18,7 +28,7 @@ const messages: Record<SiteModelErrorCode, string> = {
 };
 /** Never carries provider error bodies, paths, prompts or credentials. */
 export class SiteModelError extends Error {
-    constructor(readonly code: SiteModelErrorCode, readonly currentVersion?: number) {
+    constructor(readonly code: SiteModelErrorCode, readonly currentVersion?: number, readonly execution?: SiteModelExecution) {
         super(messages[code]); this.name = "SiteModelError";
     }
 }

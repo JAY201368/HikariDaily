@@ -11,7 +11,7 @@ import { getModelConfig, putModelConfig, deleteModelConfig } from "../../src/ser
 import { handleModel } from "../../src/server/workspace/model-routes";
 import { WorkspaceError } from "../../src/server/workspace/errors";
 import { register } from "../fixtures/workspace/identity";
-import { assertSiteConfigVersion, createSiteModelService, disableSiteConfig, getSiteConfigView, SITE_MODEL_BUDGET, updateSiteConfig } from "../../src/server/journal/model";
+import { assertSiteConfigVersion, createSiteModelService, disableSiteConfig, getSiteConfigView, SITE_MODEL_BUDGET, SiteModelError, updateSiteConfig } from "../../src/server/journal/model";
 import { decryptSiteCredential, loadSiteConfig } from "../../src/server/journal/model/config";
 import { assertToolFreePrompt, CODEX_INSTRUCTIONS, resolveCodexRuntime, toolFreeCatalog } from "../../src/server/journal/model/codex";
 import type { ModelTransport } from "../../src/server/workspace/transport";
@@ -124,6 +124,50 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
         expect(noUsage.observed).toEqual({ model: null, effort: null }); expect(noUsage.usage.inputTokens).toBeNull();
         await expect(createSiteModelService({ transport: async () => ({ choices: [{ message: { content: '{"answer":"wrong"}' } }] }) })(request(version))).rejects.toMatchObject({ code: "SITE_MODEL_INVALID_OUTPUT" });
     });
+    it.each([
+        ["JSON", "rejected-private-body", "SITE_MODEL_INVALID_OUTPUT"],
+        ["schema", '{"answer":"rejected-private-body"}', "SITE_MODEL_INVALID_OUTPUT"],
+        ["budget", "rejected-private-body".repeat(20_000), "SITE_MODEL_BUDGET_EXCEEDED"],
+    ])("preserves HTTP execution facts after %s rejection without rejected content", async (_kind, content, code) => {
+        const { version } = await configure();
+        const call = request(version);
+        const spy = vi.fn<ModelTransport>(async () => ({ ...response, choices: [{ message: { content } }], body: secret, prompt: secret }));
+        const error = await createSiteModelService({ transport: spy })(call).catch(error => error);
+        expect(error).toBeInstanceOf(SiteModelError);
+        expect(error.execution.durationMs).toBeGreaterThanOrEqual(0);
+        expect(Number.isFinite(Date.parse(error.execution.finishedAt))).toBe(true);
+        expect(error).toMatchObject({ code, execution: { configVersion: version, requestId: call.requestId, purpose: "probe", promptVersion: "test-v1", requested: { provider: "openai-compatible", model: "configured-model", effort: null }, observed: { model: "observed-http-model", effort: null }, runtimeVersion: null, isolation: null, usage: { inputTokens: 10, cachedInputTokens: null, outputTokens: 5, totalTokens: 15 } } });
+        expect(error.execution.durationMs).toBeGreaterThanOrEqual(0);
+        expect(Number.isFinite(Date.parse(error.execution.finishedAt))).toBe(true);
+        expect(Object.keys(error.execution).sort()).toEqual(["configVersion", "requestId", "purpose", "promptVersion", "requested", "observed", "runtimeVersion", "usage", "durationMs", "finishedAt", "isolation"].sort());
+        expect(JSON.stringify(error)).not.toMatch(/rejected-private-body|site-secret-never-return|body|prompt"|endpoint|cause/);
+        expect(spy).toHaveBeenCalledTimes(1);
+    });
+    it("independently validates HTTP facts when the overall envelope is invalid", async () => {
+        const { version } = await configure();
+        const error = await createSiteModelService({ transport: async () => ({ model: secret.repeat(30), reasoning_effort: "high", choices: [], usage: { prompt_tokens: 7, completion_tokens: -1, total_tokens: "unknown", prompt_tokens_details: { cached_tokens: 2, body: secret } }, body: secret }) })(request(version)).catch(error => error);
+        expect(error).toMatchObject({ code: "SITE_MODEL_INVALID_OUTPUT", execution: { observed: { model: null, effort: "high" }, usage: { inputTokens: 7, cachedInputTokens: 2, outputTokens: null, totalTokens: null } } });
+        expect(JSON.stringify(error)).not.toContain(secret);
+        const unknown = await createSiteModelService({ transport: async () => ({ body: secret }) })(request(version)).catch(error => error);
+        expect(unknown.execution.usage).toEqual({ inputTokens: null, cachedInputTokens: null, outputTokens: null, totalTokens: null });
+        expect(unknown.execution.observed).toEqual({ model: null, effort: null });
+    });
+    it("retains CLI execution facts and copies only safe nested fields", async () => {
+        const { version } = await configure("codex");
+        const codex = vi.fn(async () => ({ text: secret, observed: { model: null, effort: null, body: secret }, runtimeVersion: "codex-cli 0.165.0", usage: { inputTokens: 12, cachedInputTokens: 3, outputTokens: 4, totalTokens: 16, body: secret }, isolation: { policyVersion: "test-policy", catalogSha256: "a".repeat(64), toolCount: 0, path: secret }, body: secret }));
+        const error = await createSiteModelService({ codex })(request(version)).catch(error => error);
+        expect(error).toMatchObject({ code: "SITE_MODEL_INVALID_OUTPUT", execution: { requested: { provider: "codex-subscription", model: "gpt-6-luna", effort: "max" }, observed: { model: null, effort: null }, runtimeVersion: "codex-cli 0.165.0", usage: { inputTokens: 12, cachedInputTokens: 3, outputTokens: 4, totalTokens: 16 }, isolation: { policyVersion: "test-policy", catalogSha256: "a".repeat(64), toolCount: 0 } } });
+        expect(JSON.stringify(error)).not.toContain(secret);
+        expect(codex).toHaveBeenCalledTimes(1);
+        expect(new SiteModelError("SITE_CONFIG_CHANGED", 42)).toMatchObject({ code: "SITE_CONFIG_CHANGED", currentVersion: 42, execution: undefined });
+    });
+    it("preserves received usage when cancellation rejects the output", async () => {
+        const { version } = await configure();
+        const controller = new AbortController();
+        const error = await createSiteModelService({ transport: async () => { controller.abort(); return response; } })({ ...request(version), signal: controller.signal }).catch(error => error);
+        expect(error).toMatchObject({ code: "SITE_MODEL_CANCELLED", execution: { usage: { totalTokens: 15 } } });
+        expect(error).not.toHaveProperty("output");
+    });
     it("rejects cross-process version changes immediately before dispatch and after late responses", async () => {
         let version = (await configure()).version;
         let sent = false;
@@ -138,7 +182,7 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
         await started.promise;
         await query("UPDATE site_inference_configs SET version=version+1 WHERE id='site'");
         result.resolve(response);
-        await expect(pending).rejects.toMatchObject({ code: "SITE_CONFIG_CHANGED" });
+        await expect(pending).rejects.toMatchObject({ code: "SITE_CONFIG_CHANGED", currentVersion: undefined, execution: { usage: { totalTokens: 15 } } });
     });
     it("same-process revocation cancels site calls and rejects uncancellable late results", async () => {
         const { version } = await configure(); const started = deferred(); let signal: AbortSignal | undefined;
@@ -149,7 +193,7 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
     it("single deadlines/cancellation/input/output budgets are bounded and errors exclude secrets", async () => {
         const { version } = await configure();
         const never: ModelTransport = async () => new Promise(() => {});
-        await expect(createSiteModelService({ transport: never })({ ...request(version), deadline: Date.now() + 30 })).rejects.toMatchObject({ code: "SITE_MODEL_TIMEOUT" });
+        await expect(createSiteModelService({ transport: never })({ ...request(version), deadline: Date.now() + 30 })).rejects.toMatchObject({ code: "SITE_MODEL_TIMEOUT", execution: undefined });
         const controller = new AbortController(); controller.abort();
         await expect(createSiteModelService({ transport })({ ...request(version), signal: controller.signal })).rejects.toMatchObject({ code: "SITE_MODEL_CANCELLED" });
         await expect(createSiteModelService({ transport })({ ...request(version), input: "x".repeat(128 * 1024) })).rejects.toMatchObject({ code: "SITE_MODEL_BUDGET_EXCEEDED" });
