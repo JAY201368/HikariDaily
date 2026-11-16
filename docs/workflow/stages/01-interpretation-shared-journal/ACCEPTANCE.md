@@ -230,3 +230,7 @@ T09随后真实ai-v3首例仍失败，原artifact SHA2785eae9b30154085efbd9c55b6
 - 测量存档/Users/jay/Library/Caches/HikariDaily/journal-store-verification/T07C-20261117/research-measure.json包含原件gzip/JSON SHA。209点/12层/12540series天气请求105分钟，cached physical评价115分钟/24帧。weather/physical canonical gzip为1502551/2561907bytes，24次重放前后2对象/4064458bytes不变。对象关系4308992→4317184bytes为8KiB维护页。
 - 实际JournalProjectionSchema含10windows/6eligibility，JSON149686bytes；24行投影PG占用1436160bytes，验证回执21545729bytes，checks关系24010752bytes。压缩1163.724ms，23次显式复用111851.394ms。测量进程峰值RSS1358462976bytes，资产读取前基线93274112bytes；此为全测量进程峰值。原时刻投影存储重放与生产完整JournalAnalysis codec的独立PG证据分别记录，全天生产容量留T10/T15实测。
 - 主代理接受后执行pnpm workspace:migrate，退出0，024已应用本机主库。无真实天气/模型、浏览器、全套、部署或费用。早期错误fixture/维护页恒定断言及类型错误均已修正，最终证据以上述状态为准。worker配置spec-worker-sol-xhigh/gpt-6.1-sol/xhigh，独立运行元数据未提供。
+
+### T08A-E2适用性补充
+
+ai-v4首例真实补证又发现后置字段绑定与NFKC分句缺陷，T08A再次重开。E2的类型化数量/窗口计算/纠错和审计证据保留，语句解析A2未闭合。原artifact为66aa338b3b627f6b6bfda8d22d8efd4433f9cbe6f1c1bf30be69756736e16b77，2calls/196220tokens/821432ms及原invalid-analysis保持。
