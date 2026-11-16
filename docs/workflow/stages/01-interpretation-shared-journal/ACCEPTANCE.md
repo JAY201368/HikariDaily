@@ -212,3 +212,12 @@ T09随后真实ai-v3首例仍失败，原artifact SHA2785eae9b30154085efbd9c55b6
 - `HIKARI_TEST_DATABASE_URL=postgresql://weather_test@127.0.0.1:55439/hikari_weather_test HIKARI_WEATHER_LIVE_PROBE=1 pnpm exec vitest run tests/contracts/weather-runtime-live.test.ts`另1项通过。无.env加载，隔离库新schema，南昌1点/850hPa/北京时间2026-11-17 07:00–08:00，GFS/CAMS四天气组与5metadata成功，23series；重复读cache且不新增费用。用例2903.711ms，缓存运行起点2026-11-16T22:29:36.060Z。实际参数天气4.7单位、metadata5请求，分钟/小时9.7、日/月4.7。逐源精确fetchedAt及metadata原JSON仅输出到测试console，工具结果未保留、未落盘，不能补报其精确值。通过状态/时间在Vitest结果缓存，T02已有真实字段原件继续适用。ECMWF/MET在该最小probe显式关闭，MET新增合成入口定向已覆盖。
 - 主代理检查并提交free空key配置回归，free忽略空密钥、customer空密钥明确拒绝。服务端环境样例及DEVELOPMENT由主代理补全；未启用customer或付费。023仅新增四类独立表/索引，主代理运行pnpm workspace:migrate成功应用本机主库。无23地点持续取数/部署/全套/build/浏览器。生产61点23地点正常约16569.2单位/日，免费限额会明确阻断超额，资源授权留运行交付。
 - 环境macOS arm64/Node24.3.0/pnpm11.26.0/独立PostgreSQL18实例，host及database与主库不同。测试集群临时目录/tmp/hikari-weather-pg.3le3MJ，全部测试schema已清理。profile spec-worker-sol-xhigh/gpt-6.1-sol/xhigh，独立模型元数据未提供。相关生产网络/缓存/计量/schema或运行环境改变时复核适用性。
+
+## T08A-E2 — 类型化数量与可定位纠错
+
+- 覆盖重开后的A2/A3，复用E1空间A1，代码1f03ab7。主代理审查quantities/aliases/service/contracts、prompt及定向回归。类型化数量绑定字段/单位/区间/点位/原生统计/精度及直散射比例真实分母，中文数词、时长舍入、严格比较和总/剩余时长保持作用域。显式精确词要求等值；保留既有明确字段的原生单位省略兼容。错点/时段/字段、无关引用、小时累计及文案边界保持。
+- correction发送结构化短别名定位，未知定位保持unresolved。可选prompts[].correctionIssues在审计保存原完整受控错误，成功修正后清除后续过期提示，analysisChecks仍为最后实际分析检查。旧审计不物化可选字段，摘要保持。
+- worker运行pnpm exec vitest run tests/unit/journal-generation.test.ts tests/unit/journal-input-budget.test.ts tests/unit/journal-spatial-validation.test.ts，52/52通过。T07C在T08A最终生产源码冻结后执行联合pnpm typecheck及git diff --check，均退出0；中途recovery.ts类型错误已由其所有者修正。主代理复用有效证据。
+- 最终报告为/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v4-20261117-r6。三份spatial-replay与semantic-replay均退出0，主代理核对报告、版本、原件摘要及完整mock结果。每份空间输入209点/12层/24帧/12540series，145支持组，全部series保留。v3首例正常完整mock为3calls/1correction，信封187182/187312/23739bytes，均小于256KiB；总30分钟及单次600秒预算保持。
+- ai-v3原两响应分别4→2、6→2项，仅保留s133跨时段及sunset s103无物理支持及定位。原artifact SHA2785eae9b30154085efbd9c55b6b295d592a029361a97de7aff89a80bbcaa08d保持，原343676/522802ms、199275tokens及失败不变。旧OLUOL/OLDLR四响应问题列表仍45/73/61/43。T08更早响应新增检出“约十八分钟”与18.55755分钟的精度不一致，旧原件及状态保留。
+- 无新真实模型/天气/数据库调用、全套/build/浏览器。本卡证明实现与离线正常路径，真实v4质量由T09继续。worker配置spec-worker-sol-xhigh/gpt-6.1-sol/xhigh，独立运行模型元数据未提供。

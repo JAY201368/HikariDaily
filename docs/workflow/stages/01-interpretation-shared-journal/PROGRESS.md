@@ -11,7 +11,7 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T08/T10P/T14已接受，共17/25（T08A因真实数值语义缺口重开，原E1证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
+T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T08/T08A/T10P/T14已接受，共18/25（T08A重开修正已由E2接受，原E1证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
 
 ## 活动所有权与尝试
 
@@ -38,12 +38,14 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T08/T10P/T14已�
 
 | T08（续） | /root/t08_generation_finalize | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，ec5229c/T08-E1；31单元/2PG/真实三调用及独立ready审计，模型参数交接T09 |
 
-| T09 | /root/t09_calibration_evaluation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 校准统计/核验完成、AI原件保留；当前等待T08A后followup，独立逐例标签未读 |
+| T09 | /root/t09_calibration_evaluation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | T08A-E2接受后恢复ai-v4真实校准首例，原6调用/530414tokens保留；独立逐例标签未读 |
 | T07B | /root/t07b_generation_target | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，2c4b31b/T07B-E1；58项隔离PG检查与typecheck，022已应用主库 |
 | T08A | /root/t08a_spatial_validation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，8f68f4b/T08A-E1；49项定向检查及完整空间原响应离线复验 |
 | T10P | /root/t10p_runtime_contracts | spec-worker-astra-high，gpt-6-astra/high，fresh context | 已接受并退休，9efa467/T10P-E1；宿主/天气/存储/吞吐合同已落架构 |
 | T02B | /root/t02b_weather_runtime | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，15efc1a+7e8078e/T02B-E1；111项定向及1真实probe，主库023已应用 |
-| T08A（重开） | /root/t08a_numeric_semantics | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 数量语义及correction别名修正，原worker退休；T09等待本卡后续接 |
+| T08A（重开） | /root/t08a_numeric_semantics | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，1f03ab7/T08A-E2；52项及r6完整空间纠错/原响应重验，联合typecheck通过 |
+
+| T07C | /root/t07c_evidence_reuse | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 压缩证据/24小时显式复用/备份恢复实施与实测中，尚未接受 |
 
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
 
@@ -54,7 +56,7 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T08/T10P/T14已�
 | 新字段真实覆盖/三种时间/粒度/额度、原始产品需求 | T01给出逐项核验和合同，T02接入。无法获取项如实影响模型输入，必要数据缺口保留完整目标并解决 |
 | 公共模型提供方、调用/时长/用量预算与付费授权 | 用户指定Codex订阅gpt-6-luna/max、支持切换配置、站点总用量暂不设上限。T01核实正式接入和部署条件，T06/T08在该授权内验证 |
 | Serverless调度、持久发布与目标环境 | 用户2026-11-17选择Railway Hobby。主代理已核实定时任务、按需运行、磁盘及价格文档。T07/T10/T15按合同实施与补证，外部资源开通/部署需授权 |
-| 常用地点维护来源、有效变化阈值/窗口投影 | 用户指定每个省的省会，按23省会含台北配置并保留调整能力。三天采用真实网页访问续rolling72h，后台任务不续期。工程阈值经T09案例落实后固化 |
+| 常用地点维护来源、有效变化阈值/窗口投影 | 用户指定每个省的省会，按23省会含台北配置并保留调整能力。三天采用真实网页访问续rolling72h，后台任务不续期。正文复用按ARCHITECTURE当前模型判断/原文重验及独立时间投影执行，参数数值经T09冻结 |
 | 公共schema/旧调用方、能力路由与计划操作合同 | T01分析，主代理更新ARCHITECTURE/spec和受影响卡。T02冻结证据类型。T14派发前固定其完整操作合同 |
 | Eye2Sky站点日期、标注/划分、历史GFS适配 | T01形成方案，T03冻结样本清单，T09校准并独立评估。不足时在同阶段补样本或修正 |
 | 大陆访问曾被用户暂缓、目标环境和既有独立问题 | 按REQUIREMENTS继承表保留状态，恢复暂缓检查需后续指令。不纳入初始化完成条件 |
@@ -142,3 +144,7 @@ T02B主代理首轮审查要求补跨配额周期dispatch重计、顶层id排除
 T02B已接受并退休，T02B-E1，代码15efc1a及free空key入口修正7e8078e。111项定向分批通过及最小免费真实probe通过，主代理正常workspace:migrate已应用023。测试cluster /tmp/hikari-weather-pg.3le3MJ及端口55439留给必要隔离验证，测试schema均清理。T08A重开已派发新worker /root/t08a_numeric_semantics，T09结束当前轮待followup，独立标签封存，6次真实AI总530414tokens。T07C现在可占第二实现槽。
 
 T07C已派发 /root/t07c_evidence_reuse，spec-worker-sol-xhigh/gpt-6.1-sol/xhigh/fresh context，独占store/**、generation/persistence及store codec注册、024迁移和存储测试。验证回执复用T02B已接受schema。当前两个实现worker为T08A重开/T07C，T09上下文保留待续接。
+
+## T08A-E2之后的真实AI执行
+
+以1f03ab7的prompt/validator v4启动独立ai-v4系列，保存执行前代码/提示摘要及相同预登记16例清单。先执行校准首例OLUOL-2022-04-02，最多两次分析、原预算不变，返回实际结果和校验诊断后继续剩余校准。旧ai/ai-v3原件、6次调用530414tokens及失败不覆盖；本轮由数值/纠错实现修正触发，禁止挑选成功响应替代原失败。独立标签仍在最终参数/协议冻结后开启。
