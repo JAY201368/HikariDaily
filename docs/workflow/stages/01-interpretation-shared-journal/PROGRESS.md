@@ -11,11 +11,11 @@
 
 ## 已接受任务
 
-T01/T02/T04/T14已接受。T03继续数据准备，T02A通用时间区间修正进入就绪队列。
+T01/T02/T02A/T04/T14已接受。T03继续数据准备，T06正在实现公共模型接入。
 
 ## 活动所有权与尝试
 
-主代理负责共享文档、集成、验收和本地检查点。活动worker为1，累计派发次数为5。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
+主代理负责共享文档、集成、验收和本地检查点。活动worker为2，累计派发次数为7。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
 
 | 任务 | worker身份 | 配置 | 所有权与状态 |
 | --- | --- | --- | --- |
@@ -24,6 +24,8 @@ T01/T02/T04/T14已接受。T03继续数据准备，T02A通用时间区间修正�
 | T14 | /root/t14_planner_capabilities | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，018已应用本机工作库，实际运行模型元数据未提供 |
 | T03 | /root/t03_observation_dataset | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 数据准备程序、64候选站点日清单与标注、历史配对，执行中 |
 | T04 | /root/t04_light_opportunities | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，默认参数等待T09校准 |
+| T02A | /root/t02a_interval_evidence | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，证据T02A-E1，代码6d27ee3 |
+| T06 | /root/t06_site_inference | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | journal/model、站点运维CLI、迁移019、配置/安全测试，执行中，依赖T01-E1/T02-E1 |
 
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
 
@@ -43,7 +45,7 @@ T01/T02/T04/T14已接受。T03继续数据准备，T02A通用时间区间修正�
 
 ## 就绪队列与排程
 
-T03继续执行数据准备。T02A补齐实测历史均值/累计区间合同，完成后T03对接应用证据、T05使用同一模型采样语义。公共模型与持久期刊任务随后按就绪状态安排。目标宿主尚未选择，真实部署证据保留对应任务。用户要求不持续检查worker状态。
+T03继续执行数据准备并对接T02A已接受区间合同，T06实现站点配置和真实订阅调用。T05与T07随后按空闲槽位排程，T07使用020迁移并复用T06配置版本断言。目标宿主尚未选择，真实部署证据保留对应任务。用户要求不持续检查worker状态。
 
 默认最多两个实现worker。以下为允许的调度方式，依赖被接受及文件独立才生效。
 
@@ -65,4 +67,4 @@ T03继续执行数据准备。T02A补齐实测历史均值/累计区间合同，
 
 T02/T14交汇typecheck已通过。worker分别完成定向检查，主代理复用适用证据。
 
-真实外部缺口：历史CAMS ADS需用户完成数据许可接受并在本机配置访问凭据，已发送异步请求。影像/GFS和其余实现继续。
+用户已完成ADS资料激活、确认接受CC-BY许可，并提供配置。已写入本机受限权限凭据文件，T03继续实际鉴权与历史CAMS取数。网页控件自动操作失败部分由用户完成，实际API可用性仍待T03核验。

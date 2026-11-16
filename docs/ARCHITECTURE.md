@@ -160,7 +160,7 @@ T14保留notebook version=1及整个notebook的账户revision。本机clock用�
 
 T01确认本机Codex 0.165.0使用ChatGPT登录，缓存列出luna/max。正式自动化认证要求可信私有runner、安全保存刷新后的认证及同一认证串行运行。T06需实际验证配置隔离、工具/文件权限、JSONL结构输出、取消、撤销和认证持久化。初始单次180秒、每期分析/编辑/至多一次修正、输入128KiB/输出256KiB作为可调运行起点，依据真实max运行修正。公开API不接受任意prompt或exec。部署运行器需可执行对应CLI并安全持久回写认证。[非交互执行](https://learn.chatgpt.com/docs/non-interactive-mode) [自动化认证](https://learn.chatgpt.com/docs/auth/ci-cd-auth)
 
-新持久表使用journal_*及site_inference_configs，独立于主库遗留jobs/receipts。T07保留迁移019，基于PostgreSQL合同可先本地隔离库实现，目标托管设施的真实验证仍为待验。检查去重键placeId/localDate/checkHour，生成去重包括证据/模型/融合/知识/提示/配置版本。租约含token/expiry/fencing，网络在短事务外执行，保存和发布再次检查fencing及有效版本。原子发布不可变edition并切换地点/日head。
+新持久表使用journal_*及site_inference_configs，独立于主库遗留jobs/receipts。T06使用迁移019建立站点配置，T07使用020建立期刊存储，基于PostgreSQL合同可先本地隔离库实现，目标托管设施的真实验证仍为待验。检查去重键placeId/localDate/checkHour，生成去重包括证据/模型/融合/知识/提示/配置版本。租约含token/expiry/fencing，网络在短事务外执行，保存和发布再次检查fencing及有效版本。原子发布不可变edition并切换地点/日head。
 
 任务状态queued→leased→generating→validating→ready→published，错误进入retry_wait/failed/superseded。初始失败退避1/5/15分钟，遵守更长Retry-After，后续小时检查可建立新尝试。每次真实网页访问续rolling72h，后台/健康检查不续期，pinned地点持续。新风险先更新推荐资格，读取时投影时间/风险，正文在随后整期更新。
 
@@ -191,3 +191,13 @@ T04已接入analyzeEvidencePhotography、projectEvidenceWindows、readingsAt、q
 ### T02A历史原始区间合同
 
 T03实测2022 GFS辐射为3/6小时均值，降水含3/6小时累计。新增interval-mean/interval-sum，validTime表示区间终点，validRange记录真实起止，单位/数值完整保留。输出步长和统计区间分别记录，区间部分相交时只裁剪coverage，不缩放观测值。模型可按同源同run同区间辐射均值判断该时段倾向，weatherCoverage保留原范围。长累计不均摊为小时量，也不直接套小时风险/分歧阈值。缺小时降水时风险资格未知，已有雷暴/风等风险继续阻断。通用区间比较仅相同范围/单位/物理量，未标定阈值可记录未知。旧hourly/instant兼容。
+
+### T06站点配置与调用实施边界
+
+站点配置由仅服务端的运维入口维护，新增scripts/journal-model-config.ts支持读取遮罩状态、按baseVersion更新、禁用。public网页和账户配置接口不获得站点写权限。默认配置Codex订阅gpt-6-luna/max由运维显式初始化，数据库未配置时返回明确未配置状态。T06拥有迁移019_site_inference_configs.sql，T07迁移号调整为020，避免持久配置依赖倒置。
+
+site_inference_configs采用单站点记录与单调version、enabled、provider、model、版本化安全配置及加密HTTP凭证。更新/禁用在事务内检查baseVersion；禁用保留版本墓碑。HTTP凭证绑定独立站点身份与版本，不借用账户记录。Codex可执行程序和认证运行目录使用服务端可信runtimeRef映射，公共输入不能设置命令、目录或环境变量。读取视图只返回配置状态、版本、提供方、模型和允许公开的能力状态，认证目录和凭证不返回。独立服务函数提供事务内有效版本断言，供T07发布与T08生成复用。
+
+T06在网络/进程启动前及返回后检查配置版本，跨进程撤销通过数据库重新检查保证旧结果不能发布。同进程取消追踪使用独立站点命名空间；任务deadline、取消与输出上限覆盖排队和进程终止。单次调用预算180秒为初始值，真实max运行后可据耗时调整，站点总量上限保持null。T08持有每期至多分析/编辑/一次修正的预算。
+
+Codex以隔离工作目录和受控环境运行，输入仅为经过schema限定的公共证据。关闭工作区/个人指令、技能、扩展、MCP与不需要的工具，认证刷新持久化及同一运行凭证的串行锁由受信运行器负责。配置开关本身仅作为配置证据，T06须实际验证注入输入无法读取外部文件、启动命令、调用网络工具或修改文件。若当前CLI缺少可证明的隔离边界，先报告准确能力缺口并实现受控运行器方案后继续真实调用验收。系统路径与密钥不得进入模型上下文、日志或公开返回。[官方配置](https://learn.chatgpt.com/docs/config-file/config-reference)

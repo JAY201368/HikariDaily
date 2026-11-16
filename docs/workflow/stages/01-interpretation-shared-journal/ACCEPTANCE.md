@@ -66,3 +66,12 @@ T01–T15均未执行，尚无产品验收证据。当前变更属于L0文档初
 - 主代理复核修正diff及产品文字，git diff --check通过。新增phase=twilight，旧blue范围真实保留，结构化unresolved与可读未知说明各自保留。
 - 真实字段证据复用T02，未运行浏览器/build或额外外部请求。初始参数实际校准归T09。T03发现历史通用区间缺口，新增T02A独立卡扩展，已有小时证据模型保持已验状态。
 - 最后修正3文件SHA256 9fe6574bfc022092444f3c1b62963afa6d87bc3e5046d7e350c3f40b7d49182f。环境Node24.3.0/pnpm11.26.0。相关模型/参数/来源变化后定向补证。
+
+## T02A-E1 — 历史均值与累计区间
+
+- 基线d602136加T02A十个文件。主代理审阅schema/coverage/比较、采样、光线配对及风险消费diff，复用worker适用执行证据，A1/A2/A3已满足。
+- interval-mean/interval-sum强制真实范围与终点，裁剪仅影响coverage，保留原值。辐射配对限定同源/模型/run/区间。小时降水仅使用真实一小时累计，长累计时资格未知，强风/雷暴继续阻断。
+- 同物理量/单位/实际范围输出差值，未标定threshold/diverged均为null，分析输出保留未知。现有hourly兼容。
+- tests/fixtures/weather-evidence-intervals.json保存真实2022-04-02 GFS f009/f012的六份单格摘录，覆盖3/6小时辐射与3/6/9/12小时累计，worker核对对应CAS SHA256，含索引、来源、原单位/范围。
+- worker运行pnpm exec vitest run tests/contracts/weather-evidence.test.ts tests/unit/evidence-photography.test.ts --maxWorkers=2，共74项通过；pnpm typecheck与git diff --check通过。首次ISO毫秒格式期望失败经修正后通过。主代理未重复执行已适用测试。
+- 未增加浏览器/build/全套测试/天气请求。产品文案已审阅。T03已获得适配合同。配置spec-worker-sol-high/gpt-6.1-sol/high，实际运行模型元数据未提供。

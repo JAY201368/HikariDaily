@@ -45,13 +45,13 @@
 **Evidence:** [T02-E1](ACCEPTANCE.md)，主代理审查、定向行为证据及交汇类型检查通过。
 
 
-### [ ] T02A — 保留历史预报的通用均值与累计区间
+### [x] T02A — 保留历史预报的通用均值与累计区间
 
 **Dependencies:** T02, T04
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 历史真实数据揭示跨证据schema、归一化与模型消费的区间合同缺口，需保持时间与风险语义，采用gpt-6.1-sol/high的新worker。
 **Requirements:** [I01/I03/I13/I14](REQUIREMENTS.md)，设计§2/3/9.2。属于既定真实原生时间粒度和观测配对范围。
-**Scope:** src/domain/schemas/evidence.ts、normalization/evidence.ts、photography/evidence-sampling/light/windows/opportunities及必要类型、src/server/cache/evidence-key和证据定向测试。与T03 scripts/research文件独立，T03负责研究数据适配。
+**Scope:** src/domain/schemas/evidence.ts、normalization/evidence.ts、photography/evidence-sampling/light/windows/opportunities/analysis及必要类型、src/server/cache/evidence-key和证据定向测试。与T03 scripts/research文件独立，T03负责研究数据适配。
 **Behavior:** temporalSemantics增加interval-mean/interval-sum，要求真实validRange和对应结束validTime，保存单位、原生与输出步长。覆盖、读取、均值配对和比较按实际区间处理。3/6小时辐射可作为该区间均值分析，窗口保留实际天气时间覆盖。累计降水不均摊为小时值。
 **Boundaries:** 跨日原始区间可保留并对请求范围裁剪覆盖，数值不能因裁剪而缩放。不同长度/边界区间不混合。同源辐射配对必须同区间。长累计不能进入每小时降水风险或目标强度判据，缺小时量时标资格未知，保留其他已知风险。长累计分歧不能套小时阈值，记录实际可比较差值及未标定状态。现有hourly/instant与旧Briefing路径兼容。
 **Acceptance:**
@@ -59,6 +59,8 @@
 - A2. 光线均值配对、覆盖与窗口不伪造小时粒度，长累计的小时风险/强度维持未知，已知危险仍阻断。
 - A3. 同实际区间比较、不同区间隔离及既有hourly路径有回归，T03获得可调用适配合同。
 **Verification:** L2。A1证据schema/coverage定向检查和T03实际GRIB元数据例；A2模型采样/光线/资格测试；A3比较/旧hourly回归与pnpm typecheck。复用T02真实API响应，新增区间证据不重复天气请求。
+
+**Evidence:** [T02A-E1](ACCEPTANCE.md)，实际GRIB区间摘录、74项定向测试与类型检查通过，主代理已接受。
 
 ### [ ] T03 — 建立可复查观测与历史预报案例集
 
@@ -113,7 +115,7 @@
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 公共/账户凭证归属、SSRF和撤销直接影响安全，采用gpt-6.1-sol/high。
 **Requirements:** [I06/I07/I14](REQUIREMENTS.md)，设计§5，spec§13.2/13.4。
-**Scope:** 新增src/server/journal/model配置与可切换调用适配，默认Codex订阅gpt-6-luna/max。复用src/server/workspace的endpoint/transport/credentials/inflight时仅修改必要提取点，.env.example中的无密钥配置说明，相关安全测试。
+**Scope:** 新增src/server/journal/model配置与可切换调用适配，默认Codex订阅gpt-6-luna/max。复用src/server/workspace的endpoint/transport/credentials/inflight时仅修改必要提取点，.env.example中的无密钥配置说明，相关安全测试。另拥有迁移019_site_inference_configs.sql、scripts/journal-model-config.ts及必要package脚本；站点配置和调用精确边界见ARCHITECTURE的T06节。
 **Behavior:** 接受仅服务端站点配置、明确配置版本和预算，通过T01核实的Codex订阅运行环境或所选OpenAI兼容Chat Completions适配器调用。返回结构化输出、用量、耗时与错误状态。配置读取仅返回状态/遮罩。公共任务按站点配置撤销。账户模型沿用原归属、加密、撤销行为。
 **Boundaries:** HTTPS主机/端口/路径、DNS/实际连接、重定向和内嵌凭证沿用安全校验。超时、取消、无配置、额度耗尽、配置更新/删除及迟到响应均按版本检查，凭证不进入日志/提示/客户端。付费试调用使用获准预算。
 **Acceptance:**
@@ -124,11 +126,11 @@
 
 ### [ ] T07 — 建立共享期刊持久存储与原子状态转换
 
-**Dependencies:** T01, T02
+**Dependencies:** T01, T02, T06
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 迁移、原子发布、幂等与恢复需要数据库一致性保证，采用gpt-6.1-sol/high。
 **Requirements:** [I07/I08/I09/I14](REQUIREMENTS.md)，设计§6，spec§13.2–13.4。
-**Scope:** 新增src/server/journal/store与持久任务模块、src/server/workspace/migrations内下一空闲编号迁移、必要db/migrate注册点、期刊存储定向测试。迁移号在派发时检查，不覆盖现有迁移。
+**Scope:** 新增src/server/journal/store与持久任务模块、src/server/workspace/migrations/020_journal.sql迁移、必要db/migrate注册点、期刊存储定向测试。019由T06站点配置使用，020在派发时再次检查，不覆盖现有迁移。
 **Behavior:** 持久保存活跃地点、检查记录、任务/租约/尝试、版本化证据/生成元数据与不可变期刊快照，维护地点/北京时间日期的当前发布指针。地点/日期/期次去重。事务或比较交换校验期次、配置与证据版本后切换指针。保存内容生成/天气检查/发布时间。
 **Boundaries:** 并发首访、重复调度、进程退出、租约过期、重试及跨日可恢复。旧任务不能覆盖新版本。公共记录排除私人内容/密钥，既有账户表及资料保留。恢复进入隔离环境，账户删除/撤销不得由备份重放复活。无数据库返回明确存储状态供基础版读取。
 **Acceptance:**
