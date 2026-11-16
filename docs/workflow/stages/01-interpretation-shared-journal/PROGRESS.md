@@ -11,11 +11,11 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T07/T14已接受，共11/19。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
+T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T07/T07A/T14已接受，共12/19。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
 
 ## 活动所有权与尝试
 
-主代理负责共享文档、集成、验收和本地检查点。活动worker为2，累计派发次数为14。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
+主代理负责共享文档、集成、验收和本地检查点。活动worker为1，累计派发次数为14。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
 
 | 任务 | worker身份 | 配置 | 所有权与状态 |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T07/T14已接受，共11/19。T03完整�
 | T03（续） | /root/t03_dataset_finalize | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，30a8c11/T03-E1，全部冻结标签/划分与最终209点输入可交接T09 |
 | T06A | /root/t06a_failed_call_usage | spec-worker-sol-medium，gpt-6.1-sol/medium，fresh context | 已接受并退休，9cf4dee/T06A-E1，T08消费execution接口 |
 
-| T07A | /root/t07a_generation_audit_store | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 6210dbd，36/36隔离存储检查通过，021已应用主库；待T08联合typecheck后接受 |
+| T07A | /root/t07a_generation_audit_store | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，6210dbd/T07A-E1，36/36隔离检查与联合typecheck通过，021已应用主库 |
 
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
 
@@ -82,7 +82,7 @@ T02/T14交汇typecheck已通过。worker分别完成定向检查，主代理复�
 
 T08接入发现T06对已返回但JSON/schema无效的响应丢弃用量。新增T06A限定安全执行元数据修正，T08继续独立生成/融合工作，失败用量接入待该接口验收。该卡覆盖原生成用量记录需求，未扩展产品范围。
 
-T08接入发现生成后AI/融合/提示/检查缺少独立持久位置。新增T07A补齐原可追溯需求，采用021迁移与独立不可变产物，普通读取只返回摘要。T08继续独立工作，持久适配等待T07A接受。T06A已接受，T07A已派发，与T08并行。
+T08接入发现生成后AI/融合/提示/检查缺少独立持久位置。新增T07A补齐原可追溯需求，采用021迁移与独立不可变产物，普通读取只返回摘要。T08继续独立工作，持久适配等待T07A接受。T06A/T07A均已接受，T08已接入成功/失败审计接口。
 
 主代理核实本机knowledge_sources完全为空后，审查仓库已有original-fieldcraft.v1.json全部30条正式原创正文，执行workspace:knowledge import成功（hikari-original-fieldcraft/version1/30chunks）。来源及CC BY4.0许可保持原文件记录。T08保留空知识真实调用证据，并补有知识的正常整期验证。
 

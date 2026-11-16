@@ -135,3 +135,12 @@
 - `pnpm typecheck`、`git diff --check`通过。环境Node24.3.0、pnpm11.26.0、PostgreSQL18.4 Homebrew。首轮24/25因新增测试误期望currentVersion数值失败，改为已有undefined语义后通过，产品撤销语义保留。
 - 验证后无源码改动，主代理复用worker证据及T06未变传输/进程证据；未重复真实模型调用、构建、浏览器或无关全套。相关model类型、处理或依赖变动时重新评估适用性。
 - 配置spec-worker-sol-medium/gpt-6.1-sol/medium，实际运行模型元数据未独立提供。
+
+## T07A-E1 — 生成审计与发布绑定
+
+- 覆盖A1–A3，代码6210dbd。主代理审查store/contracts/index/recovery、021及测试，确认正文与审计独立、同事务双向摘要、旧null摘要公式兼容、失败无候选记录、历史attempt关联及v1/v2恢复校验。
+- `node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/journal-store.test.ts`最终36/36通过，7.90s。隔离库实际身份已与主库核对不同，PostgreSQL18.4 Homebrew/Node24.3.0/pnpm11.26.0。测试覆盖幂等冲突、失效租约、到期回滚、不可变触发器、成功/失败互斥、失败后新fence重试、v1兼容及v2摘要和关联篡改。即使重算全部摘要后调换真实job/fence/evidence也被拒绝。
+- 021覆盖新建、020升级及迁移器重复执行。worker在确认草稿021相关表为空后仅重建本卡测试库草稿对象，最终无测试失败。主代理 `pnpm workspace:migrate` 成功应用021主库。
+- T08在当前严格审计接入状态执行联合 `pnpm typecheck` 退出0，前置类型修正仅涉及T08自有代码/fixture。`git diff --check`及新增迁移尾空白检查通过。主代理复用该交汇证据及T07未变权限/业务检查，无重复全套、构建、浏览器或真实模型调用。
+- 普通读取仅新增generationAnalysisDigest，失败审计candidateDigest:null，完整审计仅受信服务器读取。备份v2包含所有产物与绑定，v1恢复显式null。适用性在store/迁移/共享schema/恢复权限发生变化时复核。
+- 配置spec-worker-sol-high/gpt-6.1-sol/high，实际运行模型元数据未独立提供。
