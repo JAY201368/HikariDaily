@@ -1,8 +1,8 @@
 # 摄影解释层与共享日刊设计
 
-2026-11-16 · 用户已确认 · 实施待用户后续安排
+2026-11-16 · 用户已确认 · 开发流程已初始化，停在首个任务之前
 
-本轮交付为设计定稿与当前文档更新。以下条目是已确认的改良目标，实际实现状态见 [CURRENT](CURRENT.md)，现行模块见 [ARCHITECTURE](ARCHITECTURE.md)。
+以下条目是已确认的改良目标。[新版流程](workflow/current.md)已完成初始化，尚未执行任务。实际实现状态见 [CURRENT](CURRENT.md)，现行模块见 [ARCHITECTURE](ARCHITECTURE.md)。
 
 ## 1. 产品目标与范围
 
