@@ -62,7 +62,7 @@
 
 **Evidence:** [T02A-E1](ACCEPTANCE.md)，实际GRIB区间摘录、74项定向测试与类型检查通过，主代理已接受。
 
-### [ ] T03 — 建立可复查观测与历史预报案例集
+### [x] T03 — 建立可复查观测与历史预报案例集
 
 **Dependencies:** T01, T02
 **Worker:** spec-worker-sol-high
@@ -76,6 +76,8 @@
 - A2. 所有配对预报的起报早于观测，原始输入、有效时间、提前量、适配差异齐全。
 - A3. 校准/独立集按日期/站点隔离且可重建，失败下载与排除样本可追踪。
 **Verification:** L2数据。A1影像与元数据人工抽查。A2时间配对和输入适配定向测试。A3清单重建、摘要与分组泄漏检查。记录实际样本数、地域和覆盖。数据准备程序的试运行范围与下载成本明确。
+
+**Evidence:** [T03-E1](ACCEPTANCE.md)，64站点日/84区间、真实209点历史输入、22项研究检查及正式schema/摘要通过，代码30a8c11。
 
 ### [x] T04 — 实现光线、摄影机会与统一窗口语义
 
@@ -145,6 +147,21 @@
 
 **Evidence:** [T06-E1](ACCEPTANCE.md)，站点配置、持久无工具运行器、真实订阅调用与定向安全证据通过。
 
+### [ ] T06A — 保留失败调用已返回的执行用量
+
+**Dependencies:** T06
+**Worker:** spec-worker-sol-medium
+**Routing rationale:** T08接入复现结构校验失败丢弃已返回用量，修正限定错误元数据与现有服务边界，采用gpt-6.1-sol/medium。
+**Requirements:** [I06/I07/I14](REQUIREMENTS.md)，设计§5的生成任务用量与安全记录。
+**Scope:** src/server/journal/model/index.ts、errors.ts及必要专属类型，tests/contracts/journal-model.test.ts与模块README相关说明。不改supervisor/认证/账户传输/配置及T08目录。
+**Behavior:** SiteModelError向受信服务端调用方提供可选execution安全元数据，与StructuredResult除output之外的记录一致。已取得的provider用量、模型回报、耗时与版本在输出JSON/schema错误、输出预算或响应后配置失效时仍保留。未取得字段保持null。
+**Boundaries:** 原code/currentVersion与撤销/取消优先级不变，无额外调用或重试。元数据严格限于安全字段，排除原始响应、生成正文、提示、路径、凭据和上游错误详情。正常成功返回向后兼容，HTTP/CLI均使用相同记录语义。
+**Acceptance:**
+- A1. 成功响应经过结构/预算检查失败时仍记录真实已知用量和耗时，未知字段不编造。
+- A2. 配置撤销/取消及错误脱敏语义保留，不把被拒绝正文附到错误对象。
+- A3. T08能够稳定读取execution，既有成功调用及旧错误调用方兼容。
+**Verification:** L2与相关安全回归。定向journal-model检查模拟CLI/HTTP的有效用量与无效输出、撤销、预算和未知元数据，diff/脱敏检查；类型交汇检查与T08协调。复用T06原传输/进程证据，无额外真实付费调用。
+
 ### [x] T07 — 建立共享期刊持久存储与原子状态转换
 
 **Dependencies:** T01, T02, T06
@@ -164,7 +181,7 @@
 
 ### [ ] T08 — 实现AI融合、整期编辑和发布前检查图
 
-**Dependencies:** T04, T05, T06, T07
+**Dependencies:** T04, T05, T06, T06A, T07
 **Worker:** spec-worker-sol-xhigh
 **Routing rationale:** 多节点图、事实引用、融合权限、知识有效性和有界修正耦合，采用gpt-6.1-sol/xhigh。
 **Requirements:** [I05/I06/I07/I14](REQUIREMENTS.md)，设计§3.2/5/7.3，spec§13.1/13.2。

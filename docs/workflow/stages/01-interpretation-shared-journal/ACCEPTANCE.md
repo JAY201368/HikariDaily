@@ -117,3 +117,13 @@
 - 恢复仅导入journal表，保持账户删除墓碑，不导入配置/知识/计划。原先要求目标库名含test/restore的无必要命名限制已去除，实际实例/数据库/schema身份、显式隔离及空表锁验证保留，新增同一真实schema的不同Pool拒绝用例通过。恢复依据当前权威配置/知识筛选head，旧任务全部superseded。
 - 最终pnpm typecheck退出0，覆盖T05最终源码与本卡全部文件。此前TS narrowing/nullability失败已修复。git diff --check与新增文件尾空白通过。环境PostgreSQL18.4 Homebrew、Node24.3.0、pnpm11.26.0，测试URL独立且未输出。主代理复用适用证据，未重复测试/build/浏览器。
 - 主代理审查020新增表/序列/触发器后，运行pnpm workspace:migrate成功应用本机主库。目标Railway磁盘/部署与完整生成链路留T10/T15。worker配置spec-worker-sol-high/gpt-6.1-sol/high，实际运行时模型元数据未提供。
+
+## T03-E1 — 观测与真实历史输入
+
+- 代码30a8c11，覆盖A1/A2/A3。原worker /root/t03_observation_dataset完成视觉审阅与初始采集，因ADS扩区排队退休；主代理接管实际收取/解码/导出后，fresh /root/t03_dataset_finalize完成最终核验。两者均配置Sol high，运行时模型元数据未独立提供。
+- 64站点日、84冻结连续区间、7635合格帧。校准42区间20正20负2unknown，独立42区间19正14负9unknown，按站点日聚类。标签为agent/model-assisted，无独立真人复核。整窗各18true/0false/14unknown，整窗混淆表不可计算；强度仅1/2，事件起止/峰值有删失。
+- 146个原GFS对象/3285消息、CAMS站点及扩区各128场完整。64例空间导出共773718series/305140区间sample，209实际采样点。160512组压力云/高度同源/run/格点/时间配对，完整105分钟输入支持。逐GFS LastModified早于观测，CAMS采用2021年官方政策可用上界，未取得逐run分发回执。
+- 原公开标定、mask与来源许可保留。OLDLR方位+10.588203度修正来自4张窗外太阳盘，另1张留出残差0.852431度；2度为工程容差。标签/几何最终摘要不变，发生/强度/时间/分组/证据帧不因几何重物化改变。
+- fresh worker运行研究venv的test_data.py，22项通过、9.213秒无skip；validate_exports.ts普通64例/3702series/1460区间与--spatial64例/773718series/305140区间全部通过；validate_support.py、prepare.py audit --full-hash、summarize.py通过。18882资产/2614693225bytes摘要匹配，站点/日期无泄漏。原Range真实重建及视觉审阅证据有效复用，精确命令/版本/脚本摘要见research/interpretation/final-verification.json。
+- 主代理审查来源/规则/导出/ADS脱敏/冻结选择及最终support审计，已有研究文本/gzip的私钥/签名URL/token值模式扫描无匹配。新文本3669文件尾空白检查和git diff --cached --check通过。原始bulk约2.6GB在外部cache，仓库保存3880个脚本/清单/压缩元数据文件。
+- 无预测/调参、应用全套/typecheck/build/浏览器。本卡资料仅德国四站。T09须先固定覆盖Astral-60/+45分钟的模型参数，双方按共同实际支持比较，保留原始步长、所有未知和实际分母。数据/标签/适配合同变动后补相应检查。

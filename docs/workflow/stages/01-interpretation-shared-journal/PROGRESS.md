@@ -5,17 +5,17 @@
 ## 当前可观察状态
 
 - 初始化入口源码基线为 `979be7a`，开始时工作树干净。该提交确认解释层设计，产品仍采用按请求简报及账户私有增强。
-- 新流程五类记录和映射已建立，沿用现有架构/决策/指令。17张任务卡覆盖I01–I14，相关初始化证据见 [ACCEPTANCE](ACCEPTANCE.md)。
+- 新流程五类记录和映射已建立，沿用现有架构/决策/指令。18张任务卡覆盖I01–I14，相关初始化证据见 [ACCEPTANCE](ACCEPTANCE.md)。
 - 用户已授权逐任务实现，当前从T01技术调查开始。源码基线为51fc775，启动时工作树干净。
 - 天气证据、光线/机会、太阳日期、公共推理与计划能力已有验收证据。共享发布、前端与完整观测对照继续实施。
 
 ## 已接受任务
 
-T01/T02/T02A/T04/T04A/T05/T06/T07/T14已接受，共9/17。T03扩区CAMS已下载，空间导出后由fresh worker完成最后验证，T05物理模型已实现，T07持久存储已实现。
+T01/T02/T02A/T03/T04/T04A/T05/T06/T07/T14已接受，共10/18。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
 
 ## 活动所有权与尝试
 
-主代理负责共享文档、集成、验收和本地检查点。活动worker为2，累计派发次数为12。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
+主代理负责共享文档、集成、验收和本地检查点。活动worker为2，累计派发次数为13。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
 
 | 任务 | worker身份 | 配置 | 所有权与状态 |
 | --- | --- | --- | --- |
@@ -31,7 +31,8 @@ T01/T02/T02A/T04/T04A/T05/T06/T07/T14已接受，共9/17。T03扩区CAMS已下�
 | T05 | /root/t05_sunset_physics | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，0e727bf/T05-E1；参数待T09校准，完整物理记录与摘要边界交接T08 |
 | T07 | /root/t07_journal_store | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，4ed0a5a/T07-E1，020已应用主库 |
 | T08 | /root/t08_journal_generation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | generation/fusion/content-journal及专属检查，执行中；依赖T04/T05/T06/T07已验收 |
-| T03（续） | /root/t03_dataset_finalize | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 接续扩区真实输入的最终schema/摘要/研究检查及报告，原冻结标签/划分保持 |
+| T03（续） | /root/t03_dataset_finalize | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，30a8c11/T03-E1，全部冻结标签/划分与最终209点输入可交接T09 |
+| T06A | /root/t06a_failed_call_usage | spec-worker-sol-medium，gpt-6.1-sol/medium，fresh context | 公共model错误execution安全元数据与定向回归，执行中，T08消费该接口 |
 
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
 
@@ -51,7 +52,7 @@ T01/T02/T02A/T04/T04A/T05/T06/T07/T14已接受，共9/17。T03扩区CAMS已下�
 
 ## 就绪队列与排程
 
-T03已下载完整CAMS并完成影像/GFS采集，继续解码和最终验证。T05已接受，消费完整T04A太阳事件接口，预期层集由参数控制。T06已通过真实订阅调用及持久恢复验证，主库019已应用，默认站点配置version1已完成独立认证及真实调用。T03扩区CAMS128场已下载/解码，主代理正在完成64例空间导出，已派发fresh T03 worker核验，原worker退休。T07已接受，020已应用主库并复用T06配置版本断言，T08已派发。目标宿主已选Railway Hobby，实际平台触发、持久盘锁/恢复及部署证据保留T10/T15。用户要求不持续检查worker状态。
+T03已下载完整CAMS并完成影像/GFS采集，继续解码和最终验证。T05已接受，消费完整T04A太阳事件接口，预期层集由参数控制。T06已通过真实订阅调用及持久恢复验证，主库019已应用，默认站点配置version1已完成独立认证及真实调用。T03扩区CAMS128场及64例空间输入已通过schema/摘要/配对核验，T03已接受。T07已接受，020已应用主库并复用T06配置版本断言，T08已派发。目标宿主已选Railway Hobby，实际平台触发、持久盘锁/恢复及部署证据保留T10/T15。用户要求不持续检查worker状态。
 
 默认最多两个实现worker。以下为允许的调度方式，依赖被接受及文件独立才生效。
 
@@ -78,3 +79,5 @@ T02/T14交汇typecheck已通过。worker分别完成定向检查，主代理复�
 T03部分证据见research/interpretation/RESULTS.md。64站点/84区间标签及方向修正已冻结；GFS208点真实空间提取完成，每例另加observer。扩区CAMS任务1871da36-8648-4d42-bea3-fbb0129e2078已下载并解码128场。原worker进程19324不可用，主代理重启进程97407后取得数据并继续导出；完成后需22项研究检查、空间schema及最终摘要审计，才能接受T03。主代理已审阅来源/方法/ADS脱敏/区间语义，当前研究文本及gzip清单的私钥、签名URL、token值模式扫描无匹配。
 
 本机公共运行器映射已写入不入库的.env.local。前两次设备码超时，第三次由用户完成独立登录，受限认证文件0600。默认站点配置version1已初始化为gpt-6-luna/max，真实结构化调用12326ms、920tokens、工具数0，证据T06-E2。
+
+T08接入发现T06对已返回但JSON/schema无效的响应丢弃用量。新增T06A限定安全执行元数据修正，T08继续独立生成/融合工作，失败用量接入待该接口验收。该卡覆盖原生成用量记录需求，未扩展产品范围。

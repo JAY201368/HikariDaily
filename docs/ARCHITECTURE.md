@@ -261,3 +261,7 @@ T08在journal/generation/定义独立版本化JournalContent及生成结果schem
 AI分析提出有引用和理由的结构化判断，确定性函数执行分类型权重、调整上限及风险资格。初始融合参数须完整版本化并显式uncalibrated，物理判断确定性权重严格大于0.5，画面价值/构图/机会取舍可给AI更高权重，具体权重与上限由T09案例校准。事实数值、太阳时刻、实际窗口范围、来源、缺失和风险资格保持证据约束，未知物理分项不可由AI填为已知。编辑仅消费融合后的统一结果，主推荐限定未结束且符合资格的窗口。
 
 每次生成至多分析、编辑及一次修正共三次外部调用；错误格式/语义共享这一修正额度，修正后重新执行全部发布检查。超时/取消/配置或知识失效及预算超限返回稳定失败和可用确定性基础版，未通过候选不能提交passed状态。传给store的可发布正文、版本、用量、生成时刻必须来自本次真实链路。store的最终验证及publish由调用方按租约执行，网络调用保留在事务外。T08同时交付无模型/失败时覆盖全部栏目且具真实证据/未知状态的基础版。
+
+### T06A失败执行记录
+
+T08复现输出校验错误会丢失provider已返回用量，T06A在SiteModelError增加可选execution，字段对齐成功StructuredResult去除output的安全执行元数据。保留实际取得的requested/observed/runtimeVersion/usage/durationMs/finishedAt/configVersion/requestId/purpose/promptVersion/isolation，未取得保持null。正文、原响应、提示、路径和凭据不附于错误。撤销/取消优先级和原code/currentVersion保持，T08以同一字段记录成功和失败尝试，无额外模型重试。
