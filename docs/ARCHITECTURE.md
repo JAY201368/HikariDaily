@@ -265,3 +265,9 @@ AI分析提出有引用和理由的结构化判断，确定性函数执行分类
 ### T06A失败执行记录
 
 T08复现输出校验错误会丢失provider已返回用量，T06A在SiteModelError增加可选execution，字段对齐成功StructuredResult去除output的安全执行元数据。保留实际取得的requested/observed/runtimeVersion/usage/durationMs/finishedAt/configVersion/requestId/purpose/promptVersion/isolation，未取得保持null。正文、原响应、提示、路径和凭据不附于错误。撤销/取消优先级和原code/currentVersion保持，T08以同一字段记录成功和失败尝试，无额外模型重试。
+
+### T07A生成分析持久合同
+
+completeCheck保留生成前完整确定性证据。生成后AI分析、融合理由、公开提示/摘要、检查及执行记录使用独立不可变generation analysis产物。021新增存储及候选/期次绑定，保持020与存量数据兼容。createJournalStore可选generationAnalysisSchema，配置后saveCandidate第四参必须通过该schema；未配置旧调用方继续工作，旧期次摘要为null。产物在候选同事务内保存，绑定job/fence/evidence和内容摘要，相同写入幂等，冲突拒绝。publish固定generationAnalysisDigest，普通read只返回摘要，可信getGenerationAnalysis(digest)读取完整产物。
+
+产物继续执行公共JSON与敏感信息边界。T08定义严格JournalGenerationAuditSchema，以evidenceIdentity引用已有天气/纯模型，不重复完整物理数组。备份新格式保留产物与所有摘要引用，恢复同时支持v1旧备份与新格式，校验内容及job/fence/evidence/候选/期次关系，维持隔离恢复、当前权限和旧任务superseded规则。事务失败不得留下孤立候选或不匹配的发布绑定。

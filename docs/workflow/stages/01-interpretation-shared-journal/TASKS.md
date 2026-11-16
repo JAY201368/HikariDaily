@@ -147,7 +147,7 @@
 
 **Evidence:** [T06-E1](ACCEPTANCE.md)，站点配置、持久无工具运行器、真实订阅调用与定向安全证据通过。
 
-### [ ] T06A — 保留失败调用已返回的执行用量
+### [x] T06A — 保留失败调用已返回的执行用量
 
 **Dependencies:** T06
 **Worker:** spec-worker-sol-medium
@@ -161,6 +161,8 @@
 - A2. 配置撤销/取消及错误脱敏语义保留，不把被拒绝正文附到错误对象。
 - A3. T08能够稳定读取execution，既有成功调用及旧错误调用方兼容。
 **Verification:** L2与相关安全回归。定向journal-model检查模拟CLI/HTTP的有效用量与无效输出、撤销、预算和未知元数据，diff/脱敏检查；类型交汇检查与T08协调。复用T06原传输/进程证据，无额外真实付费调用。
+
+**Evidence:** [T06A-E1](ACCEPTANCE.md)，25项隔离model检查及交汇typecheck通过，代码9cf4dee。
 
 ### [x] T07 — 建立共享期刊持久存储与原子状态转换
 
@@ -179,9 +181,24 @@
 
 **Evidence:** [T07-E1](ACCEPTANCE.md)，真实隔离数据库65项存储/兼容证据、交汇typecheck及主库020迁移通过，代码4ed0a5a。
 
+### [ ] T07A — 持久保存生成分析与发布绑定
+
+**Dependencies:** T07
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 独立分析产物涉及事务、不可变摘要、旧数据及隔离恢复兼容，采用gpt-6.1-sol/high。
+**Requirements:** [I05/I06/I09/I14](REQUIREMENTS.md)，设计§5/6中模型、AI、融合、提示与检查可追溯要求。
+**Scope:** src/server/journal/store/、新增021迁移、tests/contracts/journal-store.test.ts及必要专属恢复测试。已有020不可改写。生成审计业务schema由T08定义，禁止修改其generation/fusion/content目录。共享文档归主代理。
+**Behavior:** createJournalStore增加可选受信generationAnalysisSchema，saveCandidate(lease, body, metadata, generationAnalysis?)增加第四参。配置schema时必须提供对应产物，与候选在同事务保存不可变记录，绑定job/fence/evidence与摘要。发布绑定generationAnalysisDigest，正常read只返回该摘要，getGenerationAnalysis(digest)为服务端可信读取。未配置的旧调用方与旧期次兼容，缺产物显式null。产物引用原证据，不要求重复完整天气/物理数据。
+**Boundaries:** 相同候选/产物幂等，冲突产物拒绝；事务失败无半成品，旧租约不可写。公共数据安全检查适用于产物。备份导出包含完整新产物与绑定，必要时升级v2并支持旧v1导入，严格验证摘要及引用关系。恢复继续隔离、当前权限判断与任务superseded规则。旧无产物期次不能被描述为具备新审计。
+**Acceptance:**
+- A1. 正常保存/验证/发布/读取及可信审计读取具有同一不可变摘要与证据绑定，普通读取保持紧凑，严格schema必填生效。
+- A2. 重复、冲突、事务回滚、租约失效、摘要或引用篡改按合同拒绝，旧调用方/旧期次显式null兼容。
+- A3. 021可重复应用，v2导出/隔离恢复保留产物并验证关系，v1恢复兼容，既有权限与旧任务保护不回退。
+**Verification:** L3定向持久检查。隔离数据库覆盖A1–A3及既有journal-store回归，迁移重复应用、恢复篡改检查；主代理审查事务/普通读取路径。与T08协调一次类型交汇检查，复用T07未变权限与其他业务证据，无真实模型调用。
+
 ### [ ] T08 — 实现AI融合、整期编辑和发布前检查图
 
-**Dependencies:** T04, T05, T06, T06A, T07
+**Dependencies:** T04, T05, T06, T06A, T07, T07A
 **Worker:** spec-worker-sol-xhigh
 **Routing rationale:** 多节点图、事实引用、融合权限、知识有效性和有界修正耦合，采用gpt-6.1-sol/xhigh。
 **Requirements:** [I05/I06/I07/I14](REQUIREMENTS.md)，设计§3.2/5/7.3，spec§13.1/13.2。

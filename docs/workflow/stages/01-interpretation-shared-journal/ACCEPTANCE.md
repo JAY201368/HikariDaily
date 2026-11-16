@@ -127,3 +127,11 @@
 - fresh worker运行研究venv的test_data.py，22项通过、9.213秒无skip；validate_exports.ts普通64例/3702series/1460区间与--spatial64例/773718series/305140区间全部通过；validate_support.py、prepare.py audit --full-hash、summarize.py通过。18882资产/2614693225bytes摘要匹配，站点/日期无泄漏。原Range真实重建及视觉审阅证据有效复用，精确命令/版本/脚本摘要见research/interpretation/final-verification.json。
 - 主代理审查来源/规则/导出/ADS脱敏/冻结选择及最终support审计，已有研究文本/gzip的私钥/签名URL/token值模式扫描无匹配。新文本3669文件尾空白检查和git diff --cached --check通过。原始bulk约2.6GB在外部cache，仓库保存3880个脚本/清单/压缩元数据文件。
 - 无预测/调参、应用全套/typecheck/build/浏览器。本卡资料仅德国四站。T09须先固定覆盖Astral-60/+45分钟的模型参数，双方按共同实际支持比较，保留原始步长、所有未知和实际分母。数据/标签/适配合同变动后补相应检查。
+
+## T06A-E1 — 失败调用执行元数据
+
+- 覆盖T06A A1–A3，代码9cf4dee。主代理审查index/errors/README及新增回归，确认逐字段复制、HTTP元数据独立校验、未知null、配置撤销优先级及旧构造兼容，无额外调用。
+- worker执行 `node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/journal-model.test.ts`，25/25通过。隔离测试库已核实与主库host/database身份不同。覆盖CLI/HTTP JSON/schema/输出预算失败、无效响应封装、取消、响应后撤销及敏感字段排除。
+- `pnpm typecheck`、`git diff --check`通过。环境Node24.3.0、pnpm11.26.0、PostgreSQL18.4 Homebrew。首轮24/25因新增测试误期望currentVersion数值失败，改为已有undefined语义后通过，产品撤销语义保留。
+- 验证后无源码改动，主代理复用worker证据及T06未变传输/进程证据；未重复真实模型调用、构建、浏览器或无关全套。相关model类型、处理或依赖变动时重新评估适用性。
+- 配置spec-worker-sol-medium/gpt-6.1-sol/medium，实际运行模型元数据未独立提供。
