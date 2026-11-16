@@ -11,11 +11,11 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T07/T07A/T14已接受，共12/19。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
+T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T07/T07A/T08/T14已接受，共13/19。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
 
 ## 活动所有权与尝试
 
-主代理负责共享文档、集成、验收和本地检查点。活动worker为1，累计派发次数为15。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
+主代理负责共享文档、集成、验收和本地检查点。活动worker为0，累计派发次数为15。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
 
 | 任务 | worker身份 | 配置 | 所有权与状态 |
 | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T07/T07A/T14已接受，共12/19。T03完
 
 | T07A | /root/t07a_generation_audit_store | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，6210dbd/T07A-E1，36/36隔离检查与联合typecheck通过，021已应用主库 |
 
-| T08（续） | /root/t08_generation_finalize | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 续接原T08全部归属文件，完成最近语义修正/安全输出记录、真实整期及持久验收 |
+| T08（续） | /root/t08_generation_finalize | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，ec5229c/T08-E1；31单元/2PG/真实三调用及独立ready审计，模型参数交接T09 |
 
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
 

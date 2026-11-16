@@ -144,3 +144,16 @@
 - T08在当前严格审计接入状态执行联合 `pnpm typecheck` 退出0，前置类型修正仅涉及T08自有代码/fixture。`git diff --check`及新增迁移尾空白检查通过。主代理复用该交汇证据及T07未变权限/业务检查，无重复全套、构建、浏览器或真实模型调用。
 - 普通读取仅新增generationAnalysisDigest，失败审计candidateDigest:null，完整审计仅受信服务器读取。备份v2包含所有产物与绑定，v1恢复显式null。适用性在store/迁移/共享schema/恢复权限发生变化时复核。
 - 配置spec-worker-sol-high/gpt-6.1-sol/high，实际运行模型元数据未独立提供。
+
+## T08-E1 — 完整共享日刊生成与语义留存
+
+- 覆盖A1–A3，代码ec5229c，27个归属文件。主代理检查graph/service/validation/fusion/别名/终稿及存储接口，通读真实30栏目short/full与时间轴完整依据，复查主推一致性、条件反光、天文相位与光色、制作说明、中文来源状态和免责声明红线。初始数值参数仍uncalibrated，T09校准。
+- `pnpm exec vitest run tests/unit/journal-generation.test.ts`，31/31通过。`node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/journal-generation-store.test.ts`，2/2通过，隔离schema/PostgreSQL18.4。`pnpm typecheck`退出0，全部新增文件及git diff空白检查通过。环境Node24.3.0/pnpm11.26.0。未跑浏览器、build或无关全套。
+- 第五轮真实期次包含两次分析及一次编辑，耗时397179/386365/140781ms，tokens62481/62030/23029，共147540。请求Codex订阅gpt-6-luna/max、配置version3、CLI0.165.0，observed model/effort保持null。原分析/编辑因旧校验误报未通过，完整安全响应冻结后由validator-v2原样复验，选首份分析，在原三调用与1800000ms预算内通过同一生产节点接续编辑。真实提示仍v1，后续正常提示v2，不把重验冒称新模型调用。
+- 保留前四轮失败。前两轮180/300秒超时未得usage；第三轮原无效正文缺失，不能复验该正文。第四轮两份真实响应的无条件湿路面断言仍拒绝，第五轮第二份错误引用/断言仍拒绝。真实误报包括正负词组、占位子串及gear主题遗漏，已改为明确断言/来源支持的验证方法并以冻结原响应回归。
+- 最终版本journal-fusion-v2-uncalibrated、journal-validator-v2、journal-reader-finalization-v1。原响应未改，19处确定性终稿转换有规则及前后摘要；同分窗口偏好、每窗口取舍和所有出口主推顺序一致。主代理提出的制作指令尾句、golden颜色混淆及错误码可读性已修正。
+- 本机新job074f6f74-7d23-4c60-a9e3-405b51a7d4cc/fence7为ready，candidate89a35290cf6bd9594c2ce65999dc23dbfebea32863de1f9f7126dc7950803fe7，audit4e809bebda74cfe117c0f33250491a9c4e2c6f83d3e28b7135e04b43270d4932。天气/摄影/晚霞输入身份全匹配，4.43MB模型与366KB审计分开保存，旧候选和第三/第四轮失败审计保留，无发布。
+- 真实天气为北京时间01:49采集的南昌单点54series/12层，空间晚霞为unknown。重新取数网络故障另存，未用fixture替换或将单点证据宣称完整空间覆盖。T10/T15继续覆盖正常空间采样、调度与整合环境。
+- 实际原件已由主代理复制至 `/Users/jay/Library/Caches/HikariDaily/journal-generation-verification/T08-20261117`，46文件/60398108bytes及inventory.json摘要。最终阅读稿fifth-reader-final-reading.md、结果fifth-reader-final-result.json、持久凭据fifth-reader-final-persistence.json，原始响应/提示/失败/重验均保留。
+- 主代理以 `HIKARI_JOURNAL_EVIDENCE_DIR='/Users/jay/Library/Caches/HikariDaily/journal-generation-verification/T08-20261117' node --conditions=react-server --import tsx tests/fixtures/journal-generation/semantic-replay.ts`验证复制与新路径，4份冻结分析摘要/预期错误及原编辑终稿回归通过。重跑原因仅为持久证据迁移/fixture路径变更，无模型、天气、DB调用。此前单元/PG/typecheck在生产源码未变情况下复用。
+- 原worker因执行停滞退休，续接profile均spec-worker-sol-xhigh/gpt-6.1-sol/xhigh；实际worker运行模型元数据未独立提供。T08服务、schema、终稿、知识和相关配置变化时复核证据适用性。
