@@ -25,6 +25,7 @@ export { projectEvidenceWindows, qualifyEvidenceWindow } from "./evidence-window
 export { readingsAt, type EvidenceReading } from "./evidence-sampling";
 export { assessRecommendationEligibility } from "./risks";
 export * from "./evidence-types";
+export * from "./sunset-physics";
 
 /** T07 entry: no IO/implicit clock; returns existing Briefing fields, no internal scores. */
 export function analyzePhotography(day: NormalizedDay, solar: SolarEvents, location: Location, now: string | number, sunset?: SunsetCloudField) {
