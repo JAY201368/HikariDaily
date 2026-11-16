@@ -25,7 +25,7 @@ T01/T02/T02A/T04/T04A/T06/T14已接受，共7/17。T03等待扩区CAMS返件与�
 | T03 | /root/t03_observation_dataset | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 初始64站点日/84区间及初始历史输入已准备；扩区ADS排队，worker因外部阻塞退休，主代理接管收取 |
 | T04 | /root/t04_light_opportunities | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，默认参数等待T09校准 |
 | T02A | /root/t02a_interval_evidence | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，证据T02A-E1，代码6d27ee3 |
-| T06 | /root/t06_site_inference | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，949d0f4/T06-E1，019已应用主库，默认配置等待独立订阅登录 |
+| T06 | /root/t06_site_inference | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，949d0f4/T06-E1，019已应用主库，默认配置version1与独立订阅运行器已验证 |
 | T04A | /root/t04a_solar_day | spec-worker-sol-medium，gpt-6.1-sol/medium，fresh context | 已接受并退休，3f807e7/T04A-E1，完整太阳事件接口已交接T03/T05 |
 
 | T05 | /root/t05_sunset_physics | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 新sunset-physics模块、定向测试/方法和表达，执行中，依赖T02/T02A/T04/T04A已验收 |
@@ -49,7 +49,7 @@ T01/T02/T02A/T04/T04A/T06/T14已接受，共7/17。T03等待扩区CAMS返件与�
 
 ## 就绪队列与排程
 
-T03已下载完整CAMS并完成影像/GFS采集，继续解码和最终验证。T05已派发并消费T04A太阳事件接口。T06已通过真实订阅调用及持久恢复验证，主库019已应用，默认站点配置等待独立认证完成。T03扩区CAMS仍等待服务端返件，原worker退休，主代理接管收取并保留T03未完成；数据就绪后以fresh T03 worker补最终核验。T07已派发，使用020迁移并复用T06配置版本断言。目标宿主已选Railway Hobby，实际平台触发、持久盘锁/恢复及部署证据保留T10/T15。用户要求不持续检查worker状态。
+T03已下载完整CAMS并完成影像/GFS采集，继续解码和最终验证。T05已派发并消费T04A太阳事件接口。T06已通过真实订阅调用及持久恢复验证，主库019已应用，默认站点配置version1已完成独立认证及真实调用。T03扩区CAMS仍等待服务端返件，原worker退休，主代理接管收取并保留T03未完成；数据就绪后以fresh T03 worker补最终核验。T07已派发，使用020迁移并复用T06配置版本断言。目标宿主已选Railway Hobby，实际平台触发、持久盘锁/恢复及部署证据保留T10/T15。用户要求不持续检查worker状态。
 
 默认最多两个实现worker。以下为允许的调度方式，依赖被接受及文件独立才生效。
 
@@ -73,6 +73,6 @@ T02/T14交汇typecheck已通过。worker分别完成定向检查，主代理复�
 
 用户已完成ADS资料激活、确认接受CC-BY许可，并提供配置。已写入本机受限权限凭据文件，T03最小ADS请求和完整32日期/128字段请求已下载，继续核验解码及应用证据。网页控件自动操作失败部分由用户完成，实际历史响应/适配仍待T03核验。初始64例全部采集，148补充候选已预筛。主代理按真实曝光覆盖修正整窗阴性门槛，完整事件未知与可评价连续区间分开统计。
 
-T03部分证据见research/interpretation/RESULTS.md。64站点/84区间标签及方向修正已冻结；GFS208点真实空间提取完成，每例另加observer。扩区CAMS任务1871da36-8648-4d42-bea3-fbb0129e2078仍排队，收取进程19324完成后需22项研究检查、空间schema及最终摘要审计，才能接受T03。主代理已审阅来源/方法/ADS脱敏/区间语义，当前研究文本及gzip清单的私钥、签名URL、token值模式扫描无匹配。
+T03部分证据见research/interpretation/RESULTS.md。64站点/84区间标签及方向修正已冻结；GFS208点真实空间提取完成，每例另加observer。扩区CAMS任务1871da36-8648-4d42-bea3-fbb0129e2078仍排队，原worker进程19324已不可用，主代理确认进程结束后重启收取进程97407；完成后需22项研究检查、空间schema及最终摘要审计，才能接受T03。主代理已审阅来源/方法/ADS脱敏/区间语义，当前研究文本及gzip清单的私钥、签名URL、token值模式扫描无匹配。
 
-本机公共运行器映射已写入不入库的.env.local，独立登录第二次设备码15分钟超时，等待用户准备好后重新发起。真实T06调用证据保持，默认站点配置尚未初始化。
+本机公共运行器映射已写入不入库的.env.local。前两次设备码超时，第三次由用户完成独立登录，受限认证文件0600。默认站点配置version1已初始化为gpt-6-luna/max，真实结构化调用12326ms、920tokens、工具数0，证据T06-E2。

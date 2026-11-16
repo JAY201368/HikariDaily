@@ -83,7 +83,7 @@
 - 真实调用曾因启动warning被拒绝，移除无必要实验flag后，直连又约117秒失败；明确现有系统代理并通过受信HTTPS_PROXY后成功。早期临时编排14950ms成功证据由最终持久编排调用补充。
 - 独立hikari_daily_test/PostgreSQL18.4运行journal-model、journal-codex-runtime、workspace-foundation、workspace-transport共124项通过。最后补存储错误脱敏用例，journal-model最终19项通过；未变runner11/foundation29/transport66复用，共125项适用。最终pnpm typecheck、tracked及新增文件diff/空白检查通过。Authing fixture的.invalid discovery预期失败日志保留。
 - 无害CLI fixture验证刷新、并发串行、父进程崩溃、孤立CLI持锁、整组退出后恢复、外部认证冲突保留及显式恢复。真实OAuth刷新未强制触发。主代理复用有效证据，未重复全套测试/浏览器/build或收费HTTP调用。
-- 019迁移已在隔离库测试，主代理随后运行pnpm workspace:migrate成功应用本机主库。journal:model status确认当前未配置version0，默认运行器等待独立订阅登录后初始化。部署需Python3.9+、原生CLI、supervisor.py打包、支持可靠flock/原子写的持久目录，目标宿主待验。临时认证副本已清理。无秘密真实调用记录/tmp/hikari-t06-live-evidence.json。
+- 019迁移已在隔离库测试，主代理随后运行pnpm workspace:migrate成功应用本机主库。随后主库默认配置已初始化为version1并验证独立运行器，见T06-E2。部署需Python3.9+、原生CLI、supervisor.py打包、支持可靠flock/原子写的持久目录，目标宿主待验。临时认证副本已清理。无秘密真实调用记录/tmp/hikari-t06-live-evidence.json。
 - worker配置spec-worker-sol-high/gpt-6.1-sol/high，worker实际服务模型元数据未提供。
 
 ## T04A-E1 — 北京时间日内的完整太阳事件
@@ -92,3 +92,10 @@
 - 相邻三个太阳周期中选取北京时间日内瞬时事件，完整保留相交的晨昏范围。数组排序去重，同周期验证，旧记录继续走原标量字段。德国2022-04-02日落在北京时间4/3为02:03:38.152，昏蓝调02:25:11.205至02:38:59.734。跨日多范围与同一产品日两次日出均保留。
 - worker运行pnpm test tests/unit/solar.test.ts tests/unit/schemas.test.ts tests/unit/evidence-photography.test.ts，69项通过；pnpm typecheck与git diff --check通过。最后中文注释/说明修正后定向2项通过、18项按筛选跳过。主代理复用未变逻辑的有效测试证据。
 - 新增用例首次经度选择未形成预期双范围，改为真实双范围位置后通过。SunCalc海平面与T03 Astral相机36米计算相差约1–2分钟，方法记录分别保留。无天气调用、浏览器或build。相关太阳选择、schema或消费者变动时补定向验证。
+
+## T06-E2 — 本机独立订阅与默认站点配置初始化
+
+- 2026-11-17用户完成独立设备登录，认证位于仓库外专属0700目录，auth.json为ChatGPT模式且权限0600。前两次设备码超时，第三次成功。凭据未进入仓库或日志。
+- 主代理更新本机忽略文件.env.local的受信运行器映射，使用已验原生CLI0.165.0、独立认证目录和现有回环代理。pnpm journal:model update -按baseVersion0初始化成功，version1、gpt-6-luna/max、单次180秒、输入128KiB/输出256KiB、站点总量null。
+- 通过正式generateStructured入口、站点配置version1运行最小结构化请求，返回ready，耗时12326ms，用量输入889/输出31/总920，工具数0。requested为gpt-6-luna/max，CLI仍未回报observed模型/effort，保留null。catalog摘要与T06-E1一致。
+- 无秘密结果存/tmp/hikari-site-runtime-initialization.json。本次验证覆盖实际新认证/运行目录/站点配置，复用T06-E1未变安全与恢复逻辑证据。目标Railway环境另归T10/T15。
