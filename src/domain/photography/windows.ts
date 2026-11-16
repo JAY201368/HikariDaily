@@ -5,7 +5,7 @@ import { calculateSolarPosition } from "../solar";
 import { windLevel } from "../../content/interpret/levels";
 import { HAZARD_WORDS } from "../../content/interpret/hazard-words";
 import { assessLight } from "./light";
-import { assessHourRisks, excludesOutdoor } from "./risks";
+import { assessRecommendationEligibility } from "./risks";
 import { freezingRain, metricLimitations, present, unique } from "./shared";
 
 export type Components = { D: number; W: number; V: number | null; L: number };
@@ -91,8 +91,9 @@ export function createScoredSlices(day: NormalizedDay, solar: SolarEvents, locat
   const boundaries = [solar.morningBlue, solar.morningGolden, solar.eveningGolden, solar.eveningBlue]
     .flatMap((range) => range ? [Date.parse(range.start), Date.parse(range.end)] : []);
   return day.hours.flatMap((hour) => {
-    const risks = assessHourRisks(hour);
-    if (excludesOutdoor(risks)) return [];
+    const eligibility = assessRecommendationEligibility(hour);
+    const risks = eligibility.risks;
+    if (eligibility.excluded) return [];
     const start = Date.parse(hour.start), end = Date.parse(hour.end);
     const cuts = unique([start, ...horizonCut(start, end, location), ...boundaries.filter((epoch) => epoch > start && epoch < end), end]).sort((a, b) => a - b);
     return cuts.slice(0, -1).flatMap((from, index) => {
@@ -102,9 +103,8 @@ export function createScoredSlices(day: NormalizedDay, solar: SolarEvents, locat
       if (!scoring) return [];
       return [{ start: shanghaiIso(from), end: shanghaiIso(to), status: windowStatus(from, to, now),
         score: scoring.score, components: scoring.components,
-        eligible: scoring.components.L >= 1 && !freezingRain(hour.weather.weatherCode) &&
-          (!present(hour.weather.windGust) || hour.weather.windGust.value <= 10.7), reasons: scoring.reasons, reasonCodes: scoring.reasonCodes,
-        limitations: windowLimitations(hour, risks),
+        eligible: scoring.components.L >= 1 && eligibility.eligible, reasons: scoring.reasons, reasonCodes: scoring.reasonCodes,
+        limitations: unique([...windowLimitations(hour, risks), ...eligibility.blockers]),
         sourceIds: unique([...(genre === "landscape" ? [hour.weather.visibility] : []), hour.weather.cloudTotal,
           hour.weather.precipitation, hour.weather.precipitationProbability, hour.weather.windSpeed,
           hour.weather.windGust, hour.weather.weatherCode, hour.air.referenceAqi].flatMap((metric) => metric.sourceIds)) }];
