@@ -323,7 +323,7 @@ T10P发现每小时completeCheck重复保存完整weather和analysis.models.evid
 
 completeCheck新增可选reuseContext={computationInputs,verification}，原调用方行为保持，未记录该上下文的旧证据不参与计算复用。computationInputs为严格服务端结构，包含weatherContentIdentity、solar、observerPointId、goals、模型版本、实际完整photography/sunset/fusion参数、promptVersion、siteConfigVersion、knowledgeReferences及knowledgeContentDigest；排除投影时刻now，其余影响分析的值必须传入，默认参数先展开。store重新计算computationIdentity，核对实际weather内容身份及当前配置/知识断言。原assessedAt/inputHash保留，不能称为当前时刻重新计算的完整模型。
 
-新增completeReusedCheck(lease,{expectedLatest:{evidenceId,checkSequence},evidenceId,weather,projection,computationInputs,verification,retainGeneration?})，按day→job锁顺序核对当前最新检查CAS、租约/fence/小时、同地点同日证据、实际天气内容及计算输入身份。校验通过仅写新check的projection/computationIdentity/verification及verificationDigest，推进latest_check_sequence/weatherCheckedAt，复用旧evidenceId。实际字段值/状态/缺失/来源/范围/采样/失败或参数/知识变化均拒绝。retainGeneration继续T07B完整CAS，省略时保持原目标失效语义，复用接口不能绕过目标授权。
+新增completeReusedCheck(lease,{expectedLatest:{evidenceId,checkSequence},evidenceId,weather,projection,computationInputs,verification,retainGeneration?})，按day→job锁顺序核对当前最新检查CAS、租约/fence/小时、同地点同日证据、实际天气内容及计算输入身份。校验通过仅写新check的projection/computationIdentity/verification及verificationDigest，推进latest_check_sequence/weatherCheckedAt，复用旧evidenceId。实际字段值/状态/缺失/来源/范围/采样/失败或参数/知识变化均拒绝。retainGeneration继续T07B完整CAS。新completeReusedCheck省略retainGeneration时明确失效当前生成目标，即使evidenceId相同；旧completeCheck保留原有相同ID条件。复用接口必须显式通过目标保留授权。
 
 read().latest新增checkSequence，并读取最新已完成check的projection，旧check空列回退原evidence.projection。验证回执复用已接受T02B的WeatherValidationSchema（含metadataValidations），在journal写入/恢复边界再次严格校验；保存实际series时钟变化，必须能与原normalized weather重建该次相同内容的获取结果。新check与证据、地点、日期、序号绑定。T10负责重新投影时段/风险及正文适用性，生成仍绑定原证据和原assessedAt。
 
@@ -347,9 +347,23 @@ T02B同时拥有src/server/source-loader/place-evidence.ts，提供可信loadPla
 T13固定POST /api/capabilities/weather与POST /api/capabilities/analysis。输入严格{placeId,localDate,range?}，range为绝对ISO起止且必须在该北京时间日期内，省略时完整当天。跨日返回稳定输入错误及需拆分的日期，反向/空/越界范围拒绝。resolveLocation走正常地点解析，分析使用同一prepareJournalModels、明确服务器now和对应太阳计算，输出实际支持/缺失/版本。公开输入不得覆写模型参数、源、端点或时钟，不接受自由prompt或账户资料。重复只读请求共享天气基础设施，取消传播，配额/源失败转为稳定输出。
 
 
-T08A真实v3补证发现程序数量的同义表述与窗口计算尚不完整。数值校验的权威来源应为绑定同一机会/窗口的类型化程序值（字段、单位、支持区间、原生统计、数量或比例），窗口时间以真实range/remainingRange计算。支持有依据的单位转换、精度舍入和严格上/下界比较，明确总时长与剩余时长，常用中文数词与阿拉伯数字使用同一核对规则。18%水平直射比例、13.8135分钟写不足14分钟、25.4411分钟写约25分钟均有可计算依据；不能因此接受错时段/错字段/错点或无关数字。原真实响应和失败保持，仅新增离线重验。新校验版本及实际提示变更分别记录。
+T08A真实v3补证发现程序数量的同义表述与窗口计算尚不完整。数值校验的权威来源应为绑定同一机会/窗口的类型化程序值（字段、单位、支持区间、原生统计、数量或比例），窗口时间以真实range/remainingRange计算。支持有依据的单位转换、精度舍入和严格上/下界比较，明确总时长与剩余时长，常用中文数词与阿拉伯数字使用同一核对规则。计算时长未带精确标记时按表达单位精度核对舍入，例如1.86675分钟可写“两分钟”或“仅两分钟”；“恰好两分钟”等精确表述要求实际等值，严格不等式仍按真实值核对。18%水平直射比例、13.8135分钟写不足14分钟、25.4411分钟写约25分钟均有可计算依据；不能因此接受错时段/错字段/错点或无关数字。原真实响应和失败保持，仅新增离线重验。新校验版本及实际提示变更分别记录。
 
 实际模型修正提示须与同次输入的ID表示一致。内部校验保留完整受控定位，送入模型的correction显式映射其机会/窗口/事实/支持ID为同次promptAliases短别名，不能仅转换整个字符串而遗留嵌入hash。采用可测试的结构化定位或受控编码，拒绝未知定位时仍保留稳定错误码。历史提示/别名/审计不重写，新版本修正输入可追溯。
 
 
 T02B已实现loadWeatherEvidenceWithValidation与place-evidence接口，采用独立023表。WeatherValidation增加按model去重的metadataValidations，保存实际metadata方法/checkedAt/identity/有效期/retry/error及当次chargedUnits；天气成功也保留metadata失败，缓存回执当次费用为零。metadata日/月免计量，分钟/小时保守各1，天气实际派发跨周期时同事务转移预留并复核当前桶。生产CAMS AOD与观察点污染分别请求，12层同时全刷为3.4P+3.7单位，正常更新日量为11.6P+12.8/地点。23地点61点计划约16569.2/日、497076/30日，209点约56055.6/日、1681668/30日，错峰局地GFS/失败/额外修订及其它活跃地点另计。先前T10P合并CAMS估算保留调查身份，实际部署使用本实现计量。
+
+### T10发布内容适用性与读取投影
+
+小时检查分别决定确定性计算是否可复用、现有生成目标是否可保留、已发布正文是否仍适用。前两项使用T07B/T07C的实际天气及完整计算输入身份。已发布正文额外通过摄影判断与语义检查，不能仅因天气身份改变就认定必须重新编辑，也不能仅因天气身份相同就沿用过时推荐。
+
+天气改变时先计算完整确定性模型。已发布分析复用采用版本化的显式判断结构，比较同地点同日的天文范围、各时段光质/反差/通透/变化状态、机会目标/等级/原始窗口、资格/风险/缺项、晚霞整体/峰值/时间/方向/范围及模型实际公开分项。结构字段来自现有模型结果，保留数值的现有精度，禁止另设未经验证的百分比变化阈值。原始天气、纯传输时钟、输入摘要及深层计算中间量独立保留，比较时不把这些身份当作摄影判断。模型、完整参数、知识内容/权限、提示与配置变化需重新生成。
+
+正文复用还须满足旧AI每个机会/窗口/事实引用可在最新证据中唯一解析，原引用组按原supportIndex解释。引用迁移仅在相同来源/模型/点位/字段/层/单位/原生统计与实际支持范围的唯一对应间进行，重建映射需留存原引用与当前引用，不可直接套用新版sN编号。复用的AI理由重新执行当前数值/物理/风险/引用校验，正文重新执行栏目/知识/文案检查，再用当前确定性结果执行融合。任何无法证明的对应、失效数字或判断变化返回稳定失效原因，生成新目标。复用检查不产生新的模型调用或内容生成时间。
+
+时钟前进通过纯投影重算status、remainingRange、short、主推/等待/记录及晚霞剩余等级/范围，保留原始窗口ID、模型assessedAt及inputHash。读取结果另带projectedAt与latest check身份。AI原始偏好仅在仍符合资格的窗口中参与融合，已结束窗口保留历史取舍并退出当前推荐。分析理由中的剩余时长、现在/接下来等时态以及正文中的当前行动须在读取时检查，引用范围或全局推荐状态已改变且无法继续成立时整期转为完整基础版并请求更新。原审计、原期次正文及生成时间保持不可变，读取视图以明确的当前投影合成事实和状态，不能覆写原期次或伪造新一期。
+
+同一期的报纸、手册、时间轴、详情和无脚本输出消费同一读取视图，统一使用当前事实/风险/窗口投影。正文仍适用时保留原完整短段/全文；不适用时所有出口统一使用完整基础版及实际更新状态，旧期可作为当天记录。新增风险/数据过期/撤回在读取和发布边界均生效。实时读取只投影已有证据，不启动天气或模型网络调用；请求后台工作通过持久去重的目标登记完成。
+
+T10接受须包括天气数值改变但上述判断及原文字仍有效的正文复用、实际判断或原数值断言改变后的新目标、同天气跨窗口边界的状态更新与过时文案失效、发布过程中天气改变的取消、读取/发布撤销竞态及所有出口绑定同一期。T07C的大对象复用仍严格要求相同天气和计算输入，正文适用性检查不能绕过该条件。
