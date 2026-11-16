@@ -28,7 +28,7 @@
 
 ## 产品验收状态
 
-T01–T15均未执行，尚无产品验收证据。当前变更属于L0文档初始化，检查范围为差异、工作流结构、需求覆盖、配置与本地引用。应用测试、构建、浏览器、真实源/模型调用和迁移均留在对应任务执行时按风险验证。
+初始化时的L0证据见INIT-01至INIT-03。当前已接受任务与产品证据见以下记录及PROGRESS，未验收项继续保持未完成。
 
 ## T01-E1 — 运行条件与技术合同调查
 
@@ -83,5 +83,12 @@ T01–T15均未执行，尚无产品验收证据。当前变更属于L0文档初
 - 真实调用曾因启动warning被拒绝，移除无必要实验flag后，直连又约117秒失败；明确现有系统代理并通过受信HTTPS_PROXY后成功。早期临时编排14950ms成功证据由最终持久编排调用补充。
 - 独立hikari_daily_test/PostgreSQL18.4运行journal-model、journal-codex-runtime、workspace-foundation、workspace-transport共124项通过。最后补存储错误脱敏用例，journal-model最终19项通过；未变runner11/foundation29/transport66复用，共125项适用。最终pnpm typecheck、tracked及新增文件diff/空白检查通过。Authing fixture的.invalid discovery预期失败日志保留。
 - 无害CLI fixture验证刷新、并发串行、父进程崩溃、孤立CLI持锁、整组退出后恢复、外部认证冲突保留及显式恢复。真实OAuth刷新未强制触发。主代理复用有效证据，未重复全套测试/浏览器/build或收费HTTP调用。
-- 019迁移仅在隔离库测试，主库迁移和默认运行器初始化待主代理后续实施。部署需Python3.9+、原生CLI、supervisor.py打包、支持可靠flock/原子写的持久目录，目标宿主待验。临时认证副本已清理。无秘密真实调用记录/tmp/hikari-t06-live-evidence.json。
+- 019迁移已在隔离库测试，主代理随后运行pnpm workspace:migrate成功应用本机主库。journal:model status确认当前未配置version0，默认运行器等待独立订阅登录后初始化。部署需Python3.9+、原生CLI、supervisor.py打包、支持可靠flock/原子写的持久目录，目标宿主待验。临时认证副本已清理。无秘密真实调用记录/tmp/hikari-t06-live-evidence.json。
 - worker配置spec-worker-sol-high/gpt-6.1-sol/high，worker实际服务模型元数据未提供。
+
+## T04A-E1 — 北京时间日内的完整太阳事件
+
+- 代码3f807e7，覆盖A1/A2/A3。主代理已审阅solar/schema/photography七文件diff，并将完整occurrences合同交接T03/T05。worker配置spec-worker-sol-medium/gpt-6.1-sol/medium，实际运行模型元数据未提供。
+- 相邻三个太阳周期中选取北京时间日内瞬时事件，完整保留相交的晨昏范围。数组排序去重，同周期验证，旧记录继续走原标量字段。德国2022-04-02日落在北京时间4/3为02:03:38.152，昏蓝调02:25:11.205至02:38:59.734。跨日多范围与同一产品日两次日出均保留。
+- worker运行pnpm test tests/unit/solar.test.ts tests/unit/schemas.test.ts tests/unit/evidence-photography.test.ts，69项通过；pnpm typecheck与git diff --check通过。最后中文注释/说明修正后定向2项通过、18项按筛选跳过。主代理复用未变逻辑的有效测试证据。
+- 新增用例首次经度选择未形成预期双范围，改为真实双范围位置后通过。SunCalc海平面与T03 Astral相机36米计算相差约1–2分钟，方法记录分别保留。无天气调用、浏览器或build。相关太阳选择、schema或消费者变动时补定向验证。

@@ -235,3 +235,5 @@ publish在同一事务锁定地点日状态与任务，校验当前fencing/租�
 ### T06已接入接口与运行条件
 
 generateStructured采用Zod outputSchema，返回结构化output与requested/observed、runtimeVersion、usage、耗时、结束时间及隔离摘要。CLI0.165.0真实受控luna/max已验证，未报告的模型/effort保持null。固定Python supervisor持有并向CLI继承POSIX flock，认证直接刷新到受限持久run目录。正常退出、失败、下次启动均在锁内恢复并原子提升认证；外部登录冲突保留两份，通过运维recover-runtime显式处理。固定无工具catalog、提示预检、版本验证和实际工具事件拒绝形成调用边界。部署携带supervisor.py、Python3.9+及可靠持久锁/原子写目录。019的assertSiteConfigVersion在发布事务内持SHARE锁，与配置CAS更新互斥。单调用初始180s可运维调整，站点总量上限null，每期调用数量归T08。
+
+T04A同时复现53.14N/166.5W在北京时间2022-04-03相交两组晨光。SolarEvents向后兼容新增可选occurrences，分别保存sunrise/sunset瞬时数组及morningBlue/morningGolden/eveningGolden/eveningBlue完整范围数组，按实际时刻排序去重。瞬时归目标日，范围按相交保留。兼容单字段优先使用本日日出/日落所在周期，多个同类日内事件取最早并在notes指出，全部实际事件保留在occurrences。旧记录缺occurrences时消费者回退单字段。T04新分析阶段/范围使用完整列表，T05同样消费全部适用日落周期。

@@ -94,20 +94,22 @@
 
 **Evidence:** [T04-E1](ACCEPTANCE.md)，目标模型、风险/时段回归、审查修正与类型检查通过，参数等待T09实证校准。
 
-### [ ] T04A — 正确选择北京时间日内的跨时区太阳事件
+### [x] T04A — 正确选择北京时间日内的跨时区太阳事件
 
 **Dependencies:** T04
 **Worker:** spec-worker-sol-medium
 **Routing rationale:** 已复现的相邻太阳周期选择错误，修复范围限定太阳函数、schema和定向回归，采用gpt-6.1-sol/medium。
 **Requirements:** [I02/I03/I13/I14](REQUIREMENTS.md)，产品北京时间、完整天文范围及德国观测评估。
-**Scope:** src/domain/solar/index.ts、src/domain/schemas/index.ts太阳范围校验、tests/unit/solar.test.ts及必要solar fixture/evidence-photography回归。其他领域模块仅经主代理批准的相关兼容修正。
-**Behavior:** 从覆盖目标北京时间日的相邻太阳周期选择实际日出/日落，按各自周期配对晨/昏范围，完整保留与目标日相交的天文范围。日期始终Asia/Shanghai，观测原UTC/当地日期保持独立。中国既有结果及正常入口兼容。
+**Scope:** src/domain/solar/index.ts、src/domain/schemas/index.ts太阳范围校验、tests/unit/solar.test.ts及必要solar fixture/evidence-photography回归，另含evidence-windows/light/analysis对完整occurrences的消费与匹配。
+**Behavior:** 从覆盖目标北京时间日的相邻太阳周期选择实际日出/日落，按各自周期配对晨/昏范围，完整保留与目标日相交的天文范围。日期始终Asia/Shanghai，观测原UTC/当地日期保持独立。中国既有结果及正常入口兼容。SolarEvents可选occurrences保留全部实际事件/范围，兼容单字段按ARCHITECTURE合同选主事件。
 **Boundaries:** 不得强制同一北京时间日内先日出后日落。各晨/昏组内部顺序校验，避免跨周期拼接。无事件/极昼夜/无效坐标保留未知。跨午夜范围保留完整原范围并据实际相交判断归属，不能为通过schema裁剪天文范围或移日期。明确海平面SunCalc与研究相机高度Astral的输入差异。
 **Acceptance:**
 - A1. 德国2022-04-02晚霞对应北京时间4/3的实际日落/昏光由正式函数返回，T04正常分析入口可用。
 - A2. 中国已有分钟级回归保持，相邻周期、跨午夜范围、先日落后日出、极地与无效输入有定向证明。
 - A3. Briefing太阳校验接受实际相交天文范围，拒绝无关日期/倒置区间；T03/T05取得同一接口。
 **Verification:** L2。复用既有solar城市fixture，新增德国实际太阳周期及跨日回归，太阳/evidence-photography/schema相关定向测试与pnpm typecheck。无天气请求/浏览器/build。
+
+**Evidence:** [T04A-E1](ACCEPTANCE.md)，相邻太阳周期、完整事件数组、旧记录兼容及定向检查通过，代码3f807e7。
 
 ### [ ] T05 — 实现可复现的自建晚霞物理模型
 
