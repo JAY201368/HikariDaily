@@ -167,3 +167,12 @@
 - `pnpm typecheck`、`git diff --check`均退出0。隔离测试环境PostgreSQL18.4 Homebrew、Node24.3.0、Vitest5.0.5。初期测试夹具串扰和误插入测试块已修正，最终结果覆盖修正后文件。主代理复用对应证据，未重跑全套/build/浏览器/模型。
 - 主代理在本机主库运行正常migrate()成功应用022，并对比迁移前后候选/期刊/审计摘要及任务状态/fence。2候选、0期刊、4审计、7任务全部保持，migration记录为1。T10负责正文/时段适用性与调用策略，目标部署运行证据留T10/T15。
 - worker配置spec-worker-sol-high/gpt-6.1-sol/high，未取得独立运行模型元数据。存储、迁移、恢复或生成目标合同变化后重新评估证据适用性。
+
+
+## T06B-E1 — 完整空间证据输入预算
+
+- 覆盖A1/A2，代码86e23f9。主代理审查两层256KiB常量、实际信封计量入口和新增正常model入口回归。保持输出256KiB、三次调用/一次修正、整期1800000ms与站点600000ms超时。无需改变主库配置版本。
+- worker对T09原安全审计gzip离线核对，SHA256 bbf11d9b025342d674f7b45098ce2133d0bab25dc51a22ac59e90612ab343de8与原清单一致。原prompt/promptVersion及未改AIAnalysisSchema重建完整信封138057bytes，与原serializedBytes一致；两层均接受该字节数，原失败calls/runs/captured均0且未覆盖。
+- `pnpm exec vitest run tests/unit/journal-input-budget.test.ts tests/unit/journal-generation.test.ts`最终39/39通过。覆盖精确262144字节可到mock provider、超出1字节、多字节和完整信封附加开销超限在调用前拒绝、未知用量、输出预算、600秒超时/更早deadline及既有修正/取消/错误路径。`pnpm typecheck`、`git diff --check`退出0。Node24.3.0/pnpm11.26.0/Vitest5.0.5，无DB、天气或真实模型调用。
+- 一次 `pnpm test -- <文件>` 误触发全套，1740通过、141跳过、1失败。失败为tests/unit/home-advice.test.ts:111:209要求page包含class="bag-reserved-slot"，实际false；改前状态未验证，未称既有失败，也未改范围外前端。后续使用明确vitest文件参数。该未验证断言留T12/T15在相关前端集成时核对，不扩大本卡预算验证。
+- 主代理复用最终定向证据，通知T09恢复预登记真实分析并保留原预算失败。worker配置spec-worker-sol-medium/gpt-6.1-sol/medium，独立运行模型元数据未提供。
