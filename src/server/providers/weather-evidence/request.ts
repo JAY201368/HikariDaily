@@ -1,13 +1,13 @@
 import "server-only";
 import type { EvidenceRequestIdentity } from "../../cache/evidence-key";
-import { EVIDENCE_PROFILES, evidenceFields, type EvidenceProfile } from "./fields";
+import { EVIDENCE_PROFILES, evidenceFields, type EvidenceField, type EvidenceProfile } from "./fields";
 import { shanghaiDate } from "../../../domain/time";
 
-type ProviderRequest = { endpoint: "air" | "weather" | "singleRun"; params: URLSearchParams };
+export type ProviderRequest = { endpoint: "air" | "weather" | "singleRun"; params: URLSearchParams };
 export function weatherEvidenceRequest(profile: EvidenceProfile, request: EvidenceRequestIdentity): ProviderRequest;
-export function weatherEvidenceRequest(profile: EvidenceProfile, request: EvidenceRequestIdentity, now: number): ProviderRequest | null;
-export function weatherEvidenceRequest(profile: EvidenceProfile, request: EvidenceRequestIdentity, now?: number): ProviderRequest | null {
-  const fields = evidenceFields(profile, request.samplingPlan.pressureLevelsHpa);
+export function weatherEvidenceRequest(profile: EvidenceProfile, request: EvidenceRequestIdentity, now: number, selectedFields?: EvidenceField[]): ProviderRequest | null;
+export function weatherEvidenceRequest(profile: EvidenceProfile, request: EvidenceRequestIdentity, now?: number, selectedFields?: EvidenceField[]): ProviderRequest | null {
+  const fields = selectedFields ?? evidenceFields(profile, request.samplingPlan.pressureLevelsHpa);
   const params = new URLSearchParams({
     latitude: request.samplingPlan.points.map((p) => String(p.latitude)).join(","),
     longitude: request.samplingPlan.points.map((p) => String(p.longitude)).join(","),

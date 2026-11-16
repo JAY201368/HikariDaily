@@ -4,6 +4,7 @@ import type { SharedSourceStore, SourceRecord } from "./source-store";
 import type { SunsetSourceRecord, SunsetSourceStore } from "./sunset-store";
 
 import type { EvidenceRecord, WeatherEvidenceStore } from "./evidence-store";
+export { createPostgresWeatherRuntimeStore } from "./weather-runtime";
 
 type CachedRecord = SourceRecord | SunsetSourceRecord | EvidenceRecord;
 

@@ -4,7 +4,7 @@ import { WeatherCodeSchema } from "../../../domain/schemas";
 import type { EvidenceFailure, EvidenceSeries } from "../../../domain/schemas/evidence";
 import { evidenceSampleTimes } from "../../../domain/normalization/evidence";
 import { evidenceDigest, type EvidenceRequestIdentity } from "../../cache/evidence-key";
-import { EVIDENCE_ADAPTER_VERSION, EVIDENCE_PROFILES, evidenceFields, evidenceNativeStepSeconds, type EvidenceProfile } from "./fields";
+import { EVIDENCE_ADAPTER_VERSION, EVIDENCE_PROFILES, evidenceFields, evidenceNativeStepSeconds, type EvidenceField, type EvidenceProfile } from "./fields";
 
 import { REFERENCE_DISTANCE_LIMIT_KM, referencePositionFailure } from "./position";
 
@@ -15,9 +15,9 @@ const RawSchema = z.object({
   hourly: z.record(z.string(), z.unknown()),
 });
 export type EvidenceBatch = { series: EvidenceSeries[]; failures: EvidenceFailure[] };
-export function parseWeatherEvidence(body: unknown, profile: EvidenceProfile, request: EvidenceRequestIdentity, fetchedAt: number): EvidenceBatch {
+export function parseWeatherEvidence(body: unknown, profile: EvidenceProfile, request: EvidenceRequestIdentity, fetchedAt: number, selectedFields?: EvidenceField[]): EvidenceBatch {
   const definition = EVIDENCE_PROFILES[profile];
-  const fields = evidenceFields(profile, request.samplingPlan.pressureLevelsHpa);
+  const fields = selectedFields ?? evidenceFields(profile, request.samplingPlan.pressureLevelsHpa);
   const bodies = Array.isArray(body) ? body : [body];
   const result: EvidenceBatch = { series: [], failures: [] };
   const parsedBodies = bodies.map((body) => RawSchema.safeParse(body));

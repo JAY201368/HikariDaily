@@ -6,6 +6,21 @@ export const ENDPOINTS = {
   ecmwf: "https://api.open-meteo.com/v1/forecast",
   air: "https://air-quality-api.open-meteo.com/v1/air-quality",
   met: "https://api.met.no/weatherapi/locationforecast/2.0/complete",
+  customerWeather: "https://customer-api.open-meteo.com/v1/forecast",
+  customerAir: "https://customer-air-quality-api.open-meteo.com/v1/air-quality",
+  customerSingleRun: "https://customer-single-runs-api.open-meteo.com/v1/forecast",
+  metadataGfs025: "https://api.open-meteo.com/data/ncep_gfs025/static/meta.json",
+  metadataGfs013: "https://api.open-meteo.com/data/ncep_gfs013/static/meta.json",
+  metadataGefs025: "https://api.open-meteo.com/data/ncep_gefs025/static/meta.json",
+  metadataGefs05: "https://api.open-meteo.com/data/ncep_gefs05/static/meta.json",
+  metadataIfs: "https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json",
+  metadataCams: "https://air-quality-api.open-meteo.com/data/cams_global/static/meta.json",
+  customerMetadataGfs025: "https://customer-api.open-meteo.com/data/ncep_gfs025/static/meta.json",
+  customerMetadataGfs013: "https://customer-api.open-meteo.com/data/ncep_gfs013/static/meta.json",
+  customerMetadataGefs025: "https://customer-api.open-meteo.com/data/ncep_gefs025/static/meta.json",
+  customerMetadataGefs05: "https://customer-api.open-meteo.com/data/ncep_gefs05/static/meta.json",
+  customerMetadataIfs: "https://customer-api.open-meteo.com/data/ecmwf_ifs/static/meta.json",
+  customerMetadataCams: "https://customer-air-quality-api.open-meteo.com/data/cams_global/static/meta.json",
 } as const;
 export const SOURCE_TIMEOUT_MS = 4_000;
 export type HttpMetadata = { status: number | null; expires: string | null; lastModified: string | null; retryAfter: string | null };

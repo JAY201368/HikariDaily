@@ -14,6 +14,12 @@ import type { WeatherEvidence } from "../../domain/schemas/evidence";
 
 export { createWeatherEvidenceLoader } from "./evidence";
 export type { WeatherEvidenceRequest, WeatherEvidenceDependencies } from "./evidence";
+export { createWeatherEvidenceService, loadWeatherEvidenceWithValidation } from "./evidence-service";
+export type { ValidatedWeatherEvidence, WeatherEvidenceServiceDependencies } from "./evidence-service";
+export { loadPlaceWeatherEvidence } from "./place-evidence";
+export type { PlaceWeatherEvidenceRequest, WeatherAvailability } from "./place-evidence";
+export { WeatherValidationSchema } from "./validation";
+export type { WeatherValidation, SourceValidation, MetadataIdentity, MetadataValidation, WeatherRuntimeError } from "./validation";
 
 /** Resolved targets only; no arbitrary endpoint, credential or cache-bypass input. */
 export async function loadWeatherEvidence(request: WeatherEvidenceRequest): Promise<WeatherEvidence> {

@@ -23,7 +23,8 @@ export function evidenceCacheKey(profile: EvidenceProfile, request: EvidenceRequ
 }
 /** Fetch/check clocks never cause a new analysis identity. Staleness and evidence content do. */
 export function weatherEvidenceId(evidence: Omit<WeatherEvidence, "id">): string {
-  return `weather:${evidenceDigest({ ...evidence,
+  const { id: _id, ...content } = evidence as WeatherEvidence;
+  return `weather:${evidenceDigest({ ...content,
     series: evidence.series.map(({ fetchedAt: _f, checkedAt: _c, ...series }) => series),
   })}`;
 }
