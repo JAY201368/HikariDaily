@@ -145,7 +145,7 @@
 
 **Evidence:** [T06-E1](ACCEPTANCE.md)，站点配置、持久无工具运行器、真实订阅调用与定向安全证据通过。
 
-### [ ] T07 — 建立共享期刊持久存储与原子状态转换
+### [x] T07 — 建立共享期刊持久存储与原子状态转换
 
 **Dependencies:** T01, T02, T06
 **Worker:** spec-worker-sol-high
@@ -160,13 +160,15 @@
 - A3. 失败回滚、重复迁移、恢复和既有账户/计划数据兼容可验证。
 **Verification:** L3。A1/A2隔离PostgreSQL并发/故障注入测试。A3迁移重复应用与恢复检查、受影响workspace/planner测试、pnpm typecheck。使用HIKARI_TEST_DATABASE_URL的独立测试库，记录实际命令和数据库版本。
 
+**Evidence:** [T07-E1](ACCEPTANCE.md)，真实隔离数据库65项存储/兼容证据、交汇typecheck及主库020迁移通过，代码4ed0a5a。
+
 ### [ ] T08 — 实现AI融合、整期编辑和发布前检查图
 
 **Dependencies:** T04, T05, T06, T07
 **Worker:** spec-worker-sol-xhigh
 **Routing rationale:** 多节点图、事实引用、融合权限、知识有效性和有界修正耦合，采用gpt-6.1-sol/xhigh。
 **Requirements:** [I05/I06/I07/I14](REQUIREMENTS.md)，设计§3.2/5/7.3，spec§13.1/13.2。
-**Scope:** 新增src/server/journal生成graph/nodes、src/domain/photography融合模块、公共知识检索适配及src/content整期基础版/提示。复用现有briefing-service能力与workspace knowledge/transport。相关图、融合和语义检查测试。
+**Scope:** 新增src/server/journal生成graph/nodes、src/domain/photography融合模块、公共知识检索适配及src/content整期基础版/提示。复用现有briefing-service能力与workspace knowledge/transport。相关图、融合和语义检查测试。具体所有权为新增journal/generation/及其contracts/store适配、photography/fusion/、content/journal/和专属测试；已有model/store、旧Briefing及前端保持独立任务边界。
 **Behavior:** 输入同一证据快照、确定性模型、知识版本与站点配置，执行知识筛选→AI分析→程序融合→日刊编辑→事实/语义检查，输出完整可发布候选或明确失败/基础版。保存模型与AI结果、权重、调整理由、版本、知识引用、提示、用量和检查状态。短段与全文共同生成且独立可读。
 **Boundaries:** 物理权重和调整上限强制执行，风险资格及天气/太阳/缺失事实不可被改写。知识不适用/撤回、恶意外部文本、模型格式错误、重复调用、超预算、取消与配置撤销均受约束。修正次数有界，未通过检查不发布。公共上下文不包含账户计划/图片/Key。
 **Acceptance:**

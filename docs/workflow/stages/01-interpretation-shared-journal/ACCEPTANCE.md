@@ -109,3 +109,11 @@
 - 早期pnpm typecheck通过，后续与进行中T07交汇曾因store/contracts.ts可空对象失败。T07修正后在双方最终代码状态运行完整pnpm typecheck通过，主代理复用该交汇证据。未跑浏览器/build/全套或额外天气请求。
 - 最终合成容量测量195点/12层/24小时输入/19物理帧，Node24.3.0/pnpm11.26.0约4300ms、6474906bytes。默认采样61点。此为容量证据，观测效果由T09评价，T08需可追溯摘要。
 - 所有参数为uncalibrated。默认SunCalc-45/+45分钟窗口与T03 Astral-60/+45窗口不同，T09须预先固定足够覆盖的参数并以共同实际支持比较，完整范围及原天气步长保留。方法/参数/消费者或天气合同改变后补相应证据。
+
+## T07-E1 — 共享期刊持久任务与原子发布
+
+- 代码4ed0a5a，7个新增文件，覆盖A1/A2/A3。主代理审查迁移、公共JSON/schema、小时序号、日状态/任务锁、租约/fencing、候选摘要、配置/知识SHARE锁、幂等发布与隔离恢复。无账户或计划表改动。
+- worker运行node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/journal-store.test.ts tests/contracts/workspace-foundation.test.ts tests/contracts/shooting-planner.test.ts，3文件65项通过。最后恢复身份调整后单独journal29项通过，其余未变36项复用。覆盖fresh/019升级/重复迁移、并发、各生成阶段崩溃、1/5/15退避与4次尝试、失效fence/旧目标、配置/知识撤销、发布回滚与幂等、7MiB完整模型和紧凑读取。
+- 恢复仅导入journal表，保持账户删除墓碑，不导入配置/知识/计划。原先要求目标库名含test/restore的无必要命名限制已去除，实际实例/数据库/schema身份、显式隔离及空表锁验证保留，新增同一真实schema的不同Pool拒绝用例通过。恢复依据当前权威配置/知识筛选head，旧任务全部superseded。
+- 最终pnpm typecheck退出0，覆盖T05最终源码与本卡全部文件。此前TS narrowing/nullability失败已修复。git diff --check与新增文件尾空白通过。环境PostgreSQL18.4 Homebrew、Node24.3.0、pnpm11.26.0，测试URL独立且未输出。主代理复用适用证据，未重复测试/build/浏览器。
+- 主代理审查020新增表/序列/触发器后，运行pnpm workspace:migrate成功应用本机主库。目标Railway磁盘/部署与完整生成链路留T10/T15。worker配置spec-worker-sol-high/gpt-6.1-sol/high，实际运行时模型元数据未提供。

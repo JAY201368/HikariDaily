@@ -247,3 +247,17 @@ T05当前未校准采样计划为61点/12压力层，T09可能依据案例修改
 ### T05已接入接口
 
 assessPhysicalSunset输出physical-sunset-v1结构，完整参数控制期望压力层，缺层以unknown进入双路径。createPhysicalSunsetSamplingPlan默认61点，完整结果包含weatherSupport/columnSupport、逐帧方向/层光路、overall/peak、真实evaluationRanges及风险窗口。createPhysicalSunsetInterpretation按剩余帧投影等级、方向与等待资格。T08仅向AI发送可追溯摘要，完整约6MB物理记录由T07持久保存。参数目前uncalibrated，T09先冻结覆盖观测实际时段的完整参数，再做对照；默认SunCalc±45分钟不可直接与Astral-60/+45整窗标签混用。
+
+### T07已接入接口
+
+createJournalStore接收显式时钟及服务端严格body/analysis/projection schema，底层使用workspace PostgreSQL边界。020已应用本机主库。visit/setPinned、enqueueCurrentCheck/claim/heartbeat、completeCheck、requireGeneration、transition/saveCandidate/validateCandidate/publish以及read/getEvidence组成持久生命周期。小时检查序号为hour+1，迟到旧小时无法覆盖新小时。完整证据/物理模型独立存储，正常读取只取正文和紧凑风险/时间投影。失败4次后需显式restartFailed开启带历史的retry cycle。exportJournalBackup/restoreJournalBackup仅处理journal表，隔离恢复依据当前配置/知识验证head，全部旧任务superseded。
+
+### T08整期合同与生成边界
+
+T08在journal/generation/定义独立版本化JournalContent及生成结果schema，通过服务端严格schema适配T07。现有Briefing v2兼容由T11集成，T08不修改已有入口。整期正文覆盖头条/导语、今日光线、全部三题材的机会与完整建议、统一时段、晚霞、各题材手册的时机/用光/取景/操作/胶片/备选及可读依据。短段和全文分别生成完整内容，禁止用截句制造短段。所有段落用稳定机会/窗口/事实/知识ID关联同一融合结果。
+
+真实LangGraph节点负责证据与纯模型、公共知识筛选、AI分析、程序融合、整期编辑、事实/语义检查和候选封装。知识沿用当前公共来源/适用性及撤回机制，公共上下文不读账户资料。完整天气/物理记录保存在分析证据，模型输入为覆盖全部时间段及关键字段/方向/整体与峰值/缺失的可追溯摘要，满足T06单次128KiB边界；摘要保留支持ID与原时段/粒度，不能因压缩遗漏风险或把unknown变成确定结论。
+
+AI分析提出有引用和理由的结构化判断，确定性函数执行分类型权重、调整上限及风险资格。初始融合参数须完整版本化并显式uncalibrated，物理判断确定性权重严格大于0.5，画面价值/构图/机会取舍可给AI更高权重，具体权重与上限由T09案例校准。事实数值、太阳时刻、实际窗口范围、来源、缺失和风险资格保持证据约束，未知物理分项不可由AI填为已知。编辑仅消费融合后的统一结果，主推荐限定未结束且符合资格的窗口。
+
+每次生成至多分析、编辑及一次修正共三次外部调用；错误格式/语义共享这一修正额度，修正后重新执行全部发布检查。超时/取消/配置或知识失效及预算超限返回稳定失败和可用确定性基础版，未通过候选不能提交passed状态。传给store的可发布正文、版本、用量、生成时刻必须来自本次真实链路。store的最终验证及publish由调用方按租约执行，网络调用保留在事务外。T08同时交付无模型/失败时覆盖全部栏目且具真实证据/未知状态的基础版。
