@@ -47,6 +47,8 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T10
 
 | T07C | /root/t07c_evidence_reuse | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，837a675/T07C-E1；73项PG、真实24次重放，024已应用本机主库 |
 
+| T13 | /root/t13_capability_endpoints | spec-worker-sol-medium，gpt-6.1-sol/medium，fresh context | 新增天气/纯模型能力路由与服务、专属契约测试；依赖已接受，动态导入正式参数，与T09研究独立 |
+
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
 
 ## 待决合同与解除条件
