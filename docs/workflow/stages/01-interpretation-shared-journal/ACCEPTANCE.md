@@ -157,3 +157,13 @@
 - 实际原件已由主代理复制至 `/Users/jay/Library/Caches/HikariDaily/journal-generation-verification/T08-20261117`，46文件/60398108bytes及inventory.json摘要。最终阅读稿fifth-reader-final-reading.md、结果fifth-reader-final-result.json、持久凭据fifth-reader-final-persistence.json，原始响应/提示/失败/重验均保留。
 - 主代理以 `HIKARI_JOURNAL_EVIDENCE_DIR='/Users/jay/Library/Caches/HikariDaily/journal-generation-verification/T08-20261117' node --conditions=react-server --import tsx tests/fixtures/journal-generation/semantic-replay.ts`验证复制与新路径，4份冻结分析摘要/预期错误及原编辑终稿回归通过。重跑原因仅为持久证据迁移/fixture路径变更，无模型、天气、DB调用。此前单元/PG/typecheck在生产源码未变情况下复用。
 - 原worker因执行停滞退休，续接profile均spec-worker-sol-xhigh/gpt-6.1-sol/xhigh；实际worker运行模型元数据未独立提供。T08服务、schema、终稿、知识和相关配置变化时复核证据适用性。
+
+
+## T07B-E1 — 跨小时检查与生成目标独立
+
+- 覆盖A1–A3，代码2c4b31b。主代理审查store/contracts/index/recovery、022及定向测试。新增generation_evidence_id与目标复合外键，latest检查正常前进。retainGeneration只由可信调用提交，实际天气内容重算忽略获取/检查时钟，目标CAS、完整版本和当前配置/知识在事务内核对。生成正文/审计始终绑定原证据。
+- worker执行 `node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/journal-store.test.ts tests/contracts/journal-generation-store.test.ts`，最终58/58通过（56+2）。覆盖连续两次跨小时检查、排队超过两小时、发布/重试/租约回收、11类天气变化拒绝、CAS竞争、配置/知识撤回、旧fence和跨地点/日拒绝，失败没有部分写入。
+- 022覆盖020/021已有候选/期刊与排队/终态任务升级。备份v3验证双证据与最新检查关系，v1/v2恢复继续支持。主代理发现初稿恢复当前指针会使同证据请求命中superseded任务，worker已修正为恢复清空当前指针、保留历史job/evidence，并补同输入新建任务、fence递增、旧任务不复活回归。重算checksum后的目标元组回退与关系篡改拒绝。
+- `pnpm typecheck`、`git diff --check`均退出0。隔离测试环境PostgreSQL18.4 Homebrew、Node24.3.0、Vitest5.0.5。初期测试夹具串扰和误插入测试块已修正，最终结果覆盖修正后文件。主代理复用对应证据，未重跑全套/build/浏览器/模型。
+- 主代理在本机主库运行正常migrate()成功应用022，并对比迁移前后候选/期刊/审计摘要及任务状态/fence。2候选、0期刊、4审计、7任务全部保持，migration记录为1。T10负责正文/时段适用性与调用策略，目标部署运行证据留T10/T15。
+- worker配置spec-worker-sol-high/gpt-6.1-sol/high，未取得独立运行模型元数据。存储、迁移、恢复或生成目标合同变化后重新评估证据适用性。

@@ -246,6 +246,10 @@ generateStructured采用Zod outputSchema，返回结构化output与requested/obs
 
 T05当前未校准采样计划为61点/12压力层，T09可能依据案例修改参数。T10按最终计划核算23常用地点及活跃地点的真实加权用量，按上游实际更新身份共享缓存和合并取数。每小时检查必须保留，天气来源尚无新版本时复用仍有效原场并重新投影时段。Open-Meteo官方2026-11-17页面规定免费600次/分、5000次/小时、10000次/日及300000次/月，超过10变量按变量数加权，不能按HTTP批次数计量。T10/T15使用最终变量、地点、请求日期和缓存实测确认用量与失败恢复；若完整需求超出免费额度，向用户提交实际方案与费用，保留完整采样需求。[官方额度与计量](https://open-meteo.com/en/pricing)
 
+T10准备核查已取得ncep_gfs013、ncep_gfs025、ecmwf_ifs及cams_global的官方meta.json，实际返回初始化、修改、可用时间与更新间隔。前三者间隔21600秒，CAMS为43200秒。这些元数据用于判断缓存是否需要刷新，天气响应未报告的逐字段run身份仍保持latest-composite。免费与付费元数据应对应各自端点，分布式更新后按官方建议等待10分钟再取对应场；元数据失败保留失败状态并遵守已有缓存过期规则。不得用meta.json的3600秒输出分辨率替代CAMS原生三小时步长。[元数据合同](https://open-meteo.com/en/docs/model-updates)
+
+常用地点当前按23省会含台北合同实施。既有geocoding归一化只接受大陆行政区及Asia/Shanghai、Asia/Urumqi，T10须显式补台北地点的固定来源解析和正常ID读取/搜索衔接，保留实际上游行政信息及产品Asia/Shanghai时间。名单配置变更需要幂等同步pinned状态，移除固定地点后仍遵守其真实访问活跃期。
+
 ### T05已接入接口
 
 assessPhysicalSunset输出physical-sunset-v1结构，完整参数控制期望压力层，缺层以unknown进入双路径。createPhysicalSunsetSamplingPlan默认61点，完整结果包含weatherSupport/columnSupport、逐帧方向/层光路、overall/peak、真实evaluationRanges及风险窗口。createPhysicalSunsetInterpretation按剩余帧投影等级、方向与等待资格。T08仅向AI发送可追溯摘要，完整约6MB物理记录由T07持久保存。参数目前uncalibrated，T09先冻结覆盖观测实际时段的完整参数，再做对照；默认SunCalc±45分钟不可直接与Astral-60/+45整窗标签混用。

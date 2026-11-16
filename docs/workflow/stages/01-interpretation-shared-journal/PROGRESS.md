@@ -11,11 +11,11 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T07/T07A/T08/T14已接受，共13/21。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
+T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T07/T07A/T07B/T08/T14已接受，共14/21。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
 
 ## 活动所有权与尝试
 
-主代理负责共享文档、集成、验收和本地检查点。活动worker为2，累计派发次数为17。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
+主代理负责共享文档、集成、验收和本地检查点。活动worker为2，累计派发次数为18。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
 
 | 任务 | worker身份 | 配置 | 所有权与状态 |
 | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T07/T07A/T08/T14已接受，共13/21。T0
 | T08（续） | /root/t08_generation_finalize | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，ec5229c/T08-E1；31单元/2PG/真实三调用及独立ready审计，模型参数交接T09 |
 
 | T09 | /root/t09_calibration_evaluation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 评估scripts/research及指定参数配置；先提交指标/校准冻结/AI调用协议，禁止参数冻结前读独立逐例标签 |
-| T07B | /root/t07b_generation_target | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | journal/store、迁移022及定向store测试；相同天气跨小时保留目标与最新检查独立，依赖T07/T07A/T08已接受 |
+| T07B | /root/t07b_generation_target | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，2c4b31b/T07B-E1；58项隔离PG检查与typecheck，022已应用主库 |
 
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
 
@@ -106,3 +106,5 @@ T09评价协议已确认，物理/基线覆盖全部84区间，AI固定16站点�
 主代理为T10准备时发现T07 completeCheck以新检查证据作废所有在途生成，即使天气仅获取/检查时钟变化。新增T07B补齐现有每小时检查/内容复用需求，完整合同已落ARCHITECTURE并派发独立worker。默认旧调用仍按原失效语义，可信调度显式保留须通过实际天气内容等同及目标/版本CAS。
 
 T09首个209点/24帧真实分析信封138057bytes超过原128KiB输入预算，provider调用为0且失败审计已保存。新增T06B把公共模型与生成输入预算统一为256KiB，等待实现槽位后派发。T09继续基线/统计等独立工作，保持全量证据与原调用/输出/超时边界。
+
+T07B已接受，主代理纠正恢复目标指针后worker补回归，主库022迁移保持全部2候选/4审计/7任务，未发布。T06B已派发 /root/t06b_input_budget（spec-worker-sol-medium、gpt-6.1-sol/medium、fresh context），仅输入预算常量、对应README和定向单元回归，完成后T09恢复预定AI分析。当前活动worker为T09/T06B。
