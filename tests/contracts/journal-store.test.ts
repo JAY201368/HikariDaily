@@ -6,8 +6,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { migrate } from '../../src/server/workspace/migrate';
 import { closeDatabase } from '../../src/server/workspace/db';
-import { createJournalStore, digest, type DayKey, type GenerationVersions, type Lease } from '../../src/server/journal/store';
-import { exportJournalBackup, restoreJournalBackup, type JournalBackup } from '../../src/server/journal/store/recovery';
+import { createJournalStore, digest, candidateDigest, generationAnalysisDigest, type DayKey, type GenerationVersions, type Lease } from '../../src/server/journal/store';
+import { exportJournalBackup, restoreJournalBackup, type JournalBackup, type JournalBackupV1 } from '../../src/server/journal/store/recovery';
 import { nextRetry } from '../../src/server/journal/jobs/policy';
 import type { WeatherEvidence } from '../../src/domain/schemas/evidence';
 
@@ -16,6 +16,8 @@ const analysisSchema=z.strictObject({schemaVersion:z.literal('store-test-model-v
 const projectionSchema=z.strictObject({risk:z.enum(['unknown','rain','none']),phases:z.array(z.string()),asOf:z.iso.datetime()});
 const body={headline:'雨后云隙',lead:'选择开阔的西侧天空。'};
 const analysis={schemaVersion:'store-test-model-v1' as const,values:[1,2],note:'Explicit storage fixture'};
+const generationAnalysisSchema=z.strictObject({schemaVersion:z.literal('audit-fixture-v1'),summary:z.string(),reasons:z.array(z.string())});
+const generationAnalysis={schemaVersion:'audit-fixture-v1' as const,summary:'保存同一证据的融合理由',reasons:['云隙与剩余时段']};
 const localDate='2026-11-17';
 const initial=Date.parse('2026-11-17T02:00:00Z');
 let clock=initial, placeCounter=880000000;
@@ -34,6 +36,14 @@ const schemas:string[]=[];
 let admin:Pool,pool:Pool;
 let store:ReturnType<typeof makeStore>;
 const makeStore=(p:Pool|null)=>createJournalStore({pool:p,now,bodySchema,analysisSchema,projectionSchema});
+const makeAuditStore=(p:Pool)=>createJournalStore({pool:p,now,bodySchema,analysisSchema,projectionSchema,generationAnalysisSchema});
+async function auditReady(id:string) {
+  await checked(id);const s=makeAuditStore(pool),lease=await claim('generate',s);await s.transition(lease,'generating');
+  const candidate=await s.saveCandidate(lease,body,{generatedAt:now().toISOString(),runs:[]},generationAnalysis);
+  await s.transition(lease,'validating');const validated=await s.validateCandidate(lease,{passed:true,version:'audit-validator-v1'});
+  expect(validated.generationAnalysisDigest).toBe(candidate.generationAnalysisDigest);
+  return {s,lease,candidate,operation:{operationId:randomUUID(),expectedDigest:candidate.digest}};
+}
 const migrationDirectory=new URL('../../src/server/workspace/migrations/',import.meta.url);
 async function applyMigrations(p:Pool,through='999') {
   const client=await p.connect();
@@ -334,6 +344,147 @@ database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
       await expect(restoreJournalBackup(restored,forbidden,{authority:pool,isolatedTarget:true})).rejects.toMatchObject({code:'INVALID_PUBLIC_PAYLOAD'});
     }finally{await destination.end();}
   });
+  it('imports a genuine v1-shaped backup with explicit null audit bindings, including with strict new schemas',async()=>{
+    const id=await place(),r=await ready(id),published=await store.publish(r.lease,r.operation);
+    expect(published.generationAnalysisDigest).toBeNull();
+    expect((await head(id)).edition?.generationAnalysisDigest).toBeNull();
+    const exported=await exportJournalBackup(store), {journal_generation_analysis:omitted,...oldTables}=structuredClone(exported.tables);
+    expect(omitted).toHaveLength(0);
+    for(const row of [...oldTables.journal_candidates,...oldTables.journal_editions])delete row.generation_analysis_digest;
+    const content={schemaVersion:'journal-backup-v1' as const,createdAt:exported.createdAt,tables:oldTables};
+    const old:JournalBackupV1={...content,checksum:digest(content)},destination=await isolatedPool();await applyMigrations(destination);
+    try{
+      const restored=makeAuditStore(destination);await restoreJournalBackup(restored,old,{authority:pool,isolatedTarget:true});
+      const read=await restored.read(key(id));expect(read.status==='available'&&read.edition?.generationAnalysisDigest).toBeNull();
+      expect((await destination.query('SELECT 1 FROM journal_generation_analysis')).rowCount).toBe(0);
+      expect((await destination.query("SELECT 1 FROM journal_jobs WHERE status<>'superseded'")).rowCount).toBe(0);
+    }finally{await destination.end();}
+  });
+  it('requires a strict safe audit when configured, and rejects an unconfigured fourth argument',async()=>{
+    const id=await place();await checked(id);const lease=await claim('generate'),s=makeAuditStore(pool);await s.transition(lease,'generating');
+    const metadata={generatedAt:now().toISOString(),runs:[]};
+    await expect(s.saveCandidate(lease,body,metadata)).rejects.toMatchObject({code:'INVALID_PUBLIC_PAYLOAD'});
+    for(const bad of [{...generationAnalysis,extra:true},{...generationAnalysis,reasons:[3]},{...generationAnalysis,ownerId:'private'},{...generationAnalysis,summary:'Bearer secret-token'}]){
+      await expect(s.saveCandidate(lease,body,metadata,bad as typeof generationAnalysis)).rejects.toMatchObject({code:'INVALID_PUBLIC_PAYLOAD'});
+    }
+    await expect(store.saveCandidate(lease,body,metadata,generationAnalysis)).rejects.toMatchObject({code:'INVALID_PUBLIC_PAYLOAD'});
+    expect((await pool.query('SELECT 1 FROM journal_candidates WHERE job_id=$1',[lease.jobId])).rowCount).toBe(0);
+  });
+  it('binds immutable analysis, validation and publication to one digest without widening normal reads',async()=>{
+    const id=await place(),r=await auditReady(id),published=await r.s.publish(r.lease,r.operation);
+    expect(published.generationAnalysisDigest).toMatch(/^[a-f0-9]{64}$/);
+    expect(published.generationAnalysisDigest).toBe(r.candidate.generationAnalysisDigest);
+    const artifact=await r.s.getGenerationAnalysis(published.generationAnalysisDigest!);
+    expect(artifact).toEqual({digest:published.generationAnalysisDigest,jobId:r.lease.jobId,fence:r.lease.fence,evidenceId:r.lease.evidenceId,candidateDigest:published.digest,analysis:generationAnalysis});
+    const read=await r.s.read(key(id));expect(read.status==='available'&&read.edition).toEqual(published);
+    expect(JSON.stringify(read)).not.toContain(generationAnalysis.summary);expect(JSON.stringify(read).length).toBeLessThan(4000);
+    expect(await r.s.getGenerationAnalysis('0'.repeat(64))).toBeNull();
+    await expect(pool.query('UPDATE journal_generation_analysis SET payload=$2 WHERE digest=$1',[artifact!.digest,JSON.stringify({...generationAnalysis,summary:'changed'})])).rejects.toMatchObject({code:'55000'});
+    await expect(pool.query('DELETE FROM journal_generation_analysis WHERE digest=$1',[artifact!.digest])).rejects.toMatchObject({code:'55000'});
+    await expect(pool.query('UPDATE journal_candidates SET generation_analysis_digest=NULL WHERE job_id=$1',[r.lease.jobId])).rejects.toMatchObject({code:'55000'});
+    expect(await r.s.publish(r.lease,r.operation)).toEqual(published);
+  });
+  it('deduplicates identical audit writes, rejects conflicts, and rolls back both halves on failure or expiry',async()=>{
+    const id=await place();await checked(id);const s=makeAuditStore(pool),lease=await claim('generate');await s.transition(lease,'generating');
+    const metadata={generatedAt:now().toISOString(),runs:[]};
+    await pool.query("CREATE FUNCTION journal_test_audit_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit injected fault'; END $$");
+    await pool.query('CREATE TRIGGER journal_test_audit_failure BEFORE INSERT ON journal_generation_analysis FOR EACH ROW EXECUTE FUNCTION journal_test_audit_failure()');
+    try{await expect(s.saveCandidate(lease,body,metadata,generationAnalysis)).rejects.toThrow('audit injected fault');}
+    finally{await pool.query('DROP TRIGGER journal_test_audit_failure ON journal_generation_analysis');await pool.query('DROP FUNCTION journal_test_audit_failure()');}
+    expect((await pool.query('SELECT 1 FROM journal_candidates WHERE job_id=$1',[lease.jobId])).rowCount).toBe(0);
+    expect((await pool.query('SELECT 1 FROM journal_generation_analysis WHERE job_id=$1',[lease.jobId])).rowCount).toBe(0);
+    const original=s.options.now;let reads=0;s.options.now=()=>new Date(clock+(reads++>=1?61000:0));
+    try{await expect(s.saveCandidate(lease,body,metadata,generationAnalysis)).rejects.toMatchObject({code:'LEASE_LOST'});}finally{s.options.now=original;}
+    expect((await pool.query('SELECT 1 FROM journal_candidates WHERE job_id=$1',[lease.jobId])).rowCount).toBe(0);
+    const first=await s.saveCandidate(lease,body,metadata,generationAnalysis);
+    expect(await s.saveCandidate(lease,{lead:body.lead,headline:body.headline},metadata,generationAnalysis)).toEqual(first);
+    await expect(s.saveCandidate(lease,body,metadata,{...generationAnalysis,summary:'different'})).rejects.toMatchObject({code:'PUBLISH_CONFLICT'});
+    await expect(s.saveCandidate(lease,{...body,lead:'different'},metadata,generationAnalysis)).rejects.toMatchObject({code:'PUBLISH_CONFLICT'});
+    expect((await pool.query('SELECT 1 FROM journal_generation_analysis WHERE job_id=$1',[lease.jobId])).rowCount).toBe(1);
+    clock+=60000;await s.claim({kind:'generate',leaseMs:60000});clock+=60000;const newer=await claim('generate',s);await s.transition(newer,'generating');
+    await expect(s.saveCandidate(lease,body,metadata,generationAnalysis)).rejects.toMatchObject({code:'LEASE_LOST'});
+    const second=await s.saveCandidate(newer,body,{generatedAt:now().toISOString(),runs:[]},generationAnalysis);
+    expect(second.generationAnalysisDigest).not.toBe(first.generationAnalysisDigest);
+  });
+  it('persists failed generation audits without candidates and preserves historical fences across retry and restore',async()=>{
+    const id=await place();await checked(id);const s=makeAuditStore(pool),lease=await claim('generate',s);await s.transition(lease,'generating');
+    const failureAudit={...generationAnalysis,summary:'输出校验失败，已取得调用用量'};
+    const saved=await s.saveGenerationAnalysis(lease,failureAudit);
+    expect(saved).toMatchObject({candidateDigest:null,evidenceId:lease.evidenceId});
+    expect(await s.saveGenerationAnalysis(lease,failureAudit)).toEqual(saved);
+    expect((await pool.query('SELECT 1 FROM journal_candidates WHERE job_id=$1',[lease.jobId])).rowCount).toBe(0);
+    await expect(s.saveGenerationAnalysis(lease,generationAnalysis)).rejects.toMatchObject({code:'PUBLISH_CONFLICT'});
+    await expect(s.saveCandidate(lease,body,{generatedAt:now().toISOString(),runs:[]},failureAudit)).rejects.toMatchObject({code:'PUBLISH_CONFLICT'});
+    await s.failAttempt(lease,{code:'invalid-output'});
+    await expect(s.saveGenerationAnalysis(lease,failureAudit)).rejects.toMatchObject({code:'LEASE_LOST'});
+    clock+=60000;const retry=await claim('generate',s);expect(retry.fence).toBeGreaterThan(lease.fence);await s.transition(retry,'generating');
+    const candidate=await s.saveCandidate(retry,body,{generatedAt:now().toISOString(),runs:[]},generationAnalysis);
+    await expect(s.saveGenerationAnalysis(retry,generationAnalysis)).rejects.toMatchObject({code:'PUBLISH_CONFLICT'});
+    await s.transition(retry,'validating');await s.validateCandidate(retry,{passed:true,version:'retry-validator'});
+    const published=await s.publish(retry,{operationId:randomUUID(),expectedDigest:candidate.digest});
+    const backup=await exportJournalBackup(s),destination=await isolatedPool();await applyMigrations(destination);const restored=makeAuditStore(destination);
+    try{
+      const changed=structuredClone(backup),record=changed.tables.journal_generation_analysis.find(a=>a.digest===saved.digest)!;record.fence=retry.fence;
+      const {checksum,...content}=changed;void checksum;changed.checksum=digest(content);
+      await expect(restoreJournalBackup(restored,changed,{authority:pool,isolatedTarget:true})).rejects.toMatchObject({code:'RESTORE_INVALID'});
+      await restoreJournalBackup(restored,backup,{authority:pool,isolatedTarget:true});
+      expect(await restored.getGenerationAnalysis(saved.digest)).toMatchObject({jobId:lease.jobId,fence:lease.fence,candidateDigest:null,analysis:failureAudit});
+      const read=await restored.read(key(id));expect(read.status==='available'&&read.edition?.generationAnalysisDigest).toBe(published.generationAnalysisDigest);
+      expect((await destination.query("SELECT 1 FROM journal_jobs WHERE status<>'superseded'")).rowCount).toBe(0);
+    }finally{await destination.end();}
+  });
+  it('rejects independent audit writes from check leases, expired leases or an obsolete target and rolls back expiry',async()=>{
+    const id=await place(),s=makeAuditStore(pool);await store.enqueueCheck(key(id),10);const check=await claim('check');
+    await expect(s.saveGenerationAnalysis(check,generationAnalysis)).rejects.toMatchObject({code:'INVALID_TRANSITION'});
+    await store.completeCheck(check,{weather:weather(id),analysis,projection:{risk:'unknown',phases:[],asOf:now().toISOString()},generation:versions()});
+    const lease=await claim('generate',s);await s.transition(lease,'generating');
+    const original=s.options.now;let reads=0;s.options.now=()=>new Date(clock+(reads++>=1?61000:0));
+    try{await expect(s.saveGenerationAnalysis(lease,generationAnalysis)).rejects.toMatchObject({code:'LEASE_LOST'});}finally{s.options.now=original;}
+    expect((await pool.query('SELECT 1 FROM journal_generation_analysis WHERE job_id=$1',[lease.jobId])).rowCount).toBe(0);
+    clock+=60000;await expect(s.saveGenerationAnalysis(lease,generationAnalysis)).rejects.toMatchObject({code:'LEASE_LOST'});clock-=60000;
+    await store.requireGeneration(key(id),{evidenceId:lease.evidenceId!,versions:versions({prompt:'next'})});
+    await expect(s.saveGenerationAnalysis(lease,generationAnalysis)).rejects.toMatchObject({code:'LEASE_LOST'});
+  });
+  it('exports v2 artifacts and rejects recomputed-checksum digest or relationship tampering before isolated import',async()=>{
+    const id=await place(),r=await auditReady(id),published=await r.s.publish(r.lease,r.operation),backup=await exportJournalBackup(r.s);
+    expect(backup.schemaVersion).toBe('journal-backup-v2');expect(backup.tables.journal_generation_analysis.length).toBeGreaterThan(0);
+    const destination=await isolatedPool();await applyMigrations(destination);const restored=makeAuditStore(destination);
+    const tamper=(mutate:(b:JournalBackup)=>void)=>{const b=structuredClone(backup);mutate(b);const {checksum,...content}=b;void checksum;b.checksum=digest(content);return b;};
+    const artifact=(b:JournalBackup)=>b.tables.journal_generation_analysis.find(a=>a.digest===published.generationAnalysisDigest)!;
+    const candidate=(b:JournalBackup)=>b.tables.journal_candidates.find(c=>c.job_id===r.lease.jobId)!;
+    const edition=(b:JournalBackup)=>b.tables.journal_editions.find(e=>e.id===published.id)!;
+    try{
+      for(const mutate of [
+        (b:JournalBackup)=>{(artifact(b).payload as typeof generationAnalysis).summary='tampered';},
+        (b:JournalBackup)=>{artifact(b).job_id=randomUUID();},
+        (b:JournalBackup)=>{artifact(b).fence=Number(artifact(b).fence)+1;},
+        (b:JournalBackup)=>{artifact(b).evidence_id='0'.repeat(64);},
+        (b:JournalBackup)=>{artifact(b).candidate_digest='0'.repeat(64);},
+        // All content hashes remain valid, but the audit now cites another real job/attempt/evidence.
+        (b:JournalBackup)=>{
+          const a=artifact(b),c=candidate(b),e=edition(b),other=b.tables.journal_jobs.find(j=>j.kind==='generate'&&j.id!==r.lease.jobId)!;
+          const attempt=b.tables.journal_attempts.find(t=>t.job_id===other.id)!;
+          a.job_id=other.id;a.fence=attempt.fence;a.evidence_id=other.evidence_id;
+          a.digest=generationAnalysisDigest(a.job_id as string,Number(a.fence),a.evidence_id as string,a.payload);
+          c.generation_analysis_digest=a.digest;c.digest=candidateDigest(c.payload,new Date(c.content_generated_at as string).toISOString(),a.digest as string);
+          a.candidate_digest=c.digest;e.generation_analysis_digest=a.digest;e.digest=c.digest;
+        },
+        (b:JournalBackup)=>{candidate(b).generation_analysis_digest=null;},
+        (b:JournalBackup)=>{edition(b).generation_analysis_digest=null;},
+        (b:JournalBackup)=>{b.tables.journal_generation_analysis=b.tables.journal_generation_analysis.filter(a=>a.digest!==published.generationAnalysisDigest);},
+        (b:JournalBackup)=>{edition(b).job_id=b.tables.journal_jobs.find(j=>j.kind==='check')!.id;},
+      ]){
+        await expect(restoreJournalBackup(restored,tamper(mutate),{authority:pool,isolatedTarget:true})).rejects.toMatchObject({code:'RESTORE_INVALID'});
+        expect((await destination.query('SELECT 1 FROM journal_places')).rowCount).toBe(0);
+      }
+      const report=await restoreJournalBackup(restored,backup,{authority:pool,isolatedTarget:true});expect(report.restoredHeads).toBeGreaterThan(0);
+      expect(await restored.getGenerationAnalysis(published.generationAnalysisDigest!)).toEqual(await r.s.getGenerationAnalysis(published.generationAnalysisDigest!));
+      const read=await restored.read(key(id));expect(read.status==='available'&&read.edition).toEqual(published);
+      expect((await destination.query("SELECT 1 FROM journal_jobs WHERE status<>'superseded' OR lease_token IS NOT NULL")).rowCount).toBe(0);
+      await expect(restored.saveCandidate(r.lease,body,{generatedAt:now().toISOString(),runs:[]},generationAnalysis)).rejects.toMatchObject({code:'LEASE_LOST'});
+    }finally{await destination.end();}
+  });
+
 });
 function nowPlus(ms:number){return new Date(clock+ms).toISOString();}
 describe('journal storage unavailable and retry policy',()=>{

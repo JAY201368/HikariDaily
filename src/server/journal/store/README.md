@@ -1,13 +1,13 @@
 # Shared journal persistence
 
-`createJournalStore({ pool?, now, bodySchema, analysisSchema, projectionSchema })`
+`createJournalStore({ pool?, now, bodySchema, analysisSchema, projectionSchema, generationAnalysisSchema? })`
 uses the workspace PostgreSQL boundary when `pool` is omitted. `pool: null`
 disables storage explicitly. The clock is mandatory; place/date keys and hourly
 identity use `Asia/Shanghai`. No upstream or model I/O runs in a store transaction.
-Migration `020_journal.sql` is discovered by the existing workspace migrator;
-there is no separate registration or account schema modification.
+Migrations `020_journal.sql` and `021_journal_generation_analysis.sql` are discovered by the existing workspace migrator;
+there is no separate registration or account schema modification. Migration 020 is unchanged.
 
-The three schemas are **server-owned strict domain contracts**, supplied by T08/T10.
+The supplied schemas are **server-owned strict domain contracts**, supplied by T08/T10.
 They are never accepted from an HTTP request. Weather uses `WeatherEvidenceSchema`.
 The store validates before and after schema parsing, rejects private/account/image
 and credential fields, credential-shaped text, non-JSON values, and authenticated
@@ -47,7 +47,7 @@ belong to the generation validator; successful storage is not that validation.
    targets deduplicate. Returning to an earlier content identity creates a new
    monotonically numbered target, preserving previous jobs and editions.
 6. A generation worker calls `transition(lease, 'generating')`, then
-   `saveCandidate(lease, body, { generatedAt, runs })`,
+   `saveCandidate(lease, body, { generatedAt, runs }, generationAnalysis?)`,
    `transition(lease, 'validating')` and
    `validateCandidate(lease, { passed, version })`. The validator version and
    actual validation time are retained. A passed candidate becomes `ready`.
@@ -60,6 +60,54 @@ belong to the generation validator; successful storage is not that validation.
    Retrying an identical publishing operation acknowledges the original edition,
    including after a later head or lease expiry; it never switches the head again.
    Reusing the operation ID for another job or digest fails with `PUBLISH_CONFLICT`.
+
+## Generation analysis
+
+`createJournalStore<B,A,P,G=unknown>` accepts the optional server-owned strict
+`generationAnalysisSchema: z.ZodType<G>`. When configured, every new
+`saveCandidate` must provide its fourth argument; it passes both the business
+schema and the existing public JSON/credential checks. An unconfigured store
+rejects a supplied fourth argument rather than storing unchecked JSON. The
+business schema belongs to the generation module and references existing full
+evidence instead of copying weather or physical model arrays.
+
+Successful `saveCandidate` writes the candidate and the immutable analysis in
+one transaction and returns `{ digest, evidenceId, generationAnalysisDigest }`.
+`validateCandidate` returns that same analysis digest, and `publish` fixes it on
+the immutable edition. Equal writes on the same job/fence are idempotent;
+changed content or analysis is `PUBLISH_CONFLICT`. Expired, superseded or replaced
+leases cannot write either record. Deferred composite foreign keys bind both
+halves; transaction failure leaves neither half. A database trigger permits
+candidate validation changes while rejecting content/binding changes.
+
+A failed generation may have execution/usage metadata without a candidate.
+`saveGenerationAnalysis(lease, analysis)` saves that immutable artifact under a
+still-valid generation lease, returning `{ digest, evidenceId, candidateDigest:
+null }`. Call it before `failAttempt`. It never creates a candidate and cannot
+replace an existing artifact or candidate. Equal repeated writes are idempotent;
+a different artifact conflicts. A failure artifact cannot become a successful
+candidate under that fence; a retry receives a new fence and a separate record.
+Check jobs and expired/obsolete generation leases are rejected. Unknown execution
+fields remain the business schema's explicit null values.
+
+`getGenerationAnalysis(digest)` is a trusted server-only read and requires the
+configured analysis schema when an artifact exists. It returns `null` when absent,
+or `{ digest, jobId, fence, evidenceId, candidateDigest, analysis }`, revalidating
+the business payload and its digest. `candidateDigest` is null for an independent
+failure artifact. It exposes no lease token. Normal `read` returns only
+`edition.generationAnalysisDigest`, never the full artifact. Old editions and
+unconfigured callers retain an explicit null binding.
+
+All hashes use the stable canonical JSON SHA-256 implementation in `contracts.ts`:
+
+- Analysis: `{ schemaVersion: 'journal-generation-analysis-v1', jobId, fence,
+  evidenceId, analysis }`. The job, historical attempt fence and stored evidence
+  identity are trusted database values, independent of references inside `analysis`.
+- New candidate: `{ snapshot, generatedAt, generationAnalysisDigest }`, with
+  `generatedAt` normalized to UTC ISO. The analysis record separately fixes this
+  candidate digest using its composite foreign key.
+- Legacy candidate with a null analysis binding: `{ snapshot, generatedAt }`,
+  exactly preserving the pre-021 formula.
 
 `GenerationVersions` contains `evidence`, nonempty `models`/`parameters` maps,
 `fusion`, `knowledge`, `prompt`, `siteConfig` and exact `knowledgeReferences`.
@@ -114,16 +162,23 @@ from `recovery.ts`. These are operator-only functions, not public routes.
 
 1. Obtain a journal-only backup with `exportJournalBackup`; save it using existing
    private backup controls. It is a repeatable-read snapshot of a fixed allowlist
-   of `journal_*` tables with a checksum. It contains no account, private plan,
+   of `journal_*` tables with a checksum. The current format is `journal-backup-v2`, including complete
+   generation artifacts and candidate/edition digest bindings. It contains no account, private plan,
    image, credential, site-config or knowledge table.
 2. Create a distinct isolated PostgreSQL database/schema, apply the normal
    migrations, and leave all journal
    tables empty. Construct its store with an injected pool and the current exact
-   body/analysis/projection schemas. Supply a separate pool for the **current
+   body/analysis/projection schemas and generationAnalysisSchema when artifacts exist. Supply a separate pool for the **current
    authoritative environment**, never the backed-up config/knowledge.
 3. Call `restoreJournalBackup`. It rejects the same running PostgreSQL instance/database/schema as authority,
    a nonempty journal target, a malformed/checksum-invalid backup, private fields,
-   and inconsistent artifact/content digests. The import runs in a single target
+   and inconsistent artifact/content digests. Both v1 and v2 inputs are supported;
+   v1 records normalize to null generation analysis bindings. V2 validates each
+   artifact's job, historical attempt fence, evidence and reciprocal candidate
+   relationship, plus matching edition content/versions/validation and day heads.
+   Failure artifacts require a real historical attempt and no same-fence candidate.
+   A job's latest fence may exceed a historical artifact's fence after retries.
+   The import runs in a single target
    transaction with explicit isolation/table locks. It never imports non-journal
    tables, so deleted accounts and current deletion tombstones are untouched.
 4. Restoration supersedes every backed-up job, clears its token/lease, closes open
@@ -154,5 +209,5 @@ pnpm typecheck
 The journal suite creates isolated schemas inside that test database, tests both
 pre-020 upgrades and fresh migrations, and drops only those schemas on completion.
 The real migrator is exercised on the configured test database, never on the
-application database. Migration 020 must be reviewed/applied by the owning operator
+application database. Migrations 020/021 must be reviewed/applied by the owning operator
 before using the production store.

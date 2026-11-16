@@ -10,22 +10,22 @@ import { assertKnowledgeActive } from '../../workspace/knowledge';
 import { assertSiteConfigVersion } from '../model/config';
 import { LEASED_STATES, nextRetry } from '../jobs/policy';
 import { CandidateMetadataSchema, DayKeySchema, FailureSchema, GenerationVersionsSchema, LeaseSchema,
-  JournalStoreError, digest, fail, parsePublic, shanghaiDay, shanghaiHour,
+  JournalStoreError, digest, candidateDigest, generationAnalysisDigest, fail, parsePublic, shanghaiDay, shanghaiHour,
   type DayKey, type Failure, type GenerationVersions, type JobStatus, type Lease } from './contracts';
 export * from './contracts';
 
 type DayRow = QueryResultRow & { place_id: string; local_date: Date; local_date_text: string; check_sequence: string; latest_check_sequence: string; latest_evidence_id: string | null; generation_version: string; desired_identity: string | null; head_id: string | null; weather_checked_at: Date | null };
 type JobRow = QueryResultRow & { id: string; place_id: string; local_date: Date; kind: 'check' | 'generate'; dedupe_key: string; target_identity: string | null; retry_cycle: number; check_id: string | null; generation_version: string | null; evidence_id: string | null; versions: GenerationVersions | null; status: JobStatus; attempt: number; fence: string; lease_token: string | null; lease_expires_at: Date | null };
-type CandidateRow = QueryResultRow & { digest: string; payload: unknown; content_generated_at: Date; validation: 'pending' | 'passed' | 'failed'; validation_version: string | null; validated_at: Date | null };
+type CandidateRow = QueryResultRow & { generation_analysis_digest: string | null; digest: string; payload: unknown; content_generated_at: Date; validation: 'pending' | 'passed' | 'failed'; validation_version: string | null; validated_at: Date | null };
 export type PublicSnapshot<B> = { schemaVersion: 'journal-public-v1'; versions: GenerationVersions; body: B; runs: z.infer<typeof CandidateMetadataSchema>['runs'] };
-export type Edition<B> = DayKey & { id: string; edition: number; jobId: string; operationId: string; generationVersion: number; identity: string; evidenceId: string; digest: string; payload: PublicSnapshot<B>; contentGeneratedAt: string; weatherCheckedAt: string; publishedAt: string; validation: { status: 'passed'; version: string; validatedAt: string } };
+export type Edition<B> = DayKey & { id: string; edition: number; jobId: string; operationId: string; generationVersion: number; identity: string; evidenceId: string; digest: string; generationAnalysisDigest: string | null; payload: PublicSnapshot<B>; contentGeneratedAt: string; weatherCheckedAt: string; publishedAt: string; validation: { status: 'passed'; version: string; validatedAt: string } };
 export type ReadResult<B,P> = { status: 'storage-unavailable' } | { status: 'available'; edition: Edition<B> | null; latest: { evidenceId: string; weatherCheckedAt: string; projection: P } | null; generation: { version: number; identity: string | null }; jobs: { kind: string; status: JobStatus; attempt: number }[] };
-export type JournalStoreOptions<B,A,P> = {
+export type JournalStoreOptions<B,A,P,G=unknown> = {
   /** null deliberately disables storage; undefined reuses the workspace connection boundary. */
   pool?: Pool | null;
   now: () => Date;
   /** Pass server-owned strict schemas. Never derive them from an HTTP request. */
-  bodySchema: z.ZodType<B>; analysisSchema: z.ZodType<A>; projectionSchema: z.ZodType<P>;
+  bodySchema: z.ZodType<B>; analysisSchema: z.ZodType<A>; projectionSchema: z.ZodType<P>; generationAnalysisSchema?: z.ZodType<G>;
 };
 const unavailableCodes = new Set(['ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENOTFOUND','57P01','57P02','57P03','42P01','53300','57014','WORKSPACE_UNAVAILABLE']);
 export function databaseUnavailable(error: unknown): boolean {
@@ -38,12 +38,12 @@ function asSafeNumber(value: string | number): number { const n = Number(value);
 function iso(value: Date): string { return value.toISOString(); }
 function edition<B>(row: QueryResultRow): Edition<B> {
   return { placeId: row.place_id, localDate: row.local_date_text, id: row.id, edition: row.edition, jobId: row.job_id, operationId: row.operation_id,
-    generationVersion: asSafeNumber(row.generation_version), identity: row.identity, evidenceId: row.evidence_id, digest: row.digest, payload: row.payload,
+    generationVersion: asSafeNumber(row.generation_version), identity: row.identity, evidenceId: row.evidence_id, digest: row.digest, generationAnalysisDigest: row.generation_analysis_digest ?? null, payload: row.payload,
     contentGeneratedAt: iso(row.content_generated_at), weatherCheckedAt: iso(row.weather_checked_at), publishedAt: iso(row.published_at),
     validation: { status: 'passed', version: row.validation_version, validatedAt: iso(row.validated_at) } };
 }
-export class JournalStore<B,A,P> {
-  constructor(readonly options: JournalStoreOptions<B,A,P>) {}
+export class JournalStore<B,A,P,G=unknown> {
+  constructor(readonly options: JournalStoreOptions<B,A,P,G>) {}
   pool(): Pool {
     if (this.options.pool === null) return fail('STORAGE_UNAVAILABLE');
     if (this.options.pool) return this.options.pool;
@@ -262,18 +262,42 @@ export class JournalStore<B,A,P> {
       this.assertAlive(job);
     });
   }
-  async saveCandidate(lease: Lease, bodyInput: B, metadataInput: z.infer<typeof CandidateMetadataSchema>) {
+  async saveCandidate(lease: Lease, bodyInput: B, metadataInput: z.infer<typeof CandidateMetadataSchema>, generationAnalysisInput?: G) {
     const body = parsePublic(this.options.bodySchema,bodyInput), metadata = parsePublic(CandidateMetadataSchema,metadataInput);
+    const analysis = this.options.generationAnalysisSchema
+      ? parsePublic(this.options.generationAnalysisSchema,generationAnalysisInput)
+      : generationAnalysisInput === undefined ? null : fail('INVALID_PUBLIC_PAYLOAD');
+    if (this.options.generationAnalysisSchema && generationAnalysisInput === undefined) fail('INVALID_PUBLIC_PAYLOAD');
     return this.transaction(async client => {
       const {job,now} = await this.lockedLease(client,lease);
       if (job.kind !== 'generate' || job.status !== 'generating' || Date.parse(metadata.generatedAt)>now.getTime()) fail('INVALID_TRANSITION');
       const snapshot: PublicSnapshot<B> = {schemaVersion:'journal-public-v1',versions:job.versions!,body,runs:metadata.runs};
-      const contentDigest = digest({snapshot,generatedAt:new Date(metadata.generatedAt).toISOString()});
+      const analysisDigest = this.options.generationAnalysisSchema ? generationAnalysisDigest(job.id,asSafeNumber(job.fence),job.evidence_id!,analysis) : null;
+      const contentDigest = candidateDigest(snapshot,new Date(metadata.generatedAt).toISOString(),analysisDigest);
       const old = (await client.query<CandidateRow>('SELECT * FROM journal_candidates WHERE job_id=$1 AND fence=$2',[job.id,job.fence])).rows[0];
-      if (old && old.digest !== contentDigest) fail('PUBLISH_CONFLICT');
-      await client.query(`INSERT INTO journal_candidates(job_id,fence,digest,payload,content_generated_at,saved_at,validation) VALUES($1,$2,$3,$4,$5,$6,'pending') ON CONFLICT DO NOTHING`,[job.id,job.fence,contentDigest,JSON.stringify(snapshot),metadata.generatedAt,now]);
+      const artifact = (await client.query('SELECT digest,candidate_digest FROM journal_generation_analysis WHERE job_id=$1 AND fence=$2',[job.id,job.fence])).rows[0];
+      if (artifact && (artifact.digest !== analysisDigest || artifact.candidate_digest !== contentDigest)) fail('PUBLISH_CONFLICT');
+      if (old && (old.digest !== contentDigest || old.generation_analysis_digest !== analysisDigest)) fail('PUBLISH_CONFLICT');
+      await client.query(`INSERT INTO journal_candidates(job_id,fence,digest,payload,content_generated_at,saved_at,validation,generation_analysis_digest) VALUES($1,$2,$3,$4,$5,$6,'pending',$7) ON CONFLICT DO NOTHING`,[job.id,job.fence,contentDigest,JSON.stringify(snapshot),metadata.generatedAt,now,analysisDigest]);
+      if (analysisDigest) await client.query(`INSERT INTO journal_generation_analysis(digest,job_id,fence,evidence_id,candidate_digest,payload,saved_at) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,[analysisDigest,job.id,job.fence,job.evidence_id,contentDigest,JSON.stringify(analysis),now]);
       this.assertAlive(job);
-      return {digest:contentDigest,evidenceId:job.evidence_id!};
+      return {digest:contentDigest,evidenceId:job.evidence_id!,generationAnalysisDigest:analysisDigest};
+    });
+  }
+  /** Save a failed generation attempt's audit before failAttempt; never manufactures a candidate. */
+  async saveGenerationAnalysis(lease: Lease, analysisInput: G) {
+    if (!this.options.generationAnalysisSchema) return fail('INVALID_PUBLIC_PAYLOAD');
+    const analysis = parsePublic(this.options.generationAnalysisSchema,analysisInput);
+    return this.transaction(async client => {
+      const {job,now} = await this.lockedLease(client,lease);
+      if (job.kind !== 'generate') fail('INVALID_TRANSITION');
+      if ((await client.query('SELECT 1 FROM journal_candidates WHERE job_id=$1 AND fence=$2',[job.id,job.fence])).rowCount) fail('PUBLISH_CONFLICT');
+      const analysisDigest = generationAnalysisDigest(job.id,asSafeNumber(job.fence),job.evidence_id!,analysis);
+      const old = (await client.query('SELECT digest,candidate_digest FROM journal_generation_analysis WHERE job_id=$1 AND fence=$2',[job.id,job.fence])).rows[0];
+      if (old && (old.digest !== analysisDigest || old.candidate_digest !== null)) fail('PUBLISH_CONFLICT');
+      await client.query(`INSERT INTO journal_generation_analysis(digest,job_id,fence,evidence_id,candidate_digest,payload,saved_at) VALUES($1,$2,$3,$4,NULL,$5,$6) ON CONFLICT DO NOTHING`,[analysisDigest,job.id,job.fence,job.evidence_id,JSON.stringify(analysis),now]);
+      this.assertAlive(job);
+      return {digest:analysisDigest,evidenceId:job.evidence_id!,candidateDigest:null};
     });
   }
   async validateCandidate(lease: Lease, result: { passed: boolean; version: string }) {
@@ -281,12 +305,12 @@ export class JournalStore<B,A,P> {
     return this.transaction(async client => {
       const {job,now} = await this.lockedLease(client,lease);
       if (job.status !== 'validating' || job.kind !== 'generate') fail('INVALID_TRANSITION');
-      const candidate = await client.query(`UPDATE journal_candidates SET validation=$3,validation_version=$4,validated_at=$5 WHERE job_id=$1 AND fence=$2 AND validation='pending' RETURNING digest`,[job.id,job.fence,result.passed ? 'passed' : 'failed',result.version,now]);
+      const candidate = await client.query(`UPDATE journal_candidates SET validation=$3,validation_version=$4,validated_at=$5 WHERE job_id=$1 AND fence=$2 AND validation='pending' RETURNING digest,generation_analysis_digest`,[job.id,job.fence,result.passed ? 'passed' : 'failed',result.version,now]);
       if (!candidate.rowCount) fail('INVALID_TRANSITION');
       // A rejected candidate remains validating; failAttempt records bounded recovery separately.
       if (result.passed) await client.query("UPDATE journal_jobs SET status='ready',updated_at=$2 WHERE id=$1",[job.id,now]);
       this.assertAlive(job);
-      return {digest:candidate.rows[0].digest as string,status:result.passed ? 'ready' : 'validating'};
+      return {digest:candidate.rows[0].digest as string,generationAnalysisDigest:candidate.rows[0].generation_analysis_digest as string|null,status:result.passed ? 'ready' : 'validating'};
     });
   }
   async publish(lease: Lease, operation: {operationId: string; expectedDigest: string}): Promise<Edition<B>> {
@@ -304,14 +328,19 @@ export class JournalStore<B,A,P> {
       const candidate = (await client.query<CandidateRow>('SELECT * FROM journal_candidates WHERE job_id=$1 AND fence=$2',[job.id,job.fence])).rows[0];
       if (!candidate || candidate.validation !== 'passed' || candidate.digest !== operation.expectedDigest || !candidate.validation_version || !candidate.validated_at) return fail('PUBLISH_CONFLICT');
       const snapshot = candidate.payload as PublicSnapshot<B>;
-      if (digest({snapshot,generatedAt:iso(candidate.content_generated_at)}) !== candidate.digest || digest(snapshot.versions) !== digest(job.versions)) fail('PUBLISH_CONFLICT');
+      if (candidateDigest(snapshot,iso(candidate.content_generated_at),candidate.generation_analysis_digest) !== candidate.digest || digest(snapshot.versions) !== digest(job.versions)) fail('PUBLISH_CONFLICT');
+      if (this.options.generationAnalysisSchema && !candidate.generation_analysis_digest) fail('PUBLISH_CONFLICT');
+      if (candidate.generation_analysis_digest) {
+        const record = await this.readGenerationAnalysis(client,candidate.generation_analysis_digest);
+        if (!record || record.jobId !== job.id || record.fence !== asSafeNumber(job.fence) || record.evidenceId !== job.evidence_id || record.candidateDigest !== candidate.digest) fail('PUBLISH_CONFLICT');
+      }
       await assertSiteConfigVersion(client,job.versions!.siteConfig);
       await assertKnowledgeActive(client,job.versions!.knowledgeReferences);
       const publishedAt=this.assertAlive(job);
       if (publishedAt.getTime()<candidate.content_generated_at.getTime() || publishedAt.getTime()<candidate.validated_at.getTime()) fail('INVALID_TRANSITION');
       const number = (await client.query('SELECT COALESCE(MAX(edition),0)+1 AS next FROM journal_editions WHERE place_id=$1 AND local_date=$2',[lease.placeId,lease.localDate])).rows[0].next;
-      const row = (await client.query(`INSERT INTO journal_editions(id,place_id,local_date,edition,job_id,operation_id,generation_version,identity,evidence_id,digest,payload,content_generated_at,weather_checked_at,published_at,validation_version,validated_at)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *,to_char(local_date,'YYYY-MM-DD') AS local_date_text`,[randomUUID(),lease.placeId,lease.localDate,number,job.id,operation.operationId,job.generation_version,job.target_identity,job.evidence_id,candidate.digest,JSON.stringify(candidate.payload),candidate.content_generated_at,day.weather_checked_at,publishedAt,candidate.validation_version,candidate.validated_at])).rows[0];
+      const row = (await client.query(`INSERT INTO journal_editions(id,place_id,local_date,edition,job_id,operation_id,generation_version,identity,evidence_id,digest,payload,content_generated_at,weather_checked_at,published_at,validation_version,validated_at,generation_analysis_digest)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *,to_char(local_date,'YYYY-MM-DD') AS local_date_text`,[randomUUID(),lease.placeId,lease.localDate,number,job.id,operation.operationId,job.generation_version,job.target_identity,job.evidence_id,candidate.digest,JSON.stringify(candidate.payload),candidate.content_generated_at,day.weather_checked_at,publishedAt,candidate.validation_version,candidate.validated_at,candidate.generation_analysis_digest])).rows[0];
       await client.query('UPDATE journal_days SET head_id=$3 WHERE place_id=$1 AND local_date=$2',[lease.placeId,lease.localDate,row.id]);
       await client.query("UPDATE journal_jobs SET status='published',lease_token=NULL,lease_expires_at=NULL,updated_at=$2 WHERE id=$1",[job.id,now]);
       await this.finishAttempt(client,job,now,'published');
@@ -350,6 +379,20 @@ export class JournalStore<B,A,P> {
     return {jobId:row.id as string,placeId:row.place_id as string,localDate:row.local_date_text as string,kind:row.kind as 'check'|'generate',status:row.status as JobStatus,attempt:row.attempt as number,retryCycle:row.retry_cycle as number,evidenceId:row.evidence_id as string|null,versions:row.versions as GenerationVersions|null,generationVersion:row.generation_version ? asSafeNumber(row.generation_version) : null,availableAt:iso(row.available_at),leaseExpiresAt:row.lease_expires_at ? iso(row.lease_expires_at) : null,failure:row.failure as Failure|null,
       attempts:attempts.map(a=>({attempt:a.attempt as number,retryCycle:a.retry_cycle as number,fence:asSafeNumber(a.fence),startedAt:iso(a.started_at),finishedAt:a.finished_at ? iso(a.finished_at) : null,outcome:a.outcome as string|null,failure:a.failure as Failure|null}))};
   }
+  private async readGenerationAnalysis(client: Pool | PoolClient, analysisDigest: string) {
+    const row = (await client.query('SELECT digest,job_id,fence,evidence_id,candidate_digest,payload FROM journal_generation_analysis WHERE digest=$1',[analysisDigest])).rows[0];
+    if (!row) return null;
+    // Full artifact reads require the current trusted business schema.
+    if (!this.options.generationAnalysisSchema) return fail('INVALID_PUBLIC_PAYLOAD');
+    const analysis = parsePublic(this.options.generationAnalysisSchema,row.payload), fence = asSafeNumber(row.fence);
+    if (generationAnalysisDigest(row.job_id,fence,row.evidence_id,analysis) !== row.digest) fail('PUBLISH_CONFLICT');
+    return {digest:row.digest as string,jobId:row.job_id as string,fence,evidenceId:row.evidence_id as string,candidateDigest:row.candidate_digest as string|null,analysis};
+  }
+  /** Trusted server-only artifact reader. The ordinary reader exposes only its digest. */
+  async getGenerationAnalysis(analysisDigest: string) {
+    z.string().regex(/^[a-f0-9]{64}$/).parse(analysisDigest);
+    return this.readGenerationAnalysis(this.pool(),analysisDigest);
+  }
   /** Server-only detailed evidence endpoint; callers decide access/serialization, not the default reader. */
   async getEvidence(evidenceId: string) {
     z.string().regex(/^[a-f0-9]{64}$/).parse(evidenceId);
@@ -357,4 +400,4 @@ export class JournalStore<B,A,P> {
     return row ? {evidenceId:row.id as string,weather:row.weather as WeatherEvidence,analysis:row.analysis as A,projection:row.projection as P} : null;
   }
 }
-export function createJournalStore<B,A,P>(options: JournalStoreOptions<B,A,P>): JournalStore<B,A,P> { return new JournalStore(options); }
+export function createJournalStore<B,A,P,G=unknown>(options: JournalStoreOptions<B,A,P,G>): JournalStore<B,A,P,G> { return new JournalStore(options); }

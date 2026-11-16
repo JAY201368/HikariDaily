@@ -79,3 +79,11 @@ export function canonical(value: unknown): string {
 export function digest(value: unknown): string { assertPublicJson(value); return createHash('sha256').update(canonical(value)).digest('hex'); }
 export function shanghaiDay(now: Date): string { return new Date(now.getTime() + 8 * 3600000).toISOString().slice(0,10); }
 export function shanghaiHour(now: Date): number { return new Date(now.getTime() + 8 * 3600000).getUTCHours(); }
+
+/** Null preserves the original pre-audit candidate digest formula. */
+export function candidateDigest(snapshot: unknown, generatedAt: string, generationAnalysisDigest: string | null): string {
+  return digest({snapshot,generatedAt,...(generationAnalysisDigest === null ? {} : {generationAnalysisDigest})});
+}
+export function generationAnalysisDigest(jobId: string, fence: number, evidenceId: string, analysis: unknown): string {
+  return digest({schemaVersion:'journal-generation-analysis-v1',jobId,fence,evidenceId,analysis});
+}

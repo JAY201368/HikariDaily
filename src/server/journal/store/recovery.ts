@@ -5,7 +5,7 @@ import { WeatherEvidenceSchema } from '../../../domain/schemas/evidence';
 import { SourceTargetSchema, InstantSchema } from '../../../domain/schemas/primitives';
 import { assertSiteConfigVersion } from '../model/config';
 import { assertKnowledgeActive } from '../../workspace/knowledge';
-import { GenerationVersionsSchema, RunMetadataSchema, digest, fail, parsePublic } from './contracts';
+import { GenerationVersionsSchema, RunMetadataSchema, digest, candidateDigest, generationAnalysisDigest, fail, parsePublic } from './contracts';
 import type { JournalStore } from './index';
 
 // Fixed journal-only allowlist: no pg_restore of accounts, site config, knowledge or whole application DB.
@@ -16,46 +16,90 @@ const columns = {
   journal_checks: ['id','place_id','local_date','check_hour','sequence','checked_at','evidence_id'],
   journal_jobs: ['id','place_id','local_date','kind','dedupe_key','target_identity','check_id','generation_version','evidence_id','versions','status','attempt','retry_cycle','fence','lease_token','lease_expires_at','available_at','created_at','updated_at','failure'],
   journal_attempts: ['job_id','attempt','retry_cycle','fence','started_at','finished_at','outcome','failure'],
-  journal_candidates: ['job_id','fence','digest','payload','content_generated_at','saved_at','validation','validation_version','validated_at'],
-  journal_editions: ['id','place_id','local_date','edition','job_id','operation_id','generation_version','identity','evidence_id','digest','payload','content_generated_at','weather_checked_at','published_at','validation_version','validated_at'],
+  journal_candidates: ['job_id','fence','digest','payload','content_generated_at','saved_at','validation','validation_version','validated_at','generation_analysis_digest'],
+  journal_generation_analysis: ['digest','job_id','fence','evidence_id','candidate_digest','payload','saved_at'],
+  journal_editions: ['id','place_id','local_date','edition','job_id','operation_id','generation_version','identity','evidence_id','digest','payload','content_generated_at','weather_checked_at','published_at','validation_version','validated_at','generation_analysis_digest'],
 } as const;
 type Table = keyof typeof columns;
 type Tables = Record<Table,Record<string,unknown>[]>;
-export type JournalBackup = {schemaVersion:'journal-backup-v1';createdAt:string;tables:Tables;checksum:string};
+export type JournalBackup = {schemaVersion:'journal-backup-v2';createdAt:string;tables:Tables;checksum:string};
+export type JournalBackupV1 = {schemaVersion:'journal-backup-v1';createdAt:string;tables:Omit<Tables,'journal_generation_analysis'>;checksum:string};
 const tables = Object.keys(columns) as Table[];
 async function identity(client: PoolClient) {
   return (await client.query<{database:string;schema:string;instance:string}>("SELECT current_database() AS database,current_schema() AS schema,pg_postmaster_start_time()::text AS instance")).rows[0];
 }
 /** Consistent logical backup. Never logs or exports any non-journal table or connection secret. */
-export async function exportJournalBackup<B,A,P>(store: JournalStore<B,A,P>): Promise<JournalBackup> {
+export async function exportJournalBackup<B,A,P,G>(store: JournalStore<B,A,P,G>): Promise<JournalBackup> {
   return store.transaction(async client => {
     await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
     const data = {} as Tables;
     for (const table of tables) data[table] = (await client.query<{row:Record<string,unknown>}>(`SELECT to_jsonb(t) AS row FROM ${table} t ORDER BY to_jsonb(t)::text`)).rows.map(r => r.row);
-    const body = {schemaVersion:'journal-backup-v1' as const,createdAt:store.instant().toISOString(),tables:data};
+    const body = {schemaVersion:'journal-backup-v2' as const,createdAt:store.instant().toISOString(),tables:data};
     return {...body,checksum:digest(body)};
   });
 }
-function validateBackup<B,A,P>(store: JournalStore<B,A,P>, input: JournalBackup): JournalBackup {
-  const shape = z.strictObject({schemaVersion:z.literal('journal-backup-v1'),createdAt:InstantSchema,tables:z.strictObject(Object.fromEntries(tables.map(t => [t,z.array(z.record(z.string(),z.unknown()))]))),checksum:z.string().regex(/^[a-f0-9]{64}$/)});
+function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: JournalBackup | JournalBackupV1): JournalBackup {
+  const legacy = input.schemaVersion === 'journal-backup-v1';
+  const sourceTables = tables.filter(t => !legacy || t !== 'journal_generation_analysis');
+  const shape = z.strictObject({schemaVersion:z.literal(legacy ? 'journal-backup-v1' : 'journal-backup-v2'),createdAt:InstantSchema,tables:z.strictObject(Object.fromEntries(sourceTables.map(t => [t,z.array(z.record(z.string(),z.unknown()))]))),checksum:z.string().regex(/^[a-f0-9]{64}$/)});
   parsePublic(shape,input);
   const {checksum,...body} = input;
   if (digest(body)!==checksum) fail('RESTORE_INVALID');
-  for (const table of tables) for (const row of input.tables[table]) {
-    const expected: readonly string[] = columns[table];
+  for (const table of sourceTables) for (const row of (input.tables as Tables)[table]) {
+    const expected: readonly string[] = columns[table].filter(c => !legacy || c !== 'generation_analysis_digest');
     if (Object.keys(row).length!==expected.length || Object.keys(row).some(k => !expected.includes(k))) fail('RESTORE_INVALID');
   }
-  for (const row of input.tables.journal_places) parsePublic(SourceTargetSchema,row.target);
-  for (const row of input.tables.journal_evidence) {
+  const data: Tables = structuredClone({...input.tables,journal_generation_analysis:legacy ? [] : (input as JournalBackup).tables.journal_generation_analysis});
+  if (legacy) for (const row of [...data.journal_candidates,...data.journal_editions]) row.generation_analysis_digest=null;
+  const sameDay = (a:Record<string,unknown>,b:Record<string,unknown>) => a.place_id===b.place_id && a.local_date===b.local_date;
+  const byId = (rows:Record<string,unknown>[], field='id') => {
+    const map = new Map(rows.map(r => [r[field],r]));
+    if (map.size!==rows.length) fail('RESTORE_INVALID');
+    return map;
+  };
+  const jobs=byId(data.journal_jobs), evidence=byId(data.journal_evidence), artifacts=byId(data.journal_generation_analysis,'digest'), editions=byId(data.journal_editions);
+  const candidates=byId(data.journal_candidates.map(r=>({...r,key:`${r.job_id}:${r.fence}`})),'key');
+  for (const row of data.journal_places) parsePublic(SourceTargetSchema,row.target);
+  for (const row of data.journal_evidence) {
     const weather = parsePublic(WeatherEvidenceSchema,row.weather), analysis = parsePublic(store.options.analysisSchema,row.analysis), projection = parsePublic(store.options.projectionSchema,row.projection);
     if (digest({weather,analysis,projection})!==row.id || weather.target.locationId!==row.place_id || weather.target.localDate!==row.local_date || weather.id!==row.source_identity) fail('RESTORE_INVALID');
   }
-  for (const row of input.tables.journal_jobs) if (row.versions) parsePublic(GenerationVersionsSchema,row.versions);
-  for (const row of [...input.tables.journal_candidates,...input.tables.journal_editions]) {
-    const payload = parsePublic(z.strictObject({schemaVersion:z.literal('journal-public-v1'),versions:GenerationVersionsSchema,body:store.options.bodySchema,runs:z.array(RunMetadataSchema)}),row.payload);
-    if (digest({snapshot:payload,generatedAt:new Date(row.content_generated_at as string).toISOString()})!==row.digest) fail('RESTORE_INVALID');
+  for (const row of data.journal_jobs) if (row.kind==='generate') {
+    const versions=parsePublic(GenerationVersionsSchema,row.versions), e=evidence.get(row.evidence_id);
+    if (!e || !sameDay(row,e) || digest({evidenceId:row.evidence_id,versions})!==row.target_identity || (e.weather as {schemaVersion:string}).schemaVersion!==versions.evidence) fail('RESTORE_INVALID');
   }
-  return input;
+  for (const row of [...data.journal_candidates,...data.journal_editions]) {
+    const payload = parsePublic(z.strictObject({schemaVersion:z.literal('journal-public-v1'),versions:GenerationVersionsSchema,body:store.options.bodySchema,runs:z.array(RunMetadataSchema)}),row.payload);
+    const generatedAt=parsePublic(InstantSchema,row.content_generated_at), analysisDigest=parsePublic(z.string().regex(/^[a-f0-9]{64}$/).nullable(),row.generation_analysis_digest);
+    const job=jobs.get(row.job_id);
+    if (!job || job.kind!=='generate' || digest(payload.versions)!==digest(job.versions) || candidateDigest(payload,new Date(generatedAt).toISOString(),analysisDigest)!==row.digest) fail('RESTORE_INVALID');
+    if (analysisDigest && !artifacts.has(analysisDigest)) fail('RESTORE_INVALID');
+  }
+  for (const row of data.journal_candidates) {
+    if (!data.journal_attempts.some(a=>a.job_id===row.job_id && String(a.fence)===String(row.fence))) fail('RESTORE_INVALID');
+    const a=row.generation_analysis_digest ? artifacts.get(row.generation_analysis_digest) : null;
+    if (a && (a.job_id!==row.job_id || String(a.fence)!==String(row.fence) || a.candidate_digest!==row.digest)) fail('RESTORE_INVALID');
+  }
+  for (const row of data.journal_generation_analysis) {
+    if (!store.options.generationAnalysisSchema) fail('RESTORE_INVALID');
+    const analysis=parsePublic(store.options.generationAnalysisSchema!,row.payload), job=jobs.get(row.job_id), c=candidates.get(`${row.job_id}:${row.fence}`), fence=Number(row.fence);
+    if (!Number.isSafeInteger(fence) || fence<=0 || !job || job.kind!=='generate' || job.evidence_id!==row.evidence_id || !data.journal_attempts.some(a=>a.job_id===row.job_id && String(a.fence)===String(row.fence)) || generationAnalysisDigest(row.job_id as string,fence,row.evidence_id as string,analysis)!==row.digest) fail('RESTORE_INVALID');
+    if (row.candidate_digest===null ? !!c : !c || c.generation_analysis_digest!==row.digest || c.digest!==row.candidate_digest) fail('RESTORE_INVALID');
+  }
+  for (const row of data.journal_editions) {
+    const job=jobs.get(row.job_id)!;
+    const c=data.journal_candidates.find(c=>c.job_id===row.job_id && c.digest===row.digest && c.generation_analysis_digest===row.generation_analysis_digest);
+    if (!sameDay(row,job) || row.evidence_id!==job.evidence_id || row.identity!==job.target_identity || String(row.generation_version)!==String(job.generation_version) || !c || c.validation!=='passed' || c.validation_version!==row.validation_version || c.validated_at!==row.validated_at || c.content_generated_at!==row.content_generated_at || digest(c.payload)!==digest(row.payload)) fail('RESTORE_INVALID');
+    if (row.generation_analysis_digest) {
+      const a=artifacts.get(row.generation_analysis_digest)!;
+      if (a.job_id!==row.job_id || a.evidence_id!==row.evidence_id || a.candidate_digest!==row.digest) fail('RESTORE_INVALID');
+    }
+  }
+  for (const row of data.journal_days) {
+    const e=row.latest_evidence_id ? evidence.get(row.latest_evidence_id) : null, head=row.head_id ? editions.get(row.head_id) : null;
+    if ((row.latest_evidence_id && (!e || !sameDay(row,e))) || (row.head_id && (!head || !sameDay(row,head)))) fail('RESTORE_INVALID');
+  }
+  return {schemaVersion:'journal-backup-v2',createdAt:input.createdAt,tables:data,checksum:input.checksum};
 }
 async function insert(client: PoolClient, table: Table, row: Record<string,unknown>) {
   const names: readonly string[] = columns[table];
@@ -70,7 +114,7 @@ async function insert(client: PoolClient, table: Table, row: Record<string,unkno
  * - all jobs are superseded, and only currently authorized edition heads are restored.
  * Operator must independently configure current site/knowledge in the isolated target before scheduling.
  */
-export async function restoreJournalBackup<B,A,P>(store: JournalStore<B,A,P>, input: JournalBackup, options: {authority: Pool; isolatedTarget: true}) {
+export async function restoreJournalBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: JournalBackup | JournalBackupV1, options: {authority: Pool; isolatedTarget: true}) {
   if (options.isolatedTarget!==true || options.authority===store.pool()) fail('RESTORE_REQUIRES_ISOLATION');
   const backup = validateBackup(store,input), authority = await options.authority.connect();
   try {
