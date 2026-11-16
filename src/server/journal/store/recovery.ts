@@ -2,6 +2,7 @@ import 'server-only';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { WeatherEvidenceSchema } from '../../../domain/schemas/evidence';
+import { weatherEvidenceId } from '../../cache/evidence-key';
 import { SourceTargetSchema, InstantSchema } from '../../../domain/schemas/primitives';
 import { assertSiteConfigVersion } from '../model/config';
 import { assertKnowledgeActive } from '../../workspace/knowledge';
@@ -11,7 +12,7 @@ import type { JournalStore } from './index';
 // Fixed journal-only allowlist: no pg_restore of accounts, site config, knowledge or whole application DB.
 const columns = {
   journal_places: ['id','target','pinned','last_visited_at','active_until'],
-  journal_days: ['place_id','local_date','check_sequence','latest_check_sequence','latest_evidence_id','generation_version','desired_identity','head_id','weather_checked_at'],
+  journal_days: ['place_id','local_date','check_sequence','latest_check_sequence','latest_evidence_id','generation_evidence_id','generation_version','desired_identity','head_id','weather_checked_at'],
   journal_evidence: ['id','place_id','local_date','source_identity','weather','analysis','projection','captured_at'],
   journal_checks: ['id','place_id','local_date','check_hour','sequence','checked_at','evidence_id'],
   journal_jobs: ['id','place_id','local_date','kind','dedupe_key','target_identity','check_id','generation_version','evidence_id','versions','status','attempt','retry_cycle','fence','lease_token','lease_expires_at','available_at','created_at','updated_at','failure'],
@@ -22,7 +23,8 @@ const columns = {
 } as const;
 type Table = keyof typeof columns;
 type Tables = Record<Table,Record<string,unknown>[]>;
-export type JournalBackup = {schemaVersion:'journal-backup-v2';createdAt:string;tables:Tables;checksum:string};
+export type JournalBackup = {schemaVersion:'journal-backup-v3';createdAt:string;tables:Tables;checksum:string};
+export type JournalBackupV2 = {schemaVersion:'journal-backup-v2';createdAt:string;tables:Tables;checksum:string};
 export type JournalBackupV1 = {schemaVersion:'journal-backup-v1';createdAt:string;tables:Omit<Tables,'journal_generation_analysis'>;checksum:string};
 const tables = Object.keys(columns) as Table[];
 async function identity(client: PoolClient) {
@@ -34,19 +36,19 @@ export async function exportJournalBackup<B,A,P,G>(store: JournalStore<B,A,P,G>)
     await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
     const data = {} as Tables;
     for (const table of tables) data[table] = (await client.query<{row:Record<string,unknown>}>(`SELECT to_jsonb(t) AS row FROM ${table} t ORDER BY to_jsonb(t)::text`)).rows.map(r => r.row);
-    const body = {schemaVersion:'journal-backup-v2' as const,createdAt:store.instant().toISOString(),tables:data};
+    const body = {schemaVersion:'journal-backup-v3' as const,createdAt:store.instant().toISOString(),tables:data};
     return {...body,checksum:digest(body)};
   });
 }
-function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: JournalBackup | JournalBackupV1): JournalBackup {
+function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: JournalBackup | JournalBackupV2 | JournalBackupV1): JournalBackup {
   const legacy = input.schemaVersion === 'journal-backup-v1';
   const sourceTables = tables.filter(t => !legacy || t !== 'journal_generation_analysis');
-  const shape = z.strictObject({schemaVersion:z.literal(legacy ? 'journal-backup-v1' : 'journal-backup-v2'),createdAt:InstantSchema,tables:z.strictObject(Object.fromEntries(sourceTables.map(t => [t,z.array(z.record(z.string(),z.unknown()))]))),checksum:z.string().regex(/^[a-f0-9]{64}$/)});
+  const shape = z.strictObject({schemaVersion:z.enum(['journal-backup-v1','journal-backup-v2','journal-backup-v3']),createdAt:InstantSchema,tables:z.strictObject(Object.fromEntries(sourceTables.map(t => [t,z.array(z.record(z.string(),z.unknown()))]))),checksum:z.string().regex(/^[a-f0-9]{64}$/)});
   parsePublic(shape,input);
   const {checksum,...body} = input;
   if (digest(body)!==checksum) fail('RESTORE_INVALID');
   for (const table of sourceTables) for (const row of (input.tables as Tables)[table]) {
-    const expected: readonly string[] = columns[table].filter(c => !legacy || c !== 'generation_analysis_digest');
+    const expected: readonly string[] = columns[table].filter(c => (!legacy || c !== 'generation_analysis_digest') && (input.schemaVersion === 'journal-backup-v3' || c !== 'generation_evidence_id'));
     if (Object.keys(row).length!==expected.length || Object.keys(row).some(k => !expected.includes(k))) fail('RESTORE_INVALID');
   }
   const data: Tables = structuredClone({...input.tables,journal_generation_analysis:legacy ? [] : (input as JournalBackup).tables.journal_generation_analysis});
@@ -95,11 +97,31 @@ function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: JournalBac
       if (a.job_id!==row.job_id || a.evidence_id!==row.evidence_id || a.candidate_digest!==row.digest) fail('RESTORE_INVALID');
     }
   }
+  const contentIdentity = (weather: unknown) => { const {id: _id,...content}=parsePublic(WeatherEvidenceSchema,weather); return weatherEvidenceId(content); };
+  // v1/v2 used latest evidence as the target. Match the 022 upgrade exactly, without reviving jobs.
+  if (input.schemaVersion !== 'journal-backup-v3') for (const row of data.journal_days) {
+    const target=data.journal_jobs.find(j=>sameDay(row,j) && j.kind==='generate' && String(j.generation_version)===String(row.generation_version) && j.target_identity===row.desired_identity && j.evidence_id===row.latest_evidence_id);
+    row.generation_evidence_id=target?.evidence_id ?? null;
+    if (!target) row.desired_identity=null;
+  }
+  for (const row of data.journal_checks) {
+    const e=row.evidence_id ? evidence.get(row.evidence_id) : null;
+    if (row.evidence_id && (!e || !sameDay(row,e) || !row.checked_at)) fail('RESTORE_INVALID');
+  }
   for (const row of data.journal_days) {
     const e=row.latest_evidence_id ? evidence.get(row.latest_evidence_id) : null, head=row.head_id ? editions.get(row.head_id) : null;
     if ((row.latest_evidence_id && (!e || !sameDay(row,e))) || (row.head_id && (!head || !sameDay(row,head)))) fail('RESTORE_INVALID');
+    if (e && !data.journal_checks.some(c=>sameDay(row,c) && String(c.sequence)===String(row.latest_check_sequence) && c.evidence_id===row.latest_evidence_id && c.checked_at===row.weather_checked_at)) fail('RESTORE_INVALID');
+    const generations=data.journal_jobs.filter(j=>sameDay(row,j) && j.kind==='generate').map(j=>Number(j.generation_version));
+    if (generations.some(v=>!Number.isSafeInteger(v) || v<=0) || new Set(generations).size!==generations.length || Number(row.generation_version)!==Math.max(0,...generations)) fail('RESTORE_INVALID');
+    if ((row.desired_identity === null) !== (row.generation_evidence_id === null)) fail('RESTORE_INVALID');
+    if (row.generation_evidence_id) {
+      const target=data.journal_jobs.find(j=>sameDay(row,j) && j.kind==='generate' && String(j.generation_version)===String(row.generation_version) && j.target_identity===row.desired_identity && j.evidence_id===row.generation_evidence_id);
+      const original=evidence.get(row.generation_evidence_id);
+      if (!target || !original || !e || !sameDay(row,original) || contentIdentity(e.weather)!==contentIdentity(original.weather)) fail('RESTORE_INVALID');
+    }
   }
-  return {schemaVersion:'journal-backup-v2',createdAt:input.createdAt,tables:data,checksum:input.checksum};
+  return {schemaVersion:'journal-backup-v3',createdAt:input.createdAt,tables:data,checksum:input.checksum};
 }
 async function insert(client: PoolClient, table: Table, row: Record<string,unknown>) {
   const names: readonly string[] = columns[table];
@@ -114,7 +136,7 @@ async function insert(client: PoolClient, table: Table, row: Record<string,unkno
  * - all jobs are superseded, and only currently authorized edition heads are restored.
  * Operator must independently configure current site/knowledge in the isolated target before scheduling.
  */
-export async function restoreJournalBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: JournalBackup | JournalBackupV1, options: {authority: Pool; isolatedTarget: true}) {
+export async function restoreJournalBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: JournalBackup | JournalBackupV2 | JournalBackupV1, options: {authority: Pool; isolatedTarget: true}) {
   if (options.isolatedTarget!==true || options.authority===store.pool()) fail('RESTORE_REQUIRES_ISOLATION');
   const backup = validateBackup(store,input), authority = await options.authority.connect();
   try {
@@ -131,7 +153,7 @@ export async function restoreJournalBackup<B,A,P,G>(store: JournalStore<B,A,P,G>
       const now = store.instant().toISOString();
       const data: Tables = structuredClone(backup.tables);
       const originalDays = structuredClone(data.journal_days);
-      for (const d of data.journal_days) { d.head_id=null; d.latest_evidence_id=null; d.desired_identity=null; }
+      for (const d of data.journal_days) { d.head_id=null; d.latest_evidence_id=null; d.generation_evidence_id=null; d.desired_identity=null; }
       for (const c of data.journal_checks) c.evidence_id=null;
       for (const j of data.journal_jobs) { j.status='superseded';j.lease_token=null;j.lease_expires_at=null;j.updated_at=now; }
       for (const a of data.journal_attempts) if (!a.finished_at) { a.finished_at=now;a.outcome='restored'; }
@@ -153,6 +175,7 @@ export async function restoreJournalBackup<B,A,P,G>(store: JournalStore<B,A,P,G>
           } finally { await authority.query('RELEASE SAVEPOINT journal_restore_authorization'); }
           if (eligible) restoredHeads++; else quarantinedHeads++;
         }
+        // Historical job/evidence bindings remain; quarantined jobs are never a live generation target.
         await target.query('UPDATE journal_days SET latest_evidence_id=$3,head_id=$4 WHERE place_id=$1 AND local_date=$2',[d.place_id,d.local_date,d.latest_evidence_id,eligible ? d.head_id : null]);
       }
       // Preserve strictly monotonic fencing even after restoring attempts with larger old fences.

@@ -4,7 +4,7 @@
 uses the workspace PostgreSQL boundary when `pool` is omitted. `pool: null`
 disables storage explicitly. The clock is mandatory; place/date keys and hourly
 identity use `Asia/Shanghai`. No upstream or model I/O runs in a store transaction.
-Migrations `020_journal.sql` and `021_journal_generation_analysis.sql` are discovered by the existing workspace migrator;
+Migrations `020_journal.sql`, `021_journal_generation_analysis.sql` and `022_journal_generation_target.sql` are discovered by the existing workspace migrator;
 there is no separate registration or account schema modification. Migration 020 is unchanged.
 
 The supplied schemas are **server-owned strict domain contracts**, supplied by T08/T10.
@@ -40,6 +40,19 @@ belong to the generation validator; successful storage is not that validation.
    `generationJobId` and `weatherCheckedAt`. The digest includes complete weather,
    model analysis and projection; the source's original evidence identity is also
    retained. There is no small store payload cap: a 7 MiB artifact is tested.
+   Trusted schedulers may additionally provide
+   `retainGeneration: { generationVersion, targetIdentity, evidenceId, versions }`
+   with `generation: null`. This is a strict compare-and-swap against
+   `read().generation` (map `version` to `generationVersion` and `identity` to
+   `targetIdentity`). Under the day/job locks the store checks the full target,
+   current site configuration and knowledge, then recomputes both weather
+   identities from actual content, excluding the supplied top-level `id` and
+   series `fetchedAt`/`checkedAt`. Every other weather field must match. It advances
+   the latest check/evidence/projection while preserving the original generation
+   job, lease fence, candidate and analysis evidence. Time-window and prose
+   applicability are the scheduler's responsibility. A rejected retention rolls
+   back the entire check; the same valid check lease can then submit a fresh
+   target. Omitting retention preserves the default invalidation behavior.
 5. `requireGeneration(dayKey, { evidenceId, versions })` can advance model,
    parameter, fusion, knowledge, prompt or site configuration versions using the
    latest already checked evidence, without duplicating an hourly weather check.
@@ -141,6 +154,13 @@ with no edition returns `edition: null`. Missing DB configuration, connection
 failure or missing migration gives the explicit storage status, enabling T11's
 independent foundation path. Other programming/contract errors propagate.
 
+`generation` exposes `{ version, identity, evidenceId, versions }`; the evidence
+and versions are null when no current target exists. A generation lease validates
+against this separate target pointer, so an explicitly retained queued or active
+task can finish after later hourly checks. Creating a new target still supersedes
+unfinished old jobs. Immutable candidates, analyses and editions always retain
+the original target evidence.
+
 The edition retains original `contentGeneratedAt`, `weatherCheckedAt` at
 publication and `publishedAt`. `latest.weatherCheckedAt` and `latest.projection`
 advance independently on content reuse. Normal reads select only the compact
@@ -162,7 +182,7 @@ from `recovery.ts`. These are operator-only functions, not public routes.
 
 1. Obtain a journal-only backup with `exportJournalBackup`; save it using existing
    private backup controls. It is a repeatable-read snapshot of a fixed allowlist
-   of `journal_*` tables with a checksum. The current format is `journal-backup-v2`, including complete
+   of `journal_*` tables with a checksum. The current format is `journal-backup-v3`, including separate latest/target evidence pointers, complete
    generation artifacts and candidate/edition digest bindings. It contains no account, private plan,
    image, credential, site-config or knowledge table.
 2. Create a distinct isolated PostgreSQL database/schema, apply the normal
@@ -172,18 +192,22 @@ from `recovery.ts`. These are operator-only functions, not public routes.
    authoritative environment**, never the backed-up config/knowledge.
 3. Call `restoreJournalBackup`. It rejects the same running PostgreSQL instance/database/schema as authority,
    a nonempty journal target, a malformed/checksum-invalid backup, private fields,
-   and inconsistent artifact/content digests. Both v1 and v2 inputs are supported;
-   v1 records normalize to null generation analysis bindings. V2 validates each
+   and inconsistent artifact/content digests. V1 and v2 inputs remain supported; their target pointer is derived using the same rules as migration 022;
+   v1 records normalize to null generation analysis bindings. V2/v3 validate each
    artifact's job, historical attempt fence, evidence and reciprocal candidate
    relationship, plus matching edition content/versions/validation and day heads.
+   V3 additionally binds latest evidence to its completed check, the target tuple
+   to its original job/evidence, and equal weather content across retained dual
+   pointers. Relationships are checked even when a tampered checksum was recomputed.
    Failure artifacts require a real historical attempt and no same-fence candidate.
    A job's latest fence may exceed a historical artifact's fence after retries.
    The import runs in a single target
    transaction with explicit isolation/table locks. It never imports non-journal
    tables, so deleted accounts and current deletion tombstones are untouched.
 4. Restoration supersedes every backed-up job, clears its token/lease, closes open
-   attempts as `restored`, preserves historical candidates/editions and advances
-   fencing beyond restored jobs. No backup task becomes runnable. Heads are
+   attempts as `restored`, preserves historical candidates/editions and original job/evidence bindings, and advances
+   fencing beyond restored jobs. The live generation target is cleared; a fresh
+   same-evidence/version request creates a new job. No backup task becomes runnable. Heads are
    restored only when current site-config and knowledge SHARE-lock assertions
    pass; revoked heads remain null and the historical snapshots stay quarantined.
    Current authority failures roll back the import. Current configuration and
@@ -202,12 +226,12 @@ check duplicate-import rejection and verify fencing after subsequent fresh work.
 Only use an explicit isolated test URL, distinct from the application URL:
 
 ```sh
-node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/journal-store.test.ts tests/contracts/workspace-foundation.test.ts tests/contracts/shooting-planner.test.ts
+node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/journal-store.test.ts tests/contracts/journal-generation-store.test.ts
 pnpm typecheck
 ```
 
 The journal suite creates isolated schemas inside that test database, tests both
 pre-020 upgrades and fresh migrations, and drops only those schemas on completion.
 The real migrator is exercised on the configured test database, never on the
-application database. Migrations 020/021 must be reviewed/applied by the owning operator
+application database. Migrations 020/021/022 must be reviewed/applied by the owning operator
 before using the production store.

@@ -16,6 +16,11 @@ export const GenerationVersionsSchema = z.strictObject({
   fusion: text, knowledge: text, prompt: text,
   siteConfig: z.number().int().positive(), knowledgeReferences: z.array(KnowledgeReferenceSchema),
 });
+export const RetainGenerationSchema = z.strictObject({
+  generationVersion: z.number().int().positive(), targetIdentity: z.string().regex(/^[a-f0-9]{64}$/),
+  evidenceId: z.string().regex(/^[a-f0-9]{64}$/), versions: GenerationVersionsSchema,
+});
+export type RetainGeneration = z.infer<typeof RetainGenerationSchema>;
 export type GenerationVersions = z.infer<typeof GenerationVersionsSchema>;
 const tokenCount = z.number().int().nonnegative().nullable();
 export const RunMetadataSchema = z.strictObject({
