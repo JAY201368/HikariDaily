@@ -231,9 +231,38 @@
 - A3. 采用参数进入正常模型/融合入口，结果与报告一致，真实覆盖明确。发现实现或验证方法缺陷时在本阶段修正并补对应独立证据，实际效果如实报告。
 **Verification:** L2研究。A1运行评估程序与清单/泄漏检查。A2重算指标及人工核对典型正负/错误案例。A3参数调用链审查与受影响定向模型/融合测试。记录完整实际命令、随机性/模型版本、输入摘要和结果文件。
 
+### [ ] T06B — 按真实空间证据调整公共模型输入预算
+
+**Dependencies:** T06, T06A, T08
+**Worker:** spec-worker-sol-medium
+**Routing rationale:** 两个既有预算常量及相应边界回归，行为与所有权明确，采用gpt-6.1-sol/medium。
+**Requirements:** [I01/I06/I13](REQUIREMENTS.md)，完整空间证据与实测生成预算。
+**Scope:** src/server/journal/model/config.ts、generation/contracts.ts、相应model/generation预算定向测试与两个模块README。不修改研究输入、摘要算法或共享记录。
+**Behavior:** T09首个209点/12层/24frame真实分析请求138057bytes在调用前触及131072bytes上限。将公共模型与整期生成输入预算同时提升为256KiB，复用同一权威常量或增加一致性检查，保留完整证据。输出256KiB、三次调用/一次修正、整期30分钟及站点超时保持当前合同。
+**Boundaries:** 预算覆盖实际UTF-8完整请求信封，超限在provider调用前拒绝，未知用量不虚构。已有调用与错误类型保持兼容，历史128KiB失败审计保留。无需新模型调用或修改主库配置版本。
+**Acceptance:**
+- A1. 同一T09实际信封通过新输入预算，256KiB边界内可达mock provider，超出边界及多字节误计拒绝且零调用。
+- A2. 两层预算一致，既有输出/修正/超时边界及安全错误通过相关回归，类型检查通过。
+**Verification:** L1/L2局部。真实信封离线预算核对、相关预算单元测试、pnpm typecheck、git diff --check；T09承担随后真实分析。避免全套、数据库或浏览器。
+
+### [ ] T07B — 保持相同天气下跨小时生成目标与最新检查独立
+
+**Dependencies:** T07, T07A, T08
+**Worker:** spec-worker-sol-high
+**Routing rationale:** 不可变证据、目标CAS、并发发布及迁移/备份兼容涉及持久一致性，采用gpt-6.1-sol/high。
+**Requirements:** [I08/I09/I14](REQUIREMENTS.md)，设计§6的每小时检查、内容复用和后台恢复。
+**Scope:** src/server/journal/store/、必要jobs/policy.ts、新增022_journal_generation_target.sql，以及journal-store定向契约测试。主代理拥有共享文档；T09研究与参数目录归另一worker。
+**Behavior:** 落实ARCHITECTURE的T07B合同，最新检查和仍有效生成目标独立。可信completeCheck显式retainGeneration且天气内容完全相同时，推进最新检查/投影并保留原任务。无显式保留沿用原失效语义，无效保留请求原子拒绝；调用方提交新目标后按原规则作废旧任务。read提供当前生成目标身份，旧调用继续兼容。
+**Boundaries:** 保留参数必须同generation=null，核对完整目标CAS及versions、当前配置/知识，重新计算天气内容身份排除获取/检查时钟，不能相信外部id。候选/审计/期刊原证据不可重写，跨地点/日期、过期fence、迟到检查、失效知识/配置不得越过。022迁移保留020/021历史；备份新格式兼容v1/v2，恢复任务保持隔离。无需天气/模型调用、浏览器、部署或改主库。
+**Acceptance:**
+- A1. 连续相同天气小时检查期间，原生成任务完成并发布，最新检查时间/投影前进，生成证据/正文时间保持原值。无显式保留的旧调用语义保持。
+- A2. 值/状态/缺项/来源/采样改变、版本/知识失效、错误CAS、并发新目标和过期租约均拒绝保留或发布。跨小时排队不因时钟变化反复作废。
+- A3. 既有020/021数据升级、当前备份和v1/v2恢复完整可用，双证据绑定可查，重算摘要后的关系篡改拒绝；恢复不复活任务。
+**Verification:** L3。隔离PostgreSQL的journal-store定向回归和新增上述边界，相关generation-store集成、pnpm typecheck、git diff --check。复用T07/T07A其余未变证据，主库迁移由主代理审查后执行。
+
 ### [ ] T10 — 实现每小时检查、活跃地点和共享发布生命周期
 
-**Dependencies:** T07, T08, T09
+**Dependencies:** T07, T07B, T08, T09
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 调度、时效、风险、任务重试和原子发布跨持久状态，采用gpt-6.1-sol/high。
 **Requirements:** [I03/I06/I08/I09/I14](REQUIREMENTS.md)，设计§6。
