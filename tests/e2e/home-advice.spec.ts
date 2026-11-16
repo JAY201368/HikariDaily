@@ -43,7 +43,7 @@ test("same real advice service result in newspaper/manual/full reading, then fal
     await page.emulateMedia({media:"print"});
     await expect(page.locator(".full-advice-reading")).toBeVisible();await expect(page.locator('.full-advice-reading [data-advice-genre="landscape"]')).toContainText(advice!.enhancement.landscape.full!.composition.text);
     await page.emulateMedia({media:"screen"});expect(calls).toBe(1);
-    await page.locator(".header-account").click();await page.getByRole("button",{name:"移除配置",exact:true}).click();await expect(page.getByText("当前为规则建议 · 尚未配置模型",{exact:true})).toBeVisible();await page.keyboard.press("Escape");
+    await page.locator(".header-account").click();await page.getByRole("button",{name:"账户设置"}).click();await page.getByRole("button",{name:"模型",exact:false}).click();await page.getByRole("button",{name:"修改配置"}).click();await page.getByRole("button",{name:"移除配置",exact:true}).click();await expect(page.getByText("当前为规则建议 · 尚未配置模型",{exact:true})).toBeVisible();await page.keyboard.press("Escape");
     await expect(page.locator(".advice-status")).toHaveCount(0);await expect(page.locator('.full-advice-reading [data-advice-origin="model"]')).toHaveCount(0);expect(calls).toBe(1);
   } finally {await bridge(context,{action:"cleanup"});}
 });
