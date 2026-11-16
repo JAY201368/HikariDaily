@@ -38,7 +38,7 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T10P/T14
 
 | T08（续） | /root/t08_generation_finalize | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，ec5229c/T08-E1；31单元/2PG/真实三调用及独立ready审计，模型参数交接T09 |
 
-| T09 | /root/t09_calibration_evaluation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | T08A-E2接受后恢复ai-v4真实校准首例，原6调用/530414tokens保留；独立逐例标签未读 |
+| T09 | /root/t09_calibration_evaluation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | ai-v4首例2调用均误报、原件保留；当前等待T08A-v5重验后followup，累计8调用/726634tokens；独立逐例标签未读 |
 | T07B | /root/t07b_generation_target | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，2c4b31b/T07B-E1；58项隔离PG检查与typecheck，022已应用主库 |
 | T08A | /root/t08a_spatial_validation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，8f68f4b/T08A-E1；49项定向检查及完整空间原响应离线复验 |
 | T10P | /root/t10p_runtime_contracts | spec-worker-astra-high，gpt-6-astra/high，fresh context | 已接受并退休，9efa467/T10P-E1；宿主/天气/存储/吞吐合同已落架构 |
@@ -48,6 +48,8 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T10P/T14
 | T07C | /root/t07c_evidence_reuse | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，837a675/T07C-E1；73项PG、真实24次重放，024已应用本机主库 |
 
 | T13 | /root/t13_capability_endpoints | spec-worker-sol-medium，gpt-6.1-sol/medium，fresh context | 新增天气/纯模型能力路由与服务、专属契约测试；依赖已接受，动态导入正式参数，与T09研究独立 |
+
+| T08A（再次重开） | /root/t08a_quantity_grammar | spec-worker-sol-max，gpt-6.1-sol/max，fresh context | 统一数量短语/标点解析及组合回归；prompt v4保持、validator v5，零网络离线原件重验 |
 
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
 
