@@ -15,7 +15,7 @@ T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T07/T07A/T08/T14已接受，共13/19。T0
 
 ## 活动所有权与尝试
 
-主代理负责共享文档、集成、验收和本地检查点。活动worker为0，累计派发次数为15。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
+主代理负责共享文档、集成、验收和本地检查点。活动worker为1，累计派发次数为16。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
 
 | 任务 | worker身份 | 配置 | 所有权与状态 |
 | --- | --- | --- | --- |
@@ -37,6 +37,8 @@ T01/T02/T02A/T03/T04/T04A/T05/T06/T06A/T07/T07A/T08/T14已接受，共13/19。T0
 | T07A | /root/t07a_generation_audit_store | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，6210dbd/T07A-E1，36/36隔离检查与联合typecheck通过，021已应用主库 |
 
 | T08（续） | /root/t08_generation_finalize | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，ec5229c/T08-E1；31单元/2PG/真实三调用及独立ready审计，模型参数交接T09 |
+
+| T09 | /root/t09_calibration_evaluation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 评估scripts/research及指定参数配置；先提交指标/校准冻结/AI调用协议，禁止参数冻结前读独立逐例标签 |
 
 派发后在此记录任务ID、worker身份、配置profile/model/effort、具体文件所有权、起止状态、依赖证据与实质失败/修正。已接受、放弃或阻塞的worker退休。重开任务使用全新worker。
 
@@ -95,3 +97,5 @@ T08首轮真实无知识整期分析180625ms超时，未收到provider用量，�
 T08第三轮收到两份真实分析，分别340415/328426ms，实际用量59033/58421tokens，因校验误报与引用问题返回invalid-analysis，无编辑/候选。原无效正文未留存，不能离线重验该正文；最近补安全parsed outputs记录与精准issues。原worker超过45分钟未返件，主代理一次环境诊断确认无活动生成/验证进程，相关源码/产物无进展，中断续醒仍未回复。保留全部实现，以同档全新上下文续接T08，不把任务判为完成或降低目标。
 
 T08续接worker完成29项单元/2项隔离PG及typecheck。第五轮实际两次分析加一次编辑共3calls/147540tokens，后两次已存安全parsed响应可离线重验。旧校验误报已通过validator-v2离线语义回归纠正，原始失败结果保留；第三/第四轮失败审计和第五轮初始ready候选已保存主库。主代理已审阅30栏目短/全文及时间轴依据，提出制作指令尾句、golden天文相位与光色混淆、原始来源错误码可读性三项修正。新终稿使用fusion-v2新目标/fence，待最终语义与持久证据接受，未发布。
+
+T08已接受并交接稳定分析/融合接口。T09已派发，先固化评价协议再调参。T03全部84区间与冻结标签保持，T05/T08初始参数uncalibrated，独立逐例标签留待参数冻结后评估。
