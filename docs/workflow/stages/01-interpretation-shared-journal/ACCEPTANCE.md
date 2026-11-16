@@ -234,3 +234,11 @@ T09随后真实ai-v3首例仍失败，原artifact SHA2785eae9b30154085efbd9c55b6
 ### T08A-E2适用性补充
 
 ai-v4首例真实补证又发现后置字段绑定与NFKC分句缺陷，T08A再次重开。E2的类型化数量/窗口计算/纠错和审计证据保留，语句解析A2未闭合。原artifact为66aa338b3b627f6b6bfda8d22d8efd4433f9cbe6f1c1bf30be69756736e16b77，2calls/196220tokens/821432ms及原invalid-analysis保持。
+
+## T13-E1 — 天气与确定性分析能力入口
+
+- 覆盖A1–A3，代码0c4b863，7个新增文件。主代理审查contracts/service/routes与两条正常POST入口及定向测试。输入严格placeId/localDate/range，省略时取北京时间完整半开日；错误使用data/error受控envelope，缺项明确，跨日返回需按日拆分的startDate/endDate区间。
+- 正常resolveLocation→loadPlaceWeatherEvidence→prepareJournalModels链路使用服务器时钟/对应太阳事件/实际默认参数。分析只在models.evidence保存一份完整天气，availability/validation/起报和获取时钟保留，纯模型与同输入主业务结果深度相等。查询不续访、不调用LLM、不使用账户资料。
+- 主审补充复用仓库readJson的16KiB流式输入边界。声明超限及无Content-Length实际流超限均停止读取并不调用resolver/loader；取消、非法输入/日期/范围/额外覆盖、额度不足、源故障、无持久设施、部分缺失与旧样本、错误脱敏和嵌入认证URL拒绝均通过。未增加登录或同源门槛。
+- worker运行pnpm exec vitest run tests/contracts/photography-capabilities.test.ts，最终33/33通过；git diff --check及新增文件差异检查通过。T08A在双方最终生产源码状态执行联合pnpm typecheck，退出0。Node24.3.0/pnpm11.26.0。所有provider输入显式synthetic，复用T02B真实上游证据，无新网络/模型/DB/browser/build/全套。
+- 模块调用说明位于src/server/capabilities/README.md。T09最终参数和T10台北解析的后续组合由T15复核，接口通过正式导入自然消费参数；本卡不宣称最终部署或地域预测验证。worker配置spec-worker-sol-medium/gpt-6.1-sol/medium，独立运行模型元数据未提供。

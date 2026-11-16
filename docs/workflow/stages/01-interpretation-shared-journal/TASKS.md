@@ -378,7 +378,7 @@
 - A3. 十类状态、减少动效与无脚本清楚可读，短全文无溢出/截句及违规免责声明，来源许可与实际缺失保留。
 **Verification:** L2视觉交互。A1/A2定向桌面浏览器验收，复用并按差异更新interpretation-v10/handbook-overlay/peer-objects/home-advice检查。A3状态样例与真实整期人工阅读、静态/无脚本和文案语义检查、prototype-adapter/sources-view测试及pnpm typecheck。仅wide项目。覆盖不同布局后停止截图，不扩展窄屏。
 
-### [ ] T13 — 交付天气查询和模型分析可调用能力
+### [x] T13 — 交付天气查询和模型分析可调用能力
 
 **Dependencies:** T02, T02B, T04, T05, T08
 **Worker:** spec-worker-sol-medium
@@ -393,6 +393,8 @@
 - A2. 覆盖不足与非法/缺项参数返回可检查结果，真实来源与时效无虚构。
 - A3. 可取消、限额与错误输出遵守既有服务器边界，调用文档由主代理按实际接口更新。
 **Verification:** L2。A1正常路由/服务契约与同输入一致性测试。A2范围/缺项/源故障定向用例。A3固定端点/错误泄漏检查与pnpm typecheck。复用T02真实字段证据。
+
+**Evidence:** [T13-E1](ACCEPTANCE.md)，代码0c4b863，33项实际路由/服务契约及T08A联合typecheck通过。最终参数/台北组合在T15复核。
 
 ### [x] T14 — 交付本机与账户计划结构化读写能力
 

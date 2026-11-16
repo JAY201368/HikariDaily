@@ -377,3 +377,5 @@ T08A数值短语解析统一采用一次NFKC规范化后的分句规则，所有
 T09在T08A validator-v5接受后，先对已冻结ai-v4首例按原响应先后顺序执行全量离线校验，选最早通过的实际响应作为研究重验分析，禁止重新取样替代此例。实际prompt保持v4，原artifact/调用失败/2calls与196220tokens不变。另存带原件摘要、response索引/摘要、原supportIndex、原配置/提示/输入及新validator源码摘要的revalidation产物；显式区分原运行结果、重验结果和新增provider calls=0。有效分析可进入纯融合，但原生产审计不改成成功。
 
 后续同一16日AI清单使用prompt-v4/validator-v5及既有最多两次分析预算；校准剩余7例按原顺序执行，真实模型违反合同的失败计入分母，禁止重试至成功。若又发现可证实的实现误报，保存响应并停止受影响调用，由主代理修正验证实现后对已有响应重验。冻结前统一有效校验版本与输入/参数，保存实际调用版本差异。调用用量按原始运行身份去重汇总，离线产物引用原调用不能再次计为新调用。独立评价前固定整个协议和代码，独立结果只作报告。
+
+T13已接入src/server/capabilities服务及两条POST路由，版本photography-weather-capability-v1/photography-analysis-capability-v1。成功/错误使用data/error，输入上限复用16KiB流式readJson；日期范围错误返回splitDateRange起止北京时间日期，半开结束不多计一天。分析响应将完整天气仅放在models.evidence，附实际availability/validation和模型/参数版本。服务工厂的时钟/loader注入只属可信服务器，HTTP不能覆盖。公开读取不登记访问、不调用LLM，完整调用类型见模块README。

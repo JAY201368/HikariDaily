@@ -11,11 +11,11 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T10P/T14已接受，共18/25（T08A在ai-v4暴露统一分句/数量短语误报后再次重开，E1/E2原证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
+T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T10P/T13/T14已接受，共19/25（T08A在ai-v4暴露统一分句/数量短语误报后再次重开，E1/E2原证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
 
 ## 活动所有权与尝试
 
-主代理负责共享文档、集成、验收和本地检查点。活动worker为2（2实现），身份与尝试见下表及后续记录。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
+主代理负责共享文档、集成、验收和本地检查点。活动worker为1（T08A实现，T09等待重验交接），身份与尝试见下表及后续记录。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
 
 | 任务 | worker身份 | 配置 | 所有权与状态 |
 | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T10P/T14
 
 | T07C | /root/t07c_evidence_reuse | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，837a675/T07C-E1；73项PG、真实24次重放，024已应用本机主库 |
 
-| T13 | /root/t13_capability_endpoints | spec-worker-sol-medium，gpt-6.1-sol/medium，fresh context | 新增天气/纯模型能力路由与服务、专属契约测试；依赖已接受，动态导入正式参数，与T09研究独立 |
+| T13 | /root/t13_capability_endpoints | spec-worker-sol-medium，gpt-6.1-sol/medium，fresh context | 已接受并退休，0c4b863/T13-E1；33项路由/服务契约及最终联合typecheck通过，参数/台北组合留T15 |
 
 | T08A（再次重开） | /root/t08a_quantity_grammar | spec-worker-sol-max，gpt-6.1-sol/max，fresh context | 统一数量短语/标点解析及组合回归；prompt v4保持、validator v5，零网络离线原件重验 |
 
