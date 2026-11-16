@@ -1,6 +1,6 @@
 # 摄影解释层与共享日刊任务
 
-主代理维护本账本和全部共享文档。每卡采用全新worker，单worker单任务，禁止递归派发。阶段与需求见 [REQUIREMENTS](REQUIREMENTS.md)。初始化后全部任务保持未执行。用户要求停在T01开始之前。
+主代理维护本账本和全部共享文档。每卡采用全新worker，单worker单任务，禁止递归派发。阶段与需求见 [REQUIREMENTS](REQUIREMENTS.md)。用户已授权逐任务实现，状态由PROGRESS与验收证据管理。
 
 ## 派发与验证约定
 

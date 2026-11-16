@@ -537,7 +537,7 @@ type Briefing = {
 
 ## 13. AI workflow、共享发布与计划能力契约
 
-本节为2026-11-16已确认目标，对应R-10–R-11、R-13。[新版流程](docs/workflow/current.md)已初始化，首个任务尚未开始。现行账户私有增强的实现说明见[src/server/workspace/README.md](src/server/workspace/README.md)，源码状态见[架构](docs/ARCHITECTURE.md)。
+本节为2026-11-16已确认目标，对应R-10–R-11、R-13。[新版流程](docs/workflow/current.md)已启动，当前执行T01技术调查。现行账户私有增强的实现说明见[src/server/workspace/README.md](src/server/workspace/README.md)，源码状态见[架构](docs/ARCHITECTURE.md)。
 
 ### 13.1 证据、知识与融合
 
