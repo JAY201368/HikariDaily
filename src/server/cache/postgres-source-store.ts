@@ -3,7 +3,9 @@ import { query } from "../workspace/db";
 import type { SharedSourceStore, SourceRecord } from "./source-store";
 import type { SunsetSourceRecord, SunsetSourceStore } from "./sunset-store";
 
-type CachedRecord = SourceRecord | SunsetSourceRecord;
+import type { EvidenceRecord, WeatherEvidenceStore } from "./evidence-store";
+
+type CachedRecord = SourceRecord | SunsetSourceRecord | EvidenceRecord;
 
 async function getRecord(key: string): Promise<unknown | null> {
   const result = await query<{ record: unknown }>(`
@@ -43,5 +45,10 @@ export function createPostgresSourceStore(): SharedSourceStore {
 
 /** Separate type boundary; keys and Zod record versions isolate sunset data. */
 export function createPostgresSunsetStore(): SunsetSourceStore {
+  return { get: getRecord, set: setRecord };
+}
+
+/** Enhanced evidence never reads historical hourly or sunset records. */
+export function createPostgresEvidenceStore(): WeatherEvidenceStore {
   return { get: getRecord, set: setRecord };
 }

@@ -23,3 +23,9 @@ export const TimeRangeSchema = z.strictObject({
   message: "时间区间必须满足 start < end",
   path: ["end"],
 });
+
+/** Resolved server target shared by hourly and enhanced evidence contracts. */
+export const SourceTargetSchema = z.strictObject({
+  locationId: z.string().regex(/^(?:geonames:[1-9]\d*|coords:[a-f0-9]{64})$/),
+  localDate: LocalDateSchema, ...CoordinatesSchema.shape,
+});

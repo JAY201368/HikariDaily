@@ -1,0 +1,15 @@
+{
+  "capturedAt": "2026-11-16T13:49:45.296Z",
+  "durationMs": 4098,
+  "requestUrl": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=28.68&longitude=115.86&hourly=temperature_2m%2Crelative_humidity_2m%2Cweather_code%2Cprecipitation%2Cprecipitation_probability%2Cwind_speed_10m%2Cwind_gusts_10m%2Cwind_direction_10m%2Ccloud_cover%2Ccloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high%2Cvisibility%2Ccloud_cover_1000hPa%2Cgeopotential_height_1000hPa%2Ccloud_cover_925hPa%2Cgeopotential_height_925hPa%2Ccloud_cover_850hPa%2Cgeopotential_height_850hPa%2Ccloud_cover_700hPa%2Cgeopotential_height_700hPa%2Ccloud_cover_600hPa%2Cgeopotential_height_600hPa%2Ccloud_cover_500hPa%2Cgeopotential_height_500hPa%2Ccloud_cover_400hPa%2Cgeopotential_height_400hPa%2Ccloud_cover_300hPa%2Cgeopotential_height_300hPa%2Ccloud_cover_250hPa%2Cgeopotential_height_250hPa%2Ccloud_cover_200hPa%2Cgeopotential_height_200hPa%2Ccloud_cover_150hPa%2Cgeopotential_height_150hPa%2Ccloud_cover_100hPa%2Cgeopotential_height_100hPa%2Cshortwave_radiation%2Cdirect_radiation%2Cdiffuse_radiation%2Cdirect_normal_irradiance&timezone=Asia%2FShanghai&timeformat=unixtime&cell_selection=nearest&start_date=2026-11-16&end_date=2026-11-16&models=gfs_seamless&wind_speed_unit=ms&run=2026-11-16T00%3A00&forecast_days=2",
+  "status": 400,
+  "headers": {
+    "contentType": "application/json; charset=utf-8",
+    "lastModified": null,
+    "etag": null
+  },
+  "body": {
+    "reason": "Parameter 'start_date' must not be set",
+    "error": true
+  }
+}

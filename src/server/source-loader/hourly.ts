@@ -31,7 +31,7 @@ export async function loadHourlySource(name: SourceName, target: SourceTarget,
   const finish = (s: SourceSnapshot, code: SourceError | null = error) => {
     const reason = SourceErrorSchema.safeParse(s.notes.at(-1));
     log(name, s, code ?? (reason.success ? reason.data : null));
-    return { snapshot: s, warnings: [...warnings], degraded };
+    return { snapshot: s, warnings: [...warnings], degraded, checkedAt: record?.checkedAt ?? (s.source.fetchedAt ? Date.parse(s.source.fetchedAt) : null) };
   };
   if (!deps.config.enabled[name]) return finish(emptyHourlySource(name, target, "SOURCE_DISABLED", true), "SOURCE_DISABLED");
   if (name === "crosscheck" && !deps.config.metUserAgent) return finish(emptyHourlySource(name, target, "MET_IDENTITY_REQUIRED", true), "MET_IDENTITY_REQUIRED");
@@ -66,5 +66,6 @@ export async function loadHourlySource(name: SourceName, target: SourceTarget,
   }
   const snapshot = reuseHourlyRecord(name, target, next, clock());
   if (!store || error === "CACHE_WRITE_FAILED") snapshot.notes.push("共享缓存降级；本次数据未获得后续跨实例复用/冷却保证");
+  record = next;
   return finish(snapshot, error ?? next.lastError);
 }

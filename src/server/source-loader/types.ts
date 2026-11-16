@@ -24,4 +24,4 @@ export type SourceLoaderDependencies = {
 export type SourceGraphRuntime = {
   clock: () => number; started: number; requestId: string; signal: AbortSignal;
 };
-export type HourlySourceLoaded = { snapshot: SourceSnapshot; warnings: string[]; degraded: boolean };
+export type HourlySourceLoaded = { snapshot: SourceSnapshot; warnings: string[]; degraded: boolean; checkedAt?: number | null };

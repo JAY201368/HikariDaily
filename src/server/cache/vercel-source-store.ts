@@ -20,3 +20,8 @@ export function createVercelSunsetStore(namespace: string): SunsetSourceStore {
     set: (key, record, ttlSeconds) => cache.set(key, record, { ttl: ttlSeconds, name: "", tags: ["hikari-sunset-2026-10"] }),
   };
 }
+
+export function createVercelEvidenceStore(namespace: string): import("./evidence-store").WeatherEvidenceStore {
+  const cache = getCache({ namespace, keyHashFunction: (key) => key });
+  return { get: (key) => cache.get(key), set: (key, record, ttlSeconds) => cache.set(key, record, { ttl: ttlSeconds, name: "", tags: ["hikari-weather-evidence-v1"] }) };
+}

@@ -210,3 +210,5 @@ export const BriefingSchema = z.strictObject({
     ctx.addIssue({ code: "custom", message: "来源失败或禁用时不能宣称 ready", path: ["state"] });
   }
 });
+
+export * from "./evidence";

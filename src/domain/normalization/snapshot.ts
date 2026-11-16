@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SourceTargetSchema } from "../schemas/primitives";
 import { AirSchema, CoordinatesSchema, InstantSchema, LocalDateSchema, SourceSchema, WeatherSchema } from "../schemas";
 import { createDayHours } from "../time";
 import type { Metric, Source, WeatherMetricName } from "../types";
@@ -13,10 +14,7 @@ const FieldSemanticsSchema = z.strictObject({
   upstreamField: z.string().min(1), notes: z.array(z.string().min(1)),
 });
 /** Internal targets include private coordinates; public LocationSchema stays GeoNames-only. */
-export const SourceTargetSchema = z.strictObject({
-  locationId: z.string().regex(/^(?:geonames:[1-9]\d*|coords:[a-f0-9]{64})$/),
-  localDate: LocalDateSchema, ...CoordinatesSchema.shape,
-});
+export { SourceTargetSchema } from "../schemas/primitives";
 export const SourceSnapshotSchema = z.strictObject({
   source: SourceSchema, adapterVersion: z.string().min(1),
   target: SourceTargetSchema,
