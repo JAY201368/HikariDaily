@@ -345,3 +345,6 @@ T10拥有新增src/server/journal/runtime、scheduler、reader、places模块，
 T02B同时拥有src/server/source-loader/place-evidence.ts，提供可信loadPlaceWeatherEvidence({location,range,signal,deadline})，location为已解析SourceTarget，采用当前正常createPhysicalSunsetSamplingPlan及默认版本化参数、pointId=observer、latest-composite和固定生产分区，返回{evidence,checkedAt,availability,validation}。availability由真实coverage/failures推导。该helper读取实际参数，无HTTP覆盖。T10/T13共享此入口，从而T13无需等待调度实现。
 
 T13固定POST /api/capabilities/weather与POST /api/capabilities/analysis。输入严格{placeId,localDate,range?}，range为绝对ISO起止且必须在该北京时间日期内，省略时完整当天。跨日返回稳定输入错误及需拆分的日期，反向/空/越界范围拒绝。resolveLocation走正常地点解析，分析使用同一prepareJournalModels、明确服务器now和对应太阳计算，输出实际支持/缺失/版本。公开输入不得覆写模型参数、源、端点或时钟，不接受自由prompt或账户资料。重复只读请求共享天气基础设施，取消传播，配额/源失败转为稳定输出。
+
+
+T08A真实v3补证发现程序数量的同义表述与窗口计算尚不完整。数值校验的权威来源应为绑定同一机会/窗口的类型化程序值（字段、单位、支持区间、原生统计、数量或比例），窗口时间以真实range/remainingRange计算。支持有依据的单位转换、精度舍入和严格上/下界比较，明确总时长与剩余时长，常用中文数词与阿拉伯数字使用同一核对规则。18%水平直射比例、13.8135分钟写不足14分钟、25.4411分钟写约25分钟均有可计算依据；不能因此接受错时段/错字段/错点或无关数字。原真实响应和失败保持，仅新增离线重验。新校验版本及实际提示变更分别记录。

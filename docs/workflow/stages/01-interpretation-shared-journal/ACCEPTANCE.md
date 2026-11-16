@@ -197,3 +197,8 @@
 - 冻结原始AI gzip SHA分别7e1b47ef48fed7840d2943803f6e10c710d275dad8b2cca7e41d04c70d5439aa、66fdda18b00cc95297176913f1f44cf7655e0bf125d2c38f5beafae726b48c95，原提示/响应/失败/manifest及研究输入前后摘要一致，审计parse摘要不变。四份原响应仍失败45/73/61/43项（含总码/定位），原OLUOL四处24.1公里误报消除；s31为1045成员中4条实际物理支持，原组仍过宽；OLDLR sunset s34完全无实际物理支持，OLUOL第二份免责声明均继续拒绝。未把实现分组问题当作模型错误或改写原失败。
 - 另运行T08 semantic-replay.ts，原4份冻结分析预期错误及编辑终稿通过，输出semantic-replay-v3.json。新prompt/validator v3、summary v2；可选analysisChecks只记录最后真实分析语义检查，旧checks仍为基础版/正文检查，未执行检查不虚构passed。
 - Node24.3.0/pnpm11.26.0/Vitest5.0.5，配置spec-worker-sol-xhigh/gpt-6.1-sol/xhigh，运行模型元数据未独立提供。无真实模型/天气/DB调用。共享模型/提示/校验/schema变动时复核证据适用性。
+
+
+### T08A-E1适用性补充
+
+T09随后真实ai-v3首例仍失败，原artifact SHA2785eae9b30154085efbd9c55b6b295d592a029361a97de7aff89a80bbcaa08d。主代理审查research/interpretation/evaluation/OLUOL-2022-04-02-ai-v3-analysis-validation-issues.json及analysis-diagnostics.json，确认18%等义比例和13.8135/25.4411分钟的合理比较/约数未被识别。原49项检查及支持分组/审计不变证据仍有效，A2真实数值表达范围不足，T08A重开以新上下文修正。真实s133跨时段、sunset s103无物理支持须继续失败，原两次调用及199275tokens不重标成功。

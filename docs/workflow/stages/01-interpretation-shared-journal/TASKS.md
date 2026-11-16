@@ -215,13 +215,13 @@
 
 **Evidence:** [T08-E1](ACCEPTANCE.md)，31项单元、2项隔离生成存储、typecheck、真实三调用及终稿/持久审计通过，代码ec5229c。
 
-### [x] T08A — 修正完整空间证据的引用范围与数值校验
+### [ ] T08A — 修正完整空间证据的引用范围与数值校验
 
 **Dependencies:** T08, T06B
 **Worker:** spec-worker-sol-xhigh
 **Routing rationale:** 真实多点摘要、可逆引用、语义白名单及不可变历史审计相互约束，需要保留严格拒绝边界，采用gpt-6.1-sol/xhigh。
 **Requirements:** [I01/I05/I06/I14](REQUIREMENTS.md)，完整空间输入经正常分析与发布检查。
-**Scope:** src/server/journal/generation/{evidence,validation,aliases,contracts}.ts、必要service.ts、src/content/journal/prompts.ts的引用/数值说明、对应generation单元/fixture及README。T09研究脚本/参数/原审计只读；共享记录归主代理。
+**Scope:** src/server/journal/generation/{evidence,validation,aliases,contracts}.ts、必要数量语义helper及service.ts、src/content/journal/prompts.ts的引用/数值说明、对应generation单元/fixture及README。T09研究脚本/参数/原审计只读；共享记录归主代理。
 **Behavior:** T09真实209点分析发现summary把本地与远点同字段合为sN，机会引用该组被本地范围校验拒绝。修正摘要/引用合同使程序提供的本地事实可由合法本地引用支持，远点保留真实空间范围；核对模型已给出的能见度单位换算表述被unsupported-number拒绝的原因，统一事实与数值允许规则。通过冻结原响应离线复验与正常多点入口回归确认，保留真实不相关引用及违规文案拒绝。
 **Boundaries:** 不放宽任意跨点/时段引用、不编造数值、不删除必要空间证据。新生成提示/校验版本可追溯，历史审计可读且不改变摘要，原失败不可重标成成功。没有完整正常成功证据前不重启整批AI。真实运行由T09继续，修复worker只读原审计并使用mock/离线验证。
 **Acceptance:**
@@ -230,6 +230,7 @@
 - A3. 真实原响应复验逐项报告实现误报与模型实际错误；旧提示/审计保留，新版本、预算、修正上限、存储摘要兼容有定向证据。
 **Verification:** L2。冻结真实响应离线复验、正常多点模型/生成及错误边界单元测试、pnpm typecheck、git diff --check。无新模型/天气调用、数据库、浏览器或无关全套。
 **Evidence:** [T08A-E1](ACCEPTANCE.md)，代码8f68f4b，49项定向检查、typecheck、两例完整209点mock与旧审计原样离线重验。真实新版调用由T09补证。
+**Reopened:** T09真实v3首例暴露同一数值合同缺口。本卡重开并派发全新worker，修正程序直射比例的等义表达和同窗口可计算时长的近似/比较；旧真实错时段和错物理引用仍拒绝。以有类型、绑定窗口的程序数量证据统一校验，避免按单例追加无作用域数字白名单。明确处理阿拉伯/常见中文数词、单位、约数、上/下界及总时长/剩余时长区别，未出现的自由格式仍明确拒绝。保持原ai-v3提示/响应/失败和计量，仅新增离线重验。真实下一调用由T09执行。原A1与旧审计证据继续有效，新增A2边界接受前本卡未完成。
 
 ### [ ] T09 — 完成模型与融合参数校准及独立定量对照
 
