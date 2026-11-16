@@ -2,6 +2,7 @@ import type { Notebook, Reference } from '@/domain/planner';
 import type { PlannerStorage } from './storage';
 export type PlannerRuntimeStorage = Pick<PlannerStorage, 'save' | 'flush' | 'draft' | 'view' | 'addImage' | 'retryImage'>;
 export type PlannerRuntime = {
+  withCapabilities<T>(work: () => Promise<T>): Promise<T>;
   prepareNavigation(): Promise<void>;
   showIndex(): void;
   refresh(): void;

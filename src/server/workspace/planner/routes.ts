@@ -1,11 +1,14 @@
 import 'server-only';
 import { z } from 'zod';
-import { assetIds, emptyNotebook, notebookSchema } from '@/domain/planner';
+import { emptyNotebook, notebookSchema } from '@/domain/planner';
 import { requireAccount } from '../auth';
-import { query, withOwnerLock } from '../db';
+import { query } from '../db';
 import { invalid, WorkspaceError } from '../errors';
 import { json, rateLimit, readJson, requireSameOrigin, route } from '../http';
 import { getImage, maxImageBytes, putImage } from './images';
+
+import { parseOperation, PlannerOperationError } from '@/domain/planner/operations';
+import { readAccountPlans, saveAccountPlans } from './service';
 
 const saveSchema = z.object({ baseVersion: z.number().int().nonnegative(), operationId: z.uuid(), notebook: notebookSchema }).strict();
 async function owner(request: Request, writing: boolean) {
@@ -15,8 +18,26 @@ async function owner(request: Request, writing: boolean) {
   if (expected !== account.id) throw new WorkspaceError('ACCOUNT_CHANGED', 409, '账户已变化，请重新打开计划本');
   return account.id;
 }
+async function capabilityErrors(work: () => Promise<Response>) {
+  try { return await work(); }
+  catch (error) {
+    if (error instanceof PlannerOperationError) throw new WorkspaceError(error.code, error.code === 'INVALID_OPERATION' ? 400 : error.code === 'PLAN_NOT_FOUND' ? 404 : 409, error.message, error.details);
+    throw error;
+  }
+}
+export function handleCapabilities(request: Request) {
+  return route(() => capabilityErrors(async () => {
+    const writing = request.method === 'POST';
+    const ownerId = await owner(request, writing);
+    if (!writing) return json(await readAccountPlans(ownerId, new URL(request.url).searchParams.get('planId') ?? undefined));
+    await rateLimit(`planner:save:${ownerId}`, 300);
+    const input = parseOperation(await readJson(request, 4 * 1024 * 1024));
+    if (input.baseVersion.storage !== 'account') throw new PlannerOperationError('INVALID_OPERATION', '账户操作需要账户版本');
+    return json(await saveAccountPlans(ownerId, input));
+  }));
+}
 export function handleNotebook(request: Request) {
-  return route(async () => {
+  return route(() => capabilityErrors(async () => {
     const writing = request.method === 'PUT';
     const ownerId = await owner(request, writing);
     if (!writing) {
@@ -27,20 +48,8 @@ export function handleNotebook(request: Request) {
     const parsed = saveSchema.safeParse(await readJson(request, 4 * 1024 * 1024));
     if (!parsed.success) throw invalid();
     const input = parsed.data;
-    return withOwnerLock(ownerId, async client => {
-      await client.query('INSERT INTO planner_notebooks(owner_id) VALUES($1) ON CONFLICT DO NOTHING', [ownerId]);
-      const { rows } = await client.query('SELECT revision,operation_id,document FROM planner_notebooks WHERE owner_id=$1 FOR UPDATE', [ownerId]);
-      const current = rows[0];
-      if (current.operation_id === input.operationId) return json({ revision: current.revision, operationId: current.operation_id, notebook: current.document });
-      if (current.revision !== input.baseVersion) throw new WorkspaceError('PLANNER_CONFLICT', 409, '另一处已更新计划，请合并保存');
-      const ids = assetIds(input.notebook);
-      const assets = await client.query('SELECT id FROM planner_images WHERE owner_id=$1 AND id=ANY($2::text[])', [ownerId, ids]);
-      if (assets.rows.length !== ids.length) throw new WorkspaceError('IMAGES_PENDING', 409, '图片尚未上传完成，请重试保存');
-      const revision = current.revision + 1;
-      await client.query('UPDATE planner_notebooks SET revision=$2,operation_id=$3,document=$4,updated_at=now() WHERE owner_id=$1', [ownerId, revision, input.operationId, JSON.stringify(input.notebook)]);
-      return json({ revision, operationId: input.operationId, notebook: input.notebook });
-    });
-  });
+    return json(await saveAccountPlans(ownerId, input));
+  }));
 }
 export function handleImage(request: Request, id: string) {
   return route(async () => {

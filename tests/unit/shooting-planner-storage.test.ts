@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { emptyNotebook, importNotebook, notebookSchema, planSchema, photoSchema } from '@/domain/planner';
+import { registerPlannerCapabilities, getActivePlannerCapabilities } from '@/components/shooting-planner/capabilities';
+import type { PlannerRuntime } from '@/components/shooting-planner/runtime.js';
 import { PlannerStorage, localGet, localPut, purgePlannerAccount, type LocalRecord } from '@/components/shooting-planner/storage';
 
 const sessions: PlannerStorage[] = [];
@@ -170,5 +172,172 @@ describe('account deletion browser cleanup', () => {
     expect(await localGet('notebooks', 'owner-a')).toBeUndefined();
     expect(await localGet('assets', 'owner-a:image')).toBeUndefined();
     for (const prefix of ['draft', 'view', 'sync']) expect(await localGet('settings', `${prefix}:owner-a`)).toBeUndefined();
+  });
+});
+
+function createOperation(clock: number, id = crypto.randomUUID()) {
+  return { schemaVersion: 'planner-operation-v1', operationId: id, baseVersion: { storage: 'local', clock }, operation: { type: 'plan.create', plan: plan() } };
+}
+describe('local structured capabilities', () => {
+  it('creates, updates and replays A after B without replacing B', async () => {
+    const local = session(); await local.load();
+    const a = createOperation(0);
+    const saved = await local.operate(a);
+    expect(saved).toMatchObject({ status: 'saved-local', syncStatus: 'local-only', appliedVersion: { clock: 1 } });
+    const storedReceipt = await localGet<{ hash: string; result: unknown }>('operations', `guest:${a.operationId}`);
+    expect(storedReceipt?.hash).toMatch(/^[a-f0-9]{64}$/);
+    expect(Object.keys(storedReceipt!).sort()).toEqual(['hash', 'result']);
+    expect(JSON.stringify(storedReceipt)).not.toContain('沿江拍摄');
+    expect(storedReceipt).not.toHaveProperty('operation');
+    const createdAtVersion = (await local.read()).plans[0].content.updatedAt;
+    expect(createdAtVersion).toBeGreaterThan(1);
+    const b = { ...createOperation(1), operation: { type: 'plan.update', planId: 'plan-one', patch: { notes: '新的正文' } } };
+    await local.operate(b);
+    const updatedAtVersion = (await local.read()).plans[0].content.updatedAt;
+    expect(updatedAtVersion).toBeGreaterThan(createdAtVersion);
+    const replay = await local.operate(a);
+    expect(replay).toMatchObject({ status: 'replayed', appliedVersion: { clock: 1 }, currentVersion: { clock: 2 } });
+    expect((await local.read()).plans[0].content).toMatchObject({ notes: '新的正文', updatedAt: updatedAtVersion });
+    await expect(local.operate({ ...a, operation: { ...a.operation, plan: plan('different') } })).rejects.toMatchObject({ code: 'OPERATION_ID_REUSED' });
+    const reloaded = session(); await reloaded.load();
+    expect(await reloaded.operate(a)).toMatchObject({ status: 'replayed', currentVersion: { clock: 2 } });
+  });
+  it('serializes a queued editor save behind a structured operation without losing the editor snapshot', async () => {
+    const local = session(); await local.load();
+    const operation = local.operate(createOperation(0));
+    const edited = notebook(); edited.plans[0].notes = '后排入队的编辑';
+    const saving = local.save(edited);
+    expect(await operation).toMatchObject({ appliedVersion: { clock: 1 }, currentVersion: { clock: 2 } }); await saving; await local.flush();
+    expect((await local.read()).plans[0].content.notes).toBe('后排入队的编辑');
+    expect((await localGet<LocalRecord>('notebooks', 'guest'))?.notebook.plans[0].notes).toBe('后排入队的编辑');
+  });
+  it('fences two windows at the same clock, missing images and stopped sessions', async () => {
+    const a = session(), b = session(); await a.load(); await b.load();
+    await a.operate(createOperation(0));
+    await expect(b.operate(createOperation(0))).rejects.toMatchObject({ code: 'LOCAL_VERSION_CONFLICT' });
+    const imageInput = createOperation(1); imageInput.operation.plan.id = 'image-plan';
+    imageInput.operation.plan.photos.push(photoSchema.parse({ id: 'photo', assetId: 'a'.repeat(64), name: '', caption: '', annotations: [] }));
+    await expect(a.operate(imageInput)).rejects.toMatchObject({ code: 'IMAGES_PENDING' });
+    expect((await a.read()).version).toMatchObject({ clock: 1 });
+    a.destroy();
+    await expect(a.operate(createOperation(1))).rejects.toMatchObject({ code: 'ACCOUNT_CHANGED' });
+  });
+  it('reports disk failures accurately and clears account receipts with tombstones', async () => {
+    server(); const account = session('owner-a'); await account.load();
+    const version = (await account.read()).version;
+    if (version.storage !== 'local') throw new Error();
+    const input = createOperation(version.clock);
+    await account.operate(input);
+    expect(await localGet('operations', `owner-a:${input.operationId}`)).toBeDefined();
+    await purgePlannerAccount('owner-a');
+    expect(await localGet('operations', `owner-a:${input.operationId}`)).toBeUndefined();
+    await expect(account.operate(input)).rejects.toMatchObject({ code: 'ACCOUNT_CHANGED' });
+    const local = session(); await local.load();
+    const database = globalThis.indexedDB;
+    vi.stubGlobal('indexedDB', { open() { throw new Error('full'); } });
+    await expect(local.operate(createOperation(0))).rejects.toMatchObject({ code: 'LOCAL_SAVE_FAILED' });
+    vi.stubGlobal('indexedDB', database);
+    expect((await local.read()).plans).toHaveLength(0);
+  });
+  it('retains a structured edit made while an older upload is in flight', async () => {
+    const network = server(); const base = network.fetch.getMockImplementation()!;
+    let release!: () => void, started!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const sent = new Promise<void>(resolve => { started = resolve; });
+    network.fetch.mockImplementation(async (url, options) => {
+      const result = await base(url, options);
+      if (options.method === 'PUT') { started(); await held; }
+      return result;
+    });
+    const account = session('owner-a'); await account.load(); await account.save(notebook());
+    const uploading = account.sync(); await sent;
+    const version = (await account.read()).version;
+    await account.operate({ ...createOperation(0), baseVersion: version, operation: { type: 'plan.update', planId: 'plan-one', patch: { notes: '上传中继续编辑' } } });
+    release(); await uploading;
+    expect((await localGet<LocalRecord>('notebooks', 'owner-a'))?.pending).toBe(true);
+    expect((await account.read()).plans[0].content.notes).toBe('上传中继续编辑');
+    await account.sync();
+    expect(network.read().notebook.plans[0].notes).toBe('上传中继续编辑');
+    expect(network.read().revision).toBe(2);
+  });
+  it('keeps receipt stores compatible with existing version-one notebooks', async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('hikari-shooting-planner', 1);
+      request.onupgradeneeded = () => {
+        for (const name of ['notebooks', 'assets', 'settings']) request.result.createObjectStore(name);
+        request.transaction!.objectStore('notebooks').put({ notebook: notebook(), clock: 4, revision: 0, operationId: null, editId: 'old', pending: true }, 'guest');
+      };
+      request.onsuccess = () => { request.result.close(); resolve(); }; request.onerror = () => reject(request.error);
+    });
+    const local = session(); await local.load();
+    expect((await local.read()).plans[0].content.title).toBe('沿江拍摄');
+    await local.operate({ ...createOperation(4), operation: { type: 'plan.update', planId: 'plan-one', patch: { notes: '升级后' } } });
+    expect((await local.read()).plans[0].content.notes).toBe('升级后');
+  });
+  it('loads historical duplicate child IDs and preserves them across an unrelated local operation', async () => {
+    const legacy = notebook();
+    legacy.plans[0].checklist = [{ id: 'same', label: '保留甲', checked: false }, { id: 'same', label: '保留乙', checked: true }];
+    await localPut('notebooks', 'guest', { notebook: legacy, revision: 0, operationId: null, clock: 3, pending: true, editId: 'legacy' });
+    const local = session();
+    expect((await local.load()).plans[0].checklist).toEqual(legacy.plans[0].checklist);
+    const input = createOperation(3); input.operation.plan.id = 'unrelated';
+    await local.operate(input);
+    expect((await local.read('plan-one')).plans[0].content).toEqual(legacy.plans[0]);
+    expect((await local.read('unrelated')).plans[0].content.updatedAt).toBeGreaterThan(1);
+    expect((await session().load()).plans[0].checklist).toEqual(legacy.plans[0].checklist);
+  });
+  it('returns imported identities and photo relationships while preserving guest IDs', async () => {
+    server(); const guest = session(); await guest.load(); await guest.save(notebook());
+    const account = session('owner-a'); await account.load(); await account.importGuest();
+    const imported = (await account.read()).plans[0];
+    expect(imported.planId).not.toBe('plan-one');
+    expect(imported.identityLinks.copiedFrom).toMatchObject({ id: 'plan-one', kind: 'import' });
+    expect((await guest.read()).plans[0].planId).toBe('plan-one');
+  });
+});
+
+
+describe('active formal-host capabilities', () => {
+  it('uses the registered session, flushes editor changes, replaces only current snapshots and expires on cleanup', async () => {
+    const local = session(); await local.load();
+    const replacements: unknown[] = [];
+    let edited = false;
+    const runtime = {
+      async withCapabilities<T>(work: () => Promise<T>) {
+        if (!edited) { edited = true; await local.save(notebook()); }
+        await local.flush(); return work();
+      },
+      replace(value: unknown) { replacements.push(value); },
+    } as PlannerRuntime;
+    const cleanup = registerPlannerCapabilities(local, runtime);
+    try {
+      const capability = getActivePlannerCapabilities();
+      const read = await capability.read();
+      expect(read.plans[0].content.title).toBe('沿江拍摄');
+      const update = { ...createOperation(1), operation: { type: 'plan.update', planId: 'plan-one', patch: { notes: '能力修改' } } };
+      await capability.operate(update);
+      await capability.operate({ ...update, operationId: crypto.randomUUID(), baseVersion: { storage: 'local', clock: 2 }, operation: { type: 'plan.update', planId: 'plan-one', patch: { notes: '后续修改' } } });
+      await capability.operate(update);
+      expect((replacements.at(-1) as ReturnType<typeof notebook>).plans[0].notes).toBe('后续修改');
+      cleanup();
+      await expect(capability.read()).rejects.toMatchObject({ code: 'ACCOUNT_CHANGED' });
+      expect(() => getActivePlannerCapabilities()).toThrow();
+    } finally { cleanup(); }
+  });
+  it('invalidates an old capability when its session stops and refuses to present failed saves as success', async () => {
+    const local = session(); await local.load();
+    const runtime = { withCapabilities: async (work: () => Promise<unknown>) => { await local.flush(); return work(); }, replace: vi.fn() } as unknown as PlannerRuntime;
+    const cleanup = registerPlannerCapabilities(local, runtime);
+    try {
+      const capability = getActivePlannerCapabilities();
+      const database = globalThis.indexedDB;
+      vi.stubGlobal('indexedDB', { open() { throw new Error('full'); } });
+      await local.save(notebook());
+      await expect(capability.read()).rejects.toMatchObject({ code: 'LOCAL_SAVE_FAILED' });
+      expect(runtime.replace).not.toHaveBeenCalled();
+      vi.stubGlobal('indexedDB', database);
+      local.destroy();
+      await expect(capability.read()).rejects.toMatchObject({ code: 'ACCOUNT_CHANGED' });
+    } finally { cleanup(); }
   });
 });

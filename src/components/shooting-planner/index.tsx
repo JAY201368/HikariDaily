@@ -10,6 +10,7 @@ import type { AdviceEnhancementResult } from '@/domain/workspace/advice';
 import type { Reference } from '@/domain/planner';
 import { shanghaiIso } from '@/domain/time';
 import { PlannerStorage, localGet, localPut, type LocalRecord } from './storage';
+import { registerPlannerCapabilities } from './capabilities';
 import { mountPlanner, type PlannerRuntime } from './runtime.js';
 import { plannerHtml } from './template';
 import { turnPlannerCover } from './cover-motion';
@@ -49,6 +50,7 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
   useLayoutEffect(() => {
     let disposed = false;
     let loadFailed = false;
+    let unregisterCapabilities = () => {};
     runtime.current?.destroy(); runtime.current = null;
     storage.current?.destroy(); storage.current = null;
     if (!host.current) return;
@@ -74,14 +76,15 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
         if (disposed) return;
         const controller = mountPlanner(root.current!, { notebook, draft, view, storage: session, onClose: () => requestPeer(null), onStatus: session.onStatus });
         runtime.current = controller;
+        unregisterCapabilities = registerPlannerCapabilities(session, controller);
         setReady(true);
         if (!loadFailed) session.onStatus(scope ? '账户计划 · 已载入本机副本' : '本机计划 · 自动保存到此浏览器');
         if (pendingReference.current) { controller.receiveReference(pendingReference.current); pendingReference.current = null; }
         void session.sync();
       } catch (error) { session.onStatus((error as Error).message, true); }
     })();
-    return () => { disposed = true; window.removeEventListener('online', online); window.removeEventListener('focus', focus); window.clearInterval(refreshTimer); runtime.current?.destroy(); runtime.current = null; session.destroy(); };
-  }, [scope, reload]);
+    return () => { disposed = true; unregisterCapabilities(); window.removeEventListener('online', online); window.removeEventListener('focus', focus); window.clearInterval(refreshTimer); runtime.current?.destroy(); runtime.current = null; session.destroy(); };
+  }, [scope, reload, owner?.id]);
 
   useLayoutEffect(() => { if (ready) runtime.current?.refresh(); }, [ready]);
 

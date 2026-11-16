@@ -3,6 +3,7 @@ import { bindPaperGestures } from "../shared/paper-wheel";
 export function mountPlanner(root, options) {
   const lifecycle = new AbortController();
   let destroyed = false;
+  const capabilityWaiters = new Set();
   const document = {
     getElementById: id => root.getElementById(id),
     querySelector: selector => root.querySelector(selector),
@@ -34,6 +35,7 @@ export function mountPlanner(root, options) {
   let writingHistory = [];
   let writingFuture = [];
   const uploadErrors = new Set();
+  const pendingUploads = new Set();
   let directorySpread = 0;
   const readingPositions = new Map(Object.entries(options.view || {}));
   let viewTimer;
@@ -687,7 +689,13 @@ export function mountPlanner(root, options) {
     byId('photo-input').click();
   }
 
-  async function uploadPhotos(files) {
+  function uploadPhotos(files) {
+    const pending = performUploadPhotos(files);
+    pendingUploads.add(pending);
+    void pending.finally(() => pendingUploads.delete(pending)).catch(() => {});
+    return pending;
+  }
+  async function performUploadPhotos(files) {
     const plan = currentPlan();
     if (!plan || !files.length) return;
     rememberChange();
@@ -1343,6 +1351,34 @@ export function mountPlanner(root, options) {
   document.fonts?.ready.then(() => { if (!destroyed) render(); });
   render();
   return {
+    async withCapabilities(work) {
+      // Let a real IME commit before touching focus, content or pagination.
+      if (inlineComposition) await new Promise((resolve, reject) => {
+        const done = () => { capabilityWaiters.delete(cancel); resolve(); };
+        const cancel = () => { root.removeEventListener('compositionend', done); reject(new Error('计划本会话已变化')); };
+        capabilityWaiters.add(cancel); root.addEventListener('compositionend', done, { once: true });
+      });
+      if (destroyed) throw new Error('计划本会话已变化');
+      const anchor = captureInlineSelection();
+      const wasInert = root.host.inert;
+      root.host.inert = true;
+      try {
+        document.activeElement?.blur();
+        await Promise.all([...pendingUploads]);
+        if (byId('writing-dialog').open) commitWriting({ preventDefault() {} });
+        if (byId('manage-dialog').open) {
+          const plan = store.plans.find(item => item.id === managedPlanId);
+          if (plan) { plan.title = byId('manage-title').value; plan.status = byId('manage-status').value; await save(); }
+          byId('manage-dialog').close();
+        }
+        if (annotation) await closeAnnotation(true);
+        await options.storage.flush();
+        return await work();
+      } finally {
+        root.host.inert = wasInert;
+        if (!destroyed) restoreInlineSelection(anchor);
+      }
+    },
     async prepareNavigation() {
       document.activeElement?.blur();
       if (annotation) { saveAnnotationDraft(); await options.storage.draft(options.draft); }
@@ -1350,7 +1386,7 @@ export function mountPlanner(root, options) {
     },
     refresh() { pageCounts.clear(); render(); },
     showIndex() { pageCounts.clear(); state.closed = false; state.planId = null; state.spread = 0; state.query = ''; state.trash = false; render(); },
-    replace(notebook) { const anchor = captureInlineSelection(); store = clone(notebook); if (!currentPlan()) state.planId = null; writingHistory = []; writingFuture = []; render(anchor); },
+    replace(notebook) { const next = clone(notebook); if (JSON.stringify(store) === JSON.stringify(next)) return; const anchor = captureInlineSelection(); store = next; savedPlans.clear(); for (const plan of [...store.plans, ...store.trash]) savedPlans.set(plan.id, JSON.stringify({ ...plan, updatedAt: 0 })); if (!currentPlan()) state.planId = null; writingHistory = []; writingFuture = []; render(anchor); },
     setReference(reference) {
       const changed = latestReference?.body !== reference?.body || latestReference?.placeId !== reference?.placeId || latestReference?.localDate !== reference?.localDate;
       latestReference = reference;
@@ -1361,6 +1397,6 @@ export function mountPlanner(root, options) {
       byId('reference-choices').innerHTML = '<button class="new-plan-button" data-reference-new>新建计划并收录</button>' + store.plans.map(plan => `<button class="plan-entry" data-reference-plan="${escapeHtml(plan.id)}">${escapeHtml(plan.title || '未命名拍摄计划')}</button>`).join('');
       byId('reference-dialog').showModal();
     },
-    destroy() { clearTimeout(viewTimer); void options.storage.view(Object.fromEntries(readingPositions)).catch(() => {}); destroyed = true; unbindPaper(); lifecycle.abort(); clearTimeout(toastTimer); pageTurnAnimation?.cancel(); root.querySelectorAll('dialog[open]').forEach(dialog => dialog.close()); }
+    destroy() { for (const cancel of capabilityWaiters) cancel(); capabilityWaiters.clear(); clearTimeout(viewTimer); void options.storage.view(Object.fromEntries(readingPositions)).catch(() => {}); destroyed = true; unbindPaper(); lifecycle.abort(); clearTimeout(toastTimer); pageTurnAnimation?.cancel(); root.querySelectorAll('dialog[open]').forEach(dialog => dialog.close()); }
   };
 }
