@@ -5,12 +5,13 @@ import { JOURNAL_PROMPT_VERSION, JournalContentSchema, JournalAnalysisSchema, Jo
 import { createGenerationServices, type GenerationDependencies, type JournalGenerationInput } from './service';
 import { createJournalGenerator } from './graph';
 import { checkJournal, validateAIAnalysis } from './validation';
+import { journalAnalysisStorageCodec } from './persistence';
 export function createGenerationStore(options: {
     pool?: Pool | null;
     now: () => Date;
 }) {
     return createJournalStore({
-        ...options, bodySchema: JournalContentSchema, analysisSchema: JournalAnalysisSchema, projectionSchema: JournalProjectionSchema, generationAnalysisSchema: JournalGenerationAuditSchema
+        ...options, bodySchema: JournalContentSchema, analysisSchema: JournalAnalysisSchema, projectionSchema: JournalProjectionSchema, generationAnalysisSchema: JournalGenerationAuditSchema, analysisStorageCodec: journalAnalysisStorageCodec
     });
 }
 export type GenerationStore = ReturnType<typeof createGenerationStore>;

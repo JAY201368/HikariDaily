@@ -10,23 +10,28 @@ import { getPool } from '../../workspace/db';
 import { assertKnowledgeActive } from '../../workspace/knowledge';
 import { assertSiteConfigVersion } from '../model/config';
 import { LEASED_STATES, nextRetry } from '../jobs/policy';
+import { encodeArtifact, insertArtifact, readEvidence, FULL_ANALYSIS_CODEC, type AnalysisStorageCodec } from './artifacts';
+import { ComputationInputsSchema, ReuseContextSchema, WeatherValidationSchema, validateReuseContext, reconstructVerifiedWeather, checkVerificationDigest, type ReuseContext, type ComputationInputs, type WeatherValidation } from './reuse';
 import { CandidateMetadataSchema, RetainGenerationSchema, DayKeySchema, FailureSchema, GenerationVersionsSchema, LeaseSchema,
   JournalStoreError, digest, candidateDigest, generationAnalysisDigest, fail, parsePublic, shanghaiDay, shanghaiHour,
   type RetainGeneration, type DayKey, type Failure, type GenerationVersions, type JobStatus, type Lease } from './contracts';
 export * from './contracts';
+export * from './reuse';
+export type { AnalysisStorageCodec } from './artifacts';
 
 type DayRow = QueryResultRow & { place_id: string; local_date: Date; local_date_text: string; check_sequence: string; latest_check_sequence: string; latest_evidence_id: string | null; generation_evidence_id: string | null; generation_version: string; desired_identity: string | null; head_id: string | null; weather_checked_at: Date | null };
 type JobRow = QueryResultRow & { id: string; place_id: string; local_date: Date; kind: 'check' | 'generate'; dedupe_key: string; target_identity: string | null; retry_cycle: number; check_id: string | null; generation_version: string | null; evidence_id: string | null; versions: GenerationVersions | null; status: JobStatus; attempt: number; fence: string; lease_token: string | null; lease_expires_at: Date | null };
 type CandidateRow = QueryResultRow & { generation_analysis_digest: string | null; digest: string; payload: unknown; content_generated_at: Date; validation: 'pending' | 'passed' | 'failed'; validation_version: string | null; validated_at: Date | null };
 export type PublicSnapshot<B> = { schemaVersion: 'journal-public-v1'; versions: GenerationVersions; body: B; runs: z.infer<typeof CandidateMetadataSchema>['runs'] };
 export type Edition<B> = DayKey & { id: string; edition: number; jobId: string; operationId: string; generationVersion: number; identity: string; evidenceId: string; digest: string; generationAnalysisDigest: string | null; payload: PublicSnapshot<B>; contentGeneratedAt: string; weatherCheckedAt: string; publishedAt: string; validation: { status: 'passed'; version: string; validatedAt: string } };
-export type ReadResult<B,P> = { status: 'storage-unavailable' } | { status: 'available'; edition: Edition<B> | null; latest: { evidenceId: string; weatherCheckedAt: string; projection: P } | null; generation: { version: number; identity: string | null; evidenceId: string | null; versions: GenerationVersions | null }; jobs: { kind: string; status: JobStatus; attempt: number }[] };
+export type ReadResult<B,P> = { status: 'storage-unavailable' } | { status: 'available'; edition: Edition<B> | null; latest: { evidenceId: string; checkSequence: number; weatherCheckedAt: string; projection: P } | null; generation: { version: number; identity: string | null; evidenceId: string | null; versions: GenerationVersions | null }; jobs: { kind: string; status: JobStatus; attempt: number }[] };
 export type JournalStoreOptions<B,A,P,G=unknown> = {
   /** null deliberately disables storage; undefined reuses the workspace connection boundary. */
   pool?: Pool | null;
   now: () => Date;
   /** Pass server-owned strict schemas. Never derive them from an HTTP request. */
   bodySchema: z.ZodType<B>; analysisSchema: z.ZodType<A>; projectionSchema: z.ZodType<P>; generationAnalysisSchema?: z.ZodType<G>;
+  analysisStorageCodec?: AnalysisStorageCodec<A>;
 };
 const unavailableCodes = new Set(['ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENOTFOUND','57P01','57P02','57P03','42P01','42703','53300','57014','WORKSPACE_UNAVAILABLE']);
 export function databaseUnavailable(error: unknown): boolean {
@@ -204,44 +209,89 @@ export class JournalStore<B,A,P,G=unknown> {
       return {jobId:job.id,retryCycle:job.retry_cycle+1};
     });
   }
-  async completeCheck(lease: Lease, input: { weather: WeatherEvidence; analysis: A; projection: P; generation: GenerationVersions | null; retainGeneration?: RetainGeneration }) {
-    // Validate, hash and serialize full artifacts outside locks; they may be many megabytes.
-    const parsed = parsePublic(z.strictObject({weather:WeatherEvidenceSchema,analysis:this.options.analysisSchema,projection:this.options.projectionSchema,generation:GenerationVersionsSchema.nullable(),retainGeneration:RetainGenerationSchema.optional()}),input);
+  async completeCheck(lease: Lease, input: { weather: WeatherEvidence; analysis: A; projection: P; generation: GenerationVersions | null; retainGeneration?: RetainGeneration; reuseContext?: ReuseContext }) {
+    // Schema checks, canonicalization, hashing and asynchronous gzip precede all day/job locks.
+    const parsed = parsePublic(z.strictObject({weather:WeatherEvidenceSchema,analysis:this.options.analysisSchema,projection:this.options.projectionSchema,generation:GenerationVersionsSchema.nullable(),retainGeneration:RetainGenerationSchema.optional(),reuseContext:ReuseContextSchema.optional()}),input);
     const {weather,analysis,projection,generation:versions,retainGeneration} = parsed;
-    const weatherJson=JSON.stringify(weather), analysisJson=JSON.stringify(analysis), projectionJson=JSON.stringify(projection);
+    const context = parsed.reuseContext ? validateReuseContext(weather,parsed.reuseContext) : null;
     if (weather.target.locationId !== lease.placeId || weather.target.localDate !== lease.localDate || (versions && versions.evidence !== weather.schemaVersion)) fail('INVALID_PUBLIC_PAYLOAD');
     if (retainGeneration && versions !== null) fail('INVALID_PUBLIC_PAYLOAD');
-    const evidenceId = digest({weather,analysis,projection});
+    if (context && versions && (versions.siteConfig !== context.computationInputs.siteConfigVersion || versions.prompt !== context.computationInputs.promptVersion || digest(versions.models) !== digest(context.computationInputs.models) || digest(versions.knowledgeReferences) !== digest(context.computationInputs.knowledgeReferences) || versions.parameters.photography !== context.computationInputs.parameters.photography.parameterVersion || versions.parameters.sunset !== context.computationInputs.parameters.sunset.parameterVersion || versions.fusion !== context.computationInputs.parameters.fusion.version)) fail('INVALID_PUBLIC_PAYLOAD');
+    const evidenceId = digest({weather,analysis,projection}), computationIdentity = context ? digest(context.computationInputs) : null;
+    const encoded = this.options.analysisStorageCodec ? this.options.analysisStorageCodec.encode(analysis,weather) : analysis;
+    const [weatherObject,analysisObject] = await Promise.all([encodeArtifact('weather',weather),encodeArtifact('analysis',encoded)]);
+    // Existing inline/other registered representations stay immutable and do not
+    // create unreferenced replacement objects on an identical logical write.
+    await this.getEvidence(evidenceId);
+    const original = retainGeneration ? await this.getEvidence(retainGeneration.evidenceId) : null;
+    const retainedWeatherMatches = !!original && weatherEvidenceId(original.weather) === weatherEvidenceId(weather);
     return this.transaction(async client => {
       const {day,job,now} = await this.lockedLease(client,lease);
       if (job.kind !== 'check' || job.status !== 'leased') fail('INVALID_TRANSITION');
-      if (retainGeneration) await this.assertRetainedGeneration(client,day,retainGeneration,weather);
-      await client.query(`INSERT INTO journal_evidence(id,place_id,local_date,source_identity,weather,analysis,projection,captured_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(id) DO NOTHING`,[evidenceId,lease.placeId,lease.localDate,weather.id,weatherJson,analysisJson,projectionJson,now]);
-      await client.query('UPDATE journal_checks SET checked_at=$2,evidence_id=$3 WHERE id=$1',[job.check_id,now,evidenceId]);
-      await client.query('UPDATE journal_days SET latest_check_sequence=check_sequence,latest_evidence_id=$3,weather_checked_at=$4 WHERE place_id=$1 AND local_date=$2',[lease.placeId,lease.localDate,evidenceId,now]);
-      let generationJobId: string | null = null;
-      if (versions) generationJobId=await this.targetGeneration(client,day,lease,evidenceId,versions,now);
-      else if (!retainGeneration && (day.latest_evidence_id !== evidenceId || day.generation_evidence_id !== evidenceId)) {
-        // Default reuse keeps the existing invalidation semantics; preservation must be explicit.
-        await client.query('UPDATE journal_days SET generation_evidence_id=NULL,desired_identity=NULL WHERE place_id=$1 AND local_date=$2',[lease.placeId,lease.localDate]);
-        await this.supersedeOld(client,lease,'generate','00000000-0000-0000-0000-000000000000',now);
+      if (context) await this.assertComputationAuthority(client,context.computationInputs);
+      if (retainGeneration) await this.assertRetainedGeneration(client,day,retainGeneration,retainedWeatherMatches);
+      const existing=(await client.query('SELECT id FROM journal_evidence WHERE id=$1',[evidenceId])).rows[0];
+      if (!existing) {
+        await insertArtifact(client,weatherObject); await insertArtifact(client,analysisObject);
+        await client.query(`INSERT INTO journal_evidence(id,place_id,local_date,source_identity,weather,analysis,projection,captured_at,storage_format,weather_object_digest,analysis_object_digest,analysis_codec,computation_inputs,computation_identity)
+        VALUES($1,$2,$3,$4,NULL,NULL,$5,$6,'objects-v1',$7,$8,$9,$10,$11) ON CONFLICT(id) DO NOTHING`,
+        [evidenceId,lease.placeId,lease.localDate,weather.id,JSON.stringify(projection),now,weatherObject.digest,analysisObject.digest,this.options.analysisStorageCodec?.id ?? FULL_ANALYSIS_CODEC,context ? JSON.stringify(context.computationInputs) : null,computationIdentity]);
       }
-      this.assertAlive(job);
-      await client.query("UPDATE journal_jobs SET status='completed',lease_token=NULL,lease_expires_at=NULL,updated_at=$2 WHERE id=$1",[job.id,now]);
-      await this.finishAttempt(client,job,now,'completed');
-      return {evidenceId,generationJobId,weatherCheckedAt:iso(now)};
+      if (context) {
+        const old = (await client.query('SELECT computation_identity,computation_inputs FROM journal_evidence WHERE id=$1',[evidenceId])).rows[0];
+        if (old.computation_identity !== computationIdentity || digest(old.computation_inputs) !== computationIdentity) fail('TARGET_CHANGED');
+      }
+      return this.finishCheck(client,lease,day,job,now,evidenceId,projection,context,versions,retainGeneration);
     });
   }
-  private async assertRetainedGeneration(client: PoolClient, day: DayRow, expected: RetainGeneration, weather: WeatherEvidence) {
+  /** Explicit reuse requires actual current weather and the exact full computation inputs. */
+  async completeReusedCheck(lease: Lease, input: {expectedLatest:{evidenceId:string;checkSequence:number};evidenceId:string;weather:WeatherEvidence;projection:P;computationInputs:ComputationInputs;verification:WeatherValidation;retainGeneration?:RetainGeneration}) {
+    const idSchema = z.string().regex(/^[a-f0-9]{64}$/);
+    const parsed = parsePublic(z.strictObject({expectedLatest:z.strictObject({evidenceId:idSchema,checkSequence:z.number().int().positive()}),evidenceId:idSchema,weather:WeatherEvidenceSchema,projection:this.options.projectionSchema,computationInputs:ComputationInputsSchema,verification:WeatherValidationSchema,retainGeneration:RetainGenerationSchema.optional()}),input);
+    const context = validateReuseContext(parsed.weather,{computationInputs:parsed.computationInputs,verification:parsed.verification});
+    const original = await this.getEvidence(parsed.evidenceId);
+    const stored = (await this.pool().query('SELECT computation_inputs,computation_identity FROM journal_evidence WHERE id=$1',[parsed.evidenceId])).rows[0];
+    if (!original || !stored?.computation_inputs || !stored.computation_identity || digest(parsePublic(ComputationInputsSchema,stored.computation_inputs)) !== stored.computation_identity ||
+      stored.computation_identity !== digest(context.computationInputs) || weatherEvidenceId(original.weather) !== context.computationInputs.weatherContentIdentity ||
+      original.weather.target.locationId !== lease.placeId || original.weather.target.localDate !== lease.localDate || parsed.weather.target.locationId !== lease.placeId || parsed.weather.target.localDate !== lease.localDate) fail('TARGET_CHANGED');
+    const retained = parsed.retainGeneration ? parsed.retainGeneration.evidenceId === parsed.evidenceId ? original : await this.getEvidence(parsed.retainGeneration.evidenceId) : null;
+    const retainedWeatherMatches = !!retained && weatherEvidenceId(retained.weather) === context.computationInputs.weatherContentIdentity;
+    return this.transaction(async client=>{
+      const {day,job,now} = await this.lockedLease(client,lease);
+      if (job.kind !== 'check' || job.status !== 'leased') fail('INVALID_TRANSITION');
+      if (day.latest_evidence_id !== parsed.expectedLatest.evidenceId || asSafeNumber(day.latest_check_sequence) !== parsed.expectedLatest.checkSequence) fail('TARGET_CHANGED');
+      await this.assertComputationAuthority(client,context.computationInputs);
+      if (parsed.retainGeneration) await this.assertRetainedGeneration(client,day,parsed.retainGeneration,retainedWeatherMatches);
+      return this.finishCheck(client,lease,day,job,now,parsed.evidenceId,parsed.projection,context,null,parsed.retainGeneration,true);
+    });
+  }
+  private async assertComputationAuthority(client: PoolClient, inputs: ComputationInputs) {
+    await assertSiteConfigVersion(client,inputs.siteConfigVersion);
+    await assertKnowledgeActive(client,inputs.knowledgeReferences);
+  }
+  private async finishCheck(client: PoolClient, lease: Lease, day: DayRow, job: JobRow, now: Date, evidenceId: string, projection: P, context: ReuseContext | null, versions: GenerationVersions | null, retainGeneration?: RetainGeneration, explicitReuse = false) {
+    const computationIdentity = context ? digest(context.computationInputs) : null;
+    const verificationDigest = context ? checkVerificationDigest({checkId:job.check_id!,placeId:lease.placeId,localDate:lease.localDate,checkSequence:asSafeNumber(day.check_sequence),weatherCheckedAt:iso(now),evidenceId,projection,computationIdentity:computationIdentity!,verification:context.verification}) : null;
+    await client.query('UPDATE journal_checks SET checked_at=$2,evidence_id=$3,projection=$4,computation_identity=$5,verification=$6,verification_digest=$7 WHERE id=$1',[job.check_id,now,evidenceId,JSON.stringify(projection),computationIdentity,context ? JSON.stringify(context.verification) : null,verificationDigest]);
+    await client.query('UPDATE journal_days SET latest_check_sequence=check_sequence,latest_evidence_id=$3,weather_checked_at=$4 WHERE place_id=$1 AND local_date=$2',[lease.placeId,lease.localDate,evidenceId,now]);
+    let generationJobId: string | null = null;
+    if (versions) generationJobId=await this.targetGeneration(client,day,lease,evidenceId,versions,now);
+    else if (!retainGeneration && (explicitReuse || day.latest_evidence_id !== evidenceId || day.generation_evidence_id !== evidenceId)) {
+      await client.query('UPDATE journal_days SET generation_evidence_id=NULL,desired_identity=NULL WHERE place_id=$1 AND local_date=$2',[lease.placeId,lease.localDate]);
+      await this.supersedeOld(client,lease,'generate','00000000-0000-0000-0000-000000000000',now);
+    }
+    this.assertAlive(job);
+    await client.query("UPDATE journal_jobs SET status='completed',lease_token=NULL,lease_expires_at=NULL,updated_at=$2 WHERE id=$1",[job.id,now]);
+    await this.finishAttempt(client,job,now,'completed');
+    return {evidenceId,generationJobId,weatherCheckedAt:iso(now)};
+  }
+  private async assertRetainedGeneration(client: PoolClient, day: DayRow, expected: RetainGeneration, weatherMatches: boolean) {
     if (asSafeNumber(day.generation_version) !== expected.generationVersion || day.desired_identity !== expected.targetIdentity || day.generation_evidence_id !== expected.evidenceId) fail('TARGET_CHANGED');
     const target = (await client.query<JobRow>("SELECT * FROM journal_jobs WHERE place_id=$1 AND local_date=$2 AND kind='generate' AND generation_version=$3 FOR UPDATE",[day.place_id,day.local_date_text,day.generation_version])).rows[0];
     if (!target || target.status === 'superseded' || target.target_identity !== expected.targetIdentity || target.evidence_id !== expected.evidenceId || digest(target.versions) !== digest(expected.versions)) fail('TARGET_CHANGED');
     await assertSiteConfigVersion(client,target.versions!.siteConfig);
     await assertKnowledgeActive(client,target.versions!.knowledgeReferences);
-    const original = (await client.query('SELECT weather FROM journal_evidence WHERE id=$1',[target.evidence_id])).rows[0];
-    const contentIdentity = ({id: _id,...content}: WeatherEvidence) => weatherEvidenceId(content);
-    if (!original || contentIdentity(parsePublic(WeatherEvidenceSchema,original.weather)) !== contentIdentity(weather)) fail('TARGET_CHANGED');
-    // The caller owns time-window and prose applicability; storage only proves identical weather.
+    if (!weatherMatches) fail('TARGET_CHANGED');
   }
   private async targetGeneration(client: PoolClient, day: DayRow, key: DayKey, evidenceId: string, versions: GenerationVersions, now: Date): Promise<string> {
     const identity=digest({evidenceId,versions});
@@ -259,11 +309,11 @@ export class JournalStore<B,A,P,G=unknown> {
   /** Scheduler may advance configuration/model targets without repeating an already completed hourly check. */
   async requireGeneration(keyInput: DayKey, input: {evidenceId:string;versions:GenerationVersions}) {
     const key=DayKeySchema.parse(keyInput), parsed=parsePublic(z.strictObject({evidenceId:z.string().regex(/^[a-f0-9]{64}$/),versions:GenerationVersionsSchema}),input);
+    const artifact = await this.getEvidence(parsed.evidenceId);
     return this.transaction(async client=>{
       const day=await this.lockDay(client,key);
       if (day.latest_evidence_id!==parsed.evidenceId) fail('TARGET_CHANGED');
-      const evidence=(await client.query("SELECT weather->>'schemaVersion' AS version FROM journal_evidence WHERE id=$1",[parsed.evidenceId])).rows[0];
-      if (!evidence || evidence.version!==parsed.versions.evidence) fail('INVALID_PUBLIC_PAYLOAD');
+      if (!artifact || artifact.weather.schemaVersion!==parsed.versions.evidence) fail('INVALID_PUBLIC_PAYLOAD');
       return {jobId:await this.targetGeneration(client,day,key,parsed.evidenceId,parsed.versions,this.instant())};
     });
   }
@@ -369,10 +419,10 @@ export class JournalStore<B,A,P,G=unknown> {
     try {
       return await this.transaction(async client => {
         // One statement gives a coherent head+projection under the publisher's atomic switch.
-        const row = (await client.query(`SELECT d.generation_version,d.desired_identity,d.generation_evidence_id,g.versions AS generation_versions,d.weather_checked_at,d.latest_evidence_id,e.projection,
+        const row = (await client.query(`SELECT d.generation_version,d.desired_identity,d.generation_evidence_id,g.versions AS generation_versions,d.weather_checked_at,d.latest_evidence_id,d.latest_check_sequence,COALESCE(c.projection,e.projection) AS projection,
           CASE WHEN p.id IS NULL THEN NULL ELSE to_jsonb(p)||jsonb_build_object('local_date_text',to_char(p.local_date,'YYYY-MM-DD')) END AS edition,
           COALESCE((SELECT jsonb_agg(jsonb_build_object('kind',j.kind,'status',j.status,'attempt',j.attempt)) FROM journal_jobs j WHERE j.place_id=d.place_id AND j.local_date=d.local_date AND j.status NOT IN ('completed','published','superseded')),'[]'::jsonb) AS jobs
-          FROM journal_days d LEFT JOIN journal_jobs g ON g.place_id=d.place_id AND g.local_date=d.local_date AND g.kind='generate' AND g.generation_version=d.generation_version AND g.target_identity=d.desired_identity AND g.evidence_id=d.generation_evidence_id LEFT JOIN journal_evidence e ON e.id=d.latest_evidence_id LEFT JOIN journal_editions p ON p.id=d.head_id WHERE d.place_id=$1 AND d.local_date=$2`,[key.placeId,key.localDate])).rows[0];
+          FROM journal_days d LEFT JOIN journal_jobs g ON g.place_id=d.place_id AND g.local_date=d.local_date AND g.kind='generate' AND g.generation_version=d.generation_version AND g.target_identity=d.desired_identity AND g.evidence_id=d.generation_evidence_id LEFT JOIN journal_evidence e ON e.id=d.latest_evidence_id LEFT JOIN journal_checks c ON c.place_id=d.place_id AND c.local_date=d.local_date AND c.sequence=d.latest_check_sequence AND c.evidence_id=d.latest_evidence_id AND c.checked_at=d.weather_checked_at LEFT JOIN journal_editions p ON p.id=d.head_id WHERE d.place_id=$1 AND d.local_date=$2`,[key.placeId,key.localDate])).rows[0];
         if (!row) return {status:'available',edition:null,latest:null,generation:{version:0,identity:null,evidenceId:null,versions:null},jobs:[]};
         let published: Edition<B> | null = null;
         if (row.edition) {
@@ -381,7 +431,7 @@ export class JournalStore<B,A,P,G=unknown> {
           for (const k of ['content_generated_at','weather_checked_at','published_at','validated_at']) p[k] = new Date(p[k]);
           published = edition<B>(p);
         }
-        return {status:'available',edition:published,latest:row.latest_evidence_id ? {evidenceId:row.latest_evidence_id,weatherCheckedAt:iso(row.weather_checked_at),projection:row.projection} : null,generation:{version:asSafeNumber(row.generation_version),identity:row.desired_identity,evidenceId:row.generation_evidence_id,versions:row.generation_versions ?? null},jobs:row.jobs};
+        return {status:'available',edition:published,latest:row.latest_evidence_id ? {evidenceId:row.latest_evidence_id,checkSequence:asSafeNumber(row.latest_check_sequence),weatherCheckedAt:iso(row.weather_checked_at),projection:parsePublic(this.options.projectionSchema,row.projection)} : null,generation:{version:asSafeNumber(row.generation_version),identity:row.desired_identity,evidenceId:row.generation_evidence_id,versions:row.generation_versions ?? null},jobs:row.jobs};
       });
     } catch (error) { if (databaseUnavailable(error)) return {status:'storage-unavailable'}; throw error; }
   }
@@ -408,11 +458,21 @@ export class JournalStore<B,A,P,G=unknown> {
     z.string().regex(/^[a-f0-9]{64}$/).parse(analysisDigest);
     return this.readGenerationAnalysis(this.pool(),analysisDigest);
   }
+  async getCompletedCheck(keyInput: DayKey, checkSequence: number) {
+    const key=DayKeySchema.parse(keyInput); z.number().int().positive().parse(checkSequence);
+    const row=(await this.pool().query("SELECT *,to_char(local_date,'YYYY-MM-DD') AS local_date FROM journal_checks WHERE place_id=$1 AND local_date=$2 AND sequence=$3 AND checked_at IS NOT NULL",[key.placeId,key.localDate,checkSequence])).rows[0];
+    if (!row) return null;
+    const evidence=await this.getEvidence(row.evidence_id); if (!evidence) return fail('INVALID_PUBLIC_PAYLOAD');
+    const projection=parsePublic(this.options.projectionSchema,row.projection ?? evidence.projection);
+    if (row.verification === null) return {checkSequence,evidenceId:row.evidence_id as string,weatherCheckedAt:iso(row.checked_at),projection,verification:null,weather:evidence.weather};
+    const verification=parsePublic(WeatherValidationSchema,row.verification);
+    if (checkVerificationDigest({checkId:row.id,placeId:key.placeId,localDate:key.localDate,checkSequence,weatherCheckedAt:iso(row.checked_at),evidenceId:row.evidence_id,projection,computationIdentity:row.computation_identity,verification}) !== row.verification_digest) fail('INVALID_PUBLIC_PAYLOAD');
+    return {checkSequence,evidenceId:row.evidence_id as string,weatherCheckedAt:iso(row.checked_at),projection,verification,weather:reconstructVerifiedWeather(evidence.weather,verification)};
+  }
   /** Server-only detailed evidence endpoint; callers decide access/serialization, not the default reader. */
   async getEvidence(evidenceId: string) {
     z.string().regex(/^[a-f0-9]{64}$/).parse(evidenceId);
-    const row = (await this.pool().query('SELECT id,weather,analysis,projection FROM journal_evidence WHERE id=$1',[evidenceId])).rows[0];
-    return row ? {evidenceId:row.id as string,weather:row.weather as WeatherEvidence,analysis:row.analysis as A,projection:row.projection as P} : null;
+    return readEvidence(this.pool(),evidenceId,this.options);
   }
 }
 export function createJournalStore<B,A,P,G=unknown>(options: JournalStoreOptions<B,A,P,G>): JournalStore<B,A,P,G> { return new JournalStore(options); }

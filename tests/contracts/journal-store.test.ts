@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { migrate } from '../../src/server/workspace/migrate';
 import { closeDatabase } from '../../src/server/workspace/db';
 import { createJournalStore, digest, candidateDigest, generationAnalysisDigest, type DayKey, type GenerationVersions, type RetainGeneration, type Lease } from '../../src/server/journal/store';
-import { exportJournalBackup, restoreJournalBackup, type JournalBackup, type JournalBackupV2, type JournalBackupV1 } from '../../src/server/journal/store/recovery';
+import { exportJournalBackup, restoreJournalBackup, type JournalBackup, type JournalBackupV3, type JournalBackupV2, type JournalBackupV1 } from '../../src/server/journal/store/recovery';
 import { nextRetry } from '../../src/server/journal/jobs/policy';
 import type { WeatherEvidence } from '../../src/domain/schemas/evidence';
 
@@ -94,6 +94,16 @@ async function retainedTarget(id:string):Promise<RetainGeneration> {
 async function retainingCheck(id:string,hour:number,retainGeneration:RetainGeneration,evidence=sampledWeather(id)) {
   await store.enqueueCheck(key(id),hour);const lease=await claim('check');
   return store.completeCheck(lease,{weather:evidence,analysis,projection:{risk:'none',phases:[`hour-${hour}`],asOf:now().toISOString()},generation:null,retainGeneration});
+}
+// Produce the exact old inline column set, preserving all historical digest formulas.
+async function legacyTables(s:typeof store,backup:JournalBackup):Promise<JournalBackupV3['tables']> {
+  const {journal_artifact_objects:omitted,...data}=structuredClone(backup.tables);void omitted;
+  for(const row of data.journal_evidence) {
+    const logical=(await s.getEvidence(row.id as string))!;row.weather=logical.weather;row.analysis=logical.analysis;
+    for(const k of ['storage_format','weather_object_digest','analysis_object_digest','analysis_codec','computation_inputs','computation_identity'])delete row[k];
+  }
+  for(const row of data.journal_checks)for(const k of ['projection','computation_identity','verification','verification_digest'])delete row[k];
+  return data;
 }
 // No application DB or credentials are printed by these tests.
 database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
@@ -364,7 +374,7 @@ database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
     const obsolete=await place();await checked(obsolete);clock+=1000;await checked(obsolete,11,null);
     const exported=await exportJournalBackup(store),selected=new Set([id,obsolete]);
     const jobs=exported.tables.journal_jobs.filter(j=>selected.has(j.place_id as string)),jobIds=new Set(jobs.map(j=>j.id));
-    const data=Object.fromEntries(Object.entries(exported.tables).map(([name,rows])=>[name,rows.filter(row=>name==='journal_places'?selected.has(row.id as string):'place_id' in row?selected.has(row.place_id as string):jobIds.has(row.job_id))])) as JournalBackup['tables'];
+    const data=Object.fromEntries(Object.entries(await legacyTables(store,exported)).map(([name,rows])=>[name,rows.filter(row=>name==='journal_places'?selected.has(row.id as string):'place_id' in row?selected.has(row.place_id as string):jobIds.has(row.job_id))])) as JournalBackupV3['tables'];
     const upgraded=await isolatedPool();await applyMigrations(upgraded,'021');
     try{
       for(const [table,rows] of Object.entries(data))for(const original of rows){
@@ -412,7 +422,7 @@ database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
     await pool.query("UPDATE journal_jobs SET status='superseded' WHERE place_id=$1 AND kind='generate'",[id]);
     // A v2 snapshot cannot encode retained targets. Use a genuine pre-retain day subset.
     const legacyId=await place(),r=await ready(legacyId),published=await store.publish(r.lease,r.operation),exported=await exportJournalBackup(store);
-    const rows=structuredClone(exported.tables),jobIds=new Set(rows.journal_jobs.filter(j=>j.place_id===legacyId).map(j=>j.id));
+    const rows=await legacyTables(store,exported),jobIds=new Set(rows.journal_jobs.filter(j=>j.place_id===legacyId).map(j=>j.id));
     for(const [table,records]of Object.entries(rows))rows[table as keyof typeof rows]=records.filter(row=>table==='journal_places'?row.id===legacyId:'place_id'in row?row.place_id===legacyId:jobIds.has(row.job_id));
     for(const d of rows.journal_days)delete d.generation_evidence_id;
     const content={schemaVersion:'journal-backup-v2' as const,createdAt:exported.createdAt,tables:rows},v2:JournalBackupV2={...content,checksum:digest(content)},legacyDestination=await isolatedPool();await applyMigrations(legacyDestination);
@@ -425,11 +435,23 @@ database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
       await expect(legacyStore.saveCandidate(r.lease,body,{generatedAt:now().toISOString(),runs:[]})).rejects.toMatchObject({code:'LEASE_LOST'});
     }finally{await legacyDestination.end();}
   });
+  it('restores exact v3 inline evidence with dual latest/target pointers',async()=>{
+    const id=await place();await checked(id,10,versions(),sampledWeather(id));const retained=await retainedTarget(id);
+    clock+=3600000;await retainingCheck(id,11,retained);const exported=await exportJournalBackup(store);
+    const content={schemaVersion:'journal-backup-v3' as const,createdAt:exported.createdAt,tables:await legacyTables(store,exported)},backup:JournalBackupV3={...content,checksum:digest(content)};
+    const destination=await isolatedPool();await applyMigrations(destination);
+    try {const restored=makeStore(destination);await restoreJournalBackup(restored,backup,{authority:pool,isolatedTarget:true});
+      expect((await restored.read(key(id))).status).toBe('available');
+      expect(await restored.getEvidence(retained.evidenceId)).toEqual(await store.getEvidence(retained.evidenceId));
+      expect((await destination.query("SELECT 1 FROM journal_jobs WHERE status<>'superseded' OR lease_token IS NOT NULL")).rowCount).toBe(0);
+      expect((await destination.query("SELECT DISTINCT storage_format FROM journal_evidence")).rows).toEqual([{storage_format:'inline-v1'}]);
+    } finally {await destination.end();}
+  });
   it('imports a genuine v1-shaped backup with explicit null audit bindings, including with strict new schemas',async()=>{
     const id=await place(),r=await ready(id),published=await store.publish(r.lease,r.operation);
     expect(published.generationAnalysisDigest).toBeNull();
     expect((await head(id)).edition?.generationAnalysisDigest).toBeNull();
-    const exported=await exportJournalBackup(store), {journal_generation_analysis:omitted,...oldTables}=structuredClone(exported.tables);
+    const exported=await exportJournalBackup(store), {journal_generation_analysis:omitted,...oldTables}=await legacyTables(store,exported);
     expect(omitted).toHaveLength(0);
     for(const row of oldTables.journal_days)delete row.generation_evidence_id;
     for(const row of [...oldTables.journal_candidates,...oldTables.journal_editions])delete row.generation_analysis_digest;
@@ -529,7 +551,7 @@ database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
   });
   it('exports current artifacts and rejects recomputed-checksum digest or relationship tampering before isolated import',async()=>{
     const id=await place(),r=await auditReady(id),published=await r.s.publish(r.lease,r.operation),backup=await exportJournalBackup(r.s);
-    expect(backup.schemaVersion).toBe('journal-backup-v3');expect(backup.tables.journal_generation_analysis.length).toBeGreaterThan(0);
+    expect(backup.schemaVersion).toBe('journal-backup-v4');expect(backup.tables.journal_generation_analysis.length).toBeGreaterThan(0);
     const destination=await isolatedPool();await applyMigrations(destination);const restored=makeAuditStore(destination);
     const tamper=(mutate:(b:JournalBackup)=>void)=>{const b=structuredClone(backup);mutate(b);const {checksum,...content}=b;void checksum;b.checksum=digest(content);return b;};
     const artifact=(b:JournalBackup)=>b.tables.journal_generation_analysis.find(a=>a.digest===published.generationAnalysisDigest)!;
@@ -566,7 +588,7 @@ database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
       await expect(restored.saveCandidate(r.lease,body,{generatedAt:now().toISOString(),runs:[]},generationAnalysis)).rejects.toMatchObject({code:'LEASE_LOST'});
     }finally{await destination.end();}
     // Preserve full pre-022 audit bindings when importing an actual v2-shaped subset.
-    const legacyRows=structuredClone(backup.tables),jobIds=new Set(legacyRows.journal_jobs.filter(j=>j.place_id===id).map(j=>j.id));
+    const legacyRows=await legacyTables(r.s,backup),jobIds=new Set(legacyRows.journal_jobs.filter(j=>j.place_id===id).map(j=>j.id));
     for(const [table,rows]of Object.entries(legacyRows))legacyRows[table as keyof typeof legacyRows]=rows.filter(row=>table==='journal_places'?row.id===id:'place_id'in row?row.place_id===id:jobIds.has(row.job_id));
     for(const day of legacyRows.journal_days)delete day.generation_evidence_id;
     const content={schemaVersion:'journal-backup-v2' as const,createdAt:backup.createdAt,tables:legacyRows},legacy:JournalBackupV2={...content,checksum:digest(content)},legacyDestination=await isolatedPool();await applyMigrations(legacyDestination);

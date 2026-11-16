@@ -1,10 +1,10 @@
 # Shared journal persistence
 
-`createJournalStore({ pool?, now, bodySchema, analysisSchema, projectionSchema, generationAnalysisSchema? })`
+`createJournalStore({ pool?, now, bodySchema, analysisSchema, projectionSchema, generationAnalysisSchema?, analysisStorageCodec? })`
 uses the workspace PostgreSQL boundary when `pool` is omitted. `pool: null`
 disables storage explicitly. The clock is mandatory; place/date keys and hourly
 identity use `Asia/Shanghai`. No upstream or model I/O runs in a store transaction.
-Migrations `020_journal.sql`, `021_journal_generation_analysis.sql` and `022_journal_generation_target.sql` are discovered by the existing workspace migrator;
+Migrations `020_journal.sql`, `021_journal_generation_analysis.sql`, `022_journal_generation_target.sql` and `024_journal_artifact_reuse.sql` are discovered by the existing workspace migrator;
 there is no separate registration or account schema modification. Migration 020 is unchanged.
 
 The supplied schemas are **server-owned strict domain contracts**, supplied by T08/T10.
@@ -73,6 +73,51 @@ belong to the generation validator; successful storage is not that validation.
    Retrying an identical publishing operation acknowledges the original edition,
    including after a later head or lease expiry; it never switches the head again.
    Reusing the operation ID for another job or digest fails with `PUBLISH_CONFLICT`.
+
+## Immutable objects and explicit computation reuse
+
+New evidence uses an `objects-v1` manifest and exactly two fixed object kinds:
+`weather` and `analysis`. `canonical-json-gzip-v1` addresses canonical uncompressed
+JSON by SHA-256, retaining compressed bytes and both lengths. Gzip runs before
+transactions. Equal content with a different valid gzip representation preserves
+the existing object. Reads check the codec, bounded decompression, lengths,
+canonical digest, business schemas and the original logical evidence digest
+`digest({ weather, analysis, projection })`. Existing `inline-v1` rows and their
+IDs remain unchanged. Objects and evidence have database immutability triggers;
+no retention deletion runs automatically.
+
+Generic stores retain full analysis. `createGenerationStore` registers the fixed
+`journal-analysis-external-weather-v1` codec from `generation/persistence.ts`.
+It proves `analysis.models.evidence` deeply equals external weather, substitutes
+one fixed reference, and reconstructs through the original analysis schema.
+Candidate and generation-audit formulas remain unchanged.
+
+`completeCheck` optionally accepts `reuseContext: { computationInputs,
+verification }`. The strict computation contract includes actual normalized
+weather identity, solar data, observer, goals, model versions, full effective
+photography/sunset/fusion parameters, prompt/config versions and exact knowledge
+references/content digest. `journalComputationInputs` expands defaults from the
+exact preparation invocation. It excludes projection `now`; original model
+`assessedAt` and input hashes are preserved. T10 must explicitly pass this context;
+old preparation callers continue working and old evidence without it cannot be
+explicitly reused. Current config and knowledge assertions run under the locks.
+
+`completeReusedCheck(lease, { expectedLatest: { evidenceId, checkSequence },
+evidenceId, weather, projection, computationInputs, verification,
+retainGeneration? })` checks the actual weather and complete inputs, then performs
+the latest completed-check CAS under day/job locks. It writes only a new check,
+projection and receipt, preserving immutable evidence. Omitting `retainGeneration`
+always invalidates the live generation target for this new API. Supplying it
+requires the complete T07B target/version CAS and current authority checks.
+The original `completeCheck` retains its existing same-ID invalidation condition.
+
+Verification uses the accepted source-loader `WeatherValidationSchema`, including
+metadata validations and exact per-series fetch/check clocks. A bound digest fixes
+the check ID, place/date, sequence, completion time, evidence, projection, computation
+identity and receipt. `getCompletedCheck(dayKey, sequence)` validates the receipt
+and rebuilds normalized current weather with the real clocks, while `getEvidence`
+returns the unchanged original weather and analysis. Top-level weather IDs are
+normalized to the actual content identity during clock reconstruction.
 
 ## Generation analysis
 
@@ -162,8 +207,9 @@ unfinished old jobs. Immutable candidates, analyses and editions always retain
 the original target evidence.
 
 The edition retains original `contentGeneratedAt`, `weatherCheckedAt` at
-publication and `publishedAt`. `latest.weatherCheckedAt` and `latest.projection`
-advance independently on content reuse. Normal reads select only the compact
+publication and `publishedAt`. `latest.checkSequence`, `latest.weatherCheckedAt` and `latest.projection`
+advance independently on content reuse. The latest projection comes from the completed check; pre-024 checks fall back to
+the original evidence projection. Normal reads select only the compact
 projection plus the published body; they do not load or serialize complete weather
 and model evidence. `getEvidence(evidenceId)` retrieves full artifacts for trusted
 server analysis/detail workflows. Consumer routes choose which detail to expose.
@@ -182,7 +228,8 @@ from `recovery.ts`. These are operator-only functions, not public routes.
 
 1. Obtain a journal-only backup with `exportJournalBackup`; save it using existing
    private backup controls. It is a repeatable-read snapshot of a fixed allowlist
-   of `journal_*` tables with a checksum. The current format is `journal-backup-v3`, including separate latest/target evidence pointers, complete
+   of `journal_*` tables with a checksum. The current format is `journal-backup-v4`, deduplicating each compressed object once with explicit base64
+   encoding and byte length. It includes separate latest/target evidence pointers, complete
    generation artifacts and candidate/edition digest bindings. It contains no account, private plan,
    image, credential, site-config or knowledge table.
 2. Create a distinct isolated PostgreSQL database/schema, apply the normal
@@ -192,13 +239,16 @@ from `recovery.ts`. These are operator-only functions, not public routes.
    authoritative environment**, never the backed-up config/knowledge.
 3. Call `restoreJournalBackup`. It rejects the same running PostgreSQL instance/database/schema as authority,
    a nonempty journal target, a malformed/checksum-invalid backup, private fields,
-   and inconsistent artifact/content digests. V1 and v2 inputs remain supported; their target pointer is derived using the same rules as migration 022;
+   and inconsistent artifact/content digests. V1, v2 and v3 exact original column sets remain supported; their target pointer is derived using the same rules as migration 022;
    v1 records normalize to null generation analysis bindings. V2/v3 validate each
    artifact's job, historical attempt fence, evidence and reciprocal candidate
    relationship, plus matching edition content/versions/validation and day heads.
-   V3 additionally binds latest evidence to its completed check, the target tuple
+   V3/v4 additionally bind latest evidence to its completed check, the target tuple
    to its original job/evidence, and equal weather content across retained dual
    pointers. Relationships are checked even when a tampered checksum was recomputed.
+   V4 validates object codecs, lengths, canonical/business/logical digests, computation
+   inputs, receipt bindings, check jobs and the latest completed projection. Missing
+   objects and rehashed relationship tampering are rejected before import.
    Failure artifacts require a real historical attempt and no same-fence candidate.
    A job's latest fence may exceed a historical artifact's fence after retries.
    The import runs in a single target
@@ -226,7 +276,7 @@ check duplicate-import rejection and verify fencing after subsequent fresh work.
 Only use an explicit isolated test URL, distinct from the application URL:
 
 ```sh
-node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/journal-store.test.ts tests/contracts/journal-generation-store.test.ts
+node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/journal-store.test.ts tests/contracts/journal-store-reuse.test.ts tests/contracts/journal-generation-store.test.ts
 pnpm typecheck
 ```
 
@@ -234,4 +284,19 @@ The journal suite creates isolated schemas inside that test database, tests both
 pre-020 upgrades and fresh migrations, and drops only those schemas on completion.
 The real migrator is exercised on the configured test database, never on the
 application database. Migrations 020/021/022 must be reviewed/applied by the owning operator
-before using the production store.
+before using the production store; 024 likewise requires operator application.
+
+The opt-in `tests/contracts/journal-store-research.test.ts` reads only the approved
+`OLUOL-2022-04-02` weather manifest/cache object and cached T09 normal physical
+output. Set `HIKARI_JOURNAL_RESEARCH_MEASURE=1` with the same isolated test wrapper.
+It measures gzip time, process peak RSS, actual PostgreSQL object/receipt storage
+and 24 explicit replay checks without network, labels or physical recomputation.
+Photography/fusion build one real JournalProjectionSchema structure at the cached
+physical assessedAt; its original asOf and content are replayed into 24 rows.
+The measured analysis object is the generic cached physical result; complete
+production JournalAnalysis codec compatibility is covered separately by the
+generation-store fixture/PG roundtrip.
+It writes measurement evidence to `/tmp/hikari-t07c-research-measure.json`.
+Its 209-point, 12-layer weather (105-minute requested range) and 24-frame physical input do not establish
+final full-day production capacity. PostgreSQL relation allocation is reported
+separately from immutable object counts and bytes.

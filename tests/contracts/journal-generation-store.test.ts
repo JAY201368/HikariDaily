@@ -6,6 +6,10 @@ import { readdir, readFile } from 'node:fs/promises';
 import { createGenerationStore, executeLeasedJournalGeneration, prepareJournalCheck } from '../../src/server/journal/generation/store';
 import { SiteModelError } from '../../src/server/journal/model';
 import { generationFixture, syntheticModel } from '../fixtures/journal-generation/synthetic';
+import { decodeArtifact } from '../../src/server/journal/store/artifacts';
+import { digest } from '../../src/server/journal/store';
+import { exportJournalBackup, restoreJournalBackup } from '../../src/server/journal/store/recovery';
+import { journalAnalysisStorageCodec } from '../../src/server/journal/generation/persistence';
 const testUrl = process.env.HIKARI_TEST_DATABASE_URL;
 const database = testUrl ? describe : describe.skip;
 database('strict generation adapter and immutable audit in isolated PostgreSQL', () => {
@@ -64,6 +68,15 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
             input, saved, lease, dependencies
         };
     }
+    it('proves the codec duplicate equals weather and preserves every other analysis field',async()=>{
+        const checked=await prepareJournalCheck(generationFixture('codec-proof'),{knowledge,checkConfig:async()=>{}});
+        const encoded=journalAnalysisStorageCodec.encode(checked.analysis,checked.weather);
+        expect(journalAnalysisStorageCodec.decode(encoded,checked.weather)).toEqual(checked.analysis);
+        const different=structuredClone(checked.weather);different.series[0].samples[0].value=37;
+        expect(()=>journalAnalysisStorageCodec.encode(checked.analysis,different)).toThrowError('INVALID_PUBLIC_PAYLOAD');
+        const wrong=structuredClone(encoded) as {models:{evidence:unknown}};wrong.models.evidence={$journalWeather:'unknown'};
+        expect(()=>journalAnalysisStorageCodec.decode(wrong,checked.weather)).toThrowError('INVALID_PUBLIC_PAYLOAD');
+    });
     it('runs normal generation, persists complete models and final audit, leaves publication to caller', async () => {
         const prepared = await target('pg-success');
         const model = syntheticModel(async (request) => {
@@ -93,6 +106,13 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
         expect(audit?.candidateDigest).toBe(result.candidate!.digest);
         const evidence = await store.getEvidence(prepared.saved.evidenceId);
         expect(evidence?.analysis.models.sunset.sequence.length).toBeGreaterThan(0);
+        expect(evidence?.weather).toEqual(prepared.input.evidence);
+        expect(evidence?.analysis.models.evidence).toEqual(prepared.input.evidence);
+        expect(digest({weather:evidence!.weather,analysis:evidence!.analysis,projection:evidence!.projection})).toBe(prepared.saved.evidenceId);
+        const manifest=(await pool.query('SELECT * FROM journal_evidence WHERE id=$1',[prepared.saved.evidenceId])).rows[0];
+        expect(manifest).toMatchObject({storage_format:'objects-v1',weather:null,analysis:null,analysis_codec:'journal-analysis-external-weather-v1'});
+        const encoded=(await pool.query('SELECT * FROM journal_artifact_objects WHERE digest=$1',[manifest.analysis_object_digest])).rows[0];
+        expect((await decodeArtifact(encoded,'analysis') as {models:{evidence:unknown}}).models.evidence).toEqual({$journalWeather:'external-weather-v1'});
         const edition = await store.publish(result.candidate!.lease, {
             operationId: randomUUID(), expectedDigest: result.candidate!.digest
         });
@@ -101,6 +121,18 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
             placeId: prepared.input.evidence.target.locationId, localDate: prepared.input.evidence.target.localDate
         });
         expect(read.status === 'available' && read.edition?.generationAnalysisDigest).toBe(audit?.digest);
+        const backup=await exportJournalBackup(store),restoreSchema=`${schema}_restore`;
+        await admin.query(`CREATE SCHEMA ${restoreSchema}`);
+        const restorePool=new Pool({connectionString:testUrl,options:`-c search_path=${restoreSchema}`});
+        try {
+            const directory=new URL('../../src/server/workspace/migrations/',import.meta.url);
+            for(const file of (await readdir(directory)).filter(f=>/^\d+_[\w-]+\.sql$/.test(f)).sort())await restorePool.query(await readFile(new URL(file,directory),'utf8'));
+            const restored=createGenerationStore({pool:restorePool,now});
+            await restoreJournalBackup(restored,backup,{authority:pool,isolatedTarget:true});
+            expect(await restored.getEvidence(prepared.saved.evidenceId)).toEqual(evidence);
+            expect(await restored.getGenerationAnalysis(audit!.digest)).toEqual(audit);
+            expect((await restored.read({placeId:prepared.input.evidence.target.locationId,localDate:prepared.input.evidence.target.localDate}))).toMatchObject({edition:{digest:edition.digest},generation:{identity:null,evidenceId:null}});
+        } finally {await restorePool.end();await admin.query(`DROP SCHEMA ${restoreSchema} CASCADE`);}
     });
     it('persists failed generation usage without candidate or head', async () => {
         const prepared = await target('pg-failure');
