@@ -24,8 +24,8 @@ export function assessEvidenceLight(range: EvidenceRange, readings: EvidenceRead
   const position = calculateSolarPosition((Date.parse(range.start) + Date.parse(range.end)) / 2, coordinates);
   const t = (Date.parse(range.start) + Date.parse(range.end)) / 2;
   const phase = position.altitude === null ? "unknown" : position.altitude < -6 ? "night"
-    : [solar.morningBlue, solar.eveningBlue].some((r) => contains(r, t)) ? "blue"
-      : [solar.morningGolden, solar.eveningGolden].some((r) => contains(r, t)) ? "golden"
+    : (solar.occurrences ? [...solar.occurrences.morningBlue, ...solar.occurrences.eveningBlue] : [solar.morningBlue, solar.eveningBlue]).some((r) => contains(r, t)) ? "blue"
+      : (solar.occurrences ? [...solar.occurrences.morningGolden, ...solar.occurrences.eveningGolden] : [solar.morningGolden, solar.eveningGolden]).some((r) => contains(r, t)) ? "golden"
         : position.altitude >= 0 ? "day" : "twilight";
   const unknowns: string[] = [], approximations: string[] = [];
   const used: EvidenceReading[] = [];

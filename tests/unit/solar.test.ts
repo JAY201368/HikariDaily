@@ -28,10 +28,12 @@ describe("SunCalc 1.9.0 independent adapter", () => {
     expect(calculateSolarPosition(events.morningGolden!.start, city).altitude).toBeCloseTo(-4, 0);
     expect(events.notes.join()).toContain("地点坐标与北京时间日期");
   });
-  it("calls getTimes at explicit Beijing noon with height zero", () => {
+  it("calls adjacent cycles anchored at explicit Beijing noon with height zero", () => {
     const spy = vi.spyOn(SunCalc, "getTimes");
     calculateSolarEvents("2026-10-22", { latitude: 39.9, longitude: 116.4 });
-    expect(spy).toHaveBeenCalledExactlyOnceWith(new Date("2026-10-22T04:00:00Z"), 39.9, 116.4, 0);
+    expect(spy).toHaveBeenCalledTimes(3);
+    for (const date of ["2026-10-21", "2026-10-22", "2026-10-23"])
+      expect(spy).toHaveBeenCalledWith(new Date(`${date}T04:00:00Z`), 39.9, 116.4, 0);
   });
   it("registers -4 once across repeated calls and module reload", async () => {
     const table = (SunCalc as typeof SunCalc & { times: [number, string, string][] }).times;
@@ -84,6 +86,47 @@ describe("SunCalc 1.9.0 independent adapter", () => {
       expect(events.notes.length).toBeGreaterThan(0);
       expect(JSON.stringify(events)).not.toContain("NaN");
     }
+  });
+  it("selects the actual German sunset before sunrise in the Shanghai day", () => {
+    const events = calculateSolarEvents("2022-04-03", { latitude: 53.14, longitude: 8.22 });
+    // Pinned SunCalc 1.9.0 at sea level, not Astral's 36 m camera ephemeris.
+    expect(events.sunset).toBe("2022-04-03T02:03:38.152+08:00");
+    expect(Date.parse(events.sunset!)).toBeLessThan(Date.parse(events.sunrise!));
+    expect(events.eveningGolden).toEqual({ start: "2022-04-03T01:17:52.207+08:00", end: "2022-04-03T02:25:11.205+08:00" });
+    expect(events.eveningBlue).toEqual({ start: "2022-04-03T02:25:11.205+08:00", end: "2022-04-03T02:38:59.734+08:00" });
+  });
+  it("preserves all same-type occurrences and full midnight-crossing ranges", () => {
+    const coordinates = { latitude: 53.14, longitude: -166.5 };
+    const events = calculateSolarEvents("2022-04-03", coordinates);
+    expect(events.occurrences!.morningBlue).toHaveLength(2);
+    const crossing = events.occurrences!.morningBlue[1];
+    expect(crossing).toEqual({ start: "2022-04-03T23:59:58.651+08:00", end: "2022-04-04T00:13:51.144+08:00" });
+    expect(calculateSolarEvents("2022-04-04", coordinates).occurrences!.morningBlue[0]).toEqual(crossing);
+    const doubleRise = calculateSolarEvents("2022-04-03", { latitude: 53.14, longitude: -157.6 });
+    expect(doubleRise.occurrences!.sunrise).toEqual(["2022-04-03T00:02:19.776+08:00", "2022-04-03T23:59:56.362+08:00"]);
+    expect(doubleRise.sunrise).toBe(doubleRise.occurrences!.sunrise[0]);
+    expect(doubleRise.notes).toContain("该日有2次日出。");
+    expect(events.notes).toContain("该日有2段晨间蓝调时段。");
+  });
+  it("accepts intersecting full ranges and rejects unrelated or inverted ranges at Briefing", () => {
+    const briefing = syntheticBriefing();
+    briefing.solar = calculateSolarEvents(briefing.localDate, { latitude: 53.14, longitude: -166.5 });
+    briefing.solar.morningBlue = { start: `${briefing.localDate}T23:50:00+08:00`, end: "2026-10-23T00:20:00+08:00" };
+    expect(BriefingSchema.safeParse(briefing).success).toBe(true);
+    briefing.solar.morningBlue = { start: "2026-10-21T23:50:00+08:00", end: `${briefing.localDate}T00:20:00+08:00` };
+    expect(BriefingSchema.safeParse(briefing).success).toBe(true);
+    briefing.solar.morningBlue = { start: "2026-10-21T22:00:00+08:00", end: `${briefing.localDate}T00:00:00+08:00` };
+    expect(BriefingSchema.safeParse(briefing).success).toBe(false);
+    briefing.solar.morningBlue = { start: "2026-10-23T00:00:00+08:00", end: "2026-10-23T00:20:00+08:00" };
+    expect(BriefingSchema.safeParse(briefing).success).toBe(false);
+    briefing.solar.morningBlue = { start: `${briefing.localDate}T02:00:00+08:00`, end: `${briefing.localDate}T01:00:00+08:00` };
+    expect(BriefingSchema.safeParse(briefing).success).toBe(false);
+    briefing.solar.morningBlue = null;
+    briefing.solar.occurrences!.sunset = ["2026-10-23T00:00:00+08:00"];
+    expect(BriefingSchema.safeParse(briefing).success).toBe(false);
+    briefing.solar.occurrences!.sunset = [];
+    briefing.solar.occurrences!.eveningBlue = [{ start: `${briefing.localDate}T02:00:00+08:00`, end: `${briefing.localDate}T01:00:00+08:00` }];
+    expect(BriefingSchema.safeParse(briefing).success).toBe(false);
   });
   it("also rejects cross-date events at the public Briefing boundary", () => {
     const briefing = syntheticBriefing();

@@ -41,6 +41,15 @@ export function analyzeEvidencePhotography(input: EvidencePhotographyInput): Evi
         Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
     if (!same) throw new RangeError("太阳事件与目标地点或日期不匹配");
   }
+  if (input.solar.occurrences) {
+    for (const key of ["sunrise", "sunset", "morningBlue", "morningGolden", "eveningGolden", "eveningBlue"] as const) {
+      const normalize = (value: string | { start: string; end: string }) => typeof value === "string"
+        ? Date.parse(value) : [Date.parse(value.start), Date.parse(value.end)];
+      if (JSON.stringify(input.solar.occurrences[key].map(normalize)) !== JSON.stringify(expectedSolar.occurrences![key].map(normalize))) {
+        throw new RangeError("太阳事件完整序列与目标地点或日期不匹配");
+      }
+    }
+  }
   const goals = [...new Set(input.goals ?? Object.keys(PHOTOGRAPHY_GOALS) as PhotographyGoal[])].sort();
   if (goals.some((goal) => !Object.hasOwn(PHOTOGRAPHY_GOALS, goal))) throw new RangeError("未知摄影目标");
   const astro = astronomicalRanges(input.solar);

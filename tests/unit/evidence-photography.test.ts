@@ -288,6 +288,32 @@ describe("evidence photography goals, light and shared window semantics", () => 
     split.series[0].samples.forEach((s) => { s.state = "stale"; });
     expect(analyze(split).unknowns.join(" ")).toMatch(/旧预报|分歧/);
   });
+  it("uses German and multiple cross-midnight solar occurrences through the normal entry", () => {
+    // Explicit synthetic empty weather: this tests the astronomy adapter, not weather quality.
+    const make = (longitude: number) => {
+      const e = evidence();
+      e.target = { ...e.target, localDate: "2022-04-03", latitude: 53.14, longitude };
+      e.samplingPlan.points = [{ id: "local", latitude: 53.14, longitude }];
+      e.requestedRange = { start: "2022-04-03T00:00:00+08:00", end: "2022-04-04T00:00:00+08:00" };
+      e.series = []; e.actualCoverage = []; e.comparisons = []; e.failures = [];
+      return e;
+    };
+    const germany = make(8.22), solar = calculateSolarEvents(germany.target.localDate, germany.target);
+    const a = analyze(germany, "2022-04-03T02:00:00+08:00", { solar });
+    expect(solar.sunset).toBe("2022-04-03T02:03:38.152+08:00");
+    expect(a.astronomicalRanges).toContainEqual({ phase: "blue", range: solar.eveningBlue });
+    const legacy = structuredClone(solar); delete legacy.occurrences;
+    expect(analyze(germany, "2022-04-03T02:00:00+08:00", { solar: legacy }).astronomicalRanges).toEqual(a.astronomicalRanges);
+    const boundary = make(-166), full = calculateSolarEvents(boundary.target.localDate, boundary.target);
+    const output = analyze(boundary, "2022-04-03T12:00:00+08:00", { solar: full });
+    expect(full.occurrences!.morningBlue).toHaveLength(2);
+    for (const range of full.occurrences!.morningBlue) {
+      expect(output.astronomicalRanges).toContainEqual({ phase: "blue", range });
+      expect(output.components.some((c) => c.phase === "blue" && Date.parse(c.range.start) < Date.parse(range.end) && Date.parse(c.range.end) > Date.parse(range.start))).toBe(true);
+    }
+    full.occurrences!.morningBlue.pop();
+    expect(() => analyze(boundary, "2022-04-03T12:00:00+08:00", { solar: full })).toThrow(/太阳事件完整序列/);
+  });
   it("accepts a midnight-exclusive day, rejects cross-day/mismatched solar, and handles polar day/night", () => {
     expect(() => analyze(evidence(23, 24))).not.toThrow();
     expect(() => analyze(evidence(23, 25))).toThrow(/单日/);

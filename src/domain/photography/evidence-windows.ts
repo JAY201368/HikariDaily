@@ -34,8 +34,8 @@ export function qualifyEvidenceWindow(range: EvidenceRange, readings: EvidenceRe
 
 export function astronomicalRanges(solar: SolarEvents) {
   return [
-    ...[solar.morningBlue, solar.eveningBlue].flatMap((range) => range ? [{ phase: "blue" as const, range }] : []),
-    ...[solar.morningGolden, solar.eveningGolden].flatMap((range) => range ? [{ phase: "golden" as const, range }] : []),
+    ...(solar.occurrences ? [...solar.occurrences.morningBlue, ...solar.occurrences.eveningBlue] : [solar.morningBlue, solar.eveningBlue]).flatMap((range) => range ? [{ phase: "blue" as const, range }] : []),
+    ...(solar.occurrences ? [...solar.occurrences.morningGolden, ...solar.occurrences.eveningGolden] : [solar.morningGolden, solar.eveningGolden]).flatMap((range) => range ? [{ phase: "golden" as const, range }] : []),
   ];
 }
 export function weatherCoverage(readings: EvidenceReading[]): EvidenceWindow["weatherCoverage"] {
