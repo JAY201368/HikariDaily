@@ -187,3 +187,13 @@
 - 宿主Hobby最低$5/月含等额使用，RAM$10/GB月、CPU$20/vCPU月、egress$0.05/GB、volume$0.15/GB，默认5GB卷不能代表长期容量充足。[Railway价格](https://docs.railway.com/pricing/plans)。本机Docker daemon28.4.0/Node24.3.0可用，Railway CLI未装，未构建/开通/部署。实际资源及平台触发仍待T10/T15验证。
 - 容量复核使用T08真实397179+386365+140781ms，两分析+编辑15.41分钟，单槽理论93.5期/日、23地点5.91小时。若每天四轮需23.62小时且未计取消/失败。单期预算30分钟时48期/日，四次失败可占每目标120分钟。公平队列仅保证机会，不能保证过载或持续变化下成功。主代理保留全部地点/每小时检查/luna-max，要求实现合并过时等待目标、轮转、公平年龄及实际吞吐指标，不宣称每6小时全部出刊。
 - worker配置spec-worker-astra-high/gpt-6-astra/high，独立运行元数据未提供。无仓库修改、标签读取、模型调用、测试、构建或浏览器。主代理检查文本diff并运行git diff --check及validate_workflow.py，退出0，25卡结构有效。该证据接受调查与精确合同，未接受尚未实现的网络/存储/宿主运行结果。
+
+
+## T08A-E1 — 完整空间支持与数值语义
+
+- 覆盖A1–A3，代码8f68f4b。主代理逐模块检查evidence/aliases/contracts/service/validation/prompts及全部归属fixture，核对最终两例报告并验证6个生产文件SHA匹配。观察者/远点、原有效时间向量和实际physical/context分别分组，支持集合保持可逆完整；机会组全部成员须处于本地适用范围。数值按同机会/窗口的字段/单位/精度/程序reason核对，旧sN只能用原supportIndex解释。
+- worker执行pnpm exec vitest run tests/unit/journal-generation.test.ts tests/unit/journal-input-budget.test.ts tests/unit/journal-spatial-validation.test.ts，49/49通过；pnpm typecheck与git diff --check退出0。覆盖错点/错时段/无关字段/混合成员、单位换算及长累计错误、基础检查与analysisChecks独立、v1/v2缺省字段摘要兼容。初次类型枚举/fixture类型错误已修复，最终证据覆盖最终文件。主代理复用证据，未重复全套/build/数据库/浏览器。
+- node --conditions=react-server --import tsx tests/fixtures/journal-generation/spatial-replay.ts分别运行OLUOL-2022-04-02与OLDLR-2022-04-02，报告保存/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v3-20261117。每例12540series/209点/12层/24帧完整，145支持组（60local/85spatial），完整正常mock图2calls生成成功，分析信封186434/186485bytes、编辑23596bytes，均低于256KiB。该结果为离线mock，真实新版分析由T09补充。
+- 冻结原始AI gzip SHA分别7e1b47ef48fed7840d2943803f6e10c710d275dad8b2cca7e41d04c70d5439aa、66fdda18b00cc95297176913f1f44cf7655e0bf125d2c38f5beafae726b48c95，原提示/响应/失败/manifest及研究输入前后摘要一致，审计parse摘要不变。四份原响应仍失败45/73/61/43项（含总码/定位），原OLUOL四处24.1公里误报消除；s31为1045成员中4条实际物理支持，原组仍过宽；OLDLR sunset s34完全无实际物理支持，OLUOL第二份免责声明均继续拒绝。未把实现分组问题当作模型错误或改写原失败。
+- 另运行T08 semantic-replay.ts，原4份冻结分析预期错误及编辑终稿通过，输出semantic-replay-v3.json。新prompt/validator v3、summary v2；可选analysisChecks只记录最后真实分析语义检查，旧checks仍为基础版/正文检查，未执行检查不虚构passed。
+- Node24.3.0/pnpm11.26.0/Vitest5.0.5，配置spec-worker-sol-xhigh/gpt-6.1-sol/xhigh，运行模型元数据未独立提供。无真实模型/天气/DB调用。共享模型/提示/校验/schema变动时复核证据适用性。
