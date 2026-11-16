@@ -2,7 +2,7 @@
 
 本页描述当前源码的模块关系及本阶段目标合同；产品目标见 [需求](../requirement.md)，详细约定见 [规格](../spec.md)。依赖版本由 [package.json](../package.json) 与锁文件决定。
 
-2026-11-16已确认的[解释层与共享日刊设计](INTERPRETATION_DESIGN.md)已进入[新版流程执行](workflow/current.md)，当前执行T01技术调查。本页前半部分记录当前按请求装配与账户私有增强的实现，末节记录本阶段目标合同。
+2026-11-16已确认的[解释层与共享日刊设计](INTERPRETATION_DESIGN.md)已进入[新版流程执行](workflow/current.md)，T01技术调查已完成，继续按依赖实施。本页前半部分记录当前按请求装配与账户私有增强的实现，末节记录本阶段目标合同。
 
 ## 数据流
 
@@ -91,7 +91,7 @@ SSR 直接调用简报服务，不请求自己的 HTTP API；SSR/API 均由同�
 | 证据加载 | 沿用固定server-only provider/source-loader。T02扩展实际垂直云场、高度、AOD和适用辐射。证据ID关联来源/模型/起报/有效/获取时间、网格/单位/粒度/派生，缺失保持null/unknown。共同上游关系显式记录。缓存按字段、适配版本和源隔离 |
 | 领域分析 | domain/photography接收显式证据、太阳、目标和now，输出光线/机会/时段/晚霞的结构化分项、覆盖、版本及依据。T04/T05负责纯模型，T09固定有案例依据的参数。spec§6.2风险资格贯穿所有出口 |
 | AI与编辑 | src/server/journal为拟定公共生成模块，复用真实LangGraph、知识检索与安全传输。T08用同一证据版本生成分析、执行融合、编辑短/全文、校验候选。生成与修正预算有界，物理/风险/事实边界由程序执行 |
-| 公共配置 | T06独立站点配置与配置版本，沿用HTTPS、DNS/连接和撤销校验。公共提示只含公共天气/模型/摄影知识。账户Key与私人计划/图片继续按所有者授权，站点配置不借用访问者凭证 |
+| 公共配置 | T06独立站点配置与配置版本，默认接入用户指定Codex订阅gpt-6-luna/max并支持切换。HTTP适配器沿用HTTPS、DNS/连接校验，订阅适配器按T01核实的运行环境与授权机制落实，两类配置均执行撤销校验。公共提示只含公共天气/模型/摄影知识。账户Key与私人计划/图片继续按所有者授权，站点配置不借用访问者凭证 |
 | 持久发布 | T07拟用独立journal存储适配器，复用PostgreSQL连接边界。记录地点活跃、任务/租约、证据/配置版本、候选/不可变期刊、发布指针。地点/日期/期次去重，原子校验与指针切换，旧任务拒绝覆盖，失败可恢复。确切表结构和恢复合同经T01落实 |
 | 调度/复用 | T10按北京时间每小时检查，普通地点访问续三天，常用地点持续。实质变化触发整期生成，有效分析/正文复用但生成/检查时间分开。首访自动准备。知识撤回、风险、配置、跨日与来源时效参与失效检查。无有效期采用确定性基础版 |
 | 阅读入口 | T11接入SSR/API同一共享读取服务。公共主页同地点/日期/期次对游客与登录用户一致。期内状态使用公共时间投影，T12报纸/手册/时间轴/详情一致切换，保留稳定机会标识、锚点、打开状态与独立计划编辑宿主 |
@@ -111,3 +111,63 @@ T01报告须覆盖以下内容，主代理将接受的具体值写入本页和�
 - Eye2Sky站点/日期抽样与标注尺度、质量筛选/校准/独立划分、历史GFS提前量与基线输入适配。样本量由实际数据和评估需求落实。
 
 新增UI的产品设计沿用INTERPRETATION_DESIGN§7与DESIGN_REFERENCE。任何超出这些共识的重大界面变化先获得用户设计确认，工程合同完善不替代该确认。
+
+### T01已接受的证据与实施合同（2026-11-16）
+
+#### 天气证据与旧调用方
+
+T02新增`src/domain/schemas/evidence.ts`、类型导出和`loadWeatherEvidence`入口，保留Briefing schemaVersion="2"供现有SSR/API/客户端/showcase使用。增强证据版本为`weather-evidence-v1`，旧缓存独立读取，增强记录使用新的schema与键前缀。
+
+| 对象 | 冻结的字段与语义 |
+| --- | --- |
+| WeatherEvidence | schemaVersion、id、target、requestedRange、actualCoverage、samplingPlan、series、comparisons、failures。target复用SourceTarget。时间范围采用绝对ISO时刻，半开区间。actualCoverage记录实际覆盖，缺口保留 |
+| SamplingPlan | id、version、points（稳定id/经纬度）、pressureLevelsHpa。调用方提供空间点，provider不得固定旧16点方案 |
+| EvidenceSeries | id、sourceId、provider、dataset、model、upstreamLineage、field、pressureHpa、unit、rawUnit、pointId、grid、issuedAt、runIdentity、fetchedAt、checkedAt、nativeStepSeconds、outputStepSeconds、temporalSemantics、derivation、samples |
+| grid | requested、responseReference、nativeResolutionDegrees、nativeCell、selection（land/nearest/sea）、nativeCellStatus（verified/unavailable）。未核实nativeCell为null，保留响应参考坐标 |
+| runIdentity | exact-run、latest-composite或unavailable。exact-run由明确run参数绑定，普通组合预报issuedAt=null，不能用获取时间或独立latest元数据补齐 |
+| derivation | status为native/derived/unresolved，method可空，inputFields与references保留原始来源。原生粒度与API输出粒度分开记录 |
+| sample | validTime、validRange、value、state（ok/missing/stale）、reasonCode。前一小时均值区间为[t−1h,t)，瞬时validRange可空，null保持缺失 |
+| comparisons | 独立关联参与比较的证据ID、字段/点/时段及差异，来源共同上游可查。分歧可与旧值状态共存 |
+| failures | 来源、字段/点/范围、稳定错误码及可读具体原因。单源失败保留其余证据，缺失不制造零值 |
+
+`loadWeatherEvidence({target,range,samplingPlan,run,signal,deadline})`为独立服务端固定provider入口。run采用指定起报或最新组合的显式联合类型。id为规范化内容摘要，包含适配版本、目标、模型/运行、采样、时轴、值与出处，获取时间不单独制造新的分析身份。cache key包含endpoint profile、字段/单位、模型/起报策略、采样、日期范围、时区和适配版本。
+
+后台初始预算采用单HTTP请求15秒、单次装配60秒、同源并发2。调用方deadline可收紧，取消传播，任务重试由持久调度处理。前台现有4秒/6秒预算继续适用于旧按请求路径。每小时检查先比较源版本/有效缓存，再决定取数，避免23省会按小时重复下载整套空间场超出天气源限额。
+
+T01于南昌28.68/115.86核验GFS压力云/高度、四项辐射及CAMS AOD。单起报2026-11-16T00:00的实际非空层为1000/925/850/700/600/500/400/300/250/200/150/100 hPa，初始增强配置采用这12层。其余9个已请求层全空。单起报序列从UTC00开始，按绝对时刻对齐北京时间，未覆盖时段为空。位势高度单位m、海平面基准，地下压力层单独标记。
+
+GFS总短波、水平直射、散射、法向直射分别命名，保留前一小时均值。官方散射原生/派生章节冲突，T02核定实际provider实现并保存来源，核定前derivation.status=unresolved。CAMS AOD为550nm整柱无量纲量，原始单位空串只对此字段映射标准单位1。原生3小时与API小时输出、约0.4°分辨率分别保留。源共同上游与ECMWF压力云的湿度推算明确记录。[GFS](https://open-meteo.com/en/docs/gfs-api) [CAMS](https://open-meteo.com/en/docs/air-quality-api) [单起报](https://open-meteo.com/en/docs/single-runs-api) [更新元数据](https://open-meteo.com/en/docs/model-updates)
+
+#### 计划操作、身份与幂等
+
+T14保留notebook version=1及整个notebook的账户revision。本机clock用于CAS，editId和attempt保持上传中继续编辑的身份。新增`Plan.context`为可选且可空对象，包含`place:{placeId}|null`、`timeRange:{start,end}|null`、`intent:{genre,goal}|null`。原location/date/genre/intent/schedule文本保留。旧全量PUT遗漏context时保留当前同ID已保存context，显式null表示清除。
+
+结构化写入为`planner-operation-v1`，字段为operationId(UUID)、baseVersion(local/clock或account/revision)、operation。操作包含`plan.create`（完整Plan）与`plan.update`（planId、patch）。patch只接受已有可编辑字段和context，id/createdAt/copiedFrom保持身份语义。列表整体替换受同一CAS约束，子项ID唯一性、文档大小及图片所有权校验贯穿写入。
+
+读取返回稳定计划ID、当前内容、版本、缺项和identityLinks。缺结构化地点/有效范围/拍摄意图返回missingFields的具体路径/原因，调用参数可补充查询上下文，写回走明确操作。创建/修改返回operationId、appliedVersion、planId、status(saved-local/saved-account/replayed)、syncStatus(local-only/pending/synced)、currentVersion、missingFields和identityLinks。原始应用版本与当前版本分离，重放结果不覆盖新正文。
+
+账户新增`018_planner_operations.sql`，回执唯一键(owner_id,operation_id)，随所有者删除。事务依次锁定账户并检查删除状态、查询回执/请求摘要、锁notebook并比较revision、执行纯操作和图片所有权检查、更新revision并插入回执。相同操作ID/请求摘要返回原结果，摘要不同返回OPERATION_ID_REUSED。旧全量PUT经过同一回执服务并保持旧响应形状。A→B→重试A必须幂等。
+
+本机升级IndexedDB增加回执store，旧notebooks/assets/settings及已有记录保留。readwrite事务同时检查账户墓碑、clock与回执，写文档和回执。绑定现有活动PlannerStorage写队列并flush成功后才报告saved，禁止另造竞争storage实例。账户清除同时清除其回执。游客导入沿用现有复制与copiedFrom，能力返回旧/新计划ID映射与图片关系。
+
+服务路由固定为`GET|POST /api/workspace/planner/capabilities`，复用requireAccount、X-Planner-Owner、同源写检查和withOwnerLock。GET读取账户计划（可按planId筛选），POST提交结构化操作。本机入口位于`src/components/shooting-planner/capabilities.ts`，从正式ShootingPlanner宿主注册当前session/runtime并返回清理函数，提供可导入的活动能力获取函数。读取/修改先通过runtime保存当前编辑和批注，再经同一session执行，完成后同步runtime快照并保留阅读状态。卸载/账户变化使旧能力失效。
+
+错误保留PLANNER_CONFLICT、IMAGES_PENDING、ACCOUNT_CHANGED，新增OPERATION_ID_REUSED、PLAN_NOT_FOUND、PLAN_ID_EXISTS、LOCAL_VERSION_CONFLICT、LOCAL_SAVE_FAILED、INVALID_OPERATION。实际错误结果需稳定且可检查。T14拥有planner域、storage/capabilities、index.tsx及必要runtime.js/runtime.d.ts、workspace/planner服务/路由、上述API、迁移018和定向计划测试。共享类型、天气模块和prototype-frontend由其他任务负责。
+
+#### 公共推理与调度初始合同
+
+站点推理配置为可切换联合类型codex-subscription/openai-compatible，含独立version/enabled/model/credentialRef，订阅含effort/runtimeRef，HTTP适配含endpoint。默认Codex订阅gpt-6-luna/max，站点总用量上限null。统一generateStructured接收configVersion/requestId/purpose/promptVersion/input/outputSchema/signal/deadline，返回output、requested/observed model与effort、runtimeVersion、usage、finishedAt。runtime未报告字段保持null。
+
+T01确认本机Codex 0.165.0使用ChatGPT登录，缓存列出luna/max。正式自动化认证要求可信私有runner、安全保存刷新后的认证及同一认证串行运行。T06需实际验证配置隔离、工具/文件权限、JSONL结构输出、取消、撤销和认证持久化。初始单次180秒、每期分析/编辑/至多一次修正、输入128KiB/输出256KiB作为可调运行起点，依据真实max运行修正。公开API不接受任意prompt或exec。部署运行器需可执行对应CLI并安全持久回写认证。[非交互执行](https://learn.chatgpt.com/docs/non-interactive-mode) [自动化认证](https://learn.chatgpt.com/docs/auth/ci-cd-auth)
+
+新持久表使用journal_*及site_inference_configs，独立于主库遗留jobs/receipts。T07保留迁移019，基于PostgreSQL合同可先本地隔离库实现，目标托管设施的真实验证仍为待验。检查去重键placeId/localDate/checkHour，生成去重包括证据/模型/融合/知识/提示/配置版本。租约含token/expiry/fencing，网络在短事务外执行，保存和发布再次检查fencing及有效版本。原子发布不可变edition并切换地点/日head。
+
+任务状态queued→leased→generating→validating→ready→published，错误进入retry_wait/failed/superseded。初始失败退避1/5/15分钟，遵守更长Retry-After，后续小时检查可建立新尝试。每次真实网页访问续rolling72h，后台/健康检查不续期，pinned地点持续。新风险先更新推荐资格，读取时投影时间/风险，正文在随后整期更新。
+
+Serverless平台尚待选择。Vercel Schedules beta当前支持Hobby最短15分钟、每计费期5000次、15分钟jitter，可用单小时fan-out约720次/月。函数实际时限、Codex运行隔离/认证回写与持久重试需验证后才确定宿主。每个地点/生成阶段分任务，不能将23城全部推理塞入一个调用。[Schedules限制](https://vercel.com/docs/schedules/limits) [运行语义](https://vercel.com/docs/schedules/handle-runs) [函数限制](https://vercel.com/docs/functions/limitations)
+
+#### 观测实施方案与仍待核实的数据
+
+T03采用64站点日初始候选，校准OLUOL/OLDLR在2022年4–7月每月2/9/16/23日，独立ESENS/LEEER每月5/12/19/26日。先冻结候选及扩充顺序，再按影像质量筛选，正负/等级不足继续按预定顺序扩充。每例日落前60分钟至后45分钟，保存UTC原始时间、有效标定、曝光切换、mask、缺帧/遮挡。标签包含可观测/排除理由、发生、0–4强弱、方向/高度范围、可见面积比例、起止/峰值、标注者/置信/证据帧/规则版本。
+
+影像CC BY-SA 3.0，气象/云高仪CDLA Sharing 1.0。本地数据使用仓库外可恢复目录并保留清单/摘要，按Range读取所需内容，T03落实实际体积及可重试下载。历史GFS从原始0.25°产品配对，记录run/forecastStep/validTime/availableAt与发布可用性证据、URL/ETag/SHA256/GRIB层/裁剪/插值/单位转换。起报至少早于日落12小时只是选择规则，历史公开时间证据仍需补齐。缺历史AOD另寻可追溯资料，完整输入评估保留为本阶段目标。T03调查实际许可/访问/体积后执行免费数据获取，新的付费数据访问需授权。[Eye2Sky许可](https://eye2sky.de/data/license/) [说明](https://eye2sky.de/data/data_description/index.html) [历史GFS](https://gdex.ucar.edu/datasets/d084001/)

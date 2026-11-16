@@ -29,3 +29,13 @@
 ## 产品验收状态
 
 T01–T15均未执行，尚无产品验收证据。当前变更属于L0文档初始化，检查范围为差异、工作流结构、需求覆盖、配置与本地引用。应用测试、构建、浏览器、真实源/模型调用和迁移均留在对应任务执行时按风险验证。
+
+## T01-E1 — 运行条件与技术合同调查
+
+- 任务覆盖T01 A1/A2/A3。worker /root/t01_runtime_contracts，配置spec-worker-astra-high、gpt-6-astra/high，实际推理运行元数据未提供。只读源码基线51fc775，结束时主代理文档提交e1fb258，应用源码未改。
+- A1实际最小请求。南昌GFS 7层云量/高度和4辐射HTTP200，996ms，18字段各24非空值。CAMS AOD HTTP200，1440ms，24非空值。指定run=2026-11-16T00:00的21层HTTP200，3297ms，其中12层非空、9层全空。正确更新元数据路径ncep_gfs025/ncep_gfs013/cams_global/static/meta.json均200。GFS历史索引200、16字节Range 206且GRIB魔数有效。
+- A2检查SSR/API/source-loader/provider、严格Briefing v2、模型传输/撤销及PlannerStorage/revision/clock/editId/attempt。主代理将精确天气证据、操作/CAS/幂等回执/身份和路由合同写入ARCHITECTURE，保留迁移018给计划回执、019给期刊。T02/T14可据此派发。
+- A3本机macOS arm64、Node24.3.0、PostgreSQL18.4主库/独立测试库均以只读事务验证可连接。只检查配置存在性及版本/schema表名。codex version/help/exec help/login status确认CLI0.165.0且ChatGPT登录，模型缓存支持luna/max。Eye2Sky标定/目录匿名可读、ZIP尾部65536字节Range206，总体积约1.098GB。影像和气象许可分别核实。
+- 实际方法为git status/rev-parse、定向源码读取、Python urllib低量GET/Range、Node加载配置存在性并执行BEGIN READ ONLY/version/schema表名/ROLLBACK、Codex help/status与缓存模型能力读取、官方原文核实。无凭证明文输出、数据库写入、模型调用或源码改动。
+- 保留失败。Sunsetbot指定原文超时，GitHub目录TLS EOF、旧路径404，散射字段文档冲突，9压力层为空，原生格点/历史发布时间/历史AOD待核实。实际模型生成和Serverless宿主待验证。上述缺口分别进入T02/T03/T05/T06/T09/T15。
+- 结果为调查交付接受，T01全部标准已有调查证据或明确缺口去向，产品实现验收尚待对应任务。当前官方来源及建议合同见ARCHITECTURE的T01节。配置/环境/字段发生变化时定向刷新，未变化源码链与已获响应定义可复用。

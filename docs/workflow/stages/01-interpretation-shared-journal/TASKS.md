@@ -10,7 +10,7 @@
 - L0检查文档diff/路径。L1运行定向行为检查。L2补相关类型检查。L3补隔离数据库、安全和并发检查。浏览器只用于相关桌面交互。复用仍有效证据，主代理不因接手重复全套验证。
 - 新测试仅覆盖现有测试遗漏的具体回归。下列新功能检查在卡内实现后，记录实际文件/命令。已有定向入口列出可复用位置。真实响应和人工检查记录时间、输入和版本。
 
-### [ ] T01 — 核实运行条件并形成可实施合同
+### [x] T01 — 核实运行条件并形成可实施合同
 
 **Dependencies:** None
 **Worker:** spec-worker-astra-high
@@ -24,6 +24,8 @@
 - A2. 可复现模型/融合接口、发布事务和重试状态、计划操作类型/版本、旧调用方兼容以及技术决策草案完整。主代理已将可决定合同写入当前架构，产品/授权缺项已显式标记。
 - A3. 公共模型、预算、调度宿主、持久存储、观测许可/取样与评估方法的证据及可执行验证方案可追溯。受阻的下游卡有具体解除条件。
 **Verification:** L1调查。A1使用官方原始文档与最小真实请求的脱敏结果。A2源码调用链检查和主代理合同审查。A3官方配额/运行文档、可用配置状态和方案检查。本卡不跑应用全套测试。外部核验失败不得标记该项通过。
+
+**Evidence:** [T01-E1](ACCEPTANCE.md#t01-e1--运行条件与技术合同调查)，只读核验与主代理合同落实完成，真实推理/宿主/历史观测缺口保留对应下游验收。
 
 ### [ ] T02 — 增强天气证据与版本化数据合同
 
@@ -91,11 +93,11 @@
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 公共/账户凭证归属、SSRF和撤销直接影响安全，采用gpt-6.1-sol/high。
 **Requirements:** [I06/I07/I14](REQUIREMENTS.md)，设计§5，spec§13.2/13.4。
-**Scope:** 新增src/server/journal/model配置与调用适配，复用src/server/workspace的endpoint/transport/credentials/inflight时仅修改必要提取点，.env.example中的无密钥配置说明，相关安全测试。
-**Behavior:** 接受仅服务端站点配置、明确配置版本和预算，通过OpenAI兼容Chat Completions调用。返回结构化输出、用量、耗时与错误状态。配置读取仅返回状态/遮罩。公共任务按站点配置撤销。账户模型沿用原归属、加密、撤销行为。
+**Scope:** 新增src/server/journal/model配置与可切换调用适配，默认Codex订阅gpt-6-luna/max。复用src/server/workspace的endpoint/transport/credentials/inflight时仅修改必要提取点，.env.example中的无密钥配置说明，相关安全测试。
+**Behavior:** 接受仅服务端站点配置、明确配置版本和预算，通过T01核实的Codex订阅运行环境或所选OpenAI兼容Chat Completions适配器调用。返回结构化输出、用量、耗时与错误状态。配置读取仅返回状态/遮罩。公共任务按站点配置撤销。账户模型沿用原归属、加密、撤销行为。
 **Boundaries:** HTTPS主机/端口/路径、DNS/实际连接、重定向和内嵌凭证沿用安全校验。超时、取消、无配置、额度耗尽、配置更新/删除及迟到响应均按版本检查，凭证不进入日志/提示/客户端。付费试调用使用获准预算。
 **Acceptance:**
-- A1. 公共模型可真实受控调用并记录实际能力/用量/时长，调用和修正预算可配置且生效。
+- A1. 指定Codex订阅gpt-6-luna/max可真实受控调用并记录实际能力/用量/时长，配置可切换。站点总用量无上限，单次超时和有限修正生效。
 - A2. 公共与账户配置权限/生命周期隔离。撤销与迟到结果检查成立，账户既有调用可用。
 - A3. SSRF、重定向、凭证泄漏和未授权访问的定向安全用例通过。
 **Verification:** L3。A1获准的最小真实模型调用。A2/A3 workspace-transport/foundation相关测试及公共配置回归、日志/响应脱敏检查、pnpm typecheck。无真实调用条件保留A1待验。
@@ -211,7 +213,7 @@
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 本机/账户双存储、版本冲突、上传中编辑与所有者隔离涉及持久一致性，采用gpt-6.1-sol/high。
 **Requirements:** [I12/I14](REQUIREMENTS.md)，设计§8，spec§13.5。
-**Scope:** src/domain/planner操作合同、src/components/shooting-planner/storage.ts与新增本机能力适配、src/server/workspace/planner服务、相应API能力路由及必要宿主接入，现有计划存储/契约测试。与T11/T12共享宿主文件时串行或主代理集成。
+**Scope:** src/domain/planner操作合同、src/components/shooting-planner/storage.ts与新增本机能力适配，正式index.tsx及必要runtime.js/runtime.d.ts接入、src/server/workspace/planner服务、相应API能力路由及必要宿主接入，现有计划存储/契约测试，新增018_planner_operations.sql。精确操作/CAS/回执/导入映射遵循ARCHITECTURE中T01合同。与T11/T12共享宿主文件时串行或主代理集成。
 **Behavior:** 读取本机快照或已上传账户计划，返回稳定ID、正文和版本。结构化创建/修改接收基础版本、操作UUID与具体变更，复用本机保存和显式账户同步，返回本机/上传保存状态或冲突结果。保留旧自由文本与图片引用，缺结构化地点/时间/意图明确返回缺项，调用者可补充。
 **Boundaries:** 本机操作由当前浏览器执行，服务端核验账户/图片所有者，未上传数据不被后台访问。重试同操作、迟到响应、上传中继续编辑、多窗口/账户版本冲突、离线、存储失败、会话撤销和账户删除保持一致。既有自动保存/手工导入/冲突副本行为保留，写失败不能误报保存。
 **Acceptance:**
