@@ -215,7 +215,7 @@
 
 **Evidence:** [T08-E1](ACCEPTANCE.md)，31项单元、2项隔离生成存储、typecheck、真实三调用及终稿/持久审计通过，代码ec5229c。
 
-### [ ] T08A — 修正完整空间证据的引用范围与数值校验
+### [x] T08A — 修正完整空间证据的引用范围与数值校验
 
 **Dependencies:** T08, T06B
 **Worker:** spec-worker-astra-high
@@ -237,6 +237,8 @@
 **Current acceptance:** [T08A-E3](ACCEPTANCE.md)，代码98de52e，492项定向、最终联合typecheck、r2完整空间/旧原件重验通过。ai-v4两原响应均0问题，原实际失败与计量保持。
 
 **Reopened after E3:** OLDLR ai-v5原2调用混合了实现误报与真实错误。统一处理多字段各自带值、共享同值、数量后非绑定描述及显式引用的全局晚霞事实；真实错窗引用和面积×时间冒充时长继续拒绝。新上下文先只读诊断，主代理决定修正架构后再实施，原响应/失败/用量保留。
+
+**Current acceptance E4:** [T08A-E4](ACCEPTANCE.md)，代码e335d1d，593项定向、联合typecheck、r3五份完整空间重验和旧T08语义重验通过。prompt-v4保持、validator-v6，OLDLR真实量纲/错窗错误继续失败。
 
 ### [ ] T09 — 完成模型与融合参数校准及独立定量对照
 

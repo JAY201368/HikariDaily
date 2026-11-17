@@ -264,3 +264,12 @@ ai-v4首例真实补证又发现后置字段绑定与NFKC分句缺陷，T08A再�
 ### T08A-E3适用性补充
 
 OLDLR ai-v5在新真实两调用中暴露组合数量表达及显式引用事实范围的实现误报。E3关于已冻结原件、NFKC和既有492回归的证据保留，本卡A2再次未闭合。原invalid-analysis及2calls/195272tokens/799252ms保持，真实错窗引用与面积时间量纲错误须继续拒绝；后续修正只对原响应新增离线重验。
+
+
+## T08A-E4 — 组合数量绑定与显式全局事实范围
+
+- 覆盖A1–A3，代码e335d1d。主代理审查独立字段数量所有权、显式共享/分别配对、定性描述边界及合法factIds到类型化sunset全局值的支持链。全局整体/峰值、当前窗口总/剩余时长、activeMinutes和colouredAreaMinutes保持独立范围/量纲，既有原生区间及本地点位约束保持。prompt-v4/schema不变，validator-v6显式兼容v1–v5。
+- worker运行`pnpm exec vitest run tests/unit/journal-generation.test.ts tests/unit/journal-input-budget.test.ts tests/unit/journal-spatial-validation.test.ts tests/unit/journal-quantity-phrases.test.ts tests/unit/journal-quantity-scope.test.ts`，593/593通过（16.41s）。联合`pnpm typecheck`、`git diff --check`退出0。五份完整空间回放及旧T08 semantic回放均退出0。主代理核对9个源码SHA全部匹配并复用证据，未重复整套。
+- 最终目录`/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v6-20261117-r3`，verification-summary.json SHA95c3248e7ecc9e9a08f4923966e6cc136bf4e019e99023a0c6b325f8e39c87c8。完整209点/12层/24帧/12540series与145组保持，OLDLR正常mock3calls/1correction，信封187233/187363/23992bytes，预算保持。
+- OLDLR ai-v5原SHAf90ddd253ed1c4e508b859b9d2b8948dbffa2773b62d57f6e52514068385f0ec保持。response0仅70分钟着色持续量错误及定位；真实activeMinutes80正向通过，面积时间69.88326076821345不能作分钟。response1保留两个light:2错窗和w6→w7引用及总码。原failed/2calls/195272tokens/799252ms不改。旧ai/ai-v3/ai-v4完整问题列表与E3逐项一致，原审计摘要保持。
+- 初期AOD整柱修饰、测试峰值fixture、factIds类型与省略单位后谓词边界已修正。汇总写入遇ENOSPC，主代理回收可再生成项目缓存后worker成功落盘并读回。该环境故障不改原验收结果。无新真实模型/天气/DB/browser/build/全套/独立标签读取；Node24.3.0/pnpm11.26.0/Vitest5.0.5，配置spec-worker-astra-high/gpt-6-astra/high，独立运行模型元数据未提供。
