@@ -174,3 +174,6 @@ T10-P1纯时间提取检查点b9fc770已通过主审，44项及六时刻完整�
 
 
 OLDLR ai-v5新增2calls/799252ms/195272tokens，原invalid-analysis保留，累计10calls/921906tokens。T09诊断发现约14分钟后接窗口描述、多字段同句、短波字段及共同等级表达误报，另有明确错light/window引用和colouredAreaMinutes误作activeMinutes的真实违规。后续真实调用暂停。T08A重开，配置改为fresh spec-worker-astra-high/gpt-6-astra/high，先只读诊断语法/支持范围与可持续方案，T09诊断返件后再占实现槽；T10继续独立运行实现。
+
+
+T08A新worker/root/t08a_compound_claims已完成只读诊断，主代理采纳局部字段数量绑定、显式共享/分别配对、受控修饰及合法factIds传递到数量支持的方案，维持prompt-v4/schema、validator-v6。T09本轮诊断结束并释放实现槽，现T10与T08A两个实现worker。原ai-v5 OLDLR两响应各有真实违规，禁止重采样代替。主代理同时审查T10 reader，要求补最终配置/知识撤回竞态和来源过期的去重天气检查路径。
