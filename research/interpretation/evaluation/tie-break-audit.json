@@ -1,0 +1,41 @@
+{
+  "version": "t09-tie-break-audit-v1",
+  "actualGridRule": "Maximum supported interval count, minimum station-day balanced error+0.1 ordinal MAE, image-area MAE, default log distance, grid order",
+  "originalOrderWithoutAreaTieWinner": {
+    "balancedError": 0.2777777777777778,
+    "brightnessReference": 0.16,
+    "defaultLogDistance": 7.090076835776092,
+    "gridOrder": 97,
+    "imageAreaMAE": 0.15509055555555556,
+    "knownPredictions": 42,
+    "levelThresholds": [
+      0.001,
+      0.004,
+      0.16,
+      0.28
+    ],
+    "objective": 0.37777777777777777,
+    "opportunityCellScore": 0.15,
+    "ordinalMAE": 1.0
+  },
+  "actualWinner": {
+    "balancedError": 0.2777777777777778,
+    "brightnessReference": 0.16,
+    "defaultLogDistance": 7.090076835776092,
+    "gridOrder": 97,
+    "imageAreaMAE": 0.15509055555555556,
+    "knownPredictions": 42,
+    "levelThresholds": [
+      0.001,
+      0.004,
+      0.16,
+      0.28
+    ],
+    "objective": 0.37777777777777777,
+    "opportunityCellScore": 0.15,
+    "ordinalMAE": 1.0
+  },
+  "selectedParametersChanged": false,
+  "calibrationProtocolSnapshotHash": "9e4395fcaaf32495e3f9694bd31d986b2bce19714c71c29664a07344229c1d3b",
+  "recordedProtocolHash": "9e4395fcaaf32495e3f9694bd31d986b2bce19714c71c29664a07344229c1d3b"
+}

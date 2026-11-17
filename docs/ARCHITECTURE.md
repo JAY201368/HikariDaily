@@ -44,7 +44,7 @@ SSR直接调用共享读取适配器，HTTP读取不调用天气或模型。真�
 ## 当前实现语义
 
 - `src/server/` 是 server-only 网络边界；固定主机和参数，不接收任意 URL。`domain` / `content` 通过显式输入计算，不自行请求网络或读取系统时钟。前端消费结果，不另算一套摄影结论。
-- 公开共享读取为shared-journal-read-v1，正文journal-content-v1，天气weather-evidence-v1。Briefing v2保留兼容仪表/旧调用与显式样例，旧photo-rules-v0.3/ecmwf-spatial-2026-10仍用于兼容及冻结研究基线。正常日刊消费自建物理模型、机会模型和受约束融合，参数及独立评价由T09冻结。
+- 公开共享读取为shared-journal-read-v1，正文journal-content-v1，天气weather-evidence-v1。Briefing v2保留兼容仪表/旧调用与显式样例，旧photo-rules-v0.3/ecmwf-spatial-2026-10仍用于兼容及冻结研究基线。正常日刊消费自建物理模型、机会模型和受约束融合，参数及独立评价已由T09冻结，结果见research/interpretation/T09-RESULTS.md。
 - 产品日固定为北京时间24格，按绝对时刻对齐来源。Open-Meteo 前一小时累计与 MET 后一小时累计分别处理；缺失为 null，来源、时间、单位、冲突、旧值和备用值保留。
 - 逐源风险在主值选择后仍保留。正常主推/等待/记录由同一photography窗口与融合选择产生，期内时间由共享reader投影。旧[窗口实现](../src/domain/photography/windows.ts)仅用于兼容图与研究基线。
 - 预报、天文计算与经验推断分开；AQI 不换算能见度，光线解释不伪装测光值，晚霞五级不表示概率。未知独立于最低等级。
@@ -188,7 +188,7 @@ T03采用64站点日初始候选，校准OLUOL/OLDLR在2022年4–7月每月2/9/
 
 T04使用domain/photography/evidence-types、sampling、light、opportunities、windows、analysis及content/interpret/evidence模块，从photography/index导出analyzeEvidencePhotography。输入包含evidence、solar、now、pointId、可选goals和可选EvidencePhotographyParameters，默认参数与parameterVersion独立导出。输入为目标地点单日，半开结束可到次日00，跨日分析由能力层按日组合。pointId对应实际目标坐标，太阳输入与目标日期/地点一致。参数有限性与范围校验明确。
 
-输出统一模型/参数/输入身份、覆盖/分项/风险/未知/近似、稳定机会ID和原始窗口、剩余窗口、候选/主推/等待/已过投影及完整天文范围。now变化只投影时间，不重新命名同一机会。风险复用assessSourceRisks与excludesOutdoor，新主推资格函数同时用于旧窗口，防止备用来源的冻雨/阵风绕过资格约束。初始参数记录为待T09校准，增强光线实际消费垂直云场、辐射和AOD并保留缺项。
+输出统一模型/参数/输入身份、覆盖/分项/风险/未知/近似、稳定机会ID和原始窗口、剩余窗口、候选/主推/等待/已过投影及完整天文范围。now变化只投影时间，不重新命名同一机会。风险复用assessSourceRisks与excludesOutdoor，新主推资格函数同时用于旧窗口，防止备用来源的冻雨/阵风绕过资格约束。摄影机会参数经T09八案例取舍审阅后保留未校准工程身份，增强光线实际消费垂直云场、辐射和AOD并保留缺项。
 
 T03工程可评估覆盖门槛为每个split的正式可观测区间至少覆盖2个正例站点日与2个负例站点日，两split合计至少2个非零强弱等级。完成冻结64候选后按预定顺序补充，初始与追加队列分开报告，说明追加原因与停止规则，保留实际分母/置信区间。该门槛保证指标可计算，观测未覆盖等级继续明确记录。影像已目击可判发生，后段缺失/欠曝时不能把未见当整窗负例。+45分钟为采样范围，分项保存可观测覆盖，尾段缺口不抹去已有效的强弱/方向证据。
 
@@ -246,7 +246,7 @@ generateStructured采用Zod outputSchema，返回结构化output与requested/obs
 
 ### T10空间取数与配额核算
 
-T05当前未校准采样计划为61点/12压力层，T09可能依据案例修改参数。T10按最终计划核算23常用地点及活跃地点的真实加权用量，按上游实际更新身份共享缓存和合并取数。每小时检查必须保留，天气来源尚无新版本时复用仍有效原场并重新投影时段。Open-Meteo官方2026-11-17页面规定免费600次/分、5000次/小时、10000次/日及300000次/月，超过10变量按变量数加权，不能按HTTP批次数计量。T10/T15使用最终变量、地点、请求日期和缓存实测确认用量与失败恢复；若完整需求超出免费额度，向用户提交实际方案与费用，保留完整采样需求。[官方额度与计量](https://open-meteo.com/en/pricing)
+当前生产采样计划为61点/12压力层，T09研究评价使用209点完整历史输入，采样覆盖分别记录。T10按最终计划核算23常用地点及活跃地点的真实加权用量，按上游实际更新身份共享缓存和合并取数。每小时检查必须保留，天气来源尚无新版本时复用仍有效原场并重新投影时段。Open-Meteo官方2026-11-17页面规定免费600次/分、5000次/小时、10000次/日及300000次/月，超过10变量按变量数加权，不能按HTTP批次数计量。T10/T15使用最终变量、地点、请求日期和缓存实测确认用量与失败恢复；若完整需求超出免费额度，向用户提交实际方案与费用，保留完整采样需求。[官方额度与计量](https://open-meteo.com/en/pricing)
 
 T10准备核查已取得ncep_gfs013、ncep_gfs025、ecmwf_ifs及cams_global的官方meta.json，实际返回初始化、修改、可用时间与更新间隔。前三者间隔21600秒，CAMS为43200秒。这些元数据用于判断缓存是否需要刷新，天气响应未报告的逐字段run身份仍保持latest-composite。免费与付费元数据应对应各自端点，分布式更新后按官方建议等待10分钟再取对应场；元数据失败保留失败状态并遵守已有缓存过期规则。不得用meta.json的3600秒输出分辨率替代CAMS原生三小时步长。[元数据合同](https://open-meteo.com/en/docs/model-updates)
 
@@ -254,7 +254,7 @@ T10准备核查已取得ncep_gfs013、ncep_gfs025、ecmwf_ifs及cams_global的�
 
 ### T05已接入接口
 
-assessPhysicalSunset输出physical-sunset-v1结构，完整参数控制期望压力层，缺层以unknown进入双路径。createPhysicalSunsetSamplingPlan默认61点，完整结果包含weatherSupport/columnSupport、逐帧方向/层光路、overall/peak、真实evaluationRanges及风险窗口。createPhysicalSunsetInterpretation按剩余帧投影等级、方向与等待资格。T08仅向AI发送可追溯摘要，完整约6MB物理记录由T07持久保存。参数目前uncalibrated，T09先冻结覆盖观测实际时段的完整参数，再做对照；默认SunCalc±45分钟不可直接与Astral-60/+45整窗标签混用。
+assessPhysicalSunset输出physical-sunset-v1结构，完整参数控制期望压力层，缺层以unknown进入双路径。createPhysicalSunsetSamplingPlan默认61点，完整结果包含weatherSupport/columnSupport、逐帧方向/层光路、overall/peak、真实evaluationRanges及风险窗口。createPhysicalSunsetInterpretation按剩余帧投影等级、方向与等待资格。T08仅向AI发送可追溯摘要，完整约6MB物理记录由T07持久保存。当前采用physical-sunset-parameters-t09-v3，SunCalc日落前65分钟/后50分钟、5分钟几何积分覆盖实际观察窗。brightnessReference=.16、前两阈值.001/.004、cell=.001来自校准；上两档.16/.28及几何光学保留工程量。逐参数身份和独立结果见research/interpretation/T09-RESULTS.md。
 
 ### T07已接入接口
 
@@ -266,7 +266,7 @@ T08在journal/generation/定义独立版本化JournalContent及生成结果schem
 
 真实LangGraph节点负责证据与纯模型、公共知识筛选、AI分析、程序融合、整期编辑、事实/语义检查和候选封装。知识沿用当前公共来源/适用性及撤回机制，公共上下文不读账户资料。完整天气/物理记录保存在分析证据，模型输入为覆盖全部时间段及关键字段/方向/整体与峰值/缺失的可追溯摘要，满足T06单次128KiB边界；摘要保留支持ID与原时段/粒度，不能因压缩遗漏风险或把unknown变成确定结论。
 
-AI分析提出有引用和理由的结构化判断，确定性函数执行分类型权重、调整上限及风险资格。初始融合参数须完整版本化并显式uncalibrated，物理判断确定性权重严格大于0.5，画面价值/构图/机会取舍可给AI更高权重，具体权重与上限由T09案例校准。事实数值、太阳时刻、实际窗口范围、来源、缺失和风险资格保持证据约束，未知物理分项不可由AI填为已知。编辑仅消费融合后的统一结果，主推荐限定未结束且符合资格的窗口。
+AI分析提出有引用和理由的结构化判断，确定性函数执行分类型权重、调整上限及风险资格。初始融合参数须完整版本化并显式uncalibrated，物理判断确定性权重严格大于0.5，画面价值/构图/机会取舍可给AI更高权重，T09完成案例与9组参数对照，缺少整窗阴性及画面价值标签，物理.8/.4与画面.35/1.25保留uncalibrated工程身份。事实数值、太阳时刻、实际窗口范围、来源、缺失和风险资格保持证据约束，未知物理分项不可由AI填为已知。编辑仅消费融合后的统一结果，主推荐限定未结束且符合资格的窗口。
 
 每次生成至多分析、编辑及一次修正共三次外部调用；错误格式/语义共享这一修正额度，修正后重新执行全部发布检查。超时/取消/配置或知识失效及预算超限返回稳定失败和可用确定性基础版，未通过候选不能提交passed状态。传给store的可发布正文、版本、用量、生成时刻必须来自本次真实链路。store的最终验证及publish由调用方按租约执行，网络调用保留在事务外。T08同时交付无模型/失败时覆盖全部栏目且具真实证据/未知状态的基础版。
 

@@ -1,0 +1,17 @@
+{
+  "version": "t09-v10-availability-selection-clarification-v1",
+  "createdAt": "2026-11-17T11:45:05.702526+00:00",
+  "preservedSelection": {
+    "path": "research/interpretation/evaluation/last-original-output-v10-selection.json",
+    "sha256": "ccfc2d05cac3efc9c87421f80afb970a0dcc5ea7ac914286a1488450acb5fbc0"
+  },
+  "inheritedMetadataClarifications": {
+    "executionProtocol": "The availability replay used sealed validator-v10 source overlay, not the v9 mentioned in the inherited descriptive sentence. Actual guard manifest, source hashes, currentValidatorVersion and zero-body output agree on v10.",
+    "selectionRule": "This replay covers only the remaining LEEER-July member of the original two-case selection, all actual returns; the original two-case selection and its digest remain unchanged."
+  },
+  "actualReturnedBodies": 0,
+  "actualProseFields": 0,
+  "independentRealProseValidation": false,
+  "originalSelectionOrReplayChanged": false,
+  "noInferenceCalls": true
+}

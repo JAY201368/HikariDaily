@@ -1,0 +1,88 @@
+{
+  "caseId": "OLUOL-2022-04-02",
+  "normalEntry": "assessPhysicalSunset",
+  "durationMs": 14004,
+  "frames": 24,
+  "cells": 1152,
+  "maximumAbsoluteError": 6.938893903907228e-18,
+  "result": "exact-within-1e-12",
+  "input": {
+    "evidenceId": "historical-evidence-ee60fc36e3af7eecf0e80a90275255e4106daa82892c2271d04b7b2ea0a6a2e5",
+    "evidenceSchemaVersion": "weather-evidence-v1",
+    "samplingPlanId": "historical-northwest-europe-native-lattice-with-observer-OLUOL",
+    "samplingPlanVersion": "historical-native-grid-2lat-3lon-v1",
+    "pointId": "observer",
+    "evidenceHash": "fnv64:fd316b624be3a5be",
+    "solarHash": "fnv64:2a4fe2c0736d7cc4",
+    "parameterHash": "fnv64:fba11b4ec2f73cda",
+    "hash": "fnv64:69d46703556c8b9f"
+  },
+  "parameters": {
+    "aerosolScaleHeightM": 2000,
+    "aerosolTopM": 20000,
+    "afterSunsetMinutes": 50,
+    "angstromExponent": 1.3,
+    "atmosphereTopM": 80000,
+    "azimuthStepDegrees": 30,
+    "beforeSunsetMinutes": 65,
+    "brightnessReference": 0.16,
+    "calibration": "calibrated",
+    "calibrationReference": "research/interpretation/evaluation/parameter-freeze.json",
+    "cloudConditionalExtinctionPerM": 0.001,
+    "cloudCorrelationLengthM": 1000,
+    "cloudSingleScatteringAlbedo": 0.9,
+    "cloudTopM": 18000,
+    "earthRadiusM": 6371000,
+    "elevationEdgesDegrees": [
+      0,
+      10,
+      25,
+      50,
+      90
+    ],
+    "geometryStepMinutes": 5,
+    "levelThresholds": [
+      0.001,
+      0.004,
+      0.16,
+      0.28
+    ],
+    "maximumInterpolationKm": 350,
+    "minimumCoverage": 0.8,
+    "minimumWindowMinutes": 10,
+    "observerElevationM": null,
+    "opportunityCellScore": 0.15,
+    "parameterVersion": "physical-sunset-parameters-t09-v1",
+    "pathStepM": 10000,
+    "persistenceReferenceMinutes": 20,
+    "pressureLevelsHpa": [
+      1000,
+      925,
+      850,
+      700,
+      600,
+      500,
+      400,
+      300,
+      250,
+      200,
+      150,
+      100
+    ],
+    "rayleighScaleHeightM": 8000,
+    "rayleighSeaLevel550PerM": 0.000012,
+    "samplingRadiiKm": [
+      75,
+      200,
+      450,
+      750,
+      1100
+    ],
+    "verticalStepM": 250
+  },
+  "cacheAsset": {
+    "cachePath": "T09/normal/OLUOL-2022-04-02.json.gz",
+    "sha256": "f19e62a9188e1cd05e64e2d4e7d938e2bad5aab75075efa26d092357702703a9",
+    "bytes": 2540065
+  }
+}

@@ -1,0 +1,299 @@
+{
+  "version": "t09-ai-actual-run-v1",
+  "physicalParameterValidationVersion": "physical-sunset-parameter-validation-v2",
+  "caseId": "OLUOL-2022-07-02",
+  "split": "calibration",
+  "series": "ai-v8",
+  "runTag": "mwkeol5o",
+  "cohortSha256": "c991eb2b5c01c7bc86e32db53d13d0735d0f8ab4e1729720c36c2eac382799e5",
+  "promptVersion": "journal-prompts-v6",
+  "validatorVersion": "journal-validator-v7",
+  "seriesManifestSha256": "0a71ce85ed7691ffdcc0c323c91395dc32faa177325fe4229655281cb2d51efa",
+  "newProviderCalls": 2,
+  "physicalSelectionSha256": "f8757fa2d006ba95f61bb944478c2b07ceb8ce42083eb0326ee8aef8db1623eb",
+  "durationMs": 1174849,
+  "config": {
+    "configured": true,
+    "enabled": true,
+    "version": 3,
+    "provider": "codex-subscription",
+    "model": "gpt-6-luna",
+    "effort": "max",
+    "timeoutMs": 600000,
+    "inputBytes": 262144,
+    "outputBytes": 262144,
+    "totalUsageLimit": null
+  },
+  "status": "failed",
+  "code": "deadline-exceeded",
+  "runs": [
+    {
+      "requested": {
+        "model": "gpt-6-luna",
+        "effort": "max"
+      },
+      "observed": {
+        "model": null,
+        "effort": null
+      },
+      "runtimeVersion": "codex-cli 0.165.0",
+      "usage": {
+        "inputTokens": 73058,
+        "outputTokens": 30536,
+        "totalTokens": 103594
+      },
+      "durationMs": 562028
+    }
+  ],
+  "calls": 2,
+  "attempts": [
+    {
+      "purpose": "journal-analysis",
+      "outcome": "succeeded",
+      "code": null,
+      "durationMs": 562028,
+      "execution": {
+        "requested": {
+          "model": "gpt-6-luna",
+          "effort": "max"
+        },
+        "observed": {
+          "model": null,
+          "effort": null
+        },
+        "runtimeVersion": "codex-cli 0.165.0",
+        "usage": {
+          "inputTokens": 73058,
+          "outputTokens": 30536,
+          "totalTokens": 103594
+        },
+        "durationMs": 562028
+      }
+    },
+    {
+      "purpose": "journal-analysis",
+      "outcome": "failed",
+      "code": "SITE_MODEL_TIMEOUT",
+      "durationMs": 600058,
+      "execution": null
+    }
+  ],
+  "analysis": null,
+  "versions": null,
+  "runtimeDiagnostics": {
+    "directory": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/ai-v8/OLUOL-2022-07-02-mwkeol5o-diagnostics",
+    "supervisorPath": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/ai-v8/OLUOL-2022-07-02-mwkeol5o-diagnostics/supervisor.py",
+    "sourceSha256": "7bc2ea7ffb23bbb65cc4325745bcac4aa9cc497756af4e310872683a2852ce02",
+    "wrapperSha256": "427b74b5d9af6aebe55365c6942de2bc1ed00139e5ee508dfcdda94bfcc9a853",
+    "invocations": [
+      {
+        "invocationId": "1038a38c-b7f3-40c3-96e6-de305463e432",
+        "version": "t09-technical-probe-supervisor-v1",
+        "sourceSupervisorSha256": "7bc2ea7ffb23bbb65cc4325745bcac4aa9cc497756af4e310872683a2852ce02",
+        "startedAt": "2026-11-17T08:22:15.380660+00:00",
+        "dispatchReady": true,
+        "dispatchAuthorized": true,
+        "phases": [
+          {
+            "phase": "version",
+            "startedAt": "2026-11-17T08:22:15.382598+00:00",
+            "exitCode": 0,
+            "durationMs": 66,
+            "stdout": {
+              "privateFile": "version-stdout.bin",
+              "bytes": 18,
+              "sha256": "8a134046e4918f64e447fc52b09e44a8774218a5632a286b5249016452985102"
+            },
+            "stderr": {
+              "privateFile": "version-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "phase": "bundled-catalog",
+            "startedAt": "2026-11-17T08:22:15.448862+00:00",
+            "exitCode": 0,
+            "durationMs": 26,
+            "stdout": {
+              "privateFile": "bundled-catalog-stdout.bin",
+              "bytes": 745260,
+              "sha256": "9e01cd50ec8c4ba6d782413d1154cb2dbe1da63e014d622631b0603bc19659d6"
+            },
+            "stderr": {
+              "privateFile": "bundled-catalog-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "phase": "isolation-preflight",
+            "startedAt": "2026-11-17T08:22:15.479197+00:00",
+            "exitCode": 0,
+            "durationMs": 2351,
+            "stdout": {
+              "privateFile": "isolation-preflight-stdout.bin",
+              "bytes": 1519,
+              "sha256": "9a18912aea421c821c59214f6542eb87a001c834ed0ffa317674ed6e103e8e7d"
+            },
+            "stderr": {
+              "privateFile": "isolation-preflight-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "phase": "inference",
+            "startedAt": "2026-11-17T08:22:17.837773+00:00",
+            "exitCode": 0,
+            "durationMs": 559310,
+            "stdout": {
+              "privateFile": "inference-stdout.bin",
+              "bytes": 19459,
+              "sha256": "4ab815164f6cda8d0232fc3629de97228a10af5928e114a5fa447d9fe4a042fe"
+            },
+            "stderr": {
+              "privateFile": "inference-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "failureClassification": null,
+            "safeSignals": {
+              "connectionRefused": false,
+              "dnsFailure": false,
+              "streamDisconnected": false,
+              "timeout": false,
+              "unauthorized": false,
+              "rateLimited": false,
+              "quota": false
+            },
+            "httpStatusMentions": [],
+            "eventTypes": [
+              "thread.started",
+              "turn.started",
+              "item.completed",
+              "turn.completed"
+            ]
+          }
+        ],
+        "usage": {
+          "inputTokens": 73058,
+          "outputTokens": 30536,
+          "totalTokens": 103594
+        },
+        "completed": true,
+        "finishedAt": "2026-11-17T08:31:37.188122+00:00"
+      },
+      {
+        "invocationId": "459d3b7e-3293-4db0-a135-cf9c06eadad3",
+        "version": "t09-technical-probe-supervisor-v1",
+        "sourceSupervisorSha256": "7bc2ea7ffb23bbb65cc4325745bcac4aa9cc497756af4e310872683a2852ce02",
+        "startedAt": "2026-11-17T08:31:37.513301+00:00",
+        "dispatchReady": true,
+        "dispatchAuthorized": true,
+        "phases": [
+          {
+            "phase": "version",
+            "startedAt": "2026-11-17T08:31:37.515129+00:00",
+            "exitCode": 0,
+            "durationMs": 15,
+            "stdout": {
+              "privateFile": "version-stdout.bin",
+              "bytes": 18,
+              "sha256": "8a134046e4918f64e447fc52b09e44a8774218a5632a286b5249016452985102"
+            },
+            "stderr": {
+              "privateFile": "version-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "phase": "bundled-catalog",
+            "startedAt": "2026-11-17T08:31:37.530640+00:00",
+            "exitCode": 0,
+            "durationMs": 14,
+            "stdout": {
+              "privateFile": "bundled-catalog-stdout.bin",
+              "bytes": 745260,
+              "sha256": "9e01cd50ec8c4ba6d782413d1154cb2dbe1da63e014d622631b0603bc19659d6"
+            },
+            "stderr": {
+              "privateFile": "bundled-catalog-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "phase": "isolation-preflight",
+            "startedAt": "2026-11-17T08:31:37.548314+00:00",
+            "exitCode": 0,
+            "durationMs": 2735,
+            "stdout": {
+              "privateFile": "isolation-preflight-stdout.bin",
+              "bytes": 1519,
+              "sha256": "cd7ffffb10d74f80c6cf683513aa27deb331e682529afb9d8d91da5e12bc89c6"
+            },
+            "stderr": {
+              "privateFile": "isolation-preflight-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "phase": "inference",
+            "startedAt": "2026-11-17T08:31:40.290766+00:00"
+          }
+        ],
+        "usage": {
+          "inputTokens": null,
+          "outputTokens": null,
+          "totalTokens": null
+        }
+      }
+    ]
+  },
+  "publicStateChecks": [
+    {
+      "phase": "before",
+      "checkedAt": "2026-11-17T08:22:15.179Z",
+      "passed": true,
+      "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+      "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+      "changedFields": []
+    },
+    {
+      "phase": "after",
+      "checkedAt": "2026-11-17T08:31:37.218Z",
+      "passed": true,
+      "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+      "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+      "changedFields": []
+    },
+    {
+      "phase": "before",
+      "checkedAt": "2026-11-17T08:31:37.352Z",
+      "passed": true,
+      "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+      "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+      "changedFields": []
+    },
+    {
+      "phase": "after",
+      "checkedAt": "2026-11-17T08:41:37.405Z",
+      "passed": true,
+      "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+      "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+      "changedFields": []
+    }
+  ],
+  "asset": {
+    "cachePath": "T09/ai-v8/OLUOL-2022-07-02-mwkeol5o.json.gz",
+    "sha256": "9a46c1581af9e13762e6e6bb8cc6966cbf02ecfe758d65e2ed4e3cddc05a7b9d",
+    "bytes": 1157230
+  }
+}

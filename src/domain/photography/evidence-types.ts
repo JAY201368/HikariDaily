@@ -11,8 +11,10 @@ export type EvidencePhotographyParameters = {
   fogHumidityPercent: number; clearAod: number; hazyAod: number; cloudChangePercent: number;
   fractionChange: number; lowSunDegrees: number; hardSunDegrees: number; minimumMinutes: number;
 };
-/** Initial interpretable rules, pending T09 case calibration. Hazard thresholds live
- * in risks.ts and cannot be tuned through aesthetic parameters. */
+/** Interpretable engineering rules retained after T09's eight-case goal/threshold
+ * sensitivity review. Eye2Sky has no subject/image-value truth for a statistical
+ * fit; see research/interpretation/evaluation/photography-case-review.json.
+ * Hazard thresholds live in risks.ts and are separate from aesthetic parameters. */
 export const DEFAULT_EVIDENCE_PHOTOGRAPHY_PARAMETERS: Readonly<EvidencePhotographyParameters> = Object.freeze({
   parameterVersion: "photo-opportunity-parameters-v1-uncalibrated",
   directFraction: 0.65, diffuseFraction: 0.35, clearCloudPercent: 25, thickCloudPercent: 75,

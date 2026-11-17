@@ -1,0 +1,310 @@
+{
+  "version": "t09-actual-ai-fusion-sensitivity-v2",
+  "split": "calibration",
+  "series": "ai-v5",
+  "expectedCases": 8,
+  "evaluatedCases": 1,
+  "completeCohort": false,
+  "originalUsage": {
+    "originalRunCount": 1,
+    "providerCalls": 2,
+    "inputTokens": 152958,
+    "outputTokens": 43262,
+    "totalTokens": 196220,
+    "unknownUsageRuns": 0,
+    "runIdentities": [
+      "ai-v4/mwjvrgtg/OLUOL-2022-04-02"
+    ]
+  },
+  "newProviderCalls": 0,
+  "successes": 1,
+  "failures": 0,
+  "parameters": {
+    "version": "journal-fusion-v2-uncalibrated",
+    "calibration": "uncalibrated",
+    "calibrationReference": null,
+    "physicalDeterministicWeight": 0.8,
+    "physicalMaximumDelta": 0.4,
+    "imageDeterministicWeight": 0.35,
+    "imageMaximumDelta": 1.25
+  },
+  "decision": "Retain engineering defaults; one-sided lower bounds cannot identify bidirectional error optimum",
+  "grid": [
+    {
+      "weight": 0.6,
+      "maximum": 0.2,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.6,
+      "maximum": 0.4,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.6,
+      "maximum": 0.8,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.8,
+      "maximum": 0.2,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.8,
+      "maximum": 0.4,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.8,
+      "maximum": 0.8,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 1,
+      "maximum": 0.2,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 1,
+      "maximum": 0.4,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 1,
+      "maximum": 0.8,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    }
+  ],
+  "rows": [
+    {
+      "caseId": "OLUOL-2022-04-02",
+      "status": "succeeded",
+      "originalStatus": "failed",
+      "originalFailure": "invalid-analysis",
+      "analysisSource": "offline-revalidation",
+      "effectiveValidatorVersion": "journal-validator-v5",
+      "effectiveArtifactSha256": "407854f023f11fc9dec5c804e67d0d5e790c5d5918d0dd27e4d082628d617d24",
+      "originalArtifactSha256": "66aa338b3b627f6b6bfda8d22d8efd4433f9cbe6f1c1bf30be69756736e16b77",
+      "newProviderCalls": 0,
+      "originalRun": {
+        "runIdentity": "ai-v4/mwjvrgtg/OLUOL-2022-04-02",
+        "providerCalls": 2,
+        "runs": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 76463,
+              "outputTokens": 25611,
+              "totalTokens": 102074
+            },
+            "durationMs": 473234
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 76495,
+              "outputTokens": 17651,
+              "totalTokens": 94146
+            },
+            "durationMs": 332995
+          }
+        ]
+      },
+      "analysisDigest": "ed0670d486a772d4d8bc18a13c8480963e082a2c4f714313f31a61c97eaf8356",
+      "observedWholeWindowOccurred": true,
+      "observedStrength": 2,
+      "observedStrengthIsLowerBound": true,
+      "lowerBoundLevel": 3,
+      "variants": [
+        {
+          "weight": 0.6,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": 3,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 1,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": 3,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 1,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": 3,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 1,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": 3,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 1,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": 3,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 1,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": 3,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 1,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": 3,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 1,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": 3,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 1,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": 3,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 1,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,221 @@
+{
+  "version": "t09-v6-actual-semantic-failure-v1",
+  "createdAt": "2026-11-17T08:25:16.734011+00:00",
+  "caseId": "OLDLR-2022-06-02",
+  "manifest": {
+    "path": "evaluation/ai-v8/OLDLR-2022-06-02.json",
+    "sha256": "77bfd48e0ade141ee3fe2360d5c7ab224d4152be1ed4b762d999f80ce75117af"
+  },
+  "asset": {
+    "cachePath": "T09/ai-v8/OLDLR-2022-06-02-mwkeol5o.json.gz",
+    "sha256": "eeb6c340b8558252ca942dc274a10ff4c15f9edfcfa87a820d5819614641119d",
+    "bytes": 1164694
+  },
+  "actualPromptVersion": "journal-prompts-v6",
+  "actualValidatorVersion": "journal-validator-v7",
+  "status": "failed",
+  "analysisChecks": {
+    "version": "journal-validator-v7",
+    "passed": false,
+    "issues": [
+      "quantity-path:sunset/reason[0]/quantities[2]"
+    ]
+  },
+  "corrections": [
+    [],
+    [
+      {
+        "code": "quantity-display-precision",
+        "location": [
+          "o0",
+          "reason[0]",
+          "quantities[0]"
+        ],
+        "resolved": true
+      }
+    ]
+  ],
+  "finalInvalidQuantity": {
+    "ref": {
+      "kind": "sunset",
+      "id": "sunset",
+      "path": [
+        "peak",
+        "azimuthRange"
+      ]
+    },
+    "display": {
+      "unit": "deg",
+      "precision": 0,
+      "mode": "exact",
+      "threshold": null
+    }
+  },
+  "actualSunsetSelectorGuidance": {
+    "id": "sunset",
+    "path": "[overall|peak,...] or [sequence,index,...] or [windows,index,...]",
+    "fields": {
+      "level": {
+        "canonicalUnit": "level",
+        "allowedUnits": [
+          "level"
+        ]
+      },
+      "score": {
+        "canonicalUnit": "1",
+        "allowedUnits": [
+          "1"
+        ]
+      },
+      "frameScore": {
+        "canonicalUnit": "1",
+        "allowedUnits": [
+          "1"
+        ]
+      },
+      "coverageFraction": {
+        "canonicalUnit": "1",
+        "allowedUnits": [
+          "1"
+        ]
+      },
+      "meanScoreLowerBound": {
+        "canonicalUnit": "1",
+        "allowedUnits": [
+          "1"
+        ]
+      },
+      "knownScoreLowerBound": {
+        "canonicalUnit": "1",
+        "allowedUnits": [
+          "1"
+        ]
+      },
+      "colouredAreaMinutes": {
+        "canonicalUnit": "sky-fraction*min",
+        "allowedUnits": [
+          "sky-fraction*min"
+        ]
+      },
+      "activeMinutes": {
+        "canonicalUnit": "min",
+        "allowedUnits": [
+          "min",
+          "h",
+          "s"
+        ]
+      },
+      "persistenceFactor": {
+        "canonicalUnit": "1",
+        "allowedUnits": [
+          "1"
+        ]
+      },
+      "skyFraction": {
+        "canonicalUnit": "1",
+        "allowedUnits": [
+          "1"
+        ]
+      },
+      "solidAngleSr": {
+        "canonicalUnit": "sr",
+        "allowedUnits": [
+          "sr"
+        ]
+      },
+      "azimuthRange": {
+        "canonicalUnit": "deg",
+        "allowedUnits": [
+          "deg"
+        ]
+      },
+      "elevationRange": {
+        "canonicalUnit": "deg",
+        "allowedUnits": [
+          "deg"
+        ]
+      },
+      "pressureHpa": {
+        "canonicalUnit": "hPa",
+        "allowedUnits": [
+          "hPa"
+        ]
+      },
+      "remainingMinutes": {
+        "canonicalUnit": "min",
+        "allowedUnits": [
+          "min",
+          "h",
+          "s"
+        ]
+      },
+      "remainingLevel": {
+        "canonicalUnit": "level",
+        "allowedUnits": [
+          "level"
+        ]
+      },
+      "at": {
+        "canonicalUnit": "clock",
+        "allowedUnits": [
+          "clock"
+        ]
+      },
+      "start": {
+        "canonicalUnit": "clock",
+        "allowedUnits": [
+          "clock"
+        ]
+      },
+      "end": {
+        "canonicalUnit": "clock",
+        "allowedUnits": [
+          "clock"
+        ]
+      }
+    },
+    "summaryMapping": "sequence[index] = physical.frames[index]; coverageFraction = frame.coverage; directions use directionIndices into directionIndex: [azimuthRange,score,coverageFraction,cells]; cell tuple = [elevationRange,state,score,knownScoreLowerBound]; extent IDs resolve in extentIndex",
+    "geometry": "extent/remainingExtent sectors[index].azimuthRange/elevationRange[0|1]; sequence[index].directions[index].cells[index]",
+    "clock": "peak.at and range.start/end"
+  },
+  "classification": "Display-precision first response; non-scalar range selector without endpoint in final response; distinct from historical missing canonical-unit guidance",
+  "calls": 2,
+  "runs": [
+    {
+      "requested": {
+        "model": "gpt-6-luna",
+        "effort": "max"
+      },
+      "observed": {
+        "model": null,
+        "effort": null
+      },
+      "runtimeVersion": "codex-cli 0.165.0",
+      "usage": {
+        "inputTokens": 79642,
+        "outputTokens": 29940,
+        "totalTokens": 109582
+      },
+      "durationMs": 551310
+    },
+    {
+      "requested": {
+        "model": "gpt-6-luna",
+        "effort": "max"
+      },
+      "observed": {
+        "model": null,
+        "effort": null
+      },
+      "runtimeVersion": "codex-cli 0.165.0",
+      "usage": {
+        "inputTokens": 79671,
+        "outputTokens": 28749,
+        "totalTokens": 108420
+      },
+      "durationMs": 530402
+    }
+  ],
+  "sourceOrParameterChanges": false,
+  "resampled": false
+}

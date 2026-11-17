@@ -1,0 +1,1211 @@
+{
+  "version": "t09-actual-ai-validation-replay-v1",
+  "caseId": "OLUOL-2022-04-02",
+  "actualArtifactSha256": "7e1b47ef48fed7840d2943803f6e10c710d275dad8b2cca7e41d04c70d5439aa",
+  "originalStatus": "failed",
+  "originalFailure": "invalid-analysis",
+  "originalAuditChecks": {
+    "version": "journal-validator-v2",
+    "passed": true,
+    "issues": []
+  },
+  "auditChecksMeaning": "Foundation content checks after the invalid-analysis fallback; independent of AI analysis validity",
+  "correctionInputs": [
+    [],
+    [
+      "analysis-evidence-scope",
+      "analysis-evidence-scope:opportunity:fnv64:f54cd47261f7498e/s34",
+      "analysis-evidence-scope:opportunity:fnv64:f54cd47261f7498e/s43",
+      "analysis-evidence-scope:opportunity:fnv64:f34335a1e5695ea5/s0",
+      "analysis-evidence-scope:opportunity:fnv64:f34335a1e5695ea5/s34",
+      "analysis-evidence-scope:opportunity:fnv64:f34335a1e5695ea5/s39",
+      "analysis-evidence-scope:opportunity:fnv64:f34335a1e5695ea5/s40",
+      "analysis-unsupported-number",
+      "analysis-unsupported-number:opportunity:fnv64:f34335a1e5695ea5",
+      "analysis-evidence-scope:opportunity:fnv64:0a36e4700ecfa4bc/s0",
+      "analysis-evidence-scope:opportunity:fnv64:0a36e4700ecfa4bc/s34",
+      "analysis-evidence-scope:opportunity:fnv64:0a36e4700ecfa4bc/s39",
+      "analysis-evidence-scope:opportunity:fnv64:0a36e4700ecfa4bc/s40",
+      "analysis-unsupported-number:opportunity:fnv64:0a36e4700ecfa4bc",
+      "analysis-evidence-scope:opportunity:fnv64:8ae79dc1cff3e9cd/s34",
+      "analysis-evidence-scope:opportunity:fnv64:8ae79dc1cff3e9cd/s43",
+      "analysis-unsupported-number:opportunity:fnv64:8ae79dc1cff3e9cd",
+      "analysis-evidence-scope:opportunity:fnv64:887e334cb7a83f00/s0",
+      "analysis-evidence-scope:opportunity:fnv64:887e334cb7a83f00/s34",
+      "analysis-evidence-scope:opportunity:fnv64:887e334cb7a83f00/s43",
+      "analysis-unsupported-number:opportunity:fnv64:887e334cb7a83f00",
+      "analysis-evidence-scope:opportunity:fnv64:be26b14c368552a8/s0",
+      "analysis-evidence-scope:opportunity:fnv64:be26b14c368552a8/s34",
+      "analysis-evidence-scope:opportunity:fnv64:be26b14c368552a8/s43",
+      "analysis-evidence-scope:opportunity:fnv64:846d4583ecdc9cb7/s6",
+      "analysis-evidence-scope:opportunity:fnv64:846d4583ecdc9cb7/s39",
+      "analysis-evidence-scope:opportunity:fnv64:846d4583ecdc9cb7/s40",
+      "analysis-evidence-scope:opportunity:fnv64:c4f59ea6554a2172/s6",
+      "analysis-evidence-scope:opportunity:fnv64:c4f59ea6554a2172/s39",
+      "analysis-evidence-scope:opportunity:fnv64:c4f59ea6554a2172/s40",
+      "analysis-evidence-scope:opportunity:fnv64:9dc593551a1e7c41/s6",
+      "analysis-evidence-scope:opportunity:fnv64:9dc593551a1e7c41/s39",
+      "analysis-evidence-scope:opportunity:fnv64:9dc593551a1e7c41/s40",
+      "analysis-evidence-scope:opportunity:fnv64:d154bc5419f68c28/s6",
+      "analysis-evidence-scope:opportunity:fnv64:d154bc5419f68c28/s39",
+      "analysis-evidence-scope:opportunity:fnv64:d154bc5419f68c28/s40",
+      "sunset-reference",
+      "sunset-reference:s31"
+    ]
+  ],
+  "outputs": [
+    {
+      "digest": "5ac4085b2c4cdac5db5f2bebd83a7692a10cf22289e2962e59c9287b346112a5",
+      "issues": [
+        "analysis-evidence-scope",
+        "analysis-evidence-scope:opportunity:fnv64:f54cd47261f7498e/s34",
+        "analysis-evidence-scope:opportunity:fnv64:f54cd47261f7498e/s43",
+        "analysis-evidence-scope:opportunity:fnv64:f34335a1e5695ea5/s0",
+        "analysis-evidence-scope:opportunity:fnv64:f34335a1e5695ea5/s34",
+        "analysis-evidence-scope:opportunity:fnv64:f34335a1e5695ea5/s39",
+        "analysis-evidence-scope:opportunity:fnv64:f34335a1e5695ea5/s40",
+        "analysis-unsupported-number",
+        "analysis-unsupported-number:opportunity:fnv64:f34335a1e5695ea5",
+        "analysis-evidence-scope:opportunity:fnv64:0a36e4700ecfa4bc/s0",
+        "analysis-evidence-scope:opportunity:fnv64:0a36e4700ecfa4bc/s34",
+        "analysis-evidence-scope:opportunity:fnv64:0a36e4700ecfa4bc/s39",
+        "analysis-evidence-scope:opportunity:fnv64:0a36e4700ecfa4bc/s40",
+        "analysis-unsupported-number:opportunity:fnv64:0a36e4700ecfa4bc",
+        "analysis-evidence-scope:opportunity:fnv64:8ae79dc1cff3e9cd/s34",
+        "analysis-evidence-scope:opportunity:fnv64:8ae79dc1cff3e9cd/s43",
+        "analysis-unsupported-number:opportunity:fnv64:8ae79dc1cff3e9cd",
+        "analysis-evidence-scope:opportunity:fnv64:887e334cb7a83f00/s0",
+        "analysis-evidence-scope:opportunity:fnv64:887e334cb7a83f00/s34",
+        "analysis-evidence-scope:opportunity:fnv64:887e334cb7a83f00/s43",
+        "analysis-unsupported-number:opportunity:fnv64:887e334cb7a83f00",
+        "analysis-evidence-scope:opportunity:fnv64:be26b14c368552a8/s0",
+        "analysis-evidence-scope:opportunity:fnv64:be26b14c368552a8/s34",
+        "analysis-evidence-scope:opportunity:fnv64:be26b14c368552a8/s43",
+        "analysis-evidence-scope:opportunity:fnv64:846d4583ecdc9cb7/s6",
+        "analysis-evidence-scope:opportunity:fnv64:846d4583ecdc9cb7/s39",
+        "analysis-evidence-scope:opportunity:fnv64:846d4583ecdc9cb7/s40",
+        "analysis-evidence-scope:opportunity:fnv64:c4f59ea6554a2172/s6",
+        "analysis-evidence-scope:opportunity:fnv64:c4f59ea6554a2172/s39",
+        "analysis-evidence-scope:opportunity:fnv64:c4f59ea6554a2172/s40",
+        "analysis-evidence-scope:opportunity:fnv64:9dc593551a1e7c41/s6",
+        "analysis-evidence-scope:opportunity:fnv64:9dc593551a1e7c41/s39",
+        "analysis-evidence-scope:opportunity:fnv64:9dc593551a1e7c41/s40",
+        "analysis-evidence-scope:opportunity:fnv64:d154bc5419f68c28/s6",
+        "analysis-evidence-scope:opportunity:fnv64:d154bc5419f68c28/s39",
+        "analysis-evidence-scope:opportunity:fnv64:d154bc5419f68c28/s40",
+        "sunset-reference",
+        "sunset-reference:s31"
+      ],
+      "analysis": {
+        "schemaVersion": "journal-ai-analysis-v1",
+        "opportunities": [
+          {
+            "id": "opportunity:fnv64:f54cd47261f7498e",
+            "physicalLevel": null,
+            "imageLevel": 4,
+            "reason": "蓝调范围的天空与城市轮廓适合色调构图，沿窗格重复线条框住主体；天气码及小时雨量缺项。",
+            "evidenceIds": [
+              "s34",
+              "s43"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:street-composition"
+            ],
+            "factIds": [
+              "opportunity:fnv64:f54cd47261f7498e",
+              "window:fnv64:f54cd47261f7498e"
+            ],
+            "factors": [
+              {
+                "kind": "composition",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:f54cd47261f7498e",
+                  "window:fnv64:f54cd47261f7498e"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "neutral",
+                "factIds": [
+                  "window:fnv64:f54cd47261f7498e"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:f34335a1e5695ea5",
+            "physicalLevel": null,
+            "imageLevel": 4,
+            "reason": "漫射光减弱硬影且能见度约24.1公里支持远景，整理画面边缘留白；小时降水和天气码缺项。",
+            "evidenceIds": [
+              "s0",
+              "s34",
+              "s39",
+              "s40"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-composition"
+            ],
+            "factIds": [
+              "opportunity:fnv64:f34335a1e5695ea5",
+              "window:fnv64:f34335a1e5695ea5"
+            ],
+            "factors": [
+              {
+                "kind": "transparency",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:f34335a1e5695ea5",
+                  "window:fnv64:f34335a1e5695ea5"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "neutral",
+                "factIds": [
+                  "window:fnv64:f34335a1e5695ea5"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:0a36e4700ecfa4bc",
+            "physicalLevel": null,
+            "imageLevel": 4,
+            "reason": "黄金时段的漫射光减弱硬影，能见度约24.1公里支持远景；整理边缘留白，风险资格未知。",
+            "evidenceIds": [
+              "s0",
+              "s34",
+              "s39",
+              "s40"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-composition"
+            ],
+            "factIds": [
+              "opportunity:fnv64:0a36e4700ecfa4bc",
+              "window:fnv64:0a36e4700ecfa4bc"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:0a36e4700ecfa4bc",
+                  "window:fnv64:0a36e4700ecfa4bc"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "neutral",
+                "factIds": [
+                  "window:fnv64:0a36e4700ecfa4bc"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:8ae79dc1cff3e9cd",
+            "physicalLevel": null,
+            "imageLevel": 3,
+            "reason": "短暮光仍有柔和过渡、能见度约24.1公里；整理边缘留白收紧层次，天气风险资格未知。",
+            "evidenceIds": [
+              "s34",
+              "s43"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-composition"
+            ],
+            "factIds": [
+              "opportunity:fnv64:8ae79dc1cff3e9cd",
+              "window:fnv64:8ae79dc1cff3e9cd"
+            ],
+            "factors": [
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "opportunity:fnv64:8ae79dc1cff3e9cd",
+                  "window:fnv64:8ae79dc1cff3e9cd"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "neutral",
+                "factIds": [
+                  "window:fnv64:8ae79dc1cff3e9cd"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:887e334cb7a83f00",
+            "physicalLevel": null,
+            "imageLevel": 3,
+            "reason": "太阳在地平线下仅有晨昏天光、能见度约24.1公里；压低天空比例突出建筑轮廓，霞色未知。",
+            "evidenceIds": [
+              "s0",
+              "s34",
+              "s43"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-composition"
+            ],
+            "factIds": [
+              "opportunity:fnv64:887e334cb7a83f00",
+              "window:fnv64:887e334cb7a83f00",
+              "solar"
+            ],
+            "factors": [
+              {
+                "kind": "sunset-geometry",
+                "effect": "neutral",
+                "factIds": [
+                  "window:fnv64:887e334cb7a83f00",
+                  "solar"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "neutral",
+                "factIds": [
+                  "window:fnv64:887e334cb7a83f00"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:be26b14c368552a8",
+            "physicalLevel": null,
+            "imageLevel": 3,
+            "reason": "蓝调时段总短波约0，适合以远景轮廓成层；缩小天空比例突出近景纹理，风险资格未知。",
+            "evidenceIds": [
+              "s0",
+              "s34",
+              "s43"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-composition"
+            ],
+            "factIds": [
+              "opportunity:fnv64:be26b14c368552a8",
+              "window:fnv64:be26b14c368552a8"
+            ],
+            "factors": [
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "opportunity:fnv64:be26b14c368552a8",
+                  "window:fnv64:be26b14c368552a8"
+                ]
+              },
+              {
+                "kind": "transparency",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:be26b14c368552a8",
+                  "window:fnv64:be26b14c368552a8"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:846d4583ecdc9cb7",
+            "physicalLevel": null,
+            "imageLevel": 4,
+            "reason": "漫射光减弱硬影、反差柔和，利于面部明暗过渡；让人物朝向开阔处，天气风险资格未知。",
+            "evidenceIds": [
+              "s6",
+              "s39",
+              "s40"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:portrait-light"
+            ],
+            "factIds": [
+              "opportunity:fnv64:846d4583ecdc9cb7",
+              "window:fnv64:846d4583ecdc9cb7"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:846d4583ecdc9cb7",
+                  "window:fnv64:846d4583ecdc9cb7"
+                ]
+              },
+              {
+                "kind": "contrast",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:846d4583ecdc9cb7",
+                  "window:fnv64:846d4583ecdc9cb7"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:c4f59ea6554a2172",
+            "physicalLevel": null,
+            "imageLevel": 4,
+            "reason": "黄金时段的漫射光减弱浓重投影，面部过渡柔和；让人物朝向开阔处，天气风险资格未知。",
+            "evidenceIds": [
+              "s6",
+              "s39",
+              "s40"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:portrait-light"
+            ],
+            "factIds": [
+              "opportunity:fnv64:c4f59ea6554a2172",
+              "window:fnv64:c4f59ea6554a2172"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:c4f59ea6554a2172",
+                  "window:fnv64:c4f59ea6554a2172"
+                ]
+              },
+              {
+                "kind": "contrast",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:c4f59ea6554a2172",
+                  "window:fnv64:c4f59ea6554a2172"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:9dc593551a1e7c41",
+            "physicalLevel": null,
+            "imageLevel": 3,
+            "reason": "漫射光减弱硬影，店面与衣着色块更易分开；等行人经过色块边界，天气风险资格未知。",
+            "evidenceIds": [
+              "s6",
+              "s39",
+              "s40"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:street-light"
+            ],
+            "factIds": [
+              "opportunity:fnv64:9dc593551a1e7c41",
+              "window:fnv64:9dc593551a1e7c41"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:9dc593551a1e7c41",
+                  "window:fnv64:9dc593551a1e7c41"
+                ]
+              },
+              {
+                "kind": "composition",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:9dc593551a1e7c41",
+                  "window:fnv64:9dc593551a1e7c41"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:d154bc5419f68c28",
+            "physicalLevel": null,
+            "imageLevel": 3,
+            "reason": "黄金时段的漫射光减弱硬影，色块关系清楚；等行人经过色块边界，天气风险资格未知。",
+            "evidenceIds": [
+              "s6",
+              "s39",
+              "s40"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:street-light"
+            ],
+            "factIds": [
+              "opportunity:fnv64:d154bc5419f68c28",
+              "window:fnv64:d154bc5419f68c28"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:d154bc5419f68c28",
+                  "window:fnv64:d154bc5419f68c28"
+                ]
+              },
+              {
+                "kind": "composition",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:d154bc5419f68c28",
+                  "window:fnv64:d154bc5419f68c28"
+                ]
+              }
+            ]
+          }
+        ],
+        "sunset": {
+          "physicalLevel": null,
+          "reason": "整体评估等级3、局部峰值亦3但范围不同；云层光路与小时降水资格缺项，晚霞颜色及着色天空范围未知。",
+          "evidenceIds": [
+            "s1",
+            "s2",
+            "s3",
+            "s4",
+            "s5",
+            "s6",
+            "s7",
+            "s8",
+            "s9",
+            "s10",
+            "s11",
+            "s12",
+            "s31"
+          ],
+          "factIds": [
+            "sunset",
+            "day",
+            "solar"
+          ],
+          "knowledgeKeys": [],
+          "factors": [
+            {
+              "kind": "sunset-geometry",
+              "effect": "neutral",
+              "factIds": [
+                "sunset",
+                "solar"
+              ]
+            },
+            {
+              "kind": "missing",
+              "effect": "neutral",
+              "factIds": [
+                "sunset"
+              ]
+            }
+          ]
+        },
+        "preferredWindowIds": [],
+        "tradeoffs": [
+          {
+            "windowId": "window:fnv64:f54cd47261f7498e",
+            "factIds": [
+              "window:fnv64:f54cd47261f7498e",
+              "opportunity:fnv64:f54cd47261f7498e"
+            ],
+            "reason": "未来蓝调短窗适合城市轮廓色调关系，但总短波约0，天气风险资格未知。"
+          },
+          {
+            "windowId": "window:fnv64:f34335a1e5695ea5",
+            "factIds": [
+              "window:fnv64:f34335a1e5695ea5",
+              "opportunity:fnv64:f34335a1e5695ea5"
+            ],
+            "reason": "正在进行且窗口短，漫射光与能见度支持远景轮廓；天气码及小时降水缺项。"
+          },
+          {
+            "windowId": "window:fnv64:0a36e4700ecfa4bc",
+            "factIds": [
+              "window:fnv64:0a36e4700ecfa4bc",
+              "opportunity:fnv64:0a36e4700ecfa4bc"
+            ],
+            "reason": "未来较长的黄金时段漫射光柔和，能见度支持分层；天气风险资格仍未知。"
+          },
+          {
+            "windowId": "window:fnv64:8ae79dc1cff3e9cd",
+            "factIds": [
+              "window:fnv64:8ae79dc1cff3e9cd",
+              "opportunity:fnv64:8ae79dc1cff3e9cd"
+            ],
+            "reason": "未来窗口短，暮光柔和且能见度支持远景；可用时间有限，天气资格未明。"
+          },
+          {
+            "windowId": "window:fnv64:887e334cb7a83f00",
+            "factIds": [
+              "window:fnv64:887e334cb7a83f00",
+              "opportunity:fnv64:887e334cb7a83f00",
+              "sunset"
+            ],
+            "reason": "未来窗口跨过日落，地平线下为晨昏天光，远景轮廓可用；霞色范围未知。"
+          },
+          {
+            "windowId": "window:fnv64:be26b14c368552a8",
+            "factIds": [
+              "window:fnv64:be26b14c368552a8",
+              "opportunity:fnv64:be26b14c368552a8"
+            ],
+            "reason": "未来蓝调短窗利于轮廓层次，但总短波约0使远景细节受限，天气资格未知。"
+          },
+          {
+            "windowId": "window:fnv64:846d4583ecdc9cb7",
+            "factIds": [
+              "window:fnv64:846d4583ecdc9cb7",
+              "opportunity:fnv64:846d4583ecdc9cb7"
+            ],
+            "reason": "正在进行且窗口短，漫射光让面部过渡柔和；天气码及小时降水缺项。"
+          },
+          {
+            "windowId": "window:fnv64:c4f59ea6554a2172",
+            "factIds": [
+              "window:fnv64:c4f59ea6554a2172",
+              "opportunity:fnv64:c4f59ea6554a2172"
+            ],
+            "reason": "未来较长的黄金时段漫射光柔和，适合表现面部层次；风险资格仍未知。"
+          },
+          {
+            "windowId": "window:fnv64:9dc593551a1e7c41",
+            "factIds": [
+              "window:fnv64:9dc593551a1e7c41",
+              "opportunity:fnv64:9dc593551a1e7c41"
+            ],
+            "reason": "正在进行且窗口短，漫射光减弱硬影、利于色块区分；天气资格未明。"
+          },
+          {
+            "windowId": "window:fnv64:d154bc5419f68c28",
+            "factIds": [
+              "window:fnv64:d154bc5419f68c28",
+              "opportunity:fnv64:d154bc5419f68c28"
+            ],
+            "reason": "未来较长的黄金时段漫射光利于色块与行人关系；天气风险资格未知。"
+          }
+        ]
+      }
+    },
+    {
+      "digest": "efd986c02ec6d6463fe8a4cb80a29211a9aca729d43954a79e692bea629d8da8",
+      "issues": [
+        "analysis-evidence-scope",
+        "analysis-evidence-scope:opportunity:fnv64:f54cd47261f7498e/s1",
+        "analysis-evidence-scope:opportunity:fnv64:f54cd47261f7498e/s11",
+        "analysis-evidence-scope:opportunity:fnv64:f34335a1e5695ea5/s1",
+        "analysis-evidence-scope:opportunity:fnv64:f34335a1e5695ea5/s2",
+        "analysis-evidence-scope:opportunity:fnv64:f34335a1e5695ea5/s3",
+        "analysis-evidence-scope:opportunity:fnv64:f34335a1e5695ea5/s4",
+        "analysis-evidence-scope:opportunity:fnv64:f34335a1e5695ea5/s5",
+        "analysis-evidence-scope:opportunity:fnv64:f34335a1e5695ea5/s43",
+        "analysis-evidence-scope:opportunity:fnv64:0a36e4700ecfa4bc/s1",
+        "analysis-evidence-scope:opportunity:fnv64:0a36e4700ecfa4bc/s2",
+        "analysis-evidence-scope:opportunity:fnv64:0a36e4700ecfa4bc/s3",
+        "analysis-evidence-scope:opportunity:fnv64:0a36e4700ecfa4bc/s4",
+        "analysis-evidence-scope:opportunity:fnv64:0a36e4700ecfa4bc/s5",
+        "analysis-evidence-scope:opportunity:fnv64:0a36e4700ecfa4bc/s43",
+        "analysis-evidence-scope:opportunity:fnv64:8ae79dc1cff3e9cd/s1",
+        "analysis-evidence-scope:opportunity:fnv64:8ae79dc1cff3e9cd/s2",
+        "analysis-evidence-scope:opportunity:fnv64:8ae79dc1cff3e9cd/s4",
+        "analysis-evidence-scope:opportunity:fnv64:8ae79dc1cff3e9cd/s5",
+        "analysis-evidence-scope:opportunity:fnv64:8ae79dc1cff3e9cd/s10",
+        "analysis-evidence-scope:opportunity:fnv64:8ae79dc1cff3e9cd/s11",
+        "analysis-evidence-scope:opportunity:fnv64:8ae79dc1cff3e9cd/s12",
+        "analysis-evidence-scope:opportunity:fnv64:887e334cb7a83f00/s1",
+        "analysis-evidence-scope:opportunity:fnv64:887e334cb7a83f00/s2",
+        "analysis-evidence-scope:opportunity:fnv64:887e334cb7a83f00/s3",
+        "analysis-evidence-scope:opportunity:fnv64:887e334cb7a83f00/s4",
+        "analysis-evidence-scope:opportunity:fnv64:887e334cb7a83f00/s5",
+        "analysis-evidence-scope:opportunity:fnv64:887e334cb7a83f00/s10",
+        "analysis-evidence-scope:opportunity:fnv64:887e334cb7a83f00/s11",
+        "analysis-evidence-scope:opportunity:fnv64:887e334cb7a83f00/s12",
+        "analysis-evidence-scope:opportunity:fnv64:be26b14c368552a8/s1",
+        "analysis-evidence-scope:opportunity:fnv64:be26b14c368552a8/s2",
+        "analysis-evidence-scope:opportunity:fnv64:be26b14c368552a8/s3",
+        "analysis-evidence-scope:opportunity:fnv64:be26b14c368552a8/s4",
+        "analysis-evidence-scope:opportunity:fnv64:be26b14c368552a8/s5",
+        "analysis-evidence-scope:opportunity:fnv64:be26b14c368552a8/s10",
+        "analysis-evidence-scope:opportunity:fnv64:be26b14c368552a8/s11",
+        "analysis-evidence-scope:opportunity:fnv64:be26b14c368552a8/s12",
+        "analysis-evidence-scope:opportunity:fnv64:846d4583ecdc9cb7/s1",
+        "analysis-evidence-scope:opportunity:fnv64:846d4583ecdc9cb7/s2",
+        "analysis-evidence-scope:opportunity:fnv64:846d4583ecdc9cb7/s3",
+        "analysis-evidence-scope:opportunity:fnv64:846d4583ecdc9cb7/s4",
+        "analysis-evidence-scope:opportunity:fnv64:846d4583ecdc9cb7/s5",
+        "analysis-evidence-scope:opportunity:fnv64:846d4583ecdc9cb7/s43",
+        "analysis-evidence-scope:opportunity:fnv64:c4f59ea6554a2172/s1",
+        "analysis-evidence-scope:opportunity:fnv64:c4f59ea6554a2172/s2",
+        "analysis-evidence-scope:opportunity:fnv64:c4f59ea6554a2172/s3",
+        "analysis-evidence-scope:opportunity:fnv64:c4f59ea6554a2172/s4",
+        "analysis-evidence-scope:opportunity:fnv64:c4f59ea6554a2172/s5",
+        "analysis-evidence-scope:opportunity:fnv64:c4f59ea6554a2172/s43",
+        "analysis-evidence-scope:opportunity:fnv64:9dc593551a1e7c41/s1",
+        "analysis-evidence-scope:opportunity:fnv64:9dc593551a1e7c41/s2",
+        "analysis-evidence-scope:opportunity:fnv64:9dc593551a1e7c41/s3",
+        "analysis-evidence-scope:opportunity:fnv64:9dc593551a1e7c41/s4",
+        "analysis-evidence-scope:opportunity:fnv64:9dc593551a1e7c41/s5",
+        "analysis-evidence-scope:opportunity:fnv64:9dc593551a1e7c41/s43",
+        "analysis-evidence-scope:opportunity:fnv64:d154bc5419f68c28/s1",
+        "analysis-evidence-scope:opportunity:fnv64:d154bc5419f68c28/s2",
+        "analysis-evidence-scope:opportunity:fnv64:d154bc5419f68c28/s3",
+        "analysis-evidence-scope:opportunity:fnv64:d154bc5419f68c28/s4",
+        "analysis-evidence-scope:opportunity:fnv64:d154bc5419f68c28/s5",
+        "analysis-evidence-scope:opportunity:fnv64:d154bc5419f68c28/s43",
+        "defensive-disclaimer",
+        "defensive-disclaimer:window:fnv64:d154bc5419f68c28"
+      ],
+      "analysis": {
+        "schemaVersion": "journal-ai-analysis-v1",
+        "opportunities": [
+          {
+            "id": "opportunity:fnv64:f54cd47261f7498e",
+            "physicalLevel": null,
+            "imageLevel": 4,
+            "reason": "若有连续窗格或门柱，保留完整重复单元作框架；蓝调时段的轮廓与天光形成色调关系，不预设天色。",
+            "evidenceIds": [
+              "s1",
+              "s11"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:street-composition"
+            ],
+            "factIds": [
+              "opportunity:fnv64:f54cd47261f7498e",
+              "window:fnv64:f54cd47261f7498e",
+              "solar",
+              "light:4"
+            ],
+            "factors": [
+              {
+                "kind": "composition",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:f54cd47261f7498e",
+                  "solar"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "reduce",
+                "factIds": [
+                  "opportunity:fnv64:f54cd47261f7498e",
+                  "window:fnv64:f54cd47261f7498e"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:f34335a1e5695ea5",
+            "physicalLevel": null,
+            "imageLevel": 4,
+            "reason": "若有栏杆或岸线，留作近景尺度边界；漫射占主且反差柔和，避免远景层次被硬影切断。",
+            "evidenceIds": [
+              "s1",
+              "s2",
+              "s3",
+              "s4",
+              "s5",
+              "s43"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-subject"
+            ],
+            "factIds": [
+              "opportunity:fnv64:f34335a1e5695ea5",
+              "window:fnv64:f34335a1e5695ea5",
+              "day",
+              "solar",
+              "light:0"
+            ],
+            "factors": [
+              {
+                "kind": "contrast",
+                "effect": "boost",
+                "factIds": [
+                  "light:0"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "reduce",
+                "factIds": [
+                  "opportunity:fnv64:f34335a1e5695ea5",
+                  "window:fnv64:f34335a1e5695ea5"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:0a36e4700ecfa4bc",
+            "physicalLevel": null,
+            "imageLevel": 4,
+            "reason": "若画面有道路或河岸线，让它引向远景主体；黄金时段的漫射光减弱硬影，不把计算相位当作暖色。",
+            "evidenceIds": [
+              "s1",
+              "s2",
+              "s3",
+              "s4",
+              "s5",
+              "s43"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-composition"
+            ],
+            "factIds": [
+              "opportunity:fnv64:0a36e4700ecfa4bc",
+              "window:fnv64:0a36e4700ecfa4bc",
+              "solar",
+              "light:1"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "light:1"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "reduce",
+                "factIds": [
+                  "opportunity:fnv64:0a36e4700ecfa4bc",
+                  "window:fnv64:0a36e4700ecfa4bc"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:8ae79dc1cff3e9cd",
+            "physicalLevel": null,
+            "imageLevel": 3,
+            "reason": "整理画面边缘，以已有轮廓组织远近；暮光已接续日光且窗口短，同源光变化缺项，不推断霞色。",
+            "evidenceIds": [
+              "s1",
+              "s2",
+              "s4",
+              "s5",
+              "s10",
+              "s11",
+              "s12"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-composition"
+            ],
+            "factIds": [
+              "opportunity:fnv64:8ae79dc1cff3e9cd",
+              "window:fnv64:8ae79dc1cff3e9cd",
+              "solar",
+              "light:2"
+            ],
+            "factors": [
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:8ae79dc1cff3e9cd"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "reduce",
+                "factIds": [
+                  "opportunity:fnv64:8ae79dc1cff3e9cd",
+                  "window:fnv64:8ae79dc1cff3e9cd"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:887e334cb7a83f00",
+            "physicalLevel": null,
+            "imageLevel": 3,
+            "reason": "若有近景结构，降低机位纳入框边，为远处轮廓留尺度；黄金时段的漫射天光减弱硬影，霞色未知。",
+            "evidenceIds": [
+              "s1",
+              "s2",
+              "s3",
+              "s4",
+              "s5",
+              "s10",
+              "s11",
+              "s12"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-composition"
+            ],
+            "factIds": [
+              "opportunity:fnv64:887e334cb7a83f00",
+              "window:fnv64:887e334cb7a83f00",
+              "solar",
+              "light:3"
+            ],
+            "factors": [
+              {
+                "kind": "composition",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:887e334cb7a83f00",
+                  "solar"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "reduce",
+                "factIds": [
+                  "opportunity:fnv64:887e334cb7a83f00",
+                  "window:fnv64:887e334cb7a83f00"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:be26b14c368552a8",
+            "physicalLevel": null,
+            "imageLevel": 3,
+            "reason": "缩小天空比例，以已有近景纹理承接远景；蓝调时段仅有晨昏天光且窗口短，不能由时相推出天色。",
+            "evidenceIds": [
+              "s1",
+              "s2",
+              "s3",
+              "s4",
+              "s5",
+              "s10",
+              "s11",
+              "s12"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-viewpoint"
+            ],
+            "factIds": [
+              "opportunity:fnv64:be26b14c368552a8",
+              "window:fnv64:be26b14c368552a8",
+              "solar",
+              "light:4"
+            ],
+            "factors": [
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:be26b14c368552a8"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "reduce",
+                "factIds": [
+                  "opportunity:fnv64:be26b14c368552a8",
+                  "window:fnv64:be26b14c368552a8"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:846d4583ecdc9cb7",
+            "physicalLevel": null,
+            "imageLevel": 4,
+            "reason": "让人物朝向开阔处，直射占比较低且反差柔和，眼窝与下颌过渡平顺，利于保留面部层次。",
+            "evidenceIds": [
+              "s1",
+              "s2",
+              "s3",
+              "s4",
+              "s5",
+              "s43"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:portrait-light"
+            ],
+            "factIds": [
+              "opportunity:fnv64:846d4583ecdc9cb7",
+              "window:fnv64:846d4583ecdc9cb7",
+              "day",
+              "light:0"
+            ],
+            "factors": [
+              {
+                "kind": "contrast",
+                "effect": "boost",
+                "factIds": [
+                  "light:0"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "reduce",
+                "factIds": [
+                  "opportunity:fnv64:846d4583ecdc9cb7",
+                  "window:fnv64:846d4583ecdc9cb7"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:c4f59ea6554a2172",
+            "physicalLevel": null,
+            "imageLevel": 4,
+            "reason": "让人物朝向开阔处；黄金时段的漫射光减弱硬影，柔和反差适合细腻面部层次，时相不代表金色光。",
+            "evidenceIds": [
+              "s1",
+              "s2",
+              "s3",
+              "s4",
+              "s5",
+              "s43"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:portrait-light"
+            ],
+            "factIds": [
+              "opportunity:fnv64:c4f59ea6554a2172",
+              "window:fnv64:c4f59ea6554a2172",
+              "solar",
+              "light:1"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "light:1"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "reduce",
+                "factIds": [
+                  "opportunity:fnv64:c4f59ea6554a2172",
+                  "window:fnv64:c4f59ea6554a2172"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:9dc593551a1e7c41",
+            "physicalLevel": null,
+            "imageLevel": 3,
+            "reason": "把行人安排在相邻色块边界，漫射光减弱硬影、柔化明暗界线，使衣物与店面颜色关系更清楚。",
+            "evidenceIds": [
+              "s1",
+              "s2",
+              "s3",
+              "s4",
+              "s5",
+              "s43"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:street-light"
+            ],
+            "factIds": [
+              "opportunity:fnv64:9dc593551a1e7c41",
+              "window:fnv64:9dc593551a1e7c41",
+              "day",
+              "light:0"
+            ],
+            "factors": [
+              {
+                "kind": "contrast",
+                "effect": "boost",
+                "factIds": [
+                  "light:0"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "reduce",
+                "factIds": [
+                  "opportunity:fnv64:9dc593551a1e7c41",
+                  "window:fnv64:9dc593551a1e7c41"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:d154bc5419f68c28",
+            "physicalLevel": null,
+            "imageLevel": 3,
+            "reason": "等待行人进入相邻色块边界；黄金时段漫射光压柔硬影，长窗口利于等动作，但不预设暖色余晖。",
+            "evidenceIds": [
+              "s1",
+              "s2",
+              "s3",
+              "s4",
+              "s5",
+              "s43"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:street-light"
+            ],
+            "factIds": [
+              "opportunity:fnv64:d154bc5419f68c28",
+              "window:fnv64:d154bc5419f68c28",
+              "solar",
+              "light:1"
+            ],
+            "factors": [
+              {
+                "kind": "contrast",
+                "effect": "boost",
+                "factIds": [
+                  "light:1"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "reduce",
+                "factIds": [
+                  "opportunity:fnv64:d154bc5419f68c28",
+                  "window:fnv64:d154bc5419f68c28"
+                ]
+              }
+            ]
+          }
+        ],
+        "sunset": {
+          "physicalLevel": 3,
+          "reason": "整体评分3，峰值仅局部或短暂；云层光路、风险资格有缺项，具体色相未给，不把峰值扩写成整片暖霞。",
+          "evidenceIds": [
+            "s1",
+            "s2",
+            "s3",
+            "s4",
+            "s5",
+            "s10",
+            "s11",
+            "s12"
+          ],
+          "factIds": [
+            "sunset",
+            "solar",
+            "day"
+          ],
+          "knowledgeKeys": [],
+          "factors": [
+            {
+              "kind": "sunset-extent",
+              "effect": "boost",
+              "factIds": [
+                "sunset"
+              ]
+            },
+            {
+              "kind": "missing",
+              "effect": "reduce",
+              "factIds": [
+                "sunset",
+                "window:fnv64:887e334cb7a83f00"
+              ]
+            }
+          ]
+        },
+        "preferredWindowIds": [],
+        "tradeoffs": [
+          {
+            "windowId": "window:fnv64:f54cd47261f7498e",
+            "factIds": [
+              "window:fnv64:f54cd47261f7498e",
+              "opportunity:fnv64:f54cd47261f7498e",
+              "solar",
+              "light:4"
+            ],
+            "reason": "蓝调相位利于城市轮廓与天光形成色调层次，但窗口短且天气风险资格未知，优势在构图关系而非确定天色。"
+          },
+          {
+            "windowId": "window:fnv64:f34335a1e5695ea5",
+            "factIds": [
+              "window:fnv64:f34335a1e5695ea5",
+              "opportunity:fnv64:f34335a1e5695ea5",
+              "day",
+              "light:0"
+            ],
+            "reason": "正在进行且窗口短，漫射主导、反差柔和利于远景层次；拍摄余量有限，风险资格未知。"
+          },
+          {
+            "windowId": "window:fnv64:0a36e4700ecfa4bc",
+            "factIds": [
+              "window:fnv64:0a36e4700ecfa4bc",
+              "opportunity:fnv64:0a36e4700ecfa4bc",
+              "solar",
+              "light:1"
+            ],
+            "reason": "时段较长且漫射光、柔和反差持续，便于安排前后景；计算黄金相位不等于暖色，天气风险资格仍未知。"
+          },
+          {
+            "windowId": "window:fnv64:8ae79dc1cff3e9cd",
+            "factIds": [
+              "window:fnv64:8ae79dc1cff3e9cd",
+              "opportunity:fnv64:8ae79dc1cff3e9cd",
+              "solar",
+              "light:2"
+            ],
+            "reason": "短暂跨入暮光，晨昏天光仍可作轮廓背景，但停留与调整空间少，小时雨量风险未知。"
+          },
+          {
+            "windowId": "window:fnv64:887e334cb7a83f00",
+            "factIds": [
+              "window:fnv64:887e334cb7a83f00",
+              "opportunity:fnv64:887e334cb7a83f00",
+              "solar",
+              "light:3",
+              "sunset"
+            ],
+            "reason": "计算黄金时段仍在，但太阳已低于地平线，只有晨昏天光；窗口长于过渡段，直散配对与风险判断缺失，不能预期暖霞。"
+          },
+          {
+            "windowId": "window:fnv64:be26b14c368552a8",
+            "factIds": [
+              "window:fnv64:be26b14c368552a8",
+              "opportunity:fnv64:be26b14c368552a8",
+              "solar",
+              "light:4"
+            ],
+            "reason": "蓝调相位与轮廓构图相合，但窗口短且只有晨昏天光；远景层次需靠近景间隔，不能由时相推出天色。"
+          },
+          {
+            "windowId": "window:fnv64:846d4583ecdc9cb7",
+            "factIds": [
+              "window:fnv64:846d4583ecdc9cb7",
+              "opportunity:fnv64:846d4583ecdc9cb7",
+              "light:0"
+            ],
+            "reason": "正在进行的短窗口有漫射主光与柔和反差，利于面部过渡；可拍余量有限，风险资格未知。"
+          },
+          {
+            "windowId": "window:fnv64:c4f59ea6554a2172",
+            "factIds": [
+              "window:fnv64:c4f59ea6554a2172",
+              "opportunity:fnv64:c4f59ea6554a2172",
+              "solar",
+              "light:1"
+            ],
+            "reason": "较长的漫射柔光段便于调整人物朝向与表情，硬影较弱；黄金相位只表示太阳高度范围，天气风险仍未知。"
+          },
+          {
+            "windowId": "window:fnv64:9dc593551a1e7c41",
+            "factIds": [
+              "window:fnv64:9dc593551a1e7c41",
+              "opportunity:fnv64:9dc593551a1e7c41",
+              "light:0"
+            ],
+            "reason": "短窗口的漫射光压柔硬影，适合行人与色块关系；等待动作的余地有限，风险资格未知。"
+          },
+          {
+            "windowId": "window:fnv64:d154bc5419f68c28",
+            "factIds": [
+              "window:fnv64:d154bc5419f68c28",
+              "opportunity:fnv64:d154bc5419f68c28",
+              "solar",
+              "light:1"
+            ],
+            "reason": "较长漫射时段便于等待行人与色块交汇，柔和反差削弱硬边；黄金相位不保证暖光，风险资格未知。"
+          }
+        ]
+      }
+    }
+  ],
+  "replayIdentity": {
+    "parameterVersion": "physical-sunset-parameters-t09-v3",
+    "evidenceHash": "fnv64:fd316b624be3a5be",
+    "analysisFunction": "validateAIAnalysis",
+    "providerCalls": 0
+  }
+}

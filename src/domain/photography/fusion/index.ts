@@ -10,7 +10,9 @@ export const FusionParametersSchema = z.strictObject({
 }).refine(p => p.calibration === 'uncalibrated' || p.calibrationReference !== null);
 export type FusionParameters = z.infer<typeof FusionParametersSchema>;
 export const WINDOW_SELECTION_VERSION = 'journal-window-selection-v1' as const;
-/** Interpretable starting values, never claimed as observation-calibrated. T09 owns tuning. */
+/** Engineering values retained by T09 actual-analysis/goal-case review. Whole-window
+ * negatives and image-value labels are absent, so these remain uncalibrated.
+ * See research/interpretation/T09-METHODS.md and the parameter freeze. */
 export const DEFAULT_FUSION_PARAMETERS: Readonly<FusionParameters> = Object.freeze({
     version: 'journal-fusion-v2-uncalibrated', calibration: 'uncalibrated', calibrationReference: null,
     physicalDeterministicWeight: .8, physicalMaximumDelta: .4,

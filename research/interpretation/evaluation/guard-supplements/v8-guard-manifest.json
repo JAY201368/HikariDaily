@@ -1,0 +1,215 @@
+{
+  "task": "01-interpretation-shared-journal/T08A-E7",
+  "status": "submitted-for-main-acceptance",
+  "createdAt": "2026-11-17T10:10:59.415480+00:00",
+  "sourceState": "fingerprinted after final targeted tests and typecheck; no subsequent owned edits permitted before held-out review",
+  "configured": {
+    "profile": "spec-worker-sol-high",
+    "model": "gpt-6.1-sol",
+    "effort": "high"
+  },
+  "observedRuntimeModelMetadata": null,
+  "environment": {
+    "node": "v24.3.0",
+    "pnpm": "11.26.0",
+    "vitest": "5.0.5",
+    "os": "macOS-15.7.5-arm64-arm-64bit",
+    "machine": "arm64"
+  },
+  "ownedFiles": [
+    {
+      "path": "src/server/workspace/advice-policy.ts",
+      "sha256": "4fc17f769e763b2c1839065a2784a01a4f09af6d8212f93cf2fb9cbd0156c2be",
+      "bytes": 12593
+    },
+    {
+      "path": "src/server/journal/generation/contracts.ts",
+      "sha256": "a025a0ff5179405f6eab0092a57f9cc0e51a8d4603d2971f806e4ee04995c5a6",
+      "bytes": 12997
+    },
+    {
+      "path": "src/server/journal/generation/README.md",
+      "sha256": "44b1e3efae55d443441ce2f0ceb922f712fbf0a562369e4c041d4cfa4dfa5405",
+      "bytes": 24786
+    },
+    {
+      "path": "tests/unit/journal-quantity-protocol.test.ts",
+      "sha256": "dff594a1e23e69ca1e5c0e4b8ddde20852690593ec67b23465aabebddc5bffa2",
+      "bytes": 39654
+    },
+    {
+      "path": "tests/unit/workspace-advice-disclaimer.test.ts",
+      "sha256": "de75f67bad96f54aed20733538cb3fc516b125b290b76b92738eb5bf1fcf7c7f",
+      "bytes": 11642
+    }
+  ],
+  "readOnlyDependencies": [
+    {
+      "path": "src/server/journal/generation/validation.ts",
+      "sha256": "0c55eae4cd202e414e8e521aba98f46baccc8f9b8156ebe0bcf811189c56a9bc"
+    },
+    {
+      "path": "src/server/journal/generation/service.ts",
+      "sha256": "94a9b72ece02c02eaac410b5c29dfeb1b453a4fcf561a5338e08af37a8aca6da"
+    },
+    {
+      "path": "src/server/journal/generation/graph.ts",
+      "sha256": "2b27c7fe0cbef24ec850f46726031463359cdb80002e64be2bf5ce17e6406e4d"
+    },
+    {
+      "path": "src/server/journal/generation/quantity-protocol.ts",
+      "sha256": "1c5b3eeaf82c5c2a94227b4f0d0fb04ee510e0c6ecf07f1c2e99fd79c557773b"
+    },
+    {
+      "path": "src/server/journal/generation/quantity-contracts.ts",
+      "sha256": "225fc46b651caa478cedf03b68beab137edde4f5f6cb65ee244ae4f5a619d466"
+    },
+    {
+      "path": "src/server/journal/generation/quantities.ts",
+      "sha256": "1902464a3de8b478c220af3b18f892e6082ec364e201950c9ae33dbedad7e111"
+    },
+    {
+      "path": "src/server/journal/generation/evidence.ts",
+      "sha256": "a8f6e80ff9dd07bfafb7da972c7b7d42b59a68438244f832b9dbdb555fffbe3e"
+    },
+    {
+      "path": "src/server/journal/generation/aliases.ts",
+      "sha256": "571a0e5726d5e842742e48be81059ab4dc705aa0b18f3a902a13a632190cda94"
+    },
+    {
+      "path": "src/server/journal/generation/persistence.ts",
+      "sha256": "36997cb89f87ece6449b443f28c7838261f4ef1a88e995ca9fa4ec53c41eaff4"
+    },
+    {
+      "path": "src/server/journal/reader/applicability.ts",
+      "sha256": "74b73e355860e7f001828f53bc1d7fdef588277c689bbec667ee7632e2dba61d"
+    },
+    {
+      "path": "src/content/journal/prompts.ts",
+      "sha256": "f2ad87498477648ef8716f2393a7393fe1acfee9bcc460c153aefec689219c8a"
+    },
+    {
+      "path": "src/domain/photography/fusion/index.ts",
+      "sha256": "a09e73bb8e70f47603913f1e458ce45838db41808960303d3d41aa906f2e8fc9"
+    },
+    {
+      "path": "src/domain/photography/evidence-types.ts",
+      "sha256": "eaa1c1323bf17b96f792b49b02595f20c5729d3b869156747c32f03367ca57b6"
+    },
+    {
+      "path": "src/domain/photography/sunset-physics/parameters.ts",
+      "sha256": "5336bbea4dda8651c6a84fb8b31a0801957d76c1e5811f476e1033e955fafed8"
+    },
+    {
+      "path": "tests/fixtures/journal-generation/synthetic.ts",
+      "sha256": "ac500308c57a088994ab57668f531ca3fc8af8c5929d388b9a2960652265f935"
+    },
+    {
+      "path": "tests/unit/journal-generation.test.ts",
+      "sha256": "a86e821ea021d80c2ba697e9a56a4d560d2b095c6395bca1cf4a162d6906e892"
+    },
+    {
+      "path": "tests/unit/journal-spatial-validation.test.ts",
+      "sha256": "3e62d72a6a932e134431645c8b4985454be7a334483c496e041a681cffe8082b"
+    },
+    {
+      "path": "tests/unit/journal-applicability.test.ts",
+      "sha256": "822a6036da00f87eafeb351d803f0a4809c07bf61f4985af96a6d1b34361368e"
+    }
+  ],
+  "commands": [
+    {
+      "command": "pnpm exec vitest run tests/unit/workspace-advice-disclaimer.test.ts tests/unit/journal-generation.test.ts tests/unit/journal-quantity-protocol.test.ts tests/unit/journal-spatial-validation.test.ts tests/unit/journal-applicability.test.ts",
+      "exit": 0,
+      "result": "5 suites / 165 tests passed; 13.12 seconds",
+      "log": "tests.log"
+    },
+    {
+      "command": "pnpm typecheck",
+      "exit": 0,
+      "log": "typecheck.log"
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0,
+      "log": "diff-check.log"
+    },
+    {
+      "command": "git diff --no-index --check /dev/null tests/unit/workspace-advice-disclaimer.test.ts",
+      "exit": 1,
+      "result": "diff present, no whitespace diagnostics",
+      "log": "new-test-diff-check.log"
+    },
+    {
+      "command": "node --conditions=react-server --import tsx /Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v8-e7/calibration-replay.mts",
+      "exit": 0,
+      "log": "calibration-replay.log"
+    }
+  ],
+  "earlierFailures": [
+    {
+      "result": "First 4-suite run: 141 passed, 2 failed. Two new positive fixtures were below existing 8-character explanation minimum; extended fixture text, did not alter production schema."
+    },
+    {
+      "result": "Next 5-suite run: 151/151 passed. Added 14 explicit synonym and calibration-fact regression cases before final 165/165 run."
+    }
+  ],
+  "acceptance": {
+    "A1": "Unchanged scope/quantity semantics reused from E6; reran existing multi-point normal graph and wrong point/time/reference regressions in journal-spatial-validation suite. No new full-209-point replay claimed.",
+    "A2": "Shared relation-based capability guard rejects model/score/grade caveats, exact discovered sentence and synonyms; concrete facts/actions preserved. Normal analysis + typed explanation, normal editorial + one correction, finished-body and reader original revalidation tested. Quantity/unit regressions retained.",
+    "A3": "Known calibration asset second response rejects only defensive-disclaimer/sunset.reason; first original response retains quantity-path failure. Original v7 success/usage/digests/assets untouched. v1-v7 check/audit and v2-v7 revalidation schemas round-trip digests. prompt-v6 and budget unchanged."
+  },
+  "calibrationReplay": "calibration-replay.json",
+  "independentResponsesRead": false,
+  "skipped": [
+    "new model or weather calls",
+    "database",
+    "browser",
+    "build",
+    "full test suite",
+    "independent response review (reserved for T09 after this source freeze)"
+  ],
+  "proposedSharedUpdate": "Record E7 implementation and evidence after main acceptance; v8 offline copy-QA rejects known v7 automatic success while preserving original result. T09 owns held-out prose review and report; T15 remains unstarted.",
+  "artifacts": [
+    {
+      "path": "calibration-replay.json",
+      "sha256": "47186723abd6d19ace4d369372b394ef268b835a9bb8f3562889effb5bd2cbb9",
+      "bytes": 3558
+    },
+    {
+      "path": "calibration-replay.log",
+      "sha256": "e25948c5fdf47e8b4d788c8d0b5c3684cd9c2fa5a5a5ba2309f127b827dd168c",
+      "bytes": 1148
+    },
+    {
+      "path": "calibration-replay.mts",
+      "sha256": "771d8b90de869762a4ee4a0654858ed3ffae4ee8cc9975f7c60ef881b0a76820",
+      "bytes": 4507
+    },
+    {
+      "path": "diff-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "implementation.patch",
+      "sha256": "805e0256ea5ceb5def32755f60f1e9dcff6a3be8d1d53aa6f5913ad677e9de77",
+      "bytes": 20661
+    },
+    {
+      "path": "new-test-diff-check.log",
+      "sha256": "1fa881c48e213e9fced5e677285ac6ded795b946d6ea984b93b73da665080817",
+      "bytes": 134
+    },
+    {
+      "path": "tests.log",
+      "sha256": "563fed929b16cb39cdc7232a16231b2844d73abe622354cb379e5efe35935408",
+      "bytes": 193
+    },
+    {
+      "path": "typecheck.log",
+      "sha256": "99d7c2179cdd316467c51f37901025a0753453664d741214ba56fc631fa6c0bc",
+      "bytes": 90
+    }
+  ]
+}

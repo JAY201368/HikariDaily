@@ -1,0 +1,47 @@
+{
+  "version": "t09-ai-actual-run-v1",
+  "physicalParameterValidationVersion": "physical-sunset-parameter-validation-v2",
+  "caseId": "OLDLR-2022-05-02",
+  "split": "calibration",
+  "series": "ai-v6",
+  "runTag": "mwjzzqq8",
+  "cohortSha256": "c991eb2b5c01c7bc86e32db53d13d0735d0f8ab4e1729720c36c2eac382799e5",
+  "promptVersion": "journal-prompts-v4",
+  "validatorVersion": "journal-validator-v6",
+  "seriesManifestSha256": "63e95d2cbe4655a051135c167ddf4c0b1f973a16c9fcad99030a2e4c3758ec28",
+  "newProviderCalls": 1,
+  "physicalSelectionSha256": "f8757fa2d006ba95f61bb944478c2b07ceb8ce42083eb0326ee8aef8db1623eb",
+  "durationMs": 170469,
+  "config": {
+    "configured": true,
+    "enabled": true,
+    "version": 3,
+    "provider": "codex-subscription",
+    "model": "gpt-6-luna",
+    "effort": "max",
+    "timeoutMs": 600000,
+    "inputBytes": 262144,
+    "outputBytes": 262144,
+    "totalUsageLimit": null
+  },
+  "status": "failed",
+  "code": "model-unavailable",
+  "runs": [],
+  "calls": 1,
+  "attempts": [
+    {
+      "purpose": "journal-analysis",
+      "outcome": "failed",
+      "code": "SITE_MODEL_UNAVAILABLE",
+      "durationMs": 159021,
+      "execution": null
+    }
+  ],
+  "analysis": null,
+  "versions": null,
+  "asset": {
+    "cachePath": "T09/ai-v6/OLDLR-2022-05-02-mwjzzqq8.json.gz",
+    "sha256": "436bd35601928843554e5f2f22e9cbe7cb0f627ce9e6b1c502e6164a1dbd7223",
+    "bytes": 1132813
+  }
+}

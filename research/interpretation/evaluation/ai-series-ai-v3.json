@@ -1,0 +1,20 @@
+{
+  "version": "t09-ai-series-selection-v1",
+  "series": "ai-v3",
+  "normalImplementationCommit": "8f68f4b",
+  "promptVersion": "journal-prompts-v3",
+  "validatorVersion": "journal-validator-v3",
+  "summaryVersion": "journal-summary-v2",
+  "legacySeries": "ai",
+  "legacyCompletedCases": 2,
+  "legacyProviderCalls": 4,
+  "legacyActualTokens": 331139,
+  "selection": "Same preregistered16 station-days; corrected normal entry, first case isolated before queue continuation",
+  "selectedAt": "2026-11-16T22:07:52.271176+00:00",
+  "physicalValidationPhases": {
+    "firstAiV3Case": "OLUOL-2022-04-02",
+    "firstCaseStartedUnder": "physical-sunset-parameter-validation-v1",
+    "followingCasesUse": "physical-sunset-parameter-validation-v2",
+    "inferenceAndV3ParameterValuesUnchanged": true
+  }
+}

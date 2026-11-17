@@ -1,0 +1,4535 @@
+{
+  "version": "t09-ai-scope-and-quantity-diagnostics-v1",
+  "caseId": "OLDLR-2022-04-02",
+  "series": "ai-v5",
+  "providerCalls": 0,
+  "independentLabelsRead": false,
+  "originalArtifactSha256": "f90ddd253ed1c4e508b859b9d2b8948dbffa2773b62d57f6e52514068385f0ec",
+  "originalStatus": "failed",
+  "originalFailure": "invalid-analysis",
+  "config": {
+    "configured": true,
+    "enabled": true,
+    "version": 3,
+    "provider": "codex-subscription",
+    "model": "gpt-6-luna",
+    "effort": "max",
+    "timeoutMs": 600000,
+    "inputBytes": 262144,
+    "outputBytes": 262144,
+    "totalUsageLimit": null
+  },
+  "promptVersion": "journal-prompts-v4",
+  "replayValidatorVersion": "journal-validator-v5",
+  "analysisChecks": {
+    "version": "journal-validator-v5",
+    "passed": false,
+    "issues": [
+      "analysis-fact-scope",
+      "analysis-fact-scope:opportunity:fnv64:fa5992b65863a0e2/light:2",
+      "analysis-unsupported-number",
+      "analysis-unsupported-number:opportunity:fnv64:fa5992b65863a0e2",
+      "analysis-fact-scope:opportunity:fnv64:870d43a6192e76f2/light:2",
+      "analysis-unsupported-number:opportunity:fnv64:870d43a6192e76f2",
+      "analysis-unsupported-number:opportunity:fnv64:55e9ec2a2ab5572e",
+      "analysis-unsupported-number:opportunity:fnv64:f8d197faf052172e",
+      "analysis-unsupported-number:sunset.reason",
+      "analysis-unsupported-number:window:fnv64:55e9ec2a2ab5572e",
+      "analysis-unsupported-number:window:fnv64:f8d197faf052172e",
+      "tradeoff-fact-reference",
+      "tradeoff-fact-reference:window:fnv64:79d18e6ceff92a28/window:fnv64:9081636ceaf720f8"
+    ]
+  },
+  "fallbackChecks": {
+    "version": "journal-validator-v5",
+    "passed": true,
+    "issues": []
+  },
+  "physical": {
+    "overallLevel": 3,
+    "peakLevel": 3,
+    "activeMinutes": 80,
+    "colouredAreaMinutes": 69.88326076821345,
+    "colouredAreaMinutesUnit": "sky-solid-angle fraction times minutes; not event duration"
+  },
+  "components": [
+    {
+      "factId": "light:0",
+      "range": {
+        "start": "2022-04-03T01:05:00.864+08:00",
+        "end": "2022-04-03T01:18:04.950+08:00"
+      },
+      "programQuantities": [
+        {
+          "field": "visibility",
+          "value": 24134.87522,
+          "unit": "m",
+          "range": {
+            "start": "2022-04-02T15:00:00Z",
+            "end": "2022-04-03T02:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "instant",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 336.608,
+          "unit": "W/m2",
+          "range": {
+            "end": "2022-04-02T18:00:00Z",
+            "start": "2022-04-02T12:00:00Z"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-fbc6ed3dcd234f283afa6dfd198400b156c4b278d74db94c25b6497fbfd724fb"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "interval-mean",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 328.224,
+          "unit": "W/m2",
+          "range": {
+            "end": "2022-04-02T18:00:00Z",
+            "start": "2022-04-02T12:00:00Z"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "interval-mean",
+          "precision": null
+        },
+        {
+          "field": "aerosolOpticalDepth550",
+          "value": 0.10576961934566498,
+          "unit": "1",
+          "range": {
+            "start": "2022-04-02T15:00:00Z",
+            "end": "2022-04-03T02:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "instant",
+          "precision": null
+        },
+        {
+          "field": "directFraction",
+          "value": 18,
+          "unit": "%",
+          "range": {
+            "start": "2022-04-03T01:05:00.864+08:00",
+            "end": "2022-04-03T01:18:04.950+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-1f6ca8c241652d60b6ed2f9872cbdbe3b659df4f074114e2f35927417fb1a3d2",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-39a1f8c963bf24a6260c8b0df9e6e272401a199db1018294c714e7411a3bcf55",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 328,
+          "unit": "W/m2",
+          "range": {
+            "start": "2022-04-03T01:05:00.864+08:00",
+            "end": "2022-04-03T01:18:04.950+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-1f6ca8c241652d60b6ed2f9872cbdbe3b659df4f074114e2f35927417fb1a3d2",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-39a1f8c963bf24a6260c8b0df9e6e272401a199db1018294c714e7411a3bcf55",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "directFraction",
+          "value": 18,
+          "unit": "%",
+          "range": {
+            "start": "2022-04-03T01:05:00.864+08:00",
+            "end": "2022-04-03T01:18:04.950+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-1f6ca8c241652d60b6ed2f9872cbdbe3b659df4f074114e2f35927417fb1a3d2",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-39a1f8c963bf24a6260c8b0df9e6e272401a199db1018294c714e7411a3bcf55",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 328,
+          "unit": "W/m2",
+          "range": {
+            "start": "2022-04-03T01:05:00.864+08:00",
+            "end": "2022-04-03T01:18:04.950+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-1f6ca8c241652d60b6ed2f9872cbdbe3b659df4f074114e2f35927417fb1a3d2",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-39a1f8c963bf24a6260c8b0df9e6e272401a199db1018294c714e7411a3bcf55",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "visibility",
+          "value": 24.1,
+          "unit": "km",
+          "range": {
+            "start": "2022-04-03T01:05:00.864+08:00",
+            "end": "2022-04-03T01:18:04.950+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-1f6ca8c241652d60b6ed2f9872cbdbe3b659df4f074114e2f35927417fb1a3d2",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-39a1f8c963bf24a6260c8b0df9e6e272401a199db1018294c714e7411a3bcf55",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 0.1
+        },
+        {
+          "field": "aerosolOpticalDepth550",
+          "value": 0.11,
+          "unit": "1",
+          "range": {
+            "start": "2022-04-03T01:05:00.864+08:00",
+            "end": "2022-04-03T01:18:04.950+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-1f6ca8c241652d60b6ed2f9872cbdbe3b659df4f074114e2f35927417fb1a3d2",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-39a1f8c963bf24a6260c8b0df9e6e272401a199db1018294c714e7411a3bcf55",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 0.01
+        },
+        {
+          "field": "directFraction",
+          "value": 17.646915445925853,
+          "unit": "%",
+          "range": {
+            "end": "2022-04-02T18:00:00Z",
+            "start": "2022-04-02T12:00:00Z"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-39a1f8c963bf24a6260c8b0df9e6e272401a199db1018294c714e7411a3bcf55",
+            "historical-series-1f6ca8c241652d60b6ed2f9872cbdbe3b659df4f074114e2f35927417fb1a3d2"
+          ],
+          "origin": "ratio",
+          "nativeStatistic": "interval-mean",
+          "precision": null,
+          "denominator": {
+            "fields": [
+              "directRadiationHorizontal",
+              "diffuseRadiation"
+            ],
+            "value": 328.216,
+            "unit": "W/m2",
+            "range": {
+              "end": "2022-04-02T18:00:00Z",
+              "start": "2022-04-02T12:00:00Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "factId": "light:1",
+      "range": {
+        "start": "2022-04-03T01:18:04.950+08:00",
+        "end": "2022-04-03T01:58:06.712+08:00"
+      },
+      "programQuantities": [
+        {
+          "field": "visibility",
+          "value": 24134.87522,
+          "unit": "m",
+          "range": {
+            "start": "2022-04-02T15:00:00Z",
+            "end": "2022-04-03T02:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "instant",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 336.608,
+          "unit": "W/m2",
+          "range": {
+            "end": "2022-04-02T18:00:00Z",
+            "start": "2022-04-02T12:00:00Z"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-fbc6ed3dcd234f283afa6dfd198400b156c4b278d74db94c25b6497fbfd724fb"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "interval-mean",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 328.224,
+          "unit": "W/m2",
+          "range": {
+            "end": "2022-04-02T18:00:00Z",
+            "start": "2022-04-02T12:00:00Z"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "interval-mean",
+          "precision": null
+        },
+        {
+          "field": "aerosolOpticalDepth550",
+          "value": 0.10576961934566498,
+          "unit": "1",
+          "range": {
+            "start": "2022-04-02T15:00:00Z",
+            "end": "2022-04-03T02:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "instant",
+          "precision": null
+        },
+        {
+          "field": "directFraction",
+          "value": 18,
+          "unit": "%",
+          "range": {
+            "start": "2022-04-03T01:18:04.950+08:00",
+            "end": "2022-04-03T01:58:06.712+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-1f6ca8c241652d60b6ed2f9872cbdbe3b659df4f074114e2f35927417fb1a3d2",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-39a1f8c963bf24a6260c8b0df9e6e272401a199db1018294c714e7411a3bcf55",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 328,
+          "unit": "W/m2",
+          "range": {
+            "start": "2022-04-03T01:18:04.950+08:00",
+            "end": "2022-04-03T01:58:06.712+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-1f6ca8c241652d60b6ed2f9872cbdbe3b659df4f074114e2f35927417fb1a3d2",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-39a1f8c963bf24a6260c8b0df9e6e272401a199db1018294c714e7411a3bcf55",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "directFraction",
+          "value": 18,
+          "unit": "%",
+          "range": {
+            "start": "2022-04-03T01:18:04.950+08:00",
+            "end": "2022-04-03T01:58:06.712+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-1f6ca8c241652d60b6ed2f9872cbdbe3b659df4f074114e2f35927417fb1a3d2",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-39a1f8c963bf24a6260c8b0df9e6e272401a199db1018294c714e7411a3bcf55",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 328,
+          "unit": "W/m2",
+          "range": {
+            "start": "2022-04-03T01:18:04.950+08:00",
+            "end": "2022-04-03T01:58:06.712+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-1f6ca8c241652d60b6ed2f9872cbdbe3b659df4f074114e2f35927417fb1a3d2",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-39a1f8c963bf24a6260c8b0df9e6e272401a199db1018294c714e7411a3bcf55",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "visibility",
+          "value": 24.1,
+          "unit": "km",
+          "range": {
+            "start": "2022-04-03T01:18:04.950+08:00",
+            "end": "2022-04-03T01:58:06.712+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-1f6ca8c241652d60b6ed2f9872cbdbe3b659df4f074114e2f35927417fb1a3d2",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-39a1f8c963bf24a6260c8b0df9e6e272401a199db1018294c714e7411a3bcf55",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 0.1
+        },
+        {
+          "field": "aerosolOpticalDepth550",
+          "value": 0.11,
+          "unit": "1",
+          "range": {
+            "start": "2022-04-03T01:18:04.950+08:00",
+            "end": "2022-04-03T01:58:06.712+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-1f6ca8c241652d60b6ed2f9872cbdbe3b659df4f074114e2f35927417fb1a3d2",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-39a1f8c963bf24a6260c8b0df9e6e272401a199db1018294c714e7411a3bcf55",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 0.01
+        },
+        {
+          "field": "directFraction",
+          "value": 17.646915445925853,
+          "unit": "%",
+          "range": {
+            "end": "2022-04-02T18:00:00Z",
+            "start": "2022-04-02T12:00:00Z"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-39a1f8c963bf24a6260c8b0df9e6e272401a199db1018294c714e7411a3bcf55",
+            "historical-series-1f6ca8c241652d60b6ed2f9872cbdbe3b659df4f074114e2f35927417fb1a3d2"
+          ],
+          "origin": "ratio",
+          "nativeStatistic": "interval-mean",
+          "precision": null,
+          "denominator": {
+            "fields": [
+              "directRadiationHorizontal",
+              "diffuseRadiation"
+            ],
+            "value": 328.216,
+            "unit": "W/m2",
+            "range": {
+              "end": "2022-04-02T18:00:00Z",
+              "start": "2022-04-02T12:00:00Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "factId": "light:2",
+      "range": {
+        "start": "2022-04-03T01:58:06.712+08:00",
+        "end": "2022-04-03T02:00:00.000+08:00"
+      },
+      "programQuantities": [
+        {
+          "field": "visibility",
+          "value": 24134.87522,
+          "unit": "m",
+          "range": {
+            "start": "2022-04-02T15:00:00Z",
+            "end": "2022-04-03T02:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "instant",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 336.608,
+          "unit": "W/m2",
+          "range": {
+            "end": "2022-04-02T18:00:00Z",
+            "start": "2022-04-02T12:00:00Z"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-fbc6ed3dcd234f283afa6dfd198400b156c4b278d74db94c25b6497fbfd724fb"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "interval-mean",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 328.224,
+          "unit": "W/m2",
+          "range": {
+            "end": "2022-04-02T18:00:00Z",
+            "start": "2022-04-02T12:00:00Z"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "interval-mean",
+          "precision": null
+        },
+        {
+          "field": "aerosolOpticalDepth550",
+          "value": 0.10576961934566498,
+          "unit": "1",
+          "range": {
+            "start": "2022-04-02T15:00:00Z",
+            "end": "2022-04-03T02:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "instant",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 328,
+          "unit": "W/m2",
+          "range": {
+            "start": "2022-04-03T01:58:06.712+08:00",
+            "end": "2022-04-03T02:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 328,
+          "unit": "W/m2",
+          "range": {
+            "start": "2022-04-03T01:58:06.712+08:00",
+            "end": "2022-04-03T02:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "visibility",
+          "value": 24.1,
+          "unit": "km",
+          "range": {
+            "start": "2022-04-03T01:58:06.712+08:00",
+            "end": "2022-04-03T02:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 0.1
+        },
+        {
+          "field": "aerosolOpticalDepth550",
+          "value": 0.11,
+          "unit": "1",
+          "range": {
+            "start": "2022-04-03T01:58:06.712+08:00",
+            "end": "2022-04-03T02:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-51c8cac61867ec6111ba4cff50471b9c638c0792ee25adb91dc44da82dc3b047",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8",
+            "historical-series-ff7928f4d7eff9f2f981fec20145479a927a650339a770765df54fa744a675ba"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 0.01
+        }
+      ]
+    },
+    {
+      "factId": "light:3",
+      "range": {
+        "start": "2022-04-03T02:00:00.000+08:00",
+        "end": "2022-04-03T02:25:25.040+08:00"
+      },
+      "programQuantities": [
+        {
+          "field": "visibility",
+          "value": 24134.834476,
+          "unit": "m",
+          "range": {
+            "start": "2022-04-02T18:00:00Z",
+            "end": "2022-04-03T05:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "instant",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 0,
+          "unit": "W/m2",
+          "range": {
+            "end": "2022-04-02T21:00:00Z",
+            "start": "2022-04-02T18:00:00Z"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-634d8fb92724f386ec6bcff919251c90cb6dfcc9b06af228dab4d485d778545b"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "interval-mean",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 0,
+          "unit": "W/m2",
+          "range": {
+            "end": "2022-04-02T21:00:00Z",
+            "start": "2022-04-02T18:00:00Z"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "interval-mean",
+          "precision": null
+        },
+        {
+          "field": "aerosolOpticalDepth550",
+          "value": 0.08320517838001251,
+          "unit": "1",
+          "range": {
+            "start": "2022-04-02T18:00:00Z",
+            "end": "2022-04-03T05:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "instant",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 0,
+          "unit": "W/m2",
+          "range": {
+            "start": "2022-04-03T02:00:00.000+08:00",
+            "end": "2022-04-03T02:25:25.040+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 0,
+          "unit": "W/m2",
+          "range": {
+            "start": "2022-04-03T02:00:00.000+08:00",
+            "end": "2022-04-03T02:25:25.040+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "visibility",
+          "value": 24.1,
+          "unit": "km",
+          "range": {
+            "start": "2022-04-03T02:00:00.000+08:00",
+            "end": "2022-04-03T02:25:25.040+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 0.1
+        },
+        {
+          "field": "aerosolOpticalDepth550",
+          "value": 0.08,
+          "unit": "1",
+          "range": {
+            "start": "2022-04-03T02:00:00.000+08:00",
+            "end": "2022-04-03T02:25:25.040+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 0.01
+        }
+      ]
+    },
+    {
+      "factId": "light:4",
+      "range": {
+        "start": "2022-04-03T02:25:25.040+08:00",
+        "end": "2022-04-03T02:39:13.808+08:00"
+      },
+      "programQuantities": [
+        {
+          "field": "visibility",
+          "value": 24134.834476,
+          "unit": "m",
+          "range": {
+            "start": "2022-04-02T18:00:00Z",
+            "end": "2022-04-03T05:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "instant",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 0,
+          "unit": "W/m2",
+          "range": {
+            "end": "2022-04-02T21:00:00Z",
+            "start": "2022-04-02T18:00:00Z"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-634d8fb92724f386ec6bcff919251c90cb6dfcc9b06af228dab4d485d778545b"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "interval-mean",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 0,
+          "unit": "W/m2",
+          "range": {
+            "end": "2022-04-02T21:00:00Z",
+            "start": "2022-04-02T18:00:00Z"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "interval-mean",
+          "precision": null
+        },
+        {
+          "field": "aerosolOpticalDepth550",
+          "value": 0.08320517838001251,
+          "unit": "1",
+          "range": {
+            "start": "2022-04-02T18:00:00Z",
+            "end": "2022-04-03T05:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "instant",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 0,
+          "unit": "W/m2",
+          "range": {
+            "start": "2022-04-03T02:25:25.040+08:00",
+            "end": "2022-04-03T02:39:13.808+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 0,
+          "unit": "W/m2",
+          "range": {
+            "start": "2022-04-03T02:25:25.040+08:00",
+            "end": "2022-04-03T02:39:13.808+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "visibility",
+          "value": 24.1,
+          "unit": "km",
+          "range": {
+            "start": "2022-04-03T02:25:25.040+08:00",
+            "end": "2022-04-03T02:39:13.808+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 0.1
+        },
+        {
+          "field": "aerosolOpticalDepth550",
+          "value": 0.08,
+          "unit": "1",
+          "range": {
+            "start": "2022-04-03T02:25:25.040+08:00",
+            "end": "2022-04-03T02:39:13.808+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 0.01
+        }
+      ]
+    },
+    {
+      "factId": "light:5",
+      "range": {
+        "start": "2022-04-03T02:39:13.808+08:00",
+        "end": "2022-04-03T02:50:00.864+08:00"
+      },
+      "programQuantities": [
+        {
+          "field": "visibility",
+          "value": 24134.834476,
+          "unit": "m",
+          "range": {
+            "start": "2022-04-02T18:00:00Z",
+            "end": "2022-04-03T05:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "instant",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 0,
+          "unit": "W/m2",
+          "range": {
+            "end": "2022-04-02T21:00:00Z",
+            "start": "2022-04-02T18:00:00Z"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-634d8fb92724f386ec6bcff919251c90cb6dfcc9b06af228dab4d485d778545b"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "interval-mean",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 0,
+          "unit": "W/m2",
+          "range": {
+            "end": "2022-04-02T21:00:00Z",
+            "start": "2022-04-02T18:00:00Z"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "interval-mean",
+          "precision": null
+        },
+        {
+          "field": "aerosolOpticalDepth550",
+          "value": 0.08320517838001251,
+          "unit": "1",
+          "range": {
+            "start": "2022-04-02T18:00:00Z",
+            "end": "2022-04-03T05:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93"
+          ],
+          "origin": "sample",
+          "nativeStatistic": "instant",
+          "precision": null
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 0,
+          "unit": "W/m2",
+          "range": {
+            "start": "2022-04-03T02:39:13.808+08:00",
+            "end": "2022-04-03T02:50:00.864+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "shortwaveRadiation",
+          "value": 0,
+          "unit": "W/m2",
+          "range": {
+            "start": "2022-04-03T02:39:13.808+08:00",
+            "end": "2022-04-03T02:50:00.864+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 1
+        },
+        {
+          "field": "visibility",
+          "value": 24.1,
+          "unit": "km",
+          "range": {
+            "start": "2022-04-03T02:39:13.808+08:00",
+            "end": "2022-04-03T02:50:00.864+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 0.1
+        },
+        {
+          "field": "aerosolOpticalDepth550",
+          "value": 0.08,
+          "unit": "1",
+          "range": {
+            "start": "2022-04-03T02:39:13.808+08:00",
+            "end": "2022-04-03T02:50:00.864+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0304fa94807b12b477de6f17165e56d99b69f18a5cadc455c998ab92f3714849",
+            "historical-series-1eff9dbdffaf2b26d2069904015d08de34bf1d34194931e140e3fe2a75ccd440",
+            "historical-series-29207b720b12ceba34bafaccf63a406da1878d078913537c8b8275f7f425e2c3",
+            "historical-series-2f5cb4ba87e0de363347fcbbc9a9168bb48b048ea52f02e53ca97908ca57581d",
+            "historical-series-38d7c494c5f121444deedfb0f11acf1620a1714c88d372d19eb4a70d243a2952",
+            "historical-series-47fbf0abc7b31360449ef75f2441f8489d2fe7d16250ca24d043bff078fa1861",
+            "historical-series-5b3ff038dac56984fed43042e978079cdd923c0900adbad46502b47427e9d923",
+            "historical-series-5faedc2af8bc38965a3f369fc9b74137de01c8d9f71362070b2ea943bc18b956",
+            "historical-series-64c100f5f628d55ac09bbe37906d3a51845ffd9c0560c0bcaa7ecf16a7a5fdab",
+            "historical-series-68216d094f32ae93df001beb17abbde854ff87127cfb9adc6953af82367d77d4",
+            "historical-series-6ef1e260204f3423e7db91fc96e9462aafd4e0892e1afcde57e84fafd22ffba4",
+            "historical-series-7a0f20f861dddfe3117a8efd03a19baf0258e3e0d4db33e330238aa245cd1045",
+            "historical-series-7ee04d6c73e14e9203e90d8dc4b337f7bf2c5922248dd3c2a67c5a33857b343a",
+            "historical-series-90b5647a460b1bacd9904b3f9e2cf14eedd00671a6f8d7c0bf87c07c11be897e",
+            "historical-series-982e0ec681fe07ed42ab8a64686e9fe22f1679bf35704198c7927b604307baa7",
+            "historical-series-a48bb05274efd98853a6a632789215c7409dfc81adef6c5d62bab1592be6007d",
+            "historical-series-a987e71c72ccd6599cbc28c35e1f5cf1e6c888fec0e84ad4dbe59f205075a887",
+            "historical-series-b65e3f003fc5dafb471c3f81d60fda08fbd9b32f83c1aea168f3a1cf992d12b3",
+            "historical-series-beec99447ab6da1ceb332e0a8568a9b5ba493d7fa3c09f8cdbed80aa716a821e",
+            "historical-series-c0bcfbdf0083c542612e5819950151c6a6b96de0b748c2d9a8bdaa37c4e0ee93",
+            "historical-series-c279ad9a448554bd91b1809afd86f9ec5caa3a6dca1b9100916896e2b6369ddc",
+            "historical-series-c36ef05e0d4a5b70ec6b03f91ef0af2e0075df3f1e6d3ff14041a4d6cc3e26bf",
+            "historical-series-ce7dddea2459bf1d2f07d30f5fedfdf94186efe44960c83e0577b4604f7830fa",
+            "historical-series-cefdbdf3cf8d8c28b2d5e9af30c4218d3ab7c8cb7671b0754f8103eca527c20a",
+            "historical-series-eb6ac1d814c66f784388df4dd85b6567a4c576e54595982787ef92443a50eece",
+            "historical-series-ed6d556b3b0aa638b74920b4705896a4faa27be560ca75398c2b0c84e87c0daa",
+            "historical-series-fe14b3237572cc0da7717bb9ac0dac7899f2b366889e7a2427818a4d6df41ed8"
+          ],
+          "origin": "program",
+          "nativeStatistic": "published-program-precision",
+          "precision": 0.01
+        }
+      ]
+    }
+  ],
+  "windows": [
+    {
+      "id": "window:fnv64:d300a7a437e386a8",
+      "opportunityId": "opportunity:fnv64:d300a7a437e386a8",
+      "range": {
+        "start": "2022-04-03T02:25:25.040+08:00",
+        "end": "2022-04-03T02:39:13.808+08:00"
+      },
+      "durationMinutes": 13.8128,
+      "remainingDurationMinutes": 13.8128
+    },
+    {
+      "id": "window:fnv64:fa5992b65863a0e2",
+      "opportunityId": "opportunity:fnv64:fa5992b65863a0e2",
+      "range": {
+        "start": "2022-04-03T01:05:00.864+08:00",
+        "end": "2022-04-03T01:18:04.950+08:00"
+      },
+      "durationMinutes": 13.0681,
+      "remainingDurationMinutes": 13.0681
+    },
+    {
+      "id": "window:fnv64:870d43a6192e76f2",
+      "opportunityId": "opportunity:fnv64:870d43a6192e76f2",
+      "range": {
+        "start": "2022-04-03T01:18:04.950+08:00",
+        "end": "2022-04-03T01:58:06.712+08:00"
+      },
+      "durationMinutes": 40.02936666666667,
+      "remainingDurationMinutes": 40.02936666666667
+    },
+    {
+      "id": "window:fnv64:45162b5254bbb236",
+      "opportunityId": "opportunity:fnv64:45162b5254bbb236",
+      "range": {
+        "start": "2022-04-03T01:58:06.712+08:00",
+        "end": "2022-04-03T02:00:00.000+08:00"
+      },
+      "durationMinutes": 1.8881333333333334,
+      "remainingDurationMinutes": 1.8881333333333334
+    },
+    {
+      "id": "window:fnv64:55e9ec2a2ab5572e",
+      "opportunityId": "opportunity:fnv64:55e9ec2a2ab5572e",
+      "range": {
+        "start": "2022-04-03T02:00:00.000+08:00",
+        "end": "2022-04-03T02:25:25.040+08:00"
+      },
+      "durationMinutes": 25.417333333333332,
+      "remainingDurationMinutes": 25.417333333333332
+    },
+    {
+      "id": "window:fnv64:f8d197faf052172e",
+      "opportunityId": "opportunity:fnv64:f8d197faf052172e",
+      "range": {
+        "start": "2022-04-03T02:25:25.040+08:00",
+        "end": "2022-04-03T02:39:13.808+08:00"
+      },
+      "durationMinutes": 13.8128,
+      "remainingDurationMinutes": 13.8128
+    },
+    {
+      "id": "window:fnv64:79d18e6ceff92a28",
+      "opportunityId": "opportunity:fnv64:79d18e6ceff92a28",
+      "range": {
+        "start": "2022-04-03T01:05:00.864+08:00",
+        "end": "2022-04-03T01:18:04.950+08:00"
+      },
+      "durationMinutes": 13.0681,
+      "remainingDurationMinutes": 13.0681
+    },
+    {
+      "id": "window:fnv64:9081636ceaf720f8",
+      "opportunityId": "opportunity:fnv64:9081636ceaf720f8",
+      "range": {
+        "start": "2022-04-03T01:18:04.950+08:00",
+        "end": "2022-04-03T01:58:06.712+08:00"
+      },
+      "durationMinutes": 40.02936666666667,
+      "remainingDurationMinutes": 40.02936666666667
+    },
+    {
+      "id": "window:fnv64:779eaeb22a2b89f6",
+      "opportunityId": "opportunity:fnv64:779eaeb22a2b89f6",
+      "range": {
+        "start": "2022-04-03T01:05:00.864+08:00",
+        "end": "2022-04-03T01:18:04.950+08:00"
+      },
+      "durationMinutes": 13.0681,
+      "remainingDurationMinutes": 13.0681
+    },
+    {
+      "id": "window:fnv64:16b736f2813291b6",
+      "opportunityId": "opportunity:fnv64:16b736f2813291b6",
+      "range": {
+        "start": "2022-04-03T01:18:04.950+08:00",
+        "end": "2022-04-03T01:58:06.712+08:00"
+      },
+      "durationMinutes": 40.02936666666667,
+      "remainingDurationMinutes": 40.02936666666667
+    }
+  ],
+  "outputs": [
+    {
+      "index": 0,
+      "rawResponseDigest": "03ca9e747e24be4879405ff73355fcf4257f5c606bc58999bcfc9985519616f9",
+      "issues": [
+        "analysis-unsupported-number",
+        "analysis-unsupported-number:sunset.reason",
+        "analysis-unsupported-number:window:fnv64:d300a7a437e386a8",
+        "analysis-unsupported-number:window:fnv64:55e9ec2a2ab5572e"
+      ],
+      "sunset": {
+        "physicalLevel": 3,
+        "reason": "整体晚霞模型为3级、约70分钟满足着色条件；峰值只在局部天空短促出现，广角呈现整体而不外推峰值。",
+        "evidenceIds": [
+          "s0",
+          "s3",
+          "s6",
+          "s9",
+          "s12",
+          "s15",
+          "s18",
+          "s21",
+          "s24",
+          "s27",
+          "s30",
+          "s33",
+          "s36"
+        ],
+        "factIds": [
+          "sunset"
+        ],
+        "knowledgeKeys": [],
+        "factors": [
+          {
+            "kind": "sunset-geometry",
+            "effect": "boost",
+            "factIds": [
+              "sunset"
+            ]
+          },
+          {
+            "kind": "sunset-extent",
+            "effect": "reduce",
+            "factIds": [
+              "sunset"
+            ]
+          }
+        ],
+        "parsed": {
+          "text": "整体晚霞模型为3级、约70分钟满足着色条件;峰值只在局部天空短促出现,广角呈现整体而不外推峰值。",
+          "clauses": [
+            {
+              "index": 0,
+              "end": 9,
+              "text": "整体晚霞模型为3级",
+              "sentenceStart": 0
+            },
+            {
+              "index": 10,
+              "end": 21,
+              "text": "约70分钟满足着色条件",
+              "sentenceStart": 0
+            },
+            {
+              "index": 22,
+              "end": 34,
+              "text": "峰值只在局部天空短促出现",
+              "sentenceStart": 22
+            },
+            {
+              "index": 35,
+              "end": 47,
+              "text": "广角呈现整体而不外推峰值",
+              "sentenceStart": 22
+            }
+          ],
+          "clocks": [],
+          "claims": [
+            {
+              "field": "unknown",
+              "value": 3,
+              "unit": "level",
+              "approximate": false,
+              "exact": false,
+              "digits": 0,
+              "comparison": "eq",
+              "index": 7
+            },
+            {
+              "field": "duration",
+              "value": 70,
+              "unit": "min",
+              "approximate": true,
+              "exact": false,
+              "digits": 0,
+              "comparison": "eq",
+              "index": 11
+            }
+          ]
+        }
+      },
+      "opportunities": [
+        {
+          "id": "opportunity:fnv64:d300a7a437e386a8",
+          "physicalLevel": null,
+          "imageLevel": 4,
+          "reason": "风险资格未知，物理等级留空；蓝调天空与城市轮廓可组织色调，利用窗格节奏取景，短窗宜先定构图。",
+          "evidenceIds": [
+            "s103",
+            "s133"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:street-composition"
+          ],
+          "factIds": [
+            "opportunity:fnv64:d300a7a437e386a8",
+            "window:fnv64:d300a7a437e386a8",
+            "solar"
+          ],
+          "factors": [
+            {
+              "kind": "risk",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:d300a7a437e386a8"
+              ]
+            },
+            {
+              "kind": "composition",
+              "effect": "boost",
+              "factIds": [
+                "opportunity:fnv64:d300a7a437e386a8"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "风险资格未知,物理等级留空;蓝调天空与城市轮廓可组织色调,利用窗格节奏取景,短窗宜先定构图。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 6,
+                "text": "风险资格未知",
+                "sentenceStart": 0
+              },
+              {
+                "index": 7,
+                "end": 13,
+                "text": "物理等级留空",
+                "sentenceStart": 0
+              },
+              {
+                "index": 14,
+                "end": 28,
+                "text": "蓝调天空与城市轮廓可组织色调",
+                "sentenceStart": 14
+              },
+              {
+                "index": 29,
+                "end": 37,
+                "text": "利用窗格节奏取景",
+                "sentenceStart": 14
+              },
+              {
+                "index": 38,
+                "end": 45,
+                "text": "短窗宜先定构图",
+                "sentenceStart": 14
+              }
+            ],
+            "clocks": [],
+            "claims": []
+          }
+        },
+        {
+          "id": "opportunity:fnv64:fa5992b65863a0e2",
+          "physicalLevel": null,
+          "imageLevel": 4,
+          "reason": "风险资格未知，物理等级留空；能见度约24.1公里支持远楼轮廓，以近景边界分隔层次，短窗须迅速取景。",
+          "evidenceIds": [
+            "s0",
+            "s33",
+            "s103"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:landscape-composition",
+            "hikari-original-fieldcraft:1:landscape-subject"
+          ],
+          "factIds": [
+            "opportunity:fnv64:fa5992b65863a0e2",
+            "window:fnv64:fa5992b65863a0e2"
+          ],
+          "factors": [
+            {
+              "kind": "risk",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:fa5992b65863a0e2"
+              ]
+            },
+            {
+              "kind": "transparency",
+              "effect": "boost",
+              "factIds": [
+                "opportunity:fnv64:fa5992b65863a0e2"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "风险资格未知,物理等级留空;能见度约24.1公里支持远楼轮廓,以近景边界分隔层次,短窗须迅速取景。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 6,
+                "text": "风险资格未知",
+                "sentenceStart": 0
+              },
+              {
+                "index": 7,
+                "end": 13,
+                "text": "物理等级留空",
+                "sentenceStart": 0
+              },
+              {
+                "index": 14,
+                "end": 30,
+                "text": "能见度约24.1公里支持远楼轮廓",
+                "sentenceStart": 14
+              },
+              {
+                "index": 31,
+                "end": 40,
+                "text": "以近景边界分隔层次",
+                "sentenceStart": 14
+              },
+              {
+                "index": 41,
+                "end": 48,
+                "text": "短窗须迅速取景",
+                "sentenceStart": 14
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "visibility",
+                "value": 24.1,
+                "unit": "km",
+                "approximate": true,
+                "exact": false,
+                "digits": 1,
+                "comparison": "eq",
+                "index": 18
+              }
+            ]
+          }
+        },
+        {
+          "id": "opportunity:fnv64:870d43a6192e76f2",
+          "physicalLevel": null,
+          "imageLevel": 4,
+          "reason": "风险资格未知，物理等级留空；黄金时段的漫射光柔化远景过渡，若有道路或河岸，借线条引向远楼。",
+          "evidenceIds": [
+            "s0",
+            "s33",
+            "s103",
+            "s113",
+            "s120"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:landscape-composition",
+            "hikari-original-fieldcraft:1:landscape-light"
+          ],
+          "factIds": [
+            "opportunity:fnv64:870d43a6192e76f2",
+            "window:fnv64:870d43a6192e76f2"
+          ],
+          "factors": [
+            {
+              "kind": "risk",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:870d43a6192e76f2"
+              ]
+            },
+            {
+              "kind": "direct-diffuse",
+              "effect": "boost",
+              "factIds": [
+                "opportunity:fnv64:870d43a6192e76f2"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "风险资格未知,物理等级留空;黄金时段的漫射光柔化远景过渡,若有道路或河岸,借线条引向远楼。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 6,
+                "text": "风险资格未知",
+                "sentenceStart": 0
+              },
+              {
+                "index": 7,
+                "end": 13,
+                "text": "物理等级留空",
+                "sentenceStart": 0
+              },
+              {
+                "index": 14,
+                "end": 28,
+                "text": "黄金时段的漫射光柔化远景过渡",
+                "sentenceStart": 14
+              },
+              {
+                "index": 29,
+                "end": 36,
+                "text": "若有道路或河岸",
+                "sentenceStart": 14
+              },
+              {
+                "index": 37,
+                "end": 44,
+                "text": "借线条引向远楼",
+                "sentenceStart": 14
+              }
+            ],
+            "clocks": [],
+            "claims": []
+          }
+        },
+        {
+          "id": "opportunity:fnv64:45162b5254bbb236",
+          "physicalLevel": null,
+          "imageLevel": 3,
+          "reason": "风险资格未知，物理等级留空；约2分钟的晨昏过渡太短，预先锁定楼群轮廓，减少现场试构图。",
+          "evidenceIds": [
+            "s0",
+            "s33",
+            "s103"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:landscape-composition"
+          ],
+          "factIds": [
+            "opportunity:fnv64:45162b5254bbb236",
+            "window:fnv64:45162b5254bbb236",
+            "solar"
+          ],
+          "factors": [
+            {
+              "kind": "risk",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:45162b5254bbb236"
+              ]
+            },
+            {
+              "kind": "duration",
+              "effect": "reduce",
+              "factIds": [
+                "window:fnv64:45162b5254bbb236"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "风险资格未知,物理等级留空;约2分钟的晨昏过渡太短,预先锁定楼群轮廓,减少现场试构图。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 6,
+                "text": "风险资格未知",
+                "sentenceStart": 0
+              },
+              {
+                "index": 7,
+                "end": 13,
+                "text": "物理等级留空",
+                "sentenceStart": 0
+              },
+              {
+                "index": 14,
+                "end": 25,
+                "text": "约2分钟的晨昏过渡太短",
+                "sentenceStart": 14
+              },
+              {
+                "index": 26,
+                "end": 34,
+                "text": "预先锁定楼群轮廓",
+                "sentenceStart": 14
+              },
+              {
+                "index": 35,
+                "end": 42,
+                "text": "减少现场试构图",
+                "sentenceStart": 14
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 2,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 15
+              }
+            ]
+          }
+        },
+        {
+          "id": "opportunity:fnv64:55e9ec2a2ab5572e",
+          "physicalLevel": null,
+          "imageLevel": 4,
+          "reason": "风险资格未知，物理等级留空；时段横跨日落，漫射天光适合远景分层，保留天空边界但不预设霞色。",
+          "evidenceIds": [
+            "s0",
+            "s3",
+            "s6",
+            "s33",
+            "s103"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:landscape-composition",
+            "hikari-original-fieldcraft:1:landscape-subject"
+          ],
+          "factIds": [
+            "opportunity:fnv64:55e9ec2a2ab5572e",
+            "window:fnv64:55e9ec2a2ab5572e",
+            "solar"
+          ],
+          "factors": [
+            {
+              "kind": "risk",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:55e9ec2a2ab5572e"
+              ]
+            },
+            {
+              "kind": "composition",
+              "effect": "boost",
+              "factIds": [
+                "opportunity:fnv64:55e9ec2a2ab5572e"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "风险资格未知,物理等级留空;时段横跨日落,漫射天光适合远景分层,保留天空边界但不预设霞色。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 6,
+                "text": "风险资格未知",
+                "sentenceStart": 0
+              },
+              {
+                "index": 7,
+                "end": 13,
+                "text": "物理等级留空",
+                "sentenceStart": 0
+              },
+              {
+                "index": 14,
+                "end": 20,
+                "text": "时段横跨日落",
+                "sentenceStart": 14
+              },
+              {
+                "index": 21,
+                "end": 31,
+                "text": "漫射天光适合远景分层",
+                "sentenceStart": 14
+              },
+              {
+                "index": 32,
+                "end": 44,
+                "text": "保留天空边界但不预设霞色",
+                "sentenceStart": 14
+              }
+            ],
+            "clocks": [],
+            "claims": []
+          }
+        },
+        {
+          "id": "opportunity:fnv64:f8d197faf052172e",
+          "physicalLevel": null,
+          "imageLevel": 4,
+          "reason": "风险资格未知，物理等级留空；蓝调范围可用天空与远楼轮廓建立色调关系，缩小天空比例并以前景纹理补层次。",
+          "evidenceIds": [
+            "s33",
+            "s103"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:landscape-viewpoint"
+          ],
+          "factIds": [
+            "opportunity:fnv64:f8d197faf052172e",
+            "window:fnv64:f8d197faf052172e",
+            "solar"
+          ],
+          "factors": [
+            {
+              "kind": "risk",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:f8d197faf052172e"
+              ]
+            },
+            {
+              "kind": "duration",
+              "effect": "reduce",
+              "factIds": [
+                "window:fnv64:f8d197faf052172e"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "风险资格未知,物理等级留空;蓝调范围可用天空与远楼轮廓建立色调关系,缩小天空比例并以前景纹理补层次。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 6,
+                "text": "风险资格未知",
+                "sentenceStart": 0
+              },
+              {
+                "index": 7,
+                "end": 13,
+                "text": "物理等级留空",
+                "sentenceStart": 0
+              },
+              {
+                "index": 14,
+                "end": 33,
+                "text": "蓝调范围可用天空与远楼轮廓建立色调关系",
+                "sentenceStart": 14
+              },
+              {
+                "index": 34,
+                "end": 49,
+                "text": "缩小天空比例并以前景纹理补层次",
+                "sentenceStart": 14
+              }
+            ],
+            "clocks": [],
+            "claims": []
+          }
+        },
+        {
+          "id": "opportunity:fnv64:79d18e6ceff92a28",
+          "physicalLevel": null,
+          "imageLevel": 4,
+          "reason": "风险资格未知，物理等级留空；漫射光柔化面部明暗，让人物朝向开阔处并微转肩，短窗宜简化姿态。",
+          "evidenceIds": [
+            "s33",
+            "s113",
+            "s120"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:portrait-light"
+          ],
+          "factIds": [
+            "opportunity:fnv64:79d18e6ceff92a28",
+            "window:fnv64:79d18e6ceff92a28"
+          ],
+          "factors": [
+            {
+              "kind": "risk",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:79d18e6ceff92a28"
+              ]
+            },
+            {
+              "kind": "direct-diffuse",
+              "effect": "boost",
+              "factIds": [
+                "opportunity:fnv64:79d18e6ceff92a28"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "风险资格未知,物理等级留空;漫射光柔化面部明暗,让人物朝向开阔处并微转肩,短窗宜简化姿态。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 6,
+                "text": "风险资格未知",
+                "sentenceStart": 0
+              },
+              {
+                "index": 7,
+                "end": 13,
+                "text": "物理等级留空",
+                "sentenceStart": 0
+              },
+              {
+                "index": 14,
+                "end": 23,
+                "text": "漫射光柔化面部明暗",
+                "sentenceStart": 14
+              },
+              {
+                "index": 24,
+                "end": 36,
+                "text": "让人物朝向开阔处并微转肩",
+                "sentenceStart": 14
+              },
+              {
+                "index": 37,
+                "end": 44,
+                "text": "短窗宜简化姿态",
+                "sentenceStart": 14
+              }
+            ],
+            "clocks": [],
+            "claims": []
+          }
+        },
+        {
+          "id": "opportunity:fnv64:9081636ceaf720f8",
+          "physicalLevel": null,
+          "imageLevel": 4,
+          "reason": "风险资格未知，物理等级留空；黄金时段的漫射光柔和肤部过渡，留出视线前方空白，利用长窗微调站位。",
+          "evidenceIds": [
+            "s33",
+            "s113",
+            "s120"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:portrait-composition",
+            "hikari-original-fieldcraft:1:portrait-light"
+          ],
+          "factIds": [
+            "opportunity:fnv64:9081636ceaf720f8",
+            "window:fnv64:9081636ceaf720f8"
+          ],
+          "factors": [
+            {
+              "kind": "risk",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:9081636ceaf720f8"
+              ]
+            },
+            {
+              "kind": "direct-diffuse",
+              "effect": "boost",
+              "factIds": [
+                "opportunity:fnv64:9081636ceaf720f8"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "风险资格未知,物理等级留空;黄金时段的漫射光柔和肤部过渡,留出视线前方空白,利用长窗微调站位。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 6,
+                "text": "风险资格未知",
+                "sentenceStart": 0
+              },
+              {
+                "index": 7,
+                "end": 13,
+                "text": "物理等级留空",
+                "sentenceStart": 0
+              },
+              {
+                "index": 14,
+                "end": 28,
+                "text": "黄金时段的漫射光柔和肤部过渡",
+                "sentenceStart": 14
+              },
+              {
+                "index": 29,
+                "end": 37,
+                "text": "留出视线前方空白",
+                "sentenceStart": 14
+              },
+              {
+                "index": 38,
+                "end": 46,
+                "text": "利用长窗微调站位",
+                "sentenceStart": 14
+              }
+            ],
+            "clocks": [],
+            "claims": []
+          }
+        },
+        {
+          "id": "opportunity:fnv64:779eaeb22a2b89f6",
+          "physicalLevel": null,
+          "imageLevel": 3,
+          "reason": "风险资格未知，物理等级留空；漫射光减弱浓重投影，等行人穿过店面色块间隙，短窗限制等待余地。",
+          "evidenceIds": [
+            "s33",
+            "s113",
+            "s120"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:street-light"
+          ],
+          "factIds": [
+            "opportunity:fnv64:779eaeb22a2b89f6",
+            "window:fnv64:779eaeb22a2b89f6"
+          ],
+          "factors": [
+            {
+              "kind": "risk",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:779eaeb22a2b89f6"
+              ]
+            },
+            {
+              "kind": "direct-diffuse",
+              "effect": "boost",
+              "factIds": [
+                "opportunity:fnv64:779eaeb22a2b89f6"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "风险资格未知,物理等级留空;漫射光减弱浓重投影,等行人穿过店面色块间隙,短窗限制等待余地。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 6,
+                "text": "风险资格未知",
+                "sentenceStart": 0
+              },
+              {
+                "index": 7,
+                "end": 13,
+                "text": "物理等级留空",
+                "sentenceStart": 0
+              },
+              {
+                "index": 14,
+                "end": 23,
+                "text": "漫射光减弱浓重投影",
+                "sentenceStart": 14
+              },
+              {
+                "index": 24,
+                "end": 35,
+                "text": "等行人穿过店面色块间隙",
+                "sentenceStart": 14
+              },
+              {
+                "index": 36,
+                "end": 44,
+                "text": "短窗限制等待余地",
+                "sentenceStart": 14
+              }
+            ],
+            "clocks": [],
+            "claims": []
+          }
+        },
+        {
+          "id": "opportunity:fnv64:16b736f2813291b6",
+          "physicalLevel": null,
+          "imageLevel": 3,
+          "reason": "风险资格未知，物理等级留空；漫射光压低明暗差，利于街道色块分区；守住店面边线，等待人物打破重复。",
+          "evidenceIds": [
+            "s33",
+            "s113",
+            "s120"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:street-light"
+          ],
+          "factIds": [
+            "opportunity:fnv64:16b736f2813291b6",
+            "window:fnv64:16b736f2813291b6"
+          ],
+          "factors": [
+            {
+              "kind": "risk",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:16b736f2813291b6"
+              ]
+            },
+            {
+              "kind": "direct-diffuse",
+              "effect": "boost",
+              "factIds": [
+                "opportunity:fnv64:16b736f2813291b6"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "风险资格未知,物理等级留空;漫射光压低明暗差,利于街道色块分区;守住店面边线,等待人物打破重复。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 6,
+                "text": "风险资格未知",
+                "sentenceStart": 0
+              },
+              {
+                "index": 7,
+                "end": 13,
+                "text": "物理等级留空",
+                "sentenceStart": 0
+              },
+              {
+                "index": 14,
+                "end": 22,
+                "text": "漫射光压低明暗差",
+                "sentenceStart": 14
+              },
+              {
+                "index": 23,
+                "end": 31,
+                "text": "利于街道色块分区",
+                "sentenceStart": 14
+              },
+              {
+                "index": 32,
+                "end": 38,
+                "text": "守住店面边线",
+                "sentenceStart": 32
+              },
+              {
+                "index": 39,
+                "end": 47,
+                "text": "等待人物打破重复",
+                "sentenceStart": 32
+              }
+            ],
+            "clocks": [],
+            "claims": []
+          }
+        }
+      ],
+      "tradeoffs": [
+        {
+          "windowId": "window:fnv64:d300a7a437e386a8",
+          "factIds": [
+            "window:fnv64:d300a7a437e386a8",
+            "opportunity:fnv64:d300a7a437e386a8"
+          ],
+          "reason": "蓝调城市轮廓有色调组织价值，但约14分钟且窗口短，宜预先选定完整线条。",
+          "parsed": {
+            "text": "蓝调城市轮廓有色调组织价值,但约14分钟且窗口短,宜预先选定完整线条。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 13,
+                "text": "蓝调城市轮廓有色调组织价值",
+                "sentenceStart": 0
+              },
+              {
+                "index": 14,
+                "end": 24,
+                "text": "但约14分钟且窗口短",
+                "sentenceStart": 0
+              },
+              {
+                "index": 25,
+                "end": 34,
+                "text": "宜预先选定完整线条",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "unknown",
+                "value": 14,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 16
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:fa5992b65863a0e2",
+          "factIds": [
+            "window:fnv64:fa5992b65863a0e2",
+            "opportunity:fnv64:fa5992b65863a0e2"
+          ],
+          "reason": "仍在进行且约13分钟，能见度支持远楼层次；短窗压缩调整前景与取景比例的时间。",
+          "parsed": {
+            "text": "仍在进行且约13分钟,能见度支持远楼层次;短窗压缩调整前景与取景比例的时间。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 10,
+                "text": "仍在进行且约13分钟",
+                "sentenceStart": 0
+              },
+              {
+                "index": 11,
+                "end": 20,
+                "text": "能见度支持远楼层次",
+                "sentenceStart": 0
+              },
+              {
+                "index": 21,
+                "end": 37,
+                "text": "短窗压缩调整前景与取景比例的时间",
+                "sentenceStart": 21
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 13,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 6
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:870d43a6192e76f2",
+          "factIds": [
+            "window:fnv64:870d43a6192e76f2",
+            "opportunity:fnv64:870d43a6192e76f2"
+          ],
+          "reason": "约40分钟的黄金时段漫射光适合远景分层，较长窗口便于比较引导线与前景间距。",
+          "parsed": {
+            "text": "约40分钟的黄金时段漫射光适合远景分层,较长窗口便于比较引导线与前景间距。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 19,
+                "text": "约40分钟的黄金时段漫射光适合远景分层",
+                "sentenceStart": 0
+              },
+              {
+                "index": 20,
+                "end": 36,
+                "text": "较长窗口便于比较引导线与前景间距",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 40,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 1
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:45162b5254bbb236",
+          "factIds": [
+            "window:fnv64:45162b5254bbb236",
+            "opportunity:fnv64:45162b5254bbb236"
+          ],
+          "reason": "仅约2分钟且接近日落，适合预先锁定轮廓构图，留给现场调整的时间很少。",
+          "parsed": {
+            "text": "仅约2分钟且接近日落,适合预先锁定轮廓构图,留给现场调整的时间很少。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 10,
+                "text": "仅约2分钟且接近日落",
+                "sentenceStart": 0
+              },
+              {
+                "index": 11,
+                "end": 21,
+                "text": "适合预先锁定轮廓构图",
+                "sentenceStart": 0
+              },
+              {
+                "index": 22,
+                "end": 33,
+                "text": "留给现场调整的时间很少",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 2,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 2
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:55e9ec2a2ab5572e",
+          "factIds": [
+            "window:fnv64:55e9ec2a2ab5572e",
+            "opportunity:fnv64:55e9ec2a2ab5572e",
+            "sunset"
+          ],
+          "reason": "约25分钟横跨日落；晚霞整体模型为3级而峰值局部短促，远景取景不宜把峰值当作整体。",
+          "parsed": {
+            "text": "约25分钟横跨日落;晚霞整体模型为3级而峰值局部短促,远景取景不宜把峰值当作整体。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 9,
+                "text": "约25分钟横跨日落",
+                "sentenceStart": 0
+              },
+              {
+                "index": 10,
+                "end": 26,
+                "text": "晚霞整体模型为3级而峰值局部短促",
+                "sentenceStart": 10
+              },
+              {
+                "index": 27,
+                "end": 40,
+                "text": "远景取景不宜把峰值当作整体",
+                "sentenceStart": 10
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 25,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 1
+              },
+              {
+                "field": "overallLevel",
+                "value": 3,
+                "unit": "level",
+                "approximate": false,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 17
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:f8d197faf052172e",
+          "factIds": [
+            "window:fnv64:f8d197faf052172e",
+            "opportunity:fnv64:f8d197faf052172e"
+          ],
+          "reason": "约14分钟蓝调可组织天空与远楼轮廓，但窗口短，缩小天空比例可让近景纹理承担层次。",
+          "parsed": {
+            "text": "约14分钟蓝调可组织天空与远楼轮廓,但窗口短,缩小天空比例可让近景纹理承担层次。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 17,
+                "text": "约14分钟蓝调可组织天空与远楼轮廓",
+                "sentenceStart": 0
+              },
+              {
+                "index": 18,
+                "end": 22,
+                "text": "但窗口短",
+                "sentenceStart": 0
+              },
+              {
+                "index": 23,
+                "end": 39,
+                "text": "缩小天空比例可让近景纹理承担层次",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 14,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 1
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:79d18e6ceff92a28",
+          "factIds": [
+            "window:fnv64:79d18e6ceff92a28",
+            "opportunity:fnv64:79d18e6ceff92a28"
+          ],
+          "reason": "仍在进行且约13分钟，漫射光利于柔和面部过渡；短窗更适合预先确定单一姿态与背景。",
+          "parsed": {
+            "text": "仍在进行且约13分钟,漫射光利于柔和面部过渡;短窗更适合预先确定单一姿态与背景。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 10,
+                "text": "仍在进行且约13分钟",
+                "sentenceStart": 0
+              },
+              {
+                "index": 11,
+                "end": 22,
+                "text": "漫射光利于柔和面部过渡",
+                "sentenceStart": 0
+              },
+              {
+                "index": 23,
+                "end": 39,
+                "text": "短窗更适合预先确定单一姿态与背景",
+                "sentenceStart": 23
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 13,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 6
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:9081636ceaf720f8",
+          "factIds": [
+            "window:fnv64:9081636ceaf720f8",
+            "opportunity:fnv64:9081636ceaf720f8"
+          ],
+          "reason": "约40分钟的黄金时段漫射光支持柔和人像，较长窗口可调整人物朝向并检查视线留白。",
+          "parsed": {
+            "text": "约40分钟的黄金时段漫射光支持柔和人像,较长窗口可调整人物朝向并检查视线留白。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 19,
+                "text": "约40分钟的黄金时段漫射光支持柔和人像",
+                "sentenceStart": 0
+              },
+              {
+                "index": 20,
+                "end": 38,
+                "text": "较长窗口可调整人物朝向并检查视线留白",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 40,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 1
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:779eaeb22a2b89f6",
+          "factIds": [
+            "window:fnv64:779eaeb22a2b89f6",
+            "opportunity:fnv64:779eaeb22a2b89f6"
+          ],
+          "reason": "约13分钟的漫射光适合色块与人物关系，但等待动作的余裕有限，宜先选好背景间隙。",
+          "parsed": {
+            "text": "约13分钟的漫射光适合色块与人物关系,但等待动作的余裕有限,宜先选好背景间隙。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 18,
+                "text": "约13分钟的漫射光适合色块与人物关系",
+                "sentenceStart": 0
+              },
+              {
+                "index": 19,
+                "end": 29,
+                "text": "但等待动作的余裕有限",
+                "sentenceStart": 0
+              },
+              {
+                "index": 30,
+                "end": 38,
+                "text": "宜先选好背景间隙",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 13,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 1
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:16b736f2813291b6",
+          "factIds": [
+            "window:fnv64:16b736f2813291b6",
+            "opportunity:fnv64:16b736f2813291b6"
+          ],
+          "reason": "约40分钟的漫射光便于等待行人打破街道重复，较长窗口可尝试不同站位与色块关系。",
+          "parsed": {
+            "text": "约40分钟的漫射光便于等待行人打破街道重复,较长窗口可尝试不同站位与色块关系。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 21,
+                "text": "约40分钟的漫射光便于等待行人打破街道重复",
+                "sentenceStart": 0
+              },
+              {
+                "index": 22,
+                "end": 38,
+                "text": "较长窗口可尝试不同站位与色块关系",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 40,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "rawResponseDigest": "bc9d09712be8a91c62efd15d1dd2a10b5051d566d02e8f5e6005145d5e67490b",
+      "issues": [
+        "analysis-fact-scope",
+        "analysis-fact-scope:opportunity:fnv64:fa5992b65863a0e2/light:2",
+        "analysis-unsupported-number",
+        "analysis-unsupported-number:opportunity:fnv64:fa5992b65863a0e2",
+        "analysis-fact-scope:opportunity:fnv64:870d43a6192e76f2/light:2",
+        "analysis-unsupported-number:opportunity:fnv64:870d43a6192e76f2",
+        "analysis-unsupported-number:opportunity:fnv64:55e9ec2a2ab5572e",
+        "analysis-unsupported-number:opportunity:fnv64:f8d197faf052172e",
+        "analysis-unsupported-number:sunset.reason",
+        "analysis-unsupported-number:window:fnv64:55e9ec2a2ab5572e",
+        "analysis-unsupported-number:window:fnv64:f8d197faf052172e",
+        "tradeoff-fact-reference",
+        "tradeoff-fact-reference:window:fnv64:79d18e6ceff92a28/window:fnv64:9081636ceaf720f8"
+      ],
+      "sunset": {
+        "physicalLevel": null,
+        "reason": "模型整体与峰值均为3档，峰值属局部或短暂；光路云层缺项、雨情资格未知，霞色与可着色天空范围未知。",
+        "evidenceIds": [
+          "s0",
+          "s3",
+          "s6",
+          "s9",
+          "s12",
+          "s15",
+          "s18",
+          "s21",
+          "s24",
+          "s27",
+          "s30",
+          "s33",
+          "s36",
+          "s49",
+          "s52",
+          "s55",
+          "s58",
+          "s61",
+          "s64",
+          "s67",
+          "s70",
+          "s73",
+          "s76",
+          "s79",
+          "s82",
+          "s88",
+          "s89",
+          "s90",
+          "s91",
+          "s105",
+          "s107"
+        ],
+        "factIds": [
+          "sunset"
+        ],
+        "knowledgeKeys": [],
+        "factors": [
+          {
+            "kind": "sunset-geometry",
+            "effect": "neutral",
+            "factIds": [
+              "solar",
+              "sunset"
+            ]
+          },
+          {
+            "kind": "missing",
+            "effect": "neutral",
+            "factIds": [
+              "sunset"
+            ]
+          }
+        ],
+        "parsed": {
+          "text": "模型整体与峰值均为3档,峰值属局部或短暂;光路云层缺项、雨情资格未知,霞色与可着色天空范围未知。",
+          "clauses": [
+            {
+              "index": 0,
+              "end": 11,
+              "text": "模型整体与峰值均为3档",
+              "sentenceStart": 0
+            },
+            {
+              "index": 12,
+              "end": 20,
+              "text": "峰值属局部或短暂",
+              "sentenceStart": 0
+            },
+            {
+              "index": 21,
+              "end": 27,
+              "text": "光路云层缺项",
+              "sentenceStart": 21
+            },
+            {
+              "index": 28,
+              "end": 34,
+              "text": "雨情资格未知",
+              "sentenceStart": 21
+            },
+            {
+              "index": 35,
+              "end": 47,
+              "text": "霞色与可着色天空范围未知",
+              "sentenceStart": 21
+            }
+          ],
+          "clocks": [],
+          "claims": [
+            {
+              "field": "unknown",
+              "value": 3,
+              "unit": "",
+              "approximate": false,
+              "exact": false,
+              "digits": 0,
+              "comparison": "eq",
+              "index": 9
+            }
+          ]
+        }
+      },
+      "opportunities": [
+        {
+          "id": "opportunity:fnv64:d300a7a437e386a8",
+          "physicalLevel": 3,
+          "imageLevel": 4,
+          "reason": "蓝调天光与城市轮廓可组织冷色层次；柔和反差保留灯景细节，风险资格仍未知。",
+          "evidenceIds": [
+            "s0",
+            "s3",
+            "s6",
+            "s9",
+            "s12",
+            "s15",
+            "s18",
+            "s21",
+            "s24",
+            "s27",
+            "s30",
+            "s33",
+            "s36",
+            "s103",
+            "s133"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:street-composition"
+          ],
+          "factIds": [
+            "opportunity:fnv64:d300a7a437e386a8",
+            "window:fnv64:d300a7a437e386a8",
+            "light:4",
+            "solar"
+          ],
+          "factors": [
+            {
+              "kind": "sunset-geometry",
+              "effect": "boost",
+              "factIds": [
+                "solar",
+                "light:4"
+              ]
+            },
+            {
+              "kind": "missing",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:d300a7a437e386a8"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "蓝调天光与城市轮廓可组织冷色层次;柔和反差保留灯景细节,风险资格仍未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 16,
+                "text": "蓝调天光与城市轮廓可组织冷色层次",
+                "sentenceStart": 0
+              },
+              {
+                "index": 17,
+                "end": 27,
+                "text": "柔和反差保留灯景细节",
+                "sentenceStart": 17
+              },
+              {
+                "index": 28,
+                "end": 35,
+                "text": "风险资格仍未知",
+                "sentenceStart": 17
+              }
+            ],
+            "clocks": [],
+            "claims": []
+          }
+        },
+        {
+          "id": "opportunity:fnv64:fa5992b65863a0e2",
+          "physicalLevel": 4,
+          "imageLevel": 4,
+          "reason": "直射占比约18%的漫射光减弱硬影；24.1公里能见度与AOD 0.11支持远层分离，资格未知。",
+          "evidenceIds": [
+            "s0",
+            "s103",
+            "s113",
+            "s120"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:landscape-composition",
+            "hikari-original-fieldcraft:1:landscape-light"
+          ],
+          "factIds": [
+            "opportunity:fnv64:fa5992b65863a0e2",
+            "window:fnv64:fa5992b65863a0e2",
+            "light:0",
+            "light:2"
+          ],
+          "factors": [
+            {
+              "kind": "direct-diffuse",
+              "effect": "boost",
+              "factIds": [
+                "light:0"
+              ]
+            },
+            {
+              "kind": "missing",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:fa5992b65863a0e2"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "直射占比约18%的漫射光减弱硬影;24.1公里能见度与AOD 0.11支持远层分离,资格未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 16,
+                "text": "直射占比约18%的漫射光减弱硬影",
+                "sentenceStart": 0
+              },
+              {
+                "index": 17,
+                "end": 41,
+                "text": "24.1公里能见度与AOD 0.11支持远层分离",
+                "sentenceStart": 17
+              },
+              {
+                "index": 42,
+                "end": 46,
+                "text": "资格未知",
+                "sentenceStart": 17
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "directFraction",
+                "value": 18,
+                "unit": "%",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 5
+              },
+              {
+                "field": "unknown",
+                "value": 24.1,
+                "unit": "km",
+                "approximate": false,
+                "exact": false,
+                "digits": 1,
+                "comparison": "eq",
+                "index": 17
+              },
+              {
+                "field": "unknown",
+                "value": 0.11,
+                "unit": "",
+                "approximate": false,
+                "exact": false,
+                "digits": 2,
+                "comparison": "eq",
+                "index": 31
+              }
+            ]
+          }
+        },
+        {
+          "id": "opportunity:fnv64:870d43a6192e76f2",
+          "physicalLevel": 4,
+          "imageLevel": 4,
+          "reason": "黄金时段的漫射光减弱硬影，24.1公里能见度与AOD 0.11支撑远层轮廓；资格仍未知。",
+          "evidenceIds": [
+            "s0",
+            "s103",
+            "s113",
+            "s120"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:landscape-composition",
+            "hikari-original-fieldcraft:1:landscape-light"
+          ],
+          "factIds": [
+            "opportunity:fnv64:870d43a6192e76f2",
+            "window:fnv64:870d43a6192e76f2",
+            "light:1",
+            "light:2"
+          ],
+          "factors": [
+            {
+              "kind": "direct-diffuse",
+              "effect": "boost",
+              "factIds": [
+                "light:1"
+              ]
+            },
+            {
+              "kind": "missing",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:870d43a6192e76f2"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "黄金时段的漫射光减弱硬影,24.1公里能见度与AOD 0.11支撑远层轮廓;资格仍未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 12,
+                "text": "黄金时段的漫射光减弱硬影",
+                "sentenceStart": 0
+              },
+              {
+                "index": 13,
+                "end": 37,
+                "text": "24.1公里能见度与AOD 0.11支撑远层轮廓",
+                "sentenceStart": 0
+              },
+              {
+                "index": 38,
+                "end": 43,
+                "text": "资格仍未知",
+                "sentenceStart": 38
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "unknown",
+                "value": 24.1,
+                "unit": "km",
+                "approximate": false,
+                "exact": false,
+                "digits": 1,
+                "comparison": "eq",
+                "index": 13
+              },
+              {
+                "field": "unknown",
+                "value": 0.11,
+                "unit": "",
+                "approximate": false,
+                "exact": false,
+                "digits": 2,
+                "comparison": "eq",
+                "index": 27
+              }
+            ]
+          }
+        },
+        {
+          "id": "opportunity:fnv64:45162b5254bbb236",
+          "physicalLevel": 3,
+          "imageLevel": 3,
+          "reason": "不足2分钟的暮光交界适合快速收紧远景构图；柔和反差保留层次，风险资格未知。",
+          "evidenceIds": [
+            "s0",
+            "s3",
+            "s6",
+            "s9",
+            "s12",
+            "s15",
+            "s18",
+            "s21",
+            "s24",
+            "s27",
+            "s30",
+            "s33",
+            "s36",
+            "s103"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:landscape-composition"
+          ],
+          "factIds": [
+            "opportunity:fnv64:45162b5254bbb236",
+            "window:fnv64:45162b5254bbb236",
+            "light:2"
+          ],
+          "factors": [
+            {
+              "kind": "duration",
+              "effect": "reduce",
+              "factIds": [
+                "window:fnv64:45162b5254bbb236"
+              ]
+            },
+            {
+              "kind": "missing",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:45162b5254bbb236"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "不足2分钟的暮光交界适合快速收紧远景构图;柔和反差保留层次,风险资格未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 20,
+                "text": "不足2分钟的暮光交界适合快速收紧远景构图",
+                "sentenceStart": 0
+              },
+              {
+                "index": 21,
+                "end": 29,
+                "text": "柔和反差保留层次",
+                "sentenceStart": 21
+              },
+              {
+                "index": 30,
+                "end": 36,
+                "text": "风险资格未知",
+                "sentenceStart": 21
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 2,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "lt",
+                "index": 2
+              }
+            ]
+          }
+        },
+        {
+          "id": "opportunity:fnv64:55e9ec2a2ab5572e",
+          "physicalLevel": 2,
+          "imageLevel": 3,
+          "reason": "地平线下短波预报为0瓦/平方米，远层照明偏弱；压低天空比例，以近景纹理承接画面，资格未知。",
+          "evidenceIds": [
+            "s0",
+            "s103",
+            "s133"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:landscape-composition"
+          ],
+          "factIds": [
+            "opportunity:fnv64:55e9ec2a2ab5572e",
+            "window:fnv64:55e9ec2a2ab5572e",
+            "light:3"
+          ],
+          "factors": [
+            {
+              "kind": "direct-diffuse",
+              "effect": "reduce",
+              "factIds": [
+                "light:3"
+              ]
+            },
+            {
+              "kind": "missing",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:55e9ec2a2ab5572e"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "地平线下短波预报为0瓦/平方米,远层照明偏弱;压低天空比例,以近景纹理承接画面,资格未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 15,
+                "text": "地平线下短波预报为0瓦/平方米",
+                "sentenceStart": 0
+              },
+              {
+                "index": 16,
+                "end": 22,
+                "text": "远层照明偏弱",
+                "sentenceStart": 0
+              },
+              {
+                "index": 23,
+                "end": 29,
+                "text": "压低天空比例",
+                "sentenceStart": 23
+              },
+              {
+                "index": 30,
+                "end": 39,
+                "text": "以近景纹理承接画面",
+                "sentenceStart": 23
+              },
+              {
+                "index": 40,
+                "end": 44,
+                "text": "资格未知",
+                "sentenceStart": 23
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "unknown",
+                "value": 0,
+                "unit": "W/m2",
+                "approximate": false,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 9
+              }
+            ]
+          }
+        },
+        {
+          "id": "opportunity:fnv64:f8d197faf052172e",
+          "physicalLevel": 2,
+          "imageLevel": 3,
+          "reason": "蓝调时段仍可组织地物轮廓，但短波预报为0瓦/平方米；约14分钟限制远景细节调整，资格未知。",
+          "evidenceIds": [
+            "s0",
+            "s103",
+            "s133"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:landscape-composition"
+          ],
+          "factIds": [
+            "opportunity:fnv64:f8d197faf052172e",
+            "window:fnv64:f8d197faf052172e",
+            "light:4"
+          ],
+          "factors": [
+            {
+              "kind": "duration",
+              "effect": "reduce",
+              "factIds": [
+                "window:fnv64:f8d197faf052172e"
+              ]
+            },
+            {
+              "kind": "missing",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:f8d197faf052172e"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "蓝调时段仍可组织地物轮廓,但短波预报为0瓦/平方米;约14分钟限制远景细节调整,资格未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 12,
+                "text": "蓝调时段仍可组织地物轮廓",
+                "sentenceStart": 0
+              },
+              {
+                "index": 13,
+                "end": 25,
+                "text": "但短波预报为0瓦/平方米",
+                "sentenceStart": 0
+              },
+              {
+                "index": 26,
+                "end": 39,
+                "text": "约14分钟限制远景细节调整",
+                "sentenceStart": 26
+              },
+              {
+                "index": 40,
+                "end": 44,
+                "text": "资格未知",
+                "sentenceStart": 26
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "unknown",
+                "value": 0,
+                "unit": "W/m2",
+                "approximate": false,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 19
+              },
+              {
+                "field": "duration",
+                "value": 14,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 27
+              }
+            ]
+          }
+        },
+        {
+          "id": "opportunity:fnv64:79d18e6ceff92a28",
+          "physicalLevel": 4,
+          "imageLevel": 4,
+          "reason": "直射占比约18%的漫射光减弱面部硬影，柔和过渡利于肤色层次；风险资格未知。",
+          "evidenceIds": [
+            "s0",
+            "s103",
+            "s113",
+            "s120"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:portrait-composition",
+            "hikari-original-fieldcraft:1:portrait-light"
+          ],
+          "factIds": [
+            "opportunity:fnv64:79d18e6ceff92a28",
+            "window:fnv64:79d18e6ceff92a28",
+            "light:0"
+          ],
+          "factors": [
+            {
+              "kind": "direct-diffuse",
+              "effect": "boost",
+              "factIds": [
+                "light:0"
+              ]
+            },
+            {
+              "kind": "missing",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:79d18e6ceff92a28"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "直射占比约18%的漫射光减弱面部硬影,柔和过渡利于肤色层次;风险资格未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 18,
+                "text": "直射占比约18%的漫射光减弱面部硬影",
+                "sentenceStart": 0
+              },
+              {
+                "index": 19,
+                "end": 29,
+                "text": "柔和过渡利于肤色层次",
+                "sentenceStart": 0
+              },
+              {
+                "index": 30,
+                "end": 36,
+                "text": "风险资格未知",
+                "sentenceStart": 30
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "directFraction",
+                "value": 18,
+                "unit": "%",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 5
+              }
+            ]
+          }
+        },
+        {
+          "id": "opportunity:fnv64:9081636ceaf720f8",
+          "physicalLevel": 4,
+          "imageLevel": 4,
+          "reason": "黄金时段的漫射光减弱面部硬影，便于保留肤色层次；留出人物视线前方空白，资格未知。",
+          "evidenceIds": [
+            "s0",
+            "s103",
+            "s113",
+            "s120"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:portrait-composition",
+            "hikari-original-fieldcraft:1:portrait-light"
+          ],
+          "factIds": [
+            "opportunity:fnv64:9081636ceaf720f8",
+            "window:fnv64:9081636ceaf720f8",
+            "light:1"
+          ],
+          "factors": [
+            {
+              "kind": "direct-diffuse",
+              "effect": "boost",
+              "factIds": [
+                "light:1"
+              ]
+            },
+            {
+              "kind": "missing",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:9081636ceaf720f8"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "黄金时段的漫射光减弱面部硬影,便于保留肤色层次;留出人物视线前方空白,资格未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 14,
+                "text": "黄金时段的漫射光减弱面部硬影",
+                "sentenceStart": 0
+              },
+              {
+                "index": 15,
+                "end": 23,
+                "text": "便于保留肤色层次",
+                "sentenceStart": 0
+              },
+              {
+                "index": 24,
+                "end": 34,
+                "text": "留出人物视线前方空白",
+                "sentenceStart": 24
+              },
+              {
+                "index": 35,
+                "end": 39,
+                "text": "资格未知",
+                "sentenceStart": 24
+              }
+            ],
+            "clocks": [],
+            "claims": []
+          }
+        },
+        {
+          "id": "opportunity:fnv64:779eaeb22a2b89f6",
+          "physicalLevel": 4,
+          "imageLevel": 3,
+          "reason": "漫射光减弱浓重投影，适合并置店面与衣服色块；侧移用门框留出行人通道，资格未知。",
+          "evidenceIds": [
+            "s0",
+            "s103",
+            "s113",
+            "s120"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:street-composition",
+            "hikari-original-fieldcraft:1:street-light"
+          ],
+          "factIds": [
+            "opportunity:fnv64:779eaeb22a2b89f6",
+            "window:fnv64:779eaeb22a2b89f6",
+            "light:0"
+          ],
+          "factors": [
+            {
+              "kind": "direct-diffuse",
+              "effect": "boost",
+              "factIds": [
+                "light:0"
+              ]
+            },
+            {
+              "kind": "missing",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:779eaeb22a2b89f6"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "漫射光减弱浓重投影,适合并置店面与衣服色块;侧移用门框留出行人通道,资格未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 9,
+                "text": "漫射光减弱浓重投影",
+                "sentenceStart": 0
+              },
+              {
+                "index": 10,
+                "end": 21,
+                "text": "适合并置店面与衣服色块",
+                "sentenceStart": 0
+              },
+              {
+                "index": 22,
+                "end": 33,
+                "text": "侧移用门框留出行人通道",
+                "sentenceStart": 22
+              },
+              {
+                "index": 34,
+                "end": 38,
+                "text": "资格未知",
+                "sentenceStart": 22
+              }
+            ],
+            "clocks": [],
+            "claims": []
+          }
+        },
+        {
+          "id": "opportunity:fnv64:16b736f2813291b6",
+          "physicalLevel": 4,
+          "imageLevel": 3,
+          "reason": "黄金时段的漫射光减弱硬影，店面、衣服色块更易并置；等待行人动作打破重复，资格未知。",
+          "evidenceIds": [
+            "s0",
+            "s103",
+            "s113",
+            "s120"
+          ],
+          "knowledgeKeys": [
+            "hikari-original-fieldcraft:1:street-composition",
+            "hikari-original-fieldcraft:1:street-light"
+          ],
+          "factIds": [
+            "opportunity:fnv64:16b736f2813291b6",
+            "window:fnv64:16b736f2813291b6",
+            "light:1"
+          ],
+          "factors": [
+            {
+              "kind": "direct-diffuse",
+              "effect": "boost",
+              "factIds": [
+                "light:1"
+              ]
+            },
+            {
+              "kind": "missing",
+              "effect": "neutral",
+              "factIds": [
+                "window:fnv64:16b736f2813291b6"
+              ]
+            }
+          ],
+          "parsed": {
+            "text": "黄金时段的漫射光减弱硬影,店面、衣服色块更易并置;等待行人动作打破重复,资格未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 12,
+                "text": "黄金时段的漫射光减弱硬影",
+                "sentenceStart": 0
+              },
+              {
+                "index": 13,
+                "end": 15,
+                "text": "店面",
+                "sentenceStart": 0
+              },
+              {
+                "index": 16,
+                "end": 24,
+                "text": "衣服色块更易并置",
+                "sentenceStart": 0
+              },
+              {
+                "index": 25,
+                "end": 35,
+                "text": "等待行人动作打破重复",
+                "sentenceStart": 25
+              },
+              {
+                "index": 36,
+                "end": 40,
+                "text": "资格未知",
+                "sentenceStart": 25
+              }
+            ],
+            "clocks": [],
+            "claims": []
+          }
+        }
+      ],
+      "tradeoffs": [
+        {
+          "windowId": "window:fnv64:d300a7a437e386a8",
+          "factIds": [
+            "window:fnv64:d300a7a437e386a8",
+            "opportunity:fnv64:d300a7a437e386a8",
+            "light:4"
+          ],
+          "reason": "约14分钟的蓝调段可拍城市轮廓，但窗口为短窗且资格未知，故不列优选。",
+          "parsed": {
+            "text": "约14分钟的蓝调段可拍城市轮廓,但窗口为短窗且资格未知,故不列优选。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 15,
+                "text": "约14分钟的蓝调段可拍城市轮廓",
+                "sentenceStart": 0
+              },
+              {
+                "index": 16,
+                "end": 27,
+                "text": "但窗口为短窗且资格未知",
+                "sentenceStart": 0
+              },
+              {
+                "index": 28,
+                "end": 33,
+                "text": "故不列优选",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 14,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 1
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:fa5992b65863a0e2",
+          "factIds": [
+            "window:fnv64:fa5992b65863a0e2",
+            "opportunity:fnv64:fa5992b65863a0e2",
+            "light:0"
+          ],
+          "reason": "当前约13分钟的漫射光支持远景层次，但时间短且风险资格未知。",
+          "parsed": {
+            "text": "当前约13分钟的漫射光支持远景层次,但时间短且风险资格未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 17,
+                "text": "当前约13分钟的漫射光支持远景层次",
+                "sentenceStart": 0
+              },
+              {
+                "index": 18,
+                "end": 29,
+                "text": "但时间短且风险资格未知",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 13,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 3
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:870d43a6192e76f2",
+          "factIds": [
+            "window:fnv64:870d43a6192e76f2",
+            "opportunity:fnv64:870d43a6192e76f2",
+            "light:1"
+          ],
+          "reason": "约40分钟黄金段有利安排远近层次，漫射光减硬影；资格未知，不能纳入优选。",
+          "parsed": {
+            "text": "约40分钟黄金段有利安排远近层次,漫射光减硬影;资格未知,不能纳入优选。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 16,
+                "text": "约40分钟黄金段有利安排远近层次",
+                "sentenceStart": 0
+              },
+              {
+                "index": 17,
+                "end": 23,
+                "text": "漫射光减硬影",
+                "sentenceStart": 0
+              },
+              {
+                "index": 24,
+                "end": 28,
+                "text": "资格未知",
+                "sentenceStart": 24
+              },
+              {
+                "index": 29,
+                "end": 35,
+                "text": "不能纳入优选",
+                "sentenceStart": 24
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 40,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 1
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:45162b5254bbb236",
+          "factIds": [
+            "window:fnv64:45162b5254bbb236",
+            "opportunity:fnv64:45162b5254bbb236",
+            "light:2"
+          ],
+          "reason": "不足2分钟的转换段几乎没有重构余地，柔反差有利层次但资格未知。",
+          "parsed": {
+            "text": "不足2分钟的转换段几乎没有重构余地,柔反差有利层次但资格未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 17,
+                "text": "不足2分钟的转换段几乎没有重构余地",
+                "sentenceStart": 0
+              },
+              {
+                "index": 18,
+                "end": 30,
+                "text": "柔反差有利层次但资格未知",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 2,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "lt",
+                "index": 2
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:55e9ec2a2ab5572e",
+          "factIds": [
+            "window:fnv64:55e9ec2a2ab5572e",
+            "opportunity:fnv64:55e9ec2a2ab5572e",
+            "light:3"
+          ],
+          "reason": "约25分钟暮光可安排构图，但短波为0瓦/平方米，远层光弱且资格未知。",
+          "parsed": {
+            "text": "约25分钟暮光可安排构图,但短波为0瓦/平方米,远层光弱且资格未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 12,
+                "text": "约25分钟暮光可安排构图",
+                "sentenceStart": 0
+              },
+              {
+                "index": 13,
+                "end": 23,
+                "text": "但短波为0瓦/平方米",
+                "sentenceStart": 0
+              },
+              {
+                "index": 24,
+                "end": 33,
+                "text": "远层光弱且资格未知",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 25,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 1
+              },
+              {
+                "field": "unknown",
+                "value": 0,
+                "unit": "W/m2",
+                "approximate": false,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 17
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:f8d197faf052172e",
+          "factIds": [
+            "window:fnv64:f8d197faf052172e",
+            "opportunity:fnv64:f8d197faf052172e",
+            "light:4"
+          ],
+          "reason": "蓝调与轮廓仍有色调关系，但仅约14分钟、短波为0瓦/平方米且资格未知。",
+          "parsed": {
+            "text": "蓝调与轮廓仍有色调关系,但仅约14分钟、短波为0瓦/平方米且资格未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 11,
+                "text": "蓝调与轮廓仍有色调关系",
+                "sentenceStart": 0
+              },
+              {
+                "index": 12,
+                "end": 19,
+                "text": "但仅约14分钟",
+                "sentenceStart": 0
+              },
+              {
+                "index": 20,
+                "end": 34,
+                "text": "短波为0瓦/平方米且资格未知",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 14,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 15
+              },
+              {
+                "field": "unknown",
+                "value": 0,
+                "unit": "W/m2",
+                "approximate": false,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 23
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:79d18e6ceff92a28",
+          "factIds": [
+            "window:fnv64:79d18e6ceff92a28",
+            "window:fnv64:9081636ceaf720f8",
+            "light:0"
+          ],
+          "reason": "柔光适合面部明暗过渡，但本窗约13分钟，短于后续人物窗口且资格未知。",
+          "parsed": {
+            "text": "柔光适合面部明暗过渡,但本窗约13分钟,短于后续人物窗口且资格未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 10,
+                "text": "柔光适合面部明暗过渡",
+                "sentenceStart": 0
+              },
+              {
+                "index": 11,
+                "end": 19,
+                "text": "但本窗约13分钟",
+                "sentenceStart": 0
+              },
+              {
+                "index": 20,
+                "end": 33,
+                "text": "短于后续人物窗口且资格未知",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 13,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 15
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:9081636ceaf720f8",
+          "factIds": [
+            "window:fnv64:9081636ceaf720f8",
+            "opportunity:fnv64:9081636ceaf720f8",
+            "light:1"
+          ],
+          "reason": "约40分钟柔光段利于人物留白与多次调整，但风险资格未知，暂不列优选。",
+          "parsed": {
+            "text": "约40分钟柔光段利于人物留白与多次调整,但风险资格未知,暂不列优选。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 19,
+                "text": "约40分钟柔光段利于人物留白与多次调整",
+                "sentenceStart": 0
+              },
+              {
+                "index": 20,
+                "end": 27,
+                "text": "但风险资格未知",
+                "sentenceStart": 0
+              },
+              {
+                "index": 28,
+                "end": 33,
+                "text": "暂不列优选",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 40,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 1
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:779eaeb22a2b89f6",
+          "factIds": [
+            "window:fnv64:779eaeb22a2b89f6",
+            "opportunity:fnv64:779eaeb22a2b89f6",
+            "light:0"
+          ],
+          "reason": "漫射光利于色块组织，但约13分钟短窗限制等待行人动作，资格未知。",
+          "parsed": {
+            "text": "漫射光利于色块组织,但约13分钟短窗限制等待行人动作,资格未知。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 9,
+                "text": "漫射光利于色块组织",
+                "sentenceStart": 0
+              },
+              {
+                "index": 10,
+                "end": 26,
+                "text": "但约13分钟短窗限制等待行人动作",
+                "sentenceStart": 0
+              },
+              {
+                "index": 27,
+                "end": 31,
+                "text": "资格未知",
+                "sentenceStart": 0
+              }
+            ],
+            "clocks": [],
+            "claims": [
+              {
+                "field": "duration",
+                "value": 13,
+                "unit": "min",
+                "approximate": true,
+                "exact": false,
+                "digits": 0,
+                "comparison": "eq",
+                "index": 12
+              }
+            ]
+          }
+        },
+        {
+          "windowId": "window:fnv64:16b736f2813291b6",
+          "factIds": [
+            "window:fnv64:16b736f2813291b6",
+            "opportunity:fnv64:16b736f2813291b6",
+            "light:1"
+          ],
+          "reason": "较长黄金段便于等待行人打破色块重复，漫射减硬影；资格未知，暂不列优选。",
+          "parsed": {
+            "text": "较长黄金段便于等待行人打破色块重复,漫射减硬影;资格未知,暂不列优选。",
+            "clauses": [
+              {
+                "index": 0,
+                "end": 17,
+                "text": "较长黄金段便于等待行人打破色块重复",
+                "sentenceStart": 0
+              },
+              {
+                "index": 18,
+                "end": 23,
+                "text": "漫射减硬影",
+                "sentenceStart": 0
+              },
+              {
+                "index": 24,
+                "end": 28,
+                "text": "资格未知",
+                "sentenceStart": 24
+              },
+              {
+                "index": 29,
+                "end": 34,
+                "text": "暂不列优选",
+                "sentenceStart": 24
+              }
+            ],
+            "clocks": [],
+            "claims": []
+          }
+        }
+      ]
+    }
+  ],
+  "sourceSha256": {
+    "src/server/journal/generation/validation.ts": "cd025bfc9164bd98cf842547559504cbbc866b20c3413cd2a5df03d144a3c40c",
+    "src/server/journal/generation/quantities.ts": "c1e621004cf3b04d772b0a208c23214f7b80cc35e146dedf17c8a203e1e53f9f",
+    "src/server/journal/generation/quantity-phrases.ts": "87f9a93c3cf3aae6dcf900f10070f7c472494eb8c5e3d1524d0cb42b579dcc0b",
+    "src/server/journal/generation/contracts.ts": "99185e0abd5ccd5439cecdab997b769896141d172a81fb53573fda224300cef5",
+    "scripts/interpretation-evaluation/diagnose_ai.ts": "387a7766786430205fe1746aa7100f3fcb824caabfd1f2a5f096f3a9204d88b7"
+  }
+}

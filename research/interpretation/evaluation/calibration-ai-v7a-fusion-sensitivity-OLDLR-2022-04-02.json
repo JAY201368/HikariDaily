@@ -1,0 +1,338 @@
+{
+  "version": "t09-actual-ai-fusion-sensitivity-v2",
+  "split": "calibration",
+  "series": "ai-v7a",
+  "expectedCases": 8,
+  "evaluatedCases": 1,
+  "completeCohort": false,
+  "originalUsage": {
+    "originalRunCount": 1,
+    "providerCalls": 2,
+    "inputTokens": 153045,
+    "outputTokens": 42227,
+    "totalTokens": 195272,
+    "knownInputTokens": 153045,
+    "knownOutputTokens": 42227,
+    "knownTotalTokens": 195272,
+    "unknownUsageRuns": 0,
+    "usageComplete": true,
+    "runIdentities": [
+      "ai-v5/mwjy0snp/OLDLR-2022-04-02"
+    ]
+  },
+  "newProviderCalls": 0,
+  "successes": 0,
+  "failures": 1,
+  "parameters": {
+    "version": "journal-fusion-v2-uncalibrated",
+    "calibration": "uncalibrated",
+    "calibrationReference": null,
+    "physicalDeterministicWeight": 0.8,
+    "physicalMaximumDelta": 0.4,
+    "imageDeterministicWeight": 0.35,
+    "imageMaximumDelta": 1.25
+  },
+  "decision": "Retain engineering defaults; one-sided lower bounds cannot identify bidirectional error optimum",
+  "grid": [
+    {
+      "weight": 0.6,
+      "maximum": 0.2,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.6,
+      "maximum": 0.4,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.6,
+      "maximum": 0.8,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.8,
+      "maximum": 0.2,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.8,
+      "maximum": 0.4,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.8,
+      "maximum": 0.8,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 1,
+      "maximum": 0.2,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 1,
+      "maximum": 0.4,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 1,
+      "maximum": 0.8,
+      "gapDenominator": 1,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    }
+  ],
+  "rows": [
+    {
+      "caseId": "OLDLR-2022-04-02",
+      "status": "failed",
+      "originalStatus": "failed",
+      "originalFailure": "invalid-analysis",
+      "analysisSource": "trusted-legacy-v4-revalidation",
+      "actualPromptVersion": "journal-prompts-v4",
+      "effectiveValidatorVersion": "journal-validator-v7",
+      "effectiveArtifactSha256": "99c46f80b32c2ab7d887271ea40ac78b53faa9c9f34c0b2d71495bc89b954877",
+      "originalArtifactSha256": "f90ddd253ed1c4e508b859b9d2b8948dbffa2773b62d57f6e52514068385f0ec",
+      "newProviderCalls": 0,
+      "originalRun": {
+        "runIdentity": "ai-v5/mwjy0snp/OLDLR-2022-04-02",
+        "providerCalls": 2,
+        "runs": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 76489,
+              "outputTokens": 19686,
+              "totalTokens": 96175
+            },
+            "durationMs": 367007
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 76556,
+              "outputTokens": 22541,
+              "totalTokens": 99097
+            },
+            "durationMs": 417155
+          }
+        ]
+      },
+      "analysisDigest": null,
+      "revalidationChecks": [
+        {
+          "index": 0,
+          "digest": "03ca9e747e24be4879405ff73355fcf4257f5c606bc58999bcfc9985519616f9",
+          "decodedDigest": "1c19af999fd3b3eda935a58d72dd633b2ca6363e74057d5c73ad80b17ab888b0",
+          "issues": [
+            "analysis-unsupported-number",
+            "analysis-unsupported-number:sunset.reason"
+          ]
+        },
+        {
+          "index": 1,
+          "digest": "bc9d09712be8a91c62efd15d1dd2a10b5051d566d02e8f5e6005145d5e67490b",
+          "decodedDigest": "f05eb4ef8cc07e85c63dd69d2fb343b4f26cbeaebcaf8dade010261bec1f669b",
+          "issues": [
+            "analysis-fact-scope",
+            "analysis-fact-scope:opportunity:fnv64:fa5992b65863a0e2/light:2",
+            "analysis-fact-scope:opportunity:fnv64:870d43a6192e76f2/light:2",
+            "tradeoff-fact-reference",
+            "tradeoff-fact-reference:window:fnv64:79d18e6ceff92a28/window:fnv64:9081636ceaf720f8"
+          ]
+        }
+      ],
+      "observedWholeWindowOccurred": true,
+      "observedStrength": 2,
+      "observedStrengthIsLowerBound": true,
+      "lowerBoundLevel": 3,
+      "variants": [
+        {
+          "weight": 0.6,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,8 +1,12 @@
 # Physical sunset method v1
 
 This module is a new, deterministic model. `sunset.ts` and `sunset-input.ts`
-remain the `ecmwf-spatial-2026-10` evaluation baseline. No Eye2Sky labels or
-independent evaluation outcomes were inspected when choosing these defaults.
+remain the `ecmwf-spatial-2026-10` evaluation baseline. T09 selected the current
+brightness normalization, first two level cutoffs and opportunity-cell threshold
+using only the frozen Eye2Sky calibration subset. The upper two level cutoffs,
+geometry, optical and integration parameters retain their documented engineering
+values; the labels do not cover observed strengths 3 or 4. Independent labels
+and outcomes were excluded from this parameter selection.
 `parameters.ts` is the complete T09 calibration entry: supply a full object,
 new `parameterVersion`, `calibration="calibrated"` and `calibrationReference`.
 The returned parameter hash also identifies the exact values.

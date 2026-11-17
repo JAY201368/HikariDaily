@@ -1,0 +1,222 @@
+{
+  "version": "t09-network-period-environment-evidence-v1",
+  "networkFailures": [
+    {
+      "caseId": "OLDLR-2022-05-02",
+      "asset": {
+        "cachePath": "T09/ai-v6/OLDLR-2022-05-02-mwjzzqq8.json.gz",
+        "sha256": "436bd35601928843554e5f2f22e9cbe7cb0f627ce9e6b1c502e6164a1dbd7223",
+        "bytes": 1132813
+      },
+      "runIdentity": "ai-v6/mwjzzqq8/OLDLR-2022-05-02",
+      "originalStatus": "failed",
+      "code": "model-unavailable",
+      "calls": 1,
+      "durationMs": 170469,
+      "safeModelError": "SITE_MODEL_UNAVAILABLE",
+      "execution": null,
+      "originalAuditAttempts": [
+        {
+          "purpose": "journal-analysis",
+          "outcome": "failed",
+          "code": "SITE_MODEL_UNAVAILABLE",
+          "durationMs": 159021,
+          "execution": null
+        }
+      ],
+      "remoteAcceptance": "unknown",
+      "usage": "unknown",
+      "exactCliExitCode": "not retained in original audit"
+    },
+    {
+      "caseId": "OLDLR-2022-06-02",
+      "asset": {
+        "cachePath": "T09/ai-v6/OLDLR-2022-06-02-mwjzzqq8.json.gz",
+        "sha256": "fb13ce657872fa794e58d8b8d87658325ddaadd49678fe7bb2c520481747891f",
+        "bytes": 1073236
+      },
+      "runIdentity": "ai-v6/mwjzzqq8/OLDLR-2022-06-02",
+      "originalStatus": "failed",
+      "code": "model-unavailable",
+      "calls": 1,
+      "durationMs": 168671,
+      "safeModelError": "SITE_MODEL_UNAVAILABLE",
+      "execution": null,
+      "originalAuditAttempts": [
+        {
+          "purpose": "journal-analysis",
+          "outcome": "failed",
+          "code": "SITE_MODEL_UNAVAILABLE",
+          "durationMs": 158032,
+          "execution": null
+        }
+      ],
+      "remoteAcceptance": "unknown",
+      "usage": "unknown",
+      "exactCliExitCode": "not retained in original audit"
+    },
+    {
+      "caseId": "OLDLR-2022-07-02",
+      "asset": {
+        "cachePath": "T09/ai-v6/OLDLR-2022-07-02-mwjzzqq8.json.gz",
+        "sha256": "099c14007e0cf9eb8092e65ad0e96d3d48a2fe8e3dc2918634fb972346382313",
+        "bytes": 1072675
+      },
+      "runIdentity": "ai-v6/mwjzzqq8/OLDLR-2022-07-02",
+      "originalStatus": "failed",
+      "code": "model-unavailable",
+      "calls": 1,
+      "durationMs": 170986,
+      "safeModelError": "SITE_MODEL_UNAVAILABLE",
+      "execution": null,
+      "originalAuditAttempts": [
+        {
+          "purpose": "journal-analysis",
+          "outcome": "failed",
+          "code": "SITE_MODEL_UNAVAILABLE",
+          "durationMs": 158289,
+          "execution": null
+        }
+      ],
+      "remoteAcceptance": "unknown",
+      "usage": "unknown",
+      "exactCliExitCode": "not retained in original audit"
+    },
+    {
+      "caseId": "OLUOL-2022-05-02",
+      "asset": {
+        "cachePath": "T09/ai-v6/OLUOL-2022-05-02-mwjzzqq8.json.gz",
+        "sha256": "0e1ab3c0a5356006d7ad85192863676859b541a5cf8a26faa3880db0e8ae28f8",
+        "bytes": 1133091
+      },
+      "runIdentity": "ai-v6/mwjzzqq8/OLUOL-2022-05-02",
+      "originalStatus": "failed",
+      "code": "model-unavailable",
+      "calls": 1,
+      "durationMs": 558033,
+      "safeModelError": "SITE_MODEL_UNAVAILABLE",
+      "execution": null,
+      "originalAuditAttempts": [
+        {
+          "purpose": "journal-analysis",
+          "outcome": "failed",
+          "code": "SITE_MODEL_UNAVAILABLE",
+          "durationMs": 546653,
+          "execution": null
+        }
+      ],
+      "remoteAcceptance": "unknown",
+      "usage": "unknown",
+      "exactCliExitCode": "not retained in original audit"
+    },
+    {
+      "caseId": "OLUOL-2022-06-02",
+      "asset": {
+        "cachePath": "T09/ai-v6/OLUOL-2022-06-02-mwjzzqq8.json.gz",
+        "sha256": "c4ba59724deab23c7de952eaea465dc370d8d202ad6d83175c487d9b0d82f58a",
+        "bytes": 1073401
+      },
+      "runIdentity": "ai-v6/mwjzzqq8/OLUOL-2022-06-02",
+      "originalStatus": "failed",
+      "code": "model-unavailable",
+      "calls": 1,
+      "durationMs": 168299,
+      "safeModelError": "SITE_MODEL_UNAVAILABLE",
+      "execution": null,
+      "originalAuditAttempts": [
+        {
+          "purpose": "journal-analysis",
+          "outcome": "failed",
+          "code": "SITE_MODEL_UNAVAILABLE",
+          "durationMs": 158075,
+          "execution": null
+        }
+      ],
+      "remoteAcceptance": "unknown",
+      "usage": "unknown",
+      "exactCliExitCode": "not retained in original audit"
+    },
+    {
+      "caseId": "OLUOL-2022-07-02",
+      "asset": {
+        "cachePath": "T09/ai-v6/OLUOL-2022-07-02-mwjzzqq8.json.gz",
+        "sha256": "b100f42915b4210d10b574a0671fd739733cc5c37bfcac844a9b8784ea9922b0",
+        "bytes": 1071956
+      },
+      "runIdentity": "ai-v6/mwjzzqq8/OLUOL-2022-07-02",
+      "originalStatus": "failed",
+      "code": "model-unavailable",
+      "calls": 1,
+      "durationMs": 171327,
+      "safeModelError": "SITE_MODEL_UNAVAILABLE",
+      "execution": null,
+      "originalAuditAttempts": [
+        {
+          "purpose": "journal-analysis",
+          "outcome": "failed",
+          "code": "SITE_MODEL_UNAVAILABLE",
+          "durationMs": 158616,
+          "execution": null
+        }
+      ],
+      "remoteAcceptance": "unknown",
+      "usage": "unknown",
+      "exactCliExitCode": "not retained in original audit"
+    }
+  ],
+  "historicalCompletedBeforeRecovery": {
+    "originalRunCount": 11,
+    "providerCalls": 16,
+    "inputTokens": null,
+    "outputTokens": null,
+    "totalTokens": null,
+    "knownInputTokens": 702514,
+    "knownOutputTokens": 219392,
+    "knownTotalTokens": 921906,
+    "unknownUsageRuns": 6,
+    "usageComplete": false,
+    "runIdentities": [
+      "legacy-asset/66fdda18b00cc95297176913f1f44cf7655e0bf125d2c38f5beafae726b48c95",
+      "legacy-asset/7e1b47ef48fed7840d2943803f6e10c710d275dad8b2cca7e41d04c70d5439aa",
+      "ai-v3/mwjte6p4/OLUOL-2022-04-02",
+      "ai-v4/mwjvrgtg/OLUOL-2022-04-02",
+      "ai-v5/mwjy0snp/OLDLR-2022-04-02",
+      "ai-v6/mwjzzqq8/OLDLR-2022-05-02",
+      "ai-v6/mwjzzqq8/OLDLR-2022-06-02",
+      "ai-v6/mwjzzqq8/OLDLR-2022-07-02",
+      "ai-v6/mwjzzqq8/OLUOL-2022-05-02",
+      "ai-v6/mwjzzqq8/OLUOL-2022-06-02",
+      "ai-v6/mwjzzqq8/OLUOL-2022-07-02"
+    ]
+  },
+  "technicalProbe": {
+    "cohortMember": false,
+    "path": "evaluation/ai-v6/technical-runtime-probe.json",
+    "usage": {
+      "inputTokens": 887,
+      "cachedInputTokens": 0,
+      "outputTokens": 15,
+      "totalTokens": 902
+    },
+    "durationMs": 11771,
+    "dispatchReady": true,
+    "dispatchAuthorized": true,
+    "inferenceExitCode": 0
+  },
+  "combinedBeforeRecovery": {
+    "recordedInvocationAttempts": 17,
+    "knownTotalTokens": 922808,
+    "totalTokens": null,
+    "unknownUsageAttempts": 6
+  },
+  "causalEvidence": {
+    "userConfirmation": "Earlier network disruption has been repaired, as explicitly conveyed by parent",
+    "currentLoginStatus": "ChatGPT logged in; local status exit0",
+    "currentProxy": "TCP connected; CONNECT200; TLS verification0; unauthenticated official metadata401",
+    "authenticatedCatalog": "exit0, 10models including luna, stderr0",
+    "inferenceProbe": "same model/effort/auth/fixed tool-free supervisor succeeded; no historical failure replaced",
+    "historicalLimitation": "Original supervisor retained safe failure only; exact per-attempt CLI exit/stdout/stderr and remote acceptance cannot be reconstructed"
+  },
+  "qualityEvaluationClosed": false,
+  "independentLabelsRead": false
+}

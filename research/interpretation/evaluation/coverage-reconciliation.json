@@ -1,0 +1,56 @@
+{
+  "version": "t09-coverage-denominator-reconciliation-v1",
+  "scope": {
+    "calibration": {
+      "wholeInputStationDays": 32,
+      "qualifiedIntervals": 42,
+      "stationDaysWithQualifiedIntervals": 32,
+      "stationDaysWithoutQualifiedIntervals": [],
+      "semanticKnownIntervals": 40,
+      "semanticUnknownIntervals": 2,
+      "wholeWindowObservedPositive": 18,
+      "wholeWindowObservedUnknown": 14
+    },
+    "independent": {
+      "wholeInputStationDays": 32,
+      "qualifiedIntervals": 42,
+      "stationDaysWithQualifiedIntervals": 30,
+      "stationDaysWithoutQualifiedIntervals": [
+        {
+          "activeMinutes": 0,
+          "baselineOriginalFiveDetected": false,
+          "baselineOriginalFiveStrength": 0,
+          "caseId": "LEEER-2022-06-05",
+          "observedStrength": null,
+          "occurred": null,
+          "physicalColoredFrameCount": 0,
+          "physicalDetected": false,
+          "physicalOverallScore": 1.0310112578345084e-07,
+          "physicalOverallStrength": 0,
+          "strengthIsLowerBound": false
+        },
+        {
+          "activeMinutes": 65.0,
+          "baselineOriginalFiveDetected": true,
+          "baselineOriginalFiveStrength": 2,
+          "caseId": "ESENS-2022-06-26",
+          "observedStrength": null,
+          "occurred": null,
+          "physicalColoredFrameCount": 2,
+          "physicalDetected": false,
+          "physicalOverallScore": 0.0004186950435904319,
+          "physicalOverallStrength": 0,
+          "strengthIsLowerBound": false
+        }
+      ],
+      "semanticKnownIntervals": 33,
+      "semanticUnknownIntervals": 9,
+      "wholeWindowObservedPositive": 18,
+      "wholeWindowObservedUnknown": 14
+    }
+  },
+  "allModelInputs": 64,
+  "allFrozenQualifiedIntervals": 84,
+  "rule": "All64 weather/model inputs remain in whole-window reporting; interval metrics use all84 T03-qualified intervals. Two independent station-days have no qualifying interval and remain whole-window semantic unknown, not model-negative or silently omitted.",
+  "reportTextCorrection": "The frozen report writer static phrase each32 station-days refers to input cohort size; final presentation must explicitly say interval metrics cover32 calibration and30 independent station-days. No scoring/source/parameter changes."
+}

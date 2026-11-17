@@ -1,0 +1,113 @@
+{
+  "version": "t09-v6-reference-verification-v1",
+  "providerCallsForThisVerification": 0,
+  "activeCases": [
+    {
+      "series": "ai-v6",
+      "caseId": "OLDLR-2022-04-02",
+      "status": "failed",
+      "origin": {
+        "runIdentity": "ai-v5/mwjy0snp/OLDLR-2022-04-02",
+        "providerCalls": 2,
+        "runs": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 76489,
+              "outputTokens": 19686,
+              "totalTokens": 96175
+            },
+            "durationMs": 367007
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 76556,
+              "outputTokens": 22541,
+              "totalTokens": 99097
+            },
+            "durationMs": 417155
+          }
+        ]
+      },
+      "newProviderCalls": 0
+    },
+    {
+      "series": "ai-v6",
+      "caseId": "OLUOL-2022-04-02",
+      "status": "succeeded",
+      "origin": {
+        "runIdentity": "ai-v4/mwjvrgtg/OLUOL-2022-04-02",
+        "providerCalls": 2,
+        "runs": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 76463,
+              "outputTokens": 25611,
+              "totalTokens": 102074
+            },
+            "durationMs": 473234
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 76495,
+              "outputTokens": 17651,
+              "totalTokens": 94146
+            },
+            "durationMs": 332995
+          }
+        ]
+      },
+      "newProviderCalls": 0
+    }
+  ],
+  "historicalDeduplicatedUsage": {
+    "originalRunCount": 5,
+    "providerCalls": 10,
+    "inputTokens": 702514,
+    "outputTokens": 219392,
+    "totalTokens": 921906,
+    "unknownUsageRuns": 0,
+    "runIdentities": [
+      "//OLDLR-2022-04-02",
+      "//OLUOL-2022-04-02",
+      "ai-v3/mwjte6p4/OLUOL-2022-04-02",
+      "ai-v4/mwjvrgtg/OLUOL-2022-04-02",
+      "ai-v5/mwjy0snp/OLDLR-2022-04-02"
+    ]
+  }
+}

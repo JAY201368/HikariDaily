@@ -1,21 +1,25 @@
 import type { PhysicalSunsetParameters, SunsetLevel } from "./types";
+export const PHYSICAL_SUNSET_PARAMETER_VALIDATION_VERSION = "physical-sunset-parameter-validation-v2" as const;
 
-/** Engineering defaults only; no Eye2Sky labels have been used to choose them.
- * T09 passes a COMPLETE new object and calibrationReference to freeze a fit. */
+/** T09 calibration selected brightness and the first two ordinal thresholds.
+ * The extent threshold also obeys the coloured-grade/extent consistency domain.
+ * Physical constants and unobserved strength3/4 thresholds retain their recorded
+ * engineering values; per-parameter status is in the calibration reference. */
 export const DEFAULT_PHYSICAL_SUNSET_PARAMETERS: Readonly<PhysicalSunsetParameters> = Object.freeze({
-  parameterVersion: "physical-sunset-parameters-v1-uncalibrated", calibration: "uncalibrated", calibrationReference: null,
+  parameterVersion: "physical-sunset-parameters-t09-v3", calibration: "calibrated",
+  calibrationReference: "research/interpretation/evaluation/parameter-freeze.json",
   earthRadiusM: 6371000, observerElevationM: null,
   pressureLevelsHpa: Object.freeze([1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100]) as unknown as number[],
   samplingRadiiKm: Object.freeze([75, 200, 450, 750, 1100]) as unknown as number[],
   azimuthStepDegrees: 30, elevationEdgesDegrees: Object.freeze([0, 10, 25, 50, 90]) as unknown as number[],
-  maximumInterpolationKm: 350, geometryStepMinutes: 5, beforeSunsetMinutes: 45, afterSunsetMinutes: 45,
+  maximumInterpolationKm: 350, geometryStepMinutes: 5, beforeSunsetMinutes: 65, afterSunsetMinutes: 50,
   pathStepM: 10000, verticalStepM: 250, atmosphereTopM: 80000, cloudTopM: 18000, aerosolTopM: 20000,
   rayleighScaleHeightM: 8000, rayleighSeaLevel550PerM: 0.000012,
   aerosolScaleHeightM: 2000, angstromExponent: 1.3,
   cloudConditionalExtinctionPerM: 0.001, cloudCorrelationLengthM: 1000, cloudSingleScatteringAlbedo: 0.9,
-  minimumCoverage: 0.8, brightnessReference: 0.08, opportunityCellScore: 0.15,
+  minimumCoverage: 0.8, brightnessReference: 0.16, opportunityCellScore: 0.001,
   persistenceReferenceMinutes: 20, minimumWindowMinutes: 10,
-  levelThresholds: Object.freeze([0.03, 0.08, 0.16, 0.28]) as unknown as [number, number, number, number],
+  levelThresholds: Object.freeze([0.001, 0.004, 0.16, 0.28]) as unknown as [number, number, number, number],
 });
 
 const increasing = (xs: number[], min: number, max: number) => xs.length > 0 && xs.every((n, i) =>
@@ -45,7 +49,8 @@ export function validatePhysicalSunsetParameters(p: PhysicalSunsetParameters) {
     p.rayleighScaleHeightM > 15000 || p.aerosolScaleHeightM > 10000 || p.angstromExponent > 4 ||
     p.cloudSingleScatteringAlbedo > 1 || p.minimumCoverage > 1 || p.brightnessReference > 1 || p.opportunityCellScore > 1 ||
     p.minimumWindowMinutes > p.persistenceReferenceMinutes || p.persistenceReferenceMinutes > 120 ||
-    !Array.isArray(p.levelThresholds) || p.levelThresholds.length !== 4 || !increasing(p.levelThresholds, 0.000001, 0.999999))
+    !Array.isArray(p.levelThresholds) || p.levelThresholds.length !== 4 || !increasing(p.levelThresholds, 0.000001, 0.999999) ||
+    p.opportunityCellScore > p.levelThresholds[0])
     throw new RangeError("晚霞参数范围、次序或采样规模无效");
 }
 export function physicalSunsetLevel(score: number, p: PhysicalSunsetParameters): SunsetLevel {

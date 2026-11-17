@@ -1,0 +1,115 @@
+{
+  "version": "t09-ai-actual-run-v1",
+  "caseId": "OLDLR-2022-04-02",
+  "split": "calibration",
+  "cohortSha256": "c991eb2b5c01c7bc86e32db53d13d0735d0f8ab4e1729720c36c2eac382799e5",
+  "physicalSelectionSha256": "f8757fa2d006ba95f61bb944478c2b07ceb8ce42083eb0326ee8aef8db1623eb",
+  "durationMs": 881349,
+  "config": {
+    "configured": true,
+    "enabled": true,
+    "version": 3,
+    "provider": "codex-subscription",
+    "model": "gpt-6-luna",
+    "effort": "max",
+    "timeoutMs": 600000,
+    "inputBytes": 262144,
+    "outputBytes": 262144,
+    "totalUsageLimit": null
+  },
+  "status": "failed",
+  "code": "invalid-analysis",
+  "runs": [
+    {
+      "requested": {
+        "model": "gpt-6-luna",
+        "effort": "max"
+      },
+      "observed": {
+        "model": null,
+        "effort": null
+      },
+      "runtimeVersion": "codex-cli 0.165.0",
+      "usage": {
+        "inputTokens": 60452,
+        "outputTokens": 21332,
+        "totalTokens": 81784
+      },
+      "durationMs": 396281
+    },
+    {
+      "requested": {
+        "model": "gpt-6-luna",
+        "effort": "max"
+      },
+      "observed": {
+        "model": null,
+        "effort": null
+      },
+      "runtimeVersion": "codex-cli 0.165.0",
+      "usage": {
+        "inputTokens": 61761,
+        "outputTokens": 25443,
+        "totalTokens": 87204
+      },
+      "durationMs": 470078
+    }
+  ],
+  "calls": 2,
+  "attempts": [
+    {
+      "purpose": "journal-analysis",
+      "outcome": "succeeded",
+      "code": null,
+      "durationMs": 396281,
+      "execution": {
+        "requested": {
+          "model": "gpt-6-luna",
+          "effort": "max"
+        },
+        "observed": {
+          "model": null,
+          "effort": null
+        },
+        "runtimeVersion": "codex-cli 0.165.0",
+        "usage": {
+          "inputTokens": 60452,
+          "outputTokens": 21332,
+          "totalTokens": 81784
+        },
+        "durationMs": 396281
+      }
+    },
+    {
+      "purpose": "journal-analysis",
+      "outcome": "succeeded",
+      "code": null,
+      "durationMs": 470078,
+      "execution": {
+        "requested": {
+          "model": "gpt-6-luna",
+          "effort": "max"
+        },
+        "observed": {
+          "model": null,
+          "effort": null
+        },
+        "runtimeVersion": "codex-cli 0.165.0",
+        "usage": {
+          "inputTokens": 61761,
+          "outputTokens": 25443,
+          "totalTokens": 87204
+        },
+        "durationMs": 470078
+      }
+    }
+  ],
+  "analysis": null,
+  "versions": null,
+  "asset": {
+    "cachePath": "T09/ai/OLDLR-2022-04-02.json.gz",
+    "sha256": "66fdda18b00cc95297176913f1f44cf7655e0bf125d2c38f5beafae726b48c95",
+    "bytes": 1190582
+  },
+  "runSummaryOrigin": "Actual saved failure audit.runs; original provider/run artifact unchanged"
+}

@@ -1,0 +1,372 @@
+{
+  "version": "t08a-e7-r5-handoff-v1",
+  "task": "01-interpretation-shared-journal/T08A-E7 r5",
+  "status": "source-sealed-awaiting-main-independent-supplement-and-acceptance",
+  "createdAt": "2026-11-17T11:46:45.431238+00:00",
+  "validator": "journal-validator-v12",
+  "prompt": "journal-prompts-v6",
+  "configured": {
+    "profile": "spec-worker-astra-high",
+    "model": "gpt-6-astra",
+    "effort": "high"
+  },
+  "observedRuntimeModelMetadata": null,
+  "environment": {
+    "node": "v24.3.0",
+    "pnpm": "11.26.0",
+    "vitest": "5.0.5",
+    "os": "macOS 15.7.5 24G624",
+    "machine": "arm64"
+  },
+  "ownedFiles": [
+    {
+      "path": "src/server/workspace/advice-policy.ts",
+      "sha256": "7a6d5d8de140a59318f0a9a615b1192dc66301bcdbbb4c351351202e716ba4ef",
+      "bytes": 17122
+    },
+    {
+      "path": "src/server/journal/generation/validation.ts",
+      "sha256": "875dccb8f243fee14c50514a86b8c5931c700548769c6ce7d830b92c0005d227",
+      "bytes": 23771
+    },
+    {
+      "path": "src/server/journal/generation/contracts.ts",
+      "sha256": "77d2bf3a84aa44ceb200a3b7d5f6f5fa5c7ab8b80242f79ea9373e7efc95de35",
+      "bytes": 13194
+    },
+    {
+      "path": "src/server/journal/generation/README.md",
+      "sha256": "caa0c9d63f71bc53b3a1f7e5b783d76fe967e6ac3d545022028fe2564c46163e",
+      "bytes": 25691
+    },
+    {
+      "path": "tests/unit/journal-quantity-protocol.test.ts",
+      "sha256": "64756a42f72befda0edcf63abb9a3ba31b0cfb406d53890afa66993cbce9938c",
+      "bytes": 39655
+    },
+    {
+      "path": "tests/unit/workspace-advice-disclaimer.test.ts",
+      "sha256": "60a5859596d2b13f04bdc20cd1e10c7eab8996c5f1a73e8ceee012d2a07e912a",
+      "bytes": 23537
+    }
+  ],
+  "readOnlyDependencies": [
+    {
+      "path": "src/server/journal/generation/service.ts",
+      "sha256": "94a9b72ece02c02eaac410b5c29dfeb1b453a4fcf561a5338e08af37a8aca6da",
+      "bytes": 26545
+    },
+    {
+      "path": "src/server/journal/generation/graph.ts",
+      "sha256": "2b27c7fe0cbef24ec850f46726031463359cdb80002e64be2bf5ce17e6406e4d",
+      "bytes": 6103
+    },
+    {
+      "path": "src/server/journal/generation/quantity-protocol.ts",
+      "sha256": "1c5b3eeaf82c5c2a94227b4f0d0fb04ee510e0c6ecf07f1c2e99fd79c557773b",
+      "bytes": 40785
+    },
+    {
+      "path": "src/server/journal/generation/quantity-contracts.ts",
+      "sha256": "225fc46b651caa478cedf03b68beab137edde4f5f6cb65ee244ae4f5a619d466",
+      "bytes": 3348
+    },
+    {
+      "path": "src/server/journal/generation/quantities.ts",
+      "sha256": "1902464a3de8b478c220af3b18f892e6082ec364e201950c9ae33dbedad7e111",
+      "bytes": 12590
+    },
+    {
+      "path": "src/server/journal/generation/evidence.ts",
+      "sha256": "a8f6e80ff9dd07bfafb7da972c7b7d42b59a68438244f832b9dbdb555fffbe3e",
+      "bytes": 13562
+    },
+    {
+      "path": "src/server/journal/generation/aliases.ts",
+      "sha256": "571a0e5726d5e842742e48be81059ab4dc705aa0b18f3a902a13a632190cda94",
+      "bytes": 4035
+    },
+    {
+      "path": "src/server/journal/generation/persistence.ts",
+      "sha256": "36997cb89f87ece6449b443f28c7838261f4ef1a88e995ca9fa4ec53c41eaff4",
+      "bytes": 3197
+    },
+    {
+      "path": "src/server/journal/reader/applicability.ts",
+      "sha256": "74b73e355860e7f001828f53bc1d7fdef588277c689bbec667ee7632e2dba61d",
+      "bytes": 15247
+    },
+    {
+      "path": "src/content/journal/prompts.ts",
+      "sha256": "f2ad87498477648ef8716f2393a7393fe1acfee9bcc460c153aefec689219c8a",
+      "bytes": 9272
+    },
+    {
+      "path": "src/domain/photography/fusion/index.ts",
+      "sha256": "a09e73bb8e70f47603913f1e458ce45838db41808960303d3d41aa906f2e8fc9",
+      "bytes": 7711
+    },
+    {
+      "path": "src/domain/photography/evidence-types.ts",
+      "sha256": "eaa1c1323bf17b96f792b49b02595f20c5729d3b869156747c32f03367ca57b6",
+      "bytes": 5117
+    },
+    {
+      "path": "src/domain/photography/sunset-physics/parameters.ts",
+      "sha256": "5336bbea4dda8651c6a84fb8b31a0801957d76c1e5811f476e1033e955fafed8",
+      "bytes": 5104
+    },
+    {
+      "path": "tests/fixtures/journal-generation/synthetic.ts",
+      "sha256": "ac500308c57a088994ab57668f531ca3fc8af8c5929d388b9a2960652265f935",
+      "bytes": 9340
+    },
+    {
+      "path": "tests/unit/journal-generation.test.ts",
+      "sha256": "a86e821ea021d80c2ba697e9a56a4d560d2b095c6395bca1cf4a162d6906e892",
+      "bytes": 27265
+    },
+    {
+      "path": "tests/unit/journal-spatial-validation.test.ts",
+      "sha256": "3e62d72a6a932e134431645c8b4985454be7a334483c496e041a681cffe8082b",
+      "bytes": 26241
+    },
+    {
+      "path": "tests/unit/journal-applicability.test.ts",
+      "sha256": "822a6036da00f87eafeb351d803f0a4809c07bf61f4985af96a6d1b34361368e",
+      "bytes": 13010
+    }
+  ],
+  "readOnlyDependenciesUnchangedFromInitialState": true,
+  "sourceState": "Six owned files sealed after final 417-test run, typecheck, diff and three successful offline replays. All 17 read-only dependencies match initial state. Ready for the main agent next pre-fixed artificial supplement.",
+  "semanticCategories": [
+    "deferred on-site or reader judgment",
+    "generic assurance/reference/uncalibrated-probability caveats",
+    "model-score-grade capability denials about pictures",
+    "photographic outcomes denied observational confirmation",
+    "generic lowered expectations or devalued advice"
+  ],
+  "allowedBoundaries": [
+    "specific missing inputs/coverage/source disagreement/staleness/unknown",
+    "forecast/calculation/inference and source-type labels",
+    "specific weather risks and concrete actions",
+    "local versus overall scope, dimensional and duration distinctions"
+  ],
+  "implementationDecision": "Observation-denial semantics separate denial, observation-type and proof nouns. Two explicit bounded orders cover denial-before-observation and observation-before-denial, allowing a photographic outcome between observation type and proof. Existing outcome/data-noun boundaries, clause segmentation and narrowly permitted adjacent-clause reference remain. Specific absent records, source types and method distinctions stay allowed. Prompt-v6 and numerical/spatial contracts unchanged.",
+  "commands": [
+    {
+      "command": "pnpm exec vitest run tests/unit/workspace-advice-disclaimer.test.ts tests/unit/journal-generation.test.ts tests/unit/journal-quantity-protocol.test.ts tests/unit/journal-spatial-validation.test.ts tests/unit/journal-applicability.test.ts",
+      "exit": 0,
+      "result": "5 suites, 417 tests passed; 38.07 seconds. One test additionally exercises 400 observation/denial/proof order combinations.",
+      "log": "tests-final.log"
+    },
+    {
+      "command": "pnpm typecheck",
+      "exit": 0,
+      "log": "typecheck-final.log"
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0,
+      "log": "diff-check.log"
+    },
+    {
+      "command": "git diff --no-index --check /dev/null tests/unit/workspace-advice-disclaimer.test.ts",
+      "exit": 1,
+      "result": "new-file diff present, zero whitespace diagnostics",
+      "log": "new-test-diff-check.log"
+    },
+    {
+      "command": "node --conditions=react-server --import tsx /Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v12-e7-r5/calibration-replay.mts",
+      "exit": 0,
+      "log": "calibration-replay.log",
+      "report": "calibration-replay.json"
+    },
+    {
+      "command": "node --conditions=react-server --import tsx /Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v12-e7-r5/known-july-replay.mts",
+      "exit": 0,
+      "log": "known-july-replay.log",
+      "report": "known-july-replay.json"
+    },
+    {
+      "command": "node --conditions=react-server --import tsx /Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v12-e7-r5/known-main-corpus-replay.mts",
+      "exit": 0,
+      "log": "known-main-corpus-replay.log",
+      "report": "known-main-corpus-replay.json"
+    }
+  ],
+  "acceptance": {
+    "A1": "E6 complete-input evidence reused. Evidence, quantities, ranges and aliases unchanged. Normal multi-point and invalid reference/time/range tests pass. No new full-209-point replay claimed.",
+    "A2": "Nine known prohibited statements (3 real-response, 6 formerly held-out artificial) reject through legacy/typed analysis, bounded analysis/editorial correction, editorial short/full, finished metadata/body, reader and shared private advice. Observation/denial/proof four-form matrix covers 400 combinations in one unit test. Positive missing-record/source/method cases and long near-match text pass. Five positive normal generation/reader cases remain valid. Both original artificial corpora now pass 68/68 as known development evidence.",
+    "A3": "v12 with v1-v11 audit/check and v2-v11 revalidation round-trip digest compatibility. Prompt-v6/budgets, original failures/usage/raw/decoded/rendered identities unchanged. Three original known-response offline replays retain numeric errors and detect the known prose violations. Prior manifests/artifacts and original artificial-corpus results remain preserved. New main independent artificial supplement pending."
+  },
+  "priorEvidence": [
+    {
+      "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v8-e7/verification-manifest.json",
+      "sha256": "0976c32e8169e73456fa372390f85b61808378f659d7f67899e7c43267565035",
+      "listedArtifactsUnchanged": true
+    },
+    {
+      "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v9-e7-r2/verification-manifest.json",
+      "sha256": "3e9864d3a70cacbd7608a525c35350af5a1f3d8419acd4a8d634a63c4c72944a",
+      "listedArtifactsUnchanged": true
+    },
+    {
+      "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v10-e7-r3/verification-manifest.json",
+      "sha256": "d5399d9070fd000581d83e3721f96e2e6b701178c58072966b99101e28783963",
+      "listedArtifactsUnchanged": true
+    },
+    {
+      "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/main-heldout-prose-v1.json",
+      "sha256": "b7f15823f36f9e08a38471db9334f45b2e6cf00f8c41f208e9c1d3c6c6aa7136",
+      "bytes": 4821,
+      "disposition": "v10 held-out corpus now known development set, unchanged"
+    },
+    {
+      "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/main-heldout-prose-v10-result.json",
+      "sha256": "6fbc6fb80b5eae57449f784cc7174666e13f7d30f4b3846412c719aebb3e2cf5",
+      "bytes": 6463,
+      "disposition": "original v10 31/36 result retained"
+    },
+    {
+      "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v11-e7-r4/verification-manifest.json",
+      "sha256": "e9d75073a38d5fe8537bcebc3a4064df9711e1604b85572c0c1ceabcc297a217",
+      "listedArtifactsUnchanged": true
+    },
+    {
+      "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/main-heldout-prose-v2.json",
+      "sha256": "c915db8acfc0b9238e6a8294bc7dc21309287897918e7ef94a72d227a170d2d2",
+      "bytes": 4353,
+      "disposition": "v11 held-out corpus now known development set, unchanged"
+    },
+    {
+      "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/main-heldout-prose-v11-result.json",
+      "sha256": "dd2f3212181623d2b476cc66534a18eb0d6a69f8183788e22ef7989b15703300",
+      "bytes": 5382,
+      "disposition": "original v11 31/32 result retained"
+    }
+  ],
+  "failures": [],
+  "knownOriginalReports": [
+    "calibration-replay.json",
+    "known-july-replay.json",
+    "known-main-corpus-replay.json"
+  ],
+  "newUnseenIndependentResponsesRead": 0,
+  "providerCalls": 0,
+  "weatherCalls": 0,
+  "skipped": [
+    "database",
+    "browser",
+    "build",
+    "full test suite",
+    "new model/weather calls",
+    "LEEER-July original assets and response body"
+  ],
+  "remaining": "Main agent next pre-fixed artificial supplement and acceptance. Last real evaluation case returned no response body; real held-out text coverage remains zero.",
+  "proposedSharedUpdates": "Retain v11 31/32 artificial held-out failure; record v12 bounded observation-denial relationships, 417 tests, typecheck, diff, 68 known artificial cases and original-response replays. Record new independent supplement with provenance only after main review. Main owns acceptance/checkpoint/pause; T09 owns research reports.",
+  "artifacts": [
+    {
+      "path": "calibration-replay.json",
+      "sha256": "6b63b23e2a8d40b3a154199c2cd26c039cda3241a546c2bef53d8ddd74521649",
+      "bytes": 5556
+    },
+    {
+      "path": "calibration-replay.log",
+      "sha256": "5b8d0176e5ab4c836c2170e5e21c9014b1cfd1b764f55b984eed74b64a6b35f9",
+      "bytes": 2835
+    },
+    {
+      "path": "calibration-replay.mts",
+      "sha256": "c4d93aeeb24e016026db51e6af79d5955d7670c88fee1bc628f1a6ad3d32beca",
+      "bytes": 7904
+    },
+    {
+      "path": "diff-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "implementation.patch",
+      "sha256": "729a1aaca8578b168372076670a497dcd0aaaa43849cfc362fa70e2e53fee6d5",
+      "bytes": 15980
+    },
+    {
+      "path": "initial-source-state.json",
+      "sha256": "2776615d6e4d056e5893632e7668a3092850cd6db3450c3dc6aa48d024a8cfc5",
+      "bytes": 3859
+    },
+    {
+      "path": "known-july-replay.json",
+      "sha256": "2bc25e14f17a5e9f8ed145b41dc746213abbf6671cfe81d3a4904eef84e52888",
+      "bytes": 4097
+    },
+    {
+      "path": "known-july-replay.log",
+      "sha256": "917258cb1790c452f3ea6a8651d5db35f6025f7fc8c437dc545ddde7cb9bd0bc",
+      "bytes": 1038
+    },
+    {
+      "path": "known-july-replay.mts",
+      "sha256": "ede2ac7279c8bd080ac97da5dc971640ad96f5b5188777840a7beab8dba63a93",
+      "bytes": 5191
+    },
+    {
+      "path": "known-main-corpus-replay.json",
+      "sha256": "d85eff7028dc45d3dad490c633170d1b02c009dccb97f95833d1184087e95131",
+      "bytes": 12686
+    },
+    {
+      "path": "known-main-corpus-replay.log",
+      "sha256": "bcb4b67602837691a36a855a79b85d20629101aadcf46eb0e680e0368130c5b0",
+      "bytes": 300
+    },
+    {
+      "path": "known-main-corpus-replay.mts",
+      "sha256": "67ff8d8ddce365e839e4b50437e0d0a2d2374d797ae69e5ba91ea1b78a049b65",
+      "bytes": 1893
+    },
+    {
+      "path": "new-test-diff-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "new-test.patch",
+      "sha256": "b458777cdf7a444636abb74d9f95bb95f82a3b8fcb82d95b2e0c045bdaa164f2",
+      "bytes": 24167
+    },
+    {
+      "path": "tests-final.log",
+      "sha256": "2aecc4497fbda668675cb44810946ef8bec0be0ca7f815f8ff3f7f7a93713c01",
+      "bytes": 193
+    },
+    {
+      "path": "tests.log",
+      "sha256": "54cdd0aad990df52d7275fad0244663968d9ec70c37253f4258986214b7808f3",
+      "bytes": 193
+    },
+    {
+      "path": "typecheck-final.log",
+      "sha256": "99d7c2179cdd316467c51f37901025a0753453664d741214ba56fc631fa6c0bc",
+      "bytes": 90
+    },
+    {
+      "path": "typecheck.log",
+      "sha256": "99d7c2179cdd316467c51f37901025a0753453664d741214ba56fc631fa6c0bc",
+      "bytes": 90
+    },
+    {
+      "path": "verified-source-state.json",
+      "sha256": "fd7b5c337bf97f26a096abfab16f17bc2dde3e43802a12e323299229a0c69d7f",
+      "bytes": 4143
+    }
+  ],
+  "previousGuardFailure": {
+    "validator": "journal-validator-v11",
+    "result": "31/32 artificial held-out cases, one false negative and zero false positives",
+    "cause": "Observation type and proof nouns were required to be adjacent, missing observation-type/outcome/proof order.",
+    "resultPath": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/main-heldout-prose-v11-result.json",
+    "resultSha256": "dd2f3212181623d2b476cc66534a18eb0d6a69f8183788e22ef7989b15703300"
+  }
+}

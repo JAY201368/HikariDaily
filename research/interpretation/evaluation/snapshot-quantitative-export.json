@@ -1,0 +1,37 @@
+{
+  "version": "t09-snapshot-quantitative-export-v1",
+  "snapshotRoot": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/execution-snapshots/ed26ba863173d05f56144c3bc992ef0c45457cb2a4c66a716f32c9841e7bce94",
+  "source": "completed sealed launcher outputs; no source or parameter copy-back changes",
+  "files": [
+    {
+      "path": "evaluation/independent-results.json",
+      "sha256": "7e4b31474d55f991820df1fd7dc24841f7e1e15920aeaf62ff887efff9608c21",
+      "bytes": 338224
+    },
+    {
+      "path": "evaluation/independent-metric-recheck.json",
+      "sha256": "66b2b68462c72e641da7bd57fbf4b576db03217dc241b76adf1c1bd2327c7a2a",
+      "bytes": 803
+    },
+    {
+      "path": "evaluation/independent-first-label-access.json",
+      "sha256": "574ff0c207704b155d681412295abff109d70b6134ddfd5facf4df221567c4d3",
+      "bytes": 305
+    },
+    {
+      "path": "evaluation/independent-manual-review-selection.json",
+      "sha256": "e84d9d658edf35f783941b488935694ed73abde94c8a7b85d04272f33cf6d679",
+      "bytes": 12415
+    },
+    {
+      "path": "evaluation/coverage-reconciliation.json",
+      "sha256": "bf6d6667d6ad434e75280ed8d211e6904f0811501917c578fd5c1c2ea3bd0737",
+      "bytes": 2296
+    },
+    {
+      "path": "evaluation/statistic-level-audit.json",
+      "sha256": "cfbe84df608d5674706a6a8131c69ea863cd4e5ad9fc0401ce94e3f02faccc4a",
+      "bytes": 3007
+    }
+  ]
+}

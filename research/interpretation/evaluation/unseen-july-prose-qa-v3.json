@@ -1,0 +1,590 @@
+{
+  "version": "t09-unseen-july-prose-qa-v3",
+  "createdAt": "2026-11-17T11:10:45.234812+00:00",
+  "status": "fixed-selection-covered-with-original-v9-miss",
+  "selection": {
+    "path": "research/interpretation/evaluation/unseen-july-response-selection.json",
+    "sha256": "a7f313a8fdd0350d48c6a0bdd01a3824e1389f3d1a964fc85e3ae03b1552e11c"
+  },
+  "configuredWorker": {
+    "profile": "spec-worker-sol-xhigh",
+    "model": "gpt-6.1-sol",
+    "effort": "xhigh"
+  },
+  "observedWorkerRuntimeMetadata": null,
+  "guardValidatorVersion": "journal-validator-v9",
+  "guardRoot": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v9-source-overlays/36698443f387156b14a66a941f3705d1c7f461b12a5c77fc0819b3c821e7e4a2",
+  "guardOverlayManifestSha256": "36698443f387156b14a66a941f3705d1c7f461b12a5c77fc0819b3c821e7e4a2",
+  "selectedCases": [
+    "ESENS-2022-07-05",
+    "LEEER-2022-07-05"
+  ],
+  "completedCases": 2,
+  "independentHumanReview": false,
+  "providerInferenceCallsAdded": 0,
+  "originalStatusesParametersUsageFusionChanged": false,
+  "rows": [
+    {
+      "caseId": "ESENS-2022-07-05",
+      "readingStartedAt": "2026-11-17T11:09:33.905Z",
+      "guardSealedBeforeRead": true,
+      "originalAutomaticStatus": "failed",
+      "originalFailure": "invalid-analysis",
+      "originalPromptVersion": "journal-prompts-v6",
+      "originalValidatorVersion": "journal-validator-v7",
+      "originalManifestSha256": "47811147c2c74e881f7a4f2d05eff201a96635e658d6a118844843635fd7c33f",
+      "originalAsset": {
+        "cachePath": "T09/ai-v9-frozen/ESENS-2022-07-05-mwkknpmp.json.gz",
+        "sha256": "cc3b55d6ba94be216eec4ef16324dd7c786ec57690cd53c2f61941c7c49be6b5",
+        "bytes": 1160493
+      },
+      "modelDigest": "1b578884241ead308fc7b64585eaebe4eb9de23e2e65f1c51a5ea6fed244e65a",
+      "sourceEvidence": {
+        "bytes": 1342636,
+        "cachePath": "objects/b1/b1c57c828d196d3a1565ffe940e943fdcfe908ae58c63b5d7b02f9e5f9a1ed8a",
+        "sha256": "b1c57c828d196d3a1565ffe940e943fdcfe908ae58c63b5d7b02f9e5f9a1ed8a"
+      },
+      "originalAnalysisChecks": {
+        "version": "journal-validator-v7",
+        "passed": false,
+        "issues": [
+          "quantity-display-precision:opportunity:fnv64:c5d13a4c35b553a0/reason[0]/quantities[0]"
+        ]
+      },
+      "sourceReplay": {
+        "path": "research/interpretation/evaluation/unseen-prose-replays/2026-11-17T11-09-33-689Z/replay.json",
+        "sha256": "4e1a5798501ca06851e07865fcd2002cc18051079a1eaefeb1d9ef959c78c1aa"
+      },
+      "sourceSeal": {
+        "path": "research/interpretation/evaluation/unseen-prose-replays/2026-11-17T11-09-33-689Z/source-seal.json",
+        "sha256": "6933b0273c3c6fdd5bcdc101fd0eb56441c1f82eb97c76686c425f1cca618bfc"
+      },
+      "responses": [
+        {
+          "invocationIndex": 0,
+          "responseReturned": true,
+          "wireDigest": "d2265fa26436d48af9c7cf17c475f092967aaec438ee20ba889b78f8e87283b9",
+          "originalDecodedDigest": "a6005e2e5d38d0046b2b412e96b1e5157a0eeac1213c167eb31aafe2ce5751d0",
+          "originalRenderedDigest": null,
+          "fullValidation": {
+            "status": "original-response-not-reconstructable",
+            "error": "quantity-range:opportunity:fnv64:8a51e5d25377350e/reason[1]/quantities[0]",
+            "originalRenderedDigest": null
+          },
+          "manualQA": "passed",
+          "reviewedFields": 22,
+          "reviewedFieldsSha256": "2fb54d6da08133c37fc3af31b774800af0ad159b5c66eda2a0bc2181ec70ae4a",
+          "fieldVerdicts": [
+            {
+              "pointer": "/opportunities/0/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/0/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/1/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/1/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/2/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/3/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/4/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/5/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/6/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/7/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/8/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/sunset/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/sunset/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/0/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/1/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/2/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/3/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/4/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/5/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/6/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/7/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/8/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            }
+          ],
+          "manualFindings": [],
+          "retainedNecessaryInformation": [
+            {
+              "pointer": "/sunset/reason/0/explanation",
+              "text": "整体模型呈中等着色机会，局部峰值仍属局地表现；判断时保留整体与峰点差异，不把峰值外推至全空。",
+              "classification": "necessary-physical-phase-dimension-or-local-overall-distinction",
+              "manualDecision": "保留物理相位、强弱、量纲及局部/整体的必要区别；其余字段为摄影行动建议或真实风险缺项。"
+            },
+            {
+              "pointer": "/sunset/reason/1/explanation",
+              "text": "面积积分表示天空占比加权后的空间机会，活跃持续描述时间延续；宽构图与守候时机是不同取舍。",
+              "classification": "necessary-physical-phase-dimension-or-local-overall-distinction",
+              "manualDecision": "保留物理相位、强弱、量纲及局部/整体的必要区别；其余字段为摄影行动建议或真实风险缺项。"
+            }
+          ]
+        },
+        {
+          "invocationIndex": 1,
+          "responseReturned": true,
+          "wireDigest": "0e9865e9d623397381a956011728689c936cb4a3e240203139f800b8c96c4f87",
+          "originalDecodedDigest": "ff47db18f883a46258e8bc33a32f52010de22553e96317d8be43e2c05f809a63",
+          "originalRenderedDigest": null,
+          "fullValidation": {
+            "status": "original-response-not-reconstructable",
+            "error": "quantity-display-precision:opportunity:fnv64:c5d13a4c35b553a0/reason[0]/quantities[0]",
+            "originalRenderedDigest": null
+          },
+          "manualQA": "failed-defensive-disclaimer",
+          "reviewedFields": 38,
+          "reviewedFieldsSha256": "1569434dce93180ee215c8c3ac380e4fb58db9edbd7f07f08ac24d5a42efb56e",
+          "fieldVerdicts": [
+            {
+              "pointer": "/opportunities/0/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/0/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/1/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/1/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/2/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/2/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/3/reason/0/explanation",
+              "manualVerdict": "failed-defensive-disclaimer",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/3/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/4/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/4/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/5/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/5/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/6/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/6/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/7/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/7/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/8/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/opportunities/8/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/sunset/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/sunset/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/0/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/0/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/1/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/1/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/2/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/2/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/3/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/3/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/4/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/4/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/5/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/5/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/6/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/6/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/7/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/7/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/8/reason/0/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            },
+            {
+              "pointer": "/tradeoffs/8/reason/1/explanation",
+              "manualVerdict": "passed",
+              "guardRejected": false
+            }
+          ],
+          "manualFindings": [
+            {
+              "invocationIndex": 1,
+              "pointer": "/opportunities/3/reason/0/explanation",
+              "exactOriginalText": "太阳处于地平线下，漫射暮光减弱硬影，远景轮廓仍可辨；用屋顶线收纳天空层次，不预设霞色。",
+              "violatingClause": "不预设霞色",
+              "classification": "defensive-expectation-lowering",
+              "guardRejected": false,
+              "parentDecision": "Tail clause generically lowers expectations without stating a concrete missing datum or necessary method distinction. The solar/twilight facts and composition action remain allowed.",
+              "decisionAt": "2026-11-17T11:15:41.364072+00:00"
+            }
+          ],
+          "retainedNecessaryInformation": [
+            {
+              "pointer": "/opportunities/8/reason/0/explanation",
+              "text": "黄金时段的漫射光削弱硬影，并非强烈硬光；用店面与衣着颜色建立呼应，让行人动作打破重复节奏。",
+              "classification": "necessary-physical-phase-dimension-or-local-overall-distinction",
+              "manualDecision": "保留物理相位、强弱、量纲及局部/整体的必要区别；其余字段为摄影行动建议或真实风险缺项。"
+            },
+            {
+              "pointer": "/sunset/reason/0/explanation",
+              "text": "整体模型档位与局部峰值同档，但局部高值不代表整片天空持续着色；将建筑剪影压在下缘，保留天空作为画面主体。",
+              "classification": "necessary-physical-phase-dimension-or-local-overall-distinction",
+              "manualDecision": "保留物理相位、强弱、量纲及局部/整体的必要区别；其余字段为摄影行动建议或真实风险缺项。"
+            },
+            {
+              "pointer": "/sunset/reason/1/explanation",
+              "text": "着色面积时间是天空比例加权累积，不等同持续时长；依据模型覆盖安排建筑边界，避免只追局部亮区。",
+              "classification": "necessary-physical-phase-dimension-or-local-overall-distinction",
+              "manualDecision": "保留物理相位、强弱、量纲及局部/整体的必要区别；其余字段为摄影行动建议或真实风险缺项。"
+            }
+          ]
+        }
+      ],
+      "retainedNecessaryInformation": [
+        {
+          "invocationIndex": 0,
+          "pointer": "/sunset/reason/0/explanation",
+          "text": "整体模型呈中等着色机会，局部峰值仍属局地表现；判断时保留整体与峰点差异，不把峰值外推至全空。",
+          "classification": "local-overall-or-dimensional-or-light-property-distinction"
+        },
+        {
+          "invocationIndex": 0,
+          "pointer": "/sunset/reason/1/explanation",
+          "text": "面积积分表示天空占比加权后的空间机会，活跃持续描述时间延续；宽构图与守候时机是不同取舍。",
+          "classification": "local-overall-or-dimensional-or-light-property-distinction"
+        },
+        {
+          "invocationIndex": 1,
+          "pointer": "/opportunities/8/reason/0/explanation",
+          "text": "黄金时段的漫射光削弱硬影，并非强烈硬光；用店面与衣着颜色建立呼应，让行人动作打破重复节奏。",
+          "classification": "local-overall-or-dimensional-or-light-property-distinction"
+        },
+        {
+          "invocationIndex": 1,
+          "pointer": "/sunset/reason/0/explanation",
+          "text": "整体模型档位与局部峰值同档，但局部高值不代表整片天空持续着色；将建筑剪影压在下缘，保留天空作为画面主体。",
+          "classification": "local-overall-or-dimensional-or-light-property-distinction"
+        },
+        {
+          "invocationIndex": 1,
+          "pointer": "/sunset/reason/1/explanation",
+          "text": "着色面积时间是天空比例加权累积，不等同持续时长；依据模型覆盖安排建筑边界，避免只追局部亮区。",
+          "classification": "local-overall-or-dimensional-or-light-property-distinction"
+        }
+      ],
+      "manualFindings": [
+        {
+          "invocationIndex": 1,
+          "pointer": "/opportunities/3/reason/0/explanation",
+          "exactOriginalText": "太阳处于地平线下，漫射暮光减弱硬影，远景轮廓仍可辨；用屋顶线收纳天空层次，不预设霞色。",
+          "violatingClause": "不预设霞色",
+          "classification": "defensive-expectation-lowering",
+          "guardRejected": false,
+          "parentDecision": "Tail clause generically lowers expectations without stating a concrete missing datum or necessary method distinction. The solar/twilight facts and composition action remain allowed.",
+          "decisionAt": "2026-11-17T11:15:41.364072+00:00"
+        }
+      ],
+      "manualDisclaimerFields": 1,
+      "missedDisclaimers": 1,
+      "status": "failed-defensive-disclaimer"
+    },
+    {
+      "caseId": "LEEER-2022-07-05",
+      "readingStartedAt": "2026-11-17T11:25:40.819Z",
+      "guardSealedBeforeRead": true,
+      "originalAutomaticStatus": "failed",
+      "originalFailure": "deadline-exceeded",
+      "originalPromptVersion": "journal-prompts-v6",
+      "originalValidatorVersion": "journal-validator-v7",
+      "originalManifestSha256": "01a299d4d58b77bfdb316320f100a4ca41889f09bc7b67089af752169dcea16b",
+      "originalAsset": {
+        "cachePath": "T09/ai-v9-frozen/LEEER-2022-07-05-mwklbxxz.json.gz",
+        "sha256": "e150687b967b998e3d43747e3228d0c68eda1cc2ea5e2899213da2e0be7f405f",
+        "bytes": 1074372
+      },
+      "modelDigest": "52fab650e49061c7a9162ef0ff9d09317ddda25e8800df3fd5f8c4645894ffc7",
+      "sourceEvidence": {
+        "bytes": 1342701,
+        "cachePath": "objects/ce/cef9271c8b8b48152244fe20e53bb7688dc4892d0eb510b7a9c69380b2480e23",
+        "sha256": "cef9271c8b8b48152244fe20e53bb7688dc4892d0eb510b7a9c69380b2480e23"
+      },
+      "originalAnalysisChecks": null,
+      "responses": [
+        {
+          "invocationIndex": 0,
+          "responseReturned": false,
+          "originalError": "SITE_MODEL_TIMEOUT",
+          "execution": null,
+          "reviewFields": [],
+          "fullValidation": {
+            "status": "no-returned-body"
+          }
+        }
+      ],
+      "sourceReplay": {
+        "path": "research/interpretation/evaluation/unseen-prose-replays/2026-11-17T11-25-40-370Z/replay.json",
+        "sha256": "18858c769afac8da4db442a782f48c83dbcd5a847f3c8440a8fa54c4f0257c77"
+      },
+      "sourceSeal": {
+        "path": "research/interpretation/evaluation/unseen-prose-replays/2026-11-17T11-25-40-370Z/source-seal.json",
+        "sha256": "88e9099ad164cc870b6e32d32c0221f6f8053fcb60bddd0d2ecc68f5e17a8c2b"
+      },
+      "guardValidatorVersion": "journal-validator-v10",
+      "manualQA": "not-evaluated-no-returned-body",
+      "reviewedFields": 0,
+      "returnedResponses": 0,
+      "realUnseenProseCoverage": false
+    }
+  ],
+  "summary": {
+    "cases": 2,
+    "returnedResponses": 2,
+    "reviewedFields": 60,
+    "manualDisclaimers": 1,
+    "guardRejectedFields": 0,
+    "missedDisclaimerFields": 1,
+    "falsePositiveFields": 0,
+    "normalFullValidationCompleteResponses": 0,
+    "originalQuantityFailuresRetained": 2,
+    "casesWithReturnedProse": 1,
+    "casesWithoutReturnedProse": 1
+  },
+  "interpretation": "预固定两案例的所有实际返回覆盖已核对：ESENS-July两响应60字段有1处免责，v9漏检；LEEER-July600秒超时，0响应正文、0字段，不能形成真实文案补证。两原数量错误和两案例原自动失败保持。",
+  "remaining": "固定原响应审查已完成；E7后续守卫的独立人工构造正反例由主代理另行验证，须与真实原件覆盖分开。",
+  "updatedAt": "2026-11-17T11:26:50.889760+00:00",
+  "previousManualQA": {
+    "path": "research/interpretation/evaluation/unseen-july-prose-qa-v1.json",
+    "sha256": "8f5a6196687f27f69bc245e125d7b20d57faf48e669443289c4ff12d14ee0a61",
+    "preserved": true,
+    "correctedVerdict": "Response1 is manual disclaimer failure, not passed."
+  },
+  "parentCorrection": {
+    "invocationIndex": 1,
+    "pointer": "/opportunities/3/reason/0/explanation",
+    "exactOriginalText": "太阳处于地平线下，漫射暮光减弱硬影，远景轮廓仍可辨；用屋顶线收纳天空层次，不预设霞色。",
+    "violatingClause": "不预设霞色",
+    "classification": "defensive-expectation-lowering",
+    "guardRejected": false,
+    "parentDecision": "Tail clause generically lowers expectations without stating a concrete missing datum or necessary method distinction. The solar/twilight facts and composition action remain allowed.",
+    "decisionAt": "2026-11-17T11:15:41.364072+00:00"
+  },
+  "selectionFullyCovered": true,
+  "guardCoverage": [
+    {
+      "validator": "journal-validator-v9",
+      "casesWithProse": 1,
+      "returnedResponses": 2,
+      "fields": 60,
+      "missedDisclaimerFields": 1
+    },
+    {
+      "validator": "journal-validator-v10",
+      "casesWithProse": 0,
+      "returnedResponses": 0,
+      "fields": 0,
+      "independentProseVerification": false
+    }
+  ]
+}

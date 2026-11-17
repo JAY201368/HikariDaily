@@ -1,0 +1,222 @@
+{
+  "version": "t09-ai-v4-first-case-quantity-diagnostics-v1",
+  "caseId": "OLUOL-2022-04-02",
+  "providerCalls": 0,
+  "originalStatus": "failed",
+  "originalCode": "invalid-analysis",
+  "actualArtifactSha256": "66aa338b3b627f6b6bfda8d22d8efd4433f9cbe6f1c1bf30be69756736e16b77",
+  "promptVersion": "journal-prompts-v4",
+  "validatorVersion": "journal-validator-v4",
+  "summaryVersion": "journal-evidence-summary-v2",
+  "analysisChecks": {
+    "version": "journal-validator-v4",
+    "passed": false,
+    "issues": [
+      "analysis-unsupported-number",
+      "analysis-unsupported-number:opportunity:fnv64:8ae79dc1cff3e9cd"
+    ]
+  },
+  "fallbackContentChecks": {
+    "version": "journal-validator-v4",
+    "passed": true,
+    "issues": []
+  },
+  "checksMeaning": "Fallback content passing does not mean AI analysis passed",
+  "sourceSha256": {
+    "src/server/journal/generation/quantities.ts": "53385706d0b3837be2e735f347e6290c2b0f72f80c34a2372533531f27ff687b"
+  },
+  "diagnostics": [
+    {
+      "response": 0,
+      "opportunityId": "opportunity:fnv64:0a36e4700ecfa4bc",
+      "originalReason": "黄金时段的漫射光与约24.1公里能见度利于远景分层；收窄天空，以近景线条引景。",
+      "actualParsedClaim": {
+        "field": "unknown",
+        "value": 24.1,
+        "unit": "km",
+        "approximate": true,
+        "digits": 1,
+        "comparison": "eq",
+        "index": 10
+      },
+      "classification": "implementation-false-positive",
+      "cause": "Postpositive subject 能见度 is not considered; parser marks valid 24.1km as unknown",
+      "expectedField": "visibility",
+      "supports": [
+        {
+          "range": {
+            "start": "2022-04-03T01:18:06.175+08:00",
+            "end": "2022-04-03T01:58:07.995+08:00"
+          },
+          "quantities": [
+            {
+              "field": "visibility",
+              "value": 24134.87522,
+              "unit": "m",
+              "range": {
+                "start": "2022-04-02T15:00:00Z",
+                "end": "2022-04-03T02:00:00.000+08:00"
+              },
+              "pointId": "observer",
+              "evidenceIds": [
+                "historical-series-a1d6df2f166606ff1a142abdc1314ec3e62d111e26365b7316fa96e4bdc2cdaa"
+              ],
+              "origin": "sample",
+              "nativeStatistic": "instant",
+              "precision": null
+            },
+            {
+              "field": "visibility",
+              "value": 24.1,
+              "unit": "km",
+              "range": {
+                "start": "2022-04-03T01:18:06.175+08:00",
+                "end": "2022-04-03T01:58:07.995+08:00"
+              },
+              "pointId": "observer",
+              "evidenceIds": [
+                "historical-series-0542a3f943504931ae3a96785146c19b2a12d88aea4acbee02c0c5d47d6c48be",
+                "historical-series-09e475abfe6cb3543d86c6db7eb06ed22c39b4d5444a346ca92ef53cd366fecb",
+                "historical-series-0a4afa1d47481edc79da03c1d0e0c1eef2ae4626fac479f5f86b832a6bc6644e",
+                "historical-series-18f21b51a3ee6b1c30dd35d8bce531b5177e7a79ed66a1994daf57130e49e2b1",
+                "historical-series-1b32297ab0293c3ea7fd1b72e35cab777a406f07fd6c6aebb383c221b482f20e",
+                "historical-series-234c0d15be943b0f48af3cee646e893b2a2c61689d0628ade9ce0094b06a3b3b",
+                "historical-series-336a9a879870fb4f88f6587871f803b74ff76e24f2f427bc8cfc7b93f31bf763",
+                "historical-series-367db944349b8fe324aaa184dc196e1a5b57cfcdaed5be2acc73e446f396350c",
+                "historical-series-396bb67650e63aa0003a4f7bec244c0532cc38094ac013504417f2e40acbfbec",
+                "historical-series-49029bda0609bacd24ba1b2559f94910b170c840e790d605c8de39bfcdc0f2cb",
+                "historical-series-6c22552c87514fc697bb8b2e1e0c3efc4b1541f826e7b7cc70998e8d94e90e21",
+                "historical-series-6ebd7de53868108f37f67840956619fd4d2b65a6d667afed5f2f5d51b279b962",
+                "historical-series-7c256381aaa371f4c9d3818b6d7ed8ae74e0b64146c9b315efbde3d1b832c986",
+                "historical-series-8b74788a98a674e9a443cd65fcab48b0b96a7a085c0301ef598d99ae724036a4",
+                "historical-series-94c6296e8dc98a62b771018fd5fd9f606dcc880089edd5bfc56318c1f7c8c248",
+                "historical-series-9c134736d22bf6990c2469e4594d1030d0a95702a2f0bccd68fe1deb69f885fa",
+                "historical-series-9efad3fbc2f9de724ea281beebd7fef3e93ab28b4572de16e83b91d4e6d3b254",
+                "historical-series-a1d6df2f166606ff1a142abdc1314ec3e62d111e26365b7316fa96e4bdc2cdaa",
+                "historical-series-a46b72f91e8cd7b16ca7c663b144602515ad7322269155f9c13e87cacfc3bc75",
+                "historical-series-ba7a9acbba57919353553f6ade7a7ff091842f6851771855a64a2f26b081f6c7",
+                "historical-series-bd09c55decf7cc0eb326cd253835f63d739572e894d7700f520bdde7fc524bef",
+                "historical-series-c9bfc0061aaeac417bd1d56eccc6ed8b7383b1458919e8c29e62a1ce48736b15",
+                "historical-series-d3ac0693246c49060c4eab52df79ef39e8160f3e845146833fa586f9bae469bc",
+                "historical-series-d78dbd7f7923230a50104b29d577fb89d7f0e6a534a742dce826f6c84b0b6959",
+                "historical-series-dc56b5ee23590ce19a9bb7fe6152d708eeecbf08c417aca3e7470818db7514d8",
+                "historical-series-dd0c76521a0fafcba49d25be6df015a34fefe4b73dcb0819b21b75e37ccc54c8",
+                "historical-series-e707c7228ec4fde0b5a3902c48f9a995d67a228dd58adde1b4479a24ab060e29",
+                "historical-series-e9dfc07eb7213148f9dc53d5699596b97feaa58d1bc1dc782a5538347031a697",
+                "historical-series-ed208400b09304d9af240e8d9ee4ebe58da5bf9bd1ab429b62482c2fea86e6b6",
+                "historical-series-f52212fd459e7f8a7e8caa4dd8825dea6aca9585fd7f9951e19b89788b617983"
+              ],
+              "origin": "program",
+              "nativeStatistic": "published-program-precision",
+              "precision": 0.1
+            }
+          ]
+        }
+      ],
+      "supportedWithCorrectField": true
+    },
+    {
+      "response": 1,
+      "opportunityId": "opportunity:fnv64:8ae79dc1cff3e9cd",
+      "originalReason": "风险资格未知，物理等级留空；不足两分钟仅宜定点取远景轮廓，柔和晨昏天光减弱反差。",
+      "actualParsedClaim": {
+        "field": "level",
+        "value": 2,
+        "unit": "min",
+        "approximate": true,
+        "digits": 0,
+        "comparison": "lt",
+        "index": 16
+      },
+      "classification": "implementation-false-positive",
+      "cause": "NFKC maps Chinese semicolon to ASCII semicolon; clause split misses ASCII semicolon and duration inherits previous 物理等级 subject",
+      "expectedField": "duration",
+      "supports": [
+        {
+          "field": "duration",
+          "value": 1.86675,
+          "unit": "min",
+          "range": {
+            "start": "2022-04-03T01:58:07.995+08:00",
+            "end": "2022-04-03T02:00:00.000+08:00"
+          },
+          "pointId": "observer",
+          "evidenceIds": [
+            "historical-series-0542a3f943504931ae3a96785146c19b2a12d88aea4acbee02c0c5d47d6c48be",
+            "historical-series-09e475abfe6cb3543d86c6db7eb06ed22c39b4d5444a346ca92ef53cd366fecb",
+            "historical-series-0a4afa1d47481edc79da03c1d0e0c1eef2ae4626fac479f5f86b832a6bc6644e",
+            "historical-series-18f21b51a3ee6b1c30dd35d8bce531b5177e7a79ed66a1994daf57130e49e2b1",
+            "historical-series-1b32297ab0293c3ea7fd1b72e35cab777a406f07fd6c6aebb383c221b482f20e",
+            "historical-series-234c0d15be943b0f48af3cee646e893b2a2c61689d0628ade9ce0094b06a3b3b",
+            "historical-series-336a9a879870fb4f88f6587871f803b74ff76e24f2f427bc8cfc7b93f31bf763",
+            "historical-series-367db944349b8fe324aaa184dc196e1a5b57cfcdaed5be2acc73e446f396350c",
+            "historical-series-396bb67650e63aa0003a4f7bec244c0532cc38094ac013504417f2e40acbfbec",
+            "historical-series-3f66bd306643acd6605ef7890dd3222d990b51998867350678dd76bf8daef0f0",
+            "historical-series-49029bda0609bacd24ba1b2559f94910b170c840e790d605c8de39bfcdc0f2cb",
+            "historical-series-6c22552c87514fc697bb8b2e1e0c3efc4b1541f826e7b7cc70998e8d94e90e21",
+            "historical-series-6ebd7de53868108f37f67840956619fd4d2b65a6d667afed5f2f5d51b279b962",
+            "historical-series-7c256381aaa371f4c9d3818b6d7ed8ae74e0b64146c9b315efbde3d1b832c986",
+            "historical-series-8b74788a98a674e9a443cd65fcab48b0b96a7a085c0301ef598d99ae724036a4",
+            "historical-series-94c6296e8dc98a62b771018fd5fd9f606dcc880089edd5bfc56318c1f7c8c248",
+            "historical-series-9c134736d22bf6990c2469e4594d1030d0a95702a2f0bccd68fe1deb69f885fa",
+            "historical-series-9efad3fbc2f9de724ea281beebd7fef3e93ab28b4572de16e83b91d4e6d3b254",
+            "historical-series-a1d6df2f166606ff1a142abdc1314ec3e62d111e26365b7316fa96e4bdc2cdaa",
+            "historical-series-a46b72f91e8cd7b16ca7c663b144602515ad7322269155f9c13e87cacfc3bc75",
+            "historical-series-ba7a9acbba57919353553f6ade7a7ff091842f6851771855a64a2f26b081f6c7",
+            "historical-series-bcb1ea6e68a41e6b869ab333eacb0ad000541ecd23bbbff9beef9f53c9389ca0",
+            "historical-series-bd09c55decf7cc0eb326cd253835f63d739572e894d7700f520bdde7fc524bef",
+            "historical-series-c09832fd93998764c6969da5f29fea1b5b8f34a73ee295e63b90df560b807eaf",
+            "historical-series-c9bfc0061aaeac417bd1d56eccc6ed8b7383b1458919e8c29e62a1ce48736b15",
+            "historical-series-d3ac0693246c49060c4eab52df79ef39e8160f3e845146833fa586f9bae469bc",
+            "historical-series-d78dbd7f7923230a50104b29d577fb89d7f0e6a534a742dce826f6c84b0b6959",
+            "historical-series-dc56b5ee23590ce19a9bb7fe6152d708eeecbf08c417aca3e7470818db7514d8",
+            "historical-series-dd0c76521a0fafcba49d25be6df015a34fefe4b73dcb0819b21b75e37ccc54c8",
+            "historical-series-e707c7228ec4fde0b5a3902c48f9a995d67a228dd58adde1b4479a24ab060e29",
+            "historical-series-f52212fd459e7f8a7e8caa4dd8825dea6aca9585fd7f9951e19b89788b617983",
+            "historical-series-f5a480b29fc74dd758ac9e2deeb3cc7cba7d7f2a0c3d57f3ba9f39ca4f3ab6b0",
+            "historical-series-f85ab6ab6ea7ad05ebec472de3b626e325cdb976f33a59aea47e9393dc6a463c"
+          ],
+          "origin": "range",
+          "nativeStatistic": "elapsed-time",
+          "precision": null
+        }
+      ],
+      "supportedWithCorrectField": true,
+      "standaloneDurationParse": [
+        {
+          "field": "duration",
+          "value": 2,
+          "unit": "min",
+          "approximate": true,
+          "digits": 0,
+          "comparison": "lt",
+          "index": 2
+        }
+      ]
+    }
+  ],
+  "correction": [
+    {
+      "code": "analysis-unsupported-number",
+      "location": [],
+      "resolved": true
+    },
+    {
+      "code": "analysis-unsupported-number",
+      "location": [
+        "o2"
+      ],
+      "resolved": true
+    }
+  ],
+  "usage": {
+    "inputTokens": 152958,
+    "outputTokens": 43262,
+    "totalTokens": 196220
+  },
+  "historicalTotals": {
+    "providerCalls": 8,
+    "totalTokens": 726634
+  },
+  "nextAction": "Await parent review; no remaining calibration calls; independent labels unopened; no parameter freeze"
+}

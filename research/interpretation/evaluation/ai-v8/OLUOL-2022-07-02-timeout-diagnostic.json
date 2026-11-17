@@ -1,0 +1,124 @@
+{
+  "version": "t09-authorized-inference-timeout-diagnostic-v1",
+  "createdAt": "2026-11-17T08:50:23.454055+00:00",
+  "caseId": "OLUOL-2022-07-02",
+  "manifest": {
+    "path": "evaluation/ai-v8/OLUOL-2022-07-02.json",
+    "sha256": "921e4042cf3f6bf593c381ba25665f01818ae4a2163cef29fba89a048a2613cb"
+  },
+  "asset": {
+    "cachePath": "T09/ai-v8/OLUOL-2022-07-02-mwkeol5o.json.gz",
+    "sha256": "9a46c1581af9e13762e6e6bb8cc6966cbf02ecfe758d65e2ed4e3cddc05a7b9d",
+    "bytes": 1157230
+  },
+  "originalStatus": "failed",
+  "originalFailure": "deadline-exceeded",
+  "providerCalls": 2,
+  "attempts": [
+    {
+      "purpose": "journal-analysis",
+      "outcome": "succeeded",
+      "code": null,
+      "durationMs": 562028,
+      "execution": {
+        "requested": {
+          "model": "gpt-6-luna",
+          "effort": "max"
+        },
+        "observed": {
+          "model": null,
+          "effort": null
+        },
+        "runtimeVersion": "codex-cli 0.165.0",
+        "usage": {
+          "inputTokens": 73058,
+          "outputTokens": 30536,
+          "totalTokens": 103594
+        },
+        "durationMs": 562028
+      }
+    },
+    {
+      "purpose": "journal-analysis",
+      "outcome": "failed",
+      "code": "SITE_MODEL_TIMEOUT",
+      "durationMs": 600058,
+      "execution": null
+    }
+  ],
+  "firstResponseSemanticIssues": [
+    "quantity-display-precision:opportunity:fnv64:cb2fa0cb8bf3e817/reason[0]/quantities[1]"
+  ],
+  "events": [
+    {
+      "invocationId": "1038a38c-b7f3-40c3-96e6-de305463e432",
+      "eventTypes": [
+        "thread.started",
+        "turn.started",
+        "item.completed",
+        "turn.completed"
+      ],
+      "hasErrorEvent": false,
+      "hasCompletedEvent": true
+    },
+    {
+      "invocationId": "459d3b7e-3293-4db0-a135-cf9c06eadad3",
+      "eventTypes": [
+        "thread.started",
+        "turn.started"
+      ],
+      "hasErrorEvent": false,
+      "hasCompletedEvent": false
+    }
+  ],
+  "confirmedCategory": "Local configured 600000ms site-model timer expired during authorized inference; codex.ts supervise stop sends SIGKILL to the process group",
+  "remoteCause": "Unresolved. No terminal error or turn.completed event was captured before the hard stop; no response or second-call usage is available. Network interruption and normal remote long-tail cannot be distinguished from this evidence.",
+  "longTailInference": "Plausible, not confirmed: earlier successful inference phases in this series lasted548483ms,527575ms and559310ms, close to the600000ms cap.",
+  "executorEvidence": "Version, bundled catalog, tool-free preflight and dispatch authorization passed; no executor exception recorded; process group absent afterward and runtime lock available.",
+  "readOnlyRecoveryChecks": {
+    "activeCrashRuns": 1,
+    "authBytesEqualWithoutRecordingDigests": true,
+    "promotableWithoutConflict": true,
+    "runtimeBinaryMatchesContract": true,
+    "sameProxyTlsHttpReachable": true,
+    "unauthenticatedHeadHttpStatus": 405,
+    "publicConfigVersion": 3,
+    "publicKnowledgeCount": 30,
+    "publicStateMatchesContract": true
+  },
+  "authorizedRecovery": {
+    "providerInferenceCalls": 0,
+    "recoverCodexRuntime": {
+      "runtimeRef": "default",
+      "recoveredRuns": 1,
+      "retainedConflictRuns": 0
+    },
+    "catalogHealth": {
+      "path": "evaluation/ai-v8/timeout-recovery-catalog-health.json",
+      "sha256": "acfacd8a63d5de6963533f49c667aea40d20233768457c59da9b536fcf005e96"
+    },
+    "result": "passed; continue only next original-order unrun OLDLR-July, no retry of this case"
+  },
+  "accounting": {
+    "knownCohortTokenSubtotal": {
+      "inputTokens": 1411357,
+      "outputTokens": 446579,
+      "totalTokens": 1857936
+    },
+    "knownTotalIncludingProbe": 1858838,
+    "technicalProbeTokens": 902,
+    "originalNetworkUnknownExecutions": 6,
+    "additionalTimeoutUnknownExecutions": 1,
+    "unknownUsageExecutions": 7,
+    "totalTokens": null
+  },
+  "restrictions": {
+    "timedOutCaseResampled": false,
+    "timeoutChanged": false,
+    "parametersChanged": false,
+    "seriesChanged": false,
+    "independentLabelsRead": false,
+    "finalFreezeCreated": false
+  },
+  "futureSameLocalTimeoutPolicy": "Parent authorizes preserving the actual timeout/unknown usage and the same zero-inference crash recovery+authenticated catalog health check before next original-order case; new failure category, auth/config drift or failed recovery still pauses."
+}

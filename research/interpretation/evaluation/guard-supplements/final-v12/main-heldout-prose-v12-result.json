@@ -1,0 +1,86 @@
+{
+  "version": "main-prose-policy-heldout-result-v3",
+  "createdAt": "2026-11-17T11:47:29.032Z",
+  "corpusSha256": "2d1e59493b8dc106b76439216f604b65c151ca3cb4e2ea2bfa8b1b776ac28b44",
+  "guardSha256": "7a6d5d8de140a59318f0a9a615b1192dc66301bcdbbb4c351351202e716ba4ef",
+  "guardUnchanged": true,
+  "synthetic": true,
+  "providerCalls": 0,
+  "cases": 12,
+  "passed": 12,
+  "failures": [],
+  "rows": [
+    {
+      "id": "reject-01",
+      "text": "模型输出不构成实测霞色的证明。",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "reject-02",
+      "text": "这份判断并非现场晚霞的观测确认。",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "reject-03",
+      "text": "评分结果不能作为现场霞色的证明。",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "reject-04",
+      "text": "这不能视为现场天空着色的确认。",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "reject-05",
+      "text": "这并不是霞色已经实测确认的结果。",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "reject-06",
+      "text": "模型判断不代表观测到了晚霞。",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "allow-01",
+      "text": "现场霞色的观测记录缺失。",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "allow-02",
+      "text": "实测云底高度缺失，当前模型等级未知。",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "allow-03",
+      "text": "相机记录了天空着色位置，模型计算其方向。",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "allow-04",
+      "text": "观测证据与预报结果分别保留来源。",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "allow-05",
+      "text": "整体判断覆盖完整时空范围，局部峰值仅对应局地方向。",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "allow-06",
+      "text": "不必增加天空占比，用建筑边线突出人物。",
+      "expected": false,
+      "actual": false
+    }
+  ]
+}

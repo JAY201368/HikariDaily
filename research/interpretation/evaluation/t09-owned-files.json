@@ -1,0 +1,2778 @@
+{
+  "version": "t09-owned-file-state-final-v2",
+  "createdAt": "2026-11-17T11:52:57.755685+00:00",
+  "taskId": "01-interpretation-shared-journal/T09",
+  "files": [
+    {
+      "path": "research/interpretation/T09-METHODS.md",
+      "sha256": "41cae42f7414c3f951c7fc4f693faf2cbe713e659e091815b9dc28aa15335ebf",
+      "bytes": 14170,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/T09-PROTOCOL.md",
+      "sha256": "70665b49d66bc21234e326aec1beac1ab8b7c66f89fefe3e1b1026531e776988",
+      "bytes": 29651,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/T09-RESULTS.generated.md",
+      "sha256": "203764d907b75c48149e288257f4f38c37fbf4272aba9a881e9935dad4d0f22f",
+      "bytes": 3681,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/T09-RESULTS.md",
+      "sha256": "3796ad31f06c8b9a5838a125302efc26c0b431f847ec77b4cea2bac0b7756c16",
+      "bytes": 7071,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/LEEER-2022-07-05-timeout-metadata.json",
+      "sha256": "2457638304860f8ab9c66937b6d13e5e0f35d1e353ec64814f1ba5329e723e6d",
+      "bytes": 720,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/OLDLR-2022-04-02-ai-v5-analysis-diagnostics.json",
+      "sha256": "114fa2759fb9943576d1ba3e0a68c87af623ffb45747df7b7600fbffdf29bbf1",
+      "bytes": 193647,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/OLDLR-2022-04-02-ai-v5-analysis-validation-issues.json",
+      "sha256": "7abec2df4c92fe1e8ea5d8dd5502826d24a1cef7e63b567b00a32d5762cb4cc1",
+      "bytes": 36014,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/OLDLR-2022-04-02-ai-v5-classification.json",
+      "sha256": "766ee1cde79ea6867a8d37abe77e5b400e99a1341a489b0daa14a530e605c080",
+      "bytes": 7551,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/OLUOL-2022-04-02-ai-v3-analysis-diagnostics.json",
+      "sha256": "8240b22bee1729cca1b479d1d8d1a902157847fea59966c729a956975f04c716",
+      "bytes": 18111,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/OLUOL-2022-04-02-ai-v3-analysis-validation-issues.json",
+      "sha256": "cbf0288c54652fbfb21c601ad4305b4c3566e37c887ae1552c33a740b902455e",
+      "bytes": 34915,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/OLUOL-2022-04-02-ai-v4-analysis-diagnostics.json",
+      "sha256": "a27581d1b96a2015ff49e4773a9a31c8b431d8e9b0ee99918f981a0252264b0f",
+      "bytes": 11226,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/OLUOL-2022-04-02-ai-v4-analysis-validation-issues.json",
+      "sha256": "4cf172f9357f9d40002530ab68eecfa53bcef41d72ef68d42b307f4879c9b9dc",
+      "bytes": 35243,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/OLUOL-2022-04-02-analysis-validation-issues.json",
+      "sha256": "1cf8bd0e6c80afc11d78b011cb1709063fa93ac38b9c11feba5ac6c38da3fca3",
+      "bytes": 45088,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/OLUOL-2022-04-02-projection-verification.json",
+      "sha256": "4ce308a42f8b398af9a654895cd67d581e48541b5dfa7a7c742331fbb7a7c695",
+      "bytes": 2321,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/OLUOL-2022-05-02-ai-v6-recovery-analysis-diagnostics.json",
+      "sha256": "3c6e1ecba76e790e37a197731a572c8ff10a973b2cfc9f5999b601722b01e579",
+      "bytes": 225967,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/OLUOL-2022-05-02-ai-v6-recovery-analysis-validation-issues.json",
+      "sha256": "e226faadd310d022adb0a03c303258e9b34903c4204ba51d29ba2432113bef13",
+      "bytes": 44891,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/OLUOL-2022-05-02-ai-v6-recovery-classification.json",
+      "sha256": "b9b69844c0773a8a5e48f3e3affa4c8c54414d72bd84df659ab40a059728de8e",
+      "bytes": 10600,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/T09-PROTOCOL-ai-v7a.md",
+      "sha256": "7fe02f66de400e3ffc2cf205032d747b51bb0b1363d55dbc40234f2e70faa3a9",
+      "bytes": 26898,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/T09-PROTOCOL-ai-v8.md",
+      "sha256": "b6f7f6a5263ef89ec7662de1a4513f531ff0817cb9ad113fc5714d80502428c2",
+      "bytes": 28266,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/T09-PROTOCOL-v1.md",
+      "sha256": "9e4395fcaaf32495e3f9694bd31d986b2bce19714c71c29664a07344229c1d3b",
+      "bytes": 8456,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/T09-PROTOCOL-v2.md",
+      "sha256": "addd267ebcdb4f8a3354d58d7e00f0b0e07271fa790a5558038dffb6c9ca4b30",
+      "bytes": 9429,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/T09-PROTOCOL-v3.md",
+      "sha256": "a945deb322014bd055b6db6960d24c4a3bd1262458e2acd5fa39c3a3a24bb9d0",
+      "bytes": 10198,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-cohort.json",
+      "sha256": "c991eb2b5c01c7bc86e32db53d13d0735d0f8ab4e1729720c36c2eac382799e5",
+      "bytes": 2836,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-output-verification.json",
+      "sha256": "d45207b15d081f98fbb34666117dd9607319a5ee0ae577d40fff24aa7ce6c2ce",
+      "bytes": 13373,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-series-ai-v3.json",
+      "sha256": "05a49eb44cb9ea5245a143d4b263ece1016c2d17abf1e4de23ef3a1c1adcb821",
+      "bytes": 796,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-series-ai-v4.json",
+      "sha256": "f7e632c0a310e93ce89ba33d9e34877bb3cfacae0480f4e82a1ffece54a4133d",
+      "bytes": 3216,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-series-ai-v5.json",
+      "sha256": "662b758866d1749d4f7996b73f3535ce592bafb6957c48741bf9261090ed166f",
+      "bytes": 9788,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-series-ai-v6.json",
+      "sha256": "63e95d2cbe4655a051135c167ddf4c0b1f973a16c9fcad99030a2e4c3758ec28",
+      "bytes": 10519,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-series-ai-v7.json",
+      "sha256": "60040fbb30d00479a8ee1064ea3e1effa12a99abcb67f0df88eec56d132ae81f",
+      "bytes": 19531,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-series-ai-v7a.json",
+      "sha256": "38119d757202174b60c4fb23d414fa8ea7387818975a7458fc46f5fe0ece1f33",
+      "bytes": 19532,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-series-ai-v8.json",
+      "sha256": "0a71ce85ed7691ffdcc0c323c91395dc32faa177325fe4229655281cb2d51efa",
+      "bytes": 21108,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-series-ai-v9-frozen.json",
+      "sha256": "f76e8d2f2e540b783461d4e266eb7bfed4641e3a3440f136ef076a5b5a326a21",
+      "bytes": 23591,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-series.json",
+      "sha256": "f76e8d2f2e540b783461d4e266eb7bfed4641e3a3440f136ef076a5b5a326a21",
+      "bytes": 23591,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v3/OLUOL-2022-04-02.json",
+      "sha256": "7bb4cfc7a286dbd0c72d73413e32447135206726c2835ac87fd01d3601e45936",
+      "bytes": 3004,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v4/OLUOL-2022-04-02.json",
+      "sha256": "60505998e213a62d464ea0230c7d4af76e26b6299f7c9212d6021553c5f520ad",
+      "bytes": 2828,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v4/series-pre-invocation.json",
+      "sha256": "ae1ff15c0fdce0a97fb6867d740876fe19db5cee384f280f0814912e65514a4c",
+      "bytes": 2740,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v4/series.json",
+      "sha256": "f7e632c0a310e93ce89ba33d9e34877bb3cfacae0480f4e82a1ffece54a4133d",
+      "bytes": 3216,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v5/OLDLR-2022-04-02.json",
+      "sha256": "00d9b4bb9bb35540d7293574d2c89b4cb0e850620ae184e4c849465ba78b138f",
+      "bytes": 3032,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v5/OLUOL-2022-04-02.json",
+      "sha256": "c5a4e580366586ecfae8d7df54fc5910a88be99174aa02535833da2604a75bd2",
+      "bytes": 2809,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v5/series-pre-projection.json",
+      "sha256": "2dd4b44d20e447f1ff3205a811492f331c27dd5552f8f9682fb1812a5b4b658e",
+      "bytes": 9483,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v5/series.json",
+      "sha256": "662b758866d1749d4f7996b73f3535ce592bafb6957c48741bf9261090ed166f",
+      "bytes": 9788,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6-recovery/OLDLR-2022-04-02.json",
+      "sha256": "6aac9655eca161fc61f2f2dfb9af95468066ba7e29ebafb2274a4e19b2c4874f",
+      "bytes": 3596,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6-recovery/OLUOL-2022-04-02.json",
+      "sha256": "27fbad485567c1c585206f499139c62160560a0ee53ee4769a9a957fca22fd72",
+      "bytes": 3500,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6-recovery/OLUOL-2022-05-02.json",
+      "sha256": "4414218abcd852073c756ae9fa2af09e0d260534bde73a246c089c375cc9a833",
+      "bytes": 10760,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6-recovery/series.json",
+      "sha256": "893aba5eff603434e8bfbcd1015d55ba74a6b75cc02a10f51e515ce27b15efd8",
+      "bytes": 13694,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/OLDLR-2022-04-02.json",
+      "sha256": "c6691cb1fa2009a8215f10558de120e49b2f5f5db5e187630df04aade2ac7072",
+      "bytes": 3578,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/OLDLR-2022-05-02.json",
+      "sha256": "1e3e8e44f4ed0ad84be1e829d43a2e964319050ec5b9d1195c635eb0827e7876",
+      "bytes": 1408,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/OLDLR-2022-06-02.json",
+      "sha256": "cbbeb4af08668e5cae358903fbb17f6e5faf720c6bd72c83dbd1b87a1ca74dfe",
+      "bytes": 1408,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/OLDLR-2022-07-02.json",
+      "sha256": "4905e4c311ae7450b03d67226cc82486c406a2ad079cf10ee71a323dbf0a2651",
+      "bytes": 1408,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/OLUOL-2022-04-02.json",
+      "sha256": "6646b542ed3d1e5a8d6eff9d32cf5d3e445259cc32a2314f898c18c1dbca019e",
+      "bytes": 3482,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/OLUOL-2022-05-02.json",
+      "sha256": "ebcdee5f50b2324658b053aefee39cc5075b861c9a33017c25997fd028e15a88",
+      "bytes": 1408,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/OLUOL-2022-06-02.json",
+      "sha256": "c476d8dcde970cd61a5298f2f17efe8eee53298b5dbc73d383d0869bdc8d7524",
+      "bytes": 1408,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/OLUOL-2022-07-02.json",
+      "sha256": "9c00405996075baa39bc0d8624a4d4401d6fbe0ce21822daffd4a12244c78419",
+      "bytes": 1408,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/catalog-connectivity-check-v2.json",
+      "sha256": "e44e2afa3bc26306ed0086c8d0d8837bdaccd213b0698da4439373715b5e979a",
+      "bytes": 662,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/catalog-connectivity-check.json",
+      "sha256": "1c4839a6e417d30e776b651466cca2e4acaf9cd6aab4c3a983792e38ab39c18e",
+      "bytes": 483,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/network-failure-summary.json",
+      "sha256": "e1c25a509d111bab9f4ee9f1a958bc77171468d4b8d2daf0485dd153f99c15d1",
+      "bytes": 7391,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/reference-verification-v2.json",
+      "sha256": "5c7972bd56999e1591a7efce3347697cdc615e086c3f412ad1fcca3b066e2e49",
+      "bytes": 3202,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/reference-verification.json",
+      "sha256": "196747a92fa0c95ebe2aaa172cf31d29a762dbf066d8961df98c8876c9c2a48d",
+      "bytes": 2916,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/series-revalidation-start.json",
+      "sha256": "f601ca1b21f462a6ac8ccc9cb4dc35e38497fa09d3b9fd444177ef6af45bb2b2",
+      "bytes": 10101,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/series.json",
+      "sha256": "63e95d2cbe4655a051135c167ddf4c0b1f973a16c9fcad99030a2e4c3758ec28",
+      "bytes": 10519,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v6/technical-runtime-probe.json",
+      "sha256": "7c814c6d215a97f7e90db13377f4010b42ff949b4f807cf938742e64343cb473",
+      "bytes": 4544,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v7/series.json",
+      "sha256": "60040fbb30d00479a8ee1064ea3e1effa12a99abcb67f0df88eec56d132ae81f",
+      "bytes": 19531,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v7a/OLDLR-2022-04-02.json",
+      "sha256": "ddc4d46e48bb4ecee449ddc5004616465496f2c3f3565c8ab7f6ad19143375f8",
+      "bytes": 3645,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v7a/OLDLR-2022-05-02-unit-contract-analysis-r2.json",
+      "sha256": "566051d2a3f3ba558e5ff5478dfa44ad40b865e5170b8c52d2e3e7039b985bab",
+      "bytes": 20166,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v7a/OLDLR-2022-05-02-unit-contract-analysis.json",
+      "sha256": "a7b34e313eff8ad068bcda98b2bf3c42f0c0590229e002040cb853610771da34",
+      "bytes": 18975,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v7a/OLDLR-2022-05-02.json",
+      "sha256": "8adf316524c8ddbe4f52ee048f69726ec7e6c94a26fc689e53bfb92bfc911634",
+      "bytes": 12392,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v7a/OLUOL-2022-04-02.json",
+      "sha256": "3a804bc29e8f93e1b2109c577ff1d202fb405c24bef8554b9f003517f0b7112c",
+      "bytes": 3549,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v7a/OLUOL-2022-05-02.json",
+      "sha256": "ff0793c809671dbb7de25b18fb3d5b92a06d61cf95540557c52e05dc86d4f121",
+      "bytes": 3585,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v7a/OLUOL-2022-06-02-unit-contract-analysis.json",
+      "sha256": "1668c7cae1a3c6f0128e4acc22bdc308fdc56f25b7a24f2d3986335abb6c92e4",
+      "bytes": 9130,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v7a/OLUOL-2022-06-02.json",
+      "sha256": "0798d1408c14cb4dac17ec7752691749fe31ed66154c009a3dea247d0e981346",
+      "bytes": 12389,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v7a/paused-unit-guidance-report.json",
+      "sha256": "5729a4212e10b693182d9f2e85c93cae4b4f4e69d593f222ab83a97ae1f62323",
+      "bytes": 25441,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v7a/preflight-verification.json",
+      "sha256": "aa486b5a66900725efd3ff12c1068c4a2ab16ea3470c4d60f3e7ce21e4a419b1",
+      "bytes": 7038,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v7a/queue-stop-request.json",
+      "sha256": "1f4c624684ca39cac9eb753345ecf7192a2cf7f01669521be87c7c53cff95a18",
+      "bytes": 828,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v7a/series.json",
+      "sha256": "38119d757202174b60c4fb23d414fa8ea7387818975a7458fc46f5fe0ece1f33",
+      "bytes": 19532,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v8/OLDLR-2022-04-02.json",
+      "sha256": "ddc4d46e48bb4ecee449ddc5004616465496f2c3f3565c8ab7f6ad19143375f8",
+      "bytes": 3645,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v8/OLDLR-2022-05-02.json",
+      "sha256": "8adf316524c8ddbe4f52ee048f69726ec7e6c94a26fc689e53bfb92bfc911634",
+      "bytes": 12392,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v8/OLDLR-2022-06-02-failure-analysis.json",
+      "sha256": "b95c41406b8d69ee241386bba99ac57adbf00609a922c80e05c0484d627fb5f8",
+      "bytes": 5191,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v8/OLDLR-2022-06-02.json",
+      "sha256": "77bfd48e0ade141ee3fe2360d5c7ab224d4152be1ed4b762d999f80ce75117af",
+      "bytes": 12389,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v8/OLDLR-2022-07-02.json",
+      "sha256": "0db4953deb81e3cffe27a77d871060a23d8d2086a67e69f2a7c85764bf4ddc1a",
+      "bytes": 332342,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v8/OLUOL-2022-04-02.json",
+      "sha256": "3a804bc29e8f93e1b2109c577ff1d202fb405c24bef8554b9f003517f0b7112c",
+      "bytes": 3549,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v8/OLUOL-2022-05-02.json",
+      "sha256": "ff0793c809671dbb7de25b18fb3d5b92a06d61cf95540557c52e05dc86d4f121",
+      "bytes": 3585,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v8/OLUOL-2022-06-02.json",
+      "sha256": "0798d1408c14cb4dac17ec7752691749fe31ed66154c009a3dea247d0e981346",
+      "bytes": 12389,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v8/OLUOL-2022-07-02-timeout-diagnostic.json",
+      "sha256": "b3ca8045ae52bee85a98674b0bd98e2edb166d5982599021abb764381eb7034d",
+      "bytes": 4438,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v8/OLUOL-2022-07-02.json",
+      "sha256": "921e4042cf3f6bf593c381ba25665f01818ae4a2163cef29fba89a048a2613cb",
+      "bytes": 10538,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v8/public-state-reverification.json",
+      "sha256": "7b99a333a042fc43e8bd086b6249f2ec3a80136197b7b722b30e2e0d2f9a73c8",
+      "bytes": 511,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v8/recovery-OLUOL-2022-07-02-mwkgzirs.json",
+      "sha256": "d71556e8864417d097358e09512523059a1a2ce625eb8acc75ffcf12b607a1df",
+      "bytes": 1648,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v8/series.json",
+      "sha256": "0a71ce85ed7691ffdcc0c323c91395dc32faa177325fe4229655281cb2d51efa",
+      "bytes": 21108,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v8/timeout-recovery-catalog-health.json",
+      "sha256": "acfacd8a63d5de6963533f49c667aea40d20233768457c59da9b536fcf005e96",
+      "bytes": 392,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/ESENS-2022-04-05.json",
+      "sha256": "5317ee3de86d3d5873ea605101e61e209d9534d3d8644ba6fc0c9fec958a3721",
+      "bytes": 12601,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/ESENS-2022-05-05.json",
+      "sha256": "813b9cf38f0579fe9b6fc3efbe596a0069aad5ce8599d419a56a71270e6383f1",
+      "bytes": 471217,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/ESENS-2022-06-05.json",
+      "sha256": "06163dd29b91cd4790b6740b701612e99460ebc729a1ca73352d787d78a40cec",
+      "bytes": 10753,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/ESENS-2022-07-05.json",
+      "sha256": "47811147c2c74e881f7a4f2d05eff201a96635e658d6a118844843635fd7c33f",
+      "bytes": 12604,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/LEEER-2022-04-05.json",
+      "sha256": "41ea143e173847349413f7cc338b82e230de2c10838abe4c2f69aa683cbcbad9",
+      "bytes": 12601,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/LEEER-2022-05-05.json",
+      "sha256": "d7d041cfa2519eeca0d2760c7b470881a2ba9f6a536941d6f7a04bdc8110ccc1",
+      "bytes": 12647,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/LEEER-2022-06-05.json",
+      "sha256": "85132ce8b8275b4429a3b070493d188f9406e08234786fababa8bcb720cd72bf",
+      "bytes": 12600,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/LEEER-2022-07-05.json",
+      "sha256": "01a299d4d58b77bfdb316320f100a4ca41889f09bc7b67089af752169dcea16b",
+      "bytes": 5452,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/OLDLR-2022-04-02.json",
+      "sha256": "ddc4d46e48bb4ecee449ddc5004616465496f2c3f3565c8ab7f6ad19143375f8",
+      "bytes": 3645,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/OLDLR-2022-05-02.json",
+      "sha256": "8adf316524c8ddbe4f52ee048f69726ec7e6c94a26fc689e53bfb92bfc911634",
+      "bytes": 12392,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/OLDLR-2022-06-02.json",
+      "sha256": "77bfd48e0ade141ee3fe2360d5c7ab224d4152be1ed4b762d999f80ce75117af",
+      "bytes": 12389,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/OLDLR-2022-07-02.json",
+      "sha256": "0db4953deb81e3cffe27a77d871060a23d8d2086a67e69f2a7c85764bf4ddc1a",
+      "bytes": 332342,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/OLUOL-2022-04-02.json",
+      "sha256": "3a804bc29e8f93e1b2109c577ff1d202fb405c24bef8554b9f003517f0b7112c",
+      "bytes": 3549,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/OLUOL-2022-05-02.json",
+      "sha256": "ff0793c809671dbb7de25b18fb3d5b92a06d61cf95540557c52e05dc86d4f121",
+      "bytes": 3585,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/OLUOL-2022-06-02.json",
+      "sha256": "0798d1408c14cb4dac17ec7752691749fe31ed66154c009a3dea247d0e981346",
+      "bytes": 12389,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/OLUOL-2022-07-02.json",
+      "sha256": "921e4042cf3f6bf593c381ba25665f01818ae4a2163cef29fba89a048a2613cb",
+      "bytes": 10538,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/public-state-reverification.json",
+      "sha256": "02412c72889d7d41bffecd9cd8fb39062990c7ea9154e6799762afea227e96b5",
+      "bytes": 511,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/recovery-ESENS-2022-06-05-mwkk05fe.json",
+      "sha256": "f25fbcf445697c389ca8b848523874990bd25523f699634b426fd6ce0e3fea25",
+      "bytes": 1648,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/recovery-LEEER-2022-07-05-mwklt2at.json",
+      "sha256": "16963a51ea8f51b10ce91962b28f54d200d1427de5b84557288e6477d55e9b5f",
+      "bytes": 1648,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-v9-frozen/series.json",
+      "sha256": "f76e8d2f2e540b783461d4e266eb7bfed4641e3a3440f136ef076a5b5a326a21",
+      "bytes": 23591,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai/OLDLR-2022-04-02.json",
+      "sha256": "77caa5cd381fe568cb206712450d2bf156d2db0dd71bfcba560ea121ea6f3e7b",
+      "bytes": 2785,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai/OLUOL-2022-04-02.json",
+      "sha256": "af476908206f2d9711f59441e678fa9c798490771cf9c8bb88a7be7cfe3e497e",
+      "bytes": 2785,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/ai/failures/OLUOL-2022-04-02.json",
+      "sha256": "3a273deb243c6ea2c652984f6cffc217a79f64324e6a2f1d84110ada522e2e49",
+      "bytes": 904,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/apfs-clone-probe.json",
+      "sha256": "b894ae008a07cd42d2b9349839969029ffb2dc63ea4c068a26dfcfb08164c36d",
+      "bytes": 201,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-ai-output-verification.json",
+      "sha256": "bdc6289ec27d91157b19325afd9ac9496e81eea10b92b3cbd97ec5bd6791be10",
+      "bytes": 6307,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-ai-prose-review.json",
+      "sha256": "3c9e8babd76b76ac4434eba32c8aab08c734b7db5131b24894b08db56c2e193e",
+      "bytes": 26628,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-ai-v6-fusion-sensitivity-OLDLR-2022-04-02.json",
+      "sha256": "b911b03e12e57baf22fb56716290714afe794f3368a6dc5240d0b124ce489c38",
+      "bytes": 9555,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-ai-v6-fusion-sensitivity-OLUOL-2022-04-02.json",
+      "sha256": "0c7acd5ab99e6cbc378ce88b579299f685ed6faa59fb2b9e4401b8518b86ae25",
+      "bytes": 9145,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-ai-v7a-fusion-sensitivity-OLDLR-2022-04-02.json",
+      "sha256": "637427512c0ca54b7dd73cd7d7ad5f8a17c81602ebf6e90866e0a6622eeb5100",
+      "bytes": 9740,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-ai-v7a-fusion-sensitivity-OLDLR-2022-05-02.json",
+      "sha256": "1997d8cc115f1ff5ea9283b1d7c72560726e87e7e04c153e101e340346eef9ed",
+      "bytes": 8843,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-ai-v7a-fusion-sensitivity-OLUOL-2022-04-02.json",
+      "sha256": "6776fc8ef21a52988e98072e20aa1b29a7d147671d54731d3767ace3054ea48d",
+      "bytes": 9330,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-ai-v7a-fusion-sensitivity-OLUOL-2022-05-02.json",
+      "sha256": "8dc93d3416a07ace4ca4da84cf595269c9fd00b902290b1233510254d656c493",
+      "bytes": 9409,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-ai-v7a-fusion-sensitivity-OLUOL-2022-06-02.json",
+      "sha256": "954430c75f0d488c6d0783772e13f10b1602f2181b95ae17bea9503d644f848a",
+      "bytes": 8781,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-fusion-sensitivity-OLUOL-2022-04-02.json",
+      "sha256": "f5dbf213937250eba8e0ee62de1a0a209ed857bd920c6f01d8f16a06619a9911",
+      "bytes": 8609,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-fusion-sensitivity.json",
+      "sha256": "277346643e9c720afc23dd9bb9419b3669e306dafb747b6411836142f3e0e91f",
+      "bytes": 51531,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-grid-v1.json",
+      "sha256": "6b5659c09269f6dcf3596710b82446c27e422e98d0a0db8c8282dc03512515fc",
+      "bytes": 33098,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-grid.json",
+      "sha256": "6b5659c09269f6dcf3596710b82446c27e422e98d0a0db8c8282dc03512515fc",
+      "bytes": 33098,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-manual-review-selection.json",
+      "sha256": "e23b5ec02371b48f5722d61a5f6ba50b2cedb4ae8986ec78367bf9b4832d976b",
+      "bytes": 4993,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-metric-recheck.json",
+      "sha256": "00e59dee06e716c93c20b16a4f40d097f84af6f2a7029d63aaea91c6161d545d",
+      "bytes": 777,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-models.json.gz",
+      "sha256": "7a58368e28a03ab44036eb46ce5ccb2c9b8021e831f803947f71cec3057524fd",
+      "bytes": 2004401,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-results-v1.json",
+      "sha256": "b56f07aeaefc8517e26b870c54a192309c92f1e06c153107c81ccad0348ca77f",
+      "bytes": 176132,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-results-v2.json",
+      "sha256": "e1a6a3feae4499c2c9398bc9c46f2e1411f87b8b2aaeefd632ec5791d754f8fd",
+      "bytes": 176132,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/calibration-results.json",
+      "sha256": "820bf0617d23a32fde14685ab3c9cf7538dce51596e71f053805a1482d7cfc20",
+      "bytes": 336790,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/camera-projections.json",
+      "sha256": "af58e9d02729f44e69ddc4f4c888cd1914d2a77d0384474278f01f071228e335",
+      "bytes": 274560,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/camera-support.json",
+      "sha256": "de39cae4720c1fa6f8ae85964a376eab56da999087fb1fc134eeb96551832594",
+      "bytes": 287001,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/consistency-diagnostic-v2.json",
+      "sha256": "7a6967e6ad265b9b029466ffa38328b5584b3a6101a60fe9b5af873a34afdb74",
+      "bytes": 7534,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/coverage-reconciliation.json",
+      "sha256": "bf6d6667d6ad434e75280ed8d211e6904f0811501917c578fd5c1c2ea3bd0737",
+      "bytes": 2296,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/engineering-parameters.json",
+      "sha256": "03f9f0cce58a448e8b629f2a5dcb0dceecc6ad8b7545215cd8b07a20f287e297",
+      "bytes": 1194,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/execution-bytecode-correction.json",
+      "sha256": "b8d8c97cdf700c1f359e95900065b2f60d98adddd45f0a6b4d698c7cf46ff917",
+      "bytes": 6284,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/execution-snapshot-receipt.json",
+      "sha256": "344acd84aab51abd50e0a867324a3d714f24afb3089bc279ef4df7761c3a07da",
+      "bytes": 539,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/extent-calibration-v2.json",
+      "sha256": "6b2c1bab6912e90d405032653b03440153855ede36f02b9aec7f872938c00244",
+      "bytes": 71422,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/extent-calibration-v3.json",
+      "sha256": "5badda91558c2fbe8b5a0e27d550052937117b5e0ed9a901a0c5c9912865b66b",
+      "bytes": 71483,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/external-runtime-contract-preliminary.json",
+      "sha256": "a0b5a497d48c158aa2d95361425845c8eb8f873d41a5b0c0284217f36616f95d",
+      "bytes": 1884,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/external-runtime-contract.json",
+      "sha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "bytes": 1884,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/final-report.generated.json",
+      "sha256": "18178895c58e313d58ca33c9cb2f1bf0c6d26237fe30b27511fe24001a79092b",
+      "bytes": 156062,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/final-report.json",
+      "sha256": "5b89765b8e9965bd05952bd59231e53e1371660aae8f0dea0b81e64d3b4ac7f4",
+      "bytes": 268101,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/final-snapshot-export.json",
+      "sha256": "a0d54efabe585aa60e1dc1c89806bf4d43926669802e392a817b1e02bd4f8e8e",
+      "bytes": 6973,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/frozen-execution/2026-11-17T09-15-55.674650+00-00.json",
+      "sha256": "ac2848a86373e06ce310e3d1bc6ecf367b0d1ec2cba5bde38cb404bd22f393a8",
+      "bytes": 502,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/frozen-execution/2026-11-17T09-15-55.674651+00-00.json",
+      "sha256": "af4c2e36df363a308e838a6d61b03e8b2f24c9060b80bf915a0de75a864425ee",
+      "bytes": 491,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/frozen-execution/2026-11-17T09-18-31.306540+00-00.json",
+      "sha256": "4487a3333e282cd67895a85bcd312528ae71445fd1e168b0516981824e6aee0b",
+      "bytes": 502,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/frozen-execution/2026-11-17T10-32-47.194031+00-00.json",
+      "sha256": "5e21af068d1c5970513bb0ac86216daadf8034d13f4619c2194aaf180fb7f8f9",
+      "bytes": 505,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/frozen-execution/2026-11-17T10-34-07.881646+00-00.json",
+      "sha256": "6118d5192bc3a7c8614d7b316d51caa79f78dcea42083dbf59f3fa8c1fa44342",
+      "bytes": 510,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/frozen-execution/2026-11-17T10-51-06.680931+00-00.json",
+      "sha256": "b448109fb1166837d70453cbe231d19f713d081f3277c30ce5fb25981019316b",
+      "bytes": 510,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/frozen-execution/2026-11-17T11-09-57.217923+00-00.json",
+      "sha256": "361c6b4b42cd98ea16ab310afcfa2663a0a2fab0377b6f7796622eff9739e5e1",
+      "bytes": 510,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/frozen-execution/2026-11-17T11-23-15.842799+00-00.json",
+      "sha256": "e4d44c01795b768f6d92895fac23d45a7f3c3a948c1d329f77e5b7b49205ce20",
+      "bytes": 505,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/frozen-execution/2026-11-17T11-26-40.937745+00-00.json",
+      "sha256": "966d49d6fa12e095b08ea1e1a5fda0e03932785d264a93e8246badab2e0fc958",
+      "bytes": 494,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/frozen-execution/2026-11-17T11-27-52.066929+00-00.json",
+      "sha256": "e5964876dcee2d90551e2ea06d36b86f4e9184833d884fc01ff6353b12b61266",
+      "bytes": 503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/frozen-execution/2026-11-17T11-29-11.985963+00-00.json",
+      "sha256": "e95a6ed4a965d85e92e4b3e4b00e28e671ce75017fcc43f957d2edacdf8f46d3",
+      "bytes": 491,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/fusion-parameters.json",
+      "sha256": "9884e7754b2ec52fb1171205d8d03f13b6c7afa860ed93f4f0c8024a878634dd",
+      "bytes": 249,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/geometry-domain-parameters.json",
+      "sha256": "a3e074d6620e3f94db8fe5ac4beb3367194541f7246fc1dfc2de5dcf27d49652",
+      "bytes": 1193,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/export-receipt.json",
+      "sha256": "1960116df9c636cc68eed2656ee3176dc2813055daa842cf5d1cde6730bf3dca",
+      "bytes": 5670,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/final-v12/main-heldout-prose-v12-result.json",
+      "sha256": "da1d3d33ef9796ce2b545f4c35b349ff92ea8da550427d2518aff6977852a151",
+      "bytes": 2227,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/final-v12/main-heldout-prose-v3.json",
+      "sha256": "2d1e59493b8dc106b76439216f604b65c151ca3cb4e2ea2bfa8b1b776ac28b44",
+      "bytes": 1797,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/final-v12/verification-manifest.json",
+      "sha256": "4101bfe31e72e1b2bc79fa98d42d082c181500e5c5eb32bd2828df187f2780be",
+      "bytes": 15941,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/guard-manifests/journal-validator-v10-e7-r3/verification-manifest.json",
+      "sha256": "d5399d9070fd000581d83e3721f96e2e6b701178c58072966b99101e28783963",
+      "bytes": 12732,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/guard-manifests/journal-validator-v8-e7/verification-manifest.json",
+      "sha256": "0976c32e8169e73456fa372390f85b61808378f659d7f67899e7c43267565035",
+      "bytes": 8455,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/guard-manifests/journal-validator-v9-e7-r2/verification-manifest.json",
+      "sha256": "3e9864d3a70cacbd7608a525c35350af5a1f3d8419acd4a8d634a63c4c72944a",
+      "bytes": 10957,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v10-guard-manifest.json",
+      "sha256": "d5399d9070fd000581d83e3721f96e2e6b701178c58072966b99101e28783963",
+      "bytes": 12732,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v12/2026-11-17T11-50-12-681Z/source-seal.json",
+      "sha256": "3ae4093e7470ae8107d21db0a6aab517a7c672f8b487fa12ba80fb6a78c20d77",
+      "bytes": 4135,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v12/2026-11-17T11-50-12-681Z/supplement.json",
+      "sha256": "bf0bce56d01cfc15e507850ab2fb767fb117aebd763baf04b0fd4dac452ba303",
+      "bytes": 39130,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v8-guard-manifest.json",
+      "sha256": "0976c32e8169e73456fa372390f85b61808378f659d7f67899e7c43267565035",
+      "bytes": 8455,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v8/2026-11-17T10-17-04-760Z/source-seal.json",
+      "sha256": "f07c9a2c66e6a2fcbc4c1bdc7e10799346e7acc2f772d8f02306e2ea28c223e4",
+      "bytes": 3644,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v8/2026-11-17T10-17-04-760Z/supplement.json",
+      "sha256": "18e6875502305f1be536076a108253ed3a3c29317922706fb423950be971880f",
+      "bytes": 37567,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v8/2026-11-17T10-18-32-464Z/source-seal.json",
+      "sha256": "13386a2e3db26f478128275d24c03507e9c28d95af3218306bcb5deaf8701d9a",
+      "bytes": 3947,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v8/2026-11-17T10-18-32-464Z/supplement.json",
+      "sha256": "75b581d737c39497c56fd05117c41fded53d74cf44879e006067a3d89fd4230c",
+      "bytes": 38272,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v9-guard-manifest.json",
+      "sha256": "3e9864d3a70cacbd7608a525c35350af5a1f3d8419acd4a8d634a63c4c72944a",
+      "bytes": 10957,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v9/2026-11-17T10-32-36-264Z/source-seal.json",
+      "sha256": "7933b137ab1bf3dda4ecd02a8fdf90222be3d30ae01368b556c8e07990ce7c02",
+      "bytes": 4018,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v9/2026-11-17T10-32-36-264Z/supplement.json",
+      "sha256": "9c2f45f43969c47dbc08207da56d9765d901884025a3f92966379a95e35ce379",
+      "bytes": 38977,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v9/2026-11-17T10-37-22-971Z/source-seal.json",
+      "sha256": "0fcae87a1aa2c5c40f94d4abd86358fd3118f7b6be9074e17b6b17a0c691b80c",
+      "bytes": 4134,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v9/2026-11-17T10-37-22-971Z/supplement.json",
+      "sha256": "b4d2ebee43de38c9942e52ce75f329aa66099365a4c5e2bf50933f1bcd751aa9",
+      "bytes": 39125,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-v10-source-overlay.json",
+      "sha256": "fba6bcae5276e0a5faaa1bc4427669c2acd3c7ff02824ed4969a21880092ef98",
+      "bytes": 517,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-v9-source-overlay.json",
+      "sha256": "3f7c0a49af6777c0b054aef3ca385751ad00b80dcd659492726c1b36d8b73915",
+      "bytes": 632,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-v9-supplement-harness-errata.json",
+      "sha256": "c3749dfc0c0ce740e9d5fa7f0f77fd1021406fb560acab982cba6818bd720301",
+      "bytes": 1150,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040206-f010.json",
+      "sha256": "395d91eaf54841ccc76631757aaef490bdb9dff378d09fd9624ffe2f59ecf2de",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040206-f011.json",
+      "sha256": "27280fd136e6e3cdfa9924dc82313012997c0908b0f682291f09370cbd473c0c",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040206-f012.json",
+      "sha256": "f32aa92f5354aad6caf9bbc2ff5143c086ccfdaed81b6455a11e034bd25b02f6",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040206-f013.json",
+      "sha256": "6317afca6288ff99db18d9552aa1caa12f322e1785d2c7159633b283bf3da4e2",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040206-f014.json",
+      "sha256": "069bb025329b7bbf9f730a9bf42519951baaf09d229506c1cbf43873859a671d",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040506-f010.json",
+      "sha256": "eaed00fadbd957f961d1051404932156f8d7f5f2c42b72d147bb82bfe05cd549",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040506-f011.json",
+      "sha256": "61c42abbb86c2d908b8495ebbdd61a575bff653e276f1fddfcb733754b0ca0f0",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040506-f012.json",
+      "sha256": "dedc135ee270189b7bf0e7462fa66d6d4bf6a20f1318fedcadb3cd32b2fb5666",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040506-f013.json",
+      "sha256": "d61695e9b9dc547b3599404eb0601f167d71adc81ab4dd65fd5cfb774518bda1",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040506-f014.json",
+      "sha256": "a391c1ae6d4f3b8420777a49e69288fc9fb52f80ff464eaad2600881098d86c0",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040906-f010.json",
+      "sha256": "ecdcae65c3e8bfcfcb99603eb62a80d0d2576abcef4f4f7553ea8b54f022dc53",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040906-f011.json",
+      "sha256": "e2ad1b99f7c3dd7744084f323255b6bb6fb043d2915c10f8434e32dbdd633f73",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040906-f012.json",
+      "sha256": "689f979a54bfac5047bbb1addafd8b7cfd1e34e1f4821c371701e37ab8086cab",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040906-f013.json",
+      "sha256": "31bab16e6ebfd35b396c219633e4c4cf6853370ba034e40c4ecd1453ea2184db",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040906-f014.json",
+      "sha256": "99add438fec05b8674cc56f5dcda378f5a05eaacdaf609b92d71ba399976fbbf",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022040906-f015.json",
+      "sha256": "7aa697faf1a92b7a76e072e6031662114bc92f0d572577e8863206ec9d9af9e6",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041206-f010.json",
+      "sha256": "e1508693f41ac64f747440293559d4b14f2e948fe4485d1a12ec1d07f50befc4",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041206-f011.json",
+      "sha256": "bbfb8971b4dc554b68e9cdec9f169303ac93ad2674b54fc78df5bfeb7cb0e01a",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041206-f012.json",
+      "sha256": "cbac32dac02e45d26c6251c1ddca2b5c7b2e74cf7e925fb3b6f42ffe42e3f9ae",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041206-f013.json",
+      "sha256": "0a9d36b7d4fc5a6836027737bf5b78c00005cb7df1083fdfc3825d8acc055532",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041206-f014.json",
+      "sha256": "186bed669cbc9c6f7d061e263662951bd229824030bf9d7ef0ca216886ebd672",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041206-f015.json",
+      "sha256": "5d31e6dc28a8446e8c503512bb214f96f2c44c6141daab2f41bb51b51d9ef79e",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041606-f010.json",
+      "sha256": "4c38aa64e5e64c442356e5b7492390ecbc1af7a0ddff54f0cc004c62df43d5a4",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041606-f011.json",
+      "sha256": "9d03f0f2f9c88170fce976afd7f0015815d84c9ccdeeeb874e44802c9f34d706",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041606-f012.json",
+      "sha256": "271c99d9a52a0532df88250db97e405e4b0e305e63b9143ceab951715b98f83d",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041606-f013.json",
+      "sha256": "3bffd549153ed0710c44c524df7d065b2a3ac6e71eecc727d6e222c1dbf58f5b",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041606-f014.json",
+      "sha256": "1877e13f6a2051fee3e2265d1259f13a44be2d4123b330fd511d2daa07e66604",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041606-f015.json",
+      "sha256": "b1fa281952987d3166ba3a5c9f16aa52159e702c47afbc9c4a7997a403acd0bf",
+      "bytes": 3543,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041906-f010.json",
+      "sha256": "a4bce962b2b4fd3bb0a2f38f06d6965d1c37c35bf5770dc22819664bbdabc3fa",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041906-f011.json",
+      "sha256": "2062902399654aaf0c95c39d99e2caf4724a94e8620d2a0070867136dc210dd5",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041906-f012.json",
+      "sha256": "c926a02754ad965e12318e8433911d5d917f732fb58dee4e37a17d16deb62f21",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041906-f013.json",
+      "sha256": "e22d46c2b4b7723235a308ab2fc641d58a9dc0c43d4e3ed8e93b051ca56e37dd",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041906-f014.json",
+      "sha256": "ee32a2b644433d57ae75f5946fda61e89e5bca4980b54156cf206ab077038784",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022041906-f015.json",
+      "sha256": "dcc84a5e3d2cf0d21a341cb23b738c96157ea76fd30461d792d53746dc898e00",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022042306-f010.json",
+      "sha256": "f9b2dd5d1c2f25630d496a561f8dbaa4d55ebf138b773e3310926f220d30aeb0",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022042306-f011.json",
+      "sha256": "7fbbab94e6c4ed1fa002c06bf68ae4bc309e84020ea686a5f84df4e32c82b960",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022042306-f012.json",
+      "sha256": "8dc440a52b59aec6f99c64683e01e2e18b189d22aaa3a0a8bdd545f707ed6c11",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022042306-f013.json",
+      "sha256": "844e2242532317a69e8d3ecb2534ba45a0ef07ad9ae24f7527f269198950376f",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022042306-f014.json",
+      "sha256": "77e40103129485e18aed34a79f1b34598a8a506f831daa6e6490f14b8e3c4732",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022042306-f015.json",
+      "sha256": "57701fd68a037531e132b70c5cc4a686b3b2be7beae8573946bbd5b04e9b771b",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022042606-f010.json",
+      "sha256": "f9e6b836c5c204b80d6156d6082321d77631d3a0a98ab9813015ec59e9f717c8",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022042606-f011.json",
+      "sha256": "d7054189dde52005f6dfb0813889951770f1079d1d23941269e2ea7eea1b7ad8",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022042606-f012.json",
+      "sha256": "748f8b1a07b1e720625f9b498b9709e5bf8ee720c01b8845809a381354a58757",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022042606-f013.json",
+      "sha256": "3b3d9e48a6674c8552d28fa83c8c69ac505a98a78e0c4e9c2eed3e3128eb63e4",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022042606-f014.json",
+      "sha256": "c9d548057aa8821962fe1b3f7f8102d4371be5995360abe0fd15d644f5463e4f",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022042606-f015.json",
+      "sha256": "2c4c6d2cbbc5246cb0a7ba7b674ddeee873d6e153af598f853176035409e073e",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050206-f010.json",
+      "sha256": "f193d56b2fc197fa77e9038ef0461b631968cd60eb9b18bdd1cc03e43e95c7c5",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050206-f011.json",
+      "sha256": "5ca913f9dd6826f2d212379e49d76326a5f083b99c3c43352606d5b803e19a96",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050206-f012.json",
+      "sha256": "4d6b4473e17cde72b21585a8c3d7a1abdddeddc0e59e24ff7e43744d8ab8901c",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050206-f013.json",
+      "sha256": "41adc0e2b371149c68e1d74139c2ad1e110998347b064326551b55b9444840e8",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050206-f014.json",
+      "sha256": "43b81b05f5924dd42ae7d487acf0f5cda4b8e1379c19a97ba84cf5a208efc7da",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050206-f015.json",
+      "sha256": "123a9fc7f494be19b519cee6eb180e18e1e7f5c99d53a98db656afbcc3717106",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050506-f011.json",
+      "sha256": "41452eac61bd2bde1c506f6738761caafdc326c42c752b407f62f4d8844c46b2",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050506-f012.json",
+      "sha256": "3c01bc8a2ef41a2f77be513269f21b33e7bb1b8274f7877956a4c87a046a794a",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050506-f013.json",
+      "sha256": "913c7a2622a0762bea48601f7edfe597e20dc6e1e4c05c10bc45415303631e21",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050506-f014.json",
+      "sha256": "d3195a1cbcdcfde04ecb5b28b3e8024b4f9e7089d4b7368f522003527a03efdd",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050506-f015.json",
+      "sha256": "4539b0af14d8b060ffcb78892250c0eab2472ddb4d1e78f03fd953c17277bfa0",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050906-f011.json",
+      "sha256": "b112fc245a5b65f61990eb98069fb9c24668a7438d7699d2961354bde80ab7e8",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050906-f012.json",
+      "sha256": "710348a9727a852c56cc03564fa159d8f8a76acbe242f69f1fbd3eaf26fb8359",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050906-f013.json",
+      "sha256": "fbeb55ce3d2ce2b674e6cdf7071ff67b04f7433c12d964f59a297b9fd14a5ecc",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050906-f014.json",
+      "sha256": "3221c32fa670fc26d41e30e30209ea9cdf52c1bf48515083b29e1381279aa553",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022050906-f015.json",
+      "sha256": "cd642d0f3f9db9ebce89be8f65662805603d32aaa6bbc3ff5264dc03a96726d8",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051206-f011.json",
+      "sha256": "1c5c5ed26b6ad676011088b27de6f2a210e807021a17e43db6451487a847f899",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051206-f012.json",
+      "sha256": "650b27c73b79a776474dbc0654510f44a0aaadd763203e99506d712c638f649f",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051206-f013.json",
+      "sha256": "5d3525bc26f2f20ece58c83a31433a64b82ac5f77f45d0541a2eb93b96488865",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051206-f014.json",
+      "sha256": "43925a8a1edba65425f65f0fb40c41f48fc9dc5cc0085e1c89327d56e0ce436b",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051206-f015.json",
+      "sha256": "b9e9aad513bdeabccf70922bc4cc6dc06c0bbafd8bf9ba83d4d1dd32b614f876",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051206-f016.json",
+      "sha256": "c3f6b8884ad5a81a335602d25a06f83effbf2ee323f6159c6c7213a8bace90e1",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051606-f011.json",
+      "sha256": "7b836d8e9b38e08eddb712e67be53d174e21f7956d267e9f110ed83a2b9b5727",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051606-f012.json",
+      "sha256": "14f2be190570ea8e9bbc3de63bb203de3e06d8a45f909c52873c946725a95cd7",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051606-f013.json",
+      "sha256": "181c36855eefa012f35b3362914b370de4bee098a1947c0c3b42ad157ffaeab3",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051606-f014.json",
+      "sha256": "f9a8f8fe0d41c5982bc67c96ba0668f77f4abd0d7241e76b8a95f9030f049a2e",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051606-f015.json",
+      "sha256": "6b5f623f777aeec5aa27c06b3b6dcf3152139603bb04e16a1de95af9912768cb",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051606-f016.json",
+      "sha256": "2cec68751f12be266cfe539031a8c1f87704181a9488d81c6b35ea0dc2aa4724",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051906-f011.json",
+      "sha256": "ffe1c54a75fa6e34ef3984f70cddae78fb73a18a945350a5c98ee2c90e9a2559",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051906-f012.json",
+      "sha256": "8a6740cbc77bdedca56b42ecf8b83f60f58aff768de155dbf5bc879a48cb2464",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051906-f013.json",
+      "sha256": "8de290a3ec91e5f70bacd60f00496848447e7c4d3de978c9fc9bcceb8bb90152",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051906-f014.json",
+      "sha256": "87d1da2a71b76264bf0d82bfc5c3575affe3be2d1f9e7004bb6ed2977204d462",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051906-f015.json",
+      "sha256": "0d25368ad2bd7cc43b41e399a07a3e450a4f0f7bfd388f0be439e51724ce5cdd",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022051906-f016.json",
+      "sha256": "1d4bbf0edf1f1e1bf353a83326ee4114f74dce13bc5f65bdd71c755704de3c20",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022052306-f011.json",
+      "sha256": "c67ccb323a9e0cb7599472dd86758c49a48489bf88294ca033ac694af3255476",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022052306-f012.json",
+      "sha256": "57597fa42d77476c327107a97f0bf6d7d5d582faf7bee299a4d7a0c1d0516725",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022052306-f013.json",
+      "sha256": "fd369bd263846666474db25472eec8a2d99c56a457cc23842ab8b23c6c9d6f10",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022052306-f014.json",
+      "sha256": "c2f4f5e71b964d0c14eb2ddc42f1157d1571a843ce4fbad226b748725eabcec2",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022052306-f015.json",
+      "sha256": "5011e7eedcddf072339b8aa252cdb56ed07c068ac122fc32ad95d4e91783cf4f",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022052306-f016.json",
+      "sha256": "1c674d2f5534d2ec7718040283882fa60317e9c71e03625b6cc90f804a39a7ec",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022052606-f011.json",
+      "sha256": "5aa867a1b8e48f6f033748554cb8fa901f9df7552be6fffd07485a61f2e93276",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022052606-f012.json",
+      "sha256": "5941d9b6376a315dad48bddd45056ad1c9d5b0bee6448e01db272c807fb22564",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022052606-f013.json",
+      "sha256": "184208caad90c4203a16119f230480153a6dc6d7b74bbfcb44cb787228531cd5",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022052606-f014.json",
+      "sha256": "0999d062bc7e1521fb35355ea9c1e8bc3abb4b8722cc17b5d6d61b1dceb33ef9",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022052606-f015.json",
+      "sha256": "0858b99b9ac5cd199d40bd6b1b252ff8d9d77d3ba48c96cc597ced3d2df5f303",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022052606-f016.json",
+      "sha256": "61a23bbcc26514a9ef4c42f376d913c731eaa142be26f4e4b4e827f60f6c7430",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060206-f011.json",
+      "sha256": "ee218785c11dfa517c8ea0a4cf72b9a190e9bfdad7b7cc235b17201e3857d609",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060206-f012.json",
+      "sha256": "7002380e1a6c3c4f824f3b103bad522e2d12865cea8ea507a1d0e1da0019b4cf",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060206-f013.json",
+      "sha256": "e47c47add89133205870610a5887005d44535688bbba6996d09d6021a4e62438",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060206-f014.json",
+      "sha256": "c9d8db35da405951fa1300146922e8c5a763522671c67d6edbeb593dd2ccebbf",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060206-f015.json",
+      "sha256": "ab0c34ead41b520f039f5da85d56f48ff10701510634bafecc1dae70439cc756",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060206-f016.json",
+      "sha256": "59c46549c3bfb9ae5cd74dbc9c08e393eaef6aa1d46074025f4166e35b885b93",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060506-f011.json",
+      "sha256": "4b61d4712cbc3fcae04ed7190e61e65eedce734a80f0bfc0335614e615a42c99",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060506-f012.json",
+      "sha256": "770ae87dfb180018d6f9f9db380be85f351b625cb57f50e9117ca3da115cf78f",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060506-f013.json",
+      "sha256": "21d78c4a12196bdc96cede373db90431b9ef95bdebaaba5deeb51ca775d264da",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060506-f014.json",
+      "sha256": "01c71cd97f59092575af1f297fa1189f86553eb992cf9c0363ef1a47b332f22e",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060506-f015.json",
+      "sha256": "09ff30a44f2af6ab666337ae1f05a7b68b106c14f4e1290be83238f64c350cfa",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060506-f016.json",
+      "sha256": "40cc888bc4dd4b63cacac4cd502a36ee0ffbe50015930308081853a693aeefad",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060906-f011.json",
+      "sha256": "24cdee8280d14c6279fab35c88f2e66821c5903044a0aa335450937393f71d74",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060906-f012.json",
+      "sha256": "adf64b2f030df07aea1fce11a6585fd4cae57bac96bcfcf835ecb1196bf1f422",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060906-f013.json",
+      "sha256": "de91b7c57d4dc81df3a5e00fce418f84004010c7e6c0b90b15fdac102506ffe5",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060906-f014.json",
+      "sha256": "2c3d3aabecefbc68dba9eb1058cc8b09c888b8575900a4188ff3fdf026c0cec1",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060906-f015.json",
+      "sha256": "b322876d5bbe9acd67e5c465828125dc8b116a3450fd43ecbeb33ede02ce25cc",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022060906-f016.json",
+      "sha256": "f40fffa29cf07f1bcec8e69ef1891f5c911ad64d0e098b71ba7514b2174bc9d2",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061206-f011.json",
+      "sha256": "0bbc62ad82ccc48739661344495bfe364a0a6c5fc4074c08182169e79c4fbb42",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061206-f012.json",
+      "sha256": "cd057f66533f4c5a97b2eab781a9b5af1cd2c91733665d6824bcf692e55e8cc5",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061206-f013.json",
+      "sha256": "d91da3c397e917e1c5f00614bb627ee5418ff40f6abd8d356d5d44abc31df14a",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061206-f014.json",
+      "sha256": "c78ad98f72eddef2f0a985f1bbc78795948f8f4d76a6fffe2a3b3ea7b2bcc9bb",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061206-f015.json",
+      "sha256": "498e7b94b8bc11732a1b0b103feca35e63fa4a8a99115e519c7ef4773916bcee",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061206-f016.json",
+      "sha256": "d49e75fd0bde5326bf5263b6fa83b23e3e03d7bea08b0d9a719ffbf2bdc8b37a",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061606-f011.json",
+      "sha256": "0d42c6a0d1bf38895966886a6419d0b19d9f589e219a8352493532ae848f7efb",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061606-f012.json",
+      "sha256": "99272582083d2e013254243a40fcb8efbb71d83e837ab121fcd5716158526db2",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061606-f013.json",
+      "sha256": "bcb37d54b2ba688de27b22be72625697a271f16e3c27320142053d670a8e368e",
+      "bytes": 3543,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061606-f014.json",
+      "sha256": "5bf83151ae3272a19ed56ec0beea94449aed1ef4f0062498b92d732890a61969",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061606-f015.json",
+      "sha256": "83eddee141bfd9e45f0a6ad0bff6f3c6968d65d0b5cf7ae34975f5128e684c65",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061606-f016.json",
+      "sha256": "4a8afae5e5f525eb3717f4cd735db9b5b54ca9830f5c3fc4c98d78e811b9ae28",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061906-f012.json",
+      "sha256": "4850d1b39491ee8ce72a10935a6360affd1eba959178290f16c440135ba92e24",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061906-f013.json",
+      "sha256": "640344e12541be15023913d3b3c7c36629b9a32959cdec05eb3184bffbb262b3",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061906-f014.json",
+      "sha256": "950189a0604902785163c35cf38a1b1953b03588b3600af9a6aa42b10985d57e",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061906-f015.json",
+      "sha256": "00b93cffabdd65f52cea80a5d2ba3f5e78cba02637f2b1874378806c3bd76410",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022061906-f016.json",
+      "sha256": "f82f174dca880ee07551f760c502558890a14fe01e23a6c09169cbeef4f47191",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022062306-f011.json",
+      "sha256": "e01d2ada0a3a514ca636930fe3c149768f5ad03992231861cc2de9fb2de5d8d0",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022062306-f012.json",
+      "sha256": "8e58b5004ddf0ffcfc90d0b7a856aad6dc87c07227fc5480283579b15419ee4d",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022062306-f013.json",
+      "sha256": "ad7e6c7e7ae598caa7424fea592350410592d9a3116a7a3231054a18056891a7",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022062306-f014.json",
+      "sha256": "e9cca9175c008403fd9f5c9e40a265f58dfeeff7aa29ea1889743e10b7eef541",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022062306-f015.json",
+      "sha256": "45ff0336bff6180d7e7ed8c6d19c6b297fc934038adb1ddada8289f17efac12a",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022062306-f016.json",
+      "sha256": "a49099e2255b7dcb6909972b82cc432d6cac1099cfcc38c1c5b7c4eb642f787b",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022062606-f012.json",
+      "sha256": "6961a03b7a5d57b43720bcd33be561ae86b25b0fe3619700bbd6a0f3c76661b3",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022062606-f013.json",
+      "sha256": "3d4e802f423ab7ffbfc5a30388f22282bfa418476e74e7f81f21891995a46822",
+      "bytes": 3680,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022062606-f014.json",
+      "sha256": "eb79bab5312958415460711b42d33731b33594952b40dbc100502b4974b43fcc",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022062606-f015.json",
+      "sha256": "e3f47b80df3c19c83d2e907f20cf2563b4eb5b75ec62081ec7c04637024d0c83",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022062606-f016.json",
+      "sha256": "d5be2d883681632981be0fc2384e568512a5e82c449ea18ef49d845d7cf3b82e",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070206-f011.json",
+      "sha256": "35c1b93e98a5ba53ccd194b976a1abf6312046aec24bedfdef004c89bcde15e0",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070206-f012.json",
+      "sha256": "6acee69dd150604ba1b4078630cfd9a74aee503ed2648555c6a52b90e2db1147",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070206-f013.json",
+      "sha256": "228b085909795c5a19c399cc14ac30e69c2242590574704121f504b835d3ebc3",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070206-f014.json",
+      "sha256": "1307655b72a6c3862fe6bcf1ed2a4506a52ea75462f219d9112d53d6f1dbd0d5",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070206-f015.json",
+      "sha256": "63d3f6a5e8d612b806ee473b149ff31635ff0d8a1a8b3a7505fe12b33862171e",
+      "bytes": 3543,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070206-f016.json",
+      "sha256": "688a82af8dc147a67ad167b59d81d884fda3af6f9d0e21c73838de0da0950bcf",
+      "bytes": 3543,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070506-f011.json",
+      "sha256": "b5935e0096c91f52166694d095fbf72070df2723fa97d8f257cd542937506e11",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070506-f012.json",
+      "sha256": "643b5202f4dcccf4707907839bc3c331f70b6a901d5a9dc34840b0179775f244",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070506-f013.json",
+      "sha256": "0b7f00eba83ff848882540c1a231b44f3874fd68914dff33310cf43ef3d29c90",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070506-f014.json",
+      "sha256": "f52de6eac13c22c9c7f85a25115a891b69da47c2ec8b001a93e1446820666ebf",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070506-f015.json",
+      "sha256": "481a4a213650063a2f2b1c889cd3e795aa5814e7f0a51078dd0f7977188a2015",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070506-f016.json",
+      "sha256": "e577e4fa0d5c2d38a16fae9440d17724b34a45c4d33a82ea85020fbec9e8603e",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070906-f011.json",
+      "sha256": "b5e920f03655fdd8c919f1c338668e0a82ef9f6e4f5d33b75e10554072140953",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070906-f012.json",
+      "sha256": "805671cbcc830393f7e66485df5a3655dbb043bb2b7bad6c15b7586f9123c9c9",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070906-f013.json",
+      "sha256": "6626b310408a331bd5c74a944289f994ff80e880273e5e1c7d1071bca25ae6f9",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070906-f014.json",
+      "sha256": "458b935cef3421a6f2265fddb479fc8bcc9ab690e62e8e8a2832fd1714105148",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070906-f015.json",
+      "sha256": "83c720ca5dabb713b4c8c0f277f9869fec60b4cc0d30f09cd66d1f4f0c26f06e",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022070906-f016.json",
+      "sha256": "aeef6bb36498a4e4557c6d2b1e4359fcbd45a70d3a668aeca70f02958ac2921e",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071206-f011.json",
+      "sha256": "b1f564d5b1d94167aa8af81d283dd368fa94cf8806efdb59d998710554aba3be",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071206-f012.json",
+      "sha256": "15410f0b946156ec1ce61187c2ab830beb439206605fb87ca6b00574379af99c",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071206-f013.json",
+      "sha256": "a67ca8da3b50a58b09498ad7281ef5cfb64583289f9022022193bd128f0668d4",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071206-f014.json",
+      "sha256": "90b76755c5d271f242b0c8c25f2f85fef6eeaa0f1702dbe91891d593f258df61",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071206-f015.json",
+      "sha256": "f4c265b9d88ea72bef6d8074e17fc10c81cc51ad0d4d528287f2a19140eb1be5",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071206-f016.json",
+      "sha256": "64a4cf35d6d7ed5f9480c8c718fbf156da38f5cae6a804ca58ca100e27703129",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071606-f011.json",
+      "sha256": "24ef0813ed93839e175fc327f58219a12846f16cfcceeef92cf3d1d13c5d66db",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071606-f012.json",
+      "sha256": "d6911abe92f5eab6f44e5c8417f3a4886a06c299ebee5ea330a75fcc36b94244",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071606-f013.json",
+      "sha256": "0336b5fa7d2158cbc4094a6f02c747ed3ff11c6120e323d148f4669a8e92b249",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071606-f014.json",
+      "sha256": "4357f4fb029be002cb704d6ffc67d6d7a2d198d885615e128df9fa67fff5055e",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071606-f015.json",
+      "sha256": "831beb5acef352f8796aabc4035ab88513867d3965bc0de99f92f289f4408117",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071606-f016.json",
+      "sha256": "0302c6d902fd9df07ff1fed8da2f94fc1934f44af55c4fa074acbdd7596e5bc6",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071906-f011.json",
+      "sha256": "14357e7059d8c00dcd41e632be45b2b747e1403206556960fa56926b56e44c64",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071906-f012.json",
+      "sha256": "94012c56d5e0142d5fd93fca0391a5dfa57843449ff42788d50f85976217f981",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071906-f013.json",
+      "sha256": "fb9cab77233ae6ba8532a86760cc1b33a137848bd5d0b1931ded171123fbc431",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071906-f014.json",
+      "sha256": "b86e6f4d5b5e8ff2d1af0518b4a09c5b4ae24a0f51358bb6ec64d745c0f68e5f",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071906-f015.json",
+      "sha256": "529fa2039939690f9d3a11a3b1037aec094bec6e9310b25438fe036836388495",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022071906-f016.json",
+      "sha256": "5997cce9c7567d257356c024f36ae2fefde61c016ebcae0cec6d0789335d77de",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022072306-f011.json",
+      "sha256": "d8bbed14d8f6692350a1eeca54793050da9aee22b32d2f0bcfe2e703abdc30b4",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022072306-f012.json",
+      "sha256": "68e5e934cf9e3f06b80203cd3a973688efe2fe8c618c9cc8ea560b14d9bf571f",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022072306-f013.json",
+      "sha256": "4e58292f3c3c3ba831f6195d1af82ade3c526a0782ad5d7229dc03d2549bbbc0",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022072306-f014.json",
+      "sha256": "416d34a5196d6a3b22763102a435c5deddfc3016b7933e3d1c38c5b80f0dced2",
+      "bytes": 3503,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022072306-f015.json",
+      "sha256": "9ca2d3f1f2b93479ee24674b8cdc27b1aee1e9659418dd75f00e7e99ec5b2c4e",
+      "bytes": 3543,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022072306-f016.json",
+      "sha256": "a9a965e4f81f893d7031b8522449e00390189ef0c1893a7b3450b8431b0dcb34",
+      "bytes": 3543,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022072606-f011.json",
+      "sha256": "8c520e8d5f3d8ef686ee943f0eca04715dbf06d78690a6fadcb54fc5402576be",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022072606-f012.json",
+      "sha256": "037da62e953d98a3dfb97ac8715d0719ad55079f1f87ae05d5b880cf41b65c6c",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022072606-f013.json",
+      "sha256": "52f9fd84751437e59c1375c3f98efeaca70f7feb70ac03c5ee3eb2e68fe5ba3a",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022072606-f014.json",
+      "sha256": "d634a260ae50d591edb972da3a264ecbf595c89220ae4e4bb8bfa02a0be97f22",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022072606-f015.json",
+      "sha256": "279afe4e8e06c80ed9b7401b472b3b4a2e4693af7119e0a721a125c711571250",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/2022072606-f016.json",
+      "sha256": "9cb401362298bc2f14436e56cd84c965bed417265714c9c703ed48d3cb959411",
+      "bytes": 3563,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/hourly-precipitation/index.json",
+      "sha256": "b1fdf6002aafaaa069283e8fc7d5fe595d369e1d3a2d173283c68b7d9a9bb31f",
+      "bytes": 128270,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/independent-first-label-access.json",
+      "sha256": "574ff0c207704b155d681412295abff109d70b6134ddfd5facf4df221567c4d3",
+      "bytes": 305,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/independent-fusion-sensitivity.json",
+      "sha256": "f8ed58da565b68bb72ea5ebe4129e981ac624a29d092bb8df07ac5716e0130fa",
+      "bytes": 48248,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/independent-manual-review-selection.json",
+      "sha256": "e84d9d658edf35f783941b488935694ed73abde94c8a7b85d04272f33cf6d679",
+      "bytes": 12415,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/independent-metric-recheck.json",
+      "sha256": "66b2b68462c72e641da7bd57fbf4b576db03217dc241b76adf1c1bd2327c7a2a",
+      "bytes": 803,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/independent-models.json.gz",
+      "sha256": "abaad521946bb627c4e60e2d10dce31504733cc365f7d177c92532d8582827cc",
+      "bytes": 2022101,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/independent-queue-control.json",
+      "sha256": "dedadb51bfb96376f83285ea661fdbaf751e0572bf4b0b901e3b545a7c0e85ac",
+      "bytes": 5304,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/independent-results.json",
+      "sha256": "7e4b31474d55f991820df1fd7dc24841f7e1e15920aeaf62ff887efff9608c21",
+      "bytes": 338224,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/independent-terminal-metadata.json",
+      "sha256": "48e9570ae804481a7e7c17d76ce822ff17cc9330e09cde1dd211dd5b267f4ab7",
+      "bytes": 2001,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/infrastructure-closed-root-20261117-r1.json",
+      "sha256": "856f38d7b1e410881c48cb1cb1f52ca518b7d07be8da438a95258c1d5a2aa7dc",
+      "bytes": 6347,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/infrastructure-closed-root-20261117-r2.json",
+      "sha256": "daa3566446279db22f21a1001f08c4d70654ac989beb5ad7d4513d442f652c4a",
+      "bytes": 14819,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/input-verification.json",
+      "sha256": "95871e5ff50b8dff35db15014d76a2b1d2c84927df8a639952982eb76bcc9cff",
+      "bytes": 894,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/last-original-output-v10-selection-clarification.json",
+      "sha256": "a769bfab5403cd864a831c698bdc53181b82085baa04818c2a82dff00d6334f2",
+      "bytes": 986,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/last-original-output-v10-selection.json",
+      "sha256": "ccfc2d05cac3efc9c87421f80afb970a0dcc5ea7ac914286a1488450acb5fbc0",
+      "bytes": 4642,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/legacy-geometry-rebuild-verification.json",
+      "sha256": "816fc52400e99ae7362322ffc0722e446586855ea474c892ec0984b51f1c3910",
+      "bytes": 3143,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/normal-calibration-verification.json",
+      "sha256": "4150a7fbfd528a438093f7b8b1aaf5d2653d65a481d311b8d1301da406759dfa",
+      "bytes": 897309,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/parameter-classification.json",
+      "sha256": "8ee77c8a6f76900727b8b42aa45d87da272f53e66143852289ad32d4e454602c",
+      "bytes": 4351,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/parameter-freeze.json",
+      "sha256": "878e659a00a34e8d8530648b70306daf4b6788b3f2fb2427b24f3a5695d121ce",
+      "bytes": 31713,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/parameter-freeze.sha256",
+      "sha256": "bb1abdfc27ba834684c22093c2ab9b89702e75dc330d04f1e28e650fb4ad21fa",
+      "bytes": 88,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/photography-case-review-v1-raw.json",
+      "sha256": "393257cb2c2fbf60deeb95cb2cf66f2b4aa84d445729df2aafedeb78f567ce8f",
+      "bytes": 4638388,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/photography-case-review.json",
+      "sha256": "98b2f132604b25fe29d198cdcea838252e65d16c852400e14daf5cd0a58df47b",
+      "bytes": 3317790,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/physical-parameters-v1.json",
+      "sha256": "a840746806141d97de80e2cb54c7001222836b49675423eef203935f5b2c0fa5",
+      "bytes": 985,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/physical-parameters-v2.json",
+      "sha256": "d54a740d6c7d5b1fd3a636d85888b5266f99f63d3391c65426a7985441b74fa5",
+      "bytes": 985,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/physical-parameters.json",
+      "sha256": "f8757fa2d006ba95f61bb944478c2b07ceb8ce42083eb0326ee8aef8db1623eb",
+      "bytes": 986,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/snapshot-quantitative-export.json",
+      "sha256": "bab25f1da0dd011919e31394166f391e1632b81bc52613a93274cb447fe15df9",
+      "bytes": 1398,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/statistic-level-audit.json",
+      "sha256": "cfbe84df608d5674706a6a8131c69ea863cd4e5ad9fc0401ce94e3f02faccc4a",
+      "bytes": 3007,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/successful-analysis-public-copy-qa.json",
+      "sha256": "ec3595e31dcd796cd4348f790e902d13c65765425134fd3214ebb3613167578f",
+      "bytes": 13434,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/tie-break-audit.json",
+      "sha256": "c469e684830c4e3eded1f403c499075d958f6b7fb5040635440dced9ba88e54f",
+      "bytes": 1276,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/unseen-july-prose-qa-v1.json",
+      "sha256": "8f5a6196687f27f69bc245e125d7b20d57faf48e669443289c4ff12d14ee0a61",
+      "bytes": 20680,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/unseen-july-prose-qa-v2.json",
+      "sha256": "179b1371d03e709b743c40a5c2884a1d457819d8ba18bdfb48ab8f16bdc1e810",
+      "bytes": 22547,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/unseen-july-prose-qa-v3.json",
+      "sha256": "23d707a47f61039244534af72ee8b008600bd68989bca7fa33a75c1cfa75bb5f",
+      "bytes": 25031,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/unseen-july-prose-qa.json",
+      "sha256": "23d707a47f61039244534af72ee8b008600bd68989bca7fa33a75c1cfa75bb5f",
+      "bytes": 25031,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/unseen-july-response-selection.json",
+      "sha256": "a7f313a8fdd0350d48c6a0bdd01a3824e1389f3d1a964fc85e3ae03b1552e11c",
+      "bytes": 4159,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/unseen-prose-replays/2026-11-17T11-09-33-689Z/replay.json",
+      "sha256": "4e1a5798501ca06851e07865fcd2002cc18051079a1eaefeb1d9ef959c78c1aa",
+      "bytes": 46189,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/unseen-prose-replays/2026-11-17T11-09-33-689Z/source-seal.json",
+      "sha256": "6933b0273c3c6fdd5bcdc101fd0eb56441c1f82eb97c76686c425f1cca618bfc",
+      "bytes": 26507,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/unseen-prose-replays/2026-11-17T11-25-40-370Z/replay.json",
+      "sha256": "18858c769afac8da4db442a782f48c83dbcd5a847f3c8440a8fa54c4f0257c77",
+      "bytes": 28620,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "research/interpretation/evaluation/unseen-prose-replays/2026-11-17T11-25-40-370Z/source-seal.json",
+      "sha256": "88e9099ad164cc870b6e32d32c0221f6f8053fcb60bddd0d2ecc68f5e17a8c2b",
+      "bytes": 27007,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "scripts/interpretation-evaluation/ai-records.ts",
+      "sha256": "b4d9069f1562063a11ffb7c43751365eadcefcf0a71ad7b1d2902805ea28980f",
+      "bytes": 10881,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/baseline-angular.ts",
+      "sha256": "731dbcd0ddd062c31633f549f50376cd3c2373f37dd9dc8632a3fb089af50a10",
+      "bytes": 2181,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/baseline-contributions.ts",
+      "sha256": "942def16ac47f4794c4facfe0cbf241af276cf436f7ae6eea6d63f2b769b1ad3",
+      "bytes": 5026,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/calibrate_extent.py",
+      "sha256": "84d9f70035e195ffaa39bba91e293931bef6f4c3858bcd6bd06af51b94f5870e",
+      "bytes": 4894,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/calibrate_models.py",
+      "sha256": "05951549862b82a8592a23bab5aaf52fb68c86ebc23cab936a9295180e86928d",
+      "bytes": 7892,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/camera_support.py",
+      "sha256": "dc037f142688346c3ec65491e0c07885fa7203cb07ad02a970ce5e00f6fbf053",
+      "bytes": 1236,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/diagnose_ai.ts",
+      "sha256": "ecae41a98e3e92c28a4f5f13f17a82f526701729c9492f7c42a9375893ce3341",
+      "bytes": 4427,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/diagnose_consistency.ts",
+      "sha256": "a7f50a2650e25c91761b52b43fd2c19f0c1f15a7e6aa8fb23619e7687a0504bb",
+      "bytes": 1623,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/evaluate_models.py",
+      "sha256": "a0b3fdce34edde67084330b7e06095322614a8141294bc02de439f84612df99f",
+      "bytes": 24434,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/execution_snapshot.py",
+      "sha256": "af7900ae0a0d1f3bb3f9de4c8bbff3354c04a3a7dad37a8efef283759a09a5ca",
+      "bytes": 13053,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/freeze_parameters.py",
+      "sha256": "f1e208536b939a75b38c8b785d7f90a79eb69481a515001eee0ad28bbb74185e",
+      "bytes": 8153,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/frozen-baseline.ts",
+      "sha256": "13805ced147b4c4891477f0a17afdcd34db4e8dd50c4e67c2b0d1d0307194cc3",
+      "bytes": 4750,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/frozen_parameters.ts",
+      "sha256": "8bae6ce5c1a0ecb982eb1c57d2498825e2733d7732788a31f31fc7d248047dd9",
+      "bytes": 1283,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/fusion_sensitivity.ts",
+      "sha256": "61a331b1bf4496ebb8aeb6b42db16e69c3f2136f8e5653ea88d8b004d4c6805d",
+      "bytes": 7903,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/hourly_precipitation.py",
+      "sha256": "d7a0354c5747a1873ee65fd5cb25f6bc738cf3e083e61881243271fba3a49da1",
+      "bytes": 6169,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/independent_execution.ts",
+      "sha256": "2d35075810c7c08c0edfc5045162c35a6f6132533f3bf06a4dfa117b341ce995",
+      "bytes": 1631,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/model-projection.ts",
+      "sha256": "9d458fa9d7a5bacadff50ab6724d405e5d886a1d3fde5700589e731eeee960eb",
+      "bytes": 7347,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/prepare_series.py",
+      "sha256": "13c3ed4caee18cab4c47f64609f6ec5f71bdb6f96f39a1bfc21350f19e397c98",
+      "bytes": 7166,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/project_geometry.py",
+      "sha256": "157991f508641f89d2b15671fa51ab54581827f8ca1373d503e709d91884d9a9",
+      "bytes": 971,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/project_models.ts",
+      "sha256": "032d1e4ef2735f3f5ae1a8c0aed3af1185c8ccc3851727e393c49bd0af6a0bb6",
+      "bytes": 1863,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/public_state_guard.ts",
+      "sha256": "452484f9ee7663fc2d3d73f6a6ee0cd895c8c20405a4f5b7b715edc6b6ea3535",
+      "bytes": 4541,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/recheck_metrics.py",
+      "sha256": "dd8a0151e42ef34ca84fb837bf3eebc83dab813cdb08229536e789eb5f329f52",
+      "bytes": 5886,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/recover_runtime.ts",
+      "sha256": "5f7a5a754e3a4c42908ca1a8a6a339f7f5264d7bbc06b7c24d43cfbbbb98aeb3",
+      "bytes": 3368,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/replay_ai_validation.ts",
+      "sha256": "7f96664e3b7a37cc4807b1b2d61e70702d78483b7758f1cef72637733ca8e93f",
+      "bytes": 2940,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/replay_unseen_prose.ts",
+      "sha256": "0c95f687ad99eadeed07914a621ec8fd0eaef66ae44baa10b9d5c2b7aee0e42e",
+      "bytes": 10820,
+      "frozenSourceMatches": null
+    },
+    {
+      "path": "scripts/interpretation-evaluation/report_evaluation.py",
+      "sha256": "e4894702a5a4c7f35039da0b025fa9ebe986fae94ce60c39657bab33ce8ba9b7",
+      "bytes": 12622,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/revalidate_ai.ts",
+      "sha256": "e1abc841959fd840d4d871b7177bc4c4de814abd97475de2dbf35b4e2773ddcf",
+      "bytes": 8256,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/review_photography.ts",
+      "sha256": "6ecc411e43791db36b3c358e5f4dad9456d35cb72968df491c79cbc706020547",
+      "bytes": 2539,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/run_ai.ts",
+      "sha256": "96fffde52fac16a165c7f706ea21124925aac74194ce43e33d69d8dbe3530d69",
+      "bytes": 8123,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/run_models.ts",
+      "sha256": "c089159d1f794979d7042e3e5f843af2b891efb1a601372cd296cda479032051",
+      "bytes": 3998,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/runtime_catalog_health.py",
+      "sha256": "9706462bf4aedf36d984dd4987e81487f145d641028488fd5de452fc95596152",
+      "bytes": 2695,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/runtime_diagnostics.ts",
+      "sha256": "10fe70d925e081d61b3e3b113d9d5339147c31709dd8954688baaa7e7431a9d0",
+      "bytes": 1366,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/runtime_probe.ts",
+      "sha256": "19b8f44ee06eb9e3dac60af3e0689ba921ade0f8da3cad0ca8f02852a95dd130",
+      "bytes": 3129,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/runtime_probe_supervisor.py",
+      "sha256": "94f36946f079bc28f713667dd750ccfc60c5a952688c24b8fa0471f83191b236",
+      "bytes": 5188,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/snapshot_external.ts",
+      "sha256": "994eb94eaafe720176ea1c29d27b6b770157e7e20e6d735ba28d8c43d5bc0509",
+      "bytes": 3839,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/test_evaluation.py",
+      "sha256": "839969821e360257a6cf53319c5b54f7ee44a451935d65e2b504cae3ffbd1124",
+      "bytes": 9916,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/test_infrastructure.py",
+      "sha256": "d83f603d7ac82313e9ce266bb756f5c7716e747259e9d39ae439ceeec2d3df8a",
+      "bytes": 15428,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/verify_ai_outputs.ts",
+      "sha256": "972ced4caa8a737443603f9abd2e58763cc389d3c90bf25e4fde8a13eb5f30af",
+      "bytes": 3466,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/verify_consistency.ts",
+      "sha256": "7f83086bfb0f8d65c6c8eb5c654a70f7221dfd3d912cdc889c871426fe2819ec",
+      "bytes": 3381,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/verify_legacy_geometry.ts",
+      "sha256": "e3ebe7d185feb26fd7ae7308953afac2b5678db7e5109f6d240082ae220c4866",
+      "bytes": 3384,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/verify_projection.ts",
+      "sha256": "94462bd5beae3ed783f26007e42722bf758ae99436213f14d71765ac33d355d8",
+      "bytes": 2458,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "scripts/interpretation-evaluation/verify_research.py",
+      "sha256": "a2b435b28e9d72183d7c78a7f2d398a38d23b52e121432c1754e8dde6cd55ebc",
+      "bytes": 4434,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "src/domain/photography/evidence-types.ts",
+      "sha256": "eaa1c1323bf17b96f792b49b02595f20c5729d3b869156747c32f03367ca57b6",
+      "bytes": 5117,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "src/domain/photography/fusion/index.ts",
+      "sha256": "a09e73bb8e70f47603913f1e458ce45838db41808960303d3d41aa906f2e8fc9",
+      "bytes": 7711,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "src/domain/photography/sunset-physics/methods.md",
+      "sha256": "5c827c83f5997a1995a92d836f2a76678ad8327ca160ac725ca8125d4d3fa10a",
+      "bytes": 10020,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "src/domain/photography/sunset-physics/parameters.ts",
+      "sha256": "5336bbea4dda8651c6a84fb8b31a0801957d76c1e5811f476e1033e955fafed8",
+      "bytes": 5104,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "tests/unit/interpretation-evaluation-infrastructure.test.ts",
+      "sha256": "ba8f67ef69c758ac04a46e3b54a00d8eb6b9a331c5d8afdce58b77debce9dc5c",
+      "bytes": 6714,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "tests/unit/interpretation-evaluation.test.ts",
+      "sha256": "206fe366d22350c87c8325b0370bd01f70de11e564ed4846053fd6fc36dacf64",
+      "bytes": 8822,
+      "frozenSourceMatches": true
+    },
+    {
+      "path": "tests/unit/sunset-physics.test.ts",
+      "sha256": "f82a353ab7bbe67bcaeaebdc08fbbfb5d9e898fd3d1010eed82feccb098ae8e2",
+      "bytes": 21316,
+      "frozenSourceMatches": null
+    }
+  ],
+  "count": 453,
+  "selfHashExcluded": true,
+  "completionEvidenceHashExcluded": true,
+  "exclusions": [
+    "T08A prose policy, validator/version, generation README and quantity tests",
+    "Shared architecture/workflow/task/progress/acceptance records",
+    "Unrelated source assets and generated src/server/journal/model/__pycache__"
+  ],
+  "allPreviouslyFrozenOwnedSourcesUnchanged": true,
+  "lateSupplement": "replay_unseen_prose.ts and final narrative/QA/export records are separate from the original physical/AI-v7 execution freeze",
+  "finalIdentity": true,
+  "previousManifestSha256": "497e785db84c4f96eabd4916f3b616d8d497929a2a801ceebcb9dab59b30607e",
+  "previousCount": 448,
+  "changedSinceParent448FileReview": [
+    {
+      "path": "research/interpretation/T09-METHODS.md",
+      "beforeSha256": "9244e692ee0fd5af5decdd0ccbaf42834d7a06c4411fa685d5b5ca5c69e541b6",
+      "afterSha256": "41cae42f7414c3f951c7fc4f693faf2cbe713e659e091815b9dc28aa15335ebf"
+    },
+    {
+      "path": "research/interpretation/T09-RESULTS.md",
+      "beforeSha256": "822bc8597c3212d8afa7df0f83dc877092ebcf4cdc72df61fa098f463e60534d",
+      "afterSha256": "3796ad31f06c8b9a5838a125302efc26c0b431f847ec77b4cea2bac0b7756c16"
+    },
+    {
+      "path": "research/interpretation/evaluation/final-report.json",
+      "beforeSha256": "657ff3a44780e06090324c6ee70b6ad215dd0c7688304edc3a09c19b194181f4",
+      "afterSha256": "5b89765b8e9965bd05952bd59231e53e1371660aae8f0dea0b81e64d3b4ac7f4"
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/export-receipt.json",
+      "beforeSha256": "5f96d158abb681ee055ed37ec23ddf799b6d3f1657d5f69ae2d83e8371572254",
+      "afterSha256": "1960116df9c636cc68eed2656ee3176dc2813055daa842cf5d1cde6730bf3dca"
+    },
+    {
+      "path": "research/interpretation/evaluation/last-original-output-v10-selection-clarification.json",
+      "beforeSha256": "065f6b25b874f57b6668ac10a23583f3d0a763151b3839f48c4f2a1697fb5aa3",
+      "afterSha256": "a769bfab5403cd864a831c698bdc53181b82085baa04818c2a82dff00d6334f2"
+    },
+    {
+      "path": "research/interpretation/evaluation/successful-analysis-public-copy-qa.json",
+      "beforeSha256": "31ff333e3475c9ed1d1149bfeb320b2716a0cc2778c397d92c77843e56507706",
+      "afterSha256": "ec3595e31dcd796cd4348f790e902d13c65765425134fd3214ebb3613167578f"
+    }
+  ],
+  "addedSinceParent448FileReview": [
+    "research/interpretation/evaluation/guard-supplements/final-v12/main-heldout-prose-v12-result.json",
+    "research/interpretation/evaluation/guard-supplements/final-v12/main-heldout-prose-v3.json",
+    "research/interpretation/evaluation/guard-supplements/final-v12/verification-manifest.json",
+    "research/interpretation/evaluation/guard-supplements/v12/2026-11-17T11-50-12-681Z/source-seal.json",
+    "research/interpretation/evaluation/guard-supplements/v12/2026-11-17T11-50-12-681Z/supplement.json"
+  ],
+  "clarificationChange": "last-original-output-v10-selection-clarification.json was supplemented with inherited-v9/selection wording metadata corrections; original selection and source-seal preserved. All hashes below reflect final actual bytes."
+}

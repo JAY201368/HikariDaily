@@ -1,0 +1,214 @@
+{
+  "version": "t09-ai-network-recovery-series-v1",
+  "series": "ai-v6-recovery",
+  "executionState": "ready-for-provider-calls",
+  "diagnosticTracing": true,
+  "selectedAt": "2026-11-17T03:37:46.079757+00:00",
+  "promptVersion": "journal-prompts-v4",
+  "validatorVersion": "journal-validator-v6",
+  "summaryVersion": "journal-evidence-summary-v2",
+  "normalImplementationCommit": "e335d1d",
+  "workflowRecordCommit": "96c7264",
+  "requestedModel": "gpt-6-luna",
+  "requestedEffort": "max",
+  "siteConfigVersion": 3,
+  "maximumAnalysisCallsPerTask": 2,
+  "perCallTimeoutMs": 600000,
+  "taskDurationBudgetMs": 1800000,
+  "cohortSha256": "c991eb2b5c01c7bc86e32db53d13d0735d0f8ab4e1729720c36c2eac382799e5",
+  "physicalParametersSha256": "f8757fa2d006ba95f61bb944478c2b07ceb8ce42083eb0326ee8aef8db1623eb",
+  "physicalParameterValidationVersion": "physical-sunset-parameter-validation-v2",
+  "sourceSha256": {
+    "package.json": "3d80318434bc87f3df8d77e6e6785d3ec08977489bb21e37783a4bad397571b7",
+    "pnpm-lock.yaml": "33ce7284e7dd1d95aabcf899a5ea102274e44485e9ff0c077b13ed088b8efd68",
+    "scripts/interpretation-evaluation/ai-records.ts": "c05b7ab441e12dd621bf5ad1e976054d5e8549de91bf5da1c75f67684b1f29fe",
+    "scripts/interpretation-evaluation/fusion_sensitivity.ts": "d7a8bb7847d7206429f5b9b5248ab9f508d31f28851cbb0575477017ea5fe251",
+    "scripts/interpretation-evaluation/revalidate_ai.ts": "7501a61ecadee7d65249a5f69993041adcdc4a808ab81f91aba7fe8e18abf229",
+    "scripts/interpretation-evaluation/run_ai.ts": "9f196a035cec1a19f76da0efccfe5ce1dc06d67e3a419da7d6ba7e7d4f2d4a5c",
+    "scripts/interpretation-evaluation/run_models.ts": "11059c31c5824878f595a7816d29f44b993c08994ec2401f3e93e303168c1e84",
+    "scripts/interpretation-evaluation/runtime_diagnostics.ts": "10fe70d925e081d61b3e3b113d9d5339147c31709dd8954688baaa7e7431a9d0",
+    "scripts/interpretation-evaluation/runtime_probe_supervisor.py": "427b74b5d9af6aebe55365c6942de2bc1ed00139e5ee508dfcdda94bfcc9a853",
+    "src/content/interpret/hazard-words.ts": "7eb45cb9bc6a4d0576b2cd6f79e5ef9416e3b52e3da330a9b3e9520d5a0b23cd",
+    "src/content/journal/copy-policy.ts": "8f4559a6c190e75b1d905c887bb1717ccc5a02062b7d0a3b3d3da5ae4f3425b3",
+    "src/content/journal/editorial.ts": "290a43589aa18d171facdb72a8c606042c4ac3dd1abefc1fd6a18093cd657bae",
+    "src/content/journal/index.ts": "15d3f5736e8922f597c24a8b78d7f3bb8d1c77bbc231c6e2076ba65c26c59084",
+    "src/content/journal/prompts.ts": "7e37947569bc45977addf29676d75d7fb6170eb9281a38c83149a0e29aacca7b",
+    "src/domain/normalization/index.ts": "581917b7d384ee92fb2a486368447507eae7824e86c08d838d64f9e299f69146",
+    "src/domain/normalization/snapshot.ts": "e1ca5d5918d1ce256ffbddbf333d718529305058ade6c6f9b5e5a2226460fcff",
+    "src/domain/photography/evidence-analysis.ts": "234fc3ee1b04a5dee936bdd2479378a35b8428d3200b67867cdcd88f42456f71",
+    "src/domain/photography/evidence-light.ts": "525dbfaa4d5d97ee0d2ab625644d17ef4d10411fbd560fe65684c67d3518a09a",
+    "src/domain/photography/evidence-opportunities.ts": "3f902d380ec69daaaff9641dc01fc52bda8c93e9e0ffeadb5ad9d31d15b359e4",
+    "src/domain/photography/evidence-sampling.ts": "0273e09343e15b77224353d1f57598dde2fdf9b439bf59f3bc48254976a3e74d",
+    "src/domain/photography/evidence-types.ts": "eaa1c1323bf17b96f792b49b02595f20c5729d3b869156747c32f03367ca57b6",
+    "src/domain/photography/evidence-units.ts": "f66a1f171105952943a2d84db98709f66fda30d7adf4522be7dca8e45ffd6c5a",
+    "src/domain/photography/evidence-windows.ts": "93d95c291d4c7ca19ccb26845f4acb4adb055af661e7c7c14b192b737ec8c209",
+    "src/domain/photography/fusion/astronomical-prose.ts": "7bedf7a005308f1de5fd47a928adbccf5f4f478274d968c994485bb9ff3768c0",
+    "src/domain/photography/fusion/index.ts": "a09e73bb8e70f47603913f1e458ce45838db41808960303d3d41aa906f2e8fc9",
+    "src/domain/photography/risks.ts": "295953d5cceabb292018ed185e8aebb4bababa8d1d064f1eada07a22df7664d9",
+    "src/domain/photography/shared.ts": "fd6e43d3a10aa886717b48946348c3592001ec3e584b76dc9719c8fbabfd8080",
+    "src/domain/photography/sunset-physics/evidence.ts": "be18df4764ac69e8ad13b92f6fdc981e144b4a1b38ac05b83278ddd11a71c515",
+    "src/domain/photography/sunset-physics/geometry.ts": "2c93f892d680f100f81985e6ed2789def9f8b1ce33affbd09fd76ce3827e310e",
+    "src/domain/photography/sunset-physics/index.ts": "90415f8bdaef74efdf5cf214e87c25ad6d494422c1bf32c2aa3da0e2f335702c",
+    "src/domain/photography/sunset-physics/methods.ts": "cc154e7344b50dd845019ff537df1b50cf0cf7241d8195daf081cfd211535a7d",
+    "src/domain/photography/sunset-physics/optics.ts": "cc13ec80aa19902ffc46410bf0afa0e945b71ab03f5554041145c87d0eb71670",
+    "src/domain/photography/sunset-physics/parameters.ts": "5336bbea4dda8651c6a84fb8b31a0801957d76c1e5811f476e1033e955fafed8",
+    "src/domain/photography/sunset-physics/sky.ts": "72481d00502892746d5fe7970a7c6a5e6c81f4abe7ad1c2c52504210a6a9bd0b",
+    "src/domain/photography/sunset-physics/time-projection.ts": "3fde740304029262c0b10a9cab0772b98fd741e8ce311e9687d599cf12099e01",
+    "src/domain/photography/sunset-physics/types.ts": "8c3ec375923d6b158135a5edb9ac8401014e86f18fa900904d282432723ec890",
+    "src/domain/photography/time-projection.ts": "b5c43a189297c2248885b477b138170db8a27194d42a52a8860397118fe2fc9b",
+    "src/domain/schemas/evidence.ts": "247ca6f6856a640f91fcaf0051ee29504edfdeca539c0ef3c8f20a10ad37a43d",
+    "src/domain/schemas/index.ts": "9626a4ee7588bb6d42c51cbc99c633bf45ac6e5d00334e288d56274db3464761",
+    "src/domain/schemas/primitives.ts": "db93a20570a7d6e12844229b1a6034d65aa4d243c5e804687345e658fefe3b6c",
+    "src/domain/solar/index.ts": "9501e6a616bca086402943c4f858581f7e8c0686dabb52ecda92a35830fbc2e1",
+    "src/domain/time/index.ts": "fa1b3679eb2219d6298cd61a04b803b9b5e749729092e24401bfe3e2dcc0f6b3",
+    "src/domain/types/index.ts": "38ab7651d2141206968f30edfea809660363a6386aef094092ed23b00d99f3c7",
+    "src/domain/workspace/advice.ts": "ecb51c5279c2d492b24ea428651f8e3fc1c42c92636c51118fb49ce7904457e0",
+    "src/domain/workspace/knowledge.ts": "6057ff1344fda259f40a399f82f167ee8415812ab2c53f5c7b8db8f403bdadcf",
+    "src/domain/workspace/snapshot.ts": "d986596307a7bca70b9069a840860e6ab79812a2d9e49fa7f0edd5e15097c352",
+    "src/server/journal/generation/aliases.ts": "18acd883777b33018d019fcd966f38e9efbcba2b23e58af28a53ea4959e158ca",
+    "src/server/journal/generation/contracts.ts": "998ca4648e5c68791b12d08f403bb6ad6708673976efdca942409a922fa98418",
+    "src/server/journal/generation/evidence.ts": "1383efe7eb1b40417875b95d5f879003d76ea6d81ef7de91505aed741c4cbfa9",
+    "src/server/journal/generation/knowledge.ts": "1b0d6bfb2bfe3d0e60d83887c1fa19cbcb56709961a4d425a75547150996fc38",
+    "src/server/journal/generation/model-schemas.ts": "b7a1eecb73757f0ea549e8a807c27681afecd54e1392283213a2a874d034b9e4",
+    "src/server/journal/generation/quantities.ts": "9bb684dd01801590ea633c24e0eac08e947e767b1d7c7bb4182879852ea8ce0c",
+    "src/server/journal/generation/quantity-phrases.ts": "157dbf10a0210f59e7a031897f7c79c234043df43a0d069c71ae29cde44f5030",
+    "src/server/journal/generation/service.ts": "d08481c71620ac575f4cf2d341ac78697dbc5977b1ea2bb4804ad8f6220069dc",
+    "src/server/journal/generation/validation.ts": "aa5ea8f1b32d713cbd867e68be91a43d9c977dae6823d6fca3ad5b78610dc626",
+    "src/server/journal/model/codex.ts": "715ba4eadf07043139e8c10bd3d74e1d8a18b58207c8c9839d872e4e05474257",
+    "src/server/journal/model/config.ts": "585c9fa41d5a270967716eb8771ee253f31fc03a11ce9665aa6b214ab400f83c",
+    "src/server/journal/model/errors.ts": "ad49f418c74114023be92139a970585e109d3d7fdb87216ac7dc75c3f239bf5b",
+    "src/server/journal/model/index.ts": "023b53af627988264ba7a7a256033201219749468db889a771c760d6923d7ef7",
+    "src/server/journal/model/inflight.ts": "a04f0d0d936365d061856bfc1d56f8c640ec2e59bbab2824d13da5474d4d61b1",
+    "src/server/journal/model/supervisor.py": "7bc2ea7ffb23bbb65cc4325745bcac4aa9cc497756af4e310872683a2852ce02",
+    "src/server/journal/store/contracts.ts": "625a50ce6e24959e208dcf4289bf79f357e48625396b164137a117591208c913",
+    "src/server/workspace/advice-policy.ts": "e09024aa49f7d1bd10dc7869e31f74c0b9497b4f1d80c5301e86553b00756d18",
+    "src/server/workspace/credentials.ts": "45f4dd78ae04f778ec87be59fb541ab4280a4b84eca30d84910ae7df383ae077",
+    "src/server/workspace/db.ts": "382b4d19f7d41b9c7708248c92918fd9fc40937925e52177d491fc170d226bf2",
+    "src/server/workspace/endpoint.ts": "c2d4a1db2b8466364b7f004b49a10b5ba2e030e12d2f720b7a08fcddc7a280e8",
+    "src/server/workspace/errors.ts": "42d9d90ce5eca7acb20c83322692b36d5a49ccb2c0d9870ddaf7f1afa9819e5e",
+    "src/server/workspace/knowledge/index.ts": "ebbca853496a7fb2a2d93ec3bb898e036f277c022313417ee3db0fc1979b2e20",
+    "src/server/workspace/transport.ts": "787678abfa7a34add6e40c622921a919a2cc888b575bc303d4edcfddd0413174",
+    "tsconfig.json": "9c4e3539ada1de4d5ad9f3a3d63bec5283eafda7fea5f19adae0f5021b6a8d27"
+  },
+  "protocolSha256BeforeSeries": "0a25a59374237474383b029df863c6bf1fcc7a0e503324f2f309b01dd6747f8a",
+  "authorization": "User confirmed earlier network disruption is repaired; parent explicitly authorized exactly one technical recovery run for each of these six original failures, preserving actual model failures.",
+  "recoveryCases": [
+    {
+      "caseId": "OLUOL-2022-05-02",
+      "manifest": "evaluation/ai-v6/OLUOL-2022-05-02.json",
+      "manifestSha256": "ebcdee5f50b2324658b053aefee39cc5075b861c9a33017c25997fd028e15a88",
+      "asset": {
+        "cachePath": "T09/ai-v6/OLUOL-2022-05-02-mwjzzqq8.json.gz",
+        "sha256": "0e1ab3c0a5356006d7ad85192863676859b541a5cf8a26faa3880db0e8ae28f8",
+        "bytes": 1133091
+      },
+      "runIdentity": "ai-v6/mwjzzqq8/OLUOL-2022-05-02",
+      "calls": 1,
+      "usage": null
+    },
+    {
+      "caseId": "OLDLR-2022-05-02",
+      "manifest": "evaluation/ai-v6/OLDLR-2022-05-02.json",
+      "manifestSha256": "1e3e8e44f4ed0ad84be1e829d43a2e964319050ec5b9d1195c635eb0827e7876",
+      "asset": {
+        "cachePath": "T09/ai-v6/OLDLR-2022-05-02-mwjzzqq8.json.gz",
+        "sha256": "436bd35601928843554e5f2f22e9cbe7cb0f627ce9e6b1c502e6164a1dbd7223",
+        "bytes": 1132813
+      },
+      "runIdentity": "ai-v6/mwjzzqq8/OLDLR-2022-05-02",
+      "calls": 1,
+      "usage": null
+    },
+    {
+      "caseId": "OLUOL-2022-06-02",
+      "manifest": "evaluation/ai-v6/OLUOL-2022-06-02.json",
+      "manifestSha256": "c476d8dcde970cd61a5298f2f17efe8eee53298b5dbc73d383d0869bdc8d7524",
+      "asset": {
+        "cachePath": "T09/ai-v6/OLUOL-2022-06-02-mwjzzqq8.json.gz",
+        "sha256": "c4ba59724deab23c7de952eaea465dc370d8d202ad6d83175c487d9b0d82f58a",
+        "bytes": 1073401
+      },
+      "runIdentity": "ai-v6/mwjzzqq8/OLUOL-2022-06-02",
+      "calls": 1,
+      "usage": null
+    },
+    {
+      "caseId": "OLDLR-2022-06-02",
+      "manifest": "evaluation/ai-v6/OLDLR-2022-06-02.json",
+      "manifestSha256": "cbbeb4af08668e5cae358903fbb17f6e5faf720c6bd72c83dbd1b87a1ca74dfe",
+      "asset": {
+        "cachePath": "T09/ai-v6/OLDLR-2022-06-02-mwjzzqq8.json.gz",
+        "sha256": "fb13ce657872fa794e58d8b8d87658325ddaadd49678fe7bb2c520481747891f",
+        "bytes": 1073236
+      },
+      "runIdentity": "ai-v6/mwjzzqq8/OLDLR-2022-06-02",
+      "calls": 1,
+      "usage": null
+    },
+    {
+      "caseId": "OLUOL-2022-07-02",
+      "manifest": "evaluation/ai-v6/OLUOL-2022-07-02.json",
+      "manifestSha256": "9c00405996075baa39bc0d8624a4d4401d6fbe0ce21822daffd4a12244c78419",
+      "asset": {
+        "cachePath": "T09/ai-v6/OLUOL-2022-07-02-mwjzzqq8.json.gz",
+        "sha256": "b100f42915b4210d10b574a0671fd739733cc5c37bfcac844a9b8784ea9922b0",
+        "bytes": 1071956
+      },
+      "runIdentity": "ai-v6/mwjzzqq8/OLUOL-2022-07-02",
+      "calls": 1,
+      "usage": null
+    },
+    {
+      "caseId": "OLDLR-2022-07-02",
+      "manifest": "evaluation/ai-v6/OLDLR-2022-07-02.json",
+      "manifestSha256": "4905e4c311ae7450b03d67226cc82486c406a2ad079cf10ee71a323dbf0a2651",
+      "asset": {
+        "cachePath": "T09/ai-v6/OLDLR-2022-07-02-mwjzzqq8.json.gz",
+        "sha256": "099c14007e0cf9eb8092e65ad0e96d3d48a2fe8e3dc2918634fb972346382313",
+        "bytes": 1072675
+      },
+      "runIdentity": "ai-v6/mwjzzqq8/OLDLR-2022-07-02",
+      "calls": 1,
+      "usage": null
+    }
+  ],
+  "recoveryOrder": [
+    "OLUOL-2022-05-02",
+    "OLDLR-2022-05-02",
+    "OLUOL-2022-06-02",
+    "OLDLR-2022-06-02",
+    "OLUOL-2022-07-02",
+    "OLDLR-2022-07-02"
+  ],
+  "preservedCases": [
+    {
+      "caseId": "OLUOL-2022-04-02",
+      "sourceSeries": "ai-v4",
+      "rule": "first passing original response0; zero new calls"
+    },
+    {
+      "caseId": "OLDLR-2022-04-02",
+      "sourceSeries": "ai-v5",
+      "rule": "failed-reference; both original residual violations; no new sample"
+    }
+  ],
+  "technicalProbe": {
+    "path": "evaluation/ai-v6/technical-runtime-probe.json",
+    "sha256": "7c814c6d215a97f7e90db13377f4010b42ff949b4f807cf938742e64343cb473",
+    "inputTokens": 887,
+    "outputTokens": 15,
+    "totalTokens": 902,
+    "cohortMember": false
+  },
+  "priorUsage": {
+    "normalInvocationAttempts": 16,
+    "knownCohortAndHistoricalTokens": 921906,
+    "unknownUsageAttempts": 6,
+    "knownIncludingTechnicalProbeTokens": 922808,
+    "totalTokens": null
+  },
+  "failurePolicy": "One recovery run per case. Semantic failures count; no resampling. Any environment failure immediately pauses remaining cases. Normal invalid analysis may receive only the one normal correction.",
+  "privacy": "Each supervisor invocation uses separate0700 diagnostic directory; raw CLI logs0600 private; only allowlisted safe phase/exit/HTTP/usage in public research receipts.",
+  "independentLabelsRead": false,
+  "parameterFreezeCreated": false
+}

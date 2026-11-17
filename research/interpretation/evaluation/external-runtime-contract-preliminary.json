@@ -1,0 +1,53 @@
+{
+  "version": "t09-external-runtime-contract-v1",
+  "capturedAt": "2026-11-17T00:29:24.246Z",
+  "publicState": {
+    "config": {
+      "configured": true,
+      "enabled": true,
+      "version": 3,
+      "provider": "codex-subscription",
+      "model": "gpt-6-luna",
+      "effort": "max",
+      "timeoutMs": 600000,
+      "inputBytes": 262144,
+      "outputBytes": 262144,
+      "totalUsageLimit": null
+    },
+    "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+    "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+    "knowledgeCount": 30
+  },
+  "node": {
+    "executable": "/opt/homebrew/Cellar/node/24.3.0/bin/node",
+    "version": "v24.3.0",
+    "sha256": "bcc119a0264ba69e95419c10187cd11ed8550de17230c4e244d88455359243b6"
+  },
+  "codex": {
+    "expectedVersion": "codex-cli 0.165.0",
+    "resources": [
+      {
+        "ref": "default",
+        "executable": "/opt/homebrew/lib/node_modules/@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex",
+        "executableSha256": "a45099154d7fb4a5ed8a56f40966a95deb938e508bab23e6985035c709e9a85a",
+        "authDirectory": "/Users/jay/Library/Application Support/HikariDaily/codex-auth",
+        "proxy": {
+          "protocol": "http:",
+          "host": "127.0.0.1",
+          "port": "7890"
+        }
+      }
+    ]
+  },
+  "dotenvFiles": [
+    {
+      "path": "/Users/jay/Desktop/SE/课题/HikariDaily/.env",
+      "sha256": "c49a7bf9adf4e44ca96ad85e2f90a217d67d21ba75d456339d99df2f7288519d"
+    },
+    {
+      "path": "/Users/jay/Desktop/SE/课题/HikariDaily/.env.local",
+      "sha256": "6218bee9a0a25afff94bfaa700162b539499a2d9c47629b9c783b0d999bcfe7f"
+    }
+  ],
+  "policy": "Credentials remain in external auth storage; only public config, corpus hashes, runtime binary hashes and resource paths are recorded"
+}

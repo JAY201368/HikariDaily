@@ -1,0 +1,21 @@
+{
+  "version": "t09-after-current-queue-stop-v1",
+  "recordedAt": "2026-11-17T07:36:14.661892+00:00",
+  "requester": "main agent",
+  "reason": "Confirmed unit metadata/repair guidance contract gap; current call completes under original bounds before further untouched cases switch to a newly frozen prompt",
+  "signalCommand": "kill -TERM 8460",
+  "handlerBehavior": "run_ai.ts SIGTERM handler sets stopAfterCurrent only; no cancellation of in-flight provider calls",
+  "inFlightCase": "OLUOL-2022-06-02",
+  "notStarted": [
+    "OLDLR-2022-06-02",
+    "OLUOL-2022-07-02",
+    "OLDLR-2022-07-02"
+  ],
+  "noResampling": [
+    "OLDLR-2022-05-02",
+    "OLUOL-2022-06-02"
+  ],
+  "independentLabelsRead": false,
+  "finalParameterFreezeCreated": false,
+  "awaiting": "T08A unit metadata/expected-unit repair handoff from main agent"
+}

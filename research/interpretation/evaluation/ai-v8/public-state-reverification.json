@@ -1,0 +1,12 @@
+{
+  "version": "t09-public-state-reverification-v1",
+  "verifiedAt": "2026-11-17T08:02:14.957Z",
+  "contractPath": "evaluation/external-runtime-contract.json",
+  "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+  "publicState": {
+    "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+    "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+    "knowledgeCount": 30
+  },
+  "externalResourcesMatch": true
+}

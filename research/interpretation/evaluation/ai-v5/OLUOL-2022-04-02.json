@@ -1,0 +1,91 @@
+{
+  "version": "t09-ai-effective-case-v1",
+  "kind": "revalidated-reference",
+  "caseId": "OLUOL-2022-04-02",
+  "split": "calibration",
+  "series": "ai-v5",
+  "status": "revalidated",
+  "effectiveStatus": "succeeded",
+  "original": {
+    "manifest": {
+      "path": "evaluation/ai-v4/OLUOL-2022-04-02.json",
+      "sha256": "60505998e213a62d464ea0230c7d4af76e26b6299f7c9212d6021553c5f520ad"
+    },
+    "asset": {
+      "cachePath": "T09/ai-v4/OLUOL-2022-04-02-mwjvrgtg.json.gz",
+      "sha256": "66aa338b3b627f6b6bfda8d22d8efd4433f9cbe6f1c1bf30be69756736e16b77",
+      "bytes": 1203394
+    },
+    "runIdentity": "ai-v4/mwjvrgtg/OLUOL-2022-04-02",
+    "status": "failed",
+    "failure": "invalid-analysis",
+    "calls": 2,
+    "runs": [
+      {
+        "requested": {
+          "model": "gpt-6-luna",
+          "effort": "max"
+        },
+        "observed": {
+          "model": null,
+          "effort": null
+        },
+        "runtimeVersion": "codex-cli 0.165.0",
+        "usage": {
+          "inputTokens": 76463,
+          "outputTokens": 25611,
+          "totalTokens": 102074
+        },
+        "durationMs": 473234
+      },
+      {
+        "requested": {
+          "model": "gpt-6-luna",
+          "effort": "max"
+        },
+        "observed": {
+          "model": null,
+          "effort": null
+        },
+        "runtimeVersion": "codex-cli 0.165.0",
+        "usage": {
+          "inputTokens": 76495,
+          "outputTokens": 17651,
+          "totalTokens": 94146
+        },
+        "durationMs": 332995
+      }
+    ],
+    "durationMs": 821432,
+    "promptVersion": "journal-prompts-v4",
+    "config": {
+      "configured": true,
+      "enabled": true,
+      "version": 3,
+      "provider": "codex-subscription",
+      "model": "gpt-6-luna",
+      "effort": "max",
+      "timeoutMs": 600000,
+      "inputBytes": 262144,
+      "outputBytes": 262144,
+      "totalUsageLimit": null
+    }
+  },
+  "newProviderCalls": 0,
+  "calls": 0,
+  "runs": [],
+  "originalRunIdentity": "ai-v4/mwjvrgtg/OLUOL-2022-04-02",
+  "cohortSha256": "c991eb2b5c01c7bc86e32db53d13d0735d0f8ab4e1729720c36c2eac382799e5",
+  "physicalSelectionSha256": "f8757fa2d006ba95f61bb944478c2b07ceb8ce42083eb0326ee8aef8db1623eb",
+  "effectivePromptVersion": "journal-prompts-v4",
+  "effectiveValidatorVersion": "journal-validator-v5",
+  "responseIndex": 0,
+  "responseDigest": "ed0670d486a772d4d8bc18a13c8480963e082a2c4f714313f31a61c97eaf8356",
+  "decodedAnalysisDigest": "c4c68fbd604d8a24224a10328865fed6c18ee6ee0883cc08d878d855d036f312",
+  "sourceIdentity": "42224af7ca69ea02b675e34bedf814a46ce9da4b929076327dffa0114093d797",
+  "asset": {
+    "cachePath": "T09/ai-v5/OLUOL-2022-04-02-revalidation-journal-validator-v5.json.gz",
+    "sha256": "407854f023f11fc9dec5c804e67d0d5e790c5d5918d0dd27e4d082628d617d24",
+    "bytes": 5233024
+  }
+}

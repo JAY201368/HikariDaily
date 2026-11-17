@@ -1,0 +1,147 @@
+{
+  "version": "t09-single-technical-runtime-probe-v1",
+  "tag": "mwk4wrbx",
+  "cohortMember": false,
+  "authorizedInferenceAttempts": 1,
+  "startedAt": "2026-11-17T03:30:15.423Z",
+  "finishedAt": "2026-11-17T03:30:27.195Z",
+  "durationMs": 11772,
+  "config": {
+    "configured": true,
+    "enabled": true,
+    "version": 3,
+    "provider": "codex-subscription",
+    "model": "gpt-6-luna",
+    "effort": "max",
+    "timeoutMs": 600000,
+    "inputBytes": 262144,
+    "outputBytes": 262144,
+    "totalUsageLimit": null
+  },
+  "outcome": {
+    "status": "succeeded",
+    "requested": {
+      "provider": "codex-subscription",
+      "model": "gpt-6-luna",
+      "effort": "max"
+    },
+    "observed": {
+      "model": null,
+      "effort": null
+    },
+    "runtimeVersion": "codex-cli 0.165.0",
+    "usage": {
+      "inputTokens": 887,
+      "cachedInputTokens": 0,
+      "outputTokens": 15,
+      "totalTokens": 902
+    },
+    "durationMs": 11771,
+    "output": {
+      "ok": true
+    }
+  },
+  "supervisor": {
+    "version": "t09-technical-probe-supervisor-v1",
+    "sourceSupervisorSha256": "7bc2ea7ffb23bbb65cc4325745bcac4aa9cc497756af4e310872683a2852ce02",
+    "startedAt": "2026-11-17T03:30:15.664694+00:00",
+    "dispatchReady": true,
+    "dispatchAuthorized": true,
+    "phases": [
+      {
+        "phase": "version",
+        "startedAt": "2026-11-17T03:30:15.666253+00:00",
+        "exitCode": 0,
+        "durationMs": 68,
+        "stdout": {
+          "privateFile": "version-stdout.bin",
+          "bytes": 18,
+          "sha256": "8a134046e4918f64e447fc52b09e44a8774218a5632a286b5249016452985102"
+        },
+        "stderr": {
+          "privateFile": "version-stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      {
+        "phase": "bundled-catalog",
+        "startedAt": "2026-11-17T03:30:15.735476+00:00",
+        "exitCode": 0,
+        "durationMs": 35,
+        "stdout": {
+          "privateFile": "bundled-catalog-stdout.bin",
+          "bytes": 745260,
+          "sha256": "9e01cd50ec8c4ba6d782413d1154cb2dbe1da63e014d622631b0603bc19659d6"
+        },
+        "stderr": {
+          "privateFile": "bundled-catalog-stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      {
+        "phase": "isolation-preflight",
+        "startedAt": "2026-11-17T03:30:15.774943+00:00",
+        "exitCode": 0,
+        "durationMs": 2412,
+        "stdout": {
+          "privateFile": "isolation-preflight-stdout.bin",
+          "bytes": 1518,
+          "sha256": "48e7fb5457b023ca48a14d31833a3f5c4b80321fa7696292533c94584f5c46ba"
+        },
+        "stderr": {
+          "privateFile": "isolation-preflight-stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      {
+        "phase": "inference",
+        "startedAt": "2026-11-17T03:30:18.190388+00:00",
+        "exitCode": 0,
+        "durationMs": 8990,
+        "stdout": {
+          "privateFile": "inference-stdout.bin",
+          "bytes": 351,
+          "sha256": "1f8748419f5020653728050432026829d325407f5b4556b713800b681a865948"
+        },
+        "stderr": {
+          "privateFile": "inference-stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "failureClassification": null,
+        "safeSignals": {
+          "connectionRefused": false,
+          "dnsFailure": false,
+          "streamDisconnected": false,
+          "timeout": false,
+          "unauthorized": false,
+          "rateLimited": false,
+          "quota": false
+        },
+        "httpStatusMentions": [],
+        "eventTypes": [
+          "thread.started",
+          "turn.started",
+          "item.completed",
+          "turn.completed"
+        ]
+      }
+    ],
+    "usage": {
+      "inputTokens": 887,
+      "outputTokens": 15,
+      "totalTokens": 902
+    },
+    "completed": true,
+    "finishedAt": "2026-11-17T03:30:27.184455+00:00"
+  },
+  "privateDiagnosticDirectory": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/runtime-diagnostics/mwk4wrbx",
+  "rawLogsPolicy": "0600 files in 0700 private directory; no raw log text in this report",
+  "sourceSha256": {
+    "supervisor": "7bc2ea7ffb23bbb65cc4325745bcac4aa9cc497756af4e310872683a2852ce02",
+    "wrapper": "bcfeccd711041b4b89ab38356a93dbd8bd95ac7bceb4268b9e31b8342f57a902"
+  }
+}

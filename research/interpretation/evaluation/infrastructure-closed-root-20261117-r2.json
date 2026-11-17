@@ -1,0 +1,214 @@
+{
+  "version": "t09-research-infrastructure-verification-v2",
+  "status": "submitted-for-parent-review",
+  "createdAt": "2026-11-17T07:01:15.639Z",
+  "taskId": "01-interpretation-shared-journal/T09",
+  "baseCommit": "ccc040b070506e59911ab041d97399e714a0805f",
+  "configuredWorker": {
+    "profile": "spec-worker-sol-xhigh",
+    "model": "gpt-6.1-sol",
+    "effort": "xhigh"
+  },
+  "observedWorkerRuntimeMetadata": null,
+  "ownership": {
+    "owned": "T09 research evaluation infrastructure, own focused tests, methods correction and research evidence",
+    "excluded": [
+      "T08A/T10/T11 implementation",
+      "Shared architecture/workflow/acceptance records",
+      "Production parameter changes in this round",
+      "Real model/weather/database calls",
+      "Final real-data freeze and independent evaluation"
+    ],
+    "acceptance": "Submit the five infrastructure criteria with proportionate focused evidence; parent owns review and acceptance, and full T09 remains open"
+  },
+  "previousReport": {
+    "path": "research/interpretation/evaluation/infrastructure-closed-root-20261117-r1.json",
+    "sha256": "856f38d7b1e410881c48cb1cb1f52ca518b7d07be8da438a95258c1d5a2aa7dc",
+    "preserved": true
+  },
+  "environment": {
+    "platform": "Darwin",
+    "macOS": "15.7.5",
+    "architecture": "arm64",
+    "node": "v24.3.0",
+    "python": "Python 3.12.11"
+  },
+  "testedFileState": "sourceAndTestSha256 records the final owned source/test state; unrelated concurrent worktree changes were preserved",
+  "sourceAndTestSha256": {
+    "scripts/interpretation-evaluation/frozen_parameters.ts": "8bae6ce5c1a0ecb982eb1c57d2498825e2733d7732788a31f31fc7d248047dd9",
+    "scripts/interpretation-evaluation/independent_execution.ts": "2d35075810c7c08c0edfc5045162c35a6f6132533f3bf06a4dfa117b341ce995",
+    "scripts/interpretation-evaluation/public_state_guard.ts": "452484f9ee7663fc2d3d73f6a6ee0cd895c8c20405a4f5b7b715edc6b6ea3535",
+    "scripts/interpretation-evaluation/run_models.ts": "c089159d1f794979d7042e3e5f843af2b891efb1a601372cd296cda479032051",
+    "scripts/interpretation-evaluation/run_ai.ts": "65e04ec69dab533dc3c836ee8bfb64f0cbf262aa32ed099fee26a08ede572a79",
+    "scripts/interpretation-evaluation/freeze_parameters.py": "aa2a869a9f01afacacefe474fe3a981a1bfde40ba6953e705bd88cb548822f24",
+    "scripts/interpretation-evaluation/execution_snapshot.py": "af7900ae0a0d1f3bb3f9de4c8bbff3354c04a3a7dad37a8efef283759a09a5ca",
+    "scripts/interpretation-evaluation/test_infrastructure.py": "229dde678d4bb45097074dd8a1f4f661da827829906ea450b08005fe82f69fde",
+    "scripts/interpretation-evaluation/test_evaluation.py": "839969821e360257a6cf53319c5b54f7ee44a451935d65e2b504cae3ffbd1124",
+    "tests/unit/interpretation-evaluation-infrastructure.test.ts": "ba8f67ef69c758ac04a46e3b54a00d8eb6b9a331c5d8afdce58b77debce9dc5c",
+    "src/domain/photography/sunset-physics/methods.md": "5c827c83f5997a1995a92d836f2a76678ad8327ca160ac725ca8125d4d3fa10a",
+    "research/interpretation/T09-PROTOCOL.md": "bb4e7c40e1da6feb19977faa67ef45b6ab380d817ce81a990e60c380a15da449",
+    "research/interpretation/T09-METHODS.md": "0e1329773c0ce2b630115960ab7879418c0a9c223fa149d64c5568e86fbebfce",
+    "scripts/interpretation-evaluation/snapshot_external.ts": "994eb94eaafe720176ea1c29d27b6b770157e7e20e6d735ba28d8c43d5bc0509",
+    "src/domain/schemas/index.ts": "93d2389613deb68e1d73c60acc3a8f99a52a0dda6e1489ea69ede4f782dd6ff1"
+  },
+  "continuationChangedFiles": [
+    "scripts/interpretation-evaluation/public_state_guard.ts",
+    "scripts/interpretation-evaluation/frozen_parameters.ts",
+    "scripts/interpretation-evaluation/independent_execution.ts",
+    "scripts/interpretation-evaluation/snapshot_external.ts",
+    "tests/unit/interpretation-evaluation-infrastructure.test.ts",
+    "research/interpretation/evaluation/infrastructure-closed-root-20261117-r2.json"
+  ],
+  "formatting": {
+    "scope": "Whitespace and line wrapping only across the five requested TypeScript files",
+    "verification": {
+      "command": "node <<'NODE'\nconst ts = require('typescript');\nconst fs = require('node:fs');\nconst path = require('node:path');\nconst directory = '/var/folders/tr/90mr4qws44x84tj_2nt4hgl00000gn/T/hikari-t09-format-4rU2ae';\nconst files = JSON.parse(fs.readFileSync(path.join(directory, 'files.json'), 'utf8'));\nfunction tokens(source) {\n  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, source);\n  const result = [];\n  for (let kind; (kind = scanner.scan()) !== ts.SyntaxKind.EndOfFileToken;) result.push([kind, scanner.getTokenText()]);\n  return result;\n}\nfunction syntax(source, file) {\n  const root = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);\n  if (root.parseDiagnostics.length) throw Error('FORMAT_PARSE_ERROR:' + file);\n  function visit(node) {\n    const children = [];\n    ts.forEachChild(node, child => { children.push(visit(child)); });\n    return {kind: node.kind, text: node.kind !== ts.SyntaxKind.SourceFile && typeof node.text === 'string' ? node.text : null, children};\n  }\n  return visit(root);\n}\nfor (const [index, file] of files.entries()) {\n  const before = fs.readFileSync(path.join(directory, String(index)), 'utf8');\n  const after = fs.readFileSync(file, 'utf8');\n  if (JSON.stringify(tokens(before)) !== JSON.stringify(tokens(after))) throw Error('FORMAT_TOKENS_CHANGED:' + file);\n  if (JSON.stringify(syntax(before, file)) !== JSON.stringify(syntax(after, file))) throw Error('FORMAT_SYNTAX_CHANGED:' + file);\n}\nconsole.log(JSON.stringify({files: files.length, tokenEquality: true, syntaxTreeEquality: true, parseDiagnostics: 0}));\nNODE",
+      "exitCode": 0,
+      "result": "{\"files\":5,\"tokenEquality\":true,\"syntaxTreeEquality\":true,\"parseDiagnostics\":0}"
+    },
+    "initialComparisonFailure": {
+      "command": "node <<'NODE'\nconst ts = require('typescript');\nconst fs = require('node:fs');\nconst path = require('node:path');\nconst directory = '/var/folders/tr/90mr4qws44x84tj_2nt4hgl00000gn/T/hikari-t09-format-4rU2ae';\nconst files = JSON.parse(fs.readFileSync(path.join(directory, 'files.json'), 'utf8'));\nfunction tokens(source) {\n  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, source);\n  const result = [];\n  for (let kind; (kind = scanner.scan()) !== ts.SyntaxKind.EndOfFileToken;) result.push([kind, scanner.getTokenText()]);\n  return result;\n}\nfunction syntax(source, file) {\n  const root = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);\n  if (root.parseDiagnostics.length) throw Error('FORMAT_PARSE_ERROR:' + file);\n  function visit(node) {\n    const children = [];\n    ts.forEachChild(node, child => { children.push(visit(child)); });\n    return {kind: node.kind, text: typeof node.text === 'string' ? node.text : null, children};\n  }\n  return visit(root);\n}\nfor (const [index, file] of files.entries()) {\n  const before = fs.readFileSync(path.join(directory, String(index)), 'utf8');\n  const after = fs.readFileSync(file, 'utf8');\n  if (JSON.stringify(tokens(before)) !== JSON.stringify(tokens(after))) throw Error('FORMAT_TOKENS_CHANGED:' + file);\n  if (JSON.stringify(syntax(before, file)) !== JSON.stringify(syntax(after, file))) throw Error('FORMAT_SYNTAX_CHANGED:' + file);\n}\nconsole.log(JSON.stringify({files: files.length, tokenEquality: true, syntaxTreeEquality: true, parseDiagnostics: 0}));\nNODE",
+      "exitCode": 1,
+      "reason": "The initial comparator included SourceFile.text, which is the entire original source text, as semantic node text. Excluding only SourceFile.text leaves syntax kinds, leaf text and child structure; token equality is also checked.",
+      "resolution": "Fixed the temporary verification comparator only; final token and syntax-tree equality both passed"
+    }
+  },
+  "verification": [
+    {
+      "command": "pnpm exec vitest run tests/unit/interpretation-evaluation-infrastructure.test.ts",
+      "exitCode": 0,
+      "result": "passed",
+      "output": "RUN  v5.0.5 /Users/jay/Desktop/SE/课题/HikariDaily\n\n\n Test Files  1 passed (1)\n      Tests  9 passed (9)\n   Start at  14:59:34\n   Duration  169ms (transform 55%, tests 20%, import 20%, worker 4%)"
+    },
+    {
+      "command": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/venv/bin/python -m unittest discover -s scripts/interpretation-evaluation -p 'test_*frastructure.py'",
+      "exitCode": 0,
+      "result": "passed",
+      "output": ".\n----------------------------------------------------------------------\nRan 1 test in 1.752s\n\nOK\n{\"syntheticOnly\": true, \"actualIndependentLabelsRead\": false, \"finalProductionFreezeCreated\": false, \"fixtureLogicalBytes\": 46110, \"snapshotFiles\": 56, \"outsideRootRejectedBeforeLabelReads\": true, \"nodeAndPythonFrozenExecution\": true, \"credentialsRemainExternal\": true, \"liveSourceAndSnapshotDriftChecked\": true, \"repeatFreezeAndSnapshotOverwriteRejected\": true}"
+    },
+    {
+      "command": "pnpm exec tsc --noEmit --target ES2022 --module esnext --moduleResolution bundler --esModuleInterop --skipLibCheck --strict --types node tests/unit/interpretation-evaluation-infrastructure.test.ts scripts/interpretation-evaluation/frozen_parameters.ts scripts/interpretation-evaluation/public_state_guard.ts scripts/interpretation-evaluation/independent_execution.ts",
+      "exitCode": 0,
+      "result": "passed",
+      "output": ""
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0,
+      "result": "passed",
+      "output": ""
+    }
+  ],
+  "reusedVerification": [
+    {
+      "source": "previousReport",
+      "command": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/venv/bin/python -m unittest discover -s scripts/interpretation-evaluation -p test_evaluation.py",
+      "result": "12 tests passed in r1; Python evaluation files unchanged, not repeated"
+    },
+    {
+      "source": "previousReport",
+      "check": "methods.md factual correction review",
+      "result": "method text unchanged since r1; diff reviewed again in r2"
+    }
+  ],
+  "syntheticRoundTrip": {
+    "tests": 1,
+    "fixtureLogicalBytes": 46110,
+    "fixtureFiles": 56,
+    "checks": [
+      "Actual freeze writer and snapshot builder on temporary synthetic roots",
+      "Outside-root rejected with zero synthetic label reads",
+      "Content-addressed Node/Python execution",
+      "Frozen Python dependency path",
+      "External credentials and private diagnostic exclusion",
+      "Live-source/snapshot/external-dotenv drift rejection",
+      "Repeated freeze and identical snapshot overwrite rejection"
+    ],
+    "fixtureRemovedByTest": true,
+    "actualIndependentLabelsRead": false,
+    "finalProductionFreezeCreated": false
+  },
+  "criteria": {
+    "nodeRoot": {
+      "status": "submitted",
+      "behavior": "Snapshot-required freezes bind declared root, real cwd, loaded module root, content-addressed manifest and parameter SHA before any label hashes or semantics",
+      "evidence": [
+        "r1 implementation review",
+        "r2 syntheticRoundTrip",
+        "r2 isolated tsc"
+      ]
+    },
+    "publicInputGuards": {
+      "status": "submitted",
+      "behavior": "Every provider callback is checked before and after; config/knowledge/contract changes reject; original success or failure is captured exactly once before post-check rejection, with safe spent execution metadata",
+      "evidence": [
+        "9 focused Vitest tests",
+        "r1 run_ai integration review"
+      ]
+    },
+    "syntheticRoundTrip": {
+      "status": "submitted",
+      "behavior": "Real writer/builder execute safely on a tiny fixture, retaining dependency closure and rejecting source/root drift and overwrite",
+      "evidence": [
+        "r2 syntheticRoundTrip"
+      ]
+    },
+    "externalCredentials": {
+      "status": "submitted",
+      "behavior": "Credential contents remain outside snapshots; auth file contents are not hash-locked; only allowlisted state hashes/statuses enter guard audit",
+      "evidence": [
+        "9 focused Vitest tests including redaction",
+        "r2 syntheticRoundTrip",
+        "r1 external dependency review"
+      ]
+    },
+    "methodFact": {
+      "status": "submitted",
+      "behavior": "Calibration-selected brightness/first-two cutoffs/cell threshold distinguished from unchanged upper-two/geometry/optical/integration engineering values; strengths 3/4 label coverage absent; independent outcomes excluded from selection",
+      "evidence": [
+        "methods.md diff review",
+        "unchanged method SHA from r1"
+      ]
+    }
+  },
+  "fullTaskAcceptance": {
+    "A1": "Infrastructure evidence supplied; final unified series/freeze and independent rerun remain outstanding",
+    "A2": "No new quantitative or independent outcome claim in this round; final tables/error cases remain outstanding",
+    "A3": "No production parameter change in this round; final calibrated AI/fusion validation remains outstanding",
+    "accepted": false
+  },
+  "restrictionsObserved": {
+    "newModelCalls": 0,
+    "weatherCalls": 0,
+    "databaseCalls": 0,
+    "actualIndependentLabelsRead": false,
+    "finalParameterFreezeCreated": false,
+    "completeProductionSnapshotBuilt": false,
+    "productionParametersChanged": false,
+    "sharedWorkflowRecordsChanged": false,
+    "committed": false,
+    "pushed": false
+  },
+  "actualParameterFreezeExists": false,
+  "newDependency": {
+    "path": "src/domain/schemas/index.ts",
+    "sha256": "93d2389613deb68e1d73c60acc3a8f99a52a0dda6e1489ea69ede4f782dd6ff1",
+    "owner": "T11; parent reviewed and froze nullable film.type/sensitivity",
+    "actualShaMatchesParent": true,
+    "action": "Include this exact identity in the new series source closure; not modified by T09"
+  },
+  "skipped": [
+    "Global typecheck: parent will run the joint check after T11 consumers stabilize",
+    "Build/browser/database/live provider/weather checks",
+    "Duplicate complete physical/image evaluation",
+    "Legacy response rebinding and five remaining recovery cases",
+    "Final real-data freeze and complete production snapshot"
+  ],
+  "proposedSharedRecordUpdates": [
+    "Infrastructure criteria are ready for parent review using this r2 report and its SHA",
+    "After acceptance and explicit continuation, create a new series with accepted T08A v5/v7, the frozen T11 schema identity and externalRuntimeContract:{path,sha256}",
+    "Keep original artifacts/status/usage immutable; legacy rebinding and remaining five recovery cases precede final freeze/independent evaluation"
+  ],
+  "blockers": [],
+  "remainingT09": "Await parent review/continuation for legacy trusted binding, remaining five ordered recovery cases, AI/fusion calibration, final real-data freeze, isolated snapshot and independent evaluation"
+}

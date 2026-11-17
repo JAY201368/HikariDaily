@@ -1,0 +1,42 @@
+{
+  "cohortSha256": "c991eb2b5c01c7bc86e32db53d13d0735d0f8ab4e1729720c36c2eac382799e5",
+  "maximumAnalysisCallsPerTask": 2,
+  "normalImplementationCommit": "1f03ab7",
+  "perCallTimeoutMs": 600000,
+  "physicalParameterValidationVersion": "physical-sunset-parameter-validation-v2",
+  "physicalParametersSha256": "f8757fa2d006ba95f61bb944478c2b07ceb8ce42083eb0326ee8aef8db1623eb",
+  "priorActualTokens": 530414,
+  "priorProviderCalls": 6,
+  "priorSeries": [
+    "ai",
+    "ai-v3"
+  ],
+  "promptVersion": "journal-prompts-v4",
+  "protocolSha256BeforeSeries": "19a84b775ae350b7bebc4912aa47abc45b3fc1d681c090dfaad2005408eb4a2a",
+  "requestedEffort": "max",
+  "requestedModel": "gpt-6-luna",
+  "selectedAt": "2026-11-16T23:14:11.290083+00:00",
+  "selection": "Unchanged preregistered16 station-days; initially run only OLUOL-2022-04-02; no next task before parent review",
+  "series": "ai-v4",
+  "sourceSha256": {
+    "src/content/journal/prompts.ts": "7e37947569bc45977addf29676d75d7fb6170eb9281a38c83149a0e29aacca7b",
+    "src/domain/photography/sunset-physics/parameters.ts": "5336bbea4dda8651c6a84fb8b31a0801957d76c1e5811f476e1033e955fafed8",
+    "src/server/journal/generation/aliases.ts": "18acd883777b33018d019fcd966f38e9efbcba2b23e58af28a53ea4959e158ca",
+    "src/server/journal/generation/contracts.ts": "98e828f948ecd16cc63e882974bea0b1f0a0c105af740c26c8877157d8e2f850",
+    "src/server/journal/generation/evidence.ts": "1383efe7eb1b40417875b95d5f879003d76ea6d81ef7de91505aed741c4cbfa9",
+    "src/server/journal/generation/graph.ts": "2b27c7fe0cbef24ec850f46726031463359cdb80002e64be2bf5ce17e6406e4d",
+    "src/server/journal/generation/index.ts": "0149b16c81768d29cdb06ecb63f7446d8bb050c85332ef45319e721b258a723a",
+    "src/server/journal/generation/knowledge.ts": "1b0d6bfb2bfe3d0e60d83887c1fa19cbcb56709961a4d425a75547150996fc38",
+    "src/server/journal/generation/model-schemas.ts": "b7a1eecb73757f0ea549e8a807c27681afecd54e1392283213a2a874d034b9e4",
+    "src/server/journal/generation/quantities.ts": "53385706d0b3837be2e735f347e6290c2b0f72f80c34a2372533531f27ff687b",
+    "src/server/journal/generation/service.ts": "d08481c71620ac575f4cf2d341ac78697dbc5977b1ea2bb4804ad8f6220069dc",
+    "src/server/journal/generation/validation.ts": "0319549f99e8ff9b3cd739e5975e9dd469f72a646bc471592f44444ba8be14a6",
+    "src/server/journal/model/config.ts": "585c9fa41d5a270967716eb8771ee253f31fc03a11ce9665aa6b214ab400f83c",
+    "src/server/journal/model/index.ts": "023b53af627988264ba7a7a256033201219749468db889a771c760d6923d7ef7"
+  },
+  "summaryVersion": "journal-summary-v2",
+  "taskDurationBudgetMs": 1800000,
+  "validatorVersion": "journal-validator-v4",
+  "version": "t09-ai-series-selection-v2",
+  "workflowRecordCommit": "22d4aa5"
+}

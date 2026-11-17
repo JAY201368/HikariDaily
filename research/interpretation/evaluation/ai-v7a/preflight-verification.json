@@ -1,0 +1,163 @@
+{
+  "version": "t09-v7-research-adapter-preflight-v1",
+  "createdAt": "2026-11-17T07:17:21.754027+00:00",
+  "status": "passed-before-new-calibration-results",
+  "series": {
+    "path": "evaluation/ai-v7a/series.json",
+    "sha256": "38119d757202174b60c4fb23d414fa8ea7387818975a7458fc46f5fe0ece1f33"
+  },
+  "configuredWorker": {
+    "profile": "spec-worker-sol-xhigh",
+    "model": "gpt-6.1-sol",
+    "effort": "xhigh"
+  },
+  "observedWorkerRuntimeMetadata": null,
+  "changes": [
+    "Trusted legacy binding writer and reader validate every original response with complete approved spans; model reconstruction uses the normal ModelArtifactSchema normalization",
+    "Semantic invalid-analysis cases continue the ordered queue; other failures pause",
+    "Independent arithmetic recheck calls the complete frozen-root guard before reading labels"
+  ],
+  "verification": [
+    {
+      "command": "pnpm exec vitest run tests/unit/sunset-physics.test.ts tests/unit/interpretation-evaluation.test.ts tests/unit/interpretation-evaluation-infrastructure.test.ts",
+      "exitCode": 0,
+      "tests": 31
+    },
+    {
+      "command": "pnpm exec vitest run tests/unit/journal-generation.test.ts -t 'fixed analysis-only calibration service|AI window preference'",
+      "exitCode": 0,
+      "passed": 2,
+      "skipped": 29
+    },
+    {
+      "command": "PYTHONPATH=scripts/interpretation-evaluation /Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/venv/bin/python -m unittest test_infrastructure.SyntheticInfrastructure.test_recheck_requires_frozen_root_before_reading_labels",
+      "exitCode": 0,
+      "tests": 1
+    },
+    {
+      "command": "pnpm exec tsc --noEmit --target ES2022 --lib ESNext,DOM,DOM.Iterable --module esnext --moduleResolution bundler --esModuleInterop --skipLibCheck --strict --types node scripts/interpretation-evaluation/revalidate_ai.ts scripts/interpretation-evaluation/ai-records.ts scripts/interpretation-evaluation/fusion_sensitivity.ts scripts/interpretation-evaluation/run_ai.ts",
+      "exitCode": 0
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0
+    }
+  ],
+  "resolvedFailures": [
+    {
+      "command": "pnpm exec vitest run tests/unit/interpretation-evaluation.test.ts tests/unit/interpretation-evaluation-infrastructure.test.ts",
+      "error": "server-only condition from newly imported trusted offline helper",
+      "resolution": "Mock server-only in the affected research test, matching existing trusted-helper test setup; final31 checks passed"
+    },
+    {
+      "command": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/interpretation-evaluation/snapshot_external.ts",
+      "error": "server-only condition absent",
+      "resolution": "Use the repository server execution flag --conditions=react-server; contract captured successfully"
+    },
+    {
+      "commandTemplate": "node --conditions=react-server --import tsx scripts/interpretation-evaluation/revalidate_ai.ts <id> <original-series> ai-v7",
+      "attempts": [
+        [
+          "OLUOL-2022-04-02",
+          "ai-v4"
+        ],
+        [
+          "OLDLR-2022-04-02",
+          "ai-v5"
+        ],
+        [
+          "OLUOL-2022-05-02",
+          "ai-v6-recovery"
+        ]
+      ],
+      "error": "LEGACY_QUANTITY_PROVIDED_MODEL_FACTS",
+      "resolution": "Apply the exact ModelArtifactSchema.parse normalization used by the normal service and accepted T08A replay; ai-v7 preserved with zero calls, new ai-v7a source identity created before dispatch"
+    },
+    {
+      "command": "pnpm exec tsc --noEmit --target ES2022 --module esnext --moduleResolution bundler --esModuleInterop --skipLibCheck --strict --types node scripts/interpretation-evaluation/revalidate_ai.ts scripts/interpretation-evaluation/ai-records.ts scripts/interpretation-evaluation/fusion_sensitivity.ts scripts/interpretation-evaluation/run_ai.ts",
+      "error": "TS2550/TS7006: ES2022 default lib lacks existing findLastIndex",
+      "resolution": "Use repository-equivalent ESNext library for isolated check; no source change"
+    }
+  ],
+  "legacyResults": [
+    {
+      "id": "OLDLR-2022-04-02",
+      "kind": "failed-reference",
+      "responseIndex": null,
+      "newProviderCalls": 0,
+      "manifestSha256": "ddc4d46e48bb4ecee449ddc5004616465496f2c3f3565c8ab7f6ad19143375f8",
+      "checked": [
+        {
+          "index": 0,
+          "digest": "03ca9e747e24be4879405ff73355fcf4257f5c606bc58999bcfc9985519616f9",
+          "decodedDigest": "1c19af999fd3b3eda935a58d72dd633b2ca6363e74057d5c73ad80b17ab888b0",
+          "issues": [
+            "analysis-unsupported-number",
+            "analysis-unsupported-number:sunset.reason"
+          ]
+        },
+        {
+          "index": 1,
+          "digest": "bc9d09712be8a91c62efd15d1dd2a10b5051d566d02e8f5e6005145d5e67490b",
+          "decodedDigest": "f05eb4ef8cc07e85c63dd69d2fb343b4f26cbeaebcaf8dade010261bec1f669b",
+          "issues": [
+            "analysis-fact-scope",
+            "analysis-fact-scope:opportunity:fnv64:fa5992b65863a0e2/light:2",
+            "analysis-fact-scope:opportunity:fnv64:870d43a6192e76f2/light:2",
+            "tradeoff-fact-reference",
+            "tradeoff-fact-reference:window:fnv64:79d18e6ceff92a28/window:fnv64:9081636ceaf720f8"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "OLUOL-2022-04-02",
+      "kind": "revalidated-reference",
+      "responseIndex": 0,
+      "newProviderCalls": 0,
+      "manifestSha256": "3a804bc29e8f93e1b2109c577ff1d202fb405c24bef8554b9f003517f0b7112c",
+      "checked": [
+        {
+          "index": 0,
+          "digest": "ed0670d486a772d4d8bc18a13c8480963e082a2c4f714313f31a61c97eaf8356",
+          "decodedDigest": "c4c68fbd604d8a24224a10328865fed6c18ee6ee0883cc08d878d855d036f312",
+          "issues": []
+        },
+        {
+          "index": 1,
+          "digest": "8250d97bfba5ea34e5f1932eacdce9cd9466db4af89d8b5e5eb3fe115cd43df0",
+          "decodedDigest": "85f443bfc89b1bd12fc900487f84b85e106501c52f7b33f2036a40ced8871f1a",
+          "issues": []
+        }
+      ]
+    },
+    {
+      "id": "OLUOL-2022-05-02",
+      "kind": "revalidated-reference",
+      "responseIndex": 0,
+      "newProviderCalls": 0,
+      "manifestSha256": "ff0793c809671dbb7de25b18fb3d5b92a06d61cf95540557c52e05dc86d4f121",
+      "checked": [
+        {
+          "index": 0,
+          "digest": "29b85fd10ca5966fb98443155ca4a29371619b89bbe94a90ac86a2c7d8c3b519",
+          "decodedDigest": "3b495ca05352a6f857b4dfb37972cf5880966a7da6d1602323e5a9a2ef31edca",
+          "issues": []
+        },
+        {
+          "index": 1,
+          "digest": "c237cacc872a2378fa112b727445156179b2e9dcf75dcff730fad3eacedac208",
+          "decodedDigest": "b51ab9af58b324badb1110df3a26b1d219c00b028ef75379cfe96dc3035435d3",
+          "issues": []
+        }
+      ]
+    }
+  ],
+  "sourceFiles": 153,
+  "acceptedT08AFiles": 70,
+  "approvedDifferences": [
+    "T11 schema film enums nullable only"
+  ],
+  "actualIndependentLabelsRead": false,
+  "noDuplicatePhysicalOrImageEvaluation": true
+}

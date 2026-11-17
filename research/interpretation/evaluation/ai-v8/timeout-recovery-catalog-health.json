@@ -1,0 +1,14 @@
+{
+  "version": "t09-catalog-recovery-health-v1",
+  "purpose": "Authenticated catalog metadata refresh under runtime OS lock; no inference",
+  "providerInferenceCalls": 0,
+  "exitCode": 0,
+  "durationMs": 3279,
+  "catalogParsed": true,
+  "modelCount": 10,
+  "requestedModelPresent": true,
+  "maxEffortAvailable": true,
+  "stderrBytes": 0,
+  "rawOutputsWithheld": true,
+  "failureCode": null
+}

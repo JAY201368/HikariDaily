@@ -15,6 +15,7 @@ const target = { locationId: "geonames:1", localDate: "2022-04-03", latitude: 53
 const solar = calculateSolarEvents(target.localDate, target), sunset = Date.parse(solar.sunset!);
 const iso = (offsetMinutes: number) => shanghaiIso(sunset + offsetMinutes * 60000);
 const fast: PhysicalSunsetParameters = { ...structuredClone(defaults), parameterVersion: "synthetic-physics-v1-uncalibrated",
+  calibration: "uncalibrated", calibrationReference: null,
   pressureLevelsHpa: [850, 500, 200], azimuthStepDegrees: 90, elevationEdgesDegrees: [0, 30, 90],
   cloudCorrelationLengthM: 50000,
   geometryStepMinutes: 15, beforeSunsetMinutes: 15, afterSunsetMinutes: 15 };
@@ -74,9 +75,9 @@ describe("physical sunset optics, geometry and input support", () => {
     expect(plan.points).toHaveLength(61); expect(plan.pressureLevelsHpa).toHaveLength(12);
     expect(plan.points[0]).toMatchObject({ id: "observer", latitude: target.latitude, longitude: target.longitude });
     expect(createPhysicalSunsetSamplingPlan({ target })).toEqual(plan);
-    expect([0, 0.03, 0.08, 0.16, 0.28].map((s) => physicalSunsetLevel(s, defaults))).toEqual([1, 2, 3, 4, 5]);
+    expect([0, 0.001, 0.004, 0.16, 0.28].map((s) => physicalSunsetLevel(s, defaults))).toEqual([1, 2, 3, 4, 5]);
     for (const patch of [{ minimumCoverage: NaN }, { cloudSingleScatteringAlbedo: 2 }, { levelThresholds: [0.2, 0.1, 0.4, 0.5] },
-      { observerElevationM: Infinity }, { calibration: "calibrated" }, { maximumInterpolationKm: 0 }])
+      { observerElevationM: Infinity }, { calibration: "calibrated", calibrationReference: null }, { maximumInterpolationKm: 0 }])
       expect(() => validatePhysicalSunsetParameters({ ...structuredClone(defaults), ...patch } as PhysicalSunsetParameters)).toThrow(/晚霞参数/);
   });
   it("uses spherical rays, a geometric horizon and MSL geopotential conversion", () => {

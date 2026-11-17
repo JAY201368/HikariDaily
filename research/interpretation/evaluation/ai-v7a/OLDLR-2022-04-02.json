@@ -1,0 +1,116 @@
+{
+  "version": "t09-ai-effective-case-v2",
+  "kind": "failed-reference",
+  "caseId": "OLDLR-2022-04-02",
+  "split": "calibration",
+  "series": "ai-v7a",
+  "status": "revalidated",
+  "effectiveStatus": "failed",
+  "original": {
+    "manifest": {
+      "path": "evaluation/ai-v5/OLDLR-2022-04-02.json",
+      "sha256": "00d9b4bb9bb35540d7293574d2c89b4cb0e850620ae184e4c849465ba78b138f"
+    },
+    "asset": {
+      "cachePath": "T09/ai-v5/OLDLR-2022-04-02-mwjy0snp.json.gz",
+      "sha256": "f90ddd253ed1c4e508b859b9d2b8948dbffa2773b62d57f6e52514068385f0ec",
+      "bytes": 1203956
+    },
+    "runIdentity": "ai-v5/mwjy0snp/OLDLR-2022-04-02",
+    "status": "failed",
+    "failure": "invalid-analysis",
+    "calls": 2,
+    "runs": [
+      {
+        "requested": {
+          "model": "gpt-6-luna",
+          "effort": "max"
+        },
+        "observed": {
+          "model": null,
+          "effort": null
+        },
+        "runtimeVersion": "codex-cli 0.165.0",
+        "usage": {
+          "inputTokens": 76489,
+          "outputTokens": 19686,
+          "totalTokens": 96175
+        },
+        "durationMs": 367007
+      },
+      {
+        "requested": {
+          "model": "gpt-6-luna",
+          "effort": "max"
+        },
+        "observed": {
+          "model": null,
+          "effort": null
+        },
+        "runtimeVersion": "codex-cli 0.165.0",
+        "usage": {
+          "inputTokens": 76556,
+          "outputTokens": 22541,
+          "totalTokens": 99097
+        },
+        "durationMs": 417155
+      }
+    ],
+    "durationMs": 799252,
+    "promptVersion": "journal-prompts-v4",
+    "config": {
+      "configured": true,
+      "enabled": true,
+      "version": 3,
+      "provider": "codex-subscription",
+      "model": "gpt-6-luna",
+      "effort": "max",
+      "timeoutMs": 600000,
+      "inputBytes": 262144,
+      "outputBytes": 262144,
+      "totalUsageLimit": null
+    }
+  },
+  "newProviderCalls": 0,
+  "calls": 0,
+  "runs": [],
+  "originalRunIdentity": "ai-v5/mwjy0snp/OLDLR-2022-04-02",
+  "cohortSha256": "c991eb2b5c01c7bc86e32db53d13d0735d0f8ab4e1729720c36c2eac382799e5",
+  "physicalSelectionSha256": "f8757fa2d006ba95f61bb944478c2b07ceb8ce42083eb0326ee8aef8db1623eb",
+  "effectivePromptVersion": "journal-prompts-v4",
+  "effectiveValidatorVersion": "journal-validator-v7",
+  "compatibilityVersion": "legacy-v4-quantity-revalidation-v1",
+  "responseIndex": null,
+  "responseDigest": null,
+  "decodedAnalysisDigest": null,
+  "checked": [
+    {
+      "index": 0,
+      "digest": "03ca9e747e24be4879405ff73355fcf4257f5c606bc58999bcfc9985519616f9",
+      "decodedDigest": "1c19af999fd3b3eda935a58d72dd633b2ca6363e74057d5c73ad80b17ab888b0",
+      "issues": [
+        "analysis-unsupported-number",
+        "analysis-unsupported-number:sunset.reason"
+      ]
+    },
+    {
+      "index": 1,
+      "digest": "bc9d09712be8a91c62efd15d1dd2a10b5051d566d02e8f5e6005145d5e67490b",
+      "decodedDigest": "f05eb4ef8cc07e85c63dd69d2fb343b4f26cbeaebcaf8dade010261bec1f669b",
+      "issues": [
+        "analysis-fact-scope",
+        "analysis-fact-scope:opportunity:fnv64:fa5992b65863a0e2/light:2",
+        "analysis-fact-scope:opportunity:fnv64:870d43a6192e76f2/light:2",
+        "tradeoff-fact-reference",
+        "tradeoff-fact-reference:window:fnv64:79d18e6ceff92a28/window:fnv64:9081636ceaf720f8"
+      ]
+    }
+  ],
+  "selected": null,
+  "sourceIdentity": "cdf03271670c6ecd6384a4a9414bd001a89141beae0e8ce9cdb42411aa69ca4a",
+  "asset": {
+    "cachePath": "T09/ai-v7a/OLDLR-2022-04-02-revalidation-journal-validator-v7.json.gz",
+    "sha256": "99c46f80b32c2ab7d887271ea40ac78b53faa9c9f34c0b2d71495bc89b954877",
+    "bytes": 19946
+  }
+}

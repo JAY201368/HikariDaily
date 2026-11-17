@@ -1,0 +1,47 @@
+{
+  "executionMode": "read-only current workspace guard; original v7 computation root untouched",
+  "guardManifestPath": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v12-e7-r5/verification-manifest.json",
+  "guardManifestSha256": "4101bfe31e72e1b2bc79fa98d42d082c181500e5c5eb32bd2828df187f2780be",
+  "guardManifestCreatedAt": "2026-11-17T11:46:45.431238+00:00",
+  "sourceSealedAt": "2026-11-17T11:50:12.683Z",
+  "sourceSha256": {
+    "src/server/workspace/advice-policy.ts": "7a6d5d8de140a59318f0a9a615b1192dc66301bcdbbb4c351351202e716ba4ef",
+    "src/server/journal/generation/validation.ts": "875dccb8f243fee14c50514a86b8c5931c700548769c6ce7d830b92c0005d227",
+    "src/server/journal/generation/contracts.ts": "77d2bf3a84aa44ceb200a3b7d5f6f5fa5c7ab8b80242f79ea9373e7efc95de35",
+    "src/server/journal/generation/README.md": "caa0c9d63f71bc53b3a1f7e5b783d76fe967e6ac3d545022028fe2564c46163e",
+    "tests/unit/journal-quantity-protocol.test.ts": "64756a42f72befda0edcf63abb9a3ba31b0cfb406d53890afa66993cbce9938c",
+    "tests/unit/workspace-advice-disclaimer.test.ts": "60a5859596d2b13f04bdc20cd1e10c7eab8996c5f1a73e8ceee012d2a07e912a",
+    "src/server/journal/generation/service.ts": "94a9b72ece02c02eaac410b5c29dfeb1b453a4fcf561a5338e08af37a8aca6da",
+    "src/server/journal/generation/graph.ts": "2b27c7fe0cbef24ec850f46726031463359cdb80002e64be2bf5ce17e6406e4d",
+    "src/server/journal/generation/quantity-protocol.ts": "1c5b3eeaf82c5c2a94227b4f0d0fb04ee510e0c6ecf07f1c2e99fd79c557773b",
+    "src/server/journal/generation/quantity-contracts.ts": "225fc46b651caa478cedf03b68beab137edde4f5f6cb65ee244ae4f5a619d466",
+    "src/server/journal/generation/quantities.ts": "1902464a3de8b478c220af3b18f892e6082ec364e201950c9ae33dbedad7e111",
+    "src/server/journal/generation/evidence.ts": "a8f6e80ff9dd07bfafb7da972c7b7d42b59a68438244f832b9dbdb555fffbe3e",
+    "src/server/journal/generation/aliases.ts": "571a0e5726d5e842742e48be81059ab4dc705aa0b18f3a902a13a632190cda94",
+    "src/server/journal/generation/persistence.ts": "36997cb89f87ece6449b443f28c7838261f4ef1a88e995ca9fa4ec53c41eaff4",
+    "src/server/journal/reader/applicability.ts": "74b73e355860e7f001828f53bc1d7fdef588277c689bbec667ee7632e2dba61d",
+    "src/content/journal/prompts.ts": "f2ad87498477648ef8716f2393a7393fe1acfee9bcc460c153aefec689219c8a",
+    "src/domain/photography/fusion/index.ts": "a09e73bb8e70f47603913f1e458ce45838db41808960303d3d41aa906f2e8fc9",
+    "src/domain/photography/evidence-types.ts": "eaa1c1323bf17b96f792b49b02595f20c5729d3b869156747c32f03367ca57b6",
+    "src/domain/photography/sunset-physics/parameters.ts": "5336bbea4dda8651c6a84fb8b31a0801957d76c1e5811f476e1033e955fafed8",
+    "tests/fixtures/journal-generation/synthetic.ts": "ac500308c57a088994ab57668f531ca3fc8af8c5929d388b9a2960652265f935",
+    "tests/unit/journal-generation.test.ts": "a86e821ea021d80c2ba697e9a56a4d560d2b095c6395bca1cf4a162d6906e892",
+    "tests/unit/journal-spatial-validation.test.ts": "3e62d72a6a932e134431645c8b4985454be7a334483c496e041a681cffe8082b",
+    "tests/unit/journal-applicability.test.ts": "822a6036da00f87eafeb351d803f0a4809c07bf61f4985af96a6d1b34361368e",
+    "src/server/journal/generation/legacy-quantity-revalidation.ts": "fc915c6f2fedc4d3d86f030ad09479b9f0b8ac0a0ae189455d0324da417a32ae"
+  },
+  "scriptSha256": "851ba17a26e0e4bab3b505206a0cec9d42d6268f87655e6bc717bd185a810769",
+  "originalSnapshotRoot": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/execution-snapshots/ed26ba863173d05f56144c3bc992ef0c45457cb2a4c66a716f32c9841e7bce94",
+  "originalParameterFreezeSha256": "878e659a00a34e8d8530648b70306daf4b6788b3f2fb2427b24f3a5695d121ce",
+  "successfulIndependentBodiesReadBeforeGuardManifestSeal": 1,
+  "previouslyReadIndependentCaseIds": [
+    "ESENS-2022-05-05"
+  ],
+  "previouslyReadCalibrationCaseIds": [
+    "OLUOL-2022-04-02",
+    "OLUOL-2022-05-02",
+    "OLDLR-2022-07-02"
+  ],
+  "providerInferenceCalls": 0,
+  "harnessCorrection": "Legacy cases use the accepted full span-binding compatibility API; initial direct free-text issues are not new-guard regressions."
+}

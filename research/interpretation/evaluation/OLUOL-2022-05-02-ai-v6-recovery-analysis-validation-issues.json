@@ -1,0 +1,1384 @@
+{
+  "version": "t09-actual-ai-validation-replay-v1",
+  "caseId": "OLUOL-2022-05-02",
+  "actualArtifactSha256": "beb1e082728f81467003f28318ef1ed2ce7cbf184e8a14bdb86b381b37ee4c50",
+  "originalStatus": "failed",
+  "originalFailure": "invalid-analysis",
+  "originalAuditChecks": {
+    "version": "journal-validator-v6",
+    "passed": true,
+    "issues": []
+  },
+  "auditChecksMeaning": "Foundation content checks after the invalid-analysis fallback; independent of AI analysis validity",
+  "correctionInputs": [
+    [],
+    [
+      {
+        "code": "analysis-unsupported-number",
+        "location": [],
+        "resolved": true
+      },
+      {
+        "code": "analysis-unsupported-number",
+        "location": [
+          "o2"
+        ],
+        "resolved": true
+      },
+      {
+        "code": "analysis-unsupported-number",
+        "location": [
+          "o6"
+        ],
+        "resolved": true
+      },
+      {
+        "code": "analysis-unsupported-number",
+        "location": [
+          "o7"
+        ],
+        "resolved": true
+      },
+      {
+        "code": "analysis-unsupported-number",
+        "location": [
+          "o8"
+        ],
+        "resolved": true
+      },
+      {
+        "code": "analysis-unsupported-number",
+        "location": [
+          "o12"
+        ],
+        "resolved": true
+      },
+      {
+        "code": "analysis-unsupported-number",
+        "location": [
+          "sunset.reason"
+        ],
+        "resolved": true
+      }
+    ]
+  ],
+  "outputs": [
+    {
+      "digest": "29b85fd10ca5966fb98443155ca4a29371619b89bbe94a90ac86a2c7d8c3b519",
+      "issues": [
+        "analysis-unsupported-number",
+        "analysis-unsupported-number:opportunity:fnv64:abb86eceffb2799a",
+        "analysis-unsupported-number:opportunity:fnv64:47f90affbd363ae3",
+        "analysis-unsupported-number:opportunity:fnv64:e624c02cd71517c0",
+        "analysis-unsupported-number:opportunity:fnv64:3c7f0c503cf04aac",
+        "analysis-unsupported-number:opportunity:fnv64:8cf15b44ca89a2c8",
+        "analysis-unsupported-number:sunset.reason"
+      ],
+      "analysis": {
+        "schemaVersion": "journal-ai-analysis-v1",
+        "opportunities": [
+          {
+            "id": "opportunity:fnv64:6c91b4d54199c379",
+            "physicalLevel": 3,
+            "imageLevel": 4,
+            "reason": "蓝调时段可借天空与城市轮廓组织色调，沿连续窗格留完整节奏单元，让行人打破重复。",
+            "evidenceIds": [
+              "s0",
+              "s103",
+              "s133"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:street-composition"
+            ],
+            "factIds": [
+              "opportunity:fnv64:6c91b4d54199c379",
+              "window:fnv64:6c91b4d54199c379",
+              "light:4"
+            ],
+            "factors": [
+              {
+                "kind": "composition",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:6c91b4d54199c379",
+                  "light:4"
+                ]
+              },
+              {
+                "kind": "missing",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:6c91b4d54199c379"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:9132d297e9af054b",
+            "physicalLevel": 3,
+            "imageLevel": 2,
+            "reason": "能见度约24公里、AOD约0.16，远景轮廓可辨；用近景枝线分隔山脊，窗口不足1分钟。",
+            "evidenceIds": [
+              "s0",
+              "s103"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-subject"
+            ],
+            "factIds": [
+              "opportunity:fnv64:9132d297e9af054b",
+              "window:fnv64:9132d297e9af054b",
+              "light:0"
+            ],
+            "factors": [
+              {
+                "kind": "transparency",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:9132d297e9af054b",
+                  "light:0"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:9132d297e9af054b"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:abb86eceffb2799a",
+            "physicalLevel": 3,
+            "imageLevel": 3,
+            "reason": "直射占比约28%、低层最大云量约0%，柔光利于远景分层；窗口约8分钟，先定前景与主脊线。",
+            "evidenceIds": [
+              "s0",
+              "s103",
+              "s113",
+              "s120",
+              "s133"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-light"
+            ],
+            "factIds": [
+              "opportunity:fnv64:abb86eceffb2799a",
+              "window:fnv64:abb86eceffb2799a",
+              "light:1"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:abb86eceffb2799a",
+                  "light:1"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:abb86eceffb2799a"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:a128aa58a7c1bc04",
+            "physicalLevel": 3,
+            "imageLevel": 4,
+            "reason": "AOD约0.10、能见度约24公里，漫射光柔化远景边界；错开前景枝线与山脊，拉开层次。",
+            "evidenceIds": [
+              "s0",
+              "s103",
+              "s113",
+              "s120",
+              "s133"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-light"
+            ],
+            "factIds": [
+              "opportunity:fnv64:a128aa58a7c1bc04",
+              "window:fnv64:a128aa58a7c1bc04",
+              "light:2"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:a128aa58a7c1bc04",
+                  "light:2"
+                ]
+              },
+              {
+                "kind": "composition",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:a128aa58a7c1bc04",
+                  "window:fnv64:a128aa58a7c1bc04"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:c95924db32a94957",
+            "physicalLevel": 3,
+            "imageLevel": 3,
+            "reason": "能见度约24公里，晨昏天光可保留山脊轮廓层次；收窄天空比例，以近景枝线建立前后关系。",
+            "evidenceIds": [
+              "s0",
+              "s103",
+              "s133"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-subject"
+            ],
+            "factIds": [
+              "opportunity:fnv64:c95924db32a94957",
+              "window:fnv64:c95924db32a94957",
+              "light:3"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:c95924db32a94957",
+                  "light:3"
+                ]
+              },
+              {
+                "kind": "composition",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:c95924db32a94957",
+                  "window:fnv64:c95924db32a94957"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:87217bb7aab99a2b",
+            "physicalLevel": 3,
+            "imageLevel": 3,
+            "reason": "蓝调阶段天空与城市轮廓形成色调关系，能见度约24公里；以近景剪影分开远景层次。",
+            "evidenceIds": [
+              "s0",
+              "s103",
+              "s133"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-subject"
+            ],
+            "factIds": [
+              "opportunity:fnv64:87217bb7aab99a2b",
+              "window:fnv64:87217bb7aab99a2b",
+              "light:4"
+            ],
+            "factors": [
+              {
+                "kind": "composition",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:87217bb7aab99a2b",
+                  "light:4"
+                ]
+              },
+              {
+                "kind": "transparency",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:87217bb7aab99a2b",
+                  "light:4"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:47f90affbd363ae3",
+            "physicalLevel": 4,
+            "imageLevel": 4,
+            "reason": "水平直射占比约80%、太阳高度约7°，侧光拉长地形投影；沿山脊取景，避免亮边重叠。",
+            "evidenceIds": [
+              "s103",
+              "s115",
+              "s121",
+              "s134"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-direct"
+            ],
+            "factIds": [
+              "opportunity:fnv64:47f90affbd363ae3",
+              "window:fnv64:47f90affbd363ae3",
+              "light:0",
+              "solar"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:47f90affbd363ae3",
+                  "light:0"
+                ]
+              },
+              {
+                "kind": "contrast",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:47f90affbd363ae3",
+                  "solar"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:e624c02cd71517c0",
+            "physicalLevel": 4,
+            "imageLevel": 3,
+            "reason": "约80%水平直射形成清晰轮廓光；让人物侧向受光并分离亮边与暗发，窗口不足1分钟。",
+            "evidenceIds": [
+              "s115",
+              "s121",
+              "s134"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:portrait-direct"
+            ],
+            "factIds": [
+              "opportunity:fnv64:e624c02cd71517c0",
+              "window:fnv64:e624c02cd71517c0",
+              "light:0",
+              "solar"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:e624c02cd71517c0",
+                  "light:0"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:e624c02cd71517c0"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:3c7f0c503cf04aac",
+            "physicalLevel": 3,
+            "imageLevel": 3,
+            "reason": "漫射占优、低层最大云量约0%，面部过渡柔和；约8分钟窗口先让人物朝向开阔处。",
+            "evidenceIds": [
+              "s0",
+              "s103",
+              "s113",
+              "s120",
+              "s133"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:portrait-light"
+            ],
+            "factIds": [
+              "opportunity:fnv64:3c7f0c503cf04aac",
+              "window:fnv64:3c7f0c503cf04aac",
+              "light:1"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:3c7f0c503cf04aac",
+                  "light:1"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:3c7f0c503cf04aac"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:e9b4a70e1486917a",
+            "physicalLevel": 3,
+            "imageLevel": 4,
+            "reason": "漫射占优且AOD约0.10、能见度约24公里，面部过渡柔和；朝向开阔处并与暗背景分离。",
+            "evidenceIds": [
+              "s0",
+              "s103",
+              "s113",
+              "s120",
+              "s133"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:portrait-light"
+            ],
+            "factIds": [
+              "opportunity:fnv64:e9b4a70e1486917a",
+              "window:fnv64:e9b4a70e1486917a",
+              "light:2"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:e9b4a70e1486917a",
+                  "light:2"
+                ]
+              },
+              {
+                "kind": "composition",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:e9b4a70e1486917a",
+                  "window:fnv64:e9b4a70e1486917a"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:375056b2e8e588e6",
+            "physicalLevel": 3,
+            "imageLevel": 2,
+            "reason": "漫射光削弱硬影，利于店面与衣服色块分离；窗口约8分钟，预先构好取景等待行人。",
+            "evidenceIds": [
+              "s0",
+              "s103",
+              "s113",
+              "s120",
+              "s133"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:street-light"
+            ],
+            "factIds": [
+              "opportunity:fnv64:375056b2e8e588e6",
+              "window:fnv64:375056b2e8e588e6",
+              "light:1"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:375056b2e8e588e6",
+                  "light:1"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:375056b2e8e588e6"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:785600ac6cccba60",
+            "physicalLevel": 3,
+            "imageLevel": 3,
+            "reason": "漫射光减弱地面明暗边界，利于店面、衣服与标识分色；让行人动作打破静态排列。",
+            "evidenceIds": [
+              "s0",
+              "s103",
+              "s113",
+              "s120",
+              "s133"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:street-light"
+            ],
+            "factIds": [
+              "opportunity:fnv64:785600ac6cccba60",
+              "window:fnv64:785600ac6cccba60",
+              "light:2"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:785600ac6cccba60",
+                  "light:2"
+                ]
+              },
+              {
+                "kind": "composition",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:785600ac6cccba60",
+                  "window:fnv64:785600ac6cccba60"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:8cf15b44ca89a2c8",
+            "physicalLevel": 4,
+            "imageLevel": 3,
+            "reason": "约80%直射且反差强，投影边界清晰；选简洁亮面等待人物穿越明暗交界，窗口不足1分钟。",
+            "evidenceIds": [
+              "s115",
+              "s121",
+              "s134"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:street-direct"
+            ],
+            "factIds": [
+              "opportunity:fnv64:8cf15b44ca89a2c8",
+              "window:fnv64:8cf15b44ca89a2c8",
+              "light:0",
+              "solar"
+            ],
+            "factors": [
+              {
+                "kind": "contrast",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:8cf15b44ca89a2c8",
+                  "light:0"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:8cf15b44ca89a2c8"
+                ]
+              }
+            ]
+          }
+        ],
+        "sunset": {
+          "physicalLevel": 3,
+          "reason": "整体模型等级为3，着色条件面积时间约61分钟；峰值亦为3级但属局部或短时，风险资格因缺少天气码与小时雨量仍未知。",
+          "evidenceIds": [
+            "s0",
+            "s3",
+            "s6",
+            "s9",
+            "s12",
+            "s15",
+            "s18",
+            "s21",
+            "s24",
+            "s27",
+            "s30",
+            "s33",
+            "s36"
+          ],
+          "factIds": [
+            "sunset"
+          ],
+          "knowledgeKeys": [],
+          "factors": [
+            {
+              "kind": "sunset-extent",
+              "effect": "boost",
+              "factIds": [
+                "sunset"
+              ]
+            },
+            {
+              "kind": "sunset-geometry",
+              "effect": "neutral",
+              "factIds": [
+                "sunset"
+              ]
+            },
+            {
+              "kind": "missing",
+              "effect": "reduce",
+              "factIds": [
+                "sunset"
+              ]
+            }
+          ]
+        },
+        "preferredWindowIds": [],
+        "tradeoffs": [
+          {
+            "windowId": "window:fnv64:6c91b4d54199c379",
+            "factIds": [
+              "opportunity:fnv64:6c91b4d54199c379",
+              "window:fnv64:6c91b4d54199c379",
+              "light:4"
+            ],
+            "reason": "未来蓝调约16分钟，天空与城市轮廓可组织色调；资格因天气码及小时雨量缺项仍未知。"
+          },
+          {
+            "windowId": "window:fnv64:9132d297e9af054b",
+            "factIds": [
+              "opportunity:fnv64:9132d297e9af054b",
+              "window:fnv64:9132d297e9af054b",
+              "light:0"
+            ],
+            "reason": "当前远景窗口不足1分钟，能见度约24公里但AOD约0.16；可快速取景，完整分层余量很小。"
+          },
+          {
+            "windowId": "window:fnv64:abb86eceffb2799a",
+            "factIds": [
+              "opportunity:fnv64:abb86eceffb2799a",
+              "window:fnv64:abb86eceffb2799a",
+              "light:1"
+            ],
+            "reason": "未来约8分钟且漫射光柔，适合迅速安排远景层次；时间短于完整换位，资格仍未知。"
+          },
+          {
+            "windowId": "window:fnv64:a128aa58a7c1bc04",
+            "factIds": [
+              "opportunity:fnv64:a128aa58a7c1bc04",
+              "window:fnv64:a128aa58a7c1bc04",
+              "light:2"
+            ],
+            "reason": "未来约43分钟漫射天光，AOD约0.10且能见度约24公里，利于整理远景层次；风险资格未知。"
+          },
+          {
+            "windowId": "window:fnv64:c95924db32a94957",
+            "factIds": [
+              "opportunity:fnv64:c95924db32a94957",
+              "window:fnv64:c95924db32a94957",
+              "light:3"
+            ],
+            "reason": "未来约31分钟处于晨昏天光阶段，可转以山脊轮廓表达层次；天气风险资格仍未知。"
+          },
+          {
+            "windowId": "window:fnv64:87217bb7aab99a2b",
+            "factIds": [
+              "opportunity:fnv64:87217bb7aab99a2b",
+              "window:fnv64:87217bb7aab99a2b",
+              "light:4"
+            ],
+            "reason": "未来蓝调约16分钟可拍天空与城市轮廓关系，但层次以剪影为主；小时降水资格缺失。"
+          },
+          {
+            "windowId": "window:fnv64:47f90affbd363ae3",
+            "factIds": [
+              "opportunity:fnv64:47f90affbd363ae3",
+              "window:fnv64:47f90affbd363ae3",
+              "light:0"
+            ],
+            "reason": "当前不足1分钟的低角度直射可拉长投影，适合已选好山脊取景；来不及多次换位。"
+          },
+          {
+            "windowId": "window:fnv64:e624c02cd71517c0",
+            "factIds": [
+              "opportunity:fnv64:e624c02cd71517c0",
+              "window:fnv64:e624c02cd71517c0",
+              "light:0"
+            ],
+            "reason": "当前不足1分钟强直射适合侧后轮廓光，需人物先就位；留给调整的时间极短。"
+          },
+          {
+            "windowId": "window:fnv64:3c7f0c503cf04aac",
+            "factIds": [
+              "opportunity:fnv64:3c7f0c503cf04aac",
+              "window:fnv64:3c7f0c503cf04aac",
+              "light:1"
+            ],
+            "reason": "未来约8分钟柔和漫射适合快速调整面部方向，难以充分尝试背景错位；资格未知。"
+          },
+          {
+            "windowId": "window:fnv64:e9b4a70e1486917a",
+            "factIds": [
+              "opportunity:fnv64:e9b4a70e1486917a",
+              "window:fnv64:e9b4a70e1486917a",
+              "light:2"
+            ],
+            "reason": "未来约43分钟漫射光可从容分离面部与暗背景，面部过渡柔和；风险资格未知。"
+          },
+          {
+            "windowId": "window:fnv64:375056b2e8e588e6",
+            "factIds": [
+              "opportunity:fnv64:375056b2e8e588e6",
+              "window:fnv64:375056b2e8e588e6",
+              "light:1"
+            ],
+            "reason": "未来约8分钟漫射光利于颜色关系，但等行人入位时间受限；店面色块适合预先构图。"
+          },
+          {
+            "windowId": "window:fnv64:785600ac6cccba60",
+            "factIds": [
+              "opportunity:fnv64:785600ac6cccba60",
+              "window:fnv64:785600ac6cccba60",
+              "light:2"
+            ],
+            "reason": "未来约43分钟柔光削弱影界，利于等候人物与标识形成色块呼应；风险资格未知。"
+          },
+          {
+            "windowId": "window:fnv64:8cf15b44ca89a2c8",
+            "factIds": [
+              "opportunity:fnv64:8cf15b44ca89a2c8",
+              "window:fnv64:8cf15b44ca89a2c8",
+              "light:0"
+            ],
+            "reason": "当前不足1分钟强直射形成清晰明暗边界，可抓单次穿越动作；构图调整余量很少。"
+          }
+        ]
+      }
+    },
+    {
+      "digest": "c237cacc872a2378fa112b727445156179b2e9dcf75dcff730fad3eacedac208",
+      "issues": [
+        "analysis-unsupported-number",
+        "analysis-unsupported-number:sunset.reason"
+      ],
+      "analysis": {
+        "schemaVersion": "journal-ai-analysis-v1",
+        "opportunities": [
+          {
+            "id": "opportunity:fnv64:6c91b4d54199c379",
+            "physicalLevel": 4,
+            "imageLevel": 4,
+            "reason": "将街道重复线条压在城市轮廓旁，蓝调相位与约24.1公里能见度有利于层次。",
+            "evidenceIds": [
+              "s103"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:street-composition"
+            ],
+            "factIds": [
+              "day",
+              "solar",
+              "light:4",
+              "opportunity:fnv64:6c91b4d54199c379",
+              "window:fnv64:6c91b4d54199c379"
+            ],
+            "factors": [
+              {
+                "kind": "composition",
+                "effect": "boost",
+                "factIds": [
+                  "light:4",
+                  "opportunity:fnv64:6c91b4d54199c379"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "neutral",
+                "factIds": [
+                  "window:fnv64:6c91b4d54199c379"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:9132d297e9af054b",
+            "physicalLevel": 3,
+            "imageLevel": 3,
+            "reason": "让近景与远处轮廓错开，直射占优且反差强，短暂时段适合迅速定层。",
+            "evidenceIds": [
+              "s115",
+              "s121"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-composition",
+              "hikari-original-fieldcraft:1:landscape-film"
+            ],
+            "factIds": [
+              "day",
+              "solar",
+              "light:0",
+              "opportunity:fnv64:9132d297e9af054b",
+              "window:fnv64:9132d297e9af054b"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "light:0"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:9132d297e9af054b"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:abb86eceffb2799a",
+            "physicalLevel": 4,
+            "imageLevel": 4,
+            "reason": "用近景框住远层；漫射减弱硬影、过渡柔和，短窗口宜简化构图。",
+            "evidenceIds": [
+              "s113",
+              "s120"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-light",
+              "hikari-original-fieldcraft:1:landscape-composition"
+            ],
+            "factIds": [
+              "day",
+              "solar",
+              "light:1",
+              "opportunity:fnv64:abb86eceffb2799a",
+              "window:fnv64:abb86eceffb2799a"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "light:1"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:abb86eceffb2799a"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:a128aa58a7c1bc04",
+            "physicalLevel": 4,
+            "imageLevel": 4,
+            "reason": "把近景与远层错开留白，漫射减弱硬影，约24.1公里能见度支持轮廓层次。",
+            "evidenceIds": [
+              "s103",
+              "s113",
+              "s120"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-light",
+              "hikari-original-fieldcraft:1:landscape-composition"
+            ],
+            "factIds": [
+              "day",
+              "solar",
+              "light:2",
+              "opportunity:fnv64:a128aa58a7c1bc04",
+              "window:fnv64:a128aa58a7c1bc04"
+            ],
+            "factors": [
+              {
+                "kind": "transparency",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:a128aa58a7c1bc04"
+                ]
+              },
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "light:2"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:c95924db32a94957",
+            "physicalLevel": 4,
+            "imageLevel": 3,
+            "reason": "以远景轮廓作分层主体，约24.1公里能见度支持辨识；晨昏天光柔和，霞色未知。",
+            "evidenceIds": [
+              "s103"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-composition",
+              "hikari-original-fieldcraft:1:landscape-film"
+            ],
+            "factIds": [
+              "day",
+              "solar",
+              "light:3",
+              "opportunity:fnv64:c95924db32a94957",
+              "window:fnv64:c95924db32a94957"
+            ],
+            "factors": [
+              {
+                "kind": "transparency",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:c95924db32a94957"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "boost",
+                "factIds": [
+                  "window:fnv64:c95924db32a94957"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:87217bb7aab99a2b",
+            "physicalLevel": 4,
+            "imageLevel": 4,
+            "reason": "将远景轮廓留在蓝调天空下缘，约24.1公里能见度支持层次，晨昏天光柔和。",
+            "evidenceIds": [
+              "s103"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-composition"
+            ],
+            "factIds": [
+              "day",
+              "solar",
+              "light:4",
+              "opportunity:fnv64:87217bb7aab99a2b",
+              "window:fnv64:87217bb7aab99a2b"
+            ],
+            "factors": [
+              {
+                "kind": "composition",
+                "effect": "boost",
+                "factIds": [
+                  "light:4"
+                ]
+              },
+              {
+                "kind": "transparency",
+                "effect": "boost",
+                "factIds": [
+                  "opportunity:fnv64:87217bb7aab99a2b"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:47f90affbd363ae3",
+            "physicalLevel": 4,
+            "imageLevel": 4,
+            "reason": "把地形明暗交界纳入画面，低角度直射拉长投影；窗口不足一分钟，层次机会强。",
+            "evidenceIds": [
+              "s115",
+              "s121"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:landscape-composition",
+              "hikari-original-fieldcraft:1:landscape-film"
+            ],
+            "factIds": [
+              "day",
+              "solar",
+              "light:0",
+              "opportunity:fnv64:47f90affbd363ae3",
+              "window:fnv64:47f90affbd363ae3"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "light:0"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:47f90affbd363ae3"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:e624c02cd71517c0",
+            "physicalLevel": 4,
+            "imageLevel": 4,
+            "reason": "让人物侧身处于斜后方直射中，低角度光与强反差可勾勒轮廓，窗口不足一分钟。",
+            "evidenceIds": [
+              "s115",
+              "s121"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:portrait-composition",
+              "hikari-original-fieldcraft:1:portrait-film"
+            ],
+            "factIds": [
+              "day",
+              "solar",
+              "light:0",
+              "opportunity:fnv64:e624c02cd71517c0",
+              "window:fnv64:e624c02cd71517c0"
+            ],
+            "factors": [
+              {
+                "kind": "contrast",
+                "effect": "boost",
+                "factIds": [
+                  "light:0"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:e624c02cd71517c0"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:3c7f0c503cf04aac",
+            "physicalLevel": 4,
+            "imageLevel": 4,
+            "reason": "让人物朝向开阔处，漫射减弱硬影并柔化面部过渡；短窗口需快速完成构图。",
+            "evidenceIds": [
+              "s113",
+              "s120"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:portrait-light",
+              "hikari-original-fieldcraft:1:portrait-composition"
+            ],
+            "factIds": [
+              "day",
+              "solar",
+              "light:1",
+              "opportunity:fnv64:3c7f0c503cf04aac",
+              "window:fnv64:3c7f0c503cf04aac"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "light:1"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:3c7f0c503cf04aac"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:e9b4a70e1486917a",
+            "physicalLevel": 4,
+            "imageLevel": 4,
+            "reason": "让人物朝向开阔处，漫射减弱硬影、柔化眼窝与下颌过渡，长窗适合细调表情。",
+            "evidenceIds": [
+              "s113",
+              "s120"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:portrait-light",
+              "hikari-original-fieldcraft:1:portrait-composition"
+            ],
+            "factIds": [
+              "day",
+              "solar",
+              "light:2",
+              "opportunity:fnv64:e9b4a70e1486917a",
+              "window:fnv64:e9b4a70e1486917a"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "light:2"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "boost",
+                "factIds": [
+                  "window:fnv64:e9b4a70e1486917a"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:375056b2e8e588e6",
+            "physicalLevel": 3,
+            "imageLevel": 3,
+            "reason": "以街面色块衬托行人，漫射减弱硬影并突出颜色关系；短窗口需快速取景。",
+            "evidenceIds": [
+              "s113",
+              "s120"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:street-light",
+              "hikari-original-fieldcraft:1:street-composition"
+            ],
+            "factIds": [
+              "day",
+              "solar",
+              "light:1",
+              "opportunity:fnv64:375056b2e8e588e6",
+              "window:fnv64:375056b2e8e588e6"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "light:1"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:375056b2e8e588e6"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:785600ac6cccba60",
+            "physicalLevel": 3,
+            "imageLevel": 3,
+            "reason": "以相邻色块衬托行人，漫射减弱硬影、让颜色关系清楚，长窗可等待自然动作。",
+            "evidenceIds": [
+              "s113",
+              "s120"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:street-light",
+              "hikari-original-fieldcraft:1:street-composition"
+            ],
+            "factIds": [
+              "day",
+              "solar",
+              "light:2",
+              "opportunity:fnv64:785600ac6cccba60",
+              "window:fnv64:785600ac6cccba60"
+            ],
+            "factors": [
+              {
+                "kind": "direct-diffuse",
+                "effect": "boost",
+                "factIds": [
+                  "light:2"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "boost",
+                "factIds": [
+                  "window:fnv64:785600ac6cccba60"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "opportunity:fnv64:8cf15b44ca89a2c8",
+            "physicalLevel": 4,
+            "imageLevel": 4,
+            "reason": "让行人进入明暗交界，直射强反差强化街头投影；窗口不足一分钟，等待受限。",
+            "evidenceIds": [
+              "s115",
+              "s121"
+            ],
+            "knowledgeKeys": [
+              "hikari-original-fieldcraft:1:street-composition",
+              "hikari-original-fieldcraft:1:street-film"
+            ],
+            "factIds": [
+              "day",
+              "solar",
+              "light:0",
+              "opportunity:fnv64:8cf15b44ca89a2c8",
+              "window:fnv64:8cf15b44ca89a2c8"
+            ],
+            "factors": [
+              {
+                "kind": "contrast",
+                "effect": "boost",
+                "factIds": [
+                  "light:0"
+                ]
+              },
+              {
+                "kind": "duration",
+                "effect": "reduce",
+                "factIds": [
+                  "window:fnv64:8cf15b44ca89a2c8"
+                ]
+              }
+            ]
+          }
+        ],
+        "sunset": {
+          "physicalLevel": null,
+          "reason": "整体与局部峰值分开看：模型均为3级但峰值仅局部；风险资格缺项，霞色、暖余晖和可着色范围未知。",
+          "evidenceIds": [
+            "s0",
+            "s3",
+            "s6"
+          ],
+          "factIds": [
+            "sunset"
+          ],
+          "knowledgeKeys": [],
+          "factors": [
+            {
+              "kind": "missing",
+              "effect": "reduce",
+              "factIds": [
+                "sunset"
+              ]
+            },
+            {
+              "kind": "sunset-geometry",
+              "effect": "neutral",
+              "factIds": [
+                "sunset"
+              ]
+            }
+          ]
+        },
+        "preferredWindowIds": [],
+        "tradeoffs": [
+          {
+            "windowId": "window:fnv64:6c91b4d54199c379",
+            "factIds": [
+              "window:fnv64:6c91b4d54199c379",
+              "light:4",
+              "opportunity:fnv64:6c91b4d54199c379"
+            ],
+            "reason": "蓝调城市轮廓有利于色调层次，窗口约16分钟；资格未知，暂不列优选。"
+          },
+          {
+            "windowId": "window:fnv64:9132d297e9af054b",
+            "factIds": [
+              "window:fnv64:9132d297e9af054b",
+              "light:0",
+              "opportunity:fnv64:9132d297e9af054b"
+            ],
+            "reason": "直射与强反差利于远景分层，但不足1分钟且资格未知，适合快速构图而非等待。"
+          },
+          {
+            "windowId": "window:fnv64:abb86eceffb2799a",
+            "factIds": [
+              "window:fnv64:abb86eceffb2799a",
+              "light:1",
+              "opportunity:fnv64:abb86eceffb2799a"
+            ],
+            "reason": "漫射光柔化远景过渡，窗口约8分钟且资格未知，不列优选。"
+          },
+          {
+            "windowId": "window:fnv64:a128aa58a7c1bc04",
+            "factIds": [
+              "window:fnv64:a128aa58a7c1bc04",
+              "light:2",
+              "opportunity:fnv64:a128aa58a7c1bc04"
+            ],
+            "reason": "漫射光利于远层过渡，约43分钟可调整前景间隔；资格未知，暂不列优选。"
+          },
+          {
+            "windowId": "window:fnv64:c95924db32a94957",
+            "factIds": [
+              "window:fnv64:c95924db32a94957",
+              "light:3",
+              "opportunity:fnv64:c95924db32a94957"
+            ],
+            "reason": "晨昏天光柔和，约31分钟可整理远景层次；不据此推断霞色，资格未知。"
+          },
+          {
+            "windowId": "window:fnv64:87217bb7aab99a2b",
+            "factIds": [
+              "window:fnv64:87217bb7aab99a2b",
+              "light:4",
+              "opportunity:fnv64:87217bb7aab99a2b"
+            ],
+            "reason": "蓝调阶段适合表现轮廓层次，窗口约16分钟；资格未知，未列优选。"
+          },
+          {
+            "windowId": "window:fnv64:47f90affbd363ae3",
+            "factIds": [
+              "window:fnv64:47f90affbd363ae3",
+              "light:0",
+              "opportunity:fnv64:47f90affbd363ae3"
+            ],
+            "reason": "低角度直射强化地形起伏，但不足1分钟且资格未知，需快速取景。"
+          },
+          {
+            "windowId": "window:fnv64:e624c02cd71517c0",
+            "factIds": [
+              "window:fnv64:e624c02cd71517c0",
+              "light:0",
+              "opportunity:fnv64:e624c02cd71517c0"
+            ],
+            "reason": "低角度直射可勾勒人物轮廓，但不足1分钟且资格未知，等待余地很小。"
+          },
+          {
+            "windowId": "window:fnv64:3c7f0c503cf04aac",
+            "factIds": [
+              "window:fnv64:3c7f0c503cf04aac",
+              "light:1",
+              "opportunity:fnv64:3c7f0c503cf04aac"
+            ],
+            "reason": "漫射光适合柔化面部过渡，窗口约8分钟且资格未知，不列优选。"
+          },
+          {
+            "windowId": "window:fnv64:e9b4a70e1486917a",
+            "factIds": [
+              "window:fnv64:e9b4a70e1486917a",
+              "light:2",
+              "opportunity:fnv64:e9b4a70e1486917a"
+            ],
+            "reason": "漫射光柔化面部层次，约43分钟便于细调站位；资格未知，暂不列优选。"
+          },
+          {
+            "windowId": "window:fnv64:375056b2e8e588e6",
+            "factIds": [
+              "window:fnv64:375056b2e8e588e6",
+              "light:1",
+              "opportunity:fnv64:375056b2e8e588e6"
+            ],
+            "reason": "漫射光利于街面色块关系，窗口约8分钟且资格未知，需快速取景。"
+          },
+          {
+            "windowId": "window:fnv64:785600ac6cccba60",
+            "factIds": [
+              "window:fnv64:785600ac6cccba60",
+              "light:2",
+              "opportunity:fnv64:785600ac6cccba60"
+            ],
+            "reason": "漫射光适合颜色与人物关系，约43分钟可等待动作；资格未知，暂不列优选。"
+          },
+          {
+            "windowId": "window:fnv64:8cf15b44ca89a2c8",
+            "factIds": [
+              "window:fnv64:8cf15b44ca89a2c8",
+              "light:0",
+              "opportunity:fnv64:8cf15b44ca89a2c8"
+            ],
+            "reason": "直射强反差可突出街头投影，但不足1分钟且资格未知，等待受限。"
+          }
+        ]
+      }
+    }
+  ],
+  "replayIdentity": {
+    "parameterVersion": "physical-sunset-parameters-t09-v3",
+    "evidenceHash": "fnv64:dbe9aa990fa4de5d",
+    "analysisFunction": "validateAIAnalysis",
+    "providerCalls": 0
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "caseId": "LEEER-2022-07-05",
+  "status": "failed",
+  "code": "deadline-exceeded",
+  "calls": 1,
+  "durationMs": 612903,
+  "runs": [],
+  "attempts": [
+    {
+      "purpose": "journal-analysis",
+      "outcome": "failed",
+      "code": "SITE_MODEL_TIMEOUT",
+      "durationMs": 600071,
+      "execution": null
+    }
+  ],
+  "publicStateChecksPassed": true,
+  "returnedOutputCountMetadataOnly": 0,
+  "bodyFieldsInspected": false,
+  "originalManifestSha256": "01a299d4d58b77bfdb316320f100a4ca41889f09bc7b67089af752169dcea16b",
+  "asset": {
+    "cachePath": "T09/ai-v9-frozen/LEEER-2022-07-05-mwklbxxz.json.gz",
+    "sha256": "e150687b967b998e3d43747e3228d0c68eda1cc2ea5e2899213da2e0be7f405f",
+    "bytes": 1074372
+  }
+}

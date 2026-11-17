@@ -1,0 +1,324 @@
+{
+  "version": "t09-ai-output-custody-verification-v1",
+  "scope": "all",
+  "series": "ai-v9-frozen",
+  "result": "passed",
+  "providerCalls": 0,
+  "cases": 16,
+  "rows": [
+    {
+      "caseId": "OLUOL-2022-04-02",
+      "split": "calibration",
+      "status": "succeeded",
+      "analysisSource": "trusted-legacy-v4-revalidation",
+      "actualPromptVersion": "journal-prompts-v4",
+      "manifestSha256": "3a804bc29e8f93e1b2109c577ff1d202fb405c24bef8554b9f003517f0b7112c",
+      "artifactSha256": "09c1b900313d1d27dd7338891a041927afe8929df14a58484fec9f4bd5f54e5b",
+      "trustedLegacyBindingsVerified": true,
+      "outputs": []
+    },
+    {
+      "caseId": "OLDLR-2022-04-02",
+      "split": "calibration",
+      "status": "failed",
+      "analysisSource": "trusted-legacy-v4-revalidation",
+      "actualPromptVersion": "journal-prompts-v4",
+      "manifestSha256": "ddc4d46e48bb4ecee449ddc5004616465496f2c3f3565c8ab7f6ad19143375f8",
+      "artifactSha256": "99c46f80b32c2ab7d887271ea40ac78b53faa9c9f34c0b2d71495bc89b954877",
+      "trustedLegacyBindingsVerified": true,
+      "outputs": []
+    },
+    {
+      "caseId": "OLUOL-2022-05-02",
+      "split": "calibration",
+      "status": "succeeded",
+      "analysisSource": "trusted-legacy-v4-revalidation",
+      "actualPromptVersion": "journal-prompts-v4",
+      "manifestSha256": "ff0793c809671dbb7de25b18fb3d5b92a06d61cf95540557c52e05dc86d4f121",
+      "artifactSha256": "7fcbc857b73b9ee93640485fdd9371ae2cb908d9f1e8971be47353a3cbc6ce3f",
+      "trustedLegacyBindingsVerified": true,
+      "outputs": []
+    },
+    {
+      "caseId": "OLDLR-2022-05-02",
+      "split": "calibration",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v5",
+      "manifestSha256": "8adf316524c8ddbe4f52ee048f69726ec7e6c94a26fc689e53bfb92bfc911634",
+      "artifactSha256": "4bee4384f38441340cc4f68e0d8900b6d01c9c05c67383fd55af57b98afd7847",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "e0d65d26fd7174401c0ab24986526f17f524e15c3556715711df47a982a6301b",
+          "decodedDigest": "b0bb51af46251158731eee4b2ee64e773742d5366ed9362b1466e06f334697fc",
+          "renderedDigest": null
+        },
+        {
+          "index": 1,
+          "wireDigest": "87c0d0bc29fb1e73904e1bbb77eadb80ddd04c47bcf6e76f793971d0250d29a5",
+          "decodedDigest": "b82fb3c8e7be1dbb9cab32c2779dbc576571290c8c2c079a6343403827ab469c",
+          "renderedDigest": null
+        }
+      ]
+    },
+    {
+      "caseId": "OLUOL-2022-06-02",
+      "split": "calibration",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v5",
+      "manifestSha256": "0798d1408c14cb4dac17ec7752691749fe31ed66154c009a3dea247d0e981346",
+      "artifactSha256": "f0c587574d468b6119abef99050ed50d615a245b0454cbca9b45677bfacddc8f",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "3fe67b4ea2bed912613bbc1c713bba9ad69a1d1e29e7c21ca2d92940e85381e2",
+          "decodedDigest": "23d3a6cb08c47fb4c783e0b3741696c1427b812a6e5f592d10fcdc67469a7307",
+          "renderedDigest": null
+        },
+        {
+          "index": 1,
+          "wireDigest": "c1e599b43a0fa6bb28992590df57abc0842e23cff9b610af2b8227d9875f728b",
+          "decodedDigest": "4c31315ace115748c9346f84c57a91e3fe2d92cb373bd1630b119c6a841373cb",
+          "renderedDigest": null
+        }
+      ]
+    },
+    {
+      "caseId": "OLDLR-2022-06-02",
+      "split": "calibration",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "manifestSha256": "77bfd48e0ade141ee3fe2360d5c7ab224d4152be1ed4b762d999f80ce75117af",
+      "artifactSha256": "eeb6c340b8558252ca942dc274a10ff4c15f9edfcfa87a820d5819614641119d",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "058da595ca667c2811654ebfb6220eb515c1d1faacafedf0b9038a8edd14ec9f",
+          "decodedDigest": "a243200990917cbdb0c55e3f46a2c814401678e530982259d02128dd88d30d8f",
+          "renderedDigest": null
+        },
+        {
+          "index": 1,
+          "wireDigest": "98eda5625c53a4be5205ab9c421beaa3eebfbeb5261e16a2e55d51f93735fed5",
+          "decodedDigest": "32400bf432a140af16cb89db3ad9eda4626f8b717b1e29747b5a4308019f6d26",
+          "renderedDigest": null
+        }
+      ]
+    },
+    {
+      "caseId": "OLUOL-2022-07-02",
+      "split": "calibration",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "manifestSha256": "921e4042cf3f6bf593c381ba25665f01818ae4a2163cef29fba89a048a2613cb",
+      "artifactSha256": "9a46c1581af9e13762e6e6bb8cc6966cbf02ecfe758d65e2ed4e3cddc05a7b9d",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "a74c87d1968b2e461aece90e6e42106b23e6b9bc6c3be0893af35142e0f40396",
+          "decodedDigest": "d9a8a33b76474ca1c0c55057af46de44f388579fa70171da24a6764b5b9ad651",
+          "renderedDigest": null
+        }
+      ]
+    },
+    {
+      "caseId": "OLDLR-2022-07-02",
+      "split": "calibration",
+      "status": "succeeded",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "manifestSha256": "0db4953deb81e3cffe27a77d871060a23d8d2086a67e69f2a7c85764bf4ddc1a",
+      "artifactSha256": "06cdea84196fe9724cc07df1e7775e69a6fc2707ce4eab5060d46788ef34f9a5",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "56712b3f1922b8c87ef7588940942224a6d0204a6a0b75fbff5b5ed42e5d3a20",
+          "decodedDigest": "0ca532ea208ea76e651054e862a34cf34669418fcdf18edcc7e897ea366e099f",
+          "renderedDigest": null
+        },
+        {
+          "index": 1,
+          "wireDigest": "4dc7e41506f77dbba60e0eebd918241c52872b50378bfa8d46895dbfcd7cbfe9",
+          "decodedDigest": "64dc9aae7c5a7037ff28e2d25f0eebac74e1eee4a0f4ea736b7baef2febacb58",
+          "renderedDigest": "512eeb88543eada7b130359b38abbbf5d0ebc33e9910defa54eb9c7b54f6130d"
+        }
+      ]
+    },
+    {
+      "caseId": "ESENS-2022-04-05",
+      "split": "independent",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "manifestSha256": "5317ee3de86d3d5873ea605101e61e209d9534d3d8644ba6fc0c9fec958a3721",
+      "artifactSha256": "021849040c45c4dbfef21fcb59895db7ab056082ba9990469b9cd46b1b788237",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "6128e2ec8a2ee39d3932a604341afad3ae41dd2e4b46d5f7a840e663a5467dd8",
+          "decodedDigest": "51acd0d90568efd7b1efdecbd6da0eae6a4d14127e2261a7bd0f57cf4e7b60f6",
+          "renderedDigest": "81d9d59764e04ba3da7cf638e9ac3f2c1921828f5c4d4412d3e04affbcdd7897"
+        },
+        {
+          "index": 1,
+          "wireDigest": "1690d6ff1ed93c086de0baf070b89b8e25305a48fe5d0eefaba42dc7664a5f40",
+          "decodedDigest": "ada1b19e724651a9863371093e07ac121be6f40bb2b86109c0800c22b3b208a0",
+          "renderedDigest": null
+        }
+      ]
+    },
+    {
+      "caseId": "LEEER-2022-04-05",
+      "split": "independent",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "manifestSha256": "41ea143e173847349413f7cc338b82e230de2c10838abe4c2f69aa683cbcbad9",
+      "artifactSha256": "6e83273a98cb00b376c5aac67a30173a61083cfb016c68b50ce01416946530af",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "711979c8999183b4b617727dcfb741c7d619ba9163ef0cf54248287caa9e70d0",
+          "decodedDigest": "4328953ce65ef1dba2ca41829c6344b113eef4f853a080cffa426447e1f76f4e",
+          "renderedDigest": "da7c342fa521f308cf11a259c8039750abcd3cc2919f1d8cd97ab720b70e85dd"
+        },
+        {
+          "index": 1,
+          "wireDigest": "8ef466ec0febe9422b76c41079d7fa1ab2593671e9f0c5fc7c5c233d0c8b8fbc",
+          "decodedDigest": "26ea7d17c1034dbcc58c9a81e151156975f3f118fab3668d4f7c3801f34762aa",
+          "renderedDigest": null
+        }
+      ]
+    },
+    {
+      "caseId": "ESENS-2022-05-05",
+      "split": "independent",
+      "status": "succeeded",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "manifestSha256": "813b9cf38f0579fe9b6fc3efbe596a0069aad5ce8599d419a56a71270e6383f1",
+      "artifactSha256": "00f151e7e7aa5ff0d2a0fa04898d676bf15938897a3fdfecc755df534906bf04",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "6564aba119578e5ed12c9b7429341b31799eb7040e5a8cbd0d4e74a032e01fd1",
+          "decodedDigest": "6849f612782d1df3d4706fa2f7e7cfd5999b262f15e1e83d551ed420f963e795",
+          "renderedDigest": "971b0178ce49c6164bf4f3c3898e60461a94e9b6863bcbd53c927a0179cd6dd0"
+        }
+      ]
+    },
+    {
+      "caseId": "LEEER-2022-05-05",
+      "split": "independent",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "manifestSha256": "d7d041cfa2519eeca0d2760c7b470881a2ba9f6a536941d6f7a04bdc8110ccc1",
+      "artifactSha256": "70462cc592be4a4392af0787fc39fbccebb93b163b39b882449f756220daec7a",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "b80c3e2ececfa868a45fb1eff1826b86e06ab453c1cbfdcea5beb3ef297cf8a2",
+          "decodedDigest": "d4b3e5348a4cd2db94ae35eae489c95eaf5648581a2faf61645826227aebd410",
+          "renderedDigest": null
+        },
+        {
+          "index": 1,
+          "wireDigest": "6e81a9a3c690f27f2552aea9e7ac099f7ea870e441f8f44113a8205293bea1fc",
+          "decodedDigest": "faba4d8b273efe0a19c2ac49686485cffc5eb26111500e5ec25d7a2a95ea4819",
+          "renderedDigest": null
+        }
+      ]
+    },
+    {
+      "caseId": "ESENS-2022-06-05",
+      "split": "independent",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "manifestSha256": "06163dd29b91cd4790b6740b701612e99460ebc729a1ca73352d787d78a40cec",
+      "artifactSha256": "e4259d7f5ed72135ef0a75f7e38bb86b5449274bdb45771280a52d29331efc38",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "23d7bac430a9d532c87c6d188b88ba1b43bfbb192ba277fcb32e2ffc1714151e",
+          "decodedDigest": "47a72361c52edb6902025a754a50fdce798e732d703c4845f2e93b8f6be52c06",
+          "renderedDigest": "368ad01f6c36f86102bfefabb6fb7deb4308bab43f14c75322d3e0dd7f81d3aa"
+        }
+      ]
+    },
+    {
+      "caseId": "LEEER-2022-06-05",
+      "split": "independent",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "manifestSha256": "85132ce8b8275b4429a3b070493d188f9406e08234786fababa8bcb720cd72bf",
+      "artifactSha256": "026b7e8a682856a8279301670abbf2ae84504ce7644af79bb3e6545e0e55602e",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "54b29c2affff473846877c1963397b7bb1c0288e2315f2e4fd31741cb9d3303d",
+          "decodedDigest": "9834fbecde521c90977f9f18edad387501c2e65f903ee83ddefa0e2abf00af3f",
+          "renderedDigest": null
+        },
+        {
+          "index": 1,
+          "wireDigest": "2a29d476271aece6ac70a5fe84d438b007ff84aea9c93801b9ffe84d70cb1c5d",
+          "decodedDigest": "12b4448c2e287f34533e6f8c76aa2e929cab7ca976bf448499aa0752233a50b2",
+          "renderedDigest": null
+        }
+      ]
+    },
+    {
+      "caseId": "ESENS-2022-07-05",
+      "split": "independent",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "manifestSha256": "47811147c2c74e881f7a4f2d05eff201a96635e658d6a118844843635fd7c33f",
+      "artifactSha256": "cc3b55d6ba94be216eec4ef16324dd7c786ec57690cd53c2f61941c7c49be6b5",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "d2265fa26436d48af9c7cf17c475f092967aaec438ee20ba889b78f8e87283b9",
+          "decodedDigest": "a6005e2e5d38d0046b2b412e96b1e5157a0eeac1213c167eb31aafe2ce5751d0",
+          "renderedDigest": null
+        },
+        {
+          "index": 1,
+          "wireDigest": "0e9865e9d623397381a956011728689c936cb4a3e240203139f800b8c96c4f87",
+          "decodedDigest": "ff47db18f883a46258e8bc33a32f52010de22553e96317d8be43e2c05f809a63",
+          "renderedDigest": null
+        }
+      ]
+    },
+    {
+      "caseId": "LEEER-2022-07-05",
+      "split": "independent",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "manifestSha256": "01a299d4d58b77bfdb316320f100a4ca41889f09bc7b67089af752169dcea16b",
+      "artifactSha256": "e150687b967b998e3d43747e3228d0c68eda1cc2ea5e2899213da2e0be7f405f",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": []
+    }
+  ]
+}

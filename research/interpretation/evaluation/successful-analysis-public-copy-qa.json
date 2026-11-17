@@ -1,0 +1,290 @@
+{
+  "version": "t09-successful-analysis-public-copy-qa-v1",
+  "createdAt": "2026-11-17T10:23:36.109956+00:00",
+  "status": "all-automatic-success-cases-manual-QA-complete",
+  "sourceSupplement": {
+    "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v8-supplement/2026-11-17T10-18-32-464Z/supplement.json",
+    "sha256": "75b581d737c39497c56fd05117c41fded53d74cf44879e006067a3d89fd4230c"
+  },
+  "sourceSeal": {
+    "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v8-supplement/2026-11-17T10-18-32-464Z/source-seal.json",
+    "sha256": "13386a2e3db26f478128275d24c03507e9c28d95af3218306bcb5deaf8701d9a"
+  },
+  "guardManifest": {
+    "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v8-e7/verification-manifest.json",
+    "sha256": "0976c32e8169e73456fa372390f85b61808378f659d7f67899e7c43267565035"
+  },
+  "originalSnapshotRoot": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/execution-snapshots/ed26ba863173d05f56144c3bc992ef0c45457cb2a4c66a716f32c9841e7bce94",
+  "frozenOriginalStatusesDigestsFusionUsageChanged": false,
+  "providerInferenceCalls": 0,
+  "manualQASeparateFromAutomaticAcceptance": true,
+  "rows": [
+    {
+      "caseId": "OLUOL-2022-04-02",
+      "split": "calibration",
+      "originalAutomaticStatus": "succeeded",
+      "originalPromptVersion": "journal-prompts-v4",
+      "originalEffectiveValidatorVersion": "journal-validator-v7",
+      "originalManifestSha256": "3a804bc29e8f93e1b2109c577ff1d202fb405c24bef8554b9f003517f0b7112c",
+      "originalAsset": {
+        "cachePath": "T09/ai-v4/OLUOL-2022-04-02-mwjvrgtg.json.gz",
+        "sha256": "66aa338b3b627f6b6bfda8d22d8efd4433f9cbe6f1c1bf30be69756736e16b77",
+        "bytes": 1203394
+      },
+      "effectiveAsset": {
+        "cachePath": "T09/ai-v7a/OLUOL-2022-04-02-revalidation-journal-validator-v7.json.gz",
+        "sha256": "09c1b900313d1d27dd7338891a041927afe8929df14a58484fec9f4bd5f54e5b",
+        "bytes": 20117
+      },
+      "analysisDigest": "c4c68fbd604d8a24224a10328865fed6c18ee6ee0883cc08d878d855d036f312",
+      "selectedResponseIndex": 0,
+      "newGuardValidatorVersion": "journal-validator-v8",
+      "newGuardIssues": [],
+      "legacyCompatibilityApplied": true,
+      "guardSealedBeforeRead": true,
+      "readingStartedAt": "2026-11-17T10:18:32.763Z",
+      "manualQA": {
+        "status": "passed",
+        "reviewedFields": 21,
+        "reviewedFieldsSha256": "525e5f45e143484589709d5594cdfb0c38ca5e3c4b4061bb019220c8c62e9106",
+        "scope": "全部opportunities.reason、sunset.reason、tradeoffs.reason逐字段语义检查；未知风险及局部/整体的必要范围说明保留。",
+        "findings": [],
+        "retainedNecessaryInformation": [],
+        "independentHumanReview": false,
+        "reviewer": "T09 agent"
+      },
+      "v9Supplement": {
+        "newGuardValidatorVersion": "journal-validator-v9",
+        "newGuardIssues": [],
+        "guardSealedBeforeRead": true,
+        "previouslyReadBeforeThisGuard": true,
+        "unseenIndependentSupplement": false,
+        "readingStartedAt": "2026-11-17T10:37:23.261Z"
+      },
+      "v12Supplement": {
+        "newGuardValidatorVersion": "journal-validator-v12",
+        "newGuardIssues": [],
+        "previouslyReadBeforeThisGuard": true,
+        "unseenIndependentSupplement": false,
+        "readingStartedAt": "2026-11-17T11:50:12.970Z"
+      }
+    },
+    {
+      "caseId": "OLUOL-2022-05-02",
+      "split": "calibration",
+      "originalAutomaticStatus": "succeeded",
+      "originalPromptVersion": "journal-prompts-v4",
+      "originalEffectiveValidatorVersion": "journal-validator-v7",
+      "originalManifestSha256": "ff0793c809671dbb7de25b18fb3d5b92a06d61cf95540557c52e05dc86d4f121",
+      "originalAsset": {
+        "cachePath": "T09/ai-v6-recovery/OLUOL-2022-05-02-mwk56go5.json.gz",
+        "sha256": "beb1e082728f81467003f28318ef1ed2ce7cbf184e8a14bdb86b381b37ee4c50",
+        "bytes": 1215103
+      },
+      "effectiveAsset": {
+        "cachePath": "T09/ai-v7a/OLUOL-2022-05-02-revalidation-journal-validator-v7.json.gz",
+        "sha256": "7fcbc857b73b9ee93640485fdd9371ae2cb908d9f1e8971be47353a3cbc6ce3f",
+        "bytes": 24329
+      },
+      "analysisDigest": "3b495ca05352a6f857b4dfb37972cf5880966a7da6d1602323e5a9a2ef31edca",
+      "selectedResponseIndex": 0,
+      "newGuardValidatorVersion": "journal-validator-v8",
+      "newGuardIssues": [],
+      "legacyCompatibilityApplied": true,
+      "guardSealedBeforeRead": true,
+      "readingStartedAt": "2026-11-17T10:18:35.141Z",
+      "manualQA": {
+        "status": "passed",
+        "reviewedFields": 27,
+        "reviewedFieldsSha256": "2cd990a2c2a1ec6a8254c40c50ae4869147ff53d29a6f11e3350f8ba5411d897",
+        "scope": "全部opportunities.reason、sunset.reason、tradeoffs.reason逐字段语义检查；未知风险及局部/整体的必要范围说明保留。",
+        "findings": [],
+        "retainedNecessaryInformation": [],
+        "independentHumanReview": false,
+        "reviewer": "T09 agent"
+      },
+      "v9Supplement": {
+        "newGuardValidatorVersion": "journal-validator-v9",
+        "newGuardIssues": [],
+        "guardSealedBeforeRead": true,
+        "previouslyReadBeforeThisGuard": true,
+        "unseenIndependentSupplement": false,
+        "readingStartedAt": "2026-11-17T10:37:25.669Z"
+      },
+      "v12Supplement": {
+        "newGuardValidatorVersion": "journal-validator-v12",
+        "newGuardIssues": [],
+        "previouslyReadBeforeThisGuard": true,
+        "unseenIndependentSupplement": false,
+        "readingStartedAt": "2026-11-17T11:50:15.436Z"
+      }
+    },
+    {
+      "caseId": "OLDLR-2022-07-02",
+      "split": "calibration",
+      "originalAutomaticStatus": "succeeded",
+      "originalPromptVersion": "journal-prompts-v6",
+      "originalEffectiveValidatorVersion": "journal-validator-v7",
+      "originalManifestSha256": "0db4953deb81e3cffe27a77d871060a23d8d2086a67e69f2a7c85764bf4ddc1a",
+      "originalAsset": {
+        "cachePath": "T09/ai-v8/OLDLR-2022-07-02-mwkgazfh.json.gz",
+        "sha256": "06cdea84196fe9724cc07df1e7775e69a6fc2707ce4eab5060d46788ef34f9a5",
+        "bytes": 4750839
+      },
+      "effectiveAsset": {
+        "cachePath": "T09/ai-v8/OLDLR-2022-07-02-mwkgazfh.json.gz",
+        "sha256": "06cdea84196fe9724cc07df1e7775e69a6fc2707ce4eab5060d46788ef34f9a5",
+        "bytes": 4750839
+      },
+      "analysisDigest": "512eeb88543eada7b130359b38abbbf5d0ebc33e9910defa54eb9c7b54f6130d",
+      "selectedResponseIndex": null,
+      "newGuardValidatorVersion": "journal-validator-v8",
+      "newGuardIssues": [
+        "defensive-disclaimer",
+        "defensive-disclaimer:sunset.reason"
+      ],
+      "legacyCompatibilityApplied": false,
+      "guardSealedBeforeRead": true,
+      "readingStartedAt": "2026-11-17T10:18:37.601Z",
+      "manualQA": {
+        "status": "failed-defensive-disclaimer",
+        "reviewedFields": 19,
+        "reviewedFieldsSha256": "4cdb6c3ed328819d2307e40cac82138f210c555a0fcc635a57f64b33552768eb",
+        "scope": "全部opportunities.reason、sunset.reason、tradeoffs.reason逐字段语义检查；未知风险及局部/整体的必要范围说明保留。",
+        "findings": [
+          {
+            "pointer": "/analysis/sunset/reason",
+            "id": "sunset.reason",
+            "exactOriginalSentence": "整体着色贡献分布在天空范围与持续过程之中，适合让天空作为环境层，并以地景轮廓建立画面重心；模型等级不能推出具体色相。",
+            "classification": "defensive-disclaimer",
+            "automaticV8Detected": true,
+            "reason": "模型等级限制式自我解释占用产品晚霞理由。原件保留，仅作为违规证据。"
+          }
+        ],
+        "retainedNecessaryInformation": [
+          {
+            "pointer": "/analysis/sunset/reason",
+            "text": "局部优势不能外推到整片天空",
+            "classification": "necessary-local-versus-overall-scope",
+            "parentDecision": "保留；局部与整体的必要区别。"
+          }
+        ],
+        "independentHumanReview": false,
+        "reviewer": "T09 agent"
+      },
+      "v9Supplement": {
+        "newGuardValidatorVersion": "journal-validator-v9",
+        "newGuardIssues": [
+          "defensive-disclaimer",
+          "defensive-disclaimer:sunset.reason"
+        ],
+        "guardSealedBeforeRead": true,
+        "previouslyReadBeforeThisGuard": true,
+        "unseenIndependentSupplement": false,
+        "readingStartedAt": "2026-11-17T10:37:28.075Z"
+      },
+      "v12Supplement": {
+        "newGuardValidatorVersion": "journal-validator-v12",
+        "newGuardIssues": [
+          "defensive-disclaimer",
+          "defensive-disclaimer:sunset.reason"
+        ],
+        "previouslyReadBeforeThisGuard": true,
+        "unseenIndependentSupplement": false,
+        "readingStartedAt": "2026-11-17T11:50:18.013Z"
+      }
+    },
+    {
+      "caseId": "ESENS-2022-05-05",
+      "split": "independent",
+      "originalAutomaticStatus": "succeeded",
+      "originalPromptVersion": "journal-prompts-v6",
+      "originalEffectiveValidatorVersion": "journal-validator-v7",
+      "originalManifestSha256": "813b9cf38f0579fe9b6fc3efbe596a0069aad5ce8599d419a56a71270e6383f1",
+      "originalAsset": {
+        "cachePath": "T09/ai-v9-frozen/ESENS-2022-05-05-mwkh9b5g.json.gz",
+        "sha256": "00f151e7e7aa5ff0d2a0fa04898d676bf15938897a3fdfecc755df534906bf04",
+        "bytes": 4401579
+      },
+      "effectiveAsset": {
+        "cachePath": "T09/ai-v9-frozen/ESENS-2022-05-05-mwkh9b5g.json.gz",
+        "sha256": "00f151e7e7aa5ff0d2a0fa04898d676bf15938897a3fdfecc755df534906bf04",
+        "bytes": 4401579
+      },
+      "analysisDigest": "971b0178ce49c6164bf4f3c3898e60461a94e9b6863bcbd53c927a0179cd6dd0",
+      "selectedResponseIndex": null,
+      "newGuardValidatorVersion": "journal-validator-v8",
+      "newGuardIssues": [],
+      "legacyCompatibilityApplied": false,
+      "guardSealedBeforeRead": true,
+      "readingStartedAt": "2026-11-17T10:18:37.936Z",
+      "manualQA": {
+        "status": "failed-defensive-disclaimer",
+        "reviewedFields": 19,
+        "reviewedFieldsSha256": "41690b9b63ee0845f0da45f84818ed988b5193f9d01efb1a777725d560bb06de",
+        "scope": "全部opportunities.reason、sunset.reason、tradeoffs.reason逐字段语义检查；未知风险及局部/整体的必要范围说明保留。",
+        "findings": [
+          {
+            "pointer": "/analysis/sunset/reason",
+            "id": "sunset.reason",
+            "exactOriginalSentence": "整体天空模型给出中档评价，但风险资格仍未知；这不是霞色或可着色天空范围的实测确认。",
+            "classification": "defensive-disclaimer",
+            "automaticV8Detected": false,
+            "reason": "观测确认式免责，人工QA失败；封存v8漏检。"
+          }
+        ],
+        "retainedNecessaryInformation": [
+          {
+            "pointer": "/analysis/sunset/reason",
+            "text": "局部峰值只指模型局部条件增强，不能替代整体评价",
+            "classification": "necessary-local-versus-overall-scope",
+            "parentDecision": "保留；不因不能替代一词判为免责。"
+          }
+        ],
+        "independentHumanReview": false,
+        "reviewer": "T09 agent"
+      },
+      "v9Supplement": {
+        "newGuardValidatorVersion": "journal-validator-v9",
+        "newGuardIssues": [
+          "defensive-disclaimer",
+          "defensive-disclaimer:sunset.reason"
+        ],
+        "guardSealedBeforeRead": true,
+        "previouslyReadBeforeThisGuard": true,
+        "unseenIndependentSupplement": false,
+        "readingStartedAt": "2026-11-17T10:37:28.409Z"
+      },
+      "v12Supplement": {
+        "newGuardValidatorVersion": "journal-validator-v12",
+        "newGuardIssues": [
+          "defensive-disclaimer",
+          "defensive-disclaimer:sunset.reason"
+        ],
+        "previouslyReadBeforeThisGuard": true,
+        "unseenIndependentSupplement": false,
+        "readingStartedAt": "2026-11-17T11:50:18.367Z"
+      }
+    }
+  ],
+  "remaining": "None for original cohort QA. Parent accepted v12 with separate fixed constructed unseen12/12; actual new v12 model prose0.",
+  "latestV9KnownRegression": {
+    "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v9-supplement/2026-11-17T10-37-22-971Z/supplement.json",
+    "sha256": "b4d2ebee43de38c9942e52ce75f329aa66099365a4c5e2bf50933f1bcd751aa9",
+    "guardManifestPath": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v9-e7-r2/verification-manifest.json",
+    "guardManifestSha256": "3e9864d3a70cacbd7608a525c35350af5a1f3d8419acd4a8d634a63c4c72944a",
+    "guardManifestCreatedAt": "2026-11-17T10:30:25.383243+00:00",
+    "newUnseenIndependentSuccesses": 0
+  },
+  "updatedAt": "2026-11-17T10:41:57.597892+00:00",
+  "latestAcceptedGuardRegression": {
+    "version": "journal-validator-v12",
+    "path": "evaluation/guard-supplements/v12/2026-11-17T11-50-12-681Z/supplement.json",
+    "sha256": "bf0bce56d01cfc15e507850ab2fb767fb117aebd763baf04b0fd4dac452ba303",
+    "knownOriginals": 4,
+    "manualVerdictsMatched": true,
+    "allBodiesPreviouslyRead": true,
+    "unseenIndependentSuccesses": 0,
+    "providerCalls": 0
+  }
+}

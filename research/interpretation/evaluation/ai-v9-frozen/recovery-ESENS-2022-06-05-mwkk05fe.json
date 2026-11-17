@@ -1,0 +1,47 @@
+{
+  "version": "t09-approved-local-timeout-recovery-v1",
+  "caseId": "ESENS-2022-06-05",
+  "providerInferenceCalls": 0,
+  "originalManifestSha256": "06163dd29b91cd4790b6740b701612e99460ebc729a1ca73352d787d78a40cec",
+  "originalAssetSha256": "e4259d7f5ed72135ef0a75f7e38bb86b5449274bdb45771280a52d29331efc38",
+  "recovered": {
+    "recoveredRuns": 1,
+    "retainedConflictRuns": 0
+  },
+  "catalogHealth": {
+    "version": "t09-catalog-recovery-health-v1",
+    "providerInferenceCalls": 0,
+    "exitCode": 0,
+    "durationMs": 3197,
+    "catalogParsed": true,
+    "modelCount": 10,
+    "requestedModelPresent": true,
+    "maxEffortAvailable": true,
+    "stderrBytes": 0,
+    "rawOutputsWithheld": true,
+    "failureCode": null
+  },
+  "exitCode": 0,
+  "publicStateChecks": [
+    {
+      "phase": "before",
+      "checkedAt": "2026-11-17T10:32:47.581Z",
+      "passed": true,
+      "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+      "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+      "changedFields": []
+    },
+    {
+      "phase": "after",
+      "checkedAt": "2026-11-17T10:32:51.258Z",
+      "passed": true,
+      "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+      "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+      "changedFields": []
+    }
+  ],
+  "caseResampled": false,
+  "parametersChanged": false
+}

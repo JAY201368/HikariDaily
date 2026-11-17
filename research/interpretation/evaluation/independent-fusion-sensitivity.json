@@ -1,0 +1,1619 @@
+{
+  "version": "t09-actual-ai-fusion-sensitivity-v2",
+  "split": "independent",
+  "series": "ai-v9-frozen",
+  "expectedCases": 8,
+  "evaluatedCases": 8,
+  "completeCohort": true,
+  "originalUsage": {
+    "originalRunCount": 8,
+    "providerCalls": 14,
+    "inputTokens": null,
+    "outputTokens": null,
+    "totalTokens": null,
+    "knownInputTokens": 812673,
+    "knownOutputTokens": 307266,
+    "knownTotalTokens": 1119939,
+    "unknownUsageRuns": 2,
+    "usageComplete": false,
+    "runIdentities": [
+      "ai-v9-frozen/mwkh9b5g/ESENS-2022-04-05",
+      "ai-v9-frozen/mwkh9b5g/LEEER-2022-04-05",
+      "ai-v9-frozen/mwkh9b5g/ESENS-2022-05-05",
+      "ai-v9-frozen/mwkh9b5g/LEEER-2022-05-05",
+      "ai-v9-frozen/mwkh9b5g/ESENS-2022-06-05",
+      "ai-v9-frozen/mwkk1vjg/LEEER-2022-06-05",
+      "ai-v9-frozen/mwkknpmp/ESENS-2022-07-05",
+      "ai-v9-frozen/mwklbxxz/LEEER-2022-07-05"
+    ]
+  },
+  "newProviderCalls": 14,
+  "successes": 1,
+  "failures": 7,
+  "parameters": {
+    "version": "journal-fusion-v2-uncalibrated",
+    "calibration": "uncalibrated",
+    "calibrationReference": null,
+    "physicalDeterministicWeight": 0.8,
+    "physicalMaximumDelta": 0.4,
+    "imageDeterministicWeight": 0.35,
+    "imageMaximumDelta": 1.25
+  },
+  "decision": "Retain engineering defaults; one-sided lower bounds cannot identify bidirectional error optimum",
+  "grid": [
+    {
+      "weight": 0.6,
+      "maximum": 0.2,
+      "gapDenominator": 4,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.6,
+      "maximum": 0.4,
+      "gapDenominator": 4,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.6,
+      "maximum": 0.8,
+      "gapDenominator": 4,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.8,
+      "maximum": 0.2,
+      "gapDenominator": 4,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.8,
+      "maximum": 0.4,
+      "gapDenominator": 4,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 0.8,
+      "maximum": 0.8,
+      "gapDenominator": 4,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 1,
+      "maximum": 0.2,
+      "gapDenominator": 4,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 1,
+      "maximum": 0.4,
+      "gapDenominator": 4,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    },
+    {
+      "weight": 1,
+      "maximum": 0.8,
+      "gapDenominator": 4,
+      "meanOneSidedLowerBoundGap": 0,
+      "meanAbsolutePhysicalDelta": 0,
+      "physicalCapTouches": 0,
+      "unknownCases": 0
+    }
+  ],
+  "rows": [
+    {
+      "caseId": "ESENS-2022-04-05",
+      "status": "failed",
+      "originalStatus": "failed",
+      "originalFailure": "invalid-analysis",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "effectiveValidatorVersion": "journal-validator-v7",
+      "effectiveArtifactSha256": "021849040c45c4dbfef21fcb59895db7ab056082ba9990469b9cd46b1b788237",
+      "originalArtifactSha256": "021849040c45c4dbfef21fcb59895db7ab056082ba9990469b9cd46b1b788237",
+      "newProviderCalls": 2,
+      "originalRun": {
+        "runIdentity": "ai-v9-frozen/mwkh9b5g/ESENS-2022-04-05",
+        "providerCalls": 2,
+        "runs": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 67011,
+              "outputTokens": 23322,
+              "totalTokens": 90333
+            },
+            "durationMs": 432859
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 67164,
+              "outputTokens": 18550,
+              "totalTokens": 85714
+            },
+            "durationMs": 346268
+          }
+        ]
+      },
+      "analysisDigest": null,
+      "revalidationChecks": null,
+      "observedWholeWindowOccurred": null,
+      "observedStrength": null,
+      "observedStrengthIsLowerBound": false,
+      "lowerBoundLevel": null,
+      "variants": [
+        {
+          "weight": 0.6,
+          "maximum": 0.2,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.4,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.8,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.2,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.4,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.8,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.2,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.4,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.8,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        }
+      ]
+    },
+    {
+      "caseId": "LEEER-2022-04-05",
+      "status": "failed",
+      "originalStatus": "failed",
+      "originalFailure": "invalid-analysis",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "effectiveValidatorVersion": "journal-validator-v7",
+      "effectiveArtifactSha256": "6e83273a98cb00b376c5aac67a30173a61083cfb016c68b50ce01416946530af",
+      "originalArtifactSha256": "6e83273a98cb00b376c5aac67a30173a61083cfb016c68b50ce01416946530af",
+      "newProviderCalls": 2,
+      "originalRun": {
+        "runIdentity": "ai-v9-frozen/mwkh9b5g/LEEER-2022-04-05",
+        "providerCalls": 2,
+        "runs": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 64234,
+              "outputTokens": 22806,
+              "totalTokens": 87040
+            },
+            "durationMs": 428637
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 64700,
+              "outputTokens": 32608,
+              "totalTokens": 97308
+            },
+            "durationMs": 599622
+          }
+        ]
+      },
+      "analysisDigest": null,
+      "revalidationChecks": null,
+      "observedWholeWindowOccurred": null,
+      "observedStrength": null,
+      "observedStrengthIsLowerBound": false,
+      "lowerBoundLevel": null,
+      "variants": [
+        {
+          "weight": 0.6,
+          "maximum": 0.2,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.4,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.8,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.2,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.4,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.8,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.2,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.4,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.8,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        }
+      ]
+    },
+    {
+      "caseId": "ESENS-2022-05-05",
+      "status": "succeeded",
+      "originalStatus": "succeeded",
+      "originalFailure": null,
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "effectiveValidatorVersion": "journal-validator-v7",
+      "effectiveArtifactSha256": "00f151e7e7aa5ff0d2a0fa04898d676bf15938897a3fdfecc755df534906bf04",
+      "originalArtifactSha256": "00f151e7e7aa5ff0d2a0fa04898d676bf15938897a3fdfecc755df534906bf04",
+      "newProviderCalls": 1,
+      "originalRun": {
+        "runIdentity": "ai-v9-frozen/mwkh9b5g/ESENS-2022-05-05",
+        "providerCalls": 1,
+        "runs": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 72032,
+              "outputTokens": 22930,
+              "totalTokens": 94962
+            },
+            "durationMs": 425969
+          }
+        ]
+      },
+      "analysisDigest": "971b0178ce49c6164bf4f3c3898e60461a94e9b6863bcbd53c927a0179cd6dd0",
+      "revalidationChecks": null,
+      "observedWholeWindowOccurred": true,
+      "observedStrength": 1,
+      "observedStrengthIsLowerBound": true,
+      "lowerBoundLevel": 2,
+      "variants": [
+        {
+          "weight": 0.6,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        }
+      ]
+    },
+    {
+      "caseId": "LEEER-2022-05-05",
+      "status": "failed",
+      "originalStatus": "failed",
+      "originalFailure": "invalid-analysis",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "effectiveValidatorVersion": "journal-validator-v7",
+      "effectiveArtifactSha256": "70462cc592be4a4392af0787fc39fbccebb93b163b39b882449f756220daec7a",
+      "originalArtifactSha256": "70462cc592be4a4392af0787fc39fbccebb93b163b39b882449f756220daec7a",
+      "newProviderCalls": 2,
+      "originalRun": {
+        "runIdentity": "ai-v9-frozen/mwkh9b5g/LEEER-2022-05-05",
+        "providerCalls": 2,
+        "runs": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 70657,
+              "outputTokens": 27505,
+              "totalTokens": 98162
+            },
+            "durationMs": 566025
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 70684,
+              "outputTokens": 26204,
+              "totalTokens": 96888
+            },
+            "durationMs": 486271
+          }
+        ]
+      },
+      "analysisDigest": null,
+      "revalidationChecks": null,
+      "observedWholeWindowOccurred": true,
+      "observedStrength": 1,
+      "observedStrengthIsLowerBound": true,
+      "lowerBoundLevel": 2,
+      "variants": [
+        {
+          "weight": 0.6,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        }
+      ]
+    },
+    {
+      "caseId": "ESENS-2022-06-05",
+      "status": "failed",
+      "originalStatus": "failed",
+      "originalFailure": "deadline-exceeded",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "effectiveValidatorVersion": "journal-validator-v7",
+      "effectiveArtifactSha256": "e4259d7f5ed72135ef0a75f7e38bb86b5449274bdb45771280a52d29331efc38",
+      "originalArtifactSha256": "e4259d7f5ed72135ef0a75f7e38bb86b5449274bdb45771280a52d29331efc38",
+      "newProviderCalls": 2,
+      "originalRun": {
+        "runIdentity": "ai-v9-frozen/mwkh9b5g/ESENS-2022-06-05",
+        "providerCalls": 2,
+        "runs": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 64613,
+              "outputTokens": 27743,
+              "totalTokens": 92356
+            },
+            "durationMs": 512470
+          }
+        ]
+      },
+      "analysisDigest": null,
+      "revalidationChecks": null,
+      "observedWholeWindowOccurred": null,
+      "observedStrength": null,
+      "observedStrengthIsLowerBound": false,
+      "lowerBoundLevel": null,
+      "variants": [
+        {
+          "weight": 0.6,
+          "maximum": 0.2,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.4,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.8,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.2,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.4,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.8,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.2,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.4,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.8,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        }
+      ]
+    },
+    {
+      "caseId": "LEEER-2022-06-05",
+      "status": "failed",
+      "originalStatus": "failed",
+      "originalFailure": "invalid-analysis",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "effectiveValidatorVersion": "journal-validator-v7",
+      "effectiveArtifactSha256": "026b7e8a682856a8279301670abbf2ae84504ce7644af79bb3e6545e0e55602e",
+      "originalArtifactSha256": "026b7e8a682856a8279301670abbf2ae84504ce7644af79bb3e6545e0e55602e",
+      "newProviderCalls": 2,
+      "originalRun": {
+        "runIdentity": "ai-v9-frozen/mwkk1vjg/LEEER-2022-06-05",
+        "providerCalls": 2,
+        "runs": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 63846,
+              "outputTokens": 27222,
+              "totalTokens": 91068
+            },
+            "durationMs": 502850
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 63873,
+              "outputTokens": 22776,
+              "totalTokens": 86649
+            },
+            "durationMs": 422446
+          }
+        ]
+      },
+      "analysisDigest": null,
+      "revalidationChecks": null,
+      "observedWholeWindowOccurred": null,
+      "observedStrength": null,
+      "observedStrengthIsLowerBound": false,
+      "lowerBoundLevel": null,
+      "variants": [
+        {
+          "weight": 0.6,
+          "maximum": 0.2,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.4,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.8,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.2,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.4,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.8,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.2,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.4,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.8,
+          "modelLevel": 1,
+          "aiLevel": null,
+          "fusedPhysicalScore": 1,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": null,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        }
+      ]
+    },
+    {
+      "caseId": "ESENS-2022-07-05",
+      "status": "failed",
+      "originalStatus": "failed",
+      "originalFailure": "invalid-analysis",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "effectiveValidatorVersion": "journal-validator-v7",
+      "effectiveArtifactSha256": "cc3b55d6ba94be216eec4ef16324dd7c786ec57690cd53c2f61941c7c49be6b5",
+      "originalArtifactSha256": "cc3b55d6ba94be216eec4ef16324dd7c786ec57690cd53c2f61941c7c49be6b5",
+      "newProviderCalls": 2,
+      "originalRun": {
+        "runIdentity": "ai-v9-frozen/mwkknpmp/ESENS-2022-07-05",
+        "providerCalls": 2,
+        "runs": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 71916,
+              "outputTokens": 25885,
+              "totalTokens": 97801
+            },
+            "durationMs": 480717
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 71943,
+              "outputTokens": 29715,
+              "totalTokens": 101658
+            },
+            "durationMs": 547857
+          }
+        ]
+      },
+      "analysisDigest": null,
+      "revalidationChecks": null,
+      "observedWholeWindowOccurred": true,
+      "observedStrength": 2,
+      "observedStrengthIsLowerBound": true,
+      "lowerBoundLevel": 3,
+      "variants": [
+        {
+          "weight": 0.6,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        }
+      ]
+    },
+    {
+      "caseId": "LEEER-2022-07-05",
+      "status": "failed",
+      "originalStatus": "failed",
+      "originalFailure": "deadline-exceeded",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "effectiveValidatorVersion": "journal-validator-v7",
+      "effectiveArtifactSha256": "e150687b967b998e3d43747e3228d0c68eda1cc2ea5e2899213da2e0be7f405f",
+      "originalArtifactSha256": "e150687b967b998e3d43747e3228d0c68eda1cc2ea5e2899213da2e0be7f405f",
+      "newProviderCalls": 1,
+      "originalRun": {
+        "runIdentity": "ai-v9-frozen/mwklbxxz/LEEER-2022-07-05",
+        "providerCalls": 1,
+        "runs": []
+      },
+      "analysisDigest": null,
+      "revalidationChecks": null,
+      "observedWholeWindowOccurred": true,
+      "observedStrength": 2,
+      "observedStrengthIsLowerBound": true,
+      "lowerBoundLevel": 3,
+      "variants": [
+        {
+          "weight": 0.6,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.6,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 0.8,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.2,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.4,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        },
+        {
+          "weight": 1,
+          "maximum": 0.8,
+          "modelLevel": 3,
+          "aiLevel": null,
+          "fusedPhysicalScore": 3,
+          "physicalDelta": 0,
+          "oneSidedLowerBoundGap": 0,
+          "physicalCapTouched": false,
+          "imageCapTouches": 0,
+          "mainWindowCount": 0,
+          "waitingWindowCount": 0,
+          "unknownPreserved": true,
+          "eligibilityPreserved": true
+        }
+      ]
+    }
+  ]
+}

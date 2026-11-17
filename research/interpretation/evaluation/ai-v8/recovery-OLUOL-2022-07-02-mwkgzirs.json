@@ -1,0 +1,47 @@
+{
+  "version": "t09-approved-local-timeout-recovery-v1",
+  "caseId": "OLUOL-2022-07-02",
+  "providerInferenceCalls": 0,
+  "originalManifestSha256": "921e4042cf3f6bf593c381ba25665f01818ae4a2163cef29fba89a048a2613cb",
+  "originalAssetSha256": "9a46c1581af9e13762e6e6bb8cc6966cbf02ecfe758d65e2ed4e3cddc05a7b9d",
+  "recovered": {
+    "recoveredRuns": 0,
+    "retainedConflictRuns": 0
+  },
+  "catalogHealth": {
+    "version": "t09-catalog-recovery-health-v1",
+    "providerInferenceCalls": 0,
+    "exitCode": 0,
+    "durationMs": 3756,
+    "catalogParsed": true,
+    "modelCount": 10,
+    "requestedModelPresent": true,
+    "maxEffortAvailable": true,
+    "stderrBytes": 0,
+    "rawOutputsWithheld": true,
+    "failureCode": null
+  },
+  "exitCode": 0,
+  "publicStateChecks": [
+    {
+      "phase": "before",
+      "checkedAt": "2026-11-17T09:08:19.488Z",
+      "passed": true,
+      "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+      "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+      "changedFields": []
+    },
+    {
+      "phase": "after",
+      "checkedAt": "2026-11-17T09:08:23.596Z",
+      "passed": true,
+      "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+      "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+      "changedFields": []
+    }
+  ],
+  "caseResampled": false,
+  "parametersChanged": false
+}

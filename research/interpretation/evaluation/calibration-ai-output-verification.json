@@ -1,0 +1,157 @@
+{
+  "version": "t09-ai-output-custody-verification-v1",
+  "scope": "calibration",
+  "series": "ai-v9-frozen",
+  "result": "passed",
+  "providerCalls": 0,
+  "cases": 8,
+  "rows": [
+    {
+      "caseId": "OLUOL-2022-04-02",
+      "split": "calibration",
+      "status": "succeeded",
+      "analysisSource": "trusted-legacy-v4-revalidation",
+      "actualPromptVersion": "journal-prompts-v4",
+      "manifestSha256": "3a804bc29e8f93e1b2109c577ff1d202fb405c24bef8554b9f003517f0b7112c",
+      "artifactSha256": "09c1b900313d1d27dd7338891a041927afe8929df14a58484fec9f4bd5f54e5b",
+      "trustedLegacyBindingsVerified": true,
+      "outputs": []
+    },
+    {
+      "caseId": "OLDLR-2022-04-02",
+      "split": "calibration",
+      "status": "failed",
+      "analysisSource": "trusted-legacy-v4-revalidation",
+      "actualPromptVersion": "journal-prompts-v4",
+      "manifestSha256": "ddc4d46e48bb4ecee449ddc5004616465496f2c3f3565c8ab7f6ad19143375f8",
+      "artifactSha256": "99c46f80b32c2ab7d887271ea40ac78b53faa9c9f34c0b2d71495bc89b954877",
+      "trustedLegacyBindingsVerified": true,
+      "outputs": []
+    },
+    {
+      "caseId": "OLUOL-2022-05-02",
+      "split": "calibration",
+      "status": "succeeded",
+      "analysisSource": "trusted-legacy-v4-revalidation",
+      "actualPromptVersion": "journal-prompts-v4",
+      "manifestSha256": "ff0793c809671dbb7de25b18fb3d5b92a06d61cf95540557c52e05dc86d4f121",
+      "artifactSha256": "7fcbc857b73b9ee93640485fdd9371ae2cb908d9f1e8971be47353a3cbc6ce3f",
+      "trustedLegacyBindingsVerified": true,
+      "outputs": []
+    },
+    {
+      "caseId": "OLDLR-2022-05-02",
+      "split": "calibration",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v5",
+      "manifestSha256": "8adf316524c8ddbe4f52ee048f69726ec7e6c94a26fc689e53bfb92bfc911634",
+      "artifactSha256": "4bee4384f38441340cc4f68e0d8900b6d01c9c05c67383fd55af57b98afd7847",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "e0d65d26fd7174401c0ab24986526f17f524e15c3556715711df47a982a6301b",
+          "decodedDigest": "b0bb51af46251158731eee4b2ee64e773742d5366ed9362b1466e06f334697fc",
+          "renderedDigest": null
+        },
+        {
+          "index": 1,
+          "wireDigest": "87c0d0bc29fb1e73904e1bbb77eadb80ddd04c47bcf6e76f793971d0250d29a5",
+          "decodedDigest": "b82fb3c8e7be1dbb9cab32c2779dbc576571290c8c2c079a6343403827ab469c",
+          "renderedDigest": null
+        }
+      ]
+    },
+    {
+      "caseId": "OLUOL-2022-06-02",
+      "split": "calibration",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v5",
+      "manifestSha256": "0798d1408c14cb4dac17ec7752691749fe31ed66154c009a3dea247d0e981346",
+      "artifactSha256": "f0c587574d468b6119abef99050ed50d615a245b0454cbca9b45677bfacddc8f",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "3fe67b4ea2bed912613bbc1c713bba9ad69a1d1e29e7c21ca2d92940e85381e2",
+          "decodedDigest": "23d3a6cb08c47fb4c783e0b3741696c1427b812a6e5f592d10fcdc67469a7307",
+          "renderedDigest": null
+        },
+        {
+          "index": 1,
+          "wireDigest": "c1e599b43a0fa6bb28992590df57abc0842e23cff9b610af2b8227d9875f728b",
+          "decodedDigest": "4c31315ace115748c9346f84c57a91e3fe2d92cb373bd1630b119c6a841373cb",
+          "renderedDigest": null
+        }
+      ]
+    },
+    {
+      "caseId": "OLDLR-2022-06-02",
+      "split": "calibration",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "manifestSha256": "77bfd48e0ade141ee3fe2360d5c7ab224d4152be1ed4b762d999f80ce75117af",
+      "artifactSha256": "eeb6c340b8558252ca942dc274a10ff4c15f9edfcfa87a820d5819614641119d",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "058da595ca667c2811654ebfb6220eb515c1d1faacafedf0b9038a8edd14ec9f",
+          "decodedDigest": "a243200990917cbdb0c55e3f46a2c814401678e530982259d02128dd88d30d8f",
+          "renderedDigest": null
+        },
+        {
+          "index": 1,
+          "wireDigest": "98eda5625c53a4be5205ab9c421beaa3eebfbeb5261e16a2e55d51f93735fed5",
+          "decodedDigest": "32400bf432a140af16cb89db3ad9eda4626f8b717b1e29747b5a4308019f6d26",
+          "renderedDigest": null
+        }
+      ]
+    },
+    {
+      "caseId": "OLUOL-2022-07-02",
+      "split": "calibration",
+      "status": "failed",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "manifestSha256": "921e4042cf3f6bf593c381ba25665f01818ae4a2163cef29fba89a048a2613cb",
+      "artifactSha256": "9a46c1581af9e13762e6e6bb8cc6966cbf02ecfe758d65e2ed4e3cddc05a7b9d",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "a74c87d1968b2e461aece90e6e42106b23e6b9bc6c3be0893af35142e0f40396",
+          "decodedDigest": "d9a8a33b76474ca1c0c55057af46de44f388579fa70171da24a6764b5b9ad651",
+          "renderedDigest": null
+        }
+      ]
+    },
+    {
+      "caseId": "OLDLR-2022-07-02",
+      "split": "calibration",
+      "status": "succeeded",
+      "analysisSource": "actual-provider-run",
+      "actualPromptVersion": "journal-prompts-v6",
+      "manifestSha256": "0db4953deb81e3cffe27a77d871060a23d8d2086a67e69f2a7c85764bf4ddc1a",
+      "artifactSha256": "06cdea84196fe9724cc07df1e7775e69a6fc2707ce4eab5060d46788ef34f9a5",
+      "trustedLegacyBindingsVerified": false,
+      "outputs": [
+        {
+          "index": 0,
+          "wireDigest": "56712b3f1922b8c87ef7588940942224a6d0204a6a0b75fbff5b5ed42e5d3a20",
+          "decodedDigest": "0ca532ea208ea76e651054e862a34cf34669418fcdf18edcc7e897ea366e099f",
+          "renderedDigest": null
+        },
+        {
+          "index": 1,
+          "wireDigest": "4dc7e41506f77dbba60e0eebd918241c52872b50378bfa8d46895dbfcd7cbfe9",
+          "decodedDigest": "64dc9aae7c5a7037ff28e2d25f0eebac74e1eee4a0f4ea736b7baef2febacb58",
+          "renderedDigest": "512eeb88543eada7b130359b38abbbf5d0ebc33e9910defa54eb9c7b54f6130d"
+        }
+      ]
+    }
+  ]
+}

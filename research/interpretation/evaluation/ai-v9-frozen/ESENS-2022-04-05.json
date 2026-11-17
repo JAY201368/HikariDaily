@@ -1,0 +1,363 @@
+{
+  "version": "t09-ai-actual-run-v1",
+  "physicalParameterValidationVersion": "physical-sunset-parameter-validation-v2",
+  "caseId": "ESENS-2022-04-05",
+  "split": "independent",
+  "series": "ai-v9-frozen",
+  "runTag": "mwkh9b5g",
+  "cohortSha256": "c991eb2b5c01c7bc86e32db53d13d0735d0f8ab4e1729720c36c2eac382799e5",
+  "promptVersion": "journal-prompts-v6",
+  "validatorVersion": "journal-validator-v7",
+  "seriesManifestSha256": "f76e8d2f2e540b783461d4e266eb7bfed4641e3a3440f136ef076a5b5a326a21",
+  "newProviderCalls": 2,
+  "physicalSelectionSha256": "f8757fa2d006ba95f61bb944478c2b07ceb8ce42083eb0326ee8aef8db1623eb",
+  "durationMs": 808081,
+  "config": {
+    "configured": true,
+    "enabled": true,
+    "version": 3,
+    "provider": "codex-subscription",
+    "model": "gpt-6-luna",
+    "effort": "max",
+    "timeoutMs": 600000,
+    "inputBytes": 262144,
+    "outputBytes": 262144,
+    "totalUsageLimit": null
+  },
+  "status": "failed",
+  "code": "invalid-analysis",
+  "runs": [
+    {
+      "requested": {
+        "model": "gpt-6-luna",
+        "effort": "max"
+      },
+      "observed": {
+        "model": null,
+        "effort": null
+      },
+      "runtimeVersion": "codex-cli 0.165.0",
+      "usage": {
+        "inputTokens": 67011,
+        "outputTokens": 23322,
+        "totalTokens": 90333
+      },
+      "durationMs": 432859
+    },
+    {
+      "requested": {
+        "model": "gpt-6-luna",
+        "effort": "max"
+      },
+      "observed": {
+        "model": null,
+        "effort": null
+      },
+      "runtimeVersion": "codex-cli 0.165.0",
+      "usage": {
+        "inputTokens": 67164,
+        "outputTokens": 18550,
+        "totalTokens": 85714
+      },
+      "durationMs": 346268
+    }
+  ],
+  "calls": 2,
+  "attempts": [
+    {
+      "purpose": "journal-analysis",
+      "outcome": "succeeded",
+      "code": null,
+      "durationMs": 432859,
+      "execution": {
+        "requested": {
+          "model": "gpt-6-luna",
+          "effort": "max"
+        },
+        "observed": {
+          "model": null,
+          "effort": null
+        },
+        "runtimeVersion": "codex-cli 0.165.0",
+        "usage": {
+          "inputTokens": 67011,
+          "outputTokens": 23322,
+          "totalTokens": 90333
+        },
+        "durationMs": 432859
+      }
+    },
+    {
+      "purpose": "journal-analysis",
+      "outcome": "succeeded",
+      "code": null,
+      "durationMs": 346268,
+      "execution": {
+        "requested": {
+          "model": "gpt-6-luna",
+          "effort": "max"
+        },
+        "observed": {
+          "model": null,
+          "effort": null
+        },
+        "runtimeVersion": "codex-cli 0.165.0",
+        "usage": {
+          "inputTokens": 67164,
+          "outputTokens": 18550,
+          "totalTokens": 85714
+        },
+        "durationMs": 346268
+      }
+    }
+  ],
+  "analysis": null,
+  "versions": null,
+  "runtimeDiagnostics": {
+    "directory": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/execution-snapshots/ed26ba863173d05f56144c3bc992ef0c45457cb2a4c66a716f32c9841e7bce94/cache/T09/ai-v9-frozen/ESENS-2022-04-05-mwkh9b5g-diagnostics",
+    "supervisorPath": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/execution-snapshots/ed26ba863173d05f56144c3bc992ef0c45457cb2a4c66a716f32c9841e7bce94/cache/T09/ai-v9-frozen/ESENS-2022-04-05-mwkh9b5g-diagnostics/supervisor.py",
+    "sourceSha256": "7bc2ea7ffb23bbb65cc4325745bcac4aa9cc497756af4e310872683a2852ce02",
+    "wrapperSha256": "94f36946f079bc28f713667dd750ccfc60c5a952688c24b8fa0471f83191b236",
+    "invocations": [
+      {
+        "invocationId": "a7ed0003-809f-430d-89fd-63bc779f8fe2",
+        "version": "t09-technical-probe-supervisor-v1",
+        "sourceSupervisorSha256": "7bc2ea7ffb23bbb65cc4325745bcac4aa9cc497756af4e310872683a2852ce02",
+        "startedAt": "2026-11-17T09:16:24.590925+00:00",
+        "dispatchReady": true,
+        "dispatchAuthorized": true,
+        "phases": [
+          {
+            "phase": "version",
+            "startedAt": "2026-11-17T09:16:24.592968+00:00",
+            "exitCode": 0,
+            "durationMs": 101,
+            "stdout": {
+              "privateFile": "version-stdout.bin",
+              "bytes": 18,
+              "sha256": "8a134046e4918f64e447fc52b09e44a8774218a5632a286b5249016452985102"
+            },
+            "stderr": {
+              "privateFile": "version-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "phase": "bundled-catalog",
+            "startedAt": "2026-11-17T09:16:24.694866+00:00",
+            "exitCode": 0,
+            "durationMs": 32,
+            "stdout": {
+              "privateFile": "bundled-catalog-stdout.bin",
+              "bytes": 745260,
+              "sha256": "9e01cd50ec8c4ba6d782413d1154cb2dbe1da63e014d622631b0603bc19659d6"
+            },
+            "stderr": {
+              "privateFile": "bundled-catalog-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "phase": "isolation-preflight",
+            "startedAt": "2026-11-17T09:16:24.730599+00:00",
+            "exitCode": 0,
+            "durationMs": 2458,
+            "stdout": {
+              "privateFile": "isolation-preflight-stdout.bin",
+              "bytes": 1519,
+              "sha256": "1a11a6d6dda82b12f6e04f2a142ac1d172bb64977c3984384e3bc3f9ff44e0b1"
+            },
+            "stderr": {
+              "privateFile": "isolation-preflight-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "phase": "inference",
+            "startedAt": "2026-11-17T09:16:27.192240+00:00",
+            "exitCode": 0,
+            "durationMs": 429902,
+            "stdout": {
+              "privateFile": "inference-stdout.bin",
+              "bytes": 17843,
+              "sha256": "e08c76edcadb2f9520b081a8b35c6439c907a8cee5e71bca353d75b345db5855"
+            },
+            "stderr": {
+              "privateFile": "inference-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "failureClassification": null,
+            "safeSignals": {
+              "connectionRefused": false,
+              "dnsFailure": false,
+              "streamDisconnected": false,
+              "timeout": false,
+              "unauthorized": false,
+              "rateLimited": false,
+              "quota": false
+            },
+            "httpStatusMentions": [],
+            "eventTypes": [
+              "thread.started",
+              "turn.started",
+              "item.completed",
+              "turn.completed"
+            ]
+          }
+        ],
+        "usage": {
+          "inputTokens": 67011,
+          "outputTokens": 23322,
+          "totalTokens": 90333
+        },
+        "completed": true,
+        "finishedAt": "2026-11-17T09:23:37.110156+00:00"
+      },
+      {
+        "invocationId": "c82beb1b-89a7-4e2f-a2a8-8e334d208d9b",
+        "version": "t09-technical-probe-supervisor-v1",
+        "sourceSupervisorSha256": "7bc2ea7ffb23bbb65cc4325745bcac4aa9cc497756af4e310872683a2852ce02",
+        "startedAt": "2026-11-17T09:23:37.923067+00:00",
+        "dispatchReady": true,
+        "dispatchAuthorized": true,
+        "phases": [
+          {
+            "phase": "version",
+            "startedAt": "2026-11-17T09:23:37.925336+00:00",
+            "exitCode": 0,
+            "durationMs": 80,
+            "stdout": {
+              "privateFile": "version-stdout.bin",
+              "bytes": 18,
+              "sha256": "8a134046e4918f64e447fc52b09e44a8774218a5632a286b5249016452985102"
+            },
+            "stderr": {
+              "privateFile": "version-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "phase": "bundled-catalog",
+            "startedAt": "2026-11-17T09:23:38.006519+00:00",
+            "exitCode": 0,
+            "durationMs": 24,
+            "stdout": {
+              "privateFile": "bundled-catalog-stdout.bin",
+              "bytes": 745260,
+              "sha256": "9e01cd50ec8c4ba6d782413d1154cb2dbe1da63e014d622631b0603bc19659d6"
+            },
+            "stderr": {
+              "privateFile": "bundled-catalog-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "phase": "isolation-preflight",
+            "startedAt": "2026-11-17T09:23:38.035548+00:00",
+            "exitCode": 0,
+            "durationMs": 2418,
+            "stdout": {
+              "privateFile": "isolation-preflight-stdout.bin",
+              "bytes": 1518,
+              "sha256": "809ebf4b9c075fdd3691bd652cb2d2ca9c4c6222fc6f0402872f764fb54afb64"
+            },
+            "stderr": {
+              "privateFile": "isolation-preflight-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "phase": "inference",
+            "startedAt": "2026-11-17T09:23:40.464484+00:00",
+            "exitCode": 0,
+            "durationMs": 343366,
+            "stdout": {
+              "privateFile": "inference-stdout.bin",
+              "bytes": 15447,
+              "sha256": "b06a009a1c24e5ebc6ee78fbfa4c77d496e2f0fa2304e89bc5aa38ceaedae257"
+            },
+            "stderr": {
+              "privateFile": "inference-stderr.bin",
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "failureClassification": null,
+            "safeSignals": {
+              "connectionRefused": false,
+              "dnsFailure": false,
+              "streamDisconnected": false,
+              "timeout": false,
+              "unauthorized": false,
+              "rateLimited": false,
+              "quota": false
+            },
+            "httpStatusMentions": [],
+            "eventTypes": [
+              "thread.started",
+              "turn.started",
+              "item.completed",
+              "turn.completed"
+            ]
+          }
+        ],
+        "usage": {
+          "inputTokens": 67164,
+          "outputTokens": 18550,
+          "totalTokens": 85714
+        },
+        "completed": true,
+        "finishedAt": "2026-11-17T09:29:23.857672+00:00"
+      }
+    ]
+  },
+  "publicStateChecks": [
+    {
+      "phase": "before",
+      "checkedAt": "2026-11-17T09:16:24.333Z",
+      "passed": true,
+      "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+      "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+      "changedFields": []
+    },
+    {
+      "phase": "after",
+      "checkedAt": "2026-11-17T09:23:37.210Z",
+      "passed": true,
+      "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+      "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+      "changedFields": []
+    },
+    {
+      "phase": "before",
+      "checkedAt": "2026-11-17T09:23:37.662Z",
+      "passed": true,
+      "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+      "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+      "changedFields": []
+    },
+    {
+      "phase": "after",
+      "checkedAt": "2026-11-17T09:29:23.946Z",
+      "passed": true,
+      "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+      "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+      "changedFields": []
+    }
+  ],
+  "asset": {
+    "cachePath": "T09/ai-v9-frozen/ESENS-2022-04-05-mwkh9b5g.json.gz",
+    "sha256": "021849040c45c4dbfef21fcb59895db7ab056082ba9990469b9cd46b1b788237",
+    "bytes": 1213310
+  }
+}

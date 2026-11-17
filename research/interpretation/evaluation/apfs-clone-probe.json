@@ -1,0 +1,8 @@
+{
+  "command": "/bin/cp -c -p source copy",
+  "exitCode": 0,
+  "sameBytesInitially": true,
+  "separateInodes": true,
+  "sourceMutationLeavesCopyUnchanged": true,
+  "freeBytesAfterProbe": 11740860416
+}

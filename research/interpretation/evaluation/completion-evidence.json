@@ -1,0 +1,265 @@
+{
+  "version": "t09-completion-evidence-v1",
+  "taskId": "01-interpretation-shared-journal/T09",
+  "createdAt": "2026-11-17T11:45:05.863101+00:00",
+  "status": "submitted-for-parent-T09-acceptance; E7v12accepted",
+  "configuredWorker": {
+    "profile": "spec-worker-sol-xhigh",
+    "model": "gpt-6.1-sol",
+    "effort": "xhigh"
+  },
+  "observedWorkerRuntimeMetadata": null,
+  "environment": {
+    "os": "macOS15.7.5 Darwin arm64",
+    "node": "v24.3.0",
+    "python": "3.12.11",
+    "modelRuntime": "codex-cli0.165.0",
+    "siteRequestedModel": "gpt-6-luna",
+    "siteRequestedEffort": "max",
+    "siteObservedModel": null,
+    "siteObservedEffort": null
+  },
+  "ownership": {
+    "owned": "T09 evaluation scripts/results/methods, physical parameter configuration and focused tests, supplemental read-only prose replay",
+    "excluded": "T08A guard implementation, shared architecture/workflow/acceptance records, unrelated edits and generated model bytecode; no commits/push/publish/delegation"
+  },
+  "acceptance": {
+    "A1": {
+      "state": "evidence-complete-submitted",
+      "evidence": [
+        "Frozen64 inputs/all84 intervals and source/provider/baseline adaptation in T09-METHODS",
+        "157 source/107 research seals and completed APFS execution receipt",
+        "Frozen launcher rerun commands and asset-hash-verified export"
+      ]
+    },
+    "A2": {
+      "state": "evidence-complete-submitted",
+      "evidence": [
+        "Reviewed quantitative table separates calibration/independent, interval/whole-window and macro/pooled metrics",
+        "42 independent intervals arithmetic recheck passed; four original images reviewed, no independent physical interval FN case exists; whole-window reporting retains3 witnessed-positive misses",
+        "All16 actual AI case outcomes, original/legacy versions, failures, 42 calls and9 unknown usages preserved",
+        "All successful analyses and complete final-two-case return availability public-copy QA recorded; raw numerical error/copy error kept separate"
+      ]
+    },
+    "A3": {
+      "state": "evidence-complete-submitted-for-parent-T09-acceptance",
+      "evidence": [
+        "Normal32 calibration model entries match selected parameters and structural consistency record",
+        "Final owned previously frozen source hashes unchanged",
+        "Both splits9 fusion grids have zero physical deltas; engineering values retained with identifiable limits",
+        "16-case wire/decoded/rendered/legacy custody passed",
+        "v8/v9 misses preserved, manual correction retained, v10 final actual case has0 returned bodies; final E7 constructed unseen evidence is separate and accepted atv12",
+        "Parent accepted E7v12:417 directed tests/typecheck/3 actual-original offline replays; new fixed synthetic unseen12/12 passed; actual new v12 model prose0;0 additional inference"
+      ]
+    }
+  },
+  "references": [
+    {
+      "path": "research/interpretation/T09-METHODS.md",
+      "sha256": "41cae42f7414c3f951c7fc4f693faf2cbe713e659e091815b9dc28aa15335ebf"
+    },
+    {
+      "path": "research/interpretation/T09-PROTOCOL.md",
+      "sha256": "70665b49d66bc21234e326aec1beac1ab8b7c66f89fefe3e1b1026531e776988"
+    },
+    {
+      "path": "research/interpretation/T09-RESULTS.md",
+      "sha256": "3796ad31f06c8b9a5838a125302efc26c0b431f847ec77b4cea2bac0b7756c16"
+    },
+    {
+      "path": "research/interpretation/T09-RESULTS.generated.md",
+      "sha256": "203764d907b75c48149e288257f4f38c37fbf4272aba9a881e9935dad4d0f22f"
+    },
+    {
+      "path": "research/interpretation/evaluation/final-report.json",
+      "sha256": "5b89765b8e9965bd05952bd59231e53e1371660aae8f0dea0b81e64d3b4ac7f4"
+    },
+    {
+      "path": "research/interpretation/evaluation/final-report.generated.json",
+      "sha256": "18178895c58e313d58ca33c9cb2f1bf0c6d26237fe30b27511fe24001a79092b"
+    },
+    {
+      "path": "research/interpretation/evaluation/parameter-freeze.json",
+      "sha256": "878e659a00a34e8d8530648b70306daf4b6788b3f2fb2427b24f3a5695d121ce"
+    },
+    {
+      "path": "research/interpretation/evaluation/execution-snapshot-receipt.json",
+      "sha256": "344acd84aab51abd50e0a867324a3d714f24afb3089bc279ef4df7761c3a07da"
+    },
+    {
+      "path": "research/interpretation/evaluation/ai-output-verification.json",
+      "sha256": "d45207b15d081f98fbb34666117dd9607319a5ee0ae577d40fff24aa7ce6c2ce"
+    },
+    {
+      "path": "research/interpretation/evaluation/independent-metric-recheck.json",
+      "sha256": "66b2b68462c72e641da7bd57fbf4b576db03217dc241b76adf1c1bd2327c7a2a"
+    },
+    {
+      "path": "research/interpretation/evaluation/independent-manual-review-selection.json",
+      "sha256": "e84d9d658edf35f783941b488935694ed73abde94c8a7b85d04272f33cf6d679"
+    },
+    {
+      "path": "research/interpretation/evaluation/final-snapshot-export.json",
+      "sha256": "a0d54efabe585aa60e1dc1c89806bf4d43926669802e392a817b1e02bd4f8e8e"
+    },
+    {
+      "path": "research/interpretation/evaluation/t09-owned-files.json",
+      "sha256": "e1d4bade867c8128596141baefd6743822017100846637f0f42e3b06e9485d64"
+    },
+    {
+      "path": "research/interpretation/evaluation/successful-analysis-public-copy-qa.json",
+      "sha256": "ec3595e31dcd796cd4348f790e902d13c65765425134fd3214ebb3613167578f"
+    },
+    {
+      "path": "research/interpretation/evaluation/unseen-july-prose-qa-v3.json",
+      "sha256": "23d707a47f61039244534af72ee8b008600bd68989bca7fa33a75c1cfa75bb5f"
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/final-v12/verification-manifest.json",
+      "sha256": "4101bfe31e72e1b2bc79fa98d42d082c181500e5c5eb32bd2828df187f2780be"
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/final-v12/main-heldout-prose-v12-result.json",
+      "sha256": "da1d3d33ef9796ce2b545f4c35b349ff92ea8da550427d2518aff6977852a151"
+    }
+  ],
+  "ownedFileCount": 453,
+  "originalRoot": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/execution-snapshots/ed26ba863173d05f56144c3bc992ef0c45457cb2a4c66a716f32c9841e7bce94",
+  "originalSourceFiles": 157,
+  "originalSealedResearchFiles": 107,
+  "parameterFreezeSha256": "878e659a00a34e8d8530648b70306daf4b6788b3f2fb2427b24f3a5695d121ce",
+  "quantitativeSectionsEqualGeneratedOriginal": true,
+  "originalAccounting": {
+    "providerCalls": 42,
+    "knownCohortTokenSubtotal": {
+      "inputTokens": 2370085,
+      "outputTokens": 803717,
+      "totalTokens": 3173802
+    },
+    "technicalProbeTokens": 902,
+    "knownTotalIncludingProbe": 3174704,
+    "unknownUsageExecutions": 9,
+    "totalTokens": null
+  },
+  "newInferenceCallsForQAOrFusion": 0,
+  "export": {
+    "independentManifests": 8,
+    "assets": 8,
+    "resultAndReceiptFiles": 25,
+    "hashesVerified": true,
+    "privateDiagnosticStdoutStderrExported": false
+  },
+  "plannedVerificationPerformed": {
+    "frozenIndependentMetrics": "42 intervals, passed independent arithmetic recheck",
+    "imageReview": "4 selected original images; T03 labels unchanged; no independent human review",
+    "frozenAllAiOutputs": "16 cases, passed wire/decoded/rendered/trusted legacy custody,0 calls",
+    "frozenIndependentFusion": "8 cases;1 effective analysis/7 failures;9 grids; all physical deltas0",
+    "frozenReport": "exit0; known3174704 incl probe;9 unknown; totalnull",
+    "proseReplay": "ESENS-July2 returned wires60 fields;1v9 miss after parent correction;2 quantity failures retained; LEEER-July0 returns/0 fields",
+    "isolatedTscCommand": "pnpm exec tsc --noEmit --target ES2022 --lib ESNext,DOM,DOM.Iterable --module esnext --moduleResolution bundler --esModuleInterop --skipLibCheck --strict --types node scripts/interpretation-evaluation/replay_unseen_prose.ts",
+    "isolatedTscResult": "exit0",
+    "diffCheck": "git diff --check: exit0",
+    "markdownLocalLinks": "58 links checked,0 missing",
+    "generatedComparison": "9 original numeric/usage/AI/fusion/image/verification sections structurally identical after final narrative and QA annotation",
+    "finalV12KnownOriginalReplay": {
+      "command": "TSX_DISABLE_CACHE=1 node --conditions=react-server --import tsx /Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v12-supplement/replay-known.mts /Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/execution-snapshots/ed26ba863173d05f56144c3bc992ef0c45457cb2a4c66a716f32c9841e7bce94",
+      "result": "4 previously read originals;2 trusted legacy pass,2 known disclaimer analyses rejected; analysis digests unchanged;0provider calls",
+      "path": "research/interpretation/evaluation/guard-supplements/v12/2026-11-17T11-50-12-681Z/supplement.json"
+    }
+  },
+  "reusedEvidence": [
+    {
+      "path": "research/interpretation/evaluation/infrastructure-closed-root-20261117-r2.json",
+      "scope": "9 infrastructure tests, synthetic snapshot round trip, isolated helpers tsc; prior12 Python evaluation tests unchanged"
+    },
+    {
+      "path": "research/interpretation/evaluation/execution-bytecode-correction.json",
+      "scope": "Real wrapper import0CLI/0inference/0pycache, isolated recovery/output tsc, Python compilation, calibration8 custody and fusion"
+    },
+    {
+      "path": "research/interpretation/evaluation/normal-calibration-verification.json",
+      "scope": "Normal32 model-entry/parameter consistency"
+    }
+  ],
+  "resolvedOrPreservedFailures": [
+    "Initial snapshot --mode invocation argparse-rejected with0 writes; corrected --copy-mode clone succeeded",
+    "Frozen runner tail branch initially misread; corrected: non-invalid-analysis failures already pause; SIGTERM only set stopAfterCurrent and interrupted no inference",
+    "Known600s timeouts preserved as failures; zero-inference recovery/catalog checks passed without resampling",
+    "v9 replay inherited already-read counters corrected in v2 and errata; original artifacts retained",
+    "ESENS-July initial manual pass corrected by parent for generic expectation lowering; v1/v2/v3 retained",
+    "v10 known replay attempt rejected source drift before reading bodies while parent advanced guard; no verdict or new calls produced",
+    "Last v10 selection inherited descriptive v9 text clarified separately; actual sealed source/validator/0-body coverage unchanged",
+    "One v10 known-regression supplemental attempt rejected changed current guard SHA before any body read; the frozen evaluation remained unchanged",
+    "First v12 known-regression invocation omitted required snapshot argument and failed before source/body access; corrected invocation retained"
+  ],
+  "skipped": [
+    "No full test suite, global build/typecheck, browser/screenshots, mobile checks",
+    "No repeated model/physical/image runs beyond required frozen evaluations and read-only supplemental replay",
+    "No new weather download, database migration, model resampling, push/deploy/publish"
+  ],
+  "proposedSharedUpdates": [
+    "E7v12 accepted: parent reviews final T09 A1-A3 and makes scoped local checkpoint, then pauses with T15 unstarted",
+    "Preserve final independent1/8 automatic success and manual-copy0/8 accepted-success usable count separately",
+    "Pause after T09 acceptance/local commit; keep T15 unstarted"
+  ],
+  "remaining": "Parent final T09 A1-A3 acceptance and scoped local checkpoint, then pause with T15 unstarted.",
+  "reportClarification": "Distinguish independent interval FN0 from whole-window3 witnessed-positive misses; ESENS-Apr12 reviewed image is intervalTP and whole-window not detected.",
+  "updatedAt": "2026-11-17T11:52:57.759159+00:00",
+  "finalAcceptedGuard": {
+    "validatorVersion": "journal-validator-v12",
+    "parentAccepted": true,
+    "manifest": {
+      "path": "evaluation/guard-supplements/final-v12/verification-manifest.json",
+      "sha256": "4101bfe31e72e1b2bc79fa98d42d082c181500e5c5eb32bd2828df187f2780be"
+    },
+    "constructedUnseenEvidence": {
+      "path": "evaluation/guard-supplements/final-v12/main-heldout-prose-v12-result.json",
+      "sha256": "da1d3d33ef9796ce2b545f4c35b349ff92ea8da550427d2518aff6977852a151",
+      "corpusPath": "evaluation/guard-supplements/final-v12/main-heldout-prose-v3.json",
+      "corpusSha256": "2d1e59493b8dc106b76439216f604b65c151ca3cb4e2ea2bfa8b1b776ac28b44",
+      "cases": 12,
+      "passed": 12,
+      "synthetic": true,
+      "providerCalls": 0
+    },
+    "earlierConstructedSets": {
+      "v10": "31/36 failed; retained, now development regression",
+      "v11": "31/32 failed; retained, now development regression"
+    },
+    "actualNewV12ModelBodyResponses": 0,
+    "actualNewV12ModelBodyFields": 0,
+    "originalNumericalAndUsageArtifactsChanged": false,
+    "knownOriginalT09Replay": {
+      "command": "TSX_DISABLE_CACHE=1 node --conditions=react-server --import tsx /Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v12-supplement/replay-known.mts /Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/execution-snapshots/ed26ba863173d05f56144c3bc992ef0c45457cb2a4c66a716f32c9841e7bce94",
+      "result": "4 previously read originals;2 trusted legacy pass,2 known disclaimer analyses rejected; analysis digests unchanged;0provider calls",
+      "path": "research/interpretation/evaluation/guard-supplements/v12/2026-11-17T11-50-12-681Z/supplement.json"
+    }
+  },
+  "finalOwnedFileIdentity": {
+    "path": "research/interpretation/evaluation/t09-owned-files.json",
+    "sha256": "e1d4bade867c8128596141baefd6743822017100846637f0f42e3b06e9485d64",
+    "count": 453,
+    "selfAndCompletionEvidenceExcludedFromOwnHashList": true
+  },
+  "identityRefresh": {
+    "previousManifestSha256": "497e785db84c4f96eabd4916f3b616d8d497929a2a801ceebcb9dab59b30607e",
+    "previousCount": 448,
+    "finalCount": 453,
+    "changedPaths": [
+      "research/interpretation/T09-METHODS.md",
+      "research/interpretation/T09-RESULTS.md",
+      "research/interpretation/evaluation/final-report.json",
+      "research/interpretation/evaluation/guard-supplements/export-receipt.json",
+      "research/interpretation/evaluation/last-original-output-v10-selection-clarification.json",
+      "research/interpretation/evaluation/successful-analysis-public-copy-qa.json"
+    ],
+    "addedPaths": [
+      "research/interpretation/evaluation/guard-supplements/final-v12/main-heldout-prose-v12-result.json",
+      "research/interpretation/evaluation/guard-supplements/final-v12/main-heldout-prose-v3.json",
+      "research/interpretation/evaluation/guard-supplements/final-v12/verification-manifest.json",
+      "research/interpretation/evaluation/guard-supplements/v12/2026-11-17T11-50-12-681Z/source-seal.json",
+      "research/interpretation/evaluation/guard-supplements/v12/2026-11-17T11-50-12-681Z/supplement.json"
+    ],
+    "clarificationMetadataChangeExplicitlyRecorded": true
+  }
+}

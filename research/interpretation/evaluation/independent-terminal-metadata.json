@@ -1,0 +1,80 @@
+{
+  "version": "t09-independent-cohort-terminal-metadata-v1",
+  "createdAt": "2026-11-17T11:24:17.082081+00:00",
+  "bodyFieldsInspected": false,
+  "cases": 8,
+  "successes": 1,
+  "failures": 7,
+  "calls": 14,
+  "knownTokens": 1119939,
+  "unknownUsageExecutions": 2,
+  "totalTokens": null,
+  "rows": [
+    {
+      "caseId": "ESENS-2022-04-05",
+      "status": "failed",
+      "code": "invalid-analysis",
+      "calls": 2,
+      "knownTokens": 176047,
+      "unknownUsageExecutions": 0
+    },
+    {
+      "caseId": "LEEER-2022-04-05",
+      "status": "failed",
+      "code": "invalid-analysis",
+      "calls": 2,
+      "knownTokens": 184348,
+      "unknownUsageExecutions": 0
+    },
+    {
+      "caseId": "ESENS-2022-05-05",
+      "status": "succeeded",
+      "code": null,
+      "calls": 1,
+      "knownTokens": 94962,
+      "unknownUsageExecutions": 0
+    },
+    {
+      "caseId": "LEEER-2022-05-05",
+      "status": "failed",
+      "code": "invalid-analysis",
+      "calls": 2,
+      "knownTokens": 195050,
+      "unknownUsageExecutions": 0
+    },
+    {
+      "caseId": "ESENS-2022-06-05",
+      "status": "failed",
+      "code": "deadline-exceeded",
+      "calls": 2,
+      "knownTokens": 92356,
+      "unknownUsageExecutions": 1
+    },
+    {
+      "caseId": "LEEER-2022-06-05",
+      "status": "failed",
+      "code": "invalid-analysis",
+      "calls": 2,
+      "knownTokens": 177717,
+      "unknownUsageExecutions": 0
+    },
+    {
+      "caseId": "ESENS-2022-07-05",
+      "status": "failed",
+      "code": "invalid-analysis",
+      "calls": 2,
+      "knownTokens": 199459,
+      "unknownUsageExecutions": 0
+    },
+    {
+      "caseId": "LEEER-2022-07-05",
+      "status": "failed",
+      "code": "deadline-exceeded",
+      "calls": 1,
+      "knownTokens": 0,
+      "unknownUsageExecutions": 1
+    }
+  ],
+  "remaining": "Original cohort, output custody, fusion replay and generated reports completed; final guard acceptance belongs to parent.",
+  "updatedAt": "2026-11-17T11:38:45.063849+00:00"
+}

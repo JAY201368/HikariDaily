@@ -1,0 +1,220 @@
+{
+  "version": "t09-ai-v5-mixed-failure-classification-v1",
+  "caseId": "OLDLR-2022-04-02",
+  "originalArtifactSha256": "f90ddd253ed1c4e508b859b9d2b8948dbffa2773b62d57f6e52514068385f0ec",
+  "diagnostics": {
+    "path": "OLDLR-2022-04-02-ai-v5-analysis-diagnostics.json",
+    "sha256": "114fa2759fb9943576d1ba3e0a68c87af623ffb45747df7b7600fbffdf29bbf1"
+  },
+  "providerCalls": 0,
+  "originalRun": {
+    "calls": 2,
+    "durationMs": 799252,
+    "usage": {
+      "inputTokens": 153045,
+      "outputTokens": 42227,
+      "totalTokens": 195272
+    }
+  },
+  "historicalTotals": {
+    "providerCalls": 10,
+    "totalTokens": 921906
+  },
+  "responseClassifications": [
+    {
+      "responseIndex": 0,
+      "scope": "sunset.reason",
+      "classification": "mixed-implementation-gap-and-real-model-error",
+      "detail": "整体晚霞模型3级的实际值正确但字段解析为unknown；约70分钟满足着色条件误将colouredAreaMinutes当持续时长，必须继续拒绝。",
+      "evidence": {
+        "overallLevel": 3,
+        "activeMinutes": 80,
+        "colouredAreaMinutes": 69.88326076821345,
+        "colouredAreaMinutesUnit": "sky fraction × minutes",
+        "assertedDurationMinutes": 70
+      }
+    },
+    {
+      "responseIndex": 0,
+      "scope": "window:fnv64:d300a7a437e386a8",
+      "classification": "implementation-false-positive",
+      "detail": "但约14分钟且窗口短被解析为unknown/min；该蓝调窗13.8128分钟，按分钟近似为14。",
+      "evidence": {
+        "actualDurationMinutes": 13.8128,
+        "roundedMinutes": 14,
+        "parsedField": "unknown"
+      }
+    },
+    {
+      "responseIndex": 0,
+      "scope": "window:fnv64:55e9ec2a2ab5572e",
+      "classification": "explicit-global-fact-support-gap-for-parent-contract",
+      "detail": "25分钟与整体模型3级均正确；tradeoff显式引用sunset，但窗口数量支持未纳入该全局晚霞事实。是否授予该引用的数字支持由主代理落实合同。",
+      "evidence": {
+        "actualDurationMinutes": 25.417333333333332,
+        "roundedMinutes": 25,
+        "overallLevel": 3,
+        "explicitFactIds": [
+          "window:fnv64:55e9ec2a2ab5572e",
+          "opportunity:fnv64:55e9ec2a2ab5572e",
+          "sunset"
+        ]
+      }
+    },
+    {
+      "responseIndex": 1,
+      "scope": "opportunity:fnv64:fa5992b65863a0e2/light:2",
+      "classification": "real-model-wrong-time-reference",
+      "detail": "本机会错误引用light:2；应保持拒绝。",
+      "evidence": {
+        "correctLight": "light:0",
+        "wrongLight": "light:2",
+        "wrongLightRange": {
+          "start": "2022-04-03T01:58:06.712+08:00",
+          "end": "2022-04-03T02:00:00.000+08:00"
+        }
+      }
+    },
+    {
+      "responseIndex": 1,
+      "scope": "opportunity:fnv64:fa5992b65863a0e2",
+      "classification": "implementation-field-binding-gap",
+      "detail": "同分句中的24.1公里能见度与AOD0.11是分别有类型支持的两个量，解析器将两者都标unknown；直射占比18%在对应组件中有支持。",
+      "evidence": {
+        "numbers": [
+          {
+            "field": "visibility",
+            "value": 24.1,
+            "unit": "km"
+          },
+          {
+            "field": "aerosolOpticalDepth550",
+            "value": 0.11,
+            "unit": "1"
+          }
+        ],
+        "component": "light:0"
+      }
+    },
+    {
+      "responseIndex": 1,
+      "scope": "opportunity:fnv64:870d43a6192e76f2/light:2",
+      "classification": "real-model-wrong-time-reference",
+      "detail": "本机会错误引用light:2；应保持拒绝。",
+      "evidence": {
+        "correctLight": "light:1",
+        "wrongLight": "light:2",
+        "wrongLightRange": {
+          "start": "2022-04-03T01:58:06.712+08:00",
+          "end": "2022-04-03T02:00:00.000+08:00"
+        }
+      }
+    },
+    {
+      "responseIndex": 1,
+      "scope": "opportunity:fnv64:870d43a6192e76f2",
+      "classification": "implementation-field-binding-gap",
+      "detail": "同分句中的24.1公里能见度与AOD0.11是分别有类型支持的两个量，解析器将两者都标unknown；直射占比18%在对应组件中有支持。",
+      "evidence": {
+        "numbers": [
+          {
+            "field": "visibility",
+            "value": 24.1,
+            "unit": "km"
+          },
+          {
+            "field": "aerosolOpticalDepth550",
+            "value": 0.11,
+            "unit": "1"
+          }
+        ],
+        "component": "light:1"
+      }
+    },
+    {
+      "responseIndex": 1,
+      "scope": "opportunity:fnv64:55e9ec2a2ab5572e",
+      "classification": "implementation-field-binding-gap",
+      "detail": "短波/短波预报为0瓦每平方米对应同窗已提供总短波0，但字段解析为unknown。",
+      "evidence": {
+        "expectedField": "shortwaveRadiation",
+        "value": 0,
+        "unit": "W/m2",
+        "supportedComponents": [
+          "light:3",
+          "light:4"
+        ]
+      }
+    },
+    {
+      "responseIndex": 1,
+      "scope": "opportunity:fnv64:f8d197faf052172e",
+      "classification": "implementation-field-binding-gap",
+      "detail": "短波/短波预报为0瓦每平方米对应同窗已提供总短波0，但字段解析为unknown。",
+      "evidence": {
+        "expectedField": "shortwaveRadiation",
+        "value": 0,
+        "unit": "W/m2",
+        "supportedComponents": [
+          "light:3",
+          "light:4"
+        ]
+      }
+    },
+    {
+      "responseIndex": 1,
+      "scope": "window:fnv64:55e9ec2a2ab5572e",
+      "classification": "implementation-field-binding-gap",
+      "detail": "短波/短波预报为0瓦每平方米对应同窗已提供总短波0，但字段解析为unknown。",
+      "evidence": {
+        "expectedField": "shortwaveRadiation",
+        "value": 0,
+        "unit": "W/m2",
+        "supportedComponents": [
+          "light:3",
+          "light:4"
+        ]
+      }
+    },
+    {
+      "responseIndex": 1,
+      "scope": "window:fnv64:f8d197faf052172e",
+      "classification": "implementation-field-binding-gap",
+      "detail": "短波/短波预报为0瓦每平方米对应同窗已提供总短波0，但字段解析为unknown。",
+      "evidence": {
+        "expectedField": "shortwaveRadiation",
+        "value": 0,
+        "unit": "W/m2",
+        "supportedComponents": [
+          "light:3",
+          "light:4"
+        ]
+      }
+    },
+    {
+      "responseIndex": 1,
+      "scope": "sunset.reason",
+      "classification": "implementation-shared-quantity-binding-gap",
+      "detail": "整体与峰值均为3档真实对应两个值均为3；解析器未将共享数值绑定两字段，且未识别档。",
+      "evidence": {
+        "overallLevel": 3,
+        "peakLevel": 3,
+        "parsedField": "unknown",
+        "parsedUnit": ""
+      }
+    },
+    {
+      "responseIndex": 1,
+      "scope": "window:fnv64:79d18e6ceff92a28/window:fnv64:9081636ceaf720f8",
+      "classification": "real-model-cross-window-fact-reference",
+      "detail": "本tradeoff引用另一窗口ID，原窗口引用边界继续拒绝。",
+      "evidence": {
+        "windowId": "window:fnv64:79d18e6ceff92a28",
+        "wrongFactId": "window:fnv64:9081636ceaf720f8"
+      }
+    }
+  ],
+  "disposition": "Original failed status preserved. Both responses retain actual model violations; no passing response is established. Pause subsequent provider calls for parent-owned parser/support contract repair. No resampling.",
+  "independentLabelsRead": false,
+  "parameterFreezeCreated": false
+}

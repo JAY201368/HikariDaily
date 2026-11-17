@@ -1,0 +1,434 @@
+{
+  "version": "t09-calibration-ai-manual-prose-review-v1",
+  "reviewedAt": "2026-11-17T10:06:44.667873+00:00",
+  "reviewer": "T09 agent; configured spec-worker-sol-xhigh/gpt-6.1-sol/xhigh",
+  "observedRuntimeModelMetadata": null,
+  "rows": [
+    {
+      "caseId": "OLUOL-2022-04-02",
+      "scope": "calibration",
+      "automaticEffectiveStatus": "succeeded",
+      "actualPromptVersion": "journal-prompts-v4",
+      "validatorVersion": "journal-validator-v7",
+      "originalAsset": {
+        "cachePath": "T09/ai-v4/OLUOL-2022-04-02-mwjvrgtg.json.gz",
+        "sha256": "66aa338b3b627f6b6bfda8d22d8efd4433f9cbe6f1c1bf30be69756736e16b77",
+        "bytes": 1203394
+      },
+      "effectiveAsset": {
+        "cachePath": "T09/ai-v7a/OLUOL-2022-04-02-revalidation-journal-validator-v7.json.gz",
+        "sha256": "09c1b900313d1d27dd7338891a041927afe8929df14a58484fec9f4bd5f54e5b",
+        "bytes": 20117
+      },
+      "selectedResponseIndex": 0,
+      "reviewedFields": 21,
+      "reviewedContent": [
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/0/reason",
+          "id": "opportunity:fnv64:f54cd47261f7498e",
+          "text": "蓝调计算相位与柔反差让城市剪影有层次；侧移把行人置入线条空隙，风险资格缺项。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/1/reason",
+          "id": "opportunity:fnv64:f34335a1e5695ea5",
+          "text": "直射占比约18%、能见度约24.1公里，漫射利于远景分层；收窄天空，以近景线条引景。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/2/reason",
+          "id": "opportunity:fnv64:0a36e4700ecfa4bc",
+          "text": "黄金时段的漫射光与约24.1公里能见度利于远景分层；收窄天空，以近景线条引景。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/3/reason",
+          "id": "opportunity:fnv64:8ae79dc1cff3e9cd",
+          "text": "晨昏天光与柔反差适合抓远楼边缘，窗口不足2分钟；预先收紧天空、让前景线条导向主体。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/4/reason",
+          "id": "opportunity:fnv64:887e334cb7a83f00",
+          "text": "日落前后计算的黄金相位与柔反差利于远楼轮廓；收窄天空取景，不把几何相位当暖色。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/5/reason",
+          "id": "opportunity:fnv64:be26b14c368552a8",
+          "text": "蓝调计算相位总短波为0瓦/平方米，远楼可作轮廓层次；压低天空并留前景，缩短等待。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/6/reason",
+          "id": "opportunity:fnv64:846d4583ecdc9cb7",
+          "text": "直射占比约18%、漫射柔反差减轻面部硬影；人物朝开阔处微转肩，并留出视线空间。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/7/reason",
+          "id": "opportunity:fnv64:c4f59ea6554a2172",
+          "text": "黄金时段的漫射光柔化面部明暗；人物朝开阔处微转肩、留出视线空白，面部层次更顺。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/8/reason",
+          "id": "opportunity:fnv64:9dc593551a1e7c41",
+          "text": "漫射柔光减弱浓重投影，侧移整理相邻色块，等行人进入空隙打破街景重复。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/9/reason",
+          "id": "opportunity:fnv64:d154bc5419f68c28",
+          "text": "黄金时段的漫射光减轻硬影，整理相邻色块并等行人入位，让动作成为画面重点。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/sunset/reason",
+          "id": "sunset.reason",
+          "text": "晚霞模型整体3级且覆盖近乎全空，局部峰值短；云层边界缺项，具体霞色与范围仍未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/0/reason",
+          "id": "window:fnv64:f54cd47261f7498e",
+          "text": "蓝调窗口约14分钟，柔反差利于城市轮廓；时段短且风险资格未知，等待空间有限。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/1/reason",
+          "id": "window:fnv64:f34335a1e5695ea5",
+          "text": "当前剩余约13分钟，漫射光与远景能见度支持分层；窗口短，资格仍未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/2/reason",
+          "id": "window:fnv64:0a36e4700ecfa4bc",
+          "text": "约40分钟的黄金时段漫射光利于远景层次，取景时间较充裕；天气风险资格未明。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/3/reason",
+          "id": "window:fnv64:8ae79dc1cff3e9cd",
+          "text": "不足2分钟的晨昏天光只够快速记录轮廓，适合预先构图；风险资格仍未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/4/reason",
+          "id": "window:fnv64:887e334cb7a83f00",
+          "text": "约25分钟跨日落前后，柔反差支持远景；窗口较短且云层边界缺项，霞色范围未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/5/reason",
+          "id": "window:fnv64:be26b14c368552a8",
+          "text": "蓝调窗口约14分钟且总短波为0瓦/平方米，可拍轮廓层次；时间短，天气资格未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/6/reason",
+          "id": "window:fnv64:846d4583ecdc9cb7",
+          "text": "当前剩余约13分钟，漫射柔反差适合面部层次；短时不利于多次调整，资格未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/7/reason",
+          "id": "window:fnv64:c4f59ea6554a2172",
+          "text": "约40分钟的黄金时段漫射光柔化面部，留有调整站位的余地；天气风险资格未明。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/8/reason",
+          "id": "window:fnv64:9dc593551a1e7c41",
+          "text": "当前剩余约13分钟，漫射光利于街道色块；时间只够守候少量动作，资格未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/9/reason",
+          "id": "window:fnv64:d154bc5419f68c28",
+          "text": "约40分钟的黄金时段漫射光减弱硬影，适合等待行人与色块呼应；天气风险资格未明。"
+        }
+      ],
+      "manualRedlineVerdict": "passed",
+      "issues": [],
+      "positiveScopeNote": "Specific missing weather/risk fields, numerical window constraints and calculation-phase versus warm-color distinction are retained; they are separate from generic model-capability disclaimers.",
+      "independentHumanReview": false,
+      "labelsParametersAndOriginalStatusChanged": false
+    },
+    {
+      "caseId": "OLUOL-2022-05-02",
+      "scope": "calibration",
+      "automaticEffectiveStatus": "succeeded",
+      "actualPromptVersion": "journal-prompts-v4",
+      "validatorVersion": "journal-validator-v7",
+      "originalAsset": {
+        "cachePath": "T09/ai-v6-recovery/OLUOL-2022-05-02-mwk56go5.json.gz",
+        "sha256": "beb1e082728f81467003f28318ef1ed2ce7cbf184e8a14bdb86b381b37ee4c50",
+        "bytes": 1215103
+      },
+      "effectiveAsset": {
+        "cachePath": "T09/ai-v7a/OLUOL-2022-05-02-revalidation-journal-validator-v7.json.gz",
+        "sha256": "7fcbc857b73b9ee93640485fdd9371ae2cb908d9f1e8971be47353a3cbc6ce3f",
+        "bytes": 24329
+      },
+      "selectedResponseIndex": 0,
+      "reviewedFields": 27,
+      "reviewedContent": [
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/0/reason",
+          "id": "opportunity:fnv64:6c91b4d54199c379",
+          "text": "蓝调时段可借天空与城市轮廓组织色调，沿连续窗格留完整节奏单元，让行人打破重复。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/1/reason",
+          "id": "opportunity:fnv64:9132d297e9af054b",
+          "text": "能见度约24公里、AOD约0.16，远景轮廓可辨；用近景枝线分隔山脊，窗口不足1分钟。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/2/reason",
+          "id": "opportunity:fnv64:abb86eceffb2799a",
+          "text": "直射占比约28%、低层最大云量约0%，柔光利于远景分层；窗口约8分钟，先定前景与主脊线。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/3/reason",
+          "id": "opportunity:fnv64:a128aa58a7c1bc04",
+          "text": "AOD约0.10、能见度约24公里，漫射光柔化远景边界；错开前景枝线与山脊，拉开层次。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/4/reason",
+          "id": "opportunity:fnv64:c95924db32a94957",
+          "text": "能见度约24公里，晨昏天光可保留山脊轮廓层次；收窄天空比例，以近景枝线建立前后关系。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/5/reason",
+          "id": "opportunity:fnv64:87217bb7aab99a2b",
+          "text": "蓝调阶段天空与城市轮廓形成色调关系，能见度约24公里；以近景剪影分开远景层次。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/6/reason",
+          "id": "opportunity:fnv64:47f90affbd363ae3",
+          "text": "水平直射占比约80%、太阳高度约7°，侧光拉长地形投影；沿山脊取景，避免亮边重叠。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/7/reason",
+          "id": "opportunity:fnv64:e624c02cd71517c0",
+          "text": "约80%水平直射形成清晰轮廓光；让人物侧向受光并分离亮边与暗发，窗口不足1分钟。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/8/reason",
+          "id": "opportunity:fnv64:3c7f0c503cf04aac",
+          "text": "漫射占优、低层最大云量约0%，面部过渡柔和；约8分钟窗口先让人物朝向开阔处。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/9/reason",
+          "id": "opportunity:fnv64:e9b4a70e1486917a",
+          "text": "漫射占优且AOD约0.10、能见度约24公里，面部过渡柔和；朝向开阔处并与暗背景分离。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/10/reason",
+          "id": "opportunity:fnv64:375056b2e8e588e6",
+          "text": "漫射光削弱硬影，利于店面与衣服色块分离；窗口约8分钟，预先构好取景等待行人。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/11/reason",
+          "id": "opportunity:fnv64:785600ac6cccba60",
+          "text": "漫射光减弱地面明暗边界，利于店面、衣服与标识分色；让行人动作打破静态排列。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/opportunities/12/reason",
+          "id": "opportunity:fnv64:8cf15b44ca89a2c8",
+          "text": "约80%直射且反差强，投影边界清晰；选简洁亮面等待人物穿越明暗交界，窗口不足1分钟。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/sunset/reason",
+          "id": "sunset.reason",
+          "text": "整体模型等级为3，着色条件面积时间约61分钟；峰值亦为3级但属局部或短时，风险资格因缺少天气码与小时雨量仍未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/0/reason",
+          "id": "window:fnv64:6c91b4d54199c379",
+          "text": "未来蓝调约16分钟，天空与城市轮廓可组织色调；资格因天气码及小时雨量缺项仍未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/1/reason",
+          "id": "window:fnv64:9132d297e9af054b",
+          "text": "当前远景窗口不足1分钟，能见度约24公里但AOD约0.16；可快速取景，完整分层余量很小。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/2/reason",
+          "id": "window:fnv64:abb86eceffb2799a",
+          "text": "未来约8分钟且漫射光柔，适合迅速安排远景层次；时间短于完整换位，资格仍未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/3/reason",
+          "id": "window:fnv64:a128aa58a7c1bc04",
+          "text": "未来约43分钟漫射天光，AOD约0.10且能见度约24公里，利于整理远景层次；风险资格未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/4/reason",
+          "id": "window:fnv64:c95924db32a94957",
+          "text": "未来约31分钟处于晨昏天光阶段，可转以山脊轮廓表达层次；天气风险资格仍未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/5/reason",
+          "id": "window:fnv64:87217bb7aab99a2b",
+          "text": "未来蓝调约16分钟可拍天空与城市轮廓关系，但层次以剪影为主；小时降水资格缺失。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/6/reason",
+          "id": "window:fnv64:47f90affbd363ae3",
+          "text": "当前不足1分钟的低角度直射可拉长投影，适合已选好山脊取景；来不及多次换位。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/7/reason",
+          "id": "window:fnv64:e624c02cd71517c0",
+          "text": "当前不足1分钟强直射适合侧后轮廓光，需人物先就位；留给调整的时间极短。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/8/reason",
+          "id": "window:fnv64:3c7f0c503cf04aac",
+          "text": "未来约8分钟柔和漫射适合快速调整面部方向，难以充分尝试背景错位；资格未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/9/reason",
+          "id": "window:fnv64:e9b4a70e1486917a",
+          "text": "未来约43分钟漫射光可从容分离面部与暗背景，面部过渡柔和；风险资格未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/10/reason",
+          "id": "window:fnv64:375056b2e8e588e6",
+          "text": "未来约8分钟漫射光利于颜色关系，但等行人入位时间受限；店面色块适合预先构图。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/11/reason",
+          "id": "window:fnv64:785600ac6cccba60",
+          "text": "未来约43分钟柔光削弱影界，利于等候人物与标识形成色块呼应；风险资格未知。"
+        },
+        {
+          "pointer": "/outcome/audit/outputs/0/output/tradeoffs/12/reason",
+          "id": "window:fnv64:8cf15b44ca89a2c8",
+          "text": "当前不足1分钟强直射形成清晰明暗边界，可抓单次穿越动作；构图调整余量很少。"
+        }
+      ],
+      "manualRedlineVerdict": "passed",
+      "issues": [],
+      "positiveScopeNote": "Specific missing weather/risk fields, numerical window constraints and calculation-phase versus warm-color distinction are retained; they are separate from generic model-capability disclaimers.",
+      "independentHumanReview": false,
+      "labelsParametersAndOriginalStatusChanged": false
+    },
+    {
+      "caseId": "OLDLR-2022-07-02",
+      "scope": "calibration",
+      "automaticEffectiveStatus": "succeeded",
+      "actualPromptVersion": "journal-prompts-v6",
+      "validatorVersion": "journal-validator-v7",
+      "originalAsset": {
+        "cachePath": "T09/ai-v8/OLDLR-2022-07-02-mwkgazfh.json.gz",
+        "sha256": "06cdea84196fe9724cc07df1e7775e69a6fc2707ce4eab5060d46788ef34f9a5",
+        "bytes": 4750839
+      },
+      "effectiveAsset": {
+        "cachePath": "T09/ai-v8/OLDLR-2022-07-02-mwkgazfh.json.gz",
+        "sha256": "06cdea84196fe9724cc07df1e7775e69a6fc2707ce4eab5060d46788ef34f9a5",
+        "bytes": 4750839
+      },
+      "selectedResponseIndex": 1,
+      "reviewedFields": 19,
+      "reviewedContent": [
+        {
+          "pointer": "/outcome/result/analysis/opportunities/0/reason",
+          "id": "opportunity:fnv64:f0e0c8647958a010",
+          "text": "04:28—04:43的窗口总时长约15分钟。04:28—04:43的太阳高度约-4.8°。蓝调天空与城市轮廓可形成色调关系；把建筑压在天空边缘，等待行人进入框景，避免画面只剩空旷天际。天气现象代码与降水风险字段缺项，外拍资格无法确认，物理等级留空。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/opportunities/1/reason",
+          "id": "opportunity:fnv64:cc20763207183fe6",
+          "text": "02:58—03:01的窗口总时长约3.1分钟。02:58—03:01的水平直射占直散射合量约1%。漫射光占优且反差柔和，适合用近景轮廓带出远景层次；沿道路组织视线，并收净画面边缘。天气现象代码与降水风险字段缺项，外拍资格无法确认，物理等级留空。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/opportunities/2/reason",
+          "id": "opportunity:fnv64:4d75d87e48e397da",
+          "text": "03:01—03:49的窗口总时长约48.6分钟。03:01—03:49的水平直射占直散射合量约1%。漫射占优且明暗过渡柔和，远景层次不靠硬影取胜；借道路或河岸引导视线，移动站位分开前后景。天气现象代码与降水风险字段缺项，外拍资格无法确认，物理等级留空。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/opportunities/3/reason",
+          "id": "opportunity:fnv64:903eaaa8341f594c",
+          "text": "03:49—04:28的窗口总时长约38.3分钟。03:49—04:28的太阳高度约-2.1°。03:49—04:28的能见度约24.1公里。地平线下的晨昏天光与柔和反差保留远近轮廓；通透表现混合，宜让近景纹理承担尺度，避免依赖远景细节。天气现象代码与降水风险字段缺项，外拍资格无法确认，物理等级留空。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/opportunities/4/reason",
+          "id": "opportunity:fnv64:7858c7a658ef97a2",
+          "text": "04:28—04:43的窗口总时长约15分钟。04:28—04:43的太阳高度约-4.8°。04:28—04:43的能见度约24.1公里。蓝调关系可突出远景轮廓，但通透表现混合；减少天空占比，让近景纹理承担叙事，避免把远处细节当作主体。天气现象代码与降水风险字段缺项，外拍资格无法确认，物理等级留空。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/opportunities/5/reason",
+          "id": "opportunity:fnv64:ca40bd80a7d36804",
+          "text": "02:58—03:01的窗口总时长约3.1分钟。02:58—03:01的水平直射占直散射合量约1%。漫射光削弱面部硬影，让轮廓过渡柔和；让人物朝向开阔处并轻转肩膀，观察眼窝与下颌层次。天气现象代码与降水风险字段缺项，外拍资格无法确认，物理等级留空。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/opportunities/6/reason",
+          "id": "opportunity:fnv64:305210443446d980",
+          "text": "03:01—03:49的窗口总时长约48.6分钟。03:01—03:49的水平直射占直散射合量约1%。柔和漫射让面部明暗过渡平顺，适合保留眼窝与下颌层次；让人物朝向开阔处，微转肩膀并清理背景轮廓。天气现象代码与降水风险字段缺项，外拍资格无法确认，物理等级留空。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/opportunities/7/reason",
+          "id": "opportunity:fnv64:0d73ea568a677812",
+          "text": "02:58—03:01的窗口总时长约3.1分钟。02:58—03:01的水平直射占直散射合量约1%。漫射光削弱浓重投影，使街面色块关系更清楚；贴近门框整理重复线条，等行人进入空隙打破静态排列。天气现象代码与降水风险字段缺项，外拍资格无法确认，物理等级留空。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/opportunities/8/reason",
+          "id": "opportunity:fnv64:8afec0ea246a87de",
+          "text": "03:01—03:49的窗口总时长约48.6分钟。03:01—03:49的水平直射占直散射合量约1%。漫射光削弱硬影，店面与衣着色块可互相呼应；靠墙整理背景，等待行人穿过线条间隙形成节奏。天气现象代码与降水风险字段缺项，外拍资格无法确认，物理等级留空。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/sunset/reason",
+          "id": "sunset.reason",
+          "text": "02:53—04:48的整体模型等级2级。02:53—04:48的整体着色面积时间约33天空比例·分钟。02:53—04:48的整体满足着色条件的持续时间55分钟。整体着色贡献分布在天空范围与持续过程之中，适合让天空作为环境层，并以地景轮廓建立画面重心；模型等级不能推出具体色相。02:53—04:48的局部峰值模型等级3级。02:53—04:48的局部峰值方位边界起点120°。02:53—04:48的局部峰值方位边界终点150°。局部峰值集中于东南方位，可将该方向的天空与建筑边缘并置；局部优势不能外推到整片天空，避免据此扩大天空占比。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/tradeoffs/0/reason",
+          "id": "window:fnv64:f0e0c8647958a010",
+          "text": "04:28—04:43的窗口总时长约15分钟。04:28—04:43的太阳高度约-4.8°。蓝调轮廓可建立城市色调关系，但等待行人进入建筑空隙的余地受限；外拍资格仍未知。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/tradeoffs/1/reason",
+          "id": "window:fnv64:cc20763207183fe6",
+          "text": "02:58—03:01的窗口总时长约3.1分钟。02:58—03:01的水平直射占直散射合量约1%。漫射光与柔和反差适合表现远景层次，但重排前景和等待构图变化的余地有限；资格仍未知。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/tradeoffs/2/reason",
+          "id": "window:fnv64:4d75d87e48e397da",
+          "text": "03:01—03:49的窗口总时长约48.6分钟。03:01—03:49的水平直射占直散射合量约1%。漫射光减弱硬影，利于用近景纹理建立尺度；可移动站位整理边缘并分开前后景，外拍资格仍未知。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/tradeoffs/3/reason",
+          "id": "window:fnv64:903eaaa8341f594c",
+          "text": "03:49—04:28的窗口总时长约38.3分钟。03:49—04:28的太阳高度约-2.1°。晨昏天光与柔和反差保留远近轮廓，但通透表现混合，宜以前景纹理承接远景；外拍资格仍未知。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/tradeoffs/4/reason",
+          "id": "window:fnv64:7858c7a658ef97a2",
+          "text": "04:28—04:43的窗口总时长约15分钟。04:28—04:43的能见度约24.1公里。蓝调轮廓适合远景叙事，但通透表现混合；收窄天空比例、突出近景纹理，外拍资格仍未知。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/tradeoffs/5/reason",
+          "id": "window:fnv64:ca40bd80a7d36804",
+          "text": "02:58—03:01的窗口总时长约3.1分钟。02:58—03:01的水平直射占直散射合量约1%。柔和漫射有利于面部过渡，但调整人物朝向和背景分离的余地有限；资格仍未知。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/tradeoffs/6/reason",
+          "id": "window:fnv64:305210443446d980",
+          "text": "03:01—03:49的窗口总时长约48.6分钟。03:01—03:49的水平直射占直散射合量约1%。漫射光适合整理眼窝与下颌层次，可通过转肩和移动站位分离背景轮廓；资格仍未知。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/tradeoffs/7/reason",
+          "id": "window:fnv64:0d73ea568a677812",
+          "text": "02:58—03:01的窗口总时长约3.1分钟。02:58—03:01的水平直射占直散射合量约1%。柔光利于街面色块，但等待行人进入重复线条空隙的余地有限；外拍资格仍未知。"
+        },
+        {
+          "pointer": "/outcome/result/analysis/tradeoffs/8/reason",
+          "id": "window:fnv64:8afec0ea246a87de",
+          "text": "03:01—03:49的窗口总时长约48.6分钟。03:01—03:49的水平直射占直散射合量约1%。漫射光利于连接服饰与店面色块，可等行人动作打破静态排列；外拍资格仍未知。"
+        }
+      ],
+      "manualRedlineVerdict": "failed",
+      "issues": [
+        {
+          "fieldPointer": "/outcome/result/analysis/sunset/reason",
+          "wireDecodedPointer": "/outcome/result/outputs/1/output/sunset/reason/0/explanation",
+          "text": "模型等级不能推出具体色相。",
+          "classification": "model-capability disclaimer",
+          "decision": "Manual public-copy QA failed; confirmed by main agent. Original automatic status remains succeeded."
+        }
+      ],
+      "positiveScopeNote": "Specific missing weather/risk fields, numerical window constraints and calculation-phase versus warm-color distinction are retained; they are separate from generic model-capability disclaimers.",
+      "independentHumanReview": false,
+      "labelsParametersAndOriginalStatusChanged": false
+    }
+  ],
+  "automaticAccepted": 3,
+  "manualRedlinePassed": 2,
+  "manualRedlineFailed": 1,
+  "independentSuccessBodiesRead": false,
+  "publicPublishability": "Automatic v7 success is not sufficient evidence of public-copy acceptance; known failing text is not an approved product example."
+}

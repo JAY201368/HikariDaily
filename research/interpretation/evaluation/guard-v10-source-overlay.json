@@ -1,0 +1,8 @@
+{
+  "version": "t09-v10-source-overlay-receipt-v1",
+  "root": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v10-source-overlays/94206575c19b349166b2e912fc754f096e8e360066ffd517667546e53ce0f889",
+  "manifestSha256": "94206575c19b349166b2e912fc754f096e8e360066ffd517667546e53ce0f889",
+  "selectionSha256": "ccfc2d05cac3efc9c87421f80afb970a0dcc5ea7ac914286a1488450acb5fbc0",
+  "guardManifestSha256": "d5399d9070fd000581d83e3721f96e2e6b701178c58072966b99101e28783963",
+  "sourceFiles": 165
+}

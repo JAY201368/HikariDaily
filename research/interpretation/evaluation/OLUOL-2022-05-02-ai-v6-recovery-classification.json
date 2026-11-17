@@ -1,0 +1,338 @@
+{
+  "version": "t09-recovery-first-case-semantic-classification-v1",
+  "caseId": "OLUOL-2022-05-02",
+  "originalArtifactSha256": "beb1e082728f81467003f28318ef1ed2ce7cbf184e8a14bdb86b381b37ee4c50",
+  "originalStatus": "failed",
+  "originalCalls": 2,
+  "originalDurationMs": 774970,
+  "knownUsage": {
+    "inputTokens": 158078,
+    "outputTokens": 40934,
+    "totalTokens": 199012
+  },
+  "providerCallsForThisDiagnosis": 0,
+  "references": {
+    "diagnostic": "evaluation/OLUOL-2022-05-02-ai-v6-recovery-analysis-diagnostics.json",
+    "diagnosticSha256": "3c6e1ecba76e790e37a197731a572c8ff10a973b2cfc9f5999b601722b01e579"
+  },
+  "componentSupports": [
+    {
+      "factId": "light:0",
+      "range": {
+        "start": "2022-05-03T01:59:04.229+08:00",
+        "end": "2022-05-03T02:00:00.000+08:00"
+      },
+      "altitude": 7.208168388361838,
+      "quantities": [
+        {
+          "field": "cloudTotal",
+          "value": 5,
+          "unit": "%",
+          "origin": "sample",
+          "precision": null,
+          "range": {
+            "start": "2022-05-02T15:00:00Z",
+            "end": "2022-05-03T02:00:00.000+08:00"
+          }
+        },
+        {
+          "field": "directFraction",
+          "value": 80,
+          "unit": "%",
+          "origin": "program",
+          "precision": 1,
+          "range": {
+            "start": "2022-05-03T01:59:04.229+08:00",
+            "end": "2022-05-03T02:00:00.000+08:00"
+          }
+        },
+        {
+          "field": "lowCloud",
+          "value": 2,
+          "unit": "%",
+          "origin": "program",
+          "precision": 1,
+          "range": {
+            "start": "2022-05-03T01:59:04.229+08:00",
+            "end": "2022-05-03T02:00:00.000+08:00"
+          }
+        },
+        {
+          "field": "directFraction",
+          "value": 80,
+          "unit": "%",
+          "origin": "program",
+          "precision": 1,
+          "range": {
+            "start": "2022-05-03T01:59:04.229+08:00",
+            "end": "2022-05-03T02:00:00.000+08:00"
+          }
+        },
+        {
+          "field": "lowCloud",
+          "value": 2,
+          "unit": "%",
+          "origin": "program",
+          "precision": 1,
+          "range": {
+            "start": "2022-05-03T01:59:04.229+08:00",
+            "end": "2022-05-03T02:00:00.000+08:00"
+          }
+        },
+        {
+          "field": "directFraction",
+          "value": 80.03059116640648,
+          "unit": "%",
+          "origin": "ratio",
+          "precision": null,
+          "range": {
+            "end": "2022-05-02T18:00:00Z",
+            "start": "2022-05-02T12:00:00Z"
+          }
+        }
+      ]
+    },
+    {
+      "factId": "light:1",
+      "range": {
+        "start": "2022-05-03T02:00:00.000+08:00",
+        "end": "2022-05-03T02:08:16.633+08:00"
+      },
+      "altitude": 6.547503877829478,
+      "quantities": [
+        {
+          "field": "cloudTotal",
+          "value": 29.3,
+          "unit": "%",
+          "origin": "sample",
+          "precision": null,
+          "range": {
+            "start": "2022-05-02T18:00:00Z",
+            "end": "2022-05-03T05:00:00.000+08:00"
+          }
+        },
+        {
+          "field": "directFraction",
+          "value": 28,
+          "unit": "%",
+          "origin": "program",
+          "precision": 1,
+          "range": {
+            "start": "2022-05-03T02:00:00.000+08:00",
+            "end": "2022-05-03T02:08:16.633+08:00"
+          }
+        },
+        {
+          "field": "lowCloud",
+          "value": 0,
+          "unit": "%",
+          "origin": "program",
+          "precision": 1,
+          "range": {
+            "start": "2022-05-03T02:00:00.000+08:00",
+            "end": "2022-05-03T02:08:16.633+08:00"
+          }
+        },
+        {
+          "field": "directFraction",
+          "value": 28,
+          "unit": "%",
+          "origin": "program",
+          "precision": 1,
+          "range": {
+            "start": "2022-05-03T02:00:00.000+08:00",
+            "end": "2022-05-03T02:08:16.633+08:00"
+          }
+        },
+        {
+          "field": "lowCloud",
+          "value": 0,
+          "unit": "%",
+          "origin": "program",
+          "precision": 1,
+          "range": {
+            "start": "2022-05-03T02:00:00.000+08:00",
+            "end": "2022-05-03T02:08:16.633+08:00"
+          }
+        },
+        {
+          "field": "directFraction",
+          "value": 27.76280323450135,
+          "unit": "%",
+          "origin": "ratio",
+          "precision": null,
+          "range": {
+            "end": "2022-05-02T21:00:00Z",
+            "start": "2022-05-02T18:00:00Z"
+          }
+        }
+      ]
+    }
+  ],
+  "classifications": [
+    {
+      "responseIndex": 0,
+      "scope": "opportunity:fnv64:abb86eceffb2799a",
+      "classification": "implementation-field-binding-false-positive",
+      "originalReason": "直射占比约28%、低层最大云量约0%，柔光利于远景分层；窗口约8分钟，先定前景与主脊线。",
+      "actualParsedClaim": {
+        "field": "cloudTotal",
+        "value": 0,
+        "unit": "%",
+        "approximate": true,
+        "exact": false,
+        "digits": 0,
+        "comparison": "eq",
+        "index": 16
+      },
+      "expectedField": "lowCloud",
+      "sameComponentSupported": true
+    },
+    {
+      "responseIndex": 0,
+      "scope": "opportunity:fnv64:47f90affbd363ae3",
+      "classification": "provided-solar-quantity-support-gap",
+      "originalReason": "水平直射占比约80%、太阳高度约7°，侧光拉长地形投影；沿山脊取景，避免亮边重叠。",
+      "actualParsedClaim": {
+        "field": "unknown",
+        "value": 7,
+        "unit": "",
+        "approximate": true,
+        "exact": false,
+        "digits": 0,
+        "comparison": "eq",
+        "index": 16
+      },
+      "providedSolarAltitudeDegrees": 7.208168388361838,
+      "roundedSolarAltitudeDegrees": 7,
+      "providedFact": "light:0",
+      "proposedType": "solarAltitude/deg; distinct from sunset sky elevation"
+    },
+    {
+      "responseIndex": 0,
+      "scope": "opportunity:fnv64:e624c02cd71517c0",
+      "classification": "implementation-field-binding-false-positive",
+      "originalReason": "约80%水平直射形成清晰轮廓光；让人物侧向受光并分离亮边与暗发，窗口不足1分钟。",
+      "actualParsedClaim": {
+        "field": "unknown",
+        "value": 80,
+        "unit": "%",
+        "approximate": true,
+        "exact": false,
+        "digits": 0,
+        "comparison": "eq",
+        "index": 1
+      },
+      "expectedField": "directFraction",
+      "sameComponentSupported": true
+    },
+    {
+      "responseIndex": 0,
+      "scope": "opportunity:fnv64:3c7f0c503cf04aac",
+      "classification": "implementation-field-binding-false-positive",
+      "originalReason": "漫射占优、低层最大云量约0%，面部过渡柔和；约8分钟窗口先让人物朝向开阔处。",
+      "actualParsedClaim": {
+        "field": "cloudTotal",
+        "value": 0,
+        "unit": "%",
+        "approximate": true,
+        "exact": false,
+        "digits": 0,
+        "comparison": "eq",
+        "index": 12
+      },
+      "expectedField": "lowCloud",
+      "sameComponentSupported": true
+    },
+    {
+      "responseIndex": 0,
+      "scope": "opportunity:fnv64:8cf15b44ca89a2c8",
+      "classification": "implementation-field-binding-false-positive",
+      "originalReason": "约80%直射且反差强，投影边界清晰；选简洁亮面等待人物穿越明暗交界，窗口不足1分钟。",
+      "actualParsedClaim": {
+        "field": "unknown",
+        "value": 80,
+        "unit": "%",
+        "approximate": true,
+        "exact": false,
+        "digits": 0,
+        "comparison": "eq",
+        "index": 1
+      },
+      "expectedField": "directFraction",
+      "sameComponentSupported": true
+    },
+    {
+      "responseIndex": 0,
+      "scope": "sunset.reason",
+      "classification": "implementation-overall-field-binding-plus-area-time-unit-contract-gap",
+      "originalReason": "整体模型等级为3，着色条件面积时间约61分钟；峰值亦为3级但属局部或短时，风险资格因缺少天气码与小时雨量仍未知。",
+      "actualParsedClaims": [
+        {
+          "field": "unknown",
+          "value": 3,
+          "unit": "level",
+          "approximate": false,
+          "exact": false,
+          "digits": 0,
+          "comparison": "eq",
+          "index": 7
+        },
+        {
+          "field": "colouredAreaTime",
+          "value": 61,
+          "unit": "min",
+          "approximate": true,
+          "exact": false,
+          "digits": 0,
+          "comparison": "eq",
+          "index": 18
+        },
+        {
+          "field": "peakLevel",
+          "value": 3,
+          "unit": "level",
+          "approximate": false,
+          "exact": false,
+          "digits": 0,
+          "comparison": "eq",
+          "index": 27
+        }
+      ],
+      "actualOverallLevel": 3,
+      "actualPeakLevel": 3,
+      "actualActiveMinutes": 75,
+      "actualColouredAreaMinutes": 61.19886258336629,
+      "note": "Overall3 matches. Explicit area-time value61 is the rounded61.19886258; validator parses colouredAreaTime but keeps min instead of sky-fraction*min. Unit wording decision belongs to parent; do not substitute active duration75."
+    },
+    {
+      "responseIndex": 1,
+      "scope": "sunset.reason",
+      "classification": "implementation-shared-value-binding-false-positive",
+      "originalReason": "整体与局部峰值分开看：模型均为3级但峰值仅局部；风险资格缺项，霞色、暖余晖和可着色范围未知。",
+      "actualParsedClaims": [
+        {
+          "field": "unknown",
+          "value": 3,
+          "unit": "level",
+          "approximate": false,
+          "exact": false,
+          "digits": 0,
+          "comparison": "eq",
+          "index": 15
+        }
+      ],
+      "actualOverallLevel": 3,
+      "actualPeakLevel": 3,
+      "actualActiveMinutes": 75,
+      "actualColouredAreaMinutes": 61.19886258336629,
+      "note": "Only residual in full response; both 3-level values match the explicitly referenced sunset fact."
+    }
+  ],
+  "disposition": "Original invalid-analysis stays unchanged. Implementation false positive verified in the sole second-response residual; stop remaining5 for parent-owned correction. Do not resample this case.",
+  "historicalKnownSubtotalIncludingTechnicalProbe": 1121820,
+  "historicalUnknownUsageAttempts": 6,
+  "historicalTotalTokens": null,
+  "independentLabelsRead": false,
+  "parameterFreezeCreated": false
+}

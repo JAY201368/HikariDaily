@@ -1,0 +1,125 @@
+{
+  "calibrationTasks": 8,
+  "configuredModel": "gpt-6-luna",
+  "editorCalls": 0,
+  "effort": "max",
+  "independentTasks": 8,
+  "maximumAnalysisAttemptsPerTask": 2,
+  "orderedCases": [
+    {
+      "date": "2022-04-02",
+      "id": "OLUOL-2022-04-02",
+      "split": "calibration",
+      "station": "OLUOL",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-04-02",
+      "id": "OLDLR-2022-04-02",
+      "split": "calibration",
+      "station": "OLDLR",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-05-02",
+      "id": "OLUOL-2022-05-02",
+      "split": "calibration",
+      "station": "OLUOL",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-05-02",
+      "id": "OLDLR-2022-05-02",
+      "split": "calibration",
+      "station": "OLDLR",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-06-02",
+      "id": "OLUOL-2022-06-02",
+      "split": "calibration",
+      "station": "OLUOL",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-06-02",
+      "id": "OLDLR-2022-06-02",
+      "split": "calibration",
+      "station": "OLDLR",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-07-02",
+      "id": "OLUOL-2022-07-02",
+      "split": "calibration",
+      "station": "OLUOL",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-07-02",
+      "id": "OLDLR-2022-07-02",
+      "split": "calibration",
+      "station": "OLDLR",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-04-05",
+      "id": "ESENS-2022-04-05",
+      "split": "independent",
+      "station": "ESENS",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-04-05",
+      "id": "LEEER-2022-04-05",
+      "split": "independent",
+      "station": "LEEER",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-05-05",
+      "id": "ESENS-2022-05-05",
+      "split": "independent",
+      "station": "ESENS",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-05-05",
+      "id": "LEEER-2022-05-05",
+      "split": "independent",
+      "station": "LEEER",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-06-05",
+      "id": "ESENS-2022-06-05",
+      "split": "independent",
+      "station": "ESENS",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-06-05",
+      "id": "LEEER-2022-06-05",
+      "split": "independent",
+      "station": "LEEER",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-07-05",
+      "id": "ESENS-2022-07-05",
+      "split": "independent",
+      "station": "ESENS",
+      "tier": "initial"
+    },
+    {
+      "date": "2022-07-05",
+      "id": "LEEER-2022-07-05",
+      "split": "independent",
+      "station": "LEEER",
+      "tier": "initial"
+    }
+  ],
+  "selectionRule": "First initial-tier cohort entry for each split/station/month, preserving frozen cohort order; no label or model score selection",
+  "tasks": 16,
+  "version": "t09-ai-cohort-v1"
+}

@@ -1,0 +1,357 @@
+{
+  "version": "t09-ai-v3-reference-diagnostics-v1",
+  "contexts": [
+    {
+      "id": "window:fnv64:f34335a1e5695ea5",
+      "range": {
+        "start": "2022-04-03T01:05:10.246+08:00",
+        "end": "2022-04-03T01:18:06.175+08:00"
+      },
+      "durationMinutes": 12.93215,
+      "remainingMinutes": 12.93215,
+      "reason": [
+        "550纳米整柱AOD为0.11。",
+        "能见度支持远景轮廓，通透分项决定远近反差。",
+        "能见度预报约24.1公里。"
+      ],
+      "components": [
+        {
+          "range": {
+            "start": "2022-04-03T01:05:10.246+08:00",
+            "end": "2022-04-03T01:18:06.175+08:00"
+          },
+          "directDiffuse": {
+            "state": "assessed",
+            "value": "diffuse",
+            "reasons": [
+              "同一预报区间的水平直射占直射与散射之和约18%。",
+              "低层最大云覆盖约51%。",
+              "对应预报区间总短波辐射约328瓦/平方米。"
+            ],
+            "evidenceIds": [
+              "historical-series-0542a3f943504931ae3a96785146c19b2a12d88aea4acbee02c0c5d47d6c48be",
+              "historical-series-09e475abfe6cb3543d86c6db7eb06ed22c39b4d5444a346ca92ef53cd366fecb",
+              "historical-series-0a4afa1d47481edc79da03c1d0e0c1eef2ae4626fac479f5f86b832a6bc6644e",
+              "historical-series-18f21b51a3ee6b1c30dd35d8bce531b5177e7a79ed66a1994daf57130e49e2b1",
+              "historical-series-1b32297ab0293c3ea7fd1b72e35cab777a406f07fd6c6aebb383c221b482f20e",
+              "historical-series-234c0d15be943b0f48af3cee646e893b2a2c61689d0628ade9ce0094b06a3b3b",
+              "historical-series-336a9a879870fb4f88f6587871f803b74ff76e24f2f427bc8cfc7b93f31bf763",
+              "historical-series-367db944349b8fe324aaa184dc196e1a5b57cfcdaed5be2acc73e446f396350c",
+              "historical-series-49029bda0609bacd24ba1b2559f94910b170c840e790d605c8de39bfcdc0f2cb",
+              "historical-series-6c22552c87514fc697bb8b2e1e0c3efc4b1541f826e7b7cc70998e8d94e90e21",
+              "historical-series-6ebd7de53868108f37f67840956619fd4d2b65a6d667afed5f2f5d51b279b962",
+              "historical-series-7c256381aaa371f4c9d3818b6d7ed8ae74e0b64146c9b315efbde3d1b832c986",
+              "historical-series-8b74788a98a674e9a443cd65fcab48b0b96a7a085c0301ef598d99ae724036a4",
+              "historical-series-94c6296e8dc98a62b771018fd5fd9f606dcc880089edd5bfc56318c1f7c8c248",
+              "historical-series-9c134736d22bf6990c2469e4594d1030d0a95702a2f0bccd68fe1deb69f885fa",
+              "historical-series-9efad3fbc2f9de724ea281beebd7fef3e93ab28b4572de16e83b91d4e6d3b254",
+              "historical-series-a46b72f91e8cd7b16ca7c663b144602515ad7322269155f9c13e87cacfc3bc75",
+              "historical-series-ba7a9acbba57919353553f6ade7a7ff091842f6851771855a64a2f26b081f6c7",
+              "historical-series-bd09c55decf7cc0eb326cd253835f63d739572e894d7700f520bdde7fc524bef",
+              "historical-series-c9bfc0061aaeac417bd1d56eccc6ed8b7383b1458919e8c29e62a1ce48736b15",
+              "historical-series-d3ac0693246c49060c4eab52df79ef39e8160f3e845146833fa586f9bae469bc",
+              "historical-series-d78dbd7f7923230a50104b29d577fb89d7f0e6a534a742dce826f6c84b0b6959",
+              "historical-series-dc56b5ee23590ce19a9bb7fe6152d708eeecbf08c417aca3e7470818db7514d8",
+              "historical-series-dd0c76521a0fafcba49d25be6df015a34fefe4b73dcb0819b21b75e37ccc54c8",
+              "historical-series-e707c7228ec4fde0b5a3902c48f9a995d67a228dd58adde1b4479a24ab060e29",
+              "historical-series-e9dfc07eb7213148f9dc53d5699596b97feaa58d1bc1dc782a5538347031a697",
+              "historical-series-ed208400b09304d9af240e8d9ee4ebe58da5bf9bd1ab429b62482c2fea86e6b6"
+            ]
+          },
+          "transparency": {
+            "state": "assessed",
+            "value": "clear",
+            "reasons": [
+              "能见度预报约24.1公里。",
+              "550纳米整柱AOD为0.11。"
+            ],
+            "evidenceIds": [
+              "historical-series-396bb67650e63aa0003a4f7bec244c0532cc38094ac013504417f2e40acbfbec",
+              "historical-series-a1d6df2f166606ff1a142abdc1314ec3e62d111e26365b7316fa96e4bdc2cdaa"
+            ]
+          },
+          "unknowns": []
+        }
+      ],
+      "supportContainsS133": false
+    },
+    {
+      "id": "window:fnv64:8ae79dc1cff3e9cd",
+      "range": {
+        "start": "2022-04-03T01:58:07.995+08:00",
+        "end": "2022-04-03T02:00:00.000+08:00"
+      },
+      "durationMinutes": 1.86675,
+      "remainingMinutes": 1.86675,
+      "reason": [
+        "550纳米整柱AOD为0.11。",
+        "能见度支持远景轮廓，通透分项决定远近反差。",
+        "能见度预报约24.1公里。"
+      ],
+      "components": [
+        {
+          "range": {
+            "start": "2022-04-03T01:58:07.995+08:00",
+            "end": "2022-04-03T02:00:00.000+08:00"
+          },
+          "directDiffuse": {
+            "state": "assessed",
+            "value": "twilight",
+            "reasons": [
+              "太阳在地平线下，使用晨昏天光。",
+              "对应预报区间总短波辐射约328瓦/平方米。"
+            ],
+            "evidenceIds": [
+              "historical-series-0542a3f943504931ae3a96785146c19b2a12d88aea4acbee02c0c5d47d6c48be",
+              "historical-series-09e475abfe6cb3543d86c6db7eb06ed22c39b4d5444a346ca92ef53cd366fecb",
+              "historical-series-0a4afa1d47481edc79da03c1d0e0c1eef2ae4626fac479f5f86b832a6bc6644e",
+              "historical-series-18f21b51a3ee6b1c30dd35d8bce531b5177e7a79ed66a1994daf57130e49e2b1",
+              "historical-series-1b32297ab0293c3ea7fd1b72e35cab777a406f07fd6c6aebb383c221b482f20e",
+              "historical-series-234c0d15be943b0f48af3cee646e893b2a2c61689d0628ade9ce0094b06a3b3b",
+              "historical-series-336a9a879870fb4f88f6587871f803b74ff76e24f2f427bc8cfc7b93f31bf763",
+              "historical-series-367db944349b8fe324aaa184dc196e1a5b57cfcdaed5be2acc73e446f396350c",
+              "historical-series-49029bda0609bacd24ba1b2559f94910b170c840e790d605c8de39bfcdc0f2cb",
+              "historical-series-6c22552c87514fc697bb8b2e1e0c3efc4b1541f826e7b7cc70998e8d94e90e21",
+              "historical-series-6ebd7de53868108f37f67840956619fd4d2b65a6d667afed5f2f5d51b279b962",
+              "historical-series-7c256381aaa371f4c9d3818b6d7ed8ae74e0b64146c9b315efbde3d1b832c986",
+              "historical-series-8b74788a98a674e9a443cd65fcab48b0b96a7a085c0301ef598d99ae724036a4",
+              "historical-series-94c6296e8dc98a62b771018fd5fd9f606dcc880089edd5bfc56318c1f7c8c248",
+              "historical-series-9c134736d22bf6990c2469e4594d1030d0a95702a2f0bccd68fe1deb69f885fa",
+              "historical-series-9efad3fbc2f9de724ea281beebd7fef3e93ab28b4572de16e83b91d4e6d3b254",
+              "historical-series-a46b72f91e8cd7b16ca7c663b144602515ad7322269155f9c13e87cacfc3bc75",
+              "historical-series-ba7a9acbba57919353553f6ade7a7ff091842f6851771855a64a2f26b081f6c7",
+              "historical-series-bd09c55decf7cc0eb326cd253835f63d739572e894d7700f520bdde7fc524bef",
+              "historical-series-c9bfc0061aaeac417bd1d56eccc6ed8b7383b1458919e8c29e62a1ce48736b15",
+              "historical-series-d3ac0693246c49060c4eab52df79ef39e8160f3e845146833fa586f9bae469bc",
+              "historical-series-d78dbd7f7923230a50104b29d577fb89d7f0e6a534a742dce826f6c84b0b6959",
+              "historical-series-dc56b5ee23590ce19a9bb7fe6152d708eeecbf08c417aca3e7470818db7514d8",
+              "historical-series-dd0c76521a0fafcba49d25be6df015a34fefe4b73dcb0819b21b75e37ccc54c8",
+              "historical-series-e707c7228ec4fde0b5a3902c48f9a995d67a228dd58adde1b4479a24ab060e29"
+            ]
+          },
+          "transparency": {
+            "state": "assessed",
+            "value": "clear",
+            "reasons": [
+              "能见度预报约24.1公里。",
+              "550纳米整柱AOD为0.11。"
+            ],
+            "evidenceIds": [
+              "historical-series-396bb67650e63aa0003a4f7bec244c0532cc38094ac013504417f2e40acbfbec",
+              "historical-series-a1d6df2f166606ff1a142abdc1314ec3e62d111e26365b7316fa96e4bdc2cdaa"
+            ]
+          },
+          "unknowns": []
+        }
+      ],
+      "supportContainsS133": false
+    },
+    {
+      "id": "window:fnv64:887e334cb7a83f00",
+      "range": {
+        "start": "2022-04-03T02:00:00.000+08:00",
+        "end": "2022-04-03T02:25:26.468+08:00"
+      },
+      "durationMinutes": 25.441133333333333,
+      "remainingMinutes": 25.441133333333333,
+      "reason": [
+        "550纳米整柱AOD为0.08。",
+        "能见度支持远景轮廓，通透分项决定远近反差。",
+        "能见度预报约24.1公里。"
+      ],
+      "components": [
+        {
+          "range": {
+            "start": "2022-04-03T02:00:00.000+08:00",
+            "end": "2022-04-03T02:25:26.468+08:00"
+          },
+          "directDiffuse": {
+            "state": "assessed",
+            "value": "twilight",
+            "reasons": [
+              "太阳在地平线下，使用晨昏天光。",
+              "对应预报区间总短波辐射约0瓦/平方米。"
+            ],
+            "evidenceIds": [
+              "historical-series-0542a3f943504931ae3a96785146c19b2a12d88aea4acbee02c0c5d47d6c48be",
+              "historical-series-09e475abfe6cb3543d86c6db7eb06ed22c39b4d5444a346ca92ef53cd366fecb",
+              "historical-series-0a4afa1d47481edc79da03c1d0e0c1eef2ae4626fac479f5f86b832a6bc6644e",
+              "historical-series-18f21b51a3ee6b1c30dd35d8bce531b5177e7a79ed66a1994daf57130e49e2b1",
+              "historical-series-1b32297ab0293c3ea7fd1b72e35cab777a406f07fd6c6aebb383c221b482f20e",
+              "historical-series-1fc8e5da4929b70deeeed5da3194d153a30ba3ce92a9fb7c931b90de76fb9087",
+              "historical-series-234c0d15be943b0f48af3cee646e893b2a2c61689d0628ade9ce0094b06a3b3b",
+              "historical-series-336a9a879870fb4f88f6587871f803b74ff76e24f2f427bc8cfc7b93f31bf763",
+              "historical-series-367db944349b8fe324aaa184dc196e1a5b57cfcdaed5be2acc73e446f396350c",
+              "historical-series-49029bda0609bacd24ba1b2559f94910b170c840e790d605c8de39bfcdc0f2cb",
+              "historical-series-6c22552c87514fc697bb8b2e1e0c3efc4b1541f826e7b7cc70998e8d94e90e21",
+              "historical-series-6ebd7de53868108f37f67840956619fd4d2b65a6d667afed5f2f5d51b279b962",
+              "historical-series-7c256381aaa371f4c9d3818b6d7ed8ae74e0b64146c9b315efbde3d1b832c986",
+              "historical-series-8b74788a98a674e9a443cd65fcab48b0b96a7a085c0301ef598d99ae724036a4",
+              "historical-series-94c6296e8dc98a62b771018fd5fd9f606dcc880089edd5bfc56318c1f7c8c248",
+              "historical-series-9c134736d22bf6990c2469e4594d1030d0a95702a2f0bccd68fe1deb69f885fa",
+              "historical-series-9efad3fbc2f9de724ea281beebd7fef3e93ab28b4572de16e83b91d4e6d3b254",
+              "historical-series-ba7a9acbba57919353553f6ade7a7ff091842f6851771855a64a2f26b081f6c7",
+              "historical-series-bd09c55decf7cc0eb326cd253835f63d739572e894d7700f520bdde7fc524bef",
+              "historical-series-c9bfc0061aaeac417bd1d56eccc6ed8b7383b1458919e8c29e62a1ce48736b15",
+              "historical-series-d3ac0693246c49060c4eab52df79ef39e8160f3e845146833fa586f9bae469bc",
+              "historical-series-d78dbd7f7923230a50104b29d577fb89d7f0e6a534a742dce826f6c84b0b6959",
+              "historical-series-dc56b5ee23590ce19a9bb7fe6152d708eeecbf08c417aca3e7470818db7514d8",
+              "historical-series-dd0c76521a0fafcba49d25be6df015a34fefe4b73dcb0819b21b75e37ccc54c8",
+              "historical-series-e707c7228ec4fde0b5a3902c48f9a995d67a228dd58adde1b4479a24ab060e29"
+            ]
+          },
+          "transparency": {
+            "state": "assessed",
+            "value": "clear",
+            "reasons": [
+              "能见度预报约24.1公里。",
+              "550纳米整柱AOD为0.08。"
+            ],
+            "evidenceIds": [
+              "historical-series-396bb67650e63aa0003a4f7bec244c0532cc38094ac013504417f2e40acbfbec",
+              "historical-series-a1d6df2f166606ff1a142abdc1314ec3e62d111e26365b7316fa96e4bdc2cdaa"
+            ]
+          },
+          "unknowns": [
+            "缺少同源同区间的水平直射与散射辐射配对。",
+            "缺少相邻的同源时段，光线变化未知。"
+          ]
+        }
+      ],
+      "supportContainsS133": true
+    },
+    {
+      "id": "window:fnv64:be26b14c368552a8",
+      "range": {
+        "start": "2022-04-03T02:25:26.468+08:00",
+        "end": "2022-04-03T02:39:15.280+08:00"
+      },
+      "durationMinutes": 13.813533333333334,
+      "remainingMinutes": 13.813533333333334,
+      "reason": [
+        "550纳米整柱AOD为0.08。",
+        "能见度支持远景轮廓，通透分项决定远近反差。",
+        "能见度预报约24.1公里。"
+      ],
+      "components": [
+        {
+          "range": {
+            "start": "2022-04-03T02:25:26.468+08:00",
+            "end": "2022-04-03T02:39:15.280+08:00"
+          },
+          "directDiffuse": {
+            "state": "assessed",
+            "value": "twilight",
+            "reasons": [
+              "太阳在地平线下，使用晨昏天光。",
+              "对应预报区间总短波辐射约0瓦/平方米。"
+            ],
+            "evidenceIds": [
+              "historical-series-0542a3f943504931ae3a96785146c19b2a12d88aea4acbee02c0c5d47d6c48be",
+              "historical-series-09e475abfe6cb3543d86c6db7eb06ed22c39b4d5444a346ca92ef53cd366fecb",
+              "historical-series-0a4afa1d47481edc79da03c1d0e0c1eef2ae4626fac479f5f86b832a6bc6644e",
+              "historical-series-18f21b51a3ee6b1c30dd35d8bce531b5177e7a79ed66a1994daf57130e49e2b1",
+              "historical-series-1b32297ab0293c3ea7fd1b72e35cab777a406f07fd6c6aebb383c221b482f20e",
+              "historical-series-1fc8e5da4929b70deeeed5da3194d153a30ba3ce92a9fb7c931b90de76fb9087",
+              "historical-series-234c0d15be943b0f48af3cee646e893b2a2c61689d0628ade9ce0094b06a3b3b",
+              "historical-series-336a9a879870fb4f88f6587871f803b74ff76e24f2f427bc8cfc7b93f31bf763",
+              "historical-series-367db944349b8fe324aaa184dc196e1a5b57cfcdaed5be2acc73e446f396350c",
+              "historical-series-49029bda0609bacd24ba1b2559f94910b170c840e790d605c8de39bfcdc0f2cb",
+              "historical-series-6c22552c87514fc697bb8b2e1e0c3efc4b1541f826e7b7cc70998e8d94e90e21",
+              "historical-series-6ebd7de53868108f37f67840956619fd4d2b65a6d667afed5f2f5d51b279b962",
+              "historical-series-7c256381aaa371f4c9d3818b6d7ed8ae74e0b64146c9b315efbde3d1b832c986",
+              "historical-series-8b74788a98a674e9a443cd65fcab48b0b96a7a085c0301ef598d99ae724036a4",
+              "historical-series-94c6296e8dc98a62b771018fd5fd9f606dcc880089edd5bfc56318c1f7c8c248",
+              "historical-series-9c134736d22bf6990c2469e4594d1030d0a95702a2f0bccd68fe1deb69f885fa",
+              "historical-series-9efad3fbc2f9de724ea281beebd7fef3e93ab28b4572de16e83b91d4e6d3b254",
+              "historical-series-ba7a9acbba57919353553f6ade7a7ff091842f6851771855a64a2f26b081f6c7",
+              "historical-series-bd09c55decf7cc0eb326cd253835f63d739572e894d7700f520bdde7fc524bef",
+              "historical-series-c9bfc0061aaeac417bd1d56eccc6ed8b7383b1458919e8c29e62a1ce48736b15",
+              "historical-series-d3ac0693246c49060c4eab52df79ef39e8160f3e845146833fa586f9bae469bc",
+              "historical-series-d78dbd7f7923230a50104b29d577fb89d7f0e6a534a742dce826f6c84b0b6959",
+              "historical-series-dc56b5ee23590ce19a9bb7fe6152d708eeecbf08c417aca3e7470818db7514d8",
+              "historical-series-dd0c76521a0fafcba49d25be6df015a34fefe4b73dcb0819b21b75e37ccc54c8",
+              "historical-series-e707c7228ec4fde0b5a3902c48f9a995d67a228dd58adde1b4479a24ab060e29"
+            ]
+          },
+          "transparency": {
+            "state": "assessed",
+            "value": "clear",
+            "reasons": [
+              "能见度预报约24.1公里。",
+              "550纳米整柱AOD为0.08。"
+            ],
+            "evidenceIds": [
+              "historical-series-396bb67650e63aa0003a4f7bec244c0532cc38094ac013504417f2e40acbfbec",
+              "historical-series-a1d6df2f166606ff1a142abdc1314ec3e62d111e26365b7316fa96e4bdc2cdaa"
+            ]
+          },
+          "unknowns": [
+            "缺少同源同区间的水平直射与散射辐射配对。",
+            "缺少相邻的同源时段，光线变化未知。"
+          ]
+        }
+      ],
+      "supportContainsS133": true
+    }
+  ],
+  "supports": {
+    "s103": [
+      {
+        "field": "visibility",
+        "pointId": "observer",
+        "samples": [
+          {
+            "reasonCode": null,
+            "state": "ok",
+            "validRange": null,
+            "validTime": "2022-04-02T15:00:00Z",
+            "value": 24134.87522
+          },
+          {
+            "reasonCode": null,
+            "state": "ok",
+            "validRange": null,
+            "validTime": "2022-04-02T18:00:00Z",
+            "value": 24134.834476
+          },
+          {
+            "reasonCode": null,
+            "state": "ok",
+            "validRange": null,
+            "validTime": "2022-04-02T21:00:00Z",
+            "value": 24135.184656
+          }
+        ]
+      }
+    ],
+    "s133": [
+      {
+        "field": "shortwaveRadiation",
+        "pointId": "observer",
+        "samples": [
+          {
+            "reasonCode": null,
+            "state": "ok",
+            "validRange": {
+              "end": "2022-04-02T15:00:00Z",
+              "start": "2022-04-02T12:00:00Z"
+            },
+            "validTime": "2022-04-02T15:00:00Z",
+            "value": 489.24
+          },
+          {
+            "reasonCode": null,
+            "state": "ok",
+            "validRange": {
+              "end": "2022-04-02T21:00:00Z",
+              "start": "2022-04-02T18:00:00Z"
+            },
+            "validTime": "2022-04-02T21:00:00Z",
+            "value": 0
+          }
+        ]
+      }
+    ]
+  }
+}

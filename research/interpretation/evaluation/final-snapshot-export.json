@@ -1,0 +1,181 @@
+{
+  "version": "t09-final-snapshot-export-v1",
+  "createdAt": "2026-11-17T11:29:41.248043+00:00",
+  "snapshotRoot": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/execution-snapshots/ed26ba863173d05f56144c3bc992ef0c45457cb2a4c66a716f32c9841e7bce94",
+  "snapshotManifestSha256": "ed26ba863173d05f56144c3bc992ef0c45457cb2a4c66a716f32c9841e7bce94",
+  "parameterFreezeSha256": "878e659a00a34e8d8530648b70306daf4b6788b3f2fb2427b24f3a5695d121ce",
+  "scriptSha256": "b8b8a58c2e80dd041a048d553c893321f2e52dab346cea638ea16913f019448d",
+  "completeIndependentCases": 8,
+  "files": [
+    {
+      "path": "evaluation/ai-v9-frozen/ESENS-2022-04-05.json",
+      "sha256": "5317ee3de86d3d5873ea605101e61e209d9534d3d8644ba6fc0c9fec958a3721",
+      "bytes": 12601
+    },
+    {
+      "path": "evaluation/ai-v9-frozen/LEEER-2022-04-05.json",
+      "sha256": "41ea143e173847349413f7cc338b82e230de2c10838abe4c2f69aa683cbcbad9",
+      "bytes": 12601
+    },
+    {
+      "path": "evaluation/ai-v9-frozen/ESENS-2022-05-05.json",
+      "sha256": "813b9cf38f0579fe9b6fc3efbe596a0069aad5ce8599d419a56a71270e6383f1",
+      "bytes": 471217
+    },
+    {
+      "path": "evaluation/ai-v9-frozen/LEEER-2022-05-05.json",
+      "sha256": "d7d041cfa2519eeca0d2760c7b470881a2ba9f6a536941d6f7a04bdc8110ccc1",
+      "bytes": 12647
+    },
+    {
+      "path": "evaluation/ai-v9-frozen/ESENS-2022-06-05.json",
+      "sha256": "06163dd29b91cd4790b6740b701612e99460ebc729a1ca73352d787d78a40cec",
+      "bytes": 10753
+    },
+    {
+      "path": "evaluation/ai-v9-frozen/LEEER-2022-06-05.json",
+      "sha256": "85132ce8b8275b4429a3b070493d188f9406e08234786fababa8bcb720cd72bf",
+      "bytes": 12600
+    },
+    {
+      "path": "evaluation/ai-v9-frozen/ESENS-2022-07-05.json",
+      "sha256": "47811147c2c74e881f7a4f2d05eff201a96635e658d6a118844843635fd7c33f",
+      "bytes": 12604
+    },
+    {
+      "path": "evaluation/ai-v9-frozen/LEEER-2022-07-05.json",
+      "sha256": "01a299d4d58b77bfdb316320f100a4ca41889f09bc7b67089af752169dcea16b",
+      "bytes": 5452
+    },
+    {
+      "path": "evaluation/ai-output-verification.json",
+      "sha256": "d45207b15d081f98fbb34666117dd9607319a5ee0ae577d40fff24aa7ce6c2ce",
+      "bytes": 13373
+    },
+    {
+      "path": "evaluation/independent-fusion-sensitivity.json",
+      "sha256": "f8ed58da565b68bb72ea5ebe4129e981ac624a29d092bb8df07ac5716e0130fa",
+      "bytes": 48248
+    },
+    {
+      "path": "evaluation/final-report.generated.json",
+      "sha256": "18178895c58e313d58ca33c9cb2f1bf0c6d26237fe30b27511fe24001a79092b",
+      "bytes": 156062
+    },
+    {
+      "path": "T09-RESULTS.generated.md",
+      "sha256": "203764d907b75c48149e288257f4f38c37fbf4272aba9a881e9935dad4d0f22f",
+      "bytes": 3681
+    },
+    {
+      "path": "evaluation/ai-v9-frozen/recovery-ESENS-2022-06-05-mwkk05fe.json",
+      "sha256": "f25fbcf445697c389ca8b848523874990bd25523f699634b426fd6ce0e3fea25",
+      "bytes": 1648
+    },
+    {
+      "path": "evaluation/ai-v9-frozen/recovery-LEEER-2022-07-05-mwklt2at.json",
+      "sha256": "16963a51ea8f51b10ce91962b28f54d200d1427de5b84557288e6477d55e9b5f",
+      "bytes": 1648
+    },
+    {
+      "path": "evaluation/frozen-execution/2026-11-17T09-15-55.674650+00-00.json",
+      "sha256": "ac2848a86373e06ce310e3d1bc6ecf367b0d1ec2cba5bde38cb404bd22f393a8",
+      "bytes": 502
+    },
+    {
+      "path": "evaluation/frozen-execution/2026-11-17T09-15-55.674651+00-00.json",
+      "sha256": "af4c2e36df363a308e838a6d61b03e8b2f24c9060b80bf915a0de75a864425ee",
+      "bytes": 491
+    },
+    {
+      "path": "evaluation/frozen-execution/2026-11-17T09-18-31.306540+00-00.json",
+      "sha256": "4487a3333e282cd67895a85bcd312528ae71445fd1e168b0516981824e6aee0b",
+      "bytes": 502
+    },
+    {
+      "path": "evaluation/frozen-execution/2026-11-17T10-32-47.194031+00-00.json",
+      "sha256": "5e21af068d1c5970513bb0ac86216daadf8034d13f4619c2194aaf180fb7f8f9",
+      "bytes": 505
+    },
+    {
+      "path": "evaluation/frozen-execution/2026-11-17T10-34-07.881646+00-00.json",
+      "sha256": "6118d5192bc3a7c8614d7b316d51caa79f78dcea42083dbf59f3fa8c1fa44342",
+      "bytes": 510
+    },
+    {
+      "path": "evaluation/frozen-execution/2026-11-17T10-51-06.680931+00-00.json",
+      "sha256": "b448109fb1166837d70453cbe231d19f713d081f3277c30ce5fb25981019316b",
+      "bytes": 510
+    },
+    {
+      "path": "evaluation/frozen-execution/2026-11-17T11-09-57.217923+00-00.json",
+      "sha256": "361c6b4b42cd98ea16ab310afcfa2663a0a2fab0377b6f7796622eff9739e5e1",
+      "bytes": 510
+    },
+    {
+      "path": "evaluation/frozen-execution/2026-11-17T11-23-15.842799+00-00.json",
+      "sha256": "e4d44c01795b768f6d92895fac23d45a7f3c3a948c1d329f77e5b7b49205ce20",
+      "bytes": 505
+    },
+    {
+      "path": "evaluation/frozen-execution/2026-11-17T11-26-40.937745+00-00.json",
+      "sha256": "966d49d6fa12e095b08ea1e1a5fda0e03932785d264a93e8246badab2e0fc958",
+      "bytes": 494
+    },
+    {
+      "path": "evaluation/frozen-execution/2026-11-17T11-27-52.066929+00-00.json",
+      "sha256": "e5964876dcee2d90551e2ea06d36b86f4e9184833d884fc01ff6353b12b61266",
+      "bytes": 503
+    },
+    {
+      "path": "evaluation/frozen-execution/2026-11-17T11-29-11.985963+00-00.json",
+      "sha256": "e95a6ed4a965d85e92e4b3e4b00e28e671ce75017fcc43f957d2edacdf8f46d3",
+      "bytes": 491
+    }
+  ],
+  "assets": [
+    {
+      "path": "T09/ai-v9-frozen/ESENS-2022-04-05-mwkh9b5g.json.gz",
+      "sha256": "021849040c45c4dbfef21fcb59895db7ab056082ba9990469b9cd46b1b788237",
+      "bytes": 1213310
+    },
+    {
+      "path": "T09/ai-v9-frozen/LEEER-2022-04-05-mwkh9b5g.json.gz",
+      "sha256": "6e83273a98cb00b376c5aac67a30173a61083cfb016c68b50ce01416946530af",
+      "bytes": 1206239
+    },
+    {
+      "path": "T09/ai-v9-frozen/ESENS-2022-05-05-mwkh9b5g.json.gz",
+      "sha256": "00f151e7e7aa5ff0d2a0fa04898d676bf15938897a3fdfecc755df534906bf04",
+      "bytes": 4401579
+    },
+    {
+      "path": "T09/ai-v9-frozen/LEEER-2022-05-05-mwkh9b5g.json.gz",
+      "sha256": "70462cc592be4a4392af0787fc39fbccebb93b163b39b882449f756220daec7a",
+      "bytes": 1151713
+    },
+    {
+      "path": "T09/ai-v9-frozen/ESENS-2022-06-05-mwkh9b5g.json.gz",
+      "sha256": "e4259d7f5ed72135ef0a75f7e38bb86b5449274bdb45771280a52d29331efc38",
+      "bytes": 1152737
+    },
+    {
+      "path": "T09/ai-v9-frozen/LEEER-2022-06-05-mwkk1vjg.json.gz",
+      "sha256": "026b7e8a682856a8279301670abbf2ae84504ce7644af79bb3e6545e0e55602e",
+      "bytes": 1140589
+    },
+    {
+      "path": "T09/ai-v9-frozen/ESENS-2022-07-05-mwkknpmp.json.gz",
+      "sha256": "cc3b55d6ba94be216eec4ef16324dd7c786ec57690cd53c2f61941c7c49be6b5",
+      "bytes": 1160493
+    },
+    {
+      "path": "T09/ai-v9-frozen/LEEER-2022-07-05-mwklbxxz.json.gz",
+      "sha256": "e150687b967b998e3d43747e3228d0c68eda1cc2ea5e2899213da2e0be7f405f",
+      "bytes": 1074372
+    }
+  ],
+  "allCopiesHashVerified": true,
+  "privateDiagnosticStdoutStderrExported": false,
+  "snapshotSourceParametersModified": false
+}

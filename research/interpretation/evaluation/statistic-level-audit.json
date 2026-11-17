@@ -1,0 +1,53 @@
+{
+  "version": "t09-statistic-level-audit-v1",
+  "createdAt": "2026-11-17T09:25:18.131019+00:00",
+  "result": "passed",
+  "scoringSourceChanged": false,
+  "statistics": {
+    "calibration": {
+      "physical": {
+        "negativeStationDays": 18,
+        "positiveStationDays": 18,
+        "conditionalStationDayMeanFalsePositiveRate": 0.5,
+        "conditionalStationDayMeanFalseNegativeRate": 0.05555555555555555,
+        "conditionalStationDayBalancedAccuracy": 0.7222222222222222,
+        "intervalPooledBalancedAccuracy": 0.7,
+        "storedField": "stationDayBalancedAccuracy",
+        "definition": "Average errors within each station-day separately for observed negatives and positives; average station-day FPR/FNR within each class;1-(macroFPR+macroFNR)/2. Pooled interval BA is a separate field."
+      },
+      "baseline": {
+        "negativeStationDays": 18,
+        "positiveStationDays": 18,
+        "conditionalStationDayMeanFalsePositiveRate": 0.7777777777777778,
+        "conditionalStationDayMeanFalseNegativeRate": 0.2222222222222222,
+        "conditionalStationDayBalancedAccuracy": 0.5,
+        "intervalPooledBalancedAccuracy": 0.44999999999999996,
+        "storedField": "stationDayBalancedAccuracy",
+        "definition": "Average errors within each station-day separately for observed negatives and positives; average station-day FPR/FNR within each class;1-(macroFPR+macroFNR)/2. Pooled interval BA is a separate field."
+      }
+    },
+    "independent": {
+      "physical": {
+        "negativeStationDays": 14,
+        "positiveStationDays": 18,
+        "conditionalStationDayMeanFalsePositiveRate": 0.35714285714285715,
+        "conditionalStationDayMeanFalseNegativeRate": 0.0,
+        "conditionalStationDayBalancedAccuracy": 0.8214285714285714,
+        "intervalPooledBalancedAccuracy": 0.8214285714285714,
+        "storedField": "stationDayBalancedAccuracy",
+        "definition": "Average errors within each station-day separately for observed negatives and positives; average station-day FPR/FNR within each class;1-(macroFPR+macroFNR)/2. Pooled interval BA is a separate field."
+      },
+      "baseline": {
+        "negativeStationDays": 14,
+        "positiveStationDays": 18,
+        "conditionalStationDayMeanFalsePositiveRate": 0.7857142857142857,
+        "conditionalStationDayMeanFalseNegativeRate": 0.1111111111111111,
+        "conditionalStationDayBalancedAccuracy": 0.5515873015873016,
+        "intervalPooledBalancedAccuracy": 0.5545112781954887,
+        "storedField": "stationDayBalancedAccuracy",
+        "definition": "Average errors within each station-day separately for observed negatives and positives; average station-day FPR/FNR within each class;1-(macroFPR+macroFNR)/2. Pooled interval BA is a separate field."
+      }
+    }
+  },
+  "physicalIndependentEquality": "Physical macro and interval pooled BA coincide because its positive error rate is0 and negative groups give equal conditional weighting here; baseline macro vs pooled values differ."
+}

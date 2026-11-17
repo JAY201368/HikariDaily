@@ -1,0 +1,302 @@
+{
+  "frames": [
+    {
+      "asset": {
+        "cachePath": "objects/47/478355206673b3c90414b75cd9da8a09c36c561344683b7ddac08e497df40f49",
+        "sha256": "478355206673b3c90414b75cd9da8a09c36c561344683b7ddac08e497df40f49"
+      },
+      "baseline": 2,
+      "caseId": "ESENS-2022-04-12",
+      "class": "TP",
+      "commonGeometry": {
+        "baseline": {
+          "azimuthIoU": 0.0,
+          "centerErrorDegrees": null,
+          "emptyPrediction": true,
+          "frameAt": "2022-04-12T17:32:26.419Z",
+          "frameCoverageFraction": 0.08705474414206157,
+          "imageAreaAbsoluteError": 0.6578153289076645,
+          "imageAreaFraction": 0.0,
+          "observedImageAreaFraction": 0.6578153289076645,
+          "pixelIoU": 0.0,
+          "scope": "common-known-OCam-pixels-only"
+        },
+        "physical": {
+          "azimuthIoU": 1.0,
+          "centerErrorDegrees": 0.0,
+          "emptyPrediction": false,
+          "frameAt": "2022-04-13T01:32:26.419+08:00",
+          "frameCoverageFraction": 0.08705474414206157,
+          "imageAreaAbsoluteError": 0.40223295111647556,
+          "imageAreaFraction": 0.2555823777911889,
+          "observedImageAreaFraction": 0.6578153289076645,
+          "pixelIoU": 0.1157390342793955,
+          "scope": "common-known-OCam-pixels-only"
+        }
+      },
+      "frame": {
+        "candidateScore": 0.9883182719858937,
+        "caseId": "ESENS-2022-04-12",
+        "intervalId": "interval-645bc869c8c712aa5f51fcd8687b09aa1568d421e076dc8d480918f2dd49adfe",
+        "name": "ESENS/2022/04/12/17/20220412173200_160.jpg",
+        "sha256": "478355206673b3c90414b75cd9da8a09c36c561344683b7ddac08e497df40f49",
+        "utc": "2022-04-12T17:32:00Z"
+      },
+      "geometrySupport": {
+        "baselineColoredVisibleFractionBounds": [
+          0.0,
+          0.9129452558579384
+        ],
+        "baselineUnknownVisibleFraction": 0.9129452558579384,
+        "cameraPixels": 38068,
+        "commonPixels": 3314,
+        "commonVisibleFraction": 0.08705474414206157,
+        "physicalColoredVisibleFractionBounds": [
+          0.4432856992749816,
+          0.4432856992749816
+        ],
+        "physicalUnknownVisibleFraction": 0.0,
+        "state": "supported",
+        "truthCommonPixels": 2180,
+        "truthFractionCoveredByCommonView": 0.36632498739707614,
+        "truthPixels": 5951,
+        "version": "common-camera-support-v1"
+      },
+      "intervalId": "interval-645bc869c8c712aa5f51fcd8687b09aa1568d421e076dc8d480918f2dd49adfe",
+      "physical": 1,
+      "review": {
+        "status": "reviewed-original-image",
+        "note": "原始17:32UTC帧可见大片灰褐薄云，地平线左侧有微弱暖色；保留冻结的弱着色1，不把整体灰褐云层升为强晚霞。物理代表强度1、基线2均仍是本区间峰值对代表标签的比较。",
+        "reviewer": "T09 agent; configured spec-worker-sol-xhigh/gpt-6.1-sol/xhigh",
+        "reviewedAt": "2026-11-17T09:22:31.533126+00:00",
+        "independentHumanReview": false,
+        "labelsChanged": false
+      },
+      "truth": 1
+    },
+    {
+      "asset": {
+        "cachePath": "objects/1d/1d42826ba5d82c20bfb618c9d0554cfe494896fe3ecff33edbf95de4bb68de1b",
+        "sha256": "1d42826ba5d82c20bfb618c9d0554cfe494896fe3ecff33edbf95de4bb68de1b"
+      },
+      "baseline": 1,
+      "caseId": "ESENS-2022-04-12",
+      "class": "TN",
+      "commonGeometry": {
+        "baseline": {
+          "azimuthIoU": 1,
+          "centerErrorDegrees": null,
+          "emptyPrediction": true,
+          "frameAt": "2022-04-12T18:47:26.419Z",
+          "frameCoverageFraction": 0.08705474414206157,
+          "imageAreaAbsoluteError": 0.0,
+          "imageAreaFraction": 0.0,
+          "observedImageAreaFraction": 0.0,
+          "pixelIoU": 1,
+          "scope": "common-known-OCam-pixels-only"
+        },
+        "physical": {
+          "azimuthIoU": 1,
+          "centerErrorDegrees": null,
+          "emptyPrediction": true,
+          "frameAt": "2022-04-13T02:47:26.419+08:00",
+          "frameCoverageFraction": 0.08705474414206157,
+          "imageAreaAbsoluteError": 0.0,
+          "imageAreaFraction": 0.0,
+          "observedImageAreaFraction": 0.0,
+          "pixelIoU": 1,
+          "scope": "common-known-OCam-pixels-only"
+        }
+      },
+      "frame": {
+        "candidateScore": 0.0,
+        "caseId": "ESENS-2022-04-12",
+        "intervalId": "interval-11013782d6ae2fba5ea197ed2f4f9fe9ab0161c12093d5cbc2de55d3f77bf4f6",
+        "name": "ESENS/2022/04/12/18/20220412184500_80000.jpg",
+        "sha256": "1d42826ba5d82c20bfb618c9d0554cfe494896fe3ecff33edbf95de4bb68de1b",
+        "utc": "2022-04-12T18:45:00Z"
+      },
+      "geometrySupport": {
+        "baselineColoredVisibleFractionBounds": [
+          0.0,
+          0.9129452558579384
+        ],
+        "baselineUnknownVisibleFraction": 0.9129452558579384,
+        "cameraPixels": 38068,
+        "commonPixels": 3314,
+        "commonVisibleFraction": 0.08705474414206157,
+        "physicalColoredVisibleFractionBounds": [
+          0.0,
+          0.0
+        ],
+        "physicalUnknownVisibleFraction": 0.0,
+        "state": "supported",
+        "truthCommonPixels": 0,
+        "truthFractionCoveredByCommonView": null,
+        "truthPixels": 0,
+        "version": "common-camera-support-v1"
+      },
+      "intervalId": "interval-11013782d6ae2fba5ea197ed2f4f9fe9ab0161c12093d5cbc2de55d3f77bf4f6",
+      "physical": 0,
+      "review": {
+        "status": "reviewed-original-image",
+        "note": "原始18:45UTC帧以蓝灰天空和暗云纹理为主，可见亮点，未见成片橙红云体。冻结阴性0与该帧一致，物理0保留，基线1构成该负区间误报。",
+        "reviewer": "T09 agent; configured spec-worker-sol-xhigh/gpt-6.1-sol/xhigh",
+        "reviewedAt": "2026-11-17T09:22:31.533391+00:00",
+        "independentHumanReview": false,
+        "labelsChanged": false
+      },
+      "truth": 0
+    },
+    {
+      "asset": {
+        "cachePath": "objects/8a/8aa8999b4dd68af292de306ae2dbbb2e7eda44ccca23bba5f1a16bc56ef28d8f",
+        "sha256": "8aa8999b4dd68af292de306ae2dbbb2e7eda44ccca23bba5f1a16bc56ef28d8f"
+      },
+      "baseline": 4,
+      "caseId": "ESENS-2022-04-19",
+      "class": "FP",
+      "commonGeometry": {
+        "baseline": {
+          "azimuthIoU": 0.0,
+          "centerErrorDegrees": null,
+          "emptyPrediction": false,
+          "frameAt": "2022-04-19T18:05:17.891Z",
+          "frameCoverageFraction": 0.16777871177892192,
+          "imageAreaAbsoluteError": 0.05746046657272585,
+          "imageAreaFraction": 0.05746046657272585,
+          "observedImageAreaFraction": 0.0,
+          "pixelIoU": 0.0,
+          "scope": "common-known-OCam-pixels-only"
+        },
+        "physical": {
+          "azimuthIoU": 0.0,
+          "centerErrorDegrees": null,
+          "emptyPrediction": false,
+          "frameAt": "2022-04-20T02:05:17.891+08:00",
+          "frameCoverageFraction": 0.16777871177892192,
+          "imageAreaAbsoluteError": 1.0,
+          "imageAreaFraction": 1.0,
+          "observedImageAreaFraction": 0.0,
+          "pixelIoU": 0.0,
+          "scope": "common-known-OCam-pixels-only"
+        }
+      },
+      "frame": {
+        "candidateScore": 0.017081772096098742,
+        "caseId": "ESENS-2022-04-19",
+        "intervalId": "interval-df1672a9e1d9af0b5b31e23f63f6f2eee4d3bdfecfbf349b677727464bd60035",
+        "name": "ESENS/2022/04/19/18/20220419180800_160.jpg",
+        "sha256": "8aa8999b4dd68af292de306ae2dbbb2e7eda44ccca23bba5f1a16bc56ef28d8f",
+        "utc": "2022-04-19T18:08:00Z"
+      },
+      "geometrySupport": {
+        "baselineColoredVisibleFractionBounds": [
+          0.009640643059787748,
+          0.8418619312808658
+        ],
+        "baselineUnknownVisibleFraction": 0.8322212882210781,
+        "cameraPixels": 38068,
+        "commonPixels": 6387,
+        "commonVisibleFraction": 0.16777871177892192,
+        "physicalColoredVisibleFractionBounds": [
+          1.0,
+          1.0
+        ],
+        "physicalUnknownVisibleFraction": 0.0,
+        "state": "supported",
+        "truthCommonPixels": 0,
+        "truthFractionCoveredByCommonView": null,
+        "truthPixels": 0,
+        "version": "common-camera-support-v1"
+      },
+      "intervalId": "interval-df1672a9e1d9af0b5b31e23f63f6f2eee4d3bdfecfbf349b677727464bd60035",
+      "physical": 2,
+      "review": {
+        "status": "reviewed-original-image",
+        "note": "原始18:08UTC帧的橙黄光集中在左侧太阳与地平线邻域，主体天空为蓝灰，未见与预测大面积相符的着色云体。按排除太阳邻域的冻结口径保留阴性0；物理2、基线4均误报。物理把共同域全部涂色，暴露明显面积过估。",
+        "reviewer": "T09 agent; configured spec-worker-sol-xhigh/gpt-6.1-sol/xhigh",
+        "reviewedAt": "2026-11-17T09:22:31.533393+00:00",
+        "independentHumanReview": false,
+        "labelsChanged": false
+      },
+      "truth": 0
+    },
+    {
+      "asset": {
+        "cachePath": "objects/83/8374bd21fc87364b2d1a6d3e5f7f885f847d74b5ec492ec6de655cfefcdc510e",
+        "sha256": "8374bd21fc87364b2d1a6d3e5f7f885f847d74b5ec492ec6de655cfefcdc510e"
+      },
+      "baseline": 3,
+      "caseId": "LEEER-2022-07-12",
+      "class": "largest-common-area-error",
+      "commonGeometry": {
+        "baseline": {
+          "azimuthIoU": 0.03333333333333333,
+          "centerErrorDegrees": 9.5,
+          "emptyPrediction": false,
+          "frameAt": "2022-07-12T19:02:22.869Z",
+          "frameCoverageFraction": 0.08278088994349177,
+          "imageAreaAbsoluteError": 0.2715721040189125,
+          "imageAreaFraction": 0.2718676122931442,
+          "observedImageAreaFraction": 0.0002955082742316785,
+          "pixelIoU": 0.0,
+          "scope": "common-known-OCam-pixels-only"
+        },
+        "physical": {
+          "azimuthIoU": 0.03333333333333333,
+          "centerErrorDegrees": 9.5,
+          "emptyPrediction": false,
+          "frameAt": "2022-07-13T03:02:22.869+08:00",
+          "frameCoverageFraction": 0.08278088994349177,
+          "imageAreaAbsoluteError": 0.9997044917257684,
+          "imageAreaFraction": 1.0,
+          "observedImageAreaFraction": 0.0002955082742316785,
+          "pixelIoU": 0.0002955082742316785,
+          "scope": "common-known-OCam-pixels-only"
+        }
+      },
+      "frame": {
+        "candidateScore": 0.5237156315039982,
+        "caseId": "LEEER-2022-07-12",
+        "intervalId": "interval-4b2f84cfa07fb070cc8d09c56cafa4abeccdc93d87b6fc048ccda90fa0b5b075",
+        "name": "LEEER/2022/07/12/19/20220712190230_160.jpg",
+        "sha256": "8374bd21fc87364b2d1a6d3e5f7f885f847d74b5ec492ec6de655cfefcdc510e",
+        "utc": "2022-07-12T19:02:30Z"
+      },
+      "geometrySupport": {
+        "baselineColoredVisibleFractionBounds": [
+          0.02250544289243866,
+          0.9397245529489469
+        ],
+        "baselineUnknownVisibleFraction": 0.9172191100565082,
+        "cameraPixels": 40879,
+        "commonPixels": 3384,
+        "commonVisibleFraction": 0.08278088994349177,
+        "physicalColoredVisibleFractionBounds": [
+          0.9330952322708481,
+          0.9330952322708481
+        ],
+        "physicalUnknownVisibleFraction": 0.0,
+        "state": "supported",
+        "truthCommonPixels": 1,
+        "truthFractionCoveredByCommonView": 0.018518518518518517,
+        "truthPixels": 54,
+        "version": "common-camera-support-v1"
+      },
+      "intervalId": "interval-4b2f84cfa07fb070cc8d09c56cafa4abeccdc93d87b6fc048ccda90fa0b5b075",
+      "physical": 2,
+      "review": {
+        "status": "reviewed-original-image",
+        "note": "原始19:02:30UTC帧大部分为灰褐薄云，窄暖色边缘局限地平线左下，保留弱着色1。冻结region仅54相机像素，其中共同域只覆盖1像素；物理把共同域全涂色（面积绝对误差约0.9997），完整相机预测约93.31%。这一范围失配保留报告，不改标签或阈值。",
+        "reviewer": "T09 agent; configured spec-worker-sol-xhigh/gpt-6.1-sol/xhigh",
+        "reviewedAt": "2026-11-17T09:22:31.533394+00:00",
+        "independentHumanReview": false,
+        "labelsChanged": false
+      },
+      "truth": 1
+    }
+  ],
+  "rule": "First physical TP/TN/FP/FN in frozen interval order plus largest common-view area absolute error; positive region frame or nearest fixed representative/midpoint; no fitting",
+  "split": "independent"
+}

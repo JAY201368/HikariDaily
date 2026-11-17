@@ -1,0 +1,20 @@
+{
+  "purpose": "authenticated catalog metadata refresh; no inference request",
+  "providerInferenceCalls": 0,
+  "exitCode": 0,
+  "durationMs": 3409,
+  "catalogParsed": true,
+  "modelCount": 10,
+  "requestedModelPresent": true,
+  "safeSignals": {
+    "unauthorized": true,
+    "authentication": true,
+    "timeout": false,
+    "connectionRefused": false,
+    "rateLimited": false,
+    "quota": false
+  },
+  "httpStatusMentions": [],
+  "stderrBytes": 0,
+  "rawOutputsWithheld": true
+}

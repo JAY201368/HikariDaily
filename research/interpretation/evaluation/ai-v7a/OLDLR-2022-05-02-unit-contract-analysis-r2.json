@@ -1,0 +1,303 @@
+{
+  "version": "t09-v7-unit-contract-failure-analysis-v2",
+  "caseId": "OLDLR-2022-05-02",
+  "series": "ai-v7a",
+  "createdAt": "2026-11-17T07:32:06.491102+00:00",
+  "originalManifestSha256": "8adf316524c8ddbe4f52ee048f69726ec7e6c94a26fc689e53bfb92bfc911634",
+  "asset": {
+    "cachePath": "T09/ai-v7a/OLDLR-2022-05-02-mwkctq0v.json.gz",
+    "sha256": "4bee4384f38441340cc4f68e0d8900b6d01c9c05c67383fd55af57b98afd7847",
+    "bytes": 1231115
+  },
+  "status": "failed",
+  "classification": "Display unit string violates typed quantity contract",
+  "recordedIssue": [
+    "quantity-unit:opportunity:fnv64:6343ec7e3169ac02/reason[0]/quantities[0]"
+  ],
+  "distinction": "Both responses emit display.unit=\"°\" for component solarAltitude, while validator-v7 accepts its canonical deg string. The recorded final rejection is quantity-unit, with no unsupported numeric-value or fact-scope issue recorded. This is an interface unit-string mismatch, separate from asserting a wrong physical value or scope; a rejected result remains rejected.",
+  "calls": 2,
+  "totalKnownTokens": 213785,
+  "prompts": [
+    {
+      "index": 0,
+      "promptDigest": "4b0e70702740d5131209eccdc8725b3b47fd2a39c833d1d8818e83fdbab7df2e",
+      "correction": [],
+      "quantityInputContract": {
+        "version": "journal-quantity-protocol-v1",
+        "reference": {
+          "kind": "component|weather|opportunity|window|sunset|solar|comparison",
+          "id": "original fact/support ID",
+          "path": "exact path below"
+        },
+        "component": {
+          "id": "light:N fact",
+          "path": "[field]",
+          "fields": [
+            "temperature",
+            "humidity",
+            "cloudTotal",
+            "visibility",
+            "windSpeed",
+            "windGust",
+            "precipitation",
+            "hourlyPrecipitation",
+            "shortwaveRadiation",
+            "directRadiationHorizontal",
+            "diffuseRadiation",
+            "aerosolOpticalDepth550",
+            "directFraction",
+            "lowCloud",
+            "effectiveCloud",
+            "solarAltitude",
+            "solarAzimuth",
+            "cloudCoverPressure",
+            "geopotentialHeight",
+            "weatherCode",
+            "referenceAqi"
+          ]
+        },
+        "weather": {
+          "id": "sN support or original series ID",
+          "path": "[sampleIndex, statistic]",
+          "sampleIndex": "index in the supplied weather row.samples, with its timeVector",
+          "statistic": "value for observer; min|max|mean for spatial"
+        },
+        "opportunity": {
+          "id": "opportunity fact",
+          "path": "[level]"
+        },
+        "window": {
+          "id": "window fact",
+          "path": "[duration|remainingDuration|start|end|remainingStart|remainingEnd]"
+        },
+        "sunset": {
+          "id": "sunset",
+          "path": "[overall|peak,...] or [sequence,index,...] or [windows,index,...]",
+          "fields": [
+            "level",
+            "score",
+            "frameScore",
+            "coverageFraction",
+            "meanScoreLowerBound",
+            "knownScoreLowerBound",
+            "colouredAreaMinutes",
+            "activeMinutes",
+            "persistenceFactor",
+            "skyFraction",
+            "solidAngleSr",
+            "azimuthRange",
+            "elevationRange",
+            "pressureHpa",
+            "remainingMinutes",
+            "remainingLevel"
+          ],
+          "summaryMapping": "sequence[index] = physical.frames[index]; coverageFraction = frame.coverage; directions use directionIndices into directionIndex: [azimuthRange,score,coverageFraction,cells]; cell tuple = [elevationRange,state,score,knownScoreLowerBound]; extent IDs resolve in extentIndex",
+          "geometry": "extent/remainingExtent sectors[index].azimuthRange/elevationRange[0|1]; sequence[index].directions[index].cells[index]",
+          "clock": "peak.at and range.start/end"
+        },
+        "solar": {
+          "id": "solar",
+          "path": "sunrise|sunset or morningBlue/morningGolden/eveningGolden/eveningBlue.start/end; occurrences permits an explicit index"
+        },
+        "comparison": {
+          "id": "comparison:N",
+          "path": "[difference|threshold]"
+        },
+        "display": {
+          "unit": "native unit or m/km, m/s/km/h, min/h/s; clocks use clock; area-time uses sky-fraction*min",
+          "precision": "0..6",
+          "mode": "exact|approximate|lt|lte|gt|gte",
+          "threshold": "null for exact/approximate; finite number for bounds"
+        },
+        "explanation": "8–120 characters of qualitative causal photography analysis; all quantities and clock assertions use references",
+        "proseLiteralPolicy": {
+          "normalization": "NFKC",
+          "removeExactPhrases": [
+            "一张",
+            "一段",
+            "一侧",
+            "两侧",
+            "一处",
+            "一道",
+            "一片",
+            "一个",
+            "一种",
+            "一次",
+            "一组",
+            "一条",
+            "一点",
+            "统一",
+            "一致",
+            "一样",
+            "一起",
+            "一同",
+            "第一眼",
+            "进一步"
+          ],
+          "rejectRemainingPattern": "[0-9零〇一二两三四五六七八九十百千万亿半]|百分之|翻倍|倍数|几成|数成|刻钟|分钟|小时|点钟|级别为",
+          "instruction": "This list is exhaustive. Every remaining match is invalid even inside an idiom. Rephrase qualitatively without a forbidden literal or use a typed quantity."
+        }
+      },
+      "unitInstructionLines": [
+        "每个调整与晚霞判断都提供factors：从direct-diffuse、contrast、transparency、duration、risk、missing、composition、sunset-geometry、sunset-extent中选择一至两个最关键的具体因素，标明boost/reduce/neutral与factIds。每个引用只保留足以支持理由的ID，不必把同组ID反复列入每个factor。每个reason输出1至2个理由块，每块quantities为0至3个结构化数量引用，explanation为8至120字的具体摄影解释，说明给定物理条件如何影响具体画面、为何提高或降低判断；例如引用已知直射分项解释轮廓价值、引用反差分项解释曝光取舍、引用缺失解释物理判断保持未知。可以陈述已引用机会全部时段均成立的直射/漫射/反差/通透条件；明确区分“漫射减弱硬影”和“硬光强烈”，不要以通透度变化或相对比较代替已给定的绝对通透分项。每个机会和tradeoff只用本窗口、对应机会、重叠时段light或weather事实以及day/solar；sunset仅可用于与实际晚霞评价范围重叠的窗口。不得用窗口之外的数据支撑本窗口条件。所有数值和钟点通过input.quantityProtocol规定的typed selector引用，用ref={kind,id,path}选择本次输入中实际存在的fact/support及字段，再提交display={unit,precision,mode,threshold}。exact/approximate的threshold必须为null，lt/lte/gt/gte的threshold必须为有限数值。precision为0至6。程序验证真实值、字段、原生统计和范围后渲染完整数值事实句，explanation紧接该事实句解释画面因果。explanation仅写定性摄影判断与具体操作，所有气象数值、钟点、等级、时长、比例、上下界均放quantities，中文数词也遵守此规则。input.quantityProtocol.proseLiteralPolicy提供穷尽的字面规则：文本经NFKC规范化并移除removeExactPhrases中的固定词组后，任何匹配rejectRemainingPattern的片段都不允许，包括惯用语中的数词字符。仅该完整列表中的固定词组可保留，其余改写为不含受限字面的定性表达。不要在explanation重复数字，也不要用模糊指代替代该块具体因果解释。component的ref.id使用light:N事实，path为单个明确field，例如solarAltitude、directFraction、lowCloud或visibility；sunset整体等级使用[overall,level]，局部峰值使用[peak,level]。weather使用提供的support ID和该行按时间排序的样本索引；观察者value与远点min/max/mean分别使用。每个数量的fact或支持必须被本理由factIds/factors/evidenceIds实际引用。程序保留全部数值和摄影解释，理由块数量或长度超限会触发本次唯一修正。太阳高度与天空仰角分别引用；整体等级与峰值等级分别引用；直射比例固定水平直射÷（水平直射＋散射），配对须同来源同起报同区间；窗口duration取range，remainingDuration取remainingRange。面积时间colouredAreaMinutes是天空比例加权积分，单位sky-fraction*min；着色持续时间activeMinutes是min，两者分别引用。不能借用其它点、其它时段或其它字段中碰巧相同的数字。golden/黄金时段是太阳高度计算的时间范围，不能推出金色光、暖余晖或霞色；用“黄金时段的漫射光”表达计算相位与天气光质的组合。未知仍保持未知，整体与局部峰值分别解释，取舍理由不能只是泛化动作句。禁止免责声明：不得写以现场为准、不保证、仅供参考、实际仍需判断或任何同义尾句。无适用知识时knowledgeKeys为空，不伪造引用。输入中oN/wN/fN/kN/pN是本期可逆短别名，引用时原样使用，程序会还原完整稳定ID；不要在reason正文重复ID。correction每项为{code,location,resolved}，location按路径顺序给出本次输入短别名及字段位置；只修正对应机会、窗口或事实，resolved=false表示引用未在本次输入中找到，须删除或改成实际提供的合法引用。输出严格JSON，分析schemaVersion为journal-ai-analysis-v2，模型只提交理由块与引用，证明元数据由程序创建。"
+      ]
+    },
+    {
+      "index": 1,
+      "promptDigest": "9e6569c9297d7dd02f263c1458b8d55877487da4f937be26774911d92e204f34",
+      "correction": [
+        {
+          "code": "quantity-unit",
+          "location": [
+            "o0",
+            "reason[0]",
+            "quantities[0]"
+          ],
+          "resolved": true
+        }
+      ],
+      "quantityInputContract": {
+        "version": "journal-quantity-protocol-v1",
+        "reference": {
+          "kind": "component|weather|opportunity|window|sunset|solar|comparison",
+          "id": "original fact/support ID",
+          "path": "exact path below"
+        },
+        "component": {
+          "id": "light:N fact",
+          "path": "[field]",
+          "fields": [
+            "temperature",
+            "humidity",
+            "cloudTotal",
+            "visibility",
+            "windSpeed",
+            "windGust",
+            "precipitation",
+            "hourlyPrecipitation",
+            "shortwaveRadiation",
+            "directRadiationHorizontal",
+            "diffuseRadiation",
+            "aerosolOpticalDepth550",
+            "directFraction",
+            "lowCloud",
+            "effectiveCloud",
+            "solarAltitude",
+            "solarAzimuth",
+            "cloudCoverPressure",
+            "geopotentialHeight",
+            "weatherCode",
+            "referenceAqi"
+          ]
+        },
+        "weather": {
+          "id": "sN support or original series ID",
+          "path": "[sampleIndex, statistic]",
+          "sampleIndex": "index in the supplied weather row.samples, with its timeVector",
+          "statistic": "value for observer; min|max|mean for spatial"
+        },
+        "opportunity": {
+          "id": "opportunity fact",
+          "path": "[level]"
+        },
+        "window": {
+          "id": "window fact",
+          "path": "[duration|remainingDuration|start|end|remainingStart|remainingEnd]"
+        },
+        "sunset": {
+          "id": "sunset",
+          "path": "[overall|peak,...] or [sequence,index,...] or [windows,index,...]",
+          "fields": [
+            "level",
+            "score",
+            "frameScore",
+            "coverageFraction",
+            "meanScoreLowerBound",
+            "knownScoreLowerBound",
+            "colouredAreaMinutes",
+            "activeMinutes",
+            "persistenceFactor",
+            "skyFraction",
+            "solidAngleSr",
+            "azimuthRange",
+            "elevationRange",
+            "pressureHpa",
+            "remainingMinutes",
+            "remainingLevel"
+          ],
+          "summaryMapping": "sequence[index] = physical.frames[index]; coverageFraction = frame.coverage; directions use directionIndices into directionIndex: [azimuthRange,score,coverageFraction,cells]; cell tuple = [elevationRange,state,score,knownScoreLowerBound]; extent IDs resolve in extentIndex",
+          "geometry": "extent/remainingExtent sectors[index].azimuthRange/elevationRange[0|1]; sequence[index].directions[index].cells[index]",
+          "clock": "peak.at and range.start/end"
+        },
+        "solar": {
+          "id": "solar",
+          "path": "sunrise|sunset or morningBlue/morningGolden/eveningGolden/eveningBlue.start/end; occurrences permits an explicit index"
+        },
+        "comparison": {
+          "id": "comparison:N",
+          "path": "[difference|threshold]"
+        },
+        "display": {
+          "unit": "native unit or m/km, m/s/km/h, min/h/s; clocks use clock; area-time uses sky-fraction*min",
+          "precision": "0..6",
+          "mode": "exact|approximate|lt|lte|gt|gte",
+          "threshold": "null for exact/approximate; finite number for bounds"
+        },
+        "explanation": "8–120 characters of qualitative causal photography analysis; all quantities and clock assertions use references",
+        "proseLiteralPolicy": {
+          "normalization": "NFKC",
+          "removeExactPhrases": [
+            "一张",
+            "一段",
+            "一侧",
+            "两侧",
+            "一处",
+            "一道",
+            "一片",
+            "一个",
+            "一种",
+            "一次",
+            "一组",
+            "一条",
+            "一点",
+            "统一",
+            "一致",
+            "一样",
+            "一起",
+            "一同",
+            "第一眼",
+            "进一步"
+          ],
+          "rejectRemainingPattern": "[0-9零〇一二两三四五六七八九十百千万亿半]|百分之|翻倍|倍数|几成|数成|刻钟|分钟|小时|点钟|级别为",
+          "instruction": "This list is exhaustive. Every remaining match is invalid even inside an idiom. Rephrase qualitatively without a forbidden literal or use a typed quantity."
+        }
+      },
+      "unitInstructionLines": [
+        "每个调整与晚霞判断都提供factors：从direct-diffuse、contrast、transparency、duration、risk、missing、composition、sunset-geometry、sunset-extent中选择一至两个最关键的具体因素，标明boost/reduce/neutral与factIds。每个引用只保留足以支持理由的ID，不必把同组ID反复列入每个factor。每个reason输出1至2个理由块，每块quantities为0至3个结构化数量引用，explanation为8至120字的具体摄影解释，说明给定物理条件如何影响具体画面、为何提高或降低判断；例如引用已知直射分项解释轮廓价值、引用反差分项解释曝光取舍、引用缺失解释物理判断保持未知。可以陈述已引用机会全部时段均成立的直射/漫射/反差/通透条件；明确区分“漫射减弱硬影”和“硬光强烈”，不要以通透度变化或相对比较代替已给定的绝对通透分项。每个机会和tradeoff只用本窗口、对应机会、重叠时段light或weather事实以及day/solar；sunset仅可用于与实际晚霞评价范围重叠的窗口。不得用窗口之外的数据支撑本窗口条件。所有数值和钟点通过input.quantityProtocol规定的typed selector引用，用ref={kind,id,path}选择本次输入中实际存在的fact/support及字段，再提交display={unit,precision,mode,threshold}。exact/approximate的threshold必须为null，lt/lte/gt/gte的threshold必须为有限数值。precision为0至6。程序验证真实值、字段、原生统计和范围后渲染完整数值事实句，explanation紧接该事实句解释画面因果。explanation仅写定性摄影判断与具体操作，所有气象数值、钟点、等级、时长、比例、上下界均放quantities，中文数词也遵守此规则。input.quantityProtocol.proseLiteralPolicy提供穷尽的字面规则：文本经NFKC规范化并移除removeExactPhrases中的固定词组后，任何匹配rejectRemainingPattern的片段都不允许，包括惯用语中的数词字符。仅该完整列表中的固定词组可保留，其余改写为不含受限字面的定性表达。不要在explanation重复数字，也不要用模糊指代替代该块具体因果解释。component的ref.id使用light:N事实，path为单个明确field，例如solarAltitude、directFraction、lowCloud或visibility；sunset整体等级使用[overall,level]，局部峰值使用[peak,level]。weather使用提供的support ID和该行按时间排序的样本索引；观察者value与远点min/max/mean分别使用。每个数量的fact或支持必须被本理由factIds/factors/evidenceIds实际引用。程序保留全部数值和摄影解释，理由块数量或长度超限会触发本次唯一修正。太阳高度与天空仰角分别引用；整体等级与峰值等级分别引用；直射比例固定水平直射÷（水平直射＋散射），配对须同来源同起报同区间；窗口duration取range，remainingDuration取remainingRange。面积时间colouredAreaMinutes是天空比例加权积分，单位sky-fraction*min；着色持续时间activeMinutes是min，两者分别引用。不能借用其它点、其它时段或其它字段中碰巧相同的数字。golden/黄金时段是太阳高度计算的时间范围，不能推出金色光、暖余晖或霞色；用“黄金时段的漫射光”表达计算相位与天气光质的组合。未知仍保持未知，整体与局部峰值分别解释，取舍理由不能只是泛化动作句。禁止免责声明：不得写以现场为准、不保证、仅供参考、实际仍需判断或任何同义尾句。无适用知识时knowledgeKeys为空，不伪造引用。输入中oN/wN/fN/kN/pN是本期可逆短别名，引用时原样使用，程序会还原完整稳定ID；不要在reason正文重复ID。correction每项为{code,location,resolved}，location按路径顺序给出本次输入短别名及字段位置；只修正对应机会、窗口或事实，resolved=false表示引用未在本次输入中找到，须删除或改成实际提供的合法引用。输出严格JSON，分析schemaVersion为journal-ai-analysis-v2，模型只提交理由块与引用，证明元数据由程序创建。"
+      ]
+    }
+  ],
+  "auditReference": "Original gzip contains exact unmodified full instructions/input/correction/wire/decoded output; no provider retry or source change",
+  "previousAnalysis": {
+    "path": "evaluation/ai-v7a/OLDLR-2022-05-02-unit-contract-analysis.json",
+    "sha256": "a7b34e313eff8ad068bcda98b2bf3c42f0c0590229e002040cb853610771da34"
+  },
+  "actualUnitGuidance": {
+    "displayUnit": "native unit or m/km, m/s/km/h, min/h/s; clocks use clock; area-time uses sky-fraction*min",
+    "correction": [
+      {
+        "code": "quantity-unit",
+        "location": [
+          "o0",
+          "reason[0]",
+          "quantities[0]"
+        ],
+        "resolved": true
+      }
+    ],
+    "canonicalDegExplicitlyListedInInputContract": false,
+    "expectedUnitIncludedInCorrection": false,
+    "interpretation": "The input asks for native units but does not explicitly enumerate deg for derived solarAltitude; the correction identifies code/location without the expected canonical unit. Retain this interface-guidance limitation in the final error analysis; no in-series prompt/validator change."
+  },
+  "promptDigestSerialization": "SHA256 of UTF-8 Python json.dumps(prompt,ensure_ascii=False,separators=(comma,colon)); original production digest identities remain in the referenced gzip"
+}

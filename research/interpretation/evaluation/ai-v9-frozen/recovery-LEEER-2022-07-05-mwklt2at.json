@@ -1,0 +1,47 @@
+{
+  "version": "t09-approved-local-timeout-recovery-v1",
+  "caseId": "LEEER-2022-07-05",
+  "providerInferenceCalls": 0,
+  "originalManifestSha256": "01a299d4d58b77bfdb316320f100a4ca41889f09bc7b67089af752169dcea16b",
+  "originalAssetSha256": "e150687b967b998e3d43747e3228d0c68eda1cc2ea5e2899213da2e0be7f405f",
+  "recovered": {
+    "recoveredRuns": 1,
+    "retainedConflictRuns": 0
+  },
+  "catalogHealth": {
+    "version": "t09-catalog-recovery-health-v1",
+    "providerInferenceCalls": 0,
+    "exitCode": 0,
+    "durationMs": 3307,
+    "catalogParsed": true,
+    "modelCount": 10,
+    "requestedModelPresent": true,
+    "maxEffortAvailable": true,
+    "stderrBytes": 0,
+    "rawOutputsWithheld": true,
+    "failureCode": null
+  },
+  "exitCode": 0,
+  "publicStateChecks": [
+    {
+      "phase": "before",
+      "checkedAt": "2026-11-17T11:23:16.290Z",
+      "passed": true,
+      "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+      "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+      "changedFields": []
+    },
+    {
+      "phase": "after",
+      "checkedAt": "2026-11-17T11:23:19.982Z",
+      "passed": true,
+      "contractSha256": "3381b0027bf2f9c32aa437ab21488d642401b3df5d1ae1ca238064db3a7cbb3c",
+      "configSha256": "25b5d894d83f75e52273ea71d505b8550f5a78454cd203c5215e1c87ffc22e37",
+      "knowledgeSha256": "0a00c11524961f1d889ae72c753abe540b4360bee4e4e840d93547de19eebec3",
+      "changedFields": []
+    }
+  ],
+  "caseResampled": false,
+  "parametersChanged": false
+}

@@ -1,0 +1,53 @@
+{
+  "version": "t09-last-original-output-availability-v10-v1",
+  "selectedAt": "2026-11-17T11:25:39.889785+00:00",
+  "selectionRule": "Both final original ordered independent cases, all actually returned responses, irrespective of automatic success/failure or apparent wording difficulty. Timeouts with no returned output remain no-body cases.",
+  "caseIds": [
+    "LEEER-2022-07-05"
+  ],
+  "responseBodiesReadBeforeSelection": 0,
+  "guardSealedAt": "2026-11-17T11:23:44.826594+00:00",
+  "guardManifest": {
+    "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v10-e7-r3/verification-manifest.json",
+    "sha256": "d5399d9070fd000581d83e3721f96e2e6b701178c58072966b99101e28783963"
+  },
+  "sourceSeal": {
+    "src/server/workspace/advice-policy.ts": "e6b56fbf3093b99e290eaa9977c406a9bf9ee0e841390d1941d63adfefd327af",
+    "src/server/journal/generation/validation.ts": "875dccb8f243fee14c50514a86b8c5931c700548769c6ce7d830b92c0005d227",
+    "src/server/journal/generation/contracts.ts": "5fdf493696d0409ef0d937a4df15c2086ab8ad62ebdd0111af30ea3d4abde951",
+    "src/server/journal/generation/README.md": "ca8a4a453d9a5b52eb02624836fe1b087d6528581417821476e9c95a86d2ada7",
+    "tests/unit/journal-quantity-protocol.test.ts": "333d9da0c559a33a1904843aaef3e8a0dba3e74df996cfe9e87b145ad91929cd",
+    "tests/unit/workspace-advice-disclaimer.test.ts": "8f79190eb41d7e62faea059ecce4d74773dd1e2b00eaa6471954794be7ac4019",
+    "src/server/journal/generation/service.ts": "94a9b72ece02c02eaac410b5c29dfeb1b453a4fcf561a5338e08af37a8aca6da",
+    "src/server/journal/generation/graph.ts": "2b27c7fe0cbef24ec850f46726031463359cdb80002e64be2bf5ce17e6406e4d",
+    "src/server/journal/generation/quantity-protocol.ts": "1c5b3eeaf82c5c2a94227b4f0d0fb04ee510e0c6ecf07f1c2e99fd79c557773b",
+    "src/server/journal/generation/quantity-contracts.ts": "225fc46b651caa478cedf03b68beab137edde4f5f6cb65ee244ae4f5a619d466",
+    "src/server/journal/generation/quantities.ts": "1902464a3de8b478c220af3b18f892e6082ec364e201950c9ae33dbedad7e111",
+    "src/server/journal/generation/evidence.ts": "a8f6e80ff9dd07bfafb7da972c7b7d42b59a68438244f832b9dbdb555fffbe3e",
+    "src/server/journal/generation/aliases.ts": "571a0e5726d5e842742e48be81059ab4dc705aa0b18f3a902a13a632190cda94",
+    "src/server/journal/generation/persistence.ts": "36997cb89f87ece6449b443f28c7838261f4ef1a88e995ca9fa4ec53c41eaff4",
+    "src/server/journal/reader/applicability.ts": "74b73e355860e7f001828f53bc1d7fdef588277c689bbec667ee7632e2dba61d",
+    "src/content/journal/prompts.ts": "f2ad87498477648ef8716f2393a7393fe1acfee9bcc460c153aefec689219c8a",
+    "src/domain/photography/fusion/index.ts": "a09e73bb8e70f47603913f1e458ce45838db41808960303d3d41aa906f2e8fc9",
+    "src/domain/photography/evidence-types.ts": "eaa1c1323bf17b96f792b49b02595f20c5729d3b869156747c32f03367ca57b6",
+    "src/domain/photography/sunset-physics/parameters.ts": "5336bbea4dda8651c6a84fb8b31a0801957d76c1e5811f476e1033e955fafed8",
+    "tests/fixtures/journal-generation/synthetic.ts": "ac500308c57a088994ab57668f531ca3fc8af8c5929d388b9a2960652265f935",
+    "tests/unit/journal-generation.test.ts": "a86e821ea021d80c2ba697e9a56a4d560d2b095c6395bca1cf4a162d6906e892",
+    "tests/unit/journal-spatial-validation.test.ts": "3e62d72a6a932e134431645c8b4985454be7a334483c496e041a681cffe8082b",
+    "tests/unit/journal-applicability.test.ts": "822a6036da00f87eafeb351d803f0a4809c07bf61f4985af96a6d1b34361368e"
+  },
+  "originalSnapshotRoot": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/execution-snapshots/ed26ba863173d05f56144c3bc992ef0c45457cb2a4c66a716f32c9841e7bce94",
+  "originalFreezeSha256": "878e659a00a34e8d8530648b70306daf4b6788b3f2fb2427b24f3a5695d121ce",
+  "executionProtocol": "Frozen v7 generation remains unchanged; supplement uses sealed v9 common disclaimer guard for every original wire explanation/reason field and normal full validation only when the original response can be reconstructed.",
+  "providerCallsAdded": 0,
+  "parametersChanged": false,
+  "originalStatusesChanged": false,
+  "manualQA": "pending-all-returned-original-fields",
+  "originalSelection": {
+    "path": "research/interpretation/evaluation/unseen-july-response-selection.json",
+    "sha256": "a7f313a8fdd0350d48c6a0bdd01a3824e1389f3d1a964fc85e3ae03b1552e11c",
+    "remainingOriginalCase": "LEEER-2022-07-05"
+  },
+  "guardOverlayReceiptPath": "research/interpretation/evaluation/guard-v10-source-overlay.json",
+  "intendedCoverage": "Confirm actual original output availability after v10 seal. A no-return timeout contributes zero real prose responses and zero fields."
+}

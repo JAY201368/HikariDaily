@@ -1,0 +1,140 @@
+{
+  "version": "t09-independent-queue-control-v1",
+  "createdAt": "2026-11-17T10:25:53.787783+00:00",
+  "frozenRunAiGap": null,
+  "parentAuthorization": "Allow current case to finish through the existing SIGTERM stopAfterCurrent handler. Inspect the completed manifest before continuing original pending order.",
+  "sourceChanged": false,
+  "completedCaseRetried": false,
+  "caseOrderChanged": false,
+  "events": [
+    {
+      "at": "2026-11-17T10:25:53.788102+00:00",
+      "command": "kill -TERM 85857",
+      "target": "frozen run_ai.ts node process",
+      "action": "set existing stopAfterCurrent flag; do not signal provider/supervisor/process group",
+      "currentCase": "ESENS-2022-06-05",
+      "result": "signal delivery exit0; current case remains in progress"
+    },
+    {
+      "at": "2026-11-17T10:32:15.776344+00:00",
+      "caseId": "ESENS-2022-06-05",
+      "outcome": "deadline-exceeded",
+      "queueAutomaticallyPaused": true,
+      "firstResponseIssues": [
+        "analysis-diffuse-contradiction",
+        "analysis-diffuse-contradiction:opportunity:fnv64:68e40711501e9955",
+        "analysis-diffuse-contradiction:window:fnv64:68e40711501e9955"
+      ],
+      "secondCall": {
+        "code": "SITE_MODEL_TIMEOUT",
+        "durationMs": 600140,
+        "execution": null
+      },
+      "publicStateChecks": "all passed",
+      "knownTokens": 92356,
+      "unknownUsageExecutions": 1,
+      "authorizedRecovery": "same confirmed local600s category; preserve failure and recover without inference before next case"
+    },
+    {
+      "at": "2026-11-17T10:33:44.213889+00:00",
+      "action": "zero-inference recovery completed before next original case",
+      "report": "research/interpretation/evaluation/ai-v9-frozen/recovery-ESENS-2022-06-05-mwkk05fe.json",
+      "reportSha256": "f25fbcf445697c389ca8b848523874990bd25523f699634b426fd6ce0e3fea25",
+      "result": {
+        "recovered": {
+          "recoveredRuns": 1,
+          "retainedConflictRuns": 0
+        },
+        "catalogHealth": {
+          "version": "t09-catalog-recovery-health-v1",
+          "providerInferenceCalls": 0,
+          "exitCode": 0,
+          "durationMs": 3197,
+          "catalogParsed": true,
+          "modelCount": 10,
+          "requestedModelPresent": true,
+          "maxEffortAvailable": true,
+          "stderrBytes": 0,
+          "rawOutputsWithheld": true,
+          "failureCode": null
+        },
+        "providerInferenceCalls": 0
+      },
+      "nextOriginalCase": "LEEER-2022-06-05",
+      "nextMode": "frozen run_ai.ts independent onlyCaseId; no completed-case retry"
+    },
+    {
+      "at": "2026-11-17T10:50:44.757643+00:00",
+      "caseId": "LEEER-2022-06-05",
+      "outcome": "invalid-analysis",
+      "calls": 2,
+      "knownTokens": 177717,
+      "analysisChecks": {
+        "version": "journal-validator-v7",
+        "passed": false,
+        "issues": [
+          "quantity-display-precision:opportunity:fnv64:1f5d6e754be09e11/reason[0]/quantities[1]"
+        ]
+      },
+      "publicStateChecks": "all passed",
+      "launcherExitCode": 0,
+      "nextOriginalCase": "ESENS-2022-07-05",
+      "recoveryRequired": false,
+      "completedCaseRetried": false
+    },
+    {
+      "at": "2026-11-17T11:11:29.116281+00:00",
+      "caseId": "ESENS-2022-07-05",
+      "outcome": "invalid-analysis",
+      "calls": 2,
+      "knownTokens": 199459,
+      "publicStateChecks": "all passed",
+      "launcherExitCode": 0,
+      "nextOriginalCase": "LEEER-2022-07-05",
+      "recoveryRequired": false,
+      "completedCaseRetried": false,
+      "proseReplay": "evaluation/unseen-prose-replays/2026-11-17T11-09-33-689Z/replay.json"
+    },
+    {
+      "at": "2026-11-17T11:27:13.157257+00:00",
+      "caseId": "LEEER-2022-07-05",
+      "outcome": "deadline-exceeded",
+      "calls": 1,
+      "returnedOutputs": 0,
+      "originalUnknownUsageExecutions": 1,
+      "completedCaseRetried": false,
+      "recovery": {
+        "report": "research/interpretation/evaluation/ai-v9-frozen/recovery-LEEER-2022-07-05-mwklt2at.json",
+        "sha256": "16963a51ea8f51b10ce91962b28f54d200d1427de5b84557288e6477d55e9b5f",
+        "result": {
+          "recoveredRuns": 1,
+          "retainedConflictRuns": 0
+        },
+        "catalogHealth": {
+          "version": "t09-catalog-recovery-health-v1",
+          "providerInferenceCalls": 0,
+          "exitCode": 0,
+          "durationMs": 3307,
+          "catalogParsed": true,
+          "modelCount": 10,
+          "requestedModelPresent": true,
+          "maxEffortAvailable": true,
+          "stderrBytes": 0,
+          "rawOutputsWithheld": true,
+          "failureCode": null
+        },
+        "providerInferenceCalls": 0
+      },
+      "bodyCoverageReplay": "evaluation/unseen-prose-replays/2026-11-17T11-25-40-370Z/replay.json",
+      "nextOriginalCase": null
+    }
+  ],
+  "correctedRunnerBehavior": "Frozen run_ai.ts already saves and pauses on every failed code except invalid-analysis; no runner gap exists.",
+  "misreadingCorrection": {
+    "initialClaim": "No runtime-error stop branch",
+    "cause": "Missed the final queuePaused/break branch during source inspection",
+    "correctedAt": "2026-11-17T10:32:15.776215+00:00",
+    "frozenSourceChanged": false
+  },
+  "cohortState": "all8 independent original cases terminal; no resampling"
+}

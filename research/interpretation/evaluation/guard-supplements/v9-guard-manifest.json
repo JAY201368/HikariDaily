@@ -1,0 +1,258 @@
+{
+  "task": "01-interpretation-shared-journal/T08A-E7",
+  "status": "submitted-for-main-acceptance",
+  "createdAt": "2026-11-17T10:30:25.383243+00:00",
+  "sourceState": "All 23 owned/direct-dependency files matched source-before-verification.json after final 205-test run, typecheck and known-original replay. Source now sealed for T09 held-out review.",
+  "configured": {
+    "profile": "spec-worker-sol-high",
+    "model": "gpt-6.1-sol",
+    "effort": "high"
+  },
+  "observedRuntimeModelMetadata": null,
+  "environment": {
+    "node": "v24.3.0",
+    "pnpm": "11.26.0",
+    "vitest": "5.0.5",
+    "os": "macOS-15.7.5-arm64-arm-64bit",
+    "machine": "arm64"
+  },
+  "ownedFiles": [
+    {
+      "path": "src/server/workspace/advice-policy.ts",
+      "sha256": "c50a533cde5941ecd745ffa3848aa8c27e974702e2e430a2dcb2bb91ce561e7d",
+      "bytes": 13585
+    },
+    {
+      "path": "src/server/journal/generation/contracts.ts",
+      "sha256": "1a1ff445f2a19ee200acb144e1662f8c74460c1b25dca9bc8affdf741d0dcc43",
+      "bytes": 13045
+    },
+    {
+      "path": "src/server/journal/generation/README.md",
+      "sha256": "2ad7502bbf27dc410ec41e66f7b80c87df9a17de9f498b4b033c5ec1e81d5354",
+      "bytes": 24944
+    },
+    {
+      "path": "tests/unit/journal-quantity-protocol.test.ts",
+      "sha256": "7dc8f1fc8ed43b4c62c1cf7cd1325cc1aa07acb4da7ccda8450b3e10aee87bae",
+      "bytes": 39654
+    },
+    {
+      "path": "tests/unit/workspace-advice-disclaimer.test.ts",
+      "sha256": "90db272fdc068506d4e10dd1ff12a9b9c1aaab5880f724b488acca2dc256b750",
+      "bytes": 14654
+    }
+  ],
+  "readOnlyDependencies": [
+    {
+      "path": "src/server/journal/generation/validation.ts",
+      "sha256": "0c55eae4cd202e414e8e521aba98f46baccc8f9b8156ebe0bcf811189c56a9bc"
+    },
+    {
+      "path": "src/server/journal/generation/service.ts",
+      "sha256": "94a9b72ece02c02eaac410b5c29dfeb1b453a4fcf561a5338e08af37a8aca6da"
+    },
+    {
+      "path": "src/server/journal/generation/graph.ts",
+      "sha256": "2b27c7fe0cbef24ec850f46726031463359cdb80002e64be2bf5ce17e6406e4d"
+    },
+    {
+      "path": "src/server/journal/generation/quantity-protocol.ts",
+      "sha256": "1c5b3eeaf82c5c2a94227b4f0d0fb04ee510e0c6ecf07f1c2e99fd79c557773b"
+    },
+    {
+      "path": "src/server/journal/generation/quantity-contracts.ts",
+      "sha256": "225fc46b651caa478cedf03b68beab137edde4f5f6cb65ee244ae4f5a619d466"
+    },
+    {
+      "path": "src/server/journal/generation/quantities.ts",
+      "sha256": "1902464a3de8b478c220af3b18f892e6082ec364e201950c9ae33dbedad7e111"
+    },
+    {
+      "path": "src/server/journal/generation/evidence.ts",
+      "sha256": "a8f6e80ff9dd07bfafb7da972c7b7d42b59a68438244f832b9dbdb555fffbe3e"
+    },
+    {
+      "path": "src/server/journal/generation/aliases.ts",
+      "sha256": "571a0e5726d5e842742e48be81059ab4dc705aa0b18f3a902a13a632190cda94"
+    },
+    {
+      "path": "src/server/journal/generation/persistence.ts",
+      "sha256": "36997cb89f87ece6449b443f28c7838261f4ef1a88e995ca9fa4ec53c41eaff4"
+    },
+    {
+      "path": "src/server/journal/reader/applicability.ts",
+      "sha256": "74b73e355860e7f001828f53bc1d7fdef588277c689bbec667ee7632e2dba61d"
+    },
+    {
+      "path": "src/content/journal/prompts.ts",
+      "sha256": "f2ad87498477648ef8716f2393a7393fe1acfee9bcc460c153aefec689219c8a"
+    },
+    {
+      "path": "src/domain/photography/fusion/index.ts",
+      "sha256": "a09e73bb8e70f47603913f1e458ce45838db41808960303d3d41aa906f2e8fc9"
+    },
+    {
+      "path": "src/domain/photography/evidence-types.ts",
+      "sha256": "eaa1c1323bf17b96f792b49b02595f20c5729d3b869156747c32f03367ca57b6"
+    },
+    {
+      "path": "src/domain/photography/sunset-physics/parameters.ts",
+      "sha256": "5336bbea4dda8651c6a84fb8b31a0801957d76c1e5811f476e1033e955fafed8"
+    },
+    {
+      "path": "tests/fixtures/journal-generation/synthetic.ts",
+      "sha256": "ac500308c57a088994ab57668f531ca3fc8af8c5929d388b9a2960652265f935"
+    },
+    {
+      "path": "tests/unit/journal-generation.test.ts",
+      "sha256": "a86e821ea021d80c2ba697e9a56a4d560d2b095c6395bca1cf4a162d6906e892"
+    },
+    {
+      "path": "tests/unit/journal-spatial-validation.test.ts",
+      "sha256": "3e62d72a6a932e134431645c8b4985454be7a334483c496e041a681cffe8082b"
+    },
+    {
+      "path": "tests/unit/journal-applicability.test.ts",
+      "sha256": "822a6036da00f87eafeb351d803f0a4809c07bf61f4985af96a6d1b34361368e"
+    }
+  ],
+  "commands": [
+    {
+      "command": "pnpm exec vitest run tests/unit/workspace-advice-disclaimer.test.ts tests/unit/journal-generation.test.ts tests/unit/journal-quantity-protocol.test.ts tests/unit/journal-spatial-validation.test.ts tests/unit/journal-applicability.test.ts",
+      "exit": 0,
+      "result": "5 suites / 205 tests passed; 15.00 seconds",
+      "log": "tests.log"
+    },
+    {
+      "command": "pnpm typecheck",
+      "exit": 0,
+      "log": "typecheck.log"
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0,
+      "log": "diff-check.log"
+    },
+    {
+      "command": "git diff --no-index --check /dev/null tests/unit/workspace-advice-disclaimer.test.ts",
+      "exit": 1,
+      "result": "diff present, no whitespace diagnostics",
+      "log": "new-test-diff-check.log"
+    },
+    {
+      "command": "node --conditions=react-server --import tsx /Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v9-e7-r2/calibration-replay.mts",
+      "exit": 0,
+      "log": "calibration-replay.log"
+    }
+  ],
+  "earlierFailures": [
+    {
+      "result": "v8 unseen supplement: ESENS-May observation-confirmation disclaimer manually failed while v8 returned zero issues. Known development case for v9; no longer held out.",
+      "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v8-supplement/2026-11-17T10-18-32-464Z/supplement.json",
+      "sha256": "75b581d737c39497c56fd05117c41fded53d74cf44879e006067a3d89fd4230c"
+    },
+    {
+      "result": "First added end-to-end positive tests used Chinese text in requestId and were rejected as invalid-input (199 passed / 2 failed); fixed only fixture ID. Then 201/201 passed. Added 4 relation/factual tests before final 205/205.",
+      "log": "tests-initial-invalid-request-id.log"
+    },
+    {
+      "result": "Initial known-asset replay ENOENT because main cache has not imported T09 execution snapshot asset. Used the supplied frozen-root cache path after exact-name lookup and T09 confirmation; original files untouched.",
+      "script": "calibration-replay-initial-enoent.mts",
+      "log": "calibration-replay-initial-enoent.log"
+    }
+  ],
+  "acceptance": {
+    "A1": "No evidence/range/quantity logic changed. Reused E6 full-input evidence and reran multi-point normal graph, wrong-location/time/reference checks. No new full-209-point replay claimed.",
+    "A2": "Shared relation guard now covers capability caveats and photographic outcomes denied observation/measurement confirmation/proof. Both known violations reject in legacy/typed analysis, normal analysis+bounded correction, normal editorial+bounded correction, all content slots and reader revalidation. Specific absence/source/method/risk facts retained. Normal source-label and local-peak-vs-overall sentences generate and reader-reuse with zero issues and original text/digest unchanged.",
+    "A3": "v9; prompt-v6 and budgets unchanged. v1-v8 checks/audits and v2-v8 revalidation records preserve round-trip digests. OLDLR typed original and known ESENS-May typed original reject only disclaimer/sunset.reason, original statuses/wire/decoded/rendered/usage unchanged. First OLDLR quantity-path error preserved. v8 manifest, all v8 artifacts and failing supplement remain unchanged. No new unseen independent evidence claimed."
+  },
+  "calibrationReplay": "calibration-replay.json",
+  "skipped": [
+    "new model or weather calls",
+    "database",
+    "browser",
+    "build",
+    "full test suite",
+    "other unseen independent response review (reserved for T09 after this source seal)"
+  ],
+  "proposedSharedUpdate": "Record v8 held-out failure and r2 v9 fix/evidence only after main acceptance. T09 performs next unseen supplement, preserving frozen-v7 generation status and usage. T15 stays unstarted.",
+  "artifacts": [
+    {
+      "path": "calibration-replay-initial-enoent.log",
+      "sha256": "91bdcde789100aa319479967fceb633d8773eb8c12dc33b1a95a8ef84a106b13",
+      "bytes": 875
+    },
+    {
+      "path": "calibration-replay-initial-enoent.mts",
+      "sha256": "7f435a5da3f8f8a45b1af90d7a2ca43ecf5af445f045e5051ad4299154edf674",
+      "bytes": 7865
+    },
+    {
+      "path": "calibration-replay.json",
+      "sha256": "bf4e96d2439a69ea5fe9027f251d4165363129ed088ad568a73a04c9c91f7454",
+      "bytes": 5554
+    },
+    {
+      "path": "calibration-replay.log",
+      "sha256": "2e936e1394798fb60d8fbfeb479d377d0dcba8e0e4b99cdd7094ff91681db22a",
+      "bytes": 2833
+    },
+    {
+      "path": "calibration-replay.mts",
+      "sha256": "aee2fd1a89ff25ea7ee4c9e77fd2311325c0395c8296a77b5b4a06ac4dcf59b7",
+      "bytes": 7902
+    },
+    {
+      "path": "diff-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "implementation.patch",
+      "sha256": "8e1ab4bdea108ae6644aea6dcff4b75eff1f6cfea6162b3f1360668933dee522",
+      "bytes": 24928
+    },
+    {
+      "path": "new-test-diff-check.log",
+      "sha256": "73ede636cf624141acd6c946b11dcfe9d96a48283b80640686a1aeec1479a9cb",
+      "bytes": 49
+    },
+    {
+      "path": "source-before-verification.json",
+      "sha256": "68f2c127d94da712edddca12de23a870c7c2e8f8fab5b2d0d58f32af66f8f75b",
+      "bytes": 3408
+    },
+    {
+      "path": "tests-before-final-201.log",
+      "sha256": "b5fda48745d52295b5c1cf36aa6f8cb11d316c0294eb9a9247b428ef2c7c7108",
+      "bytes": 193
+    },
+    {
+      "path": "tests-initial-invalid-request-id.log",
+      "sha256": "6f89e6e1257557e0d29537a14ecc7ee1092e7fc880a9dc48b3beef87d0db83a5",
+      "bytes": 2601
+    },
+    {
+      "path": "tests.log",
+      "sha256": "f42f1b4829fbb9fafd012474967f5ec7ea5b8ec41bb24d0ba0e51401ac7d3b2c",
+      "bytes": 193
+    },
+    {
+      "path": "typecheck.log",
+      "sha256": "99d7c2179cdd316467c51f37901025a0753453664d741214ba56fc631fa6c0bc",
+      "bytes": 90
+    }
+  ],
+  "version": "t08a-e7-r2-handoff-v1",
+  "validator": "journal-validator-v9",
+  "prompt": "journal-prompts-v6",
+  "newUnseenIndependentResponsesRead": 0,
+  "knownFormerIndependentResponsesRead": 1,
+  "priorV8Evidence": {
+    "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v8-e7/verification-manifest.json",
+    "sha256": "0976c32e8169e73456fa372390f85b61808378f659d7f67899e7c43267565035",
+    "allListedArtifactHashesUnchanged": true,
+    "disposition": "v8 was rejected by held-out ESENS-May supplemental copy review; its records remain historical evidence, not accepted completion"
+  }
+}

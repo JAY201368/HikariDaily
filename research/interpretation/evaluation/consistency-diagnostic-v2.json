@@ -1,0 +1,249 @@
+{
+  "version": "t09-internal-consistency-diagnostic-v2",
+  "rows": [
+    {
+      "caseId": "OLUOL-2022-05-02",
+      "parameters": {
+        "aerosolScaleHeightM": 2000,
+        "aerosolTopM": 20000,
+        "afterSunsetMinutes": 50,
+        "angstromExponent": 1.3,
+        "atmosphereTopM": 80000,
+        "azimuthStepDegrees": 30,
+        "beforeSunsetMinutes": 65,
+        "brightnessReference": 0.16,
+        "calibration": "calibrated",
+        "calibrationReference": "research/interpretation/evaluation/parameter-freeze.json",
+        "cloudConditionalExtinctionPerM": 0.001,
+        "cloudCorrelationLengthM": 1000,
+        "cloudSingleScatteringAlbedo": 0.9,
+        "cloudTopM": 18000,
+        "earthRadiusM": 6371000,
+        "elevationEdgesDegrees": [
+          0,
+          10,
+          25,
+          50,
+          90
+        ],
+        "geometryStepMinutes": 5,
+        "levelThresholds": [
+          0.001,
+          0.004,
+          0.16,
+          0.28
+        ],
+        "maximumInterpolationKm": 350,
+        "minimumCoverage": 0.8,
+        "minimumWindowMinutes": 10,
+        "observerElevationM": null,
+        "opportunityCellScore": 0.15,
+        "parameterVersion": "physical-sunset-parameters-t09-v2",
+        "pathStepM": 10000,
+        "persistenceReferenceMinutes": 20,
+        "pressureLevelsHpa": [
+          1000,
+          925,
+          850,
+          700,
+          600,
+          500,
+          400,
+          300,
+          250,
+          200,
+          150,
+          100
+        ],
+        "rayleighScaleHeightM": 8000,
+        "rayleighSeaLevel550PerM": 0.000012,
+        "samplingRadiiKm": [
+          75,
+          200,
+          450,
+          750,
+          1100
+        ],
+        "verticalStepM": 250
+      },
+      "input": {
+        "evidenceId": "historical-evidence-b3850cd5797cf40b89d6cb623f5ca65e6b6f6a0b0353e9299b551fee4ae62f14",
+        "evidenceSchemaVersion": "weather-evidence-v1",
+        "samplingPlanId": "historical-northwest-europe-native-lattice-with-observer-OLUOL",
+        "samplingPlanVersion": "historical-native-grid-2lat-3lon-v1",
+        "pointId": "observer",
+        "evidenceHash": "fnv64:dbe9aa990fa4de5d",
+        "solarHash": "fnv64:5cdf79c4031f42b8",
+        "parameterHash": "fnv64:48d38fed30943639",
+        "hash": "fnv64:0dde47f5cac3d0e1"
+      },
+      "overall": {
+        "score": 0.013021293822762807,
+        "level": 3,
+        "coverageFraction": 0.9999999999999998,
+        "meanScoreLowerBound": 0.026042587645525615,
+        "colouredAreaMinutes": 0,
+        "activeMinutes": 0,
+        "persistenceFactor": 0,
+        "extent": {
+          "sectors": [],
+          "solidAngleSr": 0,
+          "skyFraction": 0
+        },
+        "peakRelation": "local-or-brief"
+      },
+      "selection": {
+        "state": "unknown",
+        "windowIds": [],
+        "waitingWindowIds": [],
+        "activeWindowIds": [],
+        "recordWindowIds": []
+      },
+      "windows": [],
+      "reader": {
+        "title": "霞色中等、有可拍云层",
+        "action": "天气现象预报缺失，风险资格未知。",
+        "evaluation": "01:52–03:47",
+        "strength": 3,
+        "directions": null,
+        "skyFraction": 0,
+        "peak": "局部较佳条件在02:01，对应北侧云层。",
+        "relationship": "局部较强条件只占部分天空或部分时段，整体表现较弱。",
+        "windows": [],
+        "dataStates": [
+          "天气现象预报缺失，风险资格未知。",
+          "缺少一小时降水量，小时降水风险资格未知。"
+        ]
+      },
+      "labels": [
+        {
+          "intervalId": "interval-4b029223c75c15ed3833bb51294f6073933d457631e412a781f562595d06dee8",
+          "occurred": false,
+          "strength": 0
+        }
+      ]
+    },
+    {
+      "caseId": "OLUOL-2022-06-02",
+      "parameters": {
+        "aerosolScaleHeightM": 2000,
+        "aerosolTopM": 20000,
+        "afterSunsetMinutes": 50,
+        "angstromExponent": 1.3,
+        "atmosphereTopM": 80000,
+        "azimuthStepDegrees": 30,
+        "beforeSunsetMinutes": 65,
+        "brightnessReference": 0.16,
+        "calibration": "calibrated",
+        "calibrationReference": "research/interpretation/evaluation/parameter-freeze.json",
+        "cloudConditionalExtinctionPerM": 0.001,
+        "cloudCorrelationLengthM": 1000,
+        "cloudSingleScatteringAlbedo": 0.9,
+        "cloudTopM": 18000,
+        "earthRadiusM": 6371000,
+        "elevationEdgesDegrees": [
+          0,
+          10,
+          25,
+          50,
+          90
+        ],
+        "geometryStepMinutes": 5,
+        "levelThresholds": [
+          0.001,
+          0.004,
+          0.16,
+          0.28
+        ],
+        "maximumInterpolationKm": 350,
+        "minimumCoverage": 0.8,
+        "minimumWindowMinutes": 10,
+        "observerElevationM": null,
+        "opportunityCellScore": 0.15,
+        "parameterVersion": "physical-sunset-parameters-t09-v2",
+        "pathStepM": 10000,
+        "persistenceReferenceMinutes": 20,
+        "pressureLevelsHpa": [
+          1000,
+          925,
+          850,
+          700,
+          600,
+          500,
+          400,
+          300,
+          250,
+          200,
+          150,
+          100
+        ],
+        "rayleighScaleHeightM": 8000,
+        "rayleighSeaLevel550PerM": 0.000012,
+        "samplingRadiiKm": [
+          75,
+          200,
+          450,
+          750,
+          1100
+        ],
+        "verticalStepM": 250
+      },
+      "input": {
+        "evidenceId": "historical-evidence-3ea65c96d31afa09c4cd67c7950bdcc9c15da6041022aeab4f5c3f7ccd25fe20",
+        "evidenceSchemaVersion": "weather-evidence-v1",
+        "samplingPlanId": "historical-northwest-europe-native-lattice-with-observer-OLUOL",
+        "samplingPlanVersion": "historical-native-grid-2lat-3lon-v1",
+        "pointId": "observer",
+        "evidenceHash": "fnv64:09c638f479a32850",
+        "solarHash": "fnv64:d2fe8d5a400f53f6",
+        "parameterHash": "fnv64:48d38fed30943639",
+        "hash": "fnv64:0dff04566430ff32"
+      },
+      "overall": {
+        "score": 0.0049937322427617906,
+        "level": 3,
+        "coverageFraction": 0.9999999999999998,
+        "meanScoreLowerBound": 0.009987464485523581,
+        "colouredAreaMinutes": 0,
+        "activeMinutes": 0,
+        "persistenceFactor": 0,
+        "extent": {
+          "sectors": [],
+          "solidAngleSr": 0,
+          "skyFraction": 0
+        },
+        "peakRelation": "local-or-brief"
+      },
+      "selection": {
+        "state": "unknown",
+        "windowIds": [],
+        "waitingWindowIds": [],
+        "activeWindowIds": [],
+        "recordWindowIds": []
+      },
+      "windows": [],
+      "reader": {
+        "title": "霞色中等、有可拍云层",
+        "action": "天气现象预报缺失，风险资格未知。",
+        "evaluation": "02:40–04:35",
+        "strength": 3,
+        "directions": null,
+        "skyFraction": 0,
+        "peak": "局部较佳条件在02:43，对应南侧云层。",
+        "relationship": "局部较强条件只占部分天空或部分时段，整体表现较弱。",
+        "windows": [],
+        "dataStates": [
+          "天气现象预报缺失，风险资格未知。",
+          "缺少一小时降水量，小时降水风险资格未知。"
+        ]
+      },
+      "labels": [
+        {
+          "intervalId": "interval-42052c50d6b95ef1fad862e38b639c1afcc09f1edca1be093f10a6029caf4655",
+          "occurred": true,
+          "strength": 1
+        }
+      ]
+    }
+  ]
+}

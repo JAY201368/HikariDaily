@@ -1,0 +1,113 @@
+{
+  "rule": "First physical TP/TN/FP/FN by frozen cohort interval order; frame nearest fixed reviewed representative evidence time; calibration only",
+  "frames": [
+    {
+      "class": "TP",
+      "caseId": "OLUOL-2022-04-02",
+      "intervalId": "interval-3bfa23fcf5414b237d0c67b19282f79a48329f09fadfc0426bedc3ce48c2e1ad",
+      "frame": {
+        "candidateScore": 0.3674543501611171,
+        "caseId": "OLUOL-2022-04-02",
+        "intervalId": "interval-3bfa23fcf5414b237d0c67b19282f79a48329f09fadfc0426bedc3ce48c2e1ad",
+        "name": "OLUOL/2022/04/02/17/20220402174100_160.jpg",
+        "sha256": "cfe67a08af8f6e3134f33578a4e07ff838186ee30e3adc0276e357007651a1ef",
+        "utc": "2022-04-02T17:41:00Z"
+      },
+      "asset": {
+        "bytes": 260609,
+        "cachePath": "objects/cf/cfe67a08af8f6e3134f33578a4e07ff838186ee30e3adc0276e357007651a1ef",
+        "sha256": "cfe67a08af8f6e3134f33578a4e07ff838186ee30e3adc0276e357007651a1ef"
+      },
+      "truth": 2,
+      "prediction": 2,
+      "review": {
+        "status": "reviewed-original-image",
+        "note": "原始17:41UTC影像中，太阳之外可见明确橙色云体，正例强度2与图像相符。",
+        "reviewer": "T09 agent, configured spec-worker-sol-xhigh/gpt-6.1-sol/xhigh",
+        "independentHumanReview": false,
+        "labelsChanged": false
+      }
+    },
+    {
+      "class": "TN",
+      "caseId": "OLUOL-2022-04-16",
+      "intervalId": "interval-3d65e838ab14a881cc3fca10a72a047df7de5916fdf38c2a7d6b500a4400bb08",
+      "frame": {
+        "candidateScore": 0.0,
+        "caseId": "OLUOL-2022-04-16",
+        "intervalId": "interval-3d65e838ab14a881cc3fca10a72a047df7de5916fdf38c2a7d6b500a4400bb08",
+        "name": "OLUOL/2022/04/16/18/20220416184000_80000.jpg",
+        "sha256": "b012597c24796170166d32bfe59743098c4869b310cf0aefed6ac0f77c159683",
+        "utc": "2022-04-16T18:40:00Z"
+      },
+      "asset": {
+        "bytes": 314111,
+        "cachePath": "objects/b0/b012597c24796170166d32bfe59743098c4869b310cf0aefed6ac0f77c159683",
+        "sha256": "b012597c24796170166d32bfe59743098c4869b310cf0aefed6ac0f77c159683"
+      },
+      "truth": 0,
+      "prediction": 0,
+      "review": {
+        "status": "reviewed-original-image",
+        "note": "原始18:40UTC影像中天空以蓝灰渐变为主，近地平线色带没有可辨暖色云体，不把天光色带计为霞云。",
+        "reviewer": "T09 agent, configured spec-worker-sol-xhigh/gpt-6.1-sol/xhigh",
+        "independentHumanReview": false,
+        "labelsChanged": false
+      }
+    },
+    {
+      "class": "FP",
+      "caseId": "OLUOL-2022-04-16",
+      "intervalId": "interval-af95460dffd31759e1b8fbbd16644d0601eaf46bcb6e429e926931c1c418b3d1",
+      "frame": {
+        "candidateScore": 0.00482780817508851,
+        "caseId": "OLUOL-2022-04-16",
+        "intervalId": "interval-af95460dffd31759e1b8fbbd16644d0601eaf46bcb6e429e926931c1c418b3d1",
+        "name": "OLUOL/2022/04/16/17/20220416173030_160.jpg",
+        "sha256": "2f132af920bc6524688362cda536403b2f1b9ce75df5440946d85695b17eb980",
+        "utc": "2022-04-16T17:30:30Z"
+      },
+      "asset": {
+        "bytes": 215607,
+        "cachePath": "objects/2f/2f132af920bc6524688362cda536403b2f1b9ce75df5440946d85695b17eb980",
+        "sha256": "2f132af920bc6524688362cda536403b2f1b9ce75df5440946d85695b17eb980"
+      },
+      "truth": 0,
+      "prediction": 2,
+      "review": {
+        "status": "reviewed-original-image",
+        "note": "原始17:30:30UTC影像有太阳圆盘与眩光，云体未呈现独立橙粉色；模型有色输出为误报，不把太阳/天光并入标签。",
+        "reviewer": "T09 agent, configured spec-worker-sol-xhigh/gpt-6.1-sol/xhigh",
+        "independentHumanReview": false,
+        "labelsChanged": false
+      }
+    },
+    {
+      "class": "FN",
+      "caseId": "OLUOL-2022-07-09",
+      "intervalId": "interval-d94703a309e0d07882c8e7f1acc000f7bca8a869cef0e9841b94ca254358dc0d",
+      "frame": {
+        "candidateScore": 0.794926913155632,
+        "caseId": "OLUOL-2022-07-09",
+        "intervalId": "interval-d94703a309e0d07882c8e7f1acc000f7bca8a869cef0e9841b94ca254358dc0d",
+        "name": "OLUOL/2022/07/09/20/20220709200600_80000.jpg",
+        "sha256": "3007eca0c1d84a7fe3f62c7c3541347cbccb246d5b37f6b031478d1f21895173",
+        "utc": "2022-07-09T20:06:00Z"
+      },
+      "asset": {
+        "bytes": 404492,
+        "cachePath": "objects/30/3007eca0c1d84a7fe3f62c7c3541347cbccb246d5b37f6b031478d1f21895173",
+        "sha256": "3007eca0c1d84a7fe3f62c7c3541347cbccb246d5b37f6b031478d1f21895173"
+      },
+      "truth": 2,
+      "prediction": 0,
+      "review": {
+        "status": "reviewed-original-image",
+        "note": "原始20:06UTC影像中大片有纹理云体呈粉橙色，观测强度2可见，模型区间强度0为漏报。",
+        "reviewer": "T09 agent, configured spec-worker-sol-xhigh/gpt-6.1-sol/xhigh",
+        "independentHumanReview": false,
+        "labelsChanged": false
+      }
+    }
+  ]
+}

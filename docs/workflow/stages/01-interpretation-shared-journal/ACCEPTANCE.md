@@ -356,3 +356,17 @@ T10-R1主代理集成补充：typed数值句通过当前原断言验证后，时
 - 主代理封存前固定人工未见语料第三组，SHA2d1e59493b8dc106b76439216f604b65c151ca3cb4e2ea2bfa8b1b776ac28b44。封存后执行run-main-prose-heldout-v3.mts，12/12、0误报/漏检，源码SHA前后一致。语料与结果在缓存T08A/main-heldout-prose-v3.json及main-heldout-prose-v12-result.json，此项为人工构造且零provider调用。
 - v8漏过观测确认式免责，v9漏过无具体事实的降预期尾句，主代理更正T09初始QA后换fresh astra-high重诊断。v10第一人工未见组31/36、v11第二组31/32，失败均保留；后续68已见例通过归开发回归。最后原独立例超时无返回，新守卫没有实际新模型正文覆盖，不能以0正文称真实文案通过。
 - OLDLR-July、ESENS-May原自动成功中的免责声明拒绝；ESENS-July原数值编译失败保持，60字段中仅已确认尾句拒绝。所有原status/wire/decoded/rendered/usage不改写。最初sol-high实现未接受并退休，最终spec-worker-astra-high/gpt-6-astra/high已接受并退休，实际模型运行元数据不可得。
+
+
+## T09-E1 — 完整校准与独立定量评价
+
+- A1–A3接受。最终completion-evidence.json SHA46130d51d7072dfdb50a63eb18230ca957a53fb0fa62043cd03fcbbeeef30b8f，t09-owned-files.json SHAe1d4bade867c8128596141baefd6743822017100846637f0f42e3b06e9485d64。主代理核对453拥有文件、全部引用、25最终导出文件及8原gzip资产SHA，审阅参数差异、协议/冻结根/报告/统计层级/文案与用量。448项前审到453项的6处更新和5新增按最终manifest记录，原冻结源码身份未变。
+- 全部64输入日/84区间，cal/ind各32输入日42区间，区间分别覆盖32/30日。独立33已知/9未知，物理TP19/FP5/FN0/TN9，基线17/11/2/3；站点日宏BA0.8214/0.5516，强弱MAE0.8043/2.0652。共同域面积MAE0.5709/0.3762，物理变差，平均共同视野12.84%、truth覆盖33.08%。整窗物理15/18、基线16/18检出，3个目击正例未检出明确列出。强度3/4及整窗阴性、完整事件时刻缺口保留。
+- 实际32校准正常模型重算、独立42区间算术复核、4帧原图agent审阅、冻结16例wire/decoded/rendered与legacy原件核验、独立8例9组融合重放和报告生成通过。图像标签未改，未做外部人工复核。复用已接受基础设施/参数测试及冻结根证据，后续脚本隔离tsc、58本地链接与diff检查通过，无重复全套/build/browser或真实重抽。
+- brightnessReference=.16、levelThresholds=[.001,.004,.16,.28]、cell=.001，合法域cell<=首阈值；5分钟积分范围为SunCalc日落前65/后50分钟。未覆盖高档、几何光学保留工程量。融合9网格两split物理delta均0，权重/上限仍为uncalibrated工程值，8个摄影案例13组设置审阅17项配置。
+- 固定校准8例原有效3（2legacy重验），独立8例原自动1成功/5语义失败/2超时，成功文案公开QA为0/8。全部4份有效分析86字段与最后两例原响应覆盖保留，已知免责声明拒绝及ESENS-July主审更正不改原v7状态/数值/摘要/计量。v12再验已见4原件2legacy通过/2拒绝，0调用。E7人工未见12/12与最后原例0正文覆盖分别记录。
+- 42次cohort调用已知3173802tokens，技术probe902，合计已知3174704；9次执行未知，total=null。实际请求luna/max，返回model/effort元数据null。APFS完整冻结根及107研究/157源码封存、外部认证与公共状态守卫、原资产和旧失败均保留。配置spec-worker-sol-xhigh/gpt-6.1-sol/xhigh，实际worker运行模型元数据不可得。worker退休，用户指定T09完成后暂停，T15未启动。
+
+- 暂停记录结构检查首次因Status仅接受active/archived而失败，映射恢复active并单列执行暂停。此状态表示未归档阶段，T09后暂停和T15未启动边界保持。
+
+- 最终工作流结构校验通过（25卡），主代理最终git diff --check通过。结构通过仅证明记录格式，任务接受以以上实际证据为准。

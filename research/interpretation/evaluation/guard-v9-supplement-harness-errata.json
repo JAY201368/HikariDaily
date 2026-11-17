@@ -1,0 +1,24 @@
+{
+  "version": "t09-v9-supplement-harness-errata-v1",
+  "createdAt": "2026-11-17T10:37:08.395243+00:00",
+  "preservedArtifact": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v9-supplement/2026-11-17T10-32-36-264Z/supplement.json",
+  "corrections": [
+    {
+      "field": "successfulIndependentBodiesReadBeforeGuardManifestSeal",
+      "original": 0,
+      "correct": 1,
+      "reason": "ESENS-May was already read before v9 seal; its per-row previouslyReadBeforeThisGuard=true and unseenIndependentSupplement=false were correct."
+    },
+    {
+      "field": "rows/calibration/previouslyReadBeforeThisGuard",
+      "original": false,
+      "correct": true,
+      "reason": "All three successful calibration bodies were already reviewed; calibration is never counted as independent unseen evidence."
+    }
+  ],
+  "validationVerdictsChanged": false,
+  "originalResponsesChanged": false,
+  "newInferenceCalls": 0,
+  "nextScriptSha256": "a9f7bc641456772ae939da3b9a63eff79c4c49487d7c8431566a77f917e74897",
+  "use": "The next v2 supplement corrects these metadata counts; retain initial v1 as known-regression evidence only."
+}

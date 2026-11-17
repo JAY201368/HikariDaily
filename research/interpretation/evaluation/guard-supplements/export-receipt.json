@@ -1,0 +1,95 @@
+{
+  "version": "t09-guard-supplement-export-v1",
+  "createdAt": "2026-11-17T11:29:28.966901+00:00",
+  "files": [
+    {
+      "original": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v8-supplement/2026-11-17T10-17-04-760Z/supplement.json",
+      "exported": "research/interpretation/evaluation/guard-supplements/v8/2026-11-17T10-17-04-760Z/supplement.json",
+      "sha256": "18e6875502305f1be536076a108253ed3a3c29317922706fb423950be971880f"
+    },
+    {
+      "original": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v8-supplement/2026-11-17T10-17-04-760Z/source-seal.json",
+      "exported": "research/interpretation/evaluation/guard-supplements/v8/2026-11-17T10-17-04-760Z/source-seal.json",
+      "sha256": "f07c9a2c66e6a2fcbc4c1bdc7e10799346e7acc2f772d8f02306e2ea28c223e4"
+    },
+    {
+      "original": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v8-supplement/2026-11-17T10-18-32-464Z/supplement.json",
+      "exported": "research/interpretation/evaluation/guard-supplements/v8/2026-11-17T10-18-32-464Z/supplement.json",
+      "sha256": "75b581d737c39497c56fd05117c41fded53d74cf44879e006067a3d89fd4230c"
+    },
+    {
+      "original": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v8-supplement/2026-11-17T10-18-32-464Z/source-seal.json",
+      "exported": "research/interpretation/evaluation/guard-supplements/v8/2026-11-17T10-18-32-464Z/source-seal.json",
+      "sha256": "13386a2e3db26f478128275d24c03507e9c28d95af3218306bcb5deaf8701d9a"
+    },
+    {
+      "original": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v9-supplement/2026-11-17T10-32-36-264Z/supplement.json",
+      "exported": "research/interpretation/evaluation/guard-supplements/v9/2026-11-17T10-32-36-264Z/supplement.json",
+      "sha256": "9c2f45f43969c47dbc08207da56d9765d901884025a3f92966379a95e35ce379"
+    },
+    {
+      "original": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v9-supplement/2026-11-17T10-32-36-264Z/source-seal.json",
+      "exported": "research/interpretation/evaluation/guard-supplements/v9/2026-11-17T10-32-36-264Z/source-seal.json",
+      "sha256": "7933b137ab1bf3dda4ecd02a8fdf90222be3d30ae01368b556c8e07990ce7c02"
+    },
+    {
+      "original": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v9-supplement/2026-11-17T10-37-22-971Z/supplement.json",
+      "exported": "research/interpretation/evaluation/guard-supplements/v9/2026-11-17T10-37-22-971Z/supplement.json",
+      "sha256": "b4d2ebee43de38c9942e52ce75f329aa66099365a4c5e2bf50933f1bcd751aa9"
+    },
+    {
+      "original": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T09/guard-v9-supplement/2026-11-17T10-37-22-971Z/source-seal.json",
+      "exported": "research/interpretation/evaluation/guard-supplements/v9/2026-11-17T10-37-22-971Z/source-seal.json",
+      "sha256": "0fcae87a1aa2c5c40f94d4abd86358fd3118f7b6be9074e17b6b17a0c691b80c"
+    },
+    {
+      "original": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v8-e7/verification-manifest.json",
+      "exported": "research/interpretation/evaluation/guard-supplements/guard-manifests/journal-validator-v8-e7/verification-manifest.json",
+      "sha256": "0976c32e8169e73456fa372390f85b61808378f659d7f67899e7c43267565035"
+    },
+    {
+      "original": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v9-e7-r2/verification-manifest.json",
+      "exported": "research/interpretation/evaluation/guard-supplements/guard-manifests/journal-validator-v9-e7-r2/verification-manifest.json",
+      "sha256": "3e9864d3a70cacbd7608a525c35350af5a1f3d8419acd4a8d634a63c4c72944a"
+    },
+    {
+      "original": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v10-e7-r3/verification-manifest.json",
+      "exported": "research/interpretation/evaluation/guard-supplements/guard-manifests/journal-validator-v10-e7-r3/verification-manifest.json",
+      "sha256": "d5399d9070fd000581d83e3721f96e2e6b701178c58072966b99101e28783963"
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v12/2026-11-17T11-50-12-681Z/supplement.json",
+      "sha256": "bf0bce56d01cfc15e507850ab2fb767fb117aebd763baf04b0fd4dac452ba303",
+      "bytes": 39130,
+      "copiedAndHashVerified": true
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/v12/2026-11-17T11-50-12-681Z/source-seal.json",
+      "sha256": "3ae4093e7470ae8107d21db0a6aab517a7c672f8b487fa12ba80fb6a78c20d77",
+      "bytes": 4135,
+      "copiedAndHashVerified": true
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/final-v12/verification-manifest.json",
+      "sha256": "4101bfe31e72e1b2bc79fa98d42d082c181500e5c5eb32bd2828df187f2780be",
+      "bytes": 15941,
+      "copiedAndHashVerified": true
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/final-v12/main-heldout-prose-v12-result.json",
+      "sha256": "da1d3d33ef9796ce2b545f4c35b349ff92ea8da550427d2518aff6977852a151",
+      "bytes": 2227,
+      "copiedAndHashVerified": true
+    },
+    {
+      "path": "research/interpretation/evaluation/guard-supplements/final-v12/main-heldout-prose-v3.json",
+      "sha256": "2d1e59493b8dc106b76439216f604b65c151ca3cb4e2ea2bfa8b1b776ac28b44",
+      "bytes": 1797,
+      "copiedAndHashVerified": true
+    }
+  ],
+  "allCopiesVerified": true,
+  "originalsModified": false,
+  "rawPrivateDiagnosticsIncluded": false,
+  "updatedAt": "2026-11-17T11:51:50.736474+00:00"
+}

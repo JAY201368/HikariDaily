@@ -1,0 +1,9 @@
+{
+  "version": "journal-fusion-v2-uncalibrated",
+  "calibration": "uncalibrated",
+  "calibrationReference": null,
+  "physicalDeterministicWeight": 0.8,
+  "physicalMaximumDelta": 0.4,
+  "imageDeterministicWeight": 0.35,
+  "imageMaximumDelta": 1.25
+}

@@ -1,0 +1,754 @@
+{
+  "version": "t09-ai-v7a-paused-for-unit-guidance-v1",
+  "createdAt": "2026-11-17T07:52:34.483732+00:00",
+  "taskId": "01-interpretation-shared-journal/T09",
+  "status": "paused-after-current-case-by-parent",
+  "configuredWorker": {
+    "profile": "spec-worker-sol-xhigh",
+    "model": "gpt-6.1-sol",
+    "effort": "xhigh"
+  },
+  "observedWorkerRuntimeMetadata": null,
+  "series": {
+    "path": "evaluation/ai-v7a/series.json",
+    "sha256": "38119d757202174b60c4fb23d414fa8ea7387818975a7458fc46f5fe0ece1f33",
+    "sourceFiles": 153,
+    "sourceDriftAtReport": [
+      "src/content/journal/prompts.ts",
+      "src/server/journal/generation/aliases.ts",
+      "src/server/journal/generation/contracts.ts",
+      "src/server/journal/generation/quantities.ts",
+      "src/server/journal/generation/quantity-contracts.ts",
+      "src/server/journal/generation/quantity-protocol.ts",
+      "src/server/journal/generation/service.ts"
+    ]
+  },
+  "newActualRuns": [
+    {
+      "runIdentity": "ai-v7a/mwkctq0v/OLDLR-2022-05-02",
+      "manifest": "evaluation/ai-v7a/OLDLR-2022-05-02.json",
+      "manifestSha256": "8adf316524c8ddbe4f52ee048f69726ec7e6c94a26fc689e53bfb92bfc911634",
+      "asset": {
+        "cachePath": "T09/ai-v7a/OLDLR-2022-05-02-mwkctq0v.json.gz",
+        "sha256": "4bee4384f38441340cc4f68e0d8900b6d01c9c05c67383fd55af57b98afd7847",
+        "bytes": 1231115
+      },
+      "status": "failed",
+      "failure": "invalid-analysis",
+      "providerCalls": 2,
+      "actualPromptVersion": "journal-prompts-v5",
+      "actualValidatorVersion": "journal-validator-v7",
+      "metadata": [
+        {
+          "requested": {
+            "model": "gpt-6-luna",
+            "effort": "max"
+          },
+          "observed": {
+            "model": null,
+            "effort": null
+          },
+          "runtimeVersion": "codex-cli 0.165.0",
+          "usage": {
+            "inputTokens": 81279,
+            "outputTokens": 30461,
+            "totalTokens": 111740
+          },
+          "durationMs": 561555
+        },
+        {
+          "requested": {
+            "model": "gpt-6-luna",
+            "effort": "max"
+          },
+          "observed": {
+            "model": null,
+            "effort": null
+          },
+          "runtimeVersion": "codex-cli 0.165.0",
+          "usage": {
+            "inputTokens": 81306,
+            "outputTokens": 20739,
+            "totalTokens": 102045
+          },
+          "durationMs": 385776
+        }
+      ]
+    },
+    {
+      "runIdentity": "ai-v7a/mwkctq0v/OLUOL-2022-06-02",
+      "manifest": "evaluation/ai-v7a/OLUOL-2022-06-02.json",
+      "manifestSha256": "0798d1408c14cb4dac17ec7752691749fe31ed66154c009a3dea247d0e981346",
+      "asset": {
+        "cachePath": "T09/ai-v7a/OLUOL-2022-06-02-mwkctq0v.json.gz",
+        "sha256": "f0c587574d468b6119abef99050ed50d615a245b0454cbca9b45677bfacddc8f",
+        "bytes": 1161043
+      },
+      "status": "failed",
+      "failure": "invalid-analysis",
+      "providerCalls": 2,
+      "actualPromptVersion": "journal-prompts-v5",
+      "actualValidatorVersion": "journal-validator-v7",
+      "metadata": [
+        {
+          "requested": {
+            "model": "gpt-6-luna",
+            "effort": "max"
+          },
+          "observed": {
+            "model": null,
+            "effort": null
+          },
+          "runtimeVersion": "codex-cli 0.165.0",
+          "usage": {
+            "inputTokens": 77891,
+            "outputTokens": 23791,
+            "totalTokens": 101682
+          },
+          "durationMs": 442669
+        },
+        {
+          "requested": {
+            "model": "gpt-6-luna",
+            "effort": "max"
+          },
+          "observed": {
+            "model": null,
+            "effort": null
+          },
+          "runtimeVersion": "codex-cli 0.165.0",
+          "usage": {
+            "inputTokens": 77918,
+            "outputTokens": 22037,
+            "totalTokens": 99955
+          },
+          "durationMs": 412758
+        }
+      ]
+    }
+  ],
+  "newProviderCalls": 4,
+  "newKnownTotalTokens": 415422,
+  "actualRunStrata": {
+    "('journal-prompts-v2', 'journal-validator-v2')": {
+      "runs": 2,
+      "successfulRuns": 0,
+      "providerCalls": 4
+    },
+    "('journal-prompts-v3', 'journal-validator-v3')": {
+      "runs": 1,
+      "successfulRuns": 0,
+      "providerCalls": 2
+    },
+    "('journal-prompts-v4', 'journal-validator-v4')": {
+      "runs": 1,
+      "successfulRuns": 0,
+      "providerCalls": 2
+    },
+    "('journal-prompts-v4', 'journal-validator-v5')": {
+      "runs": 1,
+      "successfulRuns": 0,
+      "providerCalls": 2
+    },
+    "('journal-prompts-v4', 'journal-validator-v6')": {
+      "runs": 7,
+      "successfulRuns": 0,
+      "providerCalls": 8
+    },
+    "('journal-prompts-v5', 'journal-validator-v7')": {
+      "runs": 2,
+      "successfulRuns": 0,
+      "providerCalls": 4
+    }
+  },
+  "historicalAccounting": {
+    "originalRuns": 14,
+    "providerCalls": 22,
+    "knownTokenSubtotal": {
+      "inputTokens": 1178986,
+      "outputTokens": 357354,
+      "totalTokens": 1536340
+    },
+    "unknownUsageExecutions": 6,
+    "inputTokens": null,
+    "outputTokens": null,
+    "totalTokens": null,
+    "technicalProbe": {
+      "path": "evaluation/ai-v6/technical-runtime-probe.json",
+      "sha256": "7c814c6d215a97f7e90db13377f4010b42ff949b4f807cf938742e64343cb473",
+      "cohortMember": false,
+      "usage": {
+        "inputTokens": 887,
+        "cachedInputTokens": 0,
+        "outputTokens": 15,
+        "totalTokens": 902
+      }
+    },
+    "knownTotalIncludingProbe": 1537242,
+    "originalRunsAndAssets": [
+      {
+        "runIdentity": "legacy-asset/66fdda18b00cc95297176913f1f44cf7655e0bf125d2c38f5beafae726b48c95",
+        "manifest": "evaluation/ai/OLDLR-2022-04-02.json",
+        "manifestSha256": "77caa5cd381fe568cb206712450d2bf156d2db0dd71bfcba560ea121ea6f3e7b",
+        "asset": {
+          "cachePath": "T09/ai/OLDLR-2022-04-02.json.gz",
+          "sha256": "66fdda18b00cc95297176913f1f44cf7655e0bf125d2c38f5beafae726b48c95",
+          "bytes": 1190582
+        },
+        "status": "failed",
+        "failure": "invalid-analysis",
+        "providerCalls": 2,
+        "actualPromptVersion": "journal-prompts-v2",
+        "actualValidatorVersion": "journal-validator-v2",
+        "metadata": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 60452,
+              "outputTokens": 21332,
+              "totalTokens": 81784
+            },
+            "durationMs": 396281
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 61761,
+              "outputTokens": 25443,
+              "totalTokens": 87204
+            },
+            "durationMs": 470078
+          }
+        ]
+      },
+      {
+        "runIdentity": "legacy-asset/7e1b47ef48fed7840d2943803f6e10c710d275dad8b2cca7e41d04c70d5439aa",
+        "manifest": "evaluation/ai/OLUOL-2022-04-02.json",
+        "manifestSha256": "af476908206f2d9711f59441e678fa9c798490771cf9c8bb88a7be7cfe3e497e",
+        "asset": {
+          "cachePath": "T09/ai/OLUOL-2022-04-02.json.gz",
+          "sha256": "7e1b47ef48fed7840d2943803f6e10c710d275dad8b2cca7e41d04c70d5439aa",
+          "bytes": 1190231
+        },
+        "status": "failed",
+        "failure": "invalid-analysis",
+        "providerCalls": 2,
+        "actualPromptVersion": "journal-prompts-v2",
+        "actualValidatorVersion": "journal-validator-v2",
+        "metadata": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 60426,
+              "outputTokens": 19676,
+              "totalTokens": 80102
+            },
+            "durationMs": 365540
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 61290,
+              "outputTokens": 20759,
+              "totalTokens": 82049
+            },
+            "durationMs": 384872
+          }
+        ]
+      },
+      {
+        "runIdentity": "ai-v3/mwjte6p4/OLUOL-2022-04-02",
+        "manifest": "evaluation/ai-v3/OLUOL-2022-04-02.json",
+        "manifestSha256": "7bb4cfc7a286dbd0c72d73413e32447135206726c2835ac87fd01d3601e45936",
+        "asset": {
+          "cachePath": "T09/ai-v3/OLUOL-2022-04-02-mwjte6p4.json.gz",
+          "sha256": "2785eae9b30154085efbd9c55b6b295d592a029361a97de7aff89a80bbcaa08d",
+          "bytes": 1201809
+        },
+        "status": "failed",
+        "failure": "invalid-analysis",
+        "providerCalls": 2,
+        "actualPromptVersion": "journal-prompts-v3",
+        "actualValidatorVersion": "journal-validator-v3",
+        "metadata": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 76262,
+              "outputTokens": 18400,
+              "totalTokens": 94662
+            },
+            "durationMs": 343676
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 76320,
+              "outputTokens": 28293,
+              "totalTokens": 104613
+            },
+            "durationMs": 522802
+          }
+        ]
+      },
+      {
+        "runIdentity": "ai-v4/mwjvrgtg/OLUOL-2022-04-02",
+        "manifest": "evaluation/ai-v4/OLUOL-2022-04-02.json",
+        "manifestSha256": "60505998e213a62d464ea0230c7d4af76e26b6299f7c9212d6021553c5f520ad",
+        "asset": {
+          "cachePath": "T09/ai-v4/OLUOL-2022-04-02-mwjvrgtg.json.gz",
+          "sha256": "66aa338b3b627f6b6bfda8d22d8efd4433f9cbe6f1c1bf30be69756736e16b77",
+          "bytes": 1203394
+        },
+        "status": "failed",
+        "failure": "invalid-analysis",
+        "providerCalls": 2,
+        "actualPromptVersion": "journal-prompts-v4",
+        "actualValidatorVersion": "journal-validator-v4",
+        "metadata": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 76463,
+              "outputTokens": 25611,
+              "totalTokens": 102074
+            },
+            "durationMs": 473234
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 76495,
+              "outputTokens": 17651,
+              "totalTokens": 94146
+            },
+            "durationMs": 332995
+          }
+        ]
+      },
+      {
+        "runIdentity": "ai-v5/mwjy0snp/OLDLR-2022-04-02",
+        "manifest": "evaluation/ai-v5/OLDLR-2022-04-02.json",
+        "manifestSha256": "00d9b4bb9bb35540d7293574d2c89b4cb0e850620ae184e4c849465ba78b138f",
+        "asset": {
+          "cachePath": "T09/ai-v5/OLDLR-2022-04-02-mwjy0snp.json.gz",
+          "sha256": "f90ddd253ed1c4e508b859b9d2b8948dbffa2773b62d57f6e52514068385f0ec",
+          "bytes": 1203956
+        },
+        "status": "failed",
+        "failure": "invalid-analysis",
+        "providerCalls": 2,
+        "actualPromptVersion": "journal-prompts-v4",
+        "actualValidatorVersion": "journal-validator-v5",
+        "metadata": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 76489,
+              "outputTokens": 19686,
+              "totalTokens": 96175
+            },
+            "durationMs": 367007
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 76556,
+              "outputTokens": 22541,
+              "totalTokens": 99097
+            },
+            "durationMs": 417155
+          }
+        ]
+      },
+      {
+        "runIdentity": "ai-v6/mwjzzqq8/OLDLR-2022-05-02",
+        "manifest": "evaluation/ai-v6/OLDLR-2022-05-02.json",
+        "manifestSha256": "1e3e8e44f4ed0ad84be1e829d43a2e964319050ec5b9d1195c635eb0827e7876",
+        "asset": {
+          "cachePath": "T09/ai-v6/OLDLR-2022-05-02-mwjzzqq8.json.gz",
+          "sha256": "436bd35601928843554e5f2f22e9cbe7cb0f627ce9e6b1c502e6164a1dbd7223",
+          "bytes": 1132813
+        },
+        "status": "failed",
+        "failure": "model-unavailable",
+        "providerCalls": 1,
+        "actualPromptVersion": "journal-prompts-v4",
+        "actualValidatorVersion": "journal-validator-v6",
+        "metadata": []
+      },
+      {
+        "runIdentity": "ai-v6/mwjzzqq8/OLDLR-2022-06-02",
+        "manifest": "evaluation/ai-v6/OLDLR-2022-06-02.json",
+        "manifestSha256": "cbbeb4af08668e5cae358903fbb17f6e5faf720c6bd72c83dbd1b87a1ca74dfe",
+        "asset": {
+          "cachePath": "T09/ai-v6/OLDLR-2022-06-02-mwjzzqq8.json.gz",
+          "sha256": "fb13ce657872fa794e58d8b8d87658325ddaadd49678fe7bb2c520481747891f",
+          "bytes": 1073236
+        },
+        "status": "failed",
+        "failure": "model-unavailable",
+        "providerCalls": 1,
+        "actualPromptVersion": "journal-prompts-v4",
+        "actualValidatorVersion": "journal-validator-v6",
+        "metadata": []
+      },
+      {
+        "runIdentity": "ai-v6/mwjzzqq8/OLDLR-2022-07-02",
+        "manifest": "evaluation/ai-v6/OLDLR-2022-07-02.json",
+        "manifestSha256": "4905e4c311ae7450b03d67226cc82486c406a2ad079cf10ee71a323dbf0a2651",
+        "asset": {
+          "cachePath": "T09/ai-v6/OLDLR-2022-07-02-mwjzzqq8.json.gz",
+          "sha256": "099c14007e0cf9eb8092e65ad0e96d3d48a2fe8e3dc2918634fb972346382313",
+          "bytes": 1072675
+        },
+        "status": "failed",
+        "failure": "model-unavailable",
+        "providerCalls": 1,
+        "actualPromptVersion": "journal-prompts-v4",
+        "actualValidatorVersion": "journal-validator-v6",
+        "metadata": []
+      },
+      {
+        "runIdentity": "ai-v6/mwjzzqq8/OLUOL-2022-05-02",
+        "manifest": "evaluation/ai-v6/OLUOL-2022-05-02.json",
+        "manifestSha256": "ebcdee5f50b2324658b053aefee39cc5075b861c9a33017c25997fd028e15a88",
+        "asset": {
+          "cachePath": "T09/ai-v6/OLUOL-2022-05-02-mwjzzqq8.json.gz",
+          "sha256": "0e1ab3c0a5356006d7ad85192863676859b541a5cf8a26faa3880db0e8ae28f8",
+          "bytes": 1133091
+        },
+        "status": "failed",
+        "failure": "model-unavailable",
+        "providerCalls": 1,
+        "actualPromptVersion": "journal-prompts-v4",
+        "actualValidatorVersion": "journal-validator-v6",
+        "metadata": []
+      },
+      {
+        "runIdentity": "ai-v6/mwjzzqq8/OLUOL-2022-06-02",
+        "manifest": "evaluation/ai-v6/OLUOL-2022-06-02.json",
+        "manifestSha256": "c476d8dcde970cd61a5298f2f17efe8eee53298b5dbc73d383d0869bdc8d7524",
+        "asset": {
+          "cachePath": "T09/ai-v6/OLUOL-2022-06-02-mwjzzqq8.json.gz",
+          "sha256": "c4ba59724deab23c7de952eaea465dc370d8d202ad6d83175c487d9b0d82f58a",
+          "bytes": 1073401
+        },
+        "status": "failed",
+        "failure": "model-unavailable",
+        "providerCalls": 1,
+        "actualPromptVersion": "journal-prompts-v4",
+        "actualValidatorVersion": "journal-validator-v6",
+        "metadata": []
+      },
+      {
+        "runIdentity": "ai-v6/mwjzzqq8/OLUOL-2022-07-02",
+        "manifest": "evaluation/ai-v6/OLUOL-2022-07-02.json",
+        "manifestSha256": "9c00405996075baa39bc0d8624a4d4401d6fbe0ce21822daffd4a12244c78419",
+        "asset": {
+          "cachePath": "T09/ai-v6/OLUOL-2022-07-02-mwjzzqq8.json.gz",
+          "sha256": "b100f42915b4210d10b574a0671fd739733cc5c37bfcac844a9b8784ea9922b0",
+          "bytes": 1071956
+        },
+        "status": "failed",
+        "failure": "model-unavailable",
+        "providerCalls": 1,
+        "actualPromptVersion": "journal-prompts-v4",
+        "actualValidatorVersion": "journal-validator-v6",
+        "metadata": []
+      },
+      {
+        "runIdentity": "ai-v6-recovery/mwk56go5/OLUOL-2022-05-02",
+        "manifest": "evaluation/ai-v6-recovery/OLUOL-2022-05-02.json",
+        "manifestSha256": "4414218abcd852073c756ae9fa2af09e0d260534bde73a246c089c375cc9a833",
+        "asset": {
+          "cachePath": "T09/ai-v6-recovery/OLUOL-2022-05-02-mwk56go5.json.gz",
+          "sha256": "beb1e082728f81467003f28318ef1ed2ce7cbf184e8a14bdb86b381b37ee4c50",
+          "bytes": 1215103
+        },
+        "status": "failed",
+        "failure": "invalid-analysis",
+        "providerCalls": 2,
+        "actualPromptVersion": "journal-prompts-v4",
+        "actualValidatorVersion": "journal-validator-v6",
+        "metadata": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 78980,
+              "outputTokens": 21312,
+              "totalTokens": 100292
+            },
+            "durationMs": 397490
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 79098,
+              "outputTokens": 19622,
+              "totalTokens": 98720
+            },
+            "durationMs": 365955
+          }
+        ]
+      },
+      {
+        "runIdentity": "ai-v7a/mwkctq0v/OLDLR-2022-05-02",
+        "manifest": "evaluation/ai-v7a/OLDLR-2022-05-02.json",
+        "manifestSha256": "8adf316524c8ddbe4f52ee048f69726ec7e6c94a26fc689e53bfb92bfc911634",
+        "asset": {
+          "cachePath": "T09/ai-v7a/OLDLR-2022-05-02-mwkctq0v.json.gz",
+          "sha256": "4bee4384f38441340cc4f68e0d8900b6d01c9c05c67383fd55af57b98afd7847",
+          "bytes": 1231115
+        },
+        "status": "failed",
+        "failure": "invalid-analysis",
+        "providerCalls": 2,
+        "actualPromptVersion": "journal-prompts-v5",
+        "actualValidatorVersion": "journal-validator-v7",
+        "metadata": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 81279,
+              "outputTokens": 30461,
+              "totalTokens": 111740
+            },
+            "durationMs": 561555
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 81306,
+              "outputTokens": 20739,
+              "totalTokens": 102045
+            },
+            "durationMs": 385776
+          }
+        ]
+      },
+      {
+        "runIdentity": "ai-v7a/mwkctq0v/OLUOL-2022-06-02",
+        "manifest": "evaluation/ai-v7a/OLUOL-2022-06-02.json",
+        "manifestSha256": "0798d1408c14cb4dac17ec7752691749fe31ed66154c009a3dea247d0e981346",
+        "asset": {
+          "cachePath": "T09/ai-v7a/OLUOL-2022-06-02-mwkctq0v.json.gz",
+          "sha256": "f0c587574d468b6119abef99050ed50d615a245b0454cbca9b45677bfacddc8f",
+          "bytes": 1161043
+        },
+        "status": "failed",
+        "failure": "invalid-analysis",
+        "providerCalls": 2,
+        "actualPromptVersion": "journal-prompts-v5",
+        "actualValidatorVersion": "journal-validator-v7",
+        "metadata": [
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 77891,
+              "outputTokens": 23791,
+              "totalTokens": 101682
+            },
+            "durationMs": 442669
+          },
+          {
+            "requested": {
+              "model": "gpt-6-luna",
+              "effort": "max"
+            },
+            "observed": {
+              "model": null,
+              "effort": null
+            },
+            "runtimeVersion": "codex-cli 0.165.0",
+            "usage": {
+              "inputTokens": 77918,
+              "outputTokens": 22037,
+              "totalTokens": 99955
+            },
+            "durationMs": 412758
+          }
+        ]
+      }
+    ],
+    "policy": "Only exact actual-run manifest version; deduplicate original run identity; derived legacy/unit analyses excluded; six original unknown usages never filled with zero"
+  },
+  "effectiveCalibration": {
+    "expectedCases": 8,
+    "availableCases": 5,
+    "acceptedAnalyses": 2,
+    "failedCases": 3,
+    "completeCohort": false,
+    "legacyAccepted": 2,
+    "newV5V7Accepted": 0,
+    "remaining": [
+      "OLDLR-2022-06-02",
+      "OLUOL-2022-07-02",
+      "OLDLR-2022-07-02"
+    ]
+  },
+  "queueStop": {
+    "command": "kill -TERM 8460",
+    "behavior": "Existing run_ai SIGTERM handler sets stopAfterCurrent only; current OLUOL-June completed both bounded attempts and then process exited0",
+    "currentCaseCancelled": false,
+    "subsequentCaseStarted": false,
+    "result": "Observed parent Node no longer exists and session exit0"
+  },
+  "unitGuidanceEvidence": [
+    {
+      "path": "evaluation/ai-v7a/OLDLR-2022-05-02-unit-contract-analysis-r2.json",
+      "sha256": "566051d2a3f3ba558e5ff5478dfa44ad40b865e5170b8c52d2e3e7039b985bab"
+    },
+    {
+      "path": "evaluation/ai-v7a/OLUOL-2022-06-02-unit-contract-analysis.json",
+      "sha256": "1668c7cae1a3c6f0128e4acc22bdc308fdc56f25b7a24f2d3986335abb6c92e4"
+    }
+  ],
+  "preflight": {
+    "path": "evaluation/ai-v7a/preflight-verification.json",
+    "sha256": "aa486b5a66900725efd3ff12c1068c4a2ab16ea3470c4d60f3e7ce21e4a419b1"
+  },
+  "photographyReview": {
+    "path": "evaluation/photography-case-review.json",
+    "sha256": "98b2f132604b25fe29d198cdcea838252e65d16c852400e14daf5cd0a58df47b",
+    "cases": 8,
+    "settingsPerCase": 13,
+    "parametersReviewed": 17,
+    "newModelOrImageEvaluation": false
+  },
+  "checks": "31 targeted model/research tests, 2 focused analysis/fusion cases, 1 recheck-root guard test and isolated research tsc passed; exact commands and resolved failures in preflight record; five single-case pure fusion replay records saved; final diff --check passed",
+  "accountingDraftCorrection": "Initial aggregation included derived unit-analysis files alongside actual manifests and was rejected by the duplicate run identity assertion. Final aggregation filters version=t09-ai-actual-run-v1 before loading originals.",
+  "remaining": [
+    "Await T08A unit metadata/correction guidance and frozen prompt identity",
+    "Run original-order remaining three calibration recovery cases only",
+    "Complete calibration fusion and final freeze/snapshot",
+    "Evaluate full independent physical/baseline cohort and fixed eight AI cases only in snapshot",
+    "Final quantitative report and parent acceptance"
+  ],
+  "finalParameterFreezeCreated": false,
+  "actualIndependentLabelsRead": false,
+  "productionParametersChangedThisRound": false,
+  "sharedRecordsChanged": false,
+  "committed": false,
+  "pushed": false
+}

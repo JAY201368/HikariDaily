@@ -1,0 +1,316 @@
+{
+  "version": "t08a-e7-r3-handoff-v1",
+  "task": "01-interpretation-shared-journal/T08A-E7 r3",
+  "status": "source-sealed-awaiting-main-independent-supplement-and-acceptance",
+  "createdAt": "2026-11-17T11:23:44.826594+00:00",
+  "validator": "journal-validator-v10",
+  "prompt": "journal-prompts-v6",
+  "configured": {
+    "profile": "spec-worker-astra-high",
+    "model": "gpt-6-astra",
+    "effort": "high"
+  },
+  "observedRuntimeModelMetadata": null,
+  "environment": {
+    "node": "v24.3.0",
+    "pnpm": "11.26.0",
+    "vitest": "5.0.5",
+    "os": "macOS 15.7.5 24G624",
+    "machine": "arm64"
+  },
+  "ownedFiles": [
+    {
+      "path": "src/server/workspace/advice-policy.ts",
+      "sha256": "e6b56fbf3093b99e290eaa9977c406a9bf9ee0e841390d1941d63adfefd327af",
+      "bytes": 14977
+    },
+    {
+      "path": "src/server/journal/generation/validation.ts",
+      "sha256": "875dccb8f243fee14c50514a86b8c5931c700548769c6ce7d830b92c0005d227",
+      "bytes": 23771
+    },
+    {
+      "path": "src/server/journal/generation/contracts.ts",
+      "sha256": "5fdf493696d0409ef0d937a4df15c2086ab8ad62ebdd0111af30ea3d4abde951",
+      "bytes": 13094
+    },
+    {
+      "path": "src/server/journal/generation/README.md",
+      "sha256": "ca8a4a453d9a5b52eb02624836fe1b087d6528581417821476e9c95a86d2ada7",
+      "bytes": 25224
+    },
+    {
+      "path": "tests/unit/journal-quantity-protocol.test.ts",
+      "sha256": "333d9da0c559a33a1904843aaef3e8a0dba3e74df996cfe9e87b145ad91929cd",
+      "bytes": 39655
+    },
+    {
+      "path": "tests/unit/workspace-advice-disclaimer.test.ts",
+      "sha256": "8f79190eb41d7e62faea059ecce4d74773dd1e2b00eaa6471954794be7ac4019",
+      "bytes": 18903
+    }
+  ],
+  "readOnlyDependencies": [
+    {
+      "path": "src/server/journal/generation/service.ts",
+      "sha256": "94a9b72ece02c02eaac410b5c29dfeb1b453a4fcf561a5338e08af37a8aca6da",
+      "bytes": 26545
+    },
+    {
+      "path": "src/server/journal/generation/graph.ts",
+      "sha256": "2b27c7fe0cbef24ec850f46726031463359cdb80002e64be2bf5ce17e6406e4d",
+      "bytes": 6103
+    },
+    {
+      "path": "src/server/journal/generation/quantity-protocol.ts",
+      "sha256": "1c5b3eeaf82c5c2a94227b4f0d0fb04ee510e0c6ecf07f1c2e99fd79c557773b",
+      "bytes": 40785
+    },
+    {
+      "path": "src/server/journal/generation/quantity-contracts.ts",
+      "sha256": "225fc46b651caa478cedf03b68beab137edde4f5f6cb65ee244ae4f5a619d466",
+      "bytes": 3348
+    },
+    {
+      "path": "src/server/journal/generation/quantities.ts",
+      "sha256": "1902464a3de8b478c220af3b18f892e6082ec364e201950c9ae33dbedad7e111",
+      "bytes": 12590
+    },
+    {
+      "path": "src/server/journal/generation/evidence.ts",
+      "sha256": "a8f6e80ff9dd07bfafb7da972c7b7d42b59a68438244f832b9dbdb555fffbe3e",
+      "bytes": 13562
+    },
+    {
+      "path": "src/server/journal/generation/aliases.ts",
+      "sha256": "571a0e5726d5e842742e48be81059ab4dc705aa0b18f3a902a13a632190cda94",
+      "bytes": 4035
+    },
+    {
+      "path": "src/server/journal/generation/persistence.ts",
+      "sha256": "36997cb89f87ece6449b443f28c7838261f4ef1a88e995ca9fa4ec53c41eaff4",
+      "bytes": 3197
+    },
+    {
+      "path": "src/server/journal/reader/applicability.ts",
+      "sha256": "74b73e355860e7f001828f53bc1d7fdef588277c689bbec667ee7632e2dba61d",
+      "bytes": 15247
+    },
+    {
+      "path": "src/content/journal/prompts.ts",
+      "sha256": "f2ad87498477648ef8716f2393a7393fe1acfee9bcc460c153aefec689219c8a",
+      "bytes": 9272
+    },
+    {
+      "path": "src/domain/photography/fusion/index.ts",
+      "sha256": "a09e73bb8e70f47603913f1e458ce45838db41808960303d3d41aa906f2e8fc9",
+      "bytes": 7711
+    },
+    {
+      "path": "src/domain/photography/evidence-types.ts",
+      "sha256": "eaa1c1323bf17b96f792b49b02595f20c5729d3b869156747c32f03367ca57b6",
+      "bytes": 5117
+    },
+    {
+      "path": "src/domain/photography/sunset-physics/parameters.ts",
+      "sha256": "5336bbea4dda8651c6a84fb8b31a0801957d76c1e5811f476e1033e955fafed8",
+      "bytes": 5104
+    },
+    {
+      "path": "tests/fixtures/journal-generation/synthetic.ts",
+      "sha256": "ac500308c57a088994ab57668f531ca3fc8af8c5929d388b9a2960652265f935",
+      "bytes": 9340
+    },
+    {
+      "path": "tests/unit/journal-generation.test.ts",
+      "sha256": "a86e821ea021d80c2ba697e9a56a4d560d2b095c6395bca1cf4a162d6906e892",
+      "bytes": 27265
+    },
+    {
+      "path": "tests/unit/journal-spatial-validation.test.ts",
+      "sha256": "3e62d72a6a932e134431645c8b4985454be7a334483c496e041a681cffe8082b",
+      "bytes": 26241
+    },
+    {
+      "path": "tests/unit/journal-applicability.test.ts",
+      "sha256": "822a6036da00f87eafeb351d803f0a4809c07bf61f4985af96a6d1b34361368e",
+      "bytes": 13010
+    }
+  ],
+  "readOnlyDependenciesUnchangedFromInitialState": true,
+  "sourceState": "Owned source and tests unchanged since the final 277-test run. Read-only dependencies match initial state. Source sealed for independent main-agent checks.",
+  "semanticCategories": [
+    "deferred on-site or reader judgment",
+    "generic assurance/reference/uncalibrated-probability caveats",
+    "model-score-grade capability denials about pictures",
+    "photographic outcomes denied observational confirmation",
+    "generic lowered expectations or devalued advice"
+  ],
+  "allowedBoundaries": [
+    "specific missing inputs/coverage/source disagreement/staleness/unknown",
+    "forecast/calculation/inference and source-type labels",
+    "specific weather risks and concrete actions",
+    "local versus overall scope, dimensional and duration distinctions"
+  ],
+  "implementationDecision": "Named bounded clause relationships replace previous combined regex. Adjacent clauses may supply a model/outcome subject. Data nouns are excluded from picture outcomes. A factual clause never exempts a disclaimer tail. Journal-specific disclaimer regex is consolidated into the shared guard. Prompt v6 retained because it already forbids synonymous caveat tails.",
+  "commands": [
+    {
+      "command": "pnpm exec vitest run tests/unit/workspace-advice-disclaimer.test.ts tests/unit/journal-generation.test.ts tests/unit/journal-quantity-protocol.test.ts tests/unit/journal-spatial-validation.test.ts tests/unit/journal-applicability.test.ts",
+      "exit": 0,
+      "result": "5 suites, 277 tests passed; 23.82 seconds",
+      "log": "tests.log"
+    },
+    {
+      "command": "pnpm typecheck",
+      "exit": 0,
+      "log": "typecheck.log"
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0,
+      "log": "diff-check.log"
+    },
+    {
+      "command": "git diff --no-index --check /dev/null tests/unit/workspace-advice-disclaimer.test.ts",
+      "exit": 1,
+      "result": "new-file diff present, zero whitespace diagnostics",
+      "log": "new-test-diff-check.log"
+    },
+    {
+      "command": "node --conditions=react-server --import tsx /Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v10-e7-r3/calibration-replay.mts",
+      "exit": 0,
+      "log": "calibration-replay.log",
+      "report": "calibration-replay.json"
+    },
+    {
+      "command": "node --conditions=react-server --import tsx /Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v10-e7-r3/known-july-replay.mts",
+      "exit": 0,
+      "log": "known-july-replay.log",
+      "report": "known-july-replay.json"
+    }
+  ],
+  "acceptance": {
+    "A1": "E6 full-input 209-point/12540-series budget evidence reused. Evidence, quantity, range and alias code unchanged. Targeted multi-point and invalid reference/time/range suites rerun. No new full-209-point replay claimed.",
+    "A2": "Three known violations rejected through legacy/typed analysis, bounded analysis/editorial retries, editorial short/full, finished metadata/body and reader. Necessary facts and method/scope/dimension distinctions retained. Four positive statements pass normal full generation and reader reuse with original digest. Private advice calls the same guard. All known calibration review fields and ESENS-May/JULY original fields replayed.",
+    "A3": "v10 with v1-v9 audit/check and v2-v9 revalidation schema round-trip digest compatibility. Prompt-v6, budgets and original failures/usage/digests preserved. OLDLR-July and ESENS-May reconstruct and now reject only disclaimer reasons. ESENS-July both original quantity compilation failures retained, 60 raw prose fields checked with exactly one rejection. Independent supplement remains pending."
+  },
+  "priorEvidence": [
+    {
+      "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v8-e7/verification-manifest.json",
+      "sha256": "0976c32e8169e73456fa372390f85b61808378f659d7f67899e7c43267565035",
+      "listedArtifactsUnchanged": true
+    },
+    {
+      "path": "/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v9-e7-r2/verification-manifest.json",
+      "sha256": "3e9864d3a70cacbd7608a525c35350af5a1f3d8419acd4a8d634a63c4c72944a",
+      "listedArtifactsUnchanged": true
+    }
+  ],
+  "failures": [
+    {
+      "command": "pnpm exec vitest run tests/unit/workspace-advice-disclaimer.test.ts",
+      "exit": 1,
+      "result": "Initial 169-test run had 4 missing phrase variants in the repository examples/expectation category; corrected field-dependence relation, outcome lexicon, modifier and bounded gap. Final 277 tests pass.",
+      "log": "tests-first.log"
+    }
+  ],
+  "knownOriginalReports": [
+    "calibration-replay.json",
+    "known-july-replay.json"
+  ],
+  "newUnseenIndependentResponsesRead": 0,
+  "providerCalls": 0,
+  "weatherCalls": 0,
+  "skipped": [
+    "database",
+    "browser",
+    "build",
+    "full test suite",
+    "new model/weather calls",
+    "LEEER-July response and derived reports"
+  ],
+  "remaining": "Main agent pre-fixed independent constructed examples after source seal; T09 reports last real case has no returned body, so no real held-out text evidence can be claimed from it.",
+  "proposedSharedUpdates": "Record v10 semantics, 277-test/typecheck/diff/offline evidence and prior v8/v9 failures, then append independent supplement with its actual provenance. Main owns acceptance and T09 pause. T15 remains unstarted.",
+  "artifacts": [
+    {
+      "path": "calibration-replay.json",
+      "sha256": "3486cada76807fe2c49044bc86e983e9541ac0122a8a7a6264689658ff722482",
+      "bytes": 5556
+    },
+    {
+      "path": "calibration-replay.log",
+      "sha256": "48dab62bb587c6b794f9555cd71f94f70e71c0c8f776c3cf4771d9015ff14651",
+      "bytes": 2835
+    },
+    {
+      "path": "calibration-replay.mts",
+      "sha256": "741d7de37456bdc06cee57fcc203eab96f51e8ecf4f3d3869a5897146a9b59dc",
+      "bytes": 7904
+    },
+    {
+      "path": "diff-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "implementation.patch",
+      "sha256": "e7a5fb43233aa77b6999164b82f2ac747dd64521534698f04ccfe1ee1a1210fe",
+      "bytes": 13242
+    },
+    {
+      "path": "initial-owned.patch",
+      "sha256": "629440e1cd99ee5154d02049eb5c21f1f30629f879a421a207513a52fc8fd196",
+      "bytes": 9811
+    },
+    {
+      "path": "initial-source-state.json",
+      "sha256": "9d80a72531699b890d145485f7da9e3a1ff9d1c1a2e9ce18619aa9dc40149a4b",
+      "bytes": 3859
+    },
+    {
+      "path": "known-july-replay.json",
+      "sha256": "b8d23896b4d18040fb21bcae233a7c7893be82a0f7c140ad5cbdb0bc7471744e",
+      "bytes": 4065
+    },
+    {
+      "path": "known-july-replay.log",
+      "sha256": "f116e4fb3eb6c5ab182bbd3a5d50ad005c13dec393537b3f478d23b639b94368",
+      "bytes": 1038
+    },
+    {
+      "path": "known-july-replay.mts",
+      "sha256": "61632d73214ecdffc57553fe7bea230157bd128091048ff56ecc0526f1561f17",
+      "bytes": 5041
+    },
+    {
+      "path": "new-test-diff-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "new-test.patch",
+      "sha256": "bba5607224b03956084a7ba36c0e764ae28aa847db48391870c977b0be35cd51",
+      "bytes": 19439
+    },
+    {
+      "path": "tests-first.log",
+      "sha256": "30ff43bd933689ab4dcd84dd78a59551547b2f2fb534d918e44ad1195e6188a9",
+      "bytes": 2151
+    },
+    {
+      "path": "tests.log",
+      "sha256": "b75f0e79934d8481f7f27f03f558869a6773c8faf91cc84325263eeda10b312c",
+      "bytes": 193
+    },
+    {
+      "path": "typecheck.log",
+      "sha256": "99d7c2179cdd316467c51f37901025a0753453664d741214ba56fc631fa6c0bc",
+      "bytes": 90
+    },
+    {
+      "path": "verified-source-state.json",
+      "sha256": "4ca6b97131c413a568b0d5db9312dc967fedb408c0c49c4262a342c0873259c3",
+      "bytes": 4143
+    }
+  ]
+}

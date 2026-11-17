@@ -1,0 +1,32 @@
+{
+  "version": "t09-ai-actual-run-v1",
+  "caseId": "OLUOL-2022-04-02",
+  "split": "calibration",
+  "cohortSha256": "c991eb2b5c01c7bc86e32db53d13d0735d0f8ab4e1729720c36c2eac382799e5",
+  "physicalSelectionSha256": "a840746806141d97de80e2cb54c7001222836b49675423eef203935f5b2c0fa5",
+  "durationMs": 14715,
+  "config": {
+    "configured": true,
+    "enabled": true,
+    "version": 3,
+    "provider": "codex-subscription",
+    "model": "gpt-6-luna",
+    "effort": "max",
+    "timeoutMs": 600000,
+    "inputBytes": 131072,
+    "outputBytes": 262144,
+    "totalUsageLimit": null
+  },
+  "status": "failed",
+  "code": "budget-exceeded",
+  "runs": null,
+  "calls": 0,
+  "attempts": [],
+  "analysis": null,
+  "versions": null,
+  "asset": {
+    "cachePath": "T09/ai/OLUOL-2022-04-02-pre-budget-v1.json.gz",
+    "sha256": "bbf11d9b025342d674f7b45098ce2133d0bab25dc51a22ac59e90612ab343de8",
+    "bytes": 1087009
+  }
+}
