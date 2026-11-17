@@ -215,7 +215,7 @@
 
 **Evidence:** [T08-E1](ACCEPTANCE.md)，31项单元、2项隔离生成存储、typecheck、真实三调用及终稿/持久审计通过，代码ec5229c。
 
-### [x] T08A — 修正完整空间证据的引用范围与数值校验
+### [ ] T08A — 修正完整空间证据的引用范围与数值校验
 
 **Dependencies:** T08, T06B
 **Worker:** spec-worker-sol-high
@@ -249,6 +249,8 @@
 **Reopened E6:** 真实ai-v7a首例暴露canonical单位指引缺口，按ARCHITECTURE“结构化单位提示补齐”执行。使用新spec-worker-sol-high/gpt-6.1-sol/high，局部元数据及纠错合同需与现有resolver一致，不改数值语义。范围quantity-contracts/protocol、prompt、必要aliases/contracts/service及直接测试；原审计身份保持。A2补所有字段/路径单位元数据一致性及定位纠错回归，A3补原失败不改和输入预算。T09当前在途例结束后冻结源交接再修改，剩余案例换新prompt。E5既有范围证据保留，整卡重开。
 
 **E6 acceptance:** T08A-E6已接受，prompt-v6/validator-v7。105项定向、完整May预算/mock、两v7a失败原件身份、最终类型检查通过。旧已运行案例不重抽，T09从新series继续未运行3例及独立8例。
+
+**Reopened E7:** T09在冻结独立执行期间人工审阅校准OLDLR-July自动成功原件，发现sunset.reason含“模型等级不能推出具体色相”。主代理判其为模型能力式免责声明，原自动成功与数值/用量保留，公开文案QA失败。为完成T09 A3，局部修复共用hasDefensiveDisclaimer及正常分析/编辑/发布/reader出口。E7精确所有权为src/server/workspace/advice-policy.ts、src/server/journal/generation/{validation,contracts}.ts、generation/README.md及相关journal/workspace定向测试。提示已禁止同义免责声明，默认不改prompt-v6；validator升级v8，历史版本继续可读且摘要不改。覆盖同义模型/分级/评分能力尾句，并保留具体数据缺失、来源分歧、未知状态及方法/来源信息。冻结T09执行根和研究原件完全不改，新修正仅作独立补证。验证含真实该句的正常分析拒绝、编辑/成品与读取复验、必要正反例及typecheck，不新增模型调用。新worker采用spec-worker-sol-high/gpt-6.1-sol/high，原因是单一共用文案策略漏检及跨出口回归。主代理接受后T09可完成报告与暂停，本轮不启动T15。
 
 ### [ ] T09 — 完成模型与融合参数校准及独立定量对照
 
