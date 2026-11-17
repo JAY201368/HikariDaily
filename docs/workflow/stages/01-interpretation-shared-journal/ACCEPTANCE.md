@@ -273,3 +273,15 @@ OLDLR ai-v5在新真实两调用中暴露组合数量表达及显式引用事实
 - 最终目录`/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v6-20261117-r3`，verification-summary.json SHA95c3248e7ecc9e9a08f4923966e6cc136bf4e019e99023a0c6b325f8e39c87c8。完整209点/12层/24帧/12540series与145组保持，OLDLR正常mock3calls/1correction，信封187233/187363/23992bytes，预算保持。
 - OLDLR ai-v5原SHAf90ddd253ed1c4e508b859b9d2b8948dbffa2773b62d57f6e52514068385f0ec保持。response0仅70分钟着色持续量错误及定位；真实activeMinutes80正向通过，面积时间69.88326076821345不能作分钟。response1保留两个light:2错窗和w6→w7引用及总码。原failed/2calls/195272tokens/799252ms不改。旧ai/ai-v3/ai-v4完整问题列表与E3逐项一致，原审计摘要保持。
 - 初期AOD整柱修饰、测试峰值fixture、factIds类型与省略单位后谓词边界已修正。汇总写入遇ENOSPC，主代理回收可再生成项目缓存后worker成功落盘并读回。该环境故障不改原验收结果。无新真实模型/天气/DB/browser/build/全套/独立标签读取；Node24.3.0/pnpm11.26.0/Vitest5.0.5，配置spec-worker-astra-high/gpt-6-astra/high，独立运行模型元数据未提供。
+
+### T08A-E4适用性补充
+
+OLUOL-May原两响应均正常返回，第二响应唯一残余为共享3级绑定误报。E4的既有测试与原件重验保持，开放自然数值生成合同仍未闭合。主代理已在4cb1323确认新typed数量协议和冻结旧原件的离线兼容方案，T08A继续实施。面积时间的单位合同同步纠正，显式面积加权字段可用分钟简写，其skyFraction积分语义独立于activeDuration；旧OLDLR未标明面积加权的70分钟持续断言仍错误。
+
+## T10-R1 — 实现审查与待联合检查
+
+- 整卡未接受。主代理已审查HTTP鉴权、共享reader、固定地点、调度/重试资格、025迁移及v5恢复边界，要求并确认修正撤回竞态、同小时来源过期检查、禁用模型基础版、同小时权威刷新、背景地点解析和停用后重试忙循环。
+- 复用分批隔离PG与unit证据。179通过/2失败/1待选的批次中，两项缓存版本与可信时钟失败已由64项通过报告覆盖；23地点合成公平队列单独通过。后续同小时/恢复一致性、读取发布边界、地点失败恢复、迟到CAS、重试资格及跨实例取消各有定向报告。最终typed reader 6/6通过，验证旧数值断言仍成立或失效及别名迁移，不重写原理由。
+- 主代理核对交接清单38个拥有文件SHA全部吻合，sourceDigest b8afa35251e67467ea4249c4f70850c154c8e74c91723373453f3eb6309e6019。证据目录为/Users/jay/Library/Caches/HikariDaily/journal-runtime-verification/T10-20261117，t10-final-handoff.json SHA82605676e06659869e3d083b10d83992a6961212a24fe0741b557233bedbba11。旧失败与每份测试的选择范围保留，不累加重复用例伪称总数。
+- 原Linux ARM64容器的原生CLI、0700/0600持久卷、flock、Next/独立worker、真实socket及短cron唤醒已有执行证据。后续eligibility镜像export/tag成功，短暂inspect缺失后最后inspect成功看到bfa5411c3739a20bfd0075bd53b833c0601f4df82fbf5171036f73e981e58257、743448157bytes；该镜像未新增smoke。原容器证据按未变边界复用，T15验证最终集成镜像。
+- 剩余接受条件为T08A冻结后的相关联合验证与typecheck。025尚未应用主库。Railway实际部署/刷新登录/全天吞吐、最终采样与数据库保留容量仍按T15及明确资源授权处理。
