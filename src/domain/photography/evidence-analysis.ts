@@ -1,7 +1,7 @@
 import { WeatherEvidenceSchema } from "../schemas/evidence";
 import { calculateSolarEvents, calculateSolarPosition } from "../solar";
 import { shanghaiIso, toEpoch } from "../time";
-import type { Genre } from "../types";
+import { photographyTimeSelection } from "./time-projection";
 import { assessEvidenceLight } from "./evidence-light";
 import { matchPhotographyGoals, PHOTOGRAPHY_GOALS } from "./evidence-opportunities";
 import { readingsAt, readingRange, stableIdentity, uniqueStrings } from "./evidence-sampling";
@@ -122,21 +122,7 @@ export function analyzeEvidencePhotography(input: EvidencePhotographyInput): Evi
   const merged = mergeEvidenceOpportunities(drafts, evidence.target.locationId);
   const windows = projectEvidenceWindows(merged.map((m) => m.window), now, p);
   const opportunities = merged.map((m) => m.opportunity);
-  const available = windows.filter((w) => w.qualification === "eligible" && !w.short && w.status !== "past");
-  const future = available.filter((w) => w.status === "future");
-  const genreEntries = (["landscape", "portrait", "street"] as Genre[]).map((genre) => {
-    const ws = available.filter((w) => w.genre === genre).sort((a, b) => Date.parse(a.remainingRange!.start) - Date.parse(b.remainingRange!.start) || b.level - a.level);
-    const all = windows.filter((w) => w.genre === genre && w.status !== "past");
-    const state = ws.length ? "available" : all.some((w) => w.qualification === "eligible" && w.short) ? "short-only"
-      : all.some((w) => w.qualification === "blocked") ? "blocked" : all.some((w) => w.qualification === "unknown") ? "unknown"
-        : components.every((c) => c.phase === "night") ? "no-opportunity" : unknowns.length && !opportunities.some((o) => o.genre === genre) ? "unknown" : "no-opportunity";
-    return [genre, { state,
-      opportunityIds: opportunities.filter((o) => o.genre === genre).map((o) => o.id), mainWindowIds: ws.filter((w) => w.selection === "main").map((w) => w.id),
-      waitingWindowIds: ws.filter((w) => w.status === "future").map((w) => w.id), nextWindowId: ws[0]?.id ?? null }];
-  });
   const anyKnown = components.some((c) => [c.directDiffuse, c.transparency].some((part) => part.state === "assessed"));
-  const selectionState = available.length ? "available" : windows.some((w) => w.status !== "past" && w.qualification === "eligible" && w.short) ? "short-only"
-    : windows.some((w) => w.status !== "past" && w.qualification === "blocked") ? "blocked" : !anyKnown || windows.some((w) => w.qualification === "unknown") ? "unknown" : "no-opportunity";
   return { schemaVersion: EVIDENCE_PHOTOGRAPHY_SCHEMA_VERSION, modelVersion: EVIDENCE_PHOTOGRAPHY_MODEL_VERSION,
     parameterVersion: p.parameterVersion, inputHash: stableIdentity([evidence.id, evidence.schemaVersion, EVIDENCE_PHOTOGRAPHY_MODEL_VERSION, input.solar, point, goals, p, now]),
     assessedAt: shanghaiIso(now), assessedRange: evidence.requestedRange, state: !anyKnown ? "unknown" : unknowns.length ? "partial" : "assessed",
@@ -144,7 +130,5 @@ export function analyzeEvidencePhotography(input: EvidencePhotographyInput): Evi
     reasons: uniqueStrings(opportunities.flatMap((o) => o.reasons)), evidenceIds: uniqueStrings([...components.flatMap((c) => c.evidenceIds), ...opportunities.flatMap((o) => o.evidenceIds)]),
     opportunities, windows, risks, eligibility, unknowns: uniqueStrings([...unknowns, ...evidence.failures.filter((f) => f.pointId === point.id || f.pointId === null).map((f) => f.message)]),
     approximations: uniqueStrings(approximations), astronomicalRanges: astro,
-    selection: { main: windows.filter((w) => w.selection === "main").map((w) => w.id), next: genreEntries.flatMap(([, g]) => typeof g === "object" && g.nextWindowId ? [g.nextWindowId] : []),
-      waiting: future.map((w) => w.id), records: windows.filter((w) => w.status === "past").map((w) => w.id), state: selectionState },
-    genres: Object.fromEntries(genreEntries) as EvidencePhotographyAnalysis["genres"] };
+    ...photographyTimeSelection({ windows, opportunities, components, unknowns }) };
 }

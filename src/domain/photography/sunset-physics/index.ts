@@ -1,3 +1,4 @@
+import { projectPhysicalSunsetWindows, physicalSunsetTimeSelection, unionExtent } from "./time-projection";
 import { SamplingPlanSchema, WeatherEvidenceSchema } from "../../schemas/evidence";
 import { CoordinatesSchema } from "../../schemas/primitives";
 import { calculateSolarEvents, calculateSolarPosition } from "../../solar";
@@ -13,7 +14,7 @@ import { DEFAULT_PHYSICAL_SUNSET_PARAMETERS, physicalSunsetLevel, validatePhysic
 import { assessSky } from "./sky";
 import { PHYSICAL_SUNSET_METHOD_VERSION, PHYSICAL_SUNSET_MODEL_VERSION, PHYSICAL_SUNSET_SCHEMA_VERSION,
   type PhysicalFrame, type PhysicalSkyCell, type PhysicalSunsetAssessment, type PhysicalSunsetInput,
-  type PhysicalSunsetParameters, type PhysicalSunsetSamplingInput, type PhysicalSunsetWindow, type SunsetExtent } from "./types";
+  type PhysicalSunsetSamplingInput, type SunsetExtent } from "./types";
 
 export * from "./types";
 export { DEFAULT_PHYSICAL_SUNSET_PARAMETERS, physicalSunsetLevel, validatePhysicalSunsetParameters } from "./parameters";
@@ -51,42 +52,6 @@ function extent(cells: PhysicalSkyCell[], threshold: number): SunsetExtent {
   return { solidAngleSr, skyFraction: solidAngleSr / (2 * Math.PI),
     sectors: coloured.map((c) => ({ azimuthRange: c.azimuthRange, elevationRange: c.elevationRange })) };
 }
-function unionExtent(extents: SunsetExtent[]): SunsetExtent {
-  const sectors = [...new Map(extents.flatMap((e) => e.sectors).map((s) => [JSON.stringify(s), s])).values()]
-    .sort((a, b) => a.azimuthRange[0] - b.azimuthRange[0] || a.elevationRange[0] - b.elevationRange[0]);
-  const solidAngleSr = sectors.reduce((sum, s) => sum + (s.azimuthRange[1] - s.azimuthRange[0]) * Math.PI / 180 *
-    (Math.sin(s.elevationRange[1] * Math.PI / 180) - Math.sin(s.elevationRange[0] * Math.PI / 180)), 0);
-  return { sectors, solidAngleSr, skyFraction: solidAngleSr / (2 * Math.PI) };
-}
-function projectWindows(frames: PhysicalFrame[], now: number, evidenceHash: string, p: PhysicalSunsetParameters): PhysicalSunsetWindow[] {
-  const groups: PhysicalFrame[][] = [];
-  for (const frame of frames) {
-    if (frame.score === null || !frame.extent.sectors.length) continue;
-    const previous = groups.at(-1)?.at(-1);
-    if (previous && previous.range.end === frame.range.start && previous.sunsetTime === frame.sunsetTime && previous.qualification === frame.qualification &&
-      JSON.stringify(previous.blockers) === JSON.stringify(frame.blockers)) groups.at(-1)!.push(frame);
-    else groups.push([frame]);
-  }
-  return groups.map((group) => {
-    const range = { start: group[0].range.start, end: group.at(-1)!.range.end };
-    const minutes = (Date.parse(range.end) - Date.parse(range.start)) / 60000;
-    const mean = group.reduce((sum, f) => sum + f.score! * (Date.parse(f.range.end) - Date.parse(f.range.start)) / 60000, 0) / minutes;
-    const level = physicalSunsetLevel(mean, p), qualification = group[0].qualification;
-    const status = now >= Date.parse(range.end) ? "past" as const : now < Date.parse(range.start) ? "future" as const : "ongoing" as const;
-    const remainingRange = status === "past" ? null : { start: shanghaiIso(Math.max(now, Date.parse(range.start))), end: range.end };
-    const remainingMinutes = remainingRange ? (Date.parse(range.end) - Date.parse(remainingRange.start)) / 60000 : 0;
-    const remainingFrames = group.filter((f) => Date.parse(f.range.end) > now);
-    const remainingMean = remainingMinutes ? remainingFrames.reduce((sum, f) => sum + f.score! *
-      (Date.parse(f.range.end) - Math.max(now, Date.parse(f.range.start))) / 60000, 0) / remainingMinutes : null;
-    const remainingLevel = remainingMean === null ? null : physicalSunsetLevel(remainingMean, p);
-    const waitingValue = status === "past" ? "none" : qualification === "blocked" ? "blocked" : qualification === "unknown" ? "unknown"
-      : remainingLevel !== null && remainingLevel >= 3 && remainingMinutes >= p.minimumWindowMinutes ? "worthwhile" : "nearby";
-    return { id: `sunset-window:${stableIdentity([evidenceHash, p, range, qualification])}`, range, frameIds: group.map((f) => f.id), level,
-      qualification, blockers: group[0].blockers, status, remainingRange, remainingMinutes, waitingValue, extent: unionExtent(group.map((f) => f.extent)),
-      remainingLevel, remainingExtent: unionExtent(remainingFrames.map((f) => f.extent)) };
-  });
-}
-
 /** Pure inference; input hashes include actual samples, not only a caller's ID.
  * `now` only projects stable windows; the entire forecast sequence is retained. */
 export function assessPhysicalSunset(input: PhysicalSunsetInput): PhysicalSunsetAssessment {
@@ -177,12 +142,7 @@ export function assessPhysicalSunset(input: PhysicalSunsetInput): PhysicalSunset
   const score = totalMinutes > 0 && coverageFraction + 1e-10 >= p.minimumCoverage ? meanScoreLowerBound * (0.5 + 0.5 * persistenceFactor) : null;
   const peakFrame = [...sequence].filter((f) => f.peak).sort((a, b) => b.peak!.score - a.peak!.score || Date.parse(a.at) - Date.parse(b.at))[0];
   const peak = peakFrame ? { ...peakFrame.peak!, frameId: peakFrame.id, at: peakFrame.at, frameScore: peakFrame.score, level: physicalSunsetLevel(peakFrame.peak!.score, p) } : null;
-  const windows = projectWindows(sequence, now, evidenceHash, p);
-  const actionable = windows.filter((w) => w.waitingValue === "worthwhile" || w.waitingValue === "nearby");
-  const remaining = sequence.filter((f) => Date.parse(f.range.end) > now);
-  const selectionState = actionable.some((w) => w.waitingValue === "worthwhile") ? "available" : actionable.length ? "nearby"
-    : sequence.length && !remaining.length ? "past" : remaining.length && remaining.every((f) => f.qualification === "blocked") ? "blocked"
-      : score === null || remaining.some((f) => f.score === null || f.qualification === "unknown") ? "unknown" : "no-opportunity";
+  const windows = projectPhysicalSunsetWindows(sequence, now, evidenceHash, p);
   const usedColumns = new Set(sequence.flatMap((f) => f.directions.flatMap((d) => d.cells.flatMap((c) => c.layers.flatMap((l) => l.columnSupportIds)))));
   const columnSupport = [...registry.columns.values()].filter((c) => usedColumns.has(c.id)).sort((a, b) => a.id.localeCompare(b.id));
   const usedWeather = new Set([...columnSupport.flatMap((c) => c.weatherSupportIds), ...sequence.flatMap((f) => f.riskWeatherSupportIds)]);
@@ -198,9 +158,7 @@ export function assessPhysicalSunset(input: PhysicalSunsetInput): PhysicalSunset
       activeMinutes, persistenceFactor, extent: sequence.length ? unionExtent(sequence.map((f) => f.extent)) : emptyExtent(),
       peakRelation: score === null ? "unknown" : !peak ? "no-colour" : score >= peak.score * 0.5 && persistenceFactor === 1 ? "sustained" : "local-or-brief" },
     peak, sequence, windows,
-    selection: { state: selectionState, windowIds: actionable.map((w) => w.id),
-      waitingWindowIds: actionable.filter((w) => w.status === "future").map((w) => w.id), activeWindowIds: actionable.filter((w) => w.status === "ongoing").map((w) => w.id),
-      recordWindowIds: windows.filter((w) => w.status === "past").map((w) => w.id) },
+    selection: physicalSunsetTimeSelection(sequence, windows, score, now),
     weatherSupport, columnSupport, evidenceIds, coverage: e.actualCoverage.filter((c) => evidenceIds.includes(c.evidenceId)),
     dataStates: { failures: e.failures, comparisons: e.comparisons,
       staleEvidenceIds: e.series.filter((s) => s.samples.some((sample) => sample.state === "stale")).map((s) => s.id),
