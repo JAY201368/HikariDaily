@@ -2,32 +2,32 @@
 
 本页描述当前源码的模块关系及本阶段目标合同；产品目标见 [需求](../requirement.md)，详细约定见 [规格](../spec.md)。依赖版本由 [package.json](../package.json) 与锁文件决定。
 
-2026-11-16已确认的[解释层与共享日刊设计](INTERPRETATION_DESIGN.md)已进入[新版流程执行](workflow/current.md)，T01/T02/T14已完成，继续按依赖实施。本页前半部分记录当前按请求装配与账户私有增强的实现，末节记录本阶段目标合同。
+2026-11-16已确认的[解释层与共享日刊设计](INTERPRETATION_DESIGN.md)正在按[当前流程](workflow/current.md)实施。共享后台与SSR/API读取已接入，桌面呈现和独立评价仍在执行。后续各节记录具体实现合同与适用证据。
 
 ## 数据流
 
 ```text
-页面 /api/briefing
-  → 简报 LangGraph：参数校验 → 地点解析 → 北京时间目标日
-  → 并行：取数 LangGraph（GFS / MET / CAMS / ECMWF）＋太阳计算
-  → 装配时钟与跨日校验 → 逐时归一化
-  → 并行：光线 / 风险 / 晚霞 → 小时组装
-  → 并行：风光 / 人像 / 街拍建议 → 解释 → 摘要
-  → 并行：出处 / 数据状态 → 组装 → 公开契约校验 → 错误信封
-  → 同一份 Briefing
-  → 报纸 / 选时仪表 / 三题材手册 / 数据与出处
+真实地点访问 → 持久访问登记/72小时续期 → 独立后台唤醒
+每小时检查 → 共享天气分区/配额/验证回执 → 天文与确定性模型
+  → 正文适用性检查 → 复用有效期次或排入公共生成队列
+  → LangGraph证据/知识/分析/融合/编辑/检查 → 原子发布
+SSR /api/briefing → 同一共享reader → 当前正文/风险/时间投影
+  → 严格公共journal与同源Briefing v2兼容数据
+  → 报纸/仪表/手册/详情；独立账户与计划宿主
 ```
 
-SSR 直接调用简报服务，不请求自己的 HTTP API；SSR/API 均由同一个22节点主图执行。取数入口内部调用7节点取数图，live 分支四源并行，fixture 分支单独运行。`/api/locations` 使用独立3节点地点搜索图，依次校验查询、调用缓存provider和校验候选结果。完整职责映射、图状态与扩展方式见 [后端节点图](backend-graph.md)。
+SSR直接调用共享读取适配器，HTTP读取不调用天气或模型。真实document导航登记访问，预取、API轮询和聚焦读取不续期。公共生成使用站点配置和持久队列，游客与登录用户读取相同期次，实际正文生成时间与天气检查时间分开保存。
 
-节点只读取所需状态并返回更新，I/O 客户端、时钟函数、取消控制器和定时器通过依赖或请求闭包管理。结论按每次请求的显式时间生成；公共主图没有持久 checkpointer、整份 Briefing 缓存或大模型调用；私有增强在主图之外执行。
+旧22节点简报图保留在显式createBriefingService兼容工厂，7节点取数图和3节点地点搜索图继续供明确旧调用与对应来源/地点服务使用。旧图职责见[后端节点图](backend-graph.md)，正常日刊入口由journal模块承接。网络、时钟、取消和定时器通过依赖管理，确定性领域模块保持纯计算。
 
 ## 定位源码
 
 | 职责 | 入口 |
 | --- | --- |
 | 动态 SSR、参数和页面状态 | [src/app/page.tsx](../src/app/page.tsx)、[API](../src/app/api/) |
-| 简报主图、独立职责节点、错误信封和能力注入 | [graph.ts](../src/server/briefing-service/graph.ts)、[nodes](../src/server/briefing-service/nodes/)、[contracts.ts](../src/server/briefing-service/contracts.ts) |
+| 旧简报兼容图、独立职责节点、错误信封和能力注入 | [graph.ts](../src/server/briefing-service/graph.ts)、[nodes](../src/server/briefing-service/nodes/)、[contracts.ts](../src/server/briefing-service/contracts.ts) |
+| 共享读取、兼容投影与真实导航登记 | [briefing-service](../src/server/briefing-service/)、[公开schema](../src/shared/journal-read.ts) |
+| 公共模型、生成、存储、调度与当前投影 | [journal](../src/server/journal/) |
 | 地点搜索图、查询及候选结果校验 | [location-service](../src/server/location-service/) |
 | GFS / MET / CAMS / ECMWF空间云场 / 地点固定端点与输入校验 | [providers](../src/server/providers/) |
 | 取数图、单源用例、传输超时、缓存决策和存储边界 | [source-loader](../src/server/source-loader/)、[cache](../src/server/cache/) |
@@ -44,29 +44,31 @@ SSR 直接调用简报服务，不请求自己的 HTTP API；SSR/API 均由同�
 ## 当前实现语义
 
 - `src/server/` 是 server-only 网络边界；固定主机和参数，不接收任意 URL。`domain` / `content` 通过显式输入计算，不自行请求网络或读取系统时钟。前端消费结果，不另算一套摄影结论。
-- `Briefing` 当前 `schemaVersion="2"`，规则 `photo-rules-v0.3`；晚霞空间模型为 `ecmwf-spatial-2026-10`。精确公开结构由 [schemas](../src/domain/schemas/) 定义，包括服务端生成的 `interpretation`。调整版本和阈值时同步规格及有意义的回归证据。
+- 公开共享读取为shared-journal-read-v1，正文journal-content-v1，天气weather-evidence-v1。Briefing v2保留兼容仪表/旧调用与显式样例，旧photo-rules-v0.3/ecmwf-spatial-2026-10仍用于兼容及冻结研究基线。正常日刊消费自建物理模型、机会模型和受约束融合，参数及独立评价由T09冻结。
 - 产品日固定为北京时间24格，按绝对时刻对齐来源。Open-Meteo 前一小时累计与 MET 后一小时累计分别处理；缺失为 null，来源、时间、单位、冲突、旧值和备用值保留。
-- 逐源风险在主值选择后仍保留。现行主推荐资格、L分量与几何地平线切片见[窗口实现](../src/domain/photography/windows.ts)。新版按具体摄影机会评价的目标见[规格第6节](../spec.md#6-摄影计算与内容生成)。
+- 逐源风险在主值选择后仍保留。正常主推/等待/记录由同一photography窗口与融合选择产生，期内时间由共享reader投影。旧[窗口实现](../src/domain/photography/windows.ts)仅用于兼容图与研究基线。
 - 预报、天文计算与经验推断分开；AQI 不换算能见度，光线解释不伪装测光值，晚霞五级不表示概率。未知独立于最低等级。
-- 晚霞正式使用独立ECMWF IFS 9km空间云场：沿实际日落方位及左右25°，取本地与25–400km共16点，比较日落前后半小时的受光与遮挡。云层、本地能见度及降水均来自同一IFS源；GFS总云／降水仅用于分歧限级。空间源缺失时晚霞未知，不回退旧GFS单点评分。
+- 正常晚霞模型使用GFS垂直云场、CAMS气溶胶及实际支持字段进行球面几何、太阳/观察双路径、多层遮挡与消光计算，保留完整时间序列、范围和整体/局部峰值。生产采样与研究209点采样按各自实际参数记录，缺失保持未知。旧ECMWF16点模型作为独立对照基线保留。
 
 ## 缓存与故障
+
+共享日刊使用T02B持久分区缓存、来源元数据验证、租约和加权额度，T07C压缩证据对象与独立小时检查投影。实际获取时间保持，来源过期按字段失效，后台恢复与正文复用遵循后续T10合同。以下传统缓存描述适用于旧来源加载入口。
 
 地点使用 Next Data Cache；逐时气象使用可替换的 `SharedSourceStore`，晚霞空间源使用独立的 `SunsetSourceStore` 与记录schema。PostgreSQL适配器将两类记录写入已迁移的 `source_cache_entries` 表，本机共用同一数据库的进程可复用。Vercel适配器隔离在单个模块，只有显式配置及运维验证声明满足时才创建 SDK 客户端；两种记录共用项目命名空间，通过各自key隔离。默认无源缓存；本地可显式选择 `HIKARI_SOURCE_CACHE=postgres`，Vercel仍需独立运行时验证。未配置或读取失败时，GFS/CAMS/ECMWF空间源可直接请求并标明降级，MET 关闭；`shared-configured` 只是适配器已配置的事实。
 
 地点24小时、逐时源15分钟、晚霞空间源1小时重验证；晚霞失败冷却15分钟。失败旧值最多保留原始获取时间起3小时且覆盖目标日。缓存命中或304不刷新 `fetchedAt`。单源4秒、聚合6秒，四路并行，单次请求不立即重试；`createSourceLoader` 管理整个取数图的6秒预算，各源节点保留原有降级和故障隔离。遵守 Expires 和 Retry-After。16点空间请求按16个地点的API额度计算，不视为一个免费调用。真实共享、配额和 SDK 回退的限制见 [CURRENT](CURRENT.md)，精确实现说明见 [来源技术细节](data-sources.md)。
 
-未选地点不生成天气；部分来源失败保留其他内容；整体天气不可用可保留太阳计算并返回明确故障。客户端中止旧请求并检查代次，按可见性、15分钟与北京时间跨日刷新。
+未选地点不生成天气；部分来源失败保留其他内容；整体天气不可用保留太阳计算并返回明确故障。共享客户端可见时按分钟和窗口边界读取，首期有界短轮询，跨日/取消/代次保护与30秒读取超时保持。旧fixture客户端仍支持15分钟刷新。
 
 ## AI 摄影建议与账户
 
 `src/components/account/` 提供全局账户与模型设置，`src/components/shared/` 提供模态锁与手册纸页手势。服务由 `src/server/workspace/` 承接。
 
-同一 Briefing 经账户模型能力检查、公共知识条件检索和受约束叙述生成，返回同源短全文、规则约束与实际引用，供报纸、手册、详情及无脚本出口使用。
+公共日刊使用journal/model站点配置和公共知识，与账户模型配置分离。账户私有建议保留显式API和既有配对校验，正常主页自动私有生成已经移除。以下账户传输/能力约束继续适用于显式私人调用。
 
 - Authing 托管邮箱验证码、Better Auth 1.7.25 OIDC 会话与本地 UUID 所有者隔离保护账户。模型 Key 由独立密钥环 AES-GCM 加密，更新或删除使旧调用失效。
 - 模型传输固定公共 HTTPS、DNS 解析和实际连接地址，验证 TLS 主机并禁止重定向。天气仍通过固定 provider 获取。
-- 模型生成七类摄影叙述。天气数值、风险资格、分数、窗口与胶片类型由规则服务提供。SSR 复用同一事实生成一次，客户端核对账户、配置、时间、请求代次与配对 hash。
+- 显式私人建议接口生成七类摄影叙述，核对账户、配置、快照与配对hash。公共SSR和客户端仅读取共享日刊，账户变化不替换公共正文。
 - PostgreSQL 保存账户、模型配置、限流、公共摄影知识和可选来源缓存。迁移005、013、015、017建立当前使用的表；旧数据库中的历史资料保留。
 - AI 建议预算为一次调用、60秒、24 KiB 输入，能力检测保留独立文本、图像和工具探测。精确服务契约见[服务说明](../src/server/workspace/README.md)。
 
