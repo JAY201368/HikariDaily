@@ -15,7 +15,7 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T10P/T13
 
 ## 活动所有权与尝试
 
-主代理负责共享文档、集成、验收和本地检查点。活动实现worker为2，T09负责研究重验/校准，T10负责纯时间投影与共享运行，身份与尝试见下表及后续记录。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
+主代理负责共享文档、集成、验收和本地检查点。当前T10继续共享运行实现，T08A新worker只读诊断数量表达协议，T09已返回本轮分类并等待恢复。身份与尝试见下表及后续记录。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
 
 | 任务 | worker身份 | 配置 | 所有权与状态 |
 | --- | --- | --- | --- |
@@ -38,7 +38,7 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T10P/T13
 
 | T08（续） | /root/t08_generation_finalize | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，ec5229c/T08-E1；31单元/2PG/真实三调用及独立ready审计，模型参数交接T09 |
 
-| T09 | /root/t09_calibration_evaluation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | ai-v4首例2调用均误报、原件保留；当前等待T08A-v5重验后followup，累计8调用/726634tokens；独立逐例标签未读 |
+| T09 | /root/t09_calibration_evaluation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | ai-v6-recovery首例分类已返回，余5例未启动；已知用量小计1121820tokens，另6次环境失败用量未知；独立逐例标签未读，等待T08A后followup |
 | T07B | /root/t07b_generation_target | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，2c4b31b/T07B-E1；58项隔离PG检查与typecheck，022已应用主库 |
 | T08A | /root/t08a_spatial_validation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，8f68f4b/T08A-E1；49项定向检查及完整空间原响应离线复验 |
 | T10P | /root/t10p_runtime_contracts | spec-worker-astra-high，gpt-6-astra/high，fresh context | 已接受并退休，9efa467/T10P-E1；宿主/天气/存储/吞吐合同已落架构 |
@@ -188,3 +188,5 @@ T09 v6首两例分别为零调用有效引用/真实失败引用，后六例网�
 
 
 网络恢复后OLUOL-May正常完整两响应返回，总199012tokens/774970ms，第二响应唯一残余为全局等级指代误报，后5例暂停。T09保存诊断后释放实现槽，T08A以fresh spec-worker-astra-xhigh/gpt-6-astra/xhigh重新诊断表达协议和事实绑定，保持自然可读分析及完整数字事实。原错误/计量/新旧提示身份不改，独立标签未开。
+
+T08A只读重诊断已派发/root/t08a_expression_protocol，spec-worker-astra-xhigh/gpt-6-astra/xhigh/fresh context。比较统一自由数量语法、受控数量表达和结构化数量引用，先返回具体合同及兼容方案，由主代理决定后实施。T09七组分类原件SHA为beb1e082728f81467003f28318ef1ed2ce7cbf184e8a14bdb86b381b37ee4c50，第二响应仅共享3级误报；第一响应面积时间单位边界保留待决。研究9项、Python12项和专项类型检查通过，原失败/计量保持，后5例和独立标签均未继续。
