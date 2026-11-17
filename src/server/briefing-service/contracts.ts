@@ -5,6 +5,7 @@ import type { Interpretation, InterpretationInput } from "../../content/interpre
 import type { LoadedSources } from "../source-loader";
 
 export type BriefingResult = {
+  journal?: import("../../shared/journal-read").SharedJournalRead;
   status: 200 | 400 | 404 | 503;
   data: Briefing | null;
   error: { code: string; message: string } | null;

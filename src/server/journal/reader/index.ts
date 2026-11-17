@@ -470,6 +470,7 @@ export function createJournalReader(
                 )
                     return {
                         status: 'updating' as const,
+                        backgroundUpdating: true,
                         models,
                         body: createFoundation(
                             models,
@@ -487,24 +488,19 @@ export function createJournalReader(
                     };
                 else throw error;
             }
+        const pendingWork = state.jobs.some((job) =>
+            ['queued', 'leased', 'retry_wait', 'generating', 'validating', 'ready'].includes(job.status),
+        );
         return {
             // Internal adapters derive legacy observations from this same checked snapshot.
             // Public serialization selects observer fields and excludes the spatial grid.
             models,
+            backgroundUpdating: pendingWork || !!refreshEventId || !!weatherRefresh,
             status: result?.applicable
                 ? ('published' as const)
                 : !config?.enabled
                   ? ('foundation' as const)
-                  : state.jobs.some((j) =>
-                          [
-                              'queued',
-                              'leased',
-                              'retry_wait',
-                              'generating',
-                              'validating',
-                              'ready',
-                          ].includes(j.status),
-                      ) || refreshEventId
+                  : pendingWork || refreshEventId
                     ? ('preparing' as const)
                     : ('foundation' as const),
             body,

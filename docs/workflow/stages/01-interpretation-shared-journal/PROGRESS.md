@@ -11,7 +11,7 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T10P/T10/T13/T14已接受，共21/25（T08A以E5关闭本轮重开，E1–E4原证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
+T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T10P/T10/T11/T13/T14已接受，共21/25（T08A按E6补单位提示，E1–E5原证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
 
 ## 活动所有权与尝试
 
@@ -201,3 +201,11 @@ T08A-E5/T10-E1已接受，主代理核对70个依赖、17个T08A拥有文件及T
 T11派发/root/t11_shared_entrypoints，spec-worker-sol-high/gpt-6.1-sol/high，全新上下文。合同采用shared-journal-read-v1及同源Briefing v2兼容，主代理补reader内部models返回，T11拥有读取适配/schema/页面/API/controller/index及对应测试。T09计算与研究文件不重叠。
 
 T09-R2研究基础设施已审查通过，现继续可信旧原件重验、余5例原序真实调用、完整校准冻结与独立评估。新版series包含T11已冻结的film nullable schema。保持全部旧失败及6次未知用量，整卡未接受。
+
+T11审查发现仅浏览器POST登记会使无脚本首次地点永远不启动。主代理补真实SSR document导航登记及initialVisitRegistered水合去重合同，API GET/轮询/预取仍不续访。worker据此补无脚本首访与登记分类回归。T09 ai-v7a正式开始余5例真实恢复，153依赖封存；原零调用ai-v7预检失败清单保留。
+
+T09 ai-v7a OLDLR-May两次真实输出使用°，因内部canonical deg失败，958692ms/213785tokens。主代理核实输入缺少字段单位映射且纠错无expectedUnit，重开T08A做新prompt-v6精确指引。OLUOL-June当前有界纠错完成后停队，后三例尚未启动；保留全部已耗结果，后续不重抽已运行案例。
+
+T09 OLUOL-June在途唯一纠错已正常结束后退出队列，2calls/201637tokens，仍为quantity-unit失败。v7a两例累计4calls/415422tokens，累计已知1537242tokens，原6未知保持、总量null。T08A-E6派发/root/t08a_quantity_unit_guidance，spec-worker-sol-high/gpt-6.1-sol/high，新上下文，拥有单位元数据/纠错及直接生成测试；T11继续backgroundUpdating最终接入，两实现worker文件独立。T09等待新协议返件。
+
+T11-E1已接受，/root/t11_shared_entrypoints退休。主代理审查公开schema、同源兼容投影、真实导航登记、控制器和持久宿主，核对最终22拥有文件和全部只读依赖SHA一致。T12使用已冻结公开journal合同推进界面，与T08A仅单位提示修正独立，T09等待新prompt。

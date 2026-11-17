@@ -123,8 +123,8 @@ export const GenreAdviceSchema = z.strictObject({
   timing: TextSchema, light: TextSchema, opportunities: NotesSchema, limitations: NotesSchema,
   alternatives: NotesSchema,
   film: z.strictObject({
-    type: z.enum(["彩色负片", "黑白负片", "彩色反转片"]),
-    sensitivity: z.enum(["低感", "中感", "较高感"]), reason: TextSchema, caveat: TextSchema,
+    type: z.enum(["彩色负片", "黑白负片", "彩色反转片"]).nullable(),
+    sensitivity: z.enum(["低感", "中感", "较高感"]).nullable(), reason: TextSchema, caveat: TextSchema,
   }),
 });
 export const OpportunitySchema = z.strictObject({

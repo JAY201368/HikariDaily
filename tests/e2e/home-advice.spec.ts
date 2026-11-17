@@ -36,7 +36,7 @@ test("same real advice service result in newspaper/manual/full reading, then fal
       for(const p of bounds){expect(p.clear,`${g} footer`).toBe(true);expect(p.content).toBeLessThanOrEqual(p.height+1);expect(p.overflow).toBe("visible");}
       await spread.locator(`[data-detail="advice-${g}"]`).click();const full=page.locator("#detail-body");
       for(const facet of Object.values(n))await expect(full).toContainText(facet.text);
-      await expect(full).toContainText(base.advice[g].film.type);await full.getByText("构图的依据",{exact:true}).click();await expect(full).toContainText("CC BY 4.0");await page.keyboard.press("Escape");
+      await expect(full).toContainText(base.advice[g].film.type!);await full.getByText("构图的依据",{exact:true}).click();await expect(full).toContainText("CC BY 4.0");await page.keyboard.press("Escape");
     }
     await page.keyboard.press("Escape");await expect(page.locator("#peer-reader")).not.toBeVisible();
     if(info.project.name!=="reduced-motion")await page.locator("#motion-toggle").click();

@@ -215,11 +215,11 @@
 
 **Evidence:** [T08-E1](ACCEPTANCE.md)，31项单元、2项隔离生成存储、typecheck、真实三调用及终稿/持久审计通过，代码ec5229c。
 
-### [x] T08A — 修正完整空间证据的引用范围与数值校验
+### [ ] T08A — 修正完整空间证据的引用范围与数值校验
 
 **Dependencies:** T08, T06B
-**Worker:** spec-worker-astra-xhigh
-**Routing rationale:** v6后新完整响应再次暴露跨短句指代与词项覆盖边界，需要重新审查自由数值表达和可核验事实的接口，采用全新gpt-6-astra/xhigh诊断可持续方案，避免继续仅扩充失败句语法。
+**Worker:** spec-worker-sol-high
+**Routing rationale:** E6定位为已实现数量resolver与公开提示/纠错元数据的局部合同缺口，保留E5数值语义，由全新gpt-6.1-sol/high完成完整单位映射、精确错误反馈和兼容验证。
 **Requirements:** [I01/I05/I06/I14](REQUIREMENTS.md)，完整空间输入经正常分析与发布检查。
 **Scope:** src/server/journal/generation/{evidence,validation,aliases,contracts}.ts、必要数量语义helper及service.ts、src/content/journal/prompts.ts的引用/数值说明、对应generation单元/fixture及README。T09研究脚本/参数/原审计只读；共享记录归主代理。
 **Behavior:** T09真实209点分析发现summary把本地与远点同字段合为sN，机会引用该组被本地范围校验拒绝。修正摘要/引用合同使程序提供的本地事实可由合法本地引用支持，远点保留真实空间范围；核对模型已给出的能见度单位换算表述被unsupported-number拒绝的原因，统一事实与数值允许规则。通过冻结原响应离线复验与正常多点入口回归确认，保留真实不相关引用及违规文案拒绝。
@@ -245,6 +245,8 @@
 **Current implementation contract:** 主代理采纳ARCHITECTURE的“T08A结构化数量表达与历史兼容”。新prompt-v5/validator-v7、严格v2 wire、typed数量引用与程序数值句、自由摄影解释、持久绑定及读时原断言核验。旧审计身份保持，冻结v4原件通过独立离线span绑定重验，真实错误继续失败。显式面积时间字段的分钟简写按skyFraction加权量处理，新输出固定天空比例·分钟。T08A拥有生成schema/helper/service/alias/提示与对应测试，T10拥有reader迁移调用和边界测试，T09拥有研究接入。须验证完整206KB级原输入升级后的256KiB预算、原始wire/解码/渲染摘要及所有全文出口保留完整数量。
 
 **Final acceptance:** T08A-E5，prompt-v5/validator-v7及可信旧原件兼容已接受。126项、六份完整回放、最终类型检查与70依赖文件身份核对通过。真实新版生成由T09补证。
+
+**Reopened E6:** 真实ai-v7a首例暴露canonical单位指引缺口，按ARCHITECTURE“结构化单位提示补齐”执行。使用新spec-worker-sol-high/gpt-6.1-sol/high，局部元数据及纠错合同需与现有resolver一致，不改数值语义。范围quantity-contracts/protocol、prompt、必要aliases/contracts/service及直接测试；原审计身份保持。A2补所有字段/路径单位元数据一致性及定位纠错回归，A3补原失败不改和输入预算。T09当前在途例结束后冻结源交接再修改，剩余案例换新prompt。E5既有范围证据保留，整卡重开。
 
 ### [ ] T09 — 完成模型与融合参数校准及独立定量对照
 
@@ -364,7 +366,7 @@
 
 **Evidence:** T10-E1，复用T10-R1分批运行证据并完成T08A联合reader 7项、typecheck及最终身份核对。025已由主代理应用本机主库。最终集成镜像、真实吞吐与资源容量由T15完成。
 
-### [ ] T11 — 将SSR、API与前端状态统一到发布期次
+### [x] T11 — 将SSR、API与前端状态统一到发布期次
 
 **Dependencies:** T10
 **Worker:** spec-worker-sol-high
@@ -379,6 +381,8 @@
 - A2. 期内时态及新版切换一致，迟到/跨日/切地点不污染，阅读与计划编辑上下文保留。
 - A3. 安全转义、无脚本有效内容、既有调用方和账户隔离保持可验证。
 **Verification:** L2。A1 briefing-entrypoints/service、home-advice-ssr定向检查。A2 briefing-client与状态保存测试。A3 SSR/静态输出转义检查和pnpm typecheck。实际物件交互由T12覆盖，复用本卡数据证据。
+
+**Evidence:** T11-E1，共享SSR/API/客户端schema与原子状态、无脚本导航登记、失败重试/30秒读取恢复通过。9suite151项及后续60/58项分批证据复用，最终typecheck，主代理1项PG背景状态集成通过。T12接管真实物件阅读/详情锚点及视觉。
 
 ### [ ] T12 — 完成三栏报纸、时间轴、手册和详情桌面交互
 

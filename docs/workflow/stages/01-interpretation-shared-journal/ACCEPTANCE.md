@@ -311,3 +311,13 @@ T10-R1主代理集成补充：typed数值句通过当前原断言验证后，时
 - 审查Node/Python冻结根、冻结参数入口、实际snapshot builder/launcher及公共配置/知识守卫。独立标签前核对内容寻址根、参数与源码；外部认证内容保留可刷新，二进制与dotenv身份核对。每个真实调用前后核对公共输入，已耗返回先保存再拒绝变化结果。
 - 9项Vitest、1项实际writer/builder合成往返（46110逻辑bytes/56文件）、隔离helper/test tsc与diff --check通过。12项未改Python评价测试复用r1。五TS文件排版token和AST等值，临时比较器误含SourceFile全文的首次失败已保留并修正。无真实调用、实际冻结或独立标签读取。
 - 主代理放行T08A可信旧原件绑定及余下5例原序恢复，使用prompt-v5/validator-v7，逐例最多2分析/一次修正。语义失败计入失败，环境失败保留诊断并暂停队列。公共状态和源码先封存；校准结束后冻结完整参数及执行根，再开放独立输入/标签并完成8例独立AI和全部物理/基线定量评估。T11的film nullable schema身份93d2389613deb68e1d73c60acc3a8f99a52a0dda6e1489ea69ede4f782dd6ff1纳入新series。
+
+
+## T11-E1 — 共享读取入口与原子客户端状态
+
+- A1–A3接受。主代理审查严格shared-journal-read-v1、同一ModelArtifact→公开journal及Briefing v2观察点兼容投影、正常SSR/API、导航登记、控制器与持久计划宿主。无额外旧天气graph或自动私有模型；瞬时/区间真实字段及缺项保持，公开完整帧/方向摘要且排除cells/layers与内部审计。
+- 最终manifest /Users/jay/Library/Caches/HikariDaily/journal-entrypoint-verification/T11-20261117/T11-final-handoff.json SHAbe6c561ba999a55dcc4d26d4af31dbe90b660eae98c26eb2bfb4b7e758e1b750。22个拥有文件与全部只读依赖身份核对一致。
+- worker九个定向suite151/151通过；恢复修正后四suite60/60，背景状态补充后三suite58/58，导航11项单独证据。重复覆盖不相加，未变服务/旧fixture/转义证据复用。最终pnpm typecheck与git diff --check通过。browser-safe运行时依赖闭包9模块无server-only或Node builtin。
+- 主代理修复无脚本首访登记合同，真实SSR document导航注册后读取，排除预取/RSC，initialVisitRegistered避免水合重复。普通API/轮询/聚焦不续访。客户端登记失败可明确重试，30秒GET超时结束loading并可恢复，迟到/跨日/切地点保护保持。
+- 主代理补reader背景状态并运行隔离PG首访复用用例，1项通过/21未选，5s，验证同一有效edition无任务false→小时检查排队true→检查完成复用false。初次只设TEST变量被隔离前置拒绝，无业务写入；随后同时指定两个数据库变量成功。相关最终reader和runtime测试SHA记录在manifest。
+- 物件上下文缓存绑定地点/日期并上移持久宿主，选时/题材与计划编辑挂载保持。T12继续真实详情身份、锚点、纸面/手册布局、交互和无脚本全文验收。旧sunsetOpportunity无对应置信指标保持unknown，胶片独立属性保持null，正式新出口取journal。T11未跑浏览器/build/全套/真实provider。配置spec-worker-sol-high/gpt-6.1-sol/high，实际模型元数据不可得。

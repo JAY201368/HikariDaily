@@ -4,6 +4,7 @@ type FilmStock = { brand: string; name: string; speed: string; image: string };
 
 // Presentation examples only; the weather-based film advice stays brand-neutral.
 function stocks(film: GenreAdvice['film']): FilmStock[] {
+ if (film.type === null || film.sensitivity === null) return [];
  const low = film.sensitivity === '低感';
  const high = film.sensitivity.includes('高感');
  if (film.type === '黑白负片') {
@@ -33,4 +34,8 @@ export function filmIllustrationHtml(film: GenreAdvice['film']): string {
  return `<div class="film-cans${examples.length > 1 ? ' film-cans--pair' : ''}">${examples.map(stock =>
   `<img class="film-can" src="/films/illustrated/${stock.image}.webp" width="50" height="67" alt="${stock.brand} ${stock.name} ${stock.speed}" title="${stock.brand} ${stock.name} ${stock.speed}" decoding="async">`
  ).join('')}</div>`;
+}
+
+export function filmLabel(film: GenreAdvice['film']): string {
+ return [film.type, film.sensitivity].filter(Boolean).join(' · ') || '胶片建议';
 }

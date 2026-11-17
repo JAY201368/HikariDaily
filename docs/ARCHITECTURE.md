@@ -429,8 +429,19 @@ T09在validator-v6恢复校准时，后六例均出现SITE_MODEL_UNAVAILABLE，C
 
 reader内部返回同一已完成适用性、来源过期及权威检查的ModelArtifact。读取适配器以它构造Briefing v2兼容data，观察点字段仅使用真实可表达的时刻/区间统计，缺项保持missing，太阳来自同一计算。不得另跑旧天气图拼接共享期次，也不得为满足旧schema编造数值。公开journal如需观察点证据与太阳数据，采用严格schema的紧凑投影。旧createBriefingService工厂保留为明确legacy/fixture入口，showcase样例显式识别。
 
-正常主页删除loadHomeAdvice及客户端自动私有增强。账户、设置与计划继续独立挂载，显式账户建议API保持既有授权和隔离。客户端每次真实进入地点或切换地点调用既有POST /api/journal/visit一次，GET轮询、聚焦和跨日刷新不续活跃期；首访登记后读取准备态。准备期有界短轮询，其他状态按分钟及窗口边界刷新，后台隐藏页面暂停轮询。代次、取消与地点/日期校验阻止迟到结果覆盖，跨日清空旧日正文再取得新日快照。
+正常主页删除loadHomeAdvice及客户端自动私有增强。账户、设置与计划继续独立挂载，显式账户建议API保持既有授权和隔离。首次document导航由HomePage识别真实导航请求（Sec-Fetch-Mode=navigate或Sec-Fetch-Dest=document，排除purpose/sec-purpose/next-router-prefetch及RSC预取），调用既有registerJournalVisit和wake后共享read。SSR用独立initialVisitRegistered prop将本次成功登记交客户端，水合跳过重复POST；未登记成功的客户端首次进入或切地点调用POST /api/journal/visit一次。API GET轮询、聚焦、预取和跨日刷新不续活跃期；首访登记后读取准备态。无脚本用户通过原生重新读取日刊链接取得后台已完成内容。准备期有界短轮询，其他状态按分钟及窗口边界刷新，后台隐藏页面暂停轮询。代次、取消与地点/日期校验阻止迟到结果覆盖，跨日清空旧日正文再取得新日快照。
 
 无数据库返回明确storage-unavailable及503，整体天气失败与部分缺失、首次准备、有效旧期和基础版分开表示。无证据首访以当前地点天文和明确未知构造准备基础版。T12通过同一journal对象驱动报纸、手册、时间轴与详情，原位切换保留稳定ID的阅读锚点、详情、选时与ObjectSnapshot，独立计划编辑宿主保持挂载。
 
 Briefing v2兼容投影对无依据的旧sunsetOpportunity置信指标保留unknown/null，正式晚霞展示取journal物理/融合结论。GenreAdvice.film.type与sensitivity增加null表示完整胶片建议未指定独立枚举，保留现有有效枚举；胶片插图与旧显示调用者须处理未知，完整胶片正文保持journal原文。T11最小修改上述schema与film-illustration空值处理，T12保证所有正式出口采用新日刊内容。
+
+journal.modelDetails采用严格紧凑schema，从同一内部models投影摄影模型身份/参数身份/输入身份/状态/依据/近似，以及晚霞方法、公开确定性参数、身份、完整逐帧和逐方向摘要。逐帧保留range/at/state/score/level/coverageFraction/extent/peak/qualification/blockers/unknowns/reasons，方向保留azimuthRange/score/coverageFraction/solidAngleSr；引用、近似与缺失保持。完整cells/layers空间网格和内部生成审计不进入HTTP。T12据此展示晚霞时间变化和模型依据，禁止截断帧序列或另行计算替换。
+
+客户端地点登记分别记录pending/succeeded/failed，10秒超时与非2xx/网络失败保留可重试状态。普通轮询和聚焦只读取，用户明确点击重试时才重试本次失败登记；成功后不重复登记。日刊GET读取30秒超时，忽略取消的迟到传输也通过竞态结束等待，代次与地点/日期校验继续阻止污染。
+
+journal.backgroundUpdating独立于正文status，表示当前reader已观察到活跃后台任务或本次去重刷新请求。有效旧正文可保持published并同时backgroundUpdating=true，供页面保留期次/两时间并提示后台检查或更新。无任务的published为false，首次未登记准备和TARGET_CHANGED读取为true，存储不可用为false；不公开任务内部身份。
+
+
+### 结构化单位提示补齐
+
+T09首个prompt-v5真实案例两次输出solarAltitude单位“°”，validator按canonical deg拒绝。输入合同对component/sunset仅公布字段名，未公布内部映射的单位，纠错只有quantity-unit和位置。此失败保留为原协议实际结果。T08A补齐每类数量路径的明确canonical单位及允许转换单位，元数据与现有实际解析/转换来源共享，模型可以直接按合同选择。单位错误的纠错反馈在准确短别名位置给出适用单位信息，避免依赖猜测内部命名。新提示升级prompt-v6，数值、精度、界限、来源和时段验证保持；历史wire、审计、失败及计量原样保存。研究只对尚未调用案例使用新提示，已运行失败不重抽。
