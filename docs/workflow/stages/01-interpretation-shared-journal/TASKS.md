@@ -215,11 +215,11 @@
 
 **Evidence:** [T08-E1](ACCEPTANCE.md)，31项单元、2项隔离生成存储、typecheck、真实三调用及终稿/持久审计通过，代码ec5229c。
 
-### [x] T08A — 修正完整空间证据的引用范围与数值校验
+### [ ] T08A — 修正完整空间证据的引用范围与数值校验
 
 **Dependencies:** T08, T06B
-**Worker:** spec-worker-astra-high
-**Routing rationale:** v5后新案例仍暴露多字段独立绑定、共享数量与被引用全局事实的组合缺口，改用全新gpt-6-astra/high先作语法及事实范围诊断，再由主代理确定完整方案，避免逐句补丁。
+**Worker:** spec-worker-astra-xhigh
+**Routing rationale:** v6后新完整响应再次暴露跨短句指代与词项覆盖边界，需要重新审查自由数值表达和可核验事实的接口，采用全新gpt-6-astra/xhigh诊断可持续方案，避免继续仅扩充失败句语法。
 **Requirements:** [I01/I05/I06/I14](REQUIREMENTS.md)，完整空间输入经正常分析与发布检查。
 **Scope:** src/server/journal/generation/{evidence,validation,aliases,contracts}.ts、必要数量语义helper及service.ts、src/content/journal/prompts.ts的引用/数值说明、对应generation单元/fixture及README。T09研究脚本/参数/原审计只读；共享记录归主代理。
 **Behavior:** T09真实209点分析发现summary把本地与远点同字段合为sN，机会引用该组被本地范围校验拒绝。修正摘要/引用合同使程序提供的本地事实可由合法本地引用支持，远点保留真实空间范围；核对模型已给出的能见度单位换算表述被unsupported-number拒绝的原因，统一事实与数值允许规则。通过冻结原响应离线复验与正常多点入口回归确认，保留真实不相关引用及违规文案拒绝。
@@ -239,6 +239,8 @@
 **Reopened after E3:** OLDLR ai-v5原2调用混合了实现误报与真实错误。统一处理多字段各自带值、共享同值、数量后非绑定描述及显式引用的全局晚霞事实；真实错窗引用和面积×时间冒充时长继续拒绝。新上下文先只读诊断，主代理决定修正架构后再实施，原响应/失败/用量保留。
 
 **Current acceptance E4:** [T08A-E4](ACCEPTANCE.md)，代码e335d1d，593项定向、联合typecheck、r3五份完整空间重验和旧T08语义重验通过。prompt-v4保持、validator-v6，OLDLR真实量纲/错窗错误继续失败。
+
+**Reopened after E4:** OLUOL-May技术恢复两响应正常返回，第二响应仅“整体与局部峰值分开看：模型均为3级”字段指代误报。第一响应有低层云量/直射/太阳高度等表达待逐项分类。原prompt-v4/validator-v6失败与199012tokens保持。新上下文重新诊断数量表达协议和事实绑定方案，保持完整分析能力、可读理由和证据，主代理决策后再实施。
 
 ### [ ] T09 — 完成模型与融合参数校准及独立定量对照
 
