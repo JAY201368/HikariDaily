@@ -215,11 +215,11 @@
 
 **Evidence:** [T08-E1](ACCEPTANCE.md)，31项单元、2项隔离生成存储、typecheck、真实三调用及终稿/持久审计通过，代码ec5229c。
 
-### [x] T08A — 修正完整空间证据的引用范围与数值校验
+### [ ] T08A — 修正完整空间证据的引用范围与数值校验
 
 **Dependencies:** T08, T06B
-**Worker:** spec-worker-sol-max
-**Routing rationale:** 数值语义在两轮真实补证中仍出现同类误报，改用统一规范化/分句/数量短语解析与组合回归，采用全新gpt-6.1-sol/max上下文，保持既有支持与审计边界。
+**Worker:** spec-worker-astra-high
+**Routing rationale:** v5后新案例仍暴露多字段独立绑定、共享数量与被引用全局事实的组合缺口，改用全新gpt-6-astra/high先作语法及事实范围诊断，再由主代理确定完整方案，避免逐句补丁。
 **Requirements:** [I01/I05/I06/I14](REQUIREMENTS.md)，完整空间输入经正常分析与发布检查。
 **Scope:** src/server/journal/generation/{evidence,validation,aliases,contracts}.ts、必要数量语义helper及service.ts、src/content/journal/prompts.ts的引用/数值说明、对应generation单元/fixture及README。T09研究脚本/参数/原审计只读；共享记录归主代理。
 **Behavior:** T09真实209点分析发现summary把本地与远点同字段合为sN，机会引用该组被本地范围校验拒绝。修正摘要/引用合同使程序提供的本地事实可由合法本地引用支持，远点保留真实空间范围；核对模型已给出的能见度单位换算表述被unsupported-number拒绝的原因，统一事实与数值允许规则。通过冻结原响应离线复验与正常多点入口回归确认，保留真实不相关引用及违规文案拒绝。
@@ -235,6 +235,8 @@
 **Reopened after E2:** ai-v4首例两次响应各余一处unsupported-number。主审定位为“约24.1公里能见度”的后置字段无法绑定，以及NFKC将中文分号变为ASCII分号后分句器漏切，导致“不足两分钟”继承上一分句“物理等级”。改为一次规范化、统一分句及显式数量短语绑定，支持前/后字段与组合变体，保留歧义/单位/作用域拒绝。不能按单句追加互相覆盖的补丁。保持prompt v4，只有validator升级v5；若实现发现确需改提示，先报告具体原因。旧原件/失败/成本不变，通过新离线重验说明实际误报，禁止再取样获取更易通过的响应。
 
 **Current acceptance:** [T08A-E3](ACCEPTANCE.md)，代码98de52e，492项定向、最终联合typecheck、r2完整空间/旧原件重验通过。ai-v4两原响应均0问题，原实际失败与计量保持。
+
+**Reopened after E3:** OLDLR ai-v5原2调用混合了实现误报与真实错误。统一处理多字段各自带值、共享同值、数量后非绑定描述及显式引用的全局晚霞事实；真实错窗引用和面积×时间冒充时长继续拒绝。新上下文先只读诊断，主代理决定修正架构后再实施，原响应/失败/用量保留。
 
 ### [ ] T09 — 完成模型与融合参数校准及独立定量对照
 

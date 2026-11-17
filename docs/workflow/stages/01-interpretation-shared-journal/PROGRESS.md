@@ -11,7 +11,7 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T10P/T13/T14已接受，共20/25（T08A-E3已修正统一分句/数量短语误报，E1/E2原证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
+T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T10P/T13/T14已接受，共19/25（T08A在OLDLR ai-v5组合语句/事实范围误报后重开，E1–E3证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
 
 ## 活动所有权与尝试
 
@@ -171,3 +171,6 @@ T10已派发/root/t10_shared_runtime，spec-worker-sol-xhigh/gpt-6.1-sol/xhigh/f
 
 
 T10-P1纯时间提取检查点b9fc770已通过主审，44项及六时刻完整产物等值，已通知T09可记录新系列真实源码身份并开始余下7校准例。T09完整执行快照方案已批准，独立标签仍等最终参数/协议封存。T10继续共享运行实现，整卡尚未验收。台北按保留完整provider来源事实和既有产品Location时区的兼容方案实施。
+
+
+OLDLR ai-v5新增2calls/799252ms/195272tokens，原invalid-analysis保留，累计10calls/921906tokens。T09诊断发现约14分钟后接窗口描述、多字段同句、短波字段及共同等级表达误报，另有明确错light/window引用和colouredAreaMinutes误作activeMinutes的真实违规。后续真实调用暂停。T08A重开，配置改为fresh spec-worker-astra-high/gpt-6-astra/high，先只读诊断语法/支持范围与可持续方案，T09诊断返件后再占实现槽；T10继续独立运行实现。

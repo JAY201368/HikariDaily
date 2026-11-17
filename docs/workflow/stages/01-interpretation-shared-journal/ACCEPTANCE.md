@@ -259,3 +259,8 @@ ai-v4首例真实补证又发现后置字段绑定与NFKC分句缺陷，T08A再�
 - worker运行`pnpm exec vitest run tests/unit/journal-time-projection.test.ts tests/unit/evidence-photography.test.ts`，44/44通过；`pnpm typecheck`和`git diff --check`退出0。六时刻完整prepareJournalModels前后2159169-byte产物逐字段等值。主代理核对6源码摘要及before/after JSON等值，未重跑测试。
 - 持久证据`/Users/jay/Library/Caches/HikariDaily/journal-runtime-verification/T10-20261117/projection-report.json`及同目录projection-before.json/projection-after.json。覆盖稳定窗口ID、assessedAt/inputHash、剩余范围/等级/等待/已过记录、原输入不变及无机会的未知状态。显式合成fixture，未声明真实天气或整卡运行验收。
 - 领域源码此后冻结，T09可以记录ai-v5实际调用前身份并继续剩余校准。T10继续其余独立运行文件，研究独立评价从完整执行快照运行。
+
+
+### T08A-E3适用性补充
+
+OLDLR ai-v5在新真实两调用中暴露组合数量表达及显式引用事实范围的实现误报。E3关于已冻结原件、NFKC和既有492回归的证据保留，本卡A2再次未闭合。原invalid-analysis及2calls/195272tokens/799252ms保持，真实错窗引用与面积时间量纲错误须继续拒绝；后续修正只对原响应新增离线重验。
