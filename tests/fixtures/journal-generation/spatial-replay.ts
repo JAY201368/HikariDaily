@@ -22,7 +22,7 @@ import { syntheticModel, outputFor } from './synthetic';
 const caseId = process.argv[2] ?? 'OLUOL-2022-04-02';
 assert(['OLUOL-2022-04-02','OLDLR-2022-04-02'].includes(caseId),'ONLY_EXPLICIT_CALIBRATION_CASES');
 const series=process.argv[3]??'ai';
-assert(series==='ai'||['ai-v3','ai-v4'].includes(series)&&caseId==='OLUOL-2022-04-02','ONLY_EXPLICIT_FROZEN_AI_SERIES');
+assert(series==='ai'||['ai-v3','ai-v4'].includes(series)&&caseId==='OLUOL-2022-04-02'||series==='ai-v5'&&caseId==='OLDLR-2022-04-02','ONLY_EXPLICIT_FROZEN_AI_SERIES');
 const root = resolve('research/interpretation');
 const cache = process.env.HIKARI_EVALUATION_CACHE ?? resolve(homedir(),'Library/Caches/HikariDaily/interpretation-evaluation');
 const sha = (value: Buffer | string) => createHash('sha256').update(value).digest('hex');
@@ -38,7 +38,7 @@ const audit=JournalGenerationAuditSchema.parse(rawAudit);
 assert.equal(record.outcome.status,'failed');assert.equal(record.outcome.code,'invalid-analysis');
 assert.equal(digest(audit),digest(rawAudit),'OLD_AUDIT_PARSE_DIGEST_CHANGED');
 if(series==='ai')assert(!Object.hasOwn(audit,'analysisChecks'));
-else assert.deepEqual(audit.analysisChecks,{version:series==='ai-v3'?'journal-validator-v3':'journal-validator-v4',passed:false,issues:record.outcome.audit.analysisChecks.issues});
+else assert.deepEqual(audit.analysisChecks,{version:series==='ai-v3'?'journal-validator-v3':series==='ai-v4'?'journal-validator-v4':'journal-validator-v5',passed:false,issues:record.outcome.audit.analysisChecks.issues});
 const weatherManifest=JSON.parse(frozen(resolve(root,'exports-spatial',caseId+'.json')).toString());
 const weatherBytes=frozen(resolve(cache,weatherManifest.asset.cachePath));
 assert.equal(sha(weatherBytes),weatherManifest.asset.sha256);
@@ -66,7 +66,10 @@ const outputs=audit.outputs.map((output:{output:unknown;digest:string},index:num
         const underlying=byId.has(id)?[id]:audit.supportIndex[id]??[];
         const observer=underlying.filter((member:string)=>byId.get(member)?.pointId==='observer');
         const applicable=observer.filter((member:string)=>{
-            const single=structuredClone(analysis);single.opportunities.find(item=>item.id===proposal.id)!.evidenceIds=[member];
+            // Full validation already ran above. Member attribution needs only this
+            // proposal; unrelated reasons would repeat expensive spatial sampling.
+            const single={...analysis,opportunities:[{...proposal,evidenceIds:[member]}],tradeoffs:[],
+                sunset:{...analysis.sunset,reason:'保留完整画幅，整理前后景关系。'}};
             return !validateAIAnalysis(single,models,audit.knowledge,audit.supportIndex).includes(`analysis-evidence-scope:${proposal.id}/${member}`);
         });
         references.push({scope:proposal.id,id,memberCount:underlying.length,observerCount:observer.length,applicableObserverCount:applicable.length,
@@ -82,11 +85,11 @@ const outputs=audit.outputs.map((output:{output:unknown;digest:string},index:num
     }
     const quantities=[...analysis.opportunities.map(proposal=>({...proposal,scope:proposal.id,ranges:undefined as undefined|{start:string;end:string}[]})),
         {...analysis.sunset,id:null,scope:'sunset',ranges:models.sunset.evaluationRanges},
-        ...analysis.tradeoffs.map(tradeoff=>({id:models.photography.windows.find(window=>window.id===tradeoff.windowId)?.opportunityId??null,scope:tradeoff.windowId,reason:tradeoff.reason,ranges:models.photography.windows.filter(window=>window.id===tradeoff.windowId).map(window=>window.range)}))]
+        ...analysis.tradeoffs.map(tradeoff=>({id:models.photography.windows.find(window=>window.id===tradeoff.windowId)?.opportunityId??null,scope:tradeoff.windowId,reason:tradeoff.reason,factIds:tradeoff.factIds,ranges:models.photography.windows.filter(window=>window.id===tradeoff.windowId).map(window=>window.range)}))]
         .filter(proposal=>/[\d零〇一二两三四五六七八九十百千万]/u.test(proposal.reason)).map(proposal=>{
         const ranges=proposal.ranges??models.photography.windows.filter(window=>window.opportunityId===proposal.id).map(window=>window.range);
         const components=models.photography.components.filter(component=>ranges.some(range=>overlap(component.range,range)));
-        return {scope:proposal.scope,reason:proposal.reason,numericalIssues:analysisReasonIssues(proposal.reason,models,proposal.id,proposal.ranges).filter(issue=>issue.includes('number')||issue.includes('time')),
+        return {scope:proposal.scope,reason:proposal.reason,numericalIssues:analysisReasonIssues(proposal.reason,models,proposal.id,proposal.ranges,proposal.factIds).filter(issue=>issue.includes('number')||issue.includes('time')),
             parsed:parseQuantityText(proposal.reason),componentQuantities:components.map(component=>({range:component.range,quantities:componentQuantities(models,component)})),
             windowQuantities:models.photography.windows.filter(window=>window.opportunityId===proposal.id&&ranges.some(range=>overlap(window.range,range))).flatMap(window=>[
                 {field:'duration',unit:'min',value:(Date.parse(window.range.end)-Date.parse(window.range.start))/60000,range:window.range,origin:'range'},
@@ -104,7 +107,7 @@ const outputs=audit.outputs.map((output:{output:unknown;digest:string},index:num
         assert(references.some(item=>item.scope==='sunset'&&item.id==='s31'&&item.classification==='supplied-group-broadens-valid-physical-support'));
     }
     if(series==='ai'&&caseId==='OLUOL-2022-04-02'&&index===1)assert(issues.includes('defensive-disclaimer'));
-    if(caseId==='OLDLR-2022-04-02'&&index===0) {
+    if(series==='ai'&&caseId==='OLDLR-2022-04-02'&&index===0) {
         assert(issues.includes('sunset-reference:s34'));
         assert(references.some(item=>item.scope==='sunset'&&item.id==='s34'&&item.classification==='unsupported-field-or-time'));
     }
@@ -125,8 +128,26 @@ const outputs=audit.outputs.map((output:{output:unknown;digest:string},index:num
         assert.equal(target.parsed.claims[0].unit,index===0?'km':'min');
         assert(target.numericalIssues.length===0);
     } else assert(issues.length>0,'ORIGINAL_FAILURE_MUST_REMAIN_A_FAILURE');
+    if(series==='ai-v5') {
+        assert.equal(manifest.asset.sha256,'f90ddd253ed1c4e508b859b9d2b8948dbffa2773b62d57f6e52514068385f0ec');
+        assert.deepEqual(issues,index===0?[
+            'analysis-unsupported-number','analysis-unsupported-number:sunset.reason',
+        ]:[
+            'analysis-fact-scope',
+            'analysis-fact-scope:opportunity:fnv64:fa5992b65863a0e2/light:2',
+            'analysis-fact-scope:opportunity:fnv64:870d43a6192e76f2/light:2',
+            'tradeoff-fact-reference',
+            'tradeoff-fact-reference:window:fnv64:79d18e6ceff92a28/window:fnv64:9081636ceaf720f8',
+        ]);
+        assert(quantities.filter(item=>item.scope!=='sunset').every(item=>item.numericalIssues.length===0));
+        if(index===0) {
+            assert(quantities.find(item=>item.scope==='sunset')!.parsed.claims.some(claim=>claim.field==='activeDuration'&&claim.value===70));
+            assert.equal(models.sunset.overall.activeMinutes,80);
+            assert.deepEqual(analysisReasonIssues('整体晚霞模型为3级；约80分钟满足着色条件。',models,null),[]);
+        }
+    }
     return {index,digest:output.digest,rawOutputDigest:digest(raw),oldPromptDigest:digest(audit.prompts[index]),originalIssues:original,
-        newIssues:issues,references,quantities,disclaimerScopes:analysis.tradeoffs.filter(tradeoff=>analysisReasonIssues(tradeoff.reason,models,models.photography.windows.find(window=>window.id===tradeoff.windowId)?.opportunityId??null).includes('defensive-disclaimer')).map(tradeoff=>tradeoff.windowId)};
+        newIssues:issues,issueClassification:original?.map((issue:string)=>({issue,classification:issues.includes(issue)?'retained-model-error':'resolved-implementation-false-positive'}))??null,references,quantities,disclaimerScopes:analysis.tradeoffs.filter(tradeoff=>analysisReasonIssues(tradeoff.reason,models,models.photography.windows.find(window=>window.id===tradeoff.windowId)?.opportunityId??null).includes('defensive-disclaimer')).map(tradeoff=>tradeoff.windowId)};
 });
 
 const summary=summarizeModels(models);
@@ -162,6 +183,16 @@ const mock=syntheticModel((request,count)=>{
         assert(index>=0);assert.equal(response.opportunities[index].id,input.opportunities[index].id);
         response.opportunities[index].reason=frozen.reason;
     }
+    if(series==='ai-v5') {
+        // This is a new mock with explicitly corrected references and duration.
+        // Frozen response bodies above remain unchanged and both still fail.
+        response.opportunities[1].reason=record.captured[1].result.output.opportunities[1].reason;
+        response.tradeoffs[0].reason=record.captured[0].result.output.tradeoffs[0].reason;
+        response.tradeoffs[4].reason=record.captured[0].result.output.tradeoffs[4].reason;
+        response.tradeoffs[4].factIds.push('sunset');
+        response.opportunities[4].reason=record.captured[1].result.output.opportunities[4].reason;
+        response.sunset.reason='整体与峰值均为3档；约80分钟满足着色条件，安排前景与天空的关系。';
+    }
     if(count===1)response.opportunities[1].factIds=[input.opportunities[0].windowIds[0]];
     else {
         assert.equal(count,2);
@@ -195,7 +226,7 @@ const envelopes=mock.calls.map(request=>{
 });
 for(const [path,before]of tracked)assert.equal(sha(readFileSync(path)),before,'FROZEN_SOURCE_MUTATED:'+path);
 const programFiles=['evidence','validation','quantities','quantity-phrases','aliases','contracts','service'].map(name=>'src/server/journal/generation/'+name+'.ts').concat('src/content/journal/prompts.ts');
-const report={version:'t08a-spatial-validation-replay-v5',caseId,series,originalArtifactSha256:manifest.asset.sha256,
+const report={version:'t08a-spatial-validation-replay-v6',caseId,series,originalArtifactSha256:manifest.asset.sha256,
     originalStatus:record.outcome.status,originalFailure:record.outcome.code,originalCalls:audit.calls,originalDurationMs:manifest.durationMs,originalRuns:audit.runs,originalAttempts:audit.attempts,
     originalPromptVersion:audit.promptVersion,originalAuditChecks:audit.checks,originalAnalysisChecks:audit.analysisChecks??null,
     auditChecksMeaning:'Foundation/body checks after the invalid-analysis fallback; analysis was not accepted',
@@ -207,7 +238,7 @@ const report={version:'t08a-spatial-validation-replay-v5',caseId,series,original
         allSeriesPreserved:true,physicalSupportExact:true,stableNumbering:true},
     normalMock:{status:generated.status,calls:mock.calls.length,corrections:needsCorrection?1:0,correctionObserved,frozenReasonScopes:frozenReasons.map(item=>item.scope),correctionIssues:generated.candidate.analysis.prompts.flatMap(prompt=>prompt.correctionIssues??[]),envelopes,analysisChecks:generated.candidate.analysis.analysisChecks,bodyChecks:generated.candidate.analysis.checks,limits:JOURNAL_GENERATION_BUDGET},
     providerCalls:0,weatherCalls:0,databaseCalls:0,originalSourcesUnchanged:Object.fromEntries(tracked)};
-const directory=process.env.HIKARI_SPATIAL_REPLAY_DIR??resolve(cache,'T08A/journal-validator-v5');
+const directory=process.env.HIKARI_SPATIAL_REPLAY_DIR??resolve(cache,'T08A/journal-validator-v6');
 mkdirSync(directory,{recursive:true});const outputPath=resolve(directory,caseId+'-'+series+'-spatial-replay.json');
 assert(!existsSync(outputPath),'REFUSE_TO_OVERWRITE_PRIOR_REPLAY: '+outputPath);
 writeFileSync(outputPath,JSON.stringify(report,null,2)+'\n');

@@ -92,7 +92,7 @@ structured supported factors, plus a decision reason for every window. Reasons
 may explain the referenced physical conditions; they cannot contradict light,
 unknown, risk or overall/peak facts. Editing consumes the unique fused result.
 Facts, real time bounds, source data, missing states and risk eligibility remain
-program-owned. Validator v5 retains v2–v4's distinctions between explicit absolute assertions, unknowns,
+program-owned. Validator v6 retains v2–v5's distinctions between explicit absolute assertions, unknowns,
 conditional scenes and actions instead of rejecting every mention of a physics
 word. Reference scope, numerical/time support, unknown promotion, risk denial and
 unobserved wet-surface assertions retain deterministic checks. Complete issue
@@ -118,6 +118,26 @@ units fail. The lexer resolves numeral/unit overlap using a valid number and the
 longest declared unit, including `二十五千米`. Unbound Chinese action counters
 such as `一张` and `两侧` remain prose; declared weather or duration quantities
 still require support. The analysis validator reuses these clauses and clocks.
+
+Local field/value edges establish ownership before coordination. Independently
+valued phrases retain their own fields in prefix, suffix and mixed orders.
+Explicit shared predicates (`均/都/同为`) emit one claim per field, each requiring
+support. `分别` pairs equally sized, ordered field/value lists and supports list
+punctuation inside that predicate. Ambiguous lists and adjacent conflicting
+fields fail. Qualitative predicates such as `且窗口短` leave a preceding duration
+bound to its window. Domain/source modifiers, comparison and precision markers
+retain their own phrase spans. `短波` identifies total shortwave radiation and
+`档` identifies a level unit.
+
+Reason validation receives applicable explicit facts, including factor facts.
+An overlapping opportunity/window with a `sunset` reference may state the global
+overall and peak levels. Window-qualified aggregate claims fail. Window total
+and remaining durations keep their existing window bindings, and local weather
+support keeps its existing field, point and time boundaries. Sunset's own reason
+also supports aggregate `activeMinutes` as `activeDuration`, and
+`colouredAreaMinutes` as `colouredAreaTime` in `sky-fraction*min`. Those metrics have
+separate dimensions and support records. Existing sunset peak geometry and clock
+support remains available in the sunset reason.
 
 The supported prose grammar includes Arabic and ordinary positional Chinese
 numbers, decimal `点`, `百分之`, declared units, `约/近`, and `不足/超过/至少/至多`
@@ -197,7 +217,7 @@ usage remains unknown.
 ## Proportionate verification
 
 ```sh
-pnpm exec vitest run tests/unit/journal-generation.test.ts tests/unit/journal-input-budget.test.ts tests/unit/journal-spatial-validation.test.ts tests/unit/journal-quantity-phrases.test.ts
+pnpm exec vitest run tests/unit/journal-generation.test.ts tests/unit/journal-input-budget.test.ts tests/unit/journal-spatial-validation.test.ts tests/unit/journal-quantity-phrases.test.ts tests/unit/journal-quantity-scope.test.ts
 node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/journal-generation-store.test.ts
 pnpm typecheck
 ```
@@ -219,16 +239,22 @@ calibration artifact/hash, original raw response decoding, original audit digest
 compatibility, and each old citation's actual members. It then executes the full
 normal graph against the saved complete weather with a mock provider. Run with
 `node --conditions=react-server --import tsx tests/fixtures/journal-generation/spatial-replay.ts <case>`.
-Append `ai-v3` or `ai-v4` only for the explicitly frozen OLUOL case. The v3 replay
+Append `ai-v3` or `ai-v4` for the explicitly frozen OLUOL case, or `ai-v5` for
+the frozen OLDLR case. The v3 replay
 confirms supported ratio/duration claims and preserves the true s133/s103 failures.
 The v4 replay checks both complete original responses with their saved support
 index, records typed quantity diagnostics, and confirms that their two quantity
 false positives are resolved. Both run a complete three-call mock graph whose
 second analysis uses the structured correction locations to repair a specific
 fact; the v4 mock also keeps the two original numerical reasons unchanged.
-Historical checks/audits v1–v4 still parse without adding optional fields or
-changing digests. Prompt v4 remains unchanged; only the validator is v5.
-The new report lives under the evaluation cache's `T08A/journal-validator-v5`
+Historical checks/audits v1–v5 still parse without adding optional fields or
+changing digests. Prompt v4 remains unchanged; only the validator is v6.
+The OLDLR v5 replay retains the original 70-minute active-duration error and
+three wrong-window references. It verifies the valid 80-minute active duration,
+independent values, shared levels and explicitly referenced global levels. Its
+normal three-call mock uses these combined expressions and repairs one deliberately
+injected fact-reference error. All original response/audit hashes remain intact.
+The new report lives under the evaluation cache's `T08A/journal-validator-v6`
 directory, or `HIKARI_SPATIAL_REPLAY_DIR`; it refuses to overwrite a prior report.
 It never updates T09 manifests, prompts, outputs, failures or independent labels.
 Original mixed groups remain rejected even when diagnostics identify useful

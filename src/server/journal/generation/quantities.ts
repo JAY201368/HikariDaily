@@ -80,13 +80,35 @@ export function quantitySupported(claim: QuantityClaim, supports: ProgramQuantit
     });
 }
 
-export function unsupportedQuantities(value: string | QuantityText, models: ModelArtifact, opportunityId: string | null, ranges: EvidenceRange[], physicalText: string): boolean {
+/** Sunset aggregates keep their actual metric and evaluation scope. A window
+ * reference grants only overall/peak levels, while sunset's own reason can also
+ * describe its aggregate active duration and area-time integral. */
+function sunsetQuantities(models: ModelArtifact, levelsOnly: boolean): ProgramQuantity[] {
+    const sunset=models.sunset;
+    const values: {field:string;value:number|null;unit:string;statistic:string}[] = [
+        {field:'overallLevel',value:sunset.overall.level,unit:'level',statistic:'space-time-overall-level'},
+        {field:'peakLevel',value:sunset.peak?.level??null,unit:'level',statistic:'local-peak-level'},
+    ];
+    if (!levelsOnly) values.push(
+        {field:'activeDuration',value:sunset.overall.activeMinutes,unit:'min',statistic:'active-duration'},
+        {field:'colouredAreaTime',value:sunset.overall.colouredAreaMinutes,unit:'sky-fraction*min',statistic:'sky-area-time-integral'},
+    );
+    return values.flatMap(value => value.value === null ? [] : sunset.evaluationRanges.map(range => ({
+        field:value.field,value:value.value!,unit:value.unit,range,pointId:sunset.input.pointId,evidenceIds:sunset.evidenceIds,
+        origin:'program' as const,nativeStatistic:value.statistic,precision:null,
+    })));
+}
+
+export function unsupportedQuantities(value: string | QuantityText, models: ModelArtifact, opportunityId: string | null, ranges: EvidenceRange[], physicalText: string, referencedSunset = false): boolean {
     const components=models.photography.components.filter(component=>ranges.some(range=>overlap(component.range,range)));
     const windows=models.photography.windows.filter(window=>window.opportunityId===opportunityId && ranges.some(range=>overlap(window.range,range)));
     const supports=components.map(component=>componentQuantities(models,component));
-    const physical=quantityClaims(physicalText).map(claim=>({field:claim.field,value:claim.value,unit:claim.unit,range:ranges[0],pointId:models.sunset.input.pointId,evidenceIds:[],origin:'program' as const,nativeStatistic:'program-fact',precision:null}));
+    const globalFields=new Set(['overallLevel','peakLevel','activeDuration','colouredAreaTime']);
+    const globalSupports=opportunityId===null || referencedSunset ? sunsetQuantities(models,opportunityId!==null) : [];
+    const physical=quantityClaims(physicalText).filter(claim=>!globalFields.has(claim.field)).map(claim=>({field:claim.field,value:claim.value,unit:claim.unit,range:ranges[0],pointId:models.sunset.input.pointId,evidenceIds:[],origin:'program' as const,nativeStatistic:'program-fact',precision:null}));
     const parsed=typeof value==='string'?parseQuantityText(value):value;
     return parsed.claims.some(claim=>{
+        if (globalFields.has(claim.field)) return !!claim.localScope || !quantitySupported(claim,globalSupports);
         if (claim.field==='duration'||claim.field==='remainingDuration') {
             return windows.length===0 || !windows.every(window=>{
                 const range=claim.field==='duration'?window.range:window.remainingRange;

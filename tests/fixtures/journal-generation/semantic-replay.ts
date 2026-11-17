@@ -34,5 +34,5 @@ const plan=sectionPlan(audit.models);
 const issues=validateEditorial({sections:finalizeReaderSections(editorial.sections.map((section:{id:string;short:string;full:string})=>({...section,factIds:plan.find(sectionPlan=>sectionPlan.id===section.id)?.factIds??[]}))).sections},audit.models,audit.knowledge);
 assert.deepEqual(issues,[]);
 const report={validatorVersion:JOURNAL_VALIDATOR_VERSION,responses:reports,editorialIssues:issues,historicalAnalysisParseDigestsUnchanged:true};
-await writeFile(process.env.HIKARI_SEMANTIC_REPLAY_REPORT??`${directory}/semantic-replay-v5.json`,JSON.stringify(report),{flag:'wx'});
+await writeFile(process.env.HIKARI_SEMANTIC_REPLAY_REPORT??`${directory}/semantic-replay-v6.json`,JSON.stringify(report),{flag:'wx'});
 console.log(JSON.stringify(report));

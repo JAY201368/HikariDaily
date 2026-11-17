@@ -8,7 +8,7 @@ import { GenerationVersionsSchema, RunMetadataSchema } from '../store/contracts'
 import { PhotographyAnalysisSchema, PhysicalSunsetSchema, EvidenceOpportunitySchema, EvidenceWindowSchema, SunsetWindowSchema } from './model-schemas';
 export const JOURNAL_CONTENT_VERSION = 'journal-content-v1' as const;
 export const JOURNAL_PROMPT_VERSION = 'journal-prompts-v4' as const;
-export const JOURNAL_VALIDATOR_VERSION = 'journal-validator-v5' as const;
+export const JOURNAL_VALIDATOR_VERSION = 'journal-validator-v6' as const;
 export const JOURNAL_GENERATION_BUDGET = Object.freeze({
     calls: 3, corrections: 1, durationMs: 1800000, inputBytes: 256 * 1024
 });
@@ -91,7 +91,7 @@ export const JournalContentSchema = z.strictObject({
 });
 export type JournalContent = z.infer<typeof JournalContentSchema>;
 export const CheckSchema = z.strictObject({
-    version: z.enum(['journal-validator-v1', 'journal-validator-v2', 'journal-validator-v3', 'journal-validator-v4', JOURNAL_VALIDATOR_VERSION]), passed: z.boolean(), issues: ids
+    version: z.enum(['journal-validator-v1', 'journal-validator-v2', 'journal-validator-v3', 'journal-validator-v4', 'journal-validator-v5', JOURNAL_VALIDATOR_VERSION]), passed: z.boolean(), issues: ids
 });
 export const ModelArtifactSchema = z.strictObject({
     schemaVersion: z.literal('journal-model-artifact-v1'), evidence: WeatherEvidenceSchema, solar: SolarEventsSchema,
@@ -120,7 +120,7 @@ export const JournalAnalysisSchema = z.strictObject({
         rules: ids, changes: z.array(z.strictObject({path: text, rule: text, beforeDigest: text, afterDigest: text})), finalizedAt: InstantSchema
     }).optional(),
     revalidation: z.strictObject({
-        version: z.literal('journal-revalidation-v1'), validatorVersion: z.enum(['journal-validator-v2', 'journal-validator-v3', 'journal-validator-v4', JOURNAL_VALIDATOR_VERSION]), windowSelectionVersion: z.literal('journal-window-selection-v1'),
+        version: z.literal('journal-revalidation-v1'), validatorVersion: z.enum(['journal-validator-v2', 'journal-validator-v3', 'journal-validator-v4', 'journal-validator-v5', JOURNAL_VALIDATOR_VERSION]), windowSelectionVersion: z.literal('journal-window-selection-v1'),
         sourceRequestIds: ids, sourceResponseDigests: ids, selectedAnalysisRequestId: text,
         originalPromptsDigest: text, originalResultDigest: text, revalidatedAt: InstantSchema,
         validatorCodeDigest: text.optional(), fusionCodeDigest: text.optional(), rendererCodeDigest: text.optional(), editorialPromptDigest: text.optional(), resumedResultDigest: text.optional()

@@ -1,7 +1,7 @@
 export type Comparison = 'eq' | 'lt' | 'lte' | 'gt' | 'gte';
 export type QuantityClaim = {
     field: string; value: number; unit: string; approximate: boolean; exact: boolean;
-    digits: number; comparison: Comparison; index: number;
+    digits: number; comparison: Comparison; index: number; localScope?: true;
 };
 type Span = {index: number; end: number};
 type FieldToken = Span & {field: string; text: string};
@@ -19,25 +19,32 @@ export type QuantityText = {
 const subjects: [string, RegExp][] = [
     ['visibility', /能见度/gu], ['windSpeed', /风速/gu], ['windGust', /阵风/gu], ['temperature', /气温|温度/gu],
     ['humidity', /相对湿度|湿度/gu], ['cloudTotal', /总云量|云量/gu], ['lowCloud', /低层最大云覆盖/gu], ['effectiveCloud', /有效云覆盖/gu],
-    ['shortwaveRadiation', /总短波(?:辐射)?|短波辐射|总辐射/gu], ['directRadiationHorizontal', /水平(?:面)?直射辐射/gu], ['diffuseRadiation', /散射辐射/gu],
+    ['shortwaveRadiation', /(?:总)?短波(?:辐射)?|总辐射/gu], ['directRadiationHorizontal', /水平(?:面)?直射辐射/gu], ['diffuseRadiation', /散射辐射/gu],
     ['directFraction', /水平直射(?:约)?占直射与散射之和|水平直射(?:约)?占直散射合量|直射比例|直射占比/gu],
     ['hourlyPrecipitation', /小时(?:降水|雨量)/gu], ['precipitation', /降水量|雨量/gu], ['aerosolOpticalDepth550', /AOD|气溶胶光学厚度/giu],
     ['overallLevel', /整体(?:评估)?(?:等级|评分|评级)?/gu], ['peakLevel', /局部峰值|峰值/gu], ['level', /机会(?:等级)?|物理等级|模型(?:等级|机会)|等级|评分/gu],
     ['azimuth', /方位(?:角)?/gu], ['elevation', /仰角|高度角/gu], ['pressure', /压力|气压/gu],
     ['remainingDuration', /剩余(?:窗口)?(?:时长)?|还剩|尚余|余下|还有|仍有|可用(?:时长)?/gu],
     ['duration', /总时长|总共|窗口(?:时长)?|持续/gu],
+    ['activeDuration', /(?:满足着色条件|着色持续|有色持续)(?:的)?(?:时长|时间)?|着色时长|有色时长/gu],
+    ['colouredAreaTime', /(?:着色)?面积时间(?:积分|积)?/gu],
 ];
-const unitExpression = /^\s*(公里每小时|米每秒|瓦\/平方米|瓦每平方米|摄氏度|小时|分钟|秒钟|公里|千米|毫米|纳米|百帕|级|度|米|秒|km\/h|m\/s|W\/m2|hPa|km|mm|min|nm|m|h|s|°C|%)/u;
-const normalizeUnit = (unit: string) => ({'公里':'km','千米':'km','米':'m','毫米':'mm','米每秒':'m/s','公里每小时':'km/h','瓦/平方米':'W/m2','瓦每平方米':'W/m2','摄氏度':'°C','度':'deg','级':'level','纳米':'nm','百帕':'hPa','分钟':'min','小时':'h','秒':'s','秒钟':'s'} as Record<string,string>)[unit] ?? unit;
-const nativeUnits: Record<string,string> = {visibility:'m',windSpeed:'m/s',windGust:'m/s',temperature:'°C',precipitation:'mm',hourlyPrecipitation:'mm',shortwaveRadiation:'W/m2',directRadiationHorizontal:'W/m2',diffuseRadiation:'W/m2',overallLevel:'level',peakLevel:'level',level:'level',azimuth:'deg',elevation:'deg',pressure:'hPa',directFraction:'%',lowCloud:'%',effectiveCloud:'%',cloudTotal:'%',humidity:'%',aerosolOpticalDepth550:'1'};
+const unitExpression = /^\s*(天空(?:面积)?比例[×·*]分钟|公里每小时|米每秒|瓦\/平方米|瓦每平方米|摄氏度|小时|分钟|秒钟|公里|千米|毫米|纳米|百帕|档|级|度|米|秒|km\/h|m\/s|W\/m2|hPa|km|mm|min|nm|m|h|s|°C|%)/u;
+const normalizeUnit = (unit: string) => /^天空(?:面积)?比例[×·*]分钟$/u.test(unit) ? 'sky-fraction*min' : ({'公里':'km','千米':'km','米':'m','毫米':'mm','米每秒':'m/s','公里每小时':'km/h','瓦/平方米':'W/m2','瓦每平方米':'W/m2','摄氏度':'°C','度':'deg','级':'level','档':'level','纳米':'nm','百帕':'hPa','分钟':'min','小时':'h','秒':'s','秒钟':'s'} as Record<string,string>)[unit] ?? unit;
+const nativeUnits: Record<string,string> = {visibility:'m',windSpeed:'m/s',windGust:'m/s',temperature:'°C',precipitation:'mm',hourlyPrecipitation:'mm',shortwaveRadiation:'W/m2',directRadiationHorizontal:'W/m2',diffuseRadiation:'W/m2',overallLevel:'level',peakLevel:'level',level:'level',azimuth:'deg',elevation:'deg',pressure:'hPa',directFraction:'%',lowCloud:'%',effectiveCloud:'%',cloudTotal:'%',humidity:'%',aerosolOpticalDepth550:'1',activeDuration:'min',colouredAreaTime:'sky-fraction*min'};
 const chineseDigits: Record<string, number> = {'零':0,'〇':0,'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
 const numberExpression = /(百分之\s*)?(-?\d+(?:\.\d+)?|[-负]?[零〇一二两三四五六七八九十百千万]+(?:点[零〇一二三四五六七八九]+)?)/gu;
 const modifiers = '不超过|不高于|不大于|不少于|不低于|不小于|大约|不足|不到|少于|低于|小于|短于|超过|多于|高于|大于|长于|至少|至多|最多|恰好|正好|精确|只有|仅|整|约|近';
-const beforeFieldGap = new RegExp(`^(?:\\s|${modifiers}|预报|预计|计算|模型|达到|亦|为|是|有|的|[:=])*$`, 'u');
-const afterFieldGap = /^(?:\s|的|以下|以内|以上|整(?!柱))*$/u;
-const fieldChainGap = /^(?:\s|的|与|和|及|或|[/])*$/u;
+const beforeFieldGap = new RegExp(`^(?:\\s|${modifiers}|晚霞|预报|预计|计算|模型|达到|亦|均|都|同|为|是|有|的|[:=])*$`, 'u');
+const afterFieldGap = /^(?:\s|的|以下|以内|以上|整柱|整(?!柱))*$/u;
+const fieldChainGap = /^(?:\s|晚霞|模型|预报|的|与|和|及|或|、|,|[/])*$/u;
+const coordinationGap = /^(?=[\s\S]*[与和及、,])(?:\s|晚霞|模型|预报|与|和|及|、|,)+$/u;
+const valueListGap = new RegExp(`^(?=[\\s\\S]*[与和及、,])(?:\\s|与|和|及|、|,|${modifiers})+$`, 'u');
 const prefixModifiers = new RegExp(`(?:\\s|${modifiers})*$`, 'u');
 const suffixModifiers = /^(?:\s|以下|以内|以上|整(?!柱))*/u;
+// A following clause predicate ends the quantity phrase, permitting its known
+// native unit. Unknown unit suffixes remain part of the unresolved phrase.
+const nativeUnitBoundary = /^\s*(?:$|使|让|令|会|可|的|时|并|且|但|利于|支持|支撑|与|和|及)/u;
 const comparisons: [Comparison, RegExp][] = [
     ['lte', /不超过|不高于|不大于|至多|最多|以下|以内/gu],
     ['gte', /不少于|不低于|不小于|至少|以上/gu],
@@ -81,10 +88,11 @@ function chineseNumber(token: string): number {
  * colons are lexical content; comma/list punctuation ends a quantity clause. */
 function clauses(text: string): QuantityText['clauses'] {
     const result: QuantityText['clauses']=[];
+    const lists=respectiveListSpans(text);
     let start=0, sentenceStart=0;
     for (let index=0; index<=text.length; index++) {
         const char=text[index], decimal=char==='.' && /\d/u.test(text[index-1]??'') && /\d/u.test(text[index+1]??'');
-        if ((index!==text.length && !/[。.!?;,、\r\n]/u.test(char)) || decimal) continue;
+        if ((index!==text.length && !/[。.!?;,、\r\n]/u.test(char)) || decimal || /[,、]/u.test(char??'') && lists.some(span=>index>=span.index&&index<span.end)) continue;
         if (index>start) result.push({index:start,end:index,text:text.slice(start,index),sentenceStart});
         start=index+1;
         if (!/[,、]/u.test(char??'')) sentenceStart=start;
@@ -120,39 +128,117 @@ function numberTokens(text: string, clocks: QuantityText['clocks'], offset: numb
     }
     return result;
 }
-function attachedFields(text: string, token: NumberToken, fields: FieldToken[]): FieldToken[] {
-    const attached=new Set(fields.filter(field => field.end<=token.index && beforeFieldGap.test(text.slice(field.end,token.index)) ||
-        field.index>=token.unitEnd && afterFieldGap.test(text.slice(token.unitEnd,field.index))));
-    // Adjacent/coordinated fields cannot silently choose whichever fits a unit.
-    let previousSize=0;
-    while (previousSize!==attached.size) {
-        previousSize=attached.size;
-        for (const field of fields) for (const other of attached) {
-            if (field.end<=other.index && fieldChainGap.test(text.slice(field.end,other.index)) || other.end<=field.index && fieldChainGap.test(text.slice(other.end,field.index))) attached.add(field);
+/** Commas remain clause boundaries except inside explicit respectively lists.
+ * The span is established by adjacent field/value tokens, so a later sentence
+ * cannot donate a missing field or value. */
+function respectiveListSpans(text: string): Span[] {
+    if (!text.includes('分别')) return [];
+    const fields=fieldTokens(text);
+    const clocks=[...text.matchAll(/\d{1,2}:\d{2}/gu)].map(match=>({text:match[0],index:match.index,end:match.index+match[0].length}));
+    const numbers=numberTokens(text,clocks,0,fields), result: Span[]=[];
+    for (const marker of text.matchAll(/分别/gu)) {
+        let fieldIndex=fields.findLastIndex(field=>field.end<=marker.index);
+        let numberIndex=numbers.findIndex(number=>number.index>=marker.index+2);
+        if (fieldIndex<0 || numberIndex<0 || !/^\s*$/u.test(text.slice(fields[fieldIndex].end,marker.index)) ||
+            !beforeFieldGap.test(text.slice(marker.index+2,numbers[numberIndex].index))) continue;
+        while (fieldIndex>0 && coordinationGap.test(text.slice(fields[fieldIndex-1].end,fields[fieldIndex].index))) fieldIndex--;
+        while (numberIndex+1<numbers.length && valueListGap.test(text.slice(numbers[numberIndex].unitEnd,numbers[numberIndex+1].index))) numberIndex++;
+        result.push({index:fields[fieldIndex].index,end:numbers[numberIndex].unitEnd});
+    }
+    return result;
+}
+
+type Binding = {fields: FieldToken[]; shared: boolean; invalid: boolean; inheritedUnit?: string; modifiers?: string};
+
+/** Direct phrase edges establish ownership before coordination is considered.
+ * A field already attached to its own value cannot leak into its neighbour. */
+function quantityBindings(text: string, numbers: NumberToken[], fields: FieldToken[]): Binding[] {
+    const bindings: Binding[] = numbers.map(token => ({
+        fields: fields.filter(field => field.end <= token.index && beforeFieldGap.test(text.slice(field.end, token.index)) ||
+            field.index >= token.unitEnd && afterFieldGap.test(text.slice(token.unitEnd, field.index))),
+        shared: false, invalid: false,
+    }));
+    const groups: FieldToken[][] = [];
+    for (const field of fields) {
+        const group = groups.at(-1);
+        if (group && fieldChainGap.test(text.slice(group.at(-1)!.end, field.index))) group.push(field);
+        else groups.push([field]);
+    }
+    for (const group of groups.filter(group => group.length > 1)) {
+        const lastField = group.at(-1)!;
+        const firstNumber = numbers.findIndex(token => token.index >= lastField.end);
+        const predicate = firstNumber < 0 ? '' : text.slice(lastField.end, numbers[firstNumber].index);
+        const respective = predicate.trimStart().startsWith('分别') && beforeFieldGap.test(predicate.trimStart().slice(2));
+        if (respective) {
+            let lastNumber = firstNumber;
+            while (lastNumber + 1 < numbers.length && valueListGap.test(text.slice(numbers[lastNumber].unitEnd, numbers[lastNumber + 1].index))) lastNumber++;
+            const values = numbers.slice(firstNumber, lastNumber + 1);
+            const otherOwner = bindings.some((binding, index) => index < firstNumber && binding.fields.some(field => group.includes(field)));
+            const valid = !otherOwner && values.length === group.length &&
+                group.slice(1).every((field,index)=>coordinationGap.test(text.slice(group[index].end,field.index)));
+            for (let index = firstNumber; index <= lastNumber; index++) {
+                const binding = bindings[index];
+                binding.invalid ||= !valid || binding.fields.some(field => !group.includes(field));
+                binding.fields = valid ? [group[index - firstNumber]] : group;
+                binding.modifiers = predicate.match(prefixModifiers)![0];
+                // A respective list can share a trailing unit only across fields
+                // with the same native dimension. Different dimensions need units.
+                if (!numbers[index].unit && new Set(group.map(field => nativeUnits[field.field])).size === 1)
+                    binding.inheritedUnit = values.at(-1)!.unit;
+            }
+            continue;
+        }
+        const owners = bindings.flatMap((binding, index) => binding.fields.some(field => group.includes(field)) ? [index] : []);
+        const shared = /均|都|同为/u.test(predicate) && beforeFieldGap.test(predicate) &&
+            group.slice(1).every((field,index)=>coordinationGap.test(text.slice(group[index].end,field.index)));
+        if (shared && owners.length === 1 && owners[0] === firstNumber) {
+            const binding = bindings[firstNumber];
+            binding.invalid ||= binding.fields.some(field => !group.includes(field));
+            binding.fields = group;
+            binding.shared = true;
+            let next=firstNumber+1;
+            while (next<numbers.length && valueListGap.test(text.slice(numbers[next-1].unitEnd,numbers[next].index))) {
+                binding.invalid=true;
+                bindings[next].invalid=true;
+                next++;
+            }
+            continue;
+        }
+        const allOwned = group.every(field => bindings.some(binding => binding.fields.includes(field)));
+        const coordinated = group.slice(1).every((field, position) => coordinationGap.test(text.slice(group[position].end, field.index)));
+        for (const index of owners) {
+            // Coordinated fields each with a direct value retain independent
+            // ownership. Unowned coordinated fields and adjacent field conflicts
+            // have no unique interpretation and must remain invalid.
+            if (!allOwned || !coordinated || owners.length < group.length) bindings[index].invalid = true;
         }
     }
-    return [...attached];
+    return bindings;
 }
 function clauseClaims(clause: QuantityText['clauses'][number], clocks: QuantityText['clocks']): QuantityClaim[] {
     const {text}=clause, fields=fieldTokens(text), numbers=numberTokens(text,clocks,clause.index,fields);
-    const bindings=numbers.map(token => attachedFields(text,token,fields));
-    const claimedFields=new Set(bindings.flat());
+    const bindings=quantityBindings(text,numbers,fields);
     const result: QuantityClaim[]=[];
     for (let index=0; index<numbers.length; index++) {
         const token=numbers[index];
         let first=index, last=index;
         while (first>0 && /^[—至到~–-]\s*$/u.test(text.slice(numbers[first-1].unitEnd,numbers[first].index))) first--;
         while (last+1<numbers.length && /^[—至到~–-]\s*$/u.test(text.slice(numbers[last].unitEnd,numbers[last+1].index))) last++;
-        const attached=bindings.slice(first,last+1).flat(), fieldNames=new Set(attached.map(field => field.field));
-        let unit=token.unit;
+        const binding=bindings[index];
+        const attached=bindings.slice(first,last+1).flatMap(binding => binding.fields), fieldNames=new Set(attached.map(field => field.field));
+        let unit=token.unit || binding.inheritedUnit || '';
         // Program angular/level ranges use a single trailing unit (10—20度).
         if (!unit && first!==last && ['deg','level','%'].includes(numbers[last].unit)) unit=numbers[last].unit;
         let field=fieldNames.size===1 ? [...fieldNames][0] : 'unknown';
         const duration=['min','h','s'].includes(unit);
-        if (!fieldNames.size && !fields.some(candidate => !claimedFields.has(candidate))) field=duration?'duration':unit==='level'?'level':unit==='nm'?'wavelength':'unknown';
+        if (!fieldNames.size) {
+            const allFieldsOwned=fields.every(subject=>bindings.some(binding=>binding.fields.includes(subject)));
+            field=duration?'duration':allFieldsOwned && unit==='level'?'level':allFieldsOwned && unit==='nm'?'wavelength':'unknown';
+        }
         // A wavelength can qualify AOD; it is not the optical-depth value.
         if (unit==='nm' && fieldNames.size===1 && fieldNames.has('aerosolOpticalDepth550')) field='wavelength';
-        const before=text.slice(0,token.index), prefix=before.match(prefixModifiers)![0];
+        const before=text.slice(0,token.index), ownPrefix=before.match(prefixModifiers)![0];
+        const prefix=ownPrefix.trim() ? ownPrefix : binding.modifiers??ownPrefix;
         const suffix=text.slice(token.unitEnd).match(suffixModifiers)![0];
         const exact=/(?:恰好|正好|精确|整)/u.test(prefix+suffix);
         const operators=[...new Set([...(prefix+suffix).matchAll(comparisonExpression)].map(match => comparisons.find(([,expression]) => new RegExp(`^(?:${expression.source})$`,'u').test(match[0]))![0]))];
@@ -160,10 +246,17 @@ function clauseClaims(clause: QuantityText['clauses'][number], clocks: QuantityT
         // Explicit weather fields, percentages and time units remain claims.
         if (!/\d/u.test(token.raw) && !unit && !token.percentPrefix && !/[百千万]/u.test(token.raw) && !attached.length) continue;
         const following=text.slice(Math.max(token.unitEnd,...attached.filter(subject => subject.index>=token.end).map(subject => subject.end)));
-        if (!unit && /^\s*(?:$|使|让|令|会|可|的|时|并|且|但|利于)/u.test(following)) unit=nativeUnits[field]??'';
-        if (token.invalidUnit || operators.length>1) field='unknown';
-        result.push({field,value:token.value,unit,approximate:!exact && (duration || /约|近/u.test(prefix) || attached.some(subject => /约/u.test(subject.text))),
-            exact,digits:token.digits,comparison:operators[0]??'eq',index:clause.index+token.numberIndex});
+        const outputFields=binding.shared ? [...fieldNames] : [field];
+        for (const outputField of outputFields) {
+            let claimField=outputField, claimUnit=unit;
+            if (!claimUnit && nativeUnitBoundary.test(following)) claimUnit=nativeUnits[claimField]??'';
+            if (token.invalidUnit || operators.length>1 || bindings.slice(first,last+1).some(binding=>binding.invalid)) claimField='unknown';
+            const subjectStart=Math.min(token.index,...attached.map(subject=>subject.index));
+            const subjectPrefix=text.slice(0,subjectStart).split(/且|而|但/u).at(-1)!;
+            const localScope=/(?:本|此|该|当前|这个)(?:窗(?:口)?|时段)/u.test(subjectPrefix);
+            result.push({field:claimField,value:token.value,unit:claimUnit,approximate:!exact && (duration || /约|近/u.test(prefix) || attached.some(subject => /约/u.test(subject.text))),
+                exact,digits:token.digits,comparison:operators[0]??'eq',index:clause.index+token.numberIndex,...(localScope?{localScope:true as const}:{})});
+        }
     }
     return result;
 }

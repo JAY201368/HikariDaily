@@ -41,7 +41,7 @@ export function proseIssues(value: string): string[] {
 /** Analysis is allowed to reason about physics. Each condition must hold across
  * the cited opportunity window; numerical assertions must occur in its support.
  * The model's proposed level remains a proposal, bounded separately by fusion. */
-export function analysisReasonIssues(value: string, models: ModelArtifact, opportunityId: string | null, exactRanges?: EvidenceRange[]): string[] {
+export function analysisReasonIssues(value: string, models: ModelArtifact, opportunityId: string | null, exactRanges?: EvidenceRange[], factIds: readonly string[] = []): string[] {
     const parsed=parseQuantityText(value);
     value=parsed.text;
     const issues = proseIssues(value).filter(i => !['free-factual-value', 'free-physical-claim'].includes(i));
@@ -87,7 +87,8 @@ export function analysisReasonIssues(value: string, models: ModelArtifact, oppor
     if (/(?:整体|全天|全窗)(?:霞色|着色)?(?:表现|范围)?(?:为|是|呈现|具有|达到|非常|十分|较为)?(?:鲜艳|强烈|大片|广泛)/u.test(value) && !opportunityId && (models.sunset.overall.level === null || models.sunset.overall.level < 4))
         issues.push('analysis-peak-overall-conflict');
     const texts = factsForAnalysis(models, opportunityId, ranges);
-    if (unsupportedQuantities(parsed, models, opportunityId, ranges, texts)) issues.push('analysis-unsupported-number');
+    const referencedSunset=factIds.includes('sunset') && ranges.some(range=>models.sunset.evaluationRanges.some(sunset=>overlaps(range,sunset)));
+    if (unsupportedQuantities(parsed, models, opportunityId, ranges, texts, referencedSunset)) issues.push('analysis-unsupported-number');
     for (const time of parsed.clocks)
         if (!texts.includes(time.text))
             issues.push('analysis-unsupported-time');
@@ -213,7 +214,7 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
             else if (!factApplies(id, proposal.id, ranges)) add('analysis-fact-scope', `${proposal.id}/${id}`);
         for (const key of proposal.knowledgeKeys)
             if (!knowledge.some(entry => entry.key === key && entry.opportunityIds.includes(proposal.id) && knowledgeApplies(models, entry))) add('analysis-knowledge-scope', `${proposal.id}/${key}`);
-        for (const issue of analysisReasonIssues(proposal.reason, models, proposal.id)) add(issue, proposal.id);
+        for (const issue of analysisReasonIssues(proposal.reason, models, proposal.id, undefined, [...proposal.factIds, ...proposal.factors.flatMap(factor=>factor.factIds)].filter(id=>factApplies(id,proposal.id,ranges)))) add(issue, proposal.id);
         for (const [index, factor] of proposal.factors.entries())
             for (const id of factor.factIds)
                 if (!factApplies(id, proposal.id, ranges)) add('factor-fact-reference', `${proposal.id}/factors[${index}]/${id}`);
@@ -239,7 +240,7 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
         if (!window) add('tradeoff-window-reference', tradeoff.windowId);
         for (const id of tradeoff.factIds)
             if (!facts.has(id) || window && !factApplies(id, window.opportunityId, [window.range])) add('tradeoff-fact-reference', `${tradeoff.windowId}/${id}`);
-        for (const issue of analysisReasonIssues(tradeoff.reason, models, window?.opportunityId ?? null, window ? [window.range] : [])) add(issue, tradeoff.windowId);
+        for (const issue of analysisReasonIssues(tradeoff.reason, models, window?.opportunityId ?? null, window ? [window.range] : [], window ? tradeoff.factIds.filter(id=>factApplies(id,window.opportunityId,[window.range])) : [])) add(issue, tradeoff.windowId);
     }
     return [...new Set(issues)];
 }

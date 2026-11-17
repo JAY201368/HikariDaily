@@ -142,3 +142,68 @@ describe('duration phrase combinations stay in the actual opportunity window', (
         expect(analysisReasonIssues('不足两分钟窗口；整理边缘。',models,'other-opportunity',[window.range])).toContain('analysis-unsupported-number');
     });
 });
+
+describe('local ownership and coordinated quantity predicates', () => {
+    const pairs = [
+        {field:'visibility',label:'能见度',number:'24.1',unit:'公里',value:24.1},
+        {field:'aerosolOpticalDepth550',label:'AOD',number:'0.11',unit:'',value:.11},
+        {field:'windSpeed',label:'风速',number:'2',unit:'米每秒',value:2},
+    ];
+    const phrase = (pair: typeof pairs[number], after: boolean) => after ? `${pair.number}${pair.unit}${pair.label}` : `${pair.label}${pair.number}${pair.unit}`;
+    for (const left of pairs) for (const right of pairs.filter(pair=>pair!==left)) {
+        for (const connector of ['与','和','及']) for (const leftAfter of [true,false]) for (const rightAfter of [true,false]) {
+            const text=phrase(left,leftAfter)+connector+phrase(right,rightAfter);
+            it(`assigns each field its own value in ${text}`, () => {
+                expect(quantityClaims(text).map(({field,value})=>({field,value}))).toEqual([
+                    {field:left.field,value:left.value},{field:right.field,value:right.value},
+                ]);
+            });
+        }
+    }
+    it.each(['均为','都为','同为'])('expands the shared predicate %s into independently checked fields', predicate => {
+        for (const unit of ['级','档']) for (const number of ['3','三']) for (const modifier of ['','约','不足','恰好']) {
+            const claims=quantityClaims(`整体模型与峰值${predicate}${modifier}${number}${unit}`);
+            expect(claims.map(claim=>claim.field)).toEqual(['overallLevel','peakLevel']);
+            expect(claims.map(claim=>claim.unit)).toEqual(['level','level']);
+            expect(claims.every(claim=>claim.value===3)).toBe(true);
+            expect(claims[0].comparison).toBe(modifier==='不足'?'lt':'eq');
+            expect(claims[0].exact).toBe(modifier==='恰好');
+        }
+    });
+    it.each(['与','和','、',',','，'])('pairs explicit respective fields and values using %s', separator => {
+        for (const units of [['级','级'],['','档']]) {
+            const text=`整体${separator}峰值分别为3${units[0]}${separator}4${units[1]}`;
+            expect(quantityClaims(text).map(({field,value,unit})=>({field,value,unit}))).toEqual([
+                {field:'overallLevel',value:3,unit:'level'},{field:'peakLevel',value:4,unit:'level'},
+            ]);
+        }
+        expect(quantityClaims(`能见度${separator}风速分别为24.1公里${separator}2米每秒`).map(claim=>claim.field)).toEqual(['visibility','windSpeed']);
+    });
+    it.each([
+        '整体与峰值3级','整体与峰值均3级和4级','整体峰值均为3级','整体峰值分别为3级和4级','整体与峰值分别为3级',
+        '整体与峰值分别为3级和4级和5级','整体与峰值3级和4级',
+        '窗口风速两分钟','两分钟风速窗口','风速约24.1公里能见度',
+        '剩余窗口总时长两分钟','风速不足至少2米每秒',
+    ])('keeps ambiguous or conflicting bindings invalid in %s', text => {
+        expect(quantityClaims(text).some(claim=>claim.field==='unknown')).toBe(true);
+    });
+    it('keeps respective modifiers attached to their own value', () => {
+        const claims=quantityClaims('整体和峰值分别恰好3级和约4级');
+        expect(claims.map(claim=>[claim.field,claim.exact,claim.approximate])).toEqual([
+            ['overallLevel',true,false],['peakLevel',false,true],
+        ]);
+        expect(quantityClaims('整体与峰值分别不足3级和4级').map(claim=>claim.comparison)).toEqual(['lt','lt']);
+    });
+    it('isolates qualitative predicates and retains metric dimensions', () => {
+        expect(quantityClaims('约14分钟且窗口短')[0]).toMatchObject({field:'duration',value:14});
+        expect(quantityClaims('整体晚霞模型为3级而峰值局部短促')[0]).toMatchObject({field:'overallLevel',value:3});
+        for (const predicate of ['支持','支撑','利于','使']) {
+            expect(quantityClaims(`24.1公里能见度与AOD 0.11${predicate}远层分离`)[1]).toMatchObject({field:'aerosolOpticalDepth550',unit:'1',value:.11});
+            expect(quantityClaims(`短波预报为0${predicate}细节受限`)[0]).toMatchObject({field:'shortwaveRadiation',unit:'W/m2',value:0});
+        }
+        expect(quantityClaims('短波预报为0瓦/平方米')[0]).toMatchObject({field:'shortwaveRadiation',unit:'W/m2',value:0});
+        expect(quantityClaims('约80分钟满足着色条件')[0]).toMatchObject({field:'activeDuration',unit:'min',value:80});
+        expect(quantityClaims('着色面积时间积约70天空比例×分钟')[0]).toMatchObject({field:'colouredAreaTime',unit:'sky-fraction*min',value:70});
+        expect(quantityClaims('本窗口整体等级3级')[0].localScope).toBe(true);
+    });
+});
