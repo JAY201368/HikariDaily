@@ -688,7 +688,7 @@ describe('prompt-v6 canonical units and precise repair', () => {
         expect(alias).toMatch(/^o\d+$/u);
         const analysis = result.candidate.analysis;
         expect(analysis.promptVersion).toBe('journal-prompts-v6');
-        expect(analysis.checks.version).toBe('journal-validator-v7');
+        expect(analysis.checks.version).toBe('journal-validator-v12');
         expect(analysis.calls).toBe(3);
         expect(analysis.prompts[1].correctionIssues).toEqual([`quantity-unit:${originalId}/reason[0]/quantities[0]/display`]);
         const first = AIAnalysisWireSchema.parse(analysis.outputs[0].wire);

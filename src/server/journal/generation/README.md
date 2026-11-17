@@ -100,12 +100,30 @@ review also reads the actual short/full prose.
 
 ## Structured numerical reasons
 
-Production uses `journal-prompts-v6`, `journal-validator-v7` and the strict
+Production uses `journal-prompts-v6`, `journal-validator-v12` and the strict
 `journal-ai-analysis-v2` wire schema. Every opportunity, sunset judgment and
 window tradeoff supplies one or two reason blocks. Each block contains up to
 three typed quantity requests and 8–120 characters of causal photography
 explanation. Free numerical assertions belong in quantity requests. Declared
 photography action phrases remain available in the explanation.
+The shared prose guard checks clause-level relationships for deferred on-site
+judgment, generic assurance/reference caveats, model/score capability denials,
+photographic outcomes denied observational confirmation, and generic lowered
+expectations or devalued advice. A factual clause does not exempt a later
+caveat. Bounded patterns and adjacent-clause context keep unrelated sentences
+separate. Assurance predicates include promises and guarantees. Deferred judgment
+covers both the on-site and need/confirmation word orders. Expectation predicates
+allow an intervening object, and model capability denials include treating a
+model output as the resulting photograph. Observational-confirmation denials
+allow the photographic outcome between observation type and proof, with either
+the denial or observation type first. Both relationships stay clause-bounded.
+The same guard serves private advice, legacy reasons, typed
+explanations, editorial copy, finished metadata/body and reader revalidation.
+Specific missing data, source disagreement, unknown/stale states, weather risks,
+source-type labels and method/dimension/scope distinctions remain valid,
+including local peak versus overall evaluation. Validator v1–v11 checks and
+v2–v11 revalidation records remain readable with their original digests.
+Prompt v6 already prohibits synonymous disclaimer tails and is retained.
 `input.quantityProtocol.proseLiteralPolicy` exposes the exhaustive phrase list
 and forbidden-literal pattern used by the validator. After NFKC normalization
 and removal of those exact phrases, every remaining pattern match fails,

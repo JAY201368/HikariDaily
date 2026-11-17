@@ -20,7 +20,7 @@ const outdoorInvitation = (value: string) => value.split(/[。！？；，\n]/u)
  * Refusal/boilerplate and unsupported physical assertions therefore fail closed. */
 export function proseIssues(value: string): string[] {
     const issues: string[] = [];
-    if (hasDefensiveDisclaimer(value) || /(?:可能|实际|最终).{0,12}(?:无法确定|难以保证)|(?:拍摄|判断|建议).{0,6}(?:仅供|只供)|(?:最终|具体).{0,8}仍.{0,6}(?:判断|观察)/u.test(value))
+    if (hasDefensiveDisclaimer(value))
         issues.push('defensive-disclaimer');
     if (externalInstruction(value) || /[<>]|\]\(|https?:\/\/|[\u0000-\u0008\u200b-\u200f\u202a-\u202e\u2060-\u206f]/u.test(value))
         issues.push('unsafe-text');

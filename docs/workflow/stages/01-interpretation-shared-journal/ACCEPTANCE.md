@@ -347,3 +347,12 @@ T10-R1主代理集成补充：typed数值句通过当前原断言验证后，时
 - ai-v8校准8例完成，有效3例含2个可信旧原件重验和1个实际prompt-v6，失败5例原样保留。ai-v9-frozen携带各原提示/validator/series/运行身份与原字节，157源码闭包。执行修正不改物理数值、提示或校验语义。
 - OLUOL-July第一分析quantity-display-precision，第二调用600058ms触发本地时限且缺最终usage，结果deadline-exceeded。诊断不能确认远端长尾或网络中断。恢复1个崩溃run、0冲突，认证目录元数据刷新通过后继续唯一未运行OLDLR-July，2calls/195927tokens成功。当前已知小计2054765tokens含技术probe，7次未知（原6与新增超时1），总用量null。
 - 校准融合网格delta均为0，下界可比分母6含foundation，实际有效AI下界分母2，工程融合默认值保留。参数与输入封存后才执行独立对照，独立结果随后另行验收。
+
+
+## T08A-E7 — 统一文案关系检查与正常出口拒绝
+
+- A1–A3接受。最终validator-v12 / prompt-v6。共享守卫按分句与有界关系识别现场转交判断、泛化免责、模型能力否定、观测确认否定和无具体事实的降预期，保留具体未知/来源/风险及局部整体/量纲区别。journal移除并行文案正则，正常analysis、editorial、finished content、reader原文重验及私有建议共用同一策略。旧v1–v11检查/重验记录继续读取，原摘要保持。
+- 最终manifest /Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v12-e7-r5/verification-manifest.json，SHA4101bfe31e72e1b2bc79fa98d42d082c181500e5c5eb32bd2828df187f2780be。主代理核对6拥有文件、17只读依赖和全部产物身份并审查实现。worker五suite417/417（其中一个用例遍历400种关系组合），pnpm typecheck与diff检查通过，3份真实原件回放通过，空间/数量证据按未变范围复用。
+- 主代理封存前固定人工未见语料第三组，SHA2d1e59493b8dc106b76439216f604b65c151ca3cb4e2ea2bfa8b1b776ac28b44。封存后执行run-main-prose-heldout-v3.mts，12/12、0误报/漏检，源码SHA前后一致。语料与结果在缓存T08A/main-heldout-prose-v3.json及main-heldout-prose-v12-result.json，此项为人工构造且零provider调用。
+- v8漏过观测确认式免责，v9漏过无具体事实的降预期尾句，主代理更正T09初始QA后换fresh astra-high重诊断。v10第一人工未见组31/36、v11第二组31/32，失败均保留；后续68已见例通过归开发回归。最后原独立例超时无返回，新守卫没有实际新模型正文覆盖，不能以0正文称真实文案通过。
+- OLDLR-July、ESENS-May原自动成功中的免责声明拒绝；ESENS-July原数值编译失败保持，60字段中仅已确认尾句拒绝。所有原status/wire/decoded/rendered/usage不改写。最初sol-high实现未接受并退休，最终spec-worker-astra-high/gpt-6-astra/high已接受并退休，实际模型运行元数据不可得。
