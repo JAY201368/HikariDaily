@@ -38,7 +38,7 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T10
 
 | T08（续） | /root/t08_generation_finalize | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，ec5229c/T08-E1；31单元/2PG/真实三调用及独立ready审计，模型参数交接T09 |
 
-| T09 | /root/t09_calibration_evaluation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | ai-v6-recovery首例分类已返回，余5例未启动；已知用量小计1121820tokens，另6次环境失败用量未知；独立逐例标签未读，等待T08A后followup |
+| T09 | /root/t09_calibration_evaluation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | E6后ai-v8实际运行中，沿用前五例原件并继续后三例，随后冻结执行根和独立评估；按最终脚本manifest汇总分版本结果及用量，环境失败未知用量保持 |
 | T07B | /root/t07b_generation_target | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，2c4b31b/T07B-E1；58项隔离PG检查与typecheck，022已应用主库 |
 | T08A | /root/t08a_spatial_validation | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 已接受并退休，8f68f4b/T08A-E1；49项定向检查及完整空间原响应离线复验 |
 | T10P | /root/t10p_runtime_contracts | spec-worker-astra-high，gpt-6-astra/high，fresh context | 已接受并退休，9efa467/T10P-E1；宿主/天气/存储/吞吐合同已落架构 |
