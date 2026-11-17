@@ -7,9 +7,9 @@ import { validateAIAnalysis } from '../../src/server/journal/generation/validati
 import { summarizeModels } from '../../src/server/journal/generation/evidence';
 import { generationFixture, outputFor, wireFor, syntheticModel, syntheticKnowledge } from '../fixtures/journal-generation/synthetic';
 import { createJournalGenerator } from '../../src/server/journal/generation/graph';
-import type { QuantityRequest } from '../../src/server/journal/generation/quantity-contracts';
+import { QuantityUnitError, type QuantityRequest } from '../../src/server/journal/generation/quantity-contracts';
 import { allCopies, renderJournalCopy } from '../../src/content/journal';
-import { componentQuantities } from '../../src/server/journal/generation/quantities';
+import { componentQuantities, convertedQuantity, quantityUnitOptions, quantityUnitCatalog } from '../../src/server/journal/generation/quantities';
 import { readingRange } from '../../src/domain/photography/evidence-sampling';
 let models: ModelArtifact;
 let support: ReturnType<typeof summarizeModels>['supportIndex'];
@@ -505,6 +505,201 @@ describe('quantity applicability preserves original statements', () => {
         expect(migrateAnalysisQuantityReferences(legacy, models, models, support, support, identityMap)).toBe(legacy);
     });
     it('retains bounded selector descriptions without a per-series value expansion', () => {
-        expect(JSON.stringify(QUANTITY_INPUT_CONTRACT).length).toBeLessThan(4000);
+        expect(JSON.stringify(QUANTITY_INPUT_CONTRACT).length).toBeLessThan(8192);
+    });
+});
+
+
+describe('prompt-v6 canonical units and precise repair', () => {
+    it('publishes all fixed field units and exactly the converter options', () => {
+        expect(QUANTITY_INPUT_CONTRACT.component.fields).toMatchObject({
+            solarAltitude: {canonicalUnit: 'deg', allowedUnits: ['deg']},
+            solarAzimuth: {canonicalUnit: 'deg', allowedUnits: ['deg']},
+            directFraction: {canonicalUnit: '%', allowedUnits: ['%']},
+            referenceAqi: {canonicalUnit: 'USAQI', allowedUnits: ['USAQI']},
+            visibility: {canonicalUnit: 'm', allowedUnits: ['m', 'km']}
+        });
+        const definitions = [QUANTITY_INPUT_CONTRACT.component.fields, QUANTITY_INPUT_CONTRACT.sunset.fields,
+            QUANTITY_INPUT_CONTRACT.window.fields, QUANTITY_INPUT_CONTRACT.opportunity.fields];
+        for (const definition of definitions) for (const guidance of Object.values(definition)) {
+            expect(guidance.allowedUnits).toEqual(quantityUnitOptions(guidance.canonicalUnit));
+            expect(QUANTITY_INPUT_CONTRACT.units[guidance.canonicalUnit]).toEqual(guidance.allowedUnits);
+        }
+        const units = [...new Set([...Object.keys(QUANTITY_INPUT_CONTRACT.units), 'km', 'km/h', 'h', 's', '°', 'custom-native'])];
+        for (const source of units) for (const target of units) {
+            expect(convertedQuantity({value: 2, unit: source, precision: .1}, target) !== null,
+                `${source} -> ${target}`).toBe(quantityUnitOptions(source).includes(target));
+        }
+        expect(quantityUnitCatalog([])).toMatchObject({km: ['km', 'm'], 'km/h': ['km/h', 'm/s'], h: ['h'], s: ['s']});
+        expect(quantityUnitOptions('min')).toEqual(['min', 'h', 's']);
+        expect(quantityUnitOptions('h')).toEqual(['h']);
+        expect(quantityUnitOptions('sky-fraction*min')).toEqual(['sky-fraction*min']);
+        expect(QUANTITY_INPUT_CONTRACT.solar).toMatchObject({canonicalUnit: 'clock', allowedUnits: ['clock']});
+        expect(QUANTITY_INPUT_CONTRACT.weather.canonicalUnit).toContain('row.unit');
+        expect(QUANTITY_INPUT_CONTRACT.comparison.canonicalUnit).toContain('source weather row');
+    });
+    it('keeps component units aligned with each selected resolver support', () => {
+        let checked = 0;
+        for (const [field, guidance] of Object.entries(QUANTITY_INPUT_CONTRACT.component.fields)) {
+            const wire = componentWire(field, {unit: guidance.canonicalUnit, precision: 0, mode: 'approximate', threshold: null});
+            try {
+                const ai = compile(wire), quantity = ai.quantityProtocol!.reasons[0].blocks[0].quantities[0];
+                expect(guidance.allowedUnits).toContain(quantity.originalSupport.unit);
+                for (const unit of guidance.allowedUnits) {
+                    wire.opportunities[0].reason[0].quantities[0].display.unit = unit;
+                    expect(() => compile(wire)).not.toThrow();
+                }
+                checked++;
+            } catch (error) {
+                // Absent or ambiguous native fields cannot become assertions.
+                if (!(error instanceof Error) || !/^quantity-(?:unavailable|ambiguous-source):/u.test(error.message)) throw error;
+            }
+        }
+        expect(checked).toBeGreaterThanOrEqual(10);
+        expect(() => compile(componentWire('solarAltitude', {unit: '°', precision: 0, mode: 'approximate', threshold: null})))
+            .toThrow('quantity-unit');
+    });
+    it('keeps actual AQI and alternative native component units visible and usable', () => {
+        for (const [field, unit] of [['referenceAqi', 'USAQI'], ['visibility', 'km'], ['windSpeed', 'km/h']] as const) {
+            const current = structuredClone(models), wire = componentWire(field, {unit, precision: 0, mode: 'approximate', threshold: null});
+            const componentIndex = Number(wire.opportunities[0].reason[0].quantities[0].ref.id.split(':')[1]);
+            const source = structuredClone(current.evidence.series.find(s => s.field === (field === 'referenceAqi' ? 'windSpeed' : field))!);
+            source.id = 'synthetic-unit-component:' + field;
+            source.field = field;
+            source.unit = unit;
+            for (const sample of source.samples) sample.value = 20;
+            // Keep this example's sole field support unambiguous; remove published
+            // visibility prose so the native-unit branch is exercised directly.
+            current.evidence.series = current.evidence.series.filter(s => s.field !== field);
+            current.evidence.series.push(source);
+            const component = current.photography.components[componentIndex];
+            component.evidenceIds.push(source.id);
+            component.reasons = [];
+            component.transparency.reasons = [];
+            const ai = compile(wire, current), resolved = ai.quantityProtocol!.reasons[0].blocks[0].quantities[0].originalSupport;
+            expect(resolved.unit).toBe(unit);
+            expect(QUANTITY_INPUT_CONTRACT.component.fields[field].allowedUnits).toContain(unit);
+            expect(QUANTITY_INPUT_CONTRACT.units[unit]).toEqual(quantityUnitOptions(unit));
+        }
+    });
+    it('uses declared units for every available sunset numeric and clock path', () => {
+        const current = structuredClone(models);
+        current.sunset.peak = {frameId: 'synthetic-guidance-peak', at: current.sunset.evaluationRanges[0].start,
+            score: .3, level: 3, frameScore: .3, azimuthRange: [60, 90], elevationRange: [50, 90], pressureHpa: 250};
+        const paths: (string | number)[][] = [];
+        const visit = (value: unknown, path: (string | number)[]) => {
+            if (value !== null && typeof value === 'object') {
+                for (const [key, child] of Object.entries(value)) visit(child, [...path, Array.isArray(value) ? Number(key) : key]);
+            } else if ((typeof value === 'number' || typeof value === 'string' && Number.isFinite(Date.parse(value))) &&
+                /^(?:(?:overall|peak)\.|sequence\.\d+\.|windows\.\d+\.)(?:(?:extent|remainingExtent)\.(?:sectors\.\d+\.)?|directions\.\d+\.(?:cells\.\d+\.)?)?(?:level|score|frameScore|coverageFraction|meanScoreLowerBound|knownScoreLowerBound|colouredAreaMinutes|activeMinutes|persistenceFactor|skyFraction|solidAngleSr|azimuthRange\.[01]|elevationRange\.[01]|pressureHpa|remainingMinutes|remainingLevel|at|range\.(?:start|end))$/u.test(path.join('.'))) paths.push(path);
+        };
+        visit(current.sunset, []);
+        expect(paths.length).toBeGreaterThan(30);
+        for (const path of paths) {
+            const leaf = String(path.at(typeof path.at(-1) === 'number' ? -2 : -1));
+            const guidance = QUANTITY_INPUT_CONTRACT.sunset.fields[leaf];
+            expect(guidance, path.join('.')).toBeDefined();
+            const wire = baseWire();
+            for (const unit of guidance.allowedUnits) {
+                wire.sunset.reason = [{explanation, quantities: [{ref: {kind: 'sunset', id: 'sunset', path},
+                    display: {unit, precision: 0, mode: unit === 'clock' ? 'exact' : 'approximate', threshold: null}}]}];
+                const ai = compile(wire, current);
+                expect(ai.quantityProtocol!.reasons.find(r => r.scope.kind === 'sunset')!.blocks[0].quantities[0].originalSupport.unit).toBe(guidance.canonicalUnit);
+            }
+        }
+    });
+    it('inherits weather and both comparison path units from source rows, including identity-only units', () => {
+        for (const nativeUnit of ['m', 'km', 'm/s', 'km/h', 'min', 'h', 's', 'custom-native']) {
+            expect(QUANTITY_INPUT_CONTRACT.units[nativeUnit] ?? [nativeUnit]).toEqual(quantityUnitOptions(nativeUnit));
+            const current = structuredClone(models), wire = baseWire(), proposal = wire.opportunities[0];
+            const window = current.photography.windows.find(w => w.opportunityId === proposal.id)!;
+            const source = current.evidence.series.find(s => s.field === 'visibility')!;
+            source.unit = nativeUnit;
+            const other = {...structuredClone(source), id: source.id + ':second'};
+            current.evidence.series.push(other);
+            const index = source.samples.findIndex(sample => {
+                const range = readingRange(source, sample)!;
+                return Date.parse(range.start) < Date.parse(window.range.end) && Date.parse(range.end) > Date.parse(window.range.start);
+            });
+            const range = readingRange(source, source.samples[index])!;
+            current.evidence.comparisons.push({id: 'synthetic-unit-comparison', evidenceIds: [source.id, other.id],
+                field: source.field, pointId: source.pointId, validTime: source.samples[index].validTime, validRange: range,
+                difference: 2, threshold: 3, independent: true, commonUpstream: [], diverged: false});
+            proposal.factIds.push(`weather:${source.id}`, `weather:${other.id}`);
+            proposal.evidenceIds.push(source.id, other.id);
+            const references = [{kind: 'weather' as const, id: source.id, path: [index, 'value']},
+                ...['difference', 'threshold'].map(field => ({kind: 'comparison' as const, id: 'synthetic-unit-comparison', path: [field]}))];
+            for (const ref of references) {
+                for (const unit of quantityUnitOptions(nativeUnit)) {
+                    proposal.reason = [{explanation, quantities: [{ref, display: {unit, precision: 3, mode: 'approximate', threshold: null}}]}];
+                    const ai = compile(wire, current);
+                    expect(ai.quantityProtocol!.reasons[0].blocks[0].quantities[0].originalSupport.unit).toBe(nativeUnit);
+                }
+                proposal.reason[0].quantities[0].display.unit = '°';
+                try { compile(wire, current); throw Error('EXPECTED_UNIT_REJECTION'); }
+                catch (error) {
+                    expect(error).toBeInstanceOf(QuantityUnitError);
+                    expect((error as QuantityUnitError).guidance).toEqual({expectedUnit: nativeUnit, allowedUnits: quantityUnitOptions(nativeUnit)});
+                }
+            }
+        }
+    });
+    it('uses fixed opportunity, window and solar units and rejects incompatible requests', () => {
+        for (const [field, guidance] of Object.entries(QUANTITY_INPUT_CONTRACT.window.fields)) {
+            const wire = baseWire(), window = models.photography.windows.find(w => !field.startsWith('remaining') || w.remainingRange)!;
+            const tradeoff = wire.tradeoffs.find(t => t.windowId === window.id)!;
+            for (const unit of guidance.allowedUnits) {
+                tradeoff.reason = [{explanation, quantities: [{ref: {kind: 'window', id: window.id, path: [field]},
+                    display: {unit, precision: 0, mode: unit === 'clock' ? 'exact' : 'approximate', threshold: null}}]}];
+                expect(() => compile(wire), field + ':' + unit).not.toThrow();
+            }
+        }
+        const wire = baseWire(), proposal = wire.opportunities[0];
+        proposal.reason = [{explanation, quantities: [{ref: {kind: 'opportunity', id: proposal.id, path: ['level']},
+            display: {unit: QUANTITY_INPUT_CONTRACT.opportunity.fields.level.canonicalUnit, precision: 0, mode: 'exact', threshold: null}}]}];
+        expect(() => compile(wire)).not.toThrow();
+        proposal.factIds.push('solar');
+        proposal.reason[0].quantities = [{ref: {kind: 'solar', id: 'solar', path: ['sunrise']},
+            display: {unit: QUANTITY_INPUT_CONTRACT.solar.canonicalUnit, precision: 0, mode: 'exact', threshold: null}}];
+        expect(() => compile(wire)).not.toThrow();
+    });
+    it('repairs the exact short-alias display location and keeps original failure wire and audit issues', async () => {
+        let originalId = '', alias = '';
+        const mock = syntheticModel((request, count) => {
+            if (request.purpose !== 'journal-analysis') return outputFor(request);
+            const wire = wireFor(AIAnalysisSchema.parse(outputFor(request)));
+            const original = componentWire('solarAltitude', {unit: 'deg', precision: 0, mode: 'approximate', threshold: null});
+            originalId = original.opportunities[0].id;
+            const proposal = wire.opportunities[0];
+            alias = proposal.id;
+            proposal.factIds.push(original.opportunities[0].reason[0].quantities[0].ref.id);
+            proposal.reason = original.opportunities[0].reason;
+            if (count === 1) proposal.reason[0].quantities[0].display.unit = '°';
+            else {
+                const input = request.input as {correction: unknown[]};
+                expect(input.correction).toEqual([{code: 'quantity-unit', location: [alias, 'reason[0]', 'quantities[0]', 'display'], resolved: true,
+                    expectedUnit: 'deg', allowedUnits: ['deg']}]);
+            }
+            return wire;
+        });
+        const result = await createJournalGenerator({model: mock.model, checkConfig: async () => {}, knowledge: syntheticKnowledge})(generationFixture('quantity-unit-repair'));
+        expect(result.status).toBe('generated');
+        if (result.status !== 'generated') return;
+        expect(alias).toMatch(/^o\d+$/u);
+        const analysis = result.candidate.analysis;
+        expect(analysis.promptVersion).toBe('journal-prompts-v6');
+        expect(analysis.checks.version).toBe('journal-validator-v7');
+        expect(analysis.calls).toBe(3);
+        expect(analysis.prompts[1].correctionIssues).toEqual([`quantity-unit:${originalId}/reason[0]/quantities[0]/display`]);
+        const first = AIAnalysisWireSchema.parse(analysis.outputs[0].wire);
+        expect(first.opportunities[0].reason[0].quantities[0].display.unit).toBe('°');
+        expect(analysis.outputs[0].digest).toBe(quantityDigest(first));
+        expect(analysis.outputs[0].rendered).toBeUndefined();
+        expect(analysis.ai!.opportunities[0].reason).toContain('°');
+        expect(analysis.analysisChecks?.issues).toEqual([]);
+        for (const version of ['v1', 'v2', 'v3', 'v4', 'v5'] as const) {
+            const old = {...analysis, promptVersion: `journal-prompts-${version}`};
+            expect(quantityDigest(JournalAnalysisSchema.parse(old))).toBe(quantityDigest(old));
+        }
     });
 });

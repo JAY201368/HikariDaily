@@ -11,11 +11,11 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T10P/T10/T11/T13/T14已接受，共21/25（T08A按E6补单位提示，E1–E5原证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
+T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T10P/T10/T11/T13/T14已接受，共22/25（T08A-E6已接受，E1–E5原证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
 
 ## 活动所有权与尝试
 
-主代理负责共享文档、集成、验收和本地检查点。T08A结构化数量协议与T10后台生命周期已接受，worker退休。T09补齐独立执行快照与权限前后核验后继续真实评估，T11进入共享日刊读取接入。身份与尝试见下表及后续记录。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
+主代理负责共享文档、集成、验收和本地检查点。T10后台生命周期与T11共享读取已接受，worker退休。T08A-E6单位指引已接受并退休，T09保留已运行结果后以新版协议继续余3例及独立评估，T12实现三栏报纸与桌面阅读。身份与尝试见下表及后续记录。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
 
 | 任务 | worker身份 | 配置 | 所有权与状态 |
 | --- | --- | --- | --- |
@@ -209,3 +209,7 @@ T09 ai-v7a OLDLR-May两次真实输出使用°，因内部canonical deg失败，
 T09 OLUOL-June在途唯一纠错已正常结束后退出队列，2calls/201637tokens，仍为quantity-unit失败。v7a两例累计4calls/415422tokens，累计已知1537242tokens，原6未知保持、总量null。T08A-E6派发/root/t08a_quantity_unit_guidance，spec-worker-sol-high/gpt-6.1-sol/high，新上下文，拥有单位元数据/纠错及直接生成测试；T11继续backgroundUpdating最终接入，两实现worker文件独立。T09等待新协议返件。
 
 T11-E1已接受，/root/t11_shared_entrypoints退休。主代理审查公开schema、同源兼容投影、真实导航登记、控制器和持久宿主，核对最终22拥有文件和全部只读依赖SHA一致。T12使用已冻结公开journal合同推进界面，与T08A仅单位提示修正独立，T09等待新prompt。
+
+T12派发/root/t12_shared_newspaper_desktop，spec-worker-astra-high/gpt-6-astra/high，新上下文。按已确认设计拥有正式template/adapter/runtime/sources-view/必要peer-objects/index、全局样式与对应desktop测试，严格复用T11公开journal快照。与T08A生成单位元数据改动独立，默认两实现worker。
+
+T08A-E6接受，主代理复核9拥有文件、70依赖和7报告SHA全部匹配，完整转换目录/实际原生USAQI/结构化纠错审查通过。/root/t08a_quantity_unit_guidance退休。T09以prompt-v6/validator-v7新series续未运行3例，已有5例原结果/分析来源不变。

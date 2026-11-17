@@ -21,6 +21,7 @@ import { validateAIAnalysis, validateEditorial, checkJournal } from './validatio
 import { promptAliases } from './aliases';
 import {finalizeReaderSections,READER_FINALIZATION_VERSION} from '../../../content/journal/editorial';
 import {cleanPublicData} from '../../../content/journal/copy-policy';
+import { QuantityUnitError, type QuantityUnitGuidance } from './quantity-contracts';
 import { compileAnalysisQuantities, QUANTITY_INPUT_CONTRACT, quantityDigest } from './quantity-protocol';
 export type JournalGenerationInput = {
     evidence: WeatherEvidence;
@@ -72,6 +73,7 @@ export type GenerationExecution = {
     result?: JournalGenerationResult;
     deadline: number;
     lastIssues: string[];
+    quantityUnitIssue?: {issue: string; guidance: QuantityUnitGuidance};
     revalidation?: JournalAnalysis['revalidation'];
     finalization?: JournalAnalysis['finalization'];
 };
@@ -270,7 +272,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
                 ...x.summary, photography
             }, factIds: factsFor(x.models).map(f => f.id),
             ...analysisModelProjection(x.models,x.supportIndex),
-            knowledge: promptKnowledge(x.knowledge), quantityProtocol:QUANTITY_INPUT_CONTRACT, correction: promptAliases(x).correction(x.lastIssues)
+            knowledge: promptKnowledge(x.knowledge), quantityProtocol:QUANTITY_INPUT_CONTRACT, correction: promptAliases(x).correction(x.lastIssues, x.quantityUnitIssue)
         };
     }
     async function analyze(x: GenerationExecution) {
@@ -280,12 +282,15 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         try {
             const wire = await invoke(x, 'journal-analysis', analysisInput(x), AIAnalysisWireSchema, ANALYSIS_INSTRUCTIONS);
             let a: AIAnalysis;
+            delete x.quantityUnitIssue;
             try {
                 a = compileAnalysisQuantities(wire,x.models,x.supportIndex);
                 assertPublicJson(a);
             }
             catch(error) {
                 x.lastIssues=[error instanceof Error&&/^quantity-[a-z-]+(?::[^\n]*)?$/u.test(error.message)?error.message:'quantity-compilation'];
+                if (error instanceof QuantityUnitError)
+                    x.quantityUnitIssue = {issue: error.message, guidance: error.guidance};
                 x.analysisChecks={version:JOURNAL_VALIDATOR_VERSION,passed:false,issues:x.lastIssues};
                 throw new JournalGenerationError('invalid-analysis');
             }
@@ -329,7 +334,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
                 target: x.models.evidence.target, fusion: x.fusion, sectionPlan: sectionPlan(x.models), facts: factsFor(x.models).map(f => ({
                     id: f.id, kind: f.kind, text: f.text, range: f.range
                 })), knowledge: promptKnowledge(x.knowledge),
-                risks: x.models.photography.risks, unknowns: x.body.unknowns, correction: promptAliases(x).correction(x.lastIssues)
+                risks: x.models.photography.risks, unknowns: x.body.unknowns, correction: promptAliases(x).correction(x.lastIssues, x.quantityUnitIssue)
             };
             const editorial = await invoke(x, 'journal-editorial', input, EditorialSchema, EDITORIAL_INSTRUCTIONS);
             const plan = sectionPlan(x.models);

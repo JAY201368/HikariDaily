@@ -72,3 +72,12 @@ export type QuantityAssertion = z.infer<typeof QuantityAssertionSchema>;
 export type BoundQuantity = z.infer<typeof BoundQuantitySchema>;
 export type ReasonBinding = z.infer<typeof ReasonBindingSchema>;
 export type WireReason = z.infer<typeof WireReasonSchema>;
+
+/** Transient compiler feedback; never added to persisted quantity proofs. */
+export type QuantityUnitGuidance = { expectedUnit: string; allowedUnits: string[] };
+export class QuantityUnitError extends Error {
+    constructor(readonly guidance: QuantityUnitGuidance, location?: string) {
+        super(`quantity-unit${location ? ':' + location : ''}`);
+        this.name = 'QuantityUnitError';
+    }
+}

@@ -321,3 +321,12 @@ T10-R1主代理集成补充：typed数值句通过当前原断言验证后，时
 - 主代理修复无脚本首访登记合同，真实SSR document导航注册后读取，排除预取/RSC，initialVisitRegistered避免水合重复。普通API/轮询/聚焦不续访。客户端登记失败可明确重试，30秒GET超时结束loading并可恢复，迟到/跨日/切地点保护保持。
 - 主代理补reader背景状态并运行隔离PG首访复用用例，1项通过/21未选，5s，验证同一有效edition无任务false→小时检查排队true→检查完成复用false。初次只设TEST变量被隔离前置拒绝，无业务写入；随后同时指定两个数据库变量成功。相关最终reader和runtime测试SHA记录在manifest。
 - 物件上下文缓存绑定地点/日期并上移持久宿主，选时/题材与计划编辑挂载保持。T12继续真实详情身份、锚点、纸面/手册布局、交互和无脚本全文验收。旧sunsetOpportunity无对应置信指标保持unknown，胶片独立属性保持null，正式新出口取journal。T11未跑浏览器/build/全套/真实provider。配置spec-worker-sol-high/gpt-6.1-sol/high，实际模型元数据不可得。
+
+
+## T08A-E6 — 完整单位指引与可定位纠错
+
+- A1–A3接受，主代理审查单位单一转换表、selector canonical元数据、实际原生单位、编译错误及service→aliases短别名传递。quantityUnitCatalog覆盖实际转换表全部源/目标，referenceAqi复用USAQI。数值/精度/范围验证保持，prompt-v6/validator-v7，旧°请求仍拒绝。
+- 最终manifest /Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-prompts-v6-e6-r2/verification-manifest.json SHA209d3e8755a39001b6b8af9f0dfc748cadbf6777a5433f636ee33350ab93260a。主代理核对9拥有文件、70依赖及7报告SHA全部一致。补丁SHA15c379213c05a76c8c6defdc85fdaff209d9d157ae40d7a9f0516d303b7a7c1b。
+- 四suite105/105，最后pnpm typecheck与git diff --check通过。最大May原输入升级217293/217811bytes，完整209点/12540series正常mock三调用/一次纠错，202952/203082/27045bytes，原始/解码/渲染摘要完整。既有E5未变grammar、作用域与reader证据复用。
+- OLDLR-May及OLUOL-June v7a原failed、各2calls、原wire °和audit摘要保持。只读preserve-v7a核对通过，不新增实际调用或重抽。研究新版真实行为由T09后续未运行案例和独立固定队列报告，现有失败继续按实际提示版本分层。
+- 初始旧4KB目录上限与样例字段计数测试预设失败已修正为有界8KB目录和真实样例范围；主代理进一步发现km/km/h目录缺口后已按转换表闭包修复并补回归。未跑全套/build/浏览器/DB/天气/真实模型。配置spec-worker-sol-high/gpt-6.1-sol/high，独立运行模型元数据未暴露。

@@ -8,7 +8,7 @@ import { GenerationVersionsSchema, RunMetadataSchema } from '../store/contracts'
 import { PhotographyAnalysisSchema, PhysicalSunsetSchema, EvidenceOpportunitySchema, EvidenceWindowSchema, SunsetWindowSchema } from './model-schemas';
 import { QuantityProtocolSchema, WireReasonSchema } from './quantity-contracts';
 export const JOURNAL_CONTENT_VERSION = 'journal-content-v1' as const;
-export const JOURNAL_PROMPT_VERSION = 'journal-prompts-v5' as const;
+export const JOURNAL_PROMPT_VERSION = 'journal-prompts-v6' as const;
 export const JOURNAL_VALIDATOR_VERSION = 'journal-validator-v7' as const;
 export const JOURNAL_GENERATION_BUDGET = Object.freeze({
     calls: 3, corrections: 1, durationMs: 1800000, inputBytes: 256 * 1024
@@ -124,7 +124,7 @@ export const JournalAnalysisSchema = z.strictObject({
         purpose: text, outcome: z.enum(['succeeded', 'failed']), code: text.nullable(), durationMs: z.number().nonnegative(), execution: RunMetadataSchema.nullable()
     })).max(3),
     outputs:z.array(GenerationOutputSchema).max(3).default([]),
-    promptVersion: z.enum(['journal-prompts-v1', 'journal-prompts-v2', 'journal-prompts-v3', 'journal-prompts-v4', JOURNAL_PROMPT_VERSION]), prompts: z.array(z.strictObject({
+    promptVersion: z.enum(['journal-prompts-v1', 'journal-prompts-v2', 'journal-prompts-v3', 'journal-prompts-v4', 'journal-prompts-v5', JOURNAL_PROMPT_VERSION]), prompts: z.array(z.strictObject({
         purpose: text, input: z.json(), instructions: text, serializedBytes: z.number().int().nonnegative(),
         // Internal audit only. The dispatched input uses controlled short paths.
         correctionIssues: ids.optional()

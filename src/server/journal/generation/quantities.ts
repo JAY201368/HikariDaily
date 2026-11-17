@@ -75,8 +75,21 @@ export function publishedComponentQuantities(component: EvidenceLight) {
         return match ? [{field, unit, value:Number(match[1]), digits:match[1].split('.')[1]?.length ?? 0}] : [];
     }));
 }
+const quantityConversionFactors: Readonly<Record<string, number>> = Object.freeze({
+    'm:km': .001, 'km:m': 1000, 'm/s:km/h': 3.6, 'km/h:m/s': 1 / 3.6, 'min:h': 1 / 60, 'min:s': 60
+});
+/** Identity units and direct conversions only; no inferred transitive conversions. */
+export function quantityUnitOptions(canonicalUnit: string): string[] {
+    return [canonicalUnit, ...Object.keys(quantityConversionFactors)
+        .filter(pair => pair.startsWith(canonicalUnit + ':')).map(pair => pair.slice(canonicalUnit.length + 1))];
+}
+/** All direct-conversion source/target tokens plus the supplied native units. */
+export function quantityUnitCatalog(nativeUnits: string[]): Record<string, string[]> {
+    const units = new Set([...nativeUnits, ...Object.keys(quantityConversionFactors).flatMap(pair => pair.split(':'))]);
+    return Object.fromEntries([...units].map(unit => [unit, quantityUnitOptions(unit)]));
+}
 export function convertedQuantity(support: Pick<ProgramQuantity,'value'|'unit'|'precision'>, unit: string) {
-    const factor = support.unit === unit ? 1 : ({'m:km':.001,'km:m':1000,'m/s:km/h':3.6,'km/h:m/s':1/3.6,'min:h':1/60,'min:s':60} as Record<string,number>)[support.unit+':'+unit];
+    const factor = support.unit === unit ? 1 : quantityConversionFactors[support.unit+':'+unit];
     return factor === undefined ? null : {value:support.value*factor,precision:support.precision === null ? null : support.precision*factor};
 }
 export function quantitySupported(claim: QuantityClaim, supports: ProgramQuantity[]): boolean {

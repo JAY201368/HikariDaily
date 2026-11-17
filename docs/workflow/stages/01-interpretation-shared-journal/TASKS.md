@@ -215,7 +215,7 @@
 
 **Evidence:** [T08-E1](ACCEPTANCE.md)，31项单元、2项隔离生成存储、typecheck、真实三调用及终稿/持久审计通过，代码ec5229c。
 
-### [ ] T08A — 修正完整空间证据的引用范围与数值校验
+### [x] T08A — 修正完整空间证据的引用范围与数值校验
 
 **Dependencies:** T08, T06B
 **Worker:** spec-worker-sol-high
@@ -247,6 +247,8 @@
 **Final acceptance:** T08A-E5，prompt-v5/validator-v7及可信旧原件兼容已接受。126项、六份完整回放、最终类型检查与70依赖文件身份核对通过。真实新版生成由T09补证。
 
 **Reopened E6:** 真实ai-v7a首例暴露canonical单位指引缺口，按ARCHITECTURE“结构化单位提示补齐”执行。使用新spec-worker-sol-high/gpt-6.1-sol/high，局部元数据及纠错合同需与现有resolver一致，不改数值语义。范围quantity-contracts/protocol、prompt、必要aliases/contracts/service及直接测试；原审计身份保持。A2补所有字段/路径单位元数据一致性及定位纠错回归，A3补原失败不改和输入预算。T09当前在途例结束后冻结源交接再修改，剩余案例换新prompt。E5既有范围证据保留，整卡重开。
+
+**E6 acceptance:** T08A-E6已接受，prompt-v6/validator-v7。105项定向、完整May预算/mock、两v7a失败原件身份、最终类型检查通过。旧已运行案例不重抽，T09从新series继续未运行3例及独立8例。
 
 ### [ ] T09 — 完成模型与融合参数校准及独立定量对照
 
@@ -391,6 +393,7 @@
 **Routing rationale:** 既有物件材质/过渡与新信息层级、阅读状态及完整文本同时受约束，采用gpt-6-astra/high。
 **Requirements:** [I03/I04/I10/I14](REQUIREMENTS.md)，设计§7与DESIGN_REFERENCE共享日刊段。
 **Scope:** prototype-frontend的template/adapter/runtime/sources-view/必要peer-objects、src/app/globals.css、直接相关content展示格式与桌面测试。既有showcase人工数据兼容。共享流程记录由主代理更新。
+**Pagination:** 固定纸幅与三题材导航保持，完整short按栏目/段落续排真实纸叶，极长单段按完整句或自然排版连续承接，保留全部原文；不得用新规则短段替换或用入口提示占位。详见ARCHITECTURE手册篇幅合同。
 **Behavior:** 报头/地点/日期/期次/头条导语置上，跨栏时间轴居中，下为今日光线/拍摄提案/晚霞观察三栏。题材、时间段和晚霞经既有详情层阅读完整依据。手册独立可读完整短段、时机/用光/取景/操作/胶片/备选，长文走书外详情。保留暖白纸宋体折痕、两次折报入袋、取物和翻叶，原位期次更新恢复打开状态/阅读锚点。
 **Boundaries:** 十类桌面状态为未选地点、首期准备、正常发布、无机会、部分缺失、后台更新、有效旧期、基础版、整体天气失败、跨日。文字不截句/裁切/缩字，状态清楚。键盘、焦点恢复、减少动效和无脚本有有效内容/操作。模型和规则正文、图注、详情与静态出口执行文案语义红线。
 **Acceptance:**

@@ -1,3 +1,4 @@
+import type { QuantityUnitGuidance } from './quantity-contracts';
 import type { GenerationExecution } from './service';
 import { factsFor, sectionPlan } from '../../../content/journal';
 import type { SupportIndex } from './evidence';
@@ -41,7 +42,7 @@ export function promptAliases(execution: GenerationExecution) {
         /** Only controlled issue paths are encoded, never substrings in prose.
          * Audit issues retain their original semantic IDs. Unknown references
          * stay unresolved rather than being guessed into a valid input alias. */
-        correction: (issues: string[]) => issues.map(issue => {
+        correction: (issues: string[], unitIssue?: {issue: string; guidance: QuantityUnitGuidance}) => issues.map(issue => {
             const separator = issue.indexOf(':');
             const code = separator < 0 ? issue : issue.slice(0, separator);
             const parts = separator < 0 ? [] : issue.slice(separator + 1).split('/');
@@ -55,7 +56,7 @@ export function promptAliases(execution: GenerationExecution) {
                 resolved = false;
                 return 'unresolved';
             });
-            return {code: /^[a-z][a-z0-9-]*$/u.test(code) ? code : 'invalid-issue', location, resolved};
+            return {code: /^[a-z][a-z0-9-]*$/u.test(code) ? code : 'invalid-issue', location, resolved, ...(code === 'quantity-unit' && resolved && unitIssue?.issue === issue ? unitIssue.guidance : {})};
         })
     };
 }

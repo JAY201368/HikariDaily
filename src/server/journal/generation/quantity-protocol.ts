@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AIAnalysisSchema, type AIAnalysis, type AIAnalysisWire, type ModelArtifact } from './contracts';
-import { type QuantityReference, type QuantityRequest, type QuantitySnapshot, type QuantityAssertion, type ReasonBinding, type WireReason, QuantityProtocolSchema, QuantitySnapshotSchema } from './quantity-contracts';
-import { componentQuantities, convertedQuantity, quantitySupported, type QuantityClaim } from './quantities';
+import { type QuantityReference, type QuantityRequest, type QuantitySnapshot, type QuantityAssertion, type ReasonBinding, type WireReason, QuantityProtocolSchema, QuantitySnapshotSchema, QuantityUnitError } from './quantity-contracts';
+import { componentQuantities, convertedQuantity, quantitySupported, quantityUnitOptions, quantityUnitCatalog, type QuantityClaim } from './quantities';
 import { evidenceGroupApplies, type SupportIndex } from './evidence';
+import { PHOTOGRAPHY_GOAL_UNITS } from '../../../domain/photography/evidence-units';
 import { readingRange } from '../../../domain/photography/evidence-sampling';
 import { factsFor, rangeText, clock } from '../../../content/journal';
 import type { EvidenceRange } from '../../../domain/photography/evidence-types';
@@ -48,7 +49,7 @@ const fields: Record<string, [
     cloudCoverPressure: ['压力层云覆盖', '%'],
     geopotentialHeight: ['位势高度', 'm'],
     weatherCode: ['天气代码', 'wmo code'],
-    referenceAqi: ['参考空气质量指数', '1'],
+    referenceAqi: ['参考空气质量指数', PHOTOGRAPHY_GOAL_UNITS.referenceAqi],
 };
 const sunsetFields: Record<string, [
     string,
@@ -71,6 +72,19 @@ const sunsetFields: Record<string, [
     remainingMinutes: ['剩余时长', 'min'],
     remainingLevel: ['剩余模型等级', 'level'],
 };
+const opportunityUnit = 'level', solarUnit = 'clock';
+const windowFields: Record<string, [string, string]> = {
+    duration: ['窗口总时长', 'min'], remainingDuration: ['窗口剩余时长', 'min'],
+    start: ['窗口开始', 'clock'], end: ['窗口结束', 'clock'],
+    remainingStart: ['剩余窗口开始', 'clock'], remainingEnd: ['剩余窗口结束', 'clock']
+};
+const sunsetClockFields: Record<string, [string, string]> = {
+    at: ['峰值时刻', 'clock'], start: ['评价边界时刻', 'clock'], end: ['评价边界时刻', 'clock']
+};
+const unitGuidance = (unit: string) => ({canonicalUnit: unit, allowedUnits: quantityUnitOptions(unit)});
+const fieldUnitGuidance = (definitions: Record<string, [string, string]>) => Object.fromEntries(
+    Object.entries(definitions).map(([field, [, unit]]) => [field, unitGuidance(unit)])
+);
 const allowedQuantityProse = ['一张', '一段', '一侧', '两侧', '一处', '一道', '一片', '一个', '一种', '一次', '一组', '一条', '一点', '统一', '一致', '一样', '一起', '一同', '第一眼', '进一步'];
 const forbiddenQuantityProse = '[0-9零〇一二两三四五六七八九十百千万亿半]|百分之|翻倍|倍数|几成|数成|刻钟|分钟|小时|点钟|级别为';
 /** Compact path contract; values stay in the existing summary dictionaries. */
@@ -84,44 +98,51 @@ export const QUANTITY_INPUT_CONTRACT = Object.freeze({
     component: {
         id: 'light:N fact',
         path: '[field]',
-        fields: Object.keys(fields)
+        fields: fieldUnitGuidance(fields),
+        unitSource: 'canonical field units; selected native sample or published program value retains its own unit (e.g. visibility m or km); use allowedUnits'
     },
     weather: {
         id: 'sN support or original series ID',
         path: '[sampleIndex, statistic]',
         sampleIndex: 'index in the supplied weather row.samples, with its timeVector',
-        statistic: 'value for observer; min|max|mean for spatial'
+        statistic: 'value for observer; min|max|mean for spatial',
+        canonicalUnit: 'summary.weather row.unit (same for value/min/max/mean); allowedUnits = units[canonicalUnit], or [canonicalUnit] if absent'
     },
     opportunity: {
         id: 'opportunity fact',
-        path: '[level]'
+        path: '[level]',
+        fields: {level: unitGuidance(opportunityUnit)}
     },
     window: {
         id: 'window fact',
-        path: '[duration|remainingDuration|start|end|remainingStart|remainingEnd]'
+        path: '[duration|remainingDuration|start|end|remainingStart|remainingEnd]',
+        fields: fieldUnitGuidance(windowFields)
     },
     sunset: {
         id: 'sunset',
         path: '[overall|peak,...] or [sequence,index,...] or [windows,index,...]',
-        fields: Object.keys(sunsetFields),
+        fields: fieldUnitGuidance({...sunsetFields, ...sunsetClockFields}),
         summaryMapping: 'sequence[index] = physical.frames[index]; coverageFraction = frame.coverage; directions use directionIndices into directionIndex: [azimuthRange,score,coverageFraction,cells]; cell tuple = [elevationRange,state,score,knownScoreLowerBound]; extent IDs resolve in extentIndex',
         geometry: 'extent/remainingExtent sectors[index].azimuthRange/elevationRange[0|1]; sequence[index].directions[index].cells[index]',
         clock: 'peak.at and range.start/end'
     },
     solar: {
         id: 'solar',
-        path: 'sunrise|sunset or morningBlue/morningGolden/eveningGolden/eveningBlue.start/end; occurrences permits an explicit index'
+        path: 'sunrise|sunset or morningBlue/morningGolden/eveningGolden/eveningBlue.start/end; occurrences permits an explicit index',
+        ...unitGuidance(solarUnit)
     },
     comparison: {
         id: 'comparison:N',
-        path: '[difference|threshold]'
+        path: '[difference|threshold]',
+        canonicalUnit: 'unit of referenced comparison.evidenceIds source weather row; both paths use the same unit; allowedUnits = units[canonicalUnit], or [canonicalUnit] if absent'
     },
     display: {
-        unit: 'native unit or m/km, m/s/km/h, min/h/s; clocks use clock; area-time uses sky-fraction*min',
+        unit: 'exact canonicalUnit or one of its allowedUnits; strings are case-sensitive protocol tokens (deg, not °); rendering supplies human-readable symbols',
         precision: '0..6',
         mode: 'exact|approximate|lt|lte|gt|gte',
         threshold: 'null for exact/approximate; finite number for bounds'
     },
+    units: quantityUnitCatalog([...Object.values(fields), ...Object.values(sunsetFields), ...Object.values(windowFields), ...Object.values(sunsetClockFields)].map(([, unit]) => unit)),
     explanation: '8–120 characters of qualitative causal photography analysis; all quantities and clock assertions use references',
     proseLiteralPolicy: {
         normalization: 'NFKC',
@@ -399,7 +420,7 @@ function resolveQuantity(ref: QuantityReference, models: ModelArtifact, support:
         const ranges = models.photography.windows.filter(w => w.opportunityId === ref.id).map(w => w.range);
         assertRange(ranges, context);
         return {
-            snapshot: snapshot(models, 'level', opportunity.level, 'level', null, ranges, opportunity.evidenceIds, {
+            snapshot: snapshot(models, 'level', opportunity.level, opportunityUnit, null, ranges, opportunity.evidenceIds, {
                 kind: 'opportunity',
                 id: ref.id,
                 path: ref.path
@@ -413,7 +434,7 @@ function resolveQuantity(ref: QuantityReference, models: ModelArtifact, support:
     }
     if (ref.kind === 'window') {
         const window = models.photography.windows.find(w => w.id === ref.id), field = String(ref.path[0]);
-        if (!window || ref.path.length !== 1 || !['duration', 'remainingDuration', 'start', 'end', 'remainingStart', 'remainingEnd'].includes(field))
+        if (!window || ref.path.length !== 1 || !Object.hasOwn(windowFields, field))
             return fail('path');
         if (context.scope.kind === 'tradeoff' && context.scope.id !== ref.id)
             return fail('scope-reference');
@@ -426,7 +447,7 @@ function resolveQuantity(ref: QuantityReference, models: ModelArtifact, support:
         const duration = field.endsWith('Duration') || field === 'duration';
         const value = duration ? (Date.parse(range.end) - Date.parse(range.start)) / 60000 : Date.parse(field.endsWith('End') || field === 'end' ? range.end : range.start);
         return {
-            snapshot: snapshot(models, field, value, duration ? 'min' : 'clock', null, [range], window.evidenceIds, {
+            snapshot: snapshot(models, field, value, windowFields[field][1], null, [range], window.evidenceIds, {
                 kind: 'window',
                 id: ref.id,
                 field,
@@ -436,14 +457,7 @@ function resolveQuantity(ref: QuantityReference, models: ModelArtifact, support:
                 remainingRange: window.remainingRange,
                 assessedAt: models.photography.assessedAt
             }, [window.range]),
-            label: ({
-                duration: '窗口总时长',
-                remainingDuration: '窗口剩余时长',
-                start: '窗口开始',
-                end: '窗口结束',
-                remainingStart: '剩余窗口开始',
-                remainingEnd: '剩余窗口结束'
-            } as Record<string, string>)[field],
+            label: windowFields[field][0],
             scopeLabel: rangeText(window.range)
         };
     }
@@ -454,7 +468,7 @@ function resolveQuantity(ref: QuantityReference, models: ModelArtifact, support:
         if (typeof value !== 'string' || !Number.isFinite(Date.parse(value)))
             return fail('unavailable');
         return {
-            snapshot: snapshot(models, `solar.${ref.path.join('.')}`, Date.parse(value), 'clock', null, [models.evidence.requestedRange], [], {
+            snapshot: snapshot(models, `solar.${ref.path.join('.')}`, Date.parse(value), solarUnit, null, [models.evidence.requestedRange], [], {
                 kind: 'solar',
                 path: ref.path
             }, { solar: models.solar }),
@@ -482,7 +496,7 @@ function resolveQuantity(ref: QuantityReference, models: ModelArtifact, support:
     if (typeof value !== 'number' || !Number.isFinite(value))
         return fail('unavailable');
     const leaf = String(ref.path.at(typeof ref.path.at(-1) === 'number' ? -2 : -1));
-    const definition = isClock ? [leaf === 'at' ? '峰值时刻' : '评价边界时刻', 'clock'] : sunsetFields[leaf];
+    const definition = isClock ? sunsetClockFields[leaf] : sunsetFields[leaf];
     if (!definition)
         return fail('path');
     const ranges = ref.path[0] === 'sequence' ? [models.sunset.sequence[Number(ref.path[1])].range] : ref.path[0] === 'windows' ? [models.sunset.windows[Number(ref.path[1])].range] : models.sunset.evaluationRanges;
@@ -516,7 +530,7 @@ function convert(snapshot: QuantitySnapshot, unit: string) {
 function assertionFor(request: QuantityRequest, source: QuantitySnapshot): QuantityAssertion {
     const { display } = request, converted = convert(source, display.unit);
     if (!converted)
-        return fail('unit');
+        throw new QuantityUnitError({expectedUnit: source.unit, allowedUnits: quantityUnitOptions(source.unit)});
     const bound = ['lt', 'lte', 'gt', 'gte'].includes(display.mode);
     if (bound !== (display.threshold !== null))
         return fail('threshold');
@@ -615,7 +629,10 @@ export function compileAnalysisQuantities(wire: AIAnalysisWire, models: ModelArt
                 }
                 catch (error) {
                     const code = error instanceof Error && /^quantity-[a-z-]+$/u.test(error.message) ? error.message : 'quantity-invalid';
-                    throw Error(`${code}:${scope.kind === 'sunset' ? 'sunset' : scope.id}/reason[${blockIndex}]/quantities[${quantityIndex}]`);
+                    const location = `${scope.kind === 'sunset' ? 'sunset' : scope.id}/reason[${blockIndex}]/quantities[${quantityIndex}]`;
+                    if (error instanceof QuantityUnitError)
+                        throw new QuantityUnitError(error.guidance, location + '/display');
+                    throw Error(`${code}:${location}`);
                 }
             })
         }));

@@ -100,7 +100,7 @@ review also reads the actual short/full prose.
 
 ## Structured numerical reasons
 
-Production uses `journal-prompts-v5`, `journal-validator-v7` and the strict
+Production uses `journal-prompts-v6`, `journal-validator-v7` and the strict
 `journal-ai-analysis-v2` wire schema. Every opportunity, sunset judgment and
 window tradeoff supplies one or two reason blocks. Each block contains up to
 three typed quantity requests and 8–120 characters of causal photography
@@ -119,6 +119,24 @@ the existing summary dictionaries and retains all source series. It documents
 the mapping between `sequence` selectors and `physical.frames`, direction tuples
 and extent dictionaries. Unknown values, incompatible units, unsupported bounds,
 ambiguous sources and references outside the reason's scope fail validation.
+
+Each fixed selector field publishes `canonicalUnit` and `allowedUnits` from its
+resolver definitions. Weather samples retain the supplied weather row's unit;
+comparison difference/threshold retain their source weather row's unit. Their
+allowed display units come from `units`, with identity-only fallback for an
+unlisted native unit. `quantityUnitOptions` and `convertedQuantity` share one
+direct-conversion table, including directional duration conversions. No transitive
+conversion is inferred. Angle selectors require `deg`; the rendered `°` symbol
+is not a wire unit. Percentage, dimensionless score, level, clock, active duration
+and area-time remain distinct.
+
+A compiler `QuantityUnitError` carries the resolved native `expectedUnit` and
+`allowedUnits`. Only its matching, resolved `quantity-unit` correction item adds
+these fields, at the exact short-alias reason/block/quantity/display location.
+The original error string stays in `prompts[].correctionIssues`; no new persisted
+schema defaults or proof fields are introduced. Historical v1–v5 prompts and
+failed wire outputs retain their digests and units unchanged.
+
 
 The program renders each complete numerical fact sentence before its qualitative
 explanation. Opportunity and sunset reasons have a 600-character limit and

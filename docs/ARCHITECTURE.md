@@ -445,3 +445,10 @@ journal.backgroundUpdating独立于正文status，表示当前reader已观察到
 ### 结构化单位提示补齐
 
 T09首个prompt-v5真实案例两次输出solarAltitude单位“°”，validator按canonical deg拒绝。输入合同对component/sunset仅公布字段名，未公布内部映射的单位，纠错只有quantity-unit和位置。此失败保留为原协议实际结果。T08A补齐每类数量路径的明确canonical单位及允许转换单位，元数据与现有实际解析/转换来源共享，模型可以直接按合同选择。单位错误的纠错反馈在准确短别名位置给出适用单位信息，避免依赖猜测内部命名。新提示升级prompt-v6，数值、精度、界限、来源和时段验证保持；历史wire、审计、失败及计量原样保存。研究只对尚未调用案例使用新提示，已运行失败不重抽。
+
+E6单位转换表从quantities.ts现有内联表提取为唯一常量，quantityUnitOptions与convertedQuantity共用。仅quantity-unit纠错增加expectedUnit与allowedUnits可选信息，通过QuantityUnitError结构从编译传至service及aliases精确短别名定位；持久correctionIssues仍为原字符串，历史审计缺省及摘要保持。
+
+
+### 手册短段的可变篇幅承载
+
+公开内容short允许较长正文，既有printedText替换为入口提示不能满足独立阅读。固定纸幅和三题材导航保持，T12按完整栏目与段落续排更多真实纸叶，正常短篇尽量维持题材对开；三题材入口定位各题材起始对开，箭头和滚轮沿纸叶顺序翻动。单个短段超页时按完整句连续承接，保留全部文字和标点，无句界长文本按自然排版连续承接。不以规则重写替换原short，不裁切/缩字/省略；full仍由书外详情承载。阅读恢复绑定题材、稳定内容标识与叶内位置，更新后的页数变化不能清除打开状态。既有三对开测试按真实内容容量更新，不把历史固定页数当作产品上限。
