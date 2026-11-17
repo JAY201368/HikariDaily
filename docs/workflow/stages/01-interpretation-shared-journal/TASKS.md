@@ -252,6 +252,8 @@
 
 **Reopened E7:** T09在冻结独立执行期间人工审阅校准OLDLR-July自动成功原件，发现sunset.reason含“模型等级不能推出具体色相”。主代理判其为模型能力式免责声明，原自动成功与数值/用量保留，公开文案QA失败。为完成T09 A3，局部修复共用hasDefensiveDisclaimer及正常分析/编辑/发布/reader出口。E7精确所有权为src/server/workspace/advice-policy.ts、src/server/journal/generation/{validation,contracts}.ts、generation/README.md及相关journal/workspace定向测试。提示已禁止同义免责声明，默认不改prompt-v6；validator升级v8，历史版本继续可读且摘要不改。覆盖同义模型/分级/评分能力尾句，并保留具体数据缺失、来源分歧、未知状态及方法/来源信息。冻结T09执行根和研究原件完全不改，新修正仅作独立补证。验证含真实该句的正常分析拒绝、编辑/成品与读取复验、必要正反例及typecheck，不新增模型调用。新worker采用spec-worker-sol-high/gpt-6.1-sol/high，原因是单一共用文案策略漏检及跨出口回归。主代理接受后T09可完成报告与暂停，本轮不启动T15。
 
+**E7 r3 diagnosis:** v8仅覆盖模型能力关系而漏过观测确认式免责；v9补此关系后，未见ESENS-July尾句“不预设霞色”仍漏检。根因是按已出现句式逐类补充，未先形成覆盖仓库语义红线的完整分类及正向事实边界。主代理停止/root/t08a_disclaimer_guard，换全新spec-worker-astra-high/gpt-6-astra/high先审阅全部已知语义类别及允许事实，再实现统一可读关系规则与盲测。新版本v10，v8/v9证据原样保留。可在有具体必要性时同步修正prompts措辞并独立升版本，禁止增加真实调用或更改研究冻结根。LEEER-July全部正文保持未见到新源码封存。
+
 ### [ ] T09 — 完成模型与融合参数校准及独立定量对照
 
 **Dependencies:** T03, T04, T05, T08
