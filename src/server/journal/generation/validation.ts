@@ -7,7 +7,7 @@ import { z } from 'zod';
 import type { FusionSchema } from './contracts';
 import { externalInstruction, knowledgeApplies } from './knowledge';
 import { evidenceGroupApplies, type SupportIndex } from './evidence';
-import { unsupportedQuantities } from './quantities';
+import { parseQuantityText, unsupportedQuantities } from './quantities';
 import type {EvidenceRange} from '../../../domain/photography/evidence-types';
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const outdoorInvitation = (value: string) => value.split(/[。！？；，\n]/u).some(clause => {
@@ -42,6 +42,8 @@ export function proseIssues(value: string): string[] {
  * the cited opportunity window; numerical assertions must occur in its support.
  * The model's proposed level remains a proposal, bounded separately by fusion. */
 export function analysisReasonIssues(value: string, models: ModelArtifact, opportunityId: string | null, exactRanges?: EvidenceRange[]): string[] {
+    const parsed=parseQuantityText(value);
+    value=parsed.text;
     const issues = proseIssues(value).filter(i => !['free-factual-value', 'free-physical-claim'].includes(i));
     const opportunity = models.photography.opportunities.find(o => o.id === opportunityId);
     const windows = models.photography.windows.filter(w => opportunity?.windowIds.includes(w.id));
@@ -53,7 +55,7 @@ export function analysisReasonIssues(value: string, models: ModelArtifact, oppor
     // that a deterministic absolute state exists. Its references and bounded
     // fusion remain checked separately. Unknown and conditional scenes have their
     // own branches; neither can upgrade an unknown structured physical level.
-    const clauses = value.split(/[。！？；\n]/u).flatMap(sentence => sentence.split(/[，,]/u).filter(Boolean).map(clause => ({clause, conditionalScene: /^(?:若|如果|当)/u.test(sentence.trim())})));
+    const clauses = parsed.clauses.map(clause => ({clause:clause.text,conditionalScene:/^(?:若|如果|当)/u.test(value.slice(clause.sentenceStart).trim())}));
     for (const {clause, conditionalScene} of clauses) {
         const attributes = '(?:光|柔光|软光|成分|比例|条件|倾向|表现|程度|感|度|的|仍|也|已|较|偏|相对|稍|更){0,4}';
         const claim = (terms: string) => ({
@@ -85,9 +87,9 @@ export function analysisReasonIssues(value: string, models: ModelArtifact, oppor
     if (/(?:整体|全天|全窗)(?:霞色|着色)?(?:表现|范围)?(?:为|是|呈现|具有|达到|非常|十分|较为)?(?:鲜艳|强烈|大片|广泛)/u.test(value) && !opportunityId && (models.sunset.overall.level === null || models.sunset.overall.level < 4))
         issues.push('analysis-peak-overall-conflict');
     const texts = factsForAnalysis(models, opportunityId, ranges);
-    if (unsupportedQuantities(value, models, opportunityId, ranges, texts)) issues.push('analysis-unsupported-number');
-    for (const time of value.normalize('NFKC').match(/\d{1,2}:\d{2}/gu) ?? [])
-        if (!texts.includes(time))
+    if (unsupportedQuantities(parsed, models, opportunityId, ranges, texts)) issues.push('analysis-unsupported-number');
+    for (const time of parsed.clocks)
+        if (!texts.includes(time.text))
             issues.push('analysis-unsupported-time');
     return [...new Set(issues)];
 }

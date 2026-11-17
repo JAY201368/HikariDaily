@@ -92,7 +92,7 @@ structured supported factors, plus a decision reason for every window. Reasons
 may explain the referenced physical conditions; they cannot contradict light,
 unknown, risk or overall/peak facts. Editing consumes the unique fused result.
 Facts, real time bounds, source data, missing states and risk eligibility remain
-program-owned. Validator v4 retains v2/v3's distinctions between explicit absolute assertions, unknowns,
+program-owned. Validator v5 retains v2–v4's distinctions between explicit absolute assertions, unknowns,
 conditional scenes and actions instead of rejecting every mention of a physics
 word. Reference scope, numerical/time support, unknown promotion, risk denial and
 unobserved wet-surface assertions retain deterministic checks. Complete issue
@@ -108,6 +108,17 @@ Every component in the referenced window must support the claim. A coincidental
 value in another point, time or field does not qualify, and a longer accumulation
 cannot support an hourly rain claim.
 
+`quantity-phrases.ts` normalizes each text once with NFKC, then tokenizes clauses,
+numbers, declared units, fields and clocks in that same coordinate system.
+Chinese, ASCII and fullwidth sentence/comma/list punctuation isolate field scope;
+decimal points and clock colons remain lexical content. A quantity can bind its
+field on either side: `能见度约24.1公里` and `约24.1公里能见度` have the same typed
+meaning. Adjacent conflicting fields, conflicting comparisons and unknown explicit
+units fail. The lexer resolves numeral/unit overlap using a valid number and the
+longest declared unit, including `二十五千米`. Unbound Chinese action counters
+such as `一张` and `两侧` remain prose; declared weather or duration quantities
+still require support. The analysis validator reuses these clauses and clocks.
+
 The supported prose grammar includes Arabic and ordinary positional Chinese
 numbers, decimal `点`, `百分之`, declared units, `约/近`, and `不足/超过/至少/至多`
 comparisons (including their explicit synonyms). Strict bounds compare original
@@ -116,7 +127,8 @@ Window duration comes from `range`; remaining duration comes only from a present
 `remainingRange`. Ordinary duration shorthand rounds to the written unit's
 precision: 1.86675 minutes supports `两分钟`, 13.813533 minutes supports
 `不足十四分钟`, and 25.441133 minutes supports `约25分钟`. `恰好/精确/整` requires
-exact equality, and total and remaining durations cannot support each other.
+exact equality from an unrounded value, and total and remaining durations cannot
+support each other.
 Historical bare native values such as `总短波约0` remain supported when the
 field and following separator/predicate make the omitted native unit clear.
 Unknown fields, incompatible units and unsupported numerical constructions fail
@@ -132,7 +144,7 @@ concrete negative instructions, and represents calculated golden phases as time
 ranges rather than evidence of golden light. Known cache status codes become
 specific Chinese source statements in public content; original codes remain in
 model evidence. New prompts use `journal-prompts-v4`; historical responses retain
-their actual v1/v2/v3 identity. `decodePromptAliases` reads a saved response using
+their actual v1/v2/v3/v4 identity. `decodePromptAliases` reads a saved response using
 only its original `supportIndex`; old `sN` groups must never be interpreted using
 new group numbers. Optional audit
 `finalization` and `revalidation` fields retain source candidate/prompt/response
@@ -185,7 +197,7 @@ usage remains unknown.
 ## Proportionate verification
 
 ```sh
-pnpm exec vitest run tests/unit/journal-generation.test.ts tests/unit/journal-input-budget.test.ts tests/unit/journal-spatial-validation.test.ts
+pnpm exec vitest run tests/unit/journal-generation.test.ts tests/unit/journal-input-budget.test.ts tests/unit/journal-spatial-validation.test.ts tests/unit/journal-quantity-phrases.test.ts
 node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/journal-generation-store.test.ts
 pnpm typecheck
 ```
@@ -207,11 +219,16 @@ calibration artifact/hash, original raw response decoding, original audit digest
 compatibility, and each old citation's actual members. It then executes the full
 normal graph against the saved complete weather with a mock provider. Run with
 `node --conditions=react-server --import tsx tests/fixtures/journal-generation/spatial-replay.ts <case>`.
-Append `ai-v3` only for the explicitly frozen OLUOL v3 case. That replay checks
-both original v3 responses, confirms supported ratio/duration claims, preserves
-the true s133/s103 failures, and runs a complete three-call mock graph whose second
-analysis uses the structured correction locations to repair a specific fact.
-The new report lives under the evaluation cache's `T08A/journal-validator-v4`
+Append `ai-v3` or `ai-v4` only for the explicitly frozen OLUOL case. The v3 replay
+confirms supported ratio/duration claims and preserves the true s133/s103 failures.
+The v4 replay checks both complete original responses with their saved support
+index, records typed quantity diagnostics, and confirms that their two quantity
+false positives are resolved. Both run a complete three-call mock graph whose
+second analysis uses the structured correction locations to repair a specific
+fact; the v4 mock also keeps the two original numerical reasons unchanged.
+Historical checks/audits v1–v4 still parse without adding optional fields or
+changing digests. Prompt v4 remains unchanged; only the validator is v5.
+The new report lives under the evaluation cache's `T08A/journal-validator-v5`
 directory, or `HIKARI_SPATIAL_REPLAY_DIR`; it refuses to overwrite a prior report.
 It never updates T09 manifests, prompts, outputs, failures or independent labels.
 Original mixed groups remain rejected even when diagnostics identify useful

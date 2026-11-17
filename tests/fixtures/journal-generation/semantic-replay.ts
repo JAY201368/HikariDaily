@@ -3,7 +3,7 @@ import {readFile, writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {decodePromptAliases} from '../../../src/server/journal/generation/aliases';
-import {AIAnalysisSchema,JOURNAL_VALIDATOR_VERSION} from '../../../src/server/journal/generation/contracts';
+import {AIAnalysisSchema,JournalAnalysisSchema,JOURNAL_VALIDATOR_VERSION} from '../../../src/server/journal/generation/contracts';
 import {validateAIAnalysis,validateEditorial} from '../../../src/server/journal/generation/validation';
 import {sectionPlan} from '../../../src/content/journal';
 import {finalizeReaderSections} from '../../../src/content/journal/editorial';
@@ -17,6 +17,7 @@ for (const entry of manifest) {
     assert.equal(createHash('sha256').update(bytes).digest('hex'),entry.sha256);
     const response=JSON.parse(bytes.toString());
     const old=JSON.parse(await readFile(`${directory}/${entry.file.includes('1794857694879')?'fourth':'fifth'}-invalid-analysis.json`,'utf8'));
+    assert.equal(digest(JournalAnalysisSchema.parse(old.analysis)),digest(old.analysis),'HISTORICAL_ANALYSIS_PARSE_DIGEST_CHANGED');
     const models=old.analysis.models;
     const ai=AIAnalysisSchema.parse(decodePromptAliases(response.output,old.analysis.supportIndex));
     const issues=validateAIAnalysis(ai,models,old.analysis.knowledge,old.analysis.supportIndex);
@@ -32,6 +33,6 @@ const editorial=audit.outputs.findLast((output:{purpose:string})=>output.purpose
 const plan=sectionPlan(audit.models);
 const issues=validateEditorial({sections:finalizeReaderSections(editorial.sections.map((section:{id:string;short:string;full:string})=>({...section,factIds:plan.find(sectionPlan=>sectionPlan.id===section.id)?.factIds??[]}))).sections},audit.models,audit.knowledge);
 assert.deepEqual(issues,[]);
-const report={validatorVersion:JOURNAL_VALIDATOR_VERSION,responses:reports,editorialIssues:issues};
-await writeFile(process.env.HIKARI_SEMANTIC_REPLAY_REPORT??`${directory}/semantic-replay-v4.json`,JSON.stringify(report),{flag:'wx'});
+const report={validatorVersion:JOURNAL_VALIDATOR_VERSION,responses:reports,editorialIssues:issues,historicalAnalysisParseDigestsUnchanged:true};
+await writeFile(process.env.HIKARI_SEMANTIC_REPLAY_REPORT??`${directory}/semantic-replay-v5.json`,JSON.stringify(report),{flag:'wx'});
 console.log(JSON.stringify(report));

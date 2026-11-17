@@ -263,11 +263,11 @@ describe('scoped quantities and analysis diagnostics', () => {
         if (noModel.status !== 'foundation') throw Error('EXPECTED_FOUNDATION');
         expect(Object.hasOwn(noModel.analysis,'analysisChecks')).toBe(false);
     });
-    it('reads v1/v2 audits with absent new optional fields without changing their digest', async () => {
+    it('reads v1–v4 audits with absent new optional fields without changing their digest', async () => {
         const result = await createJournalGenerator(dependencies())(generationFixture('legacy-digest'));
         if (result.status !== 'generated') throw Error('EXPECTED_GENERATED');
         const {analysisChecks:_checks,...oldAnalysis} = result.candidate.analysis;
-        for (const version of ['v1','v2','v3'] as const) {
+        for (const version of ['v1','v2','v3','v4'] as const) {
             const old = {...oldAnalysis,promptVersion:`journal-prompts-${version}`,checks:{version:`journal-validator-${version}`,passed:true,issues:[]}};
             const parsed = JournalAnalysisSchema.parse(old);
             expect(hash(parsed)).toBe(hash(old));
