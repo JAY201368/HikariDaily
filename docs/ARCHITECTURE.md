@@ -385,3 +385,10 @@ T09在T08A validator-v5接受后，先对已冻结ai-v4首例按原响应先后�
 T13已接入src/server/capabilities服务及两条POST路由，版本photography-weather-capability-v1/photography-analysis-capability-v1。成功/错误使用data/error，输入上限复用16KiB流式readJson；日期范围错误返回splitDateRange起止北京时间日期，半开结束不多计一天。分析响应将完整天气仅放在models.evidence，附实际availability/validation和模型/参数版本。服务工厂的时钟/loader注入只属可信服务器，HTTP不能覆盖。公开读取不登记访问、不调用LLM，完整调用类型见模块README。
 
 T10同样按已接受接口动态读取正式参数，其运行逻辑不依赖T09具体选定的数值。T09整卡前置移至T15，所有观测和最终参数要求仍保留。T10先提交必要纯时间投影提取及等值证据给主代理审查，相关领域源码随即冻结；T09封存完整计算依赖后才开启独立标签。T10其余调度/reader/runtime文件与T09研究独立。代码提取保持原物理数值/原assessedAt/hash，发现算法差异先处理并保留原研究执行身份。
+
+
+T10纯时间投影提取已作为b9fc770检查点冻结，完整计算六时刻产物前后等值。photography/time-projection与sunset-physics/time-projection复用原状态逻辑，原assessedAt/hash保持。无题材机会的非时间终态保留原genres判断，避免产物附加的来源失败消息改变原局部unknown判断。T10其余运行实现继续独立。
+
+T09为避免并行运行实现改变评价源码，将实际研究入口改为直接service导入，封存完整实际依赖闭包及动态supervisor.py、研究脚本/配置/参数与依赖副本到内容寻址缓存快照。启动校验全部摘要和解释器/CLI身份，输入资产按封存摘要读取，独立标签开启及后续评价仅在该快照运行。认证和代理保持外部受控配置，公开站点配置版本与知识摘要在调用前后核验，变化即停止；不复制凭证。原ai-v4调用身份与ai-v5有效重验/新调用身份分别保存。
+
+台北解析保留固定可信GeoNames来源记录中的Asia/Taipei及行政/feature事实；既有Location.timezone继续表示产品日界Asia/Shanghai，正常ID与台北/臺北/Taipei检索使用同一归一化入口，无新增公共Location字段。

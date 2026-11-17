@@ -251,3 +251,11 @@ ai-v4首例真实补证又发现后置字段绑定与NFKC分句缺陷，T08A再�
 - 最终目录`/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v5-20261117-r2`，verification-summary.json SHA为42243af2ccad4c77c613004cbf65f9f595d29af6035a6a509d413c6b1ce40d01。四份spatial replay及semantic-replay-v5-final均退出0。完整209点/12层/24帧/12540series、145支持组保持；ai-v4正常mock3calls/1correction，信封187182/187312/23848bytes。
 - ai-v4两份原响应全量重验均0问题，原SHA66aa338b3b627f6b6bfda8d22d8efd4433f9cbe6f1c1bf30be69756736e16b77、invalid-analysis、2calls/196220tokens/821432ms保持。原ai四份45/73/61/43列表逐项等于E2，原ai-v3保留s133跨时段和s103未消费物理支持。旧T08约十八分钟的精度不一致继续报告。研究采用最早通过响应的独立重验记录由T09落实。
 - 初期AOD后缀、中文单位边界、历史连接词及报告目录问题均修正，最终证据覆盖修正后的源码。无真实模型/天气/网络/数据库/browser/build/全套或独立标签读取。Node24.3.0/pnpm11.26.0/Vitest5.0.5；配置spec-worker-sol-max/gpt-6.1-sol/max，独立运行模型元数据未提供。
+
+
+## T10-P1 — 纯时间投影源码冻结检查点
+
+- 本记录仅接受T10第一阶段的计算提取，整卡继续实施。代码b9fc770涉及两原文件、两新投影模块及journal-time-projection.test.ts。主代理审查逐段提取，补查并修正原局部unknowns与产物追加来源failure的非时间题材状态差异。
+- worker运行`pnpm exec vitest run tests/unit/journal-time-projection.test.ts tests/unit/evidence-photography.test.ts`，44/44通过；`pnpm typecheck`和`git diff --check`退出0。六时刻完整prepareJournalModels前后2159169-byte产物逐字段等值。主代理核对6源码摘要及before/after JSON等值，未重跑测试。
+- 持久证据`/Users/jay/Library/Caches/HikariDaily/journal-runtime-verification/T10-20261117/projection-report.json`及同目录projection-before.json/projection-after.json。覆盖稳定窗口ID、assessedAt/inputHash、剩余范围/等级/等待/已过记录、原输入不变及无机会的未知状态。显式合成fixture，未声明真实天气或整卡运行验收。
+- 领域源码此后冻结，T09可以记录ai-v5实际调用前身份并继续剩余校准。T10继续其余独立运行文件，研究独立评价从完整执行快照运行。
