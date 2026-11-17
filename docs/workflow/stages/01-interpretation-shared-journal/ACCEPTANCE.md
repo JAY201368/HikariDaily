@@ -330,3 +330,12 @@ T10-R1主代理集成补充：typed数值句通过当前原断言验证后，时
 - 四suite105/105，最后pnpm typecheck与git diff --check通过。最大May原输入升级217293/217811bytes，完整209点/12540series正常mock三调用/一次纠错，202952/203082/27045bytes，原始/解码/渲染摘要完整。既有E5未变grammar、作用域与reader证据复用。
 - OLDLR-May及OLUOL-June v7a原failed、各2calls、原wire °和audit摘要保持。只读preserve-v7a核对通过，不新增实际调用或重抽。研究新版真实行为由T09后续未运行案例和独立固定队列报告，现有失败继续按实际提示版本分层。
 - 初始旧4KB目录上限与样例字段计数测试预设失败已修正为有界8KB目录和真实样例范围；主代理进一步发现km/km/h目录缺口后已按转换表闭包修复并补回归。未跑全套/build/浏览器/DB/天气/真实模型。配置spec-worker-sol-high/gpt-6.1-sol/high，独立运行模型元数据未暴露。
+
+
+## T12-E1 — 共享整期桌面阅读与物件状态
+
+- A1–A3接受。14个拥有文件、9个T11只读依赖、13张截图和6份日志SHA全部核验。manifest为/Users/jay/Library/Caches/HikariDaily/journal-entrypoint-verification/T12-20261117/T12-final-handoff.json，SHAa7160f681a9224ff1732f91a4eb649a05766d4ae2b77d463b15cf14fa0ebfbba。
+- 主代理审阅journal-view、物件恢复和分页实现及历史报纸/手册、人工已知晚霞详情截图。三栏/跨栏时间轴、六类手册短段与全文详情、完整方向/缺失/来源信息符合设计。固定纸幅采用实体续页保留1200字及无句界长段，题材导航定位首跨页，翻叶遍历真实页序。该技术排版选择由主代理确定。
+- worker的presentation/adapter/sources三suite47项和legacy home-advice六项通过，先前bag-reserved-slot失败在当前状态通过。桌面23不同用例首次22通过/1焦点失败，修复左右页重复入口定位后相关5项通过，最终准备文案/长报折叠另2项通过，重复覆盖不相加。最终pnpm typecheck及git diff --check通过。
+- 验证涵盖十类状态、减少动效、无脚本全文和原生目录、键盘焦点、选时、同一期更新的详情/锚点/手册续页/来源指标与嵌套小时恢复，独立计划宿主与草稿保持。历史T08获准整期人工阅读和渲染保留原文，SHAca0592310e28634f85b841072e15a64e2cd641b146194c6476c650cb7e28735a；此项属于历史实际内容和当前展示证据，本轮无新模型调用。
+- Next启动曾因升级提示退出，原命令重试成功，依赖版本未变，目标部署适用性与最终镜像交T15。配置spec-worker-astra-high/gpt-6-astra/high，实际运行模型元数据不可得。worker退休。

@@ -1,3 +1,4 @@
+import { calculateSolarEvents } from '../../src/domain/solar';
 import { generationFixture } from './journal-generation/synthetic';
 import { prepareJournalModels, projectJournalModels } from '../../src/server/journal/generation/service';
 import { fuseJournalAnalysis } from '../../src/domain/photography/fusion';
@@ -7,8 +8,15 @@ import type { JournalReader } from '../../src/server/journal/reader';
 import { createSharedBriefingService } from '../../src/server/briefing-service/shared-service';
 
 /** Explicit synthetic evidence; never calls a provider, account model or DB. */
-export function sharedJournalFixture(options: { now?: string; edition?: number; status?: 'published' | 'preparing' | 'foundation' | 'updating'; missing?: boolean; backgroundUpdating?: boolean } = {}) {
-  const input = generationFixture();
+export function sharedJournalFixture(options: { now?: string; edition?: number; status?: 'published' | 'preparing' | 'foundation' | 'updating'; missing?: boolean; partial?: boolean; noOpportunity?: boolean; date?: string; backgroundUpdating?: boolean } = {}) {
+  let input = generationFixture();
+  if(options.date){
+    const shift=Date.parse(options.date)-Date.parse(input.evidence.target.localDate);
+    input=JSON.parse(JSON.stringify(input,(key,value)=>key==='localDate'?options.date:typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T/.test(value)?new Date(Date.parse(value)+shift).toISOString():value));
+  }
+  if(options.noOpportunity)for(const series of input.evidence.series.filter(s=>s.field==='windSpeed'))for(const sample of series.samples)sample.value=25;
+  if(options.partial)for(const series of input.evidence.series.filter(s=>s.field==='visibility'))for(const sample of series.samples)Object.assign(sample,{value:null,state:'missing',reasonCode:'SYNTHETIC_MISSING'});
+  if(options.date)input.solar=calculateSolarEvents(options.date,input.evidence.target);
   const temperature = structuredClone(input.evidence.series[0]);
   Object.assign(temperature, { id: 'synthetic:temperature:surface', field: 'temperature', unit: '°C', rawUnit: '°C' });
   temperature.samples.forEach(s => { s.value = 22; });

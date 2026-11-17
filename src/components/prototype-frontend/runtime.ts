@@ -1,3 +1,5 @@
+import { paginateJournalHandbook } from './handbook-pagination';
+import type { SharedJournalRead } from '../../shared/journal-read';
 import { activePeer, dockLift, forgetPeer, objectMotion, rectTransform, registerPeer, requestPeer, type PeerObject } from './peer-objects';
 import { bindPaperGestures } from '../shared/paper-wheel';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
@@ -6,7 +8,7 @@ import { sourceGroups, sourceRecordHtml, sourceTableHtml, sourceMetricHtml, grou
 import type { AdviceEnhancementResult } from '../../domain/workspace/advice';
 import type { Briefing } from '../../domain/types';
 import { detailHtml, hourDetailHtml, selectedHourSummary, time, visibleDataNote } from './adapter';
-export function mountPrototype(briefing:Briefing, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null, advice:AdviceEnhancementResult|null=null) {
+export function mountPrototype(briefing:Briefing, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null, advice:AdviceEnhancementResult|null=null, journal:SharedJournalRead|null=null) {
   const scope=new AbortController(); let rafId=0, destroyed=false, lastPublishedGenre=initialGenre;
   const $ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T => {const node=root.querySelector<T>(selector);if(!node)throw new Error(`Missing prototype node: ${selector}`);return node;};
   const $$ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T[] => [...root.querySelectorAll<T>(selector)];
@@ -19,7 +21,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   const compactQuery = matchMedia('(max-width:1099px), (max-height:819px)');
   const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)');
   let compact = compactQuery.matches, staticMode = initialStatic??reducedQuery.matches, hour = initialHour, genre = initialGenre;
-  let widePaperFlow=false;
+  let widePaperFlow=false, spreadIndex=0;
   let opener: HTMLElement | null = null, activeDetail = '', framePending = false, paperHeight = 760, progress = 0;
   let paperStart={x:0,y:0,scale:1};
   let paperReadingFraction:number|null=0;
@@ -54,6 +56,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   }
   function text(selector:string, value:string) { $$(selector).forEach(n => { n.textContent = value; }); }
   function renderHours() {
+    paginateJournalHandbook(spreads);
     const svg = $('.dial-marks'), ns = 'http://www.w3.org/2000/svg';
     for (let h = 0; h < 24; h++) {
       const angle = h * Math.PI / 12, major = h % 6 === 0;
@@ -67,7 +70,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       label.setAttribute('class', major ? 'major-hour' : 'minor-hour');
       label.textContent = String(h).padStart(2,'0'); svg.append(tick,label);
     }
-    $$('.spread').forEach(spread=>[...spread.children].forEach((page,i)=>{(page as HTMLElement).dataset.pageSide=i===0?'left':'right';}));
+    $$<HTMLElement>('.spread').forEach(spread=>{spread.dataset.genrePage??='0';[...spread.children].forEach((page,i)=>{(page as HTMLElement).dataset.pageSide=i===0?'left':'right';});});
     $('.cover-back').replaceChildren(cloneInert($('.spread .book-page')));
 
   }
@@ -115,7 +118,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       'rain-label':r.rain.label,'visibility-label':r.visibility.label,'air-label':r.air.label};
     Object.entries(labelsByValue).forEach(([key,value])=>text(`[data-value="${key}"]`,value));
     $$('.sun-dial').forEach(n=>{n.classList.toggle('sun-unknown',h.light.azimuth===null);if(h.light.azimuth===null)n.style.removeProperty('--sun-angle');else n.style.setProperty('--sun-angle',`${h.light.azimuth}deg`);});
-    text('.card-source',`预报 · ${time(briefing.generatedAt)}`);
+    text('.card-source',`预报 · ${time(journal?.weatherCheckedAt??briefing.generatedAt)}`);
     $('.reading-index').replaceChildren(...selectedHourSummary(r).map((sentence,index)=>{
       const paragraph=el('p','',sentence);if(index===0)paragraph.id='weather-index';return paragraph;
     }));
@@ -128,7 +131,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     dial.style.setProperty('--hour-angle',`${hour*15}deg`);
     const labels:Record<string,string>={wind:'风温湿仪',direction:'太阳方位仪',light:'经典测光表',weather:'气象记录卡'};
     $$('[data-device]').forEach(n=>n.setAttribute('aria-label',`${labels[n.dataset.device!] }，${selectedTime}，打开说明`));
-    if($<HTMLDialogElement>('#detail').open&&activeDetail)renderDetail(activeDetail);
+    if($<HTMLDialogElement>('#detail').open&&['wind','direction','light','weather'].includes(activeDetail)){const top=$<HTMLDialogElement>('#detail').scrollTop;renderDetail(activeDetail);$<HTMLDialogElement>('#detail').scrollTop=top;}
   }
   function buildFolds() {
     folding.replaceChildren();
@@ -226,7 +229,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const x=widePaperFlow?paperStart.x:560-1120*(1-fold1/2)*scale/2;
     const y=widePaperFlow?mix(paperStart.y,0,gather)
       :paperStart.y+paperHeight*paperStart.scale/2-paperHeight*(1-fold2/2)*scale/2;
-    return {fold1,fold2,x:mix(x,210,align),y:mix(y,360,align)+105*descend,scale:mix(scale,190/560,align),rotation:0,aligned:align===1};
+    return {fold1,fold2,x:mix(x,210,align),y:mix(y,360,align)+105*descend,scale:mix(scale,Math.min(190/560,440/paperHeight),align),rotation:0,aligned:align===1};
   }
   function renderScene() {
     if(destroyed)return;
@@ -287,24 +290,31 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(!bagReading)scrollCaption.textContent='打开摄影包 ↓';
     document.body.classList.toggle('bag-footer-visible',bagReading);
   }
+  function printedSpreads(){return $$<HTMLElement>(':scope > .spread',spreads);}
   function genreButtons(){
-    $$('[data-genre]').forEach(n=>n.toggleAttribute('aria-current',Number(n.dataset.genre)===genre));
-    $<HTMLButtonElement>('#prev-page').disabled=genre===0;$<HTMLButtonElement>('#next-page').disabled=genre===2;
+    $$('button[data-genre]').forEach(n=>n.toggleAttribute('aria-current',Number(n.dataset.genre)===genre));
+    $<HTMLButtonElement>('#prev-page').disabled=spreadIndex===0;
+    $<HTMLButtonElement>('#next-page').disabled=spreadIndex===printedSpreads().length-1;
   }
   function goProgress(p:number){scrollTo({top:journey.offsetTop+readingDistance*p,behavior:'instant'});renderScene();}
   let turnAnimation:Animation|null=null,turnToken=0;
   function cancelTurn(){turnToken++;turnAnimation?.cancel();turnAnimation=null;leaf.style.display='none';}
-  function goGenre(i:number,publish=true){
-    const previous=genre;genre=clamp(i,0,2);
-    if(publish&&genre!==lastPublishedGenre)onGenre(genre);lastPublishedGenre=genre;
-    const animate=reader.open&&currentObject==='handbook'&&reader.dataset.phase==='reading'&&Math.abs(previous-genre)===1&&!staticMode;
-    // A reverse single-page leaf enters from the left. Keep the old printed
-    // page underneath until that incoming leaf has landed over it.
-    cancelTurn();layoutReader(animate&&compact&&genre<previous?previous:genre);genreButtons();
-    if(animate){void turnPage(previous,genre);}
+  function goSpread(index:number,publish=true){
+    const previous=spreadIndex;
+    spreadIndex=clamp(index,0,printedSpreads().length-1);
+    genre=Number(printedSpreads()[spreadIndex].dataset.genre);
+    if(publish&&genre!==lastPublishedGenre)onGenre(genre);
+    lastPublishedGenre=genre;
+    const animate=reader.open&&currentObject==='handbook'&&reader.dataset.phase==='reading'&&Math.abs(previous-spreadIndex)===1&&!staticMode;
+    cancelTurn();layoutReader(animate&&compact&&spreadIndex<previous?previous:spreadIndex);genreButtons();
+    if(animate)void turnPage(previous,spreadIndex);
+  }
+  function goGenre(index:number,publish=true){
+    const first=printedSpreads().findIndex(page=>Number(page.dataset.genre)===clamp(index,0,2));
+    goSpread(Math.max(0,first),publish);
   }
   async function turnPage(previous:number,next:number){
-    const token=turnToken,forward=next>previous,pages=$$('.spread'),left=pages[Math.min(previous,next)],right=pages[Math.max(previous,next)];
+    const token=turnToken,forward=next>previous,pages=printedSpreads(),left=pages[Math.min(previous,next)],right=pages[Math.max(previous,next)];
     const source=pages[previous];
     if(compact){
       // The single-column reader keeps the same left-hand book spine.
@@ -357,10 +367,10 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     bookTrigger.hidden=false;slipTrigger.hidden=false;
     book.dataset.phase=slip.dataset.phase='docked';
   }
-  function layoutReader(visibleGenre=genre){
+  function layoutReader(visibleGenre=spreadIndex){
     if(!reader.open)return;
     if(currentObject==='handbook'){
-      $$('.spread').forEach((n,i)=>{n.style.display=compact||i===visibleGenre?'grid':'none';n.style.clipPath='none';activate(n,i===visibleGenre);});
+      printedSpreads().forEach((n,i)=>{n.style.display=compact||i===visibleGenre?'grid':'none';n.style.clipPath='none';activate(n,i===visibleGenre);});
       spreads.style.removeProperty('width');spreads.style.removeProperty('display');spreads.style.clipPath='none';
       leaf.style.display='none';bookNav.style.visibility='visible';if(compact)spreads.scrollLeft=visibleGenre*spreads.clientWidth;
       book.dataset.open='1';book.style.setProperty('--book-open','1');cover.style.transform='rotateY(-180deg)';
@@ -385,7 +395,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     reader.dataset.object=value;reader.showModal();activate(node,true);
     (value==='handbook'?bookTrigger:slipTrigger).hidden=true;
     surface.scrollTop=0;layoutReader();
-    if(value==='handbook'){if(!compact)$('.cover-back').replaceChildren(cloneInert($$('.spread',spreads)[genre].children[0]));cover.style.zIndex='8';cover.style.transform='rotateY(0deg)';book.style.setProperty('--book-open','0');spreads.style.clipPath='inset(0 0 0 50%)';}
+    if(value==='handbook'){if(!compact)$('.cover-back').replaceChildren(cloneInert(printedSpreads()[spreadIndex].children[0]));cover.style.zIndex='8';cover.style.transform='rotateY(0deg)';book.style.setProperty('--book-open','0');spreads.style.clipPath='inset(0 0 0 50%)';}
     const to=node.getBoundingClientRect();
     phase('travelling');surface.inert=true;
     await objectMotion(node,[{transform:rectTransform(raised,to)},{transform:'none'}],260,immediate||activePeer()!==value);
@@ -398,6 +408,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(destroyed)return;
     layoutReader();phase('reading');surface.inert=false;
     surface.scrollTop=value==='handbook'?handbookScroll:subscriptionScroll;
+    if(immediate)restoreDetailContext();
     if(!immediate)(value==='handbook'?bookNav.querySelector<HTMLElement>('[aria-current]'):$<HTMLElement>('#place',slip))?.focus({preventScroll:true});
   }
   async function closeObject(immediate:boolean){
@@ -409,7 +420,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       if(!compact){
         // Carry the current printed left page on the cover's inward face.
         // Clip its stationary copy before the first closing frame is painted.
-        $('.cover-back').replaceChildren(cloneInert($$('.spread',spreads)[genre].children[0]));
+        $('.cover-back').replaceChildren(cloneInert(printedSpreads()[spreadIndex].children[0]));
         spreads.style.clipPath='inset(0 0 0 50%)';
       }
       cover.style.zIndex='8';bookNav.style.visibility='hidden';
@@ -438,7 +449,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   }
   const unregister=[registerPeer('handbook',{open:(trigger,instant)=>openObject('handbook',trigger,instant),close:closeObject}),registerPeer('subscription',{open:(trigger,instant)=>openObject('subscription',trigger,instant),close:closeObject})];
   on(window,'hikari:peer-dock' as 'scroll',()=>{if(staticMode)bag.scrollIntoView({block:'center',behavior:'instant'});else goProgress(compact?.43:.46);});
-  const unbindPaper=bindPaperGestures(spreads,delta=>{if(!reader.open||currentObject!=='handbook'||reader.dataset.phase!=='reading'||turnAnimation||genre+delta<0||genre+delta>2)return false;goGenre(genre+delta);return true;});
+  const unbindPaper=bindPaperGestures(spreads,delta=>{if(!reader.open||currentObject!=='handbook'||reader.dataset.phase!=='reading'||turnAnimation||spreadIndex+delta<0||spreadIndex+delta>=printedSpreads().length)return false;goSpread(spreadIndex+delta);return true;});
   on(document,'keydown',event=>{if(event.key==='Escape'&&currentObject&&!reader.open){event.preventDefault();requestPeer(null);}});
   on(reader,'cancel',event=>{event.preventDefault();requestPeer(null);});
   on(reader,'click',event=>{
@@ -512,6 +523,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeHourDetail();
   });
   let sourceGroup:SourceGroup='weather', sourceFilter=false;
+  let sourceView:{kind:'overview'|'table'|'metric';field?:FieldKey|'light';hour?:number}={kind:'overview'};
   type SourcePosition={html:string;top:number;left:number;focus:string;label:string};
   let sourceOverview:SourcePosition|null=null,sourceTable:SourcePosition|null=null;
   const sourcePositions=new Map<string,SourcePosition>();
@@ -542,7 +554,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     for(const cell of table.tHead.querySelectorAll<HTMLElement>('th'))cell.style.transform=`translateY(${offset}px)`;
   }
   on($<HTMLDialogElement>('#detail'),'scroll',pinSourceHeader,{passive:true});
-  function renderSourceTable(){showSource(sourceTableHtml(briefing,sourceGroup,sourceFilter,hour));}
+  function renderSourceTable(){sourceView={kind:'table'};showSource(sourceTableHtml(briefing,sourceGroup,sourceFilter,hour));}
 
   function sourceAction(target:Element){
     const button=target.closest<HTMLElement>('[data-source-table],[data-source-jump],[data-source-group],[data-source-filter],[data-source-locate],[data-source-cell],[data-source-back]');
@@ -566,9 +578,9 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       const row=$(`[data-source-row="${hour}"]`);row.scrollIntoView({block:'center',behavior:'instant'});const cell=row.querySelector<HTMLElement>('button');cell?.focus({preventScroll:true});
     }else if(button.dataset.sourceCell){
       const key=button.dataset.sourceCell as FieldKey|'light',index=Number(button.dataset.sourceHour);
-      if((key==='light'||fieldKeys.includes(key))&&Number.isInteger(index)&&index>=0&&index<24){sourceTable=sourcePosition(button);showSource(sourceMetricHtml(briefing,index,key),key==='light'?'光线依据':'指标依据');}
-    }else if(button.dataset.sourceBack==='table')restoreSource(sourceTable);
-    else if(button.dataset.sourceBack==='overview')restoreSource(sourceOverview);
+      if((key==='light'||fieldKeys.includes(key))&&Number.isInteger(index)&&index>=0&&index<24){sourceTable=sourcePosition(button);sourceView={kind:'metric',field:key,hour:index};showSource(sourceMetricHtml(briefing,index,key),key==='light'?'光线依据':'指标依据');}
+    }else if(button.dataset.sourceBack==='table'){sourceView={kind:'table'};restoreSource(sourceTable);}
+    else if(button.dataset.sourceBack==='overview'){sourceView={kind:'overview'};restoreSource(sourceOverview);}
     return true;
   }
   function renderDetail(kind:string){
@@ -578,7 +590,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     $('#detail .dialog-top span').textContent=`逐光 · ${labels[kind]??'详情'}`;
     const content=el('div','dialog-content');
     // detailHtml escapes all data; it contains no user-authored markup.
-    content.innerHTML=detailHtml(briefing,kind,hour,advice);
+    content.innerHTML=detailHtml(briefing,kind,hour,advice,journal);
     const heading=content.querySelector('h2'); if(heading)heading.id='detail-title';
     if(['wind','direction','light','weather'].includes(kind)){
       content.classList.add('device-detail');
@@ -594,7 +606,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     // An in-dialog source link replaces only the content. Retain the connected
     // instrument opener so Escape returns to the instrument after this switch.
     if(!dialog.open){opener=button;button.focus({preventScroll:true});}
-    sourceOverview=null;sourceTable=null;sourcePositions.clear();sourceGroup='weather';sourceFilter=false;
+    sourceOverview=null;sourceTable=null;sourcePositions.clear();sourceGroup='weather';sourceFilter=false;sourceView={kind:'overview'};
     activeDetail=kind;renderDetail(kind);
     if(!dialog.open){lockModalPage(detailHolder);dialog.showModal();}
     dialog.scrollTop=0;$('#close-detail').focus();
@@ -628,13 +640,13 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const hourly=e.target.closest<HTMLElement>('[data-hour-detail]');
     if(hourly){openHourDetail(hourly);return;}
     const detail=e.target.closest<HTMLElement>('[data-detail]'), device=e.target.closest<HTMLElement>('[data-device]'),nav=e.target.closest<HTMLElement>('[data-nav]'),gn=e.target.closest<HTMLElement>('button[data-genre]');
-    if(detail)openDetail(detail.dataset.detail!,detail);
+    if(detail){e.preventDefault();openDetail(detail.dataset.detail!,detail);}
     else if(device)openDetail(device.dataset.device!,device);
     else if(nav){e.preventDefault();navigate(nav.dataset.nav as 'paper'|'bag'|'book'|'subscribe',nav);}
     else if(gn)goGenre(Number(gn.dataset.genre));
   });
-  on($('#prev-page'),'click',()=>goGenre(genre-1));on($('#next-page'),'click',()=>goGenre(genre+1));
-  on(spreads,'scroll',()=>{if(turnAnimation||!compact||!reader.open||currentObject!=='handbook'||!spreads.clientWidth)return;const selected=clamp(Math.round(spreads.scrollLeft/spreads.clientWidth),0,2);if(selected!==genre){genre=selected;lastPublishedGenre=genre;onGenre(genre);$$('.spread').forEach((n,i)=>activate(n,i===genre));genreButtons();}},{passive:true});
+  on($('#prev-page'),'click',()=>goSpread(spreadIndex-1));on($('#next-page'),'click',()=>goSpread(spreadIndex+1));
+  on(spreads,'scroll',()=>{if(turnAnimation||!compact||!reader.open||currentObject!=='handbook'||!spreads.clientWidth)return;const selected=clamp(Math.round(spreads.scrollLeft/spreads.clientWidth),0,printedSpreads().length-1);if(selected!==spreadIndex)goSpread(selected);},{passive:true});
   on($('#motion-toggle'),'click',()=>{staticMode=!staticMode;setupMode();});
   on(compactQuery,'change',scheduleResize);
   on(reducedQuery,'change',()=>{staticMode=reducedQuery.matches;setupMode();});
@@ -657,6 +669,47 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   on($('#edit-preview'),'click',()=>{$('#registration').hidden=true;$('#subscription-status').textContent='可调整地点与时段，再预览。';$<HTMLInputElement>('#place').focus();scheduleScene();});
   on($('#stop-preview'),'click',()=>{$('#registration').hidden=true;$('#registration-text').textContent='';$('#subscription-status').textContent='已停止本次预览。';$('button[type="submit"]',form).focus();scheduleScene();});
 
+  let pendingRestore:ObjectSnapshot|null=null;
+  function targetSelector(node:HTMLElement|null):string|null {
+    if(!node)return null;
+    if(node.id)return `#${CSS.escape(node.id)}`;
+    const spread=node.closest<HTMLElement>('.spread');
+    const side=node.closest<HTMLElement>('[data-page-side]')?.dataset.pageSide;
+    const parent=spread?`#spreads > .spread[data-genre="${spread.dataset.genre}"][data-genre-page="${spread.dataset.genrePage??'0'}"]${side?` [data-page-side="${side}"]`:''}`:node.closest('#newspaper')?'#newspaper':node.closest('#detail')?'#detail':node.closest('#instruments')?'#instruments':'';
+    for(const key of ['detail','device','hourDetail','sourceRecord','genre','peer','nav']) {
+      const value=node.dataset[key];
+      if(value!==undefined){const attribute=key.replace(/[A-Z]/g,c=>`-${c.toLowerCase()}`);return `${parent} [data-${attribute}="${CSS.escape(value)}"]`;}
+    }
+    return null;
+  }
+  function readingAnchor(root:HTMLElement,selector:string){
+    const boundary=root===newspaper?80:root.getBoundingClientRect().top+65;
+    const nodes=$$<HTMLElement>(selector,root);
+    const node=nodes.find(n=>n.getBoundingClientRect().bottom>boundary)??nodes.at(-1);
+    return node?{key:node.dataset.readingAnchor??node.dataset.copyId??'',offset:node.getBoundingClientRect().top-boundary}:null;
+  }
+  function restoreDetailContext(){
+    const saved=pendingRestore;if(!saved)return;pendingRestore=null;
+    const detail=saved.detail;if(!detail)return;
+    const target=(detail.opener?document.querySelector<HTMLElement>(detail.opener):null)??printedSpreads()[spreadIndex].querySelector<HTMLElement>(`[data-detail="${CSS.escape(detail.kind)}"]`);
+    openDetail(detail.kind,target??newspaper);
+    if(detail.kind==='sources'&&detail.sourceView?.kind!=='overview'){
+      sourceOverview=sourcePosition($('#detail-body [data-source-table],#detail-body [data-source-jump]'));
+      sourceGroup=detail.sourceGroup??'weather';sourceFilter=detail.sourceFilter??false;renderSourceTable();
+      if(detail.sourceView?.kind==='metric'&&detail.sourceView.field!==undefined&&detail.sourceView.hour!==undefined){
+        sourceTable=sourcePosition($('#detail-body [data-source-cell]'));
+        sourceView=detail.sourceView;
+        showSource(sourceMetricHtml(briefing,detail.sourceView.hour,detail.sourceView.field),'指标依据');
+      }
+    }
+    const dialog=$<HTMLDialogElement>('#detail');
+    dialog.querySelectorAll<HTMLDetailsElement>('details').forEach((node,index)=>{node.open=detail.expanded?.includes(index)??false;});
+    dialog.scrollTop=detail.scroll;
+    if(detail.anchor){const node=[...dialog.querySelectorAll<HTMLElement>('[data-copy-id]')].find(n=>n.dataset.copyId===detail.anchor!.key);if(node)dialog.scrollTop+=node.getBoundingClientRect().top-dialog.getBoundingClientRect().top-65-detail.anchor.offset;}
+    const region=dialog.querySelector<HTMLElement>('.hours-scroll,.source-table-scroll');if(region){region.scrollLeft=detail.tableLeft??0;region.scrollTop=detail.tableTop??0;}
+    if(detail.hour!==null&&detail.hour!==undefined){const button=dialog.querySelector<HTMLElement>(`[data-hour-detail="${detail.hour}"]`);if(button){openHourDetail(button);hourDialog.scrollTop=detail.childScroll??0;}}
+    if(detail.sourceId){const index=briefing.sources.findIndex(source=>source.id===detail.sourceId);const button=dialog.querySelector<HTMLElement>(`[data-source-record="${index}"]`);if(button){openSourceRecord(button);sourceDialog.scrollTop=detail.childScroll??0;}}
+  }
   renderHours();renderReadings();setupMode();
   lastPublishedGenre=initialGenre; genre=initialGenre;
   // Measurement never publishes the initial landscape frame over a URL genre.
@@ -666,15 +719,43 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     isStatic(){return staticMode;},
     selectHour(value:number){hour=value;renderReadings();},
     selectGenre(value:number){if(value!==lastPublishedGenre){lastPublishedGenre=value;goGenre(value,false);}},
-    snapshot():ObjectSnapshot{return {activeObject:activePeer(),genre,place:$<HTMLInputElement>('#place').value,slot:$<HTMLInputElement>('input[name="slot"]:checked',slip).value,preview:!$('#registration').hidden,previewText:$('#registration-text').textContent??'',status:$('#subscription-status').textContent??'',returnScroll,returnTarget,handbookScroll:currentObject==='handbook'?surface.scrollTop:handbookScroll,subscriptionScroll:currentObject==='subscription'?surface.scrollTop:subscriptionScroll};},
+    snapshot():ObjectSnapshot{
+      const dialog=$<HTMLDialogElement>('#detail');
+      const region=dialog.querySelector<HTMLElement>('.hours-scroll,.source-table-scroll');
+      const page=printedSpreads()[spreadIndex];
+      const firstCopy=page.querySelector<HTMLElement>('[data-copy-id]');
+      return {activeObject:activePeer(),genre,spread:spreadIndex,manualAnchor:firstCopy?{id:firstCopy.dataset.copyId!,offset:Number(firstCopy.dataset.copyOffset??0)}:null,
+        scroll:scrollY,progress,reading:paperReadingFraction,paperAnchor:readingAnchor(newspaper,'[data-reading-anchor]'),
+        detail:dialog.open?{kind:activeDetail,scroll:dialog.scrollTop,opener:targetSelector(opener),anchor:readingAnchor(dialog,'[data-copy-id]'),expanded:[...dialog.querySelectorAll('details')].flatMap((n,i)=>n.open?[i]:[]),
+          childScroll:hourDialog.open?hourDialog.scrollTop:sourceDialog.scrollTop,tableLeft:region?.scrollLeft,tableTop:region?.scrollTop,sourceView,sourceGroup,sourceFilter,
+          hour:hourDialog.open&&hourReturn?Number(hourReturn.button.dataset.hourDetail):null,
+          sourceId:sourceDialog.open&&sourceOpener?briefing.sources[Number(sourceOpener.dataset.sourceRecord)]?.id:null}:null,
+        place:$<HTMLInputElement>('#place').value,slot:$<HTMLInputElement>('input[name="slot"]:checked',slip).value,preview:!$('#registration').hidden,previewText:$('#registration-text').textContent??'',status:$('#subscription-status').textContent??'',returnScroll,returnTarget,handbookScroll:currentObject==='handbook'?surface.scrollTop:handbookScroll,subscriptionScroll:currentObject==='subscription'?surface.scrollTop:subscriptionScroll};
+    },
     restore(saved:ObjectSnapshot){
-      genre=saved.genre;goGenre(genre,false);$<HTMLInputElement>('#place').value=saved.place;
+      genre=saved.genre;goGenre(genre,false);
+      if(saved.manualAnchor){const candidates=printedSpreads().flatMap((page,index)=>[...page.querySelectorAll<HTMLElement>('[data-copy-id]')].filter(n=>n.dataset.copyId===saved.manualAnchor!.id&&Number(n.dataset.copyOffset??0)<=saved.manualAnchor!.offset).map(()=>index));if(candidates.length)goSpread(candidates.at(-1)!,false);}
+      else if(saved.spread!==undefined)goSpread(saved.spread,false);
+      $<HTMLInputElement>('#place').value=saved.place;
       const radio=slip.querySelector<HTMLInputElement>(`input[name="slot"][value="${saved.slot}"]`);if(radio)radio.checked=true;
       $('#registration').hidden=!saved.preview;$('#registration-text').textContent=saved.previewText;$('#subscription-status').textContent=saved.status;
       returnScroll=saved.returnScroll;returnTarget=saved.returnTarget;handbookScroll=saved.handbookScroll;subscriptionScroll=saved.subscriptionScroll;
+      if(saved.scroll!==undefined)scrollTo({top:saved.scroll,behavior:'instant'});
+      if(!staticMode&&saved.progress!==undefined&&saved.progress>=.39)goProgress(saved.progress);
+      else if(saved.paperAnchor){const node=[...newspaper.querySelectorAll<HTMLElement>('[data-reading-anchor]')].find(n=>n.dataset.readingAnchor===saved.paperAnchor!.key);if(node)scrollBy({top:node.getBoundingClientRect().top-80-saved.paperAnchor.offset,behavior:'instant'});}
+      renderScene();pendingRestore=saved;
       if(saved.activeObject==='handbook'||saved.activeObject==='subscription')requestPeer(saved.activeObject,saved.returnTarget?document.querySelector<HTMLElement>(saved.returnTarget):null,true);
+      else restoreDetailContext();
     },
     destroy(){destroyed=true;cancelTurn();unbindPaper();unregister.forEach(fn=>fn());forgetPeer('handbook');forgetPeer('subscription');closeSourceRecord(false);closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);[...reader.getAnimations({subtree:true}),...book.getAnimations(),...slip.getAnimations()].forEach(a=>a.cancel());reader.close();unlockModalPage(holder);reader.remove();const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();unlockModalPage(detailHolder);pocketPaper.remove();document.body.classList.remove('compact','flow-paper','peer-objects','bag-footer-visible');document.body.classList.add('static');}
   };
 }
-export type ObjectSnapshot={activeObject:PeerObject|null;genre:number;place:string;slot:string;preview:boolean;previewText:string;status:string;returnScroll:number;returnTarget:string|null;handbookScroll:number;subscriptionScroll:number};
+type ReadingAnchor={key:string;offset:number};
+export type ObjectSnapshot={
+  activeObject:PeerObject|null;genre:number;place:string;slot:string;preview:boolean;previewText:string;status:string;
+  returnScroll:number;returnTarget:string|null;handbookScroll:number;subscriptionScroll:number;
+  spread?:number;manualAnchor?:{id:string;offset:number}|null;scroll?:number;progress?:number;reading?:number|null;paperAnchor?:ReadingAnchor|null;
+  detail?:{kind:string;scroll:number;opener:string|null;anchor:ReadingAnchor|null;expanded:number[];
+    childScroll?:number;tableLeft?:number;tableTop?:number;sourceView?:{kind:'overview'|'table'|'metric';field?:FieldKey|'light';hour?:number};sourceGroup?:SourceGroup;sourceFilter?:boolean;
+    hour?:number|null;sourceId?:string|null}|null;
+};

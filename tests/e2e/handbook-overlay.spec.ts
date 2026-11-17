@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { openBrowserJournal } from '../fixtures/shared-journal-browser';
 
-test.skip(process.env.HIKARI_SOURCE_MODE !== 'fixture', 'Explicit fixture weather required');
+
 
 test('handbook fills the reading layer and closes from its background', async ({ page }) => {
-  await page.goto('/?place=geonames:1796236');
+  await openBrowserJournal(page);
   await page.locator('#newspaper [data-nav="book"]').click();
 
   const reader = page.locator('#peer-reader');
@@ -28,7 +29,7 @@ test('handbook fills the reading layer and closes from its background', async ({
 
 test('closing carries the selected left page and paper stack with the cover', async ({ page }) => {
   test.skip(test.info().project.name !== 'wide', 'Double-page closing motion');
-  await page.goto('/?place=geonames:1796236');
+  await openBrowserJournal(page);
   const reader = page.locator('#peer-reader');
   for (const genre of [0, 1, 2]) {
     await page.locator('#newspaper [data-nav="book"]').click();
