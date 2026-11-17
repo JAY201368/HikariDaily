@@ -371,6 +371,7 @@
 **Routing rationale:** 多读取入口、账户差异、跨日和原位刷新涉及状态一致性，采用gpt-6.1-sol/high。
 **Requirements:** [I03/I08/I09/I10/I14](REQUIREMENTS.md)，设计§5/6/7。
 **Scope:** src/app/page.tsx、src/app/api/briefing入口、src/server/briefing-service读取适配、src/components/briefing-client/controller.ts、prototype-frontend/index.tsx与相应状态/SSR测试。不改报纸视觉排版，交给T12。
+**Integration contract:** 使用ARCHITECTURE的“T11共享读取与旧Briefing兼容”。严格公开journal与兼容data来自同一reader内部models，主代理添加reader内部返回字段。worker拥有新增公开schema/适配器与对应测试；不改变生成/天气取数和T10生命周期。
 **Behavior:** SSR/API从同一共享读取服务获得同地点/日期/期次，游客与登录用户一致。公共读取不触发用户私有模型生成。首次准备保留天气，生成失败读取有效旧期或基础版。统一期内窗口投影，切换新期向所有阅读出口提交同一快照，保留阅读锚点、详情身份、选时与物件状态。
 **Boundaries:** 空地点、非法地点、整体天气失败、无数据库、部分缺失、失效期、跨日、切地点和迟到请求可区分。取消旧请求及代次校验保留。旧schema调用方与showcase样例显式适配。当前账户、计划宿主和用户模型设置继续有效。
 **Acceptance:**

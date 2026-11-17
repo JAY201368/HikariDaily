@@ -470,6 +470,7 @@ export function createJournalReader(
                 )
                     return {
                         status: 'updating' as const,
+                        models,
                         body: createFoundation(
                             models,
                             fuseJournalAnalysis(
@@ -487,6 +488,9 @@ export function createJournalReader(
                 else throw error;
             }
         return {
+            // Internal adapters derive legacy observations from this same checked snapshot.
+            // Public serialization selects observer fields and excludes the spatial grid.
+            models,
             status: result?.applicable
                 ? ('published' as const)
                 : !config?.enabled
