@@ -242,6 +242,8 @@
 
 **Reopened after E4:** OLUOL-May技术恢复两响应正常返回，第二响应仅“整体与局部峰值分开看：模型均为3级”字段指代误报。第一响应有低层云量/直射/太阳高度等表达待逐项分类。原prompt-v4/validator-v6失败与199012tokens保持。新上下文重新诊断数量表达协议和事实绑定方案，保持完整分析能力、可读理由和证据，主代理决策后再实施。
 
+**Current implementation contract:** 主代理采纳ARCHITECTURE的“T08A结构化数量表达与历史兼容”。新prompt-v5/validator-v7、严格v2 wire、typed数量引用与程序数值句、自由摄影解释、持久绑定及读时原断言核验。旧审计身份保持，冻结v4原件通过独立离线span绑定重验，真实错误继续失败。显式面积时间字段的分钟简写按skyFraction加权量处理，新输出固定天空比例·分钟。T08A拥有生成schema/helper/service/alias/提示与对应测试，T10拥有reader迁移调用和边界测试，T09拥有研究接入。须验证完整206KB级原输入升级后的256KiB预算、原始wire/解码/渲染摘要及所有全文出口保留完整数量。
+
 ### [ ] T09 — 完成模型与融合参数校准及独立定量对照
 
 **Dependencies:** T03, T04, T05, T08
