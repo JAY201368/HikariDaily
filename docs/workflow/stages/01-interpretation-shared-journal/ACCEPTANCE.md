@@ -242,3 +242,12 @@ ai-v4首例真实补证又发现后置字段绑定与NFKC分句缺陷，T08A再�
 - 主审补充复用仓库readJson的16KiB流式输入边界。声明超限及无Content-Length实际流超限均停止读取并不调用resolver/loader；取消、非法输入/日期/范围/额外覆盖、额度不足、源故障、无持久设施、部分缺失与旧样本、错误脱敏和嵌入认证URL拒绝均通过。未增加登录或同源门槛。
 - worker运行pnpm exec vitest run tests/contracts/photography-capabilities.test.ts，最终33/33通过；git diff --check及新增文件差异检查通过。T08A在双方最终生产源码状态执行联合pnpm typecheck，退出0。Node24.3.0/pnpm11.26.0。所有provider输入显式synthetic，复用T02B真实上游证据，无新网络/模型/DB/browser/build/全套。
 - 模块调用说明位于src/server/capabilities/README.md。T09最终参数和T10台北解析的后续组合由T15复核，接口通过正式导入自然消费参数；本卡不宣称最终部署或地域预测验证。worker配置spec-worker-sol-medium/gpt-6.1-sol/medium，独立运行模型元数据未提供。
+
+
+## T08A-E3 — 统一数量短语、分句与双向字段绑定
+
+- 覆盖A1–A3，代码98de52e。主代理审查一次NFKC坐标、分句/token/显式前后字段绑定及量纲/范围规则，核对9个owned文件和5份最终回放报告SHA全部吻合。prompt-v4源码保持，validator-v5兼容v1–v4。历史“亦/模型”连接词与中文千米边界有回归，歧义/不相关数值/错误引用继续拒绝。
+- worker运行`pnpm exec vitest run tests/unit/journal-generation.test.ts tests/unit/journal-input-budget.test.ts tests/unit/journal-spatial-validation.test.ts tests/unit/journal-quantity-phrases.test.ts`，492/492通过（10.81s，含440项数量语法）。最终`pnpm typecheck`与`git diff --check`退出0，包含T13最终源码。主代理复用该证据，提交前定向SHA与cached diff检查通过。
+- 最终目录`/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v5-20261117-r2`，verification-summary.json SHA为42243af2ccad4c77c613004cbf65f9f595d29af6035a6a509d413c6b1ce40d01。四份spatial replay及semantic-replay-v5-final均退出0。完整209点/12层/24帧/12540series、145支持组保持；ai-v4正常mock3calls/1correction，信封187182/187312/23848bytes。
+- ai-v4两份原响应全量重验均0问题，原SHA66aa338b3b627f6b6bfda8d22d8efd4433f9cbe6f1c1bf30be69756736e16b77、invalid-analysis、2calls/196220tokens/821432ms保持。原ai四份45/73/61/43列表逐项等于E2，原ai-v3保留s133跨时段和s103未消费物理支持。旧T08约十八分钟的精度不一致继续报告。研究采用最早通过响应的独立重验记录由T09落实。
+- 初期AOD后缀、中文单位边界、历史连接词及报告目录问题均修正，最终证据覆盖修正后的源码。无真实模型/天气/网络/数据库/browser/build/全套或独立标签读取。Node24.3.0/pnpm11.26.0/Vitest5.0.5；配置spec-worker-sol-max/gpt-6.1-sol/max，独立运行模型元数据未提供。
