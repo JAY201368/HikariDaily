@@ -15,7 +15,7 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T10
 
 ## 活动所有权与尝试
 
-主代理负责共享文档、集成、验收和本地检查点。T08A已接受并退休，T09即将恢复重验/校准，T10准备派发，身份与尝试见下表及后续记录。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
+主代理负责共享文档、集成、验收和本地检查点。活动实现worker为2，T09负责研究重验/校准，T10负责纯时间投影与共享运行，身份与尝试见下表及后续记录。T02、T04与T14各完成一轮主代理审查修正，证据见验收账本。
 
 | 任务 | worker身份 | 配置 | 所有权与状态 |
 | --- | --- | --- | --- |
@@ -157,3 +157,14 @@ T07C已派发 /root/t07c_evidence_reuse，spec-worker-sol-xhigh/gpt-6.1-sol/xhig
 ## ai-v4首例复核与T08A再次重开
 
 首例2calls/821432ms，共196220tokens，原件SHA66aa338b3b627f6b6bfda8d22d8efd4433f9cbe6f1c1bf30be69756736e16b77。累计8calls/726634tokens。两响应各一处数值误报待统一解析修正；T09停止新调用并返回离线诊断。主代理根据同类失败已跨两轮，改用全新sol-max worker和统一数量短语解析方案。保持实际prompt-v4，计划validator-v5，原失败记录不改写；后续按既有响应的先后顺序重验，避免重采样。
+
+
+## T08A-E3之后的并行执行
+
+T08A已接受并退休，98de52e/T08A-E3。T09同任务恢复，先建立ai-v5有效系列，以原ai-v4最早通过响应0做零调用重验，原失败及计量保留；纯融合读取显式重验资产，之后执行原固定清单剩余7校准例。
+
+T10已派发/root/t10_shared_runtime，spec-worker-sol-xhigh/gpt-6.1-sol/xhigh/fresh context。拥有journal运行/调度/reader/places、tick/visit、必要store扩展和025迁移、地理台北支持、容器/cron/部署样例及对应定向验证。先完成evidence-analysis/evidence-windows/sunset-physics/index的纯时间投影提取并报等值证据及源码冻结，再继续独立运行文件。T09等待该阶段后启动后续真实校准。
+
+主代理已补充同天气时间失效刷新合同30de774，当前目标和时间事件持久去重，后台真正领取时保存新评估证据与新目标，CAS防迟到，不伪造天气检查时钟，时间过期发布按有界失败恢复。T09源码冻结依赖包含store及package时采用完整研究执行快照隔离，具体封存方案待其报告后落实，独立标签继续未开启。
+
+| T10 | /root/t10_shared_runtime | spec-worker-sol-xhigh，gpt-6.1-sol/xhigh，fresh context | 第一阶段纯时间投影提取，随后共享后台/队列/读取/容器与025存储扩展；不改T09参数和研究 |
