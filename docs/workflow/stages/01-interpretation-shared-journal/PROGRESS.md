@@ -199,3 +199,5 @@ T10已交回38个拥有文件及逐SHA清单t10-final-handoff.json，新增重�
 T08A-E5/T10-E1已接受，主代理核对70个依赖、17个T08A拥有文件及T10清单（两reader文件由最终联合证据覆盖），报告与日志SHA均匹配。025正常迁移成功。T11继续采用spec-worker-sol-high/gpt-6.1-sol/high，新上下文负责共享读取与状态接入；T09保持研究脚本独立所有权。
 
 T11派发/root/t11_shared_entrypoints，spec-worker-sol-high/gpt-6.1-sol/high，全新上下文。合同采用shared-journal-read-v1及同源Briefing v2兼容，主代理补reader内部models返回，T11拥有读取适配/schema/页面/API/controller/index及对应测试。T09计算与研究文件不重叠。
+
+T09-R2研究基础设施已审查通过，现继续可信旧原件重验、余5例原序真实调用、完整校准冻结与独立评估。新版series包含T11已冻结的film nullable schema。保持全部旧失败及6次未知用量，整卡未接受。

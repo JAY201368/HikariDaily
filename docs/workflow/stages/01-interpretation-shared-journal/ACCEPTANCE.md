@@ -303,3 +303,11 @@ T10-R1主代理集成补充：typed数值句通过当前原断言验证后，时
 - 同天气时间刷新、原断言验证、来源过期、权威配置/知识刷新、禁用模型基础版、72h真实访问、23省会、公平串行与有界恢复、失效/迟到CAS及受保护唤醒已实现。新源和旧正文统一当前投影，普通读取不暴露撤回正文。
 - 主代理审查025新增表、索引和检查修订迁移后执行pnpm workspace:migrate，正常退出并应用本机主库。历史备份兼容与恢复隔离已由worker证据覆盖。
 - 最终整合镜像smoke、真实凭据刷新、全地点吞吐及最终采样数据库保留容量按原合同归T15。Railway及付费气象资源尚未启用。此前容器实测范围和后续镜像无smoke的事实保持T10-R1记录。spec-worker-sol-xhigh/gpt-6.1-sol/xhigh，独立模型运行元数据未提供，worker退休。
+
+
+## T09-R2 — 独立执行与调用前后守卫
+
+- 主代理接受本轮基础设施，整卡仍执行中。r2报告research/interpretation/evaluation/infrastructure-closed-root-20261117-r2.json，SHAdaa3566446279db22f21a1001f08c4d70654ac989beb5ad7d4513d442f652c4a。全部15个源码/测试/方法身份及原r1报告SHA核对一致。
+- 审查Node/Python冻结根、冻结参数入口、实际snapshot builder/launcher及公共配置/知识守卫。独立标签前核对内容寻址根、参数与源码；外部认证内容保留可刷新，二进制与dotenv身份核对。每个真实调用前后核对公共输入，已耗返回先保存再拒绝变化结果。
+- 9项Vitest、1项实际writer/builder合成往返（46110逻辑bytes/56文件）、隔离helper/test tsc与diff --check通过。12项未改Python评价测试复用r1。五TS文件排版token和AST等值，临时比较器误含SourceFile全文的首次失败已保留并修正。无真实调用、实际冻结或独立标签读取。
+- 主代理放行T08A可信旧原件绑定及余下5例原序恢复，使用prompt-v5/validator-v7，逐例最多2分析/一次修正。语义失败计入失败，环境失败保留诊断并暂停队列。公共状态和源码先封存；校准结束后冻结完整参数及执行根，再开放独立输入/标签并完成8例独立AI和全部物理/基线定量评估。T11的film nullable schema身份93d2389613deb68e1d73c60acc3a8f99a52a0dda6e1489ea69ede4f782dd6ff1纳入新series。

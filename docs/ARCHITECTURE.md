@@ -432,3 +432,5 @@ reader内部返回同一已完成适用性、来源过期及权威检查的Model
 正常主页删除loadHomeAdvice及客户端自动私有增强。账户、设置与计划继续独立挂载，显式账户建议API保持既有授权和隔离。客户端每次真实进入地点或切换地点调用既有POST /api/journal/visit一次，GET轮询、聚焦和跨日刷新不续活跃期；首访登记后读取准备态。准备期有界短轮询，其他状态按分钟及窗口边界刷新，后台隐藏页面暂停轮询。代次、取消与地点/日期校验阻止迟到结果覆盖，跨日清空旧日正文再取得新日快照。
 
 无数据库返回明确storage-unavailable及503，整体天气失败与部分缺失、首次准备、有效旧期和基础版分开表示。无证据首访以当前地点天文和明确未知构造准备基础版。T12通过同一journal对象驱动报纸、手册、时间轴与详情，原位切换保留稳定ID的阅读锚点、详情、选时与ObjectSnapshot，独立计划编辑宿主保持挂载。
+
+Briefing v2兼容投影对无依据的旧sunsetOpportunity置信指标保留unknown/null，正式晚霞展示取journal物理/融合结论。GenreAdvice.film.type与sensitivity增加null表示完整胶片建议未指定独立枚举，保留现有有效枚举；胶片插图与旧显示调用者须处理未知，完整胶片正文保持journal原文。T11最小修改上述schema与film-illustration空值处理，T12保证所有正式出口采用新日刊内容。
