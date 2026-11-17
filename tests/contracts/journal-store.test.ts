@@ -97,12 +97,12 @@ async function retainingCheck(id:string,hour:number,retainGeneration:RetainGener
 }
 // Produce the exact old inline column set, preserving all historical digest formulas.
 async function legacyTables(s:typeof store,backup:JournalBackup):Promise<JournalBackupV3['tables']> {
-  const {journal_artifact_objects:omitted,...data}=structuredClone(backup.tables);void omitted;
+  const {journal_artifact_objects:omitted,journal_runtime_queue:_q,journal_refresh_requests:_r,journal_reuse_audits:_a,...data}=structuredClone(backup.tables);void omitted;
   for(const row of data.journal_evidence) {
     const logical=(await s.getEvidence(row.id as string))!;row.weather=logical.weather;row.analysis=logical.analysis;
     for(const k of ['storage_format','weather_object_digest','analysis_object_digest','analysis_codec','computation_inputs','computation_identity'])delete row[k];
   }
-  for(const row of data.journal_checks)for(const k of ['projection','computation_identity','verification','verification_digest'])delete row[k];
+  for(const row of data.journal_checks)for(const k of ['projection','computation_identity','verification','verification_digest','check_revision','recheck_of_sequence','recheck_event','recheck_reason'])delete row[k];
   return data;
 }
 // No application DB or credentials are printed by these tests.
@@ -551,7 +551,7 @@ database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
   });
   it('exports current artifacts and rejects recomputed-checksum digest or relationship tampering before isolated import',async()=>{
     const id=await place(),r=await auditReady(id),published=await r.s.publish(r.lease,r.operation),backup=await exportJournalBackup(r.s);
-    expect(backup.schemaVersion).toBe('journal-backup-v4');expect(backup.tables.journal_generation_analysis.length).toBeGreaterThan(0);
+    expect(backup.schemaVersion).toBe('journal-backup-v5');expect(backup.tables.journal_generation_analysis.length).toBeGreaterThan(0);
     const destination=await isolatedPool();await applyMigrations(destination);const restored=makeAuditStore(destination);
     const tamper=(mutate:(b:JournalBackup)=>void)=>{const b=structuredClone(backup);mutate(b);const {checksum,...content}=b;void checksum;b.checksum=digest(content);return b;};
     const artifact=(b:JournalBackup)=>b.tables.journal_generation_analysis.find(a=>a.digest===published.generationAnalysisDigest)!;

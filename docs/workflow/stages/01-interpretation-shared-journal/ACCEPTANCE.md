@@ -285,3 +285,21 @@ OLUOL-May原两响应均正常返回，第二响应唯一残余为共享3级绑�
 - 主代理核对交接清单38个拥有文件SHA全部吻合，sourceDigest b8afa35251e67467ea4249c4f70850c154c8e74c91723373453f3eb6309e6019。证据目录为/Users/jay/Library/Caches/HikariDaily/journal-runtime-verification/T10-20261117，t10-final-handoff.json SHA82605676e06659869e3d083b10d83992a6961212a24fe0741b557233bedbba11。旧失败与每份测试的选择范围保留，不累加重复用例伪称总数。
 - 原Linux ARM64容器的原生CLI、0700/0600持久卷、flock、Next/独立worker、真实socket及短cron唤醒已有执行证据。后续eligibility镜像export/tag成功，短暂inspect缺失后最后inspect成功看到bfa5411c3739a20bfd0075bd53b833c0601f4df82fbf5171036f73e981e58257、743448157bytes；该镜像未新增smoke。原容器证据按未变边界复用，T15验证最终集成镜像。
 - 剩余接受条件为T08A冻结后的相关联合验证与typecheck。025尚未应用主库。Railway实际部署/刷新登录/全天吞吐、最终采样与数据库保留容量仍按T15及明确资源授权处理。
+
+T10-R1主代理集成补充：typed数值句通过当前原断言验证后，时态扫描仅检查其自由explanation，旧协议和编辑正文仍按原规则检查。新增定向1项通过，覆盖future→active时剩余至少5分钟仍成立、自由“现在”描述失效、剩余4分钟时断言失效，原文保持。main-reader-time-delta.json记录两份变化源码SHA和实际命令，R1原38文件清单保留为此前状态；最终7项reader与联合类型检查待T08A冻结。
+
+
+## T08A-E5 — 结构化数量协议与可信历史重验
+
+- A1–A3接受。主代理完成schema、生成、数量渲染、原断言迁移及可信离线绑定审查。严格v2 wire生成，存储兼容v1 reason与可选证明，原wire/解码/渲染摘要独立。面积时间明确采用天空比例·分钟，旧显式面积加权简称仅对该字段兼容。
+- 最终manifest位于/Users/jay/Library/Caches/HikariDaily/interpretation-evaluation/T08A/journal-validator-v7-r3/verification-manifest.json，SHAd39ec6961fa106424ca373de8418d0c968a72bdd2fa64b1dc7dd9d64bfbc3d51。主代理核对17个所有权文件、2个reader集成文件、70个完整依赖文件、全部报告与日志摘要吻合。六文件排版由AST等值证明连接实际回放源码与最终状态。
+- 七个定向suite共126/126，六份冻结完整空间回放、旧T08四响应语义回放、最终pnpm typecheck及git diff --check通过。440项未变语法证据复用E4。完整209点/12540series正常mock3calls/一次修正，信封199131/199261/27045bytes，全文数量保留。
+- OLUOL ai-v4及May原两响应均通过，均选择原序index0。May升级信封213472/213990bytes。OLDLR ai-v5保留2/5项真实时长与错窗问题。原失败、全部原件及用量保持，真实调用新增0。新版真实生成归T09，独立标签尚未开启。
+- 配置spec-worker-astra-xhigh/gpt-6-astra/xhigh，独立运行模型元数据不可得。Node24.3.0/pnpm11.26.0/macOS arm64。已接受并退休。
+
+## T10-E1 — 后台生命周期与共享读取
+
+- A1–A3实现接受，复用T10-R1明确覆盖的分批PG、HTTP、恢复、队列、公平性、时效及容器证据。主代理已核对38个文件，最终仅两个reader文件变化，均由T08A-E5最终摘要与7项reader回归覆盖。最终联合pnpm typecheck退出0。
+- 同天气时间刷新、原断言验证、来源过期、权威配置/知识刷新、禁用模型基础版、72h真实访问、23省会、公平串行与有界恢复、失效/迟到CAS及受保护唤醒已实现。新源和旧正文统一当前投影，普通读取不暴露撤回正文。
+- 主代理审查025新增表、索引和检查修订迁移后执行pnpm workspace:migrate，正常退出并应用本机主库。历史备份兼容与恢复隔离已由worker证据覆盖。
+- 最终整合镜像smoke、真实凭据刷新、全地点吞吐及最终采样数据库保留容量按原合同归T15。Railway及付费气象资源尚未启用。此前容器实测范围和后续镜像无smoke的事实保持T10-R1记录。spec-worker-sol-xhigh/gpt-6.1-sol/xhigh，独立模型运行元数据未提供，worker退休。

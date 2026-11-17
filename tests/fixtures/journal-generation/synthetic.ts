@@ -9,6 +9,7 @@ import corpus from '../../../src/content/knowledge/original-fieldcraft.v1.json';
 import { rankKnowledge } from '../../../src/server/workspace/knowledge';
 import type { KnowledgeEvidence } from '../../../src/domain/workspace/knowledge';
 import type { KnowledgeGateway } from '../../../src/server/journal/generation/knowledge';
+import { AIAnalysisSchema, type AIAnalysis, type AIAnalysisWire } from '../../../src/server/journal/generation/contracts';
 export function generationFixture(id = 'synthetic-generation'): JournalGenerationInput {
     const target = {
         locationId: 'geonames:1792947', localDate: '2026-11-17', latitude: 31.23, longitude: 121.47
@@ -110,7 +111,11 @@ export function syntheticModel(onCall?: (r: StructuredRequest<unknown>, count: n
     const model = async <T>(r: StructuredRequest<T>): Promise<StructuredResult<T>> => {
         calls.push(r as StructuredRequest<unknown>);
         const override = await onCall?.(r as StructuredRequest<unknown>, calls.length);
-        const output = r.outputSchema.parse(override ?? outputFor(r as StructuredRequest<unknown>));
+        const authored=override ?? outputFor(r as StructuredRequest<unknown>);
+        // Existing fixture callbacks author the compact v1 projection. Only this
+        // explicit test provider converts that fixture into the production wire.
+        const legacy=r.purpose==='journal-analysis'?AIAnalysisSchema.safeParse(authored):null;
+        const output = r.outputSchema.parse(legacy?.success ? wireFor(legacy.data) : authored);
         return {
             output, configVersion: r.configVersion, requestId: r.requestId, purpose: r.purpose, promptVersion: r.promptVersion, requested: {
                 provider: 'codex-subscription', model: 'synthetic-model', effort: 'max'
@@ -124,5 +129,10 @@ export function syntheticModel(onCall?: (r: StructuredRequest<unknown>, count: n
     return {
         model, calls
     };
+}
+export function wireFor(analysis: AIAnalysis): AIAnalysisWire {
+    const {quantityProtocol:_proof,...value}=analysis;
+    const reason=(explanation:string)=>[{quantities:[],explanation}];
+    return {...value,schemaVersion:'journal-ai-analysis-v2',opportunities:value.opportunities.map(o=>({...o,reason:reason(o.reason)})),sunset:{...value.sunset,reason:reason(value.sunset.reason)},tradeoffs:value.tradeoffs.map(t=>({...t,reason:reason(t.reason)}))};
 }
 export { z };

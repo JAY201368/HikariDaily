@@ -9,6 +9,8 @@ import { decodePromptAliases } from '../../src/server/journal/generation/aliases
 import { analysisReasonIssues, validateAIAnalysis } from '../../src/server/journal/generation/validation';
 import { componentQuantities } from '../../src/server/journal/generation/quantities';
 import { generationFixture, syntheticModel, outputFor } from '../fixtures/journal-generation/synthetic';
+import { compileAnalysisQuantities } from '../../src/server/journal/generation/quantity-protocol';
+import { AIAnalysisWireSchema } from '../../src/server/journal/generation/contracts';
 
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const dependencies = (mock = syntheticModel()) => ({model: mock.model, checkConfig: async () => {}, knowledge: {retrieve: async () => [], assert: async () => {}}});
@@ -114,7 +116,7 @@ describe('complete spatial support groups', () => {
         if (result.status!=='generated') return;
         expect(result.candidate.analysis.analysisChecks).toEqual({version:JOURNAL_VALIDATOR_VERSION,passed:true,issues:[]});
         expect(result.candidate.analysis.outputs).toHaveLength(3);
-        const original=result.candidate.analysis.outputs[0].output as ReturnType<typeof AIAnalysisSchema.parse>;
+        const original=compileAnalysisQuantities(AIAnalysisWireSchema.parse(result.candidate.analysis.outputs[0].output),result.candidate.analysis.models,result.candidate.analysis.supportIndex);
         const semanticOpportunity=result.candidate.analysis.supportIndex[targetOpportunity][0], semanticWindow=result.candidate.analysis.supportIndex[targetWindow][0], semanticFact=result.candidate.analysis.supportIndex[targetFact][0];
         expect(result.candidate.analysis.prompts[1].correctionIssues).toContain(`analysis-fact-scope:${semanticOpportunity}/${semanticFact}`);
         expect(result.candidate.analysis.prompts[1].correctionIssues).toContain(`tradeoff-fact-reference:${semanticWindow}/${semanticFact}`);

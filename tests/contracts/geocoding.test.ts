@@ -96,7 +96,7 @@ describe("input, shared cache and HTTP envelopes", () => {
   it("trims query and measures Unicode code points", () => { expect(parseLocationQuery(" 海淀 ")).toBe("海淀"); expect(() => parseLocationQuery("😀")).toThrow(); });
   it("uses versioned Next shared cache with 24h revalidation", () => {
     expect(LOCATION_CACHE_SECONDS).toBe(86400); expect(cacheCalls).toHaveLength(2);
-    for (const call of cacheCalls) { expect(call.keys).toContain("geocoding-v1"); expect(call.options).toEqual({ revalidate: 86400 }); }
+    for (const call of cacheCalls) { expect(call.keys).toContain("geocoding-v2-taipei"); expect(call.options).toEqual({ revalidate: 86400 }); }
   });
   it("rejects an expired Next cache entry instead of unlimited stale reuse", async () => {
     const loader = { search: vi.fn().mockResolvedValue({ fetchedAt: 0, data: [] }), resolve: vi.fn().mockResolvedValue({ fetchedAt: 0, data: normalizeLocation(district) }) };

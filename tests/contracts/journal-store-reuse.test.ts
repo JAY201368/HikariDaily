@@ -196,9 +196,9 @@ database('journal object reuse and independent hourly receipts in isolated Postg
     const legacy={...row,weather:original.weather,analysis:original.analysis,storage_format:'inline-v1',weather_object_digest:null,analysis_object_digest:null,analysis_codec:null} as EvidenceRecord;
     expect(await materializeEvidence(legacy,store.options,async()=>undefined)).toEqual(original);
     // A true old inline row imported through the strict v3 format has no computation context.
-    const b=await exportJournalBackup(store),tables=structuredClone(b.tables);delete (tables as Partial<typeof tables>).journal_artifact_objects;
+    const b=await exportJournalBackup(store),tables=structuredClone(b.tables);delete (tables as Partial<typeof tables>).journal_artifact_objects;for(const name of ['journal_runtime_queue','journal_refresh_requests','journal_reuse_audits'] as const)delete (tables as Partial<typeof tables>)[name];
     for(const e of tables.journal_evidence) {const logical=(await store.getEvidence(e.id as string))!;e.weather=logical.weather;e.analysis=logical.analysis;for(const k of ['storage_format','weather_object_digest','analysis_object_digest','analysis_codec','computation_inputs','computation_identity'])delete e[k];}
-    for(const c of tables.journal_checks)for(const k of ['projection','computation_identity','verification','verification_digest'])delete c[k];
+    for(const c of tables.journal_checks)for(const k of ['projection','computation_identity','verification','verification_digest','check_revision','recheck_of_sequence','recheck_event','recheck_reason'])delete c[k];
     const oldBody={schemaVersion:'journal-backup-v3' as const,createdAt:b.createdAt,tables},destination=await isolated();
     try {const restored=makeStore(destination);await restoreJournalBackup(restored,{...oldBody,checksum:digest(oldBody)},{authority:pool,isolatedTarget:true});
       expect(await restored.getEvidence(f.saved.evidenceId)).toEqual(original);

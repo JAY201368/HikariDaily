@@ -1,4 +1,5 @@
 import "server-only";
+import { isTaipeiRecord } from "./taipei";
 import { z } from "zod";
 import { LocationSchema } from "../../../domain/schemas";
 import type { Location } from "../../../domain/types";
@@ -28,8 +29,8 @@ export function normalizeLocation(value: unknown): Location | null {
   if (!parsed.success) return null;
   const r = parsed.data;
   const granularity = Object.hasOwn(classifications, r.feature_code) ? classifications[r.feature_code] : undefined;
-  if (r.country_code !== "CN" || !r.admin1 || !r.admin1_id || !mainlandProvinces.has(r.admin1_id) ||
-      !["Asia/Shanghai", "Asia/Urumqi"].includes(r.timezone) || !granularity) return null;
+  if (!isTaipeiRecord(r) && (r.country_code !== "CN" || !r.admin1 || !r.admin1_id || !mainlandProvinces.has(r.admin1_id) ||
+      !["Asia/Shanghai", "Asia/Urumqi"].includes(r.timezone) || !granularity)) return null;
   if (granularity === "district" && !r.admin2) return null;
   const administrativePath = [...new Set([r.admin1, r.admin2, r.admin3, r.name].filter((s): s is string => !!s))];
   return LocationSchema.parse({

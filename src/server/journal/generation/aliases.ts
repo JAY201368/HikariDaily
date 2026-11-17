@@ -48,7 +48,7 @@ export function promptAliases(execution: GenerationExecution) {
             let resolved = true;
             const location = parts.map(part => {
                 if (known.has(part)) return forward.get(part) ?? part;
-                if (/^(?:sunset(?:\.(?:reason|physicalLevel|knowledgeKeys))?|factors\[\d+\]|expected=\d+,received=\d+)$/u.test(part)) return part;
+                if (/^(?:sunset(?:\.(?:reason|physicalLevel|knowledgeKeys))?|factors\[\d+\]|reason(?:\[\d+\])?|quantities\[\d+\]|ref|display|expected=\d+,received=\d+)$/u.test(part)) return part;
                 // Editorial checks append :short/:full to an actual section ID.
                 const variant = part.match(/^(.*):(short|full)$/u);
                 if (variant && known.has(variant[1])) return part;

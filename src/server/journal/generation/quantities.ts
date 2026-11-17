@@ -34,8 +34,7 @@ export function componentQuantities(models: ModelArtifact, component: EvidenceLi
         if (series.field === 'precipitation' && ['preceding-hour-sum','following-hour-sum','interval-sum'].includes(series.temporalSemantics) && Date.parse(range.end)-Date.parse(range.start)===3600000)
             quantities.push({...base,field:'hourlyPrecipitation'});
     }
-    const program = [component.reasons,component.directDiffuse.reasons,component.contrast.reasons,component.transparency.reasons,component.change.reasons].flat().join('；');
-    const programClaims=quantityClaims(program);
+    const programClaims = publishedComponentQuantities(component);
     for (const claim of programClaims) {
         if (claim.field === 'unknown' || !claim.unit || !Number.isFinite(claim.value)) continue;
         quantities.push({field:claim.field,value:claim.value,unit:claim.unit,range:component.range,pointId,evidenceIds:component.evidenceIds,
@@ -54,9 +53,29 @@ export function componentQuantities(models: ModelArtifact, component: EvidenceLi
                 denominator:{fields:['directRadiationHorizontal','diffuseRadiation'],value:sum,unit:'W/m2',range}});
         }
     }
+    for (const [field, value] of [['solarAltitude', component.altitude], ['solarAzimuth', component.azimuth]] as const)
+        if (value !== null) quantities.push({field, value, unit:'deg', range:component.range, pointId, evidenceIds:[], origin:'program', nativeStatistic:'component-midpoint-solar-calculation', precision:null});
     return quantities;
 }
-function converted(support: ProgramQuantity, unit: string) {
+/** Decode only the versioned templates emitted by assessEvidenceLight. Model
+ * prose is never an input to this finite program-value adapter. */
+export function publishedComponentQuantities(component: EvidenceLight) {
+    const templates: [string, string, RegExp][] = [
+        ['directFraction','%',/^同一预报区间的水平直射占直射与散射之和约(-?\d+(?:\.\d+)?)%。$/u],
+        ['lowCloud','%',/^低层最大云覆盖约(-?\d+(?:\.\d+)?)%。$/u],
+        ['effectiveCloud','%',/^有效云覆盖约(-?\d+(?:\.\d+)?)%，据云场推断受光倾向。$/u],
+        ['shortwaveRadiation','W/m2',/^对应预报区间总短波辐射约(-?\d+(?:\.\d+)?)瓦\/平方米。$/u],
+        ['visibility','km',/^能见度预报约(-?\d+(?:\.\d+)?)公里。$/u],
+        ['aerosolOpticalDepth550','1',/^550纳米整柱AOD为(-?\d+(?:\.\d+)?)。$/u],
+        ['wavelength','nm',/^(550)纳米整柱AOD为-?\d+(?:\.\d+)?。$/u],
+    ];
+    const prose = [...new Set([component.reasons, component.directDiffuse.reasons, component.transparency.reasons].flat())];
+    return prose.flatMap(text => templates.flatMap(([field, unit, pattern]) => {
+        const match = text.match(pattern);
+        return match ? [{field, unit, value:Number(match[1]), digits:match[1].split('.')[1]?.length ?? 0}] : [];
+    }));
+}
+export function convertedQuantity(support: Pick<ProgramQuantity,'value'|'unit'|'precision'>, unit: string) {
     const factor = support.unit === unit ? 1 : ({'m:km':.001,'km:m':1000,'m/s:km/h':3.6,'km/h:m/s':1/3.6,'min:h':1/60,'min:s':60} as Record<string,number>)[support.unit+':'+unit];
     return factor === undefined ? null : {value:support.value*factor,precision:support.precision === null ? null : support.precision*factor};
 }
@@ -65,7 +84,7 @@ export function quantitySupported(claim: QuantityClaim, supports: ProgramQuantit
     if (!claim.unit) return false;
     return supports.some(support => {
         if (claim.field !== support.field) return false;
-        const conversion = converted(support,claim.unit || support.unit);
+        const conversion = convertedQuantity(support,claim.unit || support.unit);
         if (!conversion) return false;
         const {value,precision}=conversion;
         // A rounded statement is an interval, not proof of a strict bound at

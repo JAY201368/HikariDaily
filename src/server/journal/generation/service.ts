@@ -11,16 +11,17 @@ import type { EvidencePhotographyParameters } from '../../../domain/photography/
 import type { PhysicalSunsetParameters } from '../../../domain/photography/sunset-physics/types';
 import { DEFAULT_FUSION_PARAMETERS, fuseJournalAnalysis, projectFusedWindows, type FusionParameters } from '../../../domain/photography/fusion';
 import { generateStructured, checkSiteConfigVersion, type StructuredResult, type StructuredRequest } from '../model';
-import { JournalAnalysisSchema, JournalContentSchema, JournalProjectionSchema, ModelArtifactSchema, AIAnalysisSchema, EditorialSchema,GenerationOutputSchema, JOURNAL_GENERATION_BUDGET, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, generationAudit, type JournalAnalysis, type JournalGenerationAudit, type ModelArtifact, type AIAnalysis, type GenerationFailure, type JournalContent, type KnowledgeSelection, type JournalGenerationResult } from './contracts';
+import { JournalAnalysisSchema, JournalContentSchema, JournalProjectionSchema, ModelArtifactSchema, AIAnalysisWireSchema, EditorialSchema,GenerationOutputSchema, JOURNAL_GENERATION_BUDGET, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, generationAudit, type JournalAnalysis, type JournalGenerationAudit, type ModelArtifact, type AIAnalysis, type GenerationFailure, type JournalContent, type KnowledgeSelection, type JournalGenerationResult } from './contracts';
 import {assertPublicJson,type GenerationVersions,type RunMetadata} from '../store/contracts';
 import { createFoundation, factsFor, sectionPlan, allCopies, applyEditorial } from '../../../content/journal';
 import { ANALYSIS_INSTRUCTIONS, EDITORIAL_INSTRUCTIONS } from '../../../content/journal/prompts';
-import { summarizeModels, evidenceGroupApplies, type SupportIndex } from './evidence';
+import { summarizeModels, analysisModelProjection, type SupportIndex } from './evidence';
 import { publicKnowledge, selectKnowledge, knowledgeReferences, assertSafeExternal, type KnowledgeGateway } from './knowledge';
 import { validateAIAnalysis, validateEditorial, checkJournal } from './validation';
 import { promptAliases } from './aliases';
 import {finalizeReaderSections,READER_FINALIZATION_VERSION} from '../../../content/journal/editorial';
 import {cleanPublicData} from '../../../content/journal/copy-policy';
+import { compileAnalysisQuantities, QUANTITY_INPUT_CONTRACT, quantityDigest } from './quantity-protocol';
 export type JournalGenerationInput = {
     evidence: WeatherEvidence;
     solar: SolarEvents;
@@ -196,7 +197,8 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             const decoded=aliases.decode(result.output);
             try {
                 assertPublicJson(decoded);
-                x.outputs.push(GenerationOutputSchema.parse({purpose,output:decoded,digest:hash(result.output)}));
+                assertPublicJson(result.output);
+                x.outputs.push(GenerationOutputSchema.parse({purpose,output:decoded,digest:hash(result.output),wire:result.output,decodedDigest:hash(decoded)}));
             } catch {
                 x.outputs.push(GenerationOutputSchema.parse({purpose,output:null,digest:hash(result.output)}));
             }
@@ -267,14 +269,8 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             summary: {
                 ...x.summary, photography
             }, factIds: factsFor(x.models).map(f => f.id),
-            opportunities: x.models.photography.opportunities.map(o => ({
-                id: o.id, genre: o.genre, goal: o.goal, level: o.level, windowIds: o.windowIds, reasons: o.reasons, unknowns: o.unknowns,
-                evidenceIds: Object.entries(x.supportIndex).filter(([id, ids]) => /^s\d+$/.test(id) && ids.some(id => o.evidenceIds.includes(id)) && evidenceGroupApplies(x.models, ids, x.models.photography.windows.filter(window => o.windowIds.includes(window.id)).map(window => window.range), false)).map(([id]) => id)
-            })),
-            windows: x.models.photography.windows.map(w => ({
-                id: w.id, opportunityId: w.opportunityId, range: w.range, status: w.status, qualification: w.qualification, short: w.short, remainingRange: w.remainingRange, blockers: w.blockers
-            })),
-            knowledge: promptKnowledge(x.knowledge), correction: promptAliases(x).correction(x.lastIssues)
+            ...analysisModelProjection(x.models,x.supportIndex),
+            knowledge: promptKnowledge(x.knowledge), quantityProtocol:QUANTITY_INPUT_CONTRACT, correction: promptAliases(x).correction(x.lastIssues)
         };
     }
     async function analyze(x: GenerationExecution) {
@@ -282,7 +278,19 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             return;
         x.trace.push('ai_analysis');
         try {
-            const a = await invoke(x, 'journal-analysis', analysisInput(x), AIAnalysisSchema, ANALYSIS_INSTRUCTIONS);
+            const wire = await invoke(x, 'journal-analysis', analysisInput(x), AIAnalysisWireSchema, ANALYSIS_INSTRUCTIONS);
+            let a: AIAnalysis;
+            try {
+                a = compileAnalysisQuantities(wire,x.models,x.supportIndex);
+                assertPublicJson(a);
+            }
+            catch(error) {
+                x.lastIssues=[error instanceof Error&&/^quantity-[a-z-]+(?::[^\n]*)?$/u.test(error.message)?error.message:'quantity-compilation'];
+                x.analysisChecks={version:JOURNAL_VALIDATOR_VERSION,passed:false,issues:x.lastIssues};
+                throw new JournalGenerationError('invalid-analysis');
+            }
+            x.outputs.at(-1)!.rendered=a;
+            x.outputs.at(-1)!.renderedDigest=quantityDigest(a);
             const issues = validateAIAnalysis(a, x.models, x.knowledge, x.supportIndex);
             x.analysisChecks = {version: JOURNAL_VALIDATOR_VERSION, passed: issues.length === 0, issues};
             if (issues.length) {
@@ -447,6 +455,6 @@ export async function analyzeJournalEvidence(input: JournalGenerationInput, depe
         throw error;
     }
     return {
-        analysis: x.ai!, models: x.models, knowledge: x.knowledge, versions: x.versions, supportIndex: x.supportIndex, prompts: x.prompts, runs: x.runs, attempts: x.attempts, calls: x.calls
+        analysis: x.ai!, models: x.models, knowledge: x.knowledge, versions: x.versions, supportIndex: x.supportIndex, prompts: x.prompts, outputs:x.outputs, analysisChecks:x.analysisChecks, runs: x.runs, attempts: x.attempts, calls: x.calls
     };
 }

@@ -14,6 +14,19 @@ export function evidenceGroupApplies(models: ModelArtifact, ids: string[], range
         });
     });
 }
+/** The exact model-owned opportunity/window projection dispatched to analysis.
+ * Shared with frozen-response verification so the supplied facts are checked. */
+export function analysisModelProjection(models:ModelArtifact,supportIndex:SupportIndex) {
+    return {
+        opportunities:models.photography.opportunities.map(o=>({
+            id:o.id,genre:o.genre,goal:o.goal,level:o.level,windowIds:o.windowIds,reasons:o.reasons,unknowns:o.unknowns,
+            evidenceIds:Object.entries(supportIndex).filter(([id,ids])=>/^s\d+$/u.test(id)&&ids.some(id=>o.evidenceIds.includes(id))&&evidenceGroupApplies(models,ids,models.photography.windows.filter(window=>o.windowIds.includes(window.id)).map(window=>window.range),false)).map(([id])=>id),
+        })),
+        windows:models.photography.windows.map(w=>({
+            id:w.id,opportunityId:w.opportunityId,range:w.range,status:w.status,qualification:w.qualification,short:w.short,remainingRange:w.remainingRange,blockers:w.blockers,
+        })),
+    };
+}
 /** Lossless local forecast, spatial statistics for EVERY actual time/field/layer,
  * and EVERY physical frame/direction. Never takes only favourable/peak samples.
  * Raw records and this support resolver remain in the analysis artifact. */

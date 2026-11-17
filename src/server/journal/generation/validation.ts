@@ -9,6 +9,7 @@ import { externalInstruction, knowledgeApplies } from './knowledge';
 import { evidenceGroupApplies, type SupportIndex } from './evidence';
 import { parseQuantityText, unsupportedQuantities } from './quantities';
 import type {EvidenceRange} from '../../../domain/photography/evidence-types';
+import { validateAnalysisQuantities } from './quantity-protocol';
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const outdoorInvitation = (value: string) => value.split(/[。！？；，\n]/u).some(clause => {
     if (/^(?:别|不要|停止|取消|避开|远离|不安排|不推荐|没有)/u.test(clause.trim()))
@@ -96,7 +97,7 @@ export function analysisReasonIssues(value: string, models: ModelArtifact, oppor
 }
 const overlaps = (a: EvidenceRange, b: EvidenceRange) => Date.parse(a.start) < Date.parse(b.end) && Date.parse(a.end) > Date.parse(b.start);
 const relevantEvidence = evidenceGroupApplies;
-function factsForAnalysis(models: ModelArtifact, opportunityId: string | null, ranges: EvidenceRange[]) {
+export function factsForAnalysis(models: ModelArtifact, opportunityId: string | null, ranges: EvidenceRange[]) {
     const opportunities = models.photography.opportunities.filter(o => o.id === opportunityId);
     const windows = models.photography.windows.filter(w => opportunities.some(o => o.windowIds.includes(w.id)) && ranges.some(range => overlaps(w.range, range)));
     const clock = (iso: string) => new Intl.DateTimeFormat('zh-CN', {
@@ -172,6 +173,9 @@ export function validateEditorial(value: unknown, models: ModelArtifact, knowled
 }
 export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowledge: KnowledgeSelection[], support: SupportIndex): string[] {
     const issues: string[] = [];
+    if (a.quantityProtocol) issues.push(...validateAnalysisQuantities(a, models, support));
+    const reasonTexts = (kind: 'opportunity' | 'sunset' | 'tradeoff', id: string, legacy: string) =>
+        a.quantityProtocol ? a.quantityProtocol.reasons.find(binding=>binding.scope.kind===kind&&binding.scope.id===id)?.blocks.map(block=>block.explanation) ?? [] : [legacy];
     const facts = new Map(factsFor(models).map(fact => [fact.id, fact]));
     const evidence = new Set(models.evidence.series.map(series => series.id));
     const windows = models.photography.windows;
@@ -214,7 +218,8 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
             else if (!factApplies(id, proposal.id, ranges)) add('analysis-fact-scope', `${proposal.id}/${id}`);
         for (const key of proposal.knowledgeKeys)
             if (!knowledge.some(entry => entry.key === key && entry.opportunityIds.includes(proposal.id) && knowledgeApplies(models, entry))) add('analysis-knowledge-scope', `${proposal.id}/${key}`);
-        for (const issue of analysisReasonIssues(proposal.reason, models, proposal.id, undefined, [...proposal.factIds, ...proposal.factors.flatMap(factor=>factor.factIds)].filter(id=>factApplies(id,proposal.id,ranges)))) add(issue, proposal.id);
+        for (const text of reasonTexts('opportunity',proposal.id,proposal.reason))
+            for (const issue of analysisReasonIssues(text, models, proposal.id, undefined, [...proposal.factIds, ...proposal.factors.flatMap(factor=>factor.factIds)].filter(id=>factApplies(id,proposal.id,ranges)))) add(issue, proposal.id);
         for (const [index, factor] of proposal.factors.entries())
             for (const id of factor.factIds)
                 if (!factApplies(id, proposal.id, ranges)) add('factor-fact-reference', `${proposal.id}/factors[${index}]/${id}`);
@@ -225,7 +230,8 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
     for (const id of a.sunset.evidenceIds)
         if (!relevantEvidence(models, resolve(id), models.sunset.evaluationRanges, true, new Set(models.sunset.evidenceIds))) add('sunset-reference', id);
     if (a.sunset.knowledgeKeys.length) add('sunset-knowledge-scope', 'sunset.knowledgeKeys');
-    for (const issue of analysisReasonIssues(a.sunset.reason, models, null)) add(issue, 'sunset.reason');
+    for (const text of reasonTexts('sunset','sunset',a.sunset.reason))
+        for (const issue of analysisReasonIssues(text, models, null)) add(issue, 'sunset.reason');
     for (const [index, factor] of a.sunset.factors.entries())
         for (const id of factor.factIds)
             if (!facts.has(id)) add('factor-fact-reference', `sunset/factors[${index}]/${id}`);
@@ -240,7 +246,8 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
         if (!window) add('tradeoff-window-reference', tradeoff.windowId);
         for (const id of tradeoff.factIds)
             if (!facts.has(id) || window && !factApplies(id, window.opportunityId, [window.range])) add('tradeoff-fact-reference', `${tradeoff.windowId}/${id}`);
-        for (const issue of analysisReasonIssues(tradeoff.reason, models, window?.opportunityId ?? null, window ? [window.range] : [], window ? tradeoff.factIds.filter(id=>factApplies(id,window.opportunityId,[window.range])) : [])) add(issue, tradeoff.windowId);
+        for (const text of reasonTexts('tradeoff',tradeoff.windowId,tradeoff.reason))
+            for (const issue of analysisReasonIssues(text, models, window?.opportunityId ?? null, window ? [window.range] : [], window ? tradeoff.factIds.filter(id=>factApplies(id,window.opportunityId,[window.range])) : [])) add(issue, tradeoff.windowId);
     }
     return [...new Set(issues)];
 }

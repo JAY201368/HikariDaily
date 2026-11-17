@@ -109,24 +109,46 @@ export class JournalStore<B,A,P,G=unknown> {
   }
   /** One hourly check per place / Shanghai date / hour, including concurrent first visits. */
   async enqueueCheck(keyInput: DayKey, hour: number) {
-    const key = DayKeySchema.parse(keyInput); z.number().int().min(0).max(23).parse(hour);
-    return this.transaction(async client => {
+    const key=DayKeySchema.parse(keyInput);z.number().int().min(0).max(23).parse(hour);
+    return this.transaction(async client=>{
       await client.query('INSERT INTO journal_days(place_id,local_date) VALUES($1,$2) ON CONFLICT DO NOTHING',[key.placeId,key.localDate]);
       await this.lockDay(client,key);
-      const existing = (await client.query('SELECT j.id,c.sequence FROM journal_checks c JOIN journal_jobs j ON j.check_id=c.id WHERE c.place_id=$1 AND c.local_date=$2 AND c.check_hour=$3',[key.placeId,key.localDate,hour])).rows[0];
-      if (existing) return {jobId: existing.id as string, sequence: asSafeNumber(existing.sequence), created: false};
-      const now = this.instant();
-      // Historical/backfill dates are explicit keys; the scheduler owns choosing the current date.
-      const day = (await client.query<DayRow>('UPDATE journal_days SET check_sequence=GREATEST(check_sequence,$3) WHERE place_id=$1 AND local_date=$2 RETURNING *',[key.placeId,key.localDate,hour+1])).rows[0];
-      const checkId = randomUUID(),jobId = randomUUID();
-      await client.query('INSERT INTO journal_checks(id,place_id,local_date,check_hour,sequence) VALUES($1,$2,$3,$4,$5)',[checkId,key.placeId,key.localDate,hour,hour+1]);
-      await client.query(`INSERT INTO journal_jobs(id,place_id,local_date,kind,dedupe_key,check_id,available_at,created_at,updated_at) VALUES($1,$2,$3,'check',$4,$5,$6,$6,$6)`,[jobId,key.placeId,key.localDate,String(hour),checkId,now]);
-      if (asSafeNumber(day.check_sequence) === hour+1) await this.supersedeOld(client,key,'check',jobId,now);
-      else await client.query("UPDATE journal_jobs SET status='superseded' WHERE id=$1",[jobId]);
-      return {jobId,sequence: hour+1,created:true};
+      const existing=(await client.query('SELECT j.id,c.sequence FROM journal_checks c JOIN journal_jobs j ON j.check_id=c.id WHERE c.place_id=$1 AND c.local_date=$2 AND c.check_hour=$3 AND c.check_revision=0',[key.placeId,key.localDate,hour])).rows[0];
+      if(existing)return {jobId:existing.id as string,sequence:asSafeNumber(existing.sequence),created:false};
+      return this.insertCheck(client,key,hour,0,null,null,null);
     });
   }
-  async enqueueCurrentCheck(placeId: string) { const now = this.instant(); return this.enqueueCheck({placeId,localDate:shanghaiDay(now)},shanghaiHour(now)); }
+  private async insertCheck(client:PoolClient,key:DayKey,hour:number,revision:number,recheckOf:number|null,event:string|null,reason:string|null) {
+    const previous=(await client.query('SELECT COALESCE(MAX(sequence),0) AS sequence,COALESCE(MAX(check_hour),-1) AS hour,COALESCE(MAX(check_revision),0) AS revision FROM journal_checks WHERE place_id=$1 AND local_date=$2',[key.placeId,key.localDate])).rows[0];
+    const occupied=(await client.query("SELECT 1 FROM journal_checks WHERE place_id=$1 AND local_date=$2 AND sequence=$3",[key.placeId,key.localDate,hour+1])).rowCount;
+    const sequence=revision===0 && Number(previous.revision)===0 && !occupied ? hour+1:Math.max(Number(previous.sequence)+1,hour+1),current=hour>=Number(previous.hour),now=this.instant();
+    const checkId=randomUUID(),jobId=randomUUID();
+    await client.query('INSERT INTO journal_checks(id,place_id,local_date,check_hour,sequence,check_revision,recheck_of_sequence,recheck_event,recheck_reason) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',[checkId,key.placeId,key.localDate,hour,sequence,revision,recheckOf,event,reason]);
+    await client.query(`INSERT INTO journal_jobs(id,place_id,local_date,kind,dedupe_key,check_id,available_at,created_at,updated_at) VALUES($1,$2,$3,'check',$4,$5,$6,$6,$6)`,[jobId,key.placeId,key.localDate,revision===0?String(hour):`${hour}:r${revision}`,checkId,now]);
+    if(current){await client.query('UPDATE journal_days SET check_sequence=$3 WHERE place_id=$1 AND local_date=$2',[key.placeId,key.localDate,sequence]);await this.supersedeOld(client,key,'check',jobId,now);}
+    else await client.query("UPDATE journal_jobs SET status='superseded' WHERE id=$1",[jobId]);
+    return {jobId,sequence,created:true};
+  }
+  async enqueueCurrentCheck(placeId:string){const now=this.instant();return this.enqueueCheck({placeId,localDate:shanghaiDay(now)},shanghaiHour(now));}
+  /** Read-side registration of an actual new weather check, not a model/time
+   * refresh. One failed cycle per original check+expiry/authority event. */
+  async requestWeatherRecheck(keyInput:DayKey,expected:{evidenceId:string;checkSequence:number},event:string){
+    const key=DayKeySchema.parse(keyInput);z.string().regex(/^[a-f0-9]{64}$/).parse(event);
+    const normal=await this.enqueueCurrentCheck(key.placeId);
+    return this.transaction(async client=>{
+      const day=await this.lockDay(client,key),now=this.instant();
+      if(key.localDate!==shanghaiDay(now) || day.latest_evidence_id!==expected.evidenceId || asSafeNumber(day.latest_check_sequence)!==expected.checkSequence)fail('TARGET_CHANGED');
+      if(!(await client.query('SELECT 1 FROM journal_places WHERE id=$1 AND(pinned OR active_until>$2) FOR SHARE',[key.placeId,now])).rowCount)fail('TARGET_CHANGED');
+      const current=(await client.query('SELECT j.id,j.status,c.sequence,c.check_revision,c.recheck_reason FROM journal_checks c JOIN journal_jobs j ON j.check_id=c.id WHERE c.place_id=$1 AND c.local_date=$2 AND c.sequence=$3',[key.placeId,key.localDate,day.check_sequence])).rows[0];
+      if(current && Number(current.check_revision)>0 && current.recheck_reason===event)return {jobId:current.id as string,sequence:Number(current.sequence),created:false};
+      if(current && current.status!=='completed' && current.status!=='superseded')return {jobId:current.id as string,sequence:Number(current.sequence),created:false};
+      const identity=digest({key,expected,event});
+      const old=(await client.query('SELECT j.id,c.sequence FROM journal_checks c JOIN journal_jobs j ON j.check_id=c.id WHERE c.place_id=$1 AND c.local_date=$2 AND c.recheck_event=$3',[key.placeId,key.localDate,identity])).rows[0];
+      if(old)return {jobId:old.id as string,sequence:Number(old.sequence),created:false};
+      const hour=shanghaiHour(now),revision=Number((await client.query('SELECT COALESCE(MAX(check_revision),0)+1 AS revision FROM journal_checks WHERE place_id=$1 AND local_date=$2 AND check_hour=$3',[key.placeId,key.localDate,hour])).rows[0].revision);
+      return this.insertCheck(client,key,hour,revision,expected.checkSequence,identity,event);
+    });
+  }
   private async finishAttempt(client: PoolClient, job: JobRow, now: Date, outcome: string, failure: Failure | null = null) {
     await client.query('UPDATE journal_attempts SET finished_at=$3,outcome=$4,failure=$5 WHERE job_id=$1 AND attempt=$2 AND retry_cycle=$6 AND finished_at IS NULL',[job.id,job.attempt,now,outcome,failure ? JSON.stringify(failure) : null,job.retry_cycle]);
   }
@@ -135,13 +157,13 @@ export class JournalStore<B,A,P,G=unknown> {
     for (const job of rows) await this.finishAttempt(client,job,now,'superseded');
   }
   /** SKIP LOCKED skips whole locked days; work on another place/date can continue. */
-  async claim(options: { kind?: 'check' | 'generate'; leaseMs: number }): Promise<Lease | null> {
-    z.strictObject({kind:z.enum(['check','generate']).optional(),leaseMs:z.number().int().positive()}).parse(options);
+  async claim(options: { kind?: 'check' | 'generate'; leaseMs: number; placeId?: string; currentActiveOnly?: boolean }): Promise<Lease | null> {
+    z.strictObject({kind:z.enum(['check','generate']).optional(),leaseMs:z.number().int().positive(),placeId:z.string().optional(),currentActiveOnly:z.boolean().optional()}).parse(options);
     let cleaned = false;
     const result = await this.transaction(async client => {
       const now = this.instant();
       const runnable = `((j.status IN ('queued','retry_wait') AND j.available_at<=$1) OR (j.status=ANY($2::text[]) AND j.lease_expires_at<=$1))`;
-      const days = (await client.query<DayRow>(`SELECT d.*,to_char(d.local_date,'YYYY-MM-DD') AS local_date_text FROM journal_days d WHERE EXISTS (SELECT 1 FROM journal_jobs j WHERE j.place_id=d.place_id AND j.local_date=d.local_date AND ${runnable} AND ($3::text IS NULL OR j.kind=$3)) ORDER BY d.local_date,d.place_id FOR UPDATE OF d SKIP LOCKED LIMIT 1`,[now,LEASED_STATES,options.kind ?? null])).rows;
+      const days = (await client.query<DayRow>(`SELECT d.*,to_char(d.local_date,'YYYY-MM-DD') AS local_date_text FROM journal_days d WHERE EXISTS (SELECT 1 FROM journal_jobs j WHERE j.place_id=d.place_id AND j.local_date=d.local_date AND ${runnable} AND ($3::text IS NULL OR j.kind=$3)) AND ($4::text IS NULL OR d.place_id=$4) AND (NOT $5::boolean OR (d.local_date=$6 AND EXISTS(SELECT 1 FROM journal_places p WHERE p.id=d.place_id AND (p.pinned OR p.active_until>$1)))) ORDER BY d.local_date,d.place_id FOR UPDATE OF d SKIP LOCKED LIMIT 1`,[now,LEASED_STATES,options.kind ?? null,options.placeId ?? null,options.currentActiveOnly ?? false,shanghaiDay(now)])).rows;
       if (!days[0]) return null;
       const day = days[0];
       const jobs = (await client.query<JobRow>(`SELECT j.* FROM journal_jobs j WHERE j.place_id=$4 AND j.local_date=$5 AND ${runnable} AND ($3::text IS NULL OR j.kind=$3) ORDER BY j.available_at,j.created_at,j.id FOR UPDATE SKIP LOCKED`,[now,LEASED_STATES,options.kind ?? null,day.place_id,day.local_date_text])).rows;
@@ -317,6 +339,38 @@ export class JournalStore<B,A,P,G=unknown> {
       return {jobId:await this.targetGeneration(client,day,key,parsed.evidenceId,parsed.versions,this.instant())};
     });
   }
+  /** Time-only refresh is prepared outside locks at actual dequeue time. Weather
+   * clocks stay attached to the completed upstream check, never this operation. */
+  async refreshTimeTarget(keyInput: DayKey, input: {eventId:string; expected:{evidenceId:string;checkSequence:number;generationVersion:number;identity:string|null;generationEvidenceId:string|null};weather:WeatherEvidence;analysis:A;projection:P;versions:GenerationVersions;computationInputs:ComputationInputs}) {
+    const key=DayKeySchema.parse(keyInput);
+    const parsed=parsePublic(z.strictObject({eventId:z.string().regex(/^[a-f0-9]{64}$/),expected:z.strictObject({evidenceId:z.string(),checkSequence:z.number().int().positive(),generationVersion:z.number().int().nonnegative(),identity:z.string().nullable(),generationEvidenceId:z.string().nullable()}),weather:WeatherEvidenceSchema,analysis:this.options.analysisSchema,projection:this.options.projectionSchema,versions:GenerationVersionsSchema,computationInputs:ComputationInputsSchema}),input);
+    if(parsed.computationInputs.weatherContentIdentity!==weatherEvidenceId(parsed.weather) || parsed.versions.evidence!==parsed.weather.schemaVersion)fail('INVALID_PUBLIC_PAYLOAD');
+    const original=await this.getEvidence(parsed.expected.evidenceId);
+    if (!original || weatherEvidenceId(original.weather)!==weatherEvidenceId(parsed.weather) || parsed.weather.target.locationId!==key.placeId || parsed.weather.target.localDate!==key.localDate) fail('TARGET_CHANGED');
+    const previous=(await this.pool().query('SELECT computation_inputs FROM journal_evidence WHERE id=$1',[parsed.expected.generationEvidenceId ?? parsed.expected.evidenceId])).rows[0];
+    if (!previous?.computation_inputs) fail('TARGET_CHANGED');
+    const evidenceId=digest({weather:parsed.weather,analysis:parsed.analysis,projection:parsed.projection});
+    const [weatherObject,analysisObject]=await Promise.all([encodeArtifact('weather',parsed.weather),encodeArtifact('analysis',this.options.analysisStorageCodec ? this.options.analysisStorageCodec.encode(parsed.analysis,parsed.weather):parsed.analysis)]);
+    return this.transaction(async client=>{
+      const day=await this.lockDay(client,key), now=this.instant();
+      if (shanghaiDay(now)!==key.localDate || !(await client.query('SELECT 1 FROM journal_places WHERE id=$1 AND (pinned OR active_until>$2) FOR SHARE',[key.placeId,now])).rowCount) fail('TARGET_CHANGED');
+      const expected=parsed.expected;
+      if (day.latest_evidence_id!==expected.evidenceId || asSafeNumber(day.latest_check_sequence)!==expected.checkSequence || asSafeNumber(day.generation_version)!==expected.generationVersion || day.desired_identity!==expected.identity || day.generation_evidence_id!==expected.generationEvidenceId) fail('TARGET_CHANGED');
+      const request=(await client.query('SELECT * FROM journal_refresh_requests WHERE event_id=$1 AND place_id=$2 AND local_date=$3 FOR UPDATE',[parsed.eventId,key.placeId,key.localDate])).rows[0];
+      if (!request || request.consumed_at || request.latest_evidence_id!==expected.evidenceId || Number(request.check_sequence)!==expected.checkSequence || Number(request.generation_version)!==expected.generationVersion || request.generation_identity!==expected.identity || request.generation_evidence_id!==expected.generationEvidenceId) fail('TARGET_CHANGED');
+      if (request.reason==='time' && digest(previous.computation_inputs)!==digest(parsed.computationInputs)) fail('TARGET_CHANGED');
+      await this.assertComputationAuthority(client,parsed.computationInputs);
+      if (digest(parsed.versions.models)!==digest(parsed.computationInputs.models) || parsed.versions.siteConfig!==parsed.computationInputs.siteConfigVersion || parsed.versions.prompt!==parsed.computationInputs.promptVersion || digest(parsed.versions.knowledgeReferences)!==digest(parsed.computationInputs.knowledgeReferences) || parsed.versions.parameters.photography!==parsed.computationInputs.parameters.photography.parameterVersion || parsed.versions.parameters.sunset!==parsed.computationInputs.parameters.sunset.parameterVersion || parsed.versions.fusion!==parsed.computationInputs.parameters.fusion.version) fail('INVALID_PUBLIC_PAYLOAD');
+      // A completed target may never silently absorb a new time event.
+      if (evidenceId===day.generation_evidence_id) fail('TARGET_CHANGED');
+      await insertArtifact(client,weatherObject); await insertArtifact(client,analysisObject);
+      await client.query(`INSERT INTO journal_evidence(id,place_id,local_date,source_identity,weather,analysis,projection,captured_at,storage_format,weather_object_digest,analysis_object_digest,analysis_codec,computation_inputs,computation_identity)
+        VALUES($1,$2,$3,$4,NULL,NULL,$5,$6,'objects-v1',$7,$8,$9,$10,$11) ON CONFLICT(id) DO NOTHING`,[evidenceId,key.placeId,key.localDate,parsed.weather.id,JSON.stringify(parsed.projection),now,weatherObject.digest,analysisObject.digest,this.options.analysisStorageCodec?.id ?? FULL_ANALYSIS_CODEC,JSON.stringify(parsed.computationInputs),digest(parsed.computationInputs)]);
+      const jobId=await this.targetGeneration(client,day,key,evidenceId,parsed.versions,now);
+      await client.query('UPDATE journal_refresh_requests SET consumed_at=$2,result_evidence_id=$3,result_job_id=$4 WHERE event_id=$1',[parsed.eventId,now,evidenceId,jobId]);
+      return {evidenceId,jobId};
+    });
+  }
   async transition(lease: Lease, target: 'generating' | 'validating') {
     z.enum(['generating','validating']).parse(target);
     return this.transaction(async client => {
@@ -378,7 +432,7 @@ export class JournalStore<B,A,P,G=unknown> {
       return {digest:candidate.rows[0].digest as string,generationAnalysisDigest:candidate.rows[0].generation_analysis_digest as string|null,status:result.passed ? 'ready' : 'validating'};
     });
   }
-  async publish(lease: Lease, operation: {operationId: string; expectedDigest: string}): Promise<Edition<B>> {
+  async publish(lease: Lease, operation: {operationId: string; expectedDigest: string}, authorize?: (client: PoolClient) => Promise<void>): Promise<Edition<B>> {
     parsePublic(z.strictObject({operationId:z.uuid(),expectedDigest:z.string().regex(/^[a-f0-9]{64}$/)}),operation);
     return this.transaction(async client => {
       // Idempotent acknowledgment survives process exit/lease expiry or a later head.
@@ -401,6 +455,7 @@ export class JournalStore<B,A,P,G=unknown> {
       }
       await assertSiteConfigVersion(client,job.versions!.siteConfig);
       await assertKnowledgeActive(client,job.versions!.knowledgeReferences);
+      await authorize?.(client);
       const publishedAt=this.assertAlive(job);
       if (publishedAt.getTime()<candidate.content_generated_at.getTime() || publishedAt.getTime()<candidate.validated_at.getTime()) fail('INVALID_TRANSITION');
       const number = (await client.query('SELECT COALESCE(MAX(edition),0)+1 AS next FROM journal_editions WHERE place_id=$1 AND local_date=$2',[lease.placeId,lease.localDate])).rows[0].next;
@@ -443,6 +498,30 @@ export class JournalStore<B,A,P,G=unknown> {
     const attempts=(await this.pool().query('SELECT attempt,retry_cycle,fence,started_at,finished_at,outcome,failure FROM journal_attempts WHERE job_id=$1 ORDER BY retry_cycle,attempt',[jobId])).rows;
     return {jobId:row.id as string,placeId:row.place_id as string,localDate:row.local_date_text as string,kind:row.kind as 'check'|'generate',status:row.status as JobStatus,attempt:row.attempt as number,retryCycle:row.retry_cycle as number,evidenceId:row.evidence_id as string|null,versions:row.versions as GenerationVersions|null,generationVersion:row.generation_version ? asSafeNumber(row.generation_version) : null,availableAt:iso(row.available_at),leaseExpiresAt:row.lease_expires_at ? iso(row.lease_expires_at) : null,failure:row.failure as Failure|null,
       attempts:attempts.map(a=>({attempt:a.attempt as number,retryCycle:a.retry_cycle as number,fence:asSafeNumber(a.fence),startedAt:iso(a.started_at),finishedAt:a.finished_at ? iso(a.finished_at) : null,outcome:a.outcome as string|null,failure:a.failure as Failure|null}))};
+  }
+  /** Audit-only tombstone for a call cancelled by a newer weather/authority
+   * target. Historical attempt fencing is checked; no candidate or execution
+   * right can be created or revived through this path. */
+  async saveRetiredGenerationAnalysis(leaseInput: Lease, input: G) {
+    const lease=LeaseSchema.parse(leaseInput);
+    if(!this.options.generationAnalysisSchema || lease.kind!=='generate' || !lease.evidenceId) fail('INVALID_PUBLIC_PAYLOAD');
+    const analysis=parsePublic(this.options.generationAnalysisSchema!,input);
+    const record=analysis as {failure?:unknown;storedEvidenceId?:unknown};
+    if(typeof record.failure!=='string' || record.storedEvidenceId!==lease.evidenceId) fail('INVALID_PUBLIC_PAYLOAD');
+    return this.transaction(async client=>{
+      await this.lockDay(client,lease);
+      const job=(await client.query('SELECT * FROM journal_jobs WHERE id=$1 FOR UPDATE',[lease.jobId])).rows[0];
+      const attempt=(await client.query('SELECT * FROM journal_attempts WHERE job_id=$1 AND fence=$2 AND attempt=$3',[lease.jobId,lease.fence,lease.attempt])).rows[0];
+      const now=this.instant();
+      if(!job || !attempt || job.kind!=='generate' || job.place_id!==lease.placeId || job.evidence_id!==lease.evidenceId || digest(job.versions)!==digest(lease.versions) ||
+        !(job.status==='superseded' || Number(job.fence)!==lease.fence || job.lease_expires_at && job.lease_expires_at<=now)) fail('LEASE_LOST');
+      if((await client.query('SELECT 1 FROM journal_candidates WHERE job_id=$1 AND fence=$2',[lease.jobId,lease.fence])).rowCount) fail('PUBLISH_CONFLICT');
+      const analysisDigest=generationAnalysisDigest(lease.jobId,lease.fence,lease.evidenceId!,analysis);
+      const existing=(await client.query('SELECT digest FROM journal_generation_analysis WHERE job_id=$1 AND fence=$2',[lease.jobId,lease.fence])).rows[0];
+      if(existing && existing.digest!==analysisDigest) fail('PUBLISH_CONFLICT');
+      await client.query('INSERT INTO journal_generation_analysis(digest,job_id,fence,evidence_id,candidate_digest,payload,saved_at) VALUES($1,$2,$3,$4,NULL,$5,$6) ON CONFLICT(digest) DO NOTHING',[analysisDigest,lease.jobId,lease.fence,lease.evidenceId,JSON.stringify(analysis),now]);
+      return {digest:analysisDigest};
+    });
   }
   private async readGenerationAnalysis(client: Pool | PoolClient, analysisDigest: string) {
     const row = (await client.query('SELECT digest,job_id,fence,evidence_id,candidate_digest,payload FROM journal_generation_analysis WHERE digest=$1',[analysisDigest])).rows[0];

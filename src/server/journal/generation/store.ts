@@ -6,6 +6,8 @@ import { createGenerationServices, type GenerationDependencies, type JournalGene
 import { createJournalGenerator } from './graph';
 import { checkJournal, validateAIAnalysis } from './validation';
 import { journalAnalysisStorageCodec } from './persistence';
+import { checkSiteConfigVersion } from '../model';
+import { publicKnowledge } from './knowledge';
 export function createGenerationStore(options: {
     pool?: Pool | null;
     now: () => Date;
@@ -68,6 +70,8 @@ export async function executeLeasedJournalGeneration(store: GenerationStore, lea
     const refresh = () => refreshing = refreshing.then(async () => {
         try {
             active = await store.heartbeat(active, leaseMs);
+            await (dependencies.checkConfig ?? checkSiteConfigVersion)(active.versions!.siteConfig);
+            await (dependencies.knowledge ?? publicKnowledge).assert(active.versions!.knowledgeReferences);
         }
         catch (error) {
             heartbeatError = error;
@@ -77,22 +81,54 @@ export async function executeLeasedJournalGeneration(store: GenerationStore, lea
     const timer = setInterval(() => { void refresh(); }, 15000);
     try {
         await store.transition(active, 'generating');
-        const generate = createJournalGenerator(dependencies);
+        const generate = createJournalGenerator({
+            ...dependencies,
+            clock: dependencies.clock ?? (() => store.instant().getTime()),
+        });
         const result = await generate({
             ...input, signal: controller.signal, expectedKnowledgeVersion: lease.versions!.knowledge,
             authorize: async (client) => {
                 if (heartbeatError)
                     throw heartbeatError;
-                const { rows } = await client.query(`SELECT id FROM journal_jobs WHERE id=$1 AND lease_token=$2 AND fence=$3 AND lease_expires_at>now() AND status='generating' FOR SHARE`, [active.jobId, active.token, active.fence]);
+                const { rows } = await client.query(`SELECT id FROM journal_jobs WHERE id=$1 AND lease_token=$2 AND fence=$3 AND lease_expires_at>$4 AND status='generating' FOR SHARE`, [active.jobId, active.token, active.fence, store.instant()]);
                 if (!rows.length)
                     throw new JournalStoreError('LEASE_LOST');
                 await input.authorize?.(client);
             }
         });
         await refreshing;
-        if (heartbeatError)
+        if (heartbeatError) {
+            // Cross-instance revocation can abort the call at heartbeat rather
+            // than through the local scheduler's controller. Preserve its spent
+            // call audit before rejecting all candidate/publication rights.
+            const code = (heartbeatError as { code?: string }).code;
+            const failure = code === 'SITE_CONFIG_CHANGED'
+                ? 'configuration-changed'
+                : code === 'KNOWLEDGE_CHANGED'
+                  ? 'knowledge-changed'
+                  : 'lease-lost';
+            const analysis = result.status === 'foundation' ? result.analysis : result.candidate.analysis;
+            const audit = generationAudit(analysis, active.evidenceId, failure);
+            try {
+                await store.saveGenerationAnalysis(active, audit);
+            } catch (error) {
+                if (!['TARGET_CHANGED', 'LEASE_LOST'].includes((error as { code?: string }).code ?? ''))
+                    throw error;
+                await store.saveRetiredGenerationAnalysis(active, audit);
+            }
             throw heartbeatError;
-        return await saveJournalGenerationResult(store, active, result);
+        }
+        try {
+            return await saveJournalGenerationResult(store, active, result);
+        } catch (error) {
+            if (result.status === 'foundation' && ['TARGET_CHANGED', 'LEASE_LOST'].includes((error as { code?: string }).code ?? '')) {
+                await store.saveRetiredGenerationAnalysis(
+                    active,
+                    generationAudit(result.analysis, active.evidenceId, result.reason),
+                );
+            }
+            throw error;
+        }
     }
     finally {
         clearInterval(timer);

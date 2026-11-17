@@ -92,11 +92,56 @@ structured supported factors, plus a decision reason for every window. Reasons
 may explain the referenced physical conditions; they cannot contradict light,
 unknown, risk or overall/peak facts. Editing consumes the unique fused result.
 Facts, real time bounds, source data, missing states and risk eligibility remain
-program-owned. Validator v6 retains v2–v5's distinctions between explicit absolute assertions, unknowns,
+program-owned. Validator v7 retains the historical distinctions between explicit absolute assertions, unknowns,
 conditional scenes and actions instead of rejecting every mention of a physics
 word. Reference scope, numerical/time support, unknown promotion, risk denial and
 unobserved wet-surface assertions retain deterministic checks. Complete issue
 review also reads the actual short/full prose.
+
+## Structured numerical reasons
+
+Production uses `journal-prompts-v5`, `journal-validator-v7` and the strict
+`journal-ai-analysis-v2` wire schema. Every opportunity, sunset judgment and
+window tradeoff supplies one or two reason blocks. Each block contains up to
+three typed quantity requests and 8–120 characters of causal photography
+explanation. Free numerical assertions belong in quantity requests. Declared
+photography action phrases remain available in the explanation.
+`input.quantityProtocol.proseLiteralPolicy` exposes the exhaustive phrase list
+and forbidden-literal pattern used by the validator. After NFKC normalization
+and removal of those exact phrases, every remaining pattern match fails,
+including numeral characters inside other idioms. The prompt directs the model
+to use qualitative wording that satisfies this same rule.
+
+`quantity-contracts.ts` defines the selectors, display requests and persisted
+proofs. `quantity-protocol.ts` resolves component, weather, opportunity, window,
+sunset, solar and comparison values. The compact selector contract points into
+the existing summary dictionaries and retains all source series. It documents
+the mapping between `sequence` selectors and `physical.frames`, direction tuples
+and extent dictionaries. Unknown values, incompatible units, unsupported bounds,
+ambiguous sources and references outside the reason's scope fail validation.
+
+The program renders each complete numerical fact sentence before its qualitative
+explanation. Opportunity and sunset reasons have a 600-character limit and
+tradeoffs a 400-character limit. Overflow enters the existing shared correction
+budget. The normalized `AIAnalysisSchema` continues to expose `reason: string`,
+so fusion and all full-copy exits preserve the complete reasons.
+
+Every normalized analysis carries optional `quantityProtocol` metadata with
+versioned bindings, original references, semantic identities, original support
+snapshots, assertions, rendered text and digests. New audits separately retain
+`outputs[].wire`, decoded `output` and normalized `rendered`. Their digests are
+`digest`, `decodedDigest` and `renderedDigest` respectively. `digest` remains the
+SHA256 of the actual model wire. Unsafe output is suppressed before any rendered
+audit data is saved. Historical audits keep absent optional fields absent.
+
+Reader integration uses `migrateAnalysisQuantityReferences(ai, originalModels,
+currentModels, originalSupport, currentSupport, map)` after migrating ordinary
+references. The helper maps current selectors and preserves original statements
+and proofs. `validateAnalysisQuantities` checks their original assertions against
+current support. A changed value may retain an original bound that still holds.
+An expired bound, changed exact value, changed statistic or ambiguous identity
+invalidates the analysis. Remaining duration binds the fixed window and its
+calculation meaning while its current remaining range changes with time.
 
 Numeric claims carry their field and unit. `quantities.ts` builds typed support
 records from the observer's actual samples and overlapping program facts. Records
@@ -108,6 +153,9 @@ Every component in the referenced window must support the claim. A coincidental
 value in another point, time or field does not qualify, and a longer accumulation
 cannot support an hourly rain claim.
 
+## Historical prose and offline revalidation
+
+Historical analyses retain their original free-text contract.
 `quantity-phrases.ts` normalizes each text once with NFKC, then tokenizes clauses,
 numbers, declared units, fields and clocks in that same coordinate system.
 Chinese, ASCII and fullwidth sentence/comma/list punctuation isolate field scope;
@@ -163,7 +211,7 @@ before/after edits. It removes production directions from reader prose, preserve
 concrete negative instructions, and represents calculated golden phases as time
 ranges rather than evidence of golden light. Known cache status codes become
 specific Chinese source statements in public content; original codes remain in
-model evidence. New prompts use `journal-prompts-v4`; historical responses retain
+model evidence. Historical responses retain
 their actual v1/v2/v3/v4 identity. `decodePromptAliases` reads a saved response using
 only its original `supportIndex`; old `sN` groups must never be interpreted using
 new group numbers. Optional audit
@@ -172,6 +220,22 @@ identities and current program digests without materializing fields in old audit
 The trusted editorial continuation graph reuses production nodes and the recorded
 call/correction/deadline budget; it does not create another analysis allowance. Checks reject incomplete sections, invalid references,
 inapplicable knowledge, inconsistent envelopes, unsafe prose and copy disclaimers.
+
+`legacy-quantity-revalidation.ts` is a trusted offline entry for frozen v4
+responses. `createLegacyQuantityManifest` binds the compressed artifact, original
+prompt/input, raw and decoded response, supplied model projections and every
+numerical span. `revalidateLegacyQuantityAnalysis` rechecks the manifest, original
+source values and all reference/qualitative rules, returning the unchanged
+analysis with per-reason differences and `providerCalls: 0`. Reviewed corrections
+select six finite historical interpretations. Literal values, precision and
+comparisons remain intact. Explicit area-time wording may use the historical
+minute shorthand for sky-fraction-weighted time. Active duration remains a
+separate quantity, and new rendering uses `天空比例·分钟`.
+
+Production generation has no manual span-binding input. T09 keeps actual failed
+runs and usage unchanged, stores offline revalidation separately, and selects the
+earliest original response that passes all checks. Prompt/validator strata and
+original run identities distinguish success rates and usage.
 
 ## Fusion, budget and calibration
 
@@ -186,6 +250,7 @@ T09 owns observational calibration and records a new parameter version.
 `analyzeJournalEvidence(input, dependencies?)` is the fixed analysis-only service
 for T09. It uses the same preparation, knowledge, model schema, prompt, lifecycle
 guards and correction budget as the normal graph, without an editing call.
+Successful results include the actual `outputs` and `analysisChecks` audit fields.
 Persist the returned analysis once and replay `fuseJournalAnalysis` with complete
 parameter objects. It accepts no observation labels. `JournalGenerationError.audit`
 retains safe attempts/prompts/known usage when this service fails.
@@ -218,6 +283,7 @@ usage remains unknown.
 
 ```sh
 pnpm exec vitest run tests/unit/journal-generation.test.ts tests/unit/journal-input-budget.test.ts tests/unit/journal-spatial-validation.test.ts tests/unit/journal-quantity-phrases.test.ts tests/unit/journal-quantity-scope.test.ts
+pnpm exec vitest run tests/unit/journal-quantity-protocol.test.ts tests/unit/journal-legacy-quantities.test.ts tests/unit/journal-applicability.test.ts
 node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/test-workspace.mjs tests/contracts/journal-generation-store.test.ts
 pnpm typecheck
 ```
@@ -247,8 +313,8 @@ index, records typed quantity diagnostics, and confirms that their two quantity
 false positives are resolved. Both run a complete three-call mock graph whose
 second analysis uses the structured correction locations to repair a specific
 fact; the v4 mock also keeps the two original numerical reasons unchanged.
-Historical checks/audits v1–v5 still parse without adding optional fields or
-changing digests. Prompt v4 remains unchanged; only the validator is v6.
+Historical checks/audits retain their optional-field and digest identities.
+The saved v6 replay reports describe prompt-v4 runs.
 The OLDLR v5 replay retains the original 70-minute active-duration error and
 three wrong-window references. It verifies the valid 80-minute active duration,
 independent values, shared levels and explicitly referenced global levels. Its
@@ -259,3 +325,13 @@ directory, or `HIKARI_SPATIAL_REPLAY_DIR`; it refuses to overwrite a prior repor
 It never updates T09 manifests, prompts, outputs, failures or independent labels.
 Original mixed groups remain rejected even when diagnostics identify useful
 members inside them. A normal new real analysis is separate T09 evidence.
+
+`quantity-protocol-replay.ts <case> <series>` revalidates the six explicitly
+frozen calibration runs, including `OLUOL-2022-05-02 ai-v6-recovery`. It records
+legacy span manifests and unchanged original run metadata, verifies the upgraded
+complete input envelopes, and exercises a full 209-point mock generation with
+one correction. Its local static import closure is hashed before and after the
+run, and a changed source invalidates the report. Set
+`HIKARI_QUANTITY_REPLAY_DIR` to a fresh T08A cache directory. Reports use exclusive
+creation and preserve original artifacts. The normal mock verifies complete
+rendered quantity text and distinct raw, decoded and rendered audit digests.

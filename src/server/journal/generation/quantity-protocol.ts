@@ -1,0 +1,797 @@
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { AIAnalysisSchema, type AIAnalysis, type AIAnalysisWire, type ModelArtifact } from './contracts';
+import { type QuantityReference, type QuantityRequest, type QuantitySnapshot, type QuantityAssertion, type ReasonBinding, type WireReason, QuantityProtocolSchema, QuantitySnapshotSchema } from './quantity-contracts';
+import { componentQuantities, convertedQuantity, quantitySupported, type QuantityClaim } from './quantities';
+import { evidenceGroupApplies, type SupportIndex } from './evidence';
+import { readingRange } from '../../../domain/photography/evidence-sampling';
+import { factsFor, rangeText, clock } from '../../../content/journal';
+import type { EvidenceRange } from '../../../domain/photography/evidence-types';
+export const quantityDigest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const same = (a: unknown, b: unknown) => quantityDigest(a) === quantityDigest(b);
+const overlap = (a: EvidenceRange, b: EvidenceRange) => Date.parse(a.start) < Date.parse(b.end) && Date.parse(a.end) > Date.parse(b.start);
+const covers = (a: EvidenceRange, b: EvidenceRange) => Date.parse(a.start) <= Date.parse(b.start) && Date.parse(a.end) >= Date.parse(b.end);
+const fail = (code: string): never => { throw new Error(`quantity-${code}`); };
+type Scope = ReasonBinding['scope'];
+type Context = {
+    scope: Scope;
+    ranges: EvidenceRange[];
+    factIds: string[];
+    evidenceIds: string[];
+};
+type Resolved = {
+    snapshot: QuantitySnapshot;
+    label: string;
+    scopeLabel: string;
+};
+const fields: Record<string, [
+    string,
+    string
+]> = {
+    temperature: ['气温', '°C'],
+    humidity: ['相对湿度', '%'],
+    cloudTotal: ['总云量', '%'],
+    visibility: ['能见度', 'm'],
+    windSpeed: ['风速', 'm/s'],
+    windGust: ['阵风', 'm/s'],
+    precipitation: ['原生区间降水量', 'mm'],
+    hourlyPrecipitation: ['小时降水量', 'mm'],
+    shortwaveRadiation: ['总短波辐射', 'W/m2'],
+    directRadiationHorizontal: ['水平直射辐射', 'W/m2'],
+    diffuseRadiation: ['散射辐射', 'W/m2'],
+    aerosolOpticalDepth550: ['550纳米整柱AOD', '1'],
+    directFraction: ['水平直射占直散射合量', '%'],
+    lowCloud: ['低层最大云覆盖', '%'],
+    effectiveCloud: ['有效云覆盖', '%'],
+    solarAltitude: ['太阳高度', 'deg'],
+    solarAzimuth: ['太阳方位', 'deg'],
+    cloudCoverPressure: ['压力层云覆盖', '%'],
+    geopotentialHeight: ['位势高度', 'm'],
+    weatherCode: ['天气代码', 'wmo code'],
+    referenceAqi: ['参考空气质量指数', '1'],
+};
+const sunsetFields: Record<string, [
+    string,
+    string
+]> = {
+    level: ['模型等级', 'level'],
+    score: ['模型得分', '1'],
+    frameScore: ['峰值所在帧得分', '1'],
+    coverageFraction: ['数据覆盖比例', '1'],
+    meanScoreLowerBound: ['平均得分已知下界', '1'],
+    knownScoreLowerBound: ['得分已知下界', '1'],
+    colouredAreaMinutes: ['着色面积时间', 'sky-fraction*min'],
+    activeMinutes: ['满足着色条件的持续时间', 'min'],
+    persistenceFactor: ['持续性系数', '1'],
+    skyFraction: ['着色天空比例', '1'],
+    solidAngleSr: ['着色立体角', 'sr'],
+    azimuthRange: ['方位边界', 'deg'],
+    elevationRange: ['天空仰角边界', 'deg'],
+    pressureHpa: ['峰值气压', 'hPa'],
+    remainingMinutes: ['剩余时长', 'min'],
+    remainingLevel: ['剩余模型等级', 'level'],
+};
+const allowedQuantityProse = ['一张', '一段', '一侧', '两侧', '一处', '一道', '一片', '一个', '一种', '一次', '一组', '一条', '一点', '统一', '一致', '一样', '一起', '一同', '第一眼', '进一步'];
+const forbiddenQuantityProse = '[0-9零〇一二两三四五六七八九十百千万亿半]|百分之|翻倍|倍数|几成|数成|刻钟|分钟|小时|点钟|级别为';
+/** Compact path contract; values stay in the existing summary dictionaries. */
+export const QUANTITY_INPUT_CONTRACT = Object.freeze({
+    version: 'journal-quantity-protocol-v1',
+    reference: {
+        kind: 'component|weather|opportunity|window|sunset|solar|comparison',
+        id: 'original fact/support ID',
+        path: 'exact path below'
+    },
+    component: {
+        id: 'light:N fact',
+        path: '[field]',
+        fields: Object.keys(fields)
+    },
+    weather: {
+        id: 'sN support or original series ID',
+        path: '[sampleIndex, statistic]',
+        sampleIndex: 'index in the supplied weather row.samples, with its timeVector',
+        statistic: 'value for observer; min|max|mean for spatial'
+    },
+    opportunity: {
+        id: 'opportunity fact',
+        path: '[level]'
+    },
+    window: {
+        id: 'window fact',
+        path: '[duration|remainingDuration|start|end|remainingStart|remainingEnd]'
+    },
+    sunset: {
+        id: 'sunset',
+        path: '[overall|peak,...] or [sequence,index,...] or [windows,index,...]',
+        fields: Object.keys(sunsetFields),
+        summaryMapping: 'sequence[index] = physical.frames[index]; coverageFraction = frame.coverage; directions use directionIndices into directionIndex: [azimuthRange,score,coverageFraction,cells]; cell tuple = [elevationRange,state,score,knownScoreLowerBound]; extent IDs resolve in extentIndex',
+        geometry: 'extent/remainingExtent sectors[index].azimuthRange/elevationRange[0|1]; sequence[index].directions[index].cells[index]',
+        clock: 'peak.at and range.start/end'
+    },
+    solar: {
+        id: 'solar',
+        path: 'sunrise|sunset or morningBlue/morningGolden/eveningGolden/eveningBlue.start/end; occurrences permits an explicit index'
+    },
+    comparison: {
+        id: 'comparison:N',
+        path: '[difference|threshold]'
+    },
+    display: {
+        unit: 'native unit or m/km, m/s/km/h, min/h/s; clocks use clock; area-time uses sky-fraction*min',
+        precision: '0..6',
+        mode: 'exact|approximate|lt|lte|gt|gte',
+        threshold: 'null for exact/approximate; finite number for bounds'
+    },
+    explanation: '8–120 characters of qualitative causal photography analysis; all quantities and clock assertions use references',
+    proseLiteralPolicy: {
+        normalization: 'NFKC',
+        removeExactPhrases: allowedQuantityProse,
+        rejectRemainingPattern: forbiddenQuantityProse,
+        instruction: 'This list is exhaustive. Every remaining match is invalid even inside an idiom. Rephrase qualitatively without a forbidden literal or use a typed quantity.'
+    },
+});
+
+function contextFor(analysis: AIAnalysis | AIAnalysisWire, scope: Scope, models: ModelArtifact): Context {
+    if (scope.kind === 'sunset')
+        return {
+            scope,
+            ranges: models.sunset.evaluationRanges,
+            factIds: [...analysis.sunset.factIds, ...analysis.sunset.factors.flatMap(f => f.factIds)],
+            evidenceIds: analysis.sunset.evidenceIds
+        };
+    if (scope.kind === 'opportunity') {
+        const item = analysis.opportunities.find(o => o.id === scope.id);
+        if (!item)
+            return fail('scope-reference');
+        return {
+            scope,
+            ranges: models.photography.windows.filter(w => w.opportunityId === scope.id).map(w => w.range),
+            factIds: [...item.factIds, ...item.factors.flatMap(f => f.factIds)],
+            evidenceIds: item.evidenceIds
+        };
+    }
+    const item = analysis.tradeoffs.find(t => t.windowId === scope.id), window = models.photography.windows.find(w => w.id === scope.id);
+    if (!item || !window)
+        return fail('scope-reference');
+    return {
+        scope,
+        ranges: [window.range],
+        factIds: item.factIds,
+        evidenceIds: []
+    };
+}
+
+function seriesIdentity(models: ModelArtifact, id: string) {
+    const series = models.evidence.series.find(s => s.id === id);
+    if (!series)
+        return fail('reference-unresolved');
+    const point = models.evidence.samplingPlan.points.find(p => p.id === series.pointId);
+    return {
+        source: series.sourceId,
+        provider: series.provider,
+        dataset: series.dataset,
+        model: series.model,
+        point,
+        field: series.field,
+        pressure: series.pressureHpa,
+        unit: series.unit,
+        statistic: series.temporalSemantics,
+        nativeStep: series.nativeStepSeconds,
+        outputStep: series.outputStepSeconds,
+        derivation: series.derivation
+    };
+}
+
+function snapshot(models: ModelArtifact, field: string, value: number, unit: string, precision: number | null, ranges: EvidenceRange[], evidenceIds: string[], identity: unknown, provenance: unknown, semanticRanges = ranges): QuantitySnapshot {
+    if (!Number.isFinite(value) || !ranges.length)
+        return fail('unavailable');
+    return QuantitySnapshotSchema.parse({
+        field,
+        value,
+        unit,
+        precision,
+        ranges,
+        evidenceIds,
+        semanticIdentity: JSON.parse(JSON.stringify({
+            identity,
+            point: models.evidence.samplingPlan.points.find(p => p.id === models.sunset.input.pointId),
+            ranges: [...semanticRanges].sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || Date.parse(a.end) - Date.parse(b.end))
+        })) as z.infer<ReturnType<typeof z.json>>,
+        provenance: JSON.parse(JSON.stringify(provenance)) as z.infer<ReturnType<typeof z.json>>
+    });
+}
+const sortedIdentities = (models: ModelArtifact, ids: string[]) => ids.map(id => seriesIdentity(models, id)).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+// Exactly the ordering used by summarizeModels weather entries, including the
+// original ISO spellings. The timeVector describes each displayed sample.
+const weatherSampleKeys = (models: ModelArtifact, ids: string[]) => [...new Set(ids.flatMap(id => (models.evidence.series.find(s => s.id === id) ?? fail('reference-unresolved')).samples.map(s => JSON.stringify([s.validTime, s.validRange]))))].sort((a, b) => a.localeCompare(b));
+
+function getPath(value: unknown, path: QuantityReference['path']): unknown {
+    for (const part of path) {
+        if (typeof part === 'string' && ['__proto__', 'constructor', 'prototype'].includes(part))
+            return fail('path');
+        if (value === null || typeof value !== 'object' || !Object.hasOwn(value, part))
+            return fail('path');
+        value = (value as Record<string | number, unknown>)[part];
+    }
+    return value;
+}
+
+function assertRange(ranges: EvidenceRange[], context: Context) {
+    if (!ranges.length || ranges.some(range => !context.ranges.some(scope => overlap(range, scope))))
+        fail('range');
+}
+
+function allowedEvidence(models: ModelArtifact, support: SupportIndex, context: Context) {
+    const allowed = new Set(context.evidenceIds.flatMap(id => support[id] ?? [id]));
+    for (const fact of factsFor(models).filter(f => context.factIds.includes(f.id)))
+        for (const id of fact.evidenceIds)
+            allowed.add(id);
+    if (context.scope.kind === 'sunset')
+        for (const id of [...allowed])
+            if (!models.sunset.evidenceIds.includes(id))
+                allowed.delete(id);
+    return allowed;
+}
+
+function resolveWeather(ref: QuantityReference, models: ModelArtifact, support: SupportIndex, context: Context): Resolved {
+    const ids = models.evidence.series.some(s => s.id === ref.id) ? [ref.id] : support[ref.id];
+    if (!ids?.length)
+        return fail('reference-unresolved');
+    const rows = ids.map(id => models.evidence.series.find(s => s.id === id) ?? fail('reference-unresolved'));
+    const [index, statistic] = ref.path;
+    if (ref.path.length !== 2 || typeof index !== 'number' || !['value', 'min', 'max', 'mean'].includes(String(statistic)))
+        return fail('path');
+    if (!rows.every(row => same(seriesIdentity(models, row.id), seriesIdentity(models, rows[0].id)))) {
+        // Spatial groups differ only by point coordinates.
+        const metadata = rows.map(row => {
+            const { point: _point, ...rest } = seriesIdentity(models, row.id);
+            return rest;
+        });
+        if (!metadata.every(row => same(row, metadata[0])))
+            return fail('ambiguous-source');
+    }
+    const spatial = rows.some(row => row.pointId !== models.sunset.input.pointId);
+    if (spatial && context.scope.kind !== 'sunset' || statistic === 'value' && rows.length !== 1 || !spatial && statistic !== 'value')
+        return fail('statistic');
+    const allowed = allowedEvidence(models, support, context);
+    if (!evidenceGroupApplies(models, ids, context.ranges, context.scope.kind === 'sunset', allowed))
+        return fail('evidence-scope');
+    const keys = weatherSampleKeys(models, ids);
+    const key = keys[index];
+    if (!key)
+        return fail('path');
+    const samples = rows.map(row => ({
+        row,
+        sample: row.samples.find(sample => JSON.stringify([sample.validTime, sample.validRange]) === key)
+    }));
+    if (samples.some(v => !v.sample))
+        return fail('unavailable');
+    const ranges = samples.map(({ row, sample }) => readingRange(row, sample!) ?? fail('unavailable'));
+    assertRange(ranges, context);
+    if (!ranges.every(range => same(range, ranges[0])))
+        return fail('ambiguous-source');
+    const values = samples.flatMap(v => v.sample!.value === null ? [] : [v.sample!.value]);
+    if (!values.length)
+        return fail('unavailable');
+    const value = statistic === 'min' ? Math.min(...values) : statistic === 'max' ? Math.max(...values) : statistic === 'mean' ? values.reduce((a, b) => a + b, 0) / values.length : values[0];
+    const row = rows[0], label = fields[row.field]?.[0] ?? row.field;
+    const identity = {
+        kind: 'weather',
+        members: sortedIdentities(models, ids),
+        sample: JSON.parse(key),
+        statistic
+    };
+    return {
+        snapshot: snapshot(models, row.field, value, row.unit, null, [ranges[0]], ids, identity, samples.map(({ row, sample }) => ({
+            id: row.id,
+            issuedAt: row.issuedAt,
+            runIdentity: row.runIdentity,
+            state: sample!.state,
+            value: sample!.value,
+            validTime: sample!.validTime,
+            validRange: sample!.validRange
+        }))),
+        label: `${row.pressureHpa === null ? '' : `${row.pressureHpa}百帕层`}${label}${spatial ? ({
+            min: '空间最小值',
+            max: '空间最大值',
+            mean: '空间平均值'
+        } as Record<string, string>)[String(statistic)] : ''}`,
+        scopeLabel: `${rangeText(ranges[0])}原生预报区间`
+    };
+}
+/** Resolve finite, named model paths. No arbitrary JSON leaf becomes a claim. */
+
+function resolveQuantity(ref: QuantityReference, models: ModelArtifact, support: SupportIndex, context: Context): Resolved {
+    if (ref.kind === 'weather')
+        return resolveWeather(ref, models, support, context);
+    if (ref.kind === 'comparison') {
+        const id = support[ref.id]?.[0] ?? ref.id, comparison = models.evidence.comparisons.find(c => c.id === id);
+        if (!comparison || ref.path.length !== 1 || !['difference', 'threshold'].includes(String(ref.path[0])))
+            return fail('path');
+        const rows = models.evidence.series.filter(s => comparison.evidenceIds.includes(s.id));
+        if (!rows.length || !evidenceGroupApplies(models, comparison.evidenceIds, context.ranges, context.scope.kind === 'sunset', allowedEvidence(models, support, context)))
+            return fail('evidence-scope');
+        const range = comparison.validRange ?? {
+            start: comparison.validTime,
+            end: new Date(Date.parse(comparison.validTime) + 1).toISOString()
+        };
+        assertRange([range], context);
+        const field = String(ref.path[0]), value = comparison[field as 'difference' | 'threshold'];
+        if (value === null)
+            return fail('unavailable');
+        return {
+            snapshot: snapshot(models, `comparison.${field}`, value, rows[0].unit, null, [range], comparison.evidenceIds, {
+                kind: 'comparison',
+                field: comparison.field,
+                path: ref.path,
+                members: sortedIdentities(models, comparison.evidenceIds)
+            }, comparison),
+            label: `${fields[comparison.field]?.[0] ?? comparison.field}来源${field === 'difference' ? '差值' : '分歧阈值'}`,
+            scopeLabel: rangeText(range)
+        };
+    }
+    if (!context.factIds.includes(ref.id))
+        return fail('fact-reference');
+    if (ref.kind === 'component') {
+        const index = /^light:(\d+)$/u.exec(ref.id)?.[1], component = index === undefined ? undefined : models.photography.components[Number(index)];
+        const field = String(ref.path[0]);
+        if (!component || ref.path.length !== 1 || !fields[field])
+            return fail('path');
+        assertRange([component.range], context);
+        const quantities = componentQuantities(models, component).filter(q => q.field === field);
+        // Prefer the exact selected ratio, then a single native support value.
+        const preferred = quantities.filter(q => q.origin === 'ratio');
+        const published = quantities.filter(q => q.origin === 'program');
+        const samples = quantities.filter(q => q.origin === 'sample' && q.evidenceIds.every(id => component.evidenceIds.includes(id)));
+        const matching = samples.filter(sample => !published.length || published.some(q => quantitySupported({
+            field: q.field,
+            value: q.value,
+            unit: q.unit,
+            approximate: true,
+            exact: false,
+            digits: Math.max(0, -Math.log10(q.precision ?? 1)),
+            comparison: 'eq',
+            index: 0
+        }, [sample])));
+        const uniqueNative = matching.length && matching.every(q => q.value === matching[0].value && q.unit === matching[0].unit) ? matching : [];
+        const candidates = preferred.length ? preferred : uniqueNative.length ? uniqueNative : published.length ? published : samples;
+        if (!candidates.length)
+            return fail('unavailable');
+        if (!candidates.every(q => q.value === candidates[0].value && q.unit === candidates[0].unit && q.precision === candidates[0].precision))
+            return fail('ambiguous-source');
+        const q = candidates[0];
+        const identities = sortedIdentities(models, q.evidenceIds);
+        return {
+            snapshot: snapshot(models, field, q.value, q.unit, q.precision, [component.range], q.evidenceIds, {
+                kind: 'component',
+                field,
+                range: component.range,
+                statistic: q.nativeStatistic,
+                members: identities,
+                denominator: q.denominator ? {
+                    fields: q.denominator.fields,
+                    unit: q.denominator.unit,
+                    range: q.denominator.range
+                } : null
+            }, {
+                quantity: q,
+                samples: q.evidenceIds.map(id => {
+                    const s = models.evidence.series.find(s => s.id === id)!;
+                    return {
+                        id,
+                        issuedAt: s.issuedAt,
+                        runIdentity: s.runIdentity,
+                        samples: s.samples.filter(sample => {
+                            const r = readingRange(s, sample);
+                            return r && covers(r, component.range);
+                        })
+                    };
+                })
+            }),
+            label: fields[field][0],
+            scopeLabel: rangeText(component.range)
+        };
+    }
+    if (ref.kind === 'opportunity') {
+        const opportunity = models.photography.opportunities.find(o => o.id === ref.id);
+        if (!opportunity || ref.path.length !== 1 || ref.path[0] !== 'level' || context.scope.kind === 'opportunity' && context.scope.id !== ref.id)
+            return fail('path');
+        const ranges = models.photography.windows.filter(w => w.opportunityId === ref.id).map(w => w.range);
+        assertRange(ranges, context);
+        return {
+            snapshot: snapshot(models, 'level', opportunity.level, 'level', null, ranges, opportunity.evidenceIds, {
+                kind: 'opportunity',
+                id: ref.id,
+                path: ref.path
+            }, {
+                modelVersion: models.photography.modelVersion,
+                parameterVersion: models.photography.parameterVersion
+            }),
+            label: '模型机会等级',
+            scopeLabel: ranges.map(rangeText).join('、')
+        };
+    }
+    if (ref.kind === 'window') {
+        const window = models.photography.windows.find(w => w.id === ref.id), field = String(ref.path[0]);
+        if (!window || ref.path.length !== 1 || !['duration', 'remainingDuration', 'start', 'end', 'remainingStart', 'remainingEnd'].includes(field))
+            return fail('path');
+        if (context.scope.kind === 'tradeoff' && context.scope.id !== ref.id)
+            return fail('scope-reference');
+        if (context.scope.kind === 'opportunity' && context.scope.id !== window.opportunityId)
+            return fail('scope-reference');
+        const range = field.startsWith('remaining') ? window.remainingRange : window.range;
+        if (!range)
+            return fail('unavailable');
+        assertRange([window.range], context);
+        const duration = field.endsWith('Duration') || field === 'duration';
+        const value = duration ? (Date.parse(range.end) - Date.parse(range.start)) / 60000 : Date.parse(field.endsWith('End') || field === 'end' ? range.end : range.start);
+        return {
+            snapshot: snapshot(models, field, value, duration ? 'min' : 'clock', null, [range], window.evidenceIds, {
+                kind: 'window',
+                id: ref.id,
+                field,
+                opportunityId: window.opportunityId
+            }, {
+                range: window.range,
+                remainingRange: window.remainingRange,
+                assessedAt: models.photography.assessedAt
+            }, [window.range]),
+            label: ({
+                duration: '窗口总时长',
+                remainingDuration: '窗口剩余时长',
+                start: '窗口开始',
+                end: '窗口结束',
+                remainingStart: '剩余窗口开始',
+                remainingEnd: '剩余窗口结束'
+            } as Record<string, string>)[field],
+            scopeLabel: rangeText(window.range)
+        };
+    }
+    if (ref.kind === 'solar') {
+        if (ref.id !== 'solar' || !/^(?:occurrences\.)?(?:sunrise|sunset|morningBlue|morningGolden|eveningGolden|eveningBlue)(?:\.\d+)?(?:\.(?:start|end))?$/u.test(ref.path.join('.')))
+            return fail('path');
+        const value = getPath(models.solar, ref.path);
+        if (typeof value !== 'string' || !Number.isFinite(Date.parse(value)))
+            return fail('unavailable');
+        return {
+            snapshot: snapshot(models, `solar.${ref.path.join('.')}`, Date.parse(value), 'clock', null, [models.evidence.requestedRange], [], {
+                kind: 'solar',
+                path: ref.path
+            }, { solar: models.solar }),
+            label: `太阳计算${({
+                sunrise: '日出',
+                sunset: '日落',
+                morningBlue: '晨间蓝调',
+                morningGolden: '晨间黄金时段',
+                eveningGolden: '傍晚黄金时段',
+                eveningBlue: '傍晚蓝调'
+            } as Record<string, string>)[String(ref.path.find(p => typeof p === 'string' && p !== 'occurrences'))]}${ref.path.includes('start') ? '开始' : ref.path.includes('end') ? '结束' : ''}`,
+            scopeLabel: '北京时间'
+        };
+    }
+    if (ref.kind !== 'sunset' || ref.id !== 'sunset')
+        return fail('path');
+    const path = ref.path.join('.');
+    const permitted = /^(?:(?:overall|peak)\.|sequence\.\d+\.|windows\.\d+\.)(?:(?:extent|remainingExtent)\.(?:sectors\.\d+\.)?|directions\.\d+\.(?:cells\.\d+\.)?)?(?:level|score|frameScore|coverageFraction|meanScoreLowerBound|knownScoreLowerBound|colouredAreaMinutes|activeMinutes|persistenceFactor|skyFraction|solidAngleSr|azimuthRange\.[01]|elevationRange\.[01]|pressureHpa|remainingMinutes|remainingLevel|at|range\.(?:start|end))$/u;
+    if (!permitted.test(path))
+        return fail('path');
+    if (context.scope.kind !== 'sunset' && !['overall.level', 'peak.level'].includes(path))
+        return fail('scope-reference');
+    const raw = getPath(models.sunset, ref.path), isClock = typeof raw === 'string';
+    const value = isClock ? Date.parse(raw) : raw;
+    if (typeof value !== 'number' || !Number.isFinite(value))
+        return fail('unavailable');
+    const leaf = String(ref.path.at(typeof ref.path.at(-1) === 'number' ? -2 : -1));
+    const definition = isClock ? [leaf === 'at' ? '峰值时刻' : '评价边界时刻', 'clock'] : sunsetFields[leaf];
+    if (!definition)
+        return fail('path');
+    const ranges = ref.path[0] === 'sequence' ? [models.sunset.sequence[Number(ref.path[1])].range] : ref.path[0] === 'windows' ? [models.sunset.windows[Number(ref.path[1])].range] : models.sunset.evaluationRanges;
+    assertRange(ranges, context);
+    const field = path === 'overall.level' ? 'overallLevel' : path === 'peak.level' ? 'peakLevel' : leaf === 'activeMinutes' ? 'activeDuration' : leaf === 'colouredAreaMinutes' ? 'colouredAreaTime' : `sunset.${path}`;
+    return {
+        snapshot: snapshot(models, field, value, definition[1], null, ranges, ['sunset'], {
+            kind: 'sunset',
+            path: ref.path,
+            modelVersion: models.sunset.modelVersion,
+            parameterVersion: models.sunset.parameterVersion
+        }, {
+            inputHash: models.sunset.input.hash,
+            evidenceIdsDigest: quantityDigest(models.sunset.evidenceIds),
+            assessedAt: models.sunset.assessedAt
+        }),
+        label: `${ref.path[0] === 'overall' ? '整体' : ref.path[0] === 'peak' ? '局部峰值' : ref.path[0] === 'sequence' ? '评价帧' : '晚霞窗口'}${definition[0]}${typeof ref.path.at(-1) === 'number' ? (ref.path.at(-1) === 0 ? '起点' : '终点') : ''}`,
+        scopeLabel: ranges.map(rangeText).join('、')
+    };
+}
+
+function convert(snapshot: QuantitySnapshot, unit: string) {
+    if (snapshot.unit === 'clock')
+        return unit === 'clock' ? {
+            value: snapshot.value,
+            precision: null
+        } : null;
+    return convertedQuantity(snapshot, unit);
+}
+
+function assertionFor(request: QuantityRequest, source: QuantitySnapshot): QuantityAssertion {
+    const { display } = request, converted = convert(source, display.unit);
+    if (!converted)
+        return fail('unit');
+    const bound = ['lt', 'lte', 'gt', 'gte'].includes(display.mode);
+    if (bound !== (display.threshold !== null))
+        return fail('threshold');
+    if (source.unit === 'clock' && (display.mode !== 'exact' || display.precision !== 0))
+        return fail('clock-format');
+    const requestedValue = bound ? display.threshold! : converted.value;
+    const roundedValue = Math.round(requestedValue * 10 ** display.precision) / 10 ** display.precision;
+    if (source.unit !== 'clock' && display.mode !== 'approximate' && Math.abs(requestedValue - roundedValue) > 1e-9)
+        return fail('display-precision');
+    const value = source.unit === 'clock' ? requestedValue : roundedValue;
+    return {
+        field: source.field,
+        value,
+        unit: display.unit,
+        approximate: display.mode === 'approximate',
+        exact: display.mode === 'exact',
+        digits: display.precision,
+        comparison: bound ? display.mode as QuantityAssertion['comparison'] : 'eq'
+    };
+}
+
+function supportsAssertion(assertion: QuantityAssertion, source: QuantitySnapshot) {
+    if (source.unit === 'clock')
+        return assertion.unit === 'clock' && assertion.comparison === 'eq' && assertion.value === source.value;
+    return quantitySupported({
+        ...assertion,
+        index: 0
+    } as QuantityClaim, [
+        {
+            ...source,
+            range: source.ranges[0],
+            pointId: 'bound',
+            origin: 'program',
+            nativeStatistic: 'typed-reference'
+        }
+    ]);
+}
+const displayUnits: Record<string, string> = {
+    m: '米',
+    km: '公里',
+    'm/s': '米/秒',
+    'km/h': '公里/小时',
+    min: '分钟',
+    h: '小时',
+    s: '秒',
+    deg: '°',
+    level: '级',
+    'W/m2': '瓦/平方米',
+    '°C': '℃',
+    hPa: '百帕',
+    'sky-fraction*min': '天空比例·分钟',
+    sr: '球面度',
+    '1': ''
+};
+
+function numberText(assertion: QuantityAssertion) {
+    if (assertion.unit === 'clock')
+        return clock(new Date(assertion.value).toISOString());
+    const modifier = assertion.comparison === 'eq' ? (assertion.approximate ? '约' : '') : ({
+        lt: '不足',
+        lte: '至多',
+        gt: '超过',
+        gte: '至少'
+    } as const)[assertion.comparison];
+    return `${modifier}${assertion.value}${displayUnits[assertion.unit] ?? assertion.unit}`;
+}
+
+export function freeQuantityExplanationIssues(text: string): string[] {
+    // Fixed photography action counts are prose. Numerical conditions, clocks,
+    // fractions, multipliers and Chinese numerical claims use typed references.
+    const prose = text.normalize('NFKC').replace(new RegExp(allowedQuantityProse.join('|'), 'gu'), '');
+    return new RegExp(forbiddenQuantityProse, 'u').test(prose) ? ['analysis-free-quantity'] : [];
+}
+const renderBlocks = (blocks: ReasonBinding['blocks']) => blocks.map(block => [...block.quantities.map(q => q.originalText), block.explanation].join('')).join('');
+
+export function compileAnalysisQuantities(wire: AIAnalysisWire, models: ModelArtifact, support: SupportIndex): AIAnalysis {
+    const reasons: ReasonBinding[] = [];
+    const compile = (scope: Scope, blocks: WireReason, limit: number) => {
+        const context = contextFor(wire, scope, models);
+        const bound = blocks.map((block, blockIndex) => ({
+            explanation: block.explanation,
+            quantities: block.quantities.map((request, quantityIndex) => {
+                try {
+                    const resolved = resolveQuantity(request.ref, models, support, context), assertion = assertionFor(request, resolved.snapshot);
+                    if (!supportsAssertion(assertion, resolved.snapshot))
+                        return fail('unsupported-assertion');
+                    return {
+                        ref: request.ref,
+                        originalRef: request.ref,
+                        display: request.display,
+                        assertion,
+                        originalSupport: resolved.snapshot,
+                        originalSupportDigest: quantityDigest(resolved.snapshot),
+                        originalText: `${resolved.scopeLabel}的${resolved.label}${numberText(assertion)}。`
+                    };
+                }
+                catch (error) {
+                    const code = error instanceof Error && /^quantity-[a-z-]+$/u.test(error.message) ? error.message : 'quantity-invalid';
+                    throw Error(`${code}:${scope.kind === 'sunset' ? 'sunset' : scope.id}/reason[${blockIndex}]/quantities[${quantityIndex}]`);
+                }
+            })
+        }));
+        const renderedReason = renderBlocks(bound);
+        if (renderedReason.length > limit)
+            throw Error(`quantity-reason-length:${scope.kind === 'sunset' ? 'sunset' : scope.id}/reason`);
+        reasons.push({
+            scope,
+            blocks: bound,
+            renderedReason,
+            renderedDigest: quantityDigest(renderedReason)
+        });
+        return renderedReason;
+    };
+    return AIAnalysisSchema.parse({
+        ...wire,
+        schemaVersion: 'journal-ai-analysis-v1',
+        opportunities: wire.opportunities.map(o => ({
+            ...o,
+            reason: compile({
+                kind: 'opportunity',
+                id: o.id
+            }, o.reason, 600)
+        })),
+        sunset: {
+            ...wire.sunset,
+            reason: compile({
+                kind: 'sunset',
+                id: 'sunset'
+            }, wire.sunset.reason, 600)
+        },
+        tradeoffs: wire.tradeoffs.map(t => ({
+            ...t,
+            reason: compile({
+                kind: 'tradeoff',
+                id: t.windowId
+            }, t.reason, 400)
+        })),
+        quantityProtocol: {
+            version: 'journal-quantity-protocol-v1',
+            reasons
+        }
+    });
+}
+/** Validate the saved assertion and text against current evidence, without
+ * replacing either with a freshly rendered current value. */
+
+export function validateAnalysisQuantities(analysis: AIAnalysis, models: ModelArtifact, support: SupportIndex): string[] {
+    const protocol = QuantityProtocolSchema.safeParse(analysis.quantityProtocol);
+    if (!protocol.success)
+        return ['analysis-quantity-protocol'];
+    const scopes = [
+        ...analysis.opportunities.map(o => ({
+            scope: {
+                kind: 'opportunity' as const,
+                id: o.id
+            },
+            reason: o.reason
+        })),
+        {
+            scope: {
+                kind: 'sunset' as const,
+                id: 'sunset'
+            },
+            reason: analysis.sunset.reason
+        },
+        ...analysis.tradeoffs.map(t => ({
+            scope: {
+                kind: 'tradeoff' as const,
+                id: t.windowId
+            },
+            reason: t.reason
+        }))
+    ];
+    const issues: string[] = [];
+    if (protocol.data.reasons.length !== scopes.length || new Set(protocol.data.reasons.map(r => JSON.stringify(r.scope))).size !== scopes.length)
+        issues.push('analysis-quantity-coverage');
+    for (const { scope, reason } of scopes) {
+        const binding = protocol.data.reasons.find(r => same(r.scope, scope));
+        const add = (code: string) => issues.push(code, `${code}:${scope.kind === 'sunset' ? 'sunset.reason' : scope.id}`);
+        if (!binding) {
+            add('analysis-quantity-coverage');
+            continue;
+        }
+        if (reason !== binding.renderedReason || quantityDigest(reason) !== binding.renderedDigest || reason !== renderBlocks(binding.blocks))
+            add('analysis-quantity-render');
+        try {
+            const context = contextFor(analysis, scope, models);
+            for (const block of binding.blocks) {
+                for (const issue of freeQuantityExplanationIssues(block.explanation))
+                    add(issue);
+                for (const quantity of block.quantities) {
+                    if (quantityDigest(quantity.originalSupport) !== quantity.originalSupportDigest)
+                        fail('snapshot-digest');
+                    const original = assertionFor({
+                        ref: quantity.originalRef,
+                        display: quantity.display
+                    }, quantity.originalSupport);
+                    if (!same(original, quantity.assertion) || !supportsAssertion(quantity.assertion, quantity.originalSupport))
+                        fail('original-assertion');
+                    const current = resolveQuantity(quantity.ref, models, support, context);
+                    if (!same(current.snapshot.semanticIdentity, quantity.originalSupport.semanticIdentity))
+                        fail('identity-changed');
+                    if (!supportsAssertion(quantity.assertion, current.snapshot))
+                        fail('assertion-expired');
+                    const expected = `${current.scopeLabel}的${current.label}${numberText(quantity.assertion)}。`;
+                    if (expected !== quantity.originalText)
+                        fail('render-changed');
+                }
+            }
+        }
+        catch (error) {
+            add(error instanceof Error ? error.message : 'analysis-quantity-invalid');
+        }
+    }
+    return [...new Set(issues)];
+}
+/** T10 calls this after migrating ordinary fact/evidence references. Original
+ * proofs, displayed values and reason strings are preserved byte for byte. */
+
+export function migrateAnalysisQuantityReferences(ai: AIAnalysis, originalModels: ModelArtifact, currentModels: ModelArtifact, originalSupport: SupportIndex, currentSupport: SupportIndex, map: {
+    fact: (id: string) => string;
+    evidence: (id: string) => string;
+}): AIAnalysis {
+    if (!ai.quantityProtocol)
+        return ai;
+    const migrate = (ref: QuantityReference): QuantityReference => {
+        if (ref.kind === 'weather') {
+            const id = map.evidence(ref.id), oldIds = originalModels.evidence.series.some(s => s.id === ref.id) ? [ref.id] : originalSupport[ref.id], newIds = currentModels.evidence.series.some(s => s.id === id) ? [id] : currentSupport[id];
+            if (!oldIds?.length || !newIds?.length)
+                return fail('reference-unresolved');
+            const oldKeys = weatherSampleKeys(originalModels, oldIds), newKeys = weatherSampleKeys(currentModels, newIds), key = oldKeys[Number(ref.path[0])], index = newKeys.indexOf(key);
+            if (index < 0)
+                return fail('reference-time-changed');
+            return {
+                ...ref,
+                id,
+                path: [index, ...ref.path.slice(1)]
+            };
+        }
+        if (ref.kind === 'comparison') {
+            const oldId = originalSupport[ref.id]?.[0] ?? ref.id, old = originalModels.evidence.comparisons.find(c => c.id === oldId);
+            if (!old)
+                return fail('reference-unresolved');
+            const members = old.evidenceIds.map(id => map.evidence(id)).flatMap(id => currentSupport[id] ?? [id]).sort();
+            const matches = currentModels.evidence.comparisons.filter(c => c.field === old.field && c.pointId === old.pointId && c.validTime === old.validTime && same(c.validRange, old.validRange) && same([...c.evidenceIds].sort(), members));
+            if (matches.length !== 1)
+                return fail('reference-ambiguous');
+            return {
+                ...ref,
+                id: matches[0].id
+            };
+        }
+        return {
+            ...ref,
+            id: map.fact(ref.id)
+        };
+    };
+    return {
+        ...ai,
+        quantityProtocol: {
+            ...ai.quantityProtocol,
+            reasons: ai.quantityProtocol.reasons.map(binding => ({
+                ...binding,
+                scope: binding.scope.kind === 'sunset' ? binding.scope : {
+                    ...binding.scope,
+                    id: map.fact(binding.scope.id)
+                },
+                blocks: binding.blocks.map(block => ({
+                    ...block,
+                    quantities: block.quantities.map(quantity => ({
+                        ...quantity,
+                        ref: migrate(quantity.ref)
+                    }))
+                }))
+            }))
+        }
+    };
+}
