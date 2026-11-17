@@ -339,3 +339,11 @@ T10-R1主代理集成补充：typed数值句通过当前原断言验证后，时
 - worker的presentation/adapter/sources三suite47项和legacy home-advice六项通过，先前bag-reserved-slot失败在当前状态通过。桌面23不同用例首次22通过/1焦点失败，修复左右页重复入口定位后相关5项通过，最终准备文案/长报折叠另2项通过，重复覆盖不相加。最终pnpm typecheck及git diff --check通过。
 - 验证涵盖十类状态、减少动效、无脚本全文和原生目录、键盘焦点、选时、同一期更新的详情/锚点/手册续页/来源指标与嵌套小时恢复，独立计划宿主与草稿保持。历史T08获准整期人工阅读和渲染保留原文，SHAca0592310e28634f85b841072e15a64e2cd641b146194c6476c650cb7e28735a；此项属于历史实际内容和当前展示证据，本轮无新模型调用。
 - Next启动曾因升级提示退出，原命令重试成功，依赖版本未变，目标部署适用性与最终镜像交T15。配置spec-worker-astra-high/gpt-6-astra/high，实际运行模型元数据不可得。worker退休。
+
+
+## T09-R3 — 校准原件封存与独立执行修正
+
+- 基础设施补证接受，T09整卡仍执行中。主代理核对execution-bytecode-correction.json SHA b8d8c97cdf700c1f359e95900065b2f60d98adddd45f0a6b4d698c7cf46ff917、新series及8份原manifest、实际wrapper全部身份一致。审阅Python -I下显式关闭字节码写入及真实wrapper导入回归，复用0 CLI/0 inference/0 pycache通过证据。
+- ai-v8校准8例完成，有效3例含2个可信旧原件重验和1个实际prompt-v6，失败5例原样保留。ai-v9-frozen携带各原提示/validator/series/运行身份与原字节，157源码闭包。执行修正不改物理数值、提示或校验语义。
+- OLUOL-July第一分析quantity-display-precision，第二调用600058ms触发本地时限且缺最终usage，结果deadline-exceeded。诊断不能确认远端长尾或网络中断。恢复1个崩溃run、0冲突，认证目录元数据刷新通过后继续唯一未运行OLDLR-July，2calls/195927tokens成功。当前已知小计2054765tokens含技术probe，7次未知（原6与新增超时1），总用量null。
+- 校准融合网格delta均为0，下界可比分母6含foundation，实际有效AI下界分母2，工程融合默认值保留。参数与输入封存后才执行独立对照，独立结果随后另行验收。
