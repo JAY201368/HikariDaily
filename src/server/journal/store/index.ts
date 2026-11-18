@@ -9,13 +9,13 @@ import { weatherEvidenceId } from '../../cache/evidence-key';
 import { getPool } from '../../workspace/db';
 import { assertKnowledgeActive } from '../../workspace/knowledge';
 import { assertSiteConfigVersion } from '../model/config';
-import { LEASED_STATES, nextRetry } from '../jobs/policy';
+import { LEASED_STATES, MAX_ATTEMPTS, nextRetry } from '../jobs/policy';
 import { encodeArtifact, insertArtifact, readEvidence, FULL_ANALYSIS_CODEC, type AnalysisStorageCodec } from './artifacts';
 import { ComputationInputsSchema, ReuseContextSchema, WeatherValidationSchema, validateReuseContext, reconstructVerifiedWeather, checkVerificationDigest, type ReuseContext, type ComputationInputs, type WeatherValidation } from './reuse';
-import { CandidateMetadataSchema, RetainGenerationSchema, DayKeySchema, FailureSchema, GenerationVersionsSchema, LeaseSchema,
+import { CandidateMetadataSchema, CandidateRecoverySchema, RecoverySourceSchema, RetainGenerationSchema, DayKeySchema, FailureSchema, GenerationVersionsSchema, LeaseSchema, RunMetadataSchema,
   JournalStoreError, digest, candidateDigest, generationAnalysisDigest, fail, parsePublic, shanghaiDay, shanghaiHour,
-  type RetainGeneration, type DayKey, type Failure, type GenerationVersions, type JobStatus, type Lease } from './contracts';
-import { appendAttemptDiagnostic, AttemptDiagnostics, diagnosticFailure, JournalTargetChangedError, targetVersionChanges, type DiagnosticEvent, type TargetDimension } from './diagnostics';
+  type CandidateRecovery, type RetainGeneration, type DayKey, type Failure, type GenerationVersions, type JobStatus, type Lease, type RecoverySource } from './contracts';
+import { appendAttemptDiagnostic, AttemptDiagnostics, diagnosticFailure, JournalTargetChangedError, targetVersionChanges, type DiagnosticEvent, type RecoveryRejection, type TargetDimension } from './diagnostics';
 export * from './contracts';
 export * from './reuse';
 export type { AnalysisStorageCodec } from './artifacts';
@@ -24,6 +24,20 @@ type DayRow = QueryResultRow & { place_id: string; local_date: Date; local_date_
 type JobRow = QueryResultRow & { id: string; place_id: string; local_date: Date; kind: 'check' | 'generate'; dedupe_key: string; target_identity: string | null; retry_cycle: number; check_id: string | null; generation_version: string | null; evidence_id: string | null; versions: GenerationVersions | null; status: JobStatus; attempt: number; fence: string; lease_token: string | null; lease_expires_at: Date | null };
 type CandidateRow = QueryResultRow & { generation_analysis_digest: string | null; digest: string; payload: unknown; content_generated_at: Date; validation: 'pending' | 'passed' | 'failed'; validation_version: string | null; validated_at: Date | null };
 export type PublicSnapshot<B> = { schemaVersion: 'journal-public-v1'; versions: GenerationVersions; body: B; runs: z.infer<typeof CandidateMetadataSchema>['runs'] };
+export type SavedCandidateSource<B,G> = {
+  source: RecoverySource;
+  payload: PublicSnapshot<B>;
+  analysis: G;
+  day: DayKey;
+  targetIdentity: string;
+  jobStatus: JobStatus;
+  attemptOutcome: string | null;
+};
+type CandidateSourceResult<B,G> = {candidate: SavedCandidateSource<B,G>} | {reason: RecoveryRejection};
+const recoverySourcesSQL = `FROM journal_candidates c
+  JOIN journal_attempts a USING(job_id,fence)
+  WHERE c.job_id=$1 AND c.fence<$2 AND c.validation IN ('pending','passed')
+    AND (a.outcome='lease_expired' OR (a.outcome='retry_wait' AND a.failure->>'code' IN ('lease-expired','cancelled','worker-error','upstream-unavailable')))`;
 export type Edition<B> = DayKey & { id: string; edition: number; jobId: string; operationId: string; generationVersion: number; identity: string; evidenceId: string; digest: string; generationAnalysisDigest: string | null; payload: PublicSnapshot<B>; contentGeneratedAt: string; weatherCheckedAt: string; publishedAt: string; validation: { status: 'passed'; version: string; validatedAt: string } };
 export type ReadResult<B,P> = { status: 'storage-unavailable' } | { status: 'available'; edition: Edition<B> | null; latest: { evidenceId: string; checkSequence: number; weatherCheckedAt: string; projection: P } | null; generation: { version: number; identity: string | null; evidenceId: string | null; versions: GenerationVersions | null }; jobs: { kind: string; status: JobStatus; attempt: number }[] };
 export type JournalStoreOptions<B,A,P,G=unknown> = {
@@ -33,6 +47,7 @@ export type JournalStoreOptions<B,A,P,G=unknown> = {
   /** Pass server-owned strict schemas. Never derive them from an HTTP request. */
   bodySchema: z.ZodType<B>; analysisSchema: z.ZodType<A>; projectionSchema: z.ZodType<P>; generationAnalysisSchema?: z.ZodType<G>;
   analysisStorageCodec?: AnalysisStorageCodec<A>;
+  candidateRecoveryValidator?: string;
 };
 const unavailableCodes = new Set(['ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENOTFOUND','57P01','57P02','57P03','42P01','42703','53300','57014','WORKSPACE_UNAVAILABLE']);
 export function databaseUnavailable(error: unknown): boolean {
@@ -201,15 +216,18 @@ export class JournalStore<B,A,P,G=unknown> {
       const jobs = (await client.query<JobRow>(`SELECT j.* FROM journal_jobs j WHERE j.place_id=$4 AND j.local_date=$5 AND ${runnable} AND ($3::text IS NULL OR j.kind=$3) ORDER BY j.available_at,j.created_at,j.id FOR UPDATE SKIP LOCKED`,[now,LEASED_STATES,options.kind ?? null,day.place_id,day.local_date_text])).rows;
       for (const job of jobs) {
         const current = await this.currentJob(client,day,job);
-        if (!current || job.attempt >= 4) {
+        if (current && LEASED_STATES.includes(job.status))
+          await this.finishAttempt(client,job,now,'lease_expired',{code:'lease-expired'});
+        const recoveryOnly = current && this.options.candidateRecoveryValidator && job.kind === 'generate' && job.attempt >= MAX_ATTEMPTS &&
+          LEASED_STATES.includes(job.status) &&
+          (await client.query(`SELECT 1 ${recoverySourcesSQL} LIMIT 1`,[job.id,asSafeNumber(job.fence)+1])).rowCount;
+        if (!current || (job.attempt >= MAX_ATTEMPTS && !recoveryOnly)) {
           cleaned = true;
           if (!current) await this.finishAttempt(client,job,now,'superseded',null,this.dayTargetChanges(day,job));
-          else if (LEASED_STATES.includes(job.status)) await this.finishAttempt(client,job,now,'lease_expired',{code:'lease-expired'});
           await client.query('UPDATE journal_jobs SET status=$2,lease_token=NULL,lease_expires_at=NULL,updated_at=$3,failure=$4 WHERE id=$1',[job.id,current ? 'failed' : 'superseded',now,current ? JSON.stringify({code:'lease-expired'}) : null]);
           continue;
         }
         if (LEASED_STATES.includes(job.status)) {
-          await this.finishAttempt(client,job,now,'lease_expired',{code:'lease-expired'});
           const retry = nextRetry(job.attempt,job.lease_expires_at!);
           if (retry && retry.getTime()>now.getTime()) {
             cleaned = true;
@@ -420,7 +438,7 @@ export class JournalStore<B,A,P,G=unknown> {
     z.enum(['generating','validating']).parse(target);
     return this.transaction(async client => {
       const {job,now} = await this.lockedLease(client,lease);
-      if (job.kind !== 'generate' || !((job.status === 'leased' && target === 'generating') || (job.status === 'generating' && target === 'validating'))) fail('INVALID_TRANSITION');
+      if (job.kind !== 'generate' || !((job.status === 'leased' && target === 'generating' && job.attempt <= MAX_ATTEMPTS) || (job.status === 'generating' && target === 'validating'))) fail('INVALID_TRANSITION');
       if (target === 'validating' && !(await client.query('SELECT 1 FROM journal_candidates WHERE job_id=$1 AND fence=$2',[job.id,job.fence])).rowCount) fail('INVALID_TRANSITION');
       await client.query('UPDATE journal_jobs SET status=$2,updated_at=$3 WHERE id=$1',[job.id,target,now]);
       await appendAttemptDiagnostic(client,job.id,job.fence,{step:target},now);
@@ -435,7 +453,7 @@ export class JournalStore<B,A,P,G=unknown> {
     if (this.options.generationAnalysisSchema && generationAnalysisInput === undefined) fail('INVALID_PUBLIC_PAYLOAD');
     return this.transaction(async client => {
       const {job,now} = await this.lockedLease(client,lease);
-      if (job.kind !== 'generate' || job.status !== 'generating' || Date.parse(metadata.generatedAt)>now.getTime()) fail('INVALID_TRANSITION');
+      if (job.kind !== 'generate' || job.status !== 'generating' || job.attempt > MAX_ATTEMPTS || Date.parse(metadata.generatedAt)>now.getTime()) fail('INVALID_TRANSITION');
       const snapshot: PublicSnapshot<B> = {schemaVersion:'journal-public-v1',versions:job.versions!,body,runs:metadata.runs};
       const analysisDigest = this.options.generationAnalysisSchema ? generationAnalysisDigest(job.id,asSafeNumber(job.fence),job.evidence_id!,analysis) : null;
       const contentDigest = candidateDigest(snapshot,new Date(metadata.generatedAt).toISOString(),analysisDigest);
@@ -481,16 +499,121 @@ export class JournalStore<B,A,P,G=unknown> {
       return {digest:candidate.rows[0].digest as string,generationAnalysisDigest:candidate.rows[0].generation_analysis_digest as string|null,status:result.passed ? 'ready' : 'validating'};
     });
   }
+  /** A displaced attempt can be inspected, while only its job's current lease can bind it. */
+  async candidateSource(jobId: string, fence: number): Promise<CandidateSourceResult<B,G>> {
+    z.uuid().parse(jobId);
+    z.number().int().positive().parse(fence);
+    return this.readCandidateSource(this.pool(),jobId,fence);
+  }
+  private async readCandidateSource(client: Pool | PoolClient, jobId: string, fence: number): Promise<CandidateSourceResult<B,G>> {
+    const row = (await client.query(`SELECT c.*,j.kind,j.status,j.place_id,to_char(j.local_date,'YYYY-MM-DD') AS local_date_text,
+      j.evidence_id,j.target_identity,j.versions,a.outcome,a.finished_at,a.failure
+      FROM journal_candidates c JOIN journal_jobs j ON j.id=c.job_id
+      LEFT JOIN journal_attempts a ON a.job_id=c.job_id AND a.fence=c.fence
+      WHERE c.job_id=$1 AND c.fence=$2`,[jobId,fence])).rows[0];
+    if (!row) return {reason:'source-missing'};
+    if (row.kind !== 'generate' || !row.finished_at || !row.outcome) return {reason:'source-binding'};
+    if (!row.generation_analysis_digest) return {reason:'analysis-missing'};
+    let source: RecoverySource, payload: PublicSnapshot<B>;
+    try {
+      source = parsePublic(RecoverySourceSchema,{
+        jobId,fence,candidateDigest:row.digest,analysisDigest:row.generation_analysis_digest,evidenceId:row.evidence_id,
+        contentGeneratedAt:iso(row.content_generated_at),validation:row.validation,
+        validationVersion:row.validation_version,validatedAt:row.validated_at ? iso(row.validated_at) : null,
+      });
+      payload = parsePublic(z.strictObject({
+        schemaVersion:z.literal('journal-public-v1'),versions:GenerationVersionsSchema,body:this.options.bodySchema,runs:z.array(RunMetadataSchema),
+      }),row.payload);
+      if (candidateDigest(row.payload,source.contentGeneratedAt,source.analysisDigest) !== source.candidateDigest)
+        return {reason:'candidate-digest'};
+      if (digest(payload.versions) !== digest(row.versions) || digest({evidenceId:source.evidenceId,versions:payload.versions}) !== row.target_identity)
+        return {reason:'source-binding'};
+    } catch (error) {
+      if (error instanceof JournalStoreError) return {reason:'candidate-digest'};
+      throw error;
+    }
+    try {
+      const audit = await this.readGenerationAnalysis(client,source.analysisDigest);
+      if (!audit) return {reason:'analysis-missing'};
+      if (audit.jobId !== jobId || audit.fence !== fence || audit.evidenceId !== source.evidenceId || audit.candidateDigest !== source.candidateDigest)
+        return {reason:'source-binding'};
+      return {candidate:{
+        source,payload,analysis:audit.analysis,day:{placeId:row.place_id,localDate:row.local_date_text},
+        targetIdentity:row.target_identity,jobStatus:row.status,attemptOutcome:row.outcome,
+      }};
+    } catch (error) {
+      if (error instanceof JournalStoreError) return {reason:'analysis-digest'};
+      throw error;
+    }
+  }
+  async findRecoverySources(lease: Lease): Promise<number[]> {
+    const rows = (await this.pool().query(`SELECT c.fence ${recoverySourcesSQL} ORDER BY c.fence DESC`,[lease.jobId,lease.fence])).rows;
+    return rows.map(row => asSafeNumber(row.fence));
+  }
+  private assertRecoveryCheck(day: DayRow, recovery: CandidateRecovery) {
+    const dimensions: TargetDimension[] = [];
+    if (day.latest_evidence_id !== recovery.check.evidenceId) dimensions.push('latest-evidence');
+    if (asSafeNumber(day.latest_check_sequence) !== recovery.check.sequence ||
+      !day.weather_checked_at || iso(day.weather_checked_at) !== recovery.check.weatherCheckedAt) dimensions.push('check-sequence');
+    if (dimensions.length) throw new JournalTargetChangedError(dimensions);
+  }
+  /** Atomically bind the rechecked original to this attempt, without modifying either old artifact. */
+  async bindRecoveredCandidate(lease: Lease, proof: CandidateRecovery): Promise<{digest:string}> {
+    const recovery = parsePublic(CandidateRecoverySchema,proof);
+    return this.transaction(async client => {
+      const {day,job,now} = await this.lockedLease(client,lease);
+      if (job.kind !== 'generate' || job.status !== 'leased') fail('INVALID_TRANSITION');
+      if (recovery.source.jobId !== job.id || recovery.source.fence >= asSafeNumber(job.fence)) fail('PUBLISH_CONFLICT');
+      if (recovery.check.validator !== this.options.candidateRecoveryValidator ||
+        Date.parse(recovery.check.assessedAt) > now.getTime() ||
+        Date.parse(recovery.check.assessedAt) < Date.parse(recovery.check.weatherCheckedAt) ||
+        Date.parse(recovery.source.contentGeneratedAt) > now.getTime()) fail('INVALID_PUBLIC_PAYLOAD');
+      if (shanghaiDay(now) !== lease.localDate) throw new JournalTargetChangedError(['date']);
+      this.assertRecoveryCheck(day,recovery);
+      const eligible = await client.query(`SELECT 1 ${recoverySourcesSQL} AND c.fence=$3`,[job.id,job.fence,recovery.source.fence]);
+      const read = await this.readCandidateSource(client,job.id,recovery.source.fence);
+      if (!eligible.rowCount || !('candidate' in read) || digest(read.candidate.source) !== digest(recovery.source) || read.candidate.targetIdentity !== job.target_identity)
+        return fail('PUBLISH_CONFLICT');
+      const {payload,analysis} = read.candidate;
+      if ((analysis as {recovery?: CandidateRecovery}).recovery) fail('PUBLISH_CONFLICT');
+      if (!this.options.generationAnalysisSchema) return fail('INVALID_PUBLIC_PAYLOAD');
+      const audit = parsePublic(this.options.generationAnalysisSchema,Object.assign({},analysis,{recovery}));
+      if (digest((audit as {recovery?: CandidateRecovery}).recovery ?? null) !== digest(recovery)) fail('INVALID_PUBLIC_PAYLOAD');
+      await assertSiteConfigVersion(client,job.versions!.siteConfig);
+      await assertKnowledgeActive(client,job.versions!.knowledgeReferences);
+      const auditDigest = generationAnalysisDigest(job.id,asSafeNumber(job.fence),job.evidence_id!,audit);
+      const contentDigest = candidateDigest(payload,recovery.source.contentGeneratedAt,auditDigest);
+      await client.query(`INSERT INTO journal_candidates(job_id,fence,digest,payload,content_generated_at,saved_at,validation,validation_version,validated_at,generation_analysis_digest)
+        VALUES($1,$2,$3,$4,$5,$6,'passed',$7,$6,$8)`,[job.id,job.fence,contentDigest,JSON.stringify(payload),recovery.source.contentGeneratedAt,now,recovery.check.validator,auditDigest]);
+      await client.query(`INSERT INTO journal_generation_analysis(digest,job_id,fence,evidence_id,candidate_digest,payload,saved_at)
+        VALUES($1,$2,$3,$4,$5,$6,$7)`,[auditDigest,job.id,job.fence,job.evidence_id,contentDigest,JSON.stringify(audit),now]);
+      await client.query("UPDATE journal_jobs SET status='ready',updated_at=$2 WHERE id=$1",[job.id,now]);
+      await appendAttemptDiagnostic(client,job.id,job.fence,{
+        step:'candidate-recovered',sourceJobId:recovery.source.jobId,sourceFence:recovery.source.fence,
+        sourceCandidateDigest:recovery.source.candidateDigest,sourceAnalysisDigest:recovery.source.analysisDigest,
+        candidateDigest:contentDigest,auditDigest,checkSequence:recovery.check.sequence,evidenceId:recovery.check.evidenceId,
+      },now);
+      this.assertAlive(job);
+      return {digest:contentDigest};
+    });
+  }
+  private async publicationReceipt(client: Pool | PoolClient, lease: Lease, operation: {operationId:string;expectedDigest:string}) {
+    const previous = (await client.query("SELECT *,to_char(local_date,'YYYY-MM-DD') AS local_date_text FROM journal_editions WHERE operation_id=$1",[operation.operationId])).rows[0];
+    if (!previous) return null;
+    if (previous.job_id !== lease.jobId || previous.digest !== operation.expectedDigest || previous.place_id !== lease.placeId || previous.local_date_text !== lease.localDate) fail('PUBLISH_CONFLICT');
+    return edition<B>(previous);
+  }
+  /** Resolve a lost commit acknowledgment without repeating authorization or changing the head. */
+  async getPublicationReceipt(lease: Lease, operation: {operationId:string;expectedDigest:string}) {
+    return this.publicationReceipt(this.pool(),lease,operation);
+  }
   async publish(lease: Lease, operation: {operationId: string; expectedDigest: string}, authorize?: (client: PoolClient) => Promise<void>): Promise<Edition<B>> {
     parsePublic(z.strictObject({operationId:z.uuid(),expectedDigest:z.string().regex(/^[a-f0-9]{64}$/)}),operation);
     return this.transaction(async client => {
       // Idempotent acknowledgment survives process exit/lease expiry or a later head.
       await this.lockDay(client,DayKeySchema.parse({placeId:lease.placeId,localDate:lease.localDate}));
-      const previous = (await client.query("SELECT *,to_char(local_date,'YYYY-MM-DD') AS local_date_text FROM journal_editions WHERE operation_id=$1",[operation.operationId])).rows[0];
-      if (previous) {
-        if (previous.job_id !== lease.jobId || previous.digest !== operation.expectedDigest || previous.place_id !== lease.placeId || previous.local_date_text !== lease.localDate) fail('PUBLISH_CONFLICT');
-        return edition<B>(previous);
-      }
+      const previous = await this.publicationReceipt(client,lease,operation);
+      if (previous) return previous;
       const {day,job,now} = await this.lockedLease(client,lease);
       if (job.kind !== 'generate' || job.status !== 'ready') fail('INVALID_TRANSITION');
       const candidate = (await client.query<CandidateRow>('SELECT * FROM journal_candidates WHERE job_id=$1 AND fence=$2',[job.id,job.fence])).rows[0];
@@ -500,7 +623,16 @@ export class JournalStore<B,A,P,G=unknown> {
       if (this.options.generationAnalysisSchema && !candidate.generation_analysis_digest) fail('PUBLISH_CONFLICT');
       if (candidate.generation_analysis_digest) {
         const record = await this.readGenerationAnalysis(client,candidate.generation_analysis_digest);
-        if (!record || record.jobId !== job.id || record.fence !== asSafeNumber(job.fence) || record.evidenceId !== job.evidence_id || record.candidateDigest !== candidate.digest) fail('PUBLISH_CONFLICT');
+        if (!record || record.jobId !== job.id || record.fence !== asSafeNumber(job.fence) || record.evidenceId !== job.evidence_id || record.candidateDigest !== candidate.digest) return fail('PUBLISH_CONFLICT');
+        const {recovery,...original} = record.analysis as {recovery?: CandidateRecovery};
+        if (recovery) {
+          this.assertRecoveryCheck(day,recovery);
+          const source = await this.readCandidateSource(client,recovery.source.jobId,recovery.source.fence);
+          if (!authorize || shanghaiDay(now) !== lease.localDate || recovery.source.jobId !== job.id || recovery.source.fence >= asSafeNumber(job.fence) ||
+            !('candidate' in source) || digest(source.candidate.source) !== digest(recovery.source) || digest(source.candidate.payload) !== digest(snapshot) ||
+            digest(source.candidate.analysis) !== digest(original) || iso(candidate.content_generated_at) !== recovery.source.contentGeneratedAt ||
+            candidate.validation_version !== recovery.check.validator || recovery.check.validator !== this.options.candidateRecoveryValidator) fail('PUBLISH_CONFLICT');
+        } else if (job.attempt > MAX_ATTEMPTS) fail('PUBLISH_CONFLICT');
       }
       await assertSiteConfigVersion(client,job.versions!.siteConfig);
       await assertKnowledgeActive(client,job.versions!.knowledgeReferences);
@@ -595,8 +727,9 @@ export class JournalStore<B,A,P,G=unknown> {
     if (!row) return null;
     // Full artifact reads require the current trusted business schema.
     if (!this.options.generationAnalysisSchema) return fail('INVALID_PUBLIC_PAYLOAD');
-    const analysis = parsePublic(this.options.generationAnalysisSchema,row.payload), fence = asSafeNumber(row.fence);
-    if (generationAnalysisDigest(row.job_id,fence,row.evidence_id,analysis) !== row.digest) fail('PUBLISH_CONFLICT');
+    const fence = asSafeNumber(row.fence);
+    if (generationAnalysisDigest(row.job_id,fence,row.evidence_id,row.payload) !== row.digest) fail('PUBLISH_CONFLICT');
+    const analysis = parsePublic(this.options.generationAnalysisSchema,row.payload);
     return {digest:row.digest as string,jobId:row.job_id as string,fence,evidenceId:row.evidence_id as string,candidateDigest:row.candidate_digest as string|null,analysis};
   }
   /** Trusted server-only artifact reader. The ordinary reader exposes only its digest. */

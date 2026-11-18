@@ -1,5 +1,6 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
+import type { PoolClient } from 'pg';
 import { calculateSolarEvents } from '../../../domain/solar';
 import { fuseJournalAnalysis } from '../../../domain/photography/fusion';
 import { loadPlaceWeatherEvidence } from '../../source-loader/place-evidence';
@@ -7,7 +8,10 @@ import { MAX_SOURCE_AGE_MS } from '../../cache/source-store';
 import { weatherEvidenceId } from '../../cache/evidence-key';
 import {
     createGenerationStore,
+    checkSavedJournalCandidate,
     executeLeasedJournalGeneration,
+    GENERATION_LEASE_MS,
+    maintainGenerationLease,
     prepareJournalCheck,
     type GenerationStore,
 } from '../generation/store';
@@ -23,7 +27,7 @@ import {
     type JournalAnalysis,
     type JournalContent,
 } from '../generation/contracts';
-import { journalComputationInputs } from '../generation/persistence';
+import { journalComputationInputs, restoreJournalAnalysis } from '../generation/persistence';
 import { publicKnowledge, selectKnowledge } from '../generation/knowledge';
 import {
     digest,
@@ -31,6 +35,7 @@ import {
     shanghaiDay,
     type DayKey,
     type Lease,
+    type CandidateRecovery,
     type RetainGeneration,
 } from '../store/contracts';
 import {
@@ -40,8 +45,10 @@ import {
     assertCurrentTarget,
 } from '../store/runtime';
 import {
-    diagnosticCode, JournalTargetChangedError, type DiagnosticEvent,
+    diagnosticCode, JournalTargetChangedError, type DiagnosticEvent, type RecoveryRejection,
 } from '../store/diagnostics';
+import { MAX_ATTEMPTS } from '../jobs/policy';
+import type { ComputationInputs } from '../store/reuse';
 import { createJournalReader, targetSnapshot } from '../reader';
 import { assessPublishedContent, projectModelsAt, projectionEvent } from '../reader/applicability';
 import { prepareFoundationCheck } from '../runtime/preparation';
@@ -348,17 +355,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             ? await store.getGenerationAnalysis(edition.generationAnalysisDigest)
             : null;
         if (!stored || !inputs || !record || record.analysis.failure) return null;
-        const {
-            evidenceIdentity: _identity,
-            storedEvidenceId: _stored,
-            failure: _failure,
-            ...raw
-        } = record.analysis;
-        const analysis = JournalAnalysisSchema.parse({
-            ...raw,
-            schemaVersion: 'journal-analysis-v1',
-            models: stored.analysis.models,
-        });
+        const analysis = restoreJournalAnalysis(record.analysis, stored.analysis.models);
         return {
             body: edition.payload.body,
             analysis,
@@ -461,17 +458,17 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             const lease = await store.claim({
                 kind: 'generate',
                 placeId,
-                leaseMs: 60000,
+                leaseMs: GENERATION_LEASE_MS,
                 currentActiveOnly: true,
             });
             if (!lease) return false;
-            await recordAttempt(store, lease);
             const controller = new AbortController();
             const abort = () => controller.abort();
             signal?.addEventListener('abort', abort, { once: true });
             slotSignal.addEventListener('abort', abort, { once: true });
             if (signal?.aborted || slotSignal.aborted) abort();
             controllers.set(placeId, controller);
+            const watch = maintainGenerationLease(store, lease, { ...dependencies, knowledge }, controller.signal);
             const started = Date.now();
             let publication: 'pending' | 'committed' | null = null;
             let publicationIssues: ReturnType<typeof diagnoseJournalIssues> = [];
@@ -480,130 +477,181 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 catch (error) { dependencies.onError?.(error, lease); }
             };
             try {
+                await recordAttempt(store, lease);
+                const sources = await store.findRecoverySources(lease);
+                const reject = async (sourceFence: number | null, reason: RecoveryRejection, issues: typeof publicationIssues = []) =>
+                    report({step:'candidate-recovery-rejected',sourceFence,reason,issues});
+                const assertRunning = () => {
+                    if (watch.error) throw watch.error;
+                    if (watch.signal.aborted)
+                        throw Object.assign(new Error('Generation cancelled'), {code:'ABORTED'});
+                };
                 const target = await store.getEvidence(lease.evidenceId!);
                 const inputs = await computationInputs(store, lease.evidenceId!);
-                if (!target || !inputs) throw new JournalTargetChangedError(['missing-evidence']);
-                const currentState = await store.read(dayKey(lease));
-                const fresh =
-                    currentState.status === 'available' && currentState.latest
-                        ? await store.getCompletedCheck(
-                              dayKey(lease),
-                              currentState.latest.checkSequence,
-                          )
-                        : null;
-                if (
-                    !fresh ||
-                    fresh.weather.series.some(
-                        (s) =>
-                            store.instant().getTime() - Date.parse(s.fetchedAt) > MAX_SOURCE_AGE_MS,
-                    )
-                ) {
-                    await store.failAttempt(lease, { code: 'upstream-unavailable' }, { step: 'generation-failed', reason: 'upstream-unavailable' });
-                    return true;
+                if (!target || !inputs) {
+                    for (const fence of sources) await reject(fence, !target ? 'source-evidence' : 'computation-inputs');
+                    throw new JournalTargetChangedError(['missing-evidence']);
                 }
-                const input: JournalGenerationInput = {
-                    photographyParameters: inputs.parameters.photography,
-                    sunsetParameters: inputs.parameters.sunset,
-                    fusionParameters: inputs.parameters.fusion,
-                    evidence: target.weather,
-                    solar: target.analysis.models.solar,
-                    now: target.analysis.models.photography.assessedAt,
-                    pointId: inputs.observerPointId,
-                    configVersion: lease.versions!.siteConfig,
-                    requestId: randomUUID(),
-                    signal: controller.signal,
-                    deadline: Date.now() + JOURNAL_GENERATION_BUDGET.durationMs,
-                    authorize: (client) => assertActivePublication(client, store, lease),
+                const latestCheck = async () => {
+                    const state = await store.read(dayKey(lease));
+                    if (state.status !== 'available' || !state.latest)
+                        throw new JournalTargetChangedError(['missing-check']);
+                    const completed = await store.getCompletedCheck(dayKey(lease),state.latest.checkSequence);
+                    if (!completed || completed.evidenceId !== state.latest.evidenceId)
+                        throw new JournalTargetChangedError(['missing-check']);
+                    return {completed,expected:targetSnapshot(state)!};
                 };
-                const saved = await execute(store, lease, input, { ...dependencies, knowledge });
-                if (!saved.candidate) {
-                    const analysis =
-                        saved.result.status === 'foundation' ? saved.result.analysis : null;
-                    if (analysis?.attempts.some((a) => a.code === 'SITE_MODEL_AUTH_FAILED'))
-                        await store
-                            .pool()
-                            .query(
-                                'UPDATE journal_runtime_queue SET blocked_config_version=$2 WHERE place_id=$1',
-                                [placeId, lease.versions!.siteConfig],
-                            );
-                    await store.failAttempt(lease, { code: 'validation-failed' });
+                const weatherExpired = (weather: JournalGenerationInput['evidence']) =>
+                    weather.series.some(s => store.instant().getTime() - Date.parse(s.fetchedAt) > MAX_SOURCE_AGE_MS);
+                const initial = await latestCheck();
+                if (weatherExpired(initial.completed.weather)) {
+                    for (const fence of sources) await reject(fence, 'weather-expired');
+                    await store.failAttempt(lease, {code:'upstream-unavailable'}, {step:'generation-failed',reason:'upstream-unavailable'});
                     return true;
                 }
-                publication = 'pending';
-                await report({ step: 'publication-started' });
-                await store.heartbeat(lease, 60000);
-                const state = await store.read(dayKey(lease));
-                if (state.status !== 'available' || !state.latest)
-                    throw new JournalTargetChangedError(['missing-check']);
-                const expected = targetSnapshot(state)!;
-                const latest = await store.getEvidence(state.latest.evidenceId);
-                const completed = await store.getCompletedCheck(
-                    dayKey(lease),
-                    state.latest.checkSequence,
-                );
-                if (!latest) throw new JournalTargetChangedError(['missing-evidence']);
-                if (!completed) throw new JournalTargetChangedError(['missing-check']);
-                if (saved.result.status !== 'generated') throw new JournalStoreError('TARGET_CHANGED');
-                if (weatherEvidenceId(target.weather) !== weatherEvidenceId(completed.weather))
-                    throw new JournalTargetChangedError(['weather-content']);
-                const models = projectModelsAt(
-                    { ...target.analysis.models, evidence: completed.weather },
-                    store.instant().toISOString(),
-                    inputs,
-                );
-                const selected = await selectKnowledge(models, knowledge);
-                const currentConfig = await config();
-                const latestInputs = journalComputationInputs(
-                    {
-                        ...dependencies.parameters,
-                        evidence: completed.weather,
-                        solar: models.solar,
+
+                const publicationReview = async (
+                    original: {body: JournalContent; analysis: JournalAnalysis; inputs: ComputationInputs},
+                    {completed,expected}: Awaited<ReturnType<typeof latestCheck>>,
+                ) => {
+                    if (weatherEvidenceId(target.weather) !== weatherEvidenceId(completed.weather))
+                        throw new JournalTargetChangedError(['weather-content']);
+                    const assessedAt = store.instant().toISOString();
+                    const models = projectModelsAt({...target.analysis.models,evidence:completed.weather},assessedAt,inputs);
+                    const selected = await selectKnowledge(models,knowledge);
+                    const currentConfig = await config();
+                    if (!currentConfig.enabled || currentConfig.version !== lease.versions!.siteConfig)
+                        throw new JournalTargetChangedError(['site-config']);
+                    await knowledge.assert(lease.versions!.knowledgeReferences);
+                    assertRunning();
+                    const latestInputs = journalComputationInputs({
+                        ...dependencies.parameters,evidence:completed.weather,solar:models.solar,
+                        pointId:inputs.observerPointId,configVersion:currentConfig.version,
+                    },selected);
+                    const applicable = assessPublishedContent(original,models,latestInputs,selected);
+                    const issues = diagnoseJournalIssues(applicable.reasons,models,selected,original.analysis.supportIndex);
+                    const authorize = async (client: PoolClient) => {
+                        assertRunning();
+                        const projectNow = () => {
+                            const current = projectModelsAt(models,store.instant().toISOString(),latestInputs);
+                            if (projectionEvent(current) !== applicable.event)
+                                throw new JournalTargetChangedError(['time-projection']);
+                            return current;
+                        };
+                        const current = projectNow();
+                        const rechecked = assessPublishedContent(original,current,latestInputs,selected);
+                        if (!rechecked.applicable) {
+                            publicationIssues = diagnoseJournalIssues(rechecked.reasons,current,selected,original.analysis.supportIndex);
+                            throw new JournalStoreError('TARGET_CHANGED');
+                        }
+                        await assertCurrentTarget(client,lease,expected,store.instant());
+                        if (weatherExpired(completed.weather))
+                            throw new JournalTargetChangedError(['weather-content']);
+                        projectNow();
+                        assertRunning();
+                        await recordPublication(client,lease,store.instant());
+                    };
+                    return {applicable,issues,authorize,assessedAt};
+                };
+                type Review = Awaited<ReturnType<typeof publicationReview>>;
+                let candidateDigest: string | undefined, review: Review | undefined;
+                for (const fence of sources) {
+                    assertRunning();
+                    const read = await store.candidateSource(lease.jobId,fence);
+                    if (!('candidate' in read)) { await reject(fence,read.reason); continue; }
+                    const candidate = read.candidate;
+                    if (candidate.analysis.recovery) continue;
+                    const strict = checkSavedJournalCandidate(candidate,target);
+                    if (!strict.sourceMatches) { await reject(fence,'source-evidence'); continue; }
+                    if (!strict.authored) { await reject(fence,'unauthored'); continue; }
+                    if (strict.issues.length) {
+                        await reject(fence,'current-validation',diagnoseJournalIssues(strict.issues,strict.analysis.models,strict.analysis.knowledge,strict.analysis.supportIndex));
+                        continue;
+                    }
+                    try {
+                        const original = {body:candidate.payload.body,analysis:strict.analysis,inputs};
+                        const checked = await publicationReview(original,initial);
+                        if (!checked.applicable.applicable) {
+                            await reject(fence,'current-applicability',checked.issues);
+                            continue;
+                        }
+                        const proof: CandidateRecovery = {
+                            schemaVersion:'journal-candidate-recovery-v1',source:candidate.source,
+                            check:{evidenceId:initial.completed.evidenceId,sequence:initial.completed.checkSequence,
+                                weatherCheckedAt:initial.completed.weatherCheckedAt,projectedEvent:checked.applicable.event,
+                                assessedAt:checked.assessedAt,validator:strict.validator},
+                        };
+                        await assertRunning();
+                        candidateDigest = (await store.bindRecoveredCandidate(lease,proof)).digest;
+                        review = checked;
+                        break;
+                    } catch (error) {
+                        const code = diagnosticCode(error);
+                        const dimensions = error instanceof JournalTargetChangedError ? error.dimensions : [];
+                        const reason = code === 'KNOWLEDGE_CHANGED' ? 'knowledge'
+                            : code === 'SITE_CONFIG_CHANGED' || dimensions.includes('site-config') ? 'site-config'
+                            : dimensions.includes('date') ? 'date'
+                            : code === 'PUBLISH_CONFLICT' ? 'source-binding' : 'current-applicability';
+                        await reject(fence,reason);
+                        throw error;
+                    }
+                }
+
+                if (!candidateDigest || !review) {
+                    if (lease.attempt > MAX_ATTEMPTS) {
+                        if (!sources.length) await reject(null,'source-missing');
+                        await store.failAttempt(lease,{code:'validation-failed'});
+                        return true;
+                    }
+                    assertRunning();
+                    const input: JournalGenerationInput = {
+                        photographyParameters: inputs.parameters.photography,
+                        sunsetParameters: inputs.parameters.sunset,
+                        fusionParameters: inputs.parameters.fusion,
+                        evidence: target.weather,
+                        solar: target.analysis.models.solar,
+                        now: target.analysis.models.photography.assessedAt,
                         pointId: inputs.observerPointId,
-                        configVersion: currentConfig.version,
-                    },
-                    selected,
-                );
-                if (!currentConfig.enabled) throw new JournalTargetChangedError(['site-config']);
-                const original = { body: saved.result.candidate.body, analysis: saved.result.candidate.analysis, inputs };
-                const applicable = assessPublishedContent(original, models, latestInputs);
-                const applicability: DiagnosticEvent = {
-                    step: 'applicability-checked', passed: applicable.applicable,
-                    issues: diagnoseJournalIssues(applicable.reasons, models, selected, original.analysis.supportIndex),
-                };
-                if (!applicable.applicable) {
-                    publicationIssues = applicability.issues;
-                    await report(applicability);
-                    await store.failAttempt(lease, { code: 'validation-failed' }, {
-                        step: 'publication-rejected', code: 'INVALID_PUBLIC_PAYLOAD', dimensions: [], issues: applicability.issues,
+                        configVersion: lease.versions!.siteConfig,
+                        requestId: randomUUID(),
+                        signal: watch.signal,
+                        deadline: Date.now() + JOURNAL_GENERATION_BUDGET.durationMs,
+                        authorize: (client) => assertActivePublication(client, store, lease),
+                    };
+                    const saved = await execute(store,lease,input,{...dependencies,knowledge,leaseWatch:watch});
+                    if (!saved.candidate || saved.result.status !== 'generated') {
+                        const analysis = saved.result.status === 'foundation' ? saved.result.analysis : null;
+                        if (analysis?.attempts.some(a => a.code === 'SITE_MODEL_AUTH_FAILED'))
+                            await store.pool().query('UPDATE journal_runtime_queue SET blocked_config_version=$2 WHERE place_id=$1',[placeId,lease.versions!.siteConfig]);
+                        await store.failAttempt(lease,{code:'validation-failed'});
+                        return true;
+                    }
+                    candidateDigest = saved.candidate.digest;
+                    publication = 'pending';
+                    await report({step:'publication-started'});
+                    const original = {body:saved.result.candidate.body,analysis:saved.result.candidate.analysis,inputs};
+                    review = await publicationReview(original,await latestCheck());
+                } else {
+                    publication = 'pending';
+                    await report({step:'publication-started'});
+                }
+                await report({step:'applicability-checked',passed:review.applicable.applicable,issues:review.issues});
+                if (!review.applicable.applicable) {
+                    publicationIssues = review.issues;
+                    await store.failAttempt(lease,{code:'validation-failed'},{
+                        step:'publication-rejected',code:'INVALID_PUBLIC_PAYLOAD',dimensions:[],issues:publicationIssues,
                     });
                     return true;
                 }
-                await report(applicability);
-                const publicationEvent = projectionEvent(models);
-                // Final synchronous time projection is repeated while the publication
-                // day/config/knowledge/target locks are held; no network in this guard.
-                await store.publish(
-                    lease,
-                    { operationId: lease.jobId, expectedDigest: saved.candidate.digest },
-                    async (client) => {
-                        await assertActivePublication(client, store, lease);
-                        await assertCurrentTarget(client, lease, expected, store.instant());
-                        const current = projectModelsAt(
-                            models,
-                            store.instant().toISOString(),
-                            latestInputs,
-                        );
-                        if (projectionEvent(current) !== publicationEvent)
-                            throw new JournalTargetChangedError(['time-projection']);
-                        const rechecked = assessPublishedContent(original, current, latestInputs);
-                        if (!rechecked.applicable) {
-                            publicationIssues = diagnoseJournalIssues(rechecked.reasons, current, selected, original.analysis.supportIndex);
-                            throw new JournalStoreError('TARGET_CHANGED');
-                        }
-                    },
-                );
+                assertRunning();
+                await store.heartbeat(lease,GENERATION_LEASE_MS);
+                const operation = {operationId:lease.jobId,expectedDigest:candidateDigest};
+                try {
+                    await store.publish(lease,operation,review.authorize);
+                } catch (error) {
+                    if (!await store.getPublicationReceipt(lease,operation).catch(() => null)) throw error;
+                }
                 publication = 'committed';
-                await recordPublication(store, lease);
                 return true;
             } catch (error) {
                 const code = diagnosticCode(error);
@@ -633,9 +681,13 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                             'UPDATE journal_runtime_queue SET cancelled_ms=cancelled_ms+$2 WHERE place_id=$1',
                             [placeId, Date.now() - started],
                         );
-                await fail(lease, error).catch(() => {});
+                // A stopping worker can leave a durable candidate for the next
+                // lease. Expiry closes its attempt even when shutdown is abrupt.
+                if (!signal?.aborted && !slotSignal.aborted)
+                    await fail(lease, error).catch(() => {});
                 return true;
             } finally {
+                await watch.stop();
                 controllers.delete(placeId);
                 signal?.removeEventListener('abort', abort);
                 slotSignal.removeEventListener('abort', abort);

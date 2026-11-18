@@ -66,6 +66,12 @@ const issues = z.array(Issue).max(80);
 const dimensions = z.array(z.enum(targetDimensions)).max(targetDimensions.length);
 const sha = z.string().regex(/^[a-f0-9]{64}$/u);
 const integer = z.number().int().nonnegative();
+const recoveryRejection = z.enum([
+    'source-missing', 'source-binding', 'candidate-digest', 'analysis-missing', 'analysis-digest',
+    'source-evidence', 'computation-inputs', 'unauthored', 'current-validation', 'current-applicability',
+    'site-config', 'knowledge', 'date', 'weather-expired',
+]);
+export type RecoveryRejection = z.infer<typeof recoveryRejection>;
 const call = { phase: z.enum(phases), call: z.number().int().min(1).max(3), purpose: z.enum(['journal-analysis', 'journal-editorial']) };
 const usage = z.strictObject({ inputTokens: integer.nullable(), outputTokens: integer.nullable(), totalTokens: integer.nullable() });
 const provider = z.enum(['codex-subscription', 'openai-compatible']);
@@ -83,6 +89,8 @@ const Event = z.discriminatedUnion('step', [
     z.strictObject({ step: z.literal('audit-saved'), auditDigest: sha }),
     z.strictObject({ step: z.literal('candidate-saved'), candidateDigest: sha, auditDigest: sha.nullable() }),
     z.strictObject({ step: z.literal('candidate-validated'), candidateDigest: sha, passed: z.boolean() }),
+    z.strictObject({ step: z.literal('candidate-recovery-rejected'), sourceFence: integer.nullable(), reason: recoveryRejection, issues }),
+    z.strictObject({ step: z.literal('candidate-recovered'), sourceJobId: z.uuid(), sourceFence: integer, sourceCandidateDigest: sha, sourceAnalysisDigest: sha, candidateDigest: sha, auditDigest: sha, checkSequence: integer, evidenceId: sha }),
     z.strictObject({ step: z.literal('applicability-checked'), passed: z.boolean(), issues }),
     z.strictObject({ step: z.literal('target-changed'), dimensions }),
     z.strictObject({ step: z.literal('publication-rejected'), code: z.enum(errorCodes), dimensions, issues }),

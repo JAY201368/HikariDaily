@@ -153,8 +153,9 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
         const row = (await pool.query('SELECT digest FROM journal_generation_analysis WHERE job_id=$1', [prepared.lease.jobId])).rows[0];
         const audit = await store.getGenerationAnalysis(row.digest);
         expect(audit?.candidateDigest).toBeNull();
-        expect(audit?.analysis.calls).toBe(2);
-        expect(audit?.analysis.runs).toHaveLength(2);
+        // No schema-rejected draft was captured, so there is no repairable block.
+        expect(audit?.analysis.calls).toBe(1);
+        expect(audit?.analysis.runs).toHaveLength(1);
         expect(audit?.analysis.failure).toBe('invalid-analysis');
         expect(audit?.analysis.attempts.every(a => a.execution?.usage.totalTokens === 30)).toBe(true);
     });

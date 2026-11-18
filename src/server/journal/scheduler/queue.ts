@@ -82,12 +82,10 @@ export async function recordAttempt(store: GenerationStore, lease: Lease) {
             [lease.placeId, store.instant()],
         );
 }
-export async function recordPublication(store: GenerationStore, lease: Lease) {
-    await store
-        .pool()
-        .query(
+export async function recordPublication(client: PoolClient, lease: Lease, now: Date) {
+    await client.query(
             `UPDATE journal_runtime_queue SET longest_success_gap_ms=GREATEST(longest_success_gap_ms,CASE WHEN last_published_at IS NULL THEN 0 ELSE EXTRACT(EPOCH FROM ($2::timestamptz-last_published_at))*1000 END),last_published_at=$2,first_waiting_at=NULL,successful_editions=successful_editions+1,blocked_config_version=NULL WHERE place_id=$1`,
-            [lease.placeId, store.instant()],
+            [lease.placeId, now],
         );
 }
 export async function queueMetrics(store: GenerationStore) {

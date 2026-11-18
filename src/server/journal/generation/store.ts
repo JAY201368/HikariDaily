@@ -1,23 +1,52 @@
 import 'server-only';
 import type { Pool } from 'pg';
-import { createJournalStore, type Lease, digest, JournalStoreError } from '../store';
-import { JOURNAL_PROMPT_VERSION, JournalContentSchema, JournalAnalysisSchema, JournalProjectionSchema, JournalGenerationAuditSchema, generationAudit, type JournalGenerationResult } from './contracts';
+import { createJournalStore, type Lease, type SavedCandidateSource, digest, JournalStoreError } from '../store';
+import { JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, JournalContentSchema, JournalAnalysisSchema, JournalProjectionSchema, JournalGenerationAuditSchema, generationAudit, type JournalContent, type JournalGenerationAudit, type JournalGenerationResult } from './contracts';
 import { createGenerationServices, type GenerationDependencies, type JournalGenerationInput } from './service';
 import { createJournalGenerator } from './graph';
 import { checkJournal, validateAIAnalysis } from './validation';
-import { journalAnalysisStorageCodec } from './persistence';
+import { journalAnalysisStorageCodec, restoreJournalAnalysis } from './persistence';
 import { checkSiteConfigVersion } from '../model';
 import { publicKnowledge } from './knowledge';
 import type { DiagnosticEvent } from '../store/diagnostics';
+import { MAX_ATTEMPTS } from '../jobs/policy';
+import { knowledgeReferences } from './knowledge';
 export function createGenerationStore(options: {
     pool?: Pool | null;
     now: () => Date;
 }) {
     return createJournalStore({
-        ...options, bodySchema: JournalContentSchema, analysisSchema: JournalAnalysisSchema, projectionSchema: JournalProjectionSchema, generationAnalysisSchema: JournalGenerationAuditSchema, analysisStorageCodec: journalAnalysisStorageCodec
+        ...options, bodySchema: JournalContentSchema, analysisSchema: JournalAnalysisSchema, projectionSchema: JournalProjectionSchema, generationAnalysisSchema: JournalGenerationAuditSchema, analysisStorageCodec: journalAnalysisStorageCodec,
+        candidateRecoveryValidator: JOURNAL_VALIDATOR_VERSION,
     });
 }
 export type GenerationStore = ReturnType<typeof createGenerationStore>;
+export function checkSavedJournalCandidate(
+    candidate: SavedCandidateSource<JournalContent,JournalGenerationAudit>,
+    stored: NonNullable<Awaited<ReturnType<GenerationStore['getEvidence']>>>,
+) {
+    const audit = candidate.analysis, body = candidate.payload.body, models = stored.analysis.models;
+    const analysis = restoreJournalAnalysis(audit,models);
+    const sourceMatches = stored.evidenceId === candidate.source.evidenceId &&
+        audit.storedEvidenceId === stored.evidenceId &&
+        audit.evidenceIdentity.weatherId === models.evidence.id &&
+        audit.evidenceIdentity.photographyInputHash === models.photography.inputHash &&
+        audit.evidenceIdentity.sunsetInputHash === models.sunset.input.hash &&
+        digest(stored.weather) === digest(models.evidence);
+    const authored = body.mode === 'ai' && !!analysis.ai && audit.failure === null &&
+        audit.checks.passed && audit.analysisChecks?.passed !== false && !audit.recovery &&
+        audit.calls === audit.attempts.length &&
+        digest(candidate.payload.runs) === digest(audit.runs) &&
+        digest(knowledgeReferences(audit.knowledge)) === digest(candidate.payload.versions.knowledgeReferences) &&
+        ['journal-analysis','journal-editorial'].every(purpose =>
+            audit.prompts.some(p => p.purpose === purpose) &&
+            audit.attempts.some(a => a.purpose === purpose && a.outcome === 'succeeded' && a.execution) &&
+            audit.outputs.some(o => o.purpose === purpose && o.output !== null));
+    const checks = checkJournal(body,models,analysis.fusion,analysis.ai,analysis.knowledge);
+    const analysisIssues = analysis.ai ? validateAIAnalysis(analysis.ai,models,analysis.knowledge,analysis.supportIndex) : ['missing-published-analysis'];
+    return {analysis,sourceMatches,authored,issues:[...new Set([...checks.issues,...analysisIssues])],
+        bodyIssues:checks.issues,analysisIssues,validator:checks.version};
+}
 /** Persist a completed trusted generation without another model call. The stored
  * evidence and lease identity are checked before either successful or failed audit.
  * Publication remains a separate T10 operation. */
@@ -56,34 +85,51 @@ export async function saveJournalGenerationResult(store: GenerationStore, lease:
 }
 /** Called by T10 outside all store transactions. The lease is refreshed through
  * the full long call; dispatch authorization checks that exact token/fence. */
-export async function executeLeasedJournalGeneration(store: GenerationStore, lease: Lease, input: JournalGenerationInput, dependencies: GenerationDependencies & { onError?: (error: unknown, lease: Lease) => void } = {}) {
-    if (lease.kind !== 'generate' || lease.versions?.siteConfig !== input.configVersion)
+export const GENERATION_LEASE_MS = 60000;
+export const GENERATION_HEARTBEAT_MS = 15000;
+export function maintainGenerationLease(store: GenerationStore, lease: Lease, dependencies: GenerationDependencies, signal?: AbortSignal) {
+    const controller = new AbortController(), abort = () => controller.abort();
+    signal?.addEventListener('abort',abort,{once:true});
+    if (signal?.aborted) abort();
+    let error: unknown = null, refreshing = Promise.resolve(), busy = false;
+    const timer = setInterval(() => {
+        if (controller.signal.aborted || busy) return;
+        busy = true;
+        refreshing = (async () => {
+            try {
+                await store.heartbeat(lease,GENERATION_LEASE_MS);
+                await (dependencies.checkConfig ?? checkSiteConfigVersion)(lease.versions!.siteConfig);
+                await (dependencies.knowledge ?? publicKnowledge).assert(lease.versions!.knowledgeReferences);
+            } catch (cause) {
+                error = cause;
+                abort();
+            } finally { busy = false; }
+        })();
+    },GENERATION_HEARTBEAT_MS);
+    return {
+        signal:controller.signal,
+        get error() { return error; },
+        async drained() { await refreshing; },
+        async stop() {
+            clearInterval(timer);
+            signal?.removeEventListener('abort',abort);
+            await refreshing;
+        },
+    };
+}
+type LeasedExecutionDependencies = GenerationDependencies & {
+    onError?: (error: unknown, lease: Lease) => void;
+    leaseWatch?: ReturnType<typeof maintainGenerationLease>;
+};
+export async function executeLeasedJournalGeneration(store: GenerationStore, lease: Lease, input: JournalGenerationInput, dependencies: LeasedExecutionDependencies = {}) {
+    if (lease.kind !== 'generate' || lease.versions?.siteConfig !== input.configVersion || lease.attempt > MAX_ATTEMPTS)
         throw new JournalStoreError('TARGET_CHANGED');
     const report = async (event: DiagnosticEvent) => {
         try { await store.recordDiagnostic(lease, event); }
         catch (error) { dependencies.onError?.(error, lease); }
     };
-    let active = lease, heartbeatError: unknown = null;
-    const controller = new AbortController(), onAbort = () => controller.abort();
-    input.signal?.addEventListener('abort', onAbort, {
-        once: true
-    });
-    if (input.signal?.aborted)
-        controller.abort();
-    const leaseMs = 60000;
-    let refreshing: Promise<void> = Promise.resolve();
-    const refresh = () => refreshing = refreshing.then(async () => {
-        try {
-            active = await store.heartbeat(active, leaseMs);
-            await (dependencies.checkConfig ?? checkSiteConfigVersion)(active.versions!.siteConfig);
-            await (dependencies.knowledge ?? publicKnowledge).assert(active.versions!.knowledgeReferences);
-        }
-        catch (error) {
-            heartbeatError = error;
-            controller.abort();
-        }
-    });
-    const timer = setInterval(() => { void refresh(); }, 15000);
+    const active = lease;
+    const watch = dependencies.leaseWatch ?? maintainGenerationLease(store,lease,dependencies,input.signal);
     try {
         await store.transition(active, 'generating');
         const generate = createJournalGenerator({
@@ -91,17 +137,17 @@ export async function executeLeasedJournalGeneration(store: GenerationStore, lea
             clock: dependencies.clock ?? (() => store.instant().getTime()),
         });
         const result = await generate({
-            ...input, signal: controller.signal, recordDiagnostic: report, expectedKnowledgeVersion: lease.versions!.knowledge,
+            ...input, signal: watch.signal, recordDiagnostic: report, expectedKnowledgeVersion: lease.versions!.knowledge,
             authorize: async (client) => {
-                if (heartbeatError)
-                    throw heartbeatError;
-                const { rows } = await client.query(`SELECT id FROM journal_jobs WHERE id=$1 AND lease_token=$2 AND fence=$3 AND lease_expires_at>$4 AND status='generating' FOR SHARE`, [active.jobId, active.token, active.fence, store.instant()]);
+                if (watch.error) throw watch.error;
+                const { rows } = await client.query(`SELECT id FROM journal_jobs WHERE id=$1 AND lease_token=$2 AND fence=$3 AND lease_expires_at>$4 AND status='generating' AND attempt<=$5 FOR SHARE`, [active.jobId, active.token, active.fence, store.instant(), MAX_ATTEMPTS]);
                 if (!rows.length)
                     throw new JournalStoreError('LEASE_LOST');
                 await input.authorize?.(client);
             }
         });
-        await refreshing;
+        await watch.drained();
+        const heartbeatError = watch.error;
         if (heartbeatError) {
             // Cross-instance revocation can abort the call at heartbeat rather
             // than through the local scheduler's controller. Preserve its spent
@@ -143,9 +189,7 @@ export async function executeLeasedJournalGeneration(store: GenerationStore, lea
         }
     }
     finally {
-        clearInterval(timer);
-        input.signal?.removeEventListener('abort', onAbort);
-        await refreshing;
+        if (!dependencies.leaseWatch) await watch.stop();
     }
 }
 /** Prepare strict immutable model evidence before completeCheck. No AI request. */

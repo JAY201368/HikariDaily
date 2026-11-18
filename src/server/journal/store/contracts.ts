@@ -36,7 +36,23 @@ export const DayKeySchema = z.strictObject({ placeId: SourceTargetSchema.shape.l
 export type DayKey = z.infer<typeof DayKeySchema>;
 export type JobStatus = 'queued' | 'leased' | 'retry_wait' | 'failed' | 'superseded' | 'completed' | 'generating' | 'validating' | 'ready' | 'published';
 export type Lease = DayKey & { jobId: string; token: string; fence: number; kind: 'check' | 'generate'; attempt: number; expiresAt: string; generationVersion: number | null; evidenceId: string | null; versions: GenerationVersions | null };
-export const LeaseSchema = DayKeySchema.extend({ jobId: z.uuid(), token: z.uuid(), fence: z.number().int().positive(), kind: z.enum(['check','generate']), attempt: z.number().int().min(1).max(4), expiresAt: InstantSchema, generationVersion: z.number().int().positive().nullable(), evidenceId: text.nullable(), versions: GenerationVersionsSchema.nullable() });
+export const LeaseSchema = DayKeySchema.extend({ jobId: z.uuid(), token: z.uuid(), fence: z.number().int().positive(), kind: z.enum(['check','generate']), attempt: z.number().int().positive(), expiresAt: InstantSchema, generationVersion: z.number().int().positive().nullable(), evidenceId: text.nullable(), versions: GenerationVersionsSchema.nullable() });
+const sha = z.string().regex(/^[a-f0-9]{64}$/u);
+export const RecoverySourceSchema = z.strictObject({
+  jobId:z.uuid(), fence:z.number().int().positive(), candidateDigest:sha, analysisDigest:sha,
+  evidenceId:sha, contentGeneratedAt:InstantSchema, validation:z.enum(['pending','passed','failed']),
+  validationVersion:text.nullable(), validatedAt:InstantSchema.nullable(),
+});
+export const CandidateRecoverySchema = z.strictObject({
+  schemaVersion:z.literal('journal-candidate-recovery-v1'),
+  source:RecoverySourceSchema,
+  check:z.strictObject({
+    evidenceId:sha, sequence:z.number().int().positive(), weatherCheckedAt:InstantSchema,
+    projectedEvent:sha, assessedAt:InstantSchema, validator:text,
+  }),
+});
+export type CandidateRecovery = z.infer<typeof CandidateRecoverySchema>;
+export type RecoverySource = z.infer<typeof RecoverySourceSchema>;
 export const FailureSchema = z.strictObject({ code: z.enum(['upstream-unavailable','rate-limited','timeout','invalid-output','validation-failed','cancelled','worker-error','lease-expired']), retryAfterMs: z.number().nonnegative().optional() });
 export type Failure = z.infer<typeof FailureSchema>;
 

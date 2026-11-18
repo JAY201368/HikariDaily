@@ -1,5 +1,5 @@
 import 'server-only';
-import { JournalAnalysisSchema, JOURNAL_PROMPT_VERSION, type JournalAnalysis } from './contracts';
+import { JournalAnalysisSchema, JOURNAL_PROMPT_VERSION, type JournalAnalysis, type JournalGenerationAudit } from './contracts';
 import type { JournalGenerationInput } from './service';
 import { knowledgeReferences } from './knowledge';
 import { DEFAULT_EVIDENCE_PHOTOGRAPHY_PARAMETERS, EVIDENCE_PHOTOGRAPHY_MODEL_VERSION, type PhotographyGoal } from '../../../domain/photography/evidence-types';
@@ -13,6 +13,10 @@ import type { AnalysisStorageCodec } from '../store/artifacts';
 import { ComputationInputsSchema, type ComputationInputs } from '../store/reuse';
 
 const reference = Object.freeze({$journalWeather:'external-weather-v1'});
+export function restoreJournalAnalysis(audit: JournalGenerationAudit, models: JournalAnalysis['models']): JournalAnalysis {
+  const {evidenceIdentity: _identity, storedEvidenceId: _stored, failure: _failure, recovery: _recovery, ...raw} = audit;
+  return parsePublic(JournalAnalysisSchema,{...raw,schemaVersion:'journal-analysis-v1',models});
+}
 /** The one registered production codec only removes the proven duplicate weather. */
 export const journalAnalysisStorageCodec: AnalysisStorageCodec<JournalAnalysis> = {
   id:'journal-analysis-external-weather-v1',

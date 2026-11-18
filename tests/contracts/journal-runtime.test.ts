@@ -38,7 +38,7 @@ import corpus from '../../src/content/knowledge/original-fieldcraft.v1.json';
 import { prepareFoundationCheck } from '../../src/server/journal/runtime/preparation';
 import {AIAnalysisSchema} from '../../src/server/journal/generation/contracts';
 import { SiteModelError } from '../../src/server/journal/model';
-import { digest } from '../../src/server/journal/store/contracts';
+import { digest, type Lease } from '../../src/server/journal/store/contracts';
 import { diagnosticCode, diagnosticIssues } from '../../src/server/journal/store/diagnostics';
 import type { Location } from '../../src/domain/types';
 const url = process.env.HIKARI_TEST_DATABASE_URL;
@@ -161,6 +161,244 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
     async function drainChecks(s: ReturnType<typeof setup>) {
         while (await s.scheduler.checkOne()) {}
     }
+    async function interruptedCandidate(s: ReturnType<typeof setup>, state: 'pending' | 'ready', finalAttempt = false) {
+        await s.visit();
+        await drainChecks(s);
+        if (finalAttempt) {
+            for (const wait of [60000,300000,900000]) {
+                const lease = (await s.store.claim({kind:'generate',placeId:s.id,leaseMs:60000}))!;
+                await s.store.failAttempt(lease,{code:'worker-error'});
+                clock += wait;
+            }
+        }
+        const lease = (await s.store.claim({kind:'generate',placeId:s.id,leaseMs:60000}))!;
+        const target = (await s.store.getEvidence(lease.evidenceId!))!;
+        const originalTransition = s.store.transition.bind(s.store);
+        const interrupted = new Error('interruption after saving candidate and audit');
+        const transition = state === 'pending' ? vi.spyOn(s.store,'transition').mockImplementation(async (current,phase) => {
+            if (phase === 'validating') throw interrupted;
+            await originalTransition(current,phase);
+        }) : null;
+        try {
+            const generation = executeLeasedJournalGeneration(s.store,lease,{
+                ...s.parameters,evidence:target.weather,solar:target.analysis.models.solar,
+                now:target.analysis.models.photography.assessedAt,pointId:'observer',
+                requestId:'t10b-interruption',configVersion:1,
+            },{model:s.model.model,knowledge,checkConfig:async () => {},clock:() => clock});
+            if (state === 'pending') await expect(generation).rejects.toBe(interrupted);
+            else expect((await generation).candidate).toBeTruthy();
+        } finally { transition?.mockRestore(); }
+        const original = (await s.store.inspectJob(lease.jobId))!.attempts.at(-1)!;
+        expect(original).toMatchObject({fence:lease.fence,outcome:null,editionId:null,
+            candidateValidation:state === 'ready' ? 'passed' : 'pending'});
+        expect(s.model.calls).toHaveLength(2);
+        return {lease,original};
+    }
+    function restarted(s: ReturnType<typeof setup>, store = createGenerationStore({pool,now}), currentKnowledge = knowledge) {
+        return createJournalScheduler({store,knowledge:currentKnowledge,checkConfig:async () => {},
+            model:s.model.model,clock:() => clock,parameters:s.parameters,onError:error => s.errors.push(error),
+            synchronizePins:false});
+    }
+    it.each(['pending','ready'] as const)('T10B A1 recovers the %s candidate with the original audit and generation time', async state => {
+        const s = setup();
+        const {lease,original} = await interruptedCandidate(s,state);
+        const stored = await s.store.getGenerationAnalysis(original.auditDigest!);
+        const before = await s.store.read(s.key);
+        if (before.status !== 'available' || !before.latest) throw Error('missing completed check');
+        clock += 120001;
+        const worker = restarted(s);
+        expect(await worker.generateOne()).toEqual({acquired:true,result:true});
+        expect(s.errors).toEqual([]);
+        expect(s.model.calls).toHaveLength(2);
+        const finished = (await statusAfterReconnect(lease.jobId)).attempts;
+        expect(finished[0]).toMatchObject({fence:lease.fence,outcome:'lease_expired',
+            candidateValidation:original.candidateValidation,candidateDigest:original.candidateDigest,auditDigest:original.auditDigest});
+        expect(finished[1]).toMatchObject({outcome:'published',edition:1,candidateValidation:'passed',
+            candidateValidationVersion:'journal-validator-v14'});
+        expect(finished[1].fence).toBeGreaterThan(lease.fence);
+        expect(finished[1].diagnostics!.map(entry=>entry.event.step)).toEqual([
+            'claimed','candidate-recovered','publication-started','applicability-checked','published','attempt-finished',
+        ]);
+        const source = await worker.store.candidateSource(lease.jobId,lease.fence);
+        if (!('candidate' in source)) throw Error(source.reason);
+        const view = await worker.reader.read(s.key);
+        expect(view.status).toBe('published');
+        expect(view.edition).toMatchObject({edition:1,contentGeneratedAt:source.candidate.source.contentGeneratedAt});
+        const audit = await worker.store.getGenerationAnalysis(finished[1].auditDigest!);
+        expect(audit!.analysis).toMatchObject({...stored!.analysis,recovery:{
+            source:source.candidate.source,check:{sequence:before.latest.checkSequence,evidenceId:before.latest.evidenceId,validator:'journal-validator-v14'},
+        }});
+        expect(audit!.digest).not.toBe(original.auditDigest);
+        expect(await worker.store.getGenerationAnalysis(original.auditDigest!)).toEqual(stored);
+        expect((await pool.query('SELECT count(*)::int AS count FROM journal_editions WHERE job_id=$1',[lease.jobId])).rows[0].count).toBe(1);
+        const backup = await exportJournalBackup(worker.store);
+        expect(backup.tables.journal_generation_analysis.find(row=>row.digest===audit!.digest)?.payload).toEqual(audit!.analysis);
+        if (state === 'ready') {
+            const restoreSchema = `${schema}_restore`;
+            await admin.query(`CREATE SCHEMA ${restoreSchema}`);
+            const destination = new Pool({connectionString:url,options:`-c search_path=${restoreSchema}`});
+            try {
+                const directory = new URL('../../src/server/workspace/migrations/',import.meta.url);
+                for (const file of (await readdir(directory)).filter(f=>/^\d+_[\w-]+\.sql$/.test(f)).sort())
+                    await destination.query(await readFile(new URL(file,directory),'utf8'));
+                const restored = createGenerationStore({pool:destination,now});
+                expect(await restoreJournalBackup(restored,backup,{authority:pool,isolatedTarget:true})).toMatchObject({status:'quarantined'});
+                expect(await restored.read(s.key)).toMatchObject({
+                    edition:{id:view.edition!.id},generation:{identity:null,evidenceId:null},
+                });
+                expect(await restored.getGenerationAnalysis(audit!.digest)).toEqual(audit);
+                expect(await restored.inspectJob(lease.jobId)).toMatchObject({status:'superseded',leaseExpiresAt:null});
+            } finally {
+                await destination.end();
+                await admin.query(`DROP SCHEMA ${restoreSchema} CASCADE`);
+            }
+        }
+    });
+    it('T10B A2 renews throughout slow rechecking, fences a competing worker and re-reads a lost publication acknowledgment', async () => {
+        const s = setup();
+        const {lease:old,original} = await interruptedCandidate(s,'ready');
+        clock += 120001;
+        let startReview!: () => void, releaseReview!: () => void, heartbeatFinished!: () => void;
+        const reviewing = new Promise<void>(resolve=>{startReview=resolve;});
+        const reviewGate = new Promise<void>(resolve=>{releaseReview=resolve;});
+        const renewed = new Promise<void>(resolve=>{heartbeatFinished=resolve;});
+        const workerStore = createGenerationStore({pool,now});
+        const worker = restarted(s,workerStore,{
+            ...knowledge,retrieve:async () => { startReview(); await reviewGate; return []; },
+        });
+        const heartbeat = workerStore.heartbeat.bind(workerStore);
+        const publish = workerStore.publish.bind(workerStore);
+        let current: Lease | undefined, operation: {operationId:string;expectedDigest:string} | undefined;
+        vi.spyOn(workerStore,'heartbeat').mockImplementation(async (lease,ms) => {
+            const result = await heartbeat(lease,ms);
+            current = result;
+            heartbeatFinished();
+            return result;
+        });
+        vi.spyOn(workerStore,'publish').mockImplementationOnce(async (lease,request,authorize) => {
+            operation = request;
+            await publish(lease,request,authorize);
+            throw Error('publication response lost after commit');
+        });
+        vi.useFakeTimers({toFake:['setInterval','clearInterval']});
+        const recovery = worker.generateOne();
+        try {
+            await reviewing;
+            clock += 45000;
+            await vi.advanceTimersByTimeAsync(15000);
+            await renewed;
+            clock += 30000;
+            await expect(s.store.heartbeat(old,60000)).rejects.toMatchObject({code:'LEASE_LOST'});
+            await expect(s.store.heartbeat({...current!,token:old.token},60000)).rejects.toMatchObject({code:'LEASE_LOST'});
+            await expect(s.store.publish(old,{operationId:old.jobId,expectedDigest:original.candidateDigest!})).rejects.toMatchObject({code:'LEASE_LOST'});
+            expect(await restarted(s).generateOne()).toEqual({acquired:false});
+            expect(await s.store.claim({kind:'generate',placeId:s.id,leaseMs:60000})).toBeNull();
+        } finally {
+            releaseReview();
+            await recovery;
+            vi.useRealTimers();
+        }
+        expect(s.errors).toEqual([]);
+        expect(s.model.calls).toHaveLength(2);
+        expect(current!.fence).toBeGreaterThan(old.fence);
+        const receipt = await publish(current!,operation!);
+        await expect(publish(old,{operationId:old.jobId,expectedDigest:original.candidateDigest!})).rejects.toMatchObject({code:'PUBLISH_CONFLICT'});
+        const audit = await workerStore.getGenerationAnalysis(receipt.generationAnalysisDigest!);
+        await expect(workerStore.bindRecoveredCandidate(old,audit!.analysis.recovery!)).rejects.toMatchObject({code:'LEASE_LOST'});
+        expect(receipt.edition).toBe(1);
+        expect((await queueMetrics(workerStore)).find(row=>row.place_id===s.id)?.successful_editions).toBe('1');
+        expect((await pool.query('SELECT count(*)::int AS count FROM journal_editions WHERE job_id=$1',[old.jobId])).rows[0].count).toBe(1);
+    });
+    it.each(['candidate-digest','analysis-digest'] as const)('T10B A2 rejects %s tampering and never dispatches beyond the fourth attempt', async reason => {
+        const s = setup();
+        const {lease,original} = await interruptedCandidate(s,'pending',true);
+        const table = reason === 'candidate-digest' ? 'journal_candidates' : 'journal_generation_analysis';
+        const trigger = reason === 'candidate-digest' ? 'journal_candidate_content_immutable' : 'journal_generation_analysis_immutable';
+        const path = reason === 'candidate-digest' ? '{body,headline,short}' : '{trace,0}';
+        const originalDigest = reason === 'candidate-digest' ? original.candidateDigest : original.auditDigest;
+        await pool.query(`ALTER TABLE ${table} DISABLE TRIGGER ${trigger}`);
+        try { await pool.query(`UPDATE ${table} SET payload=jsonb_set(payload,$1,'\"modified\"') WHERE digest=$2`,[path,originalDigest]); }
+        finally { await pool.query(`ALTER TABLE ${table} ENABLE TRIGGER ${trigger}`); }
+        clock += 60001;
+        expect(await restarted(s).generateOne()).toEqual({acquired:true,result:true});
+        const status = await statusAfterReconnect(lease.jobId);
+        expect(status).toMatchObject({status:'failed',attempt:5,retryCycle:0});
+        expect(status.attempts.at(-1)?.diagnostics?.map(e=>e.event)).toContainEqual({
+            step:'candidate-recovery-rejected',sourceFence:lease.fence,reason,issues:[],
+        });
+        expect(status.attempts.at(-1)?.candidateDigest).toBeNull();
+        expect(s.model.calls).toHaveLength(2);
+        expect(await restarted(s).generateOne()).toEqual({acquired:true,result:false});
+    });
+    it('T10B A2 reclaims the already-ready fourth attempt through another interrupted recovery without model calls', async () => {
+        const s = setup();
+        const {lease,original} = await interruptedCandidate(s,'ready',true);
+        clock += 60001;
+        const interrupted = createGenerationStore({pool,now});
+        const shutdown = new AbortController();
+        const originalBind = interrupted.bindRecoveredCandidate.bind(interrupted);
+        vi.spyOn(interrupted,'bindRecoveredCandidate').mockImplementationOnce(async (recoveryLease,proof) => {
+            expect(recoveryLease.attempt).toBe(5);
+            await expect(interrupted.transition({...recoveryLease,attempt:4},'generating')).rejects.toMatchObject({code:'INVALID_TRANSITION'});
+            const ready = await originalBind(recoveryLease,proof);
+            shutdown.abort();
+            return ready;
+        });
+        await restarted(s,interrupted).generateOne(shutdown.signal);
+        expect(await statusAfterReconnect(lease.jobId)).toMatchObject({status:'ready',attempt:5});
+        clock += 60001;
+        await restarted(s).generateOne();
+        const published = await statusAfterReconnect(lease.jobId);
+        expect(published).toMatchObject({status:'published',attempt:6,retryCycle:0});
+        const audit = await s.store.getGenerationAnalysis(published.attempts.at(-1)!.auditDigest!);
+        expect(audit!.analysis.recovery?.source).toMatchObject({fence:lease.fence,candidateDigest:original.candidateDigest,analysisDigest:original.auditDigest});
+        expect(s.model.calls).toHaveLength(2);
+    });
+    it('T10B A2 rejects a digest-valid candidate without authored analysis', async () => {
+        const s = setup();
+        const save = s.store.saveCandidate.bind(s.store);
+        vi.spyOn(s.store,'saveCandidate').mockImplementationOnce((lease,body,metadata,audit) =>
+            save(lease,body,metadata,{...audit!,ai:null}));
+        const {lease} = await interruptedCandidate(s,'pending',true);
+        clock += 60001;
+        await restarted(s).generateOne();
+        const status = await statusAfterReconnect(lease.jobId);
+        expect(status).toMatchObject({status:'failed',attempt:5});
+        expect(status.attempts.at(-1)?.diagnostics?.map(e=>e.event)).toContainEqual({
+            step:'candidate-recovery-rejected',sourceFence:lease.fence,reason:'unauthored',issues:[],
+        });
+        expect(s.model.calls).toHaveLength(2);
+    });
+    it('T10B A2 records expired weather before using any recovered candidate', async () => {
+        const s = setup();
+        const {lease} = await interruptedCandidate(s,'ready');
+        clock += 3 * 3600000 + 1;
+        await restarted(s).generateOne();
+        const status = await statusAfterReconnect(lease.jobId);
+        expect(status).toMatchObject({status:'retry_wait',failure:{code:'upstream-unavailable'}});
+        expect(status.attempts.at(-1)?.diagnostics?.map(e=>e.event)).toContainEqual({
+            step:'candidate-recovery-rejected',sourceFence:lease.fence,reason:'weather-expired',issues:[],
+        });
+        expect(s.model.calls).toHaveLength(2);
+    });
+    it('T10B A2 denies recovery when site authority is revoked during the recheck', async () => {
+        const s = setup();
+        const {lease} = await interruptedCandidate(s,'ready');
+        clock += 120001;
+        const worker = restarted(s,createGenerationStore({pool,now}),{
+            ...knowledge,retrieve:async () => {
+                await pool.query("UPDATE site_inference_configs SET enabled=false WHERE id='site'");
+                return [];
+            },
+        });
+        await worker.generateOne();
+        const status = await statusAfterReconnect(lease.jobId);
+        expect(status.attempts.at(-1)?.diagnostics?.map(e=>e.event)).toContainEqual({
+            step:'candidate-recovery-rejected',sourceFence:lease.fence,reason:'site-config',issues:[],
+        });
+        expect(status.attempts.at(-1)?.candidateDigest).toBeNull();
+        expect(s.model.calls).toHaveLength(2);
+    });
     it('diagnostics keep controlled reason and field locations without provider copy', () => {
         const privateCopy = 'sensitive generated material';
         const op = 'opportunity:fnv64:00f7b3a652d56022';

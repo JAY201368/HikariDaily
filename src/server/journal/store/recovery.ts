@@ -6,7 +6,7 @@ import { weatherEvidenceId } from '../../cache/evidence-key';
 import { SourceTargetSchema, InstantSchema } from '../../../domain/schemas/primitives';
 import { assertSiteConfigVersion } from '../model/config';
 import { assertKnowledgeActive } from '../../workspace/knowledge';
-import { GenerationVersionsSchema, RunMetadataSchema, digest, candidateDigest, generationAnalysisDigest, fail, parsePublic } from './contracts';
+import { CandidateRecoverySchema, GenerationVersionsSchema, RunMetadataSchema, digest, candidateDigest, generationAnalysisDigest, fail, parsePublic } from './contracts';
 import type { JournalStore } from './index';
 import { AttemptDiagnostics } from './diagnostics';
 import { materializeEvidence, decodeArtifact, type ArtifactObject, type EvidenceRecord } from './artifacts';
@@ -130,7 +130,7 @@ async function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: AnyJ
     const payload = parsePublic(z.strictObject({schemaVersion:z.literal('journal-public-v1'),versions:GenerationVersionsSchema,body:store.options.bodySchema,runs:z.array(RunMetadataSchema)}),row.payload);
     const generatedAt=parsePublic(InstantSchema,row.content_generated_at), analysisDigest=parsePublic(z.string().regex(/^[a-f0-9]{64}$/).nullable(),row.generation_analysis_digest);
     const job=jobs.get(row.job_id);
-    if (!job || job.kind!=='generate' || digest(payload.versions)!==digest(job.versions) || candidateDigest(payload,new Date(generatedAt).toISOString(),analysisDigest)!==row.digest) fail('RESTORE_INVALID');
+    if (!job || job.kind!=='generate' || digest(payload.versions)!==digest(job.versions) || candidateDigest(row.payload,new Date(generatedAt).toISOString(),analysisDigest)!==row.digest) fail('RESTORE_INVALID');
     if (analysisDigest && !artifacts.has(analysisDigest)) fail('RESTORE_INVALID');
   }
   for (const row of data.journal_candidates) {
@@ -141,8 +141,24 @@ async function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: AnyJ
   for (const row of data.journal_generation_analysis) {
     if (!store.options.generationAnalysisSchema) fail('RESTORE_INVALID');
     const analysis=parsePublic(store.options.generationAnalysisSchema!,row.payload), job=jobs.get(row.job_id), c=candidates.get(`${row.job_id}:${row.fence}`), fence=Number(row.fence);
-    if (!Number.isSafeInteger(fence) || fence<=0 || !job || job.kind!=='generate' || job.evidence_id!==row.evidence_id || !data.journal_attempts.some(a=>a.job_id===row.job_id && String(a.fence)===String(row.fence)) || generationAnalysisDigest(row.job_id as string,fence,row.evidence_id as string,analysis)!==row.digest) fail('RESTORE_INVALID');
+    if (!Number.isSafeInteger(fence) || fence<=0 || !job || job.kind!=='generate' || job.evidence_id!==row.evidence_id || !data.journal_attempts.some(a=>a.job_id===row.job_id && String(a.fence)===String(row.fence)) || generationAnalysisDigest(row.job_id as string,fence,row.evidence_id as string,row.payload)!==row.digest) fail('RESTORE_INVALID');
     if (row.candidate_digest===null ? !!c : !c || c.generation_analysis_digest!==row.digest || c.digest!==row.candidate_digest) fail('RESTORE_INVALID');
+    const {recovery,...original} = analysis as {recovery?:unknown};
+    if (recovery) {
+      const proof = parsePublic(CandidateRecoverySchema,recovery);
+      const source = candidates.get(`${proof.source.jobId}:${proof.source.fence}`);
+      const audit = artifacts.get(proof.source.analysisDigest);
+      const check = data.journal_checks.find(check => sameDay(check,job!) && Number(check.sequence)===proof.check.sequence);
+      if (!c || !source || !audit || !check || proof.source.jobId!==row.job_id || proof.source.fence>=fence ||
+        proof.source.evidenceId!==row.evidence_id || source.generation_analysis_digest!==audit.digest ||
+        source.digest!==proof.source.candidateDigest || source.validation!==proof.source.validation ||
+        source.validation_version!==proof.source.validationVersion ||
+        (source.validated_at ? new Date(source.validated_at as string).toISOString() : null)!==proof.source.validatedAt ||
+        new Date(source.content_generated_at as string).toISOString()!==proof.source.contentGeneratedAt ||
+        c.content_generated_at!==source.content_generated_at || c.validation!=='passed' || c.validation_version!==proof.check.validator ||
+        check.evidence_id!==proof.check.evidenceId || new Date(check.checked_at as string).toISOString()!==proof.check.weatherCheckedAt ||
+        digest(c.payload)!==digest(source.payload) || digest(original)!==digest(parsePublic(store.options.generationAnalysisSchema!,audit.payload))) fail('RESTORE_INVALID');
+    }
   }
   for (const row of data.journal_editions) {
     const job=jobs.get(row.job_id)!;

@@ -4,7 +4,7 @@ import { WeatherEvidenceSchema } from '../../../domain/schemas/evidence';
 import { SolarEventsSchema, RiskNoteSchema } from '../../../domain/schemas';
 import { knowledgeChunkSchema, knowledgeSourceSchema } from '../../../domain/workspace/knowledge';
 import { FusionParametersSchema, AdjustmentSchema } from '../../../domain/photography/fusion';
-import { GenerationVersionsSchema, RunMetadataSchema } from '../store/contracts';
+import { CandidateRecoverySchema, GenerationVersionsSchema, RunMetadataSchema } from '../store/contracts';
 import { PhotographyAnalysisSchema, PhysicalSunsetSchema, EvidenceOpportunitySchema, EvidenceWindowSchema, SunsetWindowSchema } from './model-schemas';
 import { QuantityProtocolSchema, SCOPED_REFERENCE_VERSION, ScopedWireReasonSchema, WireReasonSchema } from './quantity-contracts';
 export const JOURNAL_CONTENT_VERSION = 'journal-content-v1' as const;
@@ -197,6 +197,7 @@ export const JournalGenerationAuditSchema = JournalAnalysisSchema.omit({
         weatherId: text, photographyInputHash: text, sunsetInputHash: text
     }),
     storedEvidenceId: text.nullable(), failure: text.nullable(),
+    recovery: CandidateRecoverySchema.optional(),
 });
 export type JournalGenerationAudit = z.infer<typeof JournalGenerationAuditSchema>;
 export function generationAudit(analysis: JournalAnalysis, storedEvidenceId: string | null = null, failure: string | null = null): JournalGenerationAudit {

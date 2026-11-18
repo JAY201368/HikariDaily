@@ -15,13 +15,9 @@ import {
     projectJournalModels,
     type JournalGenerationInput,
 } from '../generation/service';
-import {
-    JournalAnalysisSchema,
-    type JournalAnalysis,
-    type ModelArtifact,
-} from '../generation/contracts';
+import type { JournalAnalysis, ModelArtifact } from '../generation/contracts';
 import { publicKnowledge, selectKnowledge, type KnowledgeGateway } from '../generation/knowledge';
-import { journalComputationInputs } from '../generation/persistence';
+import { journalComputationInputs, restoreJournalAnalysis } from '../generation/persistence';
 import { DayKeySchema, digest, shanghaiDay, type DayKey } from '../store/contracts';
 import {
     assertCurrentTarget,
@@ -310,17 +306,7 @@ export function createJournalReader(
                 ? await store.getGenerationAnalysis(state.edition.generationAnalysisDigest)
                 : null;
             if (stored && oldInputs && audit && !audit.analysis.failure) {
-                const {
-                    evidenceIdentity: _identity,
-                    storedEvidenceId: _stored,
-                    failure: _failure,
-                    ...raw
-                } = audit.analysis;
-                const analysis = JournalAnalysisSchema.parse({
-                    ...raw,
-                    schemaVersion: 'journal-analysis-v1',
-                    models: stored.analysis.models,
-                });
+                const analysis = restoreJournalAnalysis(audit.analysis, stored.analysis.models);
                 result = assessPublishedContent(
                     {
                         body: state.edition.payload.body,
