@@ -2,7 +2,7 @@
 
 更新于2026-11-19，北京时间。
 
-**首期修复执行中。** 2026-11-19用户授权逐任务执行。T10A、T08B、T08C已验收，T10B已派发，T10C及T15等待依赖验收。
+**首期修复执行中。** 2026-11-19用户授权逐任务执行。T10A、T08B、T08C、T10B已验收，T10C已派发，T15等待依赖验收。
 
 ## 当前可观察状态
 
@@ -13,7 +13,7 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T08B/T08C/T09/T10P/T10/T10A/T11/T12/T13/T14已接受，共27/30。待办为T10B、T10C及T15。T08A-E7已接受（T08A-E6已接受，E1–E5原证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
+T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T08B/T08C/T09/T10P/T10/T10A/T10B/T11/T12/T13/T14已接受，共28/30。待办为T10C及T15。T08A-E7已接受（T08A-E6已接受，E1–E5原证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
 
 ## 活动所有权与尝试
 
@@ -24,7 +24,8 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T08
 | T10A | /root/t10a_diagnostics | spec-worker-sol-high，gpt-6.2-sol/high，fresh context | 已接受并退休。T10A-E1、`934c646`，原始失败重放和跨进程诊断通过。026要求在启用新worker前应用，本机主业务库仅只读 |
 | T08B | /root/t08b_scoped_references | spec-worker-sol-xhigh，gpt-6.2-sol/xhigh，fresh context | 已接受并退休。T08B-E1、`df653f5`，v7/v13短引用与历史回放通过。生产高水位245789字节，完整209点样本通过 |
 | T08C | /root/t08c_patch_correction | spec-worker-sol-xhigh，gpt-6.2-sol/xhigh，fresh context | 已接受并退休。T08C-E1、`7bff956`，真实来源单块修订、全量重验及独立额度验证通过 |
-| T10B | /root/t10b_candidate_recovery | spec-worker-sol-xhigh，gpt-6.2-sol/xhigh，fresh context | 已派发。负责新租约接管和原子发布，依赖T08C-E1、T10A-E1及T07C-E1 |
+| T10B | /root/t10b_candidate_recovery | spec-worker-sol-xhigh，gpt-6.2-sol/xhigh，fresh context | 已接受并退休。T10B-E1、`5c45071`，中断接管零派发，隔离库111/111。新进程验收待T15 |
+| T10C | /root/t10c_latest_target | spec-worker-sol-xhigh，gpt-6.2-sol/xhigh，fresh context | 已派发。负责普通更新时的快照和发布权分离，依赖T10B-E1及T10-E1 |
 | T01 | /root/t01_runtime_contracts | spec-worker-astra-high，gpt-6-astra/high，fresh context | 调查已接受并退休。报告未提供实际推理运行元数据 |
 | T02 | /root/t02_weather_evidence | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，实际运行模型元数据未提供 |
 | T14 | /root/t14_planner_capabilities | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，018已应用本机工作库，实际运行模型元数据未提供 |
