@@ -2,7 +2,7 @@
 
 更新于2026-11-19，北京时间。
 
-**阶段已暂停。** 2026-11-19只登记真实worker首期修复。五张修复卡及T15均未启动，无执行所有者。恢复需用户新指令。
+**首期修复执行中。** 2026-11-19用户授权逐任务执行。T10A已验收，T08B已派发，其余修复卡及T15等待依赖验收。
 
 ## 当前可观察状态
 
@@ -13,7 +13,7 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T09/T10P/T10/T11/T12/T13/T14已接受，共24/30。待办为五张修复卡及T15。T08A-E7已接受（T08A-E6已接受，E1–E5原证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
+T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T09/T10P/T10/T10A/T11/T12/T13/T14已接受，共25/30。待办为T08B、T08C、T10B、T10C及T15。T08A-E7已接受（T08A-E6已接受，E1–E5原证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
 
 ## 活动所有权与尝试
 
@@ -21,6 +21,8 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T09
 
 | 任务 | worker身份 | 配置 | 所有权与状态 |
 | --- | --- | --- | --- |
+| T10A | /root/t10a_diagnostics | spec-worker-sol-high，gpt-6.2-sol/high，fresh context | 已接受并退休。T10A-E1、`934c646`，原始失败重放和跨进程诊断通过。026要求在启用新worker前应用，本机主业务库仅只读 |
+| T08B | /root/t08b_scoped_references | spec-worker-sol-xhigh，gpt-6.2-sol/xhigh，fresh context | 已派发。负责生成引用投影和新输出协议，依赖T10A-E1、T08A-E5/E6/E7及T06B |
 | T01 | /root/t01_runtime_contracts | spec-worker-astra-high，gpt-6-astra/high，fresh context | 调查已接受并退休。报告未提供实际推理运行元数据 |
 | T02 | /root/t02_weather_evidence | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，实际运行模型元数据未提供 |
 | T14 | /root/t14_planner_capabilities | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，018已应用本机工作库，实际运行模型元数据未提供 |
@@ -71,7 +73,7 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T09
 
 ## 就绪队列与排程
 
-当前停在首次派发之前。获准恢复后的依赖顺序为 T10A → T08B → T08C → T10B → T10C → T15。先建立持久分支证据，再交接引用协议及修订审计，随后实现候选接管与最新目标复核。各卡依次交接共享文件与已接受证据。T15保留原有阶段验收范围，并承担实际首期与进程恢复验收。
+首期修复的依赖顺序为 T10A → T08B → T08C → T10B → T10C → T15。先建立持久分支证据，再交接引用协议及修订审计，随后实现候选接管与最新目标复核。各卡依次交接共享文件与已接受证据。T15保留原有阶段验收范围，并承担实际首期与进程恢复验收。
 
 以下为此前阶段排程。
 
