@@ -14,11 +14,12 @@ const overlap = (a: EvidenceRange, b: EvidenceRange) => Date.parse(a.start) < Da
 const covers = (a: EvidenceRange, b: EvidenceRange) => Date.parse(a.start) <= Date.parse(b.start) && Date.parse(a.end) >= Date.parse(b.end);
 const fail = (code: string): never => { throw new Error(`quantity-${code}`); };
 type Scope = ReasonBinding['scope'];
-type Context = {
+export type QuantityContext = {
     scope: Scope;
     ranges: EvidenceRange[];
     factIds: string[];
     evidenceIds: string[];
+    availableEvidence?: Set<string>;
 };
 type Resolved = {
     snapshot: QuantitySnapshot;
@@ -152,7 +153,7 @@ export const QUANTITY_INPUT_CONTRACT = Object.freeze({
     },
 });
 
-function contextFor(analysis: AIAnalysis | AIAnalysisWire, scope: Scope, models: ModelArtifact): Context {
+function contextFor(analysis: AIAnalysis | AIAnalysisWire, scope: Scope, models: ModelArtifact): QuantityContext {
     if (scope.kind === 'sunset')
         return {
             scope,
@@ -178,12 +179,13 @@ function contextFor(analysis: AIAnalysis | AIAnalysisWire, scope: Scope, models:
         scope,
         ranges: [window.range],
         factIds: item.factIds,
-        evidenceIds: []
+        evidenceIds: 'evidenceIds' in item && Array.isArray(item.evidenceIds) ? item.evidenceIds : []
     };
 }
 
-function seriesIdentity(models: ModelArtifact, id: string) {
-    const series = models.evidence.series.find(s => s.id === id);
+type WeatherSeries = ModelArtifact['evidence']['series'][number];
+function seriesIdentity(models: ModelArtifact, id: string, indexed?: WeatherSeries) {
+    const series = indexed ?? models.evidence.series.find(s => s.id === id);
     if (!series)
         return fail('reference-unresolved');
     const point = models.evidence.samplingPlan.points.find(p => p.id === series.pointId);
@@ -237,40 +239,80 @@ function getPath(value: unknown, path: QuantityReference['path']): unknown {
     return value;
 }
 
-function assertRange(ranges: EvidenceRange[], context: Context) {
+function assertRange(ranges: EvidenceRange[], context: QuantityContext) {
     if (!ranges.length || ranges.some(range => !context.ranges.some(scope => overlap(range, scope))))
         fail('range');
 }
 
-function allowedEvidence(models: ModelArtifact, support: SupportIndex, context: Context) {
+export function quantityEvidenceForScope(
+    models: ModelArtifact, support: SupportIndex, context: QuantityContext,
+    facts: Iterable<ReturnType<typeof factsFor>[number]> = factsFor(models),
+    physical = new Set(models.sunset.evidenceIds),
+) {
     const allowed = new Set(context.evidenceIds.flatMap(id => support[id] ?? [id]));
-    for (const fact of factsFor(models).filter(f => context.factIds.includes(f.id)))
-        for (const id of fact.evidenceIds)
-            allowed.add(id);
+    for (const fact of facts)
+        if (context.factIds.includes(fact.id))
+            for (const id of fact.evidenceIds) allowed.add(id);
     if (context.scope.kind === 'sunset')
-        for (const id of [...allowed])
-            if (!models.sunset.evidenceIds.includes(id))
-                allowed.delete(id);
+        for (const id of allowed)
+            if (!physical.has(id)) allowed.delete(id);
     return allowed;
 }
+const allowedEvidence = (models: ModelArtifact, support: SupportIndex, context: QuantityContext) =>
+    context.availableEvidence ?? quantityEvidenceForScope(models, support, context);
 
-function resolveWeather(ref: QuantityReference, models: ModelArtifact, support: SupportIndex, context: Context): Resolved {
+const weatherKey = (sample: WeatherSeries['samples'][number]) => JSON.stringify([sample.validTime, sample.validRange]);
+function weatherMembers(models: ModelArtifact, rows: WeatherSeries[]) {
+    // Spatial groups differ only by point coordinates. Check the same identity
+    // for both catalog availability and the selected assertion.
+    const metadata = rows.map(row => {
+        const { point: _point, ...rest } = seriesIdentity(models, row.id, row);
+        return quantityDigest(rest);
+    });
+    if (metadata.some(identity => identity !== metadata[0])) return fail('ambiguous-source');
+    return rows.map(row => {
+        const samples = new Map<string, WeatherSeries['samples'][number]>();
+        for (const sample of row.samples) {
+            const key = weatherKey(sample);
+            if (!samples.has(key)) samples.set(key, sample);
+        }
+        return {row, samples};
+    });
+}
+function weatherReading(members: ReturnType<typeof weatherMembers>, key: string) {
+    const samples = members.map(({row, samples}) => ({row, sample: samples.get(key)}));
+    if (samples.some(v => !v.sample)) return fail('unavailable');
+    const ranges = samples.map(({row, sample}) => readingRange(row, sample!) ?? fail('unavailable'));
+    if (!ranges.every(range => range.start === ranges[0].start && range.end === ranges[0].end))
+        return fail('ambiguous-source');
+    const values = samples.flatMap(v => v.sample!.value === null ? [] : [v.sample!.value]);
+    if (!values.length) return fail('unavailable');
+    return { samples, range: ranges[0], values };
+}
+
+export function weatherQuantityRanges(models: ModelArtifact, support: SupportIndex, groups: Iterable<string>) {
+    const series = new Map(models.evidence.series.map(row => [row.id, row]));
+    return new Map([...groups].flatMap(id => {
+        const rows = support[id].map(id => series.get(id) ?? fail('reference-unresolved'));
+        let members;
+        try { members = weatherMembers(models, rows); }
+        catch { return []; }
+        const keys = [...new Set(members.flatMap(({samples}) => [...samples.keys()]))].sort((a, b) => a.localeCompare(b));
+        const ranges = keys.map(key => {
+            try { return weatherReading(members, key).range; }
+            catch { return null; }
+        });
+        return [[id, ranges] as const];
+    }));
+}
+function resolveWeather(ref: QuantityReference, models: ModelArtifact, support: SupportIndex, context: QuantityContext): Resolved {
     const ids = models.evidence.series.some(s => s.id === ref.id) ? [ref.id] : support[ref.id];
-    if (!ids?.length)
-        return fail('reference-unresolved');
+    if (!ids?.length) return fail('reference-unresolved');
     const rows = ids.map(id => models.evidence.series.find(s => s.id === id) ?? fail('reference-unresolved'));
     const [index, statistic] = ref.path;
     if (ref.path.length !== 2 || typeof index !== 'number' || !['value', 'min', 'max', 'mean'].includes(String(statistic)))
         return fail('path');
-    if (!rows.every(row => same(seriesIdentity(models, row.id), seriesIdentity(models, rows[0].id)))) {
-        // Spatial groups differ only by point coordinates.
-        const metadata = rows.map(row => {
-            const { point: _point, ...rest } = seriesIdentity(models, row.id);
-            return rest;
-        });
-        if (!metadata.every(row => same(row, metadata[0])))
-            return fail('ambiguous-source');
-    }
+    const members = weatherMembers(models, rows);
     const spatial = rows.some(row => row.pointId !== models.sunset.input.pointId);
     if (spatial && context.scope.kind !== 'sunset' || statistic === 'value' && rows.length !== 1 || !spatial && statistic !== 'value')
         return fail('statistic');
@@ -281,19 +323,8 @@ function resolveWeather(ref: QuantityReference, models: ModelArtifact, support: 
     const key = keys[index];
     if (!key)
         return fail('path');
-    const samples = rows.map(row => ({
-        row,
-        sample: row.samples.find(sample => JSON.stringify([sample.validTime, sample.validRange]) === key)
-    }));
-    if (samples.some(v => !v.sample))
-        return fail('unavailable');
-    const ranges = samples.map(({ row, sample }) => readingRange(row, sample!) ?? fail('unavailable'));
-    assertRange(ranges, context);
-    if (!ranges.every(range => same(range, ranges[0])))
-        return fail('ambiguous-source');
-    const values = samples.flatMap(v => v.sample!.value === null ? [] : [v.sample!.value]);
-    if (!values.length)
-        return fail('unavailable');
+    const {samples, range, values} = weatherReading(members, key);
+    assertRange([range], context);
     const value = statistic === 'min' ? Math.min(...values) : statistic === 'max' ? Math.max(...values) : statistic === 'mean' ? values.reduce((a, b) => a + b, 0) / values.length : values[0];
     const row = rows[0], label = fields[row.field]?.[0] ?? row.field;
     const identity = {
@@ -303,7 +334,7 @@ function resolveWeather(ref: QuantityReference, models: ModelArtifact, support: 
         statistic
     };
     return {
-        snapshot: snapshot(models, row.field, value, row.unit, null, [ranges[0]], ids, identity, samples.map(({ row, sample }) => ({
+        snapshot: snapshot(models, row.field, value, row.unit, null, [range], ids, identity, samples.map(({ row, sample }) => ({
             id: row.id,
             issuedAt: row.issuedAt,
             runIdentity: row.runIdentity,
@@ -317,12 +348,12 @@ function resolveWeather(ref: QuantityReference, models: ModelArtifact, support: 
             max: '空间最大值',
             mean: '空间平均值'
         } as Record<string, string>)[String(statistic)] : ''}`,
-        scopeLabel: `${rangeText(ranges[0])}原生预报区间`
+        scopeLabel: `${rangeText(range)}原生预报区间`
     };
 }
 /** Resolve finite, named model paths. No arbitrary JSON leaf becomes a claim. */
 
-function resolveQuantity(ref: QuantityReference, models: ModelArtifact, support: SupportIndex, context: Context): Resolved {
+export function resolveQuantity(ref: QuantityReference, models: ModelArtifact, support: SupportIndex, context: QuantityContext, readComponent = componentQuantities): Resolved {
     if (ref.kind === 'weather')
         return resolveWeather(ref, models, support, context);
     if (ref.kind === 'comparison') {
@@ -359,7 +390,7 @@ function resolveQuantity(ref: QuantityReference, models: ModelArtifact, support:
         if (!component || ref.path.length !== 1 || !fields[field])
             return fail('path');
         assertRange([component.range], context);
-        const quantities = componentQuantities(models, component).filter(q => q.field === field);
+        const quantities = readComponent(models, component).filter(q => q.field === field);
         // Prefer the exact selected ratio, then a single native support value.
         const preferred = quantities.filter(q => q.origin === 'ratio');
         const published = quantities.filter(q => q.origin === 'program');
@@ -677,6 +708,42 @@ export function compileAnalysisQuantities(wire: AIAnalysisWire, models: ModelArt
         }
     });
 }
+
+/** Pick a precision using the same rounding, interval and threshold rules as
+ * the persisted assertion. An explicit choice is still checked verbatim. */
+export function selectQuantityPrecision(
+    ref: QuantityReference,
+    snapshot: QuantitySnapshot,
+    display: Omit<QuantityRequest['display'], 'precision'>,
+): number {
+    const candidates = snapshot.unit === 'clock' ? [0] : display.mode === 'approximate' ? [2, 1, 0] : [0, 1, 2, 3, 4, 5, 6];
+    for (const precision of candidates) {
+        try {
+            const assertion = assertionFor({ref, display: {...display, precision}}, snapshot);
+            if (supportsAssertion(assertion, snapshot)) return precision;
+        } catch (error) {
+            if (!(error instanceof Error) || error.message !== 'quantity-display-precision') throw error;
+        }
+    }
+    return fail(display.mode === 'exact' ? 'display-precision' : 'unsupported-assertion');
+}
+export function quantityDisplayProfile(ref: QuantityReference, snapshot: QuantitySnapshot) {
+    return quantityUnitOptions(snapshot.unit).map(unit => {
+        const permitted = (mode: 'exact' | 'approximate') => {
+            let mask = 0;
+            for (let precision = 0; precision <= 6; precision++) {
+                try {
+                    const assertion = assertionFor({ref, display: {unit, precision, mode, threshold: null}}, snapshot);
+                    if (supportsAssertion(assertion, snapshot)) mask |= 1 << precision;
+                } catch (error) {
+                    if (!(error instanceof Error) || !['quantity-display-precision', 'quantity-clock-format'].includes(error.message)) throw error;
+                }
+            }
+            return mask;
+        };
+        return [unit, permitted('exact'), permitted('approximate')] as const;
+    });
+}
 /** Validate the saved assertion and text against current evidence, without
  * replacing either with a freshly rendered current value. */
 
@@ -793,6 +860,9 @@ export function migrateAnalysisQuantityReferences(ai: AIAnalysis, originalModels
     };
     return {
         ...ai,
+        tradeoffs: ai.tradeoffs.map(tradeoff => tradeoff.evidenceIds ? {
+            ...tradeoff, evidenceIds: tradeoff.evidenceIds.map(map.evidence)
+        } : tradeoff),
         quantityProtocol: {
             ...ai.quantityProtocol,
             reasons: ai.quantityProtocol.reasons.map(binding => ({

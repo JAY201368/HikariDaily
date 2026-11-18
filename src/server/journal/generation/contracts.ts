@@ -6,10 +6,10 @@ import { knowledgeChunkSchema, knowledgeSourceSchema } from '../../../domain/wor
 import { FusionParametersSchema, AdjustmentSchema } from '../../../domain/photography/fusion';
 import { GenerationVersionsSchema, RunMetadataSchema } from '../store/contracts';
 import { PhotographyAnalysisSchema, PhysicalSunsetSchema, EvidenceOpportunitySchema, EvidenceWindowSchema, SunsetWindowSchema } from './model-schemas';
-import { QuantityProtocolSchema, WireReasonSchema } from './quantity-contracts';
+import { QuantityProtocolSchema, SCOPED_REFERENCE_VERSION, ScopedWireReasonSchema, WireReasonSchema } from './quantity-contracts';
 export const JOURNAL_CONTENT_VERSION = 'journal-content-v1' as const;
-export const JOURNAL_PROMPT_VERSION = 'journal-prompts-v6' as const;
-export const JOURNAL_VALIDATOR_VERSION = 'journal-validator-v12' as const;
+export const JOURNAL_PROMPT_VERSION = 'journal-prompts-v7' as const;
+export const JOURNAL_VALIDATOR_VERSION = 'journal-validator-v13' as const;
 export const JOURNAL_GENERATION_BUDGET = Object.freeze({
     calls: 3, corrections: 1, durationMs: 1800000, inputBytes: 256 * 1024
 });
@@ -40,9 +40,11 @@ export const AIAnalysisSchema = z.strictObject({
         physicalLevel: z.number().min(1).max(5).nullable(), reason: text.min(8).max(600), evidenceIds: ids, factIds: ids.min(1), knowledgeKeys: ids, factors: z.array(factor).min(1).max(4)
     }),
     preferredWindowIds: ids, tradeoffs: z.array(z.strictObject({
-        windowId: text, factIds: ids.min(1), reason: text.max(400)
+        windowId: text, factIds: ids.min(1), reason: text.max(400),
+        evidenceIds: ids.optional(), knowledgeKeys: ids.optional()
     })),
     quantityProtocol: QuantityProtocolSchema.optional(),
+    referenceVersion: z.literal(SCOPED_REFERENCE_VERSION).optional(),
 });
 export type AIAnalysis = z.infer<typeof AIAnalysisSchema>;
 /** The model never supplies persisted proofs or a rendered reason. */
@@ -51,14 +53,22 @@ export const AIAnalysisWireSchema = z.strictObject({
     opportunities: z.array(AIAnalysisSchema.shape.opportunities.element.extend({reason: WireReasonSchema})),
     sunset: AIAnalysisSchema.shape.sunset.extend({reason: WireReasonSchema}),
     preferredWindowIds: ids,
-    tradeoffs: z.array(AIAnalysisSchema.shape.tradeoffs.element.extend({reason: WireReasonSchema})),
+    tradeoffs: z.array(AIAnalysisSchema.shape.tradeoffs.element.omit({evidenceIds: true, knowledgeKeys: true}).extend({reason: WireReasonSchema})),
 });
 export type AIAnalysisWire = z.infer<typeof AIAnalysisWireSchema>;
+export const ScopedAIAnalysisWireSchema = z.strictObject({
+    schemaVersion: z.literal('journal-ai-analysis-v3'),
+    opportunities: z.array(AIAnalysisSchema.shape.opportunities.element.extend({reason: ScopedWireReasonSchema})),
+    sunset: AIAnalysisSchema.shape.sunset.extend({reason: ScopedWireReasonSchema}),
+    preferredWindowIds: ids,
+    tradeoffs: z.array(AIAnalysisSchema.shape.tradeoffs.element.extend({reason: ScopedWireReasonSchema, evidenceIds: ids, knowledgeKeys: ids})),
+});
+export type ScopedAIAnalysisWire = z.infer<typeof ScopedAIAnalysisWireSchema>;
 export const GenerationOutputSchema=z.strictObject({
     purpose:z.enum(['journal-analysis','journal-editorial']),
-    output:z.union([AIAnalysisSchema,AIAnalysisWireSchema,EditorialSchema]).nullable(),
+    output:z.union([AIAnalysisSchema,AIAnalysisWireSchema,ScopedAIAnalysisWireSchema,EditorialSchema]).nullable(),
     digest:z.string().regex(/^[a-f0-9]{64}$/),
-    wire:z.union([AIAnalysisWireSchema,EditorialSchema]).optional(),
+    wire:z.union([AIAnalysisWireSchema,ScopedAIAnalysisWireSchema,EditorialSchema]).optional(),
     decodedDigest:z.string().regex(/^[a-f0-9]{64}$/).optional(),
     rendered:AIAnalysisSchema.optional(),
     renderedDigest:z.string().regex(/^[a-f0-9]{64}$/).optional(),
@@ -109,8 +119,9 @@ export const JournalContentSchema = z.strictObject({
     knowledge: z.array(KnowledgeSelectionSchema), knowledgeCoverage: z.enum(['available', 'empty', 'unavailable']),
 });
 export type JournalContent = z.infer<typeof JournalContentSchema>;
+const validatorVersions = ['journal-validator-v2', 'journal-validator-v3', 'journal-validator-v4', 'journal-validator-v5', 'journal-validator-v6', 'journal-validator-v7', 'journal-validator-v8', 'journal-validator-v9', 'journal-validator-v10', 'journal-validator-v11', 'journal-validator-v12', JOURNAL_VALIDATOR_VERSION] as const;
 export const CheckSchema = z.strictObject({
-    version: z.enum(['journal-validator-v1', 'journal-validator-v2', 'journal-validator-v3', 'journal-validator-v4', 'journal-validator-v5', 'journal-validator-v6', 'journal-validator-v7', 'journal-validator-v8', 'journal-validator-v9', 'journal-validator-v10', 'journal-validator-v11', JOURNAL_VALIDATOR_VERSION]), passed: z.boolean(), issues: ids
+    version: z.enum(['journal-validator-v1', ...validatorVersions]), passed: z.boolean(), issues: ids
 });
 export const ModelArtifactSchema = z.strictObject({
     schemaVersion: z.literal('journal-model-artifact-v1'), evidence: WeatherEvidenceSchema, solar: SolarEventsSchema,
@@ -124,7 +135,7 @@ export const JournalAnalysisSchema = z.strictObject({
         purpose: text, outcome: z.enum(['succeeded', 'failed']), code: text.nullable(), durationMs: z.number().nonnegative(), execution: RunMetadataSchema.nullable()
     })).max(3),
     outputs:z.array(GenerationOutputSchema).max(3).default([]),
-    promptVersion: z.enum(['journal-prompts-v1', 'journal-prompts-v2', 'journal-prompts-v3', 'journal-prompts-v4', 'journal-prompts-v5', JOURNAL_PROMPT_VERSION]), prompts: z.array(z.strictObject({
+    promptVersion: z.enum(['journal-prompts-v1', 'journal-prompts-v2', 'journal-prompts-v3', 'journal-prompts-v4', 'journal-prompts-v5', 'journal-prompts-v6', JOURNAL_PROMPT_VERSION]), prompts: z.array(z.strictObject({
         purpose: text, input: z.json(), instructions: text, serializedBytes: z.number().int().nonnegative(),
         // Internal audit only. The dispatched input uses controlled short paths.
         correctionIssues: ids.optional()
@@ -139,7 +150,7 @@ export const JournalAnalysisSchema = z.strictObject({
         rules: ids, changes: z.array(z.strictObject({path: text, rule: text, beforeDigest: text, afterDigest: text})), finalizedAt: InstantSchema
     }).optional(),
     revalidation: z.strictObject({
-        version: z.literal('journal-revalidation-v1'), validatorVersion: z.enum(['journal-validator-v2', 'journal-validator-v3', 'journal-validator-v4', 'journal-validator-v5', 'journal-validator-v6', 'journal-validator-v7', 'journal-validator-v8', 'journal-validator-v9', 'journal-validator-v10', 'journal-validator-v11', JOURNAL_VALIDATOR_VERSION]), windowSelectionVersion: z.literal('journal-window-selection-v1'),
+        version: z.literal('journal-revalidation-v1'), validatorVersion: z.enum(validatorVersions), windowSelectionVersion: z.literal('journal-window-selection-v1'),
         sourceRequestIds: ids, sourceResponseDigests: ids, selectedAnalysisRequestId: text,
         originalPromptsDigest: text, originalResultDigest: text, revalidatedAt: InstantSchema,
         validatorCodeDigest: text.optional(), fusionCodeDigest: text.optional(), rendererCodeDigest: text.optional(), editorialPromptDigest: text.optional(), resumedResultDigest: text.optional()

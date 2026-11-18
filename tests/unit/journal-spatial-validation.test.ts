@@ -9,8 +9,8 @@ import { decodePromptAliases } from '../../src/server/journal/generation/aliases
 import { analysisReasonIssues, validateAIAnalysis } from '../../src/server/journal/generation/validation';
 import { componentQuantities } from '../../src/server/journal/generation/quantities';
 import { generationFixture, syntheticModel, outputFor } from '../fixtures/journal-generation/synthetic';
-import { compileAnalysisQuantities } from '../../src/server/journal/generation/quantity-protocol';
-import { AIAnalysisWireSchema } from '../../src/server/journal/generation/contracts';
+import { ScopedAIAnalysisWireSchema } from '../../src/server/journal/generation/contracts';
+import { validateScopedReferences } from '../../src/server/journal/generation/reference-scopes';
 
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const dependencies = (mock = syntheticModel()) => ({model: mock.model, checkConfig: async () => {}, knowledge: {retrieve: async () => [], assert: async () => {}}});
@@ -116,7 +116,7 @@ describe('complete spatial support groups', () => {
         if (result.status!=='generated') return;
         expect(result.candidate.analysis.analysisChecks).toEqual({version:JOURNAL_VALIDATOR_VERSION,passed:true,issues:[]});
         expect(result.candidate.analysis.outputs).toHaveLength(3);
-        const original=compileAnalysisQuantities(AIAnalysisWireSchema.parse(result.candidate.analysis.outputs[0].output),result.candidate.analysis.models,result.candidate.analysis.supportIndex);
+        const original=ScopedAIAnalysisWireSchema.parse(result.candidate.analysis.outputs[0].output);
         const semanticOpportunity=result.candidate.analysis.supportIndex[targetOpportunity][0], semanticWindow=result.candidate.analysis.supportIndex[targetWindow][0], semanticFact=result.candidate.analysis.supportIndex[targetFact][0];
         expect(result.candidate.analysis.prompts[1].correctionIssues).toContain(`analysis-fact-scope:${semanticOpportunity}/${semanticFact}`);
         expect(result.candidate.analysis.prompts[1].correctionIssues).toContain(`tradeoff-fact-reference:${semanticWindow}/${semanticFact}`);
@@ -128,7 +128,7 @@ describe('complete spatial support groups', () => {
         expect(original.opportunities.some(item=>item.id.startsWith('opportunity:fnv64:')&&item.evidenceIds.includes('unregistered-opportunity:fnv64:0000000000000000'))).toBe(true);
         // Unknown references are still rejected before correction; the saved
         // raw output and full semantic IDs are not rewritten into prompt aliases.
-        expect(validateAIAnalysis(original,result.candidate.analysis.models,[],result.candidate.analysis.supportIndex)).toContain('analysis-evidence-reference');
+        expect(validateScopedReferences(original,result.candidate.analysis.models,[],result.candidate.analysis.supportIndex)).toContain('analysis-evidence-reference');
     });
     it('rejects wrong points, disjoint time, unrelated fields and mixed support membership', () => {
         const models = prepareJournalModels(spatialFixture('spatial-rejections')), summary = summarizeModels(models);

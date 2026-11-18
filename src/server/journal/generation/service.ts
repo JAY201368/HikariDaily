@@ -11,19 +11,21 @@ import type { EvidencePhotographyParameters } from '../../../domain/photography/
 import type { PhysicalSunsetParameters } from '../../../domain/photography/sunset-physics/types';
 import { DEFAULT_FUSION_PARAMETERS, fuseJournalAnalysis, projectFusedWindows, type FusionParameters } from '../../../domain/photography/fusion';
 import { generateStructured, checkSiteConfigVersion, type StructuredResult, type StructuredRequest } from '../model';
-import { JournalAnalysisSchema, JournalContentSchema, JournalProjectionSchema, ModelArtifactSchema, AIAnalysisWireSchema, EditorialSchema,GenerationOutputSchema, JOURNAL_GENERATION_BUDGET, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, generationAudit, type JournalAnalysis, type JournalGenerationAudit, type ModelArtifact, type AIAnalysis, type GenerationFailure, type JournalContent, type KnowledgeSelection, type JournalGenerationResult } from './contracts';
+import { JournalAnalysisSchema, JournalContentSchema, JournalProjectionSchema, ModelArtifactSchema, ScopedAIAnalysisWireSchema, EditorialSchema,GenerationOutputSchema, JOURNAL_GENERATION_BUDGET, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, generationAudit, type JournalAnalysis, type JournalGenerationAudit, type ModelArtifact, type AIAnalysis, type GenerationFailure, type JournalContent, type KnowledgeSelection, type JournalGenerationResult } from './contracts';
 import {assertPublicJson,type GenerationVersions,type RunMetadata} from '../store/contracts';
 import { diagnosticCode, diagnosticIssues, JournalTargetChangedError, type DiagnosticEvent } from '../store/diagnostics';
 import { createFoundation, factsFor, sectionPlan, allCopies, applyEditorial } from '../../../content/journal';
 import { ANALYSIS_INSTRUCTIONS, EDITORIAL_INSTRUCTIONS } from '../../../content/journal/prompts';
-import { summarizeModels, analysisModelProjection, type SupportIndex } from './evidence';
+import { summarizeModels, analysisModelProjection, scopedWeatherSummary, type SupportIndex } from './evidence';
 import { publicKnowledge, selectKnowledge, knowledgeReferences, assertSafeExternal, type KnowledgeGateway } from './knowledge';
 import { validateAIAnalysis, validateEditorial, checkJournal } from './validation';
 import { promptAliases } from './aliases';
 import {finalizeReaderSections,READER_FINALIZATION_VERSION} from '../../../content/journal/editorial';
 import {cleanPublicData} from '../../../content/journal/copy-policy';
 import { QuantityUnitError, type QuantityUnitGuidance } from './quantity-contracts';
-import { compileAnalysisQuantities, QUANTITY_INPUT_CONTRACT, quantityDigest } from './quantity-protocol';
+import { quantityDigest } from './quantity-protocol';
+import { compileScopedAnalysis, scopedQuantityCatalog } from './scoped-quantities';
+import { scopedReferenceCatalog, validateScopedReferences } from './reference-scopes';
 export type JournalGenerationInput = {
     evidence: WeatherEvidence;
     solar: SolarEvents;
@@ -77,6 +79,7 @@ export type GenerationExecution = {
     deadline: number;
     lastIssues: string[];
     quantityUnitIssue?: {issue: string; guidance: QuantityUnitGuidance};
+    scopedAnalysis?: {references: ReturnType<typeof scopedReferenceCatalog>; quantities: ReturnType<typeof scopedQuantityCatalog>};
     revalidation?: JournalAnalysis['revalidation'];
     finalization?: JournalAnalysis['finalization'];
 };
@@ -181,7 +184,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         if (x.input.expectedKnowledgeVersion && x.input.expectedKnowledgeVersion !== knowledgeVersion(x.knowledge))
             throw new JournalGenerationError('knowledge-changed');
     }
-    async function invoke<T>(x: GenerationExecution, phase: Extract<DiagnosticEvent, {step:'call-prepared'}>['phase'], input: unknown, schema: z.ZodType<T>, instructions: string): Promise<T> {
+    async function invoke<T>(x: GenerationExecution, phase: Extract<DiagnosticEvent, {step:'call-prepared'}>['phase'], input: unknown, schema: z.ZodType<T>, instructions: string): Promise<{raw: T; decoded: T}> {
         await guard(x);
         if (x.calls >= JOURNAL_GENERATION_BUDGET.calls)
             throw new JournalGenerationError('budget-exceeded');
@@ -237,7 +240,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             });
             await report?.({ step: 'call-returned', ...call, provider: result.requested.provider ?? provider, durationMs: result.durationMs, usage: execution.usage });
             await guard(x);
-            return schema.parse(decoded);
+            return {raw: schema.parse(result.output), decoded: schema.parse(decoded)};
         }
         catch (error) {
             // T06A supplies safe execution metadata for a provider result that failed
@@ -297,14 +300,20 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         }
         x.body = createFoundation(x.models, x.fusion, x.failure ? [] : x.knowledge, x.knowledgeCoverage);
     }
-    function analysisInput(x: GenerationExecution) {
-        const { opportunities: _o, windows: _w, ...photography } = x.summary.photography;
+    function analysisInput(x: GenerationExecution, references: ReturnType<typeof scopedQuantityCatalog>['prompt']) {
+        const { opportunities, windows, ...photography } = x.summary.photography;
+        const projection = analysisModelProjection(x.models, x.supportIndex);
         return {
             summary: {
-                ...x.summary, photography
-            }, factIds: factsFor(x.models).map(f => f.id),
-            ...analysisModelProjection(x.models,x.supportIndex),
-            knowledge: promptKnowledge(x.knowledge), quantityProtocol:QUANTITY_INPUT_CONTRACT, correction: promptAliases(x).correction(x.lastIssues, x.quantityUnitIssue)
+                ...x.summary, ...scopedWeatherSummary(x.summary), photography
+            },
+            opportunities: projection.opportunities.map(({reasons: _r, unknowns: _u, ...item}, index) => ({
+                ...item, reasonTextIndices: opportunities[index][5], unknownTextIndices: opportunities[index][7],
+            })),
+            windows: projection.windows.map(({blockers: _b, ...item}, index) => ({
+                ...item, reasonTextIndices: windows[index][8], blockerTextIndices: windows[index][9],
+            })),
+            knowledge: promptKnowledge(x.knowledge), references, correction: promptAliases(x).correction(x.lastIssues, x.quantityUnitIssue)
         };
     }
     async function checked(x: GenerationExecution, step: 'analysis-checked' | 'editorial-checked' | 'semantics-checked', issues: string[]) {
@@ -317,11 +326,24 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             return;
         x.trace.push('ai_analysis');
         try {
-            const wire = await invoke(x, x.corrections ? 'analysis-correction' : 'analysis', analysisInput(x), AIAnalysisWireSchema, ANALYSIS_INSTRUCTIONS);
+            const aliases = promptAliases(x);
+            if (!x.scopedAnalysis) {
+                const references = scopedReferenceCatalog(x.models, x.knowledge, x.supportIndex);
+                x.scopedAnalysis = {references, quantities: scopedQuantityCatalog(x.models, x.supportIndex, references)};
+            }
+            const {references: referenceCatalog, quantities} = x.scopedAnalysis;
+            const {raw, decoded: wire} = await invoke(x, x.corrections ? 'analysis-correction' : 'analysis', analysisInput(x, quantities.prompt), ScopedAIAnalysisWireSchema, ANALYSIS_INSTRUCTIONS);
+            const referenceIssues = validateScopedReferences(raw, x.models, x.knowledge, x.supportIndex, aliases.id, referenceCatalog);
+            if (referenceIssues.length) {
+                x.lastIssues = referenceIssues;
+                x.analysisChecks = {version: JOURNAL_VALIDATOR_VERSION, passed: false, issues: x.lastIssues};
+                await checked(x, 'analysis-checked', x.lastIssues);
+                throw new JournalGenerationError('invalid-analysis');
+            }
             let a: AIAnalysis;
             delete x.quantityUnitIssue;
             try {
-                a = compileAnalysisQuantities(wire,x.models,x.supportIndex);
+                a = compileScopedAnalysis(wire, x.models, x.supportIndex, quantities);
                 assertPublicJson(a);
             }
             catch(error) {
@@ -334,7 +356,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             }
             x.outputs.at(-1)!.rendered=a;
             x.outputs.at(-1)!.renderedDigest=quantityDigest(a);
-            const issues = validateAIAnalysis(a, x.models, x.knowledge, x.supportIndex);
+            const issues = validateAIAnalysis(a, x.models, x.knowledge, x.supportIndex, referenceCatalog);
             x.analysisChecks = {version: JOURNAL_VALIDATOR_VERSION, passed: issues.length === 0, issues};
             await checked(x, 'analysis-checked', issues);
             if (issues.length) {
@@ -378,7 +400,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
                 })), knowledge: promptKnowledge(x.knowledge),
                 risks: x.models.photography.risks, unknowns: x.body.unknowns, correction: promptAliases(x).correction(x.lastIssues, x.quantityUnitIssue)
             };
-            const editorial = await invoke(x, phase, input, EditorialSchema, EDITORIAL_INSTRUCTIONS);
+            const {decoded: editorial} = await invoke(x, phase, input, EditorialSchema, EDITORIAL_INSTRUCTIONS);
             const plan = sectionPlan(x.models);
             const complete = {
                 sections: editorial.sections.map(section => ({

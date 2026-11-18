@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-import { AIAnalysisSchema, AIAnalysisWireSchema, GenerationOutputSchema, JournalAnalysisSchema, type AIAnalysisWire, type ModelArtifact } from '../../src/server/journal/generation/contracts';
+import { AIAnalysisSchema, AIAnalysisWireSchema, ScopedAIAnalysisWireSchema, GenerationOutputSchema, JournalAnalysisSchema, type AIAnalysisWire, type ModelArtifact } from '../../src/server/journal/generation/contracts';
 import { compileAnalysisQuantities, freeQuantityExplanationIssues, migrateAnalysisQuantityReferences, quantityDigest, validateAnalysisQuantities, QUANTITY_INPUT_CONTRACT } from '../../src/server/journal/generation/quantity-protocol';
 import { prepareJournalModels } from '../../src/server/journal/generation/service';
 import { validateAIAnalysis } from '../../src/server/journal/generation/validation';
@@ -162,7 +162,7 @@ describe('typed quantity schema and immutable reason projection', () => {
         if (result.status !== 'generated')
             return;
         const analysis = result.candidate.analysis, output = analysis.outputs[0];
-        expect(output.wire && 'schemaVersion' in output.wire ? output.wire.schemaVersion : null).toBe('journal-ai-analysis-v2');
+        expect(output.wire && 'schemaVersion' in output.wire ? output.wire.schemaVersion : null).toBe('journal-ai-analysis-v3');
         expect(output.digest).toBe(quantityDigest(output.wire));
         expect(output.decodedDigest).toBe(quantityDigest(output.output));
         expect(output.renderedDigest).toBe(quantityDigest(analysis.ai));
@@ -687,17 +687,17 @@ describe('prompt-v6 canonical units and precise repair', () => {
         if (result.status !== 'generated') return;
         expect(alias).toMatch(/^o\d+$/u);
         const analysis = result.candidate.analysis;
-        expect(analysis.promptVersion).toBe('journal-prompts-v6');
-        expect(analysis.checks.version).toBe('journal-validator-v12');
+        expect(analysis.promptVersion).toBe('journal-prompts-v7');
+        expect(analysis.checks.version).toBe('journal-validator-v13');
         expect(analysis.calls).toBe(3);
         expect(analysis.prompts[1].correctionIssues).toEqual([`quantity-unit:${originalId}/reason[0]/quantities[0]/display`]);
-        const first = AIAnalysisWireSchema.parse(analysis.outputs[0].wire);
+        const first = ScopedAIAnalysisWireSchema.parse(analysis.outputs[0].wire);
         expect(first.opportunities[0].reason[0].quantities[0].display.unit).toBe('°');
         expect(analysis.outputs[0].digest).toBe(quantityDigest(first));
         expect(analysis.outputs[0].rendered).toBeUndefined();
         expect(analysis.ai!.opportunities[0].reason).toContain('°');
         expect(analysis.analysisChecks?.issues).toEqual([]);
-        for (const version of ['v1', 'v2', 'v3', 'v4', 'v5'] as const) {
+        for (const version of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6'] as const) {
             const old = {...analysis, promptVersion: `journal-prompts-${version}`};
             expect(quantityDigest(JournalAnalysisSchema.parse(old))).toBe(quantityDigest(old));
         }

@@ -39,6 +39,7 @@ export function promptAliases(execution: GenerationExecution) {
     ]);
     return {
         encode: (value: unknown) => transform(value, forward), decode: (value: unknown) => transform(value, reverse),
+        id: (value: string) => forward.get(value) ?? value,
         /** Only controlled issue paths are encoded, never substrings in prose.
          * Audit issues retain their original semantic IDs. Unknown references
          * stay unresolved rather than being guessed into a valid input alias. */

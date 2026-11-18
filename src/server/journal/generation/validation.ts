@@ -1,12 +1,13 @@
 import { hasDefensiveDisclaimer } from '../../workspace/advice-policy';
-import { allCopies, sectionPlan, GENRES, renderJournalCopy, createFoundation, factsFor } from '../../../content/journal';
+import { allCopies, sectionPlan, GENRES, renderJournalCopy, createFoundation } from '../../../content/journal';
 import { fuseJournalAnalysis } from '../../../domain/photography/fusion';
 import type { ModelArtifact, JournalContent, AIAnalysis, KnowledgeSelection } from './contracts';
 import { CopySchema, JournalContentSchema, JOURNAL_VALIDATOR_VERSION } from './contracts';
 import { z } from 'zod';
 import type { FusionSchema } from './contracts';
 import { externalInstruction, knowledgeApplies } from './knowledge';
-import { evidenceGroupApplies, type SupportIndex } from './evidence';
+import type { SupportIndex } from './evidence';
+import { analysisReferenceRules, type scopedReferenceCatalog, validateScopedReferences } from './reference-scopes';
 import { parseQuantityText, unsupportedQuantities } from './quantities';
 import type {EvidenceRange} from '../../../domain/photography/evidence-types';
 import { validateAnalysisQuantities } from './quantity-protocol';
@@ -89,14 +90,13 @@ export function analysisReasonIssues(value: string, models: ModelArtifact, oppor
         issues.push('analysis-peak-overall-conflict');
     const texts = factsForAnalysis(models, opportunityId, ranges);
     const referencedSunset=factIds.includes('sunset') && ranges.some(range=>models.sunset.evaluationRanges.some(sunset=>overlaps(range,sunset)));
-    if (unsupportedQuantities(parsed, models, opportunityId, ranges, texts, referencedSunset)) issues.push('analysis-unsupported-number');
+    if (parsed.claims.length && unsupportedQuantities(parsed, models, opportunityId, ranges, texts, referencedSunset)) issues.push('analysis-unsupported-number');
     for (const time of parsed.clocks)
         if (!texts.includes(time.text))
             issues.push('analysis-unsupported-time');
     return [...new Set(issues)];
 }
 const overlaps = (a: EvidenceRange, b: EvidenceRange) => Date.parse(a.start) < Date.parse(b.end) && Date.parse(a.end) > Date.parse(b.start);
-const relevantEvidence = evidenceGroupApplies;
 export function factsForAnalysis(models: ModelArtifact, opportunityId: string | null, ranges: EvidenceRange[]) {
     const opportunities = models.photography.opportunities.filter(o => o.id === opportunityId);
     const windows = models.photography.windows.filter(w => opportunities.some(o => o.windowIds.includes(w.id)) && ranges.some(range => overlaps(w.range, range)));
@@ -171,34 +171,17 @@ export function validateEditorial(value: unknown, models: ModelArtifact, knowled
     }
     return [...new Set(issues)];
 }
-export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowledge: KnowledgeSelection[], support: SupportIndex): string[] {
+export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowledge: KnowledgeSelection[], support: SupportIndex, referenceCatalog?: ReturnType<typeof scopedReferenceCatalog>): string[] {
     const issues: string[] = [];
     if (a.quantityProtocol) issues.push(...validateAnalysisQuantities(a, models, support));
     const reasonTexts = (kind: 'opportunity' | 'sunset' | 'tradeoff', id: string, legacy: string) =>
         a.quantityProtocol ? a.quantityProtocol.reasons.find(binding=>binding.scope.kind===kind&&binding.scope.id===id)?.blocks.map(block=>block.explanation) ?? [] : [legacy];
-    const facts = new Map(factsFor(models).map(fact => [fact.id, fact]));
+    const { facts, factApplies, opportunitySupport, relevantEvidence } = referenceCatalog?.rules ?? analysisReferenceRules(models);
+    if (a.referenceVersion) issues.push(...validateScopedReferences(a, models, knowledge, support, undefined, referenceCatalog));
     const evidence = new Set(models.evidence.series.map(series => series.id));
     const windows = models.photography.windows;
     const add = (code: string, scope: string) => issues.push(code, `${code}:${scope}`);
     const resolve = (id: string) => evidence.has(id) ? [id] : support[id] ?? [];
-    const factApplies = (id: string, opportunityId: string, ranges: EvidenceRange[]) => {
-        const fact = facts.get(id);
-        if (!fact) return false;
-        if (id === 'day' || id === 'solar' || id === opportunityId) return true;
-        if (id === 'sunset') return ranges.some(range => models.sunset.evaluationRanges.some(sunset => Date.parse(range.start) < Date.parse(sunset.end) && Date.parse(range.end) > Date.parse(sunset.start)));
-        const window = windows.find(window => window.id === id);
-        if (window) return window.opportunityId === opportunityId;
-        if (id.startsWith('weather:')) return relevantEvidence(models, fact.evidenceIds, ranges, false);
-        return !!fact.range && ranges.some(range => Date.parse(fact.range!.start) < Date.parse(range.end) && Date.parse(fact.range!.end) > Date.parse(range.start));
-    };
-    const opportunitySupport = (opportunityId: string, ranges: EvidenceRange[], factIds: string[]) => new Set([
-        ...(models.photography.opportunities.find(opportunity => opportunity.id === opportunityId)?.evidenceIds ?? []),
-        ...models.photography.components.filter(component => ranges.some(range => overlaps(component.range, range))).flatMap(component => component.evidenceIds),
-        ...models.photography.eligibility.filter(item => ranges.some(range => overlaps(item.range, range))).flatMap(item => item.evidenceIds),
-        // Weather facts explicitly name their field. A risk fact's source-wide
-        // provenance is not permission to cite every unrelated field upstream.
-        ...factIds.filter(id => id.startsWith('weather:') && factApplies(id, opportunityId, ranges)).flatMap(id => facts.get(id)?.evidenceIds ?? [])
-    ]);
     if (a.opportunities.length !== models.photography.opportunities.length || new Set(a.opportunities.map(o => o.id)).size !== a.opportunities.length)
         add('analysis-opportunity-coverage', `expected=${models.photography.opportunities.length},received=${a.opportunities.length}`);
     for (const opportunity of models.photography.opportunities)
@@ -211,7 +194,7 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
         for (const id of proposal.evidenceIds) {
             const underlying = resolve(id);
             if (!underlying.length || underlying.some(id => !evidence.has(id))) add('analysis-evidence-reference', `${proposal.id}/${id}`);
-            else if (!relevantEvidence(models, underlying, ranges, false, allowed)) add('analysis-evidence-scope', `${proposal.id}/${id}`);
+            else if (!relevantEvidence(underlying, ranges, false, allowed)) add('analysis-evidence-scope', `${proposal.id}/${id}`);
         }
         for (const id of proposal.factIds)
             if (!facts.has(id)) add('analysis-fact-reference', `${proposal.id}/${id}`);
@@ -228,7 +211,7 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
     for (const id of a.sunset.factIds)
         if (!facts.has(id)) add('sunset-reference', id);
     for (const id of a.sunset.evidenceIds)
-        if (!relevantEvidence(models, resolve(id), models.sunset.evaluationRanges, true, new Set(models.sunset.evidenceIds))) add('sunset-reference', id);
+        if (!relevantEvidence(resolve(id), models.sunset.evaluationRanges, true, new Set(models.sunset.evidenceIds))) add('sunset-reference', id);
     if (a.sunset.knowledgeKeys.length) add('sunset-knowledge-scope', 'sunset.knowledgeKeys');
     for (const text of reasonTexts('sunset','sunset',a.sunset.reason))
         for (const issue of analysisReasonIssues(text, models, null)) add(issue, 'sunset.reason');

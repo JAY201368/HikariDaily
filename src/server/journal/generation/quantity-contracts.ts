@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { TimeRangeSchema } from '../../../domain/schemas/primitives';
 const text = z.string().min(1);
+export const SCOPED_REFERENCE_VERSION = 'journal-scoped-references-v1' as const;
 export const QuantityReferenceSchema = z.strictObject({
     kind: z.enum(['component', 'weather', 'opportunity', 'window', 'sunset', 'solar', 'comparison']),
     id: text,
@@ -21,6 +22,14 @@ export const ReasonBlockSchema = z.strictObject({
     explanation: z.string().min(8).max(120),
 });
 export const WireReasonSchema = z.array(ReasonBlockSchema).min(1).max(2);
+export const ScopedQuantityRequestSchema = z.strictObject({
+    id: z.string().max(36).regex(/^q(?:x?\d+\.\d+|w\d+\.\d+\.[vnxm]|[fdcest]\d+(?:\.\d+){1,3})$/u),
+    display: QuantityDisplaySchema.extend({precision: QuantityDisplaySchema.shape.precision.nullable()}),
+});
+export const ScopedWireReasonSchema = z.array(ReasonBlockSchema.extend({
+    quantities: z.array(ScopedQuantityRequestSchema).max(3),
+})).min(1).max(2);
+export type ScopedQuantityRequest = z.infer<typeof ScopedQuantityRequestSchema>;
 export const QuantitySnapshotSchema = z.strictObject({
     field: text,
     unit: text,

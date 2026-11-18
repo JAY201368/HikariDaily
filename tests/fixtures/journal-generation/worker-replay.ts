@@ -173,7 +173,7 @@ try {
     const cases: Awaited<ReturnType<typeof replayCase>>[] = [];
     for (const row of rows) cases.push(await replayCase(row));
     const coverage = Object.fromEntries(reasonCodes.map(reason => [
-        reason, cases.filter(entry => entry.originalValidator === JOURNAL_VALIDATOR_VERSION).flatMap(entry => entry.replay.flatMap(output => output.issues.some(issue => issue.code === reason)
+        reason, cases.filter(entry => entry.originalValidator === 'journal-validator-v12').flatMap(entry => entry.replay.flatMap(output => output.issues.some(issue => issue.code === reason)
             ? [{fence: entry.fence, output: output.index}] : [])),
     ]));
     for (const reason of reasonCodes) assert(coverage[reason].length, `ORIGINAL_REASON_UNREPRODUCED:${reason}`);

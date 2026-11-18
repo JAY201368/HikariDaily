@@ -287,7 +287,7 @@ describe('shared photography prose policy', () => {
         expect(generated.status).toBe('generated');
         if (generated.status !== 'generated') throw Error(generated.reason);
         const value = generated.candidate, before = quantityDigest(value);
-        expect(value.analysis.analysisChecks).toEqual({version: 'journal-validator-v12', passed: true, issues: []});
+        expect(value.analysis.analysisChecks).toEqual({version: JOURNAL_VALIDATOR_VERSION, passed: true, issues: []});
         expect(value.analysis.ai!.sunset.reason).toBe(text);
         const inputs = journalComputationInputs(current, []);
         const result = assessPublishedContent({...value, inputs}, value.analysis.models, inputs, []);
@@ -309,7 +309,7 @@ describe('shared photography prose policy', () => {
             expect(error).toBeInstanceOf(JournalGenerationError);
             const audit = (error as JournalGenerationError).audit!;
             expect(audit.failure).toBe('invalid-analysis');
-            expect(audit.analysisChecks).toMatchObject({ version: 'journal-validator-v12', passed: false });
+            expect(audit.analysisChecks).toMatchObject({ version: JOURNAL_VALIDATOR_VERSION, passed: false });
             expect(audit.analysisChecks!.issues).toContain('defensive-disclaimer:sunset.reason');
             expect(audit.calls).toBe(2);
             expect(audit.prompts[1].correctionIssues).toContain('defensive-disclaimer:sunset.reason');
@@ -370,8 +370,8 @@ describe('shared photography prose policy', () => {
         expect(result.ai).toBeNull();
         expect(quantityDigest(original)).toBe(before);
     });
-    it('keeps historical v1–v11 audit digests and v2–v11 revalidation identities', () => {
-        for (let version = 1; version <= 11; version++) {
+    it('keeps historical v1–v12 audit digests and v2–v12 revalidation identities', () => {
+        for (let version = 1; version <= 12; version++) {
             const old = structuredClone(candidate.analysis);
             old.checks.version = `journal-validator-v${version}` as typeof old.checks.version;
             old.analysisChecks!.version = old.checks.version;
@@ -385,8 +385,8 @@ describe('shared photography prose policy', () => {
                 expect(quantityDigest(JournalAnalysisSchema.parse(old))).toBe(quantityDigest(old));
             }
         }
-        expect(JOURNAL_VALIDATOR_VERSION).toBe('journal-validator-v12');
-        expect(JOURNAL_PROMPT_VERSION).toBe('journal-prompts-v6');
+        expect(JOURNAL_VALIDATOR_VERSION).toBe('journal-validator-v13');
+        expect(JOURNAL_PROMPT_VERSION).toBe('journal-prompts-v7');
         expect(JOURNAL_GENERATION_BUDGET).toEqual({ calls: 3, corrections: 1, durationMs: 1800000, inputBytes: 262144 });
     });
 });

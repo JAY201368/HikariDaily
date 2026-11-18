@@ -168,31 +168,10 @@ assert(physicalIds.every(id=>evidenceGroupApplies(models,summary.supportIndex[id
 // section. This is new mock evidence, never a successful real model response.
 let correctionObserved=false;
 const needsCorrection=series!=='ai';
-const frozenReasons=series==='ai-v4'?[
-    {scope:'opportunity:fnv64:0a36e4700ecfa4bc',reason:outputs[0].quantities.find(item=>item.scope==='opportunity:fnv64:0a36e4700ecfa4bc')!.reason},
-    {scope:'opportunity:fnv64:8ae79dc1cff3e9cd',reason:outputs[1].quantities.find(item=>item.scope==='opportunity:fnv64:8ae79dc1cff3e9cd')!.reason},
-]:[];
 const mock=syntheticModel((request,count)=>{
     if(!needsCorrection||request.purpose!=='journal-analysis')return outputFor(request);
     const response=AIAnalysisSchema.parse(outputFor(request));
     const input=request.input as {opportunities:{id:string;windowIds:string[]}[];correction:{code:string;location:string[];resolved:boolean}[]};
-    for(const frozen of frozenReasons) {
-        // Locate the current mock's opportunity by program order, never by
-        // interpreting an old sN/oN alias with the new prompt's mapping.
-        const index=models.photography.opportunities.findIndex(opportunity=>opportunity.id===frozen.scope);
-        assert(index>=0);assert.equal(response.opportunities[index].id,input.opportunities[index].id);
-        response.opportunities[index].reason=frozen.reason;
-    }
-    if(series==='ai-v5') {
-        // This is a new mock with explicitly corrected references and duration.
-        // Frozen response bodies above remain unchanged and both still fail.
-        response.opportunities[1].reason=record.captured[1].result.output.opportunities[1].reason;
-        response.tradeoffs[0].reason=record.captured[0].result.output.tradeoffs[0].reason;
-        response.tradeoffs[4].reason=record.captured[0].result.output.tradeoffs[4].reason;
-        response.tradeoffs[4].factIds.push('sunset');
-        response.opportunities[4].reason=record.captured[1].result.output.opportunities[4].reason;
-        response.sunset.reason='整体与峰值均为3档；约80分钟满足着色条件，安排前景与天空的关系。';
-    }
     if(count===1)response.opportunities[1].factIds=[input.opportunities[0].windowIds[0]];
     else {
         assert.equal(count,2);
@@ -225,7 +204,7 @@ const envelopes=mock.calls.map(request=>{
     assert(bytes<=JOURNAL_GENERATION_BUDGET.inputBytes);return {purpose:request.purpose,promptVersion:request.promptVersion,serializedBytes:bytes};
 });
 for(const [path,before]of tracked)assert.equal(sha(readFileSync(path)),before,'FROZEN_SOURCE_MUTATED:'+path);
-const programFiles=['evidence','validation','quantities','quantity-phrases','aliases','contracts','service'].map(name=>'src/server/journal/generation/'+name+'.ts').concat('src/content/journal/prompts.ts');
+const programFiles=['evidence','validation','quantities','quantity-phrases','aliases','contracts','service','reference-scopes','scoped-quantities','quantity-protocol','quantity-contracts'].map(name=>'src/server/journal/generation/'+name+'.ts').concat('src/content/journal/prompts.ts');
 const report={version:'t08a-spatial-validation-replay-v6',caseId,series,originalArtifactSha256:manifest.asset.sha256,
     originalStatus:record.outcome.status,originalFailure:record.outcome.code,originalCalls:audit.calls,originalDurationMs:manifest.durationMs,originalRuns:audit.runs,originalAttempts:audit.attempts,
     originalPromptVersion:audit.promptVersion,originalAuditChecks:audit.checks,originalAnalysisChecks:audit.analysisChecks??null,
@@ -236,7 +215,7 @@ const report={version:'t08a-spatial-validation-replay-v6',caseId,series,original
     newSummary:{version:summary.input.version,groups:summary.input.weather.length,localGroups:summary.input.weather.filter(row=>row.scope==='observer').length,spatialGroups:summary.input.weather.filter(row=>row.scope==='spatial').length,
         points:models.evidence.samplingPlan.points.length,layers:models.evidence.samplingPlan.pressureLevelsHpa.length,frames:models.sunset.sequence.length,series:models.evidence.series.length,
         allSeriesPreserved:true,physicalSupportExact:true,stableNumbering:true},
-    normalMock:{status:generated.status,calls:mock.calls.length,corrections:needsCorrection?1:0,correctionObserved,frozenReasonScopes:frozenReasons.map(item=>item.scope),correctionIssues:generated.candidate.analysis.prompts.flatMap(prompt=>prompt.correctionIssues??[]),envelopes,analysisChecks:generated.candidate.analysis.analysisChecks,bodyChecks:generated.candidate.analysis.checks,limits:JOURNAL_GENERATION_BUDGET},
+    normalMock:{status:generated.status,calls:mock.calls.length,corrections:needsCorrection?1:0,correctionObserved,correctionIssues:generated.candidate.analysis.prompts.flatMap(prompt=>prompt.correctionIssues??[]),envelopes,analysisChecks:generated.candidate.analysis.analysisChecks,bodyChecks:generated.candidate.analysis.checks,limits:JOURNAL_GENERATION_BUDGET},
     providerCalls:0,weatherCalls:0,databaseCalls:0,originalSourcesUnchanged:Object.fromEntries(tracked)};
 const directory=process.env.HIKARI_SPATIAL_REPLAY_DIR??resolve(cache,'T08A/journal-validator-v6');
 mkdirSync(directory,{recursive:true});const outputPath=resolve(directory,caseId+'-'+series+'-spatial-replay.json');

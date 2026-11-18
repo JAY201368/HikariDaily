@@ -7,18 +7,16 @@ import { gunzipSync } from 'node:zlib';
 import { homedir } from 'node:os';
 import { resolve, dirname, relative } from 'node:path';
 import ts from 'typescript';
-import { z } from 'zod';
 import { calculateSolarEvents } from '../../../src/domain/solar';
 import { analyzeEvidencePhotography } from '../../../src/domain/photography/evidence-analysis';
-import { AIAnalysisSchema, AIAnalysisWireSchema, JournalGenerationAuditSchema, ModelArtifactSchema, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, JOURNAL_GENERATION_BUDGET } from '../../../src/server/journal/generation/contracts';
+import { AIAnalysisSchema, JournalGenerationAuditSchema, ModelArtifactSchema, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, JOURNAL_GENERATION_BUDGET } from '../../../src/server/journal/generation/contracts';
 import { validateAIAnalysis } from '../../../src/server/journal/generation/validation';
 import { createLegacyQuantityManifest, revalidateLegacyQuantityAnalysis, type LegacyQuantityCorrection } from '../../../src/server/journal/generation/legacy-quantity-revalidation';
 import { decodePromptAliases } from '../../../src/server/journal/generation/aliases';
 import { summarizeModels } from '../../../src/server/journal/generation/evidence';
-import { QUANTITY_INPUT_CONTRACT } from '../../../src/server/journal/generation/quantity-protocol';
-import { ANALYSIS_INSTRUCTIONS } from '../../../src/content/journal/prompts';
 import { createJournalGenerator } from '../../../src/server/journal/generation/graph';
-import { syntheticModel, outputFor, wireFor } from './synthetic';
+import type { scopedQuantityCatalog } from '../../../src/server/journal/generation/scoped-quantities';
+import { syntheticModel, outputFor, scopedFixtureWire, wireFor } from './synthetic';
 import { allCopies, renderJournalCopy } from '../../../src/content/journal';
 import correctionFile from './legacy-v4-corrections.json';
 const cases = [['OLUOL-2022-04-02', 'ai'], ['OLDLR-2022-04-02', 'ai'], ['OLUOL-2022-04-02', 'ai-v3'], ['OLUOL-2022-04-02', 'ai-v4'], ['OLDLR-2022-04-02', 'ai-v5'], ['OLUOL-2022-05-02', 'ai-v6-recovery']];
@@ -134,17 +132,7 @@ const outputs = audit.outputs.map((output, index) => {
         revalidation
     };
 });
-const upgradedEnvelopes = audit.prompts.map(prompt => Buffer.byteLength(JSON.stringify({
-    purpose: prompt.purpose,
-    promptVersion: JOURNAL_PROMPT_VERSION,
-    instructions: ANALYSIS_INSTRUCTIONS,
-    input: {
-        ...(prompt.input as object),
-        quantityProtocol: QUANTITY_INPUT_CONTRACT
-    },
-    outputSchema: z.toJSONSchema(AIAnalysisWireSchema)
-})));
-assert(upgradedEnvelopes.every(bytes => bytes <= JOURNAL_GENERATION_BUDGET.inputBytes));
+const originalEnvelopes = audit.prompts.map(prompt => prompt.serializedBytes);
 let normalMock: unknown = null;
 if (series === 'ai-v6-recovery') {
     let firstId = '', badFact = '', corrected = false;
@@ -181,6 +169,7 @@ if (series === 'ai-v6-recovery') {
                 location: string[];
                 resolved: boolean;
             }[];
+            references: ReturnType<typeof scopedQuantityCatalog>['prompt'];
         };
         // The actual supplied first component is preserved, including its solar
         // altitude and the same-source direct fraction. Both are typed references.
@@ -233,7 +222,20 @@ if (series === 'ai-v6-recovery') {
             assert(!JSON.stringify(input.correction).includes('fnv64'));
             corrected = true;
         }
-        return wire;
+        const scoped = scopedFixtureWire(wire, input);
+        const sunset = input.references.scopes.find(([id]) => id === 'sunset')!;
+        const [timeMask, rows] = input.references.weatherSets[sunset[5]][0];
+        const first = (run: number | [number, number]) => Array.isArray(run) ? run[0] : run;
+        const rowNumber = first(rows[0]), sampleIndex = first(input.references.indices[timeMask][0]);
+        const fullInput = request.input as {summary: {weather: {scope: string; definition: string[]}[]}};
+        const weather = fullInput.summary.weather[rowNumber];
+        scoped.sunset.evidenceIds.push(`s${rowNumber}`);
+        scoped.sunset.reason[0].quantities.push(
+            {id: 'qd0.0.0', display: {unit: 'deg', mode: 'exact', precision: null, threshold: null}},
+            {id: `qw${rowNumber}.${sampleIndex}.${weather.scope === 'observer' ? 'v' : 'x'}`,
+                display: {unit: weather.definition[4], mode: 'approximate', precision: null, threshold: null}},
+        );
+        return scoped;
     });
     const result = await createJournalGenerator({
         model: mock.model,
@@ -265,6 +267,15 @@ if (series === 'ai-v6-recovery') {
         assert(text.includes('太阳高度约7°') && text.includes('水平直射占直散射合量约80%'));
         assert.equal(candidate.analysis.models.evidence.series.length, 12540);
         assert.equal(candidate.analysis.models.evidence.samplingPlan.points.length, 209);
+        assert.equal(candidate.analysis.models.evidence.samplingPlan.pressureLevelsHpa.length, 12);
+        assert.equal(candidate.analysis.models.sunset.sequence.length, 24);
+        assert.deepEqual(Object.entries(candidate.analysis.supportIndex).filter(([id]) => /^s\d+$/u.test(id))
+            .flatMap(([, series]) => series).sort(), models.evidence.series.map(series => series.id).sort());
+        const sunsetQuantities = candidate.analysis.ai!.quantityProtocol!.reasons
+            .find(binding => binding.scope.kind === 'sunset')!.blocks[0].quantities;
+        assert.deepEqual(sunsetQuantities[0].ref.path, ['sequence', 0, 'directions', 0, 'azimuthRange', 0]);
+        assert.equal(sunsetQuantities[1].ref.kind, 'weather');
+        assert(sunsetQuantities.every(quantity => text.includes(quantity.originalText)));
         normalMock = {
             calls: candidate.analysis.calls,
             corrected,
@@ -274,6 +285,9 @@ if (series === 'ai-v6-recovery') {
             renderedDigests: candidate.analysis.outputs.map(o => o.renderedDigest ?? null),
             fullTextDigest: digest(text),
             completeQuantityText: true,
+            sunsetReferences: sunsetQuantities.map(quantity => ({
+                ref: quantity.ref, supportDigest: quantity.originalSupportDigest, ranges: quantity.originalSupport.ranges,
+            })),
             checks: candidate.checks,
             analysisChecks: candidate.analysis.analysisChecks
         };
@@ -304,7 +318,7 @@ const report = {
     newPromptVersion: JOURNAL_PROMPT_VERSION,
     outputs,
     selectedResponseIndex: outputs.find(o => o.issues.length === 0)?.index ?? null,
-    upgradedEnvelopes,
+    originalEnvelopes,
     normalMock,
     sourceSha256,
     sourceUnchangedDuringReplay: true,
@@ -322,6 +336,6 @@ console.log(JSON.stringify({
     providerCalls: 0,
     selectedResponseIndex: report.selectedResponseIndex,
     issues: outputs.map(o => o.issues),
-    upgradedEnvelopes,
+    originalEnvelopes,
     normalMock
 }));

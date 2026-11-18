@@ -9,7 +9,8 @@ import corpus from '../../../src/content/knowledge/original-fieldcraft.v1.json';
 import { rankKnowledge } from '../../../src/server/workspace/knowledge';
 import type { KnowledgeEvidence } from '../../../src/domain/workspace/knowledge';
 import type { KnowledgeGateway } from '../../../src/server/journal/generation/knowledge';
-import { AIAnalysisSchema, type AIAnalysis, type AIAnalysisWire } from '../../../src/server/journal/generation/contracts';
+import { AIAnalysisSchema, AIAnalysisWireSchema, type AIAnalysis, type AIAnalysisWire, type ScopedAIAnalysisWire } from '../../../src/server/journal/generation/contracts';
+import type { scopedQuantityCatalog } from '../../../src/server/journal/generation/scoped-quantities';
 export function generationFixture(id = 'synthetic-generation'): JournalGenerationInput {
     const target = {
         locationId: 'geonames:1792947', localDate: '2026-11-17', latitude: 31.23, longitude: 121.47
@@ -112,10 +113,13 @@ export function syntheticModel(onCall?: (r: StructuredRequest<unknown>, count: n
         calls.push(r as StructuredRequest<unknown>);
         const override = await onCall?.(r as StructuredRequest<unknown>, calls.length);
         const authored=override ?? outputFor(r as StructuredRequest<unknown>);
-        // Existing fixture callbacks author the compact v1 projection. Only this
-        // explicit test provider converts that fixture into the production wire.
+        // Older fixture callbacks author canonical prose or v2 selectors. Adapt
+        // them inside the test provider, never through the production boundary.
         const legacy=r.purpose==='journal-analysis'?AIAnalysisSchema.safeParse(authored):null;
-        const output = r.outputSchema.parse(legacy?.success ? wireFor(legacy.data) : authored);
+        const candidate = legacy?.success ? wireFor(legacy.data) : authored;
+        const typed = r.purpose === 'journal-analysis' && Object.hasOwn(r.input as object, 'references')
+            ? AIAnalysisWireSchema.safeParse(candidate) : null;
+        const output = r.outputSchema.parse(typed?.success ? scopedFixtureWire(typed.data, r.input) : candidate);
         return {
             output, configVersion: r.configVersion, requestId: r.requestId, purpose: r.purpose, promptVersion: r.promptVersion, requested: {
                 provider: 'codex-subscription', model: 'synthetic-model', effort: 'max'
@@ -131,8 +135,29 @@ export function syntheticModel(onCall?: (r: StructuredRequest<unknown>, count: n
     };
 }
 export function wireFor(analysis: AIAnalysis): AIAnalysisWire {
-    const {quantityProtocol:_proof,...value}=analysis;
+    const {quantityProtocol:_proof,referenceVersion:_scope,...value}=analysis;
     const reason=(explanation:string)=>[{quantities:[],explanation}];
-    return {...value,schemaVersion:'journal-ai-analysis-v2',opportunities:value.opportunities.map(o=>({...o,reason:reason(o.reason)})),sunset:{...value.sunset,reason:reason(value.sunset.reason)},tradeoffs:value.tradeoffs.map(t=>({...t,reason:reason(t.reason)}))};
+    return {...value,schemaVersion:'journal-ai-analysis-v2',opportunities:value.opportunities.map(o=>({...o,reason:reason(o.reason)})),sunset:{...value.sunset,reason:reason(value.sunset.reason)},tradeoffs:value.tradeoffs.map(({windowId, factIds, reason: prose})=>({windowId,factIds,reason:reason(prose)}))};
+}
+export function scopedFixtureWire(wire: AIAnalysisWire, input: unknown): ScopedAIAnalysisWire {
+    const {references} = input as {references: ReturnType<typeof scopedQuantityCatalog>['prompt']};
+    const reason = (blocks: AIAnalysisWire['sunset']['reason']) => blocks.map(block => ({
+        explanation: block.explanation,
+        quantities: block.quantities.map(({ref, display}) => {
+            for (const [group, [owner, choices]] of references.scalars.entries()) {
+                if (owner !== ref.id) continue;
+                const choice = choices.findIndex(([field]) =>
+                    references.fields[field][0] === ref.kind && references.fields[field][1] === ref.path.join('.'));
+                if (choice >= 0) return {id: `q${group}.${choice}`, display};
+            }
+            throw new Error(`TEST_QUANTITY_CHOICE_UNAVAILABLE:${JSON.stringify(ref)}`);
+        }),
+    }));
+    return {
+        ...wire, schemaVersion: 'journal-ai-analysis-v3' as const,
+        opportunities: wire.opportunities.map(item => ({...item, reason: reason(item.reason)})),
+        sunset: {...wire.sunset, reason: reason(wire.sunset.reason)},
+        tradeoffs: wire.tradeoffs.map(item => ({...item, reason: reason(item.reason), evidenceIds: [], knowledgeKeys: []})),
+    };
 }
 export { z };

@@ -4,9 +4,15 @@ import { readingRange } from '../../../domain/photography/evidence-sampling';
 import type { EvidenceRange } from '../../../domain/photography/evidence-types';
 const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 export type SupportIndex = Record<string, string[]>;
-export function evidenceGroupApplies(models: ModelArtifact, ids: string[], ranges: EvidenceRange[], spatial: boolean, allowed?: Set<string>) {
+export const rangesOverlap = (a: EvidenceRange, b: EvidenceRange) => Date.parse(a.start) < Date.parse(b.end) && Date.parse(a.end) > Date.parse(b.start);
+export function indexedEvidenceApplicability(models: ModelArtifact) {
+    const series = new Map(models.evidence.series.map(row => [row.id, row]));
+    return (ids: string[], ranges: EvidenceRange[], spatial: boolean, allowed?: Set<string>) =>
+        evidenceGroupApplies(models, ids, ranges, spatial, allowed, series);
+}
+export function evidenceGroupApplies(models: ModelArtifact, ids: string[], ranges: EvidenceRange[], spatial: boolean, allowed?: Set<string>, index?: ReadonlyMap<string, ModelArtifact['evidence']['series'][number]>) {
     return ids.length > 0 && ids.every(id => {
-        const series = models.evidence.series.find(series => series.id === id);
+        const series = index ? index.get(id) : models.evidence.series.find(series => series.id === id);
         return !!series && (!allowed || allowed.has(id)) && (spatial || series.pointId === models.sunset.input.pointId) && series.samples.some(sample => {
             const support = readingRange(series, sample);
             return ranges.some(range => support ? Date.parse(support.start) < Date.parse(range.end) && Date.parse(support.end) > Date.parse(range.start)
@@ -200,5 +206,36 @@ export function summarizeModels(models: ModelArtifact) {
             photography, textIndex,
             physical: compact, physicalSupport: supports(s.evidenceIds), extentIndex, directionIndex
         }
+    };
+}
+
+/** Scope and the shared observer ID already identify local and spatial sample
+ * rows. Share fetch instants without changing the series or sample ordering. */
+export function scopedWeatherSummary(summary: ReturnType<typeof summarizeModels>['input']) {
+    const fetchTimeIndex: string[] = [], indices = new Map<string, number>();
+    const weather = summary.weather.map(({pointId: _point, sampleFormat: _format, fetchedAt, ...row}) => ({
+        ...row,
+        fetchedAtIndices: fetchedAt.map(instant => {
+            const previous = indices.get(instant);
+            if (previous !== undefined) return previous;
+            const index = fetchTimeIndex.push(instant) - 1;
+            indices.set(instant, index);
+            return index;
+        }),
+    }));
+    const timeIndex = [...summary.timeIndex];
+    const timeKeys = new Map(timeIndex.map((range, index) => [JSON.stringify(range), index]));
+    const comparisons = summary.comparisons.map(([id, support, field, point, validTime, validRange, ...rest]) => {
+        const pair = [validTime, validRange], key = JSON.stringify(pair);
+        let index = timeKeys.get(key);
+        if (index === undefined) {
+            index = timeIndex.push(pair) - 1;
+            timeKeys.set(key, index);
+        }
+        return [id, support, field, point, index, ...rest];
+    });
+    return {
+        weather, fetchTimeIndex, timeIndex, comparisons, version: 'journal-evidence-summary-v3',
+        comparisonTupleDefinitions: ['id', 'supportIds', 'field', 'pointId', 'timeIndex', 'difference', 'independent', 'commonUpstream', 'diverged', 'threshold'],
     };
 }
