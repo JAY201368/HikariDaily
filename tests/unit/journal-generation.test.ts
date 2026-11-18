@@ -8,7 +8,7 @@ import { summarizeModels } from '../../src/server/journal/generation/evidence';
 import { fuseJournalAnalysis, DEFAULT_FUSION_PARAMETERS, FusionParametersSchema } from '../../src/domain/photography/fusion';
 import { allCopies, createFoundation, renderJournalCopy, sectionPlan, rangeText } from '../../src/content/journal';
 import { SiteModelError } from '../../src/server/journal/model';
-import { generationFixture, syntheticKnowledge, syntheticModel, outputFor } from '../fixtures/journal-generation/synthetic';
+import { generationFixture, syntheticKnowledge, syntheticModel, outputFor, patchFor } from '../fixtures/journal-generation/synthetic';
 import {finalizeReaderSections} from '../../src/content/journal/editorial';
 import {normalizeAstronomicalReason} from '../../src/domain/photography/fusion/astronomical-prose';
 import {cleanPublicData} from '../../src/content/journal/copy-policy';
@@ -116,10 +116,17 @@ describe('bounded correction, failure and invalidation', () => {
         if (exceeded.status === 'foundation')
             expect(exceeded.analysis.prompts[0].serializedBytes).toBeGreaterThan(JOURNAL_GENERATION_BUDGET.inputBytes);
     });
-    it('shares one correction across malformed analysis and editorial', async () => {
+    it('shares one correction across analysis and editorial', async () => {
         const m = syntheticModel((r, count) => {
-            if (count === 1)
-                throw new SiteModelError('SITE_MODEL_INVALID_OUTPUT');
+            if (count === 1) {
+                const draft = AIAnalysisSchema.parse(outputFor(r));
+                draft.opportunities[0].reason = '拍摄实际效果仍以现场为准。';
+                return draft;
+            }
+            if (count === 2) return patchFor(r, block => ({
+                ...block.originals[0].value as object,
+                reason: [{explanation: '移动机位，让主体轮廓与背景分开。', quantities: []}],
+            }));
             if (r.purpose === 'journal-editorial') {
                 const v = outputFor(r) as {
                     sections: {
@@ -150,6 +157,9 @@ describe('bounded correction, failure and invalidation', () => {
                 v.sections[0].short = '实际效果以现场为准。';
                 return v;
             }
+            if (count === 3) return patchFor(r, block => ({
+                ...block.originals[0].value as object, short: '把日常装进画面。',
+            }));
         });
         const r = await createJournalGenerator(dependencies(m))(generationFixture('editorial-repair'));
         expect(r.status).toBe('generated');

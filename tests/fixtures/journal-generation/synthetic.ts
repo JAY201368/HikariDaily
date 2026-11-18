@@ -11,6 +11,8 @@ import type { KnowledgeEvidence } from '../../../src/domain/workspace/knowledge'
 import type { KnowledgeGateway } from '../../../src/server/journal/generation/knowledge';
 import { AIAnalysisSchema, AIAnalysisWireSchema, type AIAnalysis, type AIAnalysisWire, type ScopedAIAnalysisWire } from '../../../src/server/journal/generation/contracts';
 import type { scopedQuantityCatalog } from '../../../src/server/journal/generation/scoped-quantities';
+import { SiteModelError } from '../../../src/server/journal/model';
+import type { RepairIssue } from '../../../src/server/journal/generation/correction';
 export function generationFixture(id = 'synthetic-generation'): JournalGenerationInput {
     const target = {
         locationId: 'geonames:1792947', localDate: '2026-11-17', latitude: 31.23, longitude: 121.47
@@ -107,6 +109,29 @@ export function outputFor(request: StructuredRequest<unknown>): unknown {
         }))
     };
 }
+export function repairInput(request: StructuredRequest<unknown>) {
+    return request.input as {
+        draftDigest: string;
+        blocks: {
+            blockId: string;
+            kind: string;
+            originals: {index: number | null; value: unknown}[];
+            issues: RepairIssue[];
+        }[];
+        source: unknown;
+    };
+}
+export function patchFor(request: StructuredRequest<unknown>, edit: (block: ReturnType<typeof repairInput>['blocks'][number]) => unknown) {
+    const {draftDigest, blocks} = repairInput(request);
+    return {
+        schemaVersion: request.purpose === 'journal-analysis' ? 'journal-analysis-patch-v1' : 'journal-editorial-patch-v1',
+        draftDigest,
+        patches: blocks.map(block => ({
+            blockId: block.blockId, kind: block.kind,
+            ...(block.kind === 'discard' ? {} : {value: edit(block)}),
+        })),
+    };
+}
 export function syntheticModel(onCall?: (r: StructuredRequest<unknown>, count: number) => unknown | Promise<unknown>) {
     const calls: StructuredRequest<unknown>[] = [];
     const model = async <T>(r: StructuredRequest<T>): Promise<StructuredResult<T>> => {
@@ -119,7 +144,13 @@ export function syntheticModel(onCall?: (r: StructuredRequest<unknown>, count: n
         const candidate = legacy?.success ? wireFor(legacy.data) : authored;
         const typed = r.purpose === 'journal-analysis' && Object.hasOwn(r.input as object, 'references')
             ? AIAnalysisWireSchema.safeParse(candidate) : null;
-        const output = r.outputSchema.parse(typed?.success ? scopedFixtureWire(typed.data, r.input) : candidate);
+        const value = typed?.success ? scopedFixtureWire(typed.data, r.input) : candidate;
+        const parsed = r.outputSchema.safeParse(value);
+        if (!parsed.success) {
+            r.onSchemaRejected?.(value);
+            throw new SiteModelError('SITE_MODEL_INVALID_OUTPUT');
+        }
+        const output = parsed.data;
         return {
             output, configVersion: r.configVersion, requestId: r.requestId, purpose: r.purpose, promptVersion: r.promptVersion, requested: {
                 provider: 'codex-subscription', model: 'synthetic-model', effort: 'max'

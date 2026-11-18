@@ -90,23 +90,22 @@ export function scopedReferenceCatalog(models: ModelArtifact, knowledge: Knowled
 }
 
 type AnalysisReferences = AIAnalysis | ScopedAIAnalysisWire;
+type ReferenceIssue = {code: string; field: (string | number)[]; received: string};
 /** The wire checks the supplied short aliases. Reader revalidation checks the
  * migrated canonical values, including evidence whose selected fact permits it. */
-export function validateScopedReferences(
-    analysis: AnalysisReferences, models: ModelArtifact, knowledge: KnowledgeSelection[], support: SupportIndex,
-    promptId?: (id: string) => string,
-    catalog = scopedReferenceCatalog(models, knowledge, support),
-): string[] {
+export function scopedReferenceInspector(
+    catalog: ReturnType<typeof scopedReferenceCatalog>, knowledge: KnowledgeSelection[], support: SupportIndex,
+    alias: (id: string) => string,
+) {
     const { rules, get } = catalog;
     const issues: string[] = [];
     const add = (code: string, location: string) => issues.push(code, `${code}:${location}`);
-    const alias = promptId ?? ((id: string) => id);
     const allFacts = new Map([...rules.facts.keys()].map(id => [alias(id), id]));
     const allEvidence = new Map(Object.keys(support).map(id => [alias(id), id]));
     const allKnowledge = new Map(knowledge.map(entry => [alias(entry.key), entry.key]));
     const check = (scope: ReferenceScope, entry: {
         factIds: string[]; evidenceIds?: string[]; knowledgeKeys?: string[]; factors?: {factIds: string[]}[];
-    }, location: string) => {
+    }, location: string, report?: (scope: ReferenceScope, issue: ReferenceIssue) => void) => {
         const catalog = get(scope);
         if (!catalog) return;
         const rule = rules.forScope(scope);
@@ -117,25 +116,43 @@ export function validateScopedReferences(
         const validEvidence = new Set([...evidenceIds].filter(id => evidenceApplies(support[id])));
         const presentEvidence = new Set([...validEvidence].map(alias));
         const presentKnowledge = new Set([...knowledgeKeys].map(alias));
-        for (const id of entry.factIds)
+        for (const [index, id] of entry.factIds.entries())
             if (!facts.has(id)) {
                 const code = scope.kind === 'sunset' ? 'sunset-reference' : scope.kind === 'tradeoff' ? 'tradeoff-fact-reference'
                     : allFacts.has(id) ? 'analysis-fact-scope' : 'analysis-fact-reference';
                 add(code, `${location}/${allFacts.get(id) ?? id}`);
+                report?.(scope, {code, field: ['factIds', index], received: id});
             }
         for (const [index, factor] of (entry.factors ?? []).entries())
-            for (const id of factor.factIds)
-                if (!facts.has(id)) add('factor-fact-reference', `${location}/factors[${index}]/${allFacts.get(id) ?? id}`);
-        for (const id of entry.evidenceIds ?? [])
+            for (const [fact, id] of factor.factIds.entries())
+                if (!facts.has(id)) {
+                    add('factor-fact-reference', `${location}/factors[${index}]/${allFacts.get(id) ?? id}`);
+                    report?.(scope, {code: 'factor-fact-reference', field: ['factors', index, 'factIds', fact], received: id});
+                }
+        for (const [index, id] of (entry.evidenceIds ?? []).entries())
             if (!presentEvidence.has(id)) {
                 const code = scope.kind === 'sunset' ? 'sunset-reference' : allEvidence.has(id) ? 'analysis-evidence-scope' : 'analysis-evidence-reference';
                 add(code, `${location}/${allEvidence.get(id) ?? id}`);
+                report?.(scope, {code, field: ['evidenceIds', index], received: id});
             }
-        for (const key of entry.knowledgeKeys ?? [])
-            if (!presentKnowledge.has(key)) add(scope.kind === 'sunset' ? 'sunset-knowledge-scope' : 'analysis-knowledge-scope', `${location}/${allKnowledge.get(key) ?? key}`);
+        for (const [index, key] of (entry.knowledgeKeys ?? []).entries())
+            if (!presentKnowledge.has(key)) {
+                const code = scope.kind === 'sunset' ? 'sunset-knowledge-scope' : 'analysis-knowledge-scope';
+                add(code, `${location}/${allKnowledge.get(key) ?? key}`);
+                report?.(scope, {code, field: ['knowledgeKeys', index], received: key});
+            }
     };
     const opportunities = new Map([...rules.opportunities.keys()].map(id => [alias(id), id]));
     const windows = new Map([...rules.windows.keys()].map(id => [alias(id), id]));
+    return {check, add, issues, opportunities, windows};
+}
+
+export function validateScopedReferences(
+    analysis: AnalysisReferences, models: ModelArtifact, knowledge: KnowledgeSelection[], support: SupportIndex,
+    promptId?: (id: string) => string,
+    catalog = scopedReferenceCatalog(models, knowledge, support),
+): string[] {
+    const {check, add, issues, opportunities, windows} = scopedReferenceInspector(catalog, knowledge, support, promptId ?? (id => id));
     for (const entry of analysis.opportunities) {
         const id = opportunities.get(entry.id);
         if (!id) add('analysis-opportunity-reference', entry.id);

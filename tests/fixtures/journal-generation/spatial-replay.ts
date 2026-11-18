@@ -17,7 +17,7 @@ import { validateAIAnalysis, analysisReasonIssues } from '../../../src/server/jo
 import { evidenceGroupApplies, summarizeModels } from '../../../src/server/journal/generation/evidence';
 import { createJournalGenerator } from '../../../src/server/journal/generation/graph';
 import { componentQuantities, parseQuantityText } from '../../../src/server/journal/generation/quantities';
-import { syntheticModel, outputFor } from './synthetic';
+import { syntheticModel, outputFor, patchFor, repairInput } from './synthetic';
 
 const caseId = process.argv[2] ?? 'OLUOL-2022-04-02';
 assert(['OLUOL-2022-04-02','OLDLR-2022-04-02'].includes(caseId),'ONLY_EXPLICIT_CALIBRATION_CASES');
@@ -168,21 +168,21 @@ assert(physicalIds.every(id=>evidenceGroupApplies(models,summary.supportIndex[id
 // section. This is new mock evidence, never a successful real model response.
 let correctionObserved=false;
 const needsCorrection=series!=='ai';
+let failedId = '', badFact = '';
 const mock=syntheticModel((request,count)=>{
     if(!needsCorrection||request.purpose!=='journal-analysis')return outputFor(request);
-    const response=AIAnalysisSchema.parse(outputFor(request));
-    const input=request.input as {opportunities:{id:string;windowIds:string[]}[];correction:{code:string;location:string[];resolved:boolean}[]};
-    if(count===1)response.opportunities[1].factIds=[input.opportunities[0].windowIds[0]];
-    else {
-        assert.equal(count,2);
-        const issue=input.correction.find(issue=>issue.code==='analysis-fact-scope'&&issue.location.length===2);
-        assert(issue?.resolved);
-        assert.equal(issue.location[0],input.opportunities[1].id);
-        assert.equal(issue.location[1],input.opportunities[0].windowIds[0]);
-        assert(!JSON.stringify(input.correction).includes('fnv64'));
-        response.opportunities.find(proposal=>proposal.id===issue.location[0])!.factIds=[issue.location[0]];
+    if(count===2) {
+        const input = repairInput(request);
+        assert.deepEqual(input.blocks.map(block => block.blockId), [`opportunity:${failedId}`]);
+        assert(input.blocks[0].issues.some(issue => issue.code === 'analysis-fact-scope' && issue.received === badFact));
         correctionObserved=true;
+        return patchFor(request, block => ({...block.originals[0].value as object, factIds: [failedId]}));
     }
+    const response=AIAnalysisSchema.parse(outputFor(request));
+    const input=request.input as {opportunities:{id:string;windowIds:string[]}[]};
+    failedId = input.opportunities[1].id;
+    badFact = input.opportunities[0].windowIds[0];
+    response.opportunities[1].factIds=[badFact];
     return response;
 });
 const generated=await createJournalGenerator({model:mock.model,checkConfig:async()=>{},knowledge:{retrieve:async()=>[],assert:async()=>{}}})({
@@ -204,7 +204,7 @@ const envelopes=mock.calls.map(request=>{
     assert(bytes<=JOURNAL_GENERATION_BUDGET.inputBytes);return {purpose:request.purpose,promptVersion:request.promptVersion,serializedBytes:bytes};
 });
 for(const [path,before]of tracked)assert.equal(sha(readFileSync(path)),before,'FROZEN_SOURCE_MUTATED:'+path);
-const programFiles=['evidence','validation','quantities','quantity-phrases','aliases','contracts','service','reference-scopes','scoped-quantities','quantity-protocol','quantity-contracts'].map(name=>'src/server/journal/generation/'+name+'.ts').concat('src/content/journal/prompts.ts');
+const programFiles=['evidence','validation','quantities','quantity-phrases','aliases','contracts','service','reference-scopes','scoped-quantities','quantity-protocol','quantity-contracts','correction','correction-context'].map(name=>'src/server/journal/generation/'+name+'.ts').concat('src/content/journal/prompts.ts');
 const report={version:'t08a-spatial-validation-replay-v6',caseId,series,originalArtifactSha256:manifest.asset.sha256,
     originalStatus:record.outcome.status,originalFailure:record.outcome.code,originalCalls:audit.calls,originalDurationMs:manifest.durationMs,originalRuns:audit.runs,originalAttempts:audit.attempts,
     originalPromptVersion:audit.promptVersion,originalAuditChecks:audit.checks,originalAnalysisChecks:audit.analysisChecks??null,

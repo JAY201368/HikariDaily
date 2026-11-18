@@ -109,7 +109,7 @@ export function factsForAnalysis(models: ModelArtifact, opportunityId: string | 
             ...(models.sunset.peak ? [`局部峰值${models.sunset.peak.level}级`, clock(models.sunset.peak.at), `方位${models.sunset.peak.azimuthRange.join('—')}度`, `仰角${models.sunset.peak.elevationRange.join('—')}度`, `压力${models.sunset.peak.pressureHpa}hPa`] : [])])
     ].join('；');
 }
-function scopeFor(id: string, models: ModelArtifact): {
+export function editorialScope(id: string, models: ModelArtifact): {
     genre: string | null;
     opportunityIds: string[];
 } {
@@ -123,6 +123,26 @@ function scopeFor(id: string, models: ModelArtifact): {
     return {
         genre: genre ?? null, opportunityIds: models.photography.opportunities.filter(o => !genre || o.genre === genre).map(o => o.id)
     };
+}
+const editorialTopics: Record<string, string[]> = {
+    film: ['film'], composition: ['composition', 'viewpoint'], operation: ['gear', 'viewpoint', 'subject', 'alternative'],
+    light: ['light', 'direct', 'night', 'viewpoint'], alternative: ['alternative'], timing: ['subject', 'light', 'night', 'alternative'],
+};
+export function editorialKnowledgeIssues(id: string, key: string, models: ModelArtifact, knowledge: KnowledgeSelection[]) {
+    const scope = editorialScope(id, models);
+    const entry = knowledge.find(k => k.key === key && k.genre === scope.genre);
+    const topics = editorialTopics[id.split(':')[1]];
+    const issues: string[] = [];
+    if (!entry || !knowledgeApplies(models, entry) || scope.opportunityIds.some(id => !entry.opportunityIds.includes(id)))
+        issues.push('knowledge-scope');
+    if (entry && topics && !entry.entry.topics.some(topic => topics.includes(topic))) issues.push('knowledge-topic');
+    return issues;
+}
+export function editorialCopyIssues(value: string, models: ModelArtifact) {
+    const issues = proseIssues(value);
+    if (!/[。！？]$/u.test(value) || value.length < 6) issues.push('incomplete-sentence');
+    if (models.photography.risks.some(r => r.code !== 'air-quality') && outdoorInvitation(value)) issues.push('risk-action');
+    return issues;
 }
 export function validateEditorial(value: unknown, models: ModelArtifact, knowledge: KnowledgeSelection[]): string[] {
     const parsed = z.strictObject({
@@ -139,27 +159,11 @@ export function validateEditorial(value: unknown, models: ModelArtifact, knowled
             continue;
         if (!same(section.factIds, expected.factIds))
             issues.push(`fact-envelope:${section.id}`);
-        const scope = scopeFor(section.id, models);
-        for (const key of section.knowledgeKeys) {
-            const entry = knowledge.find(k => k.key === key && k.genre === scope.genre);
-            if (!entry || !knowledgeApplies(models, entry) || scope.opportunityIds.some(id => !entry.opportunityIds.includes(id)))
-                issues.push(`knowledge-scope:${section.id}`);
-            if (entry) {
-                const part = section.id.split(':')[1];
-                const topic: Record<string, string[]> = {
-                    film: ['film'], composition: ['composition', 'viewpoint'], operation: ['gear', 'viewpoint', 'subject', 'alternative'], light: ['light', 'direct', 'night', 'viewpoint'], alternative: ['alternative'], timing: ['subject', 'light', 'night', 'alternative']
-                };
-                if (topic[part] && !entry.entry.topics.some(t => topic[part].includes(t)))
-                    issues.push(`knowledge-topic:${section.id}`);
-            }
-        }
+        for (const key of section.knowledgeKeys)
+            issues.push(...editorialKnowledgeIssues(section.id, key, models, knowledge).map(code => `${code}:${section.id}`));
         for (const variant of ['short', 'full'] as const) {
             const v = section[variant];
-            issues.push(...proseIssues(v).map(i => `${i}:${section.id}:${variant}`));
-            if (!/[。！？]$/u.test(v) || v.length < 6)
-                issues.push(`incomplete-sentence:${section.id}:${variant}`);
-            if (models.photography.risks.some(r => r.code !== 'air-quality') && outdoorInvitation(v))
-                issues.push(`risk-action:${section.id}`);
+            issues.push(...editorialCopyIssues(v, models).map(code => code === 'risk-action' ? `${code}:${section.id}` : `${code}:${section.id}:${variant}`));
         }
         if (section.short === section.full)
             issues.push(`short-full-duplicate:${section.id}`);

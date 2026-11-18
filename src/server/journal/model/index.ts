@@ -23,6 +23,8 @@ export type StructuredRequest<T> = {
     signal?: AbortSignal; deadline?: number;
     /** Trusted worker observer for the actual provider call deadline. */
     onCallBudget?: (budget: { provider: SiteModelExecution['requested']['provider']; deadline: number }) => Promise<void>;
+    /** Trusted capture for bounded, parsed JSON that fails the response schema. */
+    onSchemaRejected?: (value: unknown) => void;
     /** Optional trusted task/lease fence in the same short transaction as dispatch authorization. */
     authorize?: (client: PoolClient) => Promise<void>;
 };
@@ -115,10 +117,16 @@ export function createSiteModelService(dependencies: { transport?: ModelTranspor
             await checkSiteConfigVersion(config.version);
             controller.signal.throwIfAborted();
             if (Buffer.byteLength(result.text) > SITE_MODEL_BUDGET.outputBytes) throw new SiteModelError("SITE_MODEL_BUDGET_EXCEEDED");
-            let output: T;
-            try { output = request.outputSchema.parse(JSON.parse(result.text)); }
+            let value: unknown;
+            try { value = JSON.parse(result.text); }
             catch { throw new SiteModelError("SITE_MODEL_INVALID_OUTPUT"); }
-            return { ...execution!, output, durationMs: Date.now() - start, finishedAt: new Date().toISOString() };
+            const parsed = request.outputSchema.safeParse(value);
+            if (!parsed.success) {
+                try { request.onSchemaRejected?.(value); }
+                catch { /* Capture does not change the provider's validation result. */ }
+                throw new SiteModelError("SITE_MODEL_INVALID_OUTPUT");
+            }
+            return { ...execution!, output: parsed.data, durationMs: Date.now() - start, finishedAt: new Date().toISOString() };
         } catch (error) {
             // Re-read across processes. Revocation wins over timeout, transport errors and late results.
             let failure = error;

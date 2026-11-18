@@ -1,6 +1,7 @@
 /** Reuse frozen production evidence and knowledge in the normal graph with a
  * deterministic model substitute. The primary connection is read-only. */
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -8,8 +9,8 @@ import { resolve } from 'node:path';
 import { Pool } from 'pg';
 import { z } from 'zod';
 import { allCopies, renderJournalCopy } from '../../../src/content/journal';
-import { AIAnalysisSchema, AIAnalysisWireSchema, JournalGenerationAuditSchema, JOURNAL_GENERATION_BUDGET } from '../../../src/server/journal/generation/contracts';
-import { decodePromptAliases } from '../../../src/server/journal/generation/aliases';
+import { AIAnalysisSchema, AIAnalysisWireSchema, ScopedAIAnalysisWireSchema, JournalGenerationAuditSchema, JOURNAL_GENERATION_BUDGET, type ScopedAIAnalysisWire } from '../../../src/server/journal/generation/contracts';
+import { decodePromptAliases, promptAliases } from '../../../src/server/journal/generation/aliases';
 import { createJournalGenerationGraph } from '../../../src/server/journal/generation/graph';
 import { compileAnalysisQuantities, quantityDigest } from '../../../src/server/journal/generation/quantity-protocol';
 import { type ArtifactObject, decodeArtifact } from '../../../src/server/journal/store/artifacts';
@@ -17,7 +18,7 @@ import { WeatherEvidenceSchema } from '../../../src/domain/schemas/evidence';
 import { weatherEvidenceId } from '../../../src/server/cache/evidence-key';
 import { digest, generationAnalysisDigest } from '../../../src/server/journal/store/contracts';
 import { ComputationInputsSchema } from '../../../src/server/journal/store/reuse';
-import { outputFor, wireFor, syntheticModel } from './synthetic';
+import { outputFor, wireFor, syntheticModel, patchFor, repairInput, scopedFixtureWire } from './synthetic';
 
 const historical = resolve(homedir(), 'Library/Caches/HikariDaily/first-issue/20261118T180911Z-T10A/manifest.json');
 const original = readFileSync(historical), sha = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
@@ -69,8 +70,30 @@ try {
             };
         };
         const expected = fence === 53 ? [['peak', 'azimuthRange', 0], ['peak', 'azimuthRange', 1]] : [];
+        let correctedWire: ScopedAIAnalysisWire | undefined;
+        let originalDraft!: ScopedAIAnalysisWire;
         const mock = syntheticModel((request, call) => {
             if (request.purpose !== 'journal-analysis') return outputFor(request);
+            if (call === 2) {
+                const input = repairInput(request);
+                assert.equal(input.blocks.length, 1);
+                const original = originalDraft;
+                assert.equal(input.draftDigest, digest(original));
+                const proposal = ScopedAIAnalysisWireSchema.shape.opportunities.element.parse(input.blocks[0].originals[0].value);
+                if (fence === 54) {
+                    const issue = input.blocks[0].issues.find(issue => issue.code === 'quantity-display-precision');
+                    assert.deepEqual(issue?.received, proposal.reason[0].quantities[0]);
+                    assert.equal(proposal.reason[0].quantities[0].display.precision, 1);
+                    const source = input.source as {projections: {quantities: {id: string; value: number; displays: unknown}[]}[]};
+                    assert.equal(source.projections[0].quantities.find(item => item.id === proposal.reason[0].quantities[0].id)?.value, -5.639853968223912);
+                    proposal.reason[0].quantities[0].display.mode = 'approximate';
+                } else {
+                    assert(input.blocks[0].issues.some(issue => issue.code === 'analysis-fact-scope'));
+                    proposal.factIds.pop();
+                }
+                correctedWire = {...original, opportunities: original.opportunities.map(item => item.id === proposal.id ? proposal : item)};
+                return patchFor(request, () => proposal);
+            }
             const wire = wireFor(AIAnalysisSchema.parse(outputFor(request)));
             if (fence === 53) {
                 assert(archivedModelInput.summary.physical.peak);
@@ -90,11 +113,12 @@ try {
                 proposal.factIds.push(originalRef.id);
                 proposal.reason[0].quantities = [{
                     ref: originalRef,
-                    display: {unit: 'deg', mode: call === 1 ? 'exact' : 'approximate', precision: 1, threshold: null},
+                    display: {unit: 'deg', mode: 'exact', precision: 1, threshold: null},
                 }];
             }
             if (fence === 66 && call === 1) wire.opportunities[0].factIds.push(wire.opportunities[1].id);
-            return wire;
+            originalDraft = ScopedAIAnalysisWireSchema.parse(scopedFixtureWire(wire, request.input));
+            return originalDraft;
         });
         let knowledgeChecks = 0;
         const knowledge = {
@@ -111,14 +135,15 @@ try {
                     phase(event.phase, {bytes: event.inputBytes});
             },
         }}, {streamMode: 'updates'});
-        let result: Awaited<ReturnType<typeof graph.invoke>>['execution']['result'];
+        let execution: Awaited<ReturnType<typeof graph.invoke>>['execution'] | undefined;
         for await (const update of stream) {
             for (const [node, value] of Object.entries(update)) {
                 phase(node);
-                if (node === 'encapsulate_candidate') result = value.execution.result;
+                if (node === 'encapsulate_candidate') execution = value.execution;
             }
         }
-        assert(result);
+        const result = execution?.result;
+        assert(execution && result);
         const analysis = result.status === 'generated' ? result.candidate.analysis : result.analysis;
         const promptBreakdown = analysis.prompts.map(prompt => {
             const input = prompt.input as Record<string, unknown>;
@@ -185,6 +210,41 @@ try {
         }
         const source = allCopies(result.candidate.body).map(copy => renderJournalCopy(result.candidate.body, copy, 'full')).join('\n');
         assert(selected.every(quantity => source.includes(quantity.originalText)));
+        const priorPath = resolve(homedir(), `Library/Caches/HikariDaily/first-issue/20261119-T08B/production-${fence}.json`);
+        const priorBytes = readFileSync(priorPath), prior = JSON.parse(priorBytes.toString('utf8'));
+        assert.equal(prior.originalAuditDigest, saved.auditDigest);
+        assert.equal(analysis.outputs[0].digest, prior.wireDigests[0]);
+        let comparison = null;
+        if (correctedWire) {
+            const renderedWire = ScopedAIAnalysisWireSchema.parse(correctedWire);
+            assert.equal(quantityDigest(renderedWire), prior.wireDigests[1]);
+            const patchOutput = analysis.outputs[1];
+            assert.equal(patchOutput.appliedPatch?.mergedDigest, digest(renderedWire));
+            const oldPrompt = execFileSync('git', ['show', 'df653f5:src/content/journal/prompts.ts'], {encoding: 'utf8'});
+            const instructions = /export const ANALYSIS_INSTRUCTIONS = `([^`]+)`;/su.exec(oldPrompt)?.[1];
+            assert(instructions);
+            const fullRewriteInput = {
+                ...analysis.prompts[0].input as Record<string, unknown>,
+                correction: promptAliases(execution).correction(prior.correctionIssues),
+            };
+            const baselineBytes = Buffer.byteLength(JSON.stringify({
+                purpose: 'journal-analysis', promptVersion: 'journal-prompts-v7', instructions,
+                input: fullRewriteInput, outputSchema: z.toJSONSchema(ScopedAIAnalysisWireSchema),
+            }));
+            assert.equal(baselineBytes, prior.inputBytes[1], 'V7_COMPLETE_ENVELOPE_BYTES');
+            const patchBytes = analysis.prompts[1].serializedBytes;
+            assert(patchBytes < baselineBytes);
+            comparison = {
+                draftDigest: digest(originalDraft), mergedDigest: patchOutput.appliedPatch!.mergedDigest,
+                oldInputBytes: baselineBytes, patchInputBytes: patchBytes,
+                oldOutputBytes: Buffer.byteLength(JSON.stringify(renderedWire)),
+                patchOutputBytes: Buffer.byteLength(JSON.stringify(patchOutput.wire)),
+                oldOutputBlocks: renderedWire.opportunities.length + renderedWire.tradeoffs.length + 2,
+                patchOutputBlocks: patchOutput.appliedPatch!.blockIds,
+                phaseDeadlines: analysis.prompts.map(prompt => ({phase: prompt.phase, deadline: prompt.phaseDeadline})),
+            };
+        }
+        assert.equal(sha(readFileSync(priorPath)), sha(priorBytes));
         const report = {
             fence, originalAuditDigest: saved.auditDigest, originalWireDigests: saved.replay.map((entry: {originalWireDigest: string}) => entry.originalWireDigest),
             originalEnvelopeBytes: audit.prompts.map(prompt => prompt.serializedBytes), originalQuantityIssues: oldIssues, productionEvidenceId: row.evidence_id,
@@ -193,7 +253,7 @@ try {
             series: models.evidence.series.length, physicalFrames: models.sunset.sequence.length,
             comparisons: {count: recoveredComparisons.length, nativeRanges: evidence.comparisons.filter(row => row.validRange !== null).length,
                 restoredDigest: digest(recoveredComparisons)},
-            inputBytes: analysis.prompts.map(prompt => prompt.serializedBytes), promptBreakdown,
+            inputBytes: analysis.prompts.map(prompt => prompt.serializedBytes), promptBreakdown, comparison, priorReportSha256: sha(priorBytes),
             wireDigests: analysis.outputs.map(output => output.digest), correctionIssues: analysis.prompts[1]?.correctionIssues ?? [],
             proofs: selected.map(quantity => ({
                 ref: quantity.ref, assertion: quantity.assertion, supportDigest: quantity.originalSupportDigest,
@@ -201,7 +261,7 @@ try {
             })),
         };
         assert.equal(sha(readFileSync(historical)), sha(original));
-        console.log(JSON.stringify({version: 't08b-production-scoped-replay-v1', providerCalls: 0, node: process.version, platform: process.platform,
+        console.log(JSON.stringify({version: 't08c-production-patch-replay-v1', providerCalls: 0, node: process.version, platform: process.platform,
             originalManifestDigest: sha(original), elapsedMs: Math.round(performance.now() - started), maxRssKiB: process.resourceUsage().maxRSS, phases, ...report}, null, 2));
     }
 } finally {

@@ -3,13 +3,14 @@ import type { EvidenceRange } from '../../../domain/photography/evidence-types';
 import type { AIAnalysis, AIAnalysisWire, ModelArtifact, ScopedAIAnalysisWire } from './contracts';
 import { rangesOverlap, type SupportIndex } from './evidence';
 import type { QuantityReference, QuantityRequest, ScopedQuantityRequest, WireReason } from './quantity-contracts';
-import { QuantityUnitError, SCOPED_REFERENCE_VERSION } from './quantity-contracts';
+import { QuantityUnitError, SCOPED_REFERENCE_VERSION, ScopedQuantityRequestSchema } from './quantity-contracts';
 import {
-    compileAnalysisQuantities, QUANTITY_INPUT_CONTRACT, quantityDisplayProfile, quantityEvidenceForScope, resolveQuantity,
+    bindQuantity, compileAnalysisQuantities, QUANTITY_INPUT_CONTRACT, quantityDisplayProfile, quantityEvidenceForScope, renderBlocks, resolveQuantity,
     selectQuantityPrecision, weatherQuantityRanges, type QuantityContext,
 } from './quantity-protocol';
 import type { scopedReferenceCatalog, ReferenceScope } from './reference-scopes';
 import { componentQuantities } from './quantities';
+import type { RepairIssue } from './correction';
 
 type IndexRun = number | [number, number];
 function indexRuns(indices: number[]): IndexRun[] {
@@ -197,7 +198,7 @@ export function scopedQuantityCatalog(models: ModelArtifact, support: SupportInd
 
     const supportBySeries = new Map(Object.entries(support).filter(([id]) => /^s\d+$/u.test(id))
         .filter(([, ids]) => ids.length === 1).map(([id, ids]) => [ids[0], id]));
-    return {
+    const result = {
         prompt: {
             version: SCOPED_REFERENCE_VERSION,
             facts,
@@ -236,6 +237,86 @@ export function scopedQuantityCatalog(models: ModelArtifact, support: SupportInd
             return group?.eligible[index]?.has(scopeKeys[scopeIndex]) ? group.refs[index] : undefined;
         },
     };
+    return {...result, repairChoices(scope: ReferenceScope, selected: string[], cited: string[]) {
+        const index = scopeKeys.indexOf(`${scope.kind}:${scope.id}`);
+        if (index < 0) return [];
+        const context = contexts[index];
+        const scalar = groups.flatMap((group, groupIndex) => group.eligible.flatMap((allowed, choice) => allowed.has(scopeKeys[index])
+            ? [{id: `q${groupIndex}.${choice}`, owner: group.id, field: fields.rows[group.choices[choice][0]][1]}] : []));
+        const matching = new Set(selected.flatMap(id => {
+            const match = /^q(\d+)\.(\d+)$/u.exec(id);
+            const choice = match && groups[Number(match[1])]?.choices[Number(match[2])];
+            return choice ? [fields.rows[choice[0]][1]] : [];
+        }));
+        // Keep the original selectors, then alternatives for the same fields or
+        // the block's cited facts. Compact choices avoid rebroadcasting the catalog.
+        const nearby = scalar.filter(option => matching.has(option.field) || cited.includes(option.owner)).slice(0, 16);
+        const weather = selected.flatMap(id => {
+            const match = /^qw(\d+)\./u.exec(id);
+            if (!match) return [];
+            const series = new Set(support[`s${match[1]}`] ?? []);
+            const target = models.evidence.series.find(row => series.has(row.id));
+            return [...weatherByScope[index]].flatMap(([row, samples]) => {
+                if (target && !support[row].some(id => models.evidence.series.some(series => series.id === id && series.field === target.field))) return [];
+                return samples.slice(0, 2).map(sample => `qw${row.slice(1)}.${sample}.${weatherStatistics.get(row)?.[0]}`);
+            }).slice(0, 8);
+        });
+        const describe = (id: string) => {
+            const ref = result.reference(scope, id);
+            if (!ref) return [];
+            try {
+                const {snapshot} = resolveQuantity(ref, models, support, context, readComponent);
+                const evidence = ref.kind === 'weather' ? [ref.id] : context.evidenceIds.filter(id => support[id]?.some(series => snapshot.evidenceIds.includes(series)));
+                return [{
+                    id, field: snapshot.field, value: snapshot.value, unit: snapshot.unit, nativePrecision: snapshot.precision,
+                    ranges: snapshot.ranges, displays: quantityDisplayProfile(ref, snapshot),
+                    factId: context.factIds.includes(ref.id) ? ref.id : null,
+                    evidenceIds: evidence,
+                }];
+            } catch (error) {
+                if (error instanceof Error && /^quantity-[a-z-]+$/u.test(error.message)) return [];
+                throw error;
+            }
+        };
+        return [...new Set([...selected, ...nearby.map(item => item.id), ...weather])].flatMap(describe);
+    }};
+}
+
+/** Inspect separately so one invalid display cannot hide other typed failures. */
+export function inspectScopedQuantities(
+    scope: ReferenceScope, reason: unknown, models: ModelArtifact, support: SupportIndex, catalog: ReturnType<typeof scopedQuantityCatalog>,
+    references: Catalog, factIds: string[] | null, evidenceIds: string[] | null,
+): RepairIssue[] {
+    if (!Array.isArray(reason)) return [];
+    const issues: RepairIssue[] = [];
+    const context = {scope, ranges: references.rules.forScope(scope).ranges, factIds: factIds ?? [], evidenceIds: evidenceIds ?? []};
+    const bound = reason.map((block, blockIndex) => ({
+        explanation: typeof block?.explanation === 'string' ? block.explanation : '',
+        quantities: (Array.isArray(block?.quantities) ? block.quantities : []).flatMap((value: unknown, index: number) => {
+            const parsed = ScopedQuantityRequestSchema.safeParse(value);
+            if (!parsed.success) return [];
+            const request = parsed.data, field = ['reason', blockIndex, 'quantities', index];
+            const ref = catalog.reference(scope, request.id);
+            if (!ref) {
+                issues.push({code: 'quantity-scope-reference', field: [...field, 'id'], received: request});
+                return [];
+            }
+            if (factIds === null || evidenceIds === null) return [];
+            try {
+                const resolved = resolveQuantity(ref, models, support, context);
+                const {precision, ...display} = request.display;
+                return [bindQuantity({ref, display: {...display, precision: precision ?? selectQuantityPrecision(ref, resolved.snapshot, display)}}, resolved)];
+            } catch (error) {
+                const code = error instanceof Error && /^quantity-[a-z-]+$/u.test(error.message) ? error.message : 'quantity-invalid';
+                issues.push({code, field: [...field, 'display'], received: request,
+                    ...(error instanceof QuantityUnitError ? {detail: error.guidance} : {})});
+                return [];
+            }
+        }),
+    }));
+    if (!issues.length && renderBlocks(bound).length > (scope.kind === 'tradeoff' ? 400 : 600))
+        issues.push({code: 'quantity-reason-length', field: ['reason'], received: reason});
+    return issues;
 }
 
 export function compileScopedAnalysis(

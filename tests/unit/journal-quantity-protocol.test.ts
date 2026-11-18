@@ -5,7 +5,7 @@ import { compileAnalysisQuantities, freeQuantityExplanationIssues, migrateAnalys
 import { prepareJournalModels } from '../../src/server/journal/generation/service';
 import { validateAIAnalysis } from '../../src/server/journal/generation/validation';
 import { summarizeModels } from '../../src/server/journal/generation/evidence';
-import { generationFixture, outputFor, wireFor, syntheticModel, syntheticKnowledge } from '../fixtures/journal-generation/synthetic';
+import { generationFixture, outputFor, wireFor, patchFor, syntheticModel, syntheticKnowledge } from '../fixtures/journal-generation/synthetic';
 import { createJournalGenerator } from '../../src/server/journal/generation/graph';
 import { QuantityUnitError, type QuantityRequest } from '../../src/server/journal/generation/quantity-contracts';
 import { allCopies, renderJournalCopy } from '../../src/content/journal';
@@ -207,8 +207,8 @@ describe('typed quantity schema and immutable reason projection', () => {
         expect(result.status).toBe('foundation');
         if (result.status !== 'foundation')
             return;
-        expect(result.analysis.calls).toBe(2);
-        expect(result.analysis.outputs).toHaveLength(2);
+        expect(result.analysis.calls).toBe(1);
+        expect(result.analysis.outputs).toHaveLength(1);
         for (const output of result.analysis.outputs) {
             expect(output.output).toBeNull();
             expect(output.rendered).toBeUndefined();
@@ -667,6 +667,15 @@ describe('prompt-v6 canonical units and precise repair', () => {
         let originalId = '', alias = '';
         const mock = syntheticModel((request, count) => {
             if (request.purpose !== 'journal-analysis') return outputFor(request);
+            if (count === 2) return patchFor(request, block => {
+                const original = ScopedAIAnalysisWireSchema.shape.opportunities.element.parse(block.originals[0].value);
+                const request = original.reason[0].quantities[0];
+                expect(block.blockId).toBe(`opportunity:${alias}`);
+                expect(block.issues).toEqual([{code: 'quantity-unit', field: ['reason', 0, 'quantities', 0, 'display'], received: request,
+                    detail: {expectedUnit: 'deg', allowedUnits: ['deg']}}]);
+                request.display.unit = 'deg';
+                return original;
+            });
             const wire = wireFor(AIAnalysisSchema.parse(outputFor(request)));
             const original = componentWire('solarAltitude', {unit: 'deg', precision: 0, mode: 'approximate', threshold: null});
             originalId = original.opportunities[0].id;
@@ -674,12 +683,7 @@ describe('prompt-v6 canonical units and precise repair', () => {
             alias = proposal.id;
             proposal.factIds.push(original.opportunities[0].reason[0].quantities[0].ref.id);
             proposal.reason = original.opportunities[0].reason;
-            if (count === 1) proposal.reason[0].quantities[0].display.unit = '°';
-            else {
-                const input = request.input as {correction: unknown[]};
-                expect(input.correction).toEqual([{code: 'quantity-unit', location: [alias, 'reason[0]', 'quantities[0]', 'display'], resolved: true,
-                    expectedUnit: 'deg', allowedUnits: ['deg']}]);
-            }
+            proposal.reason[0].quantities[0].display.unit = '°';
             return wire;
         });
         const result = await createJournalGenerator({model: mock.model, checkConfig: async () => {}, knowledge: syntheticKnowledge})(generationFixture('quantity-unit-repair'));
@@ -687,8 +691,8 @@ describe('prompt-v6 canonical units and precise repair', () => {
         if (result.status !== 'generated') return;
         expect(alias).toMatch(/^o\d+$/u);
         const analysis = result.candidate.analysis;
-        expect(analysis.promptVersion).toBe('journal-prompts-v7');
-        expect(analysis.checks.version).toBe('journal-validator-v13');
+        expect(analysis.promptVersion).toBe('journal-prompts-v8');
+        expect(analysis.checks.version).toBe('journal-validator-v14');
         expect(analysis.calls).toBe(3);
         expect(analysis.prompts[1].correctionIssues).toEqual([`quantity-unit:${originalId}/reason[0]/quantities[0]/display`]);
         const first = ScopedAIAnalysisWireSchema.parse(analysis.outputs[0].wire);
@@ -697,7 +701,7 @@ describe('prompt-v6 canonical units and precise repair', () => {
         expect(analysis.outputs[0].rendered).toBeUndefined();
         expect(analysis.ai!.opportunities[0].reason).toContain('°');
         expect(analysis.analysisChecks?.issues).toEqual([]);
-        for (const version of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6'] as const) {
+        for (const version of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7'] as const) {
             const old = {...analysis, promptVersion: `journal-prompts-${version}`};
             expect(quantityDigest(JournalAnalysisSchema.parse(old))).toBe(quantityDigest(old));
         }

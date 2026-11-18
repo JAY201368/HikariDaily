@@ -8,8 +8,8 @@ import { GenerationVersionsSchema, RunMetadataSchema } from '../store/contracts'
 import { PhotographyAnalysisSchema, PhysicalSunsetSchema, EvidenceOpportunitySchema, EvidenceWindowSchema, SunsetWindowSchema } from './model-schemas';
 import { QuantityProtocolSchema, SCOPED_REFERENCE_VERSION, ScopedWireReasonSchema, WireReasonSchema } from './quantity-contracts';
 export const JOURNAL_CONTENT_VERSION = 'journal-content-v1' as const;
-export const JOURNAL_PROMPT_VERSION = 'journal-prompts-v7' as const;
-export const JOURNAL_VALIDATOR_VERSION = 'journal-validator-v13' as const;
+export const JOURNAL_PROMPT_VERSION = 'journal-prompts-v8' as const;
+export const JOURNAL_VALIDATOR_VERSION = 'journal-validator-v14' as const;
 export const JOURNAL_GENERATION_BUDGET = Object.freeze({
     calls: 3, corrections: 1, durationMs: 1800000, inputBytes: 256 * 1024
 });
@@ -64,11 +64,37 @@ export const ScopedAIAnalysisWireSchema = z.strictObject({
     tradeoffs: z.array(AIAnalysisSchema.shape.tradeoffs.element.extend({reason: ScopedWireReasonSchema, evidenceIds: ids, knowledgeKeys: ids})),
 });
 export type ScopedAIAnalysisWire = z.infer<typeof ScopedAIAnalysisWireSchema>;
+const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
+const blockPatch = <T extends z.ZodType>(kind: string, value: T) =>
+    z.strictObject({kind: z.literal(kind), blockId: text, value});
+const discardPatch = z.strictObject({kind: z.literal('discard'), blockId: text});
+export const AnalysisPatchSchema = z.strictObject({
+    schemaVersion: z.literal('journal-analysis-patch-v1'),
+    draftDigest: sha256,
+    patches: z.array(z.union([
+        blockPatch('opportunity', ScopedAIAnalysisWireSchema.shape.opportunities.element),
+        blockPatch('window', ScopedAIAnalysisWireSchema.shape.tradeoffs.element),
+        blockPatch('sunset', ScopedAIAnalysisWireSchema.shape.sunset),
+        blockPatch('preferences', ScopedAIAnalysisWireSchema.shape.preferredWindowIds),
+        discardPatch,
+    ])).min(1),
+});
+export const EditorialPatchSchema = z.strictObject({
+    schemaVersion: z.literal('journal-editorial-patch-v1'),
+    draftDigest: sha256,
+    patches: z.array(z.union([blockPatch('section', EditorialSchema.shape.sections.element), discardPatch])).min(1),
+});
+export const GenerationPhaseSchema = z.enum(['analysis', 'analysis-correction', 'editorial', 'editorial-correction']);
+export type GenerationPhase = z.infer<typeof GenerationPhaseSchema>;
+const outputWire = z.union([AIAnalysisWireSchema, ScopedAIAnalysisWireSchema, EditorialSchema, AnalysisPatchSchema, EditorialPatchSchema]);
 export const GenerationOutputSchema=z.strictObject({
     purpose:z.enum(['journal-analysis','journal-editorial']),
-    output:z.union([AIAnalysisSchema,AIAnalysisWireSchema,ScopedAIAnalysisWireSchema,EditorialSchema]).nullable(),
-    digest:z.string().regex(/^[a-f0-9]{64}$/),
-    wire:z.union([AIAnalysisWireSchema,ScopedAIAnalysisWireSchema,EditorialSchema]).optional(),
+    output:z.union([AIAnalysisSchema,outputWire]).nullable(),
+    digest:sha256,
+    wire:outputWire.optional(),
+    phase: GenerationPhaseSchema.optional(),
+    invalidWire: z.json().optional(),
+    appliedPatch: z.strictObject({draftDigest: sha256, mergedDigest: sha256, blockIds: ids}).optional(),
     decodedDigest:z.string().regex(/^[a-f0-9]{64}$/).optional(),
     rendered:AIAnalysisSchema.optional(),
     renderedDigest:z.string().regex(/^[a-f0-9]{64}$/).optional(),
@@ -119,7 +145,7 @@ export const JournalContentSchema = z.strictObject({
     knowledge: z.array(KnowledgeSelectionSchema), knowledgeCoverage: z.enum(['available', 'empty', 'unavailable']),
 });
 export type JournalContent = z.infer<typeof JournalContentSchema>;
-const validatorVersions = ['journal-validator-v2', 'journal-validator-v3', 'journal-validator-v4', 'journal-validator-v5', 'journal-validator-v6', 'journal-validator-v7', 'journal-validator-v8', 'journal-validator-v9', 'journal-validator-v10', 'journal-validator-v11', 'journal-validator-v12', JOURNAL_VALIDATOR_VERSION] as const;
+const validatorVersions = ['journal-validator-v2', 'journal-validator-v3', 'journal-validator-v4', 'journal-validator-v5', 'journal-validator-v6', 'journal-validator-v7', 'journal-validator-v8', 'journal-validator-v9', 'journal-validator-v10', 'journal-validator-v11', 'journal-validator-v12', 'journal-validator-v13', JOURNAL_VALIDATOR_VERSION] as const;
 export const CheckSchema = z.strictObject({
     version: z.enum(['journal-validator-v1', ...validatorVersions]), passed: z.boolean(), issues: ids
 });
@@ -132,11 +158,15 @@ export const JournalAnalysisSchema = z.strictObject({
     schemaVersion: z.literal('journal-analysis-v1'), models: ModelArtifactSchema,
     ai: AIAnalysisSchema.nullable(), fusion: FusionSchema, knowledge: z.array(KnowledgeSelectionSchema),
     supportIndex: z.record(text, ids), attempts: z.array(z.strictObject({
-        purpose: text, outcome: z.enum(['succeeded', 'failed']), code: text.nullable(), durationMs: z.number().nonnegative(), execution: RunMetadataSchema.nullable()
+        purpose: text, outcome: z.enum(['succeeded', 'failed']), code: text.nullable(), durationMs: z.number().nonnegative(), execution: RunMetadataSchema.nullable(),
+        phase: GenerationPhaseSchema.optional(),
+        provider: z.enum(['codex-subscription', 'openai-compatible']).nullable().optional(),
+        cachedInputTokens: z.number().int().nonnegative().nullable().optional(),
     })).max(3),
     outputs:z.array(GenerationOutputSchema).max(3).default([]),
-    promptVersion: z.enum(['journal-prompts-v1', 'journal-prompts-v2', 'journal-prompts-v3', 'journal-prompts-v4', 'journal-prompts-v5', 'journal-prompts-v6', JOURNAL_PROMPT_VERSION]), prompts: z.array(z.strictObject({
+    promptVersion: z.enum(['journal-prompts-v1', 'journal-prompts-v2', 'journal-prompts-v3', 'journal-prompts-v4', 'journal-prompts-v5', 'journal-prompts-v6', 'journal-prompts-v7', JOURNAL_PROMPT_VERSION]), prompts: z.array(z.strictObject({
         purpose: text, input: z.json(), instructions: text, serializedBytes: z.number().int().nonnegative(),
+        phase: GenerationPhaseSchema.optional(), phaseDeadline: InstantSchema.optional(), providerDeadline: InstantSchema.optional(),
         // Internal audit only. The dispatched input uses controlled short paths.
         correctionIssues: ids.optional()
     })),

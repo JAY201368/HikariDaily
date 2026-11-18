@@ -41,6 +41,7 @@ const issueCodes = [
     'tradeoff-window-reference', 'tradeoff-fact-reference', 'content-structure',
     'immutable-fact-risk-time-envelope', 'fusion-boundary', 'foundation-risk-action', 'empty-export',
     'knowledge-inapplicable', 'quantity-compilation', 'invalid-analysis-format', 'invalid-editorial-format',
+    'invalid-analysis-patch', 'invalid-editorial-patch', 'missing-block', 'duplicated-block', 'unexpected-block', 'invalid-field',
     'computation-authority-changed', 'photography-judgment-changed', 'missing-published-analysis',
     'temporal-copy-expired', 'fact-unresolved', 'fact-scope-changed', 'reference-unresolved', 'reference-ambiguous',
     'analysis-quantity-coverage', 'analysis-quantity-invalid', 'analysis-quantity-protocol', 'analysis-quantity-render',

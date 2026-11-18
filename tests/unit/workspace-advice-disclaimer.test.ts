@@ -10,7 +10,7 @@ import { summarizeModels } from '../../src/server/journal/generation/evidence';
 import { assessPublishedContent } from '../../src/server/journal/reader/applicability';
 import { journalComputationInputs } from '../../src/server/journal/generation/persistence';
 import { allCopies, sectionPlan } from '../../src/content/journal';
-import { generationFixture, outputFor, syntheticModel, wireFor } from '../fixtures/journal-generation/synthetic';
+import { generationFixture, outputFor, syntheticModel, patchFor, wireFor } from '../fixtures/journal-generation/synthetic';
 
 const discovered = '模型等级不能推出具体色相';
 const observationDiscovered = '这不是霞色或可着色天空范围的实测确认';
@@ -297,7 +297,8 @@ describe('shared photography prose policy', () => {
         expect(quantityDigest(value)).toBe(before);
     });
     it.each(discoveredCases)('rejects normal analysis, retains raw attempts and correction bound: %s', async discovered => {
-        const mock = syntheticModel(request => {
+        const mock = syntheticModel((request, count) => {
+            if (count === 2) return patchFor(request, block => block.originals[0].value);
             const ai = AIAnalysisSchema.parse(outputFor(request));
             ai.sunset.reason = discovered;
             return wireFor(ai);
@@ -338,8 +339,9 @@ describe('shared photography prose policy', () => {
         expect(checkJournal(body, models, candidate.analysis.fusion, candidate.analysis.ai, []).issues).toContain('defensive-disclaimer');
     });
     it.each(discoveredCases)('rejects normal editorial generation and its single correction: %s', async discovered => {
-        const mock = syntheticModel(request => {
+        const mock = syntheticModel((request, count) => {
             if (request.purpose === 'journal-analysis') return outputFor(request);
+            if (count === 3) return patchFor(request, block => block.originals[0].value);
             const editorial = outputFor(request) as { sections: { short: string; full: string }[] };
             editorial.sections[0].full = `${discovered}。`;
             return editorial;
@@ -385,8 +387,8 @@ describe('shared photography prose policy', () => {
                 expect(quantityDigest(JournalAnalysisSchema.parse(old))).toBe(quantityDigest(old));
             }
         }
-        expect(JOURNAL_VALIDATOR_VERSION).toBe('journal-validator-v13');
-        expect(JOURNAL_PROMPT_VERSION).toBe('journal-prompts-v7');
+        expect(JOURNAL_VALIDATOR_VERSION).toBe('journal-validator-v14');
+        expect(JOURNAL_PROMPT_VERSION).toBe('journal-prompts-v8');
         expect(JOURNAL_GENERATION_BUDGET).toEqual({ calls: 3, corrections: 1, durationMs: 1800000, inputBytes: 262144 });
     });
 });

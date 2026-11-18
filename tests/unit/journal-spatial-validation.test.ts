@@ -8,7 +8,7 @@ import { summarizeModels, evidenceGroupApplies } from '../../src/server/journal/
 import { decodePromptAliases } from '../../src/server/journal/generation/aliases';
 import { analysisReasonIssues, validateAIAnalysis } from '../../src/server/journal/generation/validation';
 import { componentQuantities } from '../../src/server/journal/generation/quantities';
-import { generationFixture, syntheticModel, outputFor } from '../fixtures/journal-generation/synthetic';
+import { generationFixture, syntheticModel, outputFor, patchFor, repairInput } from '../fixtures/journal-generation/synthetic';
 import { ScopedAIAnalysisWireSchema } from '../../src/server/journal/generation/contracts';
 import { validateScopedReferences } from '../../src/server/journal/generation/reference-scopes';
 
@@ -82,36 +82,36 @@ describe('complete spatial support groups', () => {
         expect(input.summary.weather.some(row => row.scope === 'spatial')).toBe(true);
     });
     it('locates and repairs specific opportunity, window and fact IDs on the second normal model call', async () => {
-        let targetOpportunity='', targetWindow='', targetFact='';
+        let targetOpportunity='', targetWindow='', targetFact='', validEvidence: string[] = [];
         const mock=syntheticModel((request,count)=>{
             if (request.purpose!=='journal-analysis') return outputFor(request);
-            const input=request.input as {opportunities:{id:string;windowIds:string[]}[];factIds:string[];correction:{code:string;location:string[];resolved:boolean}[]};
-            const output=AIAnalysisSchema.parse(outputFor(request));
-            if (count===1) {
-                targetOpportunity=input.opportunities[1].id;
-                targetWindow=input.opportunities[1].windowIds[0];
-                targetFact=input.opportunities[0].windowIds[0];
-                output.opportunities.find(item=>item.id===targetOpportunity)!.factIds=[targetFact];
-                output.tradeoffs.find(item=>item.windowId===targetWindow)!.factIds=[targetFact];
-                output.opportunities.find(item=>item.id===targetOpportunity)!.evidenceIds=['unregistered-opportunity:fnv64:0000000000000000'];
-            } else {
-                expect(count).toBe(2);
-                expect(input.opportunities.some(item=>item.id===targetOpportunity)).toBe(true);
-                expect(input.correction).toContainEqual({code:'analysis-fact-scope',location:[targetOpportunity,targetFact],resolved:true});
-                expect(input.correction).toContainEqual({code:'tradeoff-fact-reference',location:[targetWindow,targetFact],resolved:true});
-                expect(input.correction).toContainEqual({code:'analysis-evidence-reference',location:[targetOpportunity,'unresolved'],resolved:false});
-                expect(JSON.stringify(input.correction)).not.toContain('fnv64');
-                // Use the correction's actual short IDs to find and repair only
-                // the corresponding proposal and window in this full response.
-                const proposal=input.correction.find(item=>item.code==='analysis-fact-scope'&&item.location.length)!.location[0];
-                output.opportunities.find(item=>item.id===proposal)!.factIds=[proposal];
-                const window=input.correction.find(item=>item.code==='tradeoff-fact-reference'&&item.location.length)!.location[0];
-                output.tradeoffs.find(item=>item.windowId===window)!.factIds=[window];
+            if (count === 2) {
+                const repair = repairInput(request);
+                expect(repair.blocks.map(block => block.blockId)).toEqual([`opportunity:${targetOpportunity}`, `window:${targetWindow}`]);
+                expect(repair.blocks[0].issues).toContainEqual({code: 'analysis-fact-scope', field: ['factIds', 0], received: targetFact});
+                expect(repair.blocks[1].issues).toContainEqual({code: 'tradeoff-fact-reference', field: ['factIds', 0], received: targetFact});
+                expect(repair.blocks[0].issues).toContainEqual({code: 'analysis-evidence-reference', field: ['evidenceIds', 0],
+                    received: 'unregistered-opportunity:fnv64:0000000000000000'});
+                return patchFor(request, block => ({
+                    ...block.originals[0].value as object,
+                    factIds: [block.kind === 'opportunity' ? targetOpportunity : targetWindow],
+                    ...(block.kind === 'opportunity' ? {evidenceIds: validEvidence} : {}),
+                }));
             }
+            const input = request.input as {opportunities: {id: string; windowIds: string[]}[]};
+            const output = AIAnalysisSchema.parse(outputFor(request));
+            targetOpportunity = input.opportunities[1].id;
+            targetWindow = input.opportunities[1].windowIds[0];
+            targetFact = input.opportunities[0].windowIds[0];
+            const proposal = output.opportunities.find(item => item.id === targetOpportunity)!;
+            validEvidence = proposal.evidenceIds;
+            proposal.factIds = [targetFact];
+            proposal.evidenceIds = ['unregistered-opportunity:fnv64:0000000000000000'];
+            output.tradeoffs.find(item => item.windowId === targetWindow)!.factIds = [targetFact];
             return output;
         });
         const result=await createJournalGenerator(dependencies(mock))(spatialFixture('spatial-alias-correction'));
-        expect(result.status).toBe('generated');
+        expect(result.status, result.status === 'foundation' ? JSON.stringify({reason:result.reason,issues:result.analysis.analysisChecks?.issues,repair:mock.calls[1]?.input && repairInput(mock.calls[1]).blocks}) : '').toBe('generated');
         expect(mock.calls).toHaveLength(3);
         if (result.status!=='generated') return;
         expect(result.candidate.analysis.analysisChecks).toEqual({version:JOURNAL_VALIDATOR_VERSION,passed:true,issues:[]});
@@ -122,7 +122,7 @@ describe('complete spatial support groups', () => {
         expect(result.candidate.analysis.prompts[1].correctionIssues).toContain(`tradeoff-fact-reference:${semanticWindow}/${semanticFact}`);
         expect(Object.hasOwn(result.candidate.analysis.prompts[0],'correctionIssues')).toBe(false);
         expect(Object.hasOwn(result.candidate.analysis.prompts[2],'correctionIssues')).toBe(false);
-        expect((mock.calls[2].input as {correction:unknown[]}).correction).toEqual([]);
+        expect(mock.calls[2].input).not.toHaveProperty('blocks');
         expect(JSON.stringify(mock.calls.map(call=>call.input))).not.toContain('correctionIssues');
         expect(JSON.stringify(result.candidate.body)).not.toContain('correctionIssues');
         expect(original.opportunities.some(item=>item.id.startsWith('opportunity:fnv64:')&&item.evidenceIds.includes('unregistered-opportunity:fnv64:0000000000000000'))).toBe(true);
@@ -245,7 +245,8 @@ describe('scoped quantities and analysis diagnostics', () => {
         expect(analysisReasonIssues('窗口不足十四分钟，先整理边缘。',models,'unknown-opportunity',[window.range])).toContain('analysis-unsupported-number');
     });
     it('retains failed analysis separately from passing foundation checks, and omits it when no semantic check ran', async () => {
-        const mock = syntheticModel(request => {
+        const mock = syntheticModel((request, count) => {
+            if (count === 2) return patchFor(request, block => block.originals[0].value);
             const analysis = AIAnalysisSchema.parse(outputFor(request));
             analysis.opportunities[0].evidenceIds = ['invented'];
             return analysis;

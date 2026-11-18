@@ -26,6 +26,9 @@ import {
     generationFixture,
     syntheticModel,
     outputFor,
+    patchFor,
+    scopedFixtureWire,
+    wireFor,
     syntheticKnowledge,
 } from '../fixtures/journal-generation/synthetic';
 import { createWeatherValidation } from '../../src/server/source-loader/validation';
@@ -33,6 +36,7 @@ import { weatherAvailability } from '../../src/server/source-loader/place-eviden
 import { exportJournalBackup, restoreJournalBackup } from '../../src/server/journal/store/recovery';
 import corpus from '../../src/content/knowledge/original-fieldcraft.v1.json';
 import { prepareFoundationCheck } from '../../src/server/journal/runtime/preparation';
+import {AIAnalysisSchema} from '../../src/server/journal/generation/contracts';
 import { SiteModelError } from '../../src/server/journal/model';
 import { digest } from '../../src/server/journal/store/contracts';
 import { diagnosticCode, diagnosticIssues } from '../../src/server/journal/store/diagnostics';
@@ -177,13 +181,21 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
                 clock += 1000;
                 throw new SiteModelError('SITE_MODEL_TIMEOUT');
             }
-            if (count === 2) throw new SiteModelError('SITE_MODEL_INVALID_OUTPUT', undefined, {
-                configVersion: request.configVersion, requestId: request.requestId, purpose: request.purpose,
-                promptVersion: request.promptVersion, requested: { provider: 'codex-subscription', model: 'synthetic', effort: null },
-                observed: { model: null, effort: null }, runtimeVersion: null, durationMs: 25,
-                finishedAt: now().toISOString(), isolation: null,
-                usage: { inputTokens: 17, outputTokens: 5, totalTokens: 22, cachedInputTokens: null },
-            });
+            if (count === 2 || count === 3) {
+                if (count === 3) {
+                    const draft = scopedFixtureWire(wireFor(AIAnalysisSchema.parse(outputFor(request))), request.input);
+                    Object.assign(draft.opportunities[0], {physicalLevel: 'invalid shape'});
+                    request.onSchemaRejected?.(draft);
+                }
+                throw new SiteModelError('SITE_MODEL_INVALID_OUTPUT', undefined, {
+                    configVersion: request.configVersion, requestId: request.requestId, purpose: request.purpose,
+                    promptVersion: request.promptVersion, requested: { provider: 'codex-subscription', model: 'synthetic', effort: null },
+                    observed: { model: null, effort: null }, runtimeVersion: null, durationMs: 25,
+                    finishedAt: now().toISOString(), isolation: null,
+                    usage: { inputTokens: 17, outputTokens: 5, totalTokens: 22, cachedInputTokens: null },
+                });
+            }
+            if (count === 4) return patchFor(request, block => ({...block.originals[0].value as object, physicalLevel: null}));
         });
         const s = setup({ model });
         await s.visit();
@@ -215,16 +227,25 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const worker = createJournalScheduler({ store: createGenerationStore({ pool, now }), knowledge,
             checkConfig: async () => {}, model: model.model, clock: () => clock, parameters: s.parameters, synchronizePins: false });
         await worker.generateOne();
+        const invalid = await statusAfterReconnect(jobId);
+        expect(invalid).toMatchObject({status: 'retry_wait', attempts: [failed.attempts[0], expect.objectContaining({
+            attempt: 2, outcome: 'retry_wait', generationFailure: 'invalid-analysis', candidateDigest: null,
+        })]});
+        const invalidSteps = invalid.attempts[1].diagnostics!.map(entry => entry.event);
+        expect(invalidSteps).toContainEqual({step: 'analysis-checked', call: 1, passed: false, issues: [{code: 'invalid-analysis-format', location: []}]});
+        expect(invalidSteps.some(step => step.step === 'correction-started')).toBe(false);
+        clock += 300000;
+        await worker.generateOne();
         const published = await statusAfterReconnect(jobId);
         expect(published.status).toBe('published');
-        expect(published.attempts[0]).toEqual(failed.attempts[0]);
-        const retry = published.attempts[1];
+        expect(published.attempts.slice(0, 2)).toEqual(invalid.attempts);
+        const retry = published.attempts[2];
         expect(retry.fence).toBeGreaterThan(failed.attempts[0].fence);
-        expect(retry).toMatchObject({ attempt: 2, outcome: 'published', candidateValidation: 'passed', edition: 1, editionId: expect.any(String) });
+        expect(retry).toMatchObject({ attempt: 3, outcome: 'published', candidateValidation: 'passed', edition: 1, editionId: expect.any(String) });
         const steps = retry.diagnostics!.map(entry => entry.event);
         expect(steps).toEqual(expect.arrayContaining([
             expect.objectContaining({ step: 'call-failed', call: 1, code: 'SITE_MODEL_INVALID_OUTPUT', durationMs: 25, usage: { inputTokens: 17, outputTokens: 5, totalTokens: 22 } }),
-            { step: 'analysis-checked', call: 1, passed: false, issues: [{ code: 'invalid-analysis-format', location: [] }] },
+            expect.objectContaining({step: 'analysis-checked', call: 1, passed: false, issues: expect.arrayContaining([expect.objectContaining({code: 'invalid-field'})])}),
             { step: 'correction-started', phase: 'analysis-correction', afterCall: 1 },
             expect.objectContaining({ step: 'call-returned', phase: 'analysis-correction', call: 2 }),
             { step: 'analysis-checked', call: 2, passed: true, issues: [] },

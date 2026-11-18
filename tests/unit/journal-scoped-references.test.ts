@@ -7,7 +7,7 @@ import { scopedQuantityCatalog } from '../../src/server/journal/generation/scope
 import { migrateAnalysisQuantityReferences, quantityDigest } from '../../src/server/journal/generation/quantity-protocol';
 import { validateAIAnalysis } from '../../src/server/journal/generation/validation';
 import type { StructuredRequest } from '../../src/server/journal/model';
-import { generationFixture, outputFor, scopedFixtureWire, syntheticKnowledge, syntheticModel, wireFor } from '../fixtures/journal-generation/synthetic';
+import { generationFixture, outputFor, patchFor, scopedFixtureWire, syntheticKnowledge, syntheticModel, wireFor } from '../fixtures/journal-generation/synthetic';
 
 type References = ReturnType<typeof scopedQuantityCatalog>['prompt'];
 const baseline = (request: StructuredRequest<unknown>) => scopedFixtureWire(wireFor(AIAnalysisSchema.parse(outputFor(request))), request.input);
@@ -69,6 +69,11 @@ describe('scoped analysis references on the normal graph', () => {
 
     it('rejects both a real quantity from a different window and an unknown short ID', async () => {
         const mock = syntheticModel((request, count) => {
+            if (count === 2) return patchFor(request, block => {
+                const original = ScopedAIAnalysisWireSchema.shape.tradeoffs.element.parse(block.originals[0].value);
+                original.reason[0].quantities[0].id = 'q99999.0';
+                return original;
+            });
             const wire = baseline(request);
             const {references} = request.input as {references: References};
             const first = wire.tradeoffs[0], other = wire.tradeoffs[1];
@@ -76,7 +81,7 @@ describe('scoped analysis references on the normal graph', () => {
             const choice = references.scalars[group][1].findIndex(([field]) => references.fields[field][1] === 'duration');
             expect(choice).toBeGreaterThanOrEqual(0);
             first.reason[0].quantities = [{
-                id: count === 1 ? `q${group}.${choice}` : 'q99999.0',
+                id: `q${group}.${choice}`,
                 display: {unit: 'min', mode: 'approximate', precision: null, threshold: null},
             }];
             return wire;
@@ -140,6 +145,6 @@ describe('scoped analysis references on the normal graph', () => {
         };
         const result = await createJournalGenerator({...dependencies(mock), model})(generationFixture('scoped-no-v2'));
         expect(result).toMatchObject({status: 'foundation', reason: 'invalid-analysis'});
-        expect(mock.calls.map(request => request.purpose)).toEqual(['journal-analysis', 'journal-analysis']);
+        expect(mock.calls.map(request => request.purpose)).toEqual(['journal-analysis']);
     }, 15000);
 });

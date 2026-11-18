@@ -635,7 +635,17 @@ export function freeQuantityExplanationIssues(text: string): string[] {
     const prose = text.normalize('NFKC').replace(new RegExp(allowedQuantityProse.join('|'), 'gu'), '');
     return new RegExp(forbiddenQuantityProse, 'u').test(prose) ? ['analysis-free-quantity'] : [];
 }
-const renderBlocks = (blocks: ReasonBinding['blocks']) => blocks.map(block => [...block.quantities.map(q => q.originalText), block.explanation].join('')).join('');
+export const renderBlocks = (blocks: ReasonBinding['blocks']) => blocks.map(block => [...block.quantities.map(q => q.originalText), block.explanation].join('')).join('');
+
+export function bindQuantity(request: QuantityRequest, resolved: ReturnType<typeof resolveQuantity>) {
+    const assertion = assertionFor(request, resolved.snapshot);
+    if (!supportsAssertion(assertion, resolved.snapshot)) return fail('unsupported-assertion');
+    return {
+        ref: request.ref, originalRef: request.ref, display: request.display, assertion,
+        originalSupport: resolved.snapshot, originalSupportDigest: quantityDigest(resolved.snapshot),
+        originalText: `${resolved.scopeLabel}的${resolved.label}${numberText(assertion)}。`,
+    };
+}
 
 export function compileAnalysisQuantities(wire: AIAnalysisWire, models: ModelArtifact, support: SupportIndex): AIAnalysis {
     const reasons: ReasonBinding[] = [];
@@ -645,18 +655,7 @@ export function compileAnalysisQuantities(wire: AIAnalysisWire, models: ModelArt
             explanation: block.explanation,
             quantities: block.quantities.map((request, quantityIndex) => {
                 try {
-                    const resolved = resolveQuantity(request.ref, models, support, context), assertion = assertionFor(request, resolved.snapshot);
-                    if (!supportsAssertion(assertion, resolved.snapshot))
-                        return fail('unsupported-assertion');
-                    return {
-                        ref: request.ref,
-                        originalRef: request.ref,
-                        display: request.display,
-                        assertion,
-                        originalSupport: resolved.snapshot,
-                        originalSupportDigest: quantityDigest(resolved.snapshot),
-                        originalText: `${resolved.scopeLabel}的${resolved.label}${numberText(assertion)}。`
-                    };
+                    return bindQuantity(request, resolveQuantity(request.ref, models, support, context));
                 }
                 catch (error) {
                     const code = error instanceof Error && /^quantity-[a-z-]+$/u.test(error.message) ? error.message : 'quantity-invalid';

@@ -137,7 +137,8 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
         ["budget", "rejected-private-body".repeat(20_000), "SITE_MODEL_BUDGET_EXCEEDED"],
     ])("preserves HTTP execution facts after %s rejection without rejected content", async (_kind, content, code) => {
         const { version } = await configure();
-        const call = request(version);
+        const onSchemaRejected = vi.fn();
+        const call = {...request(version), onSchemaRejected};
         const spy = vi.fn<ModelTransport>(async () => ({ ...response, choices: [{ message: { content } }], body: secret, prompt: secret }));
         const error = await createSiteModelService({ transport: spy })(call).catch(error => error);
         expect(error).toBeInstanceOf(SiteModelError);
@@ -149,6 +150,8 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
         expect(Object.keys(error.execution).sort()).toEqual(["configVersion", "requestId", "purpose", "promptVersion", "requested", "observed", "runtimeVersion", "usage", "durationMs", "finishedAt", "isolation"].sort());
         expect(JSON.stringify(error)).not.toMatch(/rejected-private-body|site-secret-never-return|body|prompt"|endpoint|cause/);
         expect(spy).toHaveBeenCalledTimes(1);
+        if (_kind === 'schema') expect(onSchemaRejected).toHaveBeenCalledExactlyOnceWith({answer: 'rejected-private-body'});
+        else expect(onSchemaRejected).not.toHaveBeenCalled();
     });
     it("independently validates HTTP facts when the overall envelope is invalid", async () => {
         const { version } = await configure();

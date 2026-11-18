@@ -16,7 +16,7 @@ import { decodePromptAliases } from '../../../src/server/journal/generation/alia
 import { summarizeModels } from '../../../src/server/journal/generation/evidence';
 import { createJournalGenerator } from '../../../src/server/journal/generation/graph';
 import type { scopedQuantityCatalog } from '../../../src/server/journal/generation/scoped-quantities';
-import { syntheticModel, outputFor, scopedFixtureWire, wireFor } from './synthetic';
+import { syntheticModel, outputFor, scopedFixtureWire, wireFor, patchFor, repairInput } from './synthetic';
 import { allCopies, renderJournalCopy } from '../../../src/content/journal';
 import correctionFile from './legacy-v4-corrections.json';
 const cases = [['OLUOL-2022-04-02', 'ai'], ['OLDLR-2022-04-02', 'ai'], ['OLUOL-2022-04-02', 'ai-v3'], ['OLUOL-2022-04-02', 'ai-v4'], ['OLDLR-2022-04-02', 'ai-v5'], ['OLUOL-2022-05-02', 'ai-v6-recovery']];
@@ -139,6 +139,16 @@ if (series === 'ai-v6-recovery') {
     const mock = syntheticModel((request, count) => {
         if (request.purpose !== 'journal-analysis')
             return outputFor(request);
+        if (count === 2) {
+            const input = repairInput(request);
+            assert.deepEqual(input.blocks.map(block => block.blockId), [`opportunity:${firstId}`]);
+            assert(input.blocks[0].issues.some(issue => issue.code === 'analysis-fact-scope' && issue.received === badFact));
+            corrected = true;
+            return patchFor(request, block => {
+                const value = block.originals[0].value as {factIds: string[]};
+                return {...value, factIds: value.factIds.filter(id => id !== badFact)};
+            });
+        }
         const wire = wireFor(AIAnalysisSchema.parse(outputFor(request)));
         const input = request.input as {
             opportunities: {
@@ -164,11 +174,6 @@ if (series === 'ai-v6-recovery') {
                     ][];
                 };
             };
-            correction: {
-                code: string;
-                location: string[];
-                resolved: boolean;
-            }[];
             references: ReturnType<typeof scopedQuantityCatalog>['prompt'];
         };
         // The actual supplied first component is preserved, including its solar
@@ -211,17 +216,9 @@ if (series === 'ai-v6-recovery') {
                 ]
             }
         ];
-        if (count === 1) {
-            firstId = proposal.id;
-            badFact = input.opportunities.find(o => o.id !== firstId)!.windowIds[0];
-            proposal.factIds.push(badFact);
-        }
-        else {
-            assert.equal(count, 2);
-            assert(input.correction.some(i => i.code === 'analysis-fact-scope' && sameLocation(i.location, [firstId, badFact]) && i.resolved));
-            assert(!JSON.stringify(input.correction).includes('fnv64'));
-            corrected = true;
-        }
+        firstId = proposal.id;
+        badFact = input.opportunities.find(o => o.id !== firstId)!.windowIds[0];
+        proposal.factIds.push(badFact);
         const scoped = scopedFixtureWire(wire, input);
         const sunset = input.references.scopes.find(([id]) => id === 'sunset')!;
         const [timeMask, rows] = input.references.weatherSets[sunset[5]][0];
@@ -294,7 +291,6 @@ if (series === 'ai-v6-recovery') {
     }
 }
 
-function sameLocation(a: string[], b: string[]) { return JSON.stringify(a) === JSON.stringify(b); }
 for (const [path, digest] of tracked)
     assert.equal(sha(readFileSync(path)), digest, 'ORIGINAL_CHANGED:' + path);
 for (const [path, digest] of Object.entries(sourceSha256))
