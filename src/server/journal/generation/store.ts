@@ -8,6 +8,7 @@ import { checkJournal, validateAIAnalysis } from './validation';
 import { journalAnalysisStorageCodec } from './persistence';
 import { checkSiteConfigVersion } from '../model';
 import { publicKnowledge } from './knowledge';
+import type { DiagnosticEvent } from '../store/diagnostics';
 export function createGenerationStore(options: {
     pool?: Pool | null;
     now: () => Date;
@@ -55,9 +56,13 @@ export async function saveJournalGenerationResult(store: GenerationStore, lease:
 }
 /** Called by T10 outside all store transactions. The lease is refreshed through
  * the full long call; dispatch authorization checks that exact token/fence. */
-export async function executeLeasedJournalGeneration(store: GenerationStore, lease: Lease, input: JournalGenerationInput, dependencies: GenerationDependencies = {}) {
+export async function executeLeasedJournalGeneration(store: GenerationStore, lease: Lease, input: JournalGenerationInput, dependencies: GenerationDependencies & { onError?: (error: unknown, lease: Lease) => void } = {}) {
     if (lease.kind !== 'generate' || lease.versions?.siteConfig !== input.configVersion)
         throw new JournalStoreError('TARGET_CHANGED');
+    const report = async (event: DiagnosticEvent) => {
+        try { await store.recordDiagnostic(lease, event); }
+        catch (error) { dependencies.onError?.(error, lease); }
+    };
     let active = lease, heartbeatError: unknown = null;
     const controller = new AbortController(), onAbort = () => controller.abort();
     input.signal?.addEventListener('abort', onAbort, {
@@ -86,7 +91,7 @@ export async function executeLeasedJournalGeneration(store: GenerationStore, lea
             clock: dependencies.clock ?? (() => store.instant().getTime()),
         });
         const result = await generate({
-            ...input, signal: controller.signal, expectedKnowledgeVersion: lease.versions!.knowledge,
+            ...input, signal: controller.signal, recordDiagnostic: report, expectedKnowledgeVersion: lease.versions!.knowledge,
             authorize: async (client) => {
                 if (heartbeatError)
                     throw heartbeatError;
@@ -107,6 +112,7 @@ export async function executeLeasedJournalGeneration(store: GenerationStore, lea
                 : code === 'KNOWLEDGE_CHANGED'
                   ? 'knowledge-changed'
                   : 'lease-lost';
+            await report({ step: 'generation-failed', reason: failure });
             const analysis = result.status === 'foundation' ? result.analysis : result.candidate.analysis;
             const audit = generationAudit(analysis, active.evidenceId, failure);
             try {
@@ -121,11 +127,17 @@ export async function executeLeasedJournalGeneration(store: GenerationStore, lea
         try {
             return await saveJournalGenerationResult(store, active, result);
         } catch (error) {
-            if (result.status === 'foundation' && ['TARGET_CHANGED', 'LEASE_LOST'].includes((error as { code?: string }).code ?? '')) {
-                await store.saveRetiredGenerationAnalysis(
-                    active,
-                    generationAudit(result.analysis, active.evidenceId, result.reason),
-                );
+            if (['TARGET_CHANGED', 'LEASE_LOST'].includes((error as { code?: string }).code ?? '')) {
+                const analysis = result.status === 'foundation' ? result.analysis : result.candidate.analysis;
+                const reason = result.status === 'foundation' ? result.reason : 'lease-lost';
+                try {
+                    await store.saveRetiredGenerationAnalysis(active, generationAudit(analysis, active.evidenceId, reason));
+                } catch (retiredError) {
+                    // A candidate/audit may already have committed before the lease
+                    // was lost at validation. Its original artifact is authoritative.
+                    if (result.status === 'foundation') throw retiredError;
+                    dependencies.onError?.(retiredError, lease);
+                }
             }
             throw error;
         }

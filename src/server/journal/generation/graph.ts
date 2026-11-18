@@ -47,7 +47,7 @@ export function createJournalGenerator(dependencies: GenerationDependencies = {}
             fusionParameters: input.fusionParameters ? structuredClone(input.fusionParameters) : undefined
         };
         const identity = createHash('sha256').update(JSON.stringify({
-            ...snapshot, signal: undefined, authorize: undefined, deadline: undefined
+            ...snapshot, signal: undefined, authorize: undefined, deadline: undefined, recordDiagnostic: undefined
         })).digest('hex');
         let entry = requests.get(input.requestId);
         if (entry && entry.identity !== identity)

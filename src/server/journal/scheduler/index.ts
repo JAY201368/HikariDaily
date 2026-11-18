@@ -12,6 +12,7 @@ import {
     type GenerationStore,
 } from '../generation/store';
 import {
+    diagnoseJournalIssues,
     projectJournalModels,
     type GenerationDependencies,
     type JournalGenerationInput,
@@ -38,6 +39,9 @@ import {
     requestRefresh,
     assertCurrentTarget,
 } from '../store/runtime';
+import {
+    diagnosticCode, JournalTargetChangedError, type DiagnosticEvent,
+} from '../store/diagnostics';
 import { createJournalReader, targetSnapshot } from '../reader';
 import { assessPublishedContent, projectModelsAt, projectionEvent } from '../reader/applicability';
 import { prepareFoundationCheck } from '../runtime/preparation';
@@ -59,7 +63,7 @@ export type SchedulerDependencies = GenerationDependencies & {
     load?: typeof loadPlaceWeatherEvidence;
     now?: () => Date;
     /** Trusted test/operator injection, never HTTP input. */
-    onError?: (error: unknown) => void;
+    onError?: (error: unknown, lease?: Lease) => void;
     prepare?: typeof prepareJournalCheck;
     execute?: typeof executeLeasedJournalGeneration;
     synchronizePins?: boolean;
@@ -322,7 +326,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             }
             return true;
         } catch (error) {
-            dependencies.onError?.(error);
+            dependencies.onError?.(error, lease);
             await fail(lease, error).catch(() => {});
             return true;
         } finally {
@@ -469,10 +473,16 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             if (signal?.aborted || slotSignal.aborted) abort();
             controllers.set(placeId, controller);
             const started = Date.now();
+            let publication: 'pending' | 'committed' | null = null;
+            let publicationIssues: ReturnType<typeof diagnoseJournalIssues> = [];
+            const report = async (event: DiagnosticEvent) => {
+                try { await store.recordDiagnostic(lease, event); }
+                catch (error) { dependencies.onError?.(error, lease); }
+            };
             try {
                 const target = await store.getEvidence(lease.evidenceId!);
                 const inputs = await computationInputs(store, lease.evidenceId!);
-                if (!target || !inputs) throw new JournalStoreError('TARGET_CHANGED');
+                if (!target || !inputs) throw new JournalTargetChangedError(['missing-evidence']);
                 const currentState = await store.read(dayKey(lease));
                 const fresh =
                     currentState.status === 'available' && currentState.latest
@@ -488,7 +498,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                             store.instant().getTime() - Date.parse(s.fetchedAt) > MAX_SOURCE_AGE_MS,
                     )
                 ) {
-                    await store.failAttempt(lease, { code: 'upstream-unavailable' });
+                    await store.failAttempt(lease, { code: 'upstream-unavailable' }, { step: 'generation-failed', reason: 'upstream-unavailable' });
                     return true;
                 }
                 const input: JournalGenerationInput = {
@@ -519,20 +529,23 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     await store.failAttempt(lease, { code: 'validation-failed' });
                     return true;
                 }
+                publication = 'pending';
+                await report({ step: 'publication-started' });
                 await store.heartbeat(lease, 60000);
                 const state = await store.read(dayKey(lease));
                 if (state.status !== 'available' || !state.latest)
-                    throw new JournalStoreError('TARGET_CHANGED');
+                    throw new JournalTargetChangedError(['missing-check']);
                 const expected = targetSnapshot(state)!;
                 const latest = await store.getEvidence(state.latest.evidenceId);
                 const completed = await store.getCompletedCheck(
                     dayKey(lease),
                     state.latest.checkSequence,
                 );
-                if (!latest || !completed || saved.result.status !== 'generated')
-                    throw new JournalStoreError('TARGET_CHANGED');
+                if (!latest) throw new JournalTargetChangedError(['missing-evidence']);
+                if (!completed) throw new JournalTargetChangedError(['missing-check']);
+                if (saved.result.status !== 'generated') throw new JournalStoreError('TARGET_CHANGED');
                 if (weatherEvidenceId(target.weather) !== weatherEvidenceId(completed.weather))
-                    throw new JournalStoreError('TARGET_CHANGED');
+                    throw new JournalTargetChangedError(['weather-content']);
                 const models = projectModelsAt(
                     { ...target.analysis.models, evidence: completed.weather },
                     store.instant().toISOString(),
@@ -550,20 +563,22 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     },
                     selected,
                 );
-                if (!currentConfig.enabled) throw new JournalStoreError('TARGET_CHANGED');
-                const applicable = assessPublishedContent(
-                    {
-                        body: saved.result.candidate.body,
-                        analysis: saved.result.candidate.analysis,
-                        inputs,
-                    },
-                    models,
-                    latestInputs,
-                );
+                if (!currentConfig.enabled) throw new JournalTargetChangedError(['site-config']);
+                const original = { body: saved.result.candidate.body, analysis: saved.result.candidate.analysis, inputs };
+                const applicable = assessPublishedContent(original, models, latestInputs);
+                const applicability: DiagnosticEvent = {
+                    step: 'applicability-checked', passed: applicable.applicable,
+                    issues: diagnoseJournalIssues(applicable.reasons, models, selected, original.analysis.supportIndex),
+                };
                 if (!applicable.applicable) {
-                    await store.failAttempt(lease, { code: 'validation-failed' });
+                    publicationIssues = applicability.issues;
+                    await report(applicability);
+                    await store.failAttempt(lease, { code: 'validation-failed' }, {
+                        step: 'publication-rejected', code: 'INVALID_PUBLIC_PAYLOAD', dimensions: [], issues: applicability.issues,
+                    });
                     return true;
                 }
+                await report(applicability);
                 const publicationEvent = projectionEvent(models);
                 // Final synchronous time projection is repeated while the publication
                 // day/config/knowledge/target locks are held; no network in this guard.
@@ -578,31 +593,30 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                             store.instant().toISOString(),
                             latestInputs,
                         );
-                        if (
-                            projectionEvent(current) !== publicationEvent ||
-                            !assessPublishedContent(
-                                {
-                                    body:
-                                        saved.result.status === 'generated'
-                                            ? saved.result.candidate.body
-                                            : applicable.body,
-                                    analysis:
-                                        saved.result.status === 'generated'
-                                            ? saved.result.candidate.analysis
-                                            : target.analysis,
-                                    inputs,
-                                },
-                                current,
-                                latestInputs,
-                            ).applicable
-                        )
+                        if (projectionEvent(current) !== publicationEvent)
+                            throw new JournalTargetChangedError(['time-projection']);
+                        const rechecked = assessPublishedContent(original, current, latestInputs);
+                        if (!rechecked.applicable) {
+                            publicationIssues = diagnoseJournalIssues(rechecked.reasons, current, selected, original.analysis.supportIndex);
                             throw new JournalStoreError('TARGET_CHANGED');
+                        }
                     },
                 );
+                publication = 'committed';
                 await recordPublication(store, lease);
                 return true;
             } catch (error) {
-                dependencies.onError?.(error);
+                const code = diagnosticCode(error);
+                const dimensions = error instanceof JournalTargetChangedError ? error.dimensions
+                    : code === 'SITE_CONFIG_CHANGED' ? ['site-config'] as const
+                    : code === 'KNOWLEDGE_CHANGED' ? ['knowledge'] as const
+                    : [];
+                if (publication === 'pending') {
+                    await report({ step: 'publication-rejected', code, dimensions: [...dimensions], issues: publicationIssues });
+                } else if (dimensions.length) {
+                    await report({ step: 'target-changed', dimensions: [...dimensions] });
+                }
+                dependencies.onError?.(error, lease);
                 if (
                     controller.signal.aborted ||
                     ['LEASE_LOST', 'TARGET_CHANGED'].includes(

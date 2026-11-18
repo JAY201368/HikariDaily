@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import type { GenerationStore } from '../generation/store';
 import { digest, fail, shanghaiDay, type DayKey } from './contracts';
 import { ComputationInputsSchema, type ComputationInputs } from './reuse';
+import { appendAttemptDiagnostic, JournalTargetChangedError, type TargetDimension } from './diagnostics';
 import type { Applicability } from '../reader/applicability';
 export type CurrentTarget = {
     evidenceId: string;
@@ -36,21 +37,24 @@ export async function assertCurrentTarget(
 ) {
     const row = (
         await client.query(
-            `SELECT d.* FROM journal_days d JOIN journal_places p ON p.id=d.place_id
-    WHERE d.place_id=$1 AND d.local_date=$2 AND (p.pinned OR p.active_until>$3) FOR SHARE OF d,p`,
+            `SELECT d.*, (p.pinned OR p.active_until>$3) AS active
+             FROM journal_days d JOIN journal_places p ON p.id=d.place_id
+             WHERE d.place_id=$1 AND d.local_date=$2 FOR SHARE OF d,p`,
             [key.placeId, key.localDate, now],
         )
     ).rows[0];
-    if (
-        shanghaiDay(now) !== key.localDate ||
-        !row ||
-        row.latest_evidence_id !== expected.evidenceId ||
-        Number(row.latest_check_sequence) !== expected.checkSequence ||
-        Number(row.generation_version) !== expected.generationVersion ||
-        row.desired_identity !== expected.identity ||
-        row.generation_evidence_id !== expected.generationEvidenceId
-    )
-        fail('TARGET_CHANGED');
+    const dimensions: TargetDimension[] = [];
+    if (shanghaiDay(now) !== key.localDate) dimensions.push('date');
+    if (!row) dimensions.push('day-missing');
+    else {
+        if (!row.active) dimensions.push('place-inactive');
+        if (row.latest_evidence_id !== expected.evidenceId) dimensions.push('latest-evidence');
+        if (Number(row.latest_check_sequence) !== expected.checkSequence) dimensions.push('check-sequence');
+        if (Number(row.generation_version) !== expected.generationVersion) dimensions.push('generation-version');
+        if (row.desired_identity !== expected.identity) dimensions.push('target-identity');
+        if (row.generation_evidence_id !== expected.generationEvidenceId) dimensions.push('generation-evidence');
+    }
+    if (dimensions.length) throw new JournalTargetChangedError(dimensions);
 }
 export async function requestRefresh(
     store: GenerationStore,
@@ -73,15 +77,24 @@ export async function requestRefresh(
         if (reason === 'authority' && expected.identity !== null) {
             const retired = (
                 await client.query(
-                    `UPDATE journal_jobs SET status='superseded',lease_token=NULL,lease_expires_at=NULL,updated_at=$3 WHERE place_id=$1 AND local_date=$2 AND kind='generate' AND status NOT IN('published','superseded') RETURNING id`,
+                    `UPDATE journal_jobs SET status='superseded',lease_token=NULL,lease_expires_at=NULL,updated_at=$3 WHERE place_id=$1 AND local_date=$2 AND kind='generate' AND status NOT IN('published','superseded') RETURNING id,fence`,
                     [key.placeId, key.localDate, store.instant()],
                 )
             ).rows;
-            for (const job of retired)
-                await client.query(
+            for (const job of retired) {
+                const at = store.instant();
+                const closed = await client.query(
                     "UPDATE journal_attempts SET finished_at=$2,outcome='superseded' WHERE job_id=$1 AND finished_at IS NULL",
-                    [job.id, store.instant()],
+                    [job.id, at],
                 );
+                const dimensions: TargetDimension[] = ['authority-refresh', 'target-identity', 'generation-evidence'];
+                if (closed.rowCount) await appendAttemptDiagnostic(client, job.id, job.fence, {
+                    step: 'attempt-finished', outcome: 'superseded', reason: 'authority-changed', dimensions,
+                }, at);
+                else if (Number(job.fence) > 0) await appendAttemptDiagnostic(client, job.id, job.fence, {
+                    step: 'target-changed', dimensions,
+                }, at);
+            }
             await client.query(
                 'UPDATE journal_days SET desired_identity=NULL,generation_evidence_id=NULL WHERE place_id=$1 AND local_date=$2',
                 [key.placeId, key.localDate],
@@ -161,7 +174,8 @@ export async function expireInactiveJobs(store: GenerationStore) {
         const day = shanghaiDay(now);
         const days = (
             await client.query(
-                `SELECT d.place_id,d.local_date FROM journal_days d JOIN journal_places p ON p.id=d.place_id
+                `SELECT d.place_id,to_char(d.local_date,'YYYY-MM-DD') AS local_date,(p.pinned OR p.active_until>$2) AS active
+      FROM journal_days d JOIN journal_places p ON p.id=d.place_id
       WHERE (d.local_date<>$1 OR NOT(p.pinned OR p.active_until>$2)) AND EXISTS(SELECT 1 FROM journal_jobs j WHERE j.place_id=d.place_id AND j.local_date=d.local_date AND j.status NOT IN('completed','published','superseded','failed')) FOR UPDATE OF d SKIP LOCKED`,
                 [day, now],
             )
@@ -169,15 +183,25 @@ export async function expireInactiveJobs(store: GenerationStore) {
         for (const key of days) {
             const jobs = (
                 await client.query(
-                    `UPDATE journal_jobs SET status='superseded',lease_token=NULL,lease_expires_at=NULL,updated_at=$3 WHERE place_id=$1 AND local_date=$2 AND status NOT IN('completed','published','superseded','failed') RETURNING id,retry_cycle,attempt`,
+                    `UPDATE journal_jobs SET status='superseded',lease_token=NULL,lease_expires_at=NULL,updated_at=$3 WHERE place_id=$1 AND local_date=$2 AND status NOT IN('completed','published','superseded','failed') RETURNING id,retry_cycle,attempt,fence`,
                     [key.place_id, key.local_date, now],
                 )
             ).rows;
-            for (const job of jobs)
-                await client.query(
+            for (const job of jobs) {
+                const closed = await client.query(
                     "UPDATE journal_attempts SET finished_at=$4,outcome='superseded' WHERE job_id=$1 AND retry_cycle=$2 AND attempt=$3 AND finished_at IS NULL",
                     [job.id, job.retry_cycle, job.attempt, now],
                 );
+                const dimensions: TargetDimension[] = [];
+                if (key.local_date !== day) dimensions.push('date');
+                if (!key.active) dimensions.push('place-inactive');
+                if (closed.rowCount) await appendAttemptDiagnostic(client, job.id, job.fence, {
+                    step: 'attempt-finished', outcome: 'superseded', reason: null, dimensions,
+                }, now);
+                else if (Number(job.fence) > 0) await appendAttemptDiagnostic(client, job.id, job.fence, {
+                    step: 'target-changed', dimensions,
+                }, now);
+            }
             await client.query(
                 'UPDATE journal_refresh_requests SET consumed_at=$3 WHERE place_id=$1 AND local_date=$2 AND consumed_at IS NULL',
                 [key.place_id, key.local_date, now],

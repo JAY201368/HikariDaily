@@ -13,6 +13,7 @@ import { DEFAULT_FUSION_PARAMETERS, fuseJournalAnalysis, projectFusedWindows, ty
 import { generateStructured, checkSiteConfigVersion, type StructuredResult, type StructuredRequest } from '../model';
 import { JournalAnalysisSchema, JournalContentSchema, JournalProjectionSchema, ModelArtifactSchema, AIAnalysisWireSchema, EditorialSchema,GenerationOutputSchema, JOURNAL_GENERATION_BUDGET, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, generationAudit, type JournalAnalysis, type JournalGenerationAudit, type ModelArtifact, type AIAnalysis, type GenerationFailure, type JournalContent, type KnowledgeSelection, type JournalGenerationResult } from './contracts';
 import {assertPublicJson,type GenerationVersions,type RunMetadata} from '../store/contracts';
+import { diagnosticCode, diagnosticIssues, JournalTargetChangedError, type DiagnosticEvent } from '../store/diagnostics';
 import { createFoundation, factsFor, sectionPlan, allCopies, applyEditorial } from '../../../content/journal';
 import { ANALYSIS_INSTRUCTIONS, EDITORIAL_INSTRUCTIONS } from '../../../content/journal/prompts';
 import { summarizeModels, analysisModelProjection, type SupportIndex } from './evidence';
@@ -39,6 +40,8 @@ export type JournalGenerationInput = {
     authorize?: (client: PoolClient) => Promise<void>;
     /** Scheduler target identity, checked before and after every external call. */
     expectedKnowledgeVersion?: string;
+    /** Trusted worker observer. The generation result and audit digests are independent of it. */
+    recordDiagnostic?: (event: DiagnosticEvent) => Promise<void>;
 };
 export type GenerationDependencies = {
     model?: typeof generateStructured;
@@ -159,6 +162,12 @@ function failureOf(error: unknown): GenerationFailure {
         return 'lease-lost';
     return 'model-unavailable';
 }
+export function diagnoseJournalIssues(issues: readonly string[], models: ModelArtifact, knowledge: KnowledgeSelection[], support: SupportIndex) {
+    return diagnosticIssues(issues, new Set([
+        ...factsFor(models).map(fact => fact.id), ...sectionPlan(models).map(section => section.id),
+        ...knowledge.map(entry => entry.key), ...Object.keys(support), 'portrait', 'landscape', 'street',
+    ]));
+}
 export function createGenerationServices(dependencies: GenerationDependencies = {}) {
     const model = dependencies.model ?? generateStructured, checkConfig = dependencies.checkConfig ?? checkSiteConfigVersion;
     const knowledge = dependencies.knowledge ?? publicKnowledge, clock = dependencies.clock ?? Date.now;
@@ -172,10 +181,11 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         if (x.input.expectedKnowledgeVersion && x.input.expectedKnowledgeVersion !== knowledgeVersion(x.knowledge))
             throw new JournalGenerationError('knowledge-changed');
     }
-    async function invoke<T>(x: GenerationExecution, purpose: string, input: unknown, schema: z.ZodType<T>, instructions: string): Promise<T> {
+    async function invoke<T>(x: GenerationExecution, phase: Extract<DiagnosticEvent, {step:'call-prepared'}>['phase'], input: unknown, schema: z.ZodType<T>, instructions: string): Promise<T> {
         await guard(x);
         if (x.calls >= JOURNAL_GENERATION_BUDGET.calls)
             throw new JournalGenerationError('budget-exceeded');
+        const purpose = phase.startsWith('analysis') ? 'journal-analysis' : 'journal-editorial';
         // Exact T06 envelope, including JSON schema and trusted instructions.
         const aliases = promptAliases(x);
         input = aliases.encode(input);
@@ -187,11 +197,28 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             purpose, input: JSON.parse(JSON.stringify(input)) as z.infer<ReturnType<typeof z.json>>, instructions, serializedBytes,
             ...(x.lastIssues.length ? {correctionIssues: [...x.lastIssues]} : {})
         });
+        const call = { phase, call: x.calls + 1, purpose } as const;
+        const report = x.input.recordDiagnostic;
+        await report?.({ step: 'call-prepared', ...call, inputBytes: serializedBytes, generationDeadline: new Date(x.deadline).toISOString() });
         if (serializedBytes > JOURNAL_GENERATION_BUDGET.inputBytes)
             throw new JournalGenerationError('budget-exceeded');
         const number = ++x.calls, started = clock();
+        let provider: StructuredResult<unknown>['requested']['provider'] | null = null;
+        let dispatchRejection: Extract<DiagnosticEvent, {step:'dispatch-rejected'}> | null = null;
         const request: StructuredRequest<T> = {
-            configVersion: x.input.configVersion, requestId: `${x.input.requestId}:${number}`, purpose, promptVersion: JOURNAL_PROMPT_VERSION, input, outputSchema: schema, instructions, signal: x.input.signal, deadline: x.deadline, authorize: x.input.authorize
+            configVersion: x.input.configVersion, requestId: `${x.input.requestId}:${number}`, purpose, promptVersion: JOURNAL_PROMPT_VERSION, input, outputSchema: schema, instructions, signal: x.input.signal, deadline: x.deadline,
+            authorize: x.input.authorize && (async client => {
+                try { await x.input.authorize!(client); }
+                catch (error) {
+                    dispatchRejection = { step: 'dispatch-rejected', ...call, code: diagnosticCode(error),
+                        dimensions: error instanceof JournalTargetChangedError ? error.dimensions : [] };
+                    throw error;
+                }
+            }),
+            onCallBudget: report && (async budget => {
+                provider = budget.provider;
+                await report({ step: 'call-budget', ...call, provider, deadline: new Date(budget.deadline).toISOString() });
+            }),
         };
         try {
             const result = await model(request);
@@ -208,6 +235,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             x.attempts.push({
                 purpose, outcome: 'succeeded', code: null, durationMs: result.durationMs, execution
             });
+            await report?.({ step: 'call-returned', ...call, provider: result.requested.provider ?? provider, durationMs: result.durationMs, usage: execution.usage });
             await guard(x);
             return schema.parse(decoded);
         }
@@ -221,11 +249,15 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
                 const execution = metadata ? runMetadata(metadata) : null;
                 if (execution)
                     x.runs.push(execution);
+                const durationMs = Math.max(0, clock() - started);
                 x.attempts.push({
                     purpose, outcome: 'failed', code: String((error as {
                         code?: string;
-                    })?.code ?? 'generation-failed'), durationMs: Math.max(0, clock() - started), execution
+                    })?.code ?? 'generation-failed'), durationMs, execution
                 });
+                if (dispatchRejection) await report?.(dispatchRejection);
+                await report?.({ step: 'call-failed', ...call, provider: metadata?.requested.provider ?? provider,
+                    code: diagnosticCode(error), durationMs: metadata?.durationMs ?? durationMs, usage: execution?.usage ?? null });
             }
             throw error;
         }
@@ -275,12 +307,17 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             knowledge: promptKnowledge(x.knowledge), quantityProtocol:QUANTITY_INPUT_CONTRACT, correction: promptAliases(x).correction(x.lastIssues, x.quantityUnitIssue)
         };
     }
+    async function checked(x: GenerationExecution, step: 'analysis-checked' | 'editorial-checked' | 'semantics-checked', issues: string[]) {
+        if (x.input.recordDiagnostic)
+            await x.input.recordDiagnostic({ step, call: x.calls, passed: issues.length === 0,
+                issues: diagnoseJournalIssues(issues, x.models, x.knowledge, x.supportIndex) });
+    }
     async function analyze(x: GenerationExecution) {
         if (x.failure)
             return;
         x.trace.push('ai_analysis');
         try {
-            const wire = await invoke(x, 'journal-analysis', analysisInput(x), AIAnalysisWireSchema, ANALYSIS_INSTRUCTIONS);
+            const wire = await invoke(x, x.corrections ? 'analysis-correction' : 'analysis', analysisInput(x), AIAnalysisWireSchema, ANALYSIS_INSTRUCTIONS);
             let a: AIAnalysis;
             delete x.quantityUnitIssue;
             try {
@@ -292,12 +329,14 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
                 if (error instanceof QuantityUnitError)
                     x.quantityUnitIssue = {issue: error.message, guidance: error.guidance};
                 x.analysisChecks={version:JOURNAL_VALIDATOR_VERSION,passed:false,issues:x.lastIssues};
+                await checked(x, 'analysis-checked', x.lastIssues);
                 throw new JournalGenerationError('invalid-analysis');
             }
             x.outputs.at(-1)!.rendered=a;
             x.outputs.at(-1)!.renderedDigest=quantityDigest(a);
             const issues = validateAIAnalysis(a, x.models, x.knowledge, x.supportIndex);
             x.analysisChecks = {version: JOURNAL_VALIDATOR_VERSION, passed: issues.length === 0, issues};
+            await checked(x, 'analysis-checked', issues);
             if (issues.length) {
                 x.lastIssues = issues;
                 throw new JournalGenerationError('invalid-analysis');
@@ -309,9 +348,12 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             const invalid = (error as {
                 code?: string;
             })?.code === 'SITE_MODEL_INVALID_OUTPUT' || error instanceof z.ZodError || error instanceof JournalGenerationError && error.code === 'invalid-analysis';
+            if (invalid && !(error instanceof JournalGenerationError))
+                await checked(x, 'analysis-checked', ['invalid-analysis-format']);
             if (invalid && x.corrections < 1 && x.calls < 3) {
                 x.corrections++;
                 x.trace.push('repair_analysis');
+                await x.input.recordDiagnostic?.({ step: 'correction-started', phase: 'analysis-correction', afterCall: x.calls });
                 if (!x.lastIssues.length)
                     x.lastIssues = ['invalid-analysis-format'];
                 await analyze(x);
@@ -325,7 +367,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         x.fusion = fuseJournalAnalysis(x.models.photography, x.models.sunset, x.failure ? null : x.ai, x.input.fusionParameters);
         x.body = createFoundation(x.models, x.fusion, x.failure ? [] : x.knowledge, x.knowledgeCoverage);
     }
-    async function edit(x: GenerationExecution) {
+    async function edit(x: GenerationExecution, phase: 'editorial' | 'editorial-correction' = 'editorial') {
         if (x.failure)
             return;
         x.trace.push('edit_issue');
@@ -336,7 +378,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
                 })), knowledge: promptKnowledge(x.knowledge),
                 risks: x.models.photography.risks, unknowns: x.body.unknowns, correction: promptAliases(x).correction(x.lastIssues, x.quantityUnitIssue)
             };
-            const editorial = await invoke(x, 'journal-editorial', input, EditorialSchema, EDITORIAL_INSTRUCTIONS);
+            const editorial = await invoke(x, phase, input, EditorialSchema, EDITORIAL_INSTRUCTIONS);
             const plan = sectionPlan(x.models);
             const complete = {
                 sections: editorial.sections.map(section => ({
@@ -345,6 +387,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             };
             const finalized=finalizeJournalBody(x.models,x.fusion,x.knowledge,x.knowledgeCoverage,complete.sections,x.ai,{actualPromptVersion:JOURNAL_PROMPT_VERSION,now:new Date(clock()).toISOString()});
             const issues = validateEditorial({sections:finalized.sections}, x.models, x.knowledge);
+            await checked(x, 'editorial-checked', issues);
             if (issues.length) {
                 x.lastIssues = issues;
                 x.body = createFoundation(x.models, x.fusion, x.knowledge, x.knowledgeCoverage);
@@ -357,19 +400,21 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         catch (error) {
             if ((error as {
                 code?: string;
-            })?.code === 'SITE_MODEL_INVALID_OUTPUT' || error instanceof z.ZodError)
+            })?.code === 'SITE_MODEL_INVALID_OUTPUT' || error instanceof z.ZodError) {
                 x.lastIssues = ['invalid-editorial-format'];
-            else
+                await checked(x, 'editorial-checked', x.lastIssues);
+            } else
                 x.failure = failureOf(error);
         }
     }
-    function validate(x: GenerationExecution) {
+    async function validate(x: GenerationExecution) {
         x.trace.push('check_facts_semantics');
         x.checks = checkJournal(x.body, x.models, x.fusion, x.ai, x.failure ? [] : x.knowledge);
         if (x.lastIssues.length)
             x.checks = {
                 ...x.checks, passed: false, issues: x.lastIssues
             };
+        if (!x.failure) await checked(x, 'semantics-checked', x.checks.issues);
     }
     async function repair(x: GenerationExecution) {
         if (x.failure || x.checks.passed)
@@ -381,7 +426,8 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         x.corrections++;
         x.trace.push('repair_editorial');
         x.lastIssues = x.checks.issues;
-        await edit(x);
+        await x.input.recordDiagnostic?.({ step: 'correction-started', phase: 'editorial-correction', afterCall: x.calls });
+        await edit(x, 'editorial-correction');
     }
     async function encapsulate(x: GenerationExecution) {
         x.trace.push('encapsulate_candidate');
@@ -395,6 +441,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
                 x.failure = failureOf(error);
             }
         if (x.failure) {
+            await x.input.recordDiagnostic?.({ step: 'generation-failed', reason: x.failure });
             // An invalidated knowledge reference must not survive in a fallback.
             x.fusion = fuseJournalAnalysis(x.models.photography, x.models.sunset, null, x.input.fusionParameters);
             x.body = createFoundation(x.models, x.fusion, [], x.knowledgeCoverage === 'unavailable' ? 'unavailable' : 'empty');

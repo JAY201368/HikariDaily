@@ -3,21 +3,16 @@ import { mkdir, chmod, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { nextRetryAt } from '../src/server/journal/scheduler/queue';
 import { createJournalScheduler } from '../src/server/journal/scheduler';
+import { diagnosticCode } from '../src/server/journal/store/diagnostics';
 import { journalSocketPath } from '../src/server/journal/runtime/wake';
 import { closeDatabase } from '../src/server/workspace/db';
 const scheduler = createJournalScheduler({
-    onError: (error) =>
-        console.error(
-            JSON.stringify({
-                event: 'journal-worker-error',
-                code:
-                    (
-                        error as {
-                            code?: string;
-                        }
-                    ).code ?? 'WORKER_ERROR',
-            }),
-        ),
+    onError: (error, lease) =>
+        console.error(JSON.stringify({
+            event: 'journal-worker-error',
+            code: diagnosticCode(error),
+            ...(lease ? { jobId: lease.jobId, placeId: lease.placeId, localDate: lease.localDate, attempt: lease.attempt, fence: lease.fence } : {}),
+        })),
 });
 const stop = new AbortController();
 let checkPending = false;
@@ -25,17 +20,7 @@ let checking: Promise<void> | null = null;
 let generating: Promise<void> | null = null;
 let timer: NodeJS.Timeout | null = null;
 const report = (event: string, error: unknown) =>
-    console.error(
-        JSON.stringify({
-            event,
-            code:
-                (
-                    error as {
-                        code?: string;
-                    }
-                ).code ?? 'WORKER_ERROR',
-        }),
-    );
+    console.error(JSON.stringify({ event, code: diagnosticCode(error) }));
 async function scheduleRetry() {
     if (stop.signal.aborted) return;
     try {

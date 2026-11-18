@@ -21,6 +21,8 @@ export type StructuredRequest<T> = {
     /** Fixed trusted service instructions. Never populated from an end-user HTTP request. */
     instructions?: string;
     signal?: AbortSignal; deadline?: number;
+    /** Trusted worker observer for the actual provider call deadline. */
+    onCallBudget?: (budget: { provider: SiteModelExecution['requested']['provider']; deadline: number }) => Promise<void>;
     /** Optional trusted task/lease fence in the same short transaction as dispatch authorization. */
     authorize?: (client: PoolClient) => Promise<void>;
 };
@@ -80,6 +82,7 @@ export function createSiteModelService(dependencies: { transport?: ModelTranspor
             };
         };
         try {
+            await request.onCallBudget?.({ provider: config.provider, deadline });
             controller.signal.throwIfAborted();
             // Bound even an adapter that fails to honor cancellation. Its late result is never accepted.
             const cancelled = new Promise<never>((_resolve, reject) => {

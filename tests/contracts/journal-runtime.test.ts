@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 vi.mock('server-only', () => ({}));
 import { Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { readFile, readdir } from 'node:fs/promises';
 import {
     createGenerationStore,
@@ -34,6 +35,7 @@ import corpus from '../../src/content/knowledge/original-fieldcraft.v1.json';
 import { prepareFoundationCheck } from '../../src/server/journal/runtime/preparation';
 import { SiteModelError } from '../../src/server/journal/model';
 import { digest } from '../../src/server/journal/store/contracts';
+import { diagnosticCode, diagnosticIssues } from '../../src/server/journal/store/diagnostics';
 import type { Location } from '../../src/domain/types';
 const url = process.env.HIKARI_TEST_DATABASE_URL;
 const database = url ? describe : describe.skip;
@@ -144,9 +146,239 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             key: { placeId: id, localDate: '2026-11-17' },
         };
     }
+    async function jobFor(placeId: string) {
+        return (await pool.query("SELECT id FROM journal_jobs WHERE place_id=$1 AND kind='generate' ORDER BY generation_version DESC LIMIT 1", [placeId])).rows[0].id as string;
+    }
+    async function statusAfterReconnect(jobId: string) {
+        const other = new Pool({ connectionString: url, options: `-c search_path=${schema}` });
+        try { return (await createGenerationStore({ pool: other, now }).inspectJob(jobId))!; }
+        finally { await other.end(); }
+    }
     async function drainChecks(s: ReturnType<typeof setup>) {
         while (await s.scheduler.checkOne()) {}
     }
+    it('diagnostics keep controlled reason and field locations without provider copy', () => {
+        const privateCopy = 'sensitive generated material';
+        const op = 'opportunity:fnv64:00f7b3a652d56022';
+        expect(diagnosticCode({ code: privateCopy })).toBe('WORKER_ERROR');
+        expect(diagnosticIssues([
+            privateCopy, `defensive-disclaimer:${privateCopy}`,
+            `quantity-display-precision:${op}/reason[0]/quantities[2]`,
+        ], new Set([op]))).toEqual([
+            { code: 'unclassified-issue', location: [] },
+            { code: 'defensive-disclaimer', location: ['unresolved'] },
+            { code: 'quantity-display-precision', location: [op, 'reason[0]', 'quantities[2]'] },
+        ]);
+    });
+    it('diagnostics preserve timeout, correction, usage and publication across connections and retries', async () => {
+        const model = syntheticModel(async (request, count) => {
+            await request.onCallBudget?.({ provider: 'codex-subscription', deadline: clock + 1000 });
+            if (count === 1) {
+                clock += 1000;
+                throw new SiteModelError('SITE_MODEL_TIMEOUT');
+            }
+            if (count === 2) throw new SiteModelError('SITE_MODEL_INVALID_OUTPUT', undefined, {
+                configVersion: request.configVersion, requestId: request.requestId, purpose: request.purpose,
+                promptVersion: request.promptVersion, requested: { provider: 'codex-subscription', model: 'synthetic', effort: null },
+                observed: { model: null, effort: null }, runtimeVersion: null, durationMs: 25,
+                finishedAt: now().toISOString(), isolation: null,
+                usage: { inputTokens: 17, outputTokens: 5, totalTokens: 22, cachedInputTokens: null },
+            });
+        });
+        const s = setup({ model });
+        await s.visit();
+        await drainChecks(s);
+        const jobId = await jobFor(s.id);
+        await s.scheduler.generateOne();
+        const failed = await statusAfterReconnect(jobId);
+        expect(failed).toMatchObject({ status: 'retry_wait', localDate: s.key.localDate, generationVersion: 1 });
+        expect(failed.targetIdentity).toMatch(/^[a-f0-9]{64}$/);
+        expect(failed.attempts[0]).toMatchObject({
+            outcome: 'retry_wait', failure: { code: 'validation-failed' }, generationFailure: 'deadline-exceeded',
+            auditDigest: expect.stringMatching(/^[a-f0-9]{64}$/), candidateDigest: null,
+        });
+        const initial = failed.attempts[0].diagnostics!.map(entry => entry.event);
+        expect(initial).toEqual([
+            { step: 'claimed' }, { step: 'generating' },
+            { step: 'call-prepared', phase: 'analysis', purpose: 'journal-analysis', call: 1, inputBytes: expect.any(Number), generationDeadline: expect.any(String) },
+            { step: 'call-budget', phase: 'analysis', purpose: 'journal-analysis', call: 1, provider: 'codex-subscription', deadline: now().toISOString() },
+            { step: 'call-failed', phase: 'analysis', purpose: 'journal-analysis', call: 1, provider: 'codex-subscription', code: 'SITE_MODEL_TIMEOUT', durationMs: 1000, usage: null },
+            { step: 'generation-failed', reason: 'deadline-exceeded' },
+            { step: 'audit-saved', auditDigest: failed.attempts[0].auditDigest },
+            { step: 'attempt-finished', outcome: 'retry_wait', reason: 'validation-failed', dimensions: [] },
+        ]);
+        const failure = await s.store.getGenerationAnalysis(failed.attempts[0].auditDigest!);
+        expect(initial[2]).toMatchObject({ inputBytes: failure!.analysis.prompts[0].serializedBytes });
+
+        clock += 60000;
+        // A fresh scheduler gets the existing queue and progress using only PG.
+        const worker = createJournalScheduler({ store: createGenerationStore({ pool, now }), knowledge,
+            checkConfig: async () => {}, model: model.model, clock: () => clock, parameters: s.parameters, synchronizePins: false });
+        await worker.generateOne();
+        const published = await statusAfterReconnect(jobId);
+        expect(published.status).toBe('published');
+        expect(published.attempts[0]).toEqual(failed.attempts[0]);
+        const retry = published.attempts[1];
+        expect(retry.fence).toBeGreaterThan(failed.attempts[0].fence);
+        expect(retry).toMatchObject({ attempt: 2, outcome: 'published', candidateValidation: 'passed', edition: 1, editionId: expect.any(String) });
+        const steps = retry.diagnostics!.map(entry => entry.event);
+        expect(steps).toEqual(expect.arrayContaining([
+            expect.objectContaining({ step: 'call-failed', call: 1, code: 'SITE_MODEL_INVALID_OUTPUT', durationMs: 25, usage: { inputTokens: 17, outputTokens: 5, totalTokens: 22 } }),
+            { step: 'analysis-checked', call: 1, passed: false, issues: [{ code: 'invalid-analysis-format', location: [] }] },
+            { step: 'correction-started', phase: 'analysis-correction', afterCall: 1 },
+            expect.objectContaining({ step: 'call-returned', phase: 'analysis-correction', call: 2 }),
+            { step: 'analysis-checked', call: 2, passed: true, issues: [] },
+            expect.objectContaining({ step: 'call-returned', phase: 'editorial', call: 3 }),
+            { step: 'editorial-checked', call: 3, passed: true, issues: [] },
+            { step: 'applicability-checked', passed: true, issues: [] },
+            { step: 'published', candidateDigest: retry.candidateDigest, edition: 1, editionId: retry.editionId },
+        ]));
+        expect(JSON.stringify(published)).not.toContain('lease_token');
+        expect(JSON.stringify(published)).not.toContain('instructions');
+        expect(s.errors).toEqual([]);
+    });
+
+    it('diagnostics preserve candidate and applicability rejection after publication is denied', async () => {
+        const model = syntheticModel(request => {
+            if (request.purpose !== 'journal-editorial') return;
+            const output = outputFor(request) as { sections: { short: string }[] };
+            output.sections[0].short = '现在先选主体，再整理画面。';
+            return output;
+        });
+        const s = setup({model, execute: async (store, lease, input, dependencies) => {
+            const saved = await executeLeasedJournalGeneration(store, lease, input, dependencies);
+            if (saved.result.status !== 'generated') throw Error(saved.result.reason);
+            const boundary = Math.min(...saved.result.candidate.analysis.models.photography.windows
+                .map(window => Date.parse(window.range.end)).filter(end => end > clock));
+            await store.heartbeat(lease, boundary - clock + 60000);
+            clock = boundary + 1000;
+            return saved;
+        }});
+        clock = Date.parse('2026-11-16T22:20:00Z');
+        await s.visit();
+        await drainChecks(s);
+        const jobId = await jobFor(s.id);
+        await s.scheduler.generateOne();
+        const status = await statusAfterReconnect(jobId);
+        expect(status.attempts[0]).toMatchObject({
+            outcome: 'retry_wait', generationFailure: null, candidateValidation: 'passed', editionId: null,
+        });
+        const events = status.attempts[0].diagnostics!.map(entry => entry.event);
+        expect(events).toEqual(expect.arrayContaining([
+            expect.objectContaining({ step: 'candidate-saved', candidateDigest: status.attempts[0].candidateDigest }),
+            expect.objectContaining({ step: 'applicability-checked', passed: false, issues: expect.arrayContaining([{ code: 'temporal-copy-expired', location: [] }]) }),
+            expect.objectContaining({ step: 'publication-rejected' }),
+        ]));
+        expect(events.find(event => event.step === 'published')).toBeUndefined();
+        await s.store.requireGeneration(s.key, {
+            evidenceId: status.evidenceId!,
+            versions: { ...status.versions!, prompt: 'replacement-prompts' },
+        });
+        expect((await statusAfterReconnect(jobId)).attempts[0]).toMatchObject({
+            outcome: 'retry_wait',
+            diagnostics: [...status.attempts[0].diagnostics!, expect.objectContaining({
+                event: { step: 'target-changed', dimensions: ['target-identity','generation-version','prompt-version'] },
+            })],
+        });
+    });
+
+    it('diagnostics distinguish interrupted ready candidates, expiry and replacement target dimensions', async () => {
+        const s = setup();
+        await s.visit();
+        await drainChecks(s);
+        const jobId = await jobFor(s.id);
+        const lease = (await s.store.claim({ kind: 'generate', placeId: s.id, leaseMs: 60000 }))!;
+        const target = (await s.store.getEvidence(lease.evidenceId!))!;
+        const inputs = (await computationInputs(s.store, lease.evidenceId!))!;
+        // Stop at the durable boundary between the real generator and scheduler publication.
+        await executeLeasedJournalGeneration(s.store, lease, {
+            ...s.parameters, evidence: target.weather, solar: target.analysis.models.solar,
+            now: target.analysis.models.photography.assessedAt, pointId: inputs.observerPointId,
+            requestId: 'interrupted-candidate', configVersion: 1,
+        }, { model: s.model.model, knowledge, checkConfig: async () => {}, clock: () => clock });
+        const interrupted = await statusAfterReconnect(jobId);
+        expect(interrupted).toMatchObject({ status: 'ready', attempts: [
+            { fence: lease.fence, outcome: null, candidateValidation: 'passed', editionId: null },
+        ] });
+        expect(interrupted.attempts[0].diagnostics!.at(-1)?.event.step).toBe('candidate-validated');
+        const processDb = new URL(url!);
+        processDb.searchParams.set('options', `-c search_path=${schema}`);
+        const output = execFileSync(process.execPath, [
+            '--conditions=react-server', '--import', 'tsx', 'scripts/journal-worker-status.ts', '--job', jobId,
+        ], { env: { ...process.env, HIKARI_DATABASE_URL: processDb.href }, encoding: 'utf8', timeout: 10000 });
+        expect(JSON.parse(output).job).toEqual(interrupted);
+
+        clock += 120001;
+        const fresh = createGenerationStore({ pool, now });
+        const retry = (await fresh.claim({ kind: 'generate', placeId: s.id, leaseMs: 60000 }))!;
+        expect(retry.fence).toBeGreaterThan(lease.fence);
+        await fresh.requireGeneration(s.key, { evidenceId: lease.evidenceId!, versions: { ...lease.versions!, prompt: 'replacement-prompts' } });
+        const past = await statusAfterReconnect(jobId);
+        expect(past.attempts[0]).toMatchObject({ fence: lease.fence, outcome: 'lease_expired', candidateDigest: interrupted.attempts[0].candidateDigest });
+        expect(past.attempts[0].diagnostics!.at(-1)?.event).toEqual({
+            step: 'attempt-finished', outcome: 'lease_expired', reason: 'lease-expired', dimensions: [],
+        });
+        expect(past.attempts[1]).toMatchObject({ fence: retry.fence, outcome: 'superseded', candidateDigest: null });
+        expect(past.attempts[1].diagnostics!.at(-1)?.event).toEqual({
+            step: 'attempt-finished', outcome: 'superseded', reason: null, dimensions: ['target-identity', 'generation-version', 'prompt-version'],
+        });
+    });
+
+    it('diagnostics retain a cancellation receipt for a superseded in-flight call', async () => {
+        let supersede: () => Promise<unknown> = async () => {};
+        const model = syntheticModel(async request => {
+            await request.onCallBudget?.({ provider: 'codex-subscription', deadline: clock + 1000 });
+            await supersede();
+            throw new SiteModelError('SITE_MODEL_CANCELLED');
+        });
+        const s = setup({ model });
+        await s.visit();
+        await drainChecks(s);
+        const jobId = await jobFor(s.id);
+        const state = await s.store.read(s.key);
+        if (state.status !== 'available') throw Error('missing target');
+        supersede = () => s.store.requireGeneration(s.key, {
+            evidenceId: state.generation.evidenceId!,
+            versions: { ...state.generation.versions!, prompt: 'replacement-prompts' },
+        });
+        await s.scheduler.generateOne();
+        const status = await statusAfterReconnect(jobId);
+        expect(status.attempts[0]).toMatchObject({ outcome: 'superseded', generationFailure: 'cancelled', candidateDigest: null });
+        const events = status.attempts[0].diagnostics!.map(entry => entry.event);
+        expect(events).toEqual(expect.arrayContaining([
+            expect.objectContaining({ step: 'attempt-finished', outcome: 'superseded', dimensions: expect.arrayContaining(['prompt-version']) }),
+            expect.objectContaining({ step: 'call-failed', code: 'SITE_MODEL_CANCELLED', usage: null }),
+            { step: 'generation-failed', reason: 'cancelled' },
+            { step: 'audit-saved', auditDigest: status.attempts[0].auditDigest },
+        ]));
+    });
+    it('diagnostics retain returned analysis and editorial when the target changes before candidate save', async () => {
+        let supersede: () => Promise<unknown> = async () => {};
+        const model = syntheticModel(async request => {
+            if (request.purpose === 'journal-editorial') await supersede();
+        });
+        const s = setup({ model });
+        await s.visit();
+        await drainChecks(s);
+        const jobId = await jobFor(s.id);
+        const state = await s.store.read(s.key);
+        if (state.status !== 'available') throw Error('missing target');
+        supersede = () => s.store.requireGeneration(s.key, {
+            evidenceId: state.generation.evidenceId!,
+            versions: { ...state.generation.versions!, prompt: 'replacement-prompts' },
+        });
+        await s.scheduler.generateOne();
+        const status = await statusAfterReconnect(jobId);
+        const attempt = status.attempts[0];
+        expect(attempt).toMatchObject({ outcome: 'superseded', generationFailure: 'lease-lost', candidateDigest: null, editionId: null });
+        expect(attempt.diagnostics!.map(entry => entry.event)).toEqual(expect.arrayContaining([
+            expect.objectContaining({ step: 'call-returned', phase: 'editorial' }),
+            expect.objectContaining({ step: 'attempt-finished', outcome: 'superseded' }),
+            { step: 'audit-saved', auditDigest: attempt.auditDigest },
+        ]));
+        const record = await s.store.getGenerationAnalysis(attempt.auditDigest!);
+        expect(record?.analysis.outputs.map(output => output.purpose)).toEqual(['journal-analysis', 'journal-editorial']);
+    });
     it('first visit is durable/deduplicated and shares one immutable issue; same weather reuses it without a model call', async () => {
         const s = setup();
         const visits = await Promise.all(Array.from({ length: 12 }, () => s.visit()));
@@ -496,6 +728,10 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
                     )
                 ).rows[0].count,
             ).toBe('0');
+            const publishedJob = backup.tables.journal_jobs.find(job => job.status === 'published')!;
+            const source = await s.store.inspectJob(publishedJob.id as string);
+            const copy = await restored.inspectJob(publishedJob.id as string);
+            expect(copy?.attempts).toEqual(source?.attempts);
             const restoredState = await restored.read(s.key);
             expect(
                 restoredState.status === 'available' && restoredState.generation.identity,
@@ -670,7 +906,12 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         await s.scheduler.tick();
         await drainChecks(s);
         await running;
-        expect((await s.store.inspectJob(old.id))!.status).toBe('superseded');
+        const retired = (await s.store.inspectJob(old.id))!;
+        expect(retired.status).toBe('superseded');
+        expect(retired.attempts[0].diagnostics!.map(entry => entry.event)).toContainEqual(
+            expect.objectContaining({ step: 'attempt-finished', outcome: 'superseded',
+                dimensions: expect.arrayContaining(['generation-evidence','weather-content','time-projection']) }),
+        );
         const audit = (
             await pool.query('SELECT payload FROM journal_generation_analysis WHERE job_id=$1', [
                 old.id,

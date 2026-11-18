@@ -102,6 +102,7 @@ async function legacyTables(s:typeof store,backup:JournalBackup):Promise<Journal
     const logical=(await s.getEvidence(row.id as string))!;row.weather=logical.weather;row.analysis=logical.analysis;
     for(const k of ['storage_format','weather_object_digest','analysis_object_digest','analysis_codec','computation_inputs','computation_identity'])delete row[k];
   }
+  for(const row of data.journal_attempts)delete row.diagnostics;
   for(const row of data.journal_checks)for(const k of ['projection','computation_identity','verification','verification_digest','check_revision','recheck_of_sequence','recheck_event','recheck_reason'])delete row[k];
   return data;
 }
@@ -395,6 +396,7 @@ database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
     }finally{await upgraded.end();}
   });
   it('validates v3 dual evidence, quarantines current targets, rejects rehashed tampering and imports genuine v2 input',async()=>{
+    await checked(await place(),10,null);
     const id=await place(),first=await checked(id,10,versions(),sampledWeather(id));
     await store.requireGeneration(key(id),{evidenceId:first.evidenceId,versions:versions({prompt:'retained-v2'})});const retained=await retainedTarget(id);
     clock+=3600000;await retainingCheck(id,11,retained);const backup=await exportJournalBackup(store),destination=await isolatedPool();await applyMigrations(destination);
@@ -434,6 +436,19 @@ database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
       expect(await legacyStore.inspectJob(published.jobId)).toMatchObject({status:'superseded'});
       await expect(legacyStore.saveCandidate(r.lease,body,{generatedAt:now().toISOString(),runs:[]})).rejects.toMatchObject({code:'LEASE_LOST'});
     }finally{await legacyDestination.end();}
+  });
+  it('diagnostics absent in an old v5 backup remain unknown after restore',async()=>{
+    const r=await ready(await place()),published=await store.publish(r.lease,r.operation);
+    const {checksum:previous,...body}=await exportJournalBackup(store);void previous;
+    for(const row of body.tables.journal_attempts)delete row.diagnostics;
+    const destination=await isolatedPool();await applyMigrations(destination);
+    try {
+      const restored=makeStore(destination);
+      await restoreJournalBackup(restored,{...body,checksum:digest(body)},{authority:pool,isolatedTarget:true});
+      expect(await restored.inspectJob(published.jobId)).toMatchObject({
+        attempts:[{diagnostics:null,outcome:'published',candidateDigest:published.digest,editionId:published.id}],
+      });
+    }finally{await destination.end();}
   });
   it('restores exact v3 inline evidence with dual latest/target pointers',async()=>{
     const id=await place();await checked(id,10,versions(),sampledWeather(id));const retained=await retainedTarget(id);

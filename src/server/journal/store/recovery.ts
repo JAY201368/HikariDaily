@@ -8,6 +8,7 @@ import { assertSiteConfigVersion } from '../model/config';
 import { assertKnowledgeActive } from '../../workspace/knowledge';
 import { GenerationVersionsSchema, RunMetadataSchema, digest, candidateDigest, generationAnalysisDigest, fail, parsePublic } from './contracts';
 import type { JournalStore } from './index';
+import { AttemptDiagnostics } from './diagnostics';
 import { materializeEvidence, decodeArtifact, type ArtifactObject, type EvidenceRecord } from './artifacts';
 import { ComputationInputsSchema, WeatherValidationSchema, reconstructVerifiedWeather, checkVerificationDigest } from './reuse';
 
@@ -19,7 +20,7 @@ const columns = {
   journal_evidence: ['id','place_id','local_date','source_identity','weather','analysis','projection','captured_at','storage_format','weather_object_digest','analysis_object_digest','analysis_codec','computation_inputs','computation_identity'],
   journal_checks: ['id','place_id','local_date','check_hour','sequence','checked_at','evidence_id','projection','computation_identity','verification','verification_digest','check_revision','recheck_of_sequence','recheck_event','recheck_reason'],
   journal_jobs: ['id','place_id','local_date','kind','dedupe_key','target_identity','check_id','generation_version','evidence_id','versions','status','attempt','retry_cycle','fence','lease_token','lease_expires_at','available_at','created_at','updated_at','failure'],
-  journal_attempts: ['job_id','attempt','retry_cycle','fence','started_at','finished_at','outcome','failure'],
+  journal_attempts: ['job_id','attempt','retry_cycle','fence','started_at','finished_at','outcome','failure','diagnostics'],
   journal_candidates: ['job_id','fence','digest','payload','content_generated_at','saved_at','validation','validation_version','validated_at','generation_analysis_digest'],
   journal_generation_analysis: ['digest','job_id','fence','evidence_id','candidate_digest','payload','saved_at'],
   journal_runtime_queue: ['place_id','last_turn','first_waiting_at','last_attempt_at','last_published_at','longest_success_gap_ms','cancelled_ms','successful_editions','blocked_config_version'],
@@ -51,6 +52,7 @@ export async function exportJournalBackup<B,A,P,G>(store: JournalStore<B,A,P,G>)
     const data = {} as Tables;
     for (const table of tables) {
       data[table] = (await client.query<{row:Record<string,unknown>}>(`SELECT to_jsonb(t) AS row FROM ${table} t ORDER BY to_jsonb(t)::text`)).rows.map(r => r.row);
+      if (table === 'journal_attempts') for (const row of data[table]) if (row.diagnostics === null) delete row.diagnostics;
       if (table === 'journal_artifact_objects') for (const row of data[table]) {
         const bytes=Buffer.from((row.compressed as string).slice(2),'hex');
         row.compressed={encoding:'base64',data:bytes.toString('base64'),length:bytes.length};
@@ -71,8 +73,9 @@ async function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: AnyJ
   const {checksum,...body} = input;
   if (digest(body)!==checksum) fail('RESTORE_INVALID');
   for (const table of sourceTables) for (const row of (input.tables as Tables)[table]) {
-    const expected: readonly string[] = columns[table].filter(c => (v5 || table!=='journal_checks' || !['check_revision','recheck_of_sequence','recheck_event','recheck_reason'].includes(c)) && (!legacy || c !== 'generation_analysis_digest') && (['journal-backup-v3','journal-backup-v4','journal-backup-v5'].includes(input.schemaVersion) || c !== 'generation_evidence_id') && (v4 || !(table === 'journal_evidence' && newEvidenceColumns.includes(c) || table === 'journal_checks' && newCheckColumns.includes(c))));
+    const expected: readonly string[] = columns[table].filter(c => (c !== 'diagnostics' || v5 && Object.hasOwn(row,c)) && (v5 || table!=='journal_checks' || !['check_revision','recheck_of_sequence','recheck_event','recheck_reason'].includes(c)) && (!legacy || c !== 'generation_analysis_digest') && (['journal-backup-v3','journal-backup-v4','journal-backup-v5'].includes(input.schemaVersion) || c !== 'generation_evidence_id') && (v4 || !(table === 'journal_evidence' && newEvidenceColumns.includes(c) || table === 'journal_checks' && newCheckColumns.includes(c))));
     if (Object.keys(row).length!==expected.length || Object.keys(row).some(k => !expected.includes(k))) fail('RESTORE_INVALID');
+    if (table === 'journal_attempts' && row.diagnostics != null) parsePublic(AttemptDiagnostics,row.diagnostics);
   }
   const data: Tables = structuredClone({...input.tables,journal_generation_analysis:legacy ? [] : (input as JournalBackup).tables.journal_generation_analysis,journal_artifact_objects:v4 ? (input as JournalBackup).tables.journal_artifact_objects : [],journal_runtime_queue:v5 ? (input as JournalBackup).tables.journal_runtime_queue : [],journal_refresh_requests:v5 ? (input as JournalBackup).tables.journal_refresh_requests : [],journal_reuse_audits:v5 ? (input as JournalBackup).tables.journal_reuse_audits : []});
   if(!v5)for(const row of data.journal_checks)Object.assign(row,{check_revision:0,recheck_of_sequence:null,recheck_event:null,recheck_reason:null});

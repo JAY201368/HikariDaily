@@ -116,8 +116,15 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
     });
     it("records actual HTTP observations, nulls unreported fields and validates output without retries", async () => {
         const { version } = await configure();
-        const spy = vi.fn(transport);
-        const result = await createSiteModelService({ transport: spy })(request(version));
+        const deadline = Date.now() + 30_000;
+        const onCallBudget = vi.fn(async (budget: { provider: string; deadline: number }) => {
+            expect(budget).toEqual({ provider: 'openai-compatible', deadline });
+        });
+        const spy = vi.fn<ModelTransport>(async (...args) => {
+            expect(onCallBudget).toHaveBeenCalledExactlyOnceWith({ provider: 'openai-compatible', deadline });
+            return transport(...args);
+        });
+        const result = await createSiteModelService({ transport: spy })({ ...request(version), deadline, onCallBudget });
         expect(result).toMatchObject({ output: { answer: 42 }, configVersion: version, requested: { model: "configured-model", effort: null }, observed: { model: "observed-http-model", effort: null }, runtimeVersion: null, usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } });
         expect(result.durationMs).toBeGreaterThanOrEqual(0); expect(spy).toHaveBeenCalledTimes(1);
         const noUsage = await createSiteModelService({ transport: async (...args) => { await args[4]?.(() => {}); return { choices: response.choices }; } })(request(version));

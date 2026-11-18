@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { CURRENT_JOB_ELIGIBILITY_SQL, CURRENT_REFRESH_ELIGIBILITY_SQL } from './eligibility';
 import type { GenerationStore } from '../generation/store';
 import { shanghaiDay, type Lease } from '../store/contracts';
+import { JournalTargetChangedError } from '../store/diagnostics';
 // Authentication-wide slot, deliberately independent of HTTP workers/instances.
 const GENERATION_LOCK = 74190110;
 export async function withGenerationSlot<T>(
@@ -105,16 +106,16 @@ export async function assertActivePublication(
     lease: Lease,
 ) {
     const now = store.instant();
-    if (
-        lease.localDate !== shanghaiDay(now) ||
-        !(
+    if (lease.localDate !== shanghaiDay(now))
+        throw new JournalTargetChangedError(['date']);
+    if (!(
             await client.query(
                 'SELECT 1 FROM journal_places WHERE id=$1 AND (pinned OR active_until>$2) FOR SHARE',
                 [lease.placeId, now],
             )
         ).rowCount
     )
-        throw Object.assign(Error('TARGET_CHANGED'), { code: 'TARGET_CHANGED' });
+        throw new JournalTargetChangedError(['place-inactive']);
 }
 
 /** No timer for disabled, inactive, stale or authentication-blocked model work.
