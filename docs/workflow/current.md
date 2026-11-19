@@ -13,7 +13,7 @@
 
 ## 执行边界
 
-**2026-11-19用户授权逐任务执行首期修复。** 从T10A开始，前一张卡通过验收后按 T10A → T08B → T08C → T10B → T10C 的顺序交接。T15复核真实发布及中断恢复。
+**2026-11-19用户授权逐任务执行首期修复。** T10A → T08B → T08C → T10B → T10C 已验收。T15真实验收发现修订结构缺口，先完成T08D，随后继续真实发布及中断恢复。
 
 T09及其文案修正已接受。当前所有权和依赖见[阶段进度](stages/01-interpretation-shared-journal/PROGRESS.md)，逐项门槛见[任务卡](stages/01-interpretation-shared-journal/TASKS.md)。
 

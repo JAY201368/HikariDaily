@@ -79,6 +79,13 @@
 - A3。同证据复用、查阅回退、公平轮转、无额外生成风暴和有界重试由相关回归覆盖。隔离PostgreSQL七套定向测试196/196（272.53秒），`pnpm typecheck`、`git diff --check`通过。没有主库写入、迁移或真实模型调用。实际worker及桌面由T15复核。
 - 代码 `d87b165`。主代理核对10个源码摘要、原与现目标身份、恢复和发布权限。配置 `spec-worker-sol-xhigh` / `gpt-6.2-sol/xhigh`，独立运行元数据未提供。证据目录 `first-issue/T10C`，verification-manifest.json SHA256 `4acfe4c25488fec4b600d437b8c2509f3548943e2919fb6fd16c011f35e5d744`，源码清单SHA256 `e49539670d32538a9f05ed75dcbd89675eb6f4f80b9fbc84f766a8e13fe9f4ce`。
 
+## T15-P1 — 观测复核与运行资源核价
+
+- 2026-11-19北京时间，主代理比对T09检查点 `d952916` 至T15当前状态的研究记录、摄影领域模型和太阳计算，相关文件无差异。当前正式导入的晚霞物理与融合默认参数逐字段等于 [最终对照报告](../../../../research/interpretation/evaluation/final-report.json) 中的参数。冻结参数文件SHA256 `878e659a00a34e8d8530648b70306daf4b6788b3f2fb2427b24f3a5695d121ce` 匹配报告，报告SHA256 `5b89765b8e9965bd05952bd59231e53e1371660aae8f0dea0b81e64d3b4ac7f4`，样本范围仍为德国西北部4站64站点日、84区间。数据身份和许可见 [原始来源](../../../../research/interpretation/SOURCES.md)。中国地域预测尚无观测验收。
+- Open-Meteo免费额度为600/分钟、5000/小时、10000/日、300000/月。站点既定61点、12层、23地点，根据已接受的取数分区和运行更新频次推算16569.2加权单位/日、497076/30天，超免费日/月额度。推算未包括新增活跃地点、失败重试和补充检查。现有非商业短验收可沿用额度，23地点常态运行需独立授权更高额度。Standard的1M/月覆盖当前在线天气和空气质量接口的基础推算。历史Single Runs研究接口另按现行方案确认。天气数据保留来源署名。 [Open-Meteo定价及计量](https://open-meteo.com/en/pricing) · [使用条款](https://open-meteo.com/en/terms)
+- Railway Hobby每月最低5美元含5美元用量，当前容器单价为内存10美元/GB月、CPU 20美元/vCPU月、卷0.15美元/GB月、出站0.05美元/GB，Hobby卷上限5GB。带卷服务采用单副本，应用与独立worker共用运行服务，PostgreSQL与短定时服务分开。休眠按出站流量采样，通常最后一次出站后5至10分钟，首次唤醒请求可能502。实际费用需按运行CPU/内存/磁盘和总唤醒占用计量，保留T15实测与23地点推算各自身份。 [Railway方案与用量](https://docs.railway.com/pricing/plans) · [持久卷](https://docs.railway.com/volumes/reference) · [按需服务](https://docs.railway.com/deployments/serverless)
+- `historical-capacity.json` 只读复核三个真实61点/1563序列旧样本。每对天气与分析压缩对象约1.82–2.62 MB，每份小时投影加回执约0.32–0.42 MB。按每地点日4对不同对象、24次检查、23地点、30天推算10.23–12.39 GiB有效载荷，另需计入期刊、审计、缓存、索引、维护空间和备份。5 GB卷无法承载该30天假设。30天容量方案需独立供给大于上述载荷并留维护余量的PostgreSQL存储，应用卷只保存运行器所需数据。实际保留期、上游更高额度和云资源按单独授权确认。
+
 ## T01-E1 — 运行条件与技术合同调查
 
 - 任务覆盖T01 A1/A2/A3。worker /root/t01_runtime_contracts，配置spec-worker-astra-high、gpt-6-astra/high，实际推理运行元数据未提供。只读源码基线51fc775，结束时主代理文档提交e1fb258，应用源码未改。
