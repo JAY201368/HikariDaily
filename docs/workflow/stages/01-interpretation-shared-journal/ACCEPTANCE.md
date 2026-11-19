@@ -86,6 +86,19 @@
 - Railway Hobby每月最低5美元含5美元用量，当前容器单价为内存10美元/GB月、CPU 20美元/vCPU月、卷0.15美元/GB月、出站0.05美元/GB，Hobby卷上限5GB。带卷服务采用单副本，应用与独立worker共用运行服务，PostgreSQL与短定时服务分开。休眠按出站流量采样，通常最后一次出站后5至10分钟，首次唤醒请求可能502。实际费用需按运行CPU/内存/磁盘和总唤醒占用计量，保留T15实测与23地点推算各自身份。 [Railway方案与用量](https://docs.railway.com/pricing/plans) · [持久卷](https://docs.railway.com/volumes/reference) · [按需服务](https://docs.railway.com/deployments/serverless)
 - `historical-capacity.json` 只读复核三个真实61点/1563序列旧样本。每对天气与分析压缩对象约1.82–2.62 MB，每份小时投影加回执约0.32–0.42 MB。按每地点日4对不同对象、24次检查、23地点、30天推算10.23–12.39 GiB有效载荷，另需计入期刊、审计、缓存、索引、维护空间和备份。5 GB卷无法承载该30天假设。30天容量方案需独立供给大于上述载荷并留维护余量的PostgreSQL存储，应用卷只保存运行器所需数据。实际保留期、上游更高额度和云资源按单独授权确认。
 
+## T15-P2 — 南昌真实验收与修订拒发复现
+
+- 在隔离PostgreSQL 18.4新schema应用026/027，沿用站点配置v3及公开知识。2026-11-19北京时间11:48通过真实南昌页面登记72小时活跃期。实际61点/12层请求有CAMS和MET，GFS及ECMWF报告网络错误。12:00检查复用天气及两个压缩对象，独立更新投影和回执，新增上游派发为0。真实天气和确定性分析入口200。能力与计划定向71/71，23地点轮转和耗尽回归以替身验证。SSR测试在通过同一期ID与guest/member/API断言后，因T12把标题切为“胶片”而遗留的“胶片建议”断言失败。
+- 第一次 `fence 2` 分析在共享账号锁上等待约七分钟，实际CLI执行窗口约169秒，600246ms超时，用量未知。第二次 `fence 4` 分析451812ms，修订212532ms，已知合计85987 tokens。修订返回要求的六块及未请求的晚霞块，未进入编辑。离线只取原六块可合并，但五块新引入自由数字或无依据数字。原请求、原响应和拒绝审计保留，新增T08D处理。站点请求模型为 `gpt-6-luna/max`，运行器 `codex-cli 0.165.0`，观测到的模型/档位字段为空。
+- v8集成状态的Docker最终构建及本地Next、worker、socket、cron烟测通过。构建报告模型运行器动态依赖追踪提示，Next开发首次重试退出提示后相同启动成功。源码、日志、隔离任务、离线复现及容量回执保存在 `journal-runtime-verification/T15-20261119`，证据索引 `handoff-20261119.md`。A5/A6待真实产生合格候选。
+
+## T08D-E1 — 失败块动态修订结构
+
+- A1/A2接受。主代理按用户2026-11-20明确授权直接实现和验收，未派发worker。prompt-v9 / validator-v15使用patch-v2 keyed对象，按实际失败块生成`additionalProperties: false`且六个字段全部必填的动态Schema；内部`id/windowId`、draftDigest及删除分支由程序绑定。分析和编辑共用这一边界，历史v1–v14审计及v1修订保持可读。数量自由字面、临近时段和现场推迟判断均有正反例。
+- 真实fence 4原件通过只读隔离schema `hikari_t15_20261119_live`和正常`createGenerationServices`入口离线回放，模型仅由`syntheticModel`提供。原审计SHA256 `239fb20af652b5fd9f82a26e86f6cfaba01c5b57ae63decc2c8ee5e33dbb0279`、审计digest `e8077cb3bce9bc3385cb52dfe7cce38d7538c431ce9eef7d56382b598fda629d`及draftDigest `80deee32ef59f100f9f0ecafde5d0033def17e803b23894603cb1eaf6836a007`保持不变。新Schema digest为`5f18f57e91b4cc29b87fc3d9c7366d8f37962f7272e095986c186aaf398d941f`，精确要求`opportunity:o0/o3`和`window:w0/w1/w2/w3`。
+- 额外`sunset:sunset`、缺少`window:w3`、错draftDigest、篡改opportunity/window内部ID及六块原始文案六个变体均在动态输出Schema处拒绝，终态`invalid-analysis` / `invalid-analysis-patch`，未合并候选。报告为`journal-runtime-verification/T15-20261119/fence-4-t08d-replay.json`，旧`fence-4-patch-replay.json`和原审计保留。真实模型调用0、天气调用0、候选创建0、编辑0、发布0。
+- 11份定向Vitest共1025/1025通过；隔离PostgreSQL 18.4合同48/48通过，其中23地点轮转使用合成模型且providerCalls=0；最终命名/类型清理后的相关回归58/58通过。受改文件ESLint `--max-warnings=0`、`pnpm typecheck`、`git diff --check`通过。未执行T15 A5/A6、真实模型/天气调用、部署或发布；当前阶段保持active且未归档。
+
 ## T01-E1 — 运行条件与技术合同调查
 
 - 任务覆盖T01 A1/A2/A3。worker /root/t01_runtime_contracts，配置spec-worker-astra-high、gpt-6-astra/high，实际推理运行元数据未提供。只读源码基线51fc775，结束时主代理文档提交e1fb258，应用源码未改。

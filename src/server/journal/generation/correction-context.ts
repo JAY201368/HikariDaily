@@ -1,7 +1,7 @@
 import {factsFor, GENRES, sectionPlan} from '../../../content/journal';
 import {finalizeReaderSections} from '../../../content/journal/editorial';
 import {promptAliases} from './aliases';
-import {analysisBlockId, sectionBlockId, valueAt, type CorrectionDraft, type RepairIssue} from './correction';
+import {analysisBlockId, sectionBlockId, valueAt, type CorrectionCall, type CorrectionDraft, type RepairIssue} from './correction';
 import type {SupportIndex} from './evidence';
 import {freeQuantityExplanationIssues} from './quantity-protocol';
 import {scopedReferenceInspector, type scopedReferenceCatalog} from './reference-scopes';
@@ -122,19 +122,19 @@ export function correctionIssueCodes(draft: CorrectionDraft, support: SupportInd
     })))];
 }
 
-function failedBlocks(draft: CorrectionDraft) {
-    return [...draft.blocks.values()].filter(block => block.issues.length).map(block => ({
+function failedBlocks(correction: CorrectionCall) {
+    return correction.failed.map(block => ({
         blockId: block.id, kind: block.kind, originals: block.originals, issues: block.issues,
     }));
 }
 
 export function analysisRepairInput(
-    x: GenerationExecution, draft: CorrectionDraft, aliases: ReturnType<typeof promptAliases>,
+    x: GenerationExecution, correction: CorrectionCall, aliases: ReturnType<typeof promptAliases>,
     references: ReturnType<typeof scopedReferenceCatalog>, quantities: ReturnType<typeof scopedQuantityCatalog>,
 ) {
     const scopes = new Map(references.scopes.map(scope => [analysisBlockId(scope.kind, aliases.id(scope.id)), scope]));
     const usedFacts = new Set<string>(), usedKnowledge = new Set<string>(), usedEvidence = new Set<string>();
-    const blocks = failedBlocks(draft);
+    const blocks = failedBlocks(correction);
     const projections = blocks.filter(block => scopes.has(block.blockId)).map(block => {
         const scope = scopes.get(block.blockId)!;
         const refs = references.get(scope)!;
@@ -170,7 +170,7 @@ export function analysisRepairInput(
         return row ? [{id, field: row.field, unit: row.unit, model: row.model, scope: row.pointId === x.models.sunset.input.pointId ? 'observer' : 'spatial'}] : [];
     });
     return {
-        draftDigest: draft.digest, blocks,
+        draftDigest: correction.draftDigest, blocks,
         source: aliases.encode({
             asOf: x.models.photography.assessedAt, projections, risks: x.models.photography.risks,
             ...(blocks.some(block => block.kind === 'preferences') ? {allowedWindowIds: eligibleWindows(x.models).map(window => window.id)} : {}),
@@ -183,8 +183,8 @@ export function analysisRepairInput(
     };
 }
 
-export function editorialRepairInput(x: GenerationExecution, draft: CorrectionDraft, aliases: ReturnType<typeof promptAliases>) {
-    const blocks = failedBlocks(draft);
+export function editorialRepairInput(x: GenerationExecution, correction: CorrectionCall, aliases: ReturnType<typeof promptAliases>) {
+    const blocks = failedBlocks(correction);
     const wanted = new Set(blocks.filter(block => block.kind === 'section').map(block => block.blockId));
     const sections = sectionPlan(x.models).filter(section => wanted.has(sectionBlockId(section.id)));
     const facts = new Set(sections.flatMap(section => section.factIds));
@@ -206,7 +206,7 @@ export function editorialRepairInput(x: GenerationExecution, draft: CorrectionDr
     });
     const windows = new Set(plan.flatMap(section => [...section.mainWindowIds, ...section.waitingWindowIds, ...section.recordWindowIds]));
     return {
-        draftDigest: draft.digest, blocks,
+        draftDigest: correction.draftDigest, blocks,
         source: aliases.encode({
             asOf: x.models.photography.assessedAt, risks: x.models.photography.risks, unknowns: x.body.unknowns,
             sections: plan,

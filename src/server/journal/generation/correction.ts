@@ -1,11 +1,13 @@
 import {z} from 'zod';
 import {sectionPlan} from '../../../content/journal';
-import {EditorialSchema, ScopedAIAnalysisWireSchema, type ModelArtifact} from './contracts';
+import {CORRECTION_VALUE_SCHEMAS, CORRECTION_WIRE_VERSION, EditorialSchema, ScopedAIAnalysisWireSchema, type ModelArtifact} from './contracts';
 import {digest} from '../store/contracts';
+import {ScopedWireReasonSchema} from './quantity-contracts';
+import {repairQuantityExplanationPattern} from './quantity-protocol';
 
 type Path = (string | number)[];
 export type RepairIssue = {code: string; field: Path; received: unknown; detail?: unknown};
-type BlockKind = 'opportunity' | 'window' | 'sunset' | 'preferences' | 'section' | 'discard';
+type BlockKind = keyof typeof CORRECTION_VALUE_SCHEMAS;
 type WireObject = Record<string, unknown>;
 type Block = {
     id: string;
@@ -17,6 +19,16 @@ type Block = {
     issues: RepairIssue[];
 };
 export type CorrectionDraft = NonNullable<ReturnType<typeof draftBlocks>>;
+export type CorrectionCall = NonNullable<ReturnType<CorrectionDraft['correction']>>;
+const repairReason = z.array(ScopedWireReasonSchema.element.extend({
+    explanation: ScopedWireReasonSchema.element.shape.explanation.regex(repairQuantityExplanationPattern),
+})).min(1).max(2);
+const repairValues = {
+    ...CORRECTION_VALUE_SCHEMAS,
+    opportunity: CORRECTION_VALUE_SCHEMAS.opportunity.extend({reason: repairReason}),
+    window: CORRECTION_VALUE_SCHEMAS.window.extend({reason: repairReason}),
+    sunset: CORRECTION_VALUE_SCHEMAS.sunset.extend({reason: repairReason}),
+};
 const object = (value: unknown): value is WireObject => !!value && typeof value === 'object' && !Array.isArray(value);
 export const analysisBlockId = (kind: 'opportunity' | 'tradeoff' | 'sunset', id: string) =>
     kind === 'sunset' ? 'sunset' : `${kind === 'tradeoff' ? 'window' : kind}:${id}`;
@@ -96,20 +108,22 @@ export function draftBlocks(phase: 'analysis' | 'editorial', wire: unknown, mode
             }
         }
     }
-    return {
-        digest: draftDigest,
-        blocks,
-        merge(patch: {draftDigest: string; patches: {kind: string; blockId: string; value?: unknown}[]}) {
-            const failed = [...blocks.values()].filter(block => block.issues.length);
-            if (patch.draftDigest !== draftDigest || patch.patches.length !== failed.length) return null;
-            const changes = new Map<string, unknown>();
-            for (const {blockId, kind, value} of patch.patches) {
-                const block = blocks.get(blockId);
-                if (!block?.issues.length || changes.has(blockId) || block.kind !== kind
-                    || block.identity && valueAt(value, [block.identity.key]) !== block.identity.value) return null;
-                if (kind !== 'discard' && !block.schema?.safeParse(value).success) return null;
-                changes.set(blockId, value);
-            }
+    function correction() {
+        const failed = [...blocks.values()].filter(block => block.issues.length);
+        if (!failed.length) return null;
+        const patchFields = Object.fromEntries(failed.map(block => [block.id, repairValues[block.kind]]));
+        const schema = z.strictObject({
+            schemaVersion: z.literal(CORRECTION_WIRE_VERSION[phase]),
+            draftDigest: z.literal(draftDigest),
+            patches: z.strictObject(patchFields),
+        });
+        function merge(patch: unknown) {
+            const parsed = schema.safeParse(patch);
+            if (!parsed.success) return null;
+            const changes = new Map(failed.map(({id, identity}) => {
+                const value = parsed.data.patches[id];
+                return [id, identity ? {...value as WireObject, [identity.key]: identity.value} : value] as const;
+            }));
             const merged = {...original};
             for (const [field, expected] of byField) {
                 const replacements = new Map<number, unknown>();
@@ -132,6 +146,8 @@ export function draftBlocks(phase: 'analysis' | 'editorial', wire: unknown, mode
             for (const block of failed)
                 if (block.kind === 'sunset' || block.kind === 'preferences') merged[block.field] = changes.get(block.id);
             return {merged, draftDigest, mergedDigest: digest(merged), blockIds: [...changes.keys()]};
-        },
-    };
+        }
+        return {draftDigest, failed, schema, merge};
+    }
+    return {blocks, correction};
 }

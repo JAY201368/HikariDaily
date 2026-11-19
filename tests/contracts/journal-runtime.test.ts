@@ -215,7 +215,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(finished[0]).toMatchObject({fence:lease.fence,outcome:'lease_expired',
             candidateValidation:original.candidateValidation,candidateDigest:original.candidateDigest,auditDigest:original.auditDigest});
         expect(finished[1]).toMatchObject({outcome:'published',edition:1,candidateValidation:'passed',
-            candidateValidationVersion:'journal-validator-v14'});
+            candidateValidationVersion:'journal-validator-v15'});
         expect(finished[1].fence).toBeGreaterThan(lease.fence);
         expect(finished[1].diagnostics!.map(entry=>entry.event.step)).toEqual([
             'claimed','candidate-recovered','publication-started','applicability-checked','published','attempt-finished',
@@ -227,7 +227,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(view.edition).toMatchObject({edition:1,contentGeneratedAt:source.candidate.source.contentGeneratedAt});
         const audit = await worker.store.getGenerationAnalysis(finished[1].auditDigest!);
         expect(audit!.analysis).toMatchObject({...stored!.analysis,recovery:{
-            source:source.candidate.source,check:{sequence:before.latest.checkSequence,evidenceId:before.latest.evidenceId,validator:'journal-validator-v14'},
+            source:source.candidate.source,check:{sequence:before.latest.checkSequence,evidenceId:before.latest.evidenceId,validator:'journal-validator-v15'},
         }});
         expect(audit!.digest).not.toBe(original.auditDigest);
         expect(await worker.store.getGenerationAnalysis(original.auditDigest!)).toEqual(stored);

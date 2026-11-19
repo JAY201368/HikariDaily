@@ -1,7 +1,8 @@
 import {describe, expect, it, vi} from 'vitest';
+import {z} from 'zod';
 vi.mock('server-only', () => ({}));
 import {createJournalGenerator} from '../../src/server/journal/generation/graph';
-import {AIAnalysisSchema, EditorialSchema, ScopedAIAnalysisWireSchema, JOURNAL_GENERATION_BUDGET, type ScopedAIAnalysisWire} from '../../src/server/journal/generation/contracts';
+import {AIAnalysisSchema, EditorialSchema, JOURNAL_GENERATION_BUDGET, type ScopedAIAnalysisWire} from '../../src/server/journal/generation/contracts';
 import {JOURNAL_EDITORIAL_RESERVE_MS, analyzeJournalEvidence} from '../../src/server/journal/generation/service';
 import type {scopedQuantityCatalog} from '../../src/server/journal/generation/scoped-quantities';
 import {SiteModelError, type StructuredRequest} from '../../src/server/journal/model';
@@ -17,6 +18,21 @@ const scoped = (request: StructuredRequest<unknown>) =>
     scopedFixtureWire(wireFor(AIAnalysisSchema.parse(outputFor(request))), request.input);
 const unsafe = '拍摄实际效果仍以现场为准。';
 const goodReason = [{quantities: [], explanation: '沿主体轮廓移动机位，给背景留出空间。'}];
+function expectCorrectionSchema(request: StructuredRequest<unknown>, identityField: 'id' | 'windowId', identitySlot: string) {
+    const {blocks, draftDigest} = repairInput(request);
+    const ids = blocks.map(block => block.blockId);
+    const schema = z.toJSONSchema(request.outputSchema);
+    expect(schema).toMatchObject({
+        type: 'object', required: ['schemaVersion', 'draftDigest', 'patches'], additionalProperties: false,
+        properties: {draftDigest: {const: draftDigest}, patches: {type: 'object', required: ids, additionalProperties: false}},
+    });
+    const patches = schema.properties!.patches as z.core.JSONSchema.JSONSchema;
+    expect(Object.keys(patches.properties!)).toEqual(ids);
+    const slot = patches.properties![identitySlot] as z.core.JSONSchema.JSONSchema;
+    expect(slot.additionalProperties).toBe(false);
+    expect(slot.properties).not.toHaveProperty(identityField);
+    return digest(schema);
+}
 type References = ReturnType<typeof scopedQuantityCatalog>['prompt'];
 function quantityWithNonintegralValue(request: StructuredRequest<unknown>, wire: ScopedAIAnalysisWire) {
     const {references} = request.input as {references: References};
@@ -40,7 +56,7 @@ describe('localized correction on the normal journal graph', () => {
     it('collects quantity, scope and prose failures before patching the exact draft', async () => {
         let good!: ScopedAIAnalysisWire, original!: ScopedAIAnalysisWire;
         let selected!: ReturnType<typeof quantityWithNonintegralValue>;
-        let scopeId = '', badWindow = '';
+        let scopeId = '', badWindow = '', schemaDigest = '';
         const mock = syntheticModel((request, call) => {
             if (call === 1) {
                 const draft = scoped(request);
@@ -70,6 +86,8 @@ describe('localized correction on the normal journal graph', () => {
                 const repair = repairInput(request);
                 expect(repair.draftDigest).toBe(digest(original));
                 expect(repair.blocks.map(block => block.blockId)).toEqual([scopeId, badWindow]);
+                schemaDigest = expectCorrectionSchema(request, 'id', scopeId);
+                expectCorrectionSchema(request, 'windowId', badWindow);
                 expect(repair.blocks[0].issues).toEqual(expect.arrayContaining([
                     {code: 'quantity-display-precision', field: ['reason', 0, 'quantities', 0, 'display'], received: selected.proposal.reason[0].quantities[0]},
                     expect.objectContaining({code: 'quantity-unit', field: ['reason', 0, 'quantities', 1, 'display']}),
@@ -101,10 +119,13 @@ describe('localized correction on the normal journal graph', () => {
             draftDigest: digest(original), mergedDigest: digest(good), blockIds: [scopeId, badWindow],
         });
         expect(analysis.outputs[1].rendered).toEqual(analysis.ai);
+        expect(analysis.prompts[1].correctionSchemaDigest).toBe(schemaDigest);
+        expect(analysis.outputs[1].wire).toMatchObject({schemaVersion: 'journal-analysis-patch-v2',
+            patches: {[scopeId]: {reason: expect.any(Array)}, [badWindow]: {reason: expect.any(Array)}}});
         expect(analysis.prompts[1].serializedBytes).toBeLessThan(analysis.prompts[0].serializedBytes);
     });
 
-    it.each(['wrong digest', 'duplicate', 'unknown', 'omit', 'good block', 'wrong inner ID', 'unsafe prose'] as const)(
+    it.each(['wrong digest', 'unknown', 'omit', 'good block', 'wrong inner ID', 'unsafe prose'] as const)(
         'rejects %s even when the other replacement is valid', async variant => {
             let other = '';
             const mock = syntheticModel((request, call) => {
@@ -117,15 +138,16 @@ describe('localized correction on the normal journal graph', () => {
                 const patch = patchFor(request, block => ({
                     ...block.originals[0].value as object,
                     reason: variant === 'unsafe prose' ? [{quantities: [], explanation: '<b>伪造的模型文案。</b>'}] : goodReason,
-                    ...(variant === 'wrong inner ID' ? {id: other} : {}),
                 }));
+                const slot = Object.keys(patch.patches)[1], value = patch.patches[slot];
                 switch (variant) {
                     case 'wrong digest': patch.draftDigest = '0'.repeat(64); break;
-                    case 'duplicate': patch.patches[1] = patch.patches[0]; break;
-                    case 'unknown': patch.patches[1].blockId = 'opportunity:unknown'; break;
-                    case 'omit': patch.patches.pop(); break;
-                    case 'good block': patch.patches[1].blockId = `opportunity:${other}`; break;
+                    case 'unknown': patch.patches['opportunity:unknown'] = value; break;
+                    case 'omit': delete patch.patches[slot]; break;
+                    case 'good block': patch.patches[`opportunity:${other}`] = value; break;
+                    case 'wrong inner ID': patch.patches[slot] = {...value as object, id: other}; break;
                 }
+                expect(request.outputSchema.safeParse(patch).success).toBe(variant === 'unsafe prose');
                 return patch;
             });
             const result = await generator(mock)(generationFixture());
@@ -138,6 +160,7 @@ describe('localized correction on the normal journal graph', () => {
                 expect(audit.analysisChecks?.issues).toContain('unsafe-text');
             } else {
                 expect(audit.outputs[1].appliedPatch).toBeUndefined();
+                    expect(audit.outputs[1].invalidWire).toMatchObject({schemaVersion: 'journal-analysis-patch-v2'});
                 expect(audit.analysisChecks?.issues).toEqual(['invalid-analysis-patch']);
             }
         },
@@ -216,6 +239,7 @@ describe('localized correction on the normal journal graph', () => {
 
     it('patches only a failed editorial section and keeps the unaffected copy', async () => {
         let good!: ReturnType<typeof EditorialSchema.parse>;
+        let schemaDigest = '';
         const mock = syntheticModel((request, call) => {
             if (call === 2) {
                 good = EditorialSchema.parse(outputFor(request));
@@ -228,12 +252,24 @@ describe('localized correction on the normal journal graph', () => {
                 const {blocks} = repairInput(request);
                 expect(blocks.map(block => block.blockId)).toEqual(['section:headline']);
                 expect(blocks[0].issues.map(issue => issue.field)).toEqual(expect.arrayContaining([['short'], ['full']]));
-                return patchFor(request, () => good.sections[0]);
+                schemaDigest = expectCorrectionSchema(request, 'id', 'section:headline');
+                const patch = patchFor(request, () => good.sections[0]);
+                const headline = patch.patches['section:headline'] as object;
+                for (const bad of [
+                    {...patch, draftDigest: '0'.repeat(64)},
+                    {...patch, patches: {}},
+                    {...patch, patches: {...patch.patches, 'section:other': headline}},
+                    {...patch, patches: {'section:headline': {...headline, id: 'other'}}},
+                ]) expect(request.outputSchema.safeParse(bad).success).toBe(false);
+                return patch;
             }
         });
         const result = await generator(mock)(generationFixture());
         expect(result.status).toBe('generated');
         if (result.status !== 'generated') return;
+        expect(result.candidate.analysis.prompts[2].correctionSchemaDigest).toBe(schemaDigest);
+        expect(result.candidate.analysis.outputs[2].wire).toMatchObject({schemaVersion: 'journal-editorial-patch-v2',
+            patches: {'section:headline': {short: good.sections[0].short, full: good.sections[0].full, knowledgeKeys: []}}});
         expect(result.candidate.analysis.outputs[2].appliedPatch?.mergedDigest).toBe(digest(good));
         expect(result.candidate.analysis.checks.passed).toBe(true);
         expect(result.candidate.body.headline.short).toBe(good.sections[0].short);

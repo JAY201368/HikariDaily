@@ -88,7 +88,12 @@ const fieldUnitGuidance = (definitions: Record<string, [string, string]>) => Obj
     Object.entries(definitions).map(([field, [, unit]]) => [field, unitGuidance(unit)])
 );
 const allowedQuantityProse = ['一张', '一段', '一侧', '两侧', '一处', '一道', '一片', '一个', '一种', '一次', '一组', '一条', '一点', '统一', '一致', '一样', '一起', '一同', '第一眼', '进一步'];
-const forbiddenQuantityProse = '[0-9零〇一二两三四五六七八九十百千万亿半]|百分之|翻倍|倍数|几成|数成|刻钟|分钟|小时|点钟|级别为';
+const quantityNumerals = '零〇一二两三四五六七八九十百千万亿半';
+const forbiddenQuantityProse = `[0-9${quantityNumerals}]|百分之|翻倍|倍数|几成|数成|刻钟|分钟|小时|点钟|级别为`;
+// Keep the provider constraint linear and leave phrase-aware normalization
+// and all quantity semantics to the full validator after merging.
+const repairExcludedNumerals = [...quantityNumerals].filter(char => !allowedQuantityProse.some(phrase => phrase.includes(char))).join('');
+export const repairQuantityExplanationPattern = new RegExp(`^[^0-9０-９${repairExcludedNumerals}]*$`, 'u');
 /** Compact path contract; values stay in the existing summary dictionaries. */
 export const QUANTITY_INPUT_CONTRACT = Object.freeze({
     version: 'journal-quantity-protocol-v1',
@@ -267,8 +272,9 @@ function weatherMembers(models: ModelArtifact, rows: WeatherSeries[]) {
     // Spatial groups differ only by point coordinates. Check the same identity
     // for both catalog availability and the selected assertion.
     const metadata = rows.map(row => {
-        const { point: _point, ...rest } = seriesIdentity(models, row.id, row);
-        return quantityDigest(rest);
+        const identity = seriesIdentity(models, row.id, row);
+        delete identity.point;
+        return quantityDigest(identity);
     });
     if (metadata.some(identity => identity !== metadata[0])) return fail('ambiguous-source');
     return rows.map(row => {

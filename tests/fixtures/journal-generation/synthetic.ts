@@ -9,7 +9,7 @@ import corpus from '../../../src/content/knowledge/original-fieldcraft.v1.json';
 import { rankKnowledge } from '../../../src/server/workspace/knowledge';
 import type { KnowledgeEvidence } from '../../../src/domain/workspace/knowledge';
 import type { KnowledgeGateway } from '../../../src/server/journal/generation/knowledge';
-import { AIAnalysisSchema, AIAnalysisWireSchema, type AIAnalysis, type AIAnalysisWire, type ScopedAIAnalysisWire } from '../../../src/server/journal/generation/contracts';
+import { AIAnalysisSchema, AIAnalysisWireSchema, CORRECTION_WIRE_VERSION, type AIAnalysis, type AIAnalysisWire, type ScopedAIAnalysisWire } from '../../../src/server/journal/generation/contracts';
 import type { scopedQuantityCatalog } from '../../../src/server/journal/generation/scoped-quantities';
 import { SiteModelError } from '../../../src/server/journal/model';
 import type { RepairIssue } from '../../../src/server/journal/generation/correction';
@@ -124,12 +124,18 @@ export function repairInput(request: StructuredRequest<unknown>) {
 export function patchFor(request: StructuredRequest<unknown>, edit: (block: ReturnType<typeof repairInput>['blocks'][number]) => unknown) {
     const {draftDigest, blocks} = repairInput(request);
     return {
-        schemaVersion: request.purpose === 'journal-analysis' ? 'journal-analysis-patch-v1' : 'journal-editorial-patch-v1',
+        schemaVersion: request.purpose === 'journal-analysis' ? CORRECTION_WIRE_VERSION.analysis : CORRECTION_WIRE_VERSION.editorial,
         draftDigest,
-        patches: blocks.map(block => ({
-            blockId: block.blockId, kind: block.kind,
-            ...(block.kind === 'discard' ? {} : {value: edit(block)}),
-        })),
+        patches: Object.fromEntries(blocks.map(block => {
+            if (block.kind === 'discard') return [block.blockId, null];
+            const value = edit(block);
+            if (block.kind === 'window' || block.kind === 'opportunity' || block.kind === 'section') {
+                const body = {...value as Record<string, unknown>};
+                delete body[block.kind === 'window' ? 'windowId' : 'id'];
+                return [block.blockId, body];
+            }
+            return [block.blockId, value];
+        })) as Record<string, unknown>,
     };
 }
 export function syntheticModel(onCall?: (r: StructuredRequest<unknown>, count: number) => unknown | Promise<unknown>) {
@@ -166,7 +172,9 @@ export function syntheticModel(onCall?: (r: StructuredRequest<unknown>, count: n
     };
 }
 export function wireFor(analysis: AIAnalysis): AIAnalysisWire {
-    const {quantityProtocol:_proof,referenceVersion:_scope,...value}=analysis;
+    const value = {...analysis};
+    delete value.quantityProtocol;
+    delete value.referenceVersion;
     const reason=(explanation:string)=>[{quantities:[],explanation}];
     return {...value,schemaVersion:'journal-ai-analysis-v2',opportunities:value.opportunities.map(o=>({...o,reason:reason(o.reason)})),sunset:{...value.sunset,reason:reason(value.sunset.reason)},tradeoffs:value.tradeoffs.map(({windowId, factIds, reason: prose})=>({windowId,factIds,reason:reason(prose)}))};
 }

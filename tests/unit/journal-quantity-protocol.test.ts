@@ -120,7 +120,8 @@ describe('typed quantity schema and immutable reason projection', () => {
         expect(ai.opportunities[0].reason).toContain(explanation);
         expect(validateAIAnalysis(ai, models, [], support)).toEqual([]);
         expect(AIAnalysisSchema.parse(ai)).toEqual(ai);
-        const { quantityProtocol: _metadata, ...legacy } = ai;
+        const legacy = {...ai};
+        delete legacy.quantityProtocol;
         expect(Object.hasOwn(AIAnalysisSchema.parse(legacy), 'quantityProtocol')).toBe(false);
     });
     it('retains raw, decoded and rendered output digest meanings', async () => {
@@ -501,7 +502,8 @@ describe('quantity applicability preserves original statements', () => {
         expect(validateAnalysisQuantities(migrated, current, support)).toContain('quantity-assertion-expired');
     });
     it('preserves legacy analyses without adding protocol fields', () => {
-        const { quantityProtocol: _proof, ...legacy } = compile(baseWire());
+        const legacy = compile(baseWire());
+        delete legacy.quantityProtocol;
         expect(migrateAnalysisQuantityReferences(legacy, models, models, support, support, identityMap)).toBe(legacy);
     });
     it('retains bounded selector descriptions without a per-series value expansion', () => {
@@ -691,8 +693,8 @@ describe('prompt-v6 canonical units and precise repair', () => {
         if (result.status !== 'generated') return;
         expect(alias).toMatch(/^o\d+$/u);
         const analysis = result.candidate.analysis;
-        expect(analysis.promptVersion).toBe('journal-prompts-v8');
-        expect(analysis.checks.version).toBe('journal-validator-v14');
+        expect(analysis.promptVersion).toBe('journal-prompts-v9');
+        expect(analysis.checks.version).toBe('journal-validator-v15');
         expect(analysis.calls).toBe(3);
         expect(analysis.prompts[1].correctionIssues).toEqual([`quantity-unit:${originalId}/reason[0]/quantities[0]/display`]);
         const first = ScopedAIAnalysisWireSchema.parse(analysis.outputs[0].wire);
@@ -701,7 +703,7 @@ describe('prompt-v6 canonical units and precise repair', () => {
         expect(analysis.outputs[0].rendered).toBeUndefined();
         expect(analysis.ai!.opportunities[0].reason).toContain('°');
         expect(analysis.analysisChecks?.issues).toEqual([]);
-        for (const version of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7'] as const) {
+        for (const version of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8'] as const) {
             const old = {...analysis, promptVersion: `journal-prompts-${version}`};
             expect(quantityDigest(JournalAnalysisSchema.parse(old))).toBe(quantityDigest(old));
         }

@@ -23,6 +23,8 @@ const heldoutFailures = [
     '云底高度缺失，现场效果仍须自行确认。',
     '模型判断不能当成实景表现。',
     '这些建议不能确保好照片。',
+    '低层云、能见度及天气资格未知，远景通透度现场观察。',
+    '能见度和天气资格未知，临近再判断。',
 ];
 const discoveredCases = [discovered, observationDiscovered, expectationDiscovered, ...heldoutFailures];
 const rejected = [
@@ -160,6 +162,8 @@ const allowed = [
     '模型覆盖有限。实测资料无法确定来源。',
     '色相资料缺失，不能补齐记录。',
     '取景时观察现场云层边缘，将亮部放在主体背后。',
+    '能见度未知，先用桥塔和近处栏杆组织远近层次。',
+    '日落临近时观察屋脊轮廓，移动机位避开电线。',
     '参考资料提供云场覆盖范围。',
     '该概率采用历史样本校准。',
 
@@ -372,8 +376,8 @@ describe('shared photography prose policy', () => {
         expect(result.ai).toBeNull();
         expect(quantityDigest(original)).toBe(before);
     });
-    it('keeps historical v1–v12 audit digests and v2–v12 revalidation identities', () => {
-        for (let version = 1; version <= 12; version++) {
+    it('keeps historical v1–v14 audit digests and v2–v14 revalidation identities', () => {
+        for (let version = 1; version <= 14; version++) {
             const old = structuredClone(candidate.analysis);
             old.checks.version = `journal-validator-v${version}` as typeof old.checks.version;
             old.analysisChecks!.version = old.checks.version;
@@ -387,8 +391,8 @@ describe('shared photography prose policy', () => {
                 expect(quantityDigest(JournalAnalysisSchema.parse(old))).toBe(quantityDigest(old));
             }
         }
-        expect(JOURNAL_VALIDATOR_VERSION).toBe('journal-validator-v14');
-        expect(JOURNAL_PROMPT_VERSION).toBe('journal-prompts-v8');
+        expect(JOURNAL_VALIDATOR_VERSION).toBe('journal-validator-v15');
+        expect(JOURNAL_PROMPT_VERSION).toBe('journal-prompts-v9');
         expect(JOURNAL_GENERATION_BUDGET).toEqual({ calls: 3, corrections: 1, durationMs: 1800000, inputBytes: 262144 });
     });
 });

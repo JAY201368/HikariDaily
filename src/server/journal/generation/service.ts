@@ -11,7 +11,7 @@ import type { EvidencePhotographyParameters } from '../../../domain/photography/
 import type { PhysicalSunsetParameters } from '../../../domain/photography/sunset-physics/types';
 import { DEFAULT_FUSION_PARAMETERS, fuseJournalAnalysis, projectFusedWindows, type FusionParameters } from '../../../domain/photography/fusion';
 import { generateStructured, checkSiteConfigVersion, SITE_MODEL_BUDGET, type StructuredResult, type StructuredRequest } from '../model';
-import { AnalysisPatchSchema, EditorialPatchSchema, JournalAnalysisSchema, JournalContentSchema, JournalProjectionSchema, ModelArtifactSchema, ScopedAIAnalysisWireSchema, EditorialSchema,GenerationOutputSchema, JOURNAL_GENERATION_BUDGET, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, generationAudit, type GenerationPhase, type JournalAnalysis, type JournalGenerationAudit, type ModelArtifact, type AIAnalysis, type GenerationFailure, type JournalContent, type KnowledgeSelection, type JournalGenerationResult } from './contracts';
+import { JournalAnalysisSchema, JournalContentSchema, JournalProjectionSchema, ModelArtifactSchema, ScopedAIAnalysisWireSchema, EditorialSchema,GenerationOutputSchema, JOURNAL_GENERATION_BUDGET, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, generationAudit, type GenerationPhase, type JournalAnalysis, type JournalGenerationAudit, type ModelArtifact, type AIAnalysis, type GenerationFailure, type JournalContent, type KnowledgeSelection, type JournalGenerationResult } from './contracts';
 import {assertPublicJson,digest as canonicalDigest,type GenerationVersions,type RunMetadata} from '../store/contracts';
 import { diagnosticCode, diagnosticIssues, JournalTargetChangedError, type DiagnosticEvent } from '../store/diagnostics';
 import { createFoundation, factsFor, sectionPlan, allCopies, applyEditorial } from '../../../content/journal';
@@ -208,7 +208,9 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         const prompt: JournalAnalysis['prompts'][number] = {
             purpose, phase, input: JSON.parse(serialized).input, instructions, serializedBytes,
             phaseDeadline: new Date(deadline).toISOString(),
-            ...(phase.endsWith('-correction') ? {correctionIssues: [...x.lastIssues]} : {}),
+            ...(phase.endsWith('-correction') ? {
+                correctionIssues: [...x.lastIssues], correctionSchemaDigest: canonicalDigest(envelope.outputSchema),
+            } : {}),
         };
         x.prompts.push(prompt);
         const call = {phase, call: x.calls + 1, purpose} as const;
@@ -335,12 +337,17 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             summary: {
                 ...x.summary, ...scopedWeatherSummary(x.summary), photography
             },
-            opportunities: projection.opportunities.map(({reasons: _r, unknowns: _u, ...item}, index) => ({
-                ...item, reasonTextIndices: opportunities[index][5], unknownTextIndices: opportunities[index][7],
-            })),
-            windows: projection.windows.map(({blockers: _b, ...item}, index) => ({
-                ...item, reasonTextIndices: windows[index][8], blockerTextIndices: windows[index][9],
-            })),
+            opportunities: projection.opportunities.map((item, index) => {
+                const {reasons, unknowns, ...projected} = item;
+                void reasons;
+                void unknowns;
+                return {...projected, reasonTextIndices: opportunities[index][5], unknownTextIndices: opportunities[index][7]};
+            }),
+            windows: projection.windows.map((item, index) => {
+                const {blockers, ...projected} = item;
+                void blockers;
+                return {...projected, reasonTextIndices: windows[index][8], blockerTextIndices: windows[index][9]};
+            }),
             knowledge: promptKnowledge(x.knowledge), references
         };
     }
@@ -349,7 +356,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             await x.input.recordDiagnostic({ step, call: x.calls, passed: issues.length === 0,
                 issues: diagnoseJournalIssues(issues, x.models, x.knowledge, x.supportIndex) });
     }
-    async function useCorrection(x: GenerationExecution, phase: 'analysis-correction' | 'editorial-correction') {
+    async function startCorrection(x: GenerationExecution, phase: 'analysis-correction' | 'editorial-correction') {
         if (x.corrections >= JOURNAL_GENERATION_BUDGET.corrections || x.calls >= JOURNAL_GENERATION_BUDGET.calls) return false;
         x.corrections++;
         x.trace.push(phase === 'analysis-correction' ? 'repair_analysis' : 'repair_editorial');
@@ -396,13 +403,14 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
                     x.ai = analysis;
                     return;
                 }
-                if (!draft.blocks.values().some(block => block.issues.length) || !await useCorrection(x, 'analysis-correction')) {
+                const correction = draft.correction();
+                if (!correction || !await startCorrection(x, 'analysis-correction')) {
                     x.failure = 'invalid-analysis';
                     return;
                 }
-                const patch = AnalysisPatchSchema.safeParse(await invoke(x, 'analysis-correction',
-                    analysisRepairInput(x, draft, aliases, references, quantities), AnalysisPatchSchema, ANALYSIS_PATCH_INSTRUCTIONS));
-                const applied = patch.success ? draft.merge(patch.data) : null;
+                const patch = await invoke(x, 'analysis-correction',
+                    analysisRepairInput(x, correction, aliases, references, quantities), correction.schema, ANALYSIS_PATCH_INSTRUCTIONS);
+                const applied = correction.merge(patch);
                 if (!applied) {
                     x.failure = 'invalid-analysis';
                     x.lastIssues = ['invalid-analysis-patch'];
@@ -476,15 +484,15 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
     }
     async function repair(x: GenerationExecution) {
         if (x.failure || x.checks.passed) return;
-        const draft = x.editorialDraft;
-        if (!draft || !draft.blocks.values().some(block => block.issues.length) || !await useCorrection(x, 'editorial-correction')) {
+        const correction = x.editorialDraft?.correction();
+        if (!correction || !await startCorrection(x, 'editorial-correction')) {
             x.failure = 'semantic-check-failed';
             return;
         }
         try {
-            const patch = EditorialPatchSchema.safeParse(await invoke(x, 'editorial-correction',
-                editorialRepairInput(x, draft, promptAliases(x)), EditorialPatchSchema, EDITORIAL_PATCH_INSTRUCTIONS));
-            const applied = patch.success ? draft.merge(patch.data) : null;
+            const patch = await invoke(x, 'editorial-correction',
+                editorialRepairInput(x, correction, promptAliases(x)), correction.schema, EDITORIAL_PATCH_INSTRUCTIONS);
+            const applied = correction.merge(patch);
             if (!applied) {
                 x.failure = 'invalid-editorial';
                 x.lastIssues = ['invalid-editorial-patch'];
