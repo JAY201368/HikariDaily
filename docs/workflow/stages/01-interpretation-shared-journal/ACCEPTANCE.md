@@ -392,6 +392,16 @@ T10-R1主代理集成补充：typed数值句通过当前原断言验证后，时
 - 物件上下文缓存绑定地点/日期并上移持久宿主，选时/题材与计划编辑挂载保持。T12继续真实详情身份、锚点、纸面/手册布局、交互和无脚本全文验收。旧sunsetOpportunity无对应置信指标保持unknown，胶片独立属性保持null，正式新出口取journal。T11未跑浏览器/build/全套/真实provider。配置spec-worker-sol-high/gpt-6.1-sol/high，实际模型元数据不可得。
 
 
+## T11-E2 — 共享读取与服务端地点缓存
+
+- A1/A2/A3接受。主代理按用户明确授权直接实现；拟用`spec-worker-luna-max`（`gpt-6-luna/max`）的TOML已核对，但当前Agent工具不能精确指定profile/model/effort，未声称派发该worker。无实现worker并发。T11-E1与下游原验收保持，T15未启动。
+- A1实现仅移除`src/components/briefing-client/controller.ts`中Briefing GET的`cache: "no-store"`，保留signal、schema和地点/日期校验。新增回归覆盖legacy与shared读取的cache选项缺省及同一signal，另断言访问登记POST继续`no-store`。`src/app/api/briefing/route.ts`未改，既有入口用例确认响应`Cache-Control: no-store`。
+- A2命令`pnpm exec vitest run tests/unit/briefing-client.test.ts tests/unit/shared-briefing-client.test.ts tests/contracts/briefing-entrypoints.test.ts --maxWorkers=2`共56项，54通过、2失败。两份直接客户端suite共30/30通过，覆盖30秒超时、取消/代次、5秒有界准备轮询、分钟/窗口刷新、登记、跨日、切地点和兼容读取；API同一服务文档/禁缓存用例通过。两个失败均为未改SSR渲染断言缺少“胶片建议”（共享期次正常返回及静态/no-script转义用例），不是缓存请求断言失败，保留实际结果且未扩大任务修复渲染。
+- A3在`NEXT_PRIVATE_DEBUG_CACHE=1`的Next 16.4.2真实开发服务中，Node默认fetch（未传cache）连续两次GET上海`geonames:1796236`均返回200、`Cache-Control: no-store`、同一地点及journal preparing。第二次及随后相同读取出现缓存键`194c3d4cc82168719c5b66f42896d599b3bd90e66659c9e3ee36974fb6ee3a91`的`FileSystemCache: get ... FETCH true`；本次调试服务日志中`geocoding-cache-load`与`geocoding-upstream-result`均为0，未重新进入地点上游。临时日志经主代理审查后清理，此处保留实际命令结果与缓存键证据。
+- `pnpm exec eslint src/components/briefing-client/controller.ts tests/unit/shared-briefing-client.test.ts --max-warnings=0`、`pnpm typecheck`、`git diff --check`均通过。工作流结构初次暴露原任务勾选与T12依赖冲突及ID格式问题，改为独立T11B卡后`validate_workflow.py`通过（26任务）；结构检查不替代上述行为验收。恢复普通日志级别后真实GET /为HTTP200。
+- 四个地点诊断日志文件及其既有修改原样保留，本任务未改provider、缓存键、24小时有效期、4秒超时或界面。未执行浏览器视觉矩阵、build、模型调用、数据库迁移或生产缓存验证；真实证据只适用于本机Next开发模式。生产部署与T15继续暂停。
+
+
 ## T08A-E6 — 完整单位指引与可定位纠错
 
 - A1–A3接受，主代理审查单位单一转换表、selector canonical元数据、实际原生单位、编译错误及service→aliases短别名传递。quantityUnitCatalog覆盖实际转换表全部源/目标，referenceAqi复用USAQI。数值/精度/范围验证保持，prompt-v6/validator-v7，旧°请求仍拒绝。

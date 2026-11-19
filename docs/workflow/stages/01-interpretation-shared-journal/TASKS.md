@@ -394,6 +394,24 @@
 
 **Evidence:** T11-E1，共享SSR/API/客户端schema与原子状态、无脚本导航登记、失败重试/30秒读取恢复通过。9suite151项及后续60/58项分批证据复用，最终typecheck，主代理1项PG背景状态集成通过。T12接管真实物件阅读/详情锚点及视觉。
 
+### [x] T11B — 保持共享读取可使用服务端地点缓存
+
+**Dependencies:** T11
+**Worker:** spec-worker-luna-max
+**Routing rationale:** 单一客户端请求选项与状态回归边界明确，拟用gpt-6-luna/max。当前Agent工具不支持指定该profile/model/effort，用户已明确允许主代理直接实现并记录能力缺口。无实现worker并发。
+**Requirements:** [I03/I08/I09/I10/I14](REQUIREMENTS.md)，设计§5/6/7，ARCHITECTURE的T11共享读取缓存合同。
+**Origin:** 真实开发服务确认客户端`fetchBriefing`的`cache: "no-store"`产生禁止缓存请求头，使Next 16开发模式跳过地点Data Cache读取；同一地点每次轮询重新进入provider，4秒上游超时最终表现为`LOCATION_UNAVAILABLE`。普通请求对照可在第二次读取命中同一缓存键且不调用上游。T11-E1和已接受下游保持原状态，本卡独立验收新增缓存行为，不恢复T15。
+**Scope:** 仅`src/components/briefing-client/controller.ts`与`tests/unit/shared-briefing-client.test.ts`中的直接回归；API禁缓存响应由现有`tests/contracts/briefing-entrypoints.test.ts`复验。保留四个地点诊断日志文件的既有未提交修改，共享流程文档归主代理。
+**Behavior:** 移除共享及兼容Briefing客户端GET的`cache: "no-store"`，保留请求signal、严格响应schema和地点/日期校验。GET /api/briefing仍返回`Cache-Control: no-store`；访问登记POST继续`no-store`。30秒读取超时、代次与取消、5秒有界准备轮询、分钟/窗口刷新、真实导航登记及迟到/跨日/切地点保护均不变。
+**Boundaries:** 不改provider、缓存键、24小时有效期、4秒超时或界面。不得用关闭API响应禁缓存、延长上游超时或伪造地点结果替代修复。
+**Acceptance:**
+- A1. 默认客户端读取不传`cache: "no-store"`，兼容与共享读取仍使用原signal及响应校验；API响应仍禁止浏览器HTTP缓存。
+- A2. 现有客户端轮询、取消、代次、地点登记、跨日与兼容读取回归保持，通过定向测试证明未改变状态行为。
+- A3. 在`NEXT_PRIVATE_DEBUG_CACHE=1`的真实开发服务中，以普通客户端默认请求连续读取同一地点，第二次出现相同地点缓存键的`FileSystemCache: get ... true`且没有新的`geocoding-cache-load`或`geocoding-upstream-result`；响应禁缓存头保持。
+**Verification:** L1/L2。直接客户端及入口定向测试、受改文件ESLint、pnpm typecheck、git diff --check；主代理执行真实连续请求和缓存日志核验。该证据只覆盖Next开发模式，不宣称生产缓存命中或部署验证。原E1未受改共享读取/schema证据复用，无浏览器视觉矩阵、构建、模型调用或数据库迁移。
+
+**Evidence:** [T11-E2](ACCEPTANCE.md)，客户端30/30、API禁缓存、真实同键缓存命中、ESLint/typecheck及恢复网页HTTP200通过。入口套件另两项未改SSR“胶片建议”断言失败保留，T15未启动。
+
 ### [x] T12 — 完成三栏报纸、时间轴、手册和详情桌面交互
 
 **Dependencies:** T11

@@ -44,7 +44,7 @@ export function readSelection(url: string, stored: string | null = null): Select
     genre: genre.success ? genre.data : 'landscape' };
 }
 export async function fetchBriefing(runtime: Pick<ClientRuntime, 'fetch' | 'sharedJournal'>, place: string, signal: AbortSignal): Promise<BriefingResult> {
-  const response = await runtime.fetch(`/api/briefing?${new URLSearchParams({ place })}`, { signal, cache: 'no-store' });
+  const response = await runtime.fetch(`/api/briefing?${new URLSearchParams({ place })}`, { signal });
   const parsed = BriefingEnvelopeSchema.parse(await response.json());
   if (runtime.sharedJournal && !parsed.journal && (response.status === 200 || parsed.data)) throw new Error('MISSING_SHARED_JOURNAL');
   const preparingWithoutWeather = (parsed.journal?.status === 'preparing' || parsed.journal?.status === 'updating') && !parsed.journal.latest;

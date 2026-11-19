@@ -33,7 +33,7 @@ describe('shared reading controller', () => {
     visit.resolve(Response.json({ data: {}, error: null }, { status: 202 })); await settle();
     h.controller.workspaceChanged(); h.controller.focusChanged(); h.controller.selectHour(18); h.controller.selectGenre('street'); await settle();
     expect(h.fetcher.mock.calls.map(c => c[0])).toEqual(['/api/journal/visit', `/api/briefing?place=${encodeURIComponent(base.location.id)}`]);
-    expect(h.fetcher.mock.calls[0][1]).toMatchObject({ method: 'POST', credentials: 'same-origin', body: JSON.stringify({ placeId: base.location.id }) });
+    expect(h.fetcher.mock.calls[0][1]).toMatchObject({ method: 'POST', credentials: 'same-origin', cache: 'no-store', body: JSON.stringify({ placeId: base.location.id }) });
     expect(h.controller.getSnapshot()).toMatchObject({ selectedHour: 18, genre: 'street', advice: null, adviceContext: null }); h.controller.stop();
   });
   it('continues public reading after bounded visit registration even when transport ignores cancellation', async () => {
@@ -152,6 +152,15 @@ describe('shared reading controller', () => {
     h.controller.selectPlace(id); await settle(); pending.resolve(response(initial)); await settle();
     expect(oldSignal.aborted).toBe(true); expect(h.controller.getSnapshot().result?.journal?.location.id).toBe(id);
     expect(h.fetcher.mock.calls.filter(c => c[0] === '/api/journal/visit')).toHaveLength(2); h.controller.stop();
+  });
+  it('leaves the GET cache mode unset for legacy and shared reads while preserving cancellation', async () => {
+    for (const sharedJournal of [false, true]) {
+      const signal = new AbortController().signal;
+      const fetcher = vi.fn<ClientRuntime['fetch']>(async () => sharedJournal ? response(initial) : Response.json({ data: initial.data, error: null }));
+      await fetchBriefing({ sharedJournal, fetch: fetcher }, base.location.id, signal);
+      expect(fetcher).toHaveBeenCalledWith(`/api/briefing?place=${encodeURIComponent(base.location.id)}`, { signal });
+      expect(fetcher.mock.calls[0][1]).not.toHaveProperty('cache');
+    }
   });
   it('preserves invalid-location and resolver errors before a journal can exist', async () => {
     for (const [status, code] of [[400, 'INVALID_LOCATION'], [404, 'LOCATION_NOT_FOUND'], [503, 'LOCATION_UNAVAILABLE']] as const) {
