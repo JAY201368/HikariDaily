@@ -53,6 +53,14 @@ export const CandidateRecoverySchema = z.strictObject({
 });
 export type CandidateRecovery = z.infer<typeof CandidateRecoverySchema>;
 export type RecoverySource = z.infer<typeof RecoverySourceSchema>;
+export const CandidateHandoffSchema = CandidateRecoverySchema.extend({
+  schemaVersion:z.literal('journal-candidate-handoff-v1'),
+  retainedFence:z.number().int().positive(),
+  bodyDigest:sha,
+  target:z.strictObject({ jobId:z.uuid(), fence:z.number().int().positive(), generationVersion:z.number().int().positive(), evidenceId:sha, identity:sha }),
+  references:z.array(z.strictObject({ original:text, current:text, originalSupport:z.array(text), currentSupport:z.array(text) })),
+});
+export type CandidateHandoff = z.infer<typeof CandidateHandoffSchema>;
 export const FailureSchema = z.strictObject({ code: z.enum(['upstream-unavailable','rate-limited','timeout','invalid-output','validation-failed','cancelled','worker-error','lease-expired']), retryAfterMs: z.number().nonnegative().optional() });
 export type Failure = z.infer<typeof FailureSchema>;
 

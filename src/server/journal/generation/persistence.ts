@@ -1,5 +1,6 @@
 import 'server-only';
-import { JournalAnalysisSchema, JOURNAL_PROMPT_VERSION, type JournalAnalysis, type JournalGenerationAudit } from './contracts';
+import { JournalAnalysisSchema, JOURNAL_PROMPT_VERSION, type JournalAnalysis, type JournalContent, type JournalGenerationAudit } from './contracts';
+import type { GenerationStore } from './store';
 import type { JournalGenerationInput } from './service';
 import { knowledgeReferences } from './knowledge';
 import { DEFAULT_EVIDENCE_PHOTOGRAPHY_PARAMETERS, EVIDENCE_PHOTOGRAPHY_MODEL_VERSION, type PhotographyGoal } from '../../../domain/photography/evidence-types';
@@ -11,11 +12,34 @@ import { weatherEvidenceId } from '../../cache/evidence-key';
 import { digest, fail, parsePublic } from '../store/contracts';
 import type { AnalysisStorageCodec } from '../store/artifacts';
 import { ComputationInputsSchema, type ComputationInputs } from '../store/reuse';
+import { computationInputs } from '../store/runtime';
+import { restoreQuantitySnapshotOrder } from './quantity-protocol';
 
 const reference = Object.freeze({$journalWeather:'external-weather-v1'});
 export function restoreJournalAnalysis(audit: JournalGenerationAudit, models: JournalAnalysis['models']): JournalAnalysis {
-  const {evidenceIdentity: _identity, storedEvidenceId: _stored, failure: _failure, recovery: _recovery, ...raw} = audit;
-  return parsePublic(JournalAnalysisSchema,{...raw,schemaVersion:'journal-analysis-v1',models});
+  const {evidenceIdentity: _identity, storedEvidenceId: _stored, failure: _failure, recovery: _recovery, handoff: _handoff, ...raw} = audit;
+  const analysis = parsePublic(JournalAnalysisSchema,{...raw,schemaVersion:'journal-analysis-v1',models});
+  if (analysis.ai) restoreQuantitySnapshotOrder(analysis.ai,models,analysis.supportIndex);
+  return analysis;
+}
+/** Reuse always starts with the generator's assertion and reference namespace. */
+export async function readPublishedOriginal(store: GenerationStore, edition: {
+  evidenceId: string;
+  generationAnalysisDigest: string | null;
+  payload: {body: JournalContent};
+}) {
+  const record = edition.generationAnalysisDigest ? await store.getGenerationAnalysis(edition.generationAnalysisDigest) : null;
+  if (!record || record.analysis.failure) return null;
+  let evidenceId = edition.evidenceId, body = edition.payload.body;
+  if (record.analysis.handoff) {
+    const reference = record.analysis.handoff.source;
+    const original = await store.candidateSource(reference.jobId,reference.fence);
+    if (!('candidate' in original) || digest(original.candidate.source) !== digest(reference)) return null;
+    evidenceId = reference.evidenceId;
+    body = original.candidate.payload.body;
+  }
+  const [stored, inputs] = await Promise.all([store.getEvidence(evidenceId),computationInputs(store,evidenceId)]);
+  return stored && inputs ? {body,analysis:restoreJournalAnalysis(record.analysis,stored.analysis.models),inputs} : null;
 }
 /** The one registered production codec only removes the proven duplicate weather. */
 export const journalAnalysisStorageCodec: AnalysisStorageCodec<JournalAnalysis> = {

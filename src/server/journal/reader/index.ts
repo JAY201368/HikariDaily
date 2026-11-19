@@ -17,7 +17,7 @@ import {
 } from '../generation/service';
 import type { JournalAnalysis, ModelArtifact } from '../generation/contracts';
 import { publicKnowledge, selectKnowledge, type KnowledgeGateway } from '../generation/knowledge';
-import { journalComputationInputs, restoreJournalAnalysis } from '../generation/persistence';
+import { journalComputationInputs, readPublishedOriginal } from '../generation/persistence';
 import { DayKeySchema, digest, shanghaiDay, type DayKey } from '../store/contracts';
 import {
     assertCurrentTarget,
@@ -110,11 +110,12 @@ export function createJournalReader(
     } = {},
 ) {
     const knowledge = options.knowledge ?? publicKnowledge;
-    async function read(
+    async function readOnce(
         keyInput: DayKey,
         context: {
             registerRefresh?: boolean;
         } = {},
+        snapshotRetry = true,
     ) {
         const key = DayKeySchema.parse(keyInput);
         const now = store.instant().toISOString();
@@ -300,19 +301,10 @@ export function createJournalReader(
             authority &&
             shanghaiDay(new Date(now)) === key.localDate
         ) {
-            const stored = await store.getEvidence(state.edition.evidenceId);
-            const oldInputs = await computationInputs(store, state.edition.evidenceId);
-            const audit = state.edition.generationAnalysisDigest
-                ? await store.getGenerationAnalysis(state.edition.generationAnalysisDigest)
-                : null;
-            if (stored && oldInputs && audit && !audit.analysis.failure) {
-                const analysis = restoreJournalAnalysis(audit.analysis, stored.analysis.models);
+            const original = await readPublishedOriginal(store,state.edition);
+            if (original) {
                 result = assessPublishedContent(
-                    {
-                        body: state.edition.payload.body,
-                        analysis,
-                        inputs: oldInputs,
-                    },
+                    original,
                     models,
                     currentInputs,
                 );
@@ -453,7 +445,8 @@ export function createJournalReader(
                             code?: string;
                         }
                     ).code === 'TARGET_CHANGED'
-                )
+                ) {
+                    if (snapshotRetry) return null;
                     return {
                         status: 'updating' as const,
                         backgroundUpdating: true,
@@ -472,7 +465,7 @@ export function createJournalReader(
                         edition: null,
                         projectedAt: now,
                     };
-                else throw error;
+                } else throw error;
             }
         const pendingWork = state.jobs.some((job) =>
             ['queued', 'leased', 'retry_wait', 'generating', 'validating', 'ready'].includes(job.status),
@@ -538,6 +531,10 @@ export function createJournalReader(
                     : null,
         };
     }
-    return { read };
+    return {
+        async read(key: DayKey, context: {registerRefresh?:boolean} = {}) {
+            return await readOnce(key,context) ?? (await readOnce(key,context,false))!;
+        },
+    };
 }
 export type JournalReader = ReturnType<typeof createJournalReader>;

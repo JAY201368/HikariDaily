@@ -8,6 +8,7 @@ import { PHOTOGRAPHY_GOAL_UNITS } from '../../../domain/photography/evidence-uni
 import { readingRange } from '../../../domain/photography/evidence-sampling';
 import { factsFor, rangeText, clock } from '../../../content/journal';
 import type { EvidenceRange } from '../../../domain/photography/evidence-types';
+import { digest } from '../store/contracts';
 export const quantityDigest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const same = (a: unknown, b: unknown) => quantityDigest(a) === quantityDigest(b);
 const overlap = (a: EvidenceRange, b: EvidenceRange) => Date.parse(a.start) < Date.parse(b.end) && Date.parse(a.end) > Date.parse(b.start);
@@ -742,6 +743,25 @@ export function quantityDisplayProfile(ref: QuantityReference, snapshot: Quantit
         };
         return [unit, permitted('exact'), permitted('approximate')] as const;
     });
+}
+
+/** JSONB can reorder nested keys in an archived, order-sensitive proof. Restore
+ * the original serialization on the parsed copy only when the original model
+ * independently reproduces both the exact values and the saved digest. */
+export function restoreQuantitySnapshotOrder(analysis: AIAnalysis, models: ModelArtifact, support: SupportIndex) {
+    for (const {scope, blocks} of analysis.quantityProtocol?.reasons ?? []) {
+        for (const {quantities} of blocks) for (const quantity of quantities) {
+            if (quantityDigest(quantity.originalSupport) === quantity.originalSupportDigest) continue;
+            try {
+                const context = contextFor(analysis,scope,models);
+                const {snapshot} = resolveQuantity(quantity.originalRef,models,support,context);
+                if (quantityDigest(snapshot) === quantity.originalSupportDigest && digest(snapshot) === digest(quantity.originalSupport))
+                    quantity.originalSupport = snapshot;
+            } catch {
+                // The existing quantity validator reports unreadable or invalid proofs.
+            }
+        }
+    }
 }
 /** Validate the saved assertion and text against current evidence, without
  * replacing either with a freshly rendered current value. */

@@ -27,7 +27,7 @@ import {
     type JournalAnalysis,
     type JournalContent,
 } from '../generation/contracts';
-import { journalComputationInputs, restoreJournalAnalysis } from '../generation/persistence';
+import { journalComputationInputs, readPublishedOriginal } from '../generation/persistence';
 import { publicKnowledge, selectKnowledge } from '../generation/knowledge';
 import {
     digest,
@@ -36,6 +36,7 @@ import {
     type DayKey,
     type Lease,
     type CandidateRecovery,
+    type CandidateHandoff,
     type RetainGeneration,
 } from '../store/contracts';
 import {
@@ -45,7 +46,7 @@ import {
     assertCurrentTarget,
 } from '../store/runtime';
 import {
-    diagnosticCode, JournalTargetChangedError, type DiagnosticEvent, type RecoveryRejection,
+    diagnosticCode, JournalTargetChangedError, type DiagnosticEvent, type RecoveryRejection, type TargetDimension,
 } from '../store/diagnostics';
 import { MAX_ATTEMPTS } from '../jobs/policy';
 import type { ComputationInputs } from '../store/reuse';
@@ -86,7 +87,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
     const execute = dependencies.execute ?? executeLeasedJournalGeneration;
     const reader = createJournalReader(store, { knowledge, parameters: dependencies.parameters });
     let pinsSynchronized = false;
-    const controllers = new Map<string, AbortController>();
+    const controllers = new Map<string, {controller:AbortController;lease:Lease}>();
     const config = async () => {
         const row = (
             await store
@@ -106,6 +107,10 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
         }
         await expireInactiveJobs(store);
         const active = await store.listActivePlaces();
+        const activeIds = new Set(active.map(place => place.placeId));
+        const today = shanghaiDay(store.instant());
+        for (const {controller,lease} of controllers.values())
+            if (lease.localDate !== today || !activeIds.has(lease.placeId)) controller.abort();
         const checks = [];
         for (const place of active) checks.push(await store.enqueueCurrentCheck(place.placeId));
         return {
@@ -179,7 +184,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             );
             if (!(await config()).enabled) {
                 await store.completeCheck(lease, prepareFoundationCheck(input));
-                controllers.get(lease.placeId)?.abort();
+                controllers.get(lease.placeId)?.controller.abort();
                 return true;
             }
             let reusable: {
@@ -215,6 +220,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     };
             }
             let retained: RetainGeneration | undefined;
+            let advancedEvent: string | undefined;
             if (
                 reusable &&
                 prior.generation.identity &&
@@ -222,13 +228,21 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 prior.generation.versions
             ) {
                 const targetInputs = await computationInputs(store, prior.generation.evidenceId);
-                if (targetInputs && digest(targetInputs) === digest(reusable.inputs))
+                if (targetInputs && digest(targetInputs) === digest(reusable.inputs)) {
                     retained = {
                         generationVersion: prior.generation.version,
                         targetIdentity: prior.generation.identity,
                         evidenceId: prior.generation.evidenceId,
                         versions: prior.generation.versions,
                     };
+                    if (prior.jobs.some(job => job.kind==='generate' && ['generating','validating','ready'].includes(job.status))) {
+                        const target = await store.getEvidence(retained.evidenceId);
+                        if (target) {
+                            const event = projectionEvent(projectModelsAt(target.analysis.models,input.now,targetInputs));
+                            if (event !== projectionEvent(target.analysis.models)) advancedEvent = event;
+                        }
+                    }
+                }
             }
             if (reusable && latest && prior.latest) {
                 await store.completeReusedCheck(lease, {
@@ -248,7 +262,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 const inputs = journalComputationInputs(input, checked.analysis.knowledge);
                 let applicable = false;
                 if (prior.edition) {
-                    const original = await publishedOriginal(prior.edition);
+                    const original = await readPublishedOriginal(store,prior.edition);
                     if (original)
                         applicable = assessPublishedContent(
                             original,
@@ -261,15 +275,29 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     ...checked,
                     generation: applicable ? null : checked.generation,
                     reuseContext: { computationInputs: inputs, verification: loaded.validation },
+                    ...(!applicable ? {retainInFlight:true} : {}),
                 });
-                // Local cancellation is immediate; cross-instance heartbeat/dispatch CAS
-                // rejects the superseded job and cancels within its heartbeat interval.
-                controllers.get(lease.placeId)?.abort();
+                const running = controllers.get(lease.placeId);
+                // The store distinguishes ordinary updates from revoked work authority.
+                if (running)
+                    await store.heartbeat(running.lease,GENERATION_LEASE_MS).catch(() => running.controller.abort());
             }
             await heartbeat;
             if (heartbeatError) throw heartbeatError;
             // Only an explicit later hourly check starts another bounded failed cycle.
             if (retained) {
+                if (advancedEvent) {
+                    const current = await store.read(dayKey(lease));
+                    if (current.status === 'available' && current.latest && current.generation.identity === retained.targetIdentity &&
+                        current.jobs.some(job => job.kind==='generate' && ['generating','validating','ready'].includes(job.status))) {
+                        try {
+                            await requestRefresh(store,dayKey(lease),targetSnapshot(current)!,retained.targetIdentity,advancedEvent,'time');
+                            await refreshBeforeClaim(lease.placeId,true);
+                        } catch (error) {
+                            if (diagnosticCode(error) !== 'TARGET_CHANGED') throw error;
+                        }
+                    }
+                }
                 const row = (
                     await store
                         .pool()
@@ -342,27 +370,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             signal?.removeEventListener('abort', abort);
         }
     }
-    async function publishedOriginal(edition: {
-        evidenceId: string;
-        generationAnalysisDigest: string | null;
-        payload: {
-            body: JournalContent;
-        };
-    }) {
-        const stored = await store.getEvidence(edition.evidenceId);
-        const inputs = await computationInputs(store, edition.evidenceId);
-        const record = edition.generationAnalysisDigest
-            ? await store.getGenerationAnalysis(edition.generationAnalysisDigest)
-            : null;
-        if (!stored || !inputs || !record || record.analysis.failure) return null;
-        const analysis = restoreJournalAnalysis(record.analysis, stored.analysis.models);
-        return {
-            body: edition.payload.body,
-            analysis,
-            inputs,
-        };
-    }
-    async function refreshBeforeClaim(placeId: string) {
+    async function refreshBeforeClaim(placeId: string, inFlightProjection = false) {
         const key = { placeId, localDate: shanghaiDay(store.instant()) };
         let state = await store.read(key);
         if (state.status !== 'available' || !state.latest) return;
@@ -435,6 +443,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             projection: checked.projection,
             versions: checked.generation,
             computationInputs: journalComputationInputs(input, checked.analysis.knowledge),
+            ...(inFlightProjection ? {inFlightProjection:true} : {}),
         });
         state = await store.read(key);
     }
@@ -467,11 +476,12 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             signal?.addEventListener('abort', abort, { once: true });
             slotSignal.addEventListener('abort', abort, { once: true });
             if (signal?.aborted || slotSignal.aborted) abort();
-            controllers.set(placeId, controller);
+            controllers.set(placeId, {controller,lease});
             const watch = maintainGenerationLease(store, lease, { ...dependencies, knowledge }, controller.signal);
             const started = Date.now();
             let publication: 'pending' | 'committed' | null = null;
             let publicationIssues: ReturnType<typeof diagnoseJournalIssues> = [];
+            let transferring = false;
             const report = async (event: DiagnosticEvent) => {
                 try { await store.recordDiagnostic(lease, event); }
                 catch (error) { dependencies.onError?.(error, lease); }
@@ -514,10 +524,12 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     original: {body: JournalContent; analysis: JournalAnalysis; inputs: ComputationInputs},
                     {completed,expected}: Awaited<ReturnType<typeof latestCheck>>,
                 ) => {
-                    if (weatherEvidenceId(target.weather) !== weatherEvidenceId(completed.weather))
-                        throw new JournalTargetChangedError(['weather-content']);
+                    const sameTargetWeather = weatherEvidenceId(target.weather) === weatherEvidenceId(completed.weather);
+                    const basis = sameTargetWeather ? target : await store.getEvidence(completed.evidenceId);
+                    const basisInputs = sameTargetWeather ? inputs : await computationInputs(store,completed.evidenceId);
+                    if (!basis || !basisInputs) throw new JournalTargetChangedError(['missing-evidence']);
                     const assessedAt = store.instant().toISOString();
-                    const models = projectModelsAt({...target.analysis.models,evidence:completed.weather},assessedAt,inputs);
+                    const models = projectModelsAt({...basis.analysis.models,evidence:completed.weather},assessedAt,basisInputs);
                     const selected = await selectKnowledge(models,knowledge);
                     const currentConfig = await config();
                     if (!currentConfig.enabled || currentConfig.version !== lease.versions!.siteConfig)
@@ -526,36 +538,72 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     assertRunning();
                     const latestInputs = journalComputationInputs({
                         ...dependencies.parameters,evidence:completed.weather,solar:models.solar,
-                        pointId:inputs.observerPointId,configVersion:currentConfig.version,
+                        pointId:basisInputs.observerPointId,configVersion:currentConfig.version,
                     },selected);
                     const applicable = assessPublishedContent(original,models,latestInputs,selected);
                     const issues = diagnoseJournalIssues(applicable.reasons,models,selected,original.analysis.supportIndex);
                     const authorize = async (client: PoolClient) => {
                         assertRunning();
-                        const projectNow = () => {
-                            const current = projectModelsAt(models,store.instant().toISOString(),latestInputs);
-                            if (projectionEvent(current) !== applicable.event)
-                                throw new JournalTargetChangedError(['time-projection']);
-                            return current;
-                        };
-                        const current = projectNow();
+                        await assertCurrentTarget(client,lease,expected,store.instant());
+                        const current = projectModelsAt(models,store.instant().toISOString(),latestInputs);
                         const rechecked = assessPublishedContent(original,current,latestInputs,selected);
                         if (!rechecked.applicable) {
                             publicationIssues = diagnoseJournalIssues(rechecked.reasons,current,selected,original.analysis.supportIndex);
-                            throw new JournalStoreError('TARGET_CHANGED');
+                            throw new JournalTargetChangedError(['time-projection']);
                         }
-                        await assertCurrentTarget(client,lease,expected,store.instant());
+                        if (rechecked.event !== applicable.event || transferring && digest(rechecked.references) !== digest(applicable.references))
+                            throw new JournalTargetChangedError(['time-projection']);
                         if (weatherExpired(completed.weather))
                             throw new JournalTargetChangedError(['weather-content']);
-                        projectNow();
                         assertRunning();
                         await recordPublication(client,lease,store.instant());
+                        const end = store.instant();
+                        if (projectionEvent(projectModelsAt(models,end.toISOString(),latestInputs)) !== applicable.event)
+                            throw new JournalTargetChangedError(['time-projection']);
+                        await assertActivePublication(client,store,lease);
                     };
                     return {applicable,issues,authorize,assessedAt};
                 };
                 type Review = Awaited<ReturnType<typeof publicationReview>>;
                 let candidateDigest: string | undefined, review: Review | undefined;
+                let transfer: {proof:CandidateHandoff;body:JournalContent} | undefined;
+                const handoffSource = await store.findHandoffSource(lease);
+                if (handoffSource) {
+                    const {source,read} = handoffSource;
+                    const candidate = 'candidate' in read ? read.candidate : null;
+                    const originalBasis = candidate ? await store.getEvidence(candidate.source.evidenceId) : null;
+                    const originalInputs = candidate ? await computationInputs(store,candidate.source.evidenceId) : null;
+                    const strict = candidate && originalBasis ? checkSavedJournalCandidate(candidate,originalBasis) : null;
+                    const check = {
+                        evidenceId:initial.completed.evidenceId,sequence:initial.completed.checkSequence,
+                        weatherCheckedAt:initial.completed.weatherCheckedAt,assessedAt:store.instant().toISOString(),
+                        projectedEvent:projectionEvent(target.analysis.models),validator:strict?.validator ?? target.analysis.checks.version,
+                    };
+                    if (candidate && originalInputs && strict?.sourceMatches && strict.authored && !strict.issues.length) {
+                        const checked = await publicationReview({body:candidate.payload.body,analysis:strict.analysis,inputs:originalInputs},initial);
+                        if (checked.applicable.applicable) {
+                            const proof: CandidateHandoff = {
+                                schemaVersion:'journal-candidate-handoff-v1',source:candidate.source,retainedFence:source.fence,
+                                bodyDigest:digest(checked.applicable.body),
+                                check:{...check,assessedAt:checked.assessedAt,projectedEvent:checked.applicable.event},
+                                target:{jobId:lease.jobId,fence:lease.fence,generationVersion:lease.generationVersion!,evidenceId:lease.evidenceId!,identity:digest({evidenceId:lease.evidenceId,versions:lease.versions})},
+                                references:checked.applicable.references,
+                            };
+                            transfer = {proof,body:checked.applicable.body};
+                            candidateDigest = store.handoffCandidate(lease,candidate,proof,transfer.body).digest;
+                            review = checked;
+                        } else {
+                            await store.rejectHandoff(lease,source,check,{step:'candidate-recovery-rejected',sourceFence:source.fence,reason:'current-applicability',issues:checked.issues});
+                        }
+                    } else {
+                        const reason = 'reason' in read ? read.reason : !originalBasis || !strict?.sourceMatches ? 'source-evidence'
+                            : !originalInputs ? 'computation-inputs' : !strict.authored ? 'unauthored' : 'current-validation';
+                        const issues = strict?.issues.length ? diagnoseJournalIssues(strict.issues,strict.analysis.models,strict.analysis.knowledge,strict.analysis.supportIndex) : [];
+                        await store.rejectHandoff(lease,source,check,{step:'candidate-recovery-rejected',sourceFence:source.fence,reason,issues});
+                    }
+                }
                 for (const fence of sources) {
+                    if (transfer) break;
                     assertRunning();
                     const read = await store.candidateSource(lease.jobId,fence);
                     if (!('candidate' in read)) { await reject(fence,read.reason); continue; }
@@ -629,8 +677,13 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     candidateDigest = saved.candidate.digest;
                     publication = 'pending';
                     await report({step:'publication-started'});
+                    const latest = await latestCheck();
+                    if (latest.expected.generationVersion !== lease.generationVersion) {
+                        await report({step:'publication-rejected',code:'TARGET_CHANGED',dimensions:['generation-version'],issues:[]});
+                        return true;
+                    }
                     const original = {body:saved.result.candidate.body,analysis:saved.result.candidate.analysis,inputs};
-                    review = await publicationReview(original,await latestCheck());
+                    review = await publicationReview(original,latest);
                 } else {
                     publication = 'pending';
                     await report({step:'publication-started'});
@@ -646,8 +699,9 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 assertRunning();
                 await store.heartbeat(lease,GENERATION_LEASE_MS);
                 const operation = {operationId:lease.jobId,expectedDigest:candidateDigest};
+                transferring = !!transfer;
                 try {
-                    await store.publish(lease,operation,review.authorize);
+                    await store.publish(lease,operation,review.authorize,transfer);
                 } catch (error) {
                     if (!await store.getPublicationReceipt(lease,operation).catch(() => null)) throw error;
                 }
@@ -655,7 +709,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 return true;
             } catch (error) {
                 const code = diagnosticCode(error);
-                const dimensions = error instanceof JournalTargetChangedError ? error.dimensions
+                const dimensions: readonly TargetDimension[] = error instanceof JournalTargetChangedError ? error.dimensions
                     : code === 'SITE_CONFIG_CHANGED' ? ['site-config'] as const
                     : code === 'KNOWLEDGE_CHANGED' ? ['knowledge'] as const
                     : [];
@@ -665,16 +719,8 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     await report({ step: 'target-changed', dimensions: [...dimensions] });
                 }
                 dependencies.onError?.(error, lease);
-                if (
-                    controller.signal.aborted ||
-                    ['LEASE_LOST', 'TARGET_CHANGED'].includes(
-                        (
-                            error as {
-                                code?: string;
-                            }
-                        ).code ?? '',
-                    )
-                )
+                const retainedWork = publication === 'pending' && dimensions.includes('generation-version');
+                if (watch.signal.aborted || !retainedWork && !transferring && (code === 'LEASE_LOST' || code === 'TARGET_CHANGED'))
                     await store
                         .pool()
                         .query(
@@ -683,8 +729,13 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         );
                 // A stopping worker can leave a durable candidate for the next
                 // lease. Expiry closes its attempt even when shutdown is abrupt.
-                if (!signal?.aborted && !slotSignal.aborted)
-                    await fail(lease, error).catch(() => {});
+                if (!signal?.aborted && !slotSignal.aborted) {
+                    if (!retainedWork) {
+                        if (publication === 'pending' && dimensions.some(d => d === 'latest-evidence' || d === 'check-sequence'))
+                            await store.failAttempt(lease,{code:'worker-error'}).catch(() => {});
+                        else await fail(lease, error).catch(() => {});
+                    }
+                }
                 return true;
             } finally {
                 await watch.stop();

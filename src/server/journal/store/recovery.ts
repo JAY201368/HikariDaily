@@ -6,7 +6,7 @@ import { weatherEvidenceId } from '../../cache/evidence-key';
 import { SourceTargetSchema, InstantSchema } from '../../../domain/schemas/primitives';
 import { assertSiteConfigVersion } from '../model/config';
 import { assertKnowledgeActive } from '../../workspace/knowledge';
-import { CandidateRecoverySchema, GenerationVersionsSchema, RunMetadataSchema, digest, candidateDigest, generationAnalysisDigest, fail, parsePublic } from './contracts';
+import { CandidateHandoffSchema, CandidateRecoverySchema, GenerationVersionsSchema, RunMetadataSchema, digest, candidateDigest, generationAnalysisDigest, fail, parsePublic, type CandidateRecovery } from './contracts';
 import type { JournalStore } from './index';
 import { AttemptDiagnostics } from './diagnostics';
 import { materializeEvidence, decodeArtifact, type ArtifactObject, type EvidenceRecord } from './artifacts';
@@ -143,7 +143,31 @@ async function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: AnyJ
     const analysis=parsePublic(store.options.generationAnalysisSchema!,row.payload), job=jobs.get(row.job_id), c=candidates.get(`${row.job_id}:${row.fence}`), fence=Number(row.fence);
     if (!Number.isSafeInteger(fence) || fence<=0 || !job || job.kind!=='generate' || job.evidence_id!==row.evidence_id || !data.journal_attempts.some(a=>a.job_id===row.job_id && String(a.fence)===String(row.fence)) || generationAnalysisDigest(row.job_id as string,fence,row.evidence_id as string,row.payload)!==row.digest) fail('RESTORE_INVALID');
     if (row.candidate_digest===null ? !!c : !c || c.generation_analysis_digest!==row.digest || c.digest!==row.candidate_digest) fail('RESTORE_INVALID');
-    const {recovery,...original} = analysis as {recovery?:unknown};
+    const {recovery,handoff,...original} = analysis as {recovery?:unknown;handoff?:unknown};
+    if (recovery && handoff) fail('RESTORE_INVALID');
+    if (handoff) {
+      const proof = parsePublic(CandidateHandoffSchema,handoff);
+      const source = candidates.get(`${proof.source.jobId}:${proof.source.fence}`);
+      const retained = candidates.get(`${proof.source.jobId}:${proof.retainedFence}`);
+      const sourceJob = jobs.get(proof.source.jobId);
+      const audit = artifacts.get(proof.source.analysisDigest);
+      const retainedAudit = retained?.generation_analysis_digest ? artifacts.get(retained.generation_analysis_digest) : null;
+      const check = data.journal_checks.find(check => sameDay(check,job!) && Number(check.sequence)===proof.check.sequence);
+      if (!c || !source || !retained || !retainedAudit || !sourceJob || !audit || !check || !sameDay(job!,sourceJob) ||
+        proof.target.jobId!==row.job_id || proof.target.fence!==fence || proof.target.identity!==job!.target_identity ||
+        proof.target.generationVersion!==Number(job!.generation_version) || proof.target.evidenceId!==row.evidence_id ||
+        proof.source.fence>proof.retainedFence || proof.retainedFence>=fence || Number(sourceJob.generation_version)>=proof.target.generationVersion ||
+        proof.retainedFence!==proof.source.fence && digest((retainedAudit.payload as {recovery?:CandidateRecovery}).recovery?.source ?? null)!==digest(proof.source) ||
+        proof.source.evidenceId!==sourceJob.evidence_id || digest(sourceJob.versions)!==digest(job!.versions) || source.generation_analysis_digest!==audit.digest ||
+        source.digest!==proof.source.candidateDigest || source.validation!==proof.source.validation || !['pending','passed'].includes(proof.source.validation) ||
+        source.validation_version!==proof.source.validationVersion ||
+        (source.validated_at ? new Date(source.validated_at as string).toISOString() : null)!==proof.source.validatedAt ||
+        new Date(source.content_generated_at as string).toISOString()!==proof.source.contentGeneratedAt ||
+        c.content_generated_at!==source.content_generated_at || c.validation!=='passed' || c.validation_version!==proof.check.validator ||
+        check.evidence_id!==proof.check.evidenceId || new Date(check.checked_at as string).toISOString()!==proof.check.weatherCheckedAt ||
+        digest((c.payload as {body:unknown}).body)!==proof.bodyDigest || digest((c.payload as {runs:unknown}).runs)!==digest((source.payload as {runs:unknown}).runs) ||
+        digest(original)!==digest(parsePublic(store.options.generationAnalysisSchema!,audit.payload))) fail('RESTORE_INVALID');
+    }
     if (recovery) {
       const proof = parsePublic(CandidateRecoverySchema,recovery);
       const source = candidates.get(`${proof.source.jobId}:${proof.source.fence}`);

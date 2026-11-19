@@ -12,9 +12,9 @@ import { assertSiteConfigVersion } from '../model/config';
 import { LEASED_STATES, MAX_ATTEMPTS, nextRetry } from '../jobs/policy';
 import { encodeArtifact, insertArtifact, readEvidence, FULL_ANALYSIS_CODEC, type AnalysisStorageCodec } from './artifacts';
 import { ComputationInputsSchema, ReuseContextSchema, WeatherValidationSchema, validateReuseContext, reconstructVerifiedWeather, checkVerificationDigest, type ReuseContext, type ComputationInputs, type WeatherValidation } from './reuse';
-import { CandidateMetadataSchema, CandidateRecoverySchema, RecoverySourceSchema, RetainGenerationSchema, DayKeySchema, FailureSchema, GenerationVersionsSchema, LeaseSchema, RunMetadataSchema,
+import { CandidateMetadataSchema, CandidateHandoffSchema, CandidateRecoverySchema, RecoverySourceSchema, RetainGenerationSchema, DayKeySchema, FailureSchema, GenerationVersionsSchema, LeaseSchema, RunMetadataSchema,
   JournalStoreError, digest, candidateDigest, generationAnalysisDigest, fail, parsePublic, shanghaiDay, shanghaiHour,
-  type CandidateRecovery, type RetainGeneration, type DayKey, type Failure, type GenerationVersions, type JobStatus, type Lease, type RecoverySource } from './contracts';
+  type CandidateHandoff, type CandidateRecovery, type RetainGeneration, type DayKey, type Failure, type GenerationVersions, type JobStatus, type Lease, type RecoverySource } from './contracts';
 import { appendAttemptDiagnostic, AttemptDiagnostics, diagnosticFailure, JournalTargetChangedError, targetVersionChanges, type DiagnosticEvent, type RecoveryRejection, type TargetDimension } from './diagnostics';
 export * from './contracts';
 export * from './reuse';
@@ -34,6 +34,8 @@ export type SavedCandidateSource<B,G> = {
   attemptOutcome: string | null;
 };
 type CandidateSourceResult<B,G> = {candidate: SavedCandidateSource<B,G>} | {reason: RecoveryRejection};
+type SourceAttempt = {jobId:string;fence:number};
+const IN_FLIGHT_STATES: JobStatus[] = ['generating','validating','ready'];
 const recoverySourcesSQL = `FROM journal_candidates c
   JOIN journal_attempts a USING(job_id,fence)
   WHERE c.job_id=$1 AND c.fence<$2 AND c.validation IN ('pending','passed')
@@ -95,14 +97,32 @@ export class JournalStore<B,A,P,G=unknown> {
     return check?.sequence === day.check_sequence;
   }
   /** Every write takes the day lock before the job lock. No I/O occurs inside these locks. */
-  private async lockedLease(client: PoolClient, input: Lease): Promise<{ day: DayRow; job: JobRow; now: Date }> {
+  private async lockedLease(client: PoolClient, input: Lease, work = false): Promise<{ day: DayRow; job: JobRow; now: Date }> {
     const lease = LeaseSchema.parse(input);
     const day = await this.lockDay(client, lease);
     const job = (await client.query<JobRow>('SELECT * FROM journal_jobs WHERE id=$1 AND place_id=$2 AND local_date=$3 FOR UPDATE', [lease.jobId,lease.placeId,lease.localDate])).rows[0];
     const now = this.instant();
     if (!job || !LEASED_STATES.includes(job.status) || job.lease_token !== lease.token || asSafeNumber(job.fence) !== lease.fence || !job.lease_expires_at || job.lease_expires_at.getTime() <= now.getTime()) fail('LEASE_LOST');
-    if (!await this.currentJob(client,day,job)) throw new JournalTargetChangedError(this.dayTargetChanges(day,job));
+    const current = await this.currentJob(client,day,job);
+    const guardedWork = work && job.kind === 'generate' && this.options.candidateRecoveryValidator;
+    if (!current && !(guardedWork && IN_FLIGHT_STATES.includes(job.status)))
+      throw new JournalTargetChangedError(this.dayTargetChanges(day,job));
+    if (guardedWork) await this.assertGenerationAuthority(client,lease,now);
     return {day,job,now};
+  }
+  private async assertGenerationAuthority(client: PoolClient, lease: Lease, now: Date) {
+    if (shanghaiDay(now) !== lease.localDate) throw new JournalTargetChangedError(['date']);
+    if (!(await client.query('SELECT 1 FROM journal_places WHERE id=$1 AND (pinned OR active_until>$2) FOR SHARE',[lease.placeId,now])).rowCount)
+      throw new JournalTargetChangedError(['place-inactive']);
+    await assertSiteConfigVersion(client,lease.versions!.siteConfig);
+    await assertKnowledgeActive(client,lease.versions!.knowledgeReferences);
+  }
+  async assertGenerationDispatch(client: PoolClient, lease: Lease) {
+    const now = this.instant();
+    const result = await client.query(`SELECT 1 FROM journal_jobs WHERE id=$1 AND lease_token=$2 AND fence=$3 AND lease_expires_at>$4 AND status='generating' AND attempt<=$5 FOR SHARE`,
+      [lease.jobId,lease.token,lease.fence,now,MAX_ATTEMPTS]);
+    if (!result.rowCount) fail('LEASE_LOST');
+    await this.assertGenerationAuthority(client,lease,now);
   }
   async visit(targetInput: SourceTarget) {
     const target = parsePublic(SourceTargetSchema,targetInput);
@@ -188,8 +208,17 @@ export class JournalStore<B,A,P,G=unknown> {
     else if (outcome === 'superseded' && asSafeNumber(job.fence) > 0)
       await appendAttemptDiagnostic(client,job.id,job.fence,{step:'target-changed',dimensions},now);
   }
-  private async supersedeOld(client: PoolClient, key: DayKey, kind: 'check' | 'generate', keepId: string, now: Date, replacement?: {identity:string;evidenceId:string;versions:GenerationVersions;dimensions:TargetDimension[]}) {
-    const rows = (await client.query<JobRow>(`UPDATE journal_jobs SET status='superseded',lease_token=NULL,lease_expires_at=NULL,updated_at=$5 WHERE place_id=$1 AND local_date=$2 AND kind=$3 AND id<>$4 AND status NOT IN ('completed','published','superseded') RETURNING *`,[key.placeId,key.localDate,kind,keepId,now])).rows;
+  private async retireWork(client: PoolClient, day: DayRow, job: JobRow, now: Date, diagnostic?: DiagnosticEvent) {
+    if (diagnostic) await appendAttemptDiagnostic(client,job.id,job.fence,diagnostic,now);
+    await client.query("UPDATE journal_jobs SET status='superseded',lease_token=NULL,lease_expires_at=NULL,updated_at=$2 WHERE id=$1",[job.id,now]);
+    await this.finishAttempt(client,job,now,'superseded',null,this.dayTargetChanges(day,job));
+  }
+  private async supersedeOld(client: PoolClient, key: DayKey, kind: 'check' | 'generate', keepId: string, now: Date, replacement?: {identity:string;evidenceId:string;versions:GenerationVersions;dimensions:TargetDimension[]}, retainWork = false) {
+    const rows = (await client.query<JobRow>(`UPDATE journal_jobs SET status='superseded',lease_token=NULL,lease_expires_at=NULL,updated_at=$5
+      WHERE place_id=$1 AND local_date=$2 AND kind=$3 AND id<>$4 AND status NOT IN ('completed','published','superseded')
+        AND NOT ($6 AND status=ANY($7::text[]) AND (lease_expires_at>$5 OR EXISTS(SELECT 1 FROM journal_candidates c
+          WHERE c.job_id=journal_jobs.id AND c.fence=journal_jobs.fence AND c.validation IN ('pending','passed')))) RETURNING *`,
+      [key.placeId,key.localDate,kind,keepId,now,retainWork,IN_FLIGHT_STATES])).rows;
     for (const job of rows) {
       const dimensions: TargetDimension[] = [];
       if (kind === 'check') dimensions.push('check-sequence');
@@ -210,10 +239,12 @@ export class JournalStore<B,A,P,G=unknown> {
     const result = await this.transaction(async client => {
       const now = this.instant();
       const runnable = `((j.status IN ('queued','retry_wait') AND j.available_at<=$1) OR (j.status=ANY($2::text[]) AND j.lease_expires_at<=$1))`;
-      const days = (await client.query<DayRow>(`SELECT d.*,to_char(d.local_date,'YYYY-MM-DD') AS local_date_text FROM journal_days d WHERE EXISTS (SELECT 1 FROM journal_jobs j WHERE j.place_id=d.place_id AND j.local_date=d.local_date AND ${runnable} AND ($3::text IS NULL OR j.kind=$3)) AND ($4::text IS NULL OR d.place_id=$4) AND (NOT $5::boolean OR (d.local_date=$6 AND EXISTS(SELECT 1 FROM journal_places p WHERE p.id=d.place_id AND (p.pinned OR p.active_until>$1)))) ORDER BY d.local_date,d.place_id FOR UPDATE OF d SKIP LOCKED LIMIT 1`,[now,LEASED_STATES,options.kind ?? null,options.placeId ?? null,options.currentActiveOnly ?? false,shanghaiDay(now)])).rows;
+      const targetOnly = options.kind === 'generate' && options.currentActiveOnly && this.options.candidateRecoveryValidator;
+      const currentGeneration = targetOnly ? 'AND j.generation_version=(SELECT generation_version FROM journal_days d WHERE d.place_id=j.place_id AND d.local_date=j.local_date)' : '';
+      const days = (await client.query<DayRow>(`SELECT d.*,to_char(d.local_date,'YYYY-MM-DD') AS local_date_text FROM journal_days d WHERE EXISTS (SELECT 1 FROM journal_jobs j WHERE j.place_id=d.place_id AND j.local_date=d.local_date AND ${runnable} AND ($3::text IS NULL OR j.kind=$3) ${currentGeneration}) AND ($4::text IS NULL OR d.place_id=$4) AND (NOT $5::boolean OR (d.local_date=$6 AND EXISTS(SELECT 1 FROM journal_places p WHERE p.id=d.place_id AND (p.pinned OR p.active_until>$1)))) ORDER BY d.local_date,d.place_id FOR UPDATE OF d SKIP LOCKED LIMIT 1`,[now,LEASED_STATES,options.kind ?? null,options.placeId ?? null,options.currentActiveOnly ?? false,shanghaiDay(now)])).rows;
       if (!days[0]) return null;
       const day = days[0];
-      const jobs = (await client.query<JobRow>(`SELECT j.* FROM journal_jobs j WHERE j.place_id=$4 AND j.local_date=$5 AND ${runnable} AND ($3::text IS NULL OR j.kind=$3) ORDER BY j.available_at,j.created_at,j.id FOR UPDATE SKIP LOCKED`,[now,LEASED_STATES,options.kind ?? null,day.place_id,day.local_date_text])).rows;
+      const jobs = (await client.query<JobRow>(`SELECT j.* FROM journal_jobs j WHERE j.place_id=$4 AND j.local_date=$5 AND ${runnable} AND ($3::text IS NULL OR j.kind=$3) ${currentGeneration} ORDER BY j.available_at,j.created_at,j.id FOR UPDATE SKIP LOCKED`,[now,LEASED_STATES,options.kind ?? null,day.place_id,day.local_date_text])).rows;
       for (const job of jobs) {
         const current = await this.currentJob(client,day,job);
         if (current && LEASED_STATES.includes(job.status))
@@ -249,7 +280,7 @@ export class JournalStore<B,A,P,G=unknown> {
   async heartbeat(lease: Lease, leaseMs: number) {
     z.number().int().positive().parse(leaseMs);
     return this.transaction(async client => {
-      const {job,now} = await this.lockedLease(client,lease);
+      const {job,now} = await this.lockedLease(client,lease,true);
       const expires = new Date(Math.max(job.lease_expires_at!.getTime(),now.getTime()+leaseMs));
       await client.query('UPDATE journal_jobs SET lease_expires_at=$2,updated_at=$3 WHERE id=$1',[job.id,expires,now]);
       this.assertAlive({...job,lease_expires_at:expires});
@@ -259,7 +290,12 @@ export class JournalStore<B,A,P,G=unknown> {
   async failAttempt(lease: Lease, input: Failure, diagnostic?: DiagnosticEvent) {
     const failure = parsePublic(FailureSchema,input);
     return this.transaction(async client => {
-      const {job,now} = await this.lockedLease(client,lease), retry = nextRetry(job.attempt,now,failure.retryAfterMs);
+      const {day,job,now} = await this.lockedLease(client,lease,true);
+      if (job.kind === 'generate' && !await this.currentJob(client,day,job)) {
+        await this.retireWork(client,day,job,now,diagnostic);
+        return {status:'superseded' as const,availableAt:null};
+      }
+      const retry = nextRetry(job.attempt,now,failure.retryAfterMs);
       const status = retry ? 'retry_wait' : 'failed';
       await client.query('UPDATE journal_jobs SET status=$2,available_at=$3,lease_token=NULL,lease_expires_at=NULL,failure=$4,updated_at=$5 WHERE id=$1',[job.id,status,retry ?? now,JSON.stringify(failure),now]);
       if (diagnostic && job.kind === 'generate') await appendAttemptDiagnostic(client,job.id,job.fence,diagnostic,now);
@@ -284,13 +320,13 @@ export class JournalStore<B,A,P,G=unknown> {
       return {jobId:job.id,retryCycle:job.retry_cycle+1};
     });
   }
-  async completeCheck(lease: Lease, input: { weather: WeatherEvidence; analysis: A; projection: P; generation: GenerationVersions | null; retainGeneration?: RetainGeneration; reuseContext?: ReuseContext }) {
+  async completeCheck(lease: Lease, input: { weather: WeatherEvidence; analysis: A; projection: P; generation: GenerationVersions | null; retainGeneration?: RetainGeneration; reuseContext?: ReuseContext; retainInFlight?: boolean }) {
     // Schema checks, canonicalization, hashing and asynchronous gzip precede all day/job locks.
-    const parsed = parsePublic(z.strictObject({weather:WeatherEvidenceSchema,analysis:this.options.analysisSchema,projection:this.options.projectionSchema,generation:GenerationVersionsSchema.nullable(),retainGeneration:RetainGenerationSchema.optional(),reuseContext:ReuseContextSchema.optional()}),input);
+    const parsed = parsePublic(z.strictObject({weather:WeatherEvidenceSchema,analysis:this.options.analysisSchema,projection:this.options.projectionSchema,generation:GenerationVersionsSchema.nullable(),retainGeneration:RetainGenerationSchema.optional(),reuseContext:ReuseContextSchema.optional(),retainInFlight:z.boolean().optional()}),input);
     const {weather,analysis,projection,generation:versions,retainGeneration} = parsed;
     const context = parsed.reuseContext ? validateReuseContext(weather,parsed.reuseContext) : null;
     if (weather.target.locationId !== lease.placeId || weather.target.localDate !== lease.localDate || (versions && versions.evidence !== weather.schemaVersion)) fail('INVALID_PUBLIC_PAYLOAD');
-    if (retainGeneration && versions !== null) fail('INVALID_PUBLIC_PAYLOAD');
+    if (retainGeneration && versions !== null || parsed.retainInFlight && (!context || !versions || !this.options.candidateRecoveryValidator)) fail('INVALID_PUBLIC_PAYLOAD');
     if (context && versions && (versions.siteConfig !== context.computationInputs.siteConfigVersion || versions.prompt !== context.computationInputs.promptVersion || digest(versions.models) !== digest(context.computationInputs.models) || digest(versions.knowledgeReferences) !== digest(context.computationInputs.knowledgeReferences) || versions.parameters.photography !== context.computationInputs.parameters.photography.parameterVersion || versions.parameters.sunset !== context.computationInputs.parameters.sunset.parameterVersion || versions.fusion !== context.computationInputs.parameters.fusion.version)) fail('INVALID_PUBLIC_PAYLOAD');
     const evidenceId = digest({weather,analysis,projection}), computationIdentity = context ? digest(context.computationInputs) : null;
     const encoded = this.options.analysisStorageCodec ? this.options.analysisStorageCodec.encode(analysis,weather) : analysis;
@@ -316,7 +352,7 @@ export class JournalStore<B,A,P,G=unknown> {
         const old = (await client.query('SELECT computation_identity,computation_inputs FROM journal_evidence WHERE id=$1',[evidenceId])).rows[0];
         if (old.computation_identity !== computationIdentity || digest(old.computation_inputs) !== computationIdentity) fail('TARGET_CHANGED');
       }
-      return this.finishCheck(client,lease,day,job,now,evidenceId,projection,context,versions,retainGeneration);
+      return this.finishCheck(client,lease,day,job,now,evidenceId,projection,context,versions,retainGeneration,false,parsed.retainInFlight);
     });
   }
   /** Explicit reuse requires actual current weather and the exact full computation inputs. */
@@ -344,13 +380,13 @@ export class JournalStore<B,A,P,G=unknown> {
     await assertSiteConfigVersion(client,inputs.siteConfigVersion);
     await assertKnowledgeActive(client,inputs.knowledgeReferences);
   }
-  private async finishCheck(client: PoolClient, lease: Lease, day: DayRow, job: JobRow, now: Date, evidenceId: string, projection: P, context: ReuseContext | null, versions: GenerationVersions | null, retainGeneration?: RetainGeneration, explicitReuse = false) {
+  private async finishCheck(client: PoolClient, lease: Lease, day: DayRow, job: JobRow, now: Date, evidenceId: string, projection: P, context: ReuseContext | null, versions: GenerationVersions | null, retainGeneration?: RetainGeneration, explicitReuse = false, retainInFlight = false) {
     const computationIdentity = context ? digest(context.computationInputs) : null;
     const verificationDigest = context ? checkVerificationDigest({checkId:job.check_id!,placeId:lease.placeId,localDate:lease.localDate,checkSequence:asSafeNumber(day.check_sequence),weatherCheckedAt:iso(now),evidenceId,projection,computationIdentity:computationIdentity!,verification:context.verification}) : null;
     await client.query('UPDATE journal_checks SET checked_at=$2,evidence_id=$3,projection=$4,computation_identity=$5,verification=$6,verification_digest=$7 WHERE id=$1',[job.check_id,now,evidenceId,JSON.stringify(projection),computationIdentity,context ? JSON.stringify(context.verification) : null,verificationDigest]);
     await client.query('UPDATE journal_days SET latest_check_sequence=check_sequence,latest_evidence_id=$3,weather_checked_at=$4 WHERE place_id=$1 AND local_date=$2',[lease.placeId,lease.localDate,evidenceId,now]);
     let generationJobId: string | null = null;
-    if (versions) generationJobId=await this.targetGeneration(client,day,lease,evidenceId,versions,now);
+    if (versions) generationJobId=await this.targetGeneration(client,day,lease,evidenceId,versions,now,[],retainInFlight);
     else if (!retainGeneration && (explicitReuse || day.latest_evidence_id !== evidenceId || day.generation_evidence_id !== evidenceId)) {
       await client.query('UPDATE journal_days SET generation_evidence_id=NULL,desired_identity=NULL WHERE place_id=$1 AND local_date=$2',[lease.placeId,lease.localDate]);
       await this.supersedeOld(client,lease,'generate','00000000-0000-0000-0000-000000000000',now);
@@ -369,13 +405,20 @@ export class JournalStore<B,A,P,G=unknown> {
     await assertKnowledgeActive(client,target.versions!.knowledgeReferences);
     if (!weatherMatches) fail('TARGET_CHANGED');
   }
-  private async targetGeneration(client: PoolClient, day: DayRow, key: DayKey, evidenceId: string, versions: GenerationVersions, now: Date, dimensions: TargetDimension[] = []): Promise<string> {
+  private async targetGeneration(client: PoolClient, day: DayRow, key: DayKey, evidenceId: string, versions: GenerationVersions, now: Date, dimensions: TargetDimension[] = [], retainInFlight = false): Promise<string> {
     const identity=digest({evidenceId,versions});
     if (day.desired_identity===identity && day.generation_evidence_id===evidenceId) {
       const previous=(await client.query("SELECT id,status FROM journal_jobs WHERE place_id=$1 AND local_date=$2 AND kind='generate' AND target_identity=$3 AND generation_version=$4",[key.placeId,key.localDate,identity,day.generation_version])).rows[0];
       if (!previous) return fail('TARGET_CHANGED');
       if (previous.status !== 'superseded') return previous.id as string;
     }
+    const compatible = retainInFlight && shanghaiDay(now) === key.localDate && !!(await client.query(`SELECT 1 FROM journal_jobs j
+      JOIN journal_evidence previous ON previous.id=j.evidence_id JOIN journal_evidence next ON next.id=$4
+      JOIN journal_places p ON p.id=j.place_id
+      WHERE j.place_id=$1 AND j.local_date=$2 AND j.kind='generate' AND j.generation_version=$3
+        AND j.versions=$5::jsonb AND previous.computation_inputs-'weatherContentIdentity'=next.computation_inputs-'weatherContentIdentity'
+        AND (p.pinned OR p.active_until>$6) FOR SHARE OF p`,
+      [key.placeId,key.localDate,day.generation_version,evidenceId,JSON.stringify(versions),now])).rowCount;
     const next=asSafeNumber(day.generation_version)+1, jobId=randomUUID();
     await client.query('UPDATE journal_days SET generation_version=$3,desired_identity=$4,generation_evidence_id=$5 WHERE place_id=$1 AND local_date=$2',[key.placeId,key.localDate,next,identity,evidenceId]);
     await client.query(`INSERT INTO journal_jobs(id,place_id,local_date,kind,dedupe_key,generation_version,evidence_id,versions,available_at,created_at,updated_at,target_identity) VALUES($1,$2,$3,'generate',$4,$5,$6,$7,$8,$8,$8,$9)`,[jobId,key.placeId,key.localDate,`${identity}:${next}`,next,evidenceId,JSON.stringify(versions),now,identity]);
@@ -388,7 +431,7 @@ export class JournalStore<B,A,P,G=unknown> {
           dimensions = [...dimensions,'time-projection'];
       }
     }
-    await this.supersedeOld(client,key,'generate',jobId,now,{identity,evidenceId,versions,dimensions});
+    await this.supersedeOld(client,key,'generate',jobId,now,{identity,evidenceId,versions,dimensions},compatible);
     return jobId;
   }
   /** Scheduler may advance configuration/model targets without repeating an already completed hourly check. */
@@ -404,9 +447,9 @@ export class JournalStore<B,A,P,G=unknown> {
   }
   /** Time-only refresh is prepared outside locks at actual dequeue time. Weather
    * clocks stay attached to the completed upstream check, never this operation. */
-  async refreshTimeTarget(keyInput: DayKey, input: {eventId:string; expected:{evidenceId:string;checkSequence:number;generationVersion:number;identity:string|null;generationEvidenceId:string|null};weather:WeatherEvidence;analysis:A;projection:P;versions:GenerationVersions;computationInputs:ComputationInputs}) {
+  async refreshTimeTarget(keyInput: DayKey, input: {eventId:string; expected:{evidenceId:string;checkSequence:number;generationVersion:number;identity:string|null;generationEvidenceId:string|null};weather:WeatherEvidence;analysis:A;projection:P;versions:GenerationVersions;computationInputs:ComputationInputs;inFlightProjection?:boolean}) {
     const key=DayKeySchema.parse(keyInput);
-    const parsed=parsePublic(z.strictObject({eventId:z.string().regex(/^[a-f0-9]{64}$/),expected:z.strictObject({evidenceId:z.string(),checkSequence:z.number().int().positive(),generationVersion:z.number().int().nonnegative(),identity:z.string().nullable(),generationEvidenceId:z.string().nullable()}),weather:WeatherEvidenceSchema,analysis:this.options.analysisSchema,projection:this.options.projectionSchema,versions:GenerationVersionsSchema,computationInputs:ComputationInputsSchema}),input);
+    const parsed=parsePublic(z.strictObject({eventId:z.string().regex(/^[a-f0-9]{64}$/),expected:z.strictObject({evidenceId:z.string(),checkSequence:z.number().int().positive(),generationVersion:z.number().int().nonnegative(),identity:z.string().nullable(),generationEvidenceId:z.string().nullable()}),weather:WeatherEvidenceSchema,analysis:this.options.analysisSchema,projection:this.options.projectionSchema,versions:GenerationVersionsSchema,computationInputs:ComputationInputsSchema,inFlightProjection:z.boolean().optional()}),input);
     if(parsed.computationInputs.weatherContentIdentity!==weatherEvidenceId(parsed.weather) || parsed.versions.evidence!==parsed.weather.schemaVersion)fail('INVALID_PUBLIC_PAYLOAD');
     const original=await this.getEvidence(parsed.expected.evidenceId);
     if (!original || weatherEvidenceId(original.weather)!==weatherEvidenceId(parsed.weather) || parsed.weather.target.locationId!==key.placeId || parsed.weather.target.localDate!==key.localDate) fail('TARGET_CHANGED');
@@ -421,6 +464,16 @@ export class JournalStore<B,A,P,G=unknown> {
       if (day.latest_evidence_id!==expected.evidenceId || asSafeNumber(day.latest_check_sequence)!==expected.checkSequence || asSafeNumber(day.generation_version)!==expected.generationVersion || day.desired_identity!==expected.identity || day.generation_evidence_id!==expected.generationEvidenceId) fail('TARGET_CHANGED');
       const request=(await client.query('SELECT * FROM journal_refresh_requests WHERE event_id=$1 AND place_id=$2 AND local_date=$3 FOR UPDATE',[parsed.eventId,key.placeId,key.localDate])).rows[0];
       if (!request || request.consumed_at || request.latest_evidence_id!==expected.evidenceId || Number(request.check_sequence)!==expected.checkSequence || Number(request.generation_version)!==expected.generationVersion || request.generation_identity!==expected.identity || request.generation_evidence_id!==expected.generationEvidenceId) fail('TARGET_CHANGED');
+      if (parsed.inFlightProjection) {
+        const current = (await client.query("SELECT id,status FROM journal_jobs WHERE place_id=$1 AND local_date=$2 AND kind='generate' AND generation_version=$3",[key.placeId,key.localDate,expected.generationVersion])).rows[0];
+        if (!current || !IN_FLIGHT_STATES.includes(current.status)) {
+          // A concurrent publication served this projection. Consume the event
+          // so it cannot reopen the target on the next queue turn.
+          if (current?.status === 'published')
+            await client.query('UPDATE journal_refresh_requests SET consumed_at=$2 WHERE event_id=$1',[parsed.eventId,now]);
+          return null;
+        }
+      }
       if (request.reason==='time' && digest(previous.computation_inputs)!==digest(parsed.computationInputs)) fail('TARGET_CHANGED');
       await this.assertComputationAuthority(client,parsed.computationInputs);
       if (digest(parsed.versions.models)!==digest(parsed.computationInputs.models) || parsed.versions.siteConfig!==parsed.computationInputs.siteConfigVersion || parsed.versions.prompt!==parsed.computationInputs.promptVersion || digest(parsed.versions.knowledgeReferences)!==digest(parsed.computationInputs.knowledgeReferences) || parsed.versions.parameters.photography!==parsed.computationInputs.parameters.photography.parameterVersion || parsed.versions.parameters.sunset!==parsed.computationInputs.parameters.sunset.parameterVersion || parsed.versions.fusion!==parsed.computationInputs.parameters.fusion.version) fail('INVALID_PUBLIC_PAYLOAD');
@@ -429,7 +482,7 @@ export class JournalStore<B,A,P,G=unknown> {
       await insertArtifact(client,weatherObject); await insertArtifact(client,analysisObject);
       await client.query(`INSERT INTO journal_evidence(id,place_id,local_date,source_identity,weather,analysis,projection,captured_at,storage_format,weather_object_digest,analysis_object_digest,analysis_codec,computation_inputs,computation_identity)
         VALUES($1,$2,$3,$4,NULL,NULL,$5,$6,'objects-v1',$7,$8,$9,$10,$11) ON CONFLICT(id) DO NOTHING`,[evidenceId,key.placeId,key.localDate,parsed.weather.id,JSON.stringify(parsed.projection),now,weatherObject.digest,analysisObject.digest,this.options.analysisStorageCodec?.id ?? FULL_ANALYSIS_CODEC,JSON.stringify(parsed.computationInputs),digest(parsed.computationInputs)]);
-      const jobId=await this.targetGeneration(client,day,key,evidenceId,parsed.versions,now,[request.reason === 'time' ? 'time-projection' : 'authority-refresh']);
+      const jobId=await this.targetGeneration(client,day,key,evidenceId,parsed.versions,now,[request.reason === 'time' ? 'time-projection' : 'authority-refresh'],request.reason === 'time');
       await client.query('UPDATE journal_refresh_requests SET consumed_at=$2,result_evidence_id=$3,result_job_id=$4 WHERE event_id=$1',[parsed.eventId,now,evidenceId,jobId]);
       return {evidenceId,jobId};
     });
@@ -437,8 +490,10 @@ export class JournalStore<B,A,P,G=unknown> {
   async transition(lease: Lease, target: 'generating' | 'validating') {
     z.enum(['generating','validating']).parse(target);
     return this.transaction(async client => {
-      const {job,now} = await this.lockedLease(client,lease);
+      const {job,now} = await this.lockedLease(client,lease,true);
       if (job.kind !== 'generate' || !((job.status === 'leased' && target === 'generating' && job.attempt <= MAX_ATTEMPTS) || (job.status === 'generating' && target === 'validating'))) fail('INVALID_TRANSITION');
+      if (target === 'generating' && this.options.candidateRecoveryValidator)
+        await this.supersedeOld(client,lease,'generate',job.id,now,{identity:job.target_identity!,evidenceId:job.evidence_id!,versions:job.versions!,dimensions:[]});
       if (target === 'validating' && !(await client.query('SELECT 1 FROM journal_candidates WHERE job_id=$1 AND fence=$2',[job.id,job.fence])).rowCount) fail('INVALID_TRANSITION');
       await client.query('UPDATE journal_jobs SET status=$2,updated_at=$3 WHERE id=$1',[job.id,target,now]);
       await appendAttemptDiagnostic(client,job.id,job.fence,{step:target},now);
@@ -452,7 +507,7 @@ export class JournalStore<B,A,P,G=unknown> {
       : generationAnalysisInput === undefined ? null : fail('INVALID_PUBLIC_PAYLOAD');
     if (this.options.generationAnalysisSchema && generationAnalysisInput === undefined) fail('INVALID_PUBLIC_PAYLOAD');
     return this.transaction(async client => {
-      const {job,now} = await this.lockedLease(client,lease);
+      const {job,now} = await this.lockedLease(client,lease,true);
       if (job.kind !== 'generate' || job.status !== 'generating' || job.attempt > MAX_ATTEMPTS || Date.parse(metadata.generatedAt)>now.getTime()) fail('INVALID_TRANSITION');
       const snapshot: PublicSnapshot<B> = {schemaVersion:'journal-public-v1',versions:job.versions!,body,runs:metadata.runs};
       const analysisDigest = this.options.generationAnalysisSchema ? generationAnalysisDigest(job.id,asSafeNumber(job.fence),job.evidence_id!,analysis) : null;
@@ -473,7 +528,7 @@ export class JournalStore<B,A,P,G=unknown> {
     if (!this.options.generationAnalysisSchema) return fail('INVALID_PUBLIC_PAYLOAD');
     const analysis = parsePublic(this.options.generationAnalysisSchema,analysisInput);
     return this.transaction(async client => {
-      const {job,now} = await this.lockedLease(client,lease);
+      const {job,now} = await this.lockedLease(client,lease,true);
       if (job.kind !== 'generate') fail('INVALID_TRANSITION');
       if ((await client.query('SELECT 1 FROM journal_candidates WHERE job_id=$1 AND fence=$2',[job.id,job.fence])).rowCount) fail('PUBLISH_CONFLICT');
       const analysisDigest = generationAnalysisDigest(job.id,asSafeNumber(job.fence),job.evidence_id!,analysis);
@@ -488,7 +543,7 @@ export class JournalStore<B,A,P,G=unknown> {
   async validateCandidate(lease: Lease, result: { passed: boolean; version: string }) {
     parsePublic(z.strictObject({passed:z.boolean(),version:z.string().min(1)}),result);
     return this.transaction(async client => {
-      const {job,now} = await this.lockedLease(client,lease);
+      const {job,now} = await this.lockedLease(client,lease,true);
       if (job.status !== 'validating' || job.kind !== 'generate') fail('INVALID_TRANSITION');
       const candidate = await client.query(`UPDATE journal_candidates SET validation=$3,validation_version=$4,validated_at=$5 WHERE job_id=$1 AND fence=$2 AND validation='pending' RETURNING digest,generation_analysis_digest`,[job.id,job.fence,result.passed ? 'passed' : 'failed',result.version,now]);
       if (!candidate.rowCount) fail('INVALID_TRANSITION');
@@ -505,14 +560,15 @@ export class JournalStore<B,A,P,G=unknown> {
     z.number().int().positive().parse(fence);
     return this.readCandidateSource(this.pool(),jobId,fence);
   }
-  private async readCandidateSource(client: Pool | PoolClient, jobId: string, fence: number): Promise<CandidateSourceResult<B,G>> {
+  private async readCandidateSource(client: Pool | PoolClient, jobId: string, fence: number, inFlight = false): Promise<CandidateSourceResult<B,G>> {
     const row = (await client.query(`SELECT c.*,j.kind,j.status,j.place_id,to_char(j.local_date,'YYYY-MM-DD') AS local_date_text,
       j.evidence_id,j.target_identity,j.versions,a.outcome,a.finished_at,a.failure
       FROM journal_candidates c JOIN journal_jobs j ON j.id=c.job_id
       LEFT JOIN journal_attempts a ON a.job_id=c.job_id AND a.fence=c.fence
       WHERE c.job_id=$1 AND c.fence=$2`,[jobId,fence])).rows[0];
     if (!row) return {reason:'source-missing'};
-    if (row.kind !== 'generate' || !row.finished_at || !row.outcome) return {reason:'source-binding'};
+    const validAttempt = inFlight ? IN_FLIGHT_STATES.includes(row.status) && !row.finished_at && !row.outcome : row.finished_at && row.outcome;
+    if (row.kind !== 'generate' || !validAttempt) return {reason:'source-binding'};
     if (!row.generation_analysis_digest) return {reason:'analysis-missing'};
     let source: RecoverySource, payload: PublicSnapshot<B>;
     try {
@@ -550,12 +606,87 @@ export class JournalStore<B,A,P,G=unknown> {
     const rows = (await this.pool().query(`SELECT c.fence ${recoverySourcesSQL} ORDER BY c.fence DESC`,[lease.jobId,lease.fence])).rows;
     return rows.map(row => asSafeNumber(row.fence));
   }
-  private assertRecoveryCheck(day: DayRow, recovery: CandidateRecovery) {
+  /** Superseded targets have no claim path. An older work-only attempt can
+   * supply a saved artifact to the currently claimed target. */
+  async findHandoffSource(lease: Lease) {
+    const row = (await this.pool().query(`SELECT j.id,j.fence FROM journal_jobs j JOIN journal_candidates c ON c.job_id=j.id AND c.fence=j.fence
+      WHERE j.place_id=$1 AND j.local_date=$2 AND j.kind='generate' AND j.generation_version<$3
+        AND j.status=ANY($4::text[]) AND c.validation IN ('pending','passed') ORDER BY j.generation_version DESC LIMIT 1`,
+      [lease.placeId,lease.localDate,lease.generationVersion,IN_FLIGHT_STATES])).rows[0];
+    if (!row) return null;
+    const source = {jobId:row.id as string,fence:asSafeNumber(row.fence)};
+    return {source,read:await this.readHandoffSource(this.pool(),source)};
+  }
+  private async readHandoffSource(client: Pool | PoolClient, retained: SourceAttempt): Promise<CandidateSourceResult<B,G>> {
+    const read = await this.readCandidateSource(client,retained.jobId,retained.fence,true);
+    if (!('candidate' in read)) return read;
+    const {recovery,handoff,...rest} = read.candidate.analysis as {recovery?:CandidateRecovery;handoff?:CandidateHandoff};
+    if (handoff) return {reason:'source-binding'};
+    if (!recovery) return read;
+    if (recovery.source.jobId !== retained.jobId || recovery.source.fence >= retained.fence) return {reason:'source-binding'};
+    const original = await this.readCandidateSource(client,retained.jobId,recovery.source.fence);
+    if (!('candidate' in original)) return original;
+    if (digest(recovery.source) !== digest(original.candidate.source) || digest(original.candidate.analysis) !== digest(rest) ||
+      digest(original.candidate.payload) !== digest(read.candidate.payload)) return {reason:'source-binding'};
+    return original;
+  }
+  private async lockHandoffJob(client: PoolClient, lease: Lease, source: SourceAttempt) {
+    const job = (await client.query<JobRow>(`SELECT * FROM journal_jobs WHERE id=$1 AND fence=$2 AND place_id=$3 AND local_date=$4
+      AND kind='generate' AND generation_version<$5 AND status=ANY($6::text[]) FOR UPDATE`,
+      [source.jobId,source.fence,lease.placeId,lease.localDate,lease.generationVersion,IN_FLIGHT_STATES])).rows[0];
+    if (!job) return fail('PUBLISH_CONFLICT');
+    return job;
+  }
+  async rejectHandoff(lease: Lease, source: SourceAttempt, check: CandidateRecovery['check'], diagnostic: DiagnosticEvent) {
+    return this.transaction(async client => {
+      const {day,job,now} = await this.lockedLease(client,lease);
+      if (job.status !== 'leased') fail('INVALID_TRANSITION');
+      this.assertRecoveryCheck(day,{check});
+      const retired = await this.lockHandoffJob(client,lease,source);
+      await this.retireWork(client,day,retired,now,diagnostic);
+    });
+  }
+  private assertRecoveryCheck(day: DayRow, recovery: Pick<CandidateRecovery,'check'>) {
     const dimensions: TargetDimension[] = [];
     if (day.latest_evidence_id !== recovery.check.evidenceId) dimensions.push('latest-evidence');
     if (asSafeNumber(day.latest_check_sequence) !== recovery.check.sequence ||
       !day.weather_checked_at || iso(day.weather_checked_at) !== recovery.check.weatherCheckedAt) dimensions.push('check-sequence');
     if (dimensions.length) throw new JournalTargetChangedError(dimensions);
+  }
+  handoffCandidate(lease: Lease, source: SavedCandidateSource<B,G>, handoff: CandidateHandoff, body: B) {
+    if (!this.options.generationAnalysisSchema) return fail('INVALID_PUBLIC_PAYLOAD');
+    const audit = parsePublic(this.options.generationAnalysisSchema,{...source.analysis,handoff});
+    const snapshot: PublicSnapshot<B> = { ...source.payload, versions:lease.versions!, body:parsePublic(this.options.bodySchema,body) };
+    if (digest(snapshot.body) !== handoff.bodyDigest) fail('PUBLISH_CONFLICT');
+    const auditDigest = generationAnalysisDigest(lease.jobId,lease.fence,lease.evidenceId!,audit);
+    return {audit,snapshot,auditDigest,digest:candidateDigest(snapshot,source.source.contentGeneratedAt,auditDigest)};
+  }
+  private async installHandoff(client: PoolClient, lease: Lease, day: DayRow, job: JobRow, now: Date, handoff: CandidateHandoff, body: B, expectedDigest: string) {
+    if (job.status !== 'leased' || job.attempt > MAX_ATTEMPTS) fail('INVALID_TRANSITION');
+    if (digest(handoff.target) !== digest({jobId:job.id,fence:asSafeNumber(job.fence),generationVersion:asSafeNumber(job.generation_version!),evidenceId:job.evidence_id,identity:job.target_identity}) ||
+      handoff.source.fence > handoff.retainedFence || handoff.retainedFence >= lease.fence || handoff.check.validator !== this.options.candidateRecoveryValidator ||
+      Date.parse(handoff.check.assessedAt) > now.getTime() || Date.parse(handoff.check.assessedAt) < Date.parse(handoff.check.weatherCheckedAt) ||
+      Date.parse(handoff.source.contentGeneratedAt) > now.getTime()) fail('PUBLISH_CONFLICT');
+    this.assertRecoveryCheck(day,handoff);
+    const retained = {jobId:handoff.source.jobId,fence:handoff.retainedFence};
+    const original = await this.lockHandoffJob(client,lease,retained);
+    const source = await this.readHandoffSource(client,retained);
+    if (!('candidate' in source) || digest(source.candidate.source) !== digest(handoff.source) ||
+      !['pending','passed'].includes(handoff.source.validation) || digest(original.versions) !== digest(job.versions)) return fail('PUBLISH_CONFLICT');
+    const {recovery, handoff: priorHandoff} = source.candidate.analysis as {recovery?:CandidateRecovery;handoff?:CandidateHandoff};
+    if (recovery || priorHandoff) fail('PUBLISH_CONFLICT');
+    const bound = this.handoffCandidate(lease,source.candidate,handoff,body);
+    if (bound.digest !== expectedDigest) fail('PUBLISH_CONFLICT');
+    await client.query(`INSERT INTO journal_candidates(job_id,fence,digest,payload,content_generated_at,saved_at,validation,validation_version,validated_at,generation_analysis_digest)
+      VALUES($1,$2,$3,$4,$5,$6,'passed',$7,$6,$8)`,[job.id,job.fence,bound.digest,JSON.stringify(bound.snapshot),handoff.source.contentGeneratedAt,now,handoff.check.validator,bound.auditDigest]);
+    await client.query(`INSERT INTO journal_generation_analysis(digest,job_id,fence,evidence_id,candidate_digest,payload,saved_at)
+      VALUES($1,$2,$3,$4,$5,$6,$7)`,[bound.auditDigest,job.id,job.fence,job.evidence_id,bound.digest,JSON.stringify(bound.audit),now]);
+    await appendAttemptDiagnostic(client,job.id,job.fence,{
+      step:'candidate-recovered',sourceJobId:original.id,sourceFence:handoff.source.fence,
+      sourceCandidateDigest:handoff.source.candidateDigest,sourceAnalysisDigest:handoff.source.analysisDigest,
+      candidateDigest:bound.digest,auditDigest:bound.auditDigest,checkSequence:handoff.check.sequence,evidenceId:handoff.check.evidenceId,
+    },now);
+    await this.retireWork(client,day,original,now);
   }
   /** Atomically bind the rechecked original to this attempt, without modifying either old artifact. */
   async bindRecoveredCandidate(lease: Lease, proof: CandidateRecovery): Promise<{digest:string}> {
@@ -579,8 +710,7 @@ export class JournalStore<B,A,P,G=unknown> {
       if (!this.options.generationAnalysisSchema) return fail('INVALID_PUBLIC_PAYLOAD');
       const audit = parsePublic(this.options.generationAnalysisSchema,Object.assign({},analysis,{recovery}));
       if (digest((audit as {recovery?: CandidateRecovery}).recovery ?? null) !== digest(recovery)) fail('INVALID_PUBLIC_PAYLOAD');
-      await assertSiteConfigVersion(client,job.versions!.siteConfig);
-      await assertKnowledgeActive(client,job.versions!.knowledgeReferences);
+      await this.assertGenerationAuthority(client,lease,now);
       const auditDigest = generationAnalysisDigest(job.id,asSafeNumber(job.fence),job.evidence_id!,audit);
       const contentDigest = candidateDigest(payload,recovery.source.contentGeneratedAt,auditDigest);
       await client.query(`INSERT INTO journal_candidates(job_id,fence,digest,payload,content_generated_at,saved_at,validation,validation_version,validated_at,generation_analysis_digest)
@@ -607,15 +737,17 @@ export class JournalStore<B,A,P,G=unknown> {
   async getPublicationReceipt(lease: Lease, operation: {operationId:string;expectedDigest:string}) {
     return this.publicationReceipt(this.pool(),lease,operation);
   }
-  async publish(lease: Lease, operation: {operationId: string; expectedDigest: string}, authorize?: (client: PoolClient) => Promise<void>): Promise<Edition<B>> {
+  async publish(lease: Lease, operation: {operationId: string; expectedDigest: string}, authorize?: (client: PoolClient) => Promise<void>, transfer?: {proof:CandidateHandoff;body:B}): Promise<Edition<B>> {
     parsePublic(z.strictObject({operationId:z.uuid(),expectedDigest:z.string().regex(/^[a-f0-9]{64}$/)}),operation);
+    const handoff = transfer && parsePublic(CandidateHandoffSchema,transfer.proof);
     return this.transaction(async client => {
       // Idempotent acknowledgment survives process exit/lease expiry or a later head.
       await this.lockDay(client,DayKeySchema.parse({placeId:lease.placeId,localDate:lease.localDate}));
       const previous = await this.publicationReceipt(client,lease,operation);
       if (previous) return previous;
       const {day,job,now} = await this.lockedLease(client,lease);
-      if (job.kind !== 'generate' || job.status !== 'ready') fail('INVALID_TRANSITION');
+      if (job.kind !== 'generate' || (handoff ? job.status !== 'leased' || !authorize : job.status !== 'ready')) fail('INVALID_TRANSITION');
+      if (handoff) await this.installHandoff(client,lease,day,job,now,handoff,transfer!.body,operation.expectedDigest);
       const candidate = (await client.query<CandidateRow>('SELECT * FROM journal_candidates WHERE job_id=$1 AND fence=$2',[job.id,job.fence])).rows[0];
       if (!candidate || candidate.validation !== 'passed' || candidate.digest !== operation.expectedDigest || !candidate.validation_version || !candidate.validated_at) return fail('PUBLISH_CONFLICT');
       const snapshot = candidate.payload as PublicSnapshot<B>;
@@ -624,7 +756,8 @@ export class JournalStore<B,A,P,G=unknown> {
       if (candidate.generation_analysis_digest) {
         const record = await this.readGenerationAnalysis(client,candidate.generation_analysis_digest);
         if (!record || record.jobId !== job.id || record.fence !== asSafeNumber(job.fence) || record.evidenceId !== job.evidence_id || record.candidateDigest !== candidate.digest) return fail('PUBLISH_CONFLICT');
-        const {recovery,...original} = record.analysis as {recovery?: CandidateRecovery};
+        const {recovery,handoff:bound,...original} = record.analysis as {recovery?: CandidateRecovery;handoff?:CandidateHandoff};
+        if (digest(bound ?? null) !== digest(handoff ?? null)) fail('PUBLISH_CONFLICT');
         if (recovery) {
           this.assertRecoveryCheck(day,recovery);
           const source = await this.readCandidateSource(client,recovery.source.jobId,recovery.source.fence);
@@ -658,7 +791,8 @@ export class JournalStore<B,A,P,G=unknown> {
         // One statement gives a coherent head+projection under the publisher's atomic switch.
         const row = (await client.query(`SELECT d.generation_version,d.desired_identity,d.generation_evidence_id,g.versions AS generation_versions,d.weather_checked_at,d.latest_evidence_id,d.latest_check_sequence,COALESCE(c.projection,e.projection) AS projection,
           CASE WHEN p.id IS NULL THEN NULL ELSE to_jsonb(p)||jsonb_build_object('local_date_text',to_char(p.local_date,'YYYY-MM-DD')) END AS edition,
-          COALESCE((SELECT jsonb_agg(jsonb_build_object('kind',j.kind,'status',j.status,'attempt',j.attempt)) FROM journal_jobs j WHERE j.place_id=d.place_id AND j.local_date=d.local_date AND j.status NOT IN ('completed','published','superseded')),'[]'::jsonb) AS jobs
+          COALESCE((SELECT jsonb_agg(jsonb_build_object('kind',j.kind,'status',j.status,'attempt',j.attempt)) FROM journal_jobs j WHERE j.place_id=d.place_id AND j.local_date=d.local_date AND j.status NOT IN ('completed','published','superseded')
+            AND (j.kind='check' OR (j.generation_version=d.generation_version AND j.target_identity=d.desired_identity AND j.evidence_id=d.generation_evidence_id))),'[]'::jsonb) AS jobs
           FROM journal_days d LEFT JOIN journal_jobs g ON g.place_id=d.place_id AND g.local_date=d.local_date AND g.kind='generate' AND g.generation_version=d.generation_version AND g.target_identity=d.desired_identity AND g.evidence_id=d.generation_evidence_id LEFT JOIN journal_evidence e ON e.id=d.latest_evidence_id LEFT JOIN journal_checks c ON c.place_id=d.place_id AND c.local_date=d.local_date AND c.sequence=d.latest_check_sequence AND c.evidence_id=d.latest_evidence_id AND c.checked_at=d.weather_checked_at LEFT JOIN journal_editions p ON p.id=d.head_id WHERE d.place_id=$1 AND d.local_date=$2`,[key.placeId,key.localDate])).rows[0];
         if (!row) return {status:'available',edition:null,latest:null,generation:{version:0,identity:null,evidenceId:null,versions:null},jobs:[]};
         let published: Edition<B> | null = null;
@@ -707,12 +841,24 @@ export class JournalStore<B,A,P,G=unknown> {
     const record=analysis as {failure?:unknown;storedEvidenceId?:unknown};
     if(typeof record.failure!=='string' || record.storedEvidenceId!==lease.evidenceId) fail('INVALID_PUBLIC_PAYLOAD');
     return this.transaction(async client=>{
-      await this.lockDay(client,lease);
-      const job=(await client.query('SELECT * FROM journal_jobs WHERE id=$1 FOR UPDATE',[lease.jobId])).rows[0];
+      const day=await this.lockDay(client,lease);
+      const job=(await client.query<JobRow>('SELECT * FROM journal_jobs WHERE id=$1 AND local_date=$2 FOR UPDATE',[lease.jobId,lease.localDate])).rows[0];
       const attempt=(await client.query('SELECT * FROM journal_attempts WHERE job_id=$1 AND fence=$2 AND attempt=$3',[lease.jobId,lease.fence,lease.attempt])).rows[0];
       const now=this.instant();
-      if(!job || !attempt || job.kind!=='generate' || job.place_id!==lease.placeId || job.evidence_id!==lease.evidenceId || digest(job.versions)!==digest(lease.versions) ||
-        !(job.status==='superseded' || Number(job.fence)!==lease.fence || job.lease_expires_at && job.lease_expires_at<=now)) fail('LEASE_LOST');
+      if(!job || !attempt || job.kind!=='generate' || job.place_id!==lease.placeId || job.evidence_id!==lease.evidenceId || digest(job.versions)!==digest(lease.versions)) fail('LEASE_LOST');
+      if (!(job.status==='superseded' || Number(job.fence)!==lease.fence || job.lease_expires_at && job.lease_expires_at<=now)) {
+        let dimensions: TargetDimension[];
+        try {
+          await this.assertGenerationAuthority(client,lease,now);
+          return fail('LEASE_LOST');
+        } catch (error) {
+          const code=(error as {code?:string}).code;
+          if (error instanceof JournalTargetChangedError) dimensions=error.dimensions;
+          else if (code==='SITE_CONFIG_CHANGED' || code==='KNOWLEDGE_CHANGED') dimensions=[code==='SITE_CONFIG_CHANGED' ? 'site-config' : 'knowledge'];
+          else throw error;
+        }
+        await this.retireWork(client,day,job,now,{step:'target-changed',dimensions});
+      }
       if((await client.query('SELECT 1 FROM journal_candidates WHERE job_id=$1 AND fence=$2',[lease.jobId,lease.fence])).rowCount) fail('PUBLISH_CONFLICT');
       const analysisDigest=generationAnalysisDigest(lease.jobId,lease.fence,lease.evidenceId!,analysis);
       const existing=(await client.query('SELECT digest FROM journal_generation_analysis WHERE job_id=$1 AND fence=$2',[lease.jobId,lease.fence])).rows[0];

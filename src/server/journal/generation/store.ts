@@ -34,7 +34,7 @@ export function checkSavedJournalCandidate(
         audit.evidenceIdentity.sunsetInputHash === models.sunset.input.hash &&
         digest(stored.weather) === digest(models.evidence);
     const authored = body.mode === 'ai' && !!analysis.ai && audit.failure === null &&
-        audit.checks.passed && audit.analysisChecks?.passed !== false && !audit.recovery &&
+        audit.checks.passed && audit.analysisChecks?.passed !== false && !audit.recovery && !audit.handoff &&
         audit.calls === audit.attempts.length &&
         digest(candidate.payload.runs) === digest(audit.runs) &&
         digest(knowledgeReferences(audit.knowledge)) === digest(candidate.payload.versions.knowledgeReferences) &&
@@ -140,9 +140,7 @@ export async function executeLeasedJournalGeneration(store: GenerationStore, lea
             ...input, signal: watch.signal, recordDiagnostic: report, expectedKnowledgeVersion: lease.versions!.knowledge,
             authorize: async (client) => {
                 if (watch.error) throw watch.error;
-                const { rows } = await client.query(`SELECT id FROM journal_jobs WHERE id=$1 AND lease_token=$2 AND fence=$3 AND lease_expires_at>$4 AND status='generating' AND attempt<=$5 FOR SHARE`, [active.jobId, active.token, active.fence, store.instant(), MAX_ATTEMPTS]);
-                if (!rows.length)
-                    throw new JournalStoreError('LEASE_LOST');
+                await store.assertGenerationDispatch(client, active);
                 await input.authorize?.(client);
             }
         });
@@ -164,7 +162,7 @@ export async function executeLeasedJournalGeneration(store: GenerationStore, lea
             try {
                 await store.saveGenerationAnalysis(active, audit);
             } catch (error) {
-                if (!['TARGET_CHANGED', 'LEASE_LOST'].includes((error as { code?: string }).code ?? ''))
+                if (!['TARGET_CHANGED', 'LEASE_LOST', 'SITE_CONFIG_CHANGED', 'KNOWLEDGE_CHANGED'].includes((error as { code?: string }).code ?? ''))
                     throw error;
                 await store.saveRetiredGenerationAnalysis(active, audit);
             }
@@ -173,9 +171,10 @@ export async function executeLeasedJournalGeneration(store: GenerationStore, lea
         try {
             return await saveJournalGenerationResult(store, active, result);
         } catch (error) {
-            if (['TARGET_CHANGED', 'LEASE_LOST'].includes((error as { code?: string }).code ?? '')) {
+            const code = (error as { code?: string }).code;
+            if (['TARGET_CHANGED', 'LEASE_LOST', 'SITE_CONFIG_CHANGED', 'KNOWLEDGE_CHANGED'].includes(code ?? '')) {
                 const analysis = result.status === 'foundation' ? result.analysis : result.candidate.analysis;
-                const reason = result.status === 'foundation' ? result.reason : 'lease-lost';
+                const reason = result.status === 'foundation' ? result.reason : code === 'SITE_CONFIG_CHANGED' ? 'configuration-changed' : code === 'KNOWLEDGE_CHANGED' ? 'knowledge-changed' : 'lease-lost';
                 try {
                     await store.saveRetiredGenerationAnalysis(active, generationAudit(analysis, active.evidenceId, reason));
                 } catch (retiredError) {

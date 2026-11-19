@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile, readdir } from 'node:fs/promises';
 import {
     createGenerationStore,
+    checkSavedJournalCandidate,
     executeLeasedJournalGeneration,
     prepareJournalCheck,
 } from '../../src/server/journal/generation/store';
@@ -1130,56 +1131,280 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect((await s.store.inspectJob(ids[0].id))!.retryCycle).toBe(0);
         expect(await s.scheduler.generateOne()).toMatchObject({ acquired: true, result: false });
     });
-    it('changed weather cancels a long in-flight call, keeps its retired audit, and rejects its old publication rights', async () => {
+    async function holdGeneration(options: {
+        currentCopy?: boolean;
+        quantity?: 'exact' | 'lt';
+        knowledge?: typeof syntheticKnowledge;
+    } = {}) {
+        let release!: () => void;
+        const pause = new Promise<void>(resolve => { release = resolve; });
         let started!: () => void;
+        const dispatched = new Promise<void>(resolve => { started = resolve; });
         let wind = 2;
-        const dispatched = new Promise<void>((resolve) => (started = resolve));
-        const model = syntheticModel(async (request) => {
-            started();
-            return new Promise((_resolve, reject) =>
-                request.signal!.addEventListener(
-                    'abort',
-                    () => reject(new SiteModelError('SITE_MODEL_CANCELLED')),
-                    { once: true },
-                ),
-            );
+        let lease!: Lease;
+        let originalBasis: Awaited<ReturnType<ReturnType<typeof createGenerationStore>['getEvidence']>>;
+        const model = syntheticModel(async (request,count) => {
+            if (count === 1) {
+                started();
+                await Promise.race([pause,new Promise<never>((_resolve,reject) =>
+                    request.signal!.addEventListener('abort',() => reject(new SiteModelError('SITE_MODEL_CANCELLED')),{once:true}))]);
+                if (options.quantity) {
+                    const models = originalBasis!.analysis.models;
+                    const wire = scopedFixtureWire(wireFor(AIAnalysisSchema.parse(outputFor(request))),request.input);
+                    const series = models.evidence.series.find(row => row.field === 'windSpeed')!;
+                    const alias = Object.entries(originalBasis!.analysis.supportIndex).find(([key,ids]) => /^s\d+$/u.test(key) && ids.length === 1 && ids[0] === series.id)![0];
+                    const indexOfOpportunity = wire.opportunities.findIndex((o,i)=>o.evidenceIds.includes(alias) && models.photography.windows.some(w=>w.opportunityId===models.photography.opportunities[i].id));
+                    const opportunity = wire.opportunities[indexOfOpportunity];
+                    const window = models.photography.windows.find(w => w.opportunityId === models.photography.opportunities[indexOfOpportunity].id)!;
+                    const index = Math.floor((Date.parse(window.range.start) - Date.parse(models.evidence.requestedRange.start)) / 3600000);
+                    const {references} = request.input as {references:{weatherFacts:[string,string|null][]}};
+                    opportunity.factIds.push(references.weatherFacts.find(([,group])=>group===alias)![0]);
+                    opportunity.reason = [{
+                        quantities:[{id:`qw${alias.slice(1)}.${index}.v`,
+                            display:{unit:'m/s',precision:1,mode:options.quantity,threshold:options.quantity==='lt' ? 3 : null}}],
+                        explanation:'将远景轮廓与前景枝线错开，保留主体层次。',
+                    }];
+                    return wire;
+                }
+            }
+            if (options.currentCopy && count === 2) {
+                const body = outputFor(request) as {sections:{short:string}[]};
+                body.sections[0].short = '现在先选主体，再整理画面。';
+                return body;
+            }
         });
-        const s = setup({
-            model,
-            loadChange: (e) => {
-                for (const series of e.series.filter((s) => s.field === 'windSpeed'))
-                    for (const sample of series.samples) sample.value = wind;
-            },
-        });
+        const s = setup({model,knowledge:options.knowledge,execute: async (store,current,input,deps) => {
+            lease = current;
+            originalBasis = await store.getEvidence(lease.evidenceId!);
+            await store.heartbeat(lease,4 * 3600000);
+            return executeLeasedJournalGeneration(store,current,input,deps);
+        },loadChange:e => {
+            for (const row of e.series.filter(s => s.field === 'windSpeed'))
+                for (const sample of row.samples) sample.value = wind;
+        }});
         await s.visit();
         await drainChecks(s);
-        const old = (
-            await pool.query("SELECT id FROM journal_jobs WHERE place_id=$1 AND kind='generate'", [
-                s.id,
-            ])
-        ).rows[0];
         const running = s.scheduler.generateOne();
         await dispatched;
-        clock += 3600000;
-        wind = 30;
-        await s.scheduler.tick();
-        await drainChecks(s);
-        await running;
-        const retired = (await s.store.inspectJob(old.id))!;
-        expect(retired.status).toBe('superseded');
-        expect(retired.attempts[0].diagnostics!.map(entry => entry.event)).toContainEqual(
-            expect.objectContaining({ step: 'attempt-finished', outcome: 'superseded',
-                dimensions: expect.arrayContaining(['generation-evidence','weather-content','time-projection']) }),
-        );
-        const audit = (
-            await pool.query('SELECT payload FROM journal_generation_analysis WHERE job_id=$1', [
-                old.id,
-            ])
-        ).rows;
-        expect(audit).toHaveLength(1);
-        expect(audit[0].payload.failure).toBe('cancelled');
-        expect((await s.scheduler.reader.read(s.key)).body?.timeline.mainWindowIds).toEqual([]);
+        const update = async (value:number, elapsed = 60000) => {
+            const before = await s.store.read(s.key);
+            if (before.status !== 'available' || !before.latest) throw Error('Missing prior check');
+            const previousHour = Math.floor(clock / 3600000);
+            clock += elapsed;
+            wind = value;
+            await s.scheduler.tick();
+            if (Math.floor(clock / 3600000) === previousHour)
+                await s.store.requestWeatherRecheck(s.key,{evidenceId:before.latest.evidenceId,checkSequence:before.latest.checkSequence},digest({kind:'source-recheck',value}));
+            await drainChecks(s);
+            return jobFor(s.id);
+        };
+        return {s,model,lease,running,release,update};
+    }
+    it('T10C A1 coalesces two ordinary weather targets and publishes the unmodified prose once under the latest claim', async () => {
+        clock = Date.parse('2026-11-17T00:59:00Z');
+        const {s,model,lease,running,release,update} = await holdGeneration({quantity:'lt'});
+        const other = new Pool({connectionString:url,options:`-c search_path=${schema}`});
+        const worker = restarted(s,createGenerationStore({pool:other,now}));
+        try {
+            const next = await update(2.1);
+            const latest = await update(2.2);
+            expect(new Set([lease.jobId,next,latest]).size).toBe(3);
+            expect(model.calls[0].signal?.aborted).toBe(false);
+            expect((await worker.store.inspectJob(lease.jobId))?.status).toBe('generating');
+            expect((await worker.store.inspectJob(next))?.status).toBe('superseded');
+            expect(await worker.generateOne()).toEqual({acquired:false});
+            release();
+            await running;
+            const original = (await worker.store.inspectJob(lease.jobId))!.attempts[0];
+            expect(original).toMatchObject({fence:lease.fence,candidateValidation:'passed',editionId:null});
+            await expect(worker.store.publish(lease,{operationId:lease.jobId,expectedDigest:original.candidateDigest!})).rejects.toMatchObject({code:'TARGET_CHANGED'});
+            expect(await worker.generateOne()).toEqual({acquired:true,result:true});
+            const state = await worker.store.read(s.key);
+            if (state.status !== 'available' || !state.edition || !state.latest) throw Error(JSON.stringify(s.errors));
+            const source = await worker.store.candidateSource(lease.jobId,lease.fence);
+            if (!('candidate' in source)) throw Error(source.reason);
+            const view = await worker.reader.read(s.key);
+            expect(view.status).toBe('published');
+            expect(state.edition).toMatchObject({edition:1,jobId:latest,evidenceId:state.latest.evidenceId,
+                contentGeneratedAt:source.candidate.source.contentGeneratedAt,weatherCheckedAt:state.latest.weatherCheckedAt});
+            expect(view.edition?.id).toBe(state.edition.id);
+            expect(view.body?.headline.short).toBe(source.candidate.payload.body.headline.short);
+            const audit = await worker.store.getGenerationAnalysis(state.edition.generationAnalysisDigest!);
+            const {handoff,...raw} = audit!.analysis;
+            expect(digest(raw)).toBe(digest(source.candidate.analysis));
+            expect(raw.ai?.quantityProtocol?.reasons.flatMap(reason=>reason.blocks.flatMap(block=>block.quantities))
+                .some(quantity=>quantity.display.mode==='lt' && quantity.originalText.includes('3'))).toBe(true);
+            expect(handoff).toMatchObject({
+                source:source.candidate.source,
+                target:{jobId:latest,fence:audit!.fence,generationVersion:state.generation.version,evidenceId:state.latest.evidenceId,identity:state.generation.identity},
+                check:{sequence:state.latest.checkSequence,evidenceId:state.latest.evidenceId,weatherCheckedAt:state.latest.weatherCheckedAt},
+            });
+            expect(audit!.fence).toBeGreaterThan(lease.fence);
+            const storedSource=(await worker.store.getEvidence(lease.evidenceId!))!;
+            expect(checkSavedJournalCandidate(source.candidate,storedSource).issues).toEqual([]);
+            for (const change of ['value','digest'] as const) {
+                const tampered=structuredClone(source.candidate);
+                const proof=tampered.analysis.ai!.quantityProtocol!.reasons.flatMap(reason=>reason.blocks.flatMap(block=>block.quantities))[0];
+                if (change==='value') proof.originalSupport.value++;
+                else proof.originalSupportDigest='0'.repeat(64);
+                expect(checkSavedJournalCandidate(tampered,storedSource).issues).toContain('quantity-snapshot-digest');
+            }
+            expect(await worker.store.getPublicationReceipt({...lease,jobId:latest},{operationId:latest,expectedDigest:state.edition.digest})).toEqual(state.edition);
+            expect(await worker.generateOne()).toEqual({acquired:true,result:false});
+            expect(model.calls).toHaveLength(2);
+            expect((await queueMetrics(worker.store)).find(row=>row.place_id===s.id)).toMatchObject({successful_editions:'1',cancelled_ms:'0'});
+        } finally { release(); await running; await other.end(); }
     });
+    it.each(['quantity','risk','time'] as const)('T10C A2 rejects original %s assertions and uses the deduplicated latest target', async kind => {
+        if (kind === 'time') clock = Date.parse('2026-11-16T22:20:00Z');
+        const {s,model,lease,running,release,update} = await holdGeneration({currentCopy:kind === 'time',quantity:kind === 'quantity' ? 'exact' : undefined});
+        try {
+            const basis = (await s.store.getEvidence(lease.evidenceId!))!;
+            const boundary = Math.min(...basis.analysis.models.photography.windows.map(w=>Date.parse(w.range.end)).filter(t=>t>clock));
+            const latest = await update(kind === 'risk' ? 30 : kind==='time' ? 2 : 2.1,kind === 'time' ? boundary-clock+1000 : 60000);
+            if (kind==='time') {
+                expect(latest).not.toBe(lease.jobId);
+                expect(await s.store.read(s.key)).toMatchObject({latest:{evidenceId:lease.evidenceId}});
+            }
+            const pending = await s.scheduler.reader.read(s.key);
+            expect(pending.body?.mode).toBe('foundation');
+            if (kind === 'risk') {
+                expect(pending.body?.risks.length).toBeGreaterThan(0);
+                expect(pending.body?.timeline.mainWindowIds).toEqual([]);
+            }
+            expect(model.calls[0].signal?.aborted).toBe(false);
+            release();
+            await running;
+            await s.scheduler.generateOne();
+            const retired = await statusAfterReconnect(lease.jobId);
+            expect(retired.attempts[0].diagnostics?.map(entry=>entry.event)).toEqual(expect.arrayContaining([
+                expect.objectContaining({step:'candidate-recovery-rejected',reason:'current-applicability',issues:expect.arrayContaining([
+                    expect.objectContaining({code:kind === 'quantity' ? 'quantity-assertion-expired' : kind === 'risk' ? 'photography-judgment-changed' : 'temporal-copy-expired'}),
+                ])}),
+            ]));
+            expect(retired.attempts[0]).toMatchObject({candidateValidation:'passed',editionId:null,outcome:'superseded'});
+            expect(await jobFor(s.id)).toBe(latest);
+            expect(model.calls.length).toBe(4);
+            const count = (await pool.query("SELECT count(*)::int AS count FROM journal_editions WHERE place_id=$1 AND job_id<>$2",[s.id,latest])).rows[0].count;
+            expect(count).toBe(0);
+            for (let i=0;i<3;i++) await s.scheduler.reader.read(s.key);
+            await s.scheduler.generateOne();
+            expect(model.calls.length).toBe(4);
+        } finally { release(); await running; }
+    });
+    it('T10C A2 discards a reviewed handoff when a separate connection completes a newer check before publish', async () => {
+        const {s,model,lease,running,release,update} = await holdGeneration();
+        const other = new Pool({connectionString:url,options:`-c search_path=${schema}`});
+        const store = createGenerationStore({pool:other,now});
+        const worker = restarted(s,store);
+        let latest: string | undefined;
+        const publish = store.publish.bind(store);
+        const race = vi.spyOn(store,'publish').mockImplementationOnce(async (...args) => {
+            expect(args[3]?.proof.source.jobId).toBe(lease.jobId);
+            latest = await update(2.2);
+            return publish(...args);
+        });
+        try {
+            const stale = await update(2.1);
+            release();
+            await running;
+            await worker.generateOne();
+            expect(latest).toBeTruthy();
+            expect((await store.inspectJob(stale))?.attempts[0]).toMatchObject({editionId:null,candidateDigest:null});
+            expect((await store.inspectJob(lease.jobId))?.status).toBe('ready');
+            expect(model.calls).toHaveLength(2);
+            expect((await store.read(s.key)).status).toBe('available');
+            expect(await worker.generateOne()).toEqual({acquired:true,result:true});
+            expect(await store.read(s.key)).toMatchObject({edition:{jobId:latest}});
+            expect(model.calls).toHaveLength(2);
+        } finally { release(); await running; race.mockRestore(); await other.end(); }
+    });
+    it.each(['pending','ready'] as const)('T10C A1 hands off the interrupted %s source across a new target', async state => {
+        let wind=2;
+        const s=setup({loadChange:e=>{
+            for (const row of e.series.filter(s=>s.field==='windSpeed'))
+                for (const sample of row.samples) sample.value=wind;
+        }});
+        const {lease,original}=await interruptedCandidate(s,state);
+        const worker=restarted(s);
+        const before=await s.store.read(s.key);
+        if (before.status!=='available' || !before.latest) throw Error('Missing completed check');
+        clock+=120001;
+        const nowWeather = async () => {
+            wind=2.1;
+            await s.store.requestWeatherRecheck(s.key,{evidenceId:before.latest!.evidenceId,checkSequence:before.latest!.checkSequence},digest({kind:'interrupted-source-recheck'}));
+            await drainChecks(s);
+        };
+        let retainedFence=lease.fence;
+        if (state==='pending') {
+            await nowWeather();
+        } else {
+            // The new same-job attempt binds the original, then weather changes
+            // while that attempt is between recovery and the publish transaction.
+            const publish=worker.store.publish.bind(worker.store);
+            const race=vi.spyOn(worker.store,'publish').mockImplementationOnce(async (...args)=>{
+                retainedFence=args[0].fence;
+                await nowWeather();
+                return publish(...args);
+            });
+            try { await worker.generateOne(); } finally { race.mockRestore(); }
+            expect(retainedFence).toBeGreaterThan(lease.fence);
+        }
+        const latest=await jobFor(s.id);
+        expect(latest).not.toBe(lease.jobId);
+        expect(await worker.generateOne()).toEqual({acquired:true,result:true});
+        const published=await worker.store.read(s.key);
+        if (published.status!=='available' || !published.edition) throw Error(JSON.stringify(s.errors));
+        expect(published.edition.jobId).toBe(latest);
+        const audit=await worker.store.getGenerationAnalysis(published.edition.generationAnalysisDigest!);
+        expect(audit?.analysis.handoff).toMatchObject({retainedFence,source:{jobId:lease.jobId,fence:lease.fence,
+            candidateDigest:original.candidateDigest,analysisDigest:original.auditDigest}});
+        expect((await worker.reader.read(s.key)).status).toBe('published');
+        expect(s.model.calls).toHaveLength(2);
+    });
+    it.each(['date','inactive','config-version','config-disabled','knowledge'] as const)(
+        'T10C A2 rejects an old retained dispatch and cancels it on a cross-instance %s hard invalidation', async kind => {
+            if (kind === 'knowledge') {
+                await pool.query('INSERT INTO knowledge_sources(id,current_version,active) VALUES($1,$2,true) ON CONFLICT(id) DO UPDATE SET active=true',[corpus.source.id,corpus.source.version]);
+                await pool.query('INSERT INTO knowledge_versions(source_id,version,metadata) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[corpus.source.id,corpus.source.version,JSON.stringify(corpus.source)]);
+                for (const chunk of corpus.chunks)
+                    await pool.query('INSERT INTO knowledge_chunks(source_id,version,id,data) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',[corpus.source.id,corpus.source.version,chunk.id,JSON.stringify(chunk)]);
+            }
+            vi.useFakeTimers({toFake:['setInterval','clearInterval']});
+            const other = new Pool({connectionString:url,options:`-c search_path=${schema}`});
+            const store = createGenerationStore({pool:other,now});
+            try {
+                const {s,model,lease,running,release,update} = await holdGeneration({knowledge:kind==='knowledge' ? syntheticKnowledge : undefined});
+                try {
+                    await update(2.1);
+                    expect(model.calls[0].signal?.aborted).toBe(false);
+                    await store.transaction(client=>model.calls[0].authorize!(client));
+                    switch (kind) {
+                        case 'date': clock=Date.parse('2026-11-17T16:00:00Z'); break;
+                        case 'inactive': await other.query("UPDATE journal_places SET active_until='epoch' WHERE id=$1",[s.id]); break;
+                        case 'config-version': await other.query("UPDATE site_inference_configs SET version=2 WHERE id='site'"); break;
+                        case 'config-disabled': await other.query("UPDATE site_inference_configs SET enabled=false WHERE id='site'"); break;
+                        case 'knowledge': await other.query('UPDATE knowledge_sources SET active=false WHERE id=$1',[corpus.source.id]); break;
+                    }
+                    await expect(store.transaction(client=>model.calls[0].authorize!(client))).rejects.toMatchObject({
+                        code:kind==='date' ? 'LEASE_LOST' : kind==='inactive' ? 'TARGET_CHANGED'
+                            : kind==='knowledge' ? 'KNOWLEDGE_CHANGED' : 'SITE_CONFIG_CHANGED',
+                    });
+                    await vi.advanceTimersByTimeAsync(15000);
+                    await running;
+                    expect(model.calls[0].signal?.aborted).toBe(true);
+                    expect(model.calls).toHaveLength(1);
+                    const [attempt] = (await store.inspectJob(lease.jobId))!.attempts;
+                    expect(attempt).toMatchObject({candidateDigest:null,editionId:null});
+                    expect(attempt.auditDigest).toBeTruthy();
+                    expect((await store.getGenerationAnalysis(attempt.auditDigest!))?.analysis.failure).toBe(
+                        kind==='knowledge' ? 'knowledge-changed' : kind.startsWith('config-') ? 'configuration-changed' : 'lease-lost',
+                    );
+                    expect(await store.read(s.key)).toMatchObject({edition:null});
+                } finally { release(); await running; }
+            } finally { vi.useRealTimers(); await other.end(); }
+        },
+    );
     it('knowledge revocation at the final read boundary returns a foundation and no archived prose', async () => {
         await pool.query(
             'INSERT INTO knowledge_sources(id,current_version,active) VALUES($1,$2,true) ON CONFLICT(id) DO UPDATE SET active=true',
