@@ -2,7 +2,7 @@
 
 更新于2026-11-19，北京时间。
 
-**首期修复执行中。** 2026-11-19用户授权逐任务执行。T10A、T08B、T08C、T10B已验收，T10C已派发，T15等待依赖验收。
+**首期修复集成验收中。** 2026-11-19用户授权逐任务执行并确认继续。五张修复卡已验收，T15已派发，正在补真实首期发布与进程恢复证据。
 
 ## 当前可观察状态
 
@@ -13,7 +13,7 @@
 
 ## 已接受任务
 
-T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T08B/T08C/T09/T10P/T10/T10A/T10B/T11/T12/T13/T14已接受，共28/30。待办为T10C及T15。T08A-E7已接受（T08A-E6已接受，E1–E5原证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
+T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T08B/T08C/T09/T10P/T10/T10A/T10B/T10C/T11/T12/T13/T14已接受，共29/30。T15集成验收待完成。T08A-E7已接受（T08A-E6已接受，E1–E5原证据保留）。T03完整空间输入已通过最终验证，T05物理模型已实现，T07持久存储已实现。
 
 ## 活动所有权与尝试
 
@@ -25,7 +25,8 @@ T01/T02/T02A/T02B/T03/T04/T04A/T05/T06/T06A/T06B/T07/T07A/T07B/T07C/T08/T08A/T08
 | T08B | /root/t08b_scoped_references | spec-worker-sol-xhigh，gpt-6.2-sol/xhigh，fresh context | 已接受并退休。T08B-E1、`df653f5`，v7/v13短引用与历史回放通过。生产高水位245789字节，完整209点样本通过 |
 | T08C | /root/t08c_patch_correction | spec-worker-sol-xhigh，gpt-6.2-sol/xhigh，fresh context | 已接受并退休。T08C-E1、`7bff956`，真实来源单块修订、全量重验及独立额度验证通过 |
 | T10B | /root/t10b_candidate_recovery | spec-worker-sol-xhigh，gpt-6.2-sol/xhigh，fresh context | 已接受并退休。T10B-E1、`5c45071`，中断接管零派发，隔离库111/111。新进程验收待T15 |
-| T10C | /root/t10c_latest_target | spec-worker-sol-xhigh，gpt-6.2-sol/xhigh，fresh context | 已派发。负责普通更新时的快照和发布权分离，依赖T10B-E1及T10-E1 |
+| T10C | /root/t10c_latest_target | spec-worker-sol-xhigh，gpt-6.2-sol/xhigh，fresh context | 已接受并退休。T10C-E1、`d87b165`，首次验收汇报受worker用量中断，随后找回原测试回执并校对源码摘要，196/196 |
+| T15 | /root/t15_real_pipeline | spec-worker-sol-high，gpt-6.2-sol/high，fresh context | 已派发。负责隔离环境的实际出刊、桌面读取、进程重启及阶段集成取证 |
 | T01 | /root/t01_runtime_contracts | spec-worker-astra-high，gpt-6-astra/high，fresh context | 调查已接受并退休。报告未提供实际推理运行元数据 |
 | T02 | /root/t02_weather_evidence | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，实际运行模型元数据未提供 |
 | T14 | /root/t14_planner_capabilities | spec-worker-sol-high，gpt-6.1-sol/high，fresh context | 已接受并退休，018已应用本机工作库，实际运行模型元数据未提供 |
