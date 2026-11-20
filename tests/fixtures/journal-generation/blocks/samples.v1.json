@@ -1,0 +1,136 @@
+{
+  "version": "journal-block-samples-v1",
+  "frozenBase": "ca90db9",
+  "weatherCapture": {
+    "manifest": "tests/fixtures/weather-evidence-live/manifest.json",
+    "sha256": "b1bc4aaae3f73285fedbd2a70a368e26f06d2f51b257fd3657ec58429ff24f1a",
+    "normalization": "open-meteo-evidence-v2",
+    "assets": {
+      "gfs": "d01f20ad2e289dc389699b28239b5174bf8f29da743c1e92bbb9653ab5f7f7c6",
+      "ecmwf": "552ffb4b67752d25183d548c6aff337133d7b5ab87be28d4c259f81c1134b925",
+      "cams": "97bed1938e99481aa2237f6cce73ad8097762168d9aeccf7a20a0f8bd762aa23"
+    }
+  },
+  "knowledge": {
+    "path": "src/content/knowledge/original-fieldcraft.v1.json",
+    "sha256": "8a22bd19bafd84ef4154c76554c7bc79efb717ec073206afa48b4344a11d73be",
+    "retrieverVersion": "fixture-keywords-v1",
+    "policyVersion": "journal-window-knowledge-v1"
+  },
+  "contracts": {
+    "manifest": "journal-block-manifest-v1",
+    "wire": "journal-block-draft-v1",
+    "reviewer": "journal-review-v1",
+    "compiler": "journal-block-compiler-v1",
+    "validator": "journal-block-validator-v1",
+    "durationMs": 1800000,
+    "inputBytes": 262144,
+    "outputBytes": 262144,
+    "reviewLimit": 2,
+    "technicalRetries": 2,
+    "revisionPerBlock": 1,
+    "modelVersions": {
+      "photography": "evidence-photography-v1",
+      "photographyParameters": "photo-opportunity-parameters-v1-uncalibrated",
+      "sunset": "spherical-single-scattering-v1",
+      "sunsetParameters": "physical-sunset-parameters-t09-v3"
+    }
+  },
+  "cases": [
+    {
+      "id": "ordinary",
+      "purpose": "Same-day captured forecast with daylight opportunity records and no weather risk",
+      "targetDate": "2026-11-16",
+      "assessedAt": "2026-11-16T13:51:00Z",
+      "profiles": [
+        "gfs",
+        "ecmwf",
+        "cams"
+      ],
+      "weatherId": "d8830d6d74156601869d3e5e2fc40809f94d094b77e34da7f0f3e87996660396",
+      "analysisBlocks": 24,
+      "editorialBlocks": 30,
+      "keySetDigest": "236d112829eec3a820c931450371cab0d95c564112f9271a2096971484d54971",
+      "knowledgeSelectionDigest": "0a6dafefb0e753d4f672ccf0174c0643e7c4870cd0ef44d26f2348047cba3d27"
+    },
+    {
+      "id": "multi-window",
+      "purpose": "Next-day forecast containing past, ongoing and future windows across multiple photography goals",
+      "targetDate": "2026-11-17",
+      "assessedAt": "2026-11-17T04:00:00Z",
+      "profiles": [
+        "gfs",
+        "ecmwf",
+        "cams"
+      ],
+      "weatherId": "21ba2749804e64ae000dd514ab38f406d75520cbc8af8ade2f0f97c3d57b5598",
+      "analysisBlocks": 68,
+      "editorialBlocks": 31,
+      "keySetDigest": "7b755513818a00f0f0f2db030a9e8fc8a647985f1ff88ff27eca39c21eddb966",
+      "knowledgeSelectionDigest": "208e65e72667359faf4f5a0b7de5de752b06ab6aff0273422525e91f43104b9c"
+    },
+    {
+      "id": "missing",
+      "purpose": "Explicit missing-source replay using the CAMS capture with absent next-day values and no weather substitution",
+      "targetDate": "2026-11-17",
+      "assessedAt": "2026-11-17T04:00:00Z",
+      "profiles": [
+        "cams"
+      ],
+      "weatherId": "d9d445489edb5890ab87e20c176299daa114c7366a27a422bee1670b5b88c382",
+      "analysisBlocks": 6,
+      "editorialBlocks": 27,
+      "keySetDigest": "92c9c9d88968378d366dfd6463abaef7fad0dd3aa0fa4431431ffe13cef9cba9",
+      "knowledgeSelectionDigest": "526a1f8ade91d472791a01f45860aedfec40f4b0b9a7a18b989d6ff3b7c9e961"
+    }
+  ],
+  "spatialStress": {
+    "caseId": "OLUOL-2022-04-02",
+    "weatherManifest": "research/interpretation/exports-spatial/OLUOL-2022-04-02.json",
+    "manifestSha256": "87c1aa00fe24aa3d442bf96f14b58e41a34cc5253d5174fced60805186c48ae5",
+    "weatherSha256": "73b3518ac5281b3b2012996b2582a8055dba34d5de1c0a4ac211c988dc14e30c",
+    "physicalCachePath": "T09/normal/OLUOL-2022-04-02.json.gz",
+    "physicalSha256": "e71711c6ca68269330ca3f7086b153dbd88ec7869536435e46482c4a2ba4d3a5",
+    "assessedAt": "2022-04-02T17:05:10.246322Z",
+    "weatherId": "historical-evidence-ee60fc36e3af7eecf0e80a90275255e4106daa82892c2271d04b7b2ea0a6a2e5",
+    "analysisBlocks": 22,
+    "editorialBlocks": 30,
+    "keySetDigest": "a63a67334ed80d2eb759d74790d422741910203e5ccbbd18222e2fdd82701874",
+    "knowledgeSelectionDigest": "6922f0429b4f9eb533c25eea9d1c95ba38a46d99d1a5ddb2ef317e1d99b487ec"
+  },
+  "nanchangFailure": {
+    "locationId": "geonames:1800163",
+    "targetDate": "2026-11-19",
+    "configVersion": 3,
+    "auditSource": "docs/workflow/archive/01-interpretation-shared-journal/files/docs/workflow/stages/01-interpretation-shared-journal/ACCEPTANCE.md",
+    "auditSections": [
+      "T15-P2",
+      "T08D-E1"
+    ],
+    "fence": 4,
+    "auditSha256": "239fb20af652b5fd9f82a26e86f6cfaba01c5b57ae63decc2c8ee5e33dbb0279",
+    "auditDigest": "e8077cb3bce9bc3385cb52dfe7cce38d7538c431ce9eef7d56382b598fda629d",
+    "draftDigest": "80deee32ef59f100f9f0ecafde5d0033def17e803b23894603cb1eaf6836a007",
+    "requestedPatchKeys": [
+      "opportunity:o0",
+      "opportunity:o3",
+      "window:w0",
+      "window:w1",
+      "window:w2",
+      "window:w3"
+    ],
+    "unexpectedPatchKey": "sunset:sunset",
+    "historicalProviderMs": {
+      "analysis": 451812,
+      "repair": 212532
+    },
+    "priorFence": 2,
+    "priorTimeoutMs": 600246,
+    "priorApproximateLockMs": 420000,
+    "requestedModel": "gpt-6-luna",
+    "requestedEffort": "max",
+    "observedModel": null,
+    "observedEffort": null,
+    "runtime": "codex-cli 0.165.0"
+  }
+}
