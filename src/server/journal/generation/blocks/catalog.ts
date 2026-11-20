@@ -22,6 +22,7 @@ export type BlockCatalog = {
 type Entries = Record<string, CatalogEntry>;
 const prefixed = (prefix: string, index: number | string) => `${prefix}:${index}`;
 const aliases = (prefix: string, ids: readonly string[]) => Object.fromEntries(sortedUnique(ids).map((id, i) => [`${prefix}${i}`, id]));
+export const scopedKnowledgeKey = ({genre, key}: Pick<KnowledgeSelection, 'genre' | 'key'>) => `${genre}:${key}`;
 export function scopeFor(block: BlockSpec): ReferenceScope | null {
     if (block.kind === 'opportunity') return {kind: 'opportunity', id: block.objectId};
     if (block.kind === 'window') return {kind: 'tradeoff', id: block.objectId};
@@ -80,13 +81,21 @@ export function createBlockCatalogs(manifest: BlockManifest, models: ModelArtifa
         const groups = sortedUnique(evidenceIds.flatMap(id => groupForSeries.get(id) ?? []));
         return add(key, {...rest, support: groups}, digest({fact, refs: evidenceIds.filter(id => sourceHashes.has(id)).map(id => sourceHashes.get(id))}));
     };
-    const knowledgeById = new Map(knowledge.map(entry => [entry.key, entry]));
-    const knowledgeEntry = (id: string) => {
-        const entry = knowledgeById.get(id)!;
-        return add(prefixed('knowledge', id), {
+    const knowledgeByScope = new Map(knowledge.map(entry => [scopedKnowledgeKey(entry), entry]));
+    if (knowledgeByScope.size !== knowledge.length) throw new Error('block-knowledge-duplicate-scope');
+    const knowledgeEntries = (id: string, genre: BlockSpec['genre']) => {
+        if (!genre) throw new Error('block-knowledge-genre');
+        const scoped = scopedKnowledgeKey({key: id, genre});
+        const entry = knowledgeByScope.get(scoped);
+        if (!entry) throw new Error('block-knowledge-scope');
+        const signature = digest(entry.entry);
+        const sharedKey = prefixed('knowledge', id);
+        if (entries[sharedKey] && entries[sharedKey].sourceDigest !== signature) throw new Error('block-knowledge-authority');
+        const shared = add(sharedKey, {
             text: entry.entry.text, topics: entry.entry.topics, sourceId: entry.entry.source.id, version: entry.entry.source.version, chunkId: entry.entry.id,
-            opportunityIds: entry.opportunityIds, windowIds: entry.windowIds,
-        }, digest(entry));
+        }, signature);
+        const selection = add(prefixed('knowledge-scope', scoped), {genre, opportunityIds: entry.opportunityIds, windowIds: entry.windowIds}, digest(entry));
+        return [shared, selection];
     };
     const {prompt} = quantities;
     const indices = (mask: number) => prompt.indices[mask].flatMap(value =>
@@ -154,7 +163,7 @@ export function createBlockCatalogs(manifest: BlockManifest, models: ModelArtifa
         ] : [];
         if (block.kind === 'sunset') objectEntries.push(add('sunset:status', {state: models.sunset.state, ranges: models.sunset.evaluationRanges,
             overall: models.sunset.overall.level, peak: models.sunset.peak, unknowns: models.sunset.unknowns, selection: models.sunset.selection}));
-        const entryIds = sortedUnique([...objectEntries, ...factIds.map(factEntry), ...knowledgeIds.map(knowledgeEntry),
+        const entryIds = sortedUnique([...objectEntries, ...factIds.map(factEntry), ...knowledgeIds.flatMap(id => knowledgeEntries(id, block.genre)),
             ...(scope ? quantityEntries(scope, evidenceKeys) : [])]);
         const draft = {version: BLOCK_VERSIONS.catalog, blockKey: block.blockKey, scope,
             factKeys: aliases('f', factIds), knowledgeKeys: aliases('k', knowledgeIds), evidenceKeys, preferredWindowKeys: aliases('w', preferred), entryIds};

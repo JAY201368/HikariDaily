@@ -108,3 +108,24 @@ git diff --check
 ```
 
 13 项通过，含空间回放。类型、定向 ESLint、跟踪差异及新增文件空白检查通过。初验修正了测试配置类型和未用绑定。真实生成、供应商容量与耗时留待 T07 实测。本证据依赖同版模型输入、样本、规划合同及配置测量范围。
+
+### T05-E1 · 逐块编译、责任归属和审查证明
+
+- **A1。** 同一草稿得到相同规范片段、摘要和数量证明。检查集合规范化、偏好顺序、单位和比较、精度、范围与未知。
+- **A2。** 原南昌 fence 4 回放定位六个失败键并保留原修订拒发。同一证据构造的新 wire 得到三个合格键和三个局部失败键。修订回包带越权晚霞时整批拒绝。另检查坏 JSON、重复键、缺键及独立坏手册片段。
+- **A3。** 普通、多窗口和缺测成稿符合现有消费合同，逐栏经过短/长读端。检查程序渲染事实、已过时段、风险、跨栏重复和免责尾句。融合篡改及来源撤回阻止装配。同一来源条目可服务多个题材，目录独立保存范围，消费者继续使用出处键。
+- **A4。** Review 收到整理后的完整短文、全文及相应依据，模型请求无写入键。无效引用、归属、原文和过时版本均拒绝；措辞偏好保留为建议。最终文字或块版本向量变化使旧证明失效。主代理审查了解码、编译、现有消费校验、权威比对及回执绑定。
+
+原件 SHA-256 为 `239fb20af652b5fd9f82a26e86f6cfaba01c5b57ae63decc2c8ee5e33dbb0279`。在本机隔离 schema `hikari_t15_20261119_live` 经 `BEGIN READ ONLY` 核实模型存储对象与三个原输入身份。模型规范摘要为 `b2ccb65110fd54f3586288f4404d0ebe3ee8978c1eb1a505b77b2dbede77a9df`，私有临时导出 SHA-256 为 `9b5b248af2a4856cb632733bc8d9554c0fe51a359d7b856f77569948fa5dcdb2`，真实原件验证前后一致。该证据仅用于历史回放。
+
+测试基线 `83b138e`。主代理核对 14 个源码和测试文件有序 `shasum -a 256` 清单摘要为 `3aa06a2a5f96cd2aff1926df9a5fea2a866486a11952e4149edef95a19260012`。环境为 macOS arm64、Node v24.3.0、pnpm 11.26.0、Vitest 5.0.5、历史隔离 PostgreSQL 18.4。工作者配置 `spec-worker-sol-xhigh`、gpt-6.2-sol / xhigh，工具未报告实际模型和推理档位。
+
+```sh
+env -i PATH="$PATH" TZ=Asia/Shanghai HIKARI_BLOCK_SPATIAL_REPLAY=1 HIKARI_T05_FENCE4_MODELS="$FENCE4_MODELS_PATH" pnpm test tests/unit/journal-block-compiler.test.ts tests/unit/journal-block-planning.test.ts tests/unit/journal-generation.test.ts tests/unit/journal-correction.test.ts tests/unit/journal-scoped-references.test.ts tests/unit/journal-quantity-protocol.test.ts tests/unit/journal-legacy-quantities.test.ts --reporter=dot
+env -i PATH="$PATH" TZ=Asia/Shanghai pnpm test tests/unit/journal-block-compiler.test.ts -t 'review is read-only' --reporter=verbose
+pnpm typecheck
+pnpm exec eslint src/server/journal/generation/blocks src/server/journal/generation/{scoped-quantities,validation}.ts src/content/journal/editorial.ts tests/unit/journal-block-compiler.test.ts --max-warnings=0
+git diff --check
+```
+
+定向回归 148 项通过，含 209 点空间及原审计回放。最终二审依据映射与证明结构修改后，涉及的两项审查检查复跑通过。类型、定向 ESLint 和空白检查通过。初验已修正夹具证据选择、覆盖前提和一处同义免责检测。空间分析仍为两批，最大 262,061 提示字节，T07 依提供方实测完整信封。真实模型、天气、浏览器及完整构建未运行。代码、版本或证据变化时重新核实受影响条件。

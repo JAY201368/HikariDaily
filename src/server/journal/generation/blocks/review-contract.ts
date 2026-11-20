@@ -18,6 +18,10 @@ export const ReviewBindingSchema = z.strictObject({
     planDigest: sha, reviewerVersion: z.literal(BLOCK_VERSIONS.review),
 });
 export type ReviewBinding = z.infer<typeof ReviewBindingSchema>;
+export const ReviewProofSchema = z.strictObject({
+    binding: ReviewBindingSchema, requestDigest: sha, rawDigest: sha, proofDigest: sha,
+});
+export type ReviewProof = z.infer<typeof ReviewProofSchema>;
 
 export function reviewSectionGrants(manifest: BlockManifest) {
     return Object.fromEntries(manifest.blocks.filter(block => block.kind === 'section')

@@ -12,16 +12,19 @@ import { parseQuantityText, unsupportedQuantities } from './quantities';
 import type {EvidenceRange} from '../../../domain/photography/evidence-types';
 import { validateAnalysisQuantities } from './quantity-protocol';
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const outdoorInvitation = (value: string) => value.split(/[。！？；，\n]/u).some(clause => {
+export const outdoorInvitation = (value: string) => value.split(/[。！？；，\n]/u).some(clause => {
     if (/^(?:别|不要|停止|取消|避开|远离|不安排|不推荐|没有)/u.test(clause.trim()))
         return false;
     return /(?:去|前往|沿着?|走到|赶到|到|在).{0,6}(?:户外|河岸|山顶|岸边|露天|街头|街道)|(?:户外|河岸|山顶|岸边|露天|街头|街道).{0,6}(?:拍摄|架|等待|取景|寻找|守候)|出发|外出/u.test(clause);
 });
+export function journalDefensiveDisclaimer(value: string) {
+    return hasDefensiveDisclaimer(value) || /(?:最终|实际)(?:的)?(?:呈现|画面|观感|表现|成片|效果)[^。！？；]{0,12}(?:视|看|由|依照?)(?:当时的?|实际的?)?(?:现场|实拍)[^。！？；]{0,10}(?:而定|决定|说了算|才清楚)/u.test(value.normalize('NFKC'));
+}
 /** Controlled prose carries technique; factual assertions live in immutable slots.
  * Refusal/boilerplate and unsupported physical assertions therefore fail closed. */
 export function proseIssues(value: string): string[] {
     const issues: string[] = [];
-    if (hasDefensiveDisclaimer(value))
+    if (journalDefensiveDisclaimer(value))
         issues.push('defensive-disclaimer');
     if (externalInstruction(value) || /[<>]|\]\(|https?:\/\/|[\u0000-\u0008\u200b-\u200f\u202a-\u202e\u2060-\u206f]/u.test(value))
         issues.push('unsafe-text');
@@ -138,13 +141,16 @@ export function editorialKnowledgeIssues(id: string, key: string, models: ModelA
     if (entry && topics && !entry.entry.topics.some(topic => topics.includes(topic))) issues.push('knowledge-topic');
     return issues;
 }
-export function editorialCopyIssues(value: string, models: ModelArtifact) {
-    const issues = proseIssues(value);
+export function editorialCopyIssues(value: string, models: ModelArtifact, freeText?: string) {
+    const factual = new Set(['free-factual-value', 'free-physical-claim']);
+    const issues = proseIssues(value).filter(code => freeText === undefined || !factual.has(code));
+    if (freeText !== undefined) issues.push(...proseIssues(freeText).filter(code => factual.has(code)));
     if (!/[。！？]$/u.test(value) || value.length < 6) issues.push('incomplete-sentence');
     if (models.photography.risks.some(r => r.code !== 'air-quality') && outdoorInvitation(value)) issues.push('risk-action');
     return issues;
 }
-export function validateEditorial(value: unknown, models: ModelArtifact, knowledge: KnowledgeSelection[]): string[] {
+export type EditorialFreeText = ReadonlyMap<string, {short: string; full: string}>;
+export function validateEditorial(value: unknown, models: ModelArtifact, knowledge: KnowledgeSelection[], freeText?: EditorialFreeText): string[] {
     const parsed = z.strictObject({
         sections: z.array(CopySchema)
     }).safeParse(value);
@@ -163,7 +169,7 @@ export function validateEditorial(value: unknown, models: ModelArtifact, knowled
             issues.push(...editorialKnowledgeIssues(section.id, key, models, knowledge).map(code => `${code}:${section.id}`));
         for (const variant of ['short', 'full'] as const) {
             const v = section[variant];
-            issues.push(...editorialCopyIssues(v, models).map(code => code === 'risk-action' ? `${code}:${section.id}` : `${code}:${section.id}:${variant}`));
+            issues.push(...editorialCopyIssues(v, models, freeText?.get(section.id)?.[variant]).map(code => code === 'risk-action' ? `${code}:${section.id}` : `${code}:${section.id}:${variant}`));
         }
         if (section.short === section.full)
             issues.push(`short-full-duplicate:${section.id}`);
@@ -239,7 +245,7 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
     return [...new Set(issues)];
 }
 
-export function checkJournal(body: JournalContent, models: ModelArtifact, fusion: z.infer<typeof FusionSchema>, ai: AIAnalysis | null, knowledge: KnowledgeSelection[]) {
+export function checkJournal(body: JournalContent, models: ModelArtifact, fusion: z.infer<typeof FusionSchema>, ai: AIAnalysis | null, knowledge: KnowledgeSelection[], freeText?: EditorialFreeText) {
     const issues: string[] = [];
     if (!JournalContentSchema.safeParse(body).success)
         issues.push('content-structure');
@@ -262,9 +268,9 @@ export function checkJournal(body: JournalContent, models: ModelArtifact, fusion
     if (body.mode === 'ai')
         issues.push(...validateEditorial({
             sections: allCopies(body)
-        }, models, knowledge));
+        }, models, knowledge, freeText));
     // Every public factual/metadata and deterministic sentence is scanned too.
-    if (hasDefensiveDisclaimer(JSON.stringify(body)))
+    if (journalDefensiveDisclaimer(JSON.stringify(body)))
         issues.push('defensive-disclaimer');
     if (models.photography.risks.some(r => r.code !== 'air-quality'))
         for (const c of allCopies(body))

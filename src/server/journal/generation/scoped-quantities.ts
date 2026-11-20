@@ -2,11 +2,11 @@ import { clock } from '../../../content/journal';
 import type { EvidenceRange } from '../../../domain/photography/evidence-types';
 import type { AIAnalysis, AIAnalysisWire, ModelArtifact, ScopedAIAnalysisWire } from './contracts';
 import { rangesOverlap, type SupportIndex } from './evidence';
-import type { QuantityReference, QuantityRequest, ScopedQuantityRequest, WireReason } from './quantity-contracts';
+import type { QuantityReference, QuantityRequest, ReasonBinding, ScopedQuantityRequest, WireReason } from './quantity-contracts';
 import { QuantityUnitError, SCOPED_REFERENCE_VERSION, ScopedQuantityRequestSchema } from './quantity-contracts';
 import {
     bindQuantity, compileAnalysisQuantities, QUANTITY_INPUT_CONTRACT, quantityDisplayProfile, quantityEvidenceForScope, renderBlocks, resolveQuantity,
-    selectQuantityPrecision, weatherQuantityRanges, type QuantityContext,
+    quantityDigest, selectQuantityPrecision, weatherQuantityRanges, type QuantityContext,
 } from './quantity-protocol';
 import type { scopedReferenceCatalog, ReferenceScope } from './reference-scopes';
 import { componentQuantities } from './quantities';
@@ -282,12 +282,13 @@ export function scopedQuantityCatalog(models: ModelArtifact, support: SupportInd
     }};
 }
 
-/** Inspect separately so one invalid display cannot hide other typed failures. */
-export function inspectScopedQuantities(
+/** Bind each assertion independently so one invalid display cannot hide other
+ * typed failures. The caller still owns the wire's structural validation. */
+export function bindScopedReason(
     scope: ReferenceScope, reason: unknown, models: ModelArtifact, support: SupportIndex, catalog: ReturnType<typeof scopedQuantityCatalog>,
     references: Catalog, factIds: string[] | null, evidenceIds: string[] | null,
-): RepairIssue[] {
-    if (!Array.isArray(reason)) return [];
+): {issues: RepairIssue[]; binding: ReasonBinding | null} {
+    if (!Array.isArray(reason)) return {issues: [], binding: null};
     const issues: RepairIssue[] = [];
     const context = {scope, ranges: references.rules.forScope(scope).ranges, factIds: factIds ?? [], evidenceIds: evidenceIds ?? []};
     const bound = reason.map((block, blockIndex) => ({
@@ -314,9 +315,16 @@ export function inspectScopedQuantities(
             }
         }),
     }));
-    if (!issues.length && renderBlocks(bound).length > (scope.kind === 'tradeoff' ? 400 : 600))
+    const renderedReason = renderBlocks(bound);
+    if (!issues.length && renderedReason.length > (scope.kind === 'tradeoff' ? 400 : 600))
         issues.push({code: 'quantity-reason-length', field: ['reason'], received: reason});
-    return issues;
+    return {issues, binding: issues.length || factIds === null || evidenceIds === null ? null : {
+        scope, blocks: bound, renderedReason, renderedDigest: quantityDigest(renderedReason),
+    }};
+}
+
+export function inspectScopedQuantities(...args: Parameters<typeof bindScopedReason>): RepairIssue[] {
+    return bindScopedReason(...args).issues;
 }
 
 export function compileScopedAnalysis(

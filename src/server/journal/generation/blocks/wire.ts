@@ -3,6 +3,7 @@ import { AIAnalysisSchema, CopySchema, JournalContentSchema, ScopedAIAnalysisWir
 import { ScopedQuantityRequestSchema, ScopedWireReasonSchema } from '../quantity-contracts';
 import { BLOCK_VERSIONS, type BlockKind, type BlockKey, type BlockSpec } from './manifest';
 import type { BlockCatalog } from './catalog';
+import { BlockSteps } from './compiler-steps';
 
 const shortKey = z.string().regex(/^[a-z][a-z0-9]{0,11}$/u).max(12);
 const shortBound = CopySchema.shape.short.maxLength!;
@@ -42,14 +43,13 @@ export const ConsumerBlockSchemas = {
 export type ConsumerBlocks = {[Kind in BlockKind]: z.infer<typeof ConsumerBlockSchemas[Kind]>};
 export const MasterJournalSchema = z.strictObject({analysis: AIAnalysisSchema, content: JournalContentSchema});
 
-/** T05 connects each registration's compiler/validator slots to its implementation.
- * Dispatch and parsing share the batch schema derived below. */
+/** Dispatch and parsing share the batch schema derived below. */
 export const BlockContracts = {
-    opportunity: {draft: BlockDraftSchemas.opportunity, consumer: ConsumerBlockSchemas.opportunity, compiler: 'opportunity', validator: 'opportunity'},
-    window: {draft: BlockDraftSchemas.window, consumer: ConsumerBlockSchemas.window, compiler: 'window', validator: 'window'},
-    sunset: {draft: BlockDraftSchemas.sunset, consumer: ConsumerBlockSchemas.sunset, compiler: 'sunset', validator: 'sunset'},
-    preferences: {draft: BlockDraftSchemas.preferences, consumer: ConsumerBlockSchemas.preferences, compiler: 'preferences', validator: 'preferences'},
-    section: {draft: BlockDraftSchemas.section, consumer: ConsumerBlockSchemas.section, compiler: 'section', validator: 'section'},
+    opportunity: {draft: BlockDraftSchemas.opportunity, consumer: ConsumerBlockSchemas.opportunity, ...BlockSteps.opportunity},
+    window: {draft: BlockDraftSchemas.window, consumer: ConsumerBlockSchemas.window, ...BlockSteps.window},
+    sunset: {draft: BlockDraftSchemas.sunset, consumer: ConsumerBlockSchemas.sunset, ...BlockSteps.sunset},
+    preferences: {draft: BlockDraftSchemas.preferences, consumer: ConsumerBlockSchemas.preferences, ...BlockSteps.preferences},
+    section: {draft: BlockDraftSchemas.section, consumer: ConsumerBlockSchemas.section, ...BlockSteps.section},
 } as const;
 export const JournalBlockContracts = {
     versions: BLOCK_VERSIONS, blocks: BlockContracts, master: MasterJournalSchema,
@@ -60,7 +60,7 @@ export type DraftGrant = {wireKey: string; blockKey: BlockKey; kind: BlockKind};
 function limitedRefs(ids: string[]) {
     return ids.length ? z.array(z.enum(ids as [string, ...string[]])).max(ids.length) : z.array(shortKey).max(0);
 }
-// The schema bounds list sizes. T05 expands references, verifies eligibility
+// The schema bounds list sizes. The compiler expands references, verifies eligibility
 // and deduplicates sets against this exact block's recorded catalog.
 export function draftSchemaFor(block: BlockSpec, catalog: BlockCatalog, claimKeys: string[] = []) {
     const facts = limitedRefs(Object.keys(catalog.factKeys));

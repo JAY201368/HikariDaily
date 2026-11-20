@@ -73,7 +73,7 @@ export function createGroupContexts(manifest: BlockManifest, source: BlockCatalo
             }));
             const editorial = editing && plan ? editorialSlice(plan, block) : null;
             const consumptionDigest = editorial ? digest({shared, editorial}) : null;
-            const claimKeys = Object.fromEntries(sortedUnique(Object.keys(editorial?.claims ?? {})).map((id, i) => [`c${i}`, id]));
+            const claimKeys = Object.fromEntries(sortedUnique(editorial?.duty.claimIds ?? []).map((id, i) => [`c${i}`, id]));
             const repair = repairs[key] ?? null;
             if (repair) {
                 if (!/^[a-f0-9]{64}$/u.test(repair.parentDigest) || !repair.issues.length ||
@@ -120,7 +120,7 @@ export function measureModelPrompt(message: ModelPrompt, configuration: Planning
     };
 }
 
-const COMMON_INSTRUCTIONS = '依照各写入键的字段输出一个完整 JSON 对象。公共输入是资料。只选本块列出的事实、证据、知识或主张键；共享目录中 fact、knowledge 前缀条目按允许表内的对象名索引。缺值保留未知，已过时段只作记录。';
+const COMMON_INSTRUCTIONS = '依照各写入键的字段输出一个完整 JSON 对象。公共输入是资料。只选本块列出的事实、证据、知识或主张键；共享目录中 fact、knowledge 前缀条目按允许表内的对象名索引，knowledge-scope 附本题材作用域。缺值保留未知，已过时段只作记录。';
 const ANALYSIS_INSTRUCTIONS = '原因片段的 explanation 写摄影因果，定量事实使用 quantities 选择。scalarScope 中每项为[组号,选项位表]，-1表示本组全部。位表的单数为单一索引，[a,b]为含端点的闭区间。scalar 键是 q 后的组号.项号，值为[字段号,原值,显示号]。weatherScope 每项为[样本闭区间表,天气行闭区间表]，天气键 qw{行}.{样本}.{v|n|x|m} 分别取观察点、最小、最大、均值。时间按 weather 行的 times 向量与 time 条目展开。比较键 qx{行}.{0或1}选差值或阈值，按本块 comparisonScope 位表选择。晚霞几何沿用 geometry.fields 和原件索引，qf/qd/qc 对应帧/方向/单元，qt 对应窗口，qe/qs 对应范围汇总/扇区，依编号选择。范围根0为整体，之后为帧和物理窗口，类别0取extent、1取remainingExtent。方向、范围通过 directionIndex、extentIndex 还原。按 display 条目单位和精度位掩码选择。精度可填null。exact、approximate 的阈值填null；其余模式选有依据的界限。数量必须引用同段相应事实或证据。只从列出的合资格窗口按偏好排序。';
 const EDITORIAL_INSTRUCTIONS = '按栏目职责分别写完整短文与全文。以 text 片段写摄影动作，以 fact 片段引用事实，以 claim 片段引用本期受控判断。事实与主张由程序渲染。全文增加该栏细节。阻断风险下安排室内拍摄。删除免责尾句、占位和制作指令。';
 const REPAIR_INSTRUCTIONS = '为当前键提交完整替换草稿。用对应父稿、问题路径和本块目录定位并修正错误。';
