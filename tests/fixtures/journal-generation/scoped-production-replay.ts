@@ -18,7 +18,7 @@ import { WeatherEvidenceSchema } from '../../../src/domain/schemas/evidence';
 import { weatherEvidenceId } from '../../../src/server/cache/evidence-key';
 import { digest, generationAnalysisDigest } from '../../../src/server/journal/store/contracts';
 import { ComputationInputsSchema } from '../../../src/server/journal/store/reuse';
-import { outputFor, wireFor, syntheticModel, patchFor, repairInput, scopedFixtureWire } from './synthetic';
+import { fixtureKnowledge, outputFor, wireFor, syntheticModel, patchFor, repairInput, scopedFixtureWire } from './synthetic';
 
 const historical = resolve(homedir(), 'Library/Caches/HikariDaily/first-issue/20261118T180911Z-T10A/manifest.json');
 const original = readFileSync(historical), sha = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
@@ -121,15 +121,14 @@ try {
             return originalDraft;
         });
         let knowledgeChecks = 0;
-        const knowledge = {
-            retrieve: async (context: {genre: string}) => audit.knowledge.filter(item => item.genre === context.genre).map(item => item.entry),
-            assert: async () => { phase(`knowledge-check-${++knowledgeChecks}`); },
-        };
+        const knowledge = fixtureKnowledge(audit.knowledge.map(item => item.entry));
+        knowledge.authority.assert = async () => { phase(`knowledge-check-${++knowledgeChecks}`); };
         const graph = createJournalGenerationGraph({model: mock.model, checkConfig: async () => {}, knowledge});
         const stream = await graph.stream({input: {
             configVersion: inputs.siteConfigVersion, evidence, solar: inputs.solar, now: row.assessed_at,
             pointId: inputs.observerPointId, photographyParameters: inputs.parameters.photography,
             sunsetParameters: inputs.parameters.sunset, fusionParameters: inputs.parameters.fusion, requestId: `t08b-replay-${fence}`,
+            preparedKnowledge: audit,
             recordDiagnostic: async event => {
                 if (event.step === 'call-prepared')
                     phase(event.phase, {bytes: event.inputBytes});

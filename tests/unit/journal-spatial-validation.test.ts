@@ -8,12 +8,12 @@ import { summarizeModels, evidenceGroupApplies } from '../../src/server/journal/
 import { decodePromptAliases } from '../../src/server/journal/generation/aliases';
 import { analysisReasonIssues, validateAIAnalysis } from '../../src/server/journal/generation/validation';
 import { componentQuantities } from '../../src/server/journal/generation/quantities';
-import { generationFixture, syntheticModel, outputFor, patchFor, repairInput } from '../fixtures/journal-generation/synthetic';
+import { emptyKnowledge, generationFixture, syntheticModel, outputFor, patchFor, repairInput } from '../fixtures/journal-generation/synthetic';
 import { ScopedAIAnalysisWireSchema } from '../../src/server/journal/generation/contracts';
 import { validateScopedReferences } from '../../src/server/journal/generation/reference-scopes';
 
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const dependencies = (mock = syntheticModel()) => ({model: mock.model, checkConfig: async () => {}, knowledge: {retrieve: async () => [], assert: async () => {}}});
+const dependencies = (mock = syntheticModel()) => ({model: mock.model, checkConfig: async () => {}, knowledge: emptyKnowledge});
 function spatialFixture(id: string) {
     const input = generationFixture(id);
     input.evidence.series.find(series => series.field === 'visibility')!.samples.forEach(sample => sample.value = 24134.87522);

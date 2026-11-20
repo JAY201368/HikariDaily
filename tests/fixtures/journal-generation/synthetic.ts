@@ -6,7 +6,8 @@ import { DEFAULT_PHYSICAL_SUNSET_PARAMETERS } from '../../../src/domain/photogra
 import type { JournalGenerationInput } from '../../../src/server/journal/generation/service';
 import type { StructuredRequest, StructuredResult } from '../../../src/server/journal/model';
 import corpus from '../../../src/content/knowledge/original-fieldcraft.v1.json';
-import { rankKnowledge } from '../../../src/server/workspace/knowledge';
+import { evidenceReference, rankKnowledge, referenceKey } from '../../../src/server/workspace/knowledge';
+import { digest } from '../../../src/server/journal/store/contracts';
 import type { KnowledgeEvidence } from '../../../src/domain/workspace/knowledge';
 import type { KnowledgeGateway } from '../../../src/server/journal/generation/knowledge';
 import { AIAnalysisSchema, AIAnalysisWireSchema, CORRECTION_WIRE_VERSION, type AIAnalysis, type AIAnalysisWire, type ScopedAIAnalysisWire } from '../../../src/server/journal/generation/contracts';
@@ -64,11 +65,32 @@ export function generationFixture(id = 'synthetic-generation'): JournalGeneratio
         }
     };
 }
-export const syntheticKnowledge: KnowledgeGateway = {
-    retrieve: async (context, search, limit) => rankKnowledge(corpus.chunks.map(c => ({
-        ...c, source: corpus.source
-    })) as KnowledgeEvidence[], context, search, limit), assert: async () => { },
-};
+export function fixtureKnowledge(entries: KnowledgeEvidence[]): KnowledgeGateway {
+    const version = 'fixture-keywords-v1';
+    return {
+        retriever: {
+            version,
+            async retrieve({context, terms}, limit) {
+                return {retrieverVersion: version, candidates: rankKnowledge(entries, context, terms, limit)
+                    .map((entry, index) => ({...evidenceReference(entry), rank: index + 1}))};
+            },
+        },
+        authority: {
+            async corpusIdentity() {
+                return digest([...new Set(entries.map(entry => `${entry.source.id}:${entry.source.version}`))].sort());
+            },
+            async read(references) {
+                return references.map(reference => {
+                    const evidence = entries.find(entry => referenceKey(evidenceReference(entry)) === referenceKey(reference));
+                    return evidence ? {reference, evidence} : {reference, rejected: 'unknown-reference'};
+                });
+            },
+            assert: async () => {},
+        },
+    };
+}
+export const syntheticKnowledge = fixtureKnowledge(corpus.chunks.map(c => ({...c, source: corpus.source})) as KnowledgeEvidence[]);
+export const emptyKnowledge = fixtureKnowledge([]);
 export function outputFor(request: StructuredRequest<unknown>): unknown {
     const input = request.input as Record<string, unknown>;
     if (request.purpose === 'journal-analysis') {

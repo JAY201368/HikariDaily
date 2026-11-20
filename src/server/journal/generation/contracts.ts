@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { SourceTargetSchema, InstantSchema, TimeRangeSchema } from '../../../domain/schemas/primitives';
 import { WeatherEvidenceSchema } from '../../../domain/schemas/evidence';
 import { SolarEventsSchema, RiskNoteSchema } from '../../../domain/schemas';
-import { knowledgeChunkSchema, knowledgeSourceSchema } from '../../../domain/workspace/knowledge';
+import { knowledgeChunkSchema, knowledgeReferenceSchema, knowledgeSourceSchema } from '../../../domain/workspace/knowledge';
+import { KnowledgeAuthorityRejections } from '../../workspace/knowledge/retrieval';
 import { FusionParametersSchema, AdjustmentSchema } from '../../../domain/photography/fusion';
 import { CandidateHandoffSchema, CandidateRecoverySchema, GenerationVersionsSchema, RunMetadataSchema } from '../store/contracts';
 import { PhotographyAnalysisSchema, PhysicalSunsetSchema, EvidenceOpportunitySchema, EvidenceWindowSchema, SunsetWindowSchema } from './model-schemas';
@@ -146,6 +147,19 @@ export const KnowledgeSelectionSchema = z.strictObject({
     genre, opportunityIds: ids, windowIds: ids
 });
 export type KnowledgeSelection = z.infer<typeof KnowledgeSelectionSchema>;
+const knowledgeHash = z.string().regex(/^[a-f0-9]{64}$/);
+export const KnowledgeSnapshotSchema = z.strictObject({
+    schemaVersion: z.literal('journal-knowledge-snapshot-v1'),
+    coverage: z.enum(['available', 'empty']),
+    corpusIdentity: knowledgeHash, queryDigest: knowledgeHash, selectionDigest: knowledgeHash,
+    retrieverVersion: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/),
+    policyVersion: text,
+    rejections: z.array(z.strictObject({
+        reference: knowledgeReferenceSchema.nullable(),
+        reason: z.enum([...KnowledgeAuthorityRejections, 'invalid-candidate', 'inapplicable', 'external-instruction']),
+    })),
+});
+export type KnowledgeSnapshot = z.infer<typeof KnowledgeSnapshotSchema>;
 const manual = z.strictObject({
     timing: CopySchema, light: CopySchema, composition: CopySchema, operation: CopySchema, film: CopySchema, alternative: CopySchema
 });
@@ -185,6 +199,8 @@ export type ModelArtifact = z.infer<typeof ModelArtifactSchema>;
 export const JournalAnalysisSchema = z.strictObject({
     schemaVersion: z.literal('journal-analysis-v1'), models: ModelArtifactSchema,
     ai: AIAnalysisSchema.nullable(), fusion: FusionSchema, knowledge: z.array(KnowledgeSelectionSchema),
+    // Selected scope and text are stored once, in knowledge, and bound by selectionDigest.
+    knowledgeSnapshot: KnowledgeSnapshotSchema.optional(),
     supportIndex: z.record(text, ids), attempts: z.array(z.strictObject({
         purpose: text, outcome: z.enum(['succeeded', 'failed']), code: text.nullable(), durationMs: z.number().nonnegative(), execution: RunMetadataSchema.nullable(),
         phase: GenerationPhaseSchema.optional(),

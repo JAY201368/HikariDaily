@@ -17,7 +17,7 @@ import { validateAIAnalysis, analysisReasonIssues } from '../../../src/server/jo
 import { evidenceGroupApplies, summarizeModels } from '../../../src/server/journal/generation/evidence';
 import { createJournalGenerator } from '../../../src/server/journal/generation/graph';
 import { componentQuantities, parseQuantityText } from '../../../src/server/journal/generation/quantities';
-import { syntheticModel, outputFor, patchFor, repairInput } from './synthetic';
+import { emptyKnowledge, syntheticModel, outputFor, patchFor, repairInput } from './synthetic';
 
 const caseId = process.argv[2] ?? 'OLUOL-2022-04-02';
 assert(['OLUOL-2022-04-02','OLDLR-2022-04-02'].includes(caseId),'ONLY_EXPLICIT_CALIBRATION_CASES');
@@ -185,7 +185,7 @@ const mock=syntheticModel((request,count)=>{
     response.opportunities[1].factIds=[badFact];
     return response;
 });
-const generated=await createJournalGenerator({model:mock.model,checkConfig:async()=>{},knowledge:{retrieve:async()=>[],assert:async()=>{}}})({
+const generated=await createJournalGenerator({model:mock.model,checkConfig:async()=>{},knowledge:emptyKnowledge})({
     evidence:models.evidence,solar:models.solar,now:models.photography.assessedAt,pointId:'observer',configVersion:record.config.version,
     requestId:'t08a-mock-'+caseId,sunsetParameters:models.sunset.parameters});
 assert.equal(generated.status,'generated',generated.status==='foundation'?JSON.stringify({reason:generated.reason,issues:generated.analysis.analysisChecks?.issues??generated.analysis.checks.issues}):'');

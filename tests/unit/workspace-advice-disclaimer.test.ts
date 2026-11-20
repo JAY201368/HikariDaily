@@ -10,7 +10,7 @@ import { summarizeModels } from '../../src/server/journal/generation/evidence';
 import { assessPublishedContent } from '../../src/server/journal/reader/applicability';
 import { journalComputationInputs } from '../../src/server/journal/generation/persistence';
 import { allCopies, sectionPlan } from '../../src/content/journal';
-import { generationFixture, outputFor, syntheticModel, patchFor, wireFor } from '../fixtures/journal-generation/synthetic';
+import { emptyKnowledge, generationFixture, outputFor, syntheticModel, patchFor, wireFor } from '../fixtures/journal-generation/synthetic';
 
 const discovered = '模型等级不能推出具体色相';
 const observationDiscovered = '这不是霞色或可着色天空范围的实测确认';
@@ -198,7 +198,7 @@ const allowed = [
     '雷暴风险仍在，选择室内拍摄。',
     '霞色数据缺失，观测确认记录尚未获取。',
 ];
-const knowledge = { retrieve: async () => [], assert: async () => {} };
+const knowledge = emptyKnowledge;
 const dependencies = (mock = syntheticModel()) => ({ model: mock.model, knowledge, checkConfig: async () => {} });
 const input = generationFixture('disclaimer-cross-exit');
 const models = prepareJournalModels(input), support = summarizeModels(models).supportIndex;

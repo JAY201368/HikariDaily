@@ -32,4 +32,19 @@
 
 ## 实施证据
 
-尚无。各卡被接受时，由主代理逐验收点记录命令或检查、版本/环境、结果、脱敏证据位置、真实或替身身份及失效条件。计划中的性能、质量、迁移、安全与真实出刊结果均待取证。
+### T02-E1 · 公共知识检索和权威回读
+
+- **A1。** 用正式公开语料，经真实 SQL 和原整期后台入口对照条件排名、窗口覆盖和全文摘要。空集可生成；新增语料在下一次后台检查命中。生成、发布复核和读取未增加检索派发。移除可选快照字段后的旧对象仍可校验和读取。
+- **A2。** 只替换候选适配器，验证伪造、过期、撤回、不适用和注入分别拒绝。有效候选存自 SQL；混合拒绝在后续准备重查。事务前撤回阻止发布。补充刷新网关失败保留有效期，恢复后重试；计算输入变化走现有权威刷新事务。
+- **A3。** reader 检索派发为零，公开查询结构不含账户数据。真实 PostgreSQL 的 62 项账户建议合同通过；网关故障、无效候选或外部指令保留基础版且无模型实发。
+
+环境为 Node v24.3.0、pnpm 11.26.0、Vitest 5.0.5、临时 PostgreSQL 18.4、替身模型。测试对应 `53bfe65` 加本次源码及测试差异，主代理核对跟踪差异 SHA-256 为 `b27c29981393671939307df4e9c52bf315a13d71af9fe41e53db3c74e1e766ee`，新增 `retrieval.ts` 为 `8199f57eaa4beb83846ef07419f109db7c548a2351bd399cc6343b4cd8cc7c9e`。工作者配置为 `spec-worker-sol-high`、gpt-6.2-sol / high。运行工具未提供实际模型与推理档位。
+
+```sh
+HIKARI_TEST_DATABASE_URL=postgresql://hikari_t02@127.0.0.1:56422/hikari_t02_test pnpm test:workspace tests/contracts/journal-runtime.test.ts tests/contracts/journal-generation-store.test.ts tests/contracts/workspace-advice.test.ts -t 'T02|T10[B-C] A[12]|same-hour knowledge|knowledge revocation|normal generation|proves the codec|config revocation|first visit is durable|same-hour temporal invalidation|weather numbers can change|versioned advice quality|real PostgreSQL shared'
+pnpm exec vitest run --fileParallelism=false tests/unit/journal-generation.test.ts tests/unit/journal-spatial-validation.test.ts tests/unit/journal-scoped-references.test.ts tests/unit/journal-applicability.test.ts tests/unit/workspace-advice-disclaimer.test.ts
+pnpm exec tsc --noEmit --incremental false
+git diff --check
+```
+
+最终串行 99 项契约通过（含 7 项 T02，21 项不在筛选范围内），390 项单元测试、类型和空白检查通过。早期并行试跑有数据库级锁争用和两项超时，串行消除争用后通过。主代理审查了正常入口、读取边界、快照摘要、撤回事务及不存在新增面向用户文案。本证据适用于同版检索、权威、快照及整期接口，相关实现或运行依赖改变时重核所影响的边界。真实模型、浏览器和完整构建未运行。

@@ -15,8 +15,9 @@ import {
     projectJournalModels,
     type JournalGenerationInput,
 } from '../generation/service';
-import type { JournalAnalysis, ModelArtifact } from '../generation/contracts';
-import { publicKnowledge, selectKnowledge, type KnowledgeGateway } from '../generation/knowledge';
+import type { JournalAnalysis, KnowledgeSelection, ModelArtifact } from '../generation/contracts';
+import { createSqlKnowledgeAuthority, type PublicKnowledgeAuthority } from '../../workspace/knowledge/retrieval';
+import { readPreparedKnowledge } from '../generation/knowledge';
 import { journalComputationInputs, readPublishedOriginal } from '../generation/persistence';
 import { DayKeySchema, digest, shanghaiDay, type DayKey } from '../store/contracts';
 import {
@@ -105,11 +106,11 @@ export function createJournalReader(
             JournalGenerationInput,
             'photographyParameters' | 'sunsetParameters' | 'fusionParameters'
         >;
-        knowledge?: KnowledgeGateway;
+        knowledgeAuthority?: Pick<PublicKnowledgeAuthority, 'read' | 'assert'>;
         wake?: () => void | Promise<void>;
     } = {},
 ) {
-    const knowledge = options.knowledge ?? publicKnowledge;
+    const knowledge = options.knowledgeAuthority ?? createSqlKnowledgeAuthority(() => store.pool(), work => store.transaction(work));
     async function readOnce(
         keyInput: DayKey,
         context: {
@@ -271,11 +272,12 @@ export function createJournalReader(
                 .query("SELECT version,enabled FROM site_inference_configs WHERE id='site'")
         ).rows[0];
         let currentInputs = inputs;
+        let currentKnowledge: KnowledgeSelection[] = [];
         let authority =
             !!inputs && !!config?.enabled && config.version === inputs.siteConfigVersion;
-        if (inputs && !expired) {
+        if (inputs && latest && authority && !expired) {
             try {
-                const currentKnowledge = await selectKnowledge(models, knowledge);
+                currentKnowledge = await readPreparedKnowledge(models, latest.analysis, knowledge, inputs);
                 await knowledge.assert(inputs.knowledgeReferences);
                 currentInputs = journalComputationInputs(
                     {
@@ -307,6 +309,7 @@ export function createJournalReader(
                     original,
                     models,
                     currentInputs,
+                    currentKnowledge,
                 );
                 body = result.body;
                 fusion = result.fusion;
@@ -317,7 +320,7 @@ export function createJournalReader(
                     state.edition.digest,
                     result,
                 );
-            }
+            } else authority = false;
         }
         let refreshEventId: string | null = null;
         const weatherRefresh =

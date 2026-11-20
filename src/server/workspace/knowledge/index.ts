@@ -1,7 +1,7 @@
 import "server-only";
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { knowledgeImportSchema, type KnowledgeContext, type KnowledgeEvidence, type KnowledgeReference } from "../../../domain/workspace/knowledge";
-import { query, transaction } from "../db";
+import { getPool, transaction } from "../db";
 import { invalid, WorkspaceError } from "../errors";
 /** Empty condition list means unrestricted; unknown context never satisfies a specific condition. */
 export function applicable(entry: KnowledgeEvidence, context: KnowledgeContext) {
@@ -16,11 +16,15 @@ export function applicable(entry: KnowledgeEvidence, context: KnowledgeContext) 
 export function rankKnowledge(entries: KnowledgeEvidence[], context: KnowledgeContext, search: string, limit = 10) {
   const terms = search.toLowerCase().split(/[\s,，。]+/).filter(Boolean);
   return entries.filter(e => applicable(e, context)).map(e => ({ e, score: e.keywords.reduce((n, k) => n + (terms.some(t => k.toLowerCase().includes(t) || t.includes(k.toLowerCase())) ? 1 : 0), 0) }))
-    .sort((a, b) => b.score - a.score || a.e.id.localeCompare(b.e.id)).slice(0, Math.max(0, Math.min(30, limit))).map(r => r.e);
+    .sort((a, b) => b.score - a.score || a.e.id.localeCompare(b.e.id) || a.e.source.id.localeCompare(b.e.source.id))
+    .slice(0, Math.max(0, Math.min(30, limit))).map(r => r.e);
+}
+export async function rankSqlKnowledge(pool: Pick<Pool, "query">, context: KnowledgeContext, search: string, limit: number): Promise<KnowledgeEvidence[]> {
+  const { rows } = await pool.query(`SELECT c.data,v.metadata FROM knowledge_chunks c JOIN knowledge_sources s ON s.id=c.source_id AND s.current_version=c.version AND s.active JOIN knowledge_versions v ON v.source_id=c.source_id AND v.version=c.version`);
+  return rankKnowledge(rows.map(r => ({ ...r.data, source: r.metadata })), context, search, limit);
 }
 export async function retrieveKnowledge(context: KnowledgeContext, search: string, limit = 10): Promise<KnowledgeEvidence[]> {
-  const { rows } = await query(`SELECT c.data,v.metadata FROM knowledge_chunks c JOIN knowledge_sources s ON s.id=c.source_id AND s.current_version=c.version AND s.active JOIN knowledge_versions v ON v.source_id=c.source_id AND v.version=c.version`);
-  return rankKnowledge(rows.map(r => ({ ...r.data, source: r.metadata })), context, search, limit);
+  return rankSqlKnowledge(getPool(), context, search, limit);
 }
 /** Operator-only import/update. No HTTP write endpoint; sources are reviewed original material. */
 export async function importKnowledge(input: unknown) {

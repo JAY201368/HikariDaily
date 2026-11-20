@@ -17,7 +17,7 @@ import { diagnosticCode, diagnosticIssues, JournalTargetChangedError, type Diagn
 import { createFoundation, factsFor, sectionPlan, allCopies, applyEditorial } from '../../../content/journal';
 import { ANALYSIS_INSTRUCTIONS, ANALYSIS_PATCH_INSTRUCTIONS, EDITORIAL_INSTRUCTIONS, EDITORIAL_PATCH_INSTRUCTIONS } from '../../../content/journal/prompts';
 import { summarizeModels, analysisModelProjection, scopedWeatherSummary, type SupportIndex } from './evidence';
-import { publicKnowledge, selectKnowledge, knowledgeReferences, assertSafeExternal, type KnowledgeGateway } from './knowledge';
+import { publicKnowledge, selectKnowledge, canReuseKnowledge, readPreparedKnowledge, knowledgeReferences, assertSafeExternal, type KnowledgeGateway, type PreparedKnowledge, type KnowledgeUnavailable } from './knowledge';
 import { validateAIAnalysis, validateEditorial, checkJournal } from './validation';
 import { promptAliases } from './aliases';
 import {finalizeReaderSections,READER_FINALIZATION_VERSION} from '../../../content/journal/editorial';
@@ -43,6 +43,8 @@ export type JournalGenerationInput = {
     authorize?: (client: PoolClient) => Promise<void>;
     /** Scheduler target identity, checked before and after every external call. */
     expectedKnowledgeVersion?: string;
+    /** Immutable selections loaded by the trusted leased entry point. */
+    preparedKnowledge?: PreparedKnowledge;
     /** Trusted worker observer. The generation result and audit digests are independent of it. */
     recordDiagnostic?: (event: DiagnosticEvent) => Promise<void>;
 };
@@ -53,12 +55,17 @@ export type GenerationDependencies = {
     clock?: () => number;
 };
 export class JournalGenerationError extends Error {
-    constructor(readonly code: GenerationFailure, readonly audit?: JournalGenerationAudit) { super(code); this.name = 'JournalGenerationError'; }
+    constructor(readonly code: GenerationFailure, readonly audit?: JournalGenerationAudit, readonly knowledgeFailure?: KnowledgeUnavailable) {
+        super(code);
+        this.name = 'JournalGenerationError';
+    }
 }
 export type GenerationExecution = {
     input: JournalGenerationInput;
     models: ModelArtifact;
     knowledge: KnowledgeSelection[];
+    knowledgeSnapshot?: JournalAnalysis['knowledgeSnapshot'];
+    knowledgeFailure?: KnowledgeUnavailable;
     knowledgeCoverage: JournalContent['knowledgeCoverage'];
     versions: GenerationVersions;
     supportIndex: SupportIndex;
@@ -185,7 +192,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         if (clock() >= x.deadline)
             throw new JournalGenerationError('deadline-exceeded');
         await checkConfig(x.input.configVersion);
-        await knowledge.assert(knowledgeReferences(x.knowledge));
+        await knowledge.authority.assert(knowledgeReferences(x.knowledge));
         if (x.input.expectedKnowledgeVersion && x.input.expectedKnowledgeVersion !== knowledgeVersion(x.knowledge))
             throw new JournalGenerationError('knowledge-changed');
     }
@@ -307,7 +314,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         };
         return x;
     }
-    async function retrieve(x: GenerationExecution) {
+    async function retrieve(x: GenerationExecution, previous?: PreparedKnowledge) {
         x.trace.push('select_public_knowledge');
         if (x.input.configVersion === 0) {
             x.failure = 'model-unavailable';
@@ -315,8 +322,22 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         }
         try {
             await checkConfig(x.input.configVersion);
-            x.knowledge = await selectKnowledge(x.models, knowledge);
-            assertSafeExternal(x.models, x.knowledge.map(k => k.entry));
+            assertSafeExternal(x.models, []);
+            const prepared = x.input.preparedKnowledge ??
+                (previous && await canReuseKnowledge(x.models, knowledge, previous) ? previous : undefined);
+            if (prepared) {
+                x.knowledge = await readPreparedKnowledge(x.models, prepared, knowledge.authority, undefined, true);
+                x.knowledgeSnapshot = prepared.knowledgeSnapshot;
+            } else {
+                const selection = await selectKnowledge(x.models, knowledge, x.input.signal);
+                if (selection.coverage === 'unavailable') {
+                    x.knowledgeFailure = selection;
+                    x.knowledgeCoverage = 'unavailable';
+                    throw new JournalGenerationError(selection.reason === 'external-instruction' ? 'external-injection' : 'knowledge-unavailable');
+                }
+                x.knowledge = selection.knowledge;
+                x.knowledgeSnapshot = selection.knowledgeSnapshot;
+            }
             x.knowledgeCoverage = x.knowledge.length ? 'available' : 'empty';
             x.versions = generationVersions(x.models, x.input.configVersion, x.knowledge, x.fusion.parameters);
             await guard(x);
@@ -325,8 +346,8 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             x.failure = failureOf(error);
             if (x.failure === 'model-unavailable') {
                 x.failure = 'knowledge-unavailable';
-                x.knowledgeCoverage = 'unavailable';
             }
+            if (x.failure === 'knowledge-unavailable') x.knowledgeCoverage = 'unavailable';
         }
         x.body = createFoundation(x.models, x.fusion, x.failure ? [] : x.knowledge, x.knowledgeCoverage);
     }
@@ -525,6 +546,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         }
         const analysis = JournalAnalysisSchema.parse({
             schemaVersion: 'journal-analysis-v1', models: x.models, ai: x.ai, fusion: x.fusion, knowledge: x.knowledge,
+            ...(x.knowledgeSnapshot ? {knowledgeSnapshot: x.knowledgeSnapshot} : {}),
             supportIndex: x.supportIndex, attempts: x.attempts,outputs:x.outputs, promptVersion: JOURNAL_PROMPT_VERSION, prompts: x.prompts, calls: x.calls, runs: x.runs, trace: x.trace, checks: x.checks,
             ...(x.analysisChecks ? {analysisChecks: x.analysisChecks} : {}),
             ...(x.revalidation ? {revalidation: x.revalidation} : {}), ...(x.finalization ? {finalization:x.finalization} : {})

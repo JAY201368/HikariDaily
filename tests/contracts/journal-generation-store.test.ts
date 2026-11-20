@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { createGenerationStore, executeLeasedJournalGeneration, prepareJournalCheck } from '../../src/server/journal/generation/store';
 import { SiteModelError } from '../../src/server/journal/model';
-import { generationFixture, syntheticModel } from '../fixtures/journal-generation/synthetic';
+import { emptyKnowledge, generationFixture, syntheticModel } from '../fixtures/journal-generation/synthetic';
 import { decodeArtifact } from '../../src/server/journal/store/artifacts';
 import { digest } from '../../src/server/journal/store';
 import { exportJournalBackup, restoreJournalBackup } from '../../src/server/journal/store/recovery';
@@ -19,9 +19,7 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
     const now = () => new Date('2026-11-17T02:00:00Z');
     let store: ReturnType<typeof createGenerationStore>;
     let counter = 890000000;
-    const knowledge = {
-        retrieve: async () => [], assert: async () => { }
-    };
+    const knowledge = emptyKnowledge;
     beforeAll(async () => {
         if (!testUrl || process.env.HIKARI_DATABASE_URL !== testUrl || !/test/i.test(new URL(testUrl).pathname))
             throw new Error('Explicit isolated test database required');

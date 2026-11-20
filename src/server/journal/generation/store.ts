@@ -2,15 +2,15 @@ import 'server-only';
 import type { Pool } from 'pg';
 import { createJournalStore, type Lease, type SavedCandidateSource, digest, JournalStoreError } from '../store';
 import { JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, JournalContentSchema, JournalAnalysisSchema, JournalProjectionSchema, JournalGenerationAuditSchema, generationAudit, type JournalContent, type JournalGenerationAudit, type JournalGenerationResult } from './contracts';
-import { createGenerationServices, type GenerationDependencies, type JournalGenerationInput } from './service';
+import { createGenerationServices, JournalGenerationError, type GenerationDependencies, type JournalGenerationInput } from './service';
 import { createJournalGenerator } from './graph';
 import { checkJournal, validateAIAnalysis } from './validation';
-import { journalAnalysisStorageCodec, restoreJournalAnalysis } from './persistence';
+import { journalAnalysisStorageCodec, journalComputationInputs, restoreJournalAnalysis } from './persistence';
 import { checkSiteConfigVersion } from '../model';
-import { publicKnowledge } from './knowledge';
+import { createJournalKnowledge, knowledgeReferences, type PreparedKnowledge } from './knowledge';
 import type { DiagnosticEvent } from '../store/diagnostics';
 import { MAX_ATTEMPTS } from '../jobs/policy';
-import { knowledgeReferences } from './knowledge';
+import { computationInputs } from '../store/runtime';
 export function createGenerationStore(options: {
     pool?: Pool | null;
     now: () => Date;
@@ -37,6 +37,8 @@ export function checkSavedJournalCandidate(
         audit.checks.passed && audit.analysisChecks?.passed !== false && !audit.recovery && !audit.handoff &&
         audit.calls === audit.attempts.length &&
         digest(candidate.payload.runs) === digest(audit.runs) &&
+        digest(audit.knowledgeSnapshot ?? null) === digest(stored.analysis.knowledgeSnapshot ?? null) &&
+        digest(audit.knowledge) === digest(stored.analysis.knowledge) &&
         digest(knowledgeReferences(audit.knowledge)) === digest(candidate.payload.versions.knowledgeReferences) &&
         ['journal-analysis','journal-editorial'].every(purpose =>
             audit.prompts.some(p => p.purpose === purpose) &&
@@ -66,6 +68,9 @@ export async function saveJournalGenerationResult(store: GenerationStore, lease:
     }
     if (digest(result.candidate.versions) !== digest(lease.versions))
         throw new JournalStoreError('TARGET_CHANGED');
+    if (digest(stored.analysis.knowledge) !== digest(analysis.knowledge) ||
+        digest(stored.analysis.knowledgeSnapshot ?? null) !== digest(analysis.knowledgeSnapshot ?? null))
+        throw new JournalStoreError('TARGET_CHANGED');
     const checked = checkJournal(result.candidate.body, models, analysis.fusion, analysis.ai, analysis.knowledge);
     const analysisIssues = analysis.ai ? validateAIAnalysis(analysis.ai, models, analysis.knowledge, analysis.supportIndex) : [];
     if (!checked.passed || !result.candidate.checks.passed || analysisIssues.length)
@@ -92,6 +97,7 @@ export function maintainGenerationLease(store: GenerationStore, lease: Lease, de
     signal?.addEventListener('abort',abort,{once:true});
     if (signal?.aborted) abort();
     let error: unknown = null, refreshing = Promise.resolve(), busy = false;
+    const authority = (dependencies.knowledge ?? createJournalKnowledge(() => store.pool(), work => store.transaction(work))).authority;
     const timer = setInterval(() => {
         if (controller.signal.aborted || busy) return;
         busy = true;
@@ -99,7 +105,7 @@ export function maintainGenerationLease(store: GenerationStore, lease: Lease, de
             try {
                 await store.heartbeat(lease,GENERATION_LEASE_MS);
                 await (dependencies.checkConfig ?? checkSiteConfigVersion)(lease.versions!.siteConfig);
-                await (dependencies.knowledge ?? publicKnowledge).assert(lease.versions!.knowledgeReferences);
+                await authority.assert(lease.versions!.knowledgeReferences);
             } catch (cause) {
                 error = cause;
                 abort();
@@ -129,15 +135,25 @@ export async function executeLeasedJournalGeneration(store: GenerationStore, lea
         catch (error) { dependencies.onError?.(error, lease); }
     };
     const active = lease;
+    const target = lease.evidenceId && await store.getEvidence(lease.evidenceId);
+    if (!target) throw new JournalStoreError('TARGET_CHANGED');
+    const inputs = await computationInputs(store, target.evidenceId);
+    if (inputs && digest(journalComputationInputs(input, target.analysis.knowledge, inputs.goals)) !== digest(inputs))
+        throw new JournalStoreError('TARGET_CHANGED');
+    const knowledge = dependencies.knowledge ?? createJournalKnowledge(() => store.pool(), work => store.transaction(work));
     const watch = dependencies.leaseWatch ?? maintainGenerationLease(store,lease,dependencies,input.signal);
     try {
         await store.transition(active, 'generating');
         const generate = createJournalGenerator({
-            ...dependencies,
+            ...dependencies, knowledge,
             clock: dependencies.clock ?? (() => store.instant().getTime()),
         });
         const result = await generate({
             ...input, signal: watch.signal, recordDiagnostic: report, expectedKnowledgeVersion: lease.versions!.knowledge,
+            preparedKnowledge: {
+                knowledge: target.analysis.knowledge,
+                knowledgeSnapshot: target.analysis.knowledgeSnapshot,
+            },
             authorize: async (client) => {
                 if (watch.error) throw watch.error;
                 await store.assertGenerationDispatch(client, active);
@@ -192,14 +208,15 @@ export async function executeLeasedJournalGeneration(store: GenerationStore, lea
     }
 }
 /** Prepare strict immutable model evidence before completeCheck. No AI request. */
-export async function prepareJournalCheck(input: JournalGenerationInput, dependencies: GenerationDependencies = {}) {
+export async function prepareJournalCheck(input: JournalGenerationInput, dependencies: GenerationDependencies = {}, previous?: PreparedKnowledge) {
     const services = createGenerationServices(dependencies), execution = await services.prepare(input);
-    await services.retrieve(execution);
+    await services.retrieve(execution, previous);
     if (execution.failure)
-        throw new Error(execution.failure);
+        throw new JournalGenerationError(execution.failure, undefined, execution.knowledgeFailure);
     const projection = (await import('./service')).projectJournalModels(execution.models, execution.fusion);
     const analysis = JournalAnalysisSchema.parse({
         schemaVersion: 'journal-analysis-v1', models: execution.models, ai: null, fusion: execution.fusion, knowledge: execution.knowledge,
+        knowledgeSnapshot: execution.knowledgeSnapshot,
         supportIndex: execution.supportIndex, attempts: [], promptVersion: JOURNAL_PROMPT_VERSION, prompts: [], calls: 0, runs: [], trace: execution.trace, checks: execution.checks
     });
     return {

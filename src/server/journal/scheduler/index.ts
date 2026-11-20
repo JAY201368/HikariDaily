@@ -17,6 +17,7 @@ import {
 } from '../generation/store';
 import {
     diagnoseJournalIssues,
+    generationVersions,
     projectJournalModels,
     type GenerationDependencies,
     type JournalGenerationInput,
@@ -28,7 +29,7 @@ import {
     type JournalContent,
 } from '../generation/contracts';
 import { journalComputationInputs, readPublishedOriginal } from '../generation/persistence';
-import { publicKnowledge, selectKnowledge } from '../generation/knowledge';
+import { canReuseKnowledge, createJournalKnowledge, readPreparedKnowledge } from '../generation/knowledge';
 import {
     digest,
     JournalStoreError,
@@ -81,11 +82,11 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
     const store =
         dependencies.store ??
         createGenerationStore({ now: dependencies.now ?? (() => new Date()) });
-    const knowledge = dependencies.knowledge ?? publicKnowledge;
+    const knowledge = dependencies.knowledge ?? createJournalKnowledge(() => store.pool(), work => store.transaction(work));
     const load = dependencies.load ?? loadPlaceWeatherEvidence;
     const prepare = dependencies.prepare ?? prepareJournalCheck;
     const execute = dependencies.execute ?? executeLeasedJournalGeneration;
-    const reader = createJournalReader(store, { knowledge, parameters: dependencies.parameters });
+    const reader = createJournalReader(store, { knowledgeAuthority: knowledge.authority, parameters: dependencies.parameters });
     let pinsSynchronized = false;
     const controllers = new Map<string, {controller:AbortController;lease:Lease}>();
     const config = async () => {
@@ -182,6 +183,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 loaded.evidence,
                 latest?.analysis.models.sunset.input.pointId ?? 'observer',
             );
+            input.signal = controller.signal;
             if (!(await config()).enabled) {
                 await store.completeCheck(lease, prepareFoundationCheck(input));
                 controllers.get(lease.placeId)?.controller.abort();
@@ -203,9 +205,8 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     input.now,
                     oldInputs,
                 );
-                const selected = await selectKnowledge(projected, knowledge);
-                const inputs = journalComputationInputs(input, selected);
-                if (digest(inputs) === digest(oldInputs))
+                const inputs = journalComputationInputs(input, latest.analysis.knowledge);
+                if (digest(inputs) === digest(oldInputs) && await canReuseKnowledge(projected, knowledge, latest.analysis))
                     reusable = {
                         projection: projectJournalModels(
                             projected,
@@ -258,7 +259,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     ...(retained ? { retainGeneration: retained } : {}),
                 });
             } else {
-                const checked = await prepare(input, { ...dependencies, knowledge });
+                const checked = await prepare(input, { ...dependencies, knowledge }, latest?.analysis);
                 const inputs = journalComputationInputs(input, checked.analysis.knowledge);
                 let applicable = false;
                 if (prior.edition) {
@@ -292,7 +293,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         current.jobs.some(job => job.kind==='generate' && ['generating','validating','ready'].includes(job.status))) {
                         try {
                             await requestRefresh(store,dayKey(lease),targetSnapshot(current)!,retained.targetIdentity,advancedEvent,'time');
-                            await refreshBeforeClaim(lease.placeId,true);
+                            await refreshBeforeClaim(lease.placeId,true,controller.signal);
                         } catch (error) {
                             if (diagnosticCode(error) !== 'TARGET_CHANGED') throw error;
                         }
@@ -338,25 +339,18 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 after.status === 'available' &&
                 after.latest &&
                 !after.generation.identity &&
-                !view.edition
+                !view.edition &&
+                !view.refreshEventId &&
+                !view.weatherRefresh
             ) {
                 // First issue after recovery/no target. A temporal event goes through the
                 // refresh CAS below instead of reusing a completed identity.
                 const evidence = await store.getEvidence(after.latest.evidenceId);
-                if (evidence)
+                const inputs = await computationInputs(store, after.latest.evidenceId);
+                if (evidence && inputs)
                     await store.requireGeneration(dayKey(lease), {
                         evidenceId: after.latest.evidenceId,
-                        versions: evidence.analysis
-                            ? (
-                                  await prepare(
-                                      await inputFor(
-                                          evidence.weather,
-                                          evidence.analysis.models.sunset.input.pointId,
-                                      ),
-                                      { ...dependencies, knowledge },
-                                  )
-                              ).generation
-                            : prior.generation.versions!,
+                        versions: generationVersions(evidence.analysis.models, inputs.siteConfigVersion, evidence.analysis.knowledge, inputs.parameters.fusion),
                     });
             }
             return true;
@@ -370,11 +364,11 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             signal?.removeEventListener('abort', abort);
         }
     }
-    async function refreshBeforeClaim(placeId: string, inFlightProjection = false) {
+    async function refreshBeforeClaim(placeId: string, inFlightProjection = false, signal?: AbortSignal) {
         const key = { placeId, localDate: shanghaiDay(store.instant()) };
-        let state = await store.read(key);
+        const state = await store.read(key);
         if (state.status !== 'available' || !state.latest) return;
-        const expected = targetSnapshot(state)!;
+        let expected = targetSnapshot(state)!;
         let request = (
             await store
                 .pool()
@@ -430,29 +424,39 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
         if (!request) return;
         const completed = await store.getCompletedCheck(key, expected.checkSequence);
         if (!completed) return;
-        const old = await store.getEvidence(expected.evidenceId);
+        const old = await store.getEvidence(expected.generationEvidenceId ?? expected.evidenceId);
         if (!old) return;
         const input = await inputFor(completed.weather, old.analysis.models.sunset.input.pointId);
+        input.signal = signal;
         // Re-evaluate NOW, after fair queue wait and before acquiring a model lease.
-        const checked = await prepare(input, { ...dependencies, knowledge });
+        const checked = await prepare(input, { ...dependencies, knowledge }, old.analysis);
+        const inputs = journalComputationInputs(input, checked.analysis.knowledge);
+        let eventId = request.event_id;
+        if (request.reason === 'time') {
+            const previous = await computationInputs(store, old.evidenceId);
+            if (previous && digest(previous) !== digest(inputs)) {
+                eventId = await requestRefresh(store, key, expected, request.original_identity, request.event_key, 'authority');
+                expected = {...expected, identity: null, generationEvidenceId: null};
+                inFlightProjection = false;
+            }
+        }
         await store.refreshTimeTarget(key, {
-            eventId: request.event_id,
+            eventId,
             expected,
             weather: checked.weather,
             analysis: checked.analysis,
             projection: checked.projection,
             versions: checked.generation,
-            computationInputs: journalComputationInputs(input, checked.analysis.knowledge),
+            computationInputs: inputs,
             ...(inFlightProjection ? {inFlightProjection:true} : {}),
         });
-        state = await store.read(key);
     }
     async function generateOne(signal?: AbortSignal) {
         return withGenerationSlot(store, async (slotSignal) => {
             const placeId = await nextQueuedPlace(store);
             if (!placeId) return false;
             try {
-                await refreshBeforeClaim(placeId);
+                await refreshBeforeClaim(placeId, false, signal ? AbortSignal.any([signal, slotSignal]) : slotSignal);
             } catch (error) {
                 if (
                     (
@@ -530,11 +534,11 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     if (!basis || !basisInputs) throw new JournalTargetChangedError(['missing-evidence']);
                     const assessedAt = store.instant().toISOString();
                     const models = projectModelsAt({...basis.analysis.models,evidence:completed.weather},assessedAt,basisInputs);
-                    const selected = await selectKnowledge(models,knowledge);
+                    const selected = await readPreparedKnowledge(models,basis.analysis,knowledge.authority,basisInputs);
                     const currentConfig = await config();
                     if (!currentConfig.enabled || currentConfig.version !== lease.versions!.siteConfig)
                         throw new JournalTargetChangedError(['site-config']);
-                    await knowledge.assert(lease.versions!.knowledgeReferences);
+                    await knowledge.authority.assert(lease.versions!.knowledgeReferences);
                     assertRunning();
                     const latestInputs = journalComputationInputs({
                         ...dependencies.parameters,evidence:completed.weather,solar:models.solar,
@@ -758,9 +762,13 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
         }
         await store.failAttempt(lease, {
             code:
-                code === 'SITE_MODEL_RATE_LIMITED'
+                code === 'knowledge-unavailable'
+                    ? 'upstream-unavailable'
+                    : code === 'external-injection'
+                    ? 'validation-failed'
+                    : code === 'SITE_MODEL_RATE_LIMITED'
                     ? 'rate-limited'
-                    : code === 'ABORTED'
+                    : code === 'ABORTED' || code === 'cancelled'
                       ? 'cancelled'
                       : 'worker-error',
         });

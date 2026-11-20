@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import {
+    emptyKnowledge,
     generationFixture,
     syntheticModel,
     wireFor,
@@ -19,7 +20,7 @@ import { compileAnalysisQuantities } from '../../src/server/journal/generation/q
 import { summarizeModels } from '../../src/server/journal/generation/evidence';
 import { fuseJournalAnalysis } from '../../src/domain/photography/fusion';
 import { validateAIAnalysis } from '../../src/server/journal/generation/validation';
-const knowledge = { retrieve: async () => [], assert: async () => {} };
+const knowledge = emptyKnowledge;
 async function original() {
     const input = generationFixture();
     const model = syntheticModel();

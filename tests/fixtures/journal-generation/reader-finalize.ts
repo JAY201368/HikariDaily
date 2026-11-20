@@ -15,7 +15,7 @@ const old=JSON.parse(await readFile(`${directory}/fifth-final-result.json`,'utf8
 const source=old.candidate;
 const analysis=JournalAnalysisSchema.parse(source.analysis);
 const receipt=JSON.parse(await readFile(`${directory}/fifth-final-result-persistence.json`,'utf8'));
-await checkSiteConfigVersion(source.versions.siteConfig);await publicKnowledge.assert(knowledgeReferences(analysis.knowledge));
+await checkSiteConfigVersion(source.versions.siteConfig);await publicKnowledge.authority.assert(knowledgeReferences(analysis.knowledge));
 assert.equal(analysis.calls,3);assert(analysis.ai);
 assert.deepEqual(validateAIAnalysis(analysis.ai,analysis.models,analysis.knowledge,analysis.supportIndex),[]);
 const fusion=fuseJournalAnalysis(analysis.models.photography,analysis.models.sunset,analysis.ai);

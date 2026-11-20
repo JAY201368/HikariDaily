@@ -16,7 +16,7 @@ import { decodePromptAliases } from '../../../src/server/journal/generation/alia
 import { summarizeModels } from '../../../src/server/journal/generation/evidence';
 import { createJournalGenerator } from '../../../src/server/journal/generation/graph';
 import type { scopedQuantityCatalog } from '../../../src/server/journal/generation/scoped-quantities';
-import { syntheticModel, outputFor, scopedFixtureWire, wireFor, patchFor, repairInput } from './synthetic';
+import { emptyKnowledge, syntheticModel, outputFor, scopedFixtureWire, wireFor, patchFor, repairInput } from './synthetic';
 import { allCopies, renderJournalCopy } from '../../../src/content/journal';
 import correctionFile from './legacy-v4-corrections.json';
 const cases = [['OLUOL-2022-04-02', 'ai'], ['OLDLR-2022-04-02', 'ai'], ['OLUOL-2022-04-02', 'ai-v3'], ['OLUOL-2022-04-02', 'ai-v4'], ['OLDLR-2022-04-02', 'ai-v5'], ['OLUOL-2022-05-02', 'ai-v6-recovery']];
@@ -237,10 +237,7 @@ if (series === 'ai-v6-recovery') {
     const result = await createJournalGenerator({
         model: mock.model,
         checkConfig: async () => { },
-        knowledge: {
-            retrieve: async () => [],
-            assert: async () => { }
-        }
+        knowledge: emptyKnowledge
     })({
         evidence,
         solar,
