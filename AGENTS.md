@@ -4,9 +4,9 @@
 
 - Start with the user's current task and relevant code/tests. Read only the documentation needed to resolve a concrete uncertainty; no mandatory full-document preflight.
 - [requirement.md](requirement.md) defines product goals; [spec.md](spec.md) holds detailed contracts. [docs/DESIGN_REFERENCE.md](docs/DESIGN_REFERENCE.md) describes the current visual experience. Code describes implementation, not permission to discard requirements. Latest explicit user instructions take precedence.
-- For the explicitly initialized interpretation/shared-journal stage, use [docs/workflow/current.md](docs/workflow/current.md) as the sole stage map. Follow its execution boundary and the latest user authorization. The main agent owns shared workflow records and acceptance. Other routine work keeps the lightweight guidance below.
+- For explicitly initialized development stages, use [docs/workflow/current.md](docs/workflow/current.md) as the sole stage map. Follow its execution boundary and the latest user authorization. The main agent owns shared workflow records and acceptance. Other routine work keeps the lightweight guidance below.
 - Use [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) to locate modules, [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for commands/configuration, [docs/CURRENT.md](docs/CURRENT.md) for unfinished work, and [docs/DECISIONS.md](docs/DECISIONS.md) for durable rationale, all as needed.
-- `docs/archive/` contains historical evidence, not active instructions. Do not read completed plans/logs by default or resume their task ledger. Search a specific archive only when current sources cannot answer the question. `.rgignore` excludes archives from ordinary ripgrep searches; use `rg --no-ignore <pattern> docs/archive/<specific-directory>` for deliberate retrieval.
+- `docs/archive/` and `docs/workflow/archive/` contain historical evidence, not active instructions. Do not read completed plans/logs by default or resume their task ledger. Search a specific archive only when current sources cannot answer the question. `.rgignore` excludes archives from ordinary ripgrep searches; name the relevant archive directory explicitly with `rg --no-ignore` for deliberate retrieval.
 
 ## Change boundaries
 

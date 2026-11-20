@@ -2,7 +2,7 @@
 
 本页描述当前源码的模块关系及本阶段目标合同；产品目标见 [需求](../requirement.md)，详细约定见 [规格](../spec.md)。依赖版本由 [package.json](../package.json) 与锁文件决定。
 
-2026-11-16已确认的[解释层与共享日刊设计](INTERPRETATION_DESIGN.md)正在按[当前流程](workflow/current.md)实施。共享后台与SSR/API读取已接入，桌面呈现和独立评价仍在执行。后续各节记录具体实现合同与适用证据。
+已有共享后台、SSR/API 读取、桌面呈现及独立评价来自[摄影解释层与共享日刊设计](INTERPRETATION_DESIGN.md)。下文数据流描述 cc22598 基线。阶段 02 的目标合同见[分块生成、编译、检索与模型切换设计](JOURNAL_BLOCK_PIPELINE.md)，实施停在首次派发前。[阶段入口](workflow/current.md)
 
 ## 数据流
 
@@ -86,7 +86,7 @@ SSR直接调用共享读取适配器，HTTP读取不调用天气或模型。真�
 
 ## 解释层与共享日刊阶段目标合同
 
-以下合同对应已确认设计与当前初始化阶段，实施状态由[流程进度](workflow/stages/01-interpretation-shared-journal/PROGRESS.md)追踪。T01核实技术条件后，主代理在本节补充精确类型、路由、持久字段、预算和运行选择，再派发依赖任务。
+以下按 01 阶段任务号记载基线合同及其演进，旧版整期调用预算和配置形态仅适用于对应协议版本。各卡完成状态和遗留的实际运行证据见[归档交接](workflow/archive/01-interpretation-shared-journal/HANDOFF.md)。
 
 | 边界 | 目标合同与归属 |
 | --- | --- |

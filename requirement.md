@@ -2,7 +2,7 @@
 
 > 依据：[设计动机 intent.md](./intent.md)及用户后续确认，已确认决策见第 9 节。
 >
-> 状态更新于2026-11-16。摄影解释层与共享日刊设计已确认，[新版开发流程](docs/workflow/current.md)已启动，按依赖逐任务执行。完整共识见[解释层设计](docs/INTERPRETATION_DESIGN.md)。
+> 摄影判断与阅读要求见[解释层设计](docs/INTERPRETATION_DESIGN.md)。2026-11-20 新增公共日刊分块生成、确定性编译与局部修复、可替换的知识检索、通过管理员命令保存和切换站点模型配置。[生成架构设计](docs/JOURNAL_BLOCK_PIPELINE.md) · [当前流程](docs/workflow/current.md)
 
 本文优先回答“为谁解决什么问题”“用户需要获得什么信息与体验”，暂不定义接口、数据结构、计算公式、技术选型、页面尺寸、动画参数或部署步骤。
 

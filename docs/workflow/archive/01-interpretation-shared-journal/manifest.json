@@ -1,0 +1,49 @@
+{
+  "source": {
+    "Stage": "01-interpretation-shared-journal",
+    "Status": "active",
+    "Requirements": "docs/workflow/stages/01-interpretation-shared-journal/REQUIREMENTS.md",
+    "Tasks": "docs/workflow/stages/01-interpretation-shared-journal/TASKS.md",
+    "Progress": "docs/workflow/stages/01-interpretation-shared-journal/PROGRESS.md",
+    "Acceptance": "docs/workflow/stages/01-interpretation-shared-journal/ACCEPTANCE.md",
+    "Prompt": "docs/workflow/stages/01-interpretation-shared-journal/PROMPT_TEMPLATE.md",
+    "Architecture": "docs/ARCHITECTURE.md",
+    "Decisions": "docs/DECISIONS.md",
+    "Instructions": "AGENTS.md"
+  },
+  "archived": {
+    "Stage": "01-interpretation-shared-journal",
+    "Status": "archived",
+    "Requirements": "docs/workflow/archive/01-interpretation-shared-journal/files/docs/workflow/stages/01-interpretation-shared-journal/REQUIREMENTS.md",
+    "Tasks": "docs/workflow/archive/01-interpretation-shared-journal/files/docs/workflow/stages/01-interpretation-shared-journal/TASKS.md",
+    "Progress": "docs/workflow/archive/01-interpretation-shared-journal/files/docs/workflow/stages/01-interpretation-shared-journal/PROGRESS.md",
+    "Acceptance": "docs/workflow/archive/01-interpretation-shared-journal/files/docs/workflow/stages/01-interpretation-shared-journal/ACCEPTANCE.md",
+    "Prompt": "docs/workflow/archive/01-interpretation-shared-journal/files/docs/workflow/stages/01-interpretation-shared-journal/PROMPT_TEMPLATE.md",
+    "Architecture": "docs/workflow/archive/01-interpretation-shared-journal/files/docs/ARCHITECTURE.md",
+    "Decisions": "docs/workflow/archive/01-interpretation-shared-journal/files/docs/DECISIONS.md",
+    "Instructions": "docs/workflow/archive/01-interpretation-shared-journal/files/AGENTS.md"
+  },
+  "source_hashes": {
+    "Requirements": "a9676a0792025775dfd4ea8cbe249472059f783f4e26e1609c4d3217373c40b2",
+    "Tasks": "bbdaaf8c3f6d0e45704f5ea8dcd2cd8e4e454cd649d678059b548a7ddba4863a",
+    "Progress": "ded0e87b74cf105b73b8f5a726f4a0641292432f1fd8bdf03e4e12973f8f297e",
+    "Acceptance": "f4cc30e0e753c9a595ef4c9b64163434c97e2f1dd5aeaf969af2bb85f51acade",
+    "Prompt": "8a6e2a7f1d401158d198c60254415fc189373c866dd48b68126f9743d463fda0",
+    "Architecture": "a2813695546208d27497f4be03368579a782935f61dd48939da3eecd5236ea94",
+    "Decisions": "05abfefb9497c4cb1ba7ea311cbbe84d12177c8dd0e500c7972173e432b7d576",
+    "Instructions": "d1e6409347be29a43b020dd0475fbfdc0076cbd7476a84aa65ed2ef44620161e"
+  },
+  "additional_source_hashes": {},
+  "snapshot_hashes": {
+    ".stage": "c11e63316b838d7c72a88924badb0e67ccc46a291ce6763c37855c1fc6ad17b1",
+    "HANDOFF.md": "f0968088c841bf3ea4716e5b17a111485e03c69bf8bd1733bd1da132411268f3",
+    "files/AGENTS.md": "5702b68f36790d28498a6d286743fa8e600ce225f29d3e34974f8c6854f3798e",
+    "files/docs/ARCHITECTURE.md": "22297743774fef9994486fecb367392167cfa42cff958f4d1efa42c6e3c4ceaf",
+    "files/docs/DECISIONS.md": "4322eb11ad96059266519a4ccf7a8f2449a03bb2f9733dbcdd9500aa1469d40f",
+    "files/docs/workflow/stages/01-interpretation-shared-journal/REQUIREMENTS.md": "1a10ee82b7a75762ca2c8e720b5ded1449e7dbd142db5665912da88633d79c02",
+    "files/docs/workflow/stages/01-interpretation-shared-journal/PROMPT_TEMPLATE.md": "042ed6d74d9c70a08a0cb40795b4ee95669c1bea9a2ab58665c9d16a21f68352",
+    "files/docs/workflow/stages/01-interpretation-shared-journal/PROGRESS.md": "9d21232a5870640d74cd3f62cc6d4e24a4ffaecac9f66a00331b857b29288146",
+    "files/docs/workflow/stages/01-interpretation-shared-journal/TASKS.md": "0e1845ddf0e97d5e0f6f25cb3246eb22fd509dfec2c76fbef0144281ba3990cb",
+    "files/docs/workflow/stages/01-interpretation-shared-journal/ACCEPTANCE.md": "c85be106603cf1a30d419e3990d6b96ebec4163eb4c902733b836cb94f2cb791"
+  }
+}
