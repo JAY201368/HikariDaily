@@ -3,13 +3,15 @@ import type { SiteModelRequest } from '../../model';
 import { externalInstruction } from '../knowledge';
 import { proseIssues } from '../validation';
 import { allCopies } from '../../../../content/journal';
+import type { JournalContent } from '../contracts';
 import type { AcceptedBlock } from './compiler';
 import type { RepairContext } from './context';
 import { duplicateOwner, journalEditionDraftDigest, type AssembledEdition, type AttributedBlockIssue, type EditionClosure } from './assembly';
 import { assertEditorialPlan, EDITORIAL_STYLE, type EditorialPlan } from './editorial-plan';
 import { assertBlockManifest, BLOCK_VERSIONS, stableCompare, type BlockKey, type BlockManifest } from './manifest';
 import { decodeJournalObject } from './parse';
-import { ReviewBindingSchema, ReviewInputSchema, ReviewProofSchema, reviewOutputSchema, reviewPrompt, reviewSectionGrants,
+import { ReviewBindingSchema, ReviewInputSchema, ReviewProofSchema, reviewOutputSchema, reviewPrompt, reviewSectionGrants, reviewSectionType,
+    type ReviewAuthorityShape,
     type ReviewBinding, type ReviewInput, type ReviewIssue, type ReviewProof } from './review-contract';
 
 type Authority = {id: string; kind: 'fact' | 'claim' | 'knowledge' | 'duty' | 'style' | 'rule'; text: string};
@@ -39,15 +41,15 @@ export const REVIEW_AUTHORITY_RULES = {
     'rule:section-scope': '各栏回答栏目的问题，细节交给相应职责栏。',
 } as const;
 
-function buildReviewAuthority(edition: AssembledEdition, manifest: BlockManifest, plan: EditorialPlan, grants: JournalReviewRequest['grants']) {
+function buildReviewAuthority(content: JournalContent, manifest: BlockManifest, plan: EditorialPlan, grants: JournalReviewRequest['grants']) {
     const regular = [
         ...Object.entries(REVIEW_AUTHORITY_RULES).map(([id, text]): Authority => ({id, kind: 'rule', text})),
         {id: 'style:voice', kind: 'style', text: EDITORIAL_STYLE.voice} as const,
         {id: 'style:terms', kind: 'style', text: Object.values(EDITORIAL_STYLE.terms).join('、')} as const,
         ...EDITORIAL_STYLE.boundaries.map((text, index): Authority => ({id: `style:boundary:${index}`, kind: 'style', text})),
     ];
-    const facts = new Map(edition.content.facts.map(fact => [fact.id, fact]));
-    const copy = new Map(allCopies(edition.content).map(copy => [copy.id, copy]));
+    const facts = new Map(content.facts.map(fact => [fact.id, fact]));
+    const copy = new Map(allCopies(content).map(copy => [copy.id, copy]));
     const sections = new Map(manifest.blocks.filter(block => block.kind === 'section').map(block => [block.blockKey, block]));
     const byWindow = new Map(Object.values(plan.claims).map(claim => [claim.windowId, claim]));
     const authority: JournalReviewRequest['authority'] = {};
@@ -59,7 +61,7 @@ function buildReviewAuthority(edition: AssembledEdition, manifest: BlockManifest
         return alias;
     }
     const common = regular.map(add);
-    const riskFacts = edition.content.facts.filter(fact => fact.id.startsWith('risk:')).map(fact => fact.id);
+    const riskFacts = content.facts.filter(fact => fact.id.startsWith('risk:')).map(fact => fact.id);
     const byKey = new Map(Object.entries(grants).map(([wire, blockKey]) => [blockKey, wire]));
     const rows = Object.entries(grants).map(([key, blockKey]) => {
         const spec = sections.get(blockKey)!;
@@ -80,7 +82,7 @@ function buildReviewAuthority(edition: AssembledEdition, manifest: BlockManifest
             return add({id: claim.id, kind: 'claim', text: claim.rendered});
         });
         const knowledgeForSection = section.knowledgeKeys.map(id => {
-            const selection = edition.content.knowledge.find(entry => entry.key === id && entry.genre === spec.genre);
+            const selection = content.knowledge.find(entry => entry.key === id && entry.genre === spec.genre);
             if (!selection) throw new Error('review-knowledge-identity');
             const {entry} = selection;
             return add({id: `knowledge:${id}`, kind: 'knowledge', text: `${entry.title}（${entry.source.title}）：${entry.text}`});
@@ -89,6 +91,15 @@ function buildReviewAuthority(edition: AssembledEdition, manifest: BlockManifest
             authorityRefs: [...new Set([...common, own, ...factsForSection, ...claimsForSection, ...knowledgeForSection])]};
     });
     return {authority, rows};
+}
+
+export function journalReviewPlanningShape(content: JournalContent, manifest: BlockManifest, plan: EditorialPlan): ReviewAuthorityShape {
+    const grants = reviewSectionGrants(manifest);
+    const {authority, rows} = buildReviewAuthority(content, manifest, plan, grants);
+    return {version: BLOCK_VERSIONS.review, editionDraftDigest: '0'.repeat(64), planDigest: plan.planDigest,
+        authority: Object.fromEntries(Object.entries(authority).map(([alias, value]) => [alias, value.text])),
+        sections: rows.map(({key, duty, authorityRefs, ownedBy}) => ({key, duty, authorityRefs, ownedBy,
+            sectionType: reviewSectionType(grants[key].slice('section:'.length))}))};
 }
 
 export type ReviewPrevious = {request: JournalReviewRequest; result: JournalReviewResult};
@@ -140,7 +151,7 @@ export function createJournalReview(edition: AssembledEdition, manifest: BlockMa
         previous.request.generationRunId !== manifest.run.generationRunId || previous.request.configurationVersion !== manifest.configuration.version ||
         previous.request.binding.reviewId === reviewId || digest(previous.request.grants) !== digest(grants)))
         throw new Error('review-round-identity');
-    const {authority, rows} = buildReviewAuthority(edition, manifest, plan, grants);
+    const {authority, rows} = buildReviewAuthority(edition.content, manifest, plan, grants);
     const binding = ReviewBindingSchema.parse({reviewId, ...closure, reviewerVersion: BLOCK_VERSIONS.review});
     const input = ReviewInputSchema.parse({
         version: BLOCK_VERSIONS.review, round: previous ? 2 : 1, editionDraftDigest: binding.editionDraftDigest, planDigest: binding.planDigest,

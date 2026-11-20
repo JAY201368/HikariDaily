@@ -1,0 +1,390 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+vi.mock('server-only', () => ({}));
+
+import { allCopies, renderJournalCopy } from '../../src/content/journal';
+import {
+    configurationIdentity, createBlockCatalogs, createBlockManifest, makeBatchEnvelope, matchesJournalReviewProof,
+    memoryBlockRunProgress, runJournalBlocks,
+    type BlockCall, type BlockCallResult, type BlockContext, type BlockKey, type BlockRunInput, type BlockRunMeasurements,
+    type CompilerInputs, type JournalReviewRequest, type PlanningConfig, type RunProgressEvent,
+} from '../../src/server/journal/generation/blocks';
+import { digest } from '../../src/server/journal/store/contracts';
+import { syntheticKnowledge } from '../fixtures/journal-generation/synthetic';
+import { analysisWire, sectionWire } from '../fixtures/journal-generation/blocks/drafts';
+import { frozenCapture, frozenKnowledge, samples } from '../fixtures/journal-generation/blocks/samples';
+
+const start = 1_800_000_000_000;
+const config: PlanningConfig = {version: 3, profileId: '87e6ebb7-b590-4d0e-970d-abdb210c74a4',
+    profileRevision: 1, provider: 'codex-subscription', model: 'fixture', effort: 'low', timeoutMs: 180_000, maxInFlightPerRun: 1};
+const caseIds = ['ordinary', 'multi-window', 'missing'] as const;
+type CaseId = typeof caseIds[number];
+type Sample = Awaited<ReturnType<typeof loadSample>>;
+const cases = new Map<CaseId, Sample>();
+async function loadSample(id: CaseId) {
+    const models = frozenCapture(id);
+    const {knowledge, knowledgeSnapshot} = await frozenKnowledge(models);
+    const frozen = samples.cases.find(row => row.id === id)!;
+    const run = {generationRunId: `offline-${id}`, originalTargetId: digest(models.evidence.target),
+        evidenceId: models.evidence.id, claimedAtMs: start};
+    const manifest = createBlockManifest(models, run, config, knowledgeSnapshot);
+    const inputs = {models, knowledge, catalogs: createBlockCatalogs(manifest, models, knowledge)};
+    expect(models.evidence.id).toBe(frozen.weatherId);
+    expect(knowledgeSnapshot.selectionDigest).toBe(frozen.knowledgeSelectionDigest);
+    expect(manifest.blocks.filter(block => block.stage === 'analysis')).toHaveLength(frozen.analysisBlocks);
+    expect(manifest.blocks.filter(block => block.stage === 'editorial')).toHaveLength(frozen.editorialBlocks);
+    expect(digest(manifest.blocks.map(block => block.blockKey))).toBe(frozen.keySetDigest);
+    return {input: {run, models, knowledge, knowledgeSnapshot}, inputs, frozen};
+}
+beforeAll(async () => {
+    await Promise.all(caseIds.map(async id => cases.set(id, await loadSample(id))));
+}, 30_000);
+function measurements(config: PlanningConfig, verifiedParallelism = 1): BlockRunMeasurements {
+    const source = 'controlled clock and bounded fixture prompts';
+    const identity = configurationIdentity(config);
+    return {mode: 'test', evidence: {identity, basis: 'controlled-clock', source, lockWaitMs: 100,
+        capacity: {maxContextTokens: 1_000_000, maxOutputTokens: 500_000, maxHttpBodyBytes: null, verifiedParallelism,
+            inputTokensPerByte: 0.5, outputTokensPerByte: 0.5, fixedInputTokens: 10, responseOverheadBytes: 512},
+        durations: (['analysis', 'editorial', 'analysis-repair', 'editorial-repair', 'review', 'review-followup'] as const)
+            .map(kind => ({kind, maxPromptBytes: 262_144, maxOutputBytes: 262_144, providerMs: 700, sampleCount: 1, timedOut: false, source}))},
+        review: {identity, source, reservedAuthorityBytes: 8_000,
+            copy: Object.fromEntries(['headline', 'lead', 'light', 'timeline', 'sunset', 'advice', 'goal', 'timing', 'composition', 'operation', 'film', 'alternative']
+                .map(section => [section, {short: 300, full: 500}]))},
+        batch: {source, unbornEditorialBytesPerBlock: 4_000, unbornRepairBytesPerBlock: 2_000,
+            outputPerBlock: {window: 800, sunset: 800, opportunity: 1_200, preferences: 500, section: 1_500}},
+        local: {source, fusionMs: 100, compilePerCallMs: 20, finalizationMs: 100, commitMs: 30_000}};
+}
+function standardWire(context: BlockContext, inputs: CompilerInputs) {
+    return context.block.kind === 'section' ? sectionWire(context, context.block.rank) : analysisWire(context, inputs);
+}
+const ok = (value: unknown): BlockCallResult => ({status: 'response', payload: JSON.stringify(value), execution: null, original: null});
+const fault = (status: 'content-failure' | 'transient' | 'terminal',
+    code: Extract<BlockCallResult, {code: string}>['code']): BlockCallResult => ({status, code, execution: null, original: null});
+type HandlerContext = {
+    call: BlockCall; count: number; inputs: CompilerInputs; authorized: boolean; advance: (ms: number) => void;
+};
+type Handler = (context: HandlerContext) => Promise<BlockCallResult | void> | BlockCallResult | void;
+function body(call: BlockCall, inputs: CompilerInputs, picks: (context: BlockContext) => unknown = ctx => standardWire(ctx, inputs)) {
+    const context = call.dispatch.context;
+    if ('review' in context) return {issues: []};
+    const keys = call.dispatch.operation.blockKeys as BlockKey[];
+    const envelope = makeBatchEnvelope(context.groups, keys);
+    return Object.fromEntries(envelope.contexts.map((item, index) => [envelope.slots[index].grant.wireKey, picks(item)]));
+}
+function harness(id: CaseId, options: {handle?: Handler; provider?: PlanningConfig; measured?: BlockRunMeasurements;
+    unauthorizedFirst?: boolean; checkAuthority?: Parameters<typeof runJournalBlocks>[1]['checkAuthority']; beforeStartMs?: number} = {}) {
+    const {input, inputs, frozen} = cases.get(id)!;
+    const configuration = options.provider ?? config;
+    const progress = memoryBlockRunProgress();
+    let time = start + (options.beforeStartMs ?? 0);
+    const dispatches: BlockCall[] = [];
+    const advance = (ms: number) => { time += ms; };
+    let active = 0, maxActive = 0;
+    const settings: BlockRunInput = {...input, configuration, measurements: options.measured ?? measurements(configuration)};
+    const run = () => runJournalBlocks(settings, {
+        clock: {now: () => time, wait: async ms => advance(ms)}, progress, knowledge: syntheticKnowledge.authority,
+        checkAuthority: options.checkAuthority ?? (async () => {}), retryJitterMs: () => 0,
+        async execute(call) {
+            dispatches.push(call);
+            const count = dispatches.length;
+            const authorized = !options.unauthorizedFirst || count !== 1;
+            if (authorized) await call.authorize();
+            active++;
+            maxActive = Math.max(maxActive, active);
+            await Promise.resolve();
+            advance(25);
+            try { return await options.handle?.({call, count, inputs, authorized, advance}) ?? ok(body(call, inputs)); }
+            finally { active--; }
+        },
+    }).then(result => {
+        const record = progress.read(input.run.generationRunId)!;
+        return {...result, superscript: frozen, events: record.events, header: record.header, requests: dispatches, maxActive};
+    });
+    return run;
+}
+function generated(result: Awaited<ReturnType<ReturnType<typeof harness>>>) {
+    if (result.status === 'failed') throw new Error(JSON.stringify({code: result.code, last: result.events.at(-1)}));
+    return result.candidate;
+}
+function repairs(events: RunProgressEvent[]) {
+    return events.flatMap(event => event.type === 'prepared' && event.dispatch.operation.kind === 'repair' ? [event.dispatch] : []);
+}
+function reviewFor(call: BlockCall): JournalReviewRequest | null {
+    return 'review' in call.dispatch.context ? call.dispatch.context.review : null;
+}
+function agreeSection(request: JournalReviewRequest, blockKey: BlockKey) {
+    const alias = Object.entries(request.grants).find(([, key]) => key === blockKey)![0];
+    const section = request.input.sections.find(section => section.key === alias)!;
+    return {alias, section};
+}
+function reportProblem(request: JournalReviewRequest, key: BlockKey) {
+    const {alias, section} = agreeSection(request, key);
+    const fact = section.authorityRefs.find(id => request.authority[id].kind === 'fact')!;
+    return {ruleCode: 'contradiction', responsibleKeys: [alias], relatedKeys: [], fieldPath: [alias, 'short'],
+        quote: section.short.slice(0, 15), authorityRefs: [fact], repairInstruction: '补足本栏摄影位置与站位说明。'};
+}
+
+describe('frozen full-issue block execution', () => {
+    it.each(caseIds)('compiles %s for the real read functions and sends all final sections to its reviewer', async id => {
+        const result = await harness(id)();
+        const candidate = generated(result);
+        const {edition, proof} = candidate;
+        expect(matchesJournalReviewProof(edition, proof)).toBe(true);
+        expect(result.dispatches.physical).toBe(result.dispatches.firstDraft + 1);
+        expect(result.dispatches.repairs).toBe(0);
+        expect(result.elapsedMs + result.commitReserveMs).toBeLessThanOrEqual(samples.contracts.durationMs);
+        expect(result.maxActive).toBe(1);
+        const requests = result.requests.flatMap(call => reviewFor(call) ?? []);
+        expect(requests).toHaveLength(1);
+        const [request] = requests;
+        expect(request.input.sections).toHaveLength(result.superscript.editorialBlocks);
+        for (const copy of allCopies(edition.content)) {
+            const {section} = agreeSection(request, `section:${copy.id}`);
+            for (const variant of ['short', 'full'] as const) {
+                expect(section[variant]).toBe(copy[variant]);
+                expect(renderJournalCopy(edition.content, copy, variant)).toContain(copy[variant]);
+            }
+        }
+        expect(result.requests.filter(call => call.request.purpose.includes('editorial')).every(call =>
+            call.dispatch.planDigest === edition.closure.planDigest)).toBe(true);
+        expect(result.requests.at(-1)!.request.allowedWriteKeys).toEqual([]);
+        if (id === 'missing') {
+            expect(edition.content.unknowns.length).toBeGreaterThan(0);
+            expect(edition.analysis.sunset.physicalLevel).toBeNull();
+        }
+    }, 40_000);
+
+    it('repairs a single contradictory role and cross-batch copy duplicate while freezing siblings', async () => {
+        const first = 'section:headline', second = 'section:portrait:film', owner = 'section:landscape:film';
+        const result = await harness('multi-window', {handle({call, inputs}) {
+            if (call.request.operation !== 'generation' || !call.request.purpose.includes('editorial')) return;
+            const context = call.dispatch.context;
+            if (!('groups' in context)) return;
+            return ok(body(call, inputs, block => {
+                const draft = sectionWire(block, block.block.rank);
+                if (block.block.blockKey === first) {
+                    const past = Object.entries(block.claimKeys).find(([, id]) =>
+                        block.editorial?.claims[id]?.status === 'past');
+                    if (past) return {...draft, short: [...draft.short, {claim: past[0]}, {text: '继续等待这个窗口。'}]};
+                }
+                if (block.block.blockKey === second) {
+                    const rank = context.groups.flatMap(group => group.blocks).find(ctx => ctx.block.blockKey === owner)?.block.rank;
+                    // The frozen order has stable ranks across batches.
+                    const ownerRank = resultRank(inputs, owner);
+                    return sectionWire(block, rank ?? ownerRank);
+                }
+                return draft;
+            }));
+        }})();
+        const candidate = generated(result);
+        const changed = repairs(result.events).flatMap(row => row.operation.blockKeys).sort();
+        expect(changed).toEqual([first, second].sort());
+        expect(result.events.some(event => event.type === 'reopen' && event.blockKey === second)).toBe(true);
+        const touched = result.events.flatMap(event => event.type === 'compiled' ? event.blocks : []);
+        for (const row of touched.filter(row => row.state === 'accepted' && !changed.includes(row.blockKey))) {
+            if (row.state === 'accepted') expect(candidate.edition.closure.blockRevisionDigests[row.blockKey]).toBe(row.accepted.revisionDigest);
+            expect(result.requests.filter(call => call.request.allowedWriteKeys.some(key => key === row.blockKey))).toHaveLength(1);
+        }
+        expect(repairs(result.events).every(row => row.planDigest === candidate.edition.closure.planDigest)).toBe(true);
+    }, 40_000);
+
+    it('splits a truncated broad request, repairs common local root causes together and rebuilds inputs', async () => {
+        let truncated: BlockCall | undefined;
+        let common: BlockKey[] = [];
+        const result = await harness('multi-window', {handle({call, inputs}) {
+            const keys = call.dispatch.operation.blockKeys as BlockKey[];
+            if (!call.request.purpose.endsWith('analysis')) return;
+            if (!truncated && keys.length >= 3) {
+                truncated = call;
+                return fault('content-failure', 'SITE_MODEL_OUTPUT_TRUNCATED');
+            }
+            const candidates = keys.filter(key => key.startsWith('window:') || key.startsWith('opportunity:'));
+            if (truncated && !common.length && candidates.length >= 2) {
+                common = candidates.slice(0, 2);
+                return ok(body(call, inputs, context => common.includes(context.block.blockKey)
+                    ? {...analysisWire(context, inputs), factIds: ['bogus']} : analysisWire(context, inputs)));
+            }
+        }})();
+        generated(result);
+        const initialKeys = truncated!.dispatch.operation.blockKeys;
+        expect(initialKeys.length).toBeGreaterThan(2);
+        expect(common).toHaveLength(2);
+        const repaired = repairs(result.events);
+        expect(repaired.some(row => common.every(key => row.operation.blockKeys.includes(key)))).toBe(true);
+        const pieces = repaired.filter(row => row.operation.blockKeys.some(key => initialKeys.includes(key)));
+        expect(pieces.length).toBeGreaterThan(1);
+        expect(pieces.flatMap(row => row.operation.blockKeys).sort()).toEqual([...initialKeys].sort());
+        for (const call of result.requests) {
+            if (!('groups' in call.dispatch.context)) continue;
+            const {groups, contextDigest} = JSON.parse(JSON.stringify(call.dispatch.context)) as Extract<BlockCall['dispatch']['context'], {groups: unknown}>;
+            const rebuilt = makeBatchEnvelope(groups, call.dispatch.operation.blockKeys as BlockKey[]);
+            expect(rebuilt.contextDigest).toBe(contextDigest);
+            expect(rebuilt.message.input).toEqual(call.request.input);
+        }
+        expect(result.budget.dispatches).toBeLessThanOrEqual(result.budget.B + result.budget.N + 4);
+    }, 40_000);
+
+    it('preserves valid siblings from a partial bad envelope and repairs only its missing and duplicate keys', async () => {
+        let malformed: BlockCall | undefined;
+        let affected: string[] = [];
+        const hiddenField = 'private-provider-field-fixture';
+        const result = await harness('multi-window', {handle({call, inputs}) {
+            if (malformed || !call.request.purpose.endsWith('analysis') || call.dispatch.operation.blockKeys.length < 3) return;
+            malformed = call;
+            const keys = call.dispatch.operation.blockKeys;
+            affected = [keys[0], keys[1]];
+            const original = body(call, inputs) as Record<string, unknown>;
+            const first = JSON.stringify(original.b0);
+            delete original.b0;
+            delete original.b1;
+            return {status: 'response', payload: `{"b0":{"${hiddenField}":0,"${hiddenField}":1},"b0":${first},${JSON.stringify(original).slice(1)}`,
+                execution: null, original: null};
+        }})();
+        generated(result);
+        expect(repairs(result.events).flatMap(row => row.operation.blockKeys).sort()).toEqual([...affected].sort());
+        expect(result.events.find(event => event.type === 'settled' && event.outcome.dispatchId === malformed!.dispatch.dispatchId))
+            .toMatchObject({outcome: {payload: null, original: {complete: true}}});
+        expect(JSON.stringify(result.events)).not.toContain(hiddenField);
+    }, 40_000);
+});
+
+function resultRank(inputs: CompilerInputs, key: BlockKey) {
+    // The fixture's catalog retains the manifest ordering independently of packing.
+    const models = inputs.models;
+    const sample = [...cases.values()].find(value => value.input.models === models)!;
+    const manifest = createBlockManifest(models, sample.input.run, config, sample.input.knowledgeSnapshot);
+    return manifest.blocks.find(spec => spec.blockKey === key)!.rank;
+}
+
+describe('edition review and absolute dispatch limits', () => {
+    it('uses only the two review operations and binds the final proof to the repaired edition', async () => {
+        const key = 'section:landscape:composition';
+        const result = await harness('ordinary', {handle({call, inputs}) {
+            const review = reviewFor(call);
+            if (review?.input.round === 1) return ok({issues: [reportProblem(review, key)]});
+            if (call.request.operation === 'repair') return ok(body(call, inputs, context => ({
+                ...sectionWire(context, context.block.rank), full: [{text: '让花枝靠墙取景，留出桌面边缘，让疏密形成对比。'}],
+            })));
+        }})();
+        const candidate = generated(result);
+        const reviewRequests = result.requests.flatMap(call => reviewFor(call) ?? []);
+        expect(reviewRequests).toHaveLength(2);
+        expect(reviewRequests[1].input.previous).toMatchObject({issues: [{ruleCode: 'contradiction'}], changes: [{insertedLength: expect.any(Number)}]});
+        expect(candidate.proof.binding.editionDraftDigest).toBe(reviewRequests[1].binding.editionDraftDigest);
+        expect(repairs(result.events).flatMap(row => row.operation.blockKeys)).toEqual([key]);
+        expect(result.budget.reviewRemaining).toBe(0);
+    }, 40_000);
+
+    it.each(['invalid-first', 'both-concerned', 'refused'] as const)('preserves failure correctly when review is %s', async scenario => {
+        const key = 'section:landscape:composition';
+        const result = await harness('missing', {handle({call}) {
+            const request = reviewFor(call);
+            if (!request) return;
+            if (scenario === 'refused') return fault('terminal', 'SITE_MODEL_REFUSED');
+            if (scenario === 'invalid-first' && request.input.round === 1) return ok({issues: [{unexpected: 'field'}]});
+            return ok({issues: [reportProblem(request, key)]});
+        }})();
+        expect(result.status).toBe('failed');
+        expect(result.candidate).toBeNull();
+        expect(result.draft).not.toBeNull();
+        expect(result.dispatches.reviews).toBe(scenario === 'refused' ? 1 : 2);
+        expect(repairs(result.events)).toHaveLength(scenario === 'both-concerned' ? 1 : 0);
+        expect(result.events.some(event => event.type === 'completed')).toBe(false);
+    }, 40_000);
+
+    it('shares repair allowance across compilation and review and never rewrites the same key again', async () => {
+        const key = 'section:landscape:composition';
+        const result = await harness('missing', {handle({call, inputs}) {
+            const request = reviewFor(call);
+            if (request) return ok({issues: [reportProblem(request, key)]});
+            if (call.request.operation === 'generation' && call.request.allowedWriteKeys.includes(key)) return ok(body(call, inputs, context =>
+                context.block.blockKey === key ? {broken: true} : standardWire(context, inputs)));
+        }})();
+        expect(result).toMatchObject({status: 'failed', code: 'block-repair-exhausted', candidate: null});
+        expect(repairs(result.events).flatMap(row => row.operation.blockKeys)).toEqual([key]);
+        expect(result.requests.flatMap(call => reviewFor(call) ?? [])).toHaveLength(1);
+    }, 40_000);
+
+    it('allows bounded HTTP lanes only with matching evidence and treats lock waiting as elapsed', async () => {
+        const provider = {...config, provider: 'openai-compatible', outputMode: 'text', maxInFlightPerRun: 2} as const satisfies PlanningConfig;
+        const result = await harness('ordinary', {provider, measured: measurements(provider, 2), unauthorizedFirst: true,
+            handle({count, advance}) {
+                if (count === 1) {
+                    advance(120_000);
+                    return fault('transient', 'SITE_MODEL_TIMEOUT');
+                }
+            }})();
+        generated(result);
+        expect(result.maxActive).toBe(2);
+        expect(result.events.find(event => event.type === 'settled')).toBeDefined();
+        const attempted = result.events.filter(event => event.type === 'settled').map(event => event.outcome);
+        expect(attempted.some(outcome => outcome.dispatchState === 'not-dispatched' && outcome.code === 'SITE_MODEL_TIMEOUT')).toBe(true);
+        expect(result.dispatches.technical).toBe(0);
+        expect(result.reservations.technicalRemaining).toBe(1);
+        expect(result.elapsedMs).toBeGreaterThanOrEqual(180_000);
+    }, 40_000);
+
+    it('preserves a late output fingerprint without exposing a response for recovery', async () => {
+        const result = await harness('missing', {handle({call, count, advance}) {
+            if (count === 1) advance(call.dispatch.deadlineMs - start + 1);
+        }})();
+        generated(result);
+        const first = result.requests[0].dispatch;
+        expect(result.events.find(event => event.type === 'settled' && event.outcome.dispatchId === first.dispatchId))
+            .toMatchObject({outcome: {code: 'SITE_MODEL_TIMEOUT', status: 'transient', payload: null, original: {complete: true}}});
+        expect(result.events.some(event => event.type === 'compiled' && event.dispatchId === first.dispatchId)).toBe(false);
+        expect(result.requests.filter(call => call.dispatch.operation.operationId === first.operation.operationId)).toHaveLength(2);
+        expect(result.dispatches.technical).toBe(1);
+    }, 40_000);
+
+    it('keeps a preflight rejection in the reservation ledger without inflating B or physical dispatches', async () => {
+        const result = await harness('missing', {unauthorizedFirst: true, handle() {
+            return fault('terminal', 'SITE_MODEL_AUTH_FAILED');
+        }})();
+        expect(result).toMatchObject({status: 'failed', budget: {B: 0, dispatches: 0},
+            reservations: {B: 1, dispatches: 1}, dispatches: {physical: 0, firstDraft: 0}});
+        expect(result.requests).toHaveLength(1);
+    }, 40_000);
+
+    it('rejects remaining work after Retry-After crosses the original deadline and exhausts only two technical replays', async () => {
+        const provider = {...config, provider: 'openai-compatible', outputMode: 'text'} as const satisfies PlanningConfig;
+        function rateLimit(call: BlockCall, until: number): BlockCallResult {
+            const {request} = call;
+            const {configVersion, requestId, purpose, promptVersion, operation, generationRunId} = request;
+            return {status: 'transient', code: 'SITE_MODEL_RATE_LIMITED', original: null, execution: {
+                configVersion, requestId, purpose, promptVersion, requested: {provider: provider.provider, model: provider.model, effort: null},
+                observed: {model: null, effort: null}, runtimeVersion: null, isolation: null, durationMs: 25, finishedAt: new Date(start + 25).toISOString(),
+                usage: {inputTokens: null, outputTokens: null, totalTokens: null, cachedInputTokens: null}, receipt: {
+                    configVersion, requestId, generationRunId, operation, outputMode: provider.outputMode,
+                    profileId: provider.profileId, profileRevision: provider.profileRevision, dispatchState: 'dispatched',
+                    usageState: 'unknown', dispatchWaitMs: 0, lockWaitMs: null, providerDurationMs: 25, httpStatus: 429,
+                    retryAfterAt: new Date(until).toISOString(), finishReason: null, responseBytes: 0, responseComplete: true,
+                },
+            }};
+        }
+        const deadline = await harness('missing', {provider, handle({call, count}) {
+            if (count === 1) return rateLimit(call, start + samples.contracts.durationMs + 120_000);
+        }})();
+        expect(deadline).toMatchObject({code: 'edition-deadline', status: 'failed'});
+        expect(deadline.requests).toHaveLength(1);
+        expect(deadline.events.some(event => event.type === 'waiting')).toBe(false);
+        const repeated = await harness('missing', {provider, handle({call}) {
+            return rateLimit(call, start + 80_000);
+        }})();
+        expect(repeated).toMatchObject({status: 'failed', code: 'technical-budget-exhausted'});
+        expect(repeated.budget.technicalRemaining).toBe(0);
+        expect(repeated.requests.filter(call => call.dispatch.technicalAttempt > 0)).toHaveLength(2);
+        expect(repeated.events.filter(event => event.type === 'waiting')[0]).toMatchObject({untilMs: start + 80_000});
+        expect(repeated.dispatches.physical).toBeLessThanOrEqual(repeated.budget.B + repeated.budget.N + 4);
+    }, 40_000);
+
+    it('checks the actual review envelope again when it exceeds measured planning bounds', async () => {
+        const measured = measurements(config);
+        measured.review.copy = Object.fromEntries(Object.keys(measured.review.copy).map(section => [section, {short: 2, full: 2}]));
+        measured.review.reservedAuthorityBytes = 0;
+        const result = await harness('multi-window', {measured})();
+        generated(result);
+        expect(result.events.some(event => event.type === 'planned' && typeof event.decision === 'object' &&
+            event.decision && 'actualReview' in event.decision &&
+            (event.decision.actualReview as {exceededPlan: boolean}).exceededPlan)).toBe(true);
+    }, 40_000);
+});

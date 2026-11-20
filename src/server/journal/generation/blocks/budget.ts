@@ -118,6 +118,7 @@ export type TimelineInput = {
     work: Work; phase: 'before-editorial' | 'editorial' | 'review' | 'closing';
     planningStage: 'initial' | 'remaining';
     waitMs?: number; preparationMs: number; fusionMs: number; compilationMs: number; finalizationMs: number; commitMs: number;
+    scheduling?: 'waves';
     /** Preserve a failed or recovery call's original deadlines at the caller. */
     unavailableSlots?: number;
 };
@@ -165,10 +166,12 @@ export function estimateEditionTimeline(input: TimelineInput) {
     const msByCall = new Map(measured.map(observation => [observation.call.id, observation.ms]));
     const timeFor = (calls: readonly CallEnvelope[] = []) => {
         if (!calls.length) return 0;
+        const longestFirst = calls.map(call => msByCall.get(call.id)!).sort((a, b) => b - a);
+        if (input.scheduling === 'waves') return longestFirst.reduce((sum, ms, index) => sum + (index % slots === 0 ? ms : 0), 0);
         const lanes = Array.from({length: slots}, () => 0);
         // Schedule larger measured calls first; return a reproducible bound for
         // those lanes. The coordinator can use this order at each barrier.
-        for (const ms of calls.map(call => msByCall.get(call.id)!).sort((a, b) => b - a)) {
+        for (const ms of longestFirst) {
             const next = lanes.indexOf(Math.min(...lanes));
             lanes[next] += ms;
         }

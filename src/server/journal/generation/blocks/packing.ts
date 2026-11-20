@@ -35,6 +35,20 @@ function repairCompatible(a: BlockContext, b: BlockContext) {
 }
 const entryBytes = (key: string, value: unknown) => Buffer.byteLength(JSON.stringify(key)) + Buffer.byteLength(JSON.stringify(value)) + 2;
 
+function summarizePacking(policy: Policy, config: PlanningConfig, batches: PackedBatch[], oversized: PackingError[], splitReasons: PackingError[], required: number) {
+    const usedEntries = new Map(batches.flatMap(batch => batch.envelope.entryIds.map(id => [id, entryBytes(id, batch.envelope.evidence[id])] as const)));
+    const max = (get: (batch: PackedBatch) => number) => Math.max(0, ...batches.map(get));
+    return {policy, batches, oversized, splitReasons, required, packed: batches.reduce((sum, batch) => sum + batch.keys.length, 0),
+        metrics: {
+            calls: batches.length, relatedPairs: batches.reduce((sum, batch) => sum + batch.distinctRelationships, 0),
+            totalPromptBytes: batches.reduce((sum, batch) => sum + batch.size.promptBytes, 0),
+            repeatedEvidenceBytes: batches.reduce((sum, batch) => sum + batch.sharedEntryBytes, 0) - [...usedEntries.values()].reduce((sum, size) => sum + size, 0),
+            deduplicatedEvidenceBytes: batches.reduce((sum, batch) => sum + batch.duplicateEntryBytesAvoided, 0),
+            maxPromptBytes: max(batch => batch.size.promptBytes), maxHttpBodyBytes: config.provider === 'openai-compatible' ? max(batch => batch.size.httpBodyBytes!) : null,
+            maxOutputBytes: max(batch => batch.size.outputBytes),
+        }};
+}
+
 export function packBlockBatches(groups: readonly GroupContext[], options: PackingOptions) {
     const {config, evidence = null, policy = 'related', promptLimit = SITE_MODEL_BUDGET.inputBytes} = options;
     if (!Number.isSafeInteger(promptLimit) || promptLimit < 1 || promptLimit > SITE_MODEL_BUDGET.inputBytes) throw new Error('batch-prompt-limit');
@@ -122,30 +136,44 @@ export function packBlockBatches(groups: readonly GroupContext[], options: Packi
         }
         batches.push(batch);
     }
-    const usedEntries = new Set(batches.flatMap(batch => batch.envelope.entryIds));
-    const max = (get: (batch: PackedBatch) => number) => Math.max(0, ...batches.map(get));
-    return {policy, batches, oversized, splitReasons, required: allKeys.length, packed: batches.reduce((sum, batch) => sum + batch.keys.length, 0),
-        metrics: {
-            calls: batches.length, relatedPairs: batches.reduce((sum, batch) => sum + batch.distinctRelationships, 0),
-            totalPromptBytes: batches.reduce((sum, batch) => sum + batch.size.promptBytes, 0),
-            repeatedEvidenceBytes: batches.reduce((sum, batch) => sum + batch.sharedEntryBytes, 0) - bytesFor(usedEntries),
-            deduplicatedEvidenceBytes: batches.reduce((sum, batch) => sum + batch.duplicateEntryBytesAvoided, 0),
-            maxPromptBytes: max(batch => batch.size.promptBytes), maxHttpBodyBytes: config.provider === 'openai-compatible' ? max(batch => batch.size.httpBodyBytes!) : null,
-            maxOutputBytes: max(batch => batch.size.outputBytes),
-        }};
+    return summarizePacking(policy, config, batches, oversized, splitReasons, allKeys.length);
 }
 
-type TimelineStages = Omit<TimelineInput, 'work'> & {work: Omit<TimelineInput['work'], 'analysis' | 'editorial'>};
+export type PackedBatches = ReturnType<typeof packBlockBatches>;
+
+/** Reuse unchanged, complete batches while repeating the timeline estimate.
+ * A changed context or a partially consumed batch is packed from scratch. */
+export function remainingPackedBatches(prior: PackedBatches, groups: readonly GroupContext[], config: PlanningConfig): PackedBatches | null {
+    if (prior.oversized.length) return null;
+    const contexts = new Map(groups.flatMap(group => group.blocks.map(context => [context.block.blockKey, context.contextDigest] as const)));
+    const remaining = prior.batches.filter(batch => batch.keys.some(key => contexts.has(key)));
+    if (remaining.some(batch => batch.envelope.planningOnly !== groups[0]?.planningOnly ||
+        batch.envelope.contexts.some(context => context.contextDigest !== contexts.get(context.block.blockKey))) ||
+        remaining.reduce((count, batch) => count + batch.keys.length, 0) !== contexts.size) return null;
+    return summarizePacking(prior.policy, config, remaining, [],
+        prior.splitReasons.filter(reason => reason.keys.every(key => contexts.has(key))), contexts.size);
+}
+
+type TimelineStages = Omit<TimelineInput, 'work'> & {
+    work: Omit<TimelineInput['work'], 'analysis' | 'editorial'>;
+    fixedAnalysis?: readonly CallEnvelope[];
+    fixedEditorial?: readonly CallEnvelope[];
+    compilationPerCallMs?: number;
+    pack?: typeof packBlockBatches;
+};
 export function planEditionBatches(analysis: readonly GroupContext[], editorial: readonly GroupContext[],
     input: TimelineStages, packing: Omit<PackingOptions, 'config' | 'policy' | 'orderedKeys' | 'evidence'> = {}) {
     const {config, evidence} = input;
     const run = (policy: 'related' | 'compact') => {
         const options = {...packing, config, evidence, policy};
-        const first = packBlockBatches(analysis, options);
-        const second = packBlockBatches(editorial, options);
+        const pack = input.pack ?? packBlockBatches;
+        const first = pack(analysis, options);
+        const second = pack(editorial, options);
         const failures = [...first.oversized, ...second.oversized];
         const timeline = failures.length ? {state: 'infeasible' as const, reason: 'single-block-envelope', failures}
-            : estimateEditionTimeline({...input, work: {...input.work, analysis: first.batches.map(batch => batch.size), editorial: second.batches.map(batch => batch.size)}});
+            : estimateEditionTimeline({...input, compilationMs: input.compilationMs + (input.compilationPerCallMs ?? 0) * (first.batches.length + second.batches.length),
+                work: {...input.work, analysis: [...input.fixedAnalysis ?? [], ...first.batches.map(batch => batch.size)],
+                    editorial: [...input.fixedEditorial ?? [], ...second.batches.map(batch => batch.size)]}});
         return {analysis: first, editorial: second, timeline};
     };
     const related = run('related');
