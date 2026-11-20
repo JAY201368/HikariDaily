@@ -1,0 +1,81 @@
+import "server-only";
+import { z } from "zod";
+import { decryptCredential, encryptCredential } from "../../workspace/credentials";
+import { SiteModelError } from "./errors";
+
+export const SITE_MODEL_BUDGET = Object.freeze({ timeoutMs: 180_000, inputBytes: 256 * 1024, outputBytes: 256 * 1024, totalUsageLimit: null });
+export const LEGACY_PROFILE_NAME = "default";
+export const LEGACY_CREDENTIAL_ID = "hikari:site-inference:site";
+export const siteVersion = z.int32().nonnegative();
+export const profileRevision = z.int32().positive();
+export const profileName = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+const model = z.string().trim().min(1).max(200).regex(/^[^\x00-\x1f\x7f]+$/);
+const timeoutMs = z.number().int().min(1000).max(900_000);
+const effort = z.enum(["low", "medium", "high", "xhigh", "max"]);
+const runtimeRef = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+const endpoint = z.string().min(1).max(2048);
+const apiKey = z.string().min(1).max(4096).regex(/^[\x21-\x7e]+$/);
+export const siteHttpOutputMode = z.enum(["text", "json_object", "json_schema"]);
+export type SiteHttpOutputMode = z.infer<typeof siteHttpOutputMode>;
+const maxInFlightPerRun = z.int32().positive();
+
+const sharedInput = { model, timeoutMs: timeoutMs.default(SITE_MODEL_BUDGET.timeoutMs) };
+const codexInput = { ...sharedInput, provider: z.literal("codex-subscription"), model: model.default("gpt-6-luna"), effort: effort.default("max"), runtimeRef };
+const httpInput = { ...sharedInput, provider: z.literal("openai-compatible"), outputMode: siteHttpOutputMode.default("text"), maxInFlightPerRun: maxInFlightPerRun.default(1) };
+
+export const siteConfigInputSchema = z.discriminatedUnion("provider", [
+    z.strictObject({ ...codexInput, baseVersion: siteVersion }),
+    z.strictObject({ ...httpInput, baseVersion: siteVersion, endpoint, apiKey }),
+]);
+export type SiteConfigInput = z.input<typeof siteConfigInputSchema>;
+
+const saveCAS = { baseRevision: siteVersion, baseVersion: siteVersion.optional() };
+export const profileInputSchema = z.discriminatedUnion("provider", [
+    z.strictObject({ ...codexInput, ...saveCAS }),
+    z.strictObject({ ...httpInput, ...saveCAS, baseUrl: endpoint.optional(), endpoint: endpoint.optional(), apiKey: apiKey.optional() })
+        .refine(value => (value.baseUrl === undefined) !== (value.endpoint === undefined)),
+]);
+
+export const codexSettingsSchema = z.strictObject({ settingsVersion: z.literal(1), timeoutMs, effort, runtimeRef: runtimeRef.optional() });
+export const httpSettingsSchema = z.strictObject({ settingsVersion: z.literal(1), timeoutMs, endpoint, outputMode: siteHttpOutputMode, maxInFlightPerRun });
+export type CodexSettings = z.infer<typeof codexSettingsSchema>;
+export type HttpSettings = z.infer<typeof httpSettingsSchema>;
+export type Credential = ReturnType<typeof encryptCredential>;
+export type Profile = { id: string; name: string; revision: number; model: string } & (
+    { provider: "codex-subscription"; settings: CodexSettings; credential: null } |
+    { provider: "openai-compatible"; settings: HttpSettings; credential: Credential | null }
+);
+export type ProfileRow = Omit<Profile, "provider" | "model" | "settings"> & {
+    provider: Profile["provider"] | null; model: string | null; settings: unknown;
+};
+export function readProfile(row: ProfileRow | undefined): Profile | null {
+    if (!row?.provider) return null;
+    const identity = { id: row.id, name: row.name, revision: row.revision, model: row.model! };
+    if (row.provider === "codex-subscription") {
+        const settings = codexSettingsSchema.safeParse(row.settings);
+        if (!settings.success) throw new SiteModelError("SITE_MODEL_UNAVAILABLE");
+        return { ...identity, provider: row.provider, settings: settings.data, credential: null };
+    }
+    const settings = httpSettingsSchema.safeParse(row.settings);
+    if (!settings.success) throw new SiteModelError("SITE_MODEL_UNAVAILABLE");
+    return { ...identity, provider: row.provider, settings: settings.data, credential: row.credential };
+}
+function profileCredentialId(id: string) {
+    return `${LEGACY_CREDENTIAL_ID}:profile:${id}`;
+}
+export function readProfileCredential(id: string, revision: number, credential: Credential): string {
+    try { return decryptCredential(profileCredentialId(id), revision, credential); }
+    catch { throw new SiteModelError("SITE_MODEL_UNAVAILABLE"); }
+}
+export function wrapProfileCredential(id: string, revision: number, secret: string): Credential {
+    try {
+        const credential = encryptCredential(profileCredentialId(id), revision, secret);
+        if (readProfileCredential(id, revision, credential) !== secret) throw Error();
+        return credential;
+    } catch { throw new SiteModelError("SITE_MODEL_UNAVAILABLE"); }
+}
+export function maskedSettings(profile: Profile) {
+    const { timeoutMs } = profile.settings;
+    return profile.provider === "codex-subscription" ? { timeoutMs, effort: profile.settings.effort }
+        : { timeoutMs, outputMode: profile.settings.outputMode, maxInFlightPerRun: profile.settings.maxInFlightPerRun };
+}

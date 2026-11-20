@@ -48,3 +48,20 @@ git diff --check
 ```
 
 最终串行 99 项契约通过（含 7 项 T02，21 项不在筛选范围内），390 项单元测试、类型和空白检查通过。早期并行试跑有数据库级锁争用和两项超时，串行消除争用后通过。主代理审查了正常入口、读取边界、快照摘要、撤回事务及不存在新增面向用户文案。本证据适用于同版检索、权威、快照及整期接口，相关实现或运行依赖改变时重核所影响的边界。真实模型、浏览器和完整构建未运行。
+
+### T03-E1 · 命名模型配置和迁移
+
+- **A1。** 隔离库覆盖新库及旧启用 HTTP、启用 Codex、停用和未配置状态。启用记录迁入 `default` 修订 1，保留活动版本。旧 HTTP 保留 `json_schema` 请求模式，新档案默认 `text`。旧 AAD 或旧 Key 错误、迁移标记写入失败、提交前 SIGKILL 均回滚旧表和凭证，修正后可重试。迁移确认新密文能以新绑定解密后提交。
+- **A2。** 正常管理员 CLI 保存两个 HTTP 档案和一个 Codex 档案，以原模型服务和替身传输验证 A→B→A→Codex→A，活动版本 1–5。同版重选幂等，普通切换复用已存密钥。
+- **A3。** 并发激活仅一个不同目标取得同一活动版本。过期派发及迟到结果被拒，切回原档案后旧发布权限仍失效。覆盖进程内取消、活动档案编辑和删除、停用清凭证、同名重建拒绝旧修订及 CLI 脱敏。旧 `status/update/recover-runtime` 路径通过。主代理审阅配置锁、事务外取消、有效配置读取、原子迁移和私有文件边界。
+
+Node v24.3.0、pnpm 11.26.0、Vitest 5.0.5、临时 PostgreSQL 18.4、Python 3.9.6。测试用密钥、隔离库和协议替身。工作者配置为 `spec-worker-sol-high`、gpt-6.2-sol / high，工具未报告实际模型或推理档位。测试基线 `ae07f3e`，主代理核对本卡跟踪源码与测试差异 SHA-256 为 `56f4187af24399def22fcfa65db7c76d2e0684fd43f938c3f82ac61b79a4bbca` 并核对五个新增文件摘要。
+
+```sh
+env -i PATH="$PATH" NODE_ENV=test TZ=Asia/Shanghai HIKARI_TEST_DATABASE_URL=postgresql://hikari_t03@127.0.0.1:56423/hikari_t03_test pnpm test:workspace tests/contracts/journal-model-profiles.test.ts tests/contracts/journal-model.test.ts tests/contracts/journal-codex-runtime.test.ts
+env -i PATH="$PATH" NODE_ENV=test TZ=Asia/Shanghai HIKARI_TEST_DATABASE_URL=postgresql://hikari_t03@127.0.0.1:56423/hikari_t03_test pnpm test:workspace tests/contracts/journal-generation-store.test.ts tests/contracts/journal-runtime.test.ts tests/contracts/journal-store.test.ts tests/contracts/journal-store-reuse.test.ts -t 'applies new and upgraded schemas|normal generation|exactly one immutable edition|checks current site config|keeps current revocations|checks current configuration|config revocation|disabled configuration|same-hour config'
+pnpm typecheck
+git diff --check
+```
+
+模型、档案、Codex 48 项和调度、存储、生成集成 11 项通过，118 项在筛选范围外。类型和空白检查通过。初验修正了旧超限样本与 256 KiB 合同的差异，以及中途退出测试对观察连接的误计数。真实模型、浏览器、研究资产回放和完整构建未运行。证据适用于同版档案、密钥和活动版本合同，T04 修改传输后复核受影响的组合入口。

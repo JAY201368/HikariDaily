@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { seedJournalSiteConfig } from '../fixtures/journal-generation/site-config';
 vi.mock('server-only', () => ({}));
 import { Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
@@ -79,9 +80,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const dir = new URL('../../src/server/workspace/migrations/', import.meta.url);
         for (const file of (await readdir(dir)).filter((f) => /^\d+_[\w-]+\.sql$/.test(f)).sort())
             await pool.query(await readFile(new URL(file, dir), 'utf8'));
-        await pool.query(
-            "UPDATE site_inference_configs SET version=1,enabled=true,provider='codex-subscription',model='gpt-6-luna',settings='{}' WHERE id='site'",
-        );
+        await seedJournalSiteConfig(pool);
         console.log(
             `T10 PostgreSQL ${(await pool.query('SHOW server_version')).rows[0].server_version}; ${process.version}; schema ${schema}`,
         );

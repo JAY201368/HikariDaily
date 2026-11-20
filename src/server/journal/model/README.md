@@ -8,34 +8,54 @@ The result records requested provider/model/effort separately from observed mode
 
 `SiteModelError.execution?: SiteModelExecution` exposes the same safe fields as `StructuredResult` except `output` to trusted server callers. Once a provider replies, JSON/schema rejection, output budget rejection, cancellation and response-time config revocation retain known execution facts. HTTP metadata is validated independently of the response envelope; invalid or missing fields stay null, without estimating tokens. Errors before a provider reply may omit `execution`. The existing `code`/`currentVersion` and two-argument constructor remain compatible. No raw response, generated content, prompt, endpoint, runtime path, credential or upstream exception is attached. Revocation still takes precedence, and no extra call or retry is made.
 
-T07 must call `assertSiteConfigVersion(client, version)` inside its publishing transaction. The function holds a SHARE lock on the singleton until commit. Config mutations hold the same row FOR UPDATE and compare `baseVersion`; disable retains an incremented tombstone. The adapter checks before dispatch and after response. Its optional `authorize(client)` additionally checks the caller's lease/fencing token in the same dispatch transaction. Cross-process revocation rejects old results even when a remote call cannot be cancelled. Local revocation also aborts the independent site cancellation map.
+Publishing calls `assertSiteConfigVersion(client, version)` inside its transaction. The function holds a SHARE lock on the singleton until commit. Profile mutations take the same row FOR UPDATE. The adapter checks the activity version before dispatch and after response. Its optional `authorize(client)` checks the caller's lease/fencing token in the dispatch transaction. Cross-process revocation rejects old results, and local revocation aborts calls using the previous activity version.
 
 Per-call budgets are 256 KiB for the complete UTF-8 serialized public input/schema/instructions envelope and 256 KiB output. The input limit matches `JOURNAL_GENERATION_BUDGET`, with a consistency regression covering both layers. It accommodates the measured 138057-byte T09 spatial analysis envelope; oversized envelopes are rejected before provider dispatch, without reporting invented usage. The default timeout is 180 seconds; the current site configuration uses 600 seconds. `deadline` can only shorten the configured timeout. Trusted operators can adjust timeout from 1–900 seconds based on measured workload. The timeout includes credential-lock queuing, preflight and process termination. HTTP reuses the existing public HTTPS/DNS/TLS peer pinning and redirect rejection; HTTP requests never use the subscription proxy.
 
 ## Operator entry point
 
-Apply migration `019_site_inference_configs.sql` through the existing migration command, then initialize explicitly. No request or fixture auto-seeds a model configuration.
+Run `pnpm workspace:migrate` before starting the updated worker or using the commands below. Migration 028 uses the server key ring to rewrap an enabled legacy HTTP credential and verifies its new binding before committing. Supply the old key ID in `HIKARI_CREDENTIAL_KEYS` during migration. An enabled legacy configuration becomes the active `default` profile at revision 1 and keeps its current activity version. Legacy HTTP uses `json_schema` to preserve its established request mode. A disabled or unconfigured site keeps its state and version. If migration fails, correct the key ring or database issue and retry. The migration transaction retains the legacy row, its credential, and the previous schema until commit.
 
 ```sh
 pnpm journal:model status
+pnpm journal:model profile list
+pnpm journal:model profile save vendor-a - < /private/vendor-a.json
+pnpm journal:model profile save subscription /private/subscription.json
+pnpm journal:model activate vendor-a 1 0
+pnpm journal:model activate subscription 1 1
+pnpm journal:model profile remove vendor-a 1
+pnpm journal:model disable 2
 pnpm journal:model update /private/config.json
 pnpm journal:model update - < /private/config.json
-pnpm journal:model disable 1
 pnpm journal:model recover-runtime default
 pnpm journal:model recover-runtime default --keep-current-auth
 ```
 
-Update JSON is one of:
+Use a private regular file owned by the operator with mode `0600` or pipe JSON to `-`. Keep file paths and input names free of secret values. The CLI accepts at most 16 KiB of valid UTF-8 JSON. Use `status` for the current activity version and `profile list` for profile revisions. Profile names are case-sensitive and contain 1–64 letters, digits, underscores or hyphens.
+
+HTTP and Codex profile input examples
 
 ```json
-{"baseVersion":0,"provider":"codex-subscription","runtimeRef":"default","model":"gpt-6-luna","effort":"max"}
+{"baseRevision":0,"provider":"openai-compatible","baseUrl":"https://provider.example/v1","model":"selected-model","apiKey":"supply-in-private-file-or-stdin","outputMode":"text","maxInFlightPerRun":1}
 ```
+
+```json
+{"baseRevision":0,"provider":"codex-subscription","runtimeRef":"default","model":"gpt-6-luna","effort":"max"}
+```
+
+For a new profile, use `baseRevision: 0`. For an edit, submit the current revision and the full provider settings. An HTTP edit can omit its Key when reusing the same HTTPS origin. Use `baseVersion` as well when editing the active profile. A conflict reports the current activity version. Fetch both status and the list before retrying an edit, activation or removal.
+
+An HTTP profile accepts `baseUrl` or the legacy alias `endpoint`. The URL retains the provider path prefix, with one `/chat/completions` suffix. Output modes are `text` (default), `json_object` and `json_schema`. Optional `maxInFlightPerRun` defaults to 1 and bounds independent calls within one edition. Set higher concurrency after verifying provider limits and wall time. Codex uses one slot. Optional `timeoutMs` defaults to 180000 for either provider.
+
+Activation compares the requested profile revision and the current activity version. A switch advances the activity version and keeps both saved configurations available. Selecting the already-active revision with the current activity version returns the current state without advancing it. Editing an active profile advances both counters. Disable clears the active selection and its stored Key or runtime reference, increases both counters and leaves the profile listed as `ready: false`. Save fresh connection details before activating it again. Removal of an inactive profile takes its revision and leaves activity unchanged. Removal of the active profile also takes `baseVersion` and disables the site as part of the same transaction. Recreating a removed name with `baseRevision: 0` continues that name's revision sequence.
+
+Legacy `update` takes `baseVersion` and saves and activates the `default` profile in one operation. The original Codex fields and HTTP `endpoint`/ `model`/ `apiKey` fields are supported.
 
 ```json
 {"baseVersion":1,"provider":"openai-compatible","endpoint":"https://provider.example/v1","model":"selected-model","apiKey":"supply-in-private-file-or-stdin"}
 ```
 
-Optional `timeoutMs` defaults to 180000. Status returns no endpoint, key, credential ciphertext, runtime reference, auth directory or executable. Errors contain stable codes, never upstream bodies. HTTP credentials use AES-GCM with independent `hikari:site-inference:site:<version>` associated identity; disabling removes the ciphertext.
+Status and profile listings return operator metadata including provider, model, revision and activity. Credential storage uses AES-GCM with `hikari:site-inference:site:profile:<id>:<revision>` as associated data. The first key in the server key ring wraps new and edited profiles. For rotation, put the new key first, retain old keys while resaving the affected profiles, and use the current activity version when resaving the active profile. Remove an old key after all credentials using it have been rotated or removed. Account credentials use the same key ring and their own bindings.
 
 ## Trusted Codex runner
 

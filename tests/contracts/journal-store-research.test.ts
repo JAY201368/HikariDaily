@@ -1,4 +1,5 @@
 import {describe,it,expect,vi} from 'vitest';
+import { seedJournalSiteConfig } from '../fixtures/journal-generation/site-config';
 vi.mock('server-only',()=>({}));
 import {readFile,readdir,writeFile} from 'node:fs/promises';
 import {gunzipSync} from 'node:zlib';
@@ -43,7 +44,7 @@ measure('T07C approved 209-point historical asset storage measurement',()=>{
       await admin.query(`CREATE SCHEMA ${schema}`);pool=new Pool({connectionString:url,options:`-c search_path=${schema}`});
       const directory=new URL('../../src/server/workspace/migrations/',import.meta.url);
       for(const file of (await readdir(directory)).filter(f=>/^\d+_[\w-]+\.sql$/.test(f)).sort())await pool.query(await readFile(new URL(file,directory),'utf8'));
-      await pool.query("UPDATE site_inference_configs SET version=1,enabled=true,provider='codex-subscription',model='gpt-6-luna',settings='{}' WHERE id='site'");
+      await seedJournalSiteConfig(pool);
       const store=createJournalStore({pool,now:()=>clock,bodySchema:z.strictObject({note:z.string()}),analysisSchema:PhysicalSunsetSchema,projectionSchema:JournalProjectionSchema});
       const key={placeId:weather.target.locationId,localDate:weather.target.localDate};
       const computationInputs=journalComputationInputs({evidence:weather,solar,pointId:physical.input.pointId,configVersion:1,sunsetParameters:physical.parameters},[]);

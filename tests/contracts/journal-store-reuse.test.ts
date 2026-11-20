@@ -1,4 +1,5 @@
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
+import { seedJournalSiteConfig } from '../fixtures/journal-generation/site-config';
 vi.mock('server-only',()=>({}));
 import {Pool} from 'pg';
 import {randomUUID} from 'node:crypto';
@@ -76,7 +77,7 @@ database('journal object reuse and independent hourly receipts in isolated Postg
   beforeEach(async()=>{
     clock=initial;
     await pool.query("UPDATE journal_jobs SET status='superseded',lease_token=NULL,lease_expires_at=NULL WHERE status NOT IN ('completed','published','superseded')");
-    await pool.query("UPDATE site_inference_configs SET version=1,enabled=true,provider='codex-subscription',model='gpt-6-luna',settings='{}',credential=NULL WHERE id='site'");
+    await seedJournalSiteConfig(pool);
   });
   afterAll(async()=>{await pool?.end();for(const schema of schemas)await admin?.query(`DROP SCHEMA ${schema} CASCADE`);await admin?.end();});
   it('keeps large objects and original model hashes unchanged for 24 checks while projections and real receipts grow',async()=>{

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { spawnSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
+import { Pool } from "pg";
 import { z } from "zod";
 import { closeDatabase, getPool, query, transaction } from "../../src/server/workspace/db";
 import { migrate } from "../../src/server/workspace/migrate";
@@ -54,20 +55,26 @@ describe("public inference tool-free catalog and input boundary", () => {
 });
 
 database("site inference isolated PostgreSQL configuration and dispatch", () => {
-    let baseline: Record<string, unknown>;
-    const userIds: string[] = [], ownerIds: string[] = [];
+    const schema = `journal_model_test_${randomUUID().replaceAll("-", "")}`;
+    let admin: Pool, isolatedUrl: string;
     beforeAll(async () => {
         if (!testUrl || !/test/i.test(new URL(testUrl).pathname) || process.env.HIKARI_DATABASE_URL !== testUrl) throw Error("Explicit isolated test database required");
-        process.env.HIKARI_CREDENTIAL_KEYS = JSON.stringify({ test: randomBytes(32).toString("base64") });
+        admin = new Pool({ connectionString: testUrl });
+        await admin.query(`CREATE SCHEMA ${schema}`);
+        const url = new URL(testUrl);
+        url.searchParams.set("options", `-c search_path=${schema}`);
+        isolatedUrl = url.href;
+        vi.stubEnv("HIKARI_DATABASE_URL", isolatedUrl);
+        vi.stubEnv("HIKARI_TEST_DATABASE_URL", isolatedUrl);
+        vi.stubEnv("HIKARI_CREDENTIAL_KEYS", JSON.stringify({ test: randomBytes(32).toString("base64") }));
         await migrate();
-        baseline = (await query("SELECT * FROM site_inference_configs WHERE id='site'")).rows[0];
-        await query("UPDATE site_inference_configs SET version=0,enabled=false,provider=NULL,model=NULL,settings='{}',credential=NULL WHERE id='site'");
     });
     afterAll(async () => {
-        if (baseline) await query("UPDATE site_inference_configs SET version=$1,enabled=$2,provider=$3,model=$4,settings=$5,credential=$6,updated_at=$7 WHERE id='site'", [baseline.version, baseline.enabled, baseline.provider, baseline.model, baseline.settings, baseline.credential, baseline.updated_at]);
-        await query("DELETE FROM accounts WHERE id=ANY($1::uuid[])", [ownerIds]);
-        await query("DELETE FROM identity_users WHERE id=ANY($1::text[])", [userIds]);
         await closeDatabase();
+        await admin?.query(`DROP SCHEMA ${schema} CASCADE`);
+        await admin?.end();
+        vi.unstubAllEnvs();
+        vi.unstubAllGlobals();
     });
     it("migration is repeatable, unconfigured state is explicit, defaults and status are masked", async () => {
         await migrate();
@@ -78,7 +85,7 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
         expect(JSON.stringify(config)).not.toMatch(/runtimeRef|authDirectory|endpoint|credential|apiKey/);
         expect(SITE_MODEL_BUDGET.totalUsageLimit).toBeNull();
     });
-    it("encrypts HTTP credentials with independent site/version identity and switches providers", async () => {
+    it("encrypts HTTP credentials with independent site/profile revision identity and switches providers", async () => {
         const config = await configure();
         const internal = await loadSiteConfig(config.version);
         expect(internal.provider).toBe("openai-compatible");
@@ -97,7 +104,7 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
         expect((results.find(item => item.status === "rejected") as PromiseRejectedResult).reason.code).toBe("SITE_CONFIG_CONFLICT");
         const disabled = await disableSiteConfig(version + 1);
         expect(disabled).toMatchObject({ enabled: false, version: version + 2 });
-        expect((await query("SELECT credential,settings FROM site_inference_configs WHERE id='site'")).rows[0]).toMatchObject({ credential: null });
+        expect((await query("SELECT credential,settings FROM site_inference_profiles WHERE name='default'")).rows[0]).toMatchObject({ credential: null });
         await expect(createSiteModelService()(request(disabled.version))).rejects.toMatchObject({ code: "SITE_MODEL_DISABLED" });
         expect((await configure()).version).toBe(version + 3);
     });
@@ -206,7 +213,7 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
         await expect(createSiteModelService({ transport: never })({ ...request(version), deadline: Date.now() + 30 })).rejects.toMatchObject({ code: "SITE_MODEL_TIMEOUT", execution: undefined });
         const controller = new AbortController(); controller.abort();
         await expect(createSiteModelService({ transport })({ ...request(version), signal: controller.signal })).rejects.toMatchObject({ code: "SITE_MODEL_CANCELLED" });
-        await expect(createSiteModelService({ transport })({ ...request(version), input: "x".repeat(128 * 1024) })).rejects.toMatchObject({ code: "SITE_MODEL_BUDGET_EXCEEDED" });
+        await expect(createSiteModelService({ transport })({ ...request(version), input: "x".repeat(SITE_MODEL_BUDGET.inputBytes + 1) })).rejects.toMatchObject({ code: "SITE_MODEL_BUDGET_EXCEEDED" });
         await expect(createSiteModelService({ transport: async () => ({ choices: [{ message: { content: "x".repeat(256 * 1024 + 1) } }] }) })(request(version))).rejects.toMatchObject({ code: "SITE_MODEL_BUDGET_EXCEEDED" });
         for (const code of ["MODEL_QUOTA_EXCEEDED", "MODEL_RATE_LIMITED", "MODEL_AUTH_FAILED", "MODEL_REDIRECT_REJECTED"]) {
             await expect(createSiteModelService({ transport: async () => { throw new WorkspaceError(code, 502, secret); } })(request(version))).rejects.toMatchObject({ code: `SITE_${code}` });
@@ -227,7 +234,7 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
         expect((await getSiteConfigView()).version).toBe(version);
     });
     it("operator CLI reads masked status, accepts secret JSON through stdin, disables by CAS and sanitizes errors", async () => {
-        const run = (args: string[], input?: string) => spawnSync(process.execPath, ["--conditions=react-server", "--import", "tsx", "scripts/journal-model-config.ts", ...args], { encoding: "utf8", input, env: { NODE_ENV: "test", PATH: process.env.PATH, HIKARI_DATABASE_URL: testUrl!, HIKARI_CREDENTIAL_KEYS: process.env.HIKARI_CREDENTIAL_KEYS } });
+        const run = (args: string[], input?: string) => spawnSync(process.execPath, ["--conditions=react-server", "--import", "tsx", "scripts/journal-model-config.ts", ...args], { encoding: "utf8", input, env: { NODE_ENV: "test", PATH: process.env.PATH, HIKARI_DATABASE_URL: isolatedUrl, HIKARI_CREDENTIAL_KEYS: process.env.HIKARI_CREDENTIAL_KEYS } });
         const { version } = await getSiteConfigView();
         const updated = run(["update", "-"], JSON.stringify({ baseVersion: version, provider: "openai-compatible", endpoint: "https://8.8.8.8/v1", model: "cli-model", apiKey: secret }));
         expect(updated.status).toBe(0);
@@ -241,7 +248,13 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
     });
 
     it("site/account authorization, encryption and cancellation lifecycles stay independent", async () => {
-        const user = await register({ username: `site_${randomUUID().slice(0, 8)}` }); userIds.push(user.userId); ownerIds.push(user.account.id);
+        vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+            issuer: "https://identity.example.invalid",
+            authorization_endpoint: "https://identity.example.invalid/authorize",
+            token_endpoint: "https://identity.example.invalid/token",
+            jwks_uri: "https://identity.example.invalid/jwks",
+        })));
+        const user = await register({ username: `site_${randomUUID().slice(0, 8)}` });
         await putModelConfig(user.account.id, { baseVersion: 0, baseUrl: "https://8.8.8.8/v1", model: "account-model", apiKey: "account-secret" });
         const { version } = await configure();
         const started = deferred(), reply = deferred<unknown>();
