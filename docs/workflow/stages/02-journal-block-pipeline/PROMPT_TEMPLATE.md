@@ -5,8 +5,8 @@
 ## 首卡交接参数
 
 - 仓库根目录为 `/Users/jay/Desktop/SE/课题/HikariDaily`，指令与文档路径统一相对此根解析。[指令](../../../../AGENTS.md) · [映射](../../current.md) · [架构](../../../ARCHITECTURE.md) · [设计](../../../JOURNAL_BLOCK_PIPELINE.md) · [决策](../../../DECISIONS.md)
-- 阶段文件为本目录的[需求](REQUIREMENTS.md)、[任务卡](TASKS.md)、[进度](PROGRESS.md)和[验收](ACCEPTANCE.md)。首次获准派发时，将 T01 的完整卡片原文（含所有权、排除、各验收点与验证方法）和这些文件的绝对路径交给新工作者。
-- T01 前置为空。基线为 cc22598；旧 T08D-E1 只证明旧协议对已知响应的离线行为，T15-P2 提供失败输入来源。新协议的可靠性留待新证据。T01 的拟用角色为 spec-worker-sol-high，gpt-6.2-sol / high。
+- 阶段文件为本目录的[需求](REQUIREMENTS.md)、[任务卡](TASKS.md)、[进度](PROGRESS.md)和[验收](ACCEPTANCE.md)。首次获准派发时，将 T02 的完整卡片原文（含所有权、排除、各验收点与验证方法）和这些文件的绝对路径交给新工作者。
+- 首卡 T02 无前置。代码基线为 cc22598；核对当前检索、generation/scheduler/reader 和权威校验，先在现行整期协议上验收 SQL/替代检索器及撤回，不承担模型切换、分块引擎或块账本。拟用角色为 spec-worker-sol-high，gpt-6.2-sol / high。
 - 后续派发时改用对应卡的角色、负责路径与完整卡文，附每项前置的已验收证据 ID、实际代码状态、并行工作者的写入范围和需重验的变化。
 
 ## 工作者交付约定

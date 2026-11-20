@@ -4,7 +4,7 @@
 
 ## 当前目标
 
-当前以 `cc22598` 为代码基线。阶段 01 已归档，32 张任务卡中 31 张已验收，真实首期出刊与真实 worker 中断接管由阶段 02 承接。新设计为机会、窗口和栏目分别生成与编译，按失败块修订，独立检索公共知识，通过管理员命令保存并切换站点模型。新流程停在首张任务卡派发前。[架构设计](JOURNAL_BLOCK_PIPELINE.md) · [当前流程](workflow/current.md) · [旧阶段交接](workflow/archive/01-interpretation-shared-journal/HANDOFF.md)
+当前以 `cc22598` 为代码基线。阶段 01 已归档，32 张任务卡中 31 张已验收，真实首期出刊与真实 worker 中断接管由阶段 02 承接。新流程先在原生成链上验收独立公共知识检索和管理员命令切换模型，再按意群和共享证据组批、用本期写作说明约束各栏。完整候选须先通过真实耗时和一致性验证，随后接入块账本与恢复。新流程停在首张任务卡派发前。[架构设计](JOURNAL_BLOCK_PIPELINE.md) · [当前流程](workflow/current.md) · [旧阶段交接](workflow/archive/01-interpretation-shared-journal/HANDOFF.md)
 
 计划本沿用[已确认设计](SHOOTING_PLANNER_DESIGN.md)，本机使用与显式账户同步已接入。新增能力入口需兼容本机快照、上传后的账户计划和既有数据。
 
