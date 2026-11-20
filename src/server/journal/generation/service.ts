@@ -34,6 +34,8 @@ export type JournalGenerationInput = {
     pointId: string;
     configVersion: number;
     requestId: string;
+    /** Stable across existing leases for the same generation job. */
+    generationRunId?: string;
     signal?: AbortSignal;
     deadline?: number;
     photographyParameters?: EvidencePhotographyParameters;
@@ -169,7 +171,7 @@ function failureOf(error: unknown): GenerationFailure {
         return 'configuration-changed';
     if (code === 'SITE_MODEL_CANCELLED' || (error as Error)?.name === 'AbortError')
         return 'cancelled';
-    if (code === 'SITE_MODEL_BUDGET_EXCEEDED')
+    if (code === 'SITE_MODEL_BUDGET_EXCEEDED' || code === 'SITE_MODEL_OUTPUT_LIMIT')
         return 'budget-exceeded';
     if (code === 'SITE_MODEL_TIMEOUT')
         return 'deadline-exceeded';
@@ -250,6 +252,7 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         }
         const request: StructuredRequest<T> = {
             configVersion: x.input.configVersion, requestId: `${x.input.requestId}:${number}`, purpose, promptVersion: JOURNAL_PROMPT_VERSION,
+            generationRunId: x.input.generationRunId ?? x.input.requestId, operation: phase.endsWith('-correction') ? 'repair' : 'generation',
             input: structuredClone(prompt.input), outputSchema: schema, instructions, signal: x.input.signal, deadline,
             authorize: x.input.authorize && (async client => {
                 try { await x.input.authorize!(client); }
@@ -269,13 +272,14 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
         try {
             const result = await model(request);
             const execution = runMetadata(result);
+            const receipt = result.receipt ? {receipt: result.receipt} : {};
             const raw = recordOutput(result.output, !schema.safeParse(result.output).success);
             x.runs.push(execution);
             x.attempts.push({
                 purpose, phase, outcome: 'succeeded', code: null, durationMs: result.durationMs, execution,
-                provider: result.requested.provider ?? provider, cachedInputTokens: result.usage.cachedInputTokens,
+                provider: result.requested.provider ?? provider, cachedInputTokens: result.usage.cachedInputTokens, ...receipt,
             });
-            await report?.({step: 'call-returned', ...call, provider: result.requested.provider ?? provider, durationMs: result.durationMs, usage: execution.usage});
+            await report?.({step: 'call-returned', ...call, provider: result.requested.provider ?? provider, durationMs: result.durationMs, usage: execution.usage, ...receipt});
             await guard(x);
             assertTime();
             return raw;
@@ -286,16 +290,17 @@ export function createGenerationServices(dependencies: GenerationDependencies = 
             // or schema validation failed. Raw non-JSON replies never reach here.
             const metadata = (error as {execution?: Omit<StructuredResult<unknown>, 'output'> | null})?.execution;
             const execution = metadata ? runMetadata(metadata) : null;
-            if (execution) x.runs.push(execution);
+            const receipt = metadata?.receipt ? {receipt: metadata.receipt} : {};
+            if (execution && metadata?.receipt?.dispatchState !== 'not-dispatched') x.runs.push(execution);
             const durationMs = metadata?.durationMs ?? Math.max(0, clock() - started);
             x.attempts.push({
                 purpose, phase, outcome: 'failed', code: code ?? 'generation-failed', durationMs, execution,
-                provider: metadata?.requested.provider ?? provider, cachedInputTokens: metadata?.usage.cachedInputTokens ?? null,
+                provider: metadata?.requested.provider ?? provider, cachedInputTokens: metadata?.usage.cachedInputTokens ?? null, ...receipt,
             });
             if (dispatchRejection) await report?.(dispatchRejection);
             await report?.({step: 'call-failed', ...call, provider: metadata?.requested.provider ?? provider,
-                code: diagnosticCode(error), durationMs, usage: execution?.usage ?? null});
-            if (code !== 'SITE_MODEL_INVALID_OUTPUT' && !(error instanceof z.ZodError)) throw error;
+                code: diagnosticCode(error), durationMs, usage: execution?.usage ?? null, ...receipt});
+            if (code !== 'SITE_MODEL_INVALID_OUTPUT' && code !== 'SITE_MODEL_INVALID_JSON' && !(error instanceof z.ZodError)) throw error;
             await guard(x);
             assertTime();
             return invalidOutput === undefined ? null : recordOutput(invalidOutput, true);

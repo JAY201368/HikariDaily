@@ -15,6 +15,14 @@ export const MAX_MODEL_RESPONSE_BYTES = 256 * 1024;
 /** Authorize and synchronously dispatch under the caller's owner transaction; never await the response here. */
 export type DispatchAuthorizer = (dispatch: () => void) => Promise<void>;
 export type ModelTransport = (endpoint: string, key: string, body: unknown, signal: AbortSignal, authorizeDispatch?: DispatchAuthorizer) => Promise<unknown>;
+export type PinnedModelResponse = {
+    status: number;
+    retryAfter: string | undefined;
+    body: Buffer;
+    state: "complete" | "incomplete" | "over-limit" | "headers-only";
+};
+export type PinnedModelTransport = (endpoint: string, key: string, body: unknown, signal: AbortSignal,
+    authorizeDispatch?: DispatchAuthorizer, receive?: (response: PinnedModelResponse) => void) => Promise<PinnedModelResponse>;
 const transportFailure = () => new WorkspaceError("MODEL_UNAVAILABLE", 502, "模型调用失败，请检查配置或稍后重试");
 export function modelHttpError(status: number): WorkspaceError {
     if (status === 401 || status === 403)
@@ -29,9 +37,9 @@ export function modelHttpError(status: number): WorkspaceError {
         return new WorkspaceError("MODEL_REQUEST_REJECTED", 422, "模型端点、模型名或请求能力不兼容，请检查配置");
     return transportFailure();
 }
-/** Resolves once, validates EVERY answer, pins the TLS socket lookup, checks peer before sending Key. No redirects/retries. */
-export function createModelTransport(resolver?: Resolver): ModelTransport {
-    return async (endpoint, key, body, signal, authorizeDispatch) => {
+/** Resolves once, validates every answer and verifies TLS and its pinned peer before sending the Key. */
+export function createPinnedModelTransport(resolver?: Resolver, readErrorResponses = true): PinnedModelTransport {
+    return async (endpoint, key, body, signal, authorizeDispatch, receive) => {
         const pinned = await pinEndpoint(endpoint, resolver);
         signal.throwIfAborted();
         return new Promise((resolve, reject) => {
@@ -44,9 +52,14 @@ export function createModelTransport(resolver?: Resolver): ModelTransport {
             };
             const bytes = Buffer.from(JSON.stringify(body));
             const request = https.request(pinned.url, {
-                method: "POST", agent: false, lookup, family: selected.family,
+                method: "POST", agent: false, lookup, family: selected.family, rejectUnauthorized: true,
                 signal, headers: { "Content-Type": "application/json", "Content-Length": bytes.length, Authorization: `Bearer ${key}` },
             });
+            const report = (reply: PinnedModelResponse) => {
+                resolve(reply);
+                try { receive?.(reply); }
+                catch { /* Preserve the bounded response even if its trusted observer fails. */ }
+            };
             request.on("socket", socket => {
                 socket.once("secureConnect", () => {
                     // Socket address is commonly represented as IPv4-mapped IPv6 by Node.
@@ -73,35 +86,52 @@ export function createModelTransport(resolver?: Resolver): ModelTransport {
                 });
             });
             request.on("response", response => {
-                if ((response.statusCode ?? 500) < 200 || (response.statusCode ?? 500) >= 300) {
+                const status = response.statusCode ?? 500;
+                const retryAfter = response.headers?.["retry-after"];
+                if (status >= 300 && status < 400 || (!readErrorResponses && (status < 200 || status >= 300))) {
+                    report({ status, retryAfter, body: Buffer.alloc(0), state: "headers-only" });
                     response.destroy();
                     request.destroy();
-                    reject(modelHttpError(response.statusCode ?? 500));
                     return;
                 }
                 let size = 0;
+                let settled = false;
                 const chunks: Buffer[] = [];
+                const finish = (state: PinnedModelResponse["state"]) => {
+                    if (settled) return;
+                    settled = true;
+                    signal.removeEventListener("abort", incomplete);
+                    report({ status, retryAfter, state, body: Buffer.concat(chunks, size) });
+                };
+                const incomplete = () => finish("incomplete");
                 response.on("data", (chunk: Buffer) => {
-                    size += chunk.length;
-                    if (size > MAX_MODEL_RESPONSE_BYTES) {
+                    if (settled) return;
+                    const available = MAX_MODEL_RESPONSE_BYTES - size;
+                    chunks.push(chunk.length <= available ? chunk : chunk.subarray(0, available));
+                    size += Math.min(chunk.length, available);
+                    if (chunk.length > available) {
+                        finish("over-limit");
                         response.destroy();
-                        reject(transportFailure());
-                    }
-                    else
-                        chunks.push(chunk);
-                });
-                response.on("error", () => reject(transportFailure()));
-                response.on("end", () => {
-                    try {
-                        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-                    }
-                    catch {
-                        reject(transportFailure());
                     }
                 });
+                response.on("error", incomplete);
+                response.on("close", incomplete);
+                response.on("end", () => finish(response.complete === false ? "incomplete" : "complete"));
+                signal.addEventListener("abort", incomplete, { once: true });
+                if (signal.aborted) incomplete();
             });
             request.on("error", () => reject(transportFailure()));
         });
+    };
+}
+export function createModelTransport(resolver?: Resolver): ModelTransport {
+    const transport = createPinnedModelTransport(resolver, false);
+    return async (...args) => {
+        const { status, state, body } = await transport(...args);
+        if (status < 200 || status >= 300) throw modelHttpError(status);
+        if (state !== "complete") throw transportFailure();
+        try { return JSON.parse(body.toString("utf8")); }
+        catch { throw transportFailure(); }
     };
 }
 export const modelTransport = createModelTransport();

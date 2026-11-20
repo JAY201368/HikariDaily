@@ -157,7 +157,7 @@ def remaining(deadline):
     return left
 
 
-def execute(executable, args, env, cwd, lock_fd, deadline, limit, stdin=b"", on_line=None):
+def execute(executable, args, env, cwd, lock_fd, deadline, limit, stdin=b"", on_line=None, on_spawn=None):
     # No shell, no model-supplied command/path/env. The CLI inherits the OS lock.
     process = subprocess.Popen([executable] + args, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, pass_fds=(lock_fd,))
     selector = selectors.DefaultSelector()
@@ -174,6 +174,8 @@ def execute(executable, args, env, cwd, lock_fd, deadline, limit, stdin=b"", on_
         os.set_blocking(stream.fileno(), False)
         selector.register(stream, selectors.EVENT_READ, key)
     try:
+        if on_spawn:
+            on_spawn()
         while selector.get_map():
             for key, _mask in selector.select(min(remaining(deadline), 0.1)):
                 if key.data == "stdin":
@@ -200,9 +202,15 @@ def execute(executable, args, env, cwd, lock_fd, deadline, limit, stdin=b"", on_
                         line, rest = pending.split(b"\n", 1)
                         pending = bytearray(rest)
                         if line.strip():
-                            on_line(json.loads(line))
+                            try:
+                                on_line(json.loads(line))
+                            except (ValueError, UnicodeError):
+                                raise Failure("SITE_MODEL_INVALID_RESPONSE") from None
         if on_line and pending.strip():
-            on_line(json.loads(pending))
+            try:
+                on_line(json.loads(pending))
+            except (ValueError, UnicodeError):
+                raise Failure("SITE_MODEL_INVALID_RESPONSE") from None
         code = process.wait(timeout=remaining(deadline))
         return code, bytes(output), bytes(errors)
     finally:
@@ -228,12 +236,15 @@ def main(request):
         os.close(lock_fd)
         raise Failure("SITE_MODEL_RUNTIME_UNAVAILABLE")
     try:
+        lock_start = time.monotonic()
         while True:
             try:
                 fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 break
             except BlockingIOError:
                 time.sleep(min(remaining(deadline), 0.05))
+        if request.get("operation") != "recover":
+            emit({"type": "lock_acquired", "waitMs": int((time.monotonic() - lock_start) * 1000)})
         runs = os.path.join(directory, "runs")
         if not os.path.exists(runs):
             os.mkdir(runs, 0o700)
@@ -293,31 +304,51 @@ def main(request):
                 raise Failure("SITE_MODEL_TIMEOUT")
             if sys.stdin.readline(32).strip() != "dispatch":
                 raise Failure("SITE_MODEL_CANCELLED")
+            remaining(deadline)
+            isolation = {"policyVersion": "codex-tool-free-v1", "catalogSha256": digest(catalog), "toolCount": 0}
             result = {"text": None, "completed": False, "usage": {"inputTokens": None, "cachedInputTokens": None, "outputTokens": None, "totalTokens": None}}
 
             def event(value):
+                if not isinstance(value, dict):
+                    raise Failure("SITE_MODEL_INVALID_RESPONSE")
                 kind = value.get("type")
                 if kind in ("item.started", "item.updated", "item.completed"):
                     item = value.get("item", {})
-                    if item.get("type") not in ("agent_message", "reasoning", "error"):
+                    if not isinstance(item, dict) or item.get("type") not in ("agent_message", "reasoning", "error"):
                         raise Failure("SITE_MODEL_ISOLATION_FAILED")
                     if kind == "item.completed" and item.get("type") == "agent_message":
-                        result["text"] = item.get("text")
+                        text = item.get("text")
+                        if not isinstance(text, str):
+                            raise Failure("SITE_MODEL_INVALID_RESPONSE")
+                        result["text"] = text
+                        emit({"type": "agent_message", "text": text})
                 elif kind == "turn.completed":
                     result["completed"] = True
-                    usage = value.get("usage", {})
+                    usage = value.get("usage")
+                    usage = usage if isinstance(usage, dict) else {}
                     for target, source in (("inputTokens", "input_tokens"), ("cachedInputTokens", "cached_input_tokens"), ("outputTokens", "output_tokens")):
                         number = usage.get(source)
-                        result["usage"][target] = number if type(number) is int and 0 <= number <= 9007199254740991 else None
+                        if type(number) is int and 0 <= number <= 9007199254740991:
+                            result["usage"][target] = number
                     if result["usage"]["inputTokens"] is not None and result["usage"]["outputTokens"] is not None:
-                        result["usage"]["totalTokens"] = result["usage"]["inputTokens"] + result["usage"]["outputTokens"]
+                        total = result["usage"]["inputTokens"] + result["usage"]["outputTokens"]
+                        result["usage"]["totalTokens"] = total if total <= 9007199254740991 else None
+                    emit({"type": "turn_completed", "usage": result["usage"]})
                 elif kind not in ("thread.started", "turn.started", "turn.failed", "error"):
                     raise Failure("SITE_MODEL_ISOLATION_FAILED")
 
-            code, stdout, stderr = execute(executable, base + ["exec", "--ignore-user-config", "--ignore-rules", "--ephemeral", "--json", "--sandbox", "read-only", "--skip-git-repo-check", "--output-schema", schema_path, "-"], env, work, lock_fd, deadline, 262144, request["prompt"].encode(), event)
-            if code or not result["completed"] or not isinstance(result["text"], str):
+            def dispatched():
+                emit({"type": "dispatched", "runtimeVersion": version, "isolation": isolation})
+
+            code, stdout, stderr = execute(executable, base + ["exec", "--ignore-user-config", "--ignore-rules", "--ephemeral", "--json", "--sandbox", "read-only", "--skip-git-repo-check", "--output-schema", schema_path, "-"], env, work, lock_fd, deadline, 262144, request["prompt"].encode(), event, dispatched)
+            if code:
                 raise Failure(classify(stdout, stderr))
-            return {"text": result["text"], "observed": {"model": None, "effort": None}, "runtimeVersion": version, "usage": result["usage"], "isolation": {"policyVersion": "codex-tool-free-v1", "catalogSha256": digest(catalog), "toolCount": 0}}
+            if not result["completed"]:
+                category = classify(stdout, stderr)
+                raise Failure("SITE_MODEL_INCOMPLETE_RESPONSE" if category == "SITE_MODEL_UNAVAILABLE" else category)
+            if not result["text"]:
+                raise Failure("SITE_MODEL_INVALID_RESPONSE")
+            return {"text": result["text"], "observed": {"model": None, "effort": None}, "runtimeVersion": version, "usage": result["usage"], "isolation": isolation}
         finally:
             # CLI auth refreshes already reside on durable storage, even if this process is killed.
             promote(directory, run)

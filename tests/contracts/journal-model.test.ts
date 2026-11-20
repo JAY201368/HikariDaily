@@ -12,10 +12,13 @@ import { getModelConfig, putModelConfig, deleteModelConfig } from "../../src/ser
 import { handleModel } from "../../src/server/workspace/model-routes";
 import { WorkspaceError } from "../../src/server/workspace/errors";
 import { register } from "../fixtures/workspace/identity";
-import { assertSiteConfigVersion, createSiteModelService, disableSiteConfig, getSiteConfigView, SITE_MODEL_BUDGET, SiteModelError, updateSiteConfig } from "../../src/server/journal/model";
+import { assertSiteConfigVersion, createSiteModelGateway, createSiteModelService, disableSiteConfig, getSiteConfigView, SITE_MODEL_BUDGET, SiteModelError, updateSiteConfig, type SiteModelOriginal, type SiteModelRequest } from "../../src/server/journal/model";
 import { decryptSiteCredential, loadSiteConfig } from "../../src/server/journal/model/config";
+import type { SiteHttpOutputMode } from "../../src/server/journal/model/config";
 import { assertToolFreePrompt, CODEX_INSTRUCTIONS, resolveCodexRuntime, toolFreeCatalog } from "../../src/server/journal/model/codex";
-import type { ModelTransport } from "../../src/server/workspace/transport";
+import type { PinnedModelTransport } from "../../src/server/workspace/transport";
+import type { CodexAdapter } from "../../src/server/journal/model/codex";
+import { pinnedReply } from "../fixtures/journal-generation/model-transport";
 
 const testUrl = process.env.HIKARI_TEST_DATABASE_URL;
 const database = testUrl ? describe : describe.skip;
@@ -23,12 +26,19 @@ const secret = "site-secret-never-return";
 const outputSchema = z.object({ answer: z.number().int() }).strict();
 const request = (version: number) => ({ configVersion: version, requestId: randomUUID(), purpose: "probe", promptVersion: "test-v1", input: { publicEvidence: 42 }, outputSchema });
 const response = { model: "observed-http-model", choices: [{ message: { content: '{"answer":42}' } }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } };
-const transport: ModelTransport = async (_endpoint, _key, _body, signal, authorize) => { await authorize?.(() => signal.throwIfAborted()); return response; };
+const replyWith = (value: unknown): PinnedModelTransport => async (_endpoint, _key, _body, signal, authorize) => {
+    await authorize?.(() => signal.throwIfAborted());
+    return pinnedReply(value);
+};
+const transport = replyWith(response);
 function deferred<T = void>() { let resolve!: (value: T | PromiseLike<T>) => void; const promise = new Promise<T>(r => { resolve = r; }); return { promise, resolve }; }
-async function configure(provider: "http" | "codex" = "http") {
+async function configure(provider: "http" | "codex" = "http", outputMode?: SiteHttpOutputMode) {
     const { version } = await getSiteConfigView();
-    return updateSiteConfig(provider === "http" ? { baseVersion: version, provider: "openai-compatible", endpoint: "https://8.8.8.8/v1", model: "configured-model", apiKey: secret } : { baseVersion: version, provider: "codex-subscription", runtimeRef: "test" });
+    return updateSiteConfig(provider === "http" ? { baseVersion: version, provider: "openai-compatible", endpoint: "https://8.8.8.8/v1", model: "configured-model", apiKey: secret, outputMode } : { baseVersion: version, provider: "codex-subscription", runtimeRef: "test" });
 }
+const rawRequest = (version: number): SiteModelRequest => ({
+    ...request(version), generationRunId: randomUUID(), operation: "generation", allowedWriteKeys: ["b1"], responseSchema: z.toJSONSchema(outputSchema),
+});
 
 describe("public inference tool-free catalog and input boundary", () => {
     it("removes model-catalog tools that override ordinary feature toggles", () => {
@@ -127,26 +137,131 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
         const onCallBudget = vi.fn(async (budget: { provider: string; deadline: number }) => {
             expect(budget).toEqual({ provider: 'openai-compatible', deadline });
         });
-        const spy = vi.fn<ModelTransport>(async (...args) => {
+        const spy = vi.fn<PinnedModelTransport>(async (...args) => {
             expect(onCallBudget).toHaveBeenCalledExactlyOnceWith({ provider: 'openai-compatible', deadline });
             return transport(...args);
         });
         const result = await createSiteModelService({ transport: spy })({ ...request(version), deadline, onCallBudget });
         expect(result).toMatchObject({ output: { answer: 42 }, configVersion: version, requested: { model: "configured-model", effort: null }, observed: { model: "observed-http-model", effort: null }, runtimeVersion: null, usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } });
         expect(result.durationMs).toBeGreaterThanOrEqual(0); expect(spy).toHaveBeenCalledTimes(1);
-        const noUsage = await createSiteModelService({ transport: async (...args) => { await args[4]?.(() => {}); return { choices: response.choices }; } })(request(version));
+        const noUsage = await createSiteModelService({ transport: replyWith({ choices: response.choices }) })(request(version));
         expect(noUsage.observed).toEqual({ model: null, effort: null }); expect(noUsage.usage.inputTokens).toBeNull();
-        await expect(createSiteModelService({ transport: async () => ({ choices: [{ message: { content: '{"answer":"wrong"}' } }] }) })(request(version))).rejects.toMatchObject({ code: "SITE_MODEL_INVALID_OUTPUT" });
+        await expect(createSiteModelService({ transport: replyWith({ choices: [{ message: { content: '{"answer":"wrong"}' } }] }) })(request(version))).rejects.toMatchObject({ code: "SITE_MODEL_INVALID_OUTPUT" });
+    });
+    it.each(["text", "json_object", "json_schema"] as const)("sends %s exactly once per call and classifies protocol and format evidence independently", async outputMode => {
+        const { version } = await configure("http", outputMode);
+        const jsonText = (content: string | null, finish_reason = "stop", refusal?: string) => ({
+            model: secret, reasoning_effort: "/private/auth.json", choices: [{ finish_reason, message: { content, refusal } }],
+            usage: { prompt_tokens: 0, completion_tokens: 5, total_tokens: 5, prompt_tokens_details: { cached_tokens: 0 } },
+        });
+        const cases = [
+            { reply: pinnedReply(jsonText('{"b1": {"draft":1}, "b1":null}')), code: null, retry: null, usage: "reported" },
+            { reply: pinnedReply(jsonText('{"b1":', "length")), code: "SITE_MODEL_OUTPUT_TRUNCATED", retry: "format", usage: "reported" },
+            { reply: pinnedReply(jsonText(null, "stop", "private refusal")), code: "SITE_MODEL_REFUSED", retry: "none", usage: "reported" },
+            { reply: pinnedReply(jsonText(null, "content_filter")), code: "SITE_MODEL_REFUSED", retry: "none", usage: "reported" },
+            { reply: pinnedReply(jsonText('no { json')), code: "SITE_MODEL_INVALID_JSON", retry: "format", usage: "reported" },
+            { reply: pinnedReply(jsonText('{}', "function_call")), code: "SITE_MODEL_TOOLS_REJECTED", retry: "none", usage: "reported" },
+            { reply: pinnedReply({ problem: secret, usage: { prompt_tokens: 0, completion_tokens: "missing" } }, { status: 429, retryAfter: "37" }), code: "SITE_MODEL_RATE_LIMITED", retry: "transport", usage: "partial" },
+            { reply: pinnedReply({ problem: secret }, { status: 429, retryAfter: "Thu, 01 Jan 2037 00:00:00 GMT" }), code: "SITE_MODEL_RATE_LIMITED", retry: "transport", usage: "unknown" },
+            { reply: pinnedReply('{"choices":', { state: "incomplete" }), code: "SITE_MODEL_INCOMPLETE_RESPONSE", retry: "transport", usage: "unknown" },
+            { reply: pinnedReply("not JSON"), code: "SITE_MODEL_NON_JSON_RESPONSE", retry: "none", usage: "unknown" },
+            { reply: pinnedReply("x".repeat(SITE_MODEL_BUDGET.outputBytes + 13)), code: "SITE_MODEL_OUTPUT_LIMIT", retry: "format", usage: "unknown" },
+            { reply: pinnedReply(jsonText(null), { status: 401 }), code: "SITE_MODEL_AUTH_FAILED", retry: "none", usage: "reported" },
+            { reply: pinnedReply(jsonText(null), { status: 422 }), code: "SITE_MODEL_REQUEST_REJECTED", retry: "none", usage: "reported" },
+        ];
+        for (const { reply, code, retry, usage } of cases) {
+            const capture = vi.fn<(original: SiteModelOriginal) => void>(), sent = vi.fn();
+            const stub = vi.fn<PinnedModelTransport>(async (endpoint, key, body, _signal, authorize, receive) => {
+                await authorize?.(() => sent(endpoint, key, body));
+                receive?.(reply);
+                return reply;
+            });
+            const call = createSiteModelGateway({ transport: stub });
+            const modelRequest = { ...rawRequest(version), onOriginal: capture };
+            const pending = call(modelRequest);
+            const result = code ? await pending.catch(error => error) : await pending;
+            const execution = code ? result.execution : result;
+            expect(execution).toMatchObject({
+                configVersion: version, requestId: modelRequest.requestId,
+                requested: { model: "configured-model" }, observed: { model: null, effort: null },
+                receipt: { outputMode, dispatchState: "dispatched", usageState: usage, httpStatus: reply.status, responseBytes: reply.body.length, responseComplete: reply.state === "complete" },
+            });
+            expect(execution.receipt.providerDurationMs).toBeGreaterThanOrEqual(0);
+            expect(JSON.stringify(execution)).not.toContain(secret);
+            expect(JSON.stringify(execution)).not.toContain("/private/auth.json");
+            if (code) expect(result).toMatchObject({ code, retryClass: retry });
+            else expect(result.payload).toBe('{"b1": {"draft":1}, "b1":null}');
+            if (reply.retryAfter === "37") expect(Date.parse(execution.receipt.retryAfterAt) - Date.parse(execution.finishedAt)).toBeGreaterThan(36_000);
+            if (reply.retryAfter?.startsWith("Thu,")) expect(execution.receipt.retryAfterAt).toBe("2037-01-01T00:00:00.000Z");
+            if (usage !== "unknown") expect(execution.usage.inputTokens).toBe(0);
+            expect(capture).toHaveBeenCalledExactlyOnceWith({ source: "http-body", bytes: new Uint8Array(reply.body), complete: reply.state === "complete" });
+            expect(stub).toHaveBeenCalledTimes(1);
+            expect(sent).toHaveBeenCalledTimes(1);
+            const [endpoint, key, body] = sent.mock.calls[0];
+            expect(endpoint).toBe("https://8.8.8.8/v1/chat/completions");
+            expect(key).toBe(secret);
+            expect(body).toMatchObject({ model: "configured-model", stream: false });
+            expect(body).not.toHaveProperty("tools");
+            expect(body).not.toHaveProperty("tool_choice");
+            expect(JSON.parse(body.messages[1].content)).toMatchObject({ outputSchema: z.toJSONSchema(outputSchema) });
+            if (outputMode === "text") expect(body).not.toHaveProperty("response_format");
+            else if (outputMode === "json_object") expect(body.response_format).toEqual({ type: "json_object" });
+            else expect(body.response_format).toEqual({ type: "json_schema", json_schema: { name: "hikari_public_output", strict: true, schema: z.toJSONSchema(outputSchema) } });
+        }
+    });
+    it("returns a complete fenced original for future decoding and preserves the old strict JSON contract", async () => {
+        const { version } = await configure();
+        const content = '  ```json\n{"answer":42}\n```\n';
+        const stub = replyWith({ choices: [{ message: { content } }] });
+        const result = await createSiteModelGateway({ transport: stub })(rawRequest(version));
+        expect(result.payload).toBe(content);
+        await expect(createSiteModelService({ transport: stub })(request(version))).rejects.toMatchObject({ code: "SITE_MODEL_INVALID_JSON", execution: { receipt: { dispatchState: "dispatched" } } });
+        for (const malformed of [`before ${content}`, content + content, content.slice(0, -3)]) {
+            const stub = replyWith({ choices: [{ message: { content: malformed } }] });
+            await expect(createSiteModelGateway({ transport: stub })(rawRequest(version))).rejects.toMatchObject({ code: "SITE_MODEL_INVALID_JSON" });
+        }
+    });
+    it("binds an immutable write scope to each raw request and denies any review write keys", async () => {
+        const { version } = await configure();
+        const transport = vi.fn(replyWith({ choices: [{ message: { content: '{"allowedWriteKeys":["b1"],"b1":{"draft":1}}' } }] }));
+        const call = createSiteModelGateway({ transport });
+        const review = { ...rawRequest(version), operation: "review", purpose: "journal-review", allowedWriteKeys: [] } as const;
+        await expect(call({ ...review, allowedWriteKeys: ["b1"] } as unknown as SiteModelRequest)).rejects.toMatchObject({ code: "SITE_MODEL_INVALID_INPUT" });
+        expect(transport).not.toHaveBeenCalled();
+        const result = await call(review);
+        expect(result.writeScope).toEqual({ operation: "review", allowedWriteKeys: [] });
+        expect(Object.isFrozen(result.writeScope.allowedWriteKeys)).toBe(true);
+        expect(result.receipt.operation).toBe("review");
+        const repairKeys = ["b1"];
+        const pending = call({ ...rawRequest(version), operation: "repair", allowedWriteKeys: repairKeys });
+        repairKeys.push("b2");
+        await expect(pending).resolves.toMatchObject({ receipt: { operation: "repair" }, writeScope: { operation: "repair", allowedWriteKeys: ["b1"] } });
+    });
+    it("deduplicates concurrent run/request IDs and prevents a repeated dispatch authorization", async () => {
+        const { version } = await configure();
+        const sent = vi.fn(), started = deferred(), finish = deferred();
+        const call = createSiteModelGateway({ transport: async (_url, _key, _body, _signal, authorize) => {
+            await authorize?.(sent);
+            started.resolve();
+            await finish.promise;
+            await expect(async () => authorize?.(sent)).rejects.toMatchObject({ code: "SITE_MODEL_DUPLICATE_REQUEST" });
+            return pinnedReply(response);
+        } });
+        const request = rawRequest(version), pending = call(request);
+        await started.promise;
+        await expect(call(request)).rejects.toMatchObject({ code: "SITE_MODEL_DUPLICATE_REQUEST" });
+        finish.resolve();
+        await expect(pending).resolves.toMatchObject({ receipt: { dispatchState: "dispatched" } });
+        expect(sent).toHaveBeenCalledTimes(1);
     });
     it.each([
-        ["JSON", "rejected-private-body", "SITE_MODEL_INVALID_OUTPUT"],
+        ["JSON", "rejected-private-body", "SITE_MODEL_INVALID_JSON"],
         ["schema", '{"answer":"rejected-private-body"}', "SITE_MODEL_INVALID_OUTPUT"],
-        ["budget", "rejected-private-body".repeat(20_000), "SITE_MODEL_BUDGET_EXCEEDED"],
     ])("preserves HTTP execution facts after %s rejection without rejected content", async (_kind, content, code) => {
         const { version } = await configure();
         const onSchemaRejected = vi.fn();
         const call = {...request(version), onSchemaRejected};
-        const spy = vi.fn<ModelTransport>(async () => ({ ...response, choices: [{ message: { content } }], body: secret, prompt: secret }));
+        const spy = vi.fn<PinnedModelTransport>(replyWith({ ...response, choices: [{ message: { content } }], body: secret, prompt: secret }));
         const error = await createSiteModelService({ transport: spy })(call).catch(error => error);
         expect(error).toBeInstanceOf(SiteModelError);
         expect(error.execution.durationMs).toBeGreaterThanOrEqual(0);
@@ -154,7 +269,7 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
         expect(error).toMatchObject({ code, execution: { configVersion: version, requestId: call.requestId, purpose: "probe", promptVersion: "test-v1", requested: { provider: "openai-compatible", model: "configured-model", effort: null }, observed: { model: "observed-http-model", effort: null }, runtimeVersion: null, isolation: null, usage: { inputTokens: 10, cachedInputTokens: null, outputTokens: 5, totalTokens: 15 } } });
         expect(error.execution.durationMs).toBeGreaterThanOrEqual(0);
         expect(Number.isFinite(Date.parse(error.execution.finishedAt))).toBe(true);
-        expect(Object.keys(error.execution).sort()).toEqual(["configVersion", "requestId", "purpose", "promptVersion", "requested", "observed", "runtimeVersion", "usage", "durationMs", "finishedAt", "isolation"].sort());
+        expect(Object.keys(error.execution).sort()).toEqual(["configVersion", "requestId", "purpose", "promptVersion", "requested", "observed", "runtimeVersion", "usage", "durationMs", "finishedAt", "isolation", "receipt"].sort());
         expect(JSON.stringify(error)).not.toMatch(/rejected-private-body|site-secret-never-return|body|prompt"|endpoint|cause/);
         expect(spy).toHaveBeenCalledTimes(1);
         if (_kind === 'schema') expect(onSchemaRejected).toHaveBeenCalledExactlyOnceWith({answer: 'rejected-private-body'});
@@ -162,18 +277,21 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
     });
     it("independently validates HTTP facts when the overall envelope is invalid", async () => {
         const { version } = await configure();
-        const error = await createSiteModelService({ transport: async () => ({ model: secret.repeat(30), reasoning_effort: "high", choices: [], usage: { prompt_tokens: 7, completion_tokens: -1, total_tokens: "unknown", prompt_tokens_details: { cached_tokens: 2, body: secret } }, body: secret }) })(request(version)).catch(error => error);
-        expect(error).toMatchObject({ code: "SITE_MODEL_INVALID_OUTPUT", execution: { observed: { model: null, effort: "high" }, usage: { inputTokens: 7, cachedInputTokens: 2, outputTokens: null, totalTokens: null } } });
+        const error = await createSiteModelService({ transport: replyWith({ model: secret.repeat(30), reasoning_effort: "high", choices: [], usage: { prompt_tokens: 7, completion_tokens: -1, total_tokens: "unknown", prompt_tokens_details: { cached_tokens: 2, body: secret } }, body: secret }) })(request(version)).catch(error => error);
+        expect(error).toMatchObject({ code: "SITE_MODEL_INVALID_RESPONSE", execution: { observed: { model: null, effort: "high" }, usage: { inputTokens: 7, cachedInputTokens: 2, outputTokens: null, totalTokens: null } } });
         expect(JSON.stringify(error)).not.toContain(secret);
-        const unknown = await createSiteModelService({ transport: async () => ({ body: secret }) })(request(version)).catch(error => error);
+        const unknown = await createSiteModelService({ transport: replyWith({ body: secret }) })(request(version)).catch(error => error);
         expect(unknown.execution.usage).toEqual({ inputTokens: null, cachedInputTokens: null, outputTokens: null, totalTokens: null });
         expect(unknown.execution.observed).toEqual({ model: null, effort: null });
     });
     it("retains CLI execution facts and copies only safe nested fields", async () => {
         const { version } = await configure("codex");
-        const codex = vi.fn(async () => ({ text: secret, observed: { model: null, effort: null, body: secret }, runtimeVersion: "codex-cli 0.165.0", usage: { inputTokens: 12, cachedInputTokens: 3, outputTokens: 4, totalTokens: 16, body: secret }, isolation: { policyVersion: "test-policy", catalogSha256: "a".repeat(64), toolCount: 0, path: secret }, body: secret }));
+        const codex = vi.fn<CodexAdapter>(async call => {
+            await call.authorize(() => {});
+            return { text: secret, observed: { model: null, effort: null }, runtimeVersion: "codex-cli 0.165.0", usage: { inputTokens: 12, cachedInputTokens: 3, outputTokens: 4, totalTokens: 16 }, isolation: { policyVersion: "test-policy", catalogSha256: "a".repeat(64), toolCount: 0 } };
+        });
         const error = await createSiteModelService({ codex })(request(version)).catch(error => error);
-        expect(error).toMatchObject({ code: "SITE_MODEL_INVALID_OUTPUT", execution: { requested: { provider: "codex-subscription", model: "gpt-6-luna", effort: "max" }, observed: { model: null, effort: null }, runtimeVersion: "codex-cli 0.165.0", usage: { inputTokens: 12, cachedInputTokens: 3, outputTokens: 4, totalTokens: 16 }, isolation: { policyVersion: "test-policy", catalogSha256: "a".repeat(64), toolCount: 0 } } });
+        expect(error).toMatchObject({ code: "SITE_MODEL_INVALID_JSON", execution: { requested: { provider: "codex-subscription", model: "gpt-6-luna", effort: "max" }, observed: { model: null, effort: null }, runtimeVersion: "codex-cli 0.165.0", usage: { inputTokens: 12, cachedInputTokens: 3, outputTokens: 4, totalTokens: 16 }, isolation: { policyVersion: "test-policy", catalogSha256: "a".repeat(64), toolCount: 0 } } });
         expect(JSON.stringify(error)).not.toContain(secret);
         expect(codex).toHaveBeenCalledTimes(1);
         expect(new SiteModelError("SITE_CONFIG_CHANGED", 42)).toMatchObject({ code: "SITE_CONFIG_CHANGED", currentVersion: 42, execution: undefined });
@@ -181,7 +299,13 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
     it("preserves received usage when cancellation rejects the output", async () => {
         const { version } = await configure();
         const controller = new AbortController();
-        const error = await createSiteModelService({ transport: async () => { controller.abort(); return response; } })({ ...request(version), signal: controller.signal }).catch(error => error);
+        const error = await createSiteModelService({ transport: async (_endpoint, _key, _body, _signal, authorize, receive) => {
+            await authorize?.(() => {});
+            const reply = pinnedReply(response);
+            receive?.(reply);
+            controller.abort();
+            return reply;
+        } })({ ...request(version), signal: controller.signal }).catch(error => error);
         expect(error).toMatchObject({ code: "SITE_MODEL_CANCELLED", execution: { usage: { totalTokens: 15 } } });
         expect(error).not.toHaveProperty("output");
     });
@@ -190,15 +314,15 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
         let sent = false;
         await expect(createSiteModelService({ transport: async (...args) => {
             await query("UPDATE site_inference_configs SET version=version+1 WHERE id='site'");
-            await args[4]?.(() => { sent = true; }); return response;
+            await args[4]?.(() => { sent = true; }); return pinnedReply(response);
         } })(request(version))).rejects.toMatchObject({ code: "SITE_CONFIG_CHANGED" });
         expect(sent).toBe(false);
         version = (await configure()).version;
-        const started = deferred(), result = deferred<unknown>();
+        const started = deferred(), result = deferred<ReturnType<typeof pinnedReply>>();
         const pending = createSiteModelService({ transport: async (...args) => { await args[4]?.(() => {}); started.resolve(); return result.promise; } })(request(version));
         await started.promise;
         await query("UPDATE site_inference_configs SET version=version+1 WHERE id='site'");
-        result.resolve(response);
+        result.resolve(pinnedReply(response));
         await expect(pending).rejects.toMatchObject({ code: "SITE_CONFIG_CHANGED", currentVersion: undefined, execution: { usage: { totalTokens: 15 } } });
     });
     it("same-process revocation cancels site calls and rejects uncancellable late results", async () => {
@@ -209,12 +333,12 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
     });
     it("single deadlines/cancellation/input/output budgets are bounded and errors exclude secrets", async () => {
         const { version } = await configure();
-        const never: ModelTransport = async () => new Promise(() => {});
-        await expect(createSiteModelService({ transport: never })({ ...request(version), deadline: Date.now() + 30 })).rejects.toMatchObject({ code: "SITE_MODEL_TIMEOUT", execution: undefined });
+        const never: PinnedModelTransport = async () => new Promise(() => {});
+        await expect(createSiteModelService({ transport: never })({ ...request(version), deadline: Date.now() + 30 })).rejects.toMatchObject({ code: "SITE_MODEL_TIMEOUT", execution: { receipt: { dispatchState: "not-dispatched", usageState: "not-dispatched" } } });
         const controller = new AbortController(); controller.abort();
         await expect(createSiteModelService({ transport })({ ...request(version), signal: controller.signal })).rejects.toMatchObject({ code: "SITE_MODEL_CANCELLED" });
         await expect(createSiteModelService({ transport })({ ...request(version), input: "x".repeat(SITE_MODEL_BUDGET.inputBytes + 1) })).rejects.toMatchObject({ code: "SITE_MODEL_BUDGET_EXCEEDED" });
-        await expect(createSiteModelService({ transport: async () => ({ choices: [{ message: { content: "x".repeat(256 * 1024 + 1) } }] }) })(request(version))).rejects.toMatchObject({ code: "SITE_MODEL_BUDGET_EXCEEDED" });
+        await expect(createSiteModelService({ transport: replyWith({ choices: [{ message: { content: "x".repeat(256 * 1024 + 1) } }] }) })(request(version))).rejects.toMatchObject({ code: "SITE_MODEL_OUTPUT_LIMIT" });
         for (const code of ["MODEL_QUOTA_EXCEEDED", "MODEL_RATE_LIMITED", "MODEL_AUTH_FAILED", "MODEL_REDIRECT_REJECTED"]) {
             await expect(createSiteModelService({ transport: async () => { throw new WorkspaceError(code, 502, secret); } })(request(version))).rejects.toMatchObject({ code: `SITE_${code}` });
         }
@@ -262,9 +386,9 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
         const accountPending = run.call({ messages: [{ role: "user", content: "public input" }] });
         await started.promise; await disableSiteConfig(version); reply.resolve(response);
         expect((await accountPending).configVersion).toBe(1);
-        const site = await configure(); const siteStarted = deferred(), siteReply = deferred<unknown>();
+        const site = await configure(); const siteStarted = deferred(), siteReply = deferred<ReturnType<typeof pinnedReply>>();
         const sitePending = createSiteModelService({ transport: async (...args) => { await args[4]?.(() => {}); siteStarted.resolve(); return siteReply.promise; } })(request(site.version));
-        await siteStarted.promise; await deleteModelConfig(user.account.id, 1); siteReply.resolve(response);
+        await siteStarted.promise; await deleteModelConfig(user.account.id, 1); siteReply.resolve(pinnedReply(response));
         expect((await sitePending).configVersion).toBe(site.version);
         expect((await getModelConfig(user.account.id)).version).toBe(2);
         const unauth = await handleModel("put", new Request("http://localhost:3000/api/workspace/model", { method: "PUT", headers: { origin: "http://localhost:3000", "content-type": "application/json" }, body: JSON.stringify({ baseVersion: site.version, provider: "codex-subscription", runtimeRef: "test" }) }));

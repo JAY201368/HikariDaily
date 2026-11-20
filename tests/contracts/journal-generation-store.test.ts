@@ -133,7 +133,7 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
             expect((await restored.read({placeId:prepared.input.evidence.target.locationId,localDate:prepared.input.evidence.target.localDate}))).toMatchObject({edition:{digest:edition.digest},generation:{identity:null,evidenceId:null}});
         } finally {await restorePool.end();await admin.query(`DROP SCHEMA ${restoreSchema} CASCADE`);}
     });
-    it('persists failed generation usage without candidate or head', async () => {
+    it.each(['SITE_MODEL_INVALID_OUTPUT', 'SITE_MODEL_INVALID_JSON'] as const)('persists failed generation usage for %s without candidate or head', async code => {
         const prepared = await target('pg-failure');
         const model = syntheticModel();
         const metadata = await model.model({
@@ -142,7 +142,13 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
             }, outputSchema: (await import('zod')).z.unknown()
         });
         const { output, ...execution } = metadata;
-        const error = new SiteModelError('SITE_MODEL_INVALID_OUTPUT', undefined, execution);
+        const receipt = {
+            generationRunId: prepared.lease.jobId, requestId: 'metadata-only', configVersion: 1, profileId: randomUUID(), profileRevision: 1,
+            operation: 'generation', outputMode: 'text', dispatchState: 'dispatched', usageState: 'reported',
+            dispatchWaitMs: 4, lockWaitMs: null, providerDurationMs: 5, httpStatus: 200, retryAfterAt: null,
+            finishReason: 'stop', responseBytes: 23, responseComplete: true,
+        } as const;
+        const error = new SiteModelError(code, undefined, { ...execution, receipt });
         const result = await executeLeasedJournalGeneration(store, prepared.lease, prepared.input, {
             ...prepared.dependencies, model: async () => { throw error; }
         });
@@ -157,5 +163,8 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
         expect(audit?.analysis.runs).toHaveLength(1);
         expect(audit?.analysis.failure).toBe('invalid-analysis');
         expect(audit?.analysis.attempts.every(a => a.execution?.usage.totalTokens === 30)).toBe(true);
+        expect(audit?.analysis.attempts[0]).toMatchObject({ code, receipt });
+        const diagnostics = (await store.inspectJob(prepared.lease.jobId))?.attempts[0].diagnostics;
+        expect(diagnostics?.find(item => item.event.step === 'call-failed')?.event).toMatchObject({ code, receipt });
     });
 });

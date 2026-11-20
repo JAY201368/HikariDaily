@@ -14,9 +14,9 @@ import { AIAnalysisSchema, AIAnalysisWireSchema, CORRECTION_WIRE_VERSION, type A
 import type { scopedQuantityCatalog } from '../../../src/server/journal/generation/scoped-quantities';
 import { SiteModelError } from '../../../src/server/journal/model';
 import type { RepairIssue } from '../../../src/server/journal/generation/correction';
-export function generationFixture(id = 'synthetic-generation'): JournalGenerationInput {
+export function generationFixture(id = 'synthetic-generation', localDate = '2026-11-17'): JournalGenerationInput {
     const target = {
-        locationId: 'geonames:1792947', localDate: '2026-11-17', latitude: 31.23, longitude: 121.47
+        locationId: 'geonames:1792947', localDate, latitude: 31.23, longitude: 121.47
     };
     const iso = (hour: number) => new Date(Date.parse(`${target.localDate}T00:00:00+08:00`) + hour * 3600000).toISOString();
     const fields: [

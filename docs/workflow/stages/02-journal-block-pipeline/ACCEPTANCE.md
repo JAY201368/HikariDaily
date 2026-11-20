@@ -65,3 +65,21 @@ git diff --check
 ```
 
 模型、档案、Codex 48 项和调度、存储、生成集成 11 项通过，118 项在筛选范围外。类型和空白检查通过。初验修正了旧超限样本与 256 KiB 合同的差异，以及中途退出测试对观察连接的误计数。真实模型、浏览器、研究资产回放和完整构建未运行。证据适用于同版档案、密钥和活动版本合同，T04 修改传输后复核受影响的组合入口。
+
+### T04-E1 · 整期模型接入和单次调用回执
+
+- **A1。** 隔离库通过管理员 CLI 切换 Codex→默认 HTTP 文本→Codex。三个活动版本均经原整期领取、生成、保存、发布和读取。观测 Codex 隔离夹具进程四次启动及 HTTP 协议替身两次授权派发。HTTP 仅配置 Base URL、Key、Model ID，保留路径前缀、单个 Chat Completions 后缀，并发送非流式普通文本请求。
+- **A2。** 验证 `text`、`json_object`、`json_schema` 的请求字段和响应解析。底层保留完整 JSON 围栏和重复键原文供后续编译器校验；旧入口严格解码 JSON、复核完整 Schema 并复用既有修订流程。
+- **A3。** 验证 DNS 和 TLS 固定、证书失败时拒绝派发、禁止重定向、活动版本撤销、本地和跨进程授权、调用去重、截止和用量。真实文件锁试验证明等待中无本地派发，运行中取消保留未知耗用。原链路使用 job ID 作轮次身份，调用 ID 单列。期内并发准入与持久去重由后续协调和账本处理。
+- **A4。** 协议替身覆盖截断、拒绝、429、Retry-After、不完整响应、坏 JSON、工具、超限和协议错误，保留受控原件及零、部分或未知用量。Codex 夹具验证后续坏事件仍可捕获先前的回包和用量。审查请求类型和运行时均仅允许空写入键。回执采用既有审计和诊断 JSON 可选字段。主代理审阅了授权、私有捕获、权威截止、原有账户适配和调用方式。
+
+Node v24.3.0、pnpm 11.26.0、Vitest 5.0.5、临时 PostgreSQL 18.4 和 Python 3.9.6。真实数据库及本机隔离过程配合协议替身。测试基线 `c72a197`，主代理核对本卡跟踪差异 SHA-256 为 `775941875a2ac5f350bafd508e9291cba9ab9d94334800d2709e75a5486602c3` 及三个新增文件摘要。工作者配置为 `spec-worker-sol-high`、gpt-6.2-sol / high，工具未提供实际模型和推理档位。
+
+```sh
+env -i PATH="$PATH" NODE_ENV=test TZ=Asia/Shanghai HIKARI_TEST_DATABASE_URL=postgresql://hikari_t04@127.0.0.1:56424/hikari_t04_test pnpm test:workspace tests/contracts/journal-model.test.ts tests/contracts/journal-model-profiles.test.ts tests/contracts/journal-codex-runtime.test.ts tests/contracts/workspace-transport.test.ts tests/contracts/journal-generation-store.test.ts tests/unit/journal-input-budget.test.ts tests/unit/journal-generation.test.ts tests/unit/journal-correction.test.ts
+env -i PATH="$PATH" NODE_ENV=test TZ=Asia/Shanghai HIKARI_TEST_DATABASE_URL=postgresql://hikari_t04@127.0.0.1:56424/hikari_t04_test pnpm test:workspace tests/contracts/journal-runtime.test.ts tests/contracts/journal-store.test.ts tests/contracts/journal-store-reuse.test.ts -t 'diagnostics|exactly one immutable edition|checks current site config|config revocation|checks current configuration|keeps current revocations|disabled configuration|same-hour config'
+pnpm typecheck
+git diff --check
+```
+
+第一组 187 项、第二组 16 项通过（110 项在筛选范围外），类型和空白检查通过。初验修复了整期夹具储存时钟与真实调用时钟的错配，以及预算夹具活动行格式。256 KiB 输入限制沿用公共提示信封口径，后续规划另量外层 HTTP 封装。实际供应商服务、生成质量、真实整期耗时、浏览器与完整构建未运行。相关传输、运行宿主或配置权限改变时复核所影响的证据。

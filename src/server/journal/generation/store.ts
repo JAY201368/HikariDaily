@@ -149,7 +149,7 @@ export async function executeLeasedJournalGeneration(store: GenerationStore, lea
             clock: dependencies.clock ?? (() => store.instant().getTime()),
         });
         const result = await generate({
-            ...input, signal: watch.signal, recordDiagnostic: report, expectedKnowledgeVersion: lease.versions!.knowledge,
+            ...input, generationRunId: active.jobId, signal: watch.signal, recordDiagnostic: report, expectedKnowledgeVersion: lease.versions!.knowledge,
             preparedKnowledge: {
                 knowledge: target.analysis.knowledge,
                 knowledgeSnapshot: target.analysis.knowledgeSnapshot,

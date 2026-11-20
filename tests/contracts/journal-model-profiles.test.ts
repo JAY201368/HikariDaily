@@ -12,9 +12,13 @@ import {
     activateSiteModelProfile, assertSiteConfigVersion, decryptSiteCredential, disableSiteConfig, getSiteConfigView,
     listSiteModelProfiles, loadSiteConfig, removeSiteModelProfile, saveSiteModelProfile,
 } from "../../src/server/journal/model/config";
-import { createSiteModelService } from "../../src/server/journal/model";
+import { createSiteModelGateway, createSiteModelService, type SiteModelOriginal } from "../../src/server/journal/model";
+import { createGenerationStore, createJournalGenerator, executeLeasedJournalGeneration, prepareJournalCheck } from "../../src/server/journal/generation";
 import { closeDatabase, transaction } from "../../src/server/workspace/db";
 import { decryptCredential, encryptCredential } from "../../src/server/workspace/credentials";
+import { pinnedReply } from "../fixtures/journal-generation/model-transport";
+import { codexCliFixture } from "../fixtures/journal-generation/codex-cli";
+import { emptyKnowledge, generationFixture, syntheticModel } from "../fixtures/journal-generation/synthetic";
 
 const testUrl = process.env.HIKARI_TEST_DATABASE_URL;
 const database = testUrl ? describe : describe.skip;
@@ -253,7 +257,7 @@ database("named journal model profiles in isolated PostgreSQL", () => {
         const run = createSiteModelService({
             transport: async (endpoint, apiKey, body, _abort, authorize) => {
                 await authorize?.(() => observed.push({ endpoint, apiKey, model: z.object({ model: z.string() }).parse(body).model }));
-                return answer;
+                return pinnedReply(answer);
             },
             codex: async call => {
                 await call.authorize(() => observed.push({ provider: "codex-subscription", runtimeRef: call.runtimeRef, model: call.model }));
@@ -276,6 +280,127 @@ database("named journal model profiles in isolated PostgreSQL", () => {
         expect(bad.status).toBe(1);
         expect(JSON.parse(bad.stderr)).toEqual({ code: "SITE_CONFIG_CONFLICT", currentVersion: version });
     }, 20_000);
+    it("switches Codex to default text and back through CLI and the normal leased whole-edition entry", async () => {
+        await setup();
+        privateDir = await mkdtemp(join(tmpdir(), "hikari-t04-runner-"));
+        const executable = join(privateDir, "codex.mjs"), authDirectory = join(privateDir, "auth"), logPath = join(privateDir, "dispatch.jsonl");
+        const modePath = join(privateDir, "mode");
+        await mkdir(authDirectory, { mode: 0o700 });
+        await writeFile(join(authDirectory, "auth.json"), JSON.stringify({ auth_mode: "chatgpt", tokens: { access_token: "synthetic-access", refresh_token: "synthetic-refresh" } }), { mode: 0o600 });
+        await writeFile(executable, codexCliFixture, { mode: 0o700 });
+        await writeFile(modePath, "whole-journal");
+        vi.stubEnv("HIKARI_CODEX_RUNTIMES", JSON.stringify({ [privateRuntime]: { executable, authDirectory } }));
+        json(cli(["profile", "save", "runner", "-"], { ...codex, baseRevision: 0 }));
+        const { baseUrl, apiKey, model: modelId } = httpA;
+        expect(json(cli(["profile", "save", "text", "-"], { provider: "openai-compatible", baseRevision: 0, baseUrl, apiKey, model: modelId }))).toMatchObject({ name: "text", revision: 1 });
+        const store = createGenerationStore({ pool, now: () => new Date() });
+        const http: { endpoint: string; key: string; body: unknown }[] = [];
+        const model = createSiteModelService({ transport: async (endpoint, key, body, _signal, authorize) => {
+            await authorize?.(() => http.push({ endpoint, key, body }));
+            const { purpose } = JSON.parse(z.object({ messages: z.array(z.object({ content: z.string() })).length(2) }).parse(body).messages[1].content);
+            const replies = JSON.parse(await readFile(join(privateDir!, "outputs.json"), "utf8"));
+            return pinnedReply({ model: "fixture-observed-text", choices: [{ finish_reason: "stop", message: { content: replies[purpose] } }], usage: { prompt_tokens: 7, completion_tokens: 3, total_tokens: 10 } });
+        } });
+        let version = 0;
+        for (const profile of ["runner", "text", "runner"]) {
+            const selected = json(cli(["activate", profile, "1", String(version)]));
+            expect(selected).toMatchObject({ version: ++version, activeProfile: { name: profile, revision: 1 } });
+            const config = await loadSiteConfig(version);
+            const asOf = new Date();
+            const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", dateStyle: "short" }).format(asOf);
+            const input = generationFixture(`t04-whole-${version}`, date);
+            input.now = asOf.toISOString();
+            for (const series of input.evidence.series) series.fetchedAt = series.checkedAt = input.now;
+            input.evidence.target.locationId = `geonames:${891900000 + version}`;
+            input.configVersion = version;
+            const outputs: Record<string, string> = {};
+            const synthetic = syntheticModel();
+            const replay = createJournalGenerator({ knowledge: emptyKnowledge, checkConfig: async () => {}, model: async request => {
+                const reply = await synthetic.model(request);
+                outputs[request.purpose] = JSON.stringify(reply.output);
+                return reply;
+            } });
+            expect((await replay(input)).status).toBe("generated");
+            await writeFile(join(privateDir, "outputs.json"), JSON.stringify(outputs), { mode: 0o600 });
+
+            const deps = { knowledge: emptyKnowledge, clock: Date.now };
+            const checked = await prepareJournalCheck(input, deps);
+            const { locationId: placeId, localDate } = input.evidence.target;
+            await store.visit(input.evidence.target);
+            await store.enqueueCheck({ placeId, localDate }, 10);
+            await store.completeCheck((await store.claim({ kind: "check", leaseMs: 60_000 }))!, checked);
+            const lease = (await store.claim({ kind: "generate", leaseMs: 60_000 }))!;
+            expect(lease.placeId).toBe(placeId);
+            const result = await executeLeasedJournalGeneration(store, lease, input, { ...deps, model });
+            expect(result.result.status, result.result.status === "foundation" ? result.result.reason : "").toBe("generated");
+            const auditRow = (await pool.query("SELECT digest FROM journal_generation_analysis WHERE job_id=$1", [lease.jobId])).rows[0];
+            const audit = await store.getGenerationAnalysis(auditRow.digest);
+            expect(audit?.analysis.attempts).toHaveLength(2);
+            expect(audit?.analysis.attempts.map(attempt => attempt.execution?.requested.model)).toEqual(Array(2).fill(config.model));
+            for (const [index, attempt] of audit!.analysis.attempts.entries()) {
+                expect(attempt).toMatchObject({ outcome: "succeeded", provider: config.provider, receipt: {
+                    generationRunId: lease.jobId, requestId: `${input.requestId}:${index + 1}`, operation: "generation", configVersion: version,
+                    profileId: config.profileId, profileRevision: 1, outputMode: profile === "text" ? "text" : null,
+                    dispatchState: "dispatched", usageState: "reported", responseComplete: true,
+                } });
+                expect(attempt.receipt?.providerDurationMs).toBeGreaterThanOrEqual(0);
+                if (profile === "runner") {
+                    expect(attempt.receipt?.lockWaitMs).toBeGreaterThanOrEqual(0);
+                    expect(attempt.execution?.observed.model).toBeNull();
+                } else expect(attempt.execution?.observed.model).toBe("fixture-observed-text");
+            }
+            const edition = await store.publish(result.candidate!.lease, { operationId: randomUUID(), expectedDigest: result.candidate!.digest });
+            const read = await store.read({ placeId, localDate });
+            expect(read.status === "available" && read.edition?.id).toBe(edition.id);
+            const diagnosticCalls = (await store.inspectJob(lease.jobId))?.attempts[0].diagnostics?.filter(({ event }) => event.step === "call-returned");
+            expect(diagnosticCalls?.map(({ event }) => event)).toMatchObject(audit!.analysis.attempts.map(attempt => ({
+                step: "call-returned", receipt: attempt.receipt,
+            })));
+        }
+        const actualCli = (await readFile(logPath, "utf8")).trim().split("\n").map(line => JSON.parse(line));
+        expect(actualCli).toHaveLength(4);
+        expect(actualCli.map(item => JSON.parse(item.prompt).purpose)).toEqual(["journal-analysis", "journal-editorial", "journal-analysis", "journal-editorial"]);
+        for (const record of actualCli) {
+            expect(record.config).toMatchObject({ model: "gpt-6-luna", model_reasoning_effort: "max", "features.shell_tool": false });
+            expect(record.args).toContain("--output-schema");
+            expect(record.prompt).not.toMatch(/synthetic-access|synthetic-refresh|auth.json/);
+        }
+        expect(http).toHaveLength(2);
+        for (const observed of http) {
+            expect(observed).toMatchObject({ endpoint: "https://8.8.8.8/prefix/v1/chat/completions", key: keyA, body: { model: modelId, stream: false } });
+            expect(observed.body).not.toHaveProperty("response_format");
+            expect(observed.body).not.toHaveProperty("tools");
+        }
+        expect((await pool.query("SELECT tablename FROM pg_tables WHERE schemaname=$1 AND tablename LIKE 'journal%block%'", [schema])).rows).toEqual([]);
+
+        await writeFile(modePath, "reported-then-invalid");
+        const receive = vi.fn<(value: SiteModelOriginal) => void>();
+        const result = await createSiteModelGateway()({ ...request(version), generationRunId: randomUUID(), operation: "review",
+            allowedWriteKeys: [], responseSchema: { type: "object" }, onOriginal: receive }).catch(error => error);
+        expect(result).toMatchObject({ code: "SITE_MODEL_INVALID_RESPONSE", execution: {
+            receipt: { operation: "review", dispatchState: "dispatched", usageState: "reported" },
+            usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 4, totalTokens: 4 },
+        } });
+        expect(receive).toHaveBeenCalledExactlyOnceWith({ source: "codex-message", bytes: new Uint8Array(Buffer.from('{"answer":42}')), complete: true });
+        expect(JSON.stringify(result)).not.toContain(privateDir);
+
+        await writeFile(modePath, "hang");
+        const call = createSiteModelGateway(), stopHolder = new AbortController();
+        const reviewRequest = () => ({ ...request(version), generationRunId: randomUUID(), operation: "review" as const, allowedWriteKeys: [] as const, responseSchema: { type: "object" } });
+        const holder = call({ ...reviewRequest(), signal: stopHolder.signal }).catch(error => error);
+        try {
+            await waitFor(async () => (await readFile(logPath, "utf8")).trim().split("\n").length === 6);
+            const queued = await call({ ...reviewRequest(), deadline: Date.now() + 150 }).catch(error => error);
+            expect(queued).toMatchObject({ code: "SITE_MODEL_TIMEOUT", execution: { receipt: {
+                dispatchState: "not-dispatched", usageState: "not-dispatched", providerDurationMs: null, lockWaitMs: null,
+            } } });
+            expect(queued.execution.receipt.dispatchWaitMs).toBeGreaterThanOrEqual(140);
+            expect((await readFile(logPath, "utf8")).trim().split("\n")).toHaveLength(6);
+        } finally { stopHolder.abort(); }
+        expect(await holder).toMatchObject({ code: "SITE_MODEL_CANCELLED", execution: { receipt: {
+            dispatchState: "dispatched", usageState: "unknown", responseBytes: null,
+        } } });
+    }, 30_000);
     it("rejects exposed input paths and malformed payloads while preserving legacy update and recover-runtime", async () => {
         await setup();
         privateDir = await mkdtemp(join(tmpdir(), "hikari-profile-test-"));
@@ -347,11 +472,11 @@ database("named journal model profiles in isolated PostgreSQL", () => {
         const sent = vi.fn();
         const staleDispatch = createSiteModelService({ transport: async (_endpoint, _key, _body, _signal, authorize) => {
             beforeDispatch.resolve(); await dispatch.promise;
-            await authorize?.(sent); return answer;
+            await authorize?.(sent); return pinnedReply(answer);
         } })(request(1));
         const staleReply = createSiteModelService({ transport: async (_endpoint, _key, _body, _signal, authorize) => {
             await authorize?.(() => {}); beforeReply.resolve();
-            await reply.promise; return answer;
+            await reply.promise; return pinnedReply(answer);
         } })(request(1));
         const dispatchRejected = expect(staleDispatch).rejects.toMatchObject({ code: "SITE_CONFIG_CHANGED" });
         const replyRejected = expect(staleReply).rejects.toMatchObject({ code: "SITE_CONFIG_CHANGED", execution: { usage: { totalTokens: 5 } } });

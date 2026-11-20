@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { PoolClient } from 'pg';
 import { InstantSchema } from '../../../domain/schemas/primitives';
 import { JournalStoreError, parsePublic, type GenerationVersions } from './contracts';
+import { SiteModelReceiptSchema } from '../model/errors';
 
 const phases = ['analysis', 'analysis-correction', 'editorial', 'editorial-correction'] as const;
 export const targetDimensions = [
@@ -24,6 +25,9 @@ const errorCodes = [
     'SITE_MODEL_INVALID_INPUT', 'SITE_MODEL_BUDGET_EXCEEDED', 'SITE_MODEL_TIMEOUT', 'SITE_MODEL_CANCELLED',
     'SITE_MODEL_UNAVAILABLE', 'SITE_MODEL_AUTH_FAILED', 'SITE_MODEL_QUOTA_EXCEEDED', 'SITE_MODEL_RATE_LIMITED',
     'SITE_MODEL_REDIRECT_REJECTED', 'SITE_MODEL_REQUEST_REJECTED', 'SITE_MODEL_INVALID_OUTPUT',
+    'SITE_MODEL_INVALID_JSON', 'SITE_MODEL_NON_JSON_RESPONSE', 'SITE_MODEL_INVALID_RESPONSE',
+    'SITE_MODEL_OUTPUT_TRUNCATED', 'SITE_MODEL_OUTPUT_LIMIT', 'SITE_MODEL_REFUSED', 'SITE_MODEL_TOOLS_REJECTED',
+    'SITE_MODEL_INCOMPLETE_RESPONSE', 'SITE_MODEL_ENDPOINT_REJECTED', 'SITE_MODEL_DUPLICATE_REQUEST',
     'SITE_MODEL_RUNTIME_UNAVAILABLE', 'SITE_MODEL_ISOLATION_FAILED', 'KNOWLEDGE_CHANGED', 'LEASE_LOST',
     'TARGET_CHANGED', 'PUBLISH_CONFLICT', 'INVALID_TRANSITION', 'INVALID_PUBLIC_PAYLOAD', 'STORAGE_UNAVAILABLE',
     'ABORTED', 'WORKER_ERROR',
@@ -80,8 +84,8 @@ const Event = z.discriminatedUnion('step', [
     z.strictObject({ step: z.literal('check-completed'), evidenceId: sha, checkSequence: integer }),
     z.strictObject({ step: z.literal('call-prepared'), ...call, inputBytes: integer, generationDeadline: InstantSchema }),
     z.strictObject({ step: z.literal('call-budget'), ...call, provider, deadline: InstantSchema }),
-    z.strictObject({ step: z.literal('call-returned'), ...call, provider: provider.nullable(), durationMs: z.number().nonnegative(), usage: usage.nullable() }),
-    z.strictObject({ step: z.literal('call-failed'), ...call, provider: provider.nullable(), durationMs: z.number().nonnegative(), usage: usage.nullable(), code: z.enum(errorCodes) }),
+    z.strictObject({ step: z.literal('call-returned'), ...call, provider: provider.nullable(), durationMs: z.number().nonnegative(), usage: usage.nullable(), receipt: SiteModelReceiptSchema.optional() }),
+    z.strictObject({ step: z.literal('call-failed'), ...call, provider: provider.nullable(), durationMs: z.number().nonnegative(), usage: usage.nullable(), code: z.enum(errorCodes), receipt: SiteModelReceiptSchema.optional() }),
     z.strictObject({ step: z.literal('dispatch-rejected'), ...call, code: z.enum(errorCodes), dimensions }),
     z.strictObject({ step: z.enum(['analysis-checked', 'editorial-checked', 'semantics-checked']), call: integer, passed: z.boolean(), issues }),
     z.strictObject({ step: z.literal('correction-started'), phase: z.enum(['analysis-correction', 'editorial-correction']), afterCall: integer }),

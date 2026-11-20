@@ -4,7 +4,7 @@
 
 ## 当前目标
 
-当前以 `cc22598` 为代码基线。阶段 01 已归档，32 张任务卡中 31 张已验收，真实首期出刊与真实 worker 中断接管由阶段 02 承接。最终设计已整合讨论方案：主题组保存可重建上下文，批次按关联和容量拆合，块独立保存及修订；程序写作说明和有界语义审查共同约束整期。先在原生成链上验收公共知识检索和管理员命令切换模型，再验证包含审查的完整候选、真实 30 分钟时限与一致性，随后接入块账本和恢复。新流程停在首张任务卡派发前，设计目标均待实施取证。[最终设计](JOURNAL_BLOCK_PIPELINE.md) · [当前流程](workflow/current.md) · [旧阶段交接](workflow/archive/01-interpretation-shared-journal/HANDOFF.md)
+阶段 01 已归档，32 张任务卡中 31 张已验收，真实首期出刊与真实 worker 中断接管由阶段 02 承接。阶段 02 已进入实施，以当前流程进度和验收账本为准。先在原生成链交付公共知识检索和管理员命令切换模型，再验证分批生成、含审查的完整候选和 30 分钟时限，随后接入块账本与恢复。[最终设计](JOURNAL_BLOCK_PIPELINE.md) · [当前流程](workflow/current.md) · [旧阶段交接](workflow/archive/01-interpretation-shared-journal/HANDOFF.md)
 
 计划本沿用[已确认设计](SHOOTING_PLANNER_DESIGN.md)，本机使用与显式账户同步已接入。新增能力入口需兼容本机快照、上传后的账户计划和既有数据。
 

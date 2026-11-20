@@ -4,6 +4,7 @@ import { WeatherEvidenceSchema } from '../../../domain/schemas/evidence';
 import { SolarEventsSchema, RiskNoteSchema } from '../../../domain/schemas';
 import { knowledgeChunkSchema, knowledgeReferenceSchema, knowledgeSourceSchema } from '../../../domain/workspace/knowledge';
 import { KnowledgeAuthorityRejections } from '../../workspace/knowledge/retrieval';
+import { SiteModelReceiptSchema } from '../model/errors';
 import { FusionParametersSchema, AdjustmentSchema } from '../../../domain/photography/fusion';
 import { CandidateHandoffSchema, CandidateRecoverySchema, GenerationVersionsSchema, RunMetadataSchema } from '../store/contracts';
 import { PhotographyAnalysisSchema, PhysicalSunsetSchema, EvidenceOpportunitySchema, EvidenceWindowSchema, SunsetWindowSchema } from './model-schemas';
@@ -206,6 +207,7 @@ export const JournalAnalysisSchema = z.strictObject({
         phase: GenerationPhaseSchema.optional(),
         provider: z.enum(['codex-subscription', 'openai-compatible']).nullable().optional(),
         cachedInputTokens: z.number().int().nonnegative().nullable().optional(),
+        receipt: SiteModelReceiptSchema.optional(),
     })).max(3),
     outputs:z.array(GenerationOutputSchema).max(3).default([]),
     promptVersion: z.enum(['journal-prompts-v1', 'journal-prompts-v2', 'journal-prompts-v3', 'journal-prompts-v4', 'journal-prompts-v5', 'journal-prompts-v6', 'journal-prompts-v7', 'journal-prompts-v8', JOURNAL_PROMPT_VERSION]), prompts: z.array(z.strictObject({

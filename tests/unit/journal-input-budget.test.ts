@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 vi.mock('server-only', () => ({}));
 vi.mock('../../src/server/workspace/db', () => {
-    const query = vi.fn(async () => ({ rows: [{ version: 3, enabled: true, provider: 'codex-subscription', model: 'gpt-6-luna', settings: { timeoutMs: 600000, effort: 'max', runtimeRef: 'mock' } }] }));
+    const query = vi.fn(async () => ({ rows: [{ version: 3, enabled: true, configured: true, profile: {
+        id: '48d5eb0c-cb15-465c-9a16-499b73277fd5', name: 'mock', revision: 1, provider: 'codex-subscription', model: 'gpt-6-luna', credential: null,
+        settings: { settingsVersion: 1, timeoutMs: 600000, effort: 'max', runtimeRef: 'mock' },
+    } }] }));
     return { query, transaction: async (work: (client: { query: typeof query }) => unknown) => work({ query }) };
 });
 import { createSiteModelService, SITE_MODEL_BUDGET, type StructuredRequest } from '../../src/server/journal/model';
@@ -64,14 +67,14 @@ describe('complete UTF-8 public model input budget', () => {
         const accepted = provider(JSON.stringify('x'.repeat(SITE_MODEL_BUDGET.outputBytes - 2)));
         expect((await createSiteModelService({ codex: accepted })(request())).output.length).toBe(SITE_MODEL_BUDGET.outputBytes - 2);
         const rejected = provider(JSON.stringify('x'.repeat(SITE_MODEL_BUDGET.outputBytes - 1)));
-        await expect(createSiteModelService({ codex: rejected })(request())).rejects.toMatchObject({ code: 'SITE_MODEL_BUDGET_EXCEEDED', execution: { usage: { totalTokens: null } } });
+        await expect(createSiteModelService({ codex: rejected })(request())).rejects.toMatchObject({ code: 'SITE_MODEL_OUTPUT_LIMIT', execution: { usage: { totalTokens: null } } });
         expect(rejected).toHaveBeenCalledTimes(1);
     });
     it('retains configured 600-second timeout and earlier caller deadline', async () => {
         vi.useFakeTimers();
         const codex = vi.fn<CodexAdapter>(() => new Promise(() => {}));
         const service = createSiteModelService({ codex });
-        const timed = expect(service(request())).rejects.toMatchObject({ code: 'SITE_MODEL_TIMEOUT', execution: undefined });
+        const timed = expect(service(request())).rejects.toMatchObject({ code: 'SITE_MODEL_TIMEOUT', execution: { receipt: { dispatchState: 'not-dispatched', providerDurationMs: null } } });
         await vi.advanceTimersByTimeAsync(600000);
         await timed;
         const earlier = expect(service({ ...request(), deadline: Date.now() + 1000 })).rejects.toMatchObject({ code: 'SITE_MODEL_TIMEOUT' });

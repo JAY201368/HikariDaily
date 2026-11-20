@@ -4,7 +4,7 @@ import https from "node:https";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { isPublicAddress, normalizeEndpoint, pinEndpoint } from "../../src/server/workspace/endpoint";
-import { createModelTransport } from "../../src/server/workspace/transport";
+import { createModelTransport, createPinnedModelTransport, MAX_MODEL_RESPONSE_BYTES } from "../../src/server/workspace/transport";
 afterEach(() => vi.restoreAllMocks());
 describe("public HTTPS endpoint validation", () => {
     it.each(["8.8.8.8", "1.1.1.1", "93.184.216.34", "2001:4860:4860::8888", "2606:4700:4700::1111"])("permits public unicast %s", address => expect(isPublicAddress(address)).toBe(true));
@@ -23,6 +23,9 @@ function fakeConnection(options: {
     peer?: string;
     status?: number;
     body?: string;
+    retryAfter?: string;
+    incomplete?: boolean;
+    tlsError?: boolean;
 } = {}) {
     const sent: Buffer[] = [];
     let requestOptions: https.RequestOptions | undefined;
@@ -38,11 +41,19 @@ function fakeConnection(options: {
         request.destroy = (error?: Error) => { destroyed = true; if (error)
             queueMicrotask(() => request.emit("error", error)); };
         request.end = (body: Buffer) => { sent.push(body); const response = new PassThrough() as PassThrough & {
-            statusCode: number;
-        }; response.statusCode = options.status ?? 200; queueMicrotask(() => { request.emit("response", response); response.end(options.body ?? '{"choices":[{"message":{"content":"ok"}}]}'); }); };
+            statusCode: number; headers: { "retry-after"?: string };
+        }; response.statusCode = options.status ?? 200; response.headers = { "retry-after": options.retryAfter };
+        queueMicrotask(() => {
+            request.emit("response", response);
+            const body = options.body ?? '{"choices":[{"message":{"content":"ok"}}]}';
+            if (options.incomplete) { response.write(body); response.destroy(new Error("fixture socket-body-closed")); }
+            else response.end(body);
+        }); };
         queueMicrotask(() => { const socket = new EventEmitter() as EventEmitter & {
             remoteAddress: string;
-        }; socket.remoteAddress = options.peer ?? "8.8.8.8"; request.emit("socket", socket); socket.emit("secureConnect"); });
+        }; socket.remoteAddress = options.peer ?? "8.8.8.8"; request.emit("socket", socket);
+        if (options.tlsError) request.emit("error", new Error("fixture certificate error"));
+        else socket.emit("secureConnect"); });
         return request;
     }) as typeof https.request);
     return { sent, get requestOptions() { return requestOptions!; }, get target() { return target!; }, get destroyed() { return destroyed; } };
@@ -77,6 +88,14 @@ describe("pinned model transport (injected DNS/socket; no live external model)",
         expect(connection.sent).toHaveLength(0);
         expect(connection.destroyed).toBe(true);
     });
+    it("requires verified TLS and never dispatches the Key when certificate verification fails", async () => {
+        const connection = fakeConnection({ tlsError: true });
+        const authorize = vi.fn();
+        await expect(createPinnedModelTransport(async () => [{ address: "8.8.8.8", family: 4 }])("https://model.example/v1", "key-secret", {}, new AbortController().signal, authorize)).rejects.toMatchObject({ code: "MODEL_UNAVAILABLE" });
+        expect(connection.requestOptions.rejectUnauthorized).toBe(true);
+        expect(authorize).not.toHaveBeenCalled();
+        expect(connection.sent).toEqual([]);
+    });
     it("rejects redirects without following or forwarding Key and never returns upstream error body", async () => {
         const connection = fakeConnection({ status: 302, body: "upstream secret-key private-body" });
         await expect(createModelTransport(async () => [{ address: "8.8.8.8", family: 4 }])("https://model.example/v1", "key-secret", {}, new AbortController().signal)).rejects.toMatchObject({ code: "MODEL_REDIRECT_REJECTED", message: "模型端点返回重定向，请填写最终 HTTPS 地址" });
@@ -93,5 +112,21 @@ describe("pinned model transport (injected DNS/socket; no live external model)",
         vi.restoreAllMocks();
         fakeConnection({ body: "invalid JSON private-content" });
         await expect(createModelTransport(async () => [{ address: "8.8.8.8", family: 4 }])("https://model.example/v1", "key-secret", {}, new AbortController().signal)).rejects.toThrow();
+    });
+    it.each([
+        ["complete", { status: 429, retryAfter: "60", body: '{"usage":{"prompt_tokens":0}}' }, '{"usage":{"prompt_tokens":0}}'],
+        ["incomplete", { body: '{"choices":', incomplete: true }, '{"choices":'],
+        ["over-limit", { body: "x".repeat(MAX_MODEL_RESPONSE_BYTES + 1) }, "x".repeat(MAX_MODEL_RESPONSE_BYTES)],
+        ["headers-only", { status: 302, body: "discard redirect body" }, ""],
+    ] as const)("reports bounded original bytes for the site consumer in state %s", async (state, options, expected) => {
+        const connection = fakeConnection(options);
+        const receive = vi.fn();
+        const reply = await createPinnedModelTransport(async () => [{ address: "8.8.8.8", family: 4 }])("https://model.example/v1", "key-secret", {}, new AbortController().signal, async send => send(), receive);
+        expect(reply.state).toBe(state);
+        expect(reply.body.toString()).toBe(expected);
+        if ("retryAfter" in options) expect(reply.retryAfter).toBe("60");
+        expect(receive).toHaveBeenCalledExactlyOnceWith(reply);
+        expect(connection.sent).toHaveLength(1);
+        expect(https.request).toHaveBeenCalledTimes(1);
     });
 });
