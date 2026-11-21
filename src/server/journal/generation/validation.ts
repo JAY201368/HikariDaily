@@ -130,13 +130,15 @@ export function analysisReasonIssues(value: string, models: ModelArtifact, oppor
             if (!/(?:并非|不是|不能说|不能证明|无法证明|不能断言).{0,2}$/u.test(value.slice(0, denial.index))) issues.push('analysis-risk-denial');
     if (/(?:整体|全天|全窗)(?:霞色|着色)?(?:表现|范围)?(?:为|是|呈现|具有|达到|非常|十分|较为)?(?:鲜艳|强烈|大片|广泛)/u.test(value) && !opportunityId && (models.sunset.overall.level === null || models.sunset.overall.level < 4))
         issues.push('analysis-peak-overall-conflict');
-    const texts = factsForAnalysis(models, opportunityId, ranges);
-    const referencedSunset=factIds.includes('sunset') && ranges.some(range=>models.sunset.evaluationRanges.some(sunset=>overlaps(range,sunset)));
-    if (parsed.claims.length && (!publication || containsFactualQuantity(value)) &&
-        unsupportedQuantities(parsed, models, opportunityId, ranges, texts, referencedSunset)) issues.push('analysis-unsupported-number');
-    for (const time of parsed.clocks)
-        if (!texts.includes(time.text))
-            issues.push('analysis-unsupported-time');
+    // Block publication revalidates every quantity against its own scoped
+    // proof in the reason binder. The older free-reason protocol uses ranges.
+    if (!publication) {
+        const texts = factsForAnalysis(models, opportunityId, ranges);
+        const referencedSunset = factIds.includes('sunset') && ranges.some(range => models.sunset.evaluationRanges.some(sunset => overlaps(range, sunset)));
+        if (parsed.claims.length && unsupportedQuantities(parsed, models, opportunityId, ranges, texts, referencedSunset))
+            issues.push('analysis-unsupported-number');
+        if (parsed.clocks.some(time => !texts.includes(time.text))) issues.push('analysis-unsupported-time');
+    }
     return [...new Set(issues)];
 }
 const overlaps = (a: EvidenceRange, b: EvidenceRange) => Date.parse(a.start) < Date.parse(b.end) && Date.parse(a.end) > Date.parse(b.start);

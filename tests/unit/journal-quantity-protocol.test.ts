@@ -470,6 +470,26 @@ describe('quantity applicability preserves original statements', () => {
         expect(migrated.opportunities[0].reason).toContain('25公里');
         expect(validateAnalysisQuantities(migrated, current, currentSupport)).toContain('quantity-assertion-expired');
     });
+    it('rechecks a block prose repeat against current evidence even if the typed display stays valid', () => {
+        const withVisibility = (value: number) => {
+            const input = generationFixture('quantity-protocol');
+            for (const series of input.evidence.series.filter(s => s.field === 'visibility'))
+                for (const sample of series.samples) sample.value = value;
+            return prepareJournalModels(input);
+        };
+        const original = withVisibility(25_510), current = withVisibility(25_490);
+        const wire = componentWire();
+        wire.opportunities[0].reason[0].explanation = '能见度约26公里，用近处枝线衬托远山。';
+        const ai = compile(wire, original);
+        const originalSupport = summarizeModels(original).supportIndex, currentSupport = summarizeModels(current).supportIndex;
+        expect(ai.opportunities[0].reason).toContain('能见度约25.5公里。');
+        expect(validateAnalysisQuantities(ai, original, originalSupport, 'block-publication')).toEqual([]);
+        const migrated = migrateAnalysisQuantityReferences(ai, original, current, originalSupport, currentSupport, identityMap);
+        const issues = validateAnalysisQuantities(migrated, current, currentSupport, 'block-publication');
+        expect(issues).toContain('analysis-free-quantity');
+        expect(issues).not.toContain('quantity-assertion-expired');
+        expect(validateAnalysisQuantities(ai, original, originalSupport)).toContain('analysis-free-quantity');
+    });
     it('accepts a still-true remaining bound as time advances', () => {
         const current = structuredClone(models), wire = baseWire(), window = current.photography.windows.find(w => w.remainingRange && Date.parse(w.remainingRange.end) - Date.parse(w.remainingRange.start) > 300000)!;
         const tradeoff = wire.tradeoffs.find(t => t.windowId === window.id)!;

@@ -1,6 +1,6 @@
 import { finalizeReaderText } from '../../../../content/journal/editorial';
 import type { KnowledgeSelection, ModelArtifact } from '../contracts';
-import { freeQuantityExplanationIssues } from '../quantity-protocol';
+import { blockExplanationQuantityIssues, joinedExplanationQuantityIssues } from '../quantity-protocol';
 import { bindScopedReason } from '../scoped-quantities';
 import { scopedReferenceInspector } from '../reference-scopes';
 import type { ReasonBinding } from '../quantity-contracts';
@@ -153,12 +153,14 @@ function validateReason<K extends 'opportunity' | 'window' | 'sunset'>(block: Bl
     const window = scope.kind === 'tradeoff' ? catalogs.references.rules.windows.get(scope.id)! : null;
     const opportunity = scope.kind === 'opportunity' ? scope.id : window?.opportunityId ?? null;
     const factIds = [...block.value.factIds, ...('factors' in block.value ? block.value.factors.flatMap(factor => factor.factIds) : [])];
-    const checks = (text: string) => sortedUnique([...freeQuantityExplanationIssues(text, 'block-publication'),
-        ...analysisReasonIssues(text, models, opportunity, ranges, factIds, 'block-publication')]);
-    const local = block.reason.blocks.flatMap((item, index) => checks(item.explanation).map(code => issue(code, ['reason', index, 'explanation'])));
+    const checks = (text: string) => analysisReasonIssues(text, models, opportunity, ranges, factIds, 'block-publication');
+    const local = block.reason.blocks.flatMap((item, index) =>
+        sortedUnique([...blockExplanationQuantityIssues(item), ...checks(item.explanation)])
+            .map(code => issue(code, ['reason', index, 'explanation'])));
     if (block.reason.blocks.length > 1) {
         const joint = block.reason.blocks.map(item => item.explanation).join('');
-        local.push(...checks(joint).filter(code => !local.some(item => item.code === code)).map(code => issue(code, ['reason'])));
+        local.push(...sortedUnique([...joinedExplanationQuantityIssues(block.reason.blocks), ...checks(joint)])
+            .filter(code => !local.some(item => item.code === code)).map(code => issue(code, ['reason'])));
     }
     const action = block.reason.blocks.some(item => temporalAction(item.explanation).invites || outdoorInvitation(item.explanation));
     if (window?.status === 'past' && action)

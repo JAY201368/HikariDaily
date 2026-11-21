@@ -20,7 +20,7 @@ import { draftBlocks } from '../../src/server/journal/generation/correction';
 import { inspectAnalysisDraft } from '../../src/server/journal/generation/correction-context';
 import { decodePromptAliases } from '../../src/server/journal/generation/aliases';
 import { analysisReasonIssues } from '../../src/server/journal/generation/validation';
-import { freeQuantityExplanationIssues } from '../../src/server/journal/generation/quantity-protocol';
+import { freeQuantityExplanationIssues, validateAnalysisQuantities } from '../../src/server/journal/generation/quantity-protocol';
 import { digest, generationAnalysisDigest } from '../../src/server/journal/store/contracts';
 import { frozenCapture, frozenKnowledge, samples } from '../fixtures/journal-generation/blocks/samples';
 import { analysisWire, sectionWire } from '../fixtures/journal-generation/blocks/drafts';
@@ -149,6 +149,83 @@ describe('block compile, proof and response ownership', () => {
             {id: selected.id, display: {unit: supportedUnit, precision: 0, mode: 'gte', threshold: 2.356}},
         ]}]});
         expect(precision.issues?.[0].code).toMatch(/^quantity-/u);
+    });
+
+    it('revalidates same-reason quantity repeats, conversions and bounds through assembly', () => {
+        const {inputs, contexts} = multiple;
+        const window = inputs.models.photography.windows.find(window =>
+            Math.abs((Date.parse(window.range.end) - Date.parse(window.range.start)) / 60_000 - 18.54) < 0.005)!;
+        const context = contexts.find(item => item.block.kind === 'window' && item.block.objectId === window.id)!;
+        const fact = Object.keys(context.catalog.factKeys).find(alias => context.catalog.factKeys[alias] === window.id)!;
+        const choices = inputs.catalogs.quantities.repairChoices(context.catalog.scope!, [], [window.id]);
+        const duration = choices.find(choice => choice.field === 'duration')!;
+        const start = choices.find(choice => choice.field === 'start')!;
+        const clock = new Intl.DateTimeFormat('zh-CN', {timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false})
+            .format(new Date(window.range.start));
+        type Request = BlockDrafts['window']['reason'][number]['quantities'][number];
+        const quantity: Request = {id: duration.id, display: {unit: 'min', precision: 2, mode: 'approximate', threshold: null}};
+        const clockQuantity: Request = {id: start.id, display: {unit: 'clock', precision: 0, mode: 'exact', threshold: null}};
+        const draft = {...analysisWire(context, inputs), factIds: [fact]};
+        const wire = (explanation: string, quantities = [quantity]) => ({...draft, reason: [{explanation, quantities}]});
+        for (const text of ['窗口约19分钟。', '窗口小于1小时。', '窗口约18.54分钟，靠近窗框取景。']) {
+            expect(accept(context, inputs, wire(text)).reason?.blocks[0].explanation).toBe(text);
+        }
+        for (const text of ['窗口19分钟。', '窗口约20分钟。', '窗口不足18分钟。', '另一窗口只有约19分钟。',
+            '本窗口剩余约19分钟。', '窗口约19分钟；云量80%。', '窗口约19分钟但降雨量翻倍。']) {
+            const compiled = compileBlock(context, inputs, wire(text)).compiled!;
+            expect(validateBlock(compiled, context, inputs).issues ?? [], text).toContainEqual({
+                code: 'analysis-free-quantity', fieldPath: ['reason', 0, 'explanation'],
+            });
+        }
+        const bounded: Request = {...quantity, display: {...quantity.display, mode: 'lt', threshold: 20}};
+        expect(accept(context, inputs, wire('窗口不到20分钟。', [bounded])).reason?.blocks[0].explanation).toBe('窗口不到20分钟。');
+        for (const text of ['窗口约19分钟。', '窗口不足19分钟。']) {
+            const compiled = compileBlock(context, inputs, wire(text, [bounded])).compiled!;
+            expect(validateBlock(compiled, context, inputs).issues ?? [], text).toContainEqual({
+                code: 'analysis-free-quantity', fieldPath: ['reason', 0, 'explanation'],
+            });
+        }
+        const selected = [quantity, clockQuantity];
+        const repeated = wire(`窗口在${clock}开始；总时长约19分钟。`, selected);
+        const justStarted = inputs.models.photography.windows.find(item => item.status === 'ongoing' &&
+            item.range.start === inputs.models.photography.assessedAt &&
+            Date.parse(item.range.end) - Date.parse(item.range.start) === 240 * 60_000)!;
+        const startedContext = contexts.find(item => item.block.objectId === justStarted.id)!;
+        const startedFact = Object.keys(startedContext.catalog.factKeys).find(alias => startedContext.catalog.factKeys[alias] === justStarted.id)!;
+        const total = inputs.catalogs.quantities.repairChoices(startedContext.catalog.scope!, [], [justStarted.id])
+            .find(choice => choice.field === 'duration')!;
+        const allRemains = {...analysisWire(startedContext, inputs), factIds: [startedFact], reason: [{
+            explanation: '主推窗口还剩四小时，先在有顶棚处取景。',
+            quantities: [{id: total.id, display: {unit: 'min', precision: 0, mode: 'exact', threshold: null}}],
+        }]};
+        for (const text of ['主推窗口还剩四小时min。', '主推窗口还剩至多至少四小时。']) {
+            const compiled = compileBlock(startedContext, inputs, {...allRemains, reason: [{...allRemains.reason[0], explanation: text}]}).compiled!;
+            expect(validateBlock(compiled, startedContext, inputs).issues ?? [], text).toContainEqual({
+                code: 'analysis-free-quantity', fieldPath: ['reason', 0, 'explanation'],
+            });
+        }
+        const accepted = Object.fromEntries(contexts.map(item => [
+            item.block.blockKey, accept(item, inputs, item === context ? repeated :
+                item === startedContext ? allRemains : analysisWire(item, inputs)),
+        ]));
+        const result = assembleAnalysis({...multiple, accepted}, inputs);
+        expect(result).toMatchObject({ok: true});
+        if (!result.ok) throw new Error('verified reason must survive revalidation');
+        expect(result.analysis.tradeoffs.find(item => item.windowId === window.id)?.reason).toContain(repeated.reason[0].explanation);
+        const later = structuredClone(inputs.models);
+        later.photography.assessedAt = new Date(Date.parse(justStarted.range.start) + 5 * 60_000).toISOString();
+        later.photography.windows.find(item => item.id === justStarted.id)!.remainingRange!.start = later.photography.assessedAt;
+        const rechecked = validateAnalysisQuantities(result.analysis, later, inputs.catalogs.supportIndex, 'block-publication');
+        expect(rechecked).toContain(`analysis-free-quantity:${justStarted.id}`);
+        expect(rechecked).not.toContain('quantity-assertion-expired');
+        const incorrectClockRole = compileBlock(context, inputs, wire(`窗口于${clock}结束。`, [clockQuantity])).compiled!;
+        expect(validateBlock(incorrectClockRole, context, inputs).issues).toContainEqual({
+            code: 'analysis-free-quantity', fieldPath: ['reason', 0, 'explanation'],
+        });
+        const acrossReasons = compileBlock(context, inputs, {...draft, reason: [
+            {explanation: '窗口约19分钟；总云', quantities: [quantity]}, {explanation: '量80%。', quantities: []},
+        ]}).compiled!;
+        expect(validateBlock(acrossReasons, context, inputs).issues).toContainEqual({code: 'analysis-free-quantity', fieldPath: ['reason']});
     });
 
     it('explains how to repair a wet-surface assertion without introducing a free quantity', () => {

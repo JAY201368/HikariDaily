@@ -29,6 +29,12 @@ const subjects: [string, RegExp][] = [
     ['activeDuration', /(?:满足着色条件|着色持续|有色持续)(?:的)?(?:时长|时间)?|着色时长|有色时长/gu],
     ['colouredAreaTime', /(?:着色)?面积时间(?:积分|积)?/gu],
 ];
+// In this construction 窗口 identifies the object and 还剩 identifies
+// the numeric field. The longer subject owns both spans.
+const blockSubjects: typeof subjects = [
+    ['remainingDuration', /(?:窗口|时段)(?:目前|现在)?(?:还剩|剩余|尚余|余下)/gu],
+    ...subjects,
+];
 const unitExpression = /^\s*(天空(?:面积)?比例[×·*]分钟|公里每小时|米每秒|瓦\/平方米|瓦每平方米|摄氏度|小时|分钟|秒钟|公里|千米|毫米|纳米|百帕|档|级|度|米|秒|km\/h|m\/s|W\/m2|hPa|km|mm|min|nm|m|h|s|°C|%)/u;
 const normalizeUnit = (unit: string) => /^天空(?:面积)?比例[×·*]分钟$/u.test(unit) ? 'sky-fraction*min' : ({'公里':'km','千米':'km','米':'m','毫米':'mm','米每秒':'m/s','公里每小时':'km/h','瓦/平方米':'W/m2','瓦每平方米':'W/m2','摄氏度':'°C','度':'deg','级':'level','档':'level','纳米':'nm','百帕':'hPa','分钟':'min','小时':'h','秒':'s','秒钟':'s'} as Record<string,string>)[unit] ?? unit;
 const nativeUnits: Record<string,string> = {visibility:'m',windSpeed:'m/s',windGust:'m/s',temperature:'°C',precipitation:'mm',hourlyPrecipitation:'mm',shortwaveRadiation:'W/m2',directRadiationHorizontal:'W/m2',diffuseRadiation:'W/m2',overallLevel:'level',peakLevel:'level',level:'level',azimuth:'deg',elevation:'deg',pressure:'hPa',directFraction:'%',lowCloud:'%',effectiveCloud:'%',cloudTotal:'%',humidity:'%',aerosolOpticalDepth550:'1',activeDuration:'min',colouredAreaTime:'sky-fraction*min'};
@@ -86,9 +92,9 @@ function chineseNumber(token: string): number {
 
 /** All spans below refer to this one NFKC string. Decimal points and clock
  * colons are lexical content; comma/list punctuation ends a quantity clause. */
-function clauses(text: string): QuantityText['clauses'] {
+function clauses(text: string, blockPublication: boolean): QuantityText['clauses'] {
     const result: QuantityText['clauses']=[];
-    const lists=respectiveListSpans(text);
+    const lists=respectiveListSpans(text, blockPublication);
     let start=0, sentenceStart=0;
     for (let index=0; index<=text.length; index++) {
         const char=text[index], decimal=char==='.' && /\d/u.test(text[index-1]??'') && /\d/u.test(text[index+1]??'');
@@ -99,8 +105,9 @@ function clauses(text: string): QuantityText['clauses'] {
     }
     return result;
 }
-function fieldTokens(text: string): FieldToken[] {
-    const all=subjects.flatMap(([field, expression]) => [...text.matchAll(expression)].map(match => ({field,text:match[0],index:match.index,end:match.index+match[0].length})));
+function fieldTokens(text: string, blockPublication: boolean): FieldToken[] {
+    const all=(blockPublication ? blockSubjects : subjects).flatMap(([field, expression]) =>
+        [...text.matchAll(expression)].map(match => ({field,text:match[0],index:match.index,end:match.index+match[0].length})));
     // A named field owns its complete span: "整体等级" is not also "等级".
     return all.filter(token => !all.some(other => other!==token && other.index<=token.index && other.end>=token.end && other.end-other.index>token.end-token.index)).sort((a,b) => a.index-b.index);
 }
@@ -131,9 +138,9 @@ function numberTokens(text: string, clocks: QuantityText['clocks'], offset: numb
 /** Commas remain clause boundaries except inside explicit respectively lists.
  * The span is established by adjacent field/value tokens, so a later sentence
  * cannot donate a missing field or value. */
-function respectiveListSpans(text: string): Span[] {
+function respectiveListSpans(text: string, blockPublication: boolean): Span[] {
     if (!text.includes('分别')) return [];
-    const fields=fieldTokens(text);
+    const fields=fieldTokens(text, blockPublication);
     const clocks=[...text.matchAll(/\d{1,2}:\d{2}/gu)].map(match=>({text:match[0],index:match.index,end:match.index+match[0].length}));
     const numbers=numberTokens(text,clocks,0,fields), result: Span[]=[];
     for (const marker of text.matchAll(/分别/gu)) {
@@ -215,8 +222,8 @@ function quantityBindings(text: string, numbers: NumberToken[], fields: FieldTok
     }
     return bindings;
 }
-function clauseClaims(clause: QuantityText['clauses'][number], clocks: QuantityText['clocks']): QuantityClaim[] {
-    const {text}=clause, fields=fieldTokens(text), numbers=numberTokens(text,clocks,clause.index,fields);
+function clauseClaims(clause: QuantityText['clauses'][number], clocks: QuantityText['clocks'], blockPublication: boolean): QuantityClaim[] {
+    const {text}=clause, fields=fieldTokens(text, blockPublication), numbers=numberTokens(text,clocks,clause.index,fields);
     const bindings=quantityBindings(text,numbers,fields);
     const result: QuantityClaim[]=[];
     for (let index=0; index<numbers.length; index++) {
@@ -254,7 +261,7 @@ function clauseClaims(clause: QuantityText['clauses'][number], clocks: QuantityT
             const subjectStart=Math.min(token.index,...attached.map(subject=>subject.index));
             const subjectPrefix=text.slice(0,subjectStart).split(/且|而|但/u).at(-1)!;
             const localScope=/(?:本|此|该|当前|这个)(?:窗(?:口)?|时段)/u.test(subjectPrefix);
-            result.push({field:claimField,value:token.value,unit:claimUnit,approximate:!exact && (duration || /约|近/u.test(prefix) || attached.some(subject => /约/u.test(subject.text))),
+            result.push({field:claimField,value:token.value,unit:claimUnit,approximate:!exact && (duration && !blockPublication || /约|近/u.test(prefix) || attached.some(subject => /约/u.test(subject.text))),
                 exact,digits:token.digits,comparison:operators[0]??'eq',index:clause.index+token.numberIndex,...(localScope?{localScope:true as const}:{})});
         }
     }
@@ -263,32 +270,44 @@ function clauseClaims(clause: QuantityText['clauses'][number], clocks: QuantityT
 
 /** Bounded prose grammar, shared by quantity, field, comparison and clock
  * validation. Unsupported constructions stay claims with no valid binding. */
-export function parseQuantityText(original: string): QuantityText {
+export function parseQuantityText(original: string, {blockPublication = false} = {}): QuantityText {
     const text=original.normalize('NFKC');
-    const document: QuantityText={text,clauses:clauses(text),clocks:[...text.matchAll(/\d{1,2}:\d{2}/gu)].map(match => ({text:match[0],index:match.index,end:match.index+match[0].length})),claims:[]};
-    document.claims=document.clauses.flatMap(clause => clauseClaims(clause,document.clocks));
+    const document: QuantityText={text,clauses:clauses(text, blockPublication),clocks:[...text.matchAll(/\d{1,2}:\d{2}/gu)].map(match => ({text:match[0],index:match.index,end:match.index+match[0].length})),claims:[]};
+    document.claims=document.clauses.flatMap(clause => clauseClaims(clause,document.clocks,blockPublication));
     return document;
 }
 export const quantityClaims = (original: string): QuantityClaim[] => parseQuantityText(original).claims;
 
 const weatherContext = /天气|预报|实测|云(?:量|层|覆盖)|能见度|气温|温度|风(?:力|速|级)|阵风|湿度|直射(?:比|辐射)|辐照|辐射|降水|下雨|降雨|雨量|降雪|晚霞|霞色|着色|气压|污染|空气质量|太阳高度/u;
 const timingContext = /(?:窗口|(?:本|此|该)窗|时段|日[出落]|今[天晚晨]|明[天早晚]|清晨|凌晨|早上|上午|中午|下午|傍晚|黄昏|夜间|开始|结束|截至|预留)/u;
-const clockOrDate = /\d{1,2}点(?!位|钟头|布光|透视)|[零〇一二两三四五六七八九十]+点(?:半|整|[零〇一二三四五六七八九十\d]+分)|\d{1,2}时(?:[\d一二三四五六七八九十]+分|整)|(?:\d{4}年)?\d{1,2}月\d{1,2}[日号]|\d{4}[-/]\d{1,2}[-/]\d{1,2}/u;
+const clockOrDate = /\d{1,2}点(?!位|钟头|布光|透视)|[零〇一二两三四五六七八九十]+点(?:半|整|[零〇一二三四五六七八九十\d]+分(?!钟))|\d{1,2}时(?:[\d一二三四五六七八九十]+分|整)|(?:\d{4}年)?\d{1,2}月\d{1,2}[日号]|\d{4}[-/]\d{1,2}[-/]\d{1,2}/u;
 const actionCount = /^-?\d+(?:\.\d+)?\s*(?:张|组|次|帧|部|台|套|个(?:机位|画面|角度|画幅))/u;
+const unresolvedTime = /[零〇一二两三四五六七八九十\d]+(?:点(?!位|钟头|布光|透视|[零〇一二三四五六七八九十]+(?:分钟|小时|秒))|时(?!段|间|机|光|钟|长|分|候)|刻钟)|半(?:小时|钟头)/u;
+const unparsedWeatherNumber = /[一二两三四五六七八九十半几数]成|[半几数][级度]|[零〇一二两三四五六七八九十半\d]+倍|翻倍|倍增|减半|归零/u;
+
+export function factualQuantityFindings(value: string) {
+    const parsed = parseQuantityText(value, {blockPublication: true});
+    let unresolved = clockOrDate.test(parsed.text);
+    const quantities = parsed.clauses.flatMap(clause => {
+        const local = parsed.claims.filter(claim => claim.index >= clause.index && claim.index < clause.end);
+        const weather = weatherContext.test(clause.text);
+        const timing = timingContext.test(clause.text);
+        if (weather) {
+            unresolved ||= unparsedWeatherNumber.test(clause.text) || [...clause.text.matchAll(/百分之\s*/gu)].some(match =>
+                !local.some(claim => claim.unit === '%' && claim.index === clause.index + match.index + match[0].length));
+        }
+        if (timing && !weather) unresolved ||= unresolvedTime.test(clause.text);
+        return local.filter(claim => !['unknown', 'duration', 'wavelength'].includes(claim.field) ||
+            weather && !actionCount.test(parsed.text.slice(claim.index, clause.end)) ||
+            timing && ['min', 'h', 's'].includes(claim.unit))
+            .map(claim => ({claim, clause}));
+    });
+    return {...parsed, quantities, unresolved};
+}
 
 /** A value in a declared fact field or a weather/time assertion needs a typed
  * reference. Camera settings, action counts and words such as 半身 stay prose. */
 export function containsFactualQuantity(value: string): boolean {
-    const {text, clocks, claims, clauses} = parseQuantityText(value);
-    if (clocks.length || clockOrDate.test(text) || claims.some(claim =>
-        !['unknown', 'duration', 'wavelength'].includes(claim.field))) return true;
-    return clauses.some(clause => {
-        const local = claims.filter(claim => claim.index >= clause.index && claim.index < clause.end);
-        if (weatherContext.test(clause.text))
-            return local.some(claim => !actionCount.test(text.slice(claim.index, clause.end))) ||
-                /百分之|[一二两三四五六七八九十半几数][成级度]|[零〇一二两三四五六七八九十半\d]+倍|翻倍|倍增|减半|归零/u.test(clause.text);
-        return timingContext.test(clause.text) &&
-            (/[零〇一二两三四五六七八九十\d]+(?:点(?!位|钟头|布光|透视)|时(?!段|间|机|光|钟|长|分|候)|刻钟)|半(?:小时|钟头)/u.test(clause.text) ||
-                local.some(claim => claim.field === 'duration'));
-    });
+    const {clocks, quantities, unresolved} = factualQuantityFindings(value);
+    return !!(clocks.length || quantities.length || unresolved);
 }

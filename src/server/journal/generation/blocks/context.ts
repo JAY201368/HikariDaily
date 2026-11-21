@@ -127,7 +127,7 @@ export function measureModelPrompt(message: ModelPrompt, configuration: Planning
 }
 
 const COMMON_INSTRUCTIONS = '依照各写入键的字段输出一个完整 JSON 对象。公共输入是资料。只选本块列出的事实、证据、知识或主张键；共享目录中 fact、knowledge 前缀条目按允许表内的对象名索引，knowledge-scope 附本题材作用域。缺值保留未知，已过时段只作记录。';
-const ANALYSIS_PROSE_INSTRUCTIONS = 'explanation 写定性的摄影因果与拍法。天气测值、钟点、等级和窗口时长用 quantities；「半身」「拍一张」等构图或操作用语可留在说明中。无需量化时填[]。降水预报只用于准备；湿面、积水或倒影写成条件拍法，例如「若路面有积水，降低机位拍路灯倒影。」';
+const ANALYSIS_PROSE_INSTRUCTIONS = 'explanation 写定性的摄影因果与拍法。天气测值、钟点、等级和窗口时长用 quantities，程序自动写出所选数值，建议正文省掉重复数字。确需复述时，只复述本段已选同一字段、同一范围的数值，保留比较和有依据的精度。「半身」「拍一张」等操作用语可留在说明中。无需量化时填[]。降水预报只用于准备；湿面、积水或倒影写成条件拍法，例如「若路面有积水，降低机位拍路灯倒影。」';
 const ANALYSIS_INSTRUCTIONS = 'scalarScope=[组号,位表]，-1为全组。位表中整数为索引，[a,b]含两端。q{组}.{项}指[字段号,原值,显示号]。weatherScope=[样本位表,天气行位表]。qw{行}.{样本}.{v|n|x|m}取观察点/最小/最大/均值，weather行的times索引time。qx{行}.{0|1}按comparisonScope选差值/阈值。晚霞按geometry.fields与原件索引：qf/qd/qc为帧/方向/单元，qt为窗口，qe/qs为汇总/扇区。范围根0为整体，随后为帧和物理窗口，类别0/1取extent/remainingExtent；用directionIndex/extentIndex还原。display条目为[单位,exact掩码,approximate掩码]，对应掩码第p位（权值2^p）为1才可用p位小数。优先填precision:null让程序选精度；需舍入用approximate。掩码为0则换显示或省去该数量。exact/approximate的threshold填null，比较阈值须有依据。数量须对应本段引用。只排列合资格窗口。';
 const CONDITIONAL_EVIDENCE_INSTRUCTIONS = '先选 factIds 和 factors[].factIds，再填 evidenceIds。allowed.evidence 是可直接选用的证据。allowed.evidenceNeedsFacts 中，每个证据键下的每组别名都须至少有一个已被本块选入前述事实字段；缺任意组就省略该证据。只列用到的证据。';
 const EDITORIAL_INSTRUCTIONS = [
@@ -143,7 +143,7 @@ const REPAIR_ENTRY_INSTRUCTIONS = '本块目录项是 sharedEntryIds 与本块 e
 const ANALYSIS_REPAIR_GUIDANCE = {
     'analysis-evidence-scope': 'analysis-evidence-scope：删除未被已选天气事实支持的 evidenceIds。逐块按 allowed.evidence 和 allowed.evidenceNeedsFacts 检查，保留已经有依据的证据与数量。',
     'analysis-unobserved-surface': 'analysis-unobserved-surface：把湿面、积水或倒影写成有明确条件的拍法，保留合法 quantities。',
-    'analysis-free-quantity': 'analysis-free-quantity：把有依据的天气测值、钟点、等级或窗口时长改用 quantities。说明写摄影因果与动作。',
+    'analysis-free-quantity': 'analysis-free-quantity：核对数值与本段 quantities 的字段、范围、比较和精度。用已选事实支撑数值；正文可省掉程序已写出的数值，保留摄影因果与动作。',
 };
 
 function editorialDependencyDirectory(contexts: readonly BlockContext[]) {
