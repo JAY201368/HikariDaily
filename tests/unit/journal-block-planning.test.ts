@@ -199,6 +199,27 @@ describe('T01 frozen block planning', () => {
         expect(() => assertGroupContextRecord({...wrongPrompt, recordDigest: digest(wrongPrompt)})).toThrow('group-context-record');
     });
 
+    it('grants each column only its writable plan claims while retaining readable edition context', () => {
+        const {editorial, plan} = multiple;
+        const columns = editorial.flatMap(group => group.blocks);
+        for (const column of columns) {
+            const {block, claimKeys, editorial: note} = column;
+            const expected = plan.duties[block.blockKey].claimIds.filter(id =>
+                block.objectId !== 'headline' || plan.claims[id].act !== 'recommend' || plan.publicPlan.main === id);
+            expect(Object.values(claimKeys).sort()).toEqual([...expected].sort());
+            expect(Object.keys(note!.claims)).toEqual(expect.arrayContaining(plan.publicPlan.genreMain));
+        }
+        const headline = columns.find(column => column.block.objectId === 'headline')!;
+        const otherRecommendations = plan.publicPlan.genreMain.filter(id => id !== plan.publicPlan.main);
+        expect(otherRecommendations.length).toBeGreaterThan(0);
+        for (const id of otherRecommendations) expect(Object.values(headline.claimKeys)).not.toContain(id);
+        const envelope = makeBatchEnvelope(editorial, [headline.block.blockKey]);
+        expect(envelope.message).toMatchObject({promptVersion: BLOCK_VERSIONS.editorialPrompt,
+            input: {blocks: {b0: {allowed: {claims: headline.claimKeys}}}}});
+        expect(envelope.message.instructions).toContain('引用后不在 text 复述');
+        expect(envelope.message.instructions).toContain('缺合适引用时直接写动作');
+    });
+
     it('prioritizes related opportunities and windows over adjacent unrelated blocks and records real byte tradeoffs', () => {
         const {analysis, analysisKeys, models} = ordinary;
         const interleaved = [

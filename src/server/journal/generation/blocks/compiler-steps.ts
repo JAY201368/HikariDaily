@@ -7,7 +7,7 @@ import type { ReasonBinding } from '../quantity-contracts';
 import { analysisReasonIssues, editorialCopyIssues, editorialKnowledgeIssues, outdoorInvitation } from '../validation';
 import type { BlockCatalogs } from './catalog';
 import type { BlockContext } from './context';
-import type { EditorialPlan } from './editorial-plan';
+import { canWriteEditorialClaim, type EditorialPlan } from './editorial-plan';
 import { isPreferredWindow, sortedUnique, type BlockKind } from './manifest';
 import type { BlockDrafts, BlockIssue, ConsumerBlocks } from './wire';
 
@@ -126,15 +126,15 @@ const compileSection: CompileStep<'section'> = (draft, {block, catalog, claimKey
             return [{kind: 'fact', value: fact.text, id}];
         }
         const id = Object.hasOwn(claimKeys, part.claim) ? claimKeys[part.claim] : null;
-        if (!id || !editorial.duty.claimIds.includes(id)) {
+        if (!id || !editorial.duty.claimIds.includes(id) || !plan.duties[block.blockKey]?.claimIds.includes(id)) {
             issues.push(issue('claim-out-of-scope', [variant, index, 'claim'], Object.keys(claimKeys)));
             return [];
         }
         const claim = plan.claims[id];
         if (!claim || editorial.claims[id]?.rendered !== claim.rendered) throw new Error('block-section-claim');
-        if (block.objectId === 'headline' && claim.act === 'recommend' && id !== plan.publicPlan.main)
+        if (!canWriteEditorialClaim(plan, block, id))
             issues.push(issue('headline-main-conflict', [variant, index, 'claim'],
-                Object.keys(claimKeys).filter(key => plan.claims[claimKeys[key]].act !== 'recommend' || claimKeys[key] === plan.publicPlan.main)));
+                Object.keys(claimKeys).filter(key => canWriteEditorialClaim(plan, block, claimKeys[key]))));
         return [{kind: 'claim', value: claim.rendered, id}];
     });
     const sectionSources = {short: toParts('short'), full: toParts('full')};

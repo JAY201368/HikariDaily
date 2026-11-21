@@ -6,11 +6,11 @@ import type { KnowledgeSnapshot, ModelArtifact } from '../contracts';
 export const BLOCK_VERSIONS = {
     manifest: 'journal-block-manifest-v1',
     catalog: 'journal-block-catalog-v3',
-    context: 'journal-group-context-v4',
+    context: 'journal-group-context-v5',
     factSheet: 'journal-block-facts-v1',
     wire: 'journal-block-draft-v1',
     analysisPrompt: 'journal-block-analysis-v4',
-    editorialPrompt: 'journal-block-editorial-v2',
+    editorialPrompt: 'journal-block-editorial-v3',
     compiler: 'journal-block-compiler-v1',
     validator: 'journal-block-validator-v1',
     editorial: 'journal-editorial-plan-v1',

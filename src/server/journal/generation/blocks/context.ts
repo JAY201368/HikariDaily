@@ -3,7 +3,7 @@ import type { SiteModelRequest } from '../../model';
 import { completionBody } from '../../model/http';
 import { digest } from '../../store/contracts';
 import type { BlockCatalog, BlockCatalogs, CatalogEntry } from './catalog';
-import { assertEditorialPlan, editorialSlice, EDITORIAL_STYLE, type AnalysisFactSheet, type EditorialPlan } from './editorial-plan';
+import { assertEditorialPlan, canWriteEditorialClaim, editorialSlice, EDITORIAL_STYLE, type AnalysisFactSheet, type EditorialPlan } from './editorial-plan';
 import { BLOCK_VERSIONS, assertBlockManifest, sortedUnique, stableCompare, type BlockKey, type BlockManifest, type BlockSpec, type BlockStage, type PlanningConfig } from './manifest';
 import { batchDraftSchema, BlockIssueSchema, type BlockIssue } from './wire';
 
@@ -77,7 +77,8 @@ export function createGroupContexts(manifest: BlockManifest, source: BlockCatalo
             }));
             const editorial = editing && plan ? editorialSlice(plan, block) : null;
             const consumptionDigest = editorial ? digest({shared, editorial}) : null;
-            const claimKeys = Object.fromEntries(sortedUnique(editorial?.duty.claimIds ?? []).map((id, i) => [`c${i}`, id]));
+            const claimKeys = plan && editorial ? Object.fromEntries(sortedUnique(editorial.duty.claimIds).flatMap((id, i) =>
+                canWriteEditorialClaim(plan, block, id) ? [[`c${i}`, id]] : [])) : {};
             const repair = repairs[key] ?? null;
             if (repair) {
                 if (!/^[a-f0-9]{64}$/u.test(repair.parentDigest) || !repair.issues.length ||
@@ -129,7 +130,14 @@ const COMMON_INSTRUCTIONS = '依照各写入键的字段输出一个完整 JSON 
 const ANALYSIS_PROSE_INSTRUCTIONS = 'explanation 写定性的摄影因果与拍法。数字（含中文数词、「归零」）、单位和钟点只用 quantities，解释中不复述。无需量化时 quantities 填[]。降水预报不能证明湿面、积水或倒影；没有观测时用独立条件句给拍法，例如「若路面有积水，降低机位拍路灯倒影。」';
 const ANALYSIS_INSTRUCTIONS = 'scalarScope=[组号,位表]，-1为全组。位表中整数为索引，[a,b]含两端。q{组}.{项}指[字段号,原值,显示号]。weatherScope=[样本位表,天气行位表]。qw{行}.{样本}.{v|n|x|m}取观察点/最小/最大/均值，weather行的times索引time。qx{行}.{0|1}按comparisonScope选差值/阈值。晚霞按geometry.fields与原件索引：qf/qd/qc为帧/方向/单元，qt为窗口，qe/qs为汇总/扇区。范围根0为整体，随后为帧和物理窗口，类别0/1取extent/remainingExtent；用directionIndex/extentIndex还原。display条目为[单位,exact掩码,approximate掩码]，对应掩码第p位（权值2^p）为1才可用p位小数。优先填precision:null让程序选精度；需舍入用approximate。掩码为0则换显示或省去该数量。exact/approximate的threshold填null，比较阈值须有依据。数量须对应本段引用。只排列合资格窗口。';
 const CONDITIONAL_EVIDENCE_INSTRUCTIONS = '先选 factIds 和 factors[].factIds，再填 evidenceIds。allowed.evidence 是可直接选用的证据。allowed.evidenceNeedsFacts 中，每个证据键下的每组别名都须至少有一个已被本块选入前述事实字段；缺任意组就省略该证据。只列用到的证据。';
-const EDITORIAL_INSTRUCTIONS = '按栏目职责分别写完整短文与全文。以 text 片段写摄影动作，以 fact 片段引用事实，以 claim 片段引用本期受控判断。事实与主张由程序渲染。全文增加该栏细节。阻断风险下安排室内拍摄。删除免责尾句、占位和制作指令。各栏 dependencies 列该栏依赖键，在共用 dependencies 中查完整记录。记录的 factIds、evidenceIds、knowledgeKeys 及 factors 内的 factIds 按零起始下标查 dependencyReferenceIds。';
+const EDITORIAL_INSTRUCTIONS = [
+    '逐栏交付完整 short 与 full。按 duty 选有用依据和具体拍法，全文增加本栏独有的操作细节，细节交给对应职责栏。',
+    'fact 自动写光线、天气、风险与测值；claim 自动写窗口时间和状态。只用本栏 allowed 的别名。claim 中已有主推、备选、已过或停止推荐，按原状态选用。',
+    'text 只写站位、选景、构图、用光和操作。日期、钟点、上午、傍晚、日出日落、数字、中文数词、分数、倍数、天气受光状态、窗口取舍都交给 fact 或 claim，引用后不在 text 复述。',
+    '如有对应别名，用 [{"fact":"f3"},{"text":"从窗边侧向取景，用窗框切出主体轮廓。"}]，或 [{"claim":"c2"},{"text":"沿墙调整机位，把主体与背景错开。"}]。缺合适引用时直接写动作。湿面只写独立条件句，例如「若路面有积水，降低机位拍路灯倒影。」阻断风险下安排室内动作，删免责尾句。',
+    '依本栏 dependencies 的键查共用 dependencies。记录的 factIds、evidenceIds、knowledgeKeys 及 factors 内的 factIds 按零起始下标查 dependencyReferenceIds。',
+].join('\n');
+const EDITORIAL_REPAIR_GUIDANCE = '按问题路径修复：数值、天气和窗口状态改用本栏可写 fact 或 claim；删 text 中的重复事实，保留本栏具体动作。不在 text 延伸相邻 claim 的状态。';
 const REPAIR_INSTRUCTIONS = '为当前键提交完整替换草稿。用对应父稿、问题路径和本块目录定位并修正错误。';
 const REPAIR_ENTRY_INSTRUCTIONS = '本块目录项是 sharedEntryIds 与本块 entries 的并集，在共用 evidence 中按键取值。';
 const ANALYSIS_REPAIR_GUIDANCE = {
@@ -226,7 +234,8 @@ export function makeBatchEnvelope(groups: readonly GroupContext[], keys: readonl
         promptVersion: group.promptVersion,
         instructions: [COMMON_INSTRUCTIONS, ...(analysis ? [ANALYSIS_PROSE_INSTRUCTIONS, ANALYSIS_INSTRUCTIONS] : [EDITORIAL_INSTRUCTIONS]),
             contexts.some(context => Object.keys(context.catalog.evidenceNeedsFacts).length) ? CONDITIONAL_EVIDENCE_INSTRUCTIONS : '',
-            repairing ? REPAIR_INSTRUCTIONS : '', sharedEntryIds.size ? REPAIR_ENTRY_INSTRUCTIONS : '', ...repairGuidance].filter(Boolean).join('\n'),
+            repairing ? REPAIR_INSTRUCTIONS : '', repairing && !analysis ? EDITORIAL_REPAIR_GUIDANCE : '',
+            sharedEntryIds.size ? REPAIR_ENTRY_INSTRUCTIONS : '', ...repairGuidance].filter(Boolean).join('\n'),
         input: {versions: BLOCK_VERSIONS, ...group.shared, factSheetDigest: group.factSheetDigest, planDigest: group.editionPlanDigest, evidence,
             ...(sharedEntryIds.size ? {sharedEntryIds: [...sharedEntryIds]} : {}),
             ...(analysis ? {} : editorialDependencyDirectory(contexts)), blocks},

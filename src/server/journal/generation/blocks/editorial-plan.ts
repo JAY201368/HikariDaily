@@ -159,6 +159,12 @@ export function createEditorialPlan(manifest: BlockManifest, models: ModelArtifa
 }
 const MANUAL_ROLES = new Set(['timing', 'light', 'composition', 'operation', 'film', 'alternative']);
 
+export function canWriteEditorialClaim(plan: EditorialPlan, block: BlockSpec, id: string) {
+    const claim = plan.claims[id];
+    return !!claim && plan.duties[block.blockKey]?.claimIds.includes(id) &&
+        (block.objectId !== 'headline' || claim.act !== 'recommend' || id === plan.publicPlan.main);
+}
+
 export function editorialSlice(plan: EditorialPlan, block: BlockSpec) {
     const duty = plan.duties[block.blockKey];
     if (block.kind !== 'section' || !duty) throw new Error('editorial-slice-missing');
