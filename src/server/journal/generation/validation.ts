@@ -10,7 +10,8 @@ import type { SupportIndex } from './evidence';
 import { analysisReferenceRules, type scopedReferenceCatalog, validateScopedReferences } from './reference-scopes';
 import { parseQuantityText, unsupportedQuantities } from './quantities';
 import type {EvidenceRange} from '../../../domain/photography/evidence-types';
-import { validateAnalysisQuantities } from './quantity-protocol';
+import { validateAnalysisQuantities, type JournalProsePolicy } from './quantity-protocol';
+import { containsFactualQuantity } from './quantity-phrases';
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 export const outdoorInvitation = (value: string) => value.split(/[。！？；，\n]/u).some(clause => {
     if (/^(?:别|不要|停止|取消|避开|远离|不安排|不推荐|没有)/u.test(clause.trim()))
@@ -20,13 +21,46 @@ export const outdoorInvitation = (value: string) => value.split(/[。！？；�
 export function journalDefensiveDisclaimer(value: string) {
     return hasDefensiveDisclaimer(value) || /(?:最终|实际)(?:的)?(?:呈现|画面|观感|表现|成片|效果)[^。！？；]{0,12}(?:视|看|由|依照?)(?:当时的?|实际的?)?(?:现场|实拍)[^。！？；]{0,10}(?:而定|决定|说了算|才清楚)/u.test(value.normalize('NFKC'));
 }
+const unsafeProse = (value: string) => externalInstruction(value) || /[<>]|\]\(|https?:\/\/|[\u0000-\u0008\u200b-\u200f\u202a-\u202e\u2060-\u206f]/u.test(value);
+const explicitPlaceholder = /\b(?:TODO|TBD)\b|(?:^|[。！？；，\n])\s*(?:待补(?:充)?|占位(?:符|文本|内容)?|略|省略)(?:[。！？；，\n]|$)|(?:正文|内容|详情)(?:待补|待完善|省略)/iu;
+const unobservedSurface = /湿(?:路面|地面|地反光|地倒影|地色彩)|(?:地面|路面|街面)(?:已|已经)?(?:湿|(?:有|出现|没有|无)?积水)|雨面|倒影清晰|已(?:有|出现)积水/u;
+const surfaceUnknown = /(?:不能|无法)(?:证明|确认).{0,8}(?:地面|路面|街面|积水|倒影)|(?:地面|路面|街面|积水|倒影|表面)(?:状态)?.{0,6}(?:未知|未观测|未确认)|(?:预报|降水|雨量).{0,4}不等于/u;
+const conditionalClause = (clause: string) =>
+    /^(?:若|倘若|如果|如遇|假如|只要|当(?!天|时|地|前|日|下|中|心))|^等(?:待|到)?.+(?:再|才|之后|以后).+/u.test(clause);
+const conditionalAction = /^(?:(?:则|就|便|可|建议)\s*)?(?:把|将|让|改|换|贴近|靠近|压低|降低|挪|移|站|沿|从|用|拍|取景|收进|收入|架|转向|选择|留|侧身|转身)/u;
+
+function publicationSceneClauses(clauses: ReturnType<typeof parseQuantityText>['clauses']) {
+    let active: number | null = null;
+    return clauses.map(({text, sentenceStart}) => {
+        const clause = text.trim();
+        // Carry a condition through its action clauses, stopping at the next
+        // sentence or an independent assertion.
+        const conditionalScene = conditionalClause(clause) || active === sentenceStart && conditionalAction.test(clause);
+        active = conditionalScene ? sentenceStart : null;
+        return {clause, conditionalScene};
+    });
+}
+
+function publicationProseIssues(value: string): string[] {
+    const issues: string[] = [];
+    if (unsafeProse(value)) issues.push('unsafe-text');
+    if (!/\p{L}/u.test(value) || explicitPlaceholder.test(value)) issues.push('incomplete-copy');
+    return issues;
+}
+
+const physicalState = /(?:云层|云量|降水|降雨|风速|空气质量|能见度|晚霞|霞色|霞光|直射|散射光|漫射光|柔光|硬光|天空|远山)(?:的?(?:条件|程度|对比|比例|表现))?(?:已|仍|全程|将|通常|很|太|较|明显|偏|较为|已经)?(?:厚|薄|强(?!调|化)|弱(?!化)|高|低|广|好|差|通透|清楚|清晰|稀少|集中|充足|不足|为主|受限|被削弱|被挡住|转为|稳定|减弱|增强|上升|下降|持续|结束|开始|形成|出现)|(?:会|将|已经|已|开始|停止|没有|无)(?:明显|持续)?(?:下雨|降雨|降水|晴天|雨夹雪|晚霞|霞光|日照|直射)|(?:天|天气)(?:已|仍|将)?(?:晴|转晴|转阴|阴沉)|(?:日出|日落)(?:已|仍|将)?(?:结束|开始|发生)/u;
+function publicationPhysicalClaim(value: string) {
+    return publicationSceneClauses(parseQuantityText(value).clauses).some(({clause, conditionalScene}) => !conditionalScene &&
+        (unobservedSurface.test(clause) && !surfaceUnknown.test(clause) || physicalState.test(clause)));
+}
+
 /** Controlled prose carries technique; factual assertions live in immutable slots.
  * Refusal/boilerplate and unsupported physical assertions therefore fail closed. */
 export function proseIssues(value: string): string[] {
     const issues: string[] = [];
     if (journalDefensiveDisclaimer(value))
         issues.push('defensive-disclaimer');
-    if (externalInstruction(value) || /[<>]|\]\(|https?:\/\/|[\u0000-\u0008\u200b-\u200f\u202a-\u202e\u2060-\u206f]/u.test(value))
+    if (unsafeProse(value))
         issues.push('unsafe-text');
     if (/\bfusion\b|\bfactIds\b|\bknowledgeKeys\b|既定主拍|不自行改选主拍|不临时另换主(?:推时段|线)|不必临时重新安排主线/iu.test(value))
         issues.push('production-directions');
@@ -46,10 +80,13 @@ export function proseIssues(value: string): string[] {
 /** Analysis is allowed to reason about physics. Each condition must hold across
  * the cited opportunity window; numerical assertions must occur in its support.
  * The model's proposed level remains a proposal, bounded separately by fusion. */
-export function analysisReasonIssues(value: string, models: ModelArtifact, opportunityId: string | null, exactRanges?: EvidenceRange[], factIds: readonly string[] = []): string[] {
+export function analysisReasonIssues(value: string, models: ModelArtifact, opportunityId: string | null, exactRanges?: EvidenceRange[],
+    factIds: readonly string[] = [], policy: JournalProsePolicy = 'legacy'): string[] {
     const parsed=parseQuantityText(value);
     value=parsed.text;
-    const issues = proseIssues(value).filter(i => !['free-factual-value', 'free-physical-claim'].includes(i));
+    const publication = policy === 'block-publication';
+    const issues = publication ? publicationProseIssues(value) :
+        proseIssues(value).filter(i => !['free-factual-value', 'free-physical-claim'].includes(i));
     const opportunity = models.photography.opportunities.find(o => o.id === opportunityId);
     const windows = models.photography.windows.filter(w => opportunity?.windowIds.includes(w.id));
     const ranges = exactRanges ?? (opportunity ? windows.map(window => window.range) : models.sunset.evaluationRanges);
@@ -60,7 +97,8 @@ export function analysisReasonIssues(value: string, models: ModelArtifact, oppor
     // that a deterministic absolute state exists. Its references and bounded
     // fusion remain checked separately. Unknown and conditional scenes have their
     // own branches; neither can upgrade an unknown structured physical level.
-    const clauses = parsed.clauses.map(clause => ({clause:clause.text,conditionalScene:/^(?:若|如果|当)/u.test(value.slice(clause.sentenceStart).trim())}));
+    const clauses = publication ? publicationSceneClauses(parsed.clauses) : parsed.clauses.map(clause => ({clause: clause.text,
+        conditionalScene: /^(?:若|如果|当)/u.test(value.slice(clause.sentenceStart).trim())}));
     for (const {clause, conditionalScene} of clauses) {
         const attributes = '(?:光|柔光|软光|成分|比例|条件|倾向|表现|程度|感|度|的|仍|也|已|较|偏|相对|稍|更){0,4}';
         const claim = (terms: string) => ({
@@ -82,8 +120,9 @@ export function analysisReasonIssues(value: string, models: ModelArtifact, oppor
         state(transparency, c => c.transparency.value !== null, c => c.transparency.value === 'clear', c => c.transparency.value !== null && c.transparency.value !== 'clear', 'analysis-transparency');
         // No surface observations exist in WeatherEvidence. An explicit absence
         // of observation is a data fact; an unconditional wet surface is not.
-        const surfaceUnknown = /(?:不能|无法)(?:证明|确认).{0,8}(?:地面|路面|街面|积水|倒影)|(?:地面|路面|街面|积水|倒影|表面)(?:状态)?.{0,6}(?:未知|未观测|未确认)|(?:预报|降水|雨量).{0,4}不等于/u.test(clause);
-        if (/湿(?:路面|地面|地反光|地倒影|地色彩)|(?:地面|路面|街面)(?:已|已经)?湿|(?:街面|路面|地面)积水|雨面|倒影清晰|已(?:有|出现)积水/u.test(clause) && !conditionalScene && !surfaceUnknown)
+        const wetSurface = publication ? unobservedSurface.test(clause) :
+            /湿(?:路面|地面|地反光|地倒影|地色彩)|(?:地面|路面|街面)(?:已|已经)?湿|(?:街面|路面|地面)积水|雨面|倒影清晰|已(?:有|出现)积水/u.test(clause);
+        if (wetSurface && !conditionalScene && !surfaceUnknown.test(clause))
             issues.push('analysis-unobserved-surface');
     }
     if (models.photography.risks.length)
@@ -93,7 +132,8 @@ export function analysisReasonIssues(value: string, models: ModelArtifact, oppor
         issues.push('analysis-peak-overall-conflict');
     const texts = factsForAnalysis(models, opportunityId, ranges);
     const referencedSunset=factIds.includes('sunset') && ranges.some(range=>models.sunset.evaluationRanges.some(sunset=>overlaps(range,sunset)));
-    if (parsed.claims.length && unsupportedQuantities(parsed, models, opportunityId, ranges, texts, referencedSunset)) issues.push('analysis-unsupported-number');
+    if (parsed.claims.length && (!publication || containsFactualQuantity(value)) &&
+        unsupportedQuantities(parsed, models, opportunityId, ranges, texts, referencedSunset)) issues.push('analysis-unsupported-number');
     for (const time of parsed.clocks)
         if (!texts.includes(time.text))
             issues.push('analysis-unsupported-time');
@@ -141,7 +181,15 @@ export function editorialKnowledgeIssues(id: string, key: string, models: ModelA
     if (entry && topics && !entry.entry.topics.some(topic => topics.includes(topic))) issues.push('knowledge-topic');
     return issues;
 }
-export function editorialCopyIssues(value: string, models: ModelArtifact, freeText?: string) {
+export function editorialCopyIssues(value: string, models: ModelArtifact, freeText?: string, policy: JournalProsePolicy = 'legacy') {
+    if (policy === 'block-publication') {
+        const authored = freeText ?? value;
+        const issues = publicationProseIssues(value);
+        if (containsFactualQuantity(authored)) issues.push('free-factual-value');
+        if (publicationPhysicalClaim(authored)) issues.push('free-physical-claim');
+        if (models.photography.risks.some(r => r.code !== 'air-quality') && outdoorInvitation(value)) issues.push('risk-action');
+        return issues;
+    }
     const factual = new Set(['free-factual-value', 'free-physical-claim']);
     const issues = proseIssues(value).filter(code => freeText === undefined || !factual.has(code));
     if (freeText !== undefined) issues.push(...proseIssues(freeText).filter(code => factual.has(code)));
@@ -150,7 +198,8 @@ export function editorialCopyIssues(value: string, models: ModelArtifact, freeTe
     return issues;
 }
 export type EditorialFreeText = ReadonlyMap<string, {short: string; full: string}>;
-export function validateEditorial(value: unknown, models: ModelArtifact, knowledge: KnowledgeSelection[], freeText?: EditorialFreeText): string[] {
+export function validateEditorial(value: unknown, models: ModelArtifact, knowledge: KnowledgeSelection[], freeText?: EditorialFreeText,
+    policy: JournalProsePolicy = 'legacy'): string[] {
     const parsed = z.strictObject({
         sections: z.array(CopySchema)
     }).safeParse(value);
@@ -169,21 +218,22 @@ export function validateEditorial(value: unknown, models: ModelArtifact, knowled
             issues.push(...editorialKnowledgeIssues(section.id, key, models, knowledge).map(code => `${code}:${section.id}`));
         for (const variant of ['short', 'full'] as const) {
             const v = section[variant];
-            issues.push(...editorialCopyIssues(v, models, freeText?.get(section.id)?.[variant]).map(code => code === 'risk-action' ? `${code}:${section.id}` : `${code}:${section.id}:${variant}`));
+            issues.push(...editorialCopyIssues(v, models, freeText?.get(section.id)?.[variant], policy).map(code => code === 'risk-action' ? `${code}:${section.id}` : `${code}:${section.id}:${variant}`));
         }
-        if (section.short === section.full)
+        if (policy === 'legacy' && section.short === section.full)
             issues.push(`short-full-duplicate:${section.id}`);
     }
-    for (const genre of GENRES) {
+    if (policy === 'legacy') for (const genre of GENRES) {
         const actions = sections.filter(s => s.id.startsWith(`${genre}:`) && !s.id.endsWith(':timing')).map(s => s.full);
         if (new Set(actions).size !== actions.length)
             issues.push(`duplicated-manual:${genre}`);
     }
     return [...new Set(issues)];
 }
-export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowledge: KnowledgeSelection[], support: SupportIndex, referenceCatalog?: ReturnType<typeof scopedReferenceCatalog>): string[] {
+export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowledge: KnowledgeSelection[], support: SupportIndex,
+    referenceCatalog?: ReturnType<typeof scopedReferenceCatalog>, policy: JournalProsePolicy = 'legacy'): string[] {
     const issues: string[] = [];
-    if (a.quantityProtocol) issues.push(...validateAnalysisQuantities(a, models, support));
+    if (a.quantityProtocol) issues.push(...validateAnalysisQuantities(a, models, support, policy));
     const reasonTexts = (kind: 'opportunity' | 'sunset' | 'tradeoff', id: string, legacy: string) =>
         a.quantityProtocol ? a.quantityProtocol.reasons.find(binding=>binding.scope.kind===kind&&binding.scope.id===id)?.blocks.map(block=>block.explanation) ?? [] : [legacy];
     const { facts, factApplies, opportunitySupport, relevantEvidence } = referenceCatalog?.rules ?? analysisReferenceRules(models);
@@ -212,7 +262,7 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
         for (const key of proposal.knowledgeKeys)
             if (!knowledge.some(entry => entry.key === key && entry.opportunityIds.includes(proposal.id) && knowledgeApplies(models, entry))) add('analysis-knowledge-scope', `${proposal.id}/${key}`);
         for (const text of reasonTexts('opportunity',proposal.id,proposal.reason))
-            for (const issue of analysisReasonIssues(text, models, proposal.id, undefined, [...proposal.factIds, ...proposal.factors.flatMap(factor=>factor.factIds)].filter(id=>factApplies(id,proposal.id,ranges)))) add(issue, proposal.id);
+            for (const issue of analysisReasonIssues(text, models, proposal.id, undefined, [...proposal.factIds, ...proposal.factors.flatMap(factor=>factor.factIds)].filter(id=>factApplies(id,proposal.id,ranges)), policy)) add(issue, proposal.id);
         for (const [index, factor] of proposal.factors.entries())
             for (const id of factor.factIds)
                 if (!factApplies(id, proposal.id, ranges)) add('factor-fact-reference', `${proposal.id}/factors[${index}]/${id}`);
@@ -224,7 +274,7 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
         if (!relevantEvidence(resolve(id), models.sunset.evaluationRanges, true, new Set(models.sunset.evidenceIds))) add('sunset-reference', id);
     if (a.sunset.knowledgeKeys.length) add('sunset-knowledge-scope', 'sunset.knowledgeKeys');
     for (const text of reasonTexts('sunset','sunset',a.sunset.reason))
-        for (const issue of analysisReasonIssues(text, models, null)) add(issue, 'sunset.reason');
+        for (const issue of analysisReasonIssues(text, models, null, undefined, [], policy)) add(issue, 'sunset.reason');
     for (const [index, factor] of a.sunset.factors.entries())
         for (const id of factor.factIds)
             if (!facts.has(id)) add('factor-fact-reference', `sunset/factors[${index}]/${id}`);
@@ -240,12 +290,13 @@ export function validateAIAnalysis(a: AIAnalysis, models: ModelArtifact, knowled
         for (const id of tradeoff.factIds)
             if (!facts.has(id) || window && !factApplies(id, window.opportunityId, [window.range])) add('tradeoff-fact-reference', `${tradeoff.windowId}/${id}`);
         for (const text of reasonTexts('tradeoff',tradeoff.windowId,tradeoff.reason))
-            for (const issue of analysisReasonIssues(text, models, window?.opportunityId ?? null, window ? [window.range] : [], window ? tradeoff.factIds.filter(id=>factApplies(id,window.opportunityId,[window.range])) : [])) add(issue, tradeoff.windowId);
+            for (const issue of analysisReasonIssues(text, models, window?.opportunityId ?? null, window ? [window.range] : [], window ? tradeoff.factIds.filter(id=>factApplies(id,window.opportunityId,[window.range])) : [], policy)) add(issue, tradeoff.windowId);
     }
     return [...new Set(issues)];
 }
 
-export function checkJournal(body: JournalContent, models: ModelArtifact, fusion: z.infer<typeof FusionSchema>, ai: AIAnalysis | null, knowledge: KnowledgeSelection[], freeText?: EditorialFreeText) {
+export function checkJournal(body: JournalContent, models: ModelArtifact, fusion: z.infer<typeof FusionSchema>, ai: AIAnalysis | null,
+    knowledge: KnowledgeSelection[], freeText?: EditorialFreeText, policy: JournalProsePolicy = 'legacy') {
     const issues: string[] = [];
     if (!JournalContentSchema.safeParse(body).success)
         issues.push('content-structure');
@@ -268,9 +319,9 @@ export function checkJournal(body: JournalContent, models: ModelArtifact, fusion
     if (body.mode === 'ai')
         issues.push(...validateEditorial({
             sections: allCopies(body)
-        }, models, knowledge, freeText));
+        }, models, knowledge, freeText, policy));
     // Every public factual/metadata and deterministic sentence is scanned too.
-    if (journalDefensiveDisclaimer(JSON.stringify(body)))
+    if (policy === 'legacy' && journalDefensiveDisclaimer(JSON.stringify(body)))
         issues.push('defensive-disclaimer');
     if (models.photography.risks.some(r => r.code !== 'air-quality'))
         for (const c of allCopies(body))

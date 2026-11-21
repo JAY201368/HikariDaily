@@ -102,7 +102,7 @@ export function createBlockCatalogs(manifest: BlockManifest, models: ModelArtifa
     const indices = (mask: number) => prompt.indices[mask].flatMap(value =>
         typeof value === 'number' ? [value] : Array.from({length: value[1] - value[0] + 1}, (_, index) => value[0] + index));
     const quantityRules = add('quantity:definitions', {weatherTupleDefinitions: input.weatherTupleDefinitions,
-        comparisonTupleDefinitions: weather.comparisonTupleDefinitions, units: prompt.units, proseLiteralPolicy: prompt.proseLiteralPolicy});
+        comparisonTupleDefinitions: weather.comparisonTupleDefinitions, units: prompt.units});
     function quantityEntries(scope: ReferenceScope, evidenceKeys: string[]) {
         const row = prompt.scopes.find(([id]) => id === scope.id);
         if (!row) throw new Error('block-quantity-entry');

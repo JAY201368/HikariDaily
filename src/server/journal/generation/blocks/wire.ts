@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { AIAnalysisSchema, CopySchema, JournalContentSchema, ScopedAIAnalysisWireSchema } from '../contracts';
-import { ScopedQuantityRequestSchema, ScopedWireReasonSchema } from '../quantity-contracts';
+import { BlockAIAnalysisSchema, CopySchema, JournalContentSchema, ScopedAIAnalysisWireSchema } from '../contracts';
+import { BlockExplanationSchema, ScopedQuantityRequestSchema, ScopedWireReasonSchema } from '../quantity-contracts';
 import { BLOCK_VERSIONS, type BlockKind, type BlockKey, type BlockSpec } from './manifest';
 import type { BlockCatalog } from './catalog';
 import { BlockSteps } from './compiler-steps';
@@ -9,11 +9,13 @@ const shortKey = z.string().regex(/^[a-z][a-z0-9]{0,11}$/u).max(12);
 const shortBound = CopySchema.shape.short.maxLength!;
 const fullBound = CopySchema.shape.full.maxLength!;
 const claimKey = shortKey;
-const factor = AIAnalysisSchema.shape.sunset.shape.factors.element;
+const factor = BlockAIAnalysisSchema.shape.sunset.shape.factors.element;
 const quantity = ScopedQuantityRequestSchema.extend({
     display: ScopedQuantityRequestSchema.shape.display.extend({unit: z.string().min(1).max(32)}),
 });
-const reason = ScopedWireReasonSchema.element.extend({quantities: quantity.array().max(3)}).array().min(1).max(2);
+const reason = ScopedWireReasonSchema.element.extend({
+    explanation: BlockExplanationSchema, quantities: quantity.array().max(3),
+}).array().min(1).max(2);
 const copySegments = (limit: number) => segment(limit).array().min(1).max(limit).refine(items =>
     items.reduce((sum, item) => sum + ('text' in item ? item.text.length : 1), 0) <= limit, 'copy-length');
 const refs = shortKey.array();
@@ -34,14 +36,14 @@ export const BlockDraftSchemas = {
 export type BlockDrafts = {[Kind in BlockKind]: z.infer<typeof BlockDraftSchemas[Kind]>};
 
 export const ConsumerBlockSchemas = {
-    opportunity: AIAnalysisSchema.shape.opportunities.element,
-    window: AIAnalysisSchema.shape.tradeoffs.element,
-    sunset: AIAnalysisSchema.shape.sunset,
-    preferences: AIAnalysisSchema.shape.preferredWindowIds,
+    opportunity: BlockAIAnalysisSchema.shape.opportunities.element,
+    window: BlockAIAnalysisSchema.shape.tradeoffs.element,
+    sunset: BlockAIAnalysisSchema.shape.sunset,
+    preferences: BlockAIAnalysisSchema.shape.preferredWindowIds,
     section: CopySchema,
 } as const;
 export type ConsumerBlocks = {[Kind in BlockKind]: z.infer<typeof ConsumerBlockSchemas[Kind]>};
-export const MasterJournalSchema = z.strictObject({analysis: AIAnalysisSchema, content: JournalContentSchema});
+export const MasterJournalSchema = z.strictObject({analysis: BlockAIAnalysisSchema, content: JournalContentSchema});
 
 /** Dispatch and parsing share the batch schema derived below. */
 export const BlockContracts = {

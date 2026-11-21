@@ -70,10 +70,15 @@ export const ReasonBindingSchema = z.strictObject({
     renderedReason: text,
     renderedDigest: text.regex(/^[a-f0-9]{64}$/),
 });
+export const BlockExplanationSchema = z.string().min(1).max(120);
+export const BlockReasonBindingSchema = ReasonBindingSchema.extend({
+    blocks: ReasonBindingSchema.shape.blocks.element.extend({explanation: BlockExplanationSchema}).array().min(1).max(2),
+});
 export const QuantityProtocolSchema = z.strictObject({
     version: z.literal('journal-quantity-protocol-v1'),
     reasons: z.array(ReasonBindingSchema),
 });
+export const BlockQuantityProtocolSchema = QuantityProtocolSchema.extend({reasons: z.array(BlockReasonBindingSchema)});
 export type QuantityReference = z.infer<typeof QuantityReferenceSchema>;
 export type QuantityRequest = z.infer<typeof QuantityRequestSchema>;
 export type QuantitySnapshot = z.infer<typeof QuantitySnapshotSchema>;

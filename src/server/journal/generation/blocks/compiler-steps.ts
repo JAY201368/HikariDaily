@@ -153,7 +153,8 @@ function validateReason<K extends 'opportunity' | 'window' | 'sunset'>(block: Bl
     const window = scope.kind === 'tradeoff' ? catalogs.references.rules.windows.get(scope.id)! : null;
     const opportunity = scope.kind === 'opportunity' ? scope.id : window?.opportunityId ?? null;
     const factIds = [...block.value.factIds, ...('factors' in block.value ? block.value.factors.flatMap(factor => factor.factIds) : [])];
-    const checks = (text: string) => sortedUnique([...freeQuantityExplanationIssues(text), ...analysisReasonIssues(text, models, opportunity, ranges, factIds)]);
+    const checks = (text: string) => sortedUnique([...freeQuantityExplanationIssues(text, 'block-publication'),
+        ...analysisReasonIssues(text, models, opportunity, ranges, factIds, 'block-publication')]);
     const local = block.reason.blocks.flatMap((item, index) => checks(item.explanation).map(code => issue(code, ['reason', index, 'explanation'])));
     if (block.reason.blocks.length > 1) {
         const joint = block.reason.blocks.map(item => item.explanation).join('');
@@ -164,6 +165,10 @@ function validateReason<K extends 'opportunity' | 'window' | 'sunset'>(block: Bl
         local.push(issue('window-past-action', ['reason']));
     if (window && window.qualification !== 'eligible' && action)
         local.push(issue('window-qualification-action', ['reason'], [window.qualification]));
+    if (models.photography.risks.some(risk => risk.code !== 'air-quality' && ranges.some(range =>
+        Date.parse(risk.start) < Date.parse(range.end) && Date.parse(risk.end) > Date.parse(range.start))) &&
+        block.reason.blocks.some(item => outdoorInvitation(item.explanation)))
+        local.push(issue('risk-action', ['reason']));
     return local;
 }
 
@@ -234,13 +239,10 @@ const validateSection: ValidateStep<'section'> = ({value, sectionSources}, conte
         const text = finalizeReaderText(value[variant]);
         const free = sectionFreeText(sectionSources[variant]);
         return [
-            ...editorialCopyIssues(text, models, free).map(code => issue(code, [variant])),
-            ...(/\p{L}/u.test(text) ? [] : [issue('incomplete-copy', [variant])]),
-            ...freeQuantityExplanationIssues(free).map(() => issue('free-factual-value', [variant])),
+            ...editorialCopyIssues(text, models, free, 'block-publication').map(code => issue(code, [variant])),
             ...checkSectionActions(sectionSources[variant], context, inputs, variant),
         ];
     });
-    if (finalizeReaderText(value.short) === finalizeReaderText(value.full)) issues.push(issue('short-full-duplicate', ['full']));
     for (const [index, key] of value.knowledgeKeys.entries())
         issues.push(...editorialKnowledgeIssues(value.id, key, models, knowledge).map(code => issue(code, ['knowledgeKeys', index])));
     return issues;

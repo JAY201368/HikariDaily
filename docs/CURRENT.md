@@ -4,7 +4,7 @@
 
 ## 当前目标
 
-阶段 01 已归档，32 张任务卡中 31 张已验收，真实首期出刊与真实 worker 中断接管由阶段 02 承接。阶段 02 已进入实施，以当前流程进度和验收账本为准。先在原生成链交付公共知识检索和管理员命令切换模型，再验证分批生成、含审查的完整候选和 30 分钟时限，随后接入块账本与恢复。[最终设计](JOURNAL_BLOCK_PIPELINE.md) · [当前流程](workflow/current.md) · [旧阶段交接](workflow/archive/01-interpretation-shared-journal/HANDOFF.md)
+阶段 01 已归档，32 张任务卡中 31 张已验收，真实首期出刊与真实 worker 中断接管由阶段 02 承接。阶段 02 已交付公共知识检索、管理员命令切换模型和分块生成核心，正在隔离验收完整候选与终审。新版以 15 分钟为生成与终审的耗时目标，30 分钟为硬上限。核心验收后接入块账本、恢复和每小时更新。[最终设计](JOURNAL_BLOCK_PIPELINE.md) · [当前流程](workflow/current.md) · [旧阶段交接](workflow/archive/01-interpretation-shared-journal/HANDOFF.md)
 
 计划本沿用[已确认设计](SHOOTING_PLANNER_DESIGN.md)，本机使用与显式账户同步已接入。新增能力入口需兼容本机快照、上传后的账户计划和既有数据。
 

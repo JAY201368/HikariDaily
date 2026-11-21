@@ -270,3 +270,25 @@ export function parseQuantityText(original: string): QuantityText {
     return document;
 }
 export const quantityClaims = (original: string): QuantityClaim[] => parseQuantityText(original).claims;
+
+const weatherContext = /天气|预报|实测|云(?:量|层|覆盖)|能见度|气温|温度|风(?:力|速|级)|阵风|湿度|直射(?:比|辐射)|辐照|辐射|降水|下雨|降雨|雨量|降雪|晚霞|霞色|着色|气压|污染|空气质量|太阳高度/u;
+const timingContext = /(?:窗口|(?:本|此|该)窗|时段|日[出落]|今[天晚晨]|明[天早晚]|清晨|凌晨|早上|上午|中午|下午|傍晚|黄昏|夜间|开始|结束|截至|预留)/u;
+const clockOrDate = /\d{1,2}点(?!位|钟头|布光|透视)|[零〇一二两三四五六七八九十]+点(?:半|整|[零〇一二三四五六七八九十\d]+分)|\d{1,2}时(?:[\d一二三四五六七八九十]+分|整)|(?:\d{4}年)?\d{1,2}月\d{1,2}[日号]|\d{4}[-/]\d{1,2}[-/]\d{1,2}/u;
+const actionCount = /^-?\d+(?:\.\d+)?\s*(?:张|组|次|帧|部|台|套|个(?:机位|画面|角度|画幅))/u;
+
+/** A value in a declared fact field or a weather/time assertion needs a typed
+ * reference. Camera settings, action counts and words such as 半身 stay prose. */
+export function containsFactualQuantity(value: string): boolean {
+    const {text, clocks, claims, clauses} = parseQuantityText(value);
+    if (clocks.length || clockOrDate.test(text) || claims.some(claim =>
+        !['unknown', 'duration', 'wavelength'].includes(claim.field))) return true;
+    return clauses.some(clause => {
+        const local = claims.filter(claim => claim.index >= clause.index && claim.index < clause.end);
+        if (weatherContext.test(clause.text))
+            return local.some(claim => !actionCount.test(text.slice(claim.index, clause.end))) ||
+                /百分之|[一二两三四五六七八九十半几数][成级度]|[零〇一二两三四五六七八九十半\d]+倍|翻倍|倍增|减半|归零/u.test(clause.text);
+        return timingContext.test(clause.text) &&
+            (/[零〇一二两三四五六七八九十\d]+(?:点(?!位|钟头|布光|透视)|时(?!段|间|机|光|钟|长|分|候)|刻钟)|半(?:小时|钟头)/u.test(clause.text) ||
+                local.some(claim => claim.field === 'duration'));
+    });
+}

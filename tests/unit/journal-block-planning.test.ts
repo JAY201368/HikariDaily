@@ -216,7 +216,7 @@ describe('T01 frozen block planning', () => {
         const envelope = makeBatchEnvelope(editorial, [headline.block.blockKey]);
         expect(envelope.message).toMatchObject({promptVersion: BLOCK_VERSIONS.editorialPrompt,
             input: {blocks: {b0: {allowed: {claims: headline.claimKeys}}}}});
-        expect(envelope.message.instructions).toContain('引用后不在 text 复述');
+        expect(envelope.message.instructions).toContain('事实性的日期、钟点、天气、受光和窗口状态用 fact 或 claim');
         expect(envelope.message.instructions).toContain('缺合适引用时直接写动作');
     });
 
@@ -375,7 +375,7 @@ describe('T01 frozen block planning', () => {
         const planned = planReviewRounds(shape, compatible, evidence, measurement);
         expect(planned.state).toBe('fits');
         if (!('rounds' in planned) || !planned.rounds) throw new Error('missing planned review rounds');
-        expect(planned.rounds[1].promptBytes).toBeGreaterThan(planned.rounds[0].promptBytes + 100_000);
+        expect(planned.rounds[1].promptBytes).toBeGreaterThan(planned.rounds[0].promptBytes + 50_000);
         expect(planned.rounds[1].httpBodyBytes).toBeGreaterThan(planned.rounds[1].promptBytes);
         const expectedKeys = shape.sections.map(section => section.key);
         const input: ReviewInput = {...shape, round: 1, previous: null, sections: shape.sections.map(({key, duty, authorityRefs, ownedBy}) => ({
@@ -384,7 +384,7 @@ describe('T01 frozen block planning', () => {
         expect(checkActualReview(input, expectedKeys, compatible, evidence, planned.rounds[0])).toMatchObject({capacity: {state: 'fits'}, exceededPlan: false});
 
         const later: ReviewInput = {...input, round: 2, previous: {
-            issues: [{ruleCode: 'section-scope', responsibleKeys: ['s0'], relatedKeys: ['s1'], fieldPath: ['s0', 'short'],
+            issues: [{ruleCode: 'missing-content', responsibleKeys: ['s0'], relatedKeys: ['s1'], fieldPath: ['s0', 'short'],
                 quote: '整理近处物体的轮廓', authorityRefs: ['a0'], repairInstruction: '给出当前最值得拍摄的主体。'}],
             changes: [{fieldPath: ['s0', 'short'], before: digest('before'), after: digest('after'), changedFrom: 0, removedLength: 5, insertedLength: 7}],
             protocolIssue: null,

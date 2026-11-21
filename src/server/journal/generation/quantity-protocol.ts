@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AIAnalysisSchema, type AIAnalysis, type AIAnalysisWire, type ModelArtifact } from './contracts';
-import { type QuantityReference, type QuantityRequest, type QuantitySnapshot, type QuantityAssertion, type ReasonBinding, type WireReason, QuantityProtocolSchema, QuantitySnapshotSchema, QuantityUnitError } from './quantity-contracts';
+import { type QuantityReference, type QuantityRequest, type QuantitySnapshot, type QuantityAssertion, type ReasonBinding, type WireReason, BlockQuantityProtocolSchema, QuantityProtocolSchema, QuantitySnapshotSchema, QuantityUnitError } from './quantity-contracts';
+import { containsFactualQuantity } from './quantity-phrases';
 import { componentQuantities, convertedQuantity, quantitySupported, quantityUnitOptions, quantityUnitCatalog, type QuantityClaim } from './quantities';
 import { evidenceGroupApplies, type SupportIndex } from './evidence';
 import { PHOTOGRAPHY_GOAL_UNITS } from '../../../domain/photography/evidence-units';
@@ -636,7 +637,10 @@ function numberText(assertion: QuantityAssertion) {
     return `${modifier}${assertion.value}${displayUnits[assertion.unit] ?? assertion.unit}`;
 }
 
-export function freeQuantityExplanationIssues(text: string): string[] {
+export type JournalProsePolicy = 'legacy' | 'block-publication';
+
+export function freeQuantityExplanationIssues(text: string, policy: JournalProsePolicy = 'legacy'): string[] {
+    if (policy === 'block-publication') return containsFactualQuantity(text) ? ['analysis-free-quantity'] : [];
     // Fixed photography action counts are prose. Numerical conditions, clocks,
     // fractions, multipliers and Chinese numerical claims use typed references.
     const prose = text.normalize('NFKC').replace(new RegExp(allowedQuantityProse.join('|'), 'gu'), '');
@@ -772,8 +776,10 @@ export function restoreQuantitySnapshotOrder(analysis: AIAnalysis, models: Model
 /** Validate the saved assertion and text against current evidence, without
  * replacing either with a freshly rendered current value. */
 
-export function validateAnalysisQuantities(analysis: AIAnalysis, models: ModelArtifact, support: SupportIndex): string[] {
-    const protocol = QuantityProtocolSchema.safeParse(analysis.quantityProtocol);
+export function validateAnalysisQuantities(analysis: AIAnalysis, models: ModelArtifact, support: SupportIndex,
+    policy: JournalProsePolicy = 'legacy'): string[] {
+    const schema = policy === 'block-publication' ? BlockQuantityProtocolSchema : QuantityProtocolSchema;
+    const protocol = schema.safeParse(analysis.quantityProtocol);
     if (!protocol.success)
         return ['analysis-quantity-protocol'];
     const scopes = [
@@ -814,7 +820,7 @@ export function validateAnalysisQuantities(analysis: AIAnalysis, models: ModelAr
         try {
             const context = contextFor(analysis, scope, models);
             for (const block of binding.blocks) {
-                for (const issue of freeQuantityExplanationIssues(block.explanation))
+                for (const issue of freeQuantityExplanationIssues(block.explanation, policy))
                     add(issue);
                 for (const quantity of block.quantities) {
                     if (quantityDigest(quantity.originalSupport) !== quantity.originalSupportDigest)

@@ -2,7 +2,7 @@
 
 本页描述当前源码的模块关系及本阶段目标合同；产品目标见 [需求](../requirement.md)，详细约定见 [规格](../spec.md)。依赖版本由 [package.json](../package.json) 与锁文件决定。
 
-已有共享后台、SSR/API 读取、桌面呈现及独立评价来自[摄影解释层与共享日刊设计](INTERPRETATION_DESIGN.md)。下文数据流描述 cc22598 基线。阶段 02 的目标合同见[分块生成、编译、检索与模型切换设计](JOURNAL_BLOCK_PIPELINE.md)，实施停在首次派发前。[阶段入口](workflow/current.md)
+已有共享后台、SSR/API 读取、桌面呈现及独立评价来自[摄影解释层与共享日刊设计](INTERPRETATION_DESIGN.md)。下文数据流描述现有日刊后台。阶段 02 的分块引擎先经隔离入口验收，再接入每小时更新，采用事实、风险及完整性终审和提示词风格指导。[分块生成设计](JOURNAL_BLOCK_PIPELINE.md) · [阶段入口](workflow/current.md)
 
 ## 数据流
 

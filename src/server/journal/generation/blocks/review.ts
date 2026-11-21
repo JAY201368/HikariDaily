@@ -1,20 +1,19 @@
 import { assertPublicJson, digest } from '../../store/contracts';
 import type { SiteModelRequest } from '../../model';
 import { externalInstruction } from '../knowledge';
-import { proseIssues } from '../validation';
 import { allCopies } from '../../../../content/journal';
 import type { JournalContent } from '../contracts';
 import type { AcceptedBlock } from './compiler';
 import type { RepairContext } from './context';
-import { duplicateOwner, journalEditionDraftDigest, type AssembledEdition, type AttributedBlockIssue, type EditionClosure } from './assembly';
-import { assertEditorialPlan, EDITORIAL_STYLE, type EditorialPlan } from './editorial-plan';
+import { journalEditionDraftDigest, type AssembledEdition, type AttributedBlockIssue, type EditionClosure } from './assembly';
+import { assertEditorialPlan, type EditorialPlan } from './editorial-plan';
 import { assertBlockManifest, BLOCK_VERSIONS, stableCompare, type BlockKey, type BlockManifest } from './manifest';
 import { decodeJournalObject } from './parse';
-import { ReviewBindingSchema, ReviewInputSchema, ReviewProofSchema, reviewOutputSchema, reviewPrompt, reviewSectionGrants, reviewSectionType,
+import { isReviewStyleNote, ReviewBindingSchema, ReviewInputSchema, ReviewProofSchema, reviewOutputSchema, reviewPrompt, reviewSectionGrants, reviewSectionType,
     type ReviewAuthorityShape,
     type ReviewBinding, type ReviewInput, type ReviewIssue, type ReviewProof } from './review-contract';
 
-type Authority = {id: string; kind: 'fact' | 'claim' | 'knowledge' | 'duty' | 'style' | 'rule'; text: string};
+type Authority = {id: string; kind: 'fact' | 'claim' | 'knowledge' | 'duty'; text: string};
 export type JournalReviewRequest = {
     generationRunId: string;
     configurationVersion: number;
@@ -23,31 +22,18 @@ export type JournalReviewRequest = {
     input: ReviewInput;
     grants: Record<string, BlockKey>;
     authority: Record<string, Authority>;
-    duties: EditorialPlan['duties'];
     requestDigest: string;
 };
 type ReviewDiagnosis = {wire: ReviewIssue; attributed: AttributedBlockIssue; issueDigest: string};
 type ReviewFailure = {status: 'invalid'; code: string};
 type ValidReview = {
     requestDigest: string; binding: ReviewBinding; rawDigest: string;
-    issues: ReviewDiagnosis[]; advisory: ReviewIssue[]; recordDigest: string;
+    issues: ReviewDiagnosis[]; recordDigest: string;
 };
 export type JournalReviewResult = ReviewFailure | (ValidReview & {status: 'issues'}) |
     (ValidReview & {status: 'passed'; proof: ReviewProof});
 
-export const REVIEW_AUTHORITY_RULES = {
-    'rule:semantic-duplicate': '同一建议只在职责归属栏展开。相关栏目保留自己的信息。',
-    'rule:copy-policy': '提供摄影判断或具体动作。删除推迟判断、降低预期或推卸判断的免责尾句。',
-    'rule:section-scope': '各栏回答栏目的问题，细节交给相应职责栏。',
-} as const;
-
 function buildReviewAuthority(content: JournalContent, manifest: BlockManifest, plan: EditorialPlan, grants: JournalReviewRequest['grants']) {
-    const regular = [
-        ...Object.entries(REVIEW_AUTHORITY_RULES).map(([id, text]): Authority => ({id, kind: 'rule', text})),
-        {id: 'style:voice', kind: 'style', text: EDITORIAL_STYLE.voice} as const,
-        {id: 'style:terms', kind: 'style', text: Object.values(EDITORIAL_STYLE.terms).join('、')} as const,
-        ...EDITORIAL_STYLE.boundaries.map((text, index): Authority => ({id: `style:boundary:${index}`, kind: 'style', text})),
-    ];
     const facts = new Map(content.facts.map(fact => [fact.id, fact]));
     const copy = new Map(allCopies(content).map(copy => [copy.id, copy]));
     const sections = new Map(manifest.blocks.filter(block => block.kind === 'section').map(block => [block.blockKey, block]));
@@ -60,7 +46,6 @@ function buildReviewAuthority(content: JournalContent, manifest: BlockManifest, 
         aliases.set(item.id, alias);
         return alias;
     }
-    const common = regular.map(add);
     const riskFacts = content.facts.filter(fact => fact.id.startsWith('risk:')).map(fact => fact.id);
     const byKey = new Map(Object.entries(grants).map(([wire, blockKey]) => [blockKey, wire]));
     const rows = Object.entries(grants).map(([key, blockKey]) => {
@@ -88,7 +73,7 @@ function buildReviewAuthority(content: JournalContent, manifest: BlockManifest, 
             return add({id: `knowledge:${id}`, kind: 'knowledge', text: `${entry.title}（${entry.source.title}）：${entry.text}`});
         });
         return {key, short: section.short, full: section.full, duty: `${duty.question}${duty.owns}`, ownedBy,
-            authorityRefs: [...new Set([...common, own, ...factsForSection, ...claimsForSection, ...knowledgeForSection])]};
+            authorityRefs: [...new Set([own, ...factsForSection, ...claimsForSection, ...knowledgeForSection])]};
     });
     return {authority, rows};
 }
@@ -122,8 +107,8 @@ function previousRound(previous: ReviewPrevious, rows: ReviewInput['sections'], 
     if (result.status !== 'invalid' && (!validReviewRecord(result) || result.requestDigest !== previous.request.requestDigest))
         throw new Error('review-round-record-identity');
     const currentAliases = new Map(Object.entries(authority).map(([alias, item]) => [item.id, alias]));
-    const issues = result.status === 'invalid' ? [] : [...result.issues.map(issue => issue.wire), ...result.advisory].map(issue => ({
-        ...issue, authorityRefs: issue.authorityRefs.flatMap(alias => currentAliases.get(previous.request.authority[alias].id) ?? []),
+    const issues = result.status === 'invalid' ? [] : result.issues.map(({wire}) => ({
+        ...wire, authorityRefs: wire.authorityRefs.flatMap(alias => currentAliases.get(previous.request.authority[alias].id) ?? []),
     }));
     return {issues,
         changes, protocolIssue: result.status === 'invalid' ? result.code : null};
@@ -159,7 +144,7 @@ export function createJournalReview(edition: AssembledEdition, manifest: BlockMa
         sections: rows, previous: previous ? previousRound(previous, rows, authority) : null,
     });
     const record = {generationRunId: manifest.run.generationRunId, configurationVersion: manifest.configuration.version,
-        deadlineMs: manifest.deadlineMs, binding, input, grants, authority, duties: plan.duties};
+        deadlineMs: manifest.deadlineMs, binding, input, grants, authority};
     return {...record, requestDigest: digest(record)};
 }
 
@@ -174,32 +159,29 @@ export function journalReviewModelRequest(request: JournalReviewRequest): SiteMo
         operation: 'review', allowedWriteKeys: []};
 }
 
-const applicableRules = {
-    contradiction: (authorities: Authority[]) => authorities.some(authority => authority.kind === 'claim' || authority.kind === 'fact'),
-    'semantic-duplicate': (authorities: Authority[]) => authorities.some(authority => authority.kind === 'duty' || authority.id === 'rule:semantic-duplicate'),
-    'section-scope': (authorities: Authority[]) => authorities.some(authority => authority.kind === 'duty' || authority.id === 'rule:section-scope'),
-    'edition-style': (authorities: Authority[]) => authorities.some(authority => authority.kind === 'style'),
-    'copy-policy': (authorities: Authority[]) => authorities.some(authority => authority.id === 'rule:copy-policy'),
-};
 const invalid = (code: string): ReviewFailure => ({status: 'invalid', code});
 
-function actionableStyle(issue: ReviewIssue) {
-    // A textual preference has no objective repair target. Concrete violations
-    // of the frozen reader style carry a factual or copy-policy diagnosis.
-    return proseIssues(issue.quote).some(code => ['production-directions', 'incomplete-copy', 'defensive-disclaimer', 'unsafe-text'].includes(code));
+function supportsReviewRule(rule: ReviewIssue['ruleCode'], authority: Authority, blockKey: BlockKey) {
+    if (rule === 'missing-content') return authority.kind === 'duty' && authority.id === blockKey;
+    if (rule === 'risk-conflict') return authority.id.startsWith('fact:risk:') || authority.id.startsWith('claim:avoid:');
+    return authority.kind === 'claim' || authority.kind === 'fact';
 }
 
 export function parseJournalReview(request: JournalReviewRequest, text: string): JournalReviewResult {
     if (!validRequest(request)) throw new Error('review-request-identity');
     const {decoded, issue} = decodeJournalObject(text);
     if (!decoded) return invalid(issue.code);
-    if (decoded.duplicates.length) return invalid('duplicate-json-key');
-    const validated = reviewOutputSchema(request.input.sections.length).safeParse(decoded.value);
+    const {issues: rawIssues} = decoded.value;
+    if (!Array.isArray(rawIssues) || Object.keys(decoded.value).length !== 1) return invalid('review-wire-structure');
+    // Legacy style codes have no repair authority. Drop identifiable rows before
+    // field validation; duplicate rule codes can conceal a substantive issue.
+    if (decoded.duplicates.some(({path}) => path.length < 3 || path[0] !== 'issues' || typeof path[1] !== 'number' ||
+        (path.length === 3 && path[2] === 'ruleCode') || !isReviewStyleNote(rawIssues[path[1]]))) return invalid('duplicate-json-key');
+    const validated = reviewOutputSchema(request.input.sections.length).safeParse({issues: rawIssues.filter(row => !isReviewStyleNote(row))});
     if (!validated.success) return invalid('review-wire-structure');
     try { assertPublicJson(validated.data); } catch { return invalid('review-nonpublic-json'); }
     const known = new Map(request.input.sections.map(section => [section.key, section]));
     const diagnoses = new Map<string, ReviewDiagnosis>();
-    const advisory = new Map<string, ReviewIssue>();
     const sorted = [...validated.data.issues].sort((a, b) => stableCompare(digest(a), digest(b)));
     for (const wire of sorted) {
         const {ruleCode, relatedKeys, fieldPath: [alias, variant], quote, authorityRefs, repairInstruction} = wire;
@@ -214,21 +196,9 @@ export function parseJournalReview(request: JournalReviewRequest, text: string):
         const authorities = authorityRefs.map(key => request.authority[key]);
         const blockKey = request.grants[alias];
         const related = relatedKeys.map(key => request.grants[key]).sort(stableCompare);
-        if (ruleCode === 'edition-style' && !actionableStyle(wire)) {
-            if (authorityRefs.length && !applicableRules[ruleCode](authorities)) return invalid('review-authority-rule');
-            const key = `${alias}/${variant}/${ruleCode}`;
-            if (!advisory.has(key)) advisory.set(key, wire);
-            continue;
-        }
-        if (!applicableRules[ruleCode](authorities)) return invalid('review-authority-rule');
-        if (ruleCode === 'contradiction' && !authorityRefs.some(ref => section.authorityRefs.includes(ref) &&
-            (request.authority[ref].kind === 'claim' || request.authority[ref].kind === 'fact')))
+        if (!authorities.some(authority => supportsReviewRule(ruleCode, authority, blockKey))) return invalid('review-authority-rule');
+        if (!authorityRefs.some(ref => section.authorityRefs.includes(ref) && supportsReviewRule(ruleCode, request.authority[ref], blockKey)))
             return invalid('review-authority-owner');
-        if (ruleCode === 'semantic-duplicate' && (!related.length ||
-            related.some(key => duplicateOwner(blockKey, key, {duties: request.duties}) !== key)))
-            return invalid('review-duplicate-owner');
-        if (ruleCode === 'section-scope' && relatedKeys.length && relatedKeys.some(key => !section.ownedBy.includes(key)))
-            return invalid('review-duty-owner');
         const attributed = {
             code: ruleCode, fieldPath: [variant], blockKey, relatedKeys: related,
             parentRevisionDigest: request.binding.blockRevisionDigests[blockKey],
@@ -241,7 +211,7 @@ export function parseJournalReview(request: JournalReviewRequest, text: string):
         if (!diagnoses.has(key)) diagnoses.set(key, {wire, attributed, issueDigest: digest({binding: request.binding, attributed})});
     }
     const record = {requestDigest: request.requestDigest, binding: request.binding, rawDigest: decoded.rawDigest,
-        issues: [...diagnoses.values()], advisory: [...advisory.values()]};
+        issues: [...diagnoses.values()]};
     const result = {...record, recordDigest: digest(record)};
     if (result.issues.length) return {status: 'issues', ...result};
     const core = {binding: record.binding, requestDigest: record.requestDigest, rawDigest: record.rawDigest};
@@ -249,8 +219,8 @@ export function parseJournalReview(request: JournalReviewRequest, text: string):
 }
 
 function validReviewRecord(result: ValidReview) {
-    const {requestDigest, binding, rawDigest, issues, advisory, recordDigest} = result;
-    return recordDigest === digest({requestDigest, binding, rawDigest, issues, advisory});
+    const {requestDigest, binding, rawDigest, issues, recordDigest} = result;
+    return recordDigest === digest({requestDigest, binding, rawDigest, issues});
 }
 
 export function matchesJournalReviewProof(edition: AssembledEdition, proof: ReviewProof) {

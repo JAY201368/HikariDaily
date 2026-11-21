@@ -118,14 +118,23 @@ function agreeSection(request: JournalReviewRequest, blockKey: BlockKey) {
 }
 function reportProblem(request: JournalReviewRequest, key: BlockKey) {
     const {alias, section} = agreeSection(request, key);
-    const fact = section.authorityRefs.find(id => request.authority[id].kind === 'fact')!;
-    return {ruleCode: 'contradiction', responsibleKeys: [alias], relatedKeys: [], fieldPath: [alias, 'short'],
-        quote: section.short.slice(0, 15), authorityRefs: [fact], repairInstruction: '补足本栏摄影位置与站位说明。'};
+    const duty = section.authorityRefs.find(id => request.authority[id].id === key)!;
+    return {ruleCode: 'missing-content', responsibleKeys: [alias], relatedKeys: [], fieldPath: [alias, 'full'],
+        quote: section.full.slice(0, 15), authorityRefs: [duty], repairInstruction: '补足本栏摄影位置与站位说明。'};
 }
 
 describe('frozen full-issue block execution', () => {
     it.each(caseIds)('compiles %s for the real read functions and sends all final sections to its reviewer', async id => {
-        const result = await harness(id)();
+        const styled = '彩色负片保留窗光与阴影的层次…取景以现场为准';
+        const styledKeys = ['section:landscape:film', 'section:portrait:film'];
+        const result = await harness(id, {handle({call, inputs}) {
+            if (id !== 'ordinary') return;
+            if (reviewFor(call)) return ok({issues: [{ruleCode: 'edition-style'}, {ruleCode: 'semantic-duplicate'},
+                {ruleCode: 'copy-policy', responsibleKeys: ['s999'], quote: '以现场为准'}]});
+            if (call.request.allowedWriteKeys.some(key => styledKeys.includes(key)))
+                return ok(body(call, inputs, context => styledKeys.includes(context.block.blockKey) ?
+                    {short: [{text: styled}], full: [{text: styled}], knowledgeKeys: []} : standardWire(context, inputs)));
+        }})();
         const candidate = generated(result);
         const {edition, proof} = candidate;
         expect(matchesJournalReviewProof(edition, proof)).toBe(true);
@@ -144,6 +153,10 @@ describe('frozen full-issue block execution', () => {
                 expect(renderJournalCopy(edition.content, copy, variant)).toContain(copy[variant]);
             }
         }
+        if (id === 'ordinary') for (const key of styledKeys) {
+            const {section} = agreeSection(request, key as BlockKey);
+            expect(section).toMatchObject({short: styled, full: styled});
+        }
         expect(result.requests.filter(call => call.request.purpose.includes('editorial')).every(call =>
             call.dispatch.planDigest === edition.closure.planDigest)).toBe(true);
         expect(result.requests.at(-1)!.request.allowedWriteKeys).toEqual([]);
@@ -153,7 +166,7 @@ describe('frozen full-issue block execution', () => {
         }
     }, 40_000);
 
-    it('repairs a single contradictory role and cross-batch copy duplicate while freezing siblings', async () => {
+    it('repairs a contradictory role and preserves cross-batch repeated copy and frozen siblings', async () => {
         const first = 'section:headline', second = 'section:portrait:film', owner = 'section:landscape:film';
         const result = await harness('multi-window', {handle({call, inputs}) {
             if (call.request.operation !== 'generation' || !call.request.purpose.includes('editorial')) return;
@@ -177,8 +190,11 @@ describe('frozen full-issue block execution', () => {
         }})();
         const candidate = generated(result);
         const changed = repairs(result.events).flatMap(row => row.operation.blockKeys).sort();
-        expect(changed).toEqual([first, second].sort());
-        expect(result.events.some(event => event.type === 'reopen' && event.blockKey === second)).toBe(true);
+        expect(changed).toEqual([first]);
+        expect(result.events.some(event => event.type === 'reopen' && event.blockKey === second)).toBe(false);
+        const source = allCopies(candidate.edition.content);
+        expect(source.find(copy => copy.id === second.slice('section:'.length))!.full)
+            .toBe(source.find(copy => copy.id === owner.slice('section:'.length))!.full);
         const touched = result.events.flatMap(event => event.type === 'compiled' ? event.blocks : []);
         for (const row of touched.filter(row => row.state === 'accepted' && !changed.includes(row.blockKey))) {
             if (row.state === 'accepted') expect(candidate.edition.closure.blockRevisionDigests[row.blockKey]).toBe(row.accepted.revisionDigest);
@@ -326,7 +342,7 @@ describe('edition review and absolute dispatch limits', () => {
         const candidate = generated(result);
         const reviewRequests = result.requests.flatMap(call => reviewFor(call) ?? []);
         expect(reviewRequests).toHaveLength(2);
-        expect(reviewRequests[1].input.previous).toMatchObject({issues: [{ruleCode: 'contradiction'}], changes: [{insertedLength: expect.any(Number)}]});
+        expect(reviewRequests[1].input.previous).toMatchObject({issues: [{ruleCode: 'missing-content'}], changes: [{insertedLength: expect.any(Number)}]});
         expect(candidate.proof.binding.editionDraftDigest).toBe(reviewRequests[1].binding.editionDraftDigest);
         expect(repairs(result.events).flatMap(row => row.operation.blockKeys)).toEqual([key]);
         expect(result.budget.reviewRemaining).toBe(0);

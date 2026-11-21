@@ -4,7 +4,15 @@ import { BLOCK_VERSIONS, type BlockManifest, type PlanningConfig } from './manif
 import { checkCallCapacity, configurationIdentity, type CallEnvelope, type ConfigurationEvidence, type CapacityResult } from './budget';
 import { measureModelPrompt, type ModelPrompt } from './context';
 
-export const REVIEW_RULES = ['contradiction', 'semantic-duplicate', 'section-scope', 'edition-style', 'copy-policy'] as const;
+export const REVIEW_RULES = ['contradiction', 'risk-conflict', 'missing-content'] as const;
+const styleRuleCodes = new Set([
+    'edition-style', 'style', 'copy-policy', 'defensive-disclaimer', 'punctuation', 'incomplete-sentence',
+    'word-count', 'short-full-duplicate', 'semantic-duplicate', 'repetition', 'section-scope',
+]);
+export function isReviewStyleNote(value: unknown) {
+    return typeof value === 'object' && value !== null && 'ruleCode' in value &&
+        typeof value.ruleCode === 'string' && styleRuleCodes.has(value.ruleCode);
+}
 export const REVIEW_ROUNDS = 2;
 export const REVIEW_VARIANTS = ['short', 'full'] as const;
 const variant = z.enum(REVIEW_VARIANTS);
@@ -66,7 +74,7 @@ export type ReviewAuthorityShape = Omit<ReviewInput, 'round' | 'sections' | 'pre
 export type ReviewCopyEnvelope = Record<string, {short: number; full: number}>;
 export const reviewSectionType = (id: string) => id.startsWith('goal:') ? 'goal' : id.split(':').at(-1)!;
 
-export const REVIEW_INSTRUCTIONS = '审查全部栏目短文和全文，按事实、主张、栏目职责与风格核对矛盾、语义重复、越界、风格和文案规则。只返回问题清单。每个问题只指定一个责任栏目及其准确原文；同类同字段归并，重复内容保留职责归属栏目。用相关栏目键和权威依据键标注理由。无问题返回空列表。';
+export const REVIEW_INSTRUCTIONS = '逐栏审查全部短文和全文，只报告三类可定位的缺陷：contradiction 是与本栏 fact 或 claim 冲突的事实或时态；risk-conflict 是与本栏的明确风险或停拍主张冲突的行动；missing-content 是本栏没有提供 duty 明确要求的实质信息。逐项引用对应依据键与责任栏目原文；缺项引用应承载该内容的原文。相关栏目仅作定位，以本栏依据归责。同类同字段归并。标点、字数、措辞、同文和免责措辞均属写作建议，终审不报告。无上述问题返回空列表。';
 
 export function reviewPrompt(input: ReviewInput): ModelPrompt {
     return {purpose: 'journal-block-review', promptVersion: BLOCK_VERSIONS.review, instructions: REVIEW_INSTRUCTIONS,
@@ -74,7 +82,7 @@ export function reviewPrompt(input: ReviewInput): ModelPrompt {
 }
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 const largestIssue: ReviewIssue = {
-    ruleCode: 'semantic-duplicate', responsibleKeys: ['s999'], relatedKeys: ['s998', 's999'], fieldPath: ['s999', 'short'],
+    ruleCode: 'missing-content', responsibleKeys: ['s999'], relatedKeys: ['s998', 's999'], fieldPath: ['s999', 'short'],
     quote: '界'.repeat(quoteLimit), authorityRefs: ['a99999', 'a99998'], repairInstruction: '界'.repeat(instructionLimit),
 };
 export function reviewOutputBound(count: number) {

@@ -8,7 +8,7 @@ import { SiteModelReceiptSchema } from '../model/errors';
 import { FusionParametersSchema, AdjustmentSchema } from '../../../domain/photography/fusion';
 import { CandidateHandoffSchema, CandidateRecoverySchema, GenerationVersionsSchema, RunMetadataSchema } from '../store/contracts';
 import { PhotographyAnalysisSchema, PhysicalSunsetSchema, EvidenceOpportunitySchema, EvidenceWindowSchema, SunsetWindowSchema } from './model-schemas';
-import { QuantityProtocolSchema, SCOPED_REFERENCE_VERSION, ScopedWireReasonSchema, WireReasonSchema } from './quantity-contracts';
+import { BlockQuantityProtocolSchema, QuantityProtocolSchema, SCOPED_REFERENCE_VERSION, ScopedWireReasonSchema, WireReasonSchema } from './quantity-contracts';
 export const JOURNAL_CONTENT_VERSION = 'journal-content-v1' as const;
 export const JOURNAL_PROMPT_VERSION = 'journal-prompts-v9' as const;
 export const JOURNAL_VALIDATOR_VERSION = 'journal-validator-v15' as const;
@@ -49,6 +49,13 @@ export const AIAnalysisSchema = z.strictObject({
     referenceVersion: z.literal(SCOPED_REFERENCE_VERSION).optional(),
 });
 export type AIAnalysis = z.infer<typeof AIAnalysisSchema>;
+// The block protocol binds prose to its compiler version while reusing the
+// persisted quantity fields. Legacy validators retain their original schema.
+export const BlockAIAnalysisSchema = AIAnalysisSchema.extend({
+    opportunities: AIAnalysisSchema.shape.opportunities.element.extend({reason: text.max(600)}).array(),
+    sunset: AIAnalysisSchema.shape.sunset.extend({reason: text.max(600)}),
+    quantityProtocol: BlockQuantityProtocolSchema,
+}).required({referenceVersion: true});
 /** The model never supplies persisted proofs or a rendered reason. */
 export const AIAnalysisWireSchema = z.strictObject({
     schemaVersion: z.literal('journal-ai-analysis-v2'),

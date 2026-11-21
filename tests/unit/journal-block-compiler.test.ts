@@ -7,14 +7,14 @@ vi.mock('server-only', () => ({}));
 
 import { allCopies, renderJournalCopy } from '../../src/content/journal';
 import {
-    acceptedBlockSummary, assembleAnalysis, assembleJournal, authorizeDeterministicReopen, authorizeReviewReopen, BLOCK_VERSIONS,
+    acceptedBlockSummary, assembleAnalysis, assembleJournal, authorizeReviewReopen, BLOCK_VERSIONS,
     compileBatchDraft, compileBlock, createAnalysisFactSheet, createBlockCatalogs, createBlockManifest, createEditorialPlan,
     createGroupContexts, createJournalReview, decodeJournalObject, journalReviewModelRequest, makeBatchEnvelope,
     MasterJournalSchema, matchesJournalReviewProof, parseBatchDraft, parseJournalReview, serializeModelPrompt, validateBlock,
     type AcceptedBlock, type AssembledEdition, type BlockContext, type BlockDrafts, type BlockKey, type CompilerInputs,
     type EditorialPlan, type PlanningConfig, type ReviewIssue,
 } from '../../src/server/journal/generation/blocks';
-import { AnalysisPatchSchema, JournalGenerationAuditSchema, ModelArtifactSchema, ScopedAIAnalysisWireSchema,
+import { AIAnalysisSchema, AnalysisPatchSchema, JournalGenerationAuditSchema, ModelArtifactSchema, ScopedAIAnalysisWireSchema,
     type KnowledgeSelection, type KnowledgeSnapshot, type ModelArtifact } from '../../src/server/journal/generation/contracts';
 import { draftBlocks } from '../../src/server/journal/generation/correction';
 import { inspectAnalysisDraft } from '../../src/server/journal/generation/correction-context';
@@ -159,8 +159,8 @@ describe('block compile, proof and response ownership', () => {
         const initial = makeBatchEnvelope(groups, [key]);
         const draft = analysisWire(context, inputs);
         const withReason = (text: string) => JSON.stringify({b0: {...draft, reason: [{explanation: text, quantities: []}]}});
-        expect(initial.message.instructions).toContain('降水预报不能证明湿面、积水或倒影');
-        expect(initial.message.instructions).toContain('数字（含中文数词、「归零」）、单位和钟点只用 quantities');
+        expect(initial.message.instructions).toContain('湿面、积水或倒影写成条件拍法');
+        expect(initial.message.instructions).toContain('天气测值、钟点、等级和窗口时长用 quantities');
         const rejected = compileBatchDraft(withReason('雨面反光勾勒行人剪影，沿檐下调整取景。'), initial, inputs).receipts[0];
         expect(rejected).toMatchObject({state: 'validation-failed', issues: [{code: 'analysis-unobserved-surface'}]});
         if (rejected.state !== 'validation-failed') throw new Error('expected failed surface assertion');
@@ -168,13 +168,35 @@ describe('block compile, proof and response ownership', () => {
         const repair = makeBatchEnvelope(repairGroups, [key]);
         expect(repair.message.instructions).toContain('analysis-unobserved-surface：');
         expect(repair.message.instructions).not.toContain('analysis-free-quantity：');
+        expect(JSON.stringify(repair.message.responseSchema)).not.toContain('"minLength":8');
         const scene = '若路面有积水，降低机位拍路灯倒影。';
         const numericRewrite = compileBatchDraft(withReason(`总短波辐射归零。${scene}`), repair, inputs).receipts[0];
         expect(numericRewrite).toMatchObject({state: 'validation-failed', issues: [{code: 'analysis-free-quantity'}]});
         if (numericRewrite.state !== 'validation-failed') throw new Error('expected failed numeric assertion');
         const numericGroups = createGroupContexts(manifest, inputs.catalogs, facts, [key], {repairs: {[key]: numericRewrite.repair}});
         expect(makeBatchEnvelope(numericGroups, [key]).message.instructions).toContain('analysis-free-quantity：');
-        expect(compileBatchDraft(withReason(scene), repair, inputs).receipts[0]).toMatchObject({state: 'accepted'});
+        for (const text of [scene, '拍半身', '若有积水，贴近湿地面收入倒影。', '等风速下降再架相机',
+            '画面留出30%的空白', '按预报准备后先拍3张合照'])
+            expect(compileBatchDraft(withReason(text), repair, inputs).receipts[0]).toMatchObject({state: 'accepted'});
+        for (const text of ['若有积水，改拍倒影。路面已经积水。', '带上雨伞，路面有积水。'])
+            expect(compileBatchDraft(withReason(text), repair, inputs).receipts[0]).toMatchObject({
+                state: 'validation-failed', issues: [{code: 'analysis-unobserved-surface'}],
+            });
+    });
+
+    it('revalidates a short analysis reason through block assembly while retaining the legacy schema minimum', () => {
+        const context = ordinary.contexts.find(item => item.block.kind === 'opportunity')!;
+        const draft = {...analysisWire(context, ordinary.inputs), reason: [{explanation: '拍半身', quantities: []}]};
+        const accepted = Object.fromEntries(ordinary.contexts.map(item => [
+            item.block.blockKey, accept(item, ordinary.inputs, item === context ? draft : analysisWire(item, ordinary.inputs)),
+        ]));
+        const result = assembleAnalysis({...ordinary, accepted}, ordinary.inputs);
+        expect(result).toMatchObject({ok: true});
+        if (!result.ok) throw new Error('block analysis must remain readable');
+        expect(AIAnalysisSchema.safeParse(result.analysis).success).toBe(false);
+        expect(result.analysis.opportunities.find(item => item.id === context.block.objectId)?.reason).toBe('拍半身');
+        const empty = compileBlock(context, ordinary.inputs, {...draft, reason: [{explanation: '', quantities: []}]});
+        expect(empty.issues).toContainEqual({code: 'block-draft-structure', fieldPath: ['reason', 0, 'explanation'], detail: 'too_small'});
     });
 
     it('accepts unknown sunset as null and fails promotion or repeated and ineligible preferences', () => {
@@ -281,7 +303,7 @@ describe('deterministic master, attribution and all consumer copy', () => {
         expect(completed(stage).edition.closure).toEqual(edition.closure);
     });
 
-    it('locates a bad handbook independently and checks blocked actions, past waiting and both disclaimer exits', () => {
+    it('allows copy style in both variants while locating risk, time and unsupported editorial facts', () => {
         const stage = editorialStage(multiple);
         const headline = section(stage, 'section:headline'), timeline = section(stage, 'section:timeline');
         const past = Object.keys(headline.claimKeys).find(key => stage.plan.claims[headline.claimKeys[key]].status === 'past')!;
@@ -298,12 +320,23 @@ describe('deterministic master, attribution and all consumer copy', () => {
         const foil = section(stage, 'section:portrait:operation');
         const batch = makeBatchEnvelope(stage.editorialGroups, [handbook.block.blockKey, foil.block.blockKey]);
         const good = sectionWire(foil, 1);
-        const bad = {short: [{text: '沿窗框整理人像。实际效果仍需'}, {text: '现场判断。'}],
+        const styled = {short: [{text: '沿窗框整理人像。实际效果仍需'}, {text: '现场判断。'}],
             full: [{text: '让人物靠近窗边。最终呈现仍视现场而定。'}], knowledgeKeys: []};
-        const handbookResult = compileBatchDraft(JSON.stringify({b0: bad, b1: good}), batch, stage.inputs);
-        expect(handbookResult.receipts).toMatchObject([{state: 'validation-failed', issues: expect.arrayContaining([
-            {code: 'defensive-disclaimer', fieldPath: ['short']}, {code: 'defensive-disclaimer', fieldPath: ['full']},
-        ])}, {state: 'accepted'}]);
+        const handbookResult = compileBatchDraft(JSON.stringify({b0: styled, b1: good}), batch, stage.inputs);
+        expect(handbookResult.receipts).toMatchObject([{state: 'accepted'}, {state: 'accepted'}]);
+        for (const text of ['若有积水，贴近湿地面收入倒影。', '等风速下降再架相机', '拍半身…', '画面留出30%的空白']) {
+            const draft = {...good, short: [{text}], full: [{text}]};
+            expect(accept(handbook, stage.inputs, draft).value).toMatchObject({short: text, full: text});
+        }
+        for (const [text, code] of [
+            ['若有积水，改拍倒影。路面已经积水。', 'free-physical-claim'],
+            ['云量99%，靠窗拍半身。', 'free-factual-value'],
+            ['<script>alert()</script>拍窗边。', 'unsafe-text'],
+            ['正文待补', 'incomplete-copy'],
+        ]) {
+            const compiled = compileBlock(handbook, stage.inputs, {...good, short: [{text}]}).compiled!;
+            expect(validateBlock(compiled, handbook, stage.inputs).issues).toContainEqual({code, fieldPath: ['short']});
+        }
         const risky = structuredClone(stage.inputs.models);
         risky.photography.risks.push({code: 'heavy-rain', start: risky.evidence.requestedRange.start, end: risky.evidence.requestedRange.end,
             message: '持续降雨。', sourceIds: []});
@@ -311,7 +344,7 @@ describe('deterministic master, attribution and all consumer copy', () => {
         expect(validateBlock(unsafe, handbook, {...stage.inputs, models: risky}).issues).toContainEqual({code: 'risk-action', fieldPath: ['short']});
     });
 
-    it('assigns a duplicate to the deferring duty and stops on withdrawn authority or forged assembly', () => {
+    it('allows duplicated prose across duties and requires every column and current authority', () => {
         const stage = editorialStage(ordinary);
         const composition = section(stage, 'section:portrait:composition');
         const owner = section(stage, 'section:portrait:light');
@@ -319,17 +352,12 @@ describe('deterministic master, attribution and all consumer copy', () => {
         const {result, accepted} = finish(stage, {[composition.block.blockKey]: {
             ...sectionWire(composition, composition.block.rank), full: operationCopy.full,
         }});
-        expect(result).toMatchObject({ok: false, programIssues: [], issues: [{
-            code: 'duplicated-editorial-duty', blockKey: composition.block.blockKey, relatedKeys: [owner.block.blockKey], fieldPath: ['full'],
-        }]});
-        if (result.ok) throw new Error('duplicate must stop assembly');
-        const reopened = authorizeDeterministicReopen(accepted[composition.block.blockKey], result.issues, accepted);
-        expect(reopened).toMatchObject({blockKey: composition.block.blockKey, expectedRevisionDigest: accepted[composition.block.blockKey].revisionDigest});
-        expect(authorizeDeterministicReopen(accepted[owner.block.blockKey], result.issues, accepted)).toBeNull();
-        const newOwner = {...accepted[owner.block.blockKey], revisionDigest: digest('related source changed')};
-        expect(authorizeDeterministicReopen(accepted[composition.block.blockKey], result.issues,
-            {...accepted, [owner.block.blockKey]: newOwner})).toBeNull();
+        expect(result).toMatchObject({ok: true});
         const read = {...stage, contexts: [...stage.contexts, ...stage.editorialContexts], accepted};
+        const missingColumn = {...accepted};
+        delete missingColumn[composition.block.blockKey];
+        expect(assembleJournal({...read, accepted: missingColumn}, stage.inputs, stage.analysis, stage.fusion, stage.manifest.knowledge.coverage))
+            .toMatchObject({ok: false, programIssues: [], issues: [{code: 'missing-required-block', blockKey: composition.block.blockKey}]});
         expect(stage.inputs.knowledge.length).toBeGreaterThan(0);
         expect(assembleJournal(read, stage.inputs, stage.analysis, stage.fusion, stage.manifest.knowledge.coverage, []))
             .toEqual({ok: false, programIssues: ['knowledge-authority-changed'], issues: []});
@@ -394,20 +422,20 @@ describe('review is read-only and bound to exact final copy', () => {
     });
     const byBlock = (request: ReturnType<typeof createJournalReview>, key: BlockKey) =>
         Object.keys(request.grants).find(alias => request.grants[alias] === key)!;
-    function duplicate(request: ReturnType<typeof createJournalReview>): ReviewIssue {
+    function missingContent(request: ReturnType<typeof createJournalReview>): ReviewIssue {
         const owner = byBlock(request, 'section:portrait:light');
         const responsible = byBlock(request, 'section:portrait:composition');
-        const authority = Object.keys(request.authority).find(alias => request.authority[alias].id === 'rule:semantic-duplicate')!;
-        return {ruleCode: 'semantic-duplicate', responsibleKeys: [responsible], relatedKeys: [owner],
+        const authority = Object.keys(request.authority).find(alias => request.authority[alias].id === 'section:portrait:composition')!;
+        return {ruleCode: 'missing-content', responsibleKeys: [responsible], relatedKeys: [owner],
             fieldPath: [responsible, 'full'], authorityRefs: [authority], quote: '把人物和身后的横线错开', repairInstruction: '保留构图细节，加入边缘留白的取景建议。'};
     }
 
-    it('binds semantically duplicate copy to the deferring block, rejects wrong quote, reference, grant and stale parent', () => {
+    it('binds missing required detail to the responsible block and rejects wrong quote, reference, grant and stale parent', () => {
         const request = createJournalReview(edition, stage.manifest, plan, 'review-first');
         expect(journalReviewModelRequest(request)).toMatchObject({operation: 'review', allowedWriteKeys: []});
         expect(request.input.sections).toHaveLength(allCopies(edition.content).length);
         expect(edition.finalization.some(change => change.path === 'portrait:composition.full')).toBe(true);
-        const issue = duplicate(request);
+        const issue = missingContent(request);
         const response = parseJournalReview(request, JSON.stringify({issues: [issue, issue]}));
         expect(response).toMatchObject({status: 'issues', issues: [{attributed: {
             blockKey: 'section:portrait:composition', relatedKeys: ['section:portrait:light'],
@@ -426,16 +454,16 @@ describe('review is read-only and bound to exact final copy', () => {
             [{authorityRefs: ['a99999']}, 'review-authority-scope'],
             [{responsibleKeys: ['s999']}, 'review-block-scope'],
             [{fieldPath: [issue.relatedKeys[0], 'full'], responsibleKeys: [issue.relatedKeys[0]], relatedKeys: issue.responsibleKeys,
-                quote: '移动人物'}, 'review-duplicate-owner'],
+                quote: '移动人物'}, 'review-authority-rule'],
         ] as const)
             expect(parseJournalReview(request, JSON.stringify({issues: [{...issue, ...edit}]}))).toEqual({status: 'invalid', code});
         expect(parseJournalReview(request, '{"issues":[],"issues":[]}')).toEqual({status: 'invalid', code: 'duplicate-json-key'});
         expect(parseJournalReview(request, JSON.stringify({issues: [], publish: true}))).toEqual({status: 'invalid', code: 'review-wire-structure'});
     });
 
-    it('requires scoped contradiction evidence and makes preference advisory, invalidating proof on visible change', () => {
+    it('requires scoped contradiction evidence, drops identifiable style notes, and binds proof to current text and rules', () => {
         const request = createJournalReview(edition, stage.manifest, plan, 'review-proof');
-        const issue = duplicate(request);
+        const issue = missingContent(request);
         const alias = byBlock(request, 'section:timeline');
         const authority = request.input.sections.find(section => section.key === alias)!.authorityRefs.find(key =>
             request.authority[key].kind === 'claim')!;
@@ -447,10 +475,24 @@ describe('review is read-only and bound to exact final copy', () => {
         expect(parseJournalReview(request, JSON.stringify({issues: [{...contradiction, authorityRefs: []}]})))
             .toEqual({status: 'invalid', code: 'review-authority-rule'});
         const taste = {...issue, ruleCode: 'edition-style', authorityRefs: [], relatedKeys: [], repairInstruction: '把移动换成挪动。'};
-        const result = parseJournalReview(request, JSON.stringify({issues: [taste]}));
-        expect(result).toMatchObject({status: 'passed', issues: [], advisory: [taste]});
-        if (result.status !== 'passed') throw new Error('advisory must not require repair');
+        const styleRows = [taste, {ruleCode: 'copy-policy', badAuthority: 'not-an-alias'}, {ruleCode: 'semantic-duplicate'}, {ruleCode: 'word-count'},
+            {ruleCode: 'section-scope', responsibleKeys: ['s999'], quote: '栏目写法偏离风格'}];
+        const result = parseJournalReview(request, JSON.stringify({issues: styleRows}));
+        expect(result).toMatchObject({status: 'passed', issues: []});
+        if (result.status !== 'passed') throw new Error('style notes must allow proof');
+        expect(parseJournalReview(request, '{"issues":[{"ruleCode":"copy-policy","quote":"a","quote":"b"}]}')).toMatchObject({status: 'passed'});
+        expect(parseJournalReview(request, '{"issues":[{"ruleCode":"contradiction","ruleCode":"copy-policy"}]}'))
+            .toEqual({status: 'invalid', code: 'duplicate-json-key'});
+        expect(parseJournalReview(request, JSON.stringify({issues: [{ruleCode: 'contradiction'}, ...styleRows]})))
+            .toEqual({status: 'invalid', code: 'review-wire-structure'});
+        expect(parseJournalReview(request, JSON.stringify({issues: [contradiction, ...styleRows]}))).toMatchObject({
+            status: 'issues', issues: [{wire: contradiction}],
+        });
         expect(matchesJournalReviewProof(edition, result.proof)).toBe(true);
+        const {proofDigest: oldDigest, ...proofCore} = result.proof;
+        expect(oldDigest).toBe(digest(proofCore));
+        const oldProof = {...proofCore, binding: {...proofCore.binding, reviewerVersion: 'journal-review-v1'}};
+        expect(matchesJournalReviewProof(edition, {...oldProof, proofDigest: digest(oldProof)} as typeof result.proof)).toBe(false);
         const changed = structuredClone(edition);
         changed.content.headline.short = '用桌面静物的轮廓组织画面。';
         expect(matchesJournalReviewProof(changed, result.proof)).toBe(false);
@@ -459,7 +501,7 @@ describe('review is read-only and bound to exact final copy', () => {
         }}};
         expect(matchesJournalReviewProof(wrongVector, result.proof)).toBe(false);
         const second = createJournalReview(edition, stage.manifest, plan, 'review-followup', {request, result});
-        expect(second.input.previous).toEqual({issues: [taste], changes: [], protocolIssue: null});
+        expect(second.input.previous).toEqual({issues: [], changes: [], protocolIssue: null});
         expect(() => createJournalReview(edition, stage.manifest, plan, 'review-third', {request: second, result})).toThrow('review-round-identity');
     });
 });

@@ -2,15 +2,15 @@ import { allCopies, applyEditorial, createFoundation, renderJournalCopy } from '
 import { finalizeReaderSections, READER_FINALIZATION_VERSION } from '../../../../content/journal/editorial';
 import { fuseJournalAnalysis } from '../../../../domain/photography/fusion';
 import { digest } from '../../store/contracts';
-import { AIAnalysisSchema, type AIAnalysis, type JournalContent, type KnowledgeSelection } from '../contracts';
+import { BlockAIAnalysisSchema, type AIAnalysis, type JournalContent, type KnowledgeSelection } from '../contracts';
 import { SCOPED_REFERENCE_VERSION } from '../quantity-contracts';
-import { checkJournal, journalDefensiveDisclaimer, validateAIAnalysis } from '../validation';
+import { checkJournal, validateAIAnalysis } from '../validation';
 import { scopedKnowledgeKey } from './catalog';
 import { matchesAcceptedContext, validateBlock, type AcceptedBlock, type CompilerInputs } from './compiler';
 import { sectionFreeText } from './compiler-steps';
 import type { BlockContext } from './context';
 import { assertEditorialPlan, type EditorialPlan } from './editorial-plan';
-import { assertBlockManifest, stableCompare, type BlockKey, type BlockManifest, type BlockStage } from './manifest';
+import { assertBlockManifest, type BlockKey, type BlockManifest, type BlockStage } from './manifest';
 import { MasterJournalSchema, type BlockIssue } from './wire';
 
 export type AttributedBlockIssue = BlockIssue & {
@@ -118,62 +118,18 @@ export function assembleAnalysis(read: BlockRead, inputs: CompilerInputs, parame
     const sunset = stage.blocks.find(block => block.kind === 'sunset');
     const preferences = stage.blocks.find(block => block.kind === 'preferences');
     if (!sunset || !preferences) return stop('assembly-analysis-kinds');
-    const parsed = AIAnalysisSchema.safeParse({
+    const parsed = BlockAIAnalysisSchema.safeParse({
         schemaVersion: 'journal-ai-analysis-v1', referenceVersion: SCOPED_REFERENCE_VERSION,
         opportunities: opportunities.map(block => block.value), tradeoffs: tradeoffs.map(block => block.value),
         sunset: sunset.value, preferredWindowIds: preferences.value,
         quantityProtocol: {version: 'journal-quantity-protocol-v1', reasons: [...opportunities, sunset, ...tradeoffs].map(block => block.reason)},
     });
     if (!parsed.success) return stop('assembly-analysis-schema');
-    const issues = validateAIAnalysis(parsed.data, inputs.models, inputs.knowledge, inputs.catalogs.supportIndex, inputs.catalogs.references);
+    const issues = validateAIAnalysis(parsed.data, inputs.models, inputs.knowledge, inputs.catalogs.supportIndex,
+        inputs.catalogs.references, 'block-publication');
     if (issues.length) return analysisIssues(issues, stage.blocks);
     const fusion = fuseJournalAnalysis(inputs.models.photography, inputs.models.sunset, parsed.data, parameters);
     return {ok: true, analysis: parsed.data, fusion};
-}
-
-export function duplicateOwner(a: BlockKey, b: BlockKey, plan: Pick<EditorialPlan, 'duties'>): BlockKey {
-    const aDefers = plan.duties[a]?.deferTo.includes(b);
-    const bDefers = plan.duties[b]?.deferTo.includes(a);
-    if (aDefers !== bDefers) return aDefers ? b : a;
-    return stableCompare(a, b) < 0 ? a : b;
-}
-
-const duplicateText = (text: string) => text.normalize('NFKC').replace(/[\s\p{P}]/gu, '');
-function repeatedSections(sections: AcceptedBlock<'section'>[], final: ReturnType<typeof allCopies>, plan: EditorialPlan) {
-    const byId = new Map(final.map(copy => [copy.id, copy]));
-    const attributed = new Map<string, AttributedBlockIssue>();
-    for (const variant of ['short', 'full'] as const) {
-        const groups = new Map<string, AcceptedBlock<'section'>[]>();
-        function add(key: string, section: AcceptedBlock<'section'>) {
-            const group = groups.get(key) ?? [];
-            group.push(section);
-            groups.set(key, group);
-        }
-        for (const section of sections) {
-            const authored = duplicateText(sectionFreeText(section.sectionSources![variant]));
-            if (authored.length >= 6) add(`authored:${authored}`, section);
-            const {id} = section.value;
-            const genre = /^(landscape|portrait|street):/u.exec(id)?.[1];
-            if (variant === 'full' && genre && !id.endsWith(':timing'))
-                add(`legacy:${genre}:${byId.get(id)![variant]}`, section);
-        }
-        for (const group of groups.values()) {
-            if (group.length < 2) continue;
-            const wins = (block: AcceptedBlock) => group.filter(other =>
-                other !== block && duplicateOwner(block.blockKey, other.blockKey, plan) === block.blockKey).length;
-            const [kept, ...rest] = group.map(block => ({block, wins: wins(block)}))
-                .sort((a, b) => b.wins - a.wins || stableCompare(a.block.blockKey, b.block.blockKey)).map(entry => entry.block);
-            for (const responsible of rest) {
-                const key = `${responsible.blockKey}:${variant}`;
-                if (attributed.has(key)) continue;
-                attributed.set(key, locate(responsible.blockKey, responsible, {code: 'duplicated-editorial-duty', fieldPath: [variant],
-                    received: {quote: byId.get(responsible.value.id)![variant].slice(0, 160),
-                        relatedQuote: byId.get(kept.value.id)![variant].slice(0, 160)},
-                    detail: plan.duties[responsible.blockKey].owns}, [kept], [kept.blockKey]));
-            }
-        }
-    }
-    return [...attributed.values()];
 }
 
 export function journalEditionDraftDigest(analysis: AIAnalysis, content: JournalContent) {
@@ -215,33 +171,25 @@ export function assembleJournal(
     const free = new Map(sections.map(section => [section.value.id, {
         short: sectionFreeText(section.sectionSources!.short), full: sectionFreeText(section.sectionSources!.full),
     }]));
-    const exact = repeatedSections(sections, final, plan);
+    const exact: AttributedBlockIssue[] = [];
     for (const block of sections) {
         const context = read.contexts.find(context => context.block.blockKey === block.blockKey)!;
         const validation = validateBlock(block, context, inputs);
         if (validation.issues) exact.push(...validation.issues.map(issue => locate(block.blockKey, block, issue)));
     }
-    const checked = checkJournal(content, models, fusion, analysis, knowledge, free);
+    const checked = checkJournal(content, models, fusion, analysis, knowledge, free, 'block-publication');
     const programIssues: string[] = [];
-    const copyCodes = new Set(['defensive-disclaimer', 'unsafe-text', 'production-directions', 'incomplete-copy',
-        'free-factual-value', 'free-physical-claim', 'incomplete-sentence', 'risk-action', 'short-full-duplicate', 'knowledge-scope', 'knowledge-topic']);
+    const copyCodes = new Set(['unsafe-text', 'incomplete-copy',
+        'free-factual-value', 'free-physical-claim', 'risk-action', 'knowledge-scope', 'knowledge-topic']);
     for (const description of checked.issues) {
         const separator = description.indexOf(':');
         const code = separator < 0 ? description : description.slice(0, separator);
         const place = separator < 0 ? '' : description.slice(separator + 1);
-        if (code === 'duplicated-manual' && exact.some(issue => issue.blockKey.startsWith(`section:${place}:`))) continue;
-        if (code === 'defensive-disclaimer' && checked.issues.some(value => value.startsWith('defensive-disclaimer:'))) continue;
         const section = copyCodes.has(code) && sections.find(section => place === section.value.id || place.startsWith(section.value.id + ':'));
         if (section) {
             const field = place.slice(section.value.id.length + 1);
             exact.push(locate(section.blockKey, section, {code, fieldPath: field ? [field] : []}));
         } else programIssues.push(description);
-    }
-    for (const copy of allCopies(content)) {
-        for (const variant of ['short', 'full'] as const) {
-            if (!journalDefensiveDisclaimer(renderJournalCopy(content, copy, variant))) continue;
-            if (!journalDefensiveDisclaimer(copy[variant])) programIssues.push(`export-copy-policy:${copy.id}:${variant}`);
-        }
     }
     if (exact.length || programIssues.length) return {ok: false, issues: exact, programIssues: [...new Set(programIssues)]};
     const closure = {editionDraftDigest: journalEditionDraftDigest(analysis, content), planDigest: plan.planDigest,

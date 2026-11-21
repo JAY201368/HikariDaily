@@ -5,16 +5,16 @@ import type { KnowledgeSnapshot, ModelArtifact } from '../contracts';
 
 export const BLOCK_VERSIONS = {
     manifest: 'journal-block-manifest-v1',
-    catalog: 'journal-block-catalog-v3',
-    context: 'journal-group-context-v5',
+    catalog: 'journal-block-catalog-v4',
+    context: 'journal-group-context-v6',
     factSheet: 'journal-block-facts-v1',
-    wire: 'journal-block-draft-v1',
-    analysisPrompt: 'journal-block-analysis-v4',
-    editorialPrompt: 'journal-block-editorial-v3',
-    compiler: 'journal-block-compiler-v1',
-    validator: 'journal-block-validator-v1',
+    wire: 'journal-block-draft-v2',
+    analysisPrompt: 'journal-block-analysis-v5',
+    editorialPrompt: 'journal-block-editorial-v4',
+    compiler: 'journal-block-compiler-v2',
+    validator: 'journal-block-validator-v2',
     editorial: 'journal-editorial-plan-v1',
-    review: 'journal-review-v1',
+    review: 'journal-review-v2',
 } as const;
 
 export type BlockKind = 'opportunity' | 'window' | 'sunset' | 'preferences' | 'section';

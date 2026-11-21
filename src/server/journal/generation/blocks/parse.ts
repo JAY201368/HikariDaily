@@ -14,7 +14,6 @@ function duplicateKeys(source: string) {
     type Frame = {path: Duplicate['path']; keys: Set<string> | null; next: string | number | null};
     const stack: Frame[] = [];
     const duplicates: Duplicate[] = [];
-    const seen = new Set<string>();
     for (const [token] of tokens) {
         const parent = stack.at(-1);
         if (token === '}' || token === ']') {
@@ -29,10 +28,7 @@ function duplicateKeys(source: string) {
             const key: string = JSON.parse(token);
             const path = [...parent.path, key];
             const rootKey = String(path[0]);
-            if (parent.keys.has(key) && !seen.has(rootKey)) {
-                duplicates.push({key: rootKey, path});
-                seen.add(rootKey);
-            }
+            if (parent.keys.has(key)) duplicates.push({key: rootKey, path});
             parent.keys.add(key);
             parent.next = key;
         }

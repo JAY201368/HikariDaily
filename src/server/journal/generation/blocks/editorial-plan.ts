@@ -7,8 +7,8 @@ import { EvidenceOpportunitySchema, EvidenceWindowSchema } from '../model-schema
 import { BLOCK_VERSIONS, assertBlockManifest, sectionKey, sortedUnique, stableCompare, type BlockManifest, type BlockKey, type BlockSpec } from './manifest';
 
 export const EDITORIAL_STYLE = {
-    version: 'journal-editorial-style-v1',
-    voice: '中文摄影日刊。用具体主体、站位、取景、动作和取舍写完整句。短文独立成篇，全文增加本栏细节。',
+    version: 'journal-editorial-style-v2',
+    voice: '中文摄影日刊。用具体主体、站位、取景、动作和取舍自然写成完整句。建议短文独立成篇，全文增加本栏细节，避免重复和免责尾句。',
     terms: {
         main: '主推', waiting: '备选', past: '当天记录', unknown: '未知',
         forecast: '预报', calculation: '天文计算', inference: '摄影推断', astronomicalGolden: '黄金时段',
@@ -16,7 +16,7 @@ export const EDITORIAL_STYLE = {
     boundaries: [
         '黄金时段是天文计算标签。直射、漫射、反差、通透与晚霞等级分别取各自事实。',
         '降水预报与地表状态分别表达。积水和倒影的拍法写成条件动作。',
-        '阻断风险下安排室内拍摄。缺值保留未知。写具体判断与行动，删去免责尾句。',
+        '阻断风险下安排室内拍摄。缺值保留未知。',
     ],
 } as const;
 
