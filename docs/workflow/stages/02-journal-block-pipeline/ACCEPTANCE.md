@@ -180,3 +180,11 @@ git diff --check
 第四轮继续使用同一 `deepseek-flash` 文本串行配置，基线 `9974964` 加编辑信封与定向测试差异。实测墙钟 237.975 秒，共派发 4 次，3 次 HTTP 200 后收到 HTTP 402 `SITE_MODEL_QUOTA_EXCEEDED`。26 块首过、1 块返修通过，编辑、Reviewer 和候选均为零。成功回执合计 241,251 输入、39,816 输出 tokens，缓存命中 1,920。402 的用量未知。四次共发 909,496、接收 134,766 HTTP 字节，请求耗时合计 224.459 秒。独立 PostgreSQL 的期次、候选、分析、任务及地点表均为零，实例已停止。余额可用后才能完成该配置真实时限与审查证明。 [DeepSeek 错误码说明](https://api-docs.deepseek.com/quick_start/error_codes/)
 
 使用 macOS arm64、Node 24.3.0、独立 PostgreSQL 18.4 和正式隔离入口。29 项编译、规划检查和 3 项相关引擎检查通过。组上下文版本更新后复跑 3 项相关身份与往返检查。类型、定向 ESLint、空白检查通过。主代理核对五个受测文件摘要及实际 HTTP 回执。正式报告位于 `temp/t07-private/live-http-v4-VXUFbGJ2/representative-report.json`，SHA-256 为 `5750638c911733819abb2cf33d559ab11b7c5a4372a1217492c1f6f057964a89`，对应的原件编辑重放摘要为 `80f201ff9624ef549bafe65d47db5371a70b7461843bf5eb8597866df22bcd55`。工作者 `t07_live_http`，配置 `spec-worker-sol-xhigh`、gpt-6.2-sol / xhigh，工具未报告实际运行档位。A3 保持待验。
+
+### T07-P6 · 余额恢复后的 DeepSeek 重测
+
+2026-11-21，用户确认余额恢复。在干净基线 `fd56443` 用正式隔离入口运行相同 `deepseek-flash` 文本串行档案，复用 P5 计时、每个未生成编辑栏目 18,000 字节和收尾 30 秒的预留。已核对 P5 对应的五个源码摘要，新建的本机隔离 PostgreSQL 18.4 经迁移及管理员 CLI 定义独立活动档案。无新增校准，Codex 暂缓。工作者 `t07_balance_retest`，配置 `spec-worker-sol-xhigh`、gpt-6.2-sol / xhigh。
+
+实测墙钟 266.542 秒，4 次派发均 HTTP 200，确认余额故障恢复。3 批首发覆盖 41 个分析键，21 个首过。首个返修批 6/6 通过，累计接受 27 个键。后续一个 14 键分析批出现 123 项条件证据适用范围错误，回包缺少支持相应引文的已选天气事实。返修合批以含收到值和逐键许可的整条问题生成根因键，将此批同一类问题拆为 7 次返修。紧凑剩余预计 2,206.500 秒，高于可用的 1,533.581 秒，终态 `edition-deadline`。编辑、Reviewer 及候选均为零。后续纠正同时处理证据展示和同根因返修组批。
+
+4 次合计 384,193 输入、58,410 输出 tokens，缓存命中 212,352。外层 HTTP 请求体 1,034,651 字节，响应体 193,254 字节，提供方用时 250.834 秒。隔离库七个期刊表均为零，实例已停止。主代理核对私有正式回执，位于 `temp/t07-private/live-http-v5-0yEkNZOC/representative-report.json`，SHA-256 `c09915f9d04e371ecb1dec1e2438a96751f8a8abaa9114ea3c968c1dcef4fc9f`。A3 未满足。
