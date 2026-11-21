@@ -7,10 +7,10 @@ vi.mock('server-only', () => ({}));
 
 import { allCopies, renderJournalCopy } from '../../src/content/journal';
 import {
-    acceptedBlockSummary, assembleAnalysis, assembleJournal, authorizeDeterministicReopen, authorizeReviewReopen,
+    acceptedBlockSummary, assembleAnalysis, assembleJournal, authorizeDeterministicReopen, authorizeReviewReopen, BLOCK_VERSIONS,
     compileBatchDraft, compileBlock, createAnalysisFactSheet, createBlockCatalogs, createBlockManifest, createEditorialPlan,
     createGroupContexts, createJournalReview, decodeJournalObject, journalReviewModelRequest, makeBatchEnvelope,
-    MasterJournalSchema, matchesJournalReviewProof, parseBatchDraft, parseJournalReview, validateBlock,
+    MasterJournalSchema, matchesJournalReviewProof, parseBatchDraft, parseJournalReview, serializeModelPrompt, validateBlock,
     type AcceptedBlock, type AssembledEdition, type BlockContext, type BlockDrafts, type BlockKey, type CompilerInputs,
     type EditorialPlan, type PlanningConfig, type ReviewIssue,
 } from '../../src/server/journal/generation/blocks';
@@ -229,6 +229,44 @@ describe('block compile, proof and response ownership', () => {
 });
 
 describe('deterministic master, attribution and all consumer copy', () => {
+    it('shares complete editorial dependencies and round-trips each section’s declared references', () => {
+        const stage = editorialStage(multiple);
+        const keys = ['section:headline', 'section:lead', 'section:portrait:film'] as const;
+        const batch = makeBatchEnvelope(stage.editorialGroups, keys);
+        expect(batch.message.promptVersion).toBe(BLOCK_VERSIONS.editorialPrompt);
+        const {blocks, dependencies, dependencyReferenceIds} = batch.message.input as {
+            blocks: Record<string, {dependencies: string[]}>;
+            dependencies: Record<string, {revisionDigest: string; summary: unknown}>;
+            dependencyReferenceIds: string[];
+        };
+        const fields = ['factIds', 'evidenceIds', 'knowledgeKeys'];
+        const expand = (indices: number[]) => indices.map(i => dependencyReferenceIds[i]);
+        const restored = Object.fromEntries(Object.entries(dependencies).map(([key, {revisionDigest, summary}]) => {
+            if (summary === null || typeof summary !== 'object' || Array.isArray(summary)) return [key, {revisionDigest, summary}];
+            const copy = {...summary as Record<string, unknown>};
+            for (const field of fields) if (Object.hasOwn(copy, field)) copy[field] = expand(copy[field] as number[]);
+            if (Array.isArray(copy.factors)) copy.factors = copy.factors.map(factor => ({...factor, factIds: expand(factor.factIds)}));
+            return [key, {revisionDigest, summary: copy}];
+        }));
+        expect(dependencyReferenceIds.length).toBeGreaterThan(0);
+        expect(new Set(dependencyReferenceIds).size).toBe(dependencyReferenceIds.length);
+        for (const {grant} of batch.slots) {
+            const original = section(stage, grant.blockKey).dependencies;
+            const listed = blocks[grant.wireKey].dependencies;
+            expect(listed).toEqual(Object.keys(original));
+            expect(Object.fromEntries(listed.map(key => [key, restored[key]]))).toEqual(original);
+        }
+        expect(Object.keys(dependencies).length).toBeLessThan(Object.values(blocks).reduce((total, block) => total + block.dependencies.length, 0));
+        const serialized = JSON.parse(JSON.stringify(stage.editorialGroups)) as typeof stage.editorialGroups;
+        expect(serializeModelPrompt(makeBatchEnvelope(serialized, [...keys].reverse()).message)).toBe(serializeModelPrompt(batch.message));
+        const lead = serialized.flatMap(group => group.blocks).find(block => block.block.blockKey === 'section:lead')!;
+        const [key, record] = Object.entries(lead.dependencies)[0];
+        lead.dependencies[key] = {...record, revisionDigest: '0'.repeat(64)};
+        expect(() => makeBatchEnvelope(serialized, keys)).toThrow('batch-dependency-collision');
+        lead.dependencies[key] = {...record, summary: null};
+        expect(() => makeBatchEnvelope(serialized, keys)).toThrow('batch-dependency-collision');
+    });
+
     it.each(['ordinary', 'multi-window', 'missing'])('assembles the normal consumer contract and both outlets for %s', id => {
         const stage = editorialStage({ordinary, 'multi-window': multiple, missing}[id]!);
         const {edition} = completed(stage);

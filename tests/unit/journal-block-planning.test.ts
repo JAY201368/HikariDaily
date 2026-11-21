@@ -186,7 +186,7 @@ describe('T01 frozen block planning', () => {
         expect(serializeModelPrompt(makeBatchEnvelope(restored, [blockKey]).message)).toBe(serializeModelPrompt(makeBatchEnvelope(groups, [blockKey]).message));
         const {recordDigest, ...record} = restored[0];
         expect(recordDigest).toBe(digest(record));
-        const wrongPrompt = {...record, promptVersion: BLOCK_VERSIONS.wire};
+        const wrongPrompt = {...record, promptVersion: BLOCK_VERSIONS.editorialPrompt};
         expect(() => assertGroupContextRecord({...wrongPrompt, recordDigest: digest(wrongPrompt)})).toThrow('group-context-record');
     });
 

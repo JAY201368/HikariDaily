@@ -21,7 +21,7 @@ type BlockContext = {
 };
 export type GroupContext = {
     version: typeof BLOCK_VERSIONS.context;
-    promptVersion: typeof BLOCK_VERSIONS.analysisPrompt | typeof BLOCK_VERSIONS.wire;
+    promptVersion: typeof BLOCK_VERSIONS.analysisPrompt | typeof BLOCK_VERSIONS.editorialPrompt;
     generationRunId: string;
     configurationVersion: number;
     deadlineMs: number;
@@ -36,7 +36,7 @@ export type GroupContext = {
     recordDigest: string;
 };
 
-const stagePromptVersion = (stage: BlockStage) => stage === 'analysis' ? BLOCK_VERSIONS.analysisPrompt : BLOCK_VERSIONS.wire;
+const stagePromptVersion = (stage: BlockStage) => stage === 'analysis' ? BLOCK_VERSIONS.analysisPrompt : BLOCK_VERSIONS.editorialPrompt;
 type ContextOptions = {
     accepted?: Readonly<Record<string, AcceptedBlockSummary>>;
     repairs?: Readonly<Record<string, RepairContext>>;
@@ -129,12 +129,40 @@ const COMMON_INSTRUCTIONS = '依照各写入键的字段输出一个完整 JSON 
 const ANALYSIS_PROSE_INSTRUCTIONS = 'explanation 写定性的摄影因果与拍法。数字（含中文数词、「归零」）、单位和钟点只用 quantities，解释中不复述。无需量化时 quantities 填[]。降水预报不能证明湿面、积水或倒影；没有观测时用独立条件句给拍法，例如「若路面有积水，降低机位拍路灯倒影。」';
 const ANALYSIS_INSTRUCTIONS = 'scalarScope=[组号,位表]，-1为全组。位表中整数为索引，[a,b]含两端。q{组}.{项}指[字段号,原值,显示号]。weatherScope=[样本位表,天气行位表]。qw{行}.{样本}.{v|n|x|m}取观察点/最小/最大/均值，weather行的times索引time。qx{行}.{0|1}按comparisonScope选差值/阈值。晚霞按geometry.fields与原件索引：qf/qd/qc为帧/方向/单元，qt为窗口，qe/qs为汇总/扇区。范围根0为整体，随后为帧和物理窗口，类别0/1取extent/remainingExtent；用directionIndex/extentIndex还原。display条目为[单位,exact掩码,approximate掩码]，对应掩码第p位（权值2^p）为1才可用p位小数。优先填precision:null让程序选精度；需舍入用approximate。掩码为0则换显示或省去该数量。exact/approximate的threshold填null，比较阈值须有依据。数量须对应本段引用。只排列合资格窗口。';
 const CONDITIONAL_EVIDENCE_INSTRUCTIONS = 'evidenceIds 从 allowed.evidence 选择。needsWeatherFact 中的每个证据键须出现在已引用天气事实的 support 中：本块 factIds 或 factors[].factIds 的别名按 allowed.facts 找到 weather: 开头的事实名，再查 evidence 中对应的 fact: 条目。';
-const EDITORIAL_INSTRUCTIONS = '按栏目职责分别写完整短文与全文。以 text 片段写摄影动作，以 fact 片段引用事实，以 claim 片段引用本期受控判断。事实与主张由程序渲染。全文增加该栏细节。阻断风险下安排室内拍摄。删除免责尾句、占位和制作指令。';
+const EDITORIAL_INSTRUCTIONS = '按栏目职责分别写完整短文与全文。以 text 片段写摄影动作，以 fact 片段引用事实，以 claim 片段引用本期受控判断。事实与主张由程序渲染。全文增加该栏细节。阻断风险下安排室内拍摄。删除免责尾句、占位和制作指令。各栏 dependencies 列该栏依赖键，在共用 dependencies 中查完整记录。记录的 factIds、evidenceIds、knowledgeKeys 及 factors 内的 factIds 按零起始下标查 dependencyReferenceIds。';
 const REPAIR_INSTRUCTIONS = '为当前键提交完整替换草稿。用对应父稿、问题路径和本块目录定位并修正错误。';
 const ANALYSIS_REPAIR_GUIDANCE = {
     'analysis-unobserved-surface': 'analysis-unobserved-surface：把湿面、积水或倒影改成句首为「若」的具体拍摄条件；只改相关句，保留合法 quantities，切勿在 explanation 新增数值。',
     'analysis-free-quantity': 'analysis-free-quantity：删去 explanation 中的数值、单位和钟点，把有依据的数值仅留在 quantities。用「沿檐下取景，等行人剪影经过」等动作解释。',
 };
+
+function editorialDependencyDirectory(contexts: readonly BlockContext[]) {
+    const records = new Map<string, AcceptedBlockSummary>();
+    for (const {dependencies} of contexts) for (const [key, record] of Object.entries(dependencies)) {
+        const previous = records.get(key);
+        if (previous && previous !== record && digest(previous) !== digest(record)) throw new Error('batch-dependency-collision');
+        records.set(key, record);
+    }
+    const references = new Map<string, number>();
+    function indexIds(value: unknown) {
+        if (!Array.isArray(value) || !value.every((id): id is string => typeof id === 'string')) return value;
+        return value.map(id => {
+            if (!references.has(id)) references.set(id, references.size);
+            return references.get(id)!;
+        });
+    }
+    const dependencies = Object.fromEntries([...records].map(([key, {revisionDigest, summary}]) => {
+        if (!summary || typeof summary !== 'object' || Array.isArray(summary)) return [key, {revisionDigest, summary}];
+        const indexed = {...summary as Record<string, unknown>};
+        for (const field of ['factIds', 'evidenceIds', 'knowledgeKeys']) {
+            if (Object.hasOwn(indexed, field)) indexed[field] = indexIds(indexed[field]);
+        }
+        if (Array.isArray(indexed.factors)) indexed.factors = indexed.factors.map(factor =>
+            factor && typeof factor === 'object' && Object.hasOwn(factor, 'factIds') ? {...factor, factIds: indexIds(factor.factIds)} : factor);
+        return [key, {revisionDigest, summary: indexed}];
+    }));
+    return {dependencies, dependencyReferenceIds: [...references.keys()]};
+}
 
 export function makeBatchEnvelope(groups: readonly GroupContext[], keys: readonly BlockKey[], alias?: (key: BlockKey, index: number) => string) {
     const selected = new Set(keys);
@@ -178,7 +206,7 @@ export function makeBatchEnvelope(groups: readonly GroupContext[], keys: readonl
             allowed: {facts: catalog.factKeys, evidence: catalog.evidenceKeys, knowledge: catalog.knowledgeKeys,
                 ...(catalog.evidenceNeedingWeatherFact.length ? {needsWeatherFact: catalog.evidenceNeedingWeatherFact} : {}),
                 preferredWindows: catalog.preferredWindowKeys, claims: claimKeys},
-            entries: catalog.entryIds, editorial, dependencies, ...(repair ? {repair} : {}),
+            entries: catalog.entryIds, editorial, dependencies: analysis ? dependencies : Object.keys(dependencies), ...(repair ? {repair} : {}),
         }];
     }));
     const message: ModelPrompt = {
@@ -188,7 +216,8 @@ export function makeBatchEnvelope(groups: readonly GroupContext[], keys: readonl
         instructions: [COMMON_INSTRUCTIONS, ...(analysis ? [ANALYSIS_PROSE_INSTRUCTIONS, ANALYSIS_INSTRUCTIONS] : [EDITORIAL_INSTRUCTIONS]),
             contexts.some(context => context.catalog.evidenceNeedingWeatherFact.length) ? CONDITIONAL_EVIDENCE_INSTRUCTIONS : '',
             repairing ? REPAIR_INSTRUCTIONS : '', ...repairGuidance].filter(Boolean).join('\n'),
-        input: {versions: BLOCK_VERSIONS, ...group.shared, factSheetDigest: group.factSheetDigest, planDigest: group.editionPlanDigest, evidence, blocks},
+        input: {versions: BLOCK_VERSIONS, ...group.shared, factSheetDigest: group.factSheetDigest, planDigest: group.editionPlanDigest, evidence,
+            ...(analysis ? {} : editorialDependencyDirectory(contexts)), blocks},
         responseSchema,
     };
     return {message, slots, outputSchema, evidence, entryIds, contexts, stage: group.stage, planningOnly: group.planningOnly,
