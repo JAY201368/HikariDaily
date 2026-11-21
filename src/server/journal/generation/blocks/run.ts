@@ -276,8 +276,11 @@ export async function runJournalBlocks(input: BlockRunInput, dependencies: Block
                 exhausted = true;
             } else {
                 const partition = split ? `${outcome.dispatchId}:${Math.floor(unresolved.indexOf(block) / half)}` : '';
+                const evidenceScope = block.issues.every(issue =>
+                    issue.code === 'analysis-evidence-scope' && issue.fieldPath[0] === 'evidenceIds');
+                const issue = evidenceScope ? {code: 'analysis-evidence-scope', fieldPath: ['evidenceIds']} : block.issues[0];
                 const commonCause = split ? outcome.dispatchId : block.state !== 'parse-failed'
-                    ? digest({dispatchId: outcome.dispatchId, issue: block.issues[0]}) : undefined;
+                    ? digest({dispatchId: outcome.dispatchId, issue}) : undefined;
                 pending.set(key, {partition, repair: {...block.repair, ...(commonCause ? {commonCause} : {})}});
             }
         }

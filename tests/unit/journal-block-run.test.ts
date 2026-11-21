@@ -223,6 +223,64 @@ describe('frozen full-issue block execution', () => {
         expect(result.budget.dispatches).toBeLessThanOrEqual(result.budget.B + result.budget.N + 4);
     }, 40_000);
 
+    it('repairs shared evidence scope failures with distinct positions and values without regenerating siblings', async () => {
+        let recorded: BlockCall | undefined;
+        let affected: BlockKey[] = [];
+        const measured = measurements(config);
+        for (const sample of measured.evidence.durations) sample.providerMs = 40_000;
+        const result = await harness('multi-window', {measured, handle({call, inputs}) {
+            if (recorded || call.request.purpose !== 'journal-block-analysis' || !('groups' in call.dispatch.context)) return;
+            const batch = makeBatchEnvelope(call.dispatch.context.groups, call.dispatch.operation.blockKeys as BlockKey[]);
+            if (batch.contexts.length < 3) return;
+            const candidates = batch.contexts.flatMap(context => {
+                const wire = analysisWire(context, inputs);
+                if (!('evidenceIds' in wire)) return [];
+                const {catalog} = context;
+                const cited = [...wire.factIds, ...('factors' in wire ? wire.factors.flatMap(factor => factor.factIds) : [])];
+                const illegal = Object.entries(catalog.evidenceNeedsFacts)
+                    .filter(([, clauses]) => clauses.some(clause => clause.every(alias => !cited.includes(alias))))
+                    .map(([id]) => id);
+                const legal = catalog.evidenceKeys.find(id => !Object.hasOwn(catalog.evidenceNeedsFacts, id));
+                return legal && illegal.length ? [{key: context.block.blockKey, illegal, legal}] : [];
+            });
+            const first = candidates[0];
+            const second = candidates.find(candidate => candidate !== first && candidate.illegal.some(id => id !== first.illegal[0]));
+            if (!first || !second) return;
+            recorded = call;
+            affected = [first.key, second.key];
+            return ok(body(call, inputs, context => {
+                const wire = analysisWire(context, inputs);
+                if (context.block.blockKey === first.key) return {...wire, evidenceIds: [first.illegal[0]]};
+                if (context.block.blockKey === second.key) return {...wire, evidenceIds: [second.legal, second.illegal.find(id => id !== first.illegal[0])!]};
+                return wire;
+            }));
+        }})();
+        const candidate = generated(result);
+        expect(affected).toHaveLength(2);
+        const repaired = repairs(result.events);
+        expect(repaired.map(row => row.operation.blockKeys)).toEqual([[...affected].sort()]);
+        const context = repaired[0].context;
+        if (!('groups' in context)) throw new Error('unexpected repair context');
+        const rows = context.groups.flatMap(group => group.blocks).map(block => block.repair!);
+        expect(new Set(rows.map(row => row.commonCause)).size).toBe(1);
+        expect(rows.map(row => row.issues[0].fieldPath[1]).sort()).toEqual([0, 1]);
+        expect(new Set(rows.map(row => row.issues[0].received)).size).toBe(2);
+        const restored = makeBatchEnvelope(context.groups, repaired[0].operation.blockKeys as BlockKey[]);
+        const prompt = restored.message.input as {sharedEntryIds: string[]; blocks: Record<string, {entries: string[]}>};
+        expect(prompt.sharedEntryIds.length).toBeGreaterThan(0);
+        for (const [index, block] of restored.contexts.entries()) {
+            const {entries} = prompt.blocks[restored.slots[index].grant.wireKey];
+            expect([...prompt.sharedEntryIds, ...entries].sort()).toEqual([...block.catalog.entryIds].sort());
+        }
+        const firstPass = result.events.find(event => event.type === 'compiled' && event.dispatchId === recorded!.dispatch.dispatchId);
+        if (firstPass?.type !== 'compiled') throw new Error('missing first pass receipts');
+        for (const block of firstPass.blocks) {
+            if (block.state !== 'accepted') continue;
+            expect(candidate.edition.closure.blockRevisionDigests[block.blockKey]).toBe(block.accepted.revisionDigest);
+            expect(result.requests.filter(call => call.request.allowedWriteKeys.some(key => key === block.blockKey))).toHaveLength(1);
+        }
+    }, 40_000);
+
     it('preserves valid siblings from a partial bad envelope and repairs only its missing and duplicate keys', async () => {
         let malformed: BlockCall | undefined;
         let affected: string[] = [];

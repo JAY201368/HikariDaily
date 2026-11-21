@@ -15,7 +15,7 @@ export type BlockCatalog = {
     factKeys: Record<string, string>;
     knowledgeKeys: Record<string, string>;
     evidenceKeys: string[];
-    evidenceNeedingWeatherFact: string[];
+    evidenceNeedsFacts: Record<string, string[][]>;
     preferredWindowKeys: Record<string, string>;
     entryIds: string[];
     catalogDigest: string;
@@ -145,8 +145,19 @@ export function createBlockCatalogs(manifest: BlockManifest, models: ModelArtifa
         const factIds = refs ? [...refs.factIds] : block.kind === 'section' ? [...block.factIds, 'day'] : ['day'];
         if (block.kind === 'section') factIds.push(...block.windowIds, ...[...factById.keys()].filter(id => id.startsWith('risk:')));
         const evidenceKeys = sortedUnique(refs ? [...refs.evidenceIds] : []);
-        const evidenceWithoutWeatherFacts = scope && scope.kind !== 'sunset' && references.rules.forScope(scope).evidence([]);
-        const evidenceNeedingWeatherFact = evidenceWithoutWeatherFacts ? evidenceKeys.filter(id => !evidenceWithoutWeatherFacts(supportIndex[id])) : [];
+        const factKeys = aliases('f', factIds);
+        const rule = scope && scope.kind !== 'sunset' ? references.rules.forScope(scope) : null;
+        const withoutWeather = rule?.evidence([]);
+        const conditional = withoutWeather ? evidenceKeys.filter(id => !withoutWeather(supportIndex[id])) : [];
+        const weatherFacts = conditional.length ? Object.entries(factKeys).flatMap(([alias, id]) =>
+            id.startsWith('weather:') ? [{alias, allows: rule!.evidence([id])}] : []) : [];
+        // Each otherwise unsupported source must be backed by at least one selected fact.
+        // This retains groups that need different weather facts for different sources.
+        const evidenceNeedsFacts = Object.fromEntries(conditional.map(id => {
+            const options = supportIndex[id].filter(source => !withoutWeather!([source])).map(source =>
+                weatherFacts.filter(fact => fact.allows([source])).map(fact => fact.alias));
+            return [id, [...new Map(options.map(facts => [facts.join(','), facts])).values()]];
+        }));
         const knowledgeIds = refs ? [...refs.knowledgeKeys]
             : block.kind === 'section' ? knowledge.filter(entry => !editorialKnowledgeIssues(block.objectId, entry.key, models, knowledge).length).map(k => k.key) : [];
         const preferred = block.kind === 'preferences'
@@ -169,10 +180,10 @@ export function createBlockCatalogs(manifest: BlockManifest, models: ModelArtifa
         const entryIds = sortedUnique([...objectEntries, ...factIds.map(factEntry), ...knowledgeIds.flatMap(id => knowledgeEntries(id, block.genre)),
             ...(scope ? quantityEntries(scope, evidenceKeys) : [])]);
         const draft = {version: BLOCK_VERSIONS.catalog, blockKey: block.blockKey, scope,
-            factKeys: aliases('f', factIds), knowledgeKeys: aliases('k', knowledgeIds), evidenceKeys, evidenceNeedingWeatherFact,
+            factKeys, knowledgeKeys: aliases('k', knowledgeIds), evidenceKeys, evidenceNeedsFacts,
             preferredWindowKeys: aliases('w', preferred), entryIds};
         const catalogDigest = digest({version: draft.version, blockKey: block.blockKey, scope, facts: sortedUnique(factIds),
-            knowledge: sortedUnique(knowledgeIds), preferred: sortedUnique(preferred), evidenceKeys, evidenceNeedingWeatherFact,
+            knowledge: sortedUnique(knowledgeIds), preferred: sortedUnique(preferred), evidenceKeys, evidenceNeedsFacts,
             entries: entryIds.map(id => [id, entries[id].sourceDigest, digest(entries[id].value)])});
         catalogs[block.blockKey] = {...draft, catalogDigest};
     }
