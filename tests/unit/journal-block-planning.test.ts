@@ -158,6 +158,38 @@ describe('T01 frozen block planning', () => {
         expect(ConsumerBlockSchemas.preferences.safeParse([]).success).toBe(true);
     });
 
+    it('exposes conditional weather support in the versioned analysis and repair prompts', () => {
+        const {analysis, catalogs, factSheet, manifest} = multiple;
+        const source = analysis.find(group => group.blocks.some(block => block.catalog.evidenceNeedingWeatherFact.length))!;
+        const {block: {blockKey}, catalog} = source.blocks.find(block => block.catalog.evidenceNeedingWeatherFact.length)!;
+        const request = makeBatchEnvelope([source], [blockKey]);
+        const {rules} = catalogs.references;
+        const applicable = rules.forScope(catalog.scope!).evidence([]);
+        const conditional = catalog.evidenceKeys.filter(key => !applicable(catalogs.supportIndex[key]));
+        expect(conditional.length).toBeGreaterThan(0);
+        expect(request.message.input).toMatchObject({blocks: {b0: {allowed: {evidence: catalog.evidenceKeys, needsWeatherFact: conditional}}}});
+        for (const key of conditional) {
+            const weatherFact = Object.values(catalog.factKeys).find(id => id.startsWith('weather:') &&
+                rules.forScope(catalog.scope!).evidence([id])(catalogs.supportIndex[key]));
+            expect(weatherFact).toBeDefined();
+            expect(request.evidence[`fact:${weatherFact}`]).toMatchObject({support: [key]});
+        }
+        expect(request.message).toMatchObject({promptVersion: BLOCK_VERSIONS.analysisPrompt});
+        expect(request.message.instructions).toContain('[单位,exact掩码,approximate掩码]');
+        expect(request.message.instructions).toContain('precision:null');
+        expect(request.message.instructions).toContain('已引用天气事实的 support');
+        const repairs = {[blockKey]: {parentDigest: '0'.repeat(64), original: null,
+            issues: [{code: 'analysis-evidence-scope', fieldPath: ['evidenceIds', 0]}]}};
+        const groups = createGroupContexts(manifest, catalogs, factSheet, [blockKey], {repairs});
+        expect(makeBatchEnvelope(groups, [blockKey]).message).toMatchObject({promptVersion: BLOCK_VERSIONS.analysisPrompt});
+        const restored = JSON.parse(JSON.stringify(groups)) as typeof groups;
+        expect(serializeModelPrompt(makeBatchEnvelope(restored, [blockKey]).message)).toBe(serializeModelPrompt(makeBatchEnvelope(groups, [blockKey]).message));
+        const {recordDigest, ...record} = restored[0];
+        expect(recordDigest).toBe(digest(record));
+        const wrongPrompt = {...record, promptVersion: BLOCK_VERSIONS.wire};
+        expect(() => assertGroupContextRecord({...wrongPrompt, recordDigest: digest(wrongPrompt)})).toThrow('group-context-record');
+    });
+
     it('prioritizes related opportunities and windows over adjacent unrelated blocks and records real byte tradeoffs', () => {
         const {analysis, analysisKeys, models} = ordinary;
         const interleaved = [

@@ -15,6 +15,7 @@ export type BlockCatalog = {
     factKeys: Record<string, string>;
     knowledgeKeys: Record<string, string>;
     evidenceKeys: string[];
+    evidenceNeedingWeatherFact: string[];
     preferredWindowKeys: Record<string, string>;
     entryIds: string[];
     catalogDigest: string;
@@ -144,6 +145,8 @@ export function createBlockCatalogs(manifest: BlockManifest, models: ModelArtifa
         const factIds = refs ? [...refs.factIds] : block.kind === 'section' ? [...block.factIds, 'day'] : ['day'];
         if (block.kind === 'section') factIds.push(...block.windowIds, ...[...factById.keys()].filter(id => id.startsWith('risk:')));
         const evidenceKeys = sortedUnique(refs ? [...refs.evidenceIds] : []);
+        const evidenceWithoutWeatherFacts = scope && scope.kind !== 'sunset' && references.rules.forScope(scope).evidence([]);
+        const evidenceNeedingWeatherFact = evidenceWithoutWeatherFacts ? evidenceKeys.filter(id => !evidenceWithoutWeatherFacts(supportIndex[id])) : [];
         const knowledgeIds = refs ? [...refs.knowledgeKeys]
             : block.kind === 'section' ? knowledge.filter(entry => !editorialKnowledgeIssues(block.objectId, entry.key, models, knowledge).length).map(k => k.key) : [];
         const preferred = block.kind === 'preferences'
@@ -166,9 +169,10 @@ export function createBlockCatalogs(manifest: BlockManifest, models: ModelArtifa
         const entryIds = sortedUnique([...objectEntries, ...factIds.map(factEntry), ...knowledgeIds.flatMap(id => knowledgeEntries(id, block.genre)),
             ...(scope ? quantityEntries(scope, evidenceKeys) : [])]);
         const draft = {version: BLOCK_VERSIONS.catalog, blockKey: block.blockKey, scope,
-            factKeys: aliases('f', factIds), knowledgeKeys: aliases('k', knowledgeIds), evidenceKeys, preferredWindowKeys: aliases('w', preferred), entryIds};
+            factKeys: aliases('f', factIds), knowledgeKeys: aliases('k', knowledgeIds), evidenceKeys, evidenceNeedingWeatherFact,
+            preferredWindowKeys: aliases('w', preferred), entryIds};
         const catalogDigest = digest({version: draft.version, blockKey: block.blockKey, scope, facts: sortedUnique(factIds),
-            knowledge: sortedUnique(knowledgeIds), preferred: sortedUnique(preferred), evidenceKeys,
+            knowledge: sortedUnique(knowledgeIds), preferred: sortedUnique(preferred), evidenceKeys, evidenceNeedingWeatherFact,
             entries: entryIds.map(id => [id, entries[id].sourceDigest, digest(entries[id].value)])});
         catalogs[block.blockKey] = {...draft, catalogDigest};
     }
