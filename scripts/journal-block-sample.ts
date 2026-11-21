@@ -65,7 +65,8 @@ async function realSample(inputPath: string, outputPath: string) {
         const run = {generationRunId: randomUUID(), originalTargetId: digest({sample: caseId, target: models.evidence.target}),
             evidenceId: models.evidence.id, claimedAtMs};
         const manifest = createBlockManifest(models, run, config, knowledgeSnapshot);
-        if (models.evidence.id !== frozen.weatherId || models.photography.assessedAt !== frozen.assessedAt ||
+        const assessedAt = Date.parse(models.photography.assessedAt);
+        if (models.evidence.id !== frozen.weatherId || !Number.isFinite(assessedAt) || assessedAt !== Date.parse(frozen.assessedAt) ||
             knowledgeSnapshot.selectionDigest !== frozen.knowledgeSelectionDigest || digest(manifest.blocks.map(block => block.blockKey)) !== frozen.keySetDigest ||
             manifest.blocks.filter(block => block.stage === 'editorial').length !== frozen.editorialBlocks)
             throw new Error('MEASUREMENT_FROZEN_SAMPLE_MISMATCH');

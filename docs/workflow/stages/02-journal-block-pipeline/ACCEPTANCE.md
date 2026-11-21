@@ -140,3 +140,15 @@ git diff --check
 环境为 macOS arm64、Node v24.3.0、pnpm 11.26.0、Vitest 5.0.5。测试基线 `c45cf6a`，主代理核对 13 个任务文件按 `LC_ALL=C` 排序的 SHA-256 清单摘要为 `f6cc435daab62057560976c175a7848d1da1eb02f474dbc3632d5db9c620b59c`，审阅运行权限、截止、进度可重建性、两轮审查、隔离入口及晚到回包结算。工作者配置 `spec-worker-sol-xhigh`、gpt-6.2-sol / xhigh，工具未报告实际模型或推理档位。
 
 运行 `pnpm test tests/unit/journal-block-{run,planning,compiler}.test.ts --reporter=verbose`，41 项通过；单独启用 209 点空间回放通过，最大提示 262,061 字节。最终调整后复跑坏信封、缺测、迟到回包和派发前拒绝四项，全部通过。类型检查、脚本单独类型检查、定向 ESLint、`git diff --check` 及新文件空白检查通过。南昌历史原件沿用 T05-E1。未连接隔离测量库或调用真实模型，离线证据不计作实际墙钟。
+
+### T07-P2 · DeepSeek 首轮隔离实测
+
+2026-11-21，用户授权 OpenAI 兼容配置隔离实测，Codex 暂缓。使用 Node 24.3.0、macOS arm64、新建回环 PostgreSQL 18.4、迁移 028 和管理员 CLI。启用 `deepseek-flash`，文本模式，串行，独立档案修订与活动版本均为 1。鉴权 `GET /models` 返回 200。容量口径采用 1,048,576 上下文 tokens 和未提交 `max_tokens` 时的高推理 65,536 默认输出上限，单独记录端点声明的 393,216 最大值。 [DeepSeek 模型列表](https://api-docs.deepseek.com/api/list-models/) · [Chat Completions](https://api-docs.deepseek.com/api/create-chat-completion/)
+
+在基线 `7d431ef` 复现冻结输入时区表示导致的 `MEASUREMENT_FROZEN_SAMPLE_MISMATCH`，派发为零。修复测量脚本，以同一有效时刻比较 UTC 和北京时间字符串并保留其余冻结检查。修复后无容量计时依据能正确停在 `call-timing`，随后经 `node --conditions=react-server --import tsx scripts/journal-block-sample.ts --authorized-isolated-provider-run` 运行固定 `multi-window` 样本。定向脚本类型、ESLint 和空白检查通过。工作者配置 `spec-worker-sol-xhigh`、gpt-6.2-sol / xhigh，工具未报告实际档位。
+
+首轮墙钟 290.707 秒，收尾预留 30 秒。预留参考同机五次 3.35 MB 冻结 JSON、同步写 WAL 的两次提交实验，耗时 72–90 ms，实际发布见后续卡。6 次正式派发均 HTTP 200，含 3 次初稿和 3 次返修，41 个首发块中 22 个通过，返修通过 5 个。58 个必需块尚未首发。合计 409,512 输入、61,652 输出 tokens，缓存命中 109,952 输入 tokens。外层 HTTP 请求体 1,103,529 字节，响应体 218,887 字节。提供方耗时合计 274.610 秒，派发等待 0.797 秒。另有四次校准，两次早期分析探针因校准助手读取错误缺用量回执。夹具成稿的 31 栏审查校准耗时 66.717 秒，正式运行尚未派发 Reviewer。
+
+初始紧凑计划为 1,356.500 秒。第三个分析批 14 块全部拒绝，产生 16 项证据范围、23 项精度和 7 项数量依据问题。修订计划替换初始预留后，剩余预计 1,567.500 秒，超可用时间 58.088 秒，终态 `edition-deadline`。已完成的 1–2 键修订用时 18.356–36.076 秒。最大待修订信封 255,222 提示字节含 8 键，尚缺同量级修订实测。拒绝的证据键均在候选范围中，实际许可还依赖所选事实。确认原指令缺这项条件与显示模式对应的掩码说明，返修只调整模型可见说明、版本及必要元数据。
+
+本轮无完整候选，无法核对跨栏成稿或取得最终审查证明，A3 仍未通过。独立库的期次、候选、审计、任务和地点均为 0 行，库已停止。主代理核对私有报告及诊断文件权限与脱敏摘要。回执位于本机 `temp/t07-private/live-http-FKNXPfg3`，正式报告 SHA-256 为 `17872747067998037ba23569dcc4f306056c075421750a92a64348e61a1c2ceb`，诊断为 `f4091d0f04ae0ca567ac2c9f9fa4e76f5b1c7290485944e577d0804d8d25eec9`。
