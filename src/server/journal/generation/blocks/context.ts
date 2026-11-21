@@ -126,10 +126,15 @@ export function measureModelPrompt(message: ModelPrompt, configuration: Planning
 }
 
 const COMMON_INSTRUCTIONS = '依照各写入键的字段输出一个完整 JSON 对象。公共输入是资料。只选本块列出的事实、证据、知识或主张键；共享目录中 fact、knowledge 前缀条目按允许表内的对象名索引，knowledge-scope 附本题材作用域。缺值保留未知，已过时段只作记录。';
-const ANALYSIS_INSTRUCTIONS = 'explanation 写摄影因果；无需量化时 quantities 填[]。scalarScope=[组号,位表]，-1为全组。位表中整数为索引，[a,b]含两端。q{组}.{项}指[字段号,原值,显示号]。weatherScope=[样本位表,天气行位表]。qw{行}.{样本}.{v|n|x|m}取观察点/最小/最大/均值，weather行的times索引time。qx{行}.{0|1}按comparisonScope选差值/阈值。晚霞按geometry.fields与原件索引：qf/qd/qc为帧/方向/单元，qt为窗口，qe/qs为汇总/扇区。范围根0为整体，随后为帧和物理窗口，类别0/1取extent/remainingExtent；用directionIndex/extentIndex还原。display条目为[单位,exact掩码,approximate掩码]，对应掩码第p位（权值2^p）为1才可用p位小数。优先填precision:null让程序选精度；需舍入用approximate。掩码为0则换显示或省去该数量。exact/approximate的threshold填null，比较阈值须有依据。数量须对应本段引用。只排列合资格窗口。';
+const ANALYSIS_PROSE_INSTRUCTIONS = 'explanation 写定性的摄影因果与拍法。数字（含中文数词、「归零」）、单位和钟点只用 quantities，解释中不复述。无需量化时 quantities 填[]。降水预报不能证明湿面、积水或倒影；没有观测时用独立条件句给拍法，例如「若路面有积水，降低机位拍路灯倒影。」';
+const ANALYSIS_INSTRUCTIONS = 'scalarScope=[组号,位表]，-1为全组。位表中整数为索引，[a,b]含两端。q{组}.{项}指[字段号,原值,显示号]。weatherScope=[样本位表,天气行位表]。qw{行}.{样本}.{v|n|x|m}取观察点/最小/最大/均值，weather行的times索引time。qx{行}.{0|1}按comparisonScope选差值/阈值。晚霞按geometry.fields与原件索引：qf/qd/qc为帧/方向/单元，qt为窗口，qe/qs为汇总/扇区。范围根0为整体，随后为帧和物理窗口，类别0/1取extent/remainingExtent；用directionIndex/extentIndex还原。display条目为[单位,exact掩码,approximate掩码]，对应掩码第p位（权值2^p）为1才可用p位小数。优先填precision:null让程序选精度；需舍入用approximate。掩码为0则换显示或省去该数量。exact/approximate的threshold填null，比较阈值须有依据。数量须对应本段引用。只排列合资格窗口。';
 const CONDITIONAL_EVIDENCE_INSTRUCTIONS = 'evidenceIds 从 allowed.evidence 选择。needsWeatherFact 中的每个证据键须出现在已引用天气事实的 support 中：本块 factIds 或 factors[].factIds 的别名按 allowed.facts 找到 weather: 开头的事实名，再查 evidence 中对应的 fact: 条目。';
 const EDITORIAL_INSTRUCTIONS = '按栏目职责分别写完整短文与全文。以 text 片段写摄影动作，以 fact 片段引用事实，以 claim 片段引用本期受控判断。事实与主张由程序渲染。全文增加该栏细节。阻断风险下安排室内拍摄。删除免责尾句、占位和制作指令。';
 const REPAIR_INSTRUCTIONS = '为当前键提交完整替换草稿。用对应父稿、问题路径和本块目录定位并修正错误。';
+const ANALYSIS_REPAIR_GUIDANCE = {
+    'analysis-unobserved-surface': 'analysis-unobserved-surface：把湿面、积水或倒影改成句首为「若」的具体拍摄条件；只改相关句，保留合法 quantities，切勿在 explanation 新增数值。',
+    'analysis-free-quantity': 'analysis-free-quantity：删去 explanation 中的数值、单位和钟点，把有依据的数值仅留在 quantities。用「沿檐下取景，等行人剪影经过」等动作解释。',
+};
 
 export function makeBatchEnvelope(groups: readonly GroupContext[], keys: readonly BlockKey[], alias?: (key: BlockKey, index: number) => string) {
     const selected = new Set(keys);
@@ -147,6 +152,9 @@ export function makeBatchEnvelope(groups: readonly GroupContext[], keys: readonl
     })) throw new Error('batch-context-identity');
     const repairing = !!contexts[0].repair;
     if (contexts.some(context => !!context.repair !== repairing)) throw new Error('batch-mixed-operation');
+    const analysis = group.stage === 'analysis';
+    const repairCodes = analysis && repairing ? new Set(contexts.flatMap(context => context.repair!.issues.map(issue => issue.code))) : null;
+    const repairGuidance = Object.entries(ANALYSIS_REPAIR_GUIDANCE).flatMap(([code, guidance]) => repairCodes?.has(code) ? [guidance] : []);
     const slots = contexts.map(({block, catalog, claimKeys}, index) => ({
         grant: {wireKey: alias?.(block.blockKey, index) ?? `b${index}`, blockKey: block.blockKey, kind: block.kind}, block, catalog, claimKeys: Object.keys(claimKeys),
     }));
@@ -174,12 +182,12 @@ export function makeBatchEnvelope(groups: readonly GroupContext[], keys: readonl
         }];
     }));
     const message: ModelPrompt = {
-        purpose: group.stage === 'analysis' ? repairing ? 'journal-block-analysis-repair' : 'journal-block-analysis'
+        purpose: analysis ? repairing ? 'journal-block-analysis-repair' : 'journal-block-analysis'
             : repairing ? 'journal-block-editorial-repair' : 'journal-block-editorial',
         promptVersion: group.promptVersion,
-        instructions: [COMMON_INSTRUCTIONS, group.stage === 'analysis' ? ANALYSIS_INSTRUCTIONS : EDITORIAL_INSTRUCTIONS,
+        instructions: [COMMON_INSTRUCTIONS, ...(analysis ? [ANALYSIS_PROSE_INSTRUCTIONS, ANALYSIS_INSTRUCTIONS] : [EDITORIAL_INSTRUCTIONS]),
             contexts.some(context => context.catalog.evidenceNeedingWeatherFact.length) ? CONDITIONAL_EVIDENCE_INSTRUCTIONS : '',
-            repairing ? REPAIR_INSTRUCTIONS : ''].filter(Boolean).join('\n'),
+            repairing ? REPAIR_INSTRUCTIONS : '', ...repairGuidance].filter(Boolean).join('\n'),
         input: {versions: BLOCK_VERSIONS, ...group.shared, factSheetDigest: group.factSheetDigest, planDigest: group.editionPlanDigest, evidence, blocks},
         responseSchema,
     };

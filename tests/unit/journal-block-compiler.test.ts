@@ -151,6 +151,32 @@ describe('block compile, proof and response ownership', () => {
         expect(precision.issues?.[0].code).toMatch(/^quantity-/u);
     });
 
+    it('explains how to repair a wet-surface assertion without introducing a free quantity', () => {
+        const {contexts, groups, inputs, manifest, facts} = multiple;
+        const context = contexts.find(({block}) => block.kind === 'opportunity' &&
+            inputs.models.photography.opportunities.some(opportunity => opportunity.id === block.objectId && opportunity.goal === 'rain-reflections'))!;
+        const key = context.block.blockKey;
+        const initial = makeBatchEnvelope(groups, [key]);
+        const draft = analysisWire(context, inputs);
+        const withReason = (text: string) => JSON.stringify({b0: {...draft, reason: [{explanation: text, quantities: []}]}});
+        expect(initial.message.instructions).toContain('降水预报不能证明湿面、积水或倒影');
+        expect(initial.message.instructions).toContain('数字（含中文数词、「归零」）、单位和钟点只用 quantities');
+        const rejected = compileBatchDraft(withReason('雨面反光勾勒行人剪影，沿檐下调整取景。'), initial, inputs).receipts[0];
+        expect(rejected).toMatchObject({state: 'validation-failed', issues: [{code: 'analysis-unobserved-surface'}]});
+        if (rejected.state !== 'validation-failed') throw new Error('expected failed surface assertion');
+        const repairGroups = createGroupContexts(manifest, inputs.catalogs, facts, [key], {repairs: {[key]: rejected.repair}});
+        const repair = makeBatchEnvelope(repairGroups, [key]);
+        expect(repair.message.instructions).toContain('analysis-unobserved-surface：');
+        expect(repair.message.instructions).not.toContain('analysis-free-quantity：');
+        const scene = '若路面有积水，降低机位拍路灯倒影。';
+        const numericRewrite = compileBatchDraft(withReason(`总短波辐射归零。${scene}`), repair, inputs).receipts[0];
+        expect(numericRewrite).toMatchObject({state: 'validation-failed', issues: [{code: 'analysis-free-quantity'}]});
+        if (numericRewrite.state !== 'validation-failed') throw new Error('expected failed numeric assertion');
+        const numericGroups = createGroupContexts(manifest, inputs.catalogs, facts, [key], {repairs: {[key]: numericRewrite.repair}});
+        expect(makeBatchEnvelope(numericGroups, [key]).message.instructions).toContain('analysis-free-quantity：');
+        expect(compileBatchDraft(withReason(scene), repair, inputs).receipts[0]).toMatchObject({state: 'accepted'});
+    });
+
     it('accepts unknown sunset as null and fails promotion or repeated and ineligible preferences', () => {
         const sunset = missing.contexts.find(c => c.block.kind === 'sunset')!;
         expect(accept(sunset, missing.inputs, analysisWire(sunset, missing.inputs)).value).toMatchObject({physicalLevel: null});

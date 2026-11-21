@@ -9,7 +9,7 @@ export const BLOCK_VERSIONS = {
     context: 'journal-group-context-v2',
     factSheet: 'journal-block-facts-v1',
     wire: 'journal-block-draft-v1',
-    analysisPrompt: 'journal-block-analysis-v2',
+    analysisPrompt: 'journal-block-analysis-v3',
     compiler: 'journal-block-compiler-v1',
     validator: 'journal-block-validator-v1',
     editorial: 'journal-editorial-plan-v1',
