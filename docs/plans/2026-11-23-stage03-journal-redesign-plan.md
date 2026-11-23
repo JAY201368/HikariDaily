@@ -271,7 +271,7 @@ T07 (端到端隔离首期出刊、真实进程恢复、三例复核与 01/T15 �
 - A1. 使用协议替身在普通、多窗口（31 栏）、缺测样本上完成全流程生成与组装，真实读端函数 `renderJournalCopy` 逐栏可读；校验所有编辑与组审请求的共享前缀字节完全一致。
 - A2. 故障注入验证：单栏硬错仅修该栏、同组合格栏零重派；审查回包混入 1 条非法越界项时有效项仍正常路由；4 类高危项触发返修、纯文风忽略；返修后仅复审变动组。
 - A3. 故障注入验证：第 2 次返修在配置了 `escalationModel` 时正确升级；边缘手册子项耗尽后转 `FALLBACK_READY` 并计入告警，超过 3 栏降级或任意核心栏耗尽则阻断发布；429/超时走 3 次技术重试且不扣内容返修额度；超过 15 分钟硬 Deadline 立即终止。
-- A4. 从中途已保存的内存 Checkpoint 恢复运行，已验收栏目零新增派发，原栏目审查版本与组级轮次保留。
+- A4. 从中途已保存的内存 Checkpoint 恢复运行，已验收栏目零新增派发，原栏目审查版本、组级轮次、整期截止及未到期的供应商退避时间保留。
 - A5. 协议替身执行初审失败 → 一修 → 二审仍失败 → 二修使用已配置的升级模型 → 三审增量终审。覆盖三审通过、核心栏耗尽阻断、边缘栏耗尽转确定性降级，断言同组合格栏零重审、`FALLBACK_READY` 零模型审查和缺最终版本证明时拒绝装配。另覆盖硬校验先占用一次返修、二审再次失败时直接耗尽，以及总览或 `advice` 的跨组三轮与普通手册改动的零新增跨组审查。
 **Verification:** L2。运行 `tests/unit/journal-v2-engine.test.ts`、`pnpm typecheck` 与定向 ESLint，覆盖全部正反例与并发边界。
 ```
@@ -289,13 +289,13 @@ T07 (端到端隔离首期出刊、真实进程恢复、三例复核与 01/T15 �
 **Behavior:**
 1. 编写幂等迁移 `029_journal_v2_checkpoints.sql`，创建 `journal_v2_runs` 与 `journal_v2_items` 表及查询索引（按 `place_id, local_date, generation_version, evidence_id, config_version, knowledge_digest` 查找可续跑轮次）。
 2. 实现 `createPgJournalCheckpointStore`：所有状态写入在短事务内校验调用方提供的 `assertLeaseAndAuthority(client)`（租约 fence、活动配置版本、知识未撤回），并按 `revision` CAS 更新 `journal_v2_items`，防止迟到响应或旧 fence 覆盖新版本。
-3. 支持按同一目标身份（`evidence_id + config_version + knowledge_digest + protocol_version`）恢复未完结 `run_id`，完整读回 `deadline_at`、已落库分析与编辑规划、已验收/降级栏目、审查轮次及覆盖的栏目修订、累计用量与已消耗技术重试次数。网络调用期间不持有数据库连接或锁。
+3. 支持按同一目标身份（`evidence_id + config_version + knowledge_digest + protocol_version`）恢复未完结 `run_id`，完整读回 `deadline_at`、已落库分析与编辑规划、已验收/降级栏目、审查轮次及覆盖的栏目修订、累计用量、已消耗技术重试次数与尚未到期的供应商退避时间。网络调用期间不持有数据库连接或锁。
 4. 仅保存公共安全 JSON（经 `assertPublicJson` 校验），严禁落库凭证、私钥或私人账户数据。
 **Boundaries:** 覆盖同组并发写多栏、双连接旧 fence 抢写拒收、崩溃后重领保留原 `deadline_at` 与已用技术重试计数、配置版本切换或知识变化后拒绝复用旧轮次、以及重复迁移重入安全。
 **Acceptance:**
 - A1. 在全新及从 028 升级的隔离 PostgreSQL 上成功执行迁移 029，不破坏既有表与数据。
 - A2. 隔离库双连接并发测试证明：合法并发栏写入互不冲突；旧 fence 或过时 revision 写入被 CAS 拒绝；重复写入幂等。
-- A3. 模拟中断后恢复查询，精确还原未完结 `run_id`、原 `deadline_at`、已验收栏目集合、审查轮次及对应栏目修订、累计 `usage_summary` 与 `technical_retries_used`。配置或知识摘要变化时不复用旧轮次。
+- A3. 模拟中断后恢复查询，精确还原未完结 `run_id`、原 `deadline_at`、已验收栏目集合、审查轮次及对应栏目修订、累计 `usage_summary`、`technical_retries_used` 与 `retry_not_before_at`。配置或知识摘要变化时不复用旧轮次。
 **Verification:** L3。在临时隔离 PostgreSQL 18 运行迁移与 `tests/contracts/journal-v2-checkpoints.test.ts` 及 `pnpm typecheck`。
 ```
 

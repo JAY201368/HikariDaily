@@ -275,7 +275,7 @@ const ReviewResponseSchema = z.strictObject({
    - `protocol_version TEXT NOT NULL`（`'journal-pipeline-v2'`）、`deadline_at TIMESTAMPTZ NOT NULL`
    - `status TEXT`（`running | assembled | completed | failed | superseded`）
    - `brief_digest TEXT`、`analysis_json JSONB`、`editorial_plan_json JSONB`、`stable_prefix_digest TEXT`
-   - `technical_retries_used INT DEFAULT 0`、`fallback_section_ids TEXT[] DEFAULT '{}'`
+   - `technical_retries_used INT DEFAULT 0`、`retry_not_before_at TIMESTAMPTZ`、`fallback_section_ids TEXT[] DEFAULT '{}'`
    - `usage_summary JSONB`（累计 `inputTokens / cachedInputTokens / outputTokens / calls / providerMs`）
    - `created_at / updated_at`
 2. **`journal_v2_items`**（栏目/审查单元状态表）：
@@ -295,7 +295,7 @@ const ReviewResponseSchema = z.strictObject({
 - **真断点续跑**：进程崩溃重启或换租约重新领取同一 `generation_version + evidence_id + config_version + knowledge_digest` 的未完结 `run_id` 时：
   - 若 `analysis_json` 与 `editorial_plan_json` 已落库 → 直接跳过阶段 1；
   - 已处于 `ACCEPTED` 且同版审查通过的 AI 栏目，以及已通过硬校验的 `FALLBACK_READY` 模板栏目 → **零新增派发直接复用**；
-  - 仅续跑未完成、待返修或待复审的栏目/组，且继续沿用原 `deadline_at`（不重置截止时间）。
+  - 仅续跑未完成、待返修或待复审的栏目/组，沿用原 `deadline_at`、已用技术重试额度及尚未到期的供应商退避时间。
 - **整期原子发布**：Checkpoint 仅属内部生产态，绝不暴露给读端。全部核心栏与选用 AI 正文的边缘栏须有该最终版本的适用语义审查通过记录，确定性 `FALLBACK_READY` 栏须通过硬校验且总数 ≤ 3。最新目标、证据、配置和知识复核通过后，原子写入 `journal_editions` 并切换 head。
 
 ---
