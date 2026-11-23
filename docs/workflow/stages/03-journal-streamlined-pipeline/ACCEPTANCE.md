@@ -271,3 +271,19 @@ git diff --check
   - **A2：** 南昌首期原子发布、`journal_editions` 与 `/api/briefing` 一致性核对及 `1440×900` Playwright 桌面报纸/手册截图待补。
   - **A3：** `ordinary` 续跑完成终审装配（A3a 闭环）与独立就绪候选 `SIGKILL` 接管（A3b：零新增派发、唯一发布、重复唤醒幂等、旧 fence 拒写）待补。
 - **解除条件：** 恢复或更换具备可用额度的已授权模型档案后，使用新运行身份完成剩余 A1–A3 实测。
+
+### T07-P2 · 充值后第二轮隔离实测（A3/A4 通过；A1/A2 暴露 4 处可定向修复的 V2 边界问题）
+
+2026-11-24 用户充值恢复 DeepSeek 额度后，于基线 `30fd004`（代码同 `2adea2c`）执行 `codex-bridge` 任务 `stage03-t07-e2e-live-r2`（session `01a20997-e31b-7f72-8407-240cc28650c7`，`high`），输出全部保存至独立私有目录 `temp/stage03-t07-e2e-r2/`（87 项 R2 产物及 23 项 P1 产物 `SHA256SUMS` 校验通过，88 文件密钥扫描零泄露，零遗留进程，工作区干净）。
+
+- **A3 已通过（双真实 `SIGKILL` 恢复闭环）：**
+  - **A3a（部分落库检查点 `SIGKILL` 续跑）：** `ordinary`（`runId: 29c27ca6-74cf-4877-9a74-2c09943e38b6`）完成分析与 30 栏初稿落库后经真实 `SIGKILL` 中止，新进程在 fence 2 接管，完整保留原截止时间，初始编辑组零重派，完成全部审查并组装 30 栏（总耗时 **299.4 秒 / 4 分 59 秒**，落入 3–5 分钟设计目标内；27 次调用零超时，已知 165,476 tokens，总体缓存命中 **51.96%**）。
+  - **A3b（就绪候选发布前 `SIGKILL` 接管，`01/T15 A6`）：** 独立恢复库中，真实工作进程 PID `2025` 生成并校验完 32 栏真实南昌 V2 候选后于发布前经真实 `SIGKILL` 中止；新进程 PID `5959` 在 fence 2 接管，**新增模型派发数为 0**，原子提交唯一 1 条 `journal_editions`；3 次重复唤醒新增 0 期次、0 调用；旧 fence 探测返回 `LEASE_LOST`（原过期令牌拒绝同时由 `journal-runtime.test.ts` 契约复证）。该实发 32 栏南昌期次经数据库、`GET /api/briefing` 与 `1440×900` Playwright 桌面截图（`desktop/recovery-issue/newspaper-1440x900.png`、`handbook-1440x900.png`）核对全部一致；视觉审读同时发现正文中泄露了 `W1..W17` 内部窗口短键（读者不可读）。
+- **A4 已完备（`01/T15` 核销与容量表）：** 汇总于 `temp/stage03-t07-e2e-r2/t07-summary.json`（保留 P1 33/33 能力契约、T09 参数一致与 61 点气象实测，并补全 23 城容量推算与待办分界）。
+- **A1、A2 未通过（零超时，暴露 4 处具体 V2 引擎/提示根因，T07 暂保持开放）：**
+  1. **`missing` 样本分析阶段连败 3 次（`ANALYSIS_SHAPE`）：** `publicAnalysisError` 将全部 Zod 校验错压成不透明的 `ANALYSIS_SHAPE`，`analysisCorrectionPrompt` 未反馈具体出错字段路径与约束；且零候选样本未明写 `goals/preferredWindowIds/windowNotes` 须全填 `[]`。
+  2. **A2 南昌空白地点首期 `headline` 耗尽返修（41 次调用、零期次）：** 阶段 1 `editionAngle` 与融合冻结后的 `主推` 窗口侧重不一致时，`StablePrefix` 并排冻结二者且栏目返修未同步已澄清版主线；同时 `headline` 未限定短洁字数，写成了 700 字长文导致反复触发冲突。
+  3. **`multi-window` 核心栏 `light` 耗尽返修（`revision: 2, repair_count: 2`）：** `light` 首次语义返修返回了硬校验失败草稿，直接消耗一次内容返修额度，导致二审再报错时无剩余额度；此外 `landscape:light` 将 `17:18—17:39` 误扩大为未知。
+  4. **`ordinary` 正文审读 1 处资格口径误写：** `brief.ts` 中已过合格窗口仅写 `已过 1段（17:00—17:18）`，模型受顶部 `摄影状态｜部分可评估，资格未知` 误导，将该历史窗口写成了 `资格未知`。
+
+主代理已将上述 4 处根因整理为极小范围的 V2 定向修正方案，待用户确认后实施离线修复并补跑 A1 与 A2 闭环验收。
