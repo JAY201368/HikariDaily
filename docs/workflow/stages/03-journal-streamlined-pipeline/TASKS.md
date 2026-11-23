@@ -64,7 +64,7 @@
 **Verification:** L2。运行 `tests/unit/journal-v2-engine.test.ts`、`pnpm typecheck` 与定向 ESLint，覆盖全部正反例与并发边界。
 **Evidence:** [T03-E1](ACCEPTANCE.md#t03-e1--分组编排三轮审查与增量恢复)。T03 33 项与 T02 回归 13 项通过，类型、定向 ESLint 及冻结目录检查通过。
 
-### [ ] T04 — 实现迁移 029 与 PostgreSQL 轻量块级 Checkpoint 持久化
+### [x] T04 — 实现迁移 029 与 PostgreSQL 轻量块级 Checkpoint 持久化
 
 **Dependencies:** T02
 **Worker:** spec-worker-sol-high
@@ -82,6 +82,7 @@
 - A2. 隔离库双连接并发测试证明：合法并发栏写入互不冲突；旧 fence 或过时 revision 写入被 CAS 拒绝；重复写入幂等。
 - A3. 模拟中断后恢复查询，精确还原未完结 `run_id`、原 `deadline_at`、已验收栏目集合、审查轮次及对应栏目修订、累计 `usage_summary`、`technical_retries_used` 与 `retry_not_before_at`。同一失败目标继续关闭。配置或知识摘要变化时不复用旧轮次。
 **Verification:** L3。在临时隔离 PostgreSQL 18 运行迁移与 `tests/contracts/journal-v2-checkpoints.test.ts` 及 `pnpm typecheck`。
+**Evidence:** [T04-E1](ACCEPTANCE.md#t04-e1--迁移-029-与事务检查点)。隔离 PostgreSQL 7 项、类型、定向 ESLint 和空白检查通过。
 
 ### [ ] T05 — 对接真实 Checkpoint 并在隔离环境完成真实模型基准与续跑验收
 
