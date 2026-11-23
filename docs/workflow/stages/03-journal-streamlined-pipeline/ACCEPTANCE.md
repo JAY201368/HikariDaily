@@ -139,3 +139,16 @@ pnpm exec eslint src/server/workspace/transport.ts src/server/journal/model/{htt
 街拍首审将冻结窗口理由 W1 的“四级最长窗口”判为事实矛盾，理由是 W2 同为北京时间 12:00–16:00 的 4 级窗。主代理对照冻结简报确认 W1、W2 并列，原理由未断言唯一性。审查把并列误读为排他断言，触发 `JOURNAL_V2_ANALYSIS_REVIEW_BLOCKED`。其余已有结果中 3 栏仍需返修，其他 3 次审查因终止未收到完整回执。候选未组装，隔离库的 `journal_editions` 为零行，实例已停止。A2/A3 继续待验。
 
 报告 SHA-256 为 `c9786441ca6124b1865e7d6f0fdd874b4ade0b805999ad9658dca80054b24234`，事件回执 SHA-256 为 `21f52f20b25c48738d230d657d9d7787865b9b19e17730958d44777cfd7dc666`，隔离库审查诊断快照 SHA-256 为 `817e5177a360125b07801632ca0ae8c47ddd9208592714d7b7ded14125137899`。并列比较的生成与轻审提示将离线澄清，继续保留冻结分析理由的高危阻断。
+
+
+### T05-P4 · 并列比较提示词复核
+
+综合分析提示要求写清候选范围、指标及并列，明确拍摄次序的实际条件。组内与跨组审查后缀核对原文限定的范围和指标，允许并列最高或最长，继续拦截错误的唯一性断言及确有更高或更长候选的事实矛盾。保留冻结分析理由阻断、同版本审查证明、发布门禁和检查点协议。相同冻结输入的统一编辑与审查前缀逐字节一致。请求及回执以 `journal-v2.1` 区分此提示修订。
+
+```sh
+pnpm exec vitest run tests/unit/journal-v2-analysis.test.ts tests/unit/journal-v2-engine.test.ts
+pnpm exec eslint src/server/journal/generation/v2/{brief,prompts}.ts tests/unit/journal-v2-engine.test.ts --max-warnings=0
+git diff --check
+```
+
+46/46 项通过，定向 ESLint 与空白检查通过。检查证明比较指令已进入综合分析和组内、跨组审查，且未混入统一前缀。Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5、Darwin arm64。基线 `a47b9ec`。主代理核对按 brief、prompts、引擎测试顺序，路径和内容经 NUL 分隔的 SHA-256 为 `860cad782b81d627559eff375d2ab6b9bda6111188be20f3a24b9bc6758045e0`。配置为 `spec-worker-sol-xhigh`、gpt-6.2-sol / xhigh，运行时实际档位不可独立核验。新增真实模型调用为零，理解效果、性能和成稿待下一轮验证。

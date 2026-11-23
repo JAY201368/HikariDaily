@@ -250,6 +250,7 @@ export function buildAnalysisPrompt(brief: CompactBrief): StablePrefix {
             brief.text,
             '',
             '输出一期主线；每个有 W 候选的目标各给一次评分和理由，其余目标省略。physicalLevel 可填 null 沿用模型等级，imageLevel 给 1–5。preferredWindowIds 依偏好排列，只列可评价的 W 键；确定性评分、风险和时段资格仍控制最终主推。windowNotes 仅给有明确取舍的可评价窗口，最多 12 条。',
+            '比较窗口时写清候选范围和指标，例如同一目标的可评价窗口按剩余时长比较。有并列时写明并列。给出拍摄优先建议时，说明具体光线、构图或行动条件如何影响取舍。',
             'knowledgeKeys 只选对应目标可引用的键，可为空。晚霞 knowledgeKeys 固定为空；简报晚霞整体未知时 physicalLevel 必须为 null。',
             '结构示例（值按本期简报填写）：',
             '{ "editionAngle":"全期主线（10–240 字）",',

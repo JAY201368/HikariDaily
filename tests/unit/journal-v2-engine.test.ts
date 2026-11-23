@@ -167,6 +167,8 @@ describe('V2 section editorial, review and assembly', () => {
         const {body, audit} = result;
         const prefix = fixture.compiled.stablePrefix;
         expect(requests.filter(request => request.purpose === 'v2-analysis')).toHaveLength(1);
+        expect(requests[0].prompt?.user).toContain('有并列时写明并列。');
+        expect(prefix.user).not.toContain('并列者可同为最高或最长。');
         expect(Object.keys(audit.sections)).toHaveLength(row.editorialBlocks);
         expect(allCopies(body)).toHaveLength(row.editorialBlocks);
         for (const copy of allCopies(body)) {
@@ -184,6 +186,7 @@ describe('V2 section editorial, review and assembly', () => {
             const prefixBytes = Buffer.from(actual.user).subarray(0, Buffer.byteLength(prefix.user));
             expect(prefixBytes).toEqual(Buffer.from(prefix.user));
             expect(digestStablePrefix({system: actual.system, user: prefixBytes.toString()})).toBe(audit.stablePrefixDigest);
+            expect(actual.user.slice(prefix.user.length).includes('并列者可同为最高或最长。')).toBe(request.operation === 'review');
             expect(actual.user).not.toContain('"additionalProperties"');
         }
         expect(requests[0].maxTokens).toBe(1900);

@@ -7,7 +7,7 @@ import type { JournalV2CheckpointIssue } from './checkpoint-port';
 import type { ReviewUnitId } from './groups';
 import { CROSS_GROUP } from './groups';
 
-export const PROMPT_VERSION = 'journal-v2';
+export const PROMPT_VERSION = 'journal-v2.1';
 export const analysisResponseSchema = z.toJSONSchema(CompactAIAnalysisWireSchema);
 const sectionResponseSchema = z.toJSONSchema(SectionDraftSchema);
 delete sectionResponseSchema.$schema;
@@ -92,6 +92,7 @@ export function buildReviewPrompt(
         `《第 ${round} 轮${unitId === CROSS_GROUP ? '全刊主线' : '栏目组内'}审核》`,
         '审核仅针对以下责任文本。只报告四类阻断，纯文风、标点、轻微重复不报告。',
         'factual-contradiction：事实、数值或时态与简报矛盾，例如把降水预报写成已经观测到湿地面。',
+        '比较窗口时，按原文限定的候选范围和指标核对。并列者可同为最高或最长。同范围内存在并列而原文声称唯一或明确排除并列者时，报告事实矛盾。若同范围内确有候选超过所称最高值或最长时长，也报告事实矛盾。拍摄优先建议按具体条件和资格核对。',
         'risk-or-status-conflict：把已过、过短、资格未知或阻断的窗口写成新的主推，或在风险阻断时推荐外出。',
         'missing-or-inconsistent：实质遗漏栏目职责，或主推、时间口径、风险及结论与本期主线冲突。',
         'defensive-disclaimer：明显推卸判断或降预期的免责尾句，例如“以现场为准”。数据缺失、来源分歧、预报标识和具体条件拍法属于有效信息。',
