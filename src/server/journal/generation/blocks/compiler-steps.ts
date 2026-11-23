@@ -4,7 +4,7 @@ import { blockExplanationQuantityIssues, joinedExplanationQuantityIssues } from 
 import { bindScopedReason } from '../scoped-quantities';
 import { scopedReferenceInspector } from '../reference-scopes';
 import type { ReasonBinding } from '../quantity-contracts';
-import { analysisReasonIssues, editorialCopyIssues, editorialKnowledgeIssues, outdoorInvitation } from '../validation';
+import { analysisReasonIssues, editorialCopyIssues, editorialKnowledgeIssues, outdoorInvitation, publicationActionClauses } from '../validation';
 import type { BlockCatalogs } from './catalog';
 import type { BlockContext } from './context';
 import { canWriteEditorialClaim, type EditorialPlan } from './editorial-plan';
@@ -179,8 +179,8 @@ export function sectionFreeText(parts: SectionPart[]) {
     // author-written factual claims, while retaining text split across text parts.
     return finalizeReaderText(parts.map(part => part.kind === 'text' ? part.value : '。').join(''));
 }
-function temporalAction(text: string) {
-    const clauses = text.split(/[。！？；，\n]/u).map(clause => clause.trim());
+function temporalAction(text: string, editorial = false) {
+    const clauses = editorial ? publicationActionClauses(text) : text.split(/[。！？；，\n]/u).map(clause => clause.trim());
     const invites = clauses.some(clause => !/^(?:别|不要|无需|不必|停止|取消|放弃|不再|不宜|不安排|不推荐)/u.test(clause) &&
         /继续(?:等待|等候|守候|蹲守)|(?:现在|仍可|还可|还得|接下来).{0,8}(?:前往|等待|等候|守候|出发|赶到)|(?:等待|等候|守候)(?:该|这个|此|下个)?(?:窗口|时段|机会)|(?:窗口|时段|机会).{0,6}(?:尚未开始|还没开始|继续有效|尚可赶上|仍可赶上)|(?:抓紧|赶紧).{0,6}(?:拍摄|出发|到场)/u.test(clause));
     const retired = clauses.some(clause => /(?:窗口|时段|机会).{0,6}(?:已结束|已经结束|已过|错过)|(?:列入|归入|仅作|只作)当天记录/u.test(clause));
@@ -206,12 +206,12 @@ export function checkSectionActions(parts: SectionPart[], context: BlockContext,
         let text = item.value;
         while (parts[index + 1]?.kind === 'text') text += parts[++index].value;
         const finalized = finalizeReaderText(text);
-        const {invites, retired} = temporalAction(finalized);
+        const {invites, retired} = temporalAction(finalized, true);
         const named = claims.filter(claim => models.photography.opportunities.some(opportunity => opportunity.id === claim.opportunityId && text.includes(opportunity.title)));
         const near = last ?? (parts[index + 1] && referenced(parts[index + 1]));
         const scope = named.length ? named : near ? [near] : claims;
         const path = [variant, start, 'text'];
-        const scheduled = invites || !!(near || named.length) && outdoorInvitation(finalized);
+        const scheduled = invites || !!(near || named.length) && outdoorInvitation(finalized, 'block-publication');
         if (scheduled && (scope.length === 0 || scope.every(claim => claim.status === 'past')))
             issues.push(issue('window-past-action', path, scope.map(claim => claim.id)));
         else if (scheduled && scope.length && scope.every(claim => claim.status === 'past' || claim.qualification !== 'eligible'))

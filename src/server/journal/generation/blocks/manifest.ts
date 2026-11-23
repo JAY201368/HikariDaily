@@ -12,7 +12,7 @@ export const BLOCK_VERSIONS = {
     analysisPrompt: 'journal-block-analysis-v6',
     editorialPrompt: 'journal-block-editorial-v4',
     compiler: 'journal-block-compiler-v2',
-    validator: 'journal-block-validator-v3',
+    validator: 'journal-block-validator-v4',
     editorial: 'journal-editorial-plan-v1',
     review: 'journal-review-v2',
 } as const;

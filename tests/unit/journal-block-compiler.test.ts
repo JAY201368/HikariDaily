@@ -19,7 +19,7 @@ import { AIAnalysisSchema, AnalysisPatchSchema, JournalGenerationAuditSchema, Mo
 import { draftBlocks } from '../../src/server/journal/generation/correction';
 import { inspectAnalysisDraft } from '../../src/server/journal/generation/correction-context';
 import { decodePromptAliases } from '../../src/server/journal/generation/aliases';
-import { analysisReasonIssues } from '../../src/server/journal/generation/validation';
+import { analysisReasonIssues, outdoorInvitation } from '../../src/server/journal/generation/validation';
 import { freeQuantityExplanationIssues, validateAnalysisQuantities } from '../../src/server/journal/generation/quantity-protocol';
 import { digest, generationAnalysisDigest } from '../../src/server/journal/store/contracts';
 import { frozenCapture, frozenKnowledge, samples } from '../fixtures/journal-generation/blocks/samples';
@@ -419,6 +419,60 @@ describe('deterministic master, attribution and all consumer copy', () => {
             message: '持续降雨。', sourceIds: []});
         const unsafe = compileBlock(handbook, {...stage.inputs, models: risky}, {...good, short: [{text: '前往河岸拍摄人物。'}]}).compiled!;
         expect(validateBlock(unsafe, handbook, {...stage.inputs, models: risky}).issues).toContainEqual({code: 'risk-action', fieldPath: ['short']});
+    });
+
+    it('keeps a past action canceled while checking independent travel and a different active window', () => {
+        const stage = editorialStage(multiple);
+        const context = section(stage, 'section:goal:blue-city');
+        const claimed = (status: 'past' | 'future') => Object.keys(context.claimKeys).find(key => {
+            const claim = stage.plan.claims[context.claimKeys[key]];
+            return claim.status === status && (status === 'past' || claim.qualification === 'eligible');
+        })!;
+        const past = claimed('past'), active = claimed('future');
+        expect(past).toBeDefined();
+        expect(active).toBeDefined();
+        const canceled = '这一段只留在当天记录里，不再作为出发目标。';
+        const draft = (text: string) => ({short: [{claim: past}, {text}],
+            full: [{claim: past}, {text}, {claim: active}, {text: '现在仍可前往河岸，先用建筑缝隙切出天空。'}], knowledgeKeys: []});
+        expect(accept(context, stage.inputs, draft(canceled)).value).toMatchObject({full: expect.stringContaining(canceled)});
+        expect(outdoorInvitation(canceled)).toBe(true);
+        for (const text of ['现在仍可前往河岸拍摄。', '这一段不再作为出发目标但现在出发去河岸。',
+            '这一段不再作为出发目标，仍可前往河岸。', canceled + '仍可前往岸边。', '这段不得不出发。']) {
+            const bad = compileBlock(context, stage.inputs, draft(text)).compiled!;
+            expect(validateBlock(bad, context, stage.inputs).issues ?? [], text).toContainEqual(expect.objectContaining({
+                code: 'window-past-action', fieldPath: ['short', 1, 'text'],
+            }));
+        }
+        const risky = structuredClone(stage.inputs.models);
+        risky.photography.risks.push({code: 'heavy-rain', start: risky.evidence.requestedRange.start, end: risky.evidence.requestedRange.end,
+            message: '持续降雨。', sourceIds: []});
+        const riskyInputs = {...stage.inputs, models: risky};
+        const compiled = compileBlock(context, riskyInputs, draft(canceled)).compiled!;
+        expect(validateBlock(compiled, context, riskyInputs).issues).toEqual([{code: 'risk-action', fieldPath: ['full']}]);
+    });
+
+    it('accepts suffix hypotheses for wet-surface technique and rejects independent observations', () => {
+        const stage = editorialStage(multiple);
+        const context = section(stage, 'section:timeline');
+        const active = Object.keys(context.claimKeys).find(key => {
+            const claim = stage.plan.claims[context.claimKeys[key]];
+            return claim.status !== 'past' && claim.qualification === 'eligible';
+        })!;
+        const condition = '城市轮廓与雨面反光同时段出现时，先保城市轮廓，再看反光是否值得补一张。';
+        const draft = (text: string) => ({
+            short: [{claim: active}, {text: '先用建筑缝隙做边界。'}],
+            full: [{claim: active}, {text}], knowledgeKeys: [],
+        });
+        for (const text of [condition, '地面湿滑时不要站到车道。', '地面有积水时，先贴近湿地面收倒影。'])
+            expect(accept(context, stage.inputs, draft(text)).value, text).toMatchObject({full: expect.stringContaining(text)});
+        for (const text of [condition + '路面已经积水。', '雨面反光出现时，先保城市轮廓，路面已经积水。',
+            '雨面反光出现时先保城市轮廓但路面已经积水。',
+            '雨面反光已出现，先保城市轮廓。', '现场已经拍到了雨面反光出现时，先保城市轮廓。']) {
+            const compiled = compileBlock(context, stage.inputs, draft(text)).compiled!;
+            expect(validateBlock(compiled, context, stage.inputs).issues ?? [], text).toContainEqual({
+                code: 'free-physical-claim', fieldPath: ['full'],
+            });
+        }
     });
 
     it('allows duplicated prose across duties and requires every column and current authority', () => {

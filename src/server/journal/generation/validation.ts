@@ -13,11 +13,21 @@ import type {EvidenceRange} from '../../../domain/photography/evidence-types';
 import { validateAnalysisQuantities, type JournalProsePolicy } from './quantity-protocol';
 import { containsFactualQuantity } from './quantity-phrases';
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-export const outdoorInvitation = (value: string) => value.split(/[。！？；，\n]/u).some(clause => {
-    if (/^(?:别|不要|停止|取消|避开|远离|不安排|不推荐|没有)/u.test(clause.trim()))
-        return false;
-    return /(?:去|前往|沿着?|走到|赶到|到|在).{0,6}(?:户外|河岸|山顶|岸边|露天|街头|街道)|(?:户外|河岸|山顶|岸边|露天|街头|街道).{0,6}(?:拍摄|架|等待|取景|寻找|守候)|出发|外出/u.test(clause);
-});
+const canceledDeparture = /(?<!不得|不能|并非|不是)(?:不再|不必|无需|无须|不宜|不要|不|别|停止|取消|放弃)(?:\s*(?:继续|安排|作为|列为|当作))?\s*(?:出发|外出)(?:目标|安排|计划)?/gu;
+export function publicationActionClauses(value: string) {
+    // Remove only the canceled action. A later invitation still has to be
+    // validated, even when a contrast connects both actions in one sentence.
+    return value.normalize('NFKC').split(/[。.!?;,\r\n]|但(?:是)?|不过|却|而是|转而/u)
+        .map(clause => clause.replace(canceledDeparture, ' ').trim());
+}
+export function outdoorInvitation(value: string, policy: JournalProsePolicy = 'legacy') {
+    const clauses = policy === 'block-publication' ? publicationActionClauses(value) : value.split(/[。！？；，\n]/u);
+    return clauses.some(clause => {
+        if (/^(?:别|不要|停止|取消|避开|远离|不安排|不推荐|没有)/u.test(clause.trim()))
+            return false;
+        return /(?:去|前往|沿着?|走到|赶到|到|在).{0,6}(?:户外|河岸|山顶|岸边|露天|街头|街道)|(?:户外|河岸|山顶|岸边|露天|街头|街道).{0,6}(?:拍摄|架|等待|取景|寻找|守候)|出发|外出/u.test(clause);
+    });
+}
 export function journalDefensiveDisclaimer(value: string) {
     return hasDefensiveDisclaimer(value) || /(?:最终|实际)(?:的)?(?:呈现|画面|观感|表现|成片|效果)[^。！？；]{0,12}(?:视|看|由|依照?)(?:当时的?|实际的?)?(?:现场|实拍)[^。！？；]{0,10}(?:而定|决定|说了算|才清楚)/u.test(value.normalize('NFKC'));
 }
@@ -28,14 +38,30 @@ const surfaceUnknown = /(?:不能|无法)(?:证明|确认).{0,8}(?:地面|路面
 const conditionalClause = (clause: string) =>
     /^(?:若|倘若|如果|如遇|假如|只要|当(?!天|时|地|前|日|下|中|心))|^等(?:待|到)?.+(?:再|才|之后|以后).+/u.test(clause);
 const conditionalAction = /^(?:(?:则|就|便|可|建议)\s*)?(?:把|将|让|改|换|贴近|靠近|压低|降低|挪|移|站|沿|从|用|拍|取景|收进|收入|架|转向|选择|留|侧身|转身)/u;
+const timeCondition = /(?:出现|形成|下雨|降雨|雨停|积水|湿滑|湿润|变亮|收暗|回落|厚|薄|高|低)(?:的时候|时)(?!间|段|刻)/u;
+const observedScene = /已经|确已|实测|观测到|现场看到|拍到了|(?:路面|地面|街面)已(?:湿|(?:有|出现)?积水)/u;
+const editorialConditionalAction = (clause: string) => {
+    if (observedScene.test(clause)) return false;
+    const action = clause.trimStart().replace(/^(?:先|再|然后|接着)\s*/u, '');
+    return conditionalAction.test(action) || /^(?:保(?:留|住)?|看|检查|只在|不要|避免)/u.test(action);
+};
 
-function publicationSceneClauses(clauses: ReturnType<typeof parseQuantityText>['clauses']) {
+function editorialTimeCondition(clause: string, next: string) {
+    const time = timeCondition.exec(clause);
+    if (!time || observedScene.test(clause)) return false;
+    return editorialConditionalAction(clause.slice(time.index + time[0].length).trim() || next);
+}
+
+function publicationSceneClauses(clauses: ReturnType<typeof parseQuantityText>['clauses'], editorial = false) {
     let active: number | null = null;
-    return clauses.map(({text, sentenceStart}) => {
+    return clauses.map(({text, sentenceStart}, index) => {
         const clause = text.trim();
         // Carry a condition through its action clauses, stopping at the next
         // sentence or an independent assertion.
-        const conditionalScene = conditionalClause(clause) || active === sentenceStart && conditionalAction.test(clause);
+        const next = clauses[index + 1];
+        const conditionalScene = conditionalClause(clause) ||
+            (editorial && editorialTimeCondition(clause, next?.sentenceStart === sentenceStart ? next.text : '')) ||
+            (active === sentenceStart && (conditionalAction.test(clause) || editorial && editorialConditionalAction(clause)));
         active = conditionalScene ? sentenceStart : null;
         return {clause, conditionalScene};
     });
@@ -50,7 +76,7 @@ function publicationProseIssues(value: string): string[] {
 
 const physicalState = /(?:云层|云量|降水|降雨|风速|空气质量|能见度|晚霞|霞色|霞光|直射|散射光|漫射光|柔光|硬光|天空|远山)(?:的?(?:条件|程度|对比|比例|表现))?(?:已|仍|全程|将|通常|很|太|较|明显|偏|较为|已经)?(?:厚|薄|强(?!调|化)|弱(?!化)|高|低|广|好|差|通透|清楚|清晰|稀少|集中|充足|不足|为主|受限|被削弱|被挡住|转为|稳定|减弱|增强|上升|下降|持续|结束|开始|形成|出现)|(?:会|将|已经|已|开始|停止|没有|无)(?:明显|持续)?(?:下雨|降雨|降水|晴天|雨夹雪|晚霞|霞光|日照|直射)|(?:天|天气)(?:已|仍|将)?(?:晴|转晴|转阴|阴沉)|(?:日出|日落)(?:已|仍|将)?(?:结束|开始|发生)/u;
 function publicationPhysicalClaim(value: string) {
-    return publicationSceneClauses(parseQuantityText(value).clauses).some(({clause, conditionalScene}) => !conditionalScene &&
+    return publicationSceneClauses(parseQuantityText(value).clauses, true).some(({clause, conditionalScene}) => !conditionalScene &&
         (unobservedSurface.test(clause) && !surfaceUnknown.test(clause) || physicalState.test(clause)));
 }
 
@@ -189,7 +215,7 @@ export function editorialCopyIssues(value: string, models: ModelArtifact, freeTe
         const issues = publicationProseIssues(value);
         if (containsFactualQuantity(authored)) issues.push('free-factual-value');
         if (publicationPhysicalClaim(authored)) issues.push('free-physical-claim');
-        if (models.photography.risks.some(r => r.code !== 'air-quality') && outdoorInvitation(value)) issues.push('risk-action');
+        if (models.photography.risks.some(r => r.code !== 'air-quality') && outdoorInvitation(value, policy)) issues.push('risk-action');
         return issues;
     }
     const factual = new Set(['free-factual-value', 'free-physical-claim']);
@@ -327,7 +353,9 @@ export function checkJournal(body: JournalContent, models: ModelArtifact, fusion
         issues.push('defensive-disclaimer');
     if (models.photography.risks.some(r => r.code !== 'air-quality'))
         for (const c of allCopies(body))
-            if (outdoorInvitation(`${c.short}${c.full}`))
+            if (policy === 'block-publication'
+                ? [c.short, c.full].some(value => outdoorInvitation(value, policy))
+                : outdoorInvitation(`${c.short}${c.full}`))
                 issues.push('foundation-risk-action');
     for (const c of allCopies(body))
         for (const variant of ['short', 'full'] as const)
