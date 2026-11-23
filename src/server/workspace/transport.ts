@@ -12,6 +12,7 @@ function canonicalPeer(value: string | undefined): string | undefined {
     return address;
 }
 export const MAX_MODEL_RESPONSE_BYTES = 256 * 1024;
+export const MAX_MODEL_SSE_WIRE_BYTES = 8 * 1024 * 1024;
 /** Authorize and synchronously dispatch under the caller's owner transaction; never await the response here. */
 export type DispatchAuthorizer = (dispatch: () => void) => Promise<void>;
 export type ModelTransport = (endpoint: string, key: string, body: unknown, signal: AbortSignal, authorizeDispatch?: DispatchAuthorizer) => Promise<unknown>;
@@ -21,32 +22,44 @@ export type PinnedModelResponse = {
     body: Buffer;
     state: "complete" | "incomplete" | "over-limit" | "headers-only";
     eventStream?: { malformed: boolean };
+    /** Bytes delivered by the SSE response, including any chunk that caused the reader to stop. */
+    observedBytes?: number;
 };
-type PinnedModelStreamObserver = { onHeaders: () => void; onEvent: (value: unknown) => void };
+type PinnedModelStreamObserver = { onHeaders: () => void; onEvent: (value: unknown) => void | "over-limit" };
 export type PinnedModelTransport = (endpoint: string, key: string, body: unknown, signal: AbortSignal,
     authorizeDispatch?: DispatchAuthorizer, receive?: (response: PinnedModelResponse) => void,
     streamObserver?: PinnedModelStreamObserver) => Promise<PinnedModelResponse>;
 
-function eventStreamReader(onEvent: ((value: unknown) => void) | undefined) {
+function eventStreamReader(onEvent: PinnedModelStreamObserver["onEvent"] | undefined) {
     // Decode completed lines so an invalid byte in a later event cannot erase earlier events in the same chunk.
     const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-    const lineParts: Buffer[] = [];
     const data: string[] = [];
-    let afterCR = false, firstLine = true, done = false, malformed = false;
-    function handleLine() {
+    let pendingLine: Buffer | undefined;
+    let lineBytes = 0, eventBytes = 0, separatorBytes = 0;
+    let afterCR = false, firstLine = true, done = false, malformed = false, overLimit = false;
+
+    function handleLine(segment: Buffer) {
+        let bytes = segment;
+        if (lineBytes > segment.length) {
+            // The earlier portion was copied out of its network chunk before that chunk was released.
+            segment.copy(pendingLine!, lineBytes - segment.length);
+            bytes = pendingLine!.subarray(0, lineBytes);
+        }
         let line: string;
-        try { line = decoder.decode(Buffer.concat(lineParts)); }
+        try { line = decoder.decode(bytes); }
         catch { malformed = true; return; }
         if (firstLine) line = line.replace(/^\uFEFF/, "");
         firstLine = false;
-        if (line === "" && data.length) {
+        if (line === "") {
+            eventBytes = 0;
+            if (!data.length) return;
             const event = data.join("\n");
             data.length = 0;
             if (event === "[DONE]") { done = true; return; }
             let value: unknown;
             try { value = JSON.parse(event); }
             catch { malformed = true; return; }
-            onEvent?.(value);
+            if (onEvent?.(value) === "over-limit") overLimit = true;
         } else if (line === "data" || line.startsWith("data:")) {
             const value = line.slice(5);
             data.push(value.startsWith(" ") ? value.slice(1) : value);
@@ -55,24 +68,38 @@ function eventStreamReader(onEvent: ((value: unknown) => void) | undefined) {
     return {
         get done() { return done; },
         get malformed() { return malformed; },
+        get overLimit() { return overLimit; },
         read(chunk: Buffer) {
             let start = 0;
-            for (let i = 0; i < chunk.length && !done; i++) {
+            for (let i = 0; i < chunk.length && !done && !overLimit; i++) {
                 const byte = chunk[i];
                 if (afterCR && byte === 10) {
                     afterCR = false;
+                    if (separatorBytes) separatorBytes++;
                     start = i + 1;
                     continue;
                 }
                 afterCR = byte === 13;
                 if (afterCR || byte === 10) {
-                    if (i > start) lineParts.push(chunk.subarray(start, i));
-                    handleLine();
-                    lineParts.length = 0;
+                    handleLine(chunk.subarray(start, i));
+                    lineBytes = 0;
+                    separatorBytes = eventBytes ? 1 : 0;
                     start = i + 1;
+                } else {
+                    // Count raw lines and their interior separators before retaining pending bytes.
+                    eventBytes += 1 + separatorBytes;
+                    separatorBytes = 0;
+                    lineBytes++;
+                    if (lineBytes > MAX_MODEL_RESPONSE_BYTES || eventBytes > MAX_MODEL_RESPONSE_BYTES) {
+                        overLimit = true;
+                        return;
+                    }
                 }
             }
-            if (!done && start < chunk.length) lineParts.push(chunk.subarray(start));
+            if (!done && !overLimit && start < chunk.length) {
+                pendingLine ??= Buffer.allocUnsafe(MAX_MODEL_RESPONSE_BYTES);
+                chunk.copy(pendingLine, lineBytes - (chunk.length - start), start);
+            }
         },
     };
 }
@@ -150,29 +177,37 @@ export function createPinnedModelTransport(resolver?: Resolver, readErrorRespons
                     request.destroy();
                     return;
                 }
-                let size = 0;
+                let observedBytes = 0, capturedBytes = 0;
                 let settled = false;
-                const chunks: Buffer[] = [];
+                let prefix: Buffer | undefined;
                 const mediaType = response.headers?.["content-type"]?.split(";", 1)[0].trim().toLowerCase();
                 const reader = streamRequested && status >= 200 && status < 300 && mediaType === "text/event-stream"
                     ? eventStreamReader(streamObserver?.onEvent) : null;
+                const wireLimit = reader ? MAX_MODEL_SSE_WIRE_BYTES : MAX_MODEL_RESPONSE_BYTES;
                 const finish = (state: PinnedModelResponse["state"]) => {
                     if (settled) return;
                     settled = true;
                     signal.removeEventListener("abort", incomplete);
-                    report({ status, retryAfter, state, body: Buffer.concat(chunks, size),
-                        ...(reader && { eventStream: { malformed: reader.malformed } }) });
+                    const body = !prefix ? Buffer.alloc(0) : capturedBytes === prefix.length
+                        ? prefix : Buffer.from(prefix.subarray(0, capturedBytes));
+                    report({ status, retryAfter, state, body,
+                        ...(reader && { observedBytes, eventStream: { malformed: reader.malformed } }) });
                 };
                 const incomplete = () => finish("incomplete");
                 response.on("data", (chunk: Buffer) => {
                     if (settled) return;
-                    const available = MAX_MODEL_RESPONSE_BYTES - size;
-                    const bounded = chunk.length <= available ? chunk : chunk.subarray(0, available);
-                    chunks.push(bounded);
-                    size += bounded.length;
-                    reader?.read(bounded);
-                    if (chunk.length > available || reader?.done) {
-                        finish(chunk.length > available ? "over-limit" : "complete");
+                    const available = wireLimit - observedBytes;
+                    observedBytes += chunk.length;
+                    const capture = Math.min(chunk.length, MAX_MODEL_RESPONSE_BYTES - capturedBytes);
+                    if (capture > 0) {
+                        prefix ??= Buffer.allocUnsafe(MAX_MODEL_RESPONSE_BYTES);
+                        chunk.copy(prefix, capturedBytes, 0, capture);
+                        capturedBytes += capture;
+                    }
+                    reader?.read(chunk.subarray(0, available));
+                    const overLimit = chunk.length > available || reader?.overLimit;
+                    if (overLimit || reader?.done) {
+                        finish(overLimit ? "over-limit" : "complete");
                         response.destroy();
                     }
                 });

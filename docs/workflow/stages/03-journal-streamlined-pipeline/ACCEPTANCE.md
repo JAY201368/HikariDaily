@@ -111,3 +111,20 @@ A2 尚未通过，A3 待正文。根据官方接口合同，省略思考设置�
 2026-11-23 用户根据 T05-P2 暴露的传输截断，确认修正 T01/R01 的响应预算。非流式原始上限仍为 256 KiB。SSE 原始传输上限为 8 MiB，单行和累计单事件各限 256 KiB。逐块消费，原始审计最多保留 256 KiB，拼装正文按 UTF-8 最多 256 KiB。兼容增量帧中的 `role: null`。正常结束和原始审计副本完整性分别记录。T01-E1 中受限于旧 SSE 原始响应上限的测试需由 A4 的新证据替代，其余历史结果保留。
 
 用户同意三阶段使用 `reasoningEffort=none` 做下一轮真实基准。本次实施及验收限离线测试，复测等待新的单次付费授权。
+
+
+### T01-E2 · SSE 分层字节预算验收
+
+**A4 通过。** 固定 HTTPS 读取路径用 1,973 条协议替身记录，逐字还原 628,859 字节原始流中的 7,946 字节编辑 JSON。读取末尾 `[DONE]`、`stop`、完整用量和 7 个缓存 Token。回执标记交换完整，审计仅保留前 262,144 字节且标记截短。SSE 原始流、物理单行、合并单事件、UTF-8 内容各有精确上限和越界一字节用例。验证超限提前关闭、先前元信息保留、未到的用量保持未知、替身忽略停流信号仍报告输出超限。帧可省略角色或发送 `role: null`，其他非助手角色仍拒绝。验证分片 UTF-8 以及 JSON 转义的代理对跨帧拼接。
+
+**A1–A3 回归通过。** 验证非 SSE 响应及错误仍限 256 KiB，连接中断、空闲与总超时、取消、DNS/TLS 固定、重定向、HTTP 错误分类、活动配置撤权、命名档案及 Codex 隔离继续通过。主代理审阅事件解析的独立计数、审计内存分配、限额中止路径及旧回执字段兼容。
+
+```sh
+pnpm exec vitest run tests/unit/journal-model-sse.test.ts
+HIKARI_TEST_DATABASE_URL="$ISOLATED_T01_DATABASE_URL" pnpm test:workspace tests/contracts/workspace-transport.test.ts tests/contracts/journal-model.test.ts tests/contracts/journal-model-profiles.test.ts tests/contracts/journal-codex-runtime.test.ts
+pnpm typecheck
+git diff --check
+pnpm exec eslint src/server/workspace/transport.ts src/server/journal/model/{http,index}.ts tests/contracts/{workspace-transport,journal-model}.test.ts tests/unit/journal-model-sse.test.ts
+```
+
+单测 7/7、契约 153/153，类型和差异空白检查通过。定向 ESLint 退出码 0，保留既有 `_writeScope` 未使用警告。环境为 macOS 15.7.5 arm64、Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5、临时回环 PostgreSQL 18.4，测试库已销毁。基线 `817eaf7`，主代理核对六个跟踪文件差异和新增单测差异连接后的 SHA-256 为 `a2751fd8f5efe10bc72c63ac8d01626cece442e8f74dcab931c0c8a93c9c878a`。配置为 `spec-worker-sol-high`、gpt-6.2-sol / high，运行时实际档位不可独立核验。真实模型质量和性能仍由 T05 按用户另行授权验证，本次实际模型派发为零。

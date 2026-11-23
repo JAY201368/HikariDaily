@@ -2,6 +2,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { spawnSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
+import { EventEmitter } from "node:events";
+import https from "node:https";
+import { PassThrough } from "node:stream";
 import { Pool } from "pg";
 import { z } from "zod";
 import { closeDatabase, getPool, query, transaction } from "../../src/server/workspace/db";
@@ -16,7 +19,7 @@ import { assertSiteConfigVersion, createSiteModelGateway, createSiteModelService
 import { decryptSiteCredential, loadSiteConfig } from "../../src/server/journal/model/config";
 import type { SiteHttpOutputMode } from "../../src/server/journal/model/config";
 import { assertToolFreePrompt, CODEX_INSTRUCTIONS, resolveCodexRuntime, toolFreeCatalog } from "../../src/server/journal/model/codex";
-import type { PinnedModelTransport } from "../../src/server/workspace/transport";
+import { MAX_MODEL_RESPONSE_BYTES, MAX_MODEL_SSE_WIRE_BYTES, type PinnedModelTransport } from "../../src/server/workspace/transport";
 import type { CodexAdapter } from "../../src/server/journal/model/codex";
 import { pinnedReply } from "../fixtures/journal-generation/model-transport";
 
@@ -49,6 +52,27 @@ const delta = (content: string, finish_reason?: string) => ({
 });
 const streamUsage = { choices: [], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15, prompt_tokens_details: { cached_tokens: 7 } } };
 const frame = (event: unknown) => `data: ${JSON.stringify(event)}\n\n`;
+const done = "data: [DONE]\n\n";
+function mockSseConnection(write: (response: PassThrough) => void) {
+    return vi.spyOn(https, "request").mockImplementation((() => {
+        const request = Object.assign(new EventEmitter(), {
+            end() {
+                const response = Object.assign(new PassThrough(), { statusCode: 200, headers: { "content-type": "text/event-stream" } });
+                queueMicrotask(() => {
+                    request.emit("response", response);
+                    write(response);
+                });
+            },
+            destroy() {},
+        });
+        queueMicrotask(() => {
+            const socket = Object.assign(new EventEmitter(), { remoteAddress: "8.8.8.8" });
+            request.emit("socket", socket);
+            socket.emit("secureConnect");
+        });
+        return request;
+    }) as unknown as typeof https.request);
+}
 
 describe("public inference tool-free catalog and input boundary", () => {
     it("removes model-catalog tools that override ordinary feature toggles", () => {
@@ -269,6 +293,96 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
             receipt: { usageState: "reported", finishReason: "stop", httpStatus: 200, responseComplete: true, responseBytes: Buffer.byteLength(raw) } });
         expect(stub.mock.calls[0][2]).toMatchObject({ stream: true, stream_options: { include_usage: true }, max_tokens: 512, reasoning_effort: "high" });
         expect(capture).toHaveBeenCalledExactlyOnceWith({ source: "http-body", bytes: new Uint8Array(Buffer.from(raw)), complete: true });
+    });
+    it("assembles editorial JSON and late usage after the raw audit prefix fills", async () => {
+        const { version } = await configure("http", "json_object");
+        const subjects = { lead: "旧桥", light: "临水白墙", timeline: "沿江步道", sunset: "西岸轮廓",
+            "landscape:advice": "远山", "landscape:timing": "湾口", "landscape:composition": "滩涂", "landscape:alternative": "河岸树影" };
+        const editorial = JSON.stringify(Object.fromEntries(Object.entries(subjects).map(([id, subject]) => [id, {
+            short: `以${subject}为主体，留出水面倒影，把画面重心放在明暗交界。`,
+            full: (`沿步道寻找能把${subject}和水面分开的站位。低机位让倒影伸向画面下缘，稍收光圈可留住远处的纹理。` +
+                "顺着亮面移动，避开直射反光。先拍一张包含周围环境的横幅，再用较长焦距收紧构图，保留天光与暗部的层次。").repeat(3),
+            knowledgeKeys: [],
+        }])));
+        const characters = Array.from(editorial);
+        const frames: string[] = [];
+        for (let offset = 0; offset < characters.length;) {
+            const next = offset + (offset % 3 === 0 ? 1 : 2);
+            frames.push(frame({ id: "chatcmpl-editorial-fixture-20261123", object: "chat.completion.chunk", created: 1795440000,
+                model: "observed-stream-model", system_fingerprint: "fp_protocol_fixture", usage: null,
+                choices: [{ index: 0, delta: { role: offset === 0 ? "assistant" : null, content: characters.slice(offset, next).join(""), reasoning_content: null },
+                    logprobs: null, finish_reason: null }] }));
+            offset = next;
+        }
+        frames.push(frame(delta("", "stop")), frame(streamUsage), done);
+        const wire = Buffer.from(frames.join(""));
+        const mock = mockSseConnection(response => {
+            // Irregular transport chunks split SSE frames and multibyte code points independently of model deltas.
+            for (let offset = 0; offset < wire.length; offset += 713) response.write(wire.subarray(offset, offset + 713));
+        });
+        const capture = vi.fn();
+        try {
+            const result = await createSiteModelGateway()({ ...v2Request(version), stream: true,
+                operation: "generation", allowedWriteKeys: Object.keys(subjects), onOriginal: capture });
+            expect(Buffer.byteLength(editorial)).toBeGreaterThan(6 * 1024);
+            expect(Buffer.byteLength(editorial)).toBeLessThan(10 * 1024);
+            expect(wire.length).toBeGreaterThan(512 * 1024);
+            expect(wire.length).toBeLessThan(1024 * 1024);
+            expect(result).toMatchObject({ payload: editorial,
+                usage: { inputTokens: 10, cachedInputTokens: 7, outputTokens: 5, totalTokens: 15 },
+                receipt: { usageState: "reported", finishReason: "stop", responseComplete: true, responseBytes: wire.length } });
+            expect(capture).toHaveBeenCalledExactlyOnceWith({ source: "http-body",
+                bytes: new Uint8Array(wire.subarray(0, MAX_MODEL_RESPONSE_BYTES)), complete: false });
+        } finally { mock.mockRestore(); }
+    });
+    it.each([0, 1])("enforces the effective UTF-8 cap with %s excess byte on the pinned reader", async excess => {
+        const { version } = await configure();
+        const start = '{"answer":"' + "雨".repeat(80_000), end = '"}';
+        const padding = "x".repeat(SITE_MODEL_BUDGET.outputBytes - Buffer.byteLength(start + end) - 4 + excess);
+        const payload = start + padding + "🌦" + end;
+        const earlyUsage = { choices: [], usage: { prompt_tokens: 10, prompt_tokens_details: { cached_tokens: 7 } } };
+        const chunks = [frame(earlyUsage), frame(delta(start)), frame(delta(padding + "\ud83c")), frame(delta("\udf26" + end, "stop"))];
+        const throughContent = chunks.join("");
+        const tail = frame(streamUsage) + done;
+        let stoppedBeforeTail = false;
+        const mock = mockSseConnection(response => {
+            for (const chunk of chunks) response.write(chunk);
+            stoppedBeforeTail = response.destroyed;
+            if (!stoppedBeforeTail) response.write(tail);
+        });
+        try {
+            const pending = createSiteModelGateway()({ ...v2Request(version), stream: true });
+            expect(Buffer.byteLength(payload)).toBe(SITE_MODEL_BUDGET.outputBytes + excess);
+            expect(Buffer.byteLength(throughContent + tail)).toBeLessThan(MAX_MODEL_SSE_WIRE_BYTES);
+            if (excess) {
+                await expect(pending).rejects.toMatchObject({ code: "SITE_MODEL_OUTPUT_LIMIT", execution: {
+                    usage: { inputTokens: 10, cachedInputTokens: 7, outputTokens: null, totalTokens: null },
+                    receipt: { usageState: "partial", finishReason: "stop", responseComplete: false, responseBytes: Buffer.byteLength(throughContent) },
+                } });
+            } else {
+                await expect(pending).resolves.toMatchObject({ payload, receipt: { usageState: "reported", finishReason: "stop",
+                    responseComplete: true, responseBytes: Buffer.byteLength(throughContent + tail) } });
+            }
+            expect(stoppedBeforeTail).toBe(Boolean(excess));
+        } finally { mock.mockRestore(); }
+    });
+    it("keeps the output-limit classification if a substituted SSE transport ignores the stop instruction", async () => {
+        const { version } = await configure();
+        const stop = vi.fn();
+        const stub: PinnedModelTransport = async (_endpoint, _key, _body, _signal, authorize, _receive, stream) => {
+            await authorize?.(() => {});
+            stream!.onHeaders();
+            stream!.onEvent({ usage: { prompt_tokens: 10 } });
+            stream!.onEvent(delta("x".repeat(SITE_MODEL_BUDGET.outputBytes)));
+            stop(stream!.onEvent(delta("x", "stop")));
+            stream!.onEvent(streamUsage);
+            return pinnedReply(done, { eventStream: { malformed: false } });
+        };
+        await expect(createSiteModelGateway({ transport: stub })({ ...v2Request(version), stream: true })).rejects.toMatchObject({
+            code: "SITE_MODEL_OUTPUT_LIMIT", execution: { usage: { inputTokens: 10, outputTokens: null },
+                receipt: { usageState: "partial", finishReason: "stop" } },
+        });
+        expect(stop).toHaveBeenCalledExactlyOnceWith("over-limit");
     });
     it.each(["idle", "total", "cancel", "disconnect"] as const)("classifies SSE %s and retains received metadata", async scenario => {
         const { version } = await configure();

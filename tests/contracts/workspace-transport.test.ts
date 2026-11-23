@@ -4,7 +4,7 @@ import https from "node:https";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { isPublicAddress, normalizeEndpoint, pinEndpoint } from "../../src/server/workspace/endpoint";
-import { createModelTransport, createPinnedModelTransport, MAX_MODEL_RESPONSE_BYTES } from "../../src/server/workspace/transport";
+import { createModelTransport, createPinnedModelTransport, MAX_MODEL_RESPONSE_BYTES, MAX_MODEL_SSE_WIRE_BYTES } from "../../src/server/workspace/transport";
 afterEach(() => vi.restoreAllMocks());
 describe("public HTTPS endpoint validation", () => {
     it.each(["8.8.8.8", "1.1.1.1", "93.184.216.34", "2001:4860:4860::8888", "2606:4700:4700::1111"])("permits public unicast %s", address => expect(isPublicAddress(address)).toBe(true));
@@ -61,6 +61,10 @@ function fakeConnection(options: {
     }) as typeof https.request);
     return { sent, get requestOptions() { return requestOptions!; }, get target() { return target!; }, get destroyed() { return destroyed; } };
 }
+const done = "data: [DONE]\n\n";
+const readSse = (onEvent = vi.fn()) => createPinnedModelTransport(async () => [{ address: "8.8.8.8", family: 4 }])(
+    "https://model.example/v1", "key-secret", { stream: true }, new AbortController().signal, undefined, undefined, { onHeaders() {}, onEvent });
+
 describe("pinned model transport (injected DNS/socket; no live external model)", () => {
     it("resolves once, pins verified lookup, preserves TLS hostname and sends Key only after peer validation", async () => {
         const connection = fakeConnection();
@@ -148,20 +152,95 @@ describe("pinned model transport (injected DNS/socket; no live external model)",
         expect(receive).toHaveBeenCalledExactlyOnceWith(reply);
         expect(connection.requestOptions.headers).toMatchObject({ Accept: "text/event-stream", Authorization: "Bearer key-secret" });
     });
-    it.each(["incomplete", "over-limit"] as const)("retains previous SSE events and bounded bytes when response is %s", async state => {
+    it("retains previous SSE events and original bytes across a disconnect", async () => {
         const event = { choices: [{ delta: {}, finish_reason: "stop" }] };
         const frame = `data: ${JSON.stringify(event)}\n\n`;
         const onEvent = vi.fn();
         fakeConnection({ contentType: "text/event-stream", write: response => {
             response.write(frame);
-            if (state === "incomplete") response.destroy(new Error("fixture disconnect"));
-            else response.write("x".repeat(MAX_MODEL_RESPONSE_BYTES));
+            response.destroy(new Error("fixture disconnect"));
         } });
-        const reply = await createPinnedModelTransport(async () => [{ address: "8.8.8.8", family: 4 }])("https://model.example/v1", "key-secret", { stream: true },
-            new AbortController().signal, undefined, undefined, { onHeaders() {}, onEvent });
-        expect(reply.state).toBe(state);
-        expect(reply.body.length).toBe(state === "over-limit" ? MAX_MODEL_RESPONSE_BYTES : Buffer.byteLength(frame));
+        const reply = await readSse(onEvent);
+        expect(reply).toMatchObject({ state: "incomplete", body: Buffer.from(frame), observedBytes: Buffer.byteLength(frame) });
         expect(onEvent).toHaveBeenCalledExactlyOnceWith(event);
+    });
+    it.each([0, 1])("enforces the 8 MiB SSE wire cap with %s excess byte", async excess => {
+        const event = { choices: [{ delta: {}, finish_reason: "stop" }] };
+        const first = Buffer.from(`data: ${JSON.stringify(event)}\n\n`);
+        const harmlessRecord = (bytes: number) => `data: {}${" ".repeat(bytes - "data: {}\n\n".length)}\n\n`;
+        const record = Buffer.from(harmlessRecord(16 * 1024));
+        const remaining = MAX_MODEL_SSE_WIRE_BYTES - first.length - done.length;
+        const records = Math.floor(remaining / record.length);
+        const tail = harmlessRecord(remaining % record.length);
+        const last = excess ? harmlessRecord(done.length + excess) : done;
+        let destroyed = false;
+        fakeConnection({ contentType: "text/event-stream", write: response => {
+            response.write(first);
+            for (let i = 0; i < records; i++) response.write(record);
+            response.write(tail);
+            response.write(last);
+            destroyed = response.destroyed;
+        } });
+        const onEvent = vi.fn();
+        const reply = await readSse(onEvent);
+        const prefix = Buffer.concat([first, ...Array<Buffer>(16).fill(record)], MAX_MODEL_RESPONSE_BYTES);
+        expect(reply).toMatchObject({ state: excess ? "over-limit" : "complete", body: prefix, observedBytes: MAX_MODEL_SSE_WIRE_BYTES + excess });
+        expect(reply.body.buffer.byteLength).toBe(MAX_MODEL_RESPONSE_BYTES);
+        expect(destroyed).toBe(true);
+        expect(onEvent).toHaveBeenNthCalledWith(1, event);
+        expect(onEvent).toHaveBeenCalledTimes(records + 2);
+    });
+    it.each([0, 1])("enforces a split physical line with %s excess byte before its terminator", async excess => {
+        const halfLine = "x".repeat(MAX_MODEL_RESPONSE_BYTES / 2);
+        let stoppedBeforeTerminator = false;
+        fakeConnection({ contentType: "text/event-stream", write: response => {
+            response.write(`:${halfLine.slice(1)}`);
+            response.write(halfLine + "x".repeat(excess));
+            stoppedBeforeTerminator = response.destroyed;
+            if (!stoppedBeforeTerminator) response.write(`\n\n${done}`);
+        } });
+        const reply = await readSse();
+        expect(reply.state).toBe(excess ? "over-limit" : "complete");
+        expect(reply.body.length).toBe(MAX_MODEL_RESPONSE_BYTES);
+        expect(stoppedBeforeTerminator).toBe(Boolean(excess));
+    });
+    it.each([0, 1])("enforces aggregated multiline events with %s excess byte before their terminator", async excess => {
+        const firstLine = `data: {"value":${" ".repeat(MAX_MODEL_RESPONSE_BYTES / 2)}\r`;
+        const secondLine = `data: ${" ".repeat(MAX_MODEL_RESPONSE_BYTES - firstLine.length - 1 - "data: 0}".length + excess)}0}`;
+        let stoppedBeforeTerminator = false;
+        fakeConnection({ contentType: "text/event-stream", write: response => {
+            response.write(firstLine);
+            response.write(`\n${secondLine.slice(0, 12)}`);
+            response.write(secondLine.slice(12));
+            stoppedBeforeTerminator = response.destroyed;
+            if (!stoppedBeforeTerminator) response.write(`\n\n${done}`);
+        } });
+        const onEvent = vi.fn();
+        const reply = await readSse(onEvent);
+        expect(reply.state).toBe(excess ? "over-limit" : "complete");
+        expect(reply.body.length).toBe(MAX_MODEL_RESPONSE_BYTES);
+        expect(stoppedBeforeTerminator).toBe(Boolean(excess));
+        expect(onEvent.mock.calls).toEqual(excess ? [] : [[{ value: 0 }]]);
+    });
+    it.each([
+        [true, 200, "application/json"],
+        [false, 200, "text/event-stream"],
+        [true, 429, "text/event-stream"],
+    ] as const)("keeps its non-SSE cap when request stream is %s and response is %s %s", async (stream, status, contentType) => {
+        const data = Buffer.alloc(MAX_MODEL_RESPONSE_BYTES + 32, "x");
+        let stoppedEarly = false;
+        fakeConnection({ status, contentType, retryAfter: "10", write: response => {
+            response.write(data);
+            stoppedEarly = response.destroyed;
+        } });
+        const onEvent = vi.fn();
+        const reply = await createPinnedModelTransport(async () => [{ address: "8.8.8.8", family: 4 }])(
+            "https://model.example/v1", "key-secret", { stream }, new AbortController().signal, undefined, undefined, { onHeaders() {}, onEvent });
+        expect(reply).toMatchObject({ status, retryAfter: "10", state: "over-limit", body: data.subarray(0, MAX_MODEL_RESPONSE_BYTES) });
+        expect(reply.body.buffer).not.toBe(data.buffer);
+        expect(reply).not.toHaveProperty("eventStream");
+        expect(onEvent).not.toHaveBeenCalled();
+        expect(stoppedEarly).toBe(true);
     });
     it("rejects a malformed SSE event without losing later valid data in the same response", async () => {
         const onEvent = vi.fn();

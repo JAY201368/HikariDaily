@@ -176,8 +176,10 @@ export function createSiteModelGateway(dependencies: ModelDependencies = {}) {
         let lockWaitMs: number | null = null, httpStatus: number | null = null;
         let retryAfterAt: string | null = null, finishReason: SiteModelReceipt["finishReason"] = null;
         let observed = { model: null as string | null, effort: null as string | null };
-        let runtimeVersion: string | null = null, usage = { ...unknownUsage }, isolation: SiteModelExecution["isolation"] = null;
+        const usage = { ...unknownUsage };
+        let runtimeVersion: string | null = null, isolation: SiteModelExecution["isolation"] = null;
         let original: SiteModelOriginal | undefined, key: string | undefined;
+        let httpResponse: { bytes: number; complete: boolean } | undefined;
         let captureAllowed = false;
         const expire = () => { if (!controller.signal.aborted) { timedOut = true; controller.abort(); } };
         const checkDeadline = () => {
@@ -233,7 +235,8 @@ export function createSiteModelGateway(dependencies: ModelDependencies = {}) {
                     configVersion: config.version,
                     profileId: config.profileId, profileRevision: config.profileRevision, outputMode: config.provider === "openai-compatible" ? config.outputMode : null,
                     dispatchState, usageState, lockWaitMs, httpStatus, retryAfterAt, finishReason,
-                    responseBytes: original?.bytes.length ?? null, responseComplete: original?.complete ?? null,
+                    responseBytes: httpResponse?.bytes ?? original?.bytes.length ?? null,
+                    responseComplete: httpResponse?.complete ?? original?.complete ?? null,
                     dispatchWaitMs: Math.max(0, (dispatchedAt ?? reservedAt ?? now) - start),
                     providerDurationMs: reservedAt === undefined ? null : Math.max(0, (providerFinishedAt ?? now) - (dispatchedAt ?? reservedAt)),
                 },
@@ -284,16 +287,21 @@ export function createSiteModelGateway(dependencies: ModelDependencies = {}) {
                 finishReason = metadata.finishReason;
                 observed = { model: safeIdentifier(metadata.observed.model, 200, key), effort: safeIdentifier(metadata.observed.effort, 50, key) };
                 recordUsage(metadata.usage);
+                httpResponse = { bytes: response.observedBytes ?? response.body.length, complete: response.state === "complete" };
                 original = {
                     source: "http-body", bytes: response.body.subarray(0, SITE_MODEL_BUDGET.outputBytes),
-                    complete: response.state === "complete" && response.body.length <= SITE_MODEL_BUDGET.outputBytes,
+                    complete: httpResponse.complete && httpResponse.bytes === response.body.length && response.body.length <= SITE_MODEL_BUDGET.outputBytes,
                 };
             };
             if (streaming) resetIdle();
             const response = await (dependencies.transport ?? transport)(config.endpoint, key, completionBody(model, config.outputMode, prompt, schema,
                 { maxTokens, reasoningEffort, stream }), controller.signal, authorize, receive, streaming && {
                 onHeaders: resetIdle,
-                onEvent: event => { if (streaming.receive(event)) resetIdle(); },
+                onEvent: event => {
+                    const advanced = streaming.receive(event);
+                    if (streaming.overLimit) return "over-limit";
+                    if (advanced) resetIdle();
+                },
             });
             if (!parsed) receive(response);
             const decoded = parsed!;

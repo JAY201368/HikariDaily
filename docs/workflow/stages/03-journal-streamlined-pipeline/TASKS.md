@@ -22,7 +22,7 @@
 - A4. 离线复现原始 SSE 流超过 256 KiB 的完整编辑响应，正确组装正文、结束原因及用量，审计仅保留前缀并标记截短。独立核对非 SSE 原始响应、8 MiB 传输上限、256 KiB 单行和多行事件、按 UTF-8 拼装后的 256 KiB 正文以及 `role: null`。超限及时停止读取，保留分类及已有元信息。
 **Verification:** L3。在隔离 PostgreSQL 运行 `tests/contracts/journal-model-profiles.test.ts`、`tests/contracts/journal-model.test.ts`、`tests/contracts/journal-codex-runtime.test.ts`、`tests/contracts/workspace-transport.test.ts` 与 `pnpm typecheck`，并审查传输安全边界差异。A4 另运行 `tests/unit/journal-model-sse.test.ts`。
 **Evidence:** [T01-E1](ACCEPTANCE.md#t01-e1--sse-传输与命名模型档案)。初版四个指定契约文件 141 项通过，类型与空白检查通过。
-**Correction:** 2026-11-23 用户确认按 A4 修正 SSE 字节预算。保留历史验收证据和已完成依赖，完成纠正验收并收到另行授权后才恢复 T05 付费复测。[REV-03-02](ACCEPTANCE.md#rev-03-02--sse-响应预算修正)
+**Correction:** A4 已离线验收。新增 7 项聚焦单测，四组 153 项契约回归、类型和空白检查通过。T05 付费复测待另行授权。[REV-03-02](ACCEPTANCE.md#rev-03-02--sse-响应预算修正) · [T01-E2](ACCEPTANCE.md#t01-e2--sse-分层字节预算验收)
 
 ### [x] T02 — 定义 V2 契约、候选聚合简报与 1 次综合决策分析映射
 
@@ -104,7 +104,7 @@
 - A2. 至少一套获准真实兼容模型配置在冻结 `multi-window`（31 栏）样本上跑通完整 V2 流程并产出合格候选，墙钟耗时 ≤ 900 秒，单次调用无超时，且报告完整的 Token、Prompt Cache 命中率、返修与降级明细。
 - A3. 人工审读该次真实生成的报纸与手册正文：确认时间/风险/未知口径一致、中文流畅无机械重复、无防御性免责声明。
 **Verification:** L3。运行 `tests/contracts/journal-v2-checkpoint-run.test.ts`、`pnpm typecheck`，以及获准隔离环境下的 `scripts/journal-v2-sample.ts` 真实运行与人工正文核查（脱敏摘要录入 `ACCEPTANCE.md`）。
-**Current evidence:** [T05-P1](ACCEPTANCE.md#t05-p1--隔离入口与真实进程离线恢复)。A1 通过。首次 DeepSeek 实测见 [T05-P2](ACCEPTANCE.md#t05-p2--首次-deepseek-流式基准)，分析响应触及 SSE 上限。A2、A3 待 T01 字节预算修正验收及用户另行授权，T06/T07 等待 T05 整体验收。
+**Current evidence:** [T05-P1](ACCEPTANCE.md#t05-p1--隔离入口与真实进程离线恢复)。A1 通过。首次 DeepSeek 实测见 [T05-P2](ACCEPTANCE.md#t05-p2--首次-deepseek-流式基准)，分析响应触及 SSE 上限。T01 字节预算修正已验收，A2、A3 待用户另行授权真实复测。T06/T07 等待 T05 整体验收。
 
 ### [ ] T06 — 切换每小时调度与原子发布并彻底清理旧协议死代码
 
