@@ -1,0 +1,49 @@
+{
+  "source": {
+    "Stage": "02-journal-block-pipeline",
+    "Status": "active",
+    "Requirements": "docs/workflow/stages/02-journal-block-pipeline/REQUIREMENTS.md",
+    "Tasks": "docs/workflow/stages/02-journal-block-pipeline/TASKS.md",
+    "Progress": "docs/workflow/stages/02-journal-block-pipeline/PROGRESS.md",
+    "Acceptance": "docs/workflow/stages/02-journal-block-pipeline/ACCEPTANCE.md",
+    "Prompt": "docs/workflow/stages/02-journal-block-pipeline/PROMPT_TEMPLATE.md",
+    "Architecture": "docs/ARCHITECTURE.md",
+    "Decisions": "docs/DECISIONS.md",
+    "Instructions": "AGENTS.md"
+  },
+  "archived": {
+    "Stage": "02-journal-block-pipeline",
+    "Status": "archived",
+    "Requirements": "docs/workflow/archive/02-journal-block-pipeline/files/docs/workflow/stages/02-journal-block-pipeline/REQUIREMENTS.md",
+    "Tasks": "docs/workflow/archive/02-journal-block-pipeline/files/docs/workflow/stages/02-journal-block-pipeline/TASKS.md",
+    "Progress": "docs/workflow/archive/02-journal-block-pipeline/files/docs/workflow/stages/02-journal-block-pipeline/PROGRESS.md",
+    "Acceptance": "docs/workflow/archive/02-journal-block-pipeline/files/docs/workflow/stages/02-journal-block-pipeline/ACCEPTANCE.md",
+    "Prompt": "docs/workflow/archive/02-journal-block-pipeline/files/docs/workflow/stages/02-journal-block-pipeline/PROMPT_TEMPLATE.md",
+    "Architecture": "docs/workflow/archive/02-journal-block-pipeline/files/docs/ARCHITECTURE.md",
+    "Decisions": "docs/workflow/archive/02-journal-block-pipeline/files/docs/DECISIONS.md",
+    "Instructions": "docs/workflow/archive/02-journal-block-pipeline/files/AGENTS.md"
+  },
+  "source_hashes": {
+    "Requirements": "d4d97eb88e9211ec940ce6c39619032841137a9c773a2cd180cfa7850060d804",
+    "Tasks": "a24442c65b19b4c9356753bc9dacb3ff5893d0dbbbb1af15d60c89384125a7a8",
+    "Progress": "58bb89a9b35f3fb8ff2bb0d34a000e28bfed7376378c7323961e47747218b5bd",
+    "Acceptance": "18fb35ce82ccf5b3c68647cf22678474eadfa9d6f1c0dbe8f982e3f323a45eb8",
+    "Prompt": "999471ee607169b5cba50b2c6e6cb9204c3838bace2667e74e4c5666d60a2c72",
+    "Architecture": "e81738cb7391ef6e9de4a5291350e7e967bda68358850d58770cb200fac7dad2",
+    "Decisions": "d8f8c6da235b5718db1ea95b9213cfbfd12c46547e77d3247cbd79b0e133278c",
+    "Instructions": "23ec74c028af2e397667509b1c269dacfec7f267cf3d436b4e6d4731be5dd3f3"
+  },
+  "additional_source_hashes": {},
+  "snapshot_hashes": {
+    ".stage": "377f05ab2632cf3597c604d79c2db3ec83187f2a6e39777ff4c26bdcfc8120f7",
+    "HANDOFF.md": "23ab4556aa4b5a36c0d2bb7cbf7fa328eb8ffa71f5845828329d78e2432c0495",
+    "files/AGENTS.md": "48eb3369cd532ab09423555ca4273acb5fddd2110d34d16db887fd40820d38c7",
+    "files/docs/ARCHITECTURE.md": "dd30be74d4f87a10b90a4ef200b8b6f921d65558a8beef5f83fc3d07e9587679",
+    "files/docs/DECISIONS.md": "2a10e2a623f0ee419bdcf13253677a9d27e6ad6ce60343ba6e1eb0250f0ed27f",
+    "files/docs/workflow/stages/02-journal-block-pipeline/REQUIREMENTS.md": "69b7f9eee42c99c1b3fc7825cea69657f6921a30fab81c505679aecb1bdcafb3",
+    "files/docs/workflow/stages/02-journal-block-pipeline/PROMPT_TEMPLATE.md": "8ea6f93d97d62230ce46c45ea34bd2a6cd40e2fd840eb2118bdab335a0fd4df1",
+    "files/docs/workflow/stages/02-journal-block-pipeline/PROGRESS.md": "c9523d4fe3039fd8239bad9301700da903055a61a25b0c512dab4c15f980689e",
+    "files/docs/workflow/stages/02-journal-block-pipeline/TASKS.md": "4500e59505f73c14fb40cb9ff7a5415c171327b59008b818b02e3b596fb8d902",
+    "files/docs/workflow/stages/02-journal-block-pipeline/ACCEPTANCE.md": "6bcac1601498be41f99fa88299234ec549ad3dea51eade1f5dd76ce9f401c238"
+  }
+}
