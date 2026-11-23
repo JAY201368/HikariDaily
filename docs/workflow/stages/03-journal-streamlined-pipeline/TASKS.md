@@ -102,7 +102,7 @@
 - A2. 至少一套获准真实兼容模型配置在冻结 `multi-window`（31 栏）样本上跑通完整 V2 流程并产出合格候选，墙钟耗时 ≤ 900 秒，单次调用无超时，且报告完整的 Token、Prompt Cache 命中率、返修与降级明细。
 - A3. 人工审读该次真实生成的报纸与手册正文：确认时间/风险/未知口径一致、中文流畅无机械重复、无防御性免责声明。
 **Verification:** L3。运行 `tests/contracts/journal-v2-checkpoint-run.test.ts`、`pnpm typecheck`，以及获准隔离环境下的 `scripts/journal-v2-sample.ts` 真实运行与人工正文核查（脱敏摘要录入 `ACCEPTANCE.md`）。
-**Current evidence:** [T05-P1](ACCEPTANCE.md#t05-p1--隔离入口与真实进程离线恢复)。A1 通过。A2、A3 已取得单次 DeepSeek 实测授权，等待可解密的独立活动档案，T06/T07 等待 T05 整体验收。
+**Current evidence:** [T05-P1](ACCEPTANCE.md#t05-p1--隔离入口与真实进程离线恢复)。A1 通过。首次 DeepSeek 实测见 [T05-P2](ACCEPTANCE.md#t05-p2--首次-deepseek-流式基准)，分析响应触及 SSE 上限。A2、A3 待第二轮授权与验证，T06/T07 等待 T05 整体验收。
 
 ### [ ] T06 — 切换每小时调度与原子发布并彻底清理旧协议死代码
 

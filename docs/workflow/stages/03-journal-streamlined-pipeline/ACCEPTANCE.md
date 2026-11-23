@@ -93,4 +93,14 @@ git diff --exit-code HEAD -- src/domain/photography src/server/journal/generatio
 
 组合 49/49 通过（T05 3、T03 33、T02 13）。模拟中断改为单轮只触发一次后重跑 T05 3/3 通过。类型、定向 ESLint、空白与冻结目录检查通过。直接调用 CLI 缺少显式授权参数时退出码 1 且返回 `SAMPLE_AUTHORIZATION_REQUIRED`。环境为 Darwin arm64、Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5、临时 PostgreSQL 18.4，基线 `f37b442`。主代理按脚本、引擎、测试、子进程夹具顺序，以 UTF-8 相对路径、NUL、文件内容、NUL 连接，核对 SHA-256 为 `a37fd3a48e333c0f5abd5b14c41f7556e25f39a126d0362bfbd07b1479a0d2df`。工作者配置为 `spec-worker-sol-xhigh`、gpt-6.2-sol / xhigh，未提供实际运行档位元数据。
 
-**A2/A3 待验。** 2026-11-23 用户已授权一次 `deepseek-flash` 多窗口隔离运行。已通过本机独立回环 PostgreSQL 18.4 的迁移 029 和空账户、空任务、空期次检查，数据库在等待档案期间停止。当前仍缺可解密的独立活动模型档案，样本的实际模型派发为零。耗时、Token、缓存提升及真实正文质量仍待实测。
+真实模型验收见后续 [T05-P2](#t05-p2--首次-deepseek-流式基准)。
+
+### T05-P2 · 首次 DeepSeek 流式基准
+
+2026-11-23 北京时间 21:37:51 首次领取。按用户单次授权，在 `7467022` 的隔离采样入口运行冻结多窗口样本。配置为 `deepseek-flash`、`json_object`、SSE、默认思考设置、并发 4、活动版本 1。运行使用本机回环 PostgreSQL 18.4 及迁移 029。凭据来自用户指定的本机私密配置，经标准 CLI 存入隔离活动档案，报告保存在本机私有目录。
+
+总耗时 18.993 秒，分析阶段耗时 18.607 秒。初始分析与两次内容修正共 3 次实际派发，HTTP 均为 200，三次均在读入 262,144 字节后报告 `SITE_MODEL_OUTPUT_LIMIT`。单次耗时为 5.443、7.413、5.594 秒，无超时。流未到达结束标记及用量帧，三次用量均未知，缓存命中率未知。终态 `JOURNAL_V2_ANALYSIS_EXHAUSTED`，编辑、审查和候选均为零。隔离库确认失败记录及期次表零行。
+
+报告 SHA-256 为 `9976f83c9de45e8705f92df920f4718b6f2b2f29b1c9b7751ad9ed1dba0eba89`，事件回执 SHA-256 为 `623e2096c7b44361c74df9409223445c369f4a4dcc151102aa19db915138c753`。
+
+A2 尚未通过，A3 待正文。根据官方接口合同，省略思考设置时默认开启思考，`reasoning_effort: "none"` 可关闭。新隔离档案活动版本 2 已为三个阶段设置 `none`，保留原响应上限和原失败证据。再次付费调用待用户授权。[DeepSeek Chat Completions](https://api-docs.deepseek.com/api/create-chat-completion/)
