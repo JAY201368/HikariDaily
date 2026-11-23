@@ -168,7 +168,7 @@ git commit -m "chore(workflow): initialize stage 03 streamlined journal pipeline
 
 | ID | 需求与可观测验收边界 | 承担卡 |
 | --- | --- | --- |
-| R01 | 站点模型调用层（HTTP）支持 SSE 流式读取、空闲超时与总超时分离、原生 `json_object`/`json_schema` 优先、按阶段可选 `reasoningEffort`/`maxTokens`、可选同源 `escalationModel` 升级位与默认并发 4，同时保持单活动档案版本撤销、DNS/TLS 固定、禁重定向与 Codex 单认证串行隔离 | T01 |
+| R01 | 站点模型调用层（HTTP）支持 SSE 增量读取及独立字节预算（非流式原始响应 256 KiB，SSE 原始流 8 MiB，单行、单事件、审计原始前缀和拼装正文各 256 KiB）、空闲超时与总超时分离、原生 `json_object`/`json_schema` 优先、按阶段可选 `reasoningEffort`/`maxTokens`、可选同源 `escalationModel` 升级位与默认并发 4，同时保持单活动档案版本撤销、DNS/TLS 固定、禁重定向与 Codex 单认证串行隔离 | T01 |
 | R02 | 不改 `src/domain/photography/` 冻结边界；生成入口将细碎机会/窗口按核心目标与有效候选窗口聚合，构造人类可读 `CompactBrief`，通过 1 次轻量综合决策调用产出 `CompactAIAnalysis` 并映射回确定性融合（保留物理/画面权重上限与风险门禁），彻底废除位掩码数量协议与手工 `factIds`/`evidenceIds` 选键 | T02 |
 | R03 | 编辑阶段按 4 个高内聚语义主题组（总览 / 风光 / 人像 / 街拍，超 10 栏自动拆分）并行生成，所有组严格共享字节一致的稳定前缀以利用 Prompt Cache；外层按栏目键结构化 JSON，内层直接输出自然中文 `short`/`full` 与可选可读 `knowledgeKeys`，事实与证据由程序按作用域自动绑定 | T03 |
 | R04 | 确定性硬校验仅保留零误杀的结构、覆盖、长度、安全文本、知识与权限门禁，彻底废除中文语义正则；4 主题组并行轻审加跨组主线审。组内与跨组各最多三轮（初审、一修复审、二修终审），后两轮只复核变动范围，跨组仅在总览或三题材 `advice` 有改动时触发。最终 AI 正文须有同版适用审查通过记录。仅阻断 4 类高危项（事实/时态矛盾、风险/资格冲突、实质缺失或主线冲突、明显防御性免责尾句），单条非法项容错过滤 | T03 |
@@ -214,9 +214,9 @@ T07 (端到端隔离首期出刊、真实进程恢复、三例复核与 01/T15 �
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 涉及固定 DNS/TLS 安全传输层改造、SSE 流式超时拆解与加密配置档案向后兼容，需要严谨处理取消、部分响应与安全边界。
 **Requirements:** [R01](REQUIREMENTS.md)，设计 §5.2。
-**Scope:** `src/server/workspace/transport.ts`、`src/server/journal/model/{http.ts,index.ts,profile-settings.ts,config.ts,errors.ts,README.md}`、`scripts/journal-model-config.ts` 及直接单测/契约测试（`tests/contracts/journal-model*.test.ts`、`tests/contracts/workspace-transport.test.ts`）。不改 Codex 监督进程隔离边界与账户私有模型路由。
+**Scope:** `src/server/workspace/transport.ts`、`src/server/journal/model/{http.ts,index.ts,profile-settings.ts,config.ts,errors.ts,README.md}`、`scripts/journal-model-config.ts` 及直接单测/契约测试（`tests/contracts/journal-model*.test.ts`、`tests/contracts/workspace-transport.test.ts`、`tests/unit/journal-model-sse.test.ts`）。不改 Codex 监督进程隔离边界与账户私有模型路由。
 **Behavior:**
-1. 为 `PinnedModelTransport` 新增流式读取能力，支持 OpenAI 兼容端点发送 `stream: true` 并按 SSE `data:` 事件增量拼装 `content`、`finish_reason` 与 `usage`（含 `prompt_tokens_details.cached_tokens`），保持 DNS/IP 固定、TLS 校验、禁重定向与 256 KiB 响应上限。
+1. 为 `PinnedModelTransport` 新增流式读取能力，支持 OpenAI 兼容端点发送 `stream: true` 并按 SSE `data:` 事件增量拼装 `content`、`finish_reason` 与 `usage`（含 `prompt_tokens_details.cached_tokens`），保持 DNS/IP 固定、TLS 校验与禁重定向。非流式原始响应体限 256 KiB。SSE 原始字节流限 8 MiB，单行及单事件各限 256 KiB。增量解析，审计原始前缀只保留最多 256 KiB，拼装有效正文的 UTF-8 字节限 256 KiB。接受后续增量帧的 `role: null`。
 2. 分离空闲超时（默认 60,000 ms 无有效 SSE 块或响应头）与单次总超时（默认 180,000 ms），并在取消或超时后准确结算已收到元信息与未知用量。
 3. 扩展 `httpSettingsSchema` 与管理员 CLI，向后兼容既有迁移 028 数据：支持可选 `maxInFlightPerRun`（新档案默认 4，范围 1–8）、`outputMode`（支持 `json_object` / `json_schema` / `text`，兼容旧档案）、可选 `stageParams`（按 `analysis` / `editorial` / `review` 分别指定 `maxTokens` 与 `reasoningEffort`）、以及可选同源 `escalationModel`（同一端点与凭证下的升级模型 ID）。
 4. `callSiteModel` 支持透传可选 `modelOverride`（仅允许等于活动档案的 `escalationModel`）、`maxTokens`、`reasoningEffort` 与 `stream` 开关；`preparePrompt` 改为支持直接传递清晰的 `system` + `user` 消息，不再强制把整个 `responseSchema` 序列化进 `user` 文本中（仅在 `json_schema` 模式放进 `response_format`）。
@@ -225,7 +225,8 @@ T07 (端到端隔离首期出刊、真实进程恢复、三例复核与 01/T15 �
 - A1. 协议替身验证 SSE 正常流式拼装（含分片 UTF-8、`[DONE]`、`usage` 与 `cached_tokens`）、空闲超时触发、总超时触发及中途断流分类。
 - A2. 管理员 CLI 与存储契约验证保存/读取/切换含 `stageParams`、`escalationModel` 与并发 4 的档案，旧 028 档案无须迁移即可读取；越权 `modelOverride` 被拒绝。
 - A3. 确认 `text` / `json_object` / `json_schema` 三种模式请求体中均不再把巨型原始 JSON Schema 拼进 `user` 内容；DNS/TLS 固定、禁重定向与活动版本撤权回归全通。
-**Verification:** L3。在隔离 PostgreSQL 运行 `tests/contracts/journal-model-profiles.test.ts`、`tests/contracts/journal-model.test.ts`、`tests/contracts/journal-codex-runtime.test.ts`、`tests/contracts/workspace-transport.test.ts` 与 `pnpm typecheck`，并审查传输安全边界差异。
+- A4. 离线复现原始 SSE 流超过 256 KiB 的完整编辑响应，正确组装正文、结束原因及用量，审计仅保留前缀并标记截短。独立核对非 SSE 原始响应、8 MiB 传输上限、256 KiB 单行和多行事件、按 UTF-8 拼装后的 256 KiB 正文以及 `role: null`。超限及时停止读取，保留分类及已有元信息。
+**Verification:** L3。在隔离 PostgreSQL 运行 `tests/contracts/journal-model-profiles.test.ts`、`tests/contracts/journal-model.test.ts`、`tests/contracts/journal-codex-runtime.test.ts`、`tests/contracts/workspace-transport.test.ts` 与 `pnpm typecheck`，并审查传输安全边界差异。A4 另运行 `tests/unit/journal-model-sse.test.ts`。
 ```
 
 #### Card T02

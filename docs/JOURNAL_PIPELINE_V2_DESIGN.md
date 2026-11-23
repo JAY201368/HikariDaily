@@ -255,6 +255,7 @@ const ReviewResponseSchema = z.strictObject({
 | --- | --- |
 | **整期绝对硬 Deadline** | 从本轮首次领取起 **15 分钟（900 秒）**；内部耗时目标 **3–5 分钟** |
 | **HTTP 流式传输** | 启用 `stream: true`（SSE 解析），在保留固定 DNS/TLS 与禁止重定向边界下，分离 **空闲超时（默认 60s 无有效数据块）** 与 **单次总超时（默认 180s）**；实时捕获 `usage` 与 `finish_reason` |
+| **HTTP 响应字节上限** | 非流式原始响应体最多 256 KiB。SSE 原始字节流独立计量，最多 8 MiB，单行及多行合并后的单事件各最多 256 KiB。增量解析，仅为私有审计保留最多 256 KiB 原始前缀。拼装后的 `content` 按 UTF-8 最多 256 KiB。兼容增量帧的 `role: null`。 |
 | **技术重试预算** | 整期共享最多 **3 次**技术重派（超时、连接中断、5xx、429），采用指数退避（10s / 30s / 60s）并遵守更长 `Retry-After`；429 发生时将当前轮并发临时降半 |
 | **组间并发** | HTTP 档案默认 `maxInFlightPerRun = 4`（可配置范围 `1–8`）；Codex 订阅档案保持单认证并发 `1` |
 | **模型档案参数扩展** | 保持单活动站点档案与单调 `version` 撤销边界不变；HTTP 档案新增可选字段：`outputMode`（推荐优先 `json_object` / `json_schema`，`text` 兜底）、`stageParams`（按 `analysis / editorial / review` 可选配置 `maxTokens` 与 `reasoningEffort`）、`escalationModel`（可选同源强模型 ID，缺省 `null`） |

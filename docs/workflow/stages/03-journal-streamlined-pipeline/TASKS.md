@@ -8,9 +8,9 @@
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 涉及固定 DNS/TLS 安全传输层改造、SSE 流式超时拆解与加密配置档案向后兼容，需要严谨处理取消、部分响应与安全边界。
 **Requirements:** [R01](REQUIREMENTS.md)，设计 §5.2。
-**Scope:** `src/server/workspace/transport.ts`、`src/server/journal/model/{http.ts,index.ts,profile-settings.ts,config.ts,errors.ts,README.md}`、`scripts/journal-model-config.ts` 及直接单测/契约测试（`tests/contracts/journal-model*.test.ts`、`tests/contracts/workspace-transport.test.ts`）。不改 Codex 监督进程隔离边界与账户私有模型路由。
+**Scope:** `src/server/workspace/transport.ts`、`src/server/journal/model/{http.ts,index.ts,profile-settings.ts,config.ts,errors.ts,README.md}`、`scripts/journal-model-config.ts` 及直接单测/契约测试（`tests/contracts/journal-model*.test.ts`、`tests/contracts/workspace-transport.test.ts`、`tests/unit/journal-model-sse.test.ts`）。不改 Codex 监督进程隔离边界与账户私有模型路由。
 **Behavior:**
-1. 为 `PinnedModelTransport` 新增流式读取能力，支持 OpenAI 兼容端点发送 `stream: true` 并按 SSE `data:` 事件增量拼装 `content`、`finish_reason` 与 `usage`（含 `prompt_tokens_details.cached_tokens`），保持 DNS/IP 固定、TLS 校验、禁重定向与 256 KiB 响应上限。
+1. 为 `PinnedModelTransport` 新增流式读取能力，支持 OpenAI 兼容端点发送 `stream: true` 并按 SSE `data:` 事件增量拼装 `content`、`finish_reason` 与 `usage`（含 `prompt_tokens_details.cached_tokens`），保持 DNS/IP 固定、TLS 校验与禁重定向。非流式原始响应体限 256 KiB。SSE 原始字节流限 8 MiB，单行及单事件各限 256 KiB。增量解析，审计原始前缀只保留最多 256 KiB，拼装有效正文的 UTF-8 字节限 256 KiB。接受后续增量帧的 `role: null`。
 2. 分离空闲超时（默认 60,000 ms 无有效 SSE 块或响应头）与单次总超时（默认 180,000 ms），并在取消或超时后准确结算已收到元信息与未知用量。
 3. 扩展 `httpSettingsSchema` 与管理员 CLI，向后兼容既有迁移 028 数据：支持可选 `maxInFlightPerRun`（新档案默认 4，范围 1–8）、`outputMode`（支持 `json_object` / `json_schema` / `text`，兼容旧档案）、可选 `stageParams`（按 `analysis` / `editorial` / `review` 分别指定 `maxTokens` 与 `reasoningEffort`）、以及可选同源 `escalationModel`（同一端点与凭证下的升级模型 ID）。
 4. `callSiteModel` 支持透传可选 `modelOverride`（仅允许等于活动档案的 `escalationModel`）、`maxTokens`、`reasoningEffort` 与 `stream` 开关；`preparePrompt` 改为支持直接传递清晰的 `system` + `user` 消息，不再强制把整个 `responseSchema` 序列化进 `user` 文本中（仅在 `json_schema` 模式放进 `response_format`）。
@@ -19,8 +19,10 @@
 - A1. 协议替身验证 SSE 正常流式拼装（含分片 UTF-8、`[DONE]`、`usage` 与 `cached_tokens`）、空闲超时触发、总超时触发及中途断流分类。
 - A2. 管理员 CLI 与存储契约验证保存/读取/切换含 `stageParams`、`escalationModel` 与并发 4 的档案，旧 028 档案无须迁移即可读取；越权 `modelOverride` 被拒绝。
 - A3. 确认 `text` / `json_object` / `json_schema` 三种模式请求体中均不再把巨型原始 JSON Schema 拼进 `user` 内容；DNS/TLS 固定、禁重定向与活动版本撤权回归全通。
-**Verification:** L3。在隔离 PostgreSQL 运行 `tests/contracts/journal-model-profiles.test.ts`、`tests/contracts/journal-model.test.ts`、`tests/contracts/journal-codex-runtime.test.ts`、`tests/contracts/workspace-transport.test.ts` 与 `pnpm typecheck`，并审查传输安全边界差异。
-**Evidence:** [T01-E1](ACCEPTANCE.md#t01-e1--sse-传输与命名模型档案)。四个指定契约文件 141 项通过，类型与空白检查通过。
+- A4. 离线复现原始 SSE 流超过 256 KiB 的完整编辑响应，正确组装正文、结束原因及用量，审计仅保留前缀并标记截短。独立核对非 SSE 原始响应、8 MiB 传输上限、256 KiB 单行和多行事件、按 UTF-8 拼装后的 256 KiB 正文以及 `role: null`。超限及时停止读取，保留分类及已有元信息。
+**Verification:** L3。在隔离 PostgreSQL 运行 `tests/contracts/journal-model-profiles.test.ts`、`tests/contracts/journal-model.test.ts`、`tests/contracts/journal-codex-runtime.test.ts`、`tests/contracts/workspace-transport.test.ts` 与 `pnpm typecheck`，并审查传输安全边界差异。A4 另运行 `tests/unit/journal-model-sse.test.ts`。
+**Evidence:** [T01-E1](ACCEPTANCE.md#t01-e1--sse-传输与命名模型档案)。初版四个指定契约文件 141 项通过，类型与空白检查通过。
+**Correction:** 2026-11-23 用户确认按 A4 修正 SSE 字节预算。保留历史验收证据和已完成依赖，完成纠正验收并收到另行授权后才恢复 T05 付费复测。[REV-03-02](ACCEPTANCE.md#rev-03-02--sse-响应预算修正)
 
 ### [x] T02 — 定义 V2 契约、候选聚合简报与 1 次综合决策分析映射
 
@@ -102,7 +104,7 @@
 - A2. 至少一套获准真实兼容模型配置在冻结 `multi-window`（31 栏）样本上跑通完整 V2 流程并产出合格候选，墙钟耗时 ≤ 900 秒，单次调用无超时，且报告完整的 Token、Prompt Cache 命中率、返修与降级明细。
 - A3. 人工审读该次真实生成的报纸与手册正文：确认时间/风险/未知口径一致、中文流畅无机械重复、无防御性免责声明。
 **Verification:** L3。运行 `tests/contracts/journal-v2-checkpoint-run.test.ts`、`pnpm typecheck`，以及获准隔离环境下的 `scripts/journal-v2-sample.ts` 真实运行与人工正文核查（脱敏摘要录入 `ACCEPTANCE.md`）。
-**Current evidence:** [T05-P1](ACCEPTANCE.md#t05-p1--隔离入口与真实进程离线恢复)。A1 通过。首次 DeepSeek 实测见 [T05-P2](ACCEPTANCE.md#t05-p2--首次-deepseek-流式基准)，分析响应触及 SSE 上限。A2、A3 待第二轮授权与验证，T06/T07 等待 T05 整体验收。
+**Current evidence:** [T05-P1](ACCEPTANCE.md#t05-p1--隔离入口与真实进程离线恢复)。A1 通过。首次 DeepSeek 实测见 [T05-P2](ACCEPTANCE.md#t05-p2--首次-deepseek-流式基准)，分析响应触及 SSE 上限。A2、A3 待 T01 字节预算修正验收及用户另行授权，T06/T07 等待 T05 整体验收。
 
 ### [ ] T06 — 切换每小时调度与原子发布并彻底清理旧协议死代码
 

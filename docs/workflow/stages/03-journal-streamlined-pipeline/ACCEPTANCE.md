@@ -104,3 +104,10 @@ git diff --exit-code HEAD -- src/domain/photography src/server/journal/generatio
 报告 SHA-256 为 `9976f83c9de45e8705f92df920f4718b6f2b2f29b1c9b7751ad9ed1dba0eba89`，事件回执 SHA-256 为 `623e2096c7b44361c74df9409223445c369f4a4dcc151102aa19db915138c753`。
 
 A2 尚未通过，A3 待正文。根据官方接口合同，省略思考设置时默认开启思考，`reasoning_effort: "none"` 可关闭。新隔离档案活动版本 2 已为三个阶段设置 `none`，保留原响应上限和原失败证据。再次付费调用待用户授权。[DeepSeek Chat Completions](https://api-docs.deepseek.com/api/create-chat-completion/)
+
+
+### REV-03-02 · SSE 响应预算修正
+
+2026-11-23 用户根据 T05-P2 暴露的传输截断，确认修正 T01/R01 的响应预算。非流式原始上限仍为 256 KiB。SSE 原始传输上限为 8 MiB，单行和累计单事件各限 256 KiB。逐块消费，原始审计最多保留 256 KiB，拼装正文按 UTF-8 最多 256 KiB。兼容增量帧中的 `role: null`。正常结束和原始审计副本完整性分别记录。T01-E1 中受限于旧 SSE 原始响应上限的测试需由 A4 的新证据替代，其余历史结果保留。
+
+用户同意三阶段使用 `reasoningEffort=none` 做下一轮真实基准。本次实施及验收限离线测试，复测等待新的单次付费授权。
