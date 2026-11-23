@@ -7,6 +7,8 @@ import { assertPublicJson } from '../../src/server/journal/store/contracts';
 import { buildStablePrefix, compileCompactAnalysis, digestStablePrefix } from '../../src/server/journal/generation/v2/analysis';
 import { buildAnalysisPrompt, buildCompactBrief, isCandidate } from '../../src/server/journal/generation/v2/brief';
 import { EditorialPlanSchema, SectionDraftSchema, type CompactAIAnalysisWire, type CompactBrief } from '../../src/server/journal/generation/v2/contracts';
+import { planEditorialGroups, planReviewUnits } from '../../src/server/journal/generation/v2/groups';
+import { buildEditorialPrompt, buildRationaleRepairPrompt, buildReviewPrompt } from '../../src/server/journal/generation/v2/prompts';
 import { frozenCapture, frozenKnowledge, samples } from '../fixtures/journal-generation/blocks/samples';
 
 vi.mock('server-only', () => ({}));
@@ -54,6 +56,8 @@ describe('V2 compact daily analysis', () => {
         expect(Buffer.byteLength(prompt.user) + Buffer.byteLength(prompt.system)).toBeLessThanOrEqual(12 * 1024);
         expect(Buffer.byteLength(output.stablePrefix.user) + Buffer.byteLength(output.stablePrefix.system)).toBeLessThanOrEqual(12 * 1024);
         expect(prompt.user.startsWith(brief.text)).toBe(true);
+        expect(prompt.system).toContain('未知保留未知');
+        expect(prompt.system).toContain('直接写取舍，少用“以现场为准”等免责套话。');
         expect(brief.text).toContain('北京时间');
         for (const word of ['日出', '日落', '晨蓝调', '晨黄金', '晚黄金', '晚蓝调', '夜间', '蓝调', '黄金时段', '白昼',
             '气温', '总云量', '能见度', '风速', '降水量', 'AOD', '天气来源', '来源分歧', '天气风险', '摄影状态',
@@ -168,18 +172,32 @@ describe('V2 compact daily analysis', () => {
         expect(editorialPlan.sections.filter(s => s.crossGroup)).toHaveLength(8);
     });
 
-    it('freezes identical prompt bytes for each theme and rebuilds the same prefix from checkpoint JSON', () => {
+    it('shares the unknown-light and writing guidance byte for byte across edits, reviews and repairs after a checkpoint reload', () => {
         const {models, knowledge} = fixtures.get('multi-window')!;
         const brief = buildCompactBrief(models, knowledge);
         const output = compileCompactAnalysis(decisions(brief), brief, models, knowledge);
         const {stablePrefix, stablePrefixDigest, ...frozen} = output;
+        expect(stablePrefix.system).toContain('未知光线项保持未知。《全天光线推断》中，时段的直射/漫射或反差标为未知时');
+        expect(stablePrefix.system).toContain('只写该时段已知的光线阶段与通透度，即使该段属于黄金时段');
+        expect(stablePrefix.system).toContain('不得凭常识补成柔、硬、漫射、直射或低而柔，也不得并入相邻时段沿用其光线性质');
+        expect(stablePrefix.system).toContain('少用“以现场为准”“别抱太大期望”等模板式免责套话。');
         expect(() => assertPublicJson(frozen)).not.toThrow();
         const current = JSON.parse(JSON.stringify(frozen));
-        const themes = ['overview', 'landscape', 'portrait', 'street', 'cross-group', 'single-section-repair'];
-        const hashes = themes.map(theme => {
-            const prefix = buildStablePrefix(brief, EditorialPlanSchema.parse(current.editorialPlan));
-            const prompt = {system: prefix.system, user: prefix.user + `\n本轮任务 ${theme}`};
+        const plan = EditorialPlanSchema.parse(current.editorialPlan);
+        const prefix = buildStablePrefix(brief, plan);
+        const groups = planEditorialGroups(plan);
+        const rationale = plan.authoredRationales[0];
+        const prompts = [
+            ...groups.map(group => buildEditorialPrompt(prefix, plan, group.sections)),
+            ...planReviewUnits(plan, groups).map(unit => buildReviewPrompt(prefix, unit.id, 1,
+                unit.sections.map(({id, duty}) => ({id, duty, short: '沿窗光拍人物轮廓。'})), [], [])),
+            buildEditorialPrompt(prefix, plan, [plan.sections[0]], {count: 1, draft: null, issues: []}),
+            buildRationaleRepairPrompt(prefix, rationale, rationale.text, 1, [], []),
+        ];
+        const hashes = prompts.map(prompt => {
             const prefixBytes = Buffer.from(prompt.user).subarray(0, Buffer.byteLength(stablePrefix.user));
+            expect(prefixBytes).toEqual(Buffer.from(stablePrefix.user));
+            expect(Buffer.from(prompt.system)).toEqual(Buffer.from(stablePrefix.system));
             return createHash('sha256').update(prompt.system).update('\0').update(prefixBytes).digest('hex');
         });
         expect(new Set(hashes)).toEqual(new Set([stablePrefixDigest]));

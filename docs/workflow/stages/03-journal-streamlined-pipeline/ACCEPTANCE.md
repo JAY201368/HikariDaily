@@ -219,3 +219,21 @@ git diff --check
 - **审查精简。** 从 V2 语义审查阻断枚举与审查提示中移除 `defensive-disclaimer`，仅保留 3 类客观高危阻断：`factual-contradiction`、`risk-or-status-conflict`、`missing-or-inconsistent`。
 - **未知光线补齐。** 在 `editorialSystem` 中补上简报“未知”光线项保持未知（不凭常识补写成柔/硬/漫射/直射/低而柔）的规则，并在 `factual-contradiction` 审查说明中明确核对未知光线时段。
 - **验收安排。** 代码精简与离线回归由 **T05 A7** 验收；在 A7 通过后，复用 **T05-P8** 的真实 31 栏 DeepSeek 运行、计量与审读证据结项 T05 并推进 T06，不再为上述提示微调重复付费跑 T05 复测；3 类审查与未知光线提示的真实线上表现随 **T07 A1** 三例端到端复核一并取证。已同步更新 `AGENTS.md`、`docs/DECISIONS.md`、`docs/JOURNAL_PIPELINE_V2_DESIGN.md`、`REQUIREMENTS.md`、`PROMPT_TEMPLATE.md`、`TASKS.md` 与 `PROGRESS.md`。
+
+### T05-E1 · A7 3 类阻断审查离线验收与 T05 整卡结项
+
+**A7 通过，T05 整卡验收通过。** 2026-11-24 按 `REV-03-05` 对基线 `b6ded8b` 实施代码修订，由 `codex-bridge` 任务 `stage03-t05-rev05-review3`（session `01a20950-58c1-7e70-a7b5-ae4223fd9f47`）完成，主代理逐行审查 6 个变更文件的 diff 并独立复验。
+
+- **变更与边界确认。** `ReviewCategorySchema`（`src/server/journal/generation/v2/contracts.ts`）仅保留 3 类客观阻断（`factual-contradiction`、`risk-or-status-conflict`、`missing-or-inconsistent`）；`src/server/journal/generation/v2/` 中零残留 `defensive-disclaimer` 阻断引用。`editorialSystem`（`analysis.ts`）与 `buildAnalysisPrompt`（`brief.ts`）保留温和写作软引导，并补齐《全天光线推断》未知光线项保持未知（含黄金时段、禁止并入相邻时段）的明确约束；`buildReviewPrompt`（`prompts.ts`）收紧为三类客观阻断并核对未知光线项。提示版本升为 `journal-v2.3`（分析/编辑/返修）与 `journal-v2.4`（审查）。单测验证 `StablePrefix` 在编辑、审查与返修间逐字节一致且 ≤ 12 KiB；已退役类别与有效 finding 混排时按 `invalid-category` 容错忽略，单独出现时触发单轮格式修正。确定性降级模板与静态文案红线保持未动。
+- **独立验证与契约结果。**
+
+```sh
+pnpm exec vitest run tests/unit/journal-v2-analysis.test.ts tests/unit/journal-v2-engine.test.ts
+HIKARI_TEST_DATABASE_URL="$ISOLATED_TEST_DATABASE_URL" pnpm test:workspace tests/contracts/journal-v2-checkpoints.test.ts tests/contracts/journal-v2-checkpoint-run.test.ts
+pnpm typecheck
+pnpm exec eslint src/server/journal/generation/v2/contracts.ts src/server/journal/generation/v2/analysis.ts src/server/journal/generation/v2/brief.ts src/server/journal/generation/v2/prompts.ts src/server/journal/generation/v2/review.ts tests/unit/journal-v2-analysis.test.ts tests/unit/journal-v2-engine.test.ts
+git diff --check
+```
+
+- 主代理独立执行单测 63/63 通过（2 文件）、`pnpm typecheck` 通过、7 文件定向 ESLint 退出码 0、`git diff --check` 退出码 0。工作者在同一 6 文件状态下于临时隔离 PostgreSQL 18.4（`127.0.0.1:56200`，验证后已停止并清理数据目录）运行两份检查点契约 12/12 通过。验证环境：macOS 15.7.5 arm64、Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5。6 个受检文件按路径排序并以 UTF-8 仓库相对路径、NUL、文件内容、NUL 连接，SHA-256 为 `346c7220ab699057e6809a03a0415c003458a3adcfb2b84faaf30976669829fc`。
+- **整卡证据汇总（A1–A7）。** A1（`T05-P1`、`T05-P5`、`T05-P7`）、A4（`T05-P5`、`T05-P8`）、A5（`T05-P5`、`T05-P6`、`T05-P8`）、A6（`T05-P7`）、A7（本条目）均通过；A2/A3 复用 `T05-P8` 的真实 31 栏 DeepSeek 隔离基准与审读证据（按 `REV-03-05` 确认结项口径，A7 补齐的 3 类审查与未知光线提示线上表现纳入 `T07 A1` 三例真实复核）。跨卡备忘：A7 变更了 `StablePrefix` 与 `ReviewCategorySchema`，T06 切换生产调度后新建的 `journal_v2_runs` 均使用新版本，旧隔离测试库数据无需迁移。

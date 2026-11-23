@@ -8,8 +8,8 @@ import type { ReviewUnitId } from './groups';
 import { CROSS_GROUP } from './groups';
 import type { ReviewField } from './review';
 
-export const PROMPT_VERSION = 'journal-v2.2';
-export const REVIEW_PROMPT_VERSION = 'journal-v2.3';
+export const PROMPT_VERSION = 'journal-v2.3';
+export const REVIEW_PROMPT_VERSION = 'journal-v2.4';
 export const analysisResponseSchema = z.toJSONSchema(CompactAIAnalysisWireSchema);
 const sectionResponseSchema = z.toJSONSchema(SectionDraftSchema);
 delete sectionResponseSchema.$schema;
@@ -140,12 +140,11 @@ export function buildReviewPrompt(
 ): StablePrefix {
     return append(prefix, [
         `《第 ${round} 轮${unitId === CROSS_GROUP ? '全刊主线' : '栏目组内'}审核》`,
-        '审核仅针对以下责任文本。只报告四类阻断，纯文风、标点、轻微重复不报告。',
-        'factual-contradiction：事实、数值或时态与简报矛盾，例如把降水预报写成已经观测到湿地面。',
+        '审核仅针对以下责任文本。只报告三类客观阻断，纯文风、标点、轻微重复及偶发谨慎实操表述不报告。',
+        'factual-contradiction：事实、数值或时态与简报矛盾，例如把降水预报写成已经观测到湿地面。未知光线项保持未知。核对《全天光线推断》各时段，正文把标为未知的光线项写成柔、硬、漫射、直射或低而柔时，报告事实矛盾。把该时段与相邻时段合写并沿用其光线性质也属事实矛盾。',
         '比较窗口时，按原文限定的候选范围和指标核对。并列者可同为最高或最长。同范围内存在并列而原文声称唯一或明确排除并列者时，报告事实矛盾。若同范围内确有候选超过所称最高值或最长时长，也报告事实矛盾。拍摄优先建议按具体条件和资格核对。',
         'risk-or-status-conflict：把已过、过短、资格未知或阻断的窗口写成新的主推，或在风险阻断时推荐外出。',
         'missing-or-inconsistent：实质遗漏栏目职责，或主推、时间口径、风险及结论与本期主线冲突。',
-        'defensive-disclaimer：明显推卸判断或降预期的免责尾句，例如“以现场为准”。数据缺失、来源分歧、预报标识和具体条件拍法属于有效信息。',
         ...passages.map(passage => JSON.stringify(passage)),
         ...(rationale.length ? [
             '核对以下分析展示文字与相应栏目、候选时段。sectionId 使用理由的 id，field 填 full。审查本轮提供的文字版本，主线澄清须延续既定编辑方向及栏目正文。',

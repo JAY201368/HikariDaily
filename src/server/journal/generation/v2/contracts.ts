@@ -79,7 +79,7 @@ export const REVIEW_FINDING_LIMIT = 30;
 export const REVIEW_TEXT_LIMIT = 400;
 export const ReviewFieldSchema = z.enum(['short', 'full', 'both']);
 export const ReviewCategorySchema = z.enum([
-    'factual-contradiction', 'risk-or-status-conflict', 'missing-or-inconsistent', 'defensive-disclaimer',
+    'factual-contradiction', 'risk-or-status-conflict', 'missing-or-inconsistent',
 ]);
 export const ReviewFindingSchema = z.strictObject({
     sectionId: id, field: ReviewFieldSchema, category: ReviewCategorySchema,

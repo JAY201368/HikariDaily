@@ -87,7 +87,7 @@
 **Verification:** L3。在临时隔离 PostgreSQL 18 运行迁移与 `tests/contracts/journal-v2-checkpoints.test.ts` 及 `pnpm typecheck`。
 **Evidence:** [T04-E1](ACCEPTANCE.md#t04-e1--迁移-029-与事务检查点)。隔离 PostgreSQL 7 项、类型、定向 ESLint 和空白检查通过。
 
-### [ ] T05 — 对接真实 Checkpoint 并在隔离环境完成真实模型基准与续跑验收
+### [x] T05 — 对接真实 Checkpoint 并在隔离环境完成真实模型基准与续跑验收
 
 **Dependencies:** T03, T04
 **Worker:** spec-worker-sol-xhigh
@@ -113,7 +113,7 @@
 - A6. 验证组内与跨组格式首次失败后同轮同版纠正、重试耗尽阻断、并发组各自落盘、恢复后保留格式额度与原有证明。验证宽容读取、重复键拒绝、越界与不安全项过滤、全项无效阻断，以及检查点和隔离报告的脱敏诊断。保留原编辑提示词。
 - A7. 离线验证 V2 语义审查枚举与提示词精简为 3 类客观阻断（`factual-contradiction`、`risk-or-status-conflict`、`missing-or-inconsistent`），`defensive-disclaimer` 按非法类别容错忽略或触发格式修正；`editorialSystem` 与 `buildReviewPrompt` 包含“未知光线项保持未知”及温和风格软引导；同一冻结输入的 `StablePrefix` 逐字节稳定；确定性降级模板继续遵守静态文案红线；V2 单元测试、隔离 PostgreSQL 契约与类型检查全通。
 **Verification:** L3。运行 `tests/unit/journal-v2-analysis.test.ts`、`tests/unit/journal-v2-engine.test.ts`、`tests/contracts/journal-v2-checkpoints.test.ts`、`tests/contracts/journal-v2-checkpoint-run.test.ts`、`pnpm typecheck`，以及获准隔离环境下的 `scripts/journal-v2-sample.ts` 真实运行与人工正文核查（脱敏摘要录入 `ACCEPTANCE.md`）。
-**Current evidence:** A1、A4 通过，A5 已核对离线路径、实际派发与缓存数据。[T05-P1](ACCEPTANCE.md#t05-p1--隔离入口与真实进程离线恢复) · [T05-P5](ACCEPTANCE.md#t05-p5--理由返修恢复与总览预热) A6 离线通过。[T05-P7](ACCEPTANCE.md#t05-p7--审查格式恢复离线验收) A2/A3 已有完整 31 栏 DeepSeek 候选与计量审读记录。[T05-P8](ACCEPTANCE.md#t05-p8--完整-deepseek-隔离候选与人工审读) 2026-11-24 已按 [REV-03-05](ACCEPTANCE.md#rev-03-05--静态文案红线分层与-3-类阻断审查) 修订审查与验收口径，待 A7 离线验收通过后即可结项 T05 并转入 T06。
+**Evidence:** [T05-E1](ACCEPTANCE.md#t05-e1--a7-3-类阻断审查离线验收与-t05-整卡结项) · [T05-P8](ACCEPTANCE.md#t05-p8--完整-deepseek-隔离候选与人工审读) · [T05-P7](ACCEPTANCE.md#t05-p7--审查格式恢复离线验收) · [T05-P5](ACCEPTANCE.md#t05-p5--理由返修恢复与总览预热) · [T05-P1](ACCEPTANCE.md#t05-p1--隔离入口与真实进程离线恢复) · [REV-03-05](ACCEPTANCE.md#rev-03-05--静态文案红线分层与-3-类阻断审查)。A1–A7 全部验收通过（A7 离线 63 项单测 + 12 项隔离 PostgreSQL 契约 + 类型/ESLint 通过；A2/A3 按 REV-03-05 复用 P8 真实 31 栏 DeepSeek 基准与审读证据，新提示线上复核归 T07 A1）。
 
 ### [ ] T06 — 切换每小时调度与原子发布并彻底清理旧协议死代码
 

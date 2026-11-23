@@ -7,7 +7,7 @@ import type { SiteModelResult } from '../../src/server/journal/model';
 import { compileCompactAnalysis, digestStablePrefix } from '../../src/server/journal/generation/v2/analysis';
 import { buildCompactBrief } from '../../src/server/journal/generation/v2/brief';
 import {
-    JOURNAL_V2_LIMITS, JOURNAL_V2_PROTOCOL, type CompactAIAnalysisWire, type CompactBrief, type ReviewFinding,
+    JOURNAL_V2_LIMITS, JOURNAL_V2_PROTOCOL, ReviewCategorySchema, type CompactAIAnalysisWire, type CompactBrief, type ReviewFinding,
     type SectionDraft,
 } from '../../src/server/journal/generation/v2/contracts';
 import { runJournalV2, type JournalV2Options } from '../../src/server/journal/generation/v2/engine';
@@ -24,6 +24,7 @@ vi.mock('server-only', () => ({}));
 const start = Date.parse('2026-11-17T00:00:00.000Z');
 const ordinaryProse = '按日内光线整理拍摄主体。';
 const reviewedRationale = '阴天仍能用现场观察台的栏杆压住前景，再把远处楼群留在上半幅。';
+const objectiveCategories = ['factual-contradiction', 'risk-or-status-conflict', 'missing-or-inconsistent'];
 
 function wire(brief: CompactBrief): CompactAIAnalysisWire {
     const goals = brief.goals.filter(goal => goal.candidateWindowKeys.length);
@@ -226,10 +227,10 @@ describe('V2 section editorial, review and assembly', () => {
             .toEqual([...plan.sections, ...added].map(section => section.id).sort());
     });
 
-    it('routes four blocker categories, filters invalid individual findings and protects hard-valid peers from duplicate writes', async () => {
+    it('routes the three objective blockers, ignores invalid findings and protects hard-valid peers from duplicate writes', async () => {
         const fixture = fixtures.get('multi-window')!;
         const blockers = [finding('lead'), finding('landscape:timing', 'risk-or-status-conflict'),
-            finding('portrait:film', 'missing-or-inconsistent'), finding('street:alternative', 'defensive-disclaimer')];
+            finding('portrait:film', 'missing-or-inconsistent')];
         const units = new Set<string>();
         const {options, requests, store} = optionsFor(fixture, (request, normal) => {
             if (request.purpose === 'v2-edit:landscape') {
@@ -237,13 +238,16 @@ describe('V2 section editorial, review and assembly', () => {
                 return raw.slice(0, -1) + ',"landscape:operation":' + JSON.stringify(draft('landscape:operation', '重复项不得替换合格稿。')) +
                     ',"portrait:advice":{"short":"越界写入不应改变合法原稿。"}}';
             }
-            if (request.operation !== 'review' || units.has(request.purpose)) return normal;
+            if (request.operation !== 'review' || request.purpose === 'v2-review:cross-group' || units.has(request.purpose)) return normal;
             units.add(request.purpose);
-            if (request.purpose === 'v2-review:cross-group') return normal;
+            const assigned = subjects(request);
+            const findings = blockers.filter(issue => assigned.includes(issue.sectionId));
+            if (request.purpose !== 'v2-review:overview') return {findings};
             return {findings: [
-                ...blockers.filter(issue => subjects(request).includes(issue.sectionId)),
+                ...findings,
+                {...finding('light'), category: 'defensive-disclaimer'},
+                {...finding('headline'), category: 'style'},
                 finding('outside:advice'),
-                {...finding(subjects(request)[0]), category: 'style'},
             ]};
         });
         const result = await runJournalV2(options);
@@ -253,7 +257,13 @@ describe('V2 section editorial, review and assembly', () => {
         expect(result.body.genres.find(genre => genre.genre === 'portrait')?.advice.short).toBe(ordinaryProse);
         const after = await store.load(result.audit.runId);
         const review = after!.items.find(row => row.itemKey === 'review:overview');
-        expect(review?.issues.filter(issue => issue.code === 'IGNORED_REVIEW_FINDING')).toHaveLength(2);
+        expect(review?.issues.filter(issue => issue.code === 'IGNORED_REVIEW_FINDING').map(issue => issue.reviewDiagnostic)).toEqual([
+            {round: 1, attempt: 1, index: 1, cause: 'invalid-category'},
+            {round: 1, attempt: 1, index: 2, cause: 'invalid-category'},
+            {round: 1, attempt: 1, index: 3, cause: 'unassigned-section'},
+        ]);
+        expect(reviewCalls(requests, 'overview')).toHaveLength(2);
+        expect(result.audit.sections.light).toMatchObject({revision: 1, repairCount: 0});
         for (const block of blockers) {
             const unit = block.sectionId.includes(':') ? block.sectionId.split(':')[0] : 'overview';
             const incremental = reviewCalls(requests, unit)[1];
@@ -367,7 +377,7 @@ describe('V2 section editorial, review and assembly', () => {
         const id = 'portrait:film';
         const {options, requests} = optionsFor(fixtures.get('multi-window')!, (request, normal) => {
             if (request.purpose === 'v2-edit:portrait') return sectionPayload(normal, id, {short: '空'});
-            if (request.purpose === 'v2-review:portrait') return {findings: [finding(id, 'defensive-disclaimer')]};
+            if (request.purpose === 'v2-review:portrait') return {findings: [finding(id, 'factual-contradiction')]};
             return normal;
         });
         const {audit} = await runJournalV2(options);
@@ -541,7 +551,7 @@ describe('V2 section editorial, review and assembly', () => {
     ] as const)('fails closed after the %s exhausts its single format correction', async (unit, cause) => {
         const {options, store, requests} = optionsFor(fixtures.get('ordinary')!, (request, normal) => {
             if (request.purpose !== `v2-review:${unit}`) return normal;
-            if (cause === 'all-findings-invalid') return {findings: [finding('unused-id-should-never-be-logged')]};
+            if (cause === 'all-findings-invalid') return {findings: [{...finding('lead'), category: 'defensive-disclaimer'}]};
             return '{"findings":' + JSON.stringify([finding('headline')]) + ',"findings":[]}';
         });
         await expect(runJournalV2(options)).rejects.toMatchObject({code: 'JOURNAL_V2_REVIEW_RESPONSE'});
@@ -553,7 +563,7 @@ describe('V2 section editorial, review and assembly', () => {
         expect(review?.issues.flatMap(issue => issue.code === 'REVIEW_FORMAT_FAILURE' ? [issue.reviewDiagnostic] : [])).toEqual([
             {round: 1, attempt: 1, cause}, {round: 1, attempt: 2, cause},
         ]);
-        expect(JSON.stringify(review?.issues)).not.toContain('unused-id-should-never-be-logged');
+        expect(JSON.stringify(review?.issues)).not.toContain('defensive-disclaimer');
         const calls = reviewCalls(requests, unit);
         expect(calls).toHaveLength(2);
         expect(calls[1].responseSchema).toEqual(calls[0].responseSchema);
@@ -561,6 +571,40 @@ describe('V2 section editorial, review and assembly', () => {
         expect(calls[1].prompt?.user.startsWith(calls[0].prompt!.user)).toBe(true);
         expect(saved?.run.progress.status).toBe('failed');
         expect(sectionRepairs(requests)).toEqual([]);
+    });
+
+    it('corrects a lone removed category once using only the three objective categories and keeps approved text', async () => {
+        const fixture = fixtures.get('ordinary')!;
+        const {options, requests, store} = optionsFor(fixture, (request, normal) =>
+            request.purpose === 'v2-review:overview' && !request.prompt?.user.includes('《本轮回执格式修正》')
+                ? {findings: [{...finding('lead'), category: 'defensive-disclaimer'}]} : normal);
+        const {audit} = await runJournalV2(options);
+        const calls = reviewCalls(requests, 'overview');
+        expect(calls).toHaveLength(2);
+        expect(subjects(calls[1])).toEqual(subjects(calls[0]));
+        expect(ReviewCategorySchema.options).toEqual(objectiveCategories);
+        expect(calls[0].responseSchema).toMatchObject({properties: {findings: {items: {properties: {
+            category: {enum: objectiveCategories},
+        }}}}});
+        const prompt = calls[0].prompt!.user.slice(fixture.compiled.stablePrefix.user.length);
+        expect(prompt).toContain('只报告三类客观阻断，纯文风、标点、轻微重复及偶发谨慎实操表述不报告。');
+        const categoryLines = prompt.split('\n').filter(line => /^[a-z-]+：/.test(line));
+        expect(categoryLines.map(line => line.split('：')[0])).toEqual(objectiveCategories);
+        expect(categoryLines[0]).toContain('未知光线项保持未知。核对《全天光线推断》各时段');
+        expect(categoryLines[0]).toContain('标为未知的光线项写成柔、硬、漫射、直射或低而柔');
+        expect(categoryLines[0]).toContain('与相邻时段合写并沿用其光线性质');
+        expect(calls[1].prompt?.user).toContain(`category 只填写 ${objectiveCategories.join('、')} 中的一类。`);
+        for (const call of calls) expect(call.prompt?.user).not.toContain('defensive-disclaimer');
+        expect(sectionRepairs(requests)).toEqual([]);
+        expect(audit.reviews.overview.roundsUsed).toBe(1);
+        expect(audit.reviews.overview.rounds[0].covered).toContainEqual({
+            sectionId: 'lead', revision: 1, passed: true, contentDigest: audit.sections.lead.contentDigest,
+        });
+        const saved = await store.load(audit.runId);
+        expect(saved?.items.find(row => row.itemKey === 'review:overview')?.issues.map(issue => [issue.code, issue.reviewDiagnostic])).toEqual([
+            ['IGNORED_REVIEW_FINDING', {round: 1, attempt: 1, index: 0, cause: 'invalid-category'}],
+            ['REVIEW_FORMAT_FAILURE', {round: 1, attempt: 1, cause: 'all-findings-invalid'}],
+        ]);
     });
 
     it.each(['overview', 'cross-group'] as const)('uses the %s corrected verdict and repairs only its responsible text', async unit => {
@@ -581,9 +625,9 @@ describe('V2 section editorial, review and assembly', () => {
         expect(calls[1].prompt?.user).toContain('sectionId 逐字使用本轮指定的责任文本 ID');
         expect(calls[1].prompt?.user).toContain('category 只填写');
         expect(calls[1].prompt?.user).not.toContain('unsupported-style');
-        expect(calls.every(request => request.promptVersion === 'journal-v2.3')).toBe(true);
+        expect(calls.every(request => request.promptVersion === 'journal-v2.4')).toBe(true);
         expect(sectionRepairs(requests).map(request => request.allowedWriteKeys)).toEqual([['lead']]);
-        expect(requests.filter(request => request.operation !== 'review').every(request => request.promptVersion === 'journal-v2.2')).toBe(true);
+        expect(requests.filter(request => request.operation !== 'review').every(request => request.promptVersion === 'journal-v2.3')).toBe(true);
         expect(result.audit.reviews[unit].roundsUsed).toBe(2);
         expect(result.audit.reviews[unit].rounds[0].covered.find(row => row.sectionId === 'lead')).toMatchObject({revision: 1, passed: false});
         expect(result.audit.reviews[unit].rounds[1].covered).toEqual([{
