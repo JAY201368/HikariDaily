@@ -91,18 +91,22 @@
 **Dependencies:** T03, T04
 **Worker:** spec-worker-sol-xhigh
 **Routing rationale:** 需要将 V2 编排引擎与真实 PostgreSQL Checkpoint、真实 HTTP 流式适配器联合调试，并在获准隔离环境下获取可信的耗时、Token、缓存命中率与断点续跑证据。
-**Requirements:** [R05、R06、R08](REQUIREMENTS.md)，设计 §2、§5、§6。
-**Scope:** 新增隔离验收脚本 `scripts/journal-v2-sample.ts`、必要引擎/存储微调（限 `src/server/journal/generation/v2/` 与 `src/server/journal/store/v2-checkpoints.ts`）及联合集成测试 `tests/contracts/journal-v2-checkpoint-run.test.ts`。不触及线上定时调度与主库。
+**Requirements:** [R03–R06、R08](REQUIREMENTS.md)，设计 §2、§3.4、§4–6。
+**Scope:** 新增隔离验收脚本 `scripts/journal-v2-sample.ts`、必要引擎/存储微调，限 `src/server/journal/generation/v2/`、`src/server/journal/store/v2-checkpoints.ts` 和模型 SSE 进度观察边界 `src/server/journal/model/index.ts`。测试限直接受影响的 V2 单测、隔离检查点及站点模型契约。不触及线上定时调度与主库。
 **Behavior:**
 1. 提供隔离验收入口 `scripts/journal-v2-sample.ts`：连接独立隔离 PostgreSQL，读取已保存的活动模型档案，在冻结代表样本（重点包含原失败的 `multi-window` 31 栏样本）上运行完整 `runJournalV2` + `createPgJournalCheckpointStore`，输出脱敏指标报告（总墙钟耗时、各阶段耗时、调用次数、总输入/输出/缓存命中 tokens、缓存命中率、每栏返修/降级统计与最终可读正文）。
 2. 支持 `--simulate-crash-after-stage editorial` 或中断后二次执行同一运行参数，验证真实 PostgreSQL 断点续跑对已通过栏目零新增模型派发。
 3. 离线集成测试先用协议替身验证引擎 + PostgreSQL Checkpoint 全链路（含真实崩溃续跑、边缘降级与核心阻断）。
 4. 在用户明确授权的真实模型配置（至少覆盖现有 OpenAI 兼容配置如 DeepSeek；若 Codex 凭据获准一并运行）下完成至少 1 次完整 `multi-window` 隔离运行，实测验证：整期成功生成完整候选、墙钟耗时满足 ≤ 15 分钟硬上限（记录与 3–5 分钟目标差距）、Prompt Cache 命中率与 Token 消耗较阶段 02（115.6 万 / 0.8%）显著改善、并人工核查正文自然度、事实一致性与无防御性免责尾句。
+5. 对冻结分析中的展示理由独立持久化文字返修及复核。目标、窗口、晚霞理由最多两次，仍不通过则回退对应原始确定性文案。主线角度在保留已生成结论和栏目时可修正，无法修正则阻断。
+6. HTTP 并发编辑先发总览，收到响应头、首个 SSE 事件或等待 3 秒后释放其余组，维持原并发限制。
 **Boundaries:** 真实模型运行须使用独立隔离库与私有输出目录（不入 Git、不泄露密钥），零写入生产期次表。如某类模型（如 Codex）暂缓授权，须如实记录待验范围，不得用替身冒充实测。
 **Acceptance:**
 - A1. 离线契约测试通过：引擎 + 隔离 PostgreSQL 完成全链路生成。真实中途断连恢复后已通过栏目零重派，继续保存的审查轮次并复核改动版本。
 - A2. 至少一套获准真实兼容模型配置在冻结 `multi-window`（31 栏）样本上跑通完整 V2 流程并产出合格候选，墙钟耗时 ≤ 900 秒，单次调用无超时，且报告完整的 Token、Prompt Cache 命中率、返修与降级明细。
 - A3. 人工审读该次真实生成的报纸与手册正文：确认时间/风险/未知口径一致、中文流畅无机械重复、无防御性免责声明。
+- A4. 定向验证目标、窗口、晚霞展示理由的定点返修与同版增量复审、两次后确定性回退、主线可修与耗尽阻断。断点恢复保留理由版本与额度，冻结评分、排序、前缀及既有栏目零改写。
+- A5. 验证 HTTP 总览先发、收到信号与 3 秒超时两条释放路径、恢复零重派及串行模式。真实缓存命中率以同一已授权运行的已知返回统计。
 **Verification:** L3。运行 `tests/contracts/journal-v2-checkpoint-run.test.ts`、`pnpm typecheck`，以及获准隔离环境下的 `scripts/journal-v2-sample.ts` 真实运行与人工正文核查（脱敏摘要录入 `ACCEPTANCE.md`）。
 **Current evidence:** [T05-P1](ACCEPTANCE.md#t05-p1--隔离入口与真实进程离线恢复)。A1 通过。首次 DeepSeek 实测见 [T05-P2](ACCEPTANCE.md#t05-p2--首次-deepseek-流式基准)，分析响应触及 SSE 上限。原思考设置复测已验证传输和编辑。[T05-P3](ACCEPTANCE.md#t05-p3--原思考设置的-deepseek-复测) 并列比较判据已离线修订，真实效果待授权复验。[T05-P4](ACCEPTANCE.md#t05-p4--并列比较提示词复核) A2、A3 仍待完整候选和人工审读。T06/T07 等待 T05 整体验收。
 
