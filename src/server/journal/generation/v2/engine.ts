@@ -12,17 +12,17 @@ import type {
 } from './checkpoint-port';
 import {
     JOURNAL_V2_LIMITS, JOURNAL_V2_PROTOCOL, type AuthoredRationale, type CompactBrief, type EditorialGroupPlan, type EditorialSectionPlan,
-    type JournalV2ReviewProgress, type JournalV2Usage, type RationalePayload, type StablePrefix,
+    type JournalV2ReviewProgress, type JournalV2Usage, type RationalePayload, type ReviewDiagnostic, type ReviewFormatCause, type StablePrefix,
 } from './contracts';
 import { buildV2Foundation, fallbackDraft } from './fallback';
 import { CROSS_GROUP, isManualSection, planEditorialGroups, planReviewUnits, type EditorialUnit } from './groups';
 import {
     analysisCorrectionPrompt, analysisResponseSchema, buildEditorialPrompt, buildRationaleRepairPrompt, buildReviewPrompt,
-    editorialResponseSchema, PROMPT_VERSION, rationaleResponseSchema, reviewResponseSchema,
+    editorialResponseSchema, PROMPT_VERSION, rationaleResponseSchema, REVIEW_PROMPT_VERSION, reviewResponseSchema,
 } from './prompts';
 import { fallbackRationale, rationaleCheckpoint, rationaleVersion, validRationaleText } from './rationales';
 import {
-    fieldForSection, hasReviewProof, reviewRationales, readReviewFindings, sameRevision, sectionRevision,
+    fieldForSection, hasReviewProof, readReviewResponse, reviewRationales, sameRevision, sectionRevision,
     type ReviewField,
 } from './review';
 import {
@@ -72,6 +72,14 @@ const OVERVIEW_WARMUP_MS = 3000;
 const REPAIR_RESERVED = 'REPAIR_RESERVED';
 const EMPTY_ITEM = {revision: 0, repairCount: 0, contentDigest: null, payload: null, lastModel: null, lastUsage: null, issues: []};
 const EMPTY_REVIEW: JournalV2ReviewProgress = {roundsUsed: 0, rounds: [], pending: null};
+
+function reviewIssue(code: string, round: number, attempt: 1 | 2, detail: Omit<ReviewDiagnostic, 'round' | 'attempt'>): JournalV2CheckpointIssue {
+    const {index, field} = detail;
+    return {
+        code, finding: null, reviewDiagnostic: {round, attempt, ...detail},
+        fieldPath: index === undefined ? [] : ['findings', index, ...(field ? [field] : [])],
+    };
+}
 
 function item<T extends JournalV2Item['kind']>(snapshot: JournalV2Checkpoint, key: string, kind: T): Item<T> | undefined {
     const row = snapshot.items.find(entry => entry.itemKey === key);
@@ -287,7 +295,8 @@ class Execution {
         const http = this.model.provider === 'openai-compatible' ? this.model : undefined;
         const request: SiteModelRequest = {
             configVersion: this.options.identity.configVersion, generationRunId: this.runId, requestId: randomUUID(),
-            purpose: spec.purpose, promptVersion: PROMPT_VERSION, prompt: spec.prompt, responseSchema: spec.schema,
+            purpose: spec.purpose, promptVersion: spec.operation === 'review' ? REVIEW_PROMPT_VERSION : PROMPT_VERSION,
+            prompt: spec.prompt, responseSchema: spec.schema,
             deadline: this.deadline, signal: this.signal, authorize: this.options.authorizeDispatch,
             ...(spec.operation === 'review' ? {operation: 'review', allowedWriteKeys: []} : {operation: spec.operation, allowedWriteKeys: spec.keys}),
             ...(http ? {stream: true, ...http.stageParams?.[spec.stage],
@@ -474,6 +483,7 @@ class EditorialRun {
     async run() {
         let snapshot = await this.execution.read();
         if (snapshot.run.progress.status === 'running') {
+            await this.closeFailedReview(snapshot);
             await this.execution.stage('editorial', async () => {
                 this.execution.resetConcurrency();
                 const pending = this.groups.flatMap(group => {
@@ -698,8 +708,44 @@ class EditorialRun {
         });
         if (!active.length) return false;
         this.execution.resetConcurrency();
-        await Promise.all(active.map(({unit, row, pending}) => this.review(unit, row, pending, snapshot)));
+        // Resolve dispatched first responses before a format correction wave. Each unit commits its own result.
+        const initial = active.filter(({pending}) => !pending.formatCorrection);
+        const settled = await Promise.allSettled((initial.length ? initial : active)
+            .map(({unit, row, pending}) => this.review(unit, row, pending, snapshot)));
+        await this.closeFailedReview(await this.execution.read());
+        const failure = settled.find(result => result.status === 'rejected');
+        if (failure) throw failure.reason;
         return true;
+    }
+
+    private async closeFailedReview(snapshot: JournalV2Checkpoint) {
+        const failed = snapshot.items.some(row => row.kind === 'review' && row.state === 'FAILED');
+        if (!failed) return;
+        if (snapshot.run.progress.status === 'running')
+            await this.execution.mutate(current => ({run: runUpdate(current, {status: 'failed'})}));
+        throw new JournalV2EngineError('JOURNAL_V2_REVIEW_RESPONSE');
+    }
+
+    private async recordReviewFormatFailure(
+        row: Item<'review'>, pending: ReviewPayload, cause: ReviewFormatCause,
+        issues: JournalV2CheckpointIssue[], out: CallOutput,
+    ) {
+        await this.execution.mutate(current => {
+            const reviewing = item(current, row.itemKey, 'review');
+            if (reviewing?.version !== row.version)
+                throw new JournalV2EngineError('JOURNAL_V2_STALE_REVIEW_SUBJECT', [row.itemKey]);
+            const terminal = pending.formatCorrection !== undefined;
+            const progress = reviewing.payload;
+            return {items: [update({
+                ...reviewing, state: terminal ? 'FAILED' : 'PENDING', lastModel: out.lastModel, lastUsage: out.lastUsage,
+                issues: [...reviewing.issues, ...issues],
+                payload: terminal ? {
+                    ...progress, pending: null, rounds: [...progress.rounds, {
+                        round: pending.round, covered: pending.subjects.map(subject => ({...subject, passed: false})),
+                    }],
+                } : {...progress, pending: {...pending, formatCorrection: cause}},
+            }, reviewing)]};
+        });
     }
 
     private async review(unit: EditorialUnit, row: Item<'review'>, pending: ReviewPayload, snapshot: JournalV2Checkpoint) {
@@ -724,26 +770,32 @@ class EditorialRun {
 
         const angleClarified = rationales.some(({entry, subject}) => entry.kind === 'edition-angle' && subject.revision > 0);
         const context = angleClarified || unit.id === CROSS_GROUP && round > 1 ? this.mainlineContext(snapshot, subjectIds) : [];
+        const correction = pending.formatCorrection && {
+            cause: pending.formatCorrection, fields,
+            diagnostics: row.issues.flatMap(({reviewDiagnostic}) =>
+                reviewDiagnostic?.round === round && reviewDiagnostic.attempt === 1 ? [reviewDiagnostic] : []),
+        };
         const out = await this.execution.call({
             stage: 'review', purpose: `v2-review:${unit.id}`, operation: 'review',
             prompt: buildReviewPrompt(this.prefix, unit.id, round, passages,
-                rationales.map(({entry, payload}) => ({...entry, text: payload.text})), context),
+                rationales.map(({entry, payload}) => ({...entry, text: payload.text})), context, correction),
             schema: reviewResponseSchema(fields),
         });
-        let parsed: ReturnType<typeof readReviewFindings> = null;
-        if (out.payload !== null) {
-            try {
-                const output = readModelObject(out.payload);
-                if (output && !output.duplicates.has('findings')) parsed = readReviewFindings(output.values, fields);
-            } catch { /* Missing proof fails closed. */ }
+        const parsed = readReviewResponse(out.payload, fields, out.formatCode);
+        const attempt = correction ? 2 : 1;
+        const reviewIssues = [
+            ...parsed.ignored.map(detail => reviewIssue('IGNORED_REVIEW_FINDING', round, attempt, detail)),
+            ...parsed.truncated.map(detail => reviewIssue('TRUNCATED_REVIEW_FINDING', round, attempt, detail)),
+        ];
+        if (parsed.failure) {
+            reviewIssues.push(reviewIssue('REVIEW_FORMAT_FAILURE', round, attempt, parsed.failure));
+            await this.recordReviewFormatFailure(row, pending, parsed.failure.cause, reviewIssues, out);
+            return;
         }
-        const findings = parsed?.valid ?? [];
+        const findings = parsed.valid;
         const issuesFor = (id: string): JournalV2CheckpointIssue[] => findings.filter(finding => finding.sectionId === id).map(finding => ({
             code: finding.category, fieldPath: [finding.field], finding,
         }));
-        const reviewIssues = parsed?.ignored.map(index => checkpointIssue('IGNORED_REVIEW_FINDING', ['findings', index])) ?? [];
-        if (!parsed?.usable) reviewIssues.push(checkpointIssue(out.formatCode ?? 'INVALID_REVIEW_RESPONSE'));
-        const terminal = !parsed?.usable ? 'JOURNAL_V2_REVIEW_RESPONSE' : null;
         await this.execution.mutate(current => {
             const reviewing = item(current, row.itemKey, 'review');
             if (reviewing?.version !== row.version)
@@ -772,18 +824,17 @@ class EditorialRun {
                 }, previous));
             }
             changes.push(update({
-                ...reviewing, state: terminal ? 'FAILED' : 'ACCEPTED', lastModel: out.lastModel, lastUsage: out.lastUsage,
+                ...reviewing, state: 'ACCEPTED', lastModel: out.lastModel, lastUsage: out.lastUsage,
                 issues: [...reviewing.issues, ...reviewIssues],
                 payload: {
                     roundsUsed: round, pending: null,
                     rounds: [...reviewing.payload.rounds, {round, covered: subjects.map(subject => ({
-                        ...subject, passed: !!parsed?.usable && !findings.some(finding => finding.sectionId === subject.sectionId),
+                        ...subject, passed: !findings.some(finding => finding.sectionId === subject.sectionId),
                     }))}],
                 },
             }, reviewing));
-            return {items: changes, run: terminal ? runUpdate(current, {status: 'failed'}) : undefined};
+            return {items: changes};
         });
-        if (terminal) throw new JournalV2EngineError(terminal);
     }
 }
 

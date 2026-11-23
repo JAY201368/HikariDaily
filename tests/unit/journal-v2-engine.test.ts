@@ -15,6 +15,7 @@ import { buildV2Foundation } from '../../src/server/journal/generation/v2/fallba
 import { planEditorialGroups } from '../../src/server/journal/generation/v2/groups';
 import { MemoryJournalCheckpointStore } from '../../src/server/journal/generation/v2/memory-store';
 import { fallbackRationale } from '../../src/server/journal/generation/v2/rationales';
+import { readReviewResponse, type ReviewField } from '../../src/server/journal/generation/v2/review';
 import { assembleJournalV2, sectionKey, validateSectionHard } from '../../src/server/journal/generation/v2/validate';
 import { frozenCapture, frozenKnowledge, samples } from '../fixtures/journal-generation/blocks/samples';
 
@@ -535,17 +536,138 @@ describe('V2 section editorial, review and assembly', () => {
         expect(sectionRepairs(requests)).toEqual([]);
     });
 
-    it.each(['invalid-only', 'duplicate-envelope'] as const)('rejects a %s response without issuing proof', async shape => {
-        const {options, store} = optionsFor(fixtures.get('ordinary')!, (request, normal) => {
-            if (request.purpose !== 'v2-review:overview') return normal;
-            if (shape === 'invalid-only') return {findings: [finding('unassigned')]};
+    it.each([
+        ['overview', 'all-findings-invalid'], ['cross-group', 'duplicate-findings'],
+    ] as const)('fails closed after the %s exhausts its single format correction', async (unit, cause) => {
+        const {options, store, requests} = optionsFor(fixtures.get('ordinary')!, (request, normal) => {
+            if (request.purpose !== `v2-review:${unit}`) return normal;
+            if (cause === 'all-findings-invalid') return {findings: [finding('unused-id-should-never-be-logged')]};
             return '{"findings":' + JSON.stringify([finding('headline')]) + ',"findings":[]}';
         });
         await expect(runJournalV2(options)).rejects.toMatchObject({code: 'JOURNAL_V2_REVIEW_RESPONSE'});
         const saved = await store.load(options.proposedRunId!);
-        const review = saved?.items.find(row => row.itemKey === 'review:overview');
+        const review = saved?.items.find(row => row.itemKey === `review:${unit}`);
         expect(review?.state).toBe('FAILED');
-        expect(review?.kind === 'review' && review.payload.rounds[0].covered.every(row => !row.passed)).toBe(true);
+        expect(review).toMatchObject({repairCount: 0, payload: {pending: null, roundsUsed: 1}});
+        expect(review?.kind === 'review' && review.payload.rounds[0].covered.every(proof => !proof.passed)).toBe(true);
+        expect(review?.issues.flatMap(issue => issue.code === 'REVIEW_FORMAT_FAILURE' ? [issue.reviewDiagnostic] : [])).toEqual([
+            {round: 1, attempt: 1, cause}, {round: 1, attempt: 2, cause},
+        ]);
+        expect(JSON.stringify(review?.issues)).not.toContain('unused-id-should-never-be-logged');
+        const calls = reviewCalls(requests, unit);
+        expect(calls).toHaveLength(2);
+        expect(calls[1].responseSchema).toEqual(calls[0].responseSchema);
+        expect(calls[1].deadline).toBe(calls[0].deadline);
+        expect(calls[1].prompt?.user.startsWith(calls[0].prompt!.user)).toBe(true);
+        expect(saved?.run.progress.status).toBe('failed');
+        expect(sectionRepairs(requests)).toEqual([]);
+    });
+
+    it.each(['overview', 'cross-group'] as const)('uses the %s corrected verdict and repairs only its responsible text', async unit => {
+        const {options, requests, store} = optionsFor(fixtures.get('ordinary')!, (request, normal) => {
+            if (request.purpose !== `v2-review:${unit}` || !request.prompt?.user.includes('第 1 轮')) return normal;
+            if (!request.prompt.user.includes('《本轮回执格式修正》'))
+                return {findings: [{...finding('lead'), category: 'unsupported-style'}, finding('unassigned')]};
+            return {comment: '仅为响应附加说明。', findings: [{
+                ...finding('lead'), reason: '导语说有三个进行中窗口，随后列出了四个。',
+                fixHint: '省去数量，明确区分进行中和待开始的时段。', comment: '无需保存的额外字段。',
+            }]};
+        });
+        const result = await runJournalV2(options);
+        const calls = reviewCalls(requests, unit);
+        expect(calls).toHaveLength(3);
+        expect(subjects(calls[0])).toEqual(subjects(calls[1]));
+        expect(subjects(calls[2])).toEqual(['lead']);
+        expect(calls[1].prompt?.user).toContain('sectionId 逐字使用本轮指定的责任文本 ID');
+        expect(calls[1].prompt?.user).toContain('category 只填写');
+        expect(calls[1].prompt?.user).not.toContain('unsupported-style');
+        expect(calls.every(request => request.promptVersion === 'journal-v2.3')).toBe(true);
+        expect(sectionRepairs(requests).map(request => request.allowedWriteKeys)).toEqual([['lead']]);
+        expect(requests.filter(request => request.operation !== 'review').every(request => request.promptVersion === 'journal-v2.2')).toBe(true);
+        expect(result.audit.reviews[unit].roundsUsed).toBe(2);
+        expect(result.audit.reviews[unit].rounds[0].covered.find(row => row.sectionId === 'lead')).toMatchObject({revision: 1, passed: false});
+        expect(result.audit.reviews[unit].rounds[1].covered).toEqual([{
+            sectionId: 'lead', revision: 2, passed: true, contentDigest: result.audit.sections.lead.contentDigest,
+        }]);
+        const saved = await store.load(options.proposedRunId!);
+        expect(JSON.stringify(saved?.items.find(row => row.itemKey === `review:${unit}`)?.issues)).not.toContain('无需保存的额外字段');
+    });
+
+    it('reserves one format correction independently in semantic rounds two and three', async () => {
+        const id = 'street:film', unit = 'street';
+        const {options, requests, store} = optionsFor(fixtures.get('ordinary')!, (request, normal) => {
+            if (request.purpose !== `v2-review:${unit}`) return normal;
+            if (request.prompt?.user.includes('第 1 轮')) return {findings: [finding(id)]};
+            if (!request.prompt?.user.includes('《本轮回执格式修正》')) {
+                if (request.prompt?.user.includes('第 2 轮')) throw new SiteModelError('SITE_MODEL_INVALID_JSON');
+                return {findings: null};
+            }
+            return {findings: request.prompt.user.includes('第 2 轮') ? [finding(id)] : []};
+        });
+        const result = await runJournalV2(options);
+        const calls = reviewCalls(requests, unit);
+        expect(calls).toHaveLength(5);
+        for (const call of calls.slice(1)) expect(subjects(call)).toEqual([id]);
+        expect(result.audit.sections[id]).toMatchObject({revision: 3, repairCount: 2});
+        expect(result.audit.reviews[unit].roundsUsed).toBe(3);
+        expect(result.audit.reviews[unit].rounds.map(round => round.covered.find(proof => proof.sectionId === id)?.passed))
+            .toEqual([false, false, true]);
+        const saved = await store.load(options.proposedRunId!);
+        expect(saved?.items.find(row => row.itemKey === `review:${unit}`)?.issues.flatMap(issue => issue.reviewDiagnostic ?? [])).toEqual([
+            {round: 2, attempt: 1, cause: 'invalid-json'}, {round: 3, attempt: 1, cause: 'findings-not-array'},
+        ]);
+        expect(result.audit.technicalRetriesUsed).toBe(0);
+    });
+
+    it('persists a slower sibling proof after a format correction has terminally failed', async () => {
+        const slower = deferred();
+        const {options, store, requests} = optionsFor(fixtures.get('ordinary')!, async (request, normal) => {
+            if (request.purpose === 'v2-review:overview') return {findings: null};
+            if (request.purpose !== 'v2-review:cross-group') return normal;
+            if (!request.prompt?.user.includes('《本轮回执格式修正》')) return {};
+            await slower.promise;
+            return normal;
+        });
+        const checked = expect(runJournalV2(options)).rejects.toMatchObject({code: 'JOURNAL_V2_REVIEW_RESPONSE'});
+        await vi.waitFor(async () => {
+            const partial = await store.load(options.proposedRunId!);
+            expect(partial?.items.find(row => row.itemKey === 'review:overview')?.state).toBe('FAILED');
+            expect(partial?.items.find(row => row.itemKey === 'review:cross-group')?.state).toBe('PENDING');
+            expect(partial?.run.progress.status).toBe('running');
+        });
+        slower.resolve();
+        await checked;
+        const saved = await store.load(options.proposedRunId!);
+        expect(saved?.run.progress.status).toBe('failed');
+        expect(saved?.items.find(row => row.itemKey === 'review:cross-group')).toMatchObject({
+            state: 'ACCEPTED', payload: {rounds: [{covered: expect.arrayContaining([expect.objectContaining({passed: true})])}]},
+        });
+        expect(reviewCalls(requests, 'overview')).toHaveLength(2);
+        expect(reviewCalls(requests, 'cross-group')).toHaveLength(2);
+        expect(reviewCalls(requests, 'landscape')).toHaveLength(1);
+    });
+
+    it('closes a run recovered after committing a terminal review failure without redispatch', async () => {
+        const controller = new AbortController();
+        const {options, store, requests} = optionsFor(fixtures.get('ordinary')!, (request, normal) =>
+            request.purpose === 'v2-review:overview' ? {findings: null} : normal, {signal: controller.signal});
+        const firstStore = {
+            open: store.open.bind(store), load: store.load.bind(store),
+            compareAndSwap: async (...args: Parameters<typeof store.compareAndSwap>) => {
+                const status = await store.compareAndSwap(...args);
+                if (args[1].items?.some(change => change.next.itemKey === 'review:overview' && change.next.state === 'FAILED')) controller.abort();
+                return status;
+            },
+        };
+        await expect(runJournalV2({...options, store: firstStore})).rejects.toMatchObject({code: 'JOURNAL_V2_CANCELLED'});
+        const before = await store.load(options.proposedRunId!);
+        expect(before?.run.progress.status).toBe('running');
+        expect(before?.items.find(row => row.itemKey === 'review:overview')?.state).toBe('FAILED');
+        const dispatched = requests.length;
+        await expect(runJournalV2({...options, signal: undefined, proposedRunId: randomUUID()}))
+            .rejects.toMatchObject({code: 'JOURNAL_V2_REVIEW_RESPONSE'});
+        expect(requests).toHaveLength(dispatched);
+        expect((await store.load(options.proposedRunId!))?.run.progress.status).toBe('failed');
     });
 
     it('refuses assembly with missing, stale or mismatched final proof', async () => {
@@ -568,6 +690,53 @@ describe('V2 section editorial, review and assembly', () => {
         if (editedReview.kind !== 'review') throw new Error('fixture missing');
         editedReview.payload.rounds[0].covered = editedReview.payload.rounds[0].covered.filter(proof => proof.sectionId !== 'analysis:edition-angle');
         expect(() => assembleJournalV2(withoutRationale, fixture.models, fixture.knowledge, base)).toThrow('JOURNAL_V2_MISSING_RATIONALE_PROOF');
+    });
+});
+
+describe('V2 review response wire', () => {
+    const assigned = new Map<string, ReviewField>([['analysis:window:W1', 'full'], ['street:advice', 'short']]);
+
+    it('normalizes assigned rationale fields, drops extra keys, and checks full safety before truncation', () => {
+        const id = 'analysis:window:W1', safe = '实'.repeat(399);
+        const unsafe = '安全文本。'.repeat(100) + '<unsafe-provider-tail>';
+        const reason = safe + '💡结尾', fixHint = '改'.repeat(401);
+        const payload = {
+            comments: 'extra-top-level-provider-text',
+            findings: [
+                {...finding(id, 'factual-contradiction', 'short'), reason, fixHint, ignored: 'extra-finding-provider-text'},
+                finding(id, 'factual-contradiction', 'both'),
+                finding('street:advice', 'factual-contradiction', 'full'),
+                {...finding(id), reason: unsafe},
+                {...finding(id), category: 'unrecognized-category'},
+                finding('unassigned-provider-text'),
+                {...finding(id), field: 'wrong'},
+                {...finding(id), fixHint: '短'},
+                'irrelevant-provider-text',
+                finding('street:advice'),
+            ],
+        };
+        const result = readReviewResponse(JSON.stringify(payload), assigned);
+        expect(result.failure).toBeNull();
+        expect(result.valid.map(finding => [finding.sectionId, finding.field])).toEqual([[id, 'full'], [id, 'full'], ['street:advice', 'short']]);
+        expect(result.valid[0]).toEqual({...finding(id, 'factual-contradiction', 'full'), reason: safe, fixHint: fixHint.slice(0, 400)});
+        expect(result.truncated).toEqual([
+            {index: 0, cause: 'text-truncated', field: 'reason'}, {index: 0, cause: 'text-truncated', field: 'fixHint'},
+        ]);
+        expect(result.ignored).toEqual([
+            {index: 2, cause: 'invalid-field'}, {index: 3, cause: 'unsafe-text', field: 'reason'},
+            {index: 4, cause: 'invalid-category'}, {index: 5, cause: 'unassigned-section'}, {index: 6, cause: 'invalid-field'},
+            {index: 7, cause: 'invalid-text', field: 'fixHint'}, {index: 8, cause: 'finding-not-object'},
+        ]);
+        expect(JSON.stringify(result)).not.toMatch(/provider-text|unsafe-provider-tail/);
+    });
+
+    it('keeps the thirty valid finding safety limit and accepts an empty findings array with notes', () => {
+        const exact = Array(30).fill(finding('street:advice'));
+        expect(readReviewResponse(JSON.stringify({findings: exact}), assigned).valid).toHaveLength(30);
+        expect(readReviewResponse(JSON.stringify({findings: [...exact, exact[0]]}), assigned)).toMatchObject({
+            valid: [], failure: {cause: 'finding-limit', index: 30},
+        });
+        expect(readReviewResponse('{"notes":"额外说明","findings":[]}', assigned)).toEqual({valid: [], failure: null, ignored: [], truncated: []});
     });
 });
 

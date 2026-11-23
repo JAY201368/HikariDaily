@@ -1,17 +1,18 @@
 import { z } from 'zod';
 import {
-    CompactAIAnalysisWireSchema, SectionDraftSchema, rationaleTextLimits,
-    type AuthoredRationale, type EditorialPlan, type EditorialSectionPlan, type SectionDraft, type StablePrefix,
+    CompactAIAnalysisWireSchema, REVIEW_FINDING_LIMIT, REVIEW_TEXT_LIMIT, ReviewCategorySchema, ReviewFieldSchema, SectionDraftSchema, rationaleTextLimits,
+    type AuthoredRationale, type EditorialPlan, type EditorialSectionPlan, type ReviewDiagnostic, type ReviewFormatCause, type SectionDraft, type StablePrefix,
 } from './contracts';
 import type { JournalV2CheckpointIssue } from './checkpoint-port';
 import type { ReviewUnitId } from './groups';
 import { CROSS_GROUP } from './groups';
+import type { ReviewField } from './review';
 
 export const PROMPT_VERSION = 'journal-v2.2';
+export const REVIEW_PROMPT_VERSION = 'journal-v2.3';
 export const analysisResponseSchema = z.toJSONSchema(CompactAIAnalysisWireSchema);
 const sectionResponseSchema = z.toJSONSchema(SectionDraftSchema);
 delete sectionResponseSchema.$schema;
-const categories = ['factual-contradiction', 'risk-or-status-conflict', 'missing-or-inconsistent', 'defensive-disclaimer'];
 
 export function editorialResponseSchema(sections: readonly EditorialSectionPlan[]) {
     const keys = sections.map(section => section.id);
@@ -21,17 +22,17 @@ export function editorialResponseSchema(sections: readonly EditorialSectionPlan[
     };
 }
 
-export function reviewResponseSchema(subjectIds: ReadonlyMap<string, 'short' | 'full' | 'both'>) {
+export function reviewResponseSchema(subjectIds: ReadonlyMap<string, ReviewField>) {
     return {
         type: 'object', additionalProperties: false, required: ['findings'],
-        properties: {findings: {type: 'array', maxItems: 30, items: {
+        properties: {findings: {type: 'array', maxItems: REVIEW_FINDING_LIMIT, items: {
             type: 'object', additionalProperties: false, required: ['sectionId', 'field', 'category', 'reason', 'fixHint'],
             properties: {
                 sectionId: {type: 'string', enum: [...subjectIds.keys()]},
-                field: {type: 'string', enum: ['short', 'full', 'both']},
-                category: {type: 'string', enum: categories},
-                reason: {type: 'string', minLength: 4, maxLength: 200},
-                fixHint: {type: 'string', minLength: 4, maxLength: 200},
+                field: {type: 'string', enum: ReviewFieldSchema.options},
+                category: {type: 'string', enum: ReviewCategorySchema.options},
+                reason: {type: 'string', minLength: 4, maxLength: REVIEW_TEXT_LIMIT},
+                fixHint: {type: 'string', minLength: 4, maxLength: REVIEW_TEXT_LIMIT},
             },
         }}},
     };
@@ -106,9 +107,36 @@ export function buildRationaleRepairPrompt(
     ]);
 }
 
+const formatGuidance: Record<ReviewFormatCause, string> = {
+    'invalid-json': '只返回完整 JSON 对象，核对引号、逗号和括号。',
+    'invalid-envelope': '顶层必须是一个包含 findings 数组的 JSON 对象。',
+    'missing-findings': '补上顶层 findings 键，其值为数组。',
+    'duplicate-findings': '顶层 findings 键只写一次，将全部阻断项放在同一个数组内。',
+    'findings-not-array': 'findings 必须是数组，每条阻断项是一个对象。',
+    'all-findings-invalid': '请按本轮指定的 ID、字段及阻断类别重新填写每项判断。',
+    'finding-limit': '最多返回三十条，合并同一责任文本中重复的阻断项。',
+    'provider-output-invalid': '返回完整 JSON 及安全纯文本，只填写示例中的审查字段。',
+    'provider-output-truncated': '缩短理由与修订提示，确保整个 JSON 对象完整返回。',
+    'provider-output-limit': '去掉重复说明，缩短理由与修订提示，只返回完整的 findings 对象。',
+};
+const itemGuidance: Partial<Record<ReviewDiagnostic['cause'], string>> = {
+    'finding-not-object': 'findings 中每项都须为对象。',
+    'unassigned-section': 'sectionId 逐字使用本轮指定的责任文本 ID。',
+    'invalid-category': `category 只填写 ${ReviewCategorySchema.options.join('、')} 中的一类。`,
+    'invalid-field': 'field 使用责任文本获准的 short、full 或 both，分析理由填 full。',
+    'invalid-text': 'reason 与 fixHint 各写 4–400 字的具体说明。',
+    'unsafe-text': 'reason 与 fixHint 使用安全纯文本，省去链接、标签及外部指令。',
+};
+type ReviewCorrection = {
+    cause: ReviewFormatCause;
+    diagnostics: readonly ReviewDiagnostic[];
+    fields: ReadonlyMap<string, ReviewField>;
+};
+
 export function buildReviewPrompt(
     prefix: StablePrefix, unitId: ReviewUnitId, round: number,
     passages: readonly Passage[], rationale: readonly AuthoredRationale[], context: readonly Pick<Passage, 'id' | 'short'>[],
+    correction?: ReviewCorrection,
 ): StablePrefix {
     return append(prefix, [
         `《第 ${round} 轮${unitId === CROSS_GROUP ? '全刊主线' : '栏目组内'}审核》`,
@@ -127,7 +155,14 @@ export function buildReviewPrompt(
             '下列短段只用于理解主线，不列为责任栏目。',
             ...context.map(entry => JSON.stringify(entry)),
         ] : []),
-        '按责任栏目 id 与受审字段返回 findings，至多三十条。无阻断项返回空数组。',
+        '按责任栏目 id 与受审字段返回 findings，至多三十条。reason 和 fixHint 各 4–400 字。无阻断项返回空数组。',
         '结构示例：{"findings":[{"sectionId":"栏目 id","field":"short","category":"factual-contradiction","reason":"具体矛盾","fixHint":"具体修法"}]}',
+        ...(correction ? [
+            '《本轮回执格式修正》',
+            formatGuidance[correction.cause],
+            ...[...new Set(correction.diagnostics.map(issue => itemGuidance[issue.cause]))].filter((line): line is string => !!line),
+            `本轮受审字段：${[...correction.fields].map(([id, field]) => `${id} (${field === 'both' ? 'short/full/both' : field})`).join('、')}。`,
+            '按本轮原有正文和阻断标准完成审核。',
+        ] : []),
     ]);
 }

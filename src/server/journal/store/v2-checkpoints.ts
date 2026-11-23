@@ -8,7 +8,7 @@ import type {
 } from '../generation/v2/checkpoint-port';
 import {
     AIAnalysisV2Schema, EditorialPlanSchema, JOURNAL_V2_LIMITS, JOURNAL_V2_PROTOCOL, JournalV2ReviewProgressSchema,
-    JournalV2UsageSchema, RationaleIdSchema, RationalePayloadSchema, ReviewFindingSchema, SectionDraftSchema, rationaleTextLimits,
+    JournalV2UsageSchema, RationaleIdSchema, RationalePayloadSchema, ReviewDiagnosticSchema, ReviewFindingSchema, SectionDraftSchema, rationaleTextLimits,
 } from '../generation/v2/contracts';
 import { digest, fail, parsePublic } from './contracts';
 
@@ -39,7 +39,10 @@ const ItemMeta = z.strictObject({
     revision: count,
     repairCount: count.max(JOURNAL_V2_LIMITS.contentRepairs),
     contentDigest: sha256.nullable(),
-    issues: z.array(z.strictObject({code: id, fieldPath: z.array(z.union([z.string(), count])), finding: ReviewFindingSchema.nullable()})),
+    issues: z.array(z.strictObject({
+        code: id, fieldPath: z.array(z.union([z.string(), count])), finding: ReviewFindingSchema.nullable(),
+        reviewDiagnostic: ReviewDiagnosticSchema.optional(),
+    })),
     lastModel: id.nullable(),
     lastUsage: JournalV2UsageSchema.omit({calls: true, unknownUsageCalls: true}).nullable(),
 });

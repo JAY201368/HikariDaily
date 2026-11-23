@@ -1,11 +1,15 @@
 import { unsafeProse } from './analysis';
 import type { JournalV2ItemCheckpoint } from './checkpoint-port';
-import { ReviewFindingSchema, type EditorialPlan, type JournalV2ReviewProgress, type ReviewFinding } from './contracts';
+import {
+    REVIEW_FINDING_LIMIT, REVIEW_TEXT_LIMIT, ReviewCategorySchema, ReviewFieldSchema,
+    type EditorialPlan, type JournalV2ReviewProgress, type ReviewDiagnostic, type ReviewFinding, type ReviewFormatCause,
+} from './contracts';
 import { CROSS_GROUP, type EditorialUnit } from './groups';
 import { rationaleCheckpoint, rationaleVersion } from './rationales';
+import { readModelObject } from './validate';
 
 export type Revision = {sectionId: string; revision: number; contentDigest: string};
-export type ReviewField = 'short' | 'full' | 'both';
+export type ReviewField = typeof ReviewFieldSchema.enum[keyof typeof ReviewFieldSchema.enum];
 
 export function sectionRevision(sectionId: string, item: Pick<JournalV2ItemCheckpoint, 'revision' | 'contentDigest'>): Revision {
     if (item.contentDigest === null) throw new Error('JOURNAL_V2_MISSING_REVISION');
@@ -35,22 +39,86 @@ export function fieldForSection(unit: EditorialUnit, sectionId: string): ReviewF
     return unit.id === CROSS_GROUP && sectionId.endsWith(':advice') ? 'short' : 'both';
 }
 
-export function readReviewFindings(input: unknown, assigned: ReadonlyMap<string, ReviewField>) {
-    if (typeof input !== 'object' || input === null || Array.isArray(input) ||
-        Object.keys(input).length !== 1 || !Object.hasOwn(input, 'findings') || !Array.isArray((input as {findings: unknown}).findings)) return null;
-    const list = (input as {findings: unknown[]}).findings;
+type Diagnostic = Omit<ReviewDiagnostic, 'round' | 'attempt'>;
+type FindingTextField = NonNullable<Diagnostic['field']>;
+type ReviewResponse = {
+    valid: ReviewFinding[];
+    ignored: Diagnostic[];
+    truncated: Diagnostic[];
+    failure: (Diagnostic & {cause: ReviewFormatCause}) | null;
+};
+
+const FORMAT_CODES: Readonly<Partial<Record<string, ReviewFormatCause>>> = {
+    SITE_MODEL_INVALID_JSON: 'invalid-json',
+    SITE_MODEL_INVALID_OUTPUT: 'provider-output-invalid',
+    SITE_MODEL_OUTPUT_TRUNCATED: 'provider-output-truncated',
+    SITE_MODEL_OUTPUT_LIMIT: 'provider-output-limit',
+};
+
+function boundedText(input: string) {
+    const prefix = input.slice(0, REVIEW_TEXT_LIMIT);
+    const last = prefix.charCodeAt(prefix.length - 1);
+    return last >= 0xD800 && last <= 0xDBFF ? prefix.slice(0, -1) : prefix;
+}
+
+function findingText(value: unknown, field: FindingTextField):
+    {text: string; truncated: boolean} | {cause: 'invalid-text' | 'unsafe-text'; field: FindingTextField} {
+    if (typeof value !== 'string' || value.trim().length < 4) return {cause: 'invalid-text', field} as const;
+    if (unsafeProse(value)) return {cause: 'unsafe-text', field} as const;
+    const trimmed = value.trim(), text = boundedText(trimmed);
+    if (text !== trimmed && unsafeProse(text)) return {cause: 'unsafe-text', field} as const;
+    return {text, truncated: text !== trimmed};
+}
+
+function inspectFinding(input: unknown, assigned: ReadonlyMap<string, ReviewField>):
+    {finding: ReviewFinding; truncated: FindingTextField[]} | Diagnostic {
+    if (typeof input !== 'object' || input === null || Array.isArray(input)) return {cause: 'finding-not-object'} as const;
+    const {sectionId, category, field, reason, fixHint} = input as Record<string, unknown>;
+    const allowed = typeof sectionId === 'string' ? assigned.get(sectionId) : undefined;
+    if (typeof sectionId !== 'string' || !allowed) return {cause: 'unassigned-section'} as const;
+    const kind = ReviewCategorySchema.safeParse(category);
+    if (!kind.success) return {cause: 'invalid-category'} as const;
+    const position = ReviewFieldSchema.safeParse(field);
+    if (!position.success) return {cause: 'invalid-field'} as const;
+    const normalized = allowed === 'full' && sectionId.startsWith('analysis:') ? 'full' : position.data;
+    if (allowed !== 'both' && allowed !== normalized) return {cause: 'invalid-field'} as const;
+
+    const why = findingText(reason, 'reason');
+    if ('cause' in why) return why;
+    const fix = findingText(fixHint, 'fixHint');
+    if ('cause' in fix) return fix;
+    const finding: ReviewFinding = {sectionId, field: normalized, category: kind.data, reason: why.text, fixHint: fix.text};
+    const truncated: FindingTextField[] = [];
+    if (why.truncated) truncated.push('reason');
+    if (fix.truncated) truncated.push('fixHint');
+    return {finding, truncated};
+}
+
+export function readReviewResponse(payload: string | null, assigned: ReadonlyMap<string, ReviewField>, formatCode?: string): ReviewResponse {
     const valid: ReviewFinding[] = [];
-    const ignored: number[] = [];
+    const ignored: Diagnostic[] = [], truncated: Diagnostic[] = [];
+    const failed = (cause: ReviewFormatCause, index?: number) =>
+        ({valid: [], ignored, truncated, failure: index === undefined ? {cause} : {cause, index}});
+    if (payload === null) return failed(formatCode && Object.hasOwn(FORMAT_CODES, formatCode)
+        ? FORMAT_CODES[formatCode]! : 'provider-output-invalid');
+    let output: ReturnType<typeof readModelObject>;
+    try { output = readModelObject(payload); }
+    catch { return failed('invalid-json'); }
+    if (!output) return failed('invalid-envelope');
+    if (output.duplicates.has('findings')) return failed('duplicate-findings');
+    if (!Object.hasOwn(output.values, 'findings')) return failed('missing-findings');
+    const list = output.values.findings;
+    if (!Array.isArray(list)) return failed('findings-not-array');
     for (const [index, value] of list.entries()) {
-        const parsed = ReviewFindingSchema.safeParse(value);
-        const allowed = parsed.success ? assigned.get(parsed.data.sectionId) : undefined;
-        if (parsed.success && allowed && (allowed === 'both' || parsed.data.field === allowed) &&
-            parsed.data.reason.trim().length >= 4 && parsed.data.fixHint.trim().length >= 4 &&
-            !unsafeProse(parsed.data.reason) && !unsafeProse(parsed.data.fixHint)) {
-            // Failing closed avoids releasing a section whose otherwise valid finding exceeded the envelope.
-            if (valid.length === 30) return {valid, ignored, usable: false};
-            valid.push(parsed.data);
-        } else if (ignored.length < 30) ignored.push(index);
+        const inspected = inspectFinding(value, assigned);
+        if ('cause' in inspected) {
+            if (ignored.length < REVIEW_FINDING_LIMIT) ignored.push({...inspected, index});
+            continue;
+        }
+        // A usable result must cover every valid finding, including the last one in the envelope.
+        if (valid.length === REVIEW_FINDING_LIMIT) return failed('finding-limit', index);
+        valid.push(inspected.finding);
+        truncated.push(...inspected.truncated.map(field => ({cause: 'text-truncated' as const, index, field})));
     }
-    return {valid, ignored, usable: list.length === 0 || valid.length > 0};
+    return list.length && !valid.length ? failed('all-findings-invalid') : {valid, ignored, truncated, failure: null};
 }

@@ -14,7 +14,7 @@ import { closeDatabase } from '../../../src/server/workspace/db';
 import { pinnedReply } from './model-transport';
 
 type Case = 'ordinary' | 'multi-window' | 'missing';
-type Scenario = 'repair' | 'rationale' | 'edge' | 'core';
+type Scenario = 'repair' | 'rationale' | 'format' | 'edge' | 'core';
 type BoundClaim = Awaited<ReturnType<typeof claimFrozenSample>>;
 export type WorkerMessage =
     | {kind: 'paused'; claim: BoundClaim}
@@ -58,6 +58,8 @@ async function worker(runId: string, caseId: Case, scenario: Scenario, pause: bo
             if (request.purpose === 'v2-analysis') return analysis;
             if (request.operation === 'review') {
                 const assigned = reviewSubjects(request);
+                if (scenario === 'format' && request.purpose === 'v2-review:cross-group' && !request.prompt?.user.includes('《本轮回执格式修正》'))
+                    return {findings: [{...finding, sectionId: 'unassigned-fixture-text', extra: 'untracked-fixture-text'}]};
                 if (request.purpose === 'v2-review:overview' && !request.prompt?.user.includes('第 3 轮')) {
                     if (scenario === 'repair' && assigned.includes('headline')) return {findings: [finding]};
                     if (scenario === 'rationale' && assigned.includes(rationaleId)) return {findings: [{
@@ -112,6 +114,14 @@ async function worker(runId: string, caseId: Case, scenario: Scenario, pause: bo
                     const snapshot = await bound.store.load(id);
                     const settled = snapshot?.items.filter(item => item.kind === 'review' && item.payload.rounds.length === 1);
                     shouldPause = settled?.length === 5;
+                }
+                if (applied === 'written' && scenario === 'format' && mutation.items?.some(item => item.next.kind === 'review')) {
+                    const snapshot = await bound.store.load(id);
+                    const formatUnit = snapshot?.items.find(row => row.itemKey === 'review:cross-group');
+                    const settledPeers = snapshot?.items.filter(row => row.kind === 'review' && row.itemKey !== 'review:cross-group' &&
+                        row.payload.rounds.length === 1 && row.payload.pending === null);
+                    shouldPause = formatUnit?.kind === 'review' && formatUnit.payload.pending?.formatCorrection === 'all-findings-invalid' &&
+                        settledPeers?.length === 4;
                 }
                 if (shouldPause) {
                     await send({kind: 'paused', claim});

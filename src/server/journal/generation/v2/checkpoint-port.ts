@@ -1,6 +1,6 @@
 import type {
     AIAnalysisV2, EditorialGroupId, EditorialPlan, JournalV2ReviewProgress, JournalV2Usage,
-    JOURNAL_V2_PROTOCOL, RationaleId, RationalePayload, ReviewFinding, SectionDraft,
+    JOURNAL_V2_PROTOCOL, RationaleId, RationalePayload, ReviewDiagnostic, ReviewFinding, SectionDraft,
 } from './contracts';
 
 /** The store is bound to a current claim. Lease and authority checks are supplied by the adapter. */
@@ -42,6 +42,7 @@ export type JournalV2CheckpointIssue = {
     code: string;
     fieldPath: (string | number)[];
     finding: ReviewFinding | null;
+    reviewDiagnostic?: ReviewDiagnostic;
 };
 export type JournalV2ItemState = 'PENDING' | 'ACCEPTED' | 'REPAIR_PENDING' | 'FALLBACK_READY' | 'FAILED';
 type ItemMeta = {

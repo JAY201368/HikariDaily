@@ -75,12 +75,33 @@ export const SectionDraftSchema = z.strictObject({
     knowledgeKeys: z.array(knowledgeKey).max(4).default([]),
 });
 export type SectionDraft = z.infer<typeof SectionDraftSchema>;
+export const REVIEW_FINDING_LIMIT = 30;
+export const REVIEW_TEXT_LIMIT = 400;
+export const ReviewFieldSchema = z.enum(['short', 'full', 'both']);
+export const ReviewCategorySchema = z.enum([
+    'factual-contradiction', 'risk-or-status-conflict', 'missing-or-inconsistent', 'defensive-disclaimer',
+]);
 export const ReviewFindingSchema = z.strictObject({
-    sectionId: id, field: z.enum(['short', 'full', 'both']),
-    category: z.enum(['factual-contradiction', 'risk-or-status-conflict', 'missing-or-inconsistent', 'defensive-disclaimer']),
-    reason: z.string().min(4).max(200), fixHint: z.string().min(4).max(200),
+    sectionId: id, field: ReviewFieldSchema, category: ReviewCategorySchema,
+    reason: z.string().min(4).max(REVIEW_TEXT_LIMIT), fixHint: z.string().min(4).max(REVIEW_TEXT_LIMIT),
 });
 export type ReviewFinding = z.infer<typeof ReviewFindingSchema>;
+export const ReviewFormatCauseSchema = z.enum([
+    'invalid-json', 'invalid-envelope', 'missing-findings', 'duplicate-findings', 'findings-not-array', 'all-findings-invalid',
+    'finding-limit', 'provider-output-invalid', 'provider-output-truncated', 'provider-output-limit',
+]);
+export type ReviewFormatCause = z.infer<typeof ReviewFormatCauseSchema>;
+export const ReviewDiagnosticCauseSchema = ReviewFormatCauseSchema.or(z.enum([
+    'finding-not-object', 'unassigned-section', 'invalid-category', 'invalid-field', 'invalid-text', 'unsafe-text', 'text-truncated',
+]));
+export const ReviewDiagnosticSchema = z.strictObject({
+    round: count.min(1).max(JOURNAL_V2_LIMITS.reviewRounds),
+    attempt: z.union([z.literal(1), z.literal(2)]),
+    cause: ReviewDiagnosticCauseSchema,
+    index: count.optional(),
+    field: z.enum(['reason', 'fixHint']).optional(),
+});
+export type ReviewDiagnostic = z.infer<typeof ReviewDiagnosticSchema>;
 
 const topic = GenreSchema.or(z.literal('overview'));
 const sectionPlan = z.strictObject({
@@ -134,6 +155,7 @@ export const JournalV2ReviewProgressSchema = z.strictObject({
     rounds: z.array(JournalV2ReviewRoundSchema).max(JOURNAL_V2_LIMITS.reviewRounds),
     pending: z.strictObject({
         round: JournalV2ReviewRoundSchema.shape.round, subjects: z.array(JournalV2RevisionSchema),
+        formatCorrection: ReviewFormatCauseSchema.optional(),
     }).nullable(),
 });
 export type JournalV2ReviewProgress = z.infer<typeof JournalV2ReviewProgressSchema>;

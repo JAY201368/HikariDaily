@@ -185,3 +185,18 @@ git diff --check
 ### REV-03-04 · 审查回执格式容错
 
 用户确认组内及跨组每轮一次格式修正、并发组各自落盘、无害回执形态兼容和脱敏诊断。T05 A6 覆盖原轮修正、续跑和耗尽门槛。编辑提示保持原样，P6 初稿的三处发现作为审查和返修的核查场景。离线验收后，用户授权按当前档案再进行一次隔离 DeepSeek 复测。
+
+### T05-P7 · 审查格式恢复离线验收
+
+**A6 通过。** 组内和跨组首次收到不可用回执后，仅该单元修正格式并审查相同的栏目版本。第二、三轮各自保留一次格式修正。定向替身复现导语窗口数矛盾，格式修正后按责任栏返修，并取得新版本的增量证明。第二次回执仍不可用时阻断发布，较慢的并发同伴仍能落盘。已落盘的最终失败在恢复时零重派。测试覆盖重复键、额外说明键、分析字段归一、超长文字截断前安全检查、受审范围和阻断枚举。诊断仅保存白名单原因、轮次、尝试次数、位置和字段。
+
+真实 `SIGKILL` 在跨组初审首次格式失败落盘后中断，恢复时保留原截止、冻结分析、31 栏及四组证明，仅派发跨组同轮修正。逻辑格式尝试已落盘的结果直接复用，未确认结果可按既有断点约定重发该逻辑尝试。审查回执版本为 `journal-v2.3`，编辑、分析与正文返修提示维持 `journal-v2.2`。
+
+```sh
+pnpm exec vitest run tests/unit/journal-v2-analysis.test.ts tests/unit/journal-v2-engine.test.ts
+HIKARI_TEST_DATABASE_URL="$ISOLATED_TEST_DATABASE_URL" pnpm test:workspace tests/contracts/journal-v2-checkpoints.test.ts tests/contracts/journal-v2-checkpoint-run.test.ts
+pnpm typecheck
+git diff --check
+```
+
+62/62 项单测、12/12 项隔离 PostgreSQL 契约、类型、定向 ESLint 与空白检查通过。早轮类型检查发现解析结果联合类型未正确收窄，修复后复验通过。环境为 Darwin arm64、Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5、临时回环 PostgreSQL 18.4。基线 `b1e56b4`，10 个代码及测试文件按路径排序并以 UTF-8 仓库相对路径、NUL、文件内容、NUL 连接，SHA-256 为 `54b14a0709354a466089fe1bd0e9bf55c724193b446c01e40cc5ee0e77eebc1f`。工作者配置为 `spec-worker-sol-xhigh`、gpt-6.2-sol / xhigh，运行时档位不可独立核验。

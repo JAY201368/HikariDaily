@@ -226,6 +226,64 @@ database('isolated V2 checkpoint execution', () => {
         }
     }, 20_000);
 
+    it('resumes a persisted first review format failure with its original subjects and four sibling proofs', async () => {
+        const runId = randomUUID();
+        const first = worker(isolatedUrl, runId, 'multi-window', 'format', true);
+        try {
+            const {claim} = await first.paused;
+            const prepared = await prepareFrozenSample('multi-window');
+            const stale = bindSampleCheckpoint(prepared, claim);
+            const before = (await stale.store.load(runId))!;
+            const pending = reviews(before.items).find(row => row.itemKey === 'review:cross-group')!;
+            const peers = reviews(before.items).filter(row => row !== pending);
+            const assigned = pending.payload.pending!.subjects;
+            expect(pending).toMatchObject({
+                state: 'PENDING', repairCount: 0,
+                payload: {roundsUsed: 1, rounds: [], pending: {round: 1, formatCorrection: 'all-findings-invalid'}},
+            });
+            expect(pending.issues).toEqual([
+                {code: 'IGNORED_REVIEW_FINDING', fieldPath: ['findings', 0], finding: null,
+                    reviewDiagnostic: {round: 1, attempt: 1, cause: 'unassigned-section', index: 0}},
+                {code: 'REVIEW_FORMAT_FAILURE', fieldPath: [], finding: null,
+                    reviewDiagnostic: {round: 1, attempt: 1, cause: 'all-findings-invalid'}},
+            ]);
+            expect(peers).toHaveLength(4);
+            expect(peers.every(row => row.state === 'ACCEPTED' && row.payload.roundsUsed === 1)).toBe(true);
+            expect(before.run.progress.usage).toMatchObject({calls: 10, inputTokens: 250});
+            first.child.kill('SIGKILL');
+            expect(await first.exited).toEqual({code: null, signal: 'SIGKILL'});
+
+            const second = worker(isolatedUrl, runId, 'multi-window', 'format');
+            try {
+                const result = await second.finished();
+                if (result.kind !== 'assembled') throw new Error(result.code);
+                expect(second.calls).toHaveLength(1);
+                expect(second.calls[0]).toMatchObject({
+                    purpose: 'v2-review:cross-group', sectionIds: [], subjects: assigned.map(subject => subject.sectionId),
+                    deadline: Date.parse(before.run.deadlineAt),
+                });
+                const after = (await bindSampleCheckpoint(prepared, result.claim).store.load(runId))!;
+                expect(after.run.progress).toMatchObject({status: 'assembled', usage: {calls: 11, inputTokens: 275}});
+                expect(after.run.deadlineAt).toBe(before.run.deadlineAt);
+                expect(after.run.progress.frozenAnalysis).toEqual(before.run.progress.frozenAnalysis);
+                expect(after.items.filter(row => row.kind === 'section')).toEqual(before.items.filter(row => row.kind === 'section'));
+                expect(reviews(after.items).filter(row => row.itemKey !== 'review:cross-group')).toEqual(peers);
+                const completed = reviews(after.items).find(row => row.itemKey === pending.itemKey)!;
+                expect(completed.issues).toEqual(pending.issues);
+                expect(completed.payload).toEqual({
+                    roundsUsed: 1, pending: null, rounds: [{round: 1, covered: assigned.map(subject => ({...subject, passed: true}))}],
+                });
+                expect((await query('SELECT COUNT(*)::int AS count FROM journal_editions')).rows[0].count).toBe(0);
+            } finally {
+                second.child.kill('SIGKILL');
+                await second.exited;
+            }
+        } finally {
+            first.child.kill('SIGKILL');
+            await first.exited;
+        }
+    }, 20_000);
+
     it.each([
         ['ordinary', 'edge', 'portrait:film', 'FALLBACK_READY'],
         ['missing', 'core', 'lead', 'FAILED'],
