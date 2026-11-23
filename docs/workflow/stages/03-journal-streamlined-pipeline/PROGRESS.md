@@ -38,4 +38,6 @@ T01 A4 修正工作者为新会话 `stage03_t01_sse_correction`，配置 `spec-w
 
 T05 A7 工作者 `stage03-t05-rev05-review3`（`codex-bridge` session `01a20950-58c1-7e70-a7b5-ae4223fd9f47`，实施基线 `b6ded8b`）完成代码修订。主代理逐行复核 6 个变更文件并独立运行 63 项 V2 单测、类型与定向 ESLint 全部通过，结合同版 12 项隔离 PostgreSQL 契约通过结果，**T05 整卡已验收关闭**。[T05-E1](ACCEPTANCE.md#t05-e1--a7-3-类阻断审查离线验收与-t05-整卡结项)
 
-T06 工作者 `stage03-t06-scheduler-cutover`（`codex-bridge` session `01a20958-3302-7013-94c7-f3bff89c5f1a`，`xhigh`，实施基线 `e8ed9f2`）完成后台调度与原子发布 V2 切换、读端适用性简化及 60 个旧协议死代码文件清理。主代理审查核心架构与受保护边界，独立运行 260/260 单测、246/246 隔离 PostgreSQL 契约（1 可选计量跳过）、`pnpm typecheck`、32 文件 ESLint（0 warning）与 `pnpm build` 全部通过，**T06 整卡已验收关闭**。[T06-E1](ACCEPTANCE.md#t06-e1--v2-后台调度切换读端简化与旧协议清理验收) 按用户 2026-11-24 预先授权，立即派发收官卡 **T07**（`stage03-t07-e2e-acceptance`）。
+T06 工作者 `stage03-t06-scheduler-cutover`（`codex-bridge` session `01a20958-3302-7013-94c7-f3bff89c5f1a`，`xhigh`，实施基线 `e8ed9f2`）完成后台调度与原子发布 V2 切换、读端适用性简化及 60 个旧协议死代码文件清理。主代理审查核心架构与受保护边界，独立运行 260/260 单测、246/246 隔离 PostgreSQL 契约（1 可选计量跳过）、`pnpm typecheck`、32 文件 ESLint（0 warning）与 `pnpm build` 全部通过，**T06 整卡已验收关闭**。[T06-E1](ACCEPTANCE.md#t06-e1--v2-后台调度切换读端简化与旧协议清理验收)
+
+T07 首轮隔离实测（`stage03-t07-e2e-acceptance`，基线 `2adea2c`）已验证真实多进程 `SIGKILL` 零重派续跑（`ordinary` 29 个已接受栏目零重派、原截止保留）、南昌空白地点 61 点真实 Open-Meteo 天气加载（1,554 条序列）及独立 worker V2 派发与 `preparing` 稳态读写，并完成 33/33 能力契约与 `01/T15` 核销账本；但运行途中已授权 DeepSeek 档案连续返回 **HTTP 402（`SITE_MODEL_QUOTA_EXCEEDED`）**，导致三例成稿装配、南昌首期发布/桌面截图与就绪候选 `SIGKILL` 接管受阻。T07 保持开放，等待用户恢复或更换可用额度档案后继续。[T07-P1](ACCEPTANCE.md#t07-p1--首次隔离真实端到端尝试受供应商-http-402-额度耗尽阻断)

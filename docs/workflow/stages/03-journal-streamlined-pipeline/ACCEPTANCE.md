@@ -257,3 +257,17 @@ git diff --check
 
 - **环境与文件摘要。** macOS 15.7.5 arm64、Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5、Next.js 16.4.2、隔离 PostgreSQL 18.4。94 条变更状态（按 `git status --porcelain` 排序并连接状态、路径与现存文件内容）SHA-256 为 `8b51d4484c951803838337098d60b30e65270f6b5ad2b0da3f631b92324ebc42`。
 - **T07 授权记录。** 2026-11-24 用户明确授权：验收提交 T06 后无需再次确认，直接启动 T07 隔离环境真实模型与端到端验收（沿用独立隔离库、私有目录与本机已配置 DeepSeek 隔离档案，零写生产表、零推送/部署/新付费服务）。
+
+### T07-P1 · 首次隔离真实端到端尝试（受供应商 HTTP 402 额度耗尽阻断）
+
+2026-11-24 按用户预先授权在基线 `2adea2c` 上启动 `codex-bridge` 任务 `stage03-t07-e2e-acceptance`（session `01a2097b-e501-7242-a662-d184efa656a9`，`high`），使用本机隔离 PostgreSQL 18.4（三套独立 `*_test` 库，全量迁移至 029）、私有输出目录 `temp/stage03-t07-e2e/`（`0o700`，24 文件密钥扫描零匹配）及已配置的隔离 DeepSeek 档案（`stage03-t05-deepseek`、`deepseek-flash`、`json_object`、SSE、并发 4、默认思考）。**本轮未发现代码或架构缺陷，外部供应商返回 HTTP 402（`SITE_MODEL_QUOTA_EXCEEDED`）导致四项实测在收官前中止，T07 保持未勾选。**
+
+- **已取得的有效部分证据：**
+  - **真实多进程 `SIGKILL` 续跑（A3a 部分验证）：** `ordinary` 样本（`runId: 07dd8c27-b565-4f75-804a-aa56d6442df0`）完成分析与全部 30 栏初稿落库后，工作进程 PID `71247` 经真实 `SIGKILL` 中止；新进程 PID `72316` 在 fence 2 接管，完整保留原截止时间（`2026-11-23T17:54:41.213Z`），恢复期间初始编辑组派发数为 **0**（29 个已接受栏目零重派），随后完成全部 5 组首轮审查（`landscape`/`portrait`/`street` 三组首轮 0 finding 通过，27/30 栏零返修；1 次 429 正常退避重试），直至最后两轮增量复审触及 HTTP 402（总计 17 次派发：14×200、1×429、2×402；已知用量 123,264 tokens，总体缓存 31.60%，零超时）。
+  - **空白地点真天气与独立 worker 链路（A2 前半段）：** 南昌（`geonames:1800163`，2026-11-24，初始零期次）经正常 `GET` 导航触发独立 worker（PID `72810`），15.5 秒完成真实 Open-Meteo 61 点 GFS/CAMS + ECMWF 天气加载（1,554 条真实序列、96 项分歧对比、217.1 加权额度），随后进入 V2 引擎并完成分析与四组编辑（前 5 次 DeepSeek 调用返回 HTTP 200，总览预热 101 ms 首包后 146 ms 释放其余三组，落库 38 条 `journal_v2_items`），审查阶段起连续收到 10 次 HTTP 402。期间两次 `GET /api/briefing` 与正常 SSR 均稳定返回 HTTP 200 `preparing`（基础版），重复读取零模型派发，`journal_editions` 零脏写。
+  - **离线余额与参数一致核验（A4 已整理）：** 当前 HEAD 复跑 `tests/contracts/photography-capabilities.test.ts` **33/33 通过**；核对正式物理与融合默认参数与历史 T09 Eye2Sky 观测报告完全一致；整理完成 `01/T15` A1–A6 逐项核销账本及实测/推算容量表（`temp/stage03-t07-e2e/t07-summary.json`，SHA-256 `d5452e0a9e15a9c066c2f6df4e62493c9fb8248ff333621b02801dd86f5ee75d`，23 项 `SHA256SUMS` 校验通过）。所有临时 PostgreSQL、Next.js 与 worker 进程均已停止清理，工作区零代码变更。
+- **因 HTTP 402 待补证项：**
+  - **A1：** 三例冻结样本（`ordinary`、`multi-window`、`missing`）均尚未产出最终组装成稿（`multi-window` 0.927s、`missing` 0.620s 在首调即遇 402），`multi-window` `17:00—17:18` 未知光线正文的线上实证待补。
+  - **A2：** 南昌首期原子发布、`journal_editions` 与 `/api/briefing` 一致性核对及 `1440×900` Playwright 桌面报纸/手册截图待补。
+  - **A3：** `ordinary` 续跑完成终审装配（A3a 闭环）与独立就绪候选 `SIGKILL` 接管（A3b：零新增派发、唯一发布、重复唤醒幂等、旧 fence 拒写）待补。
+- **解除条件：** 恢复或更换具备可用额度的已授权模型档案后，使用新运行身份完成剩余 A1–A3 实测。
