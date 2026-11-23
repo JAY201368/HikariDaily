@@ -12,4 +12,18 @@
 
 ## 任务验收
 
-每卡记录实际命令、代码状态、运行环境与结果，关联对应验收点。记录跳过、失效条件和真实外部验证边界。当前 0/7。
+每卡记录实际命令、代码状态、运行环境与结果，关联对应验收点。记录跳过、失效条件和真实外部验证边界。当前 1/7。
+
+### T01-E1 · SSE 传输与命名模型档案
+
+- **A1。** 协议替身覆盖 SSE 分片 UTF-8、CRLF、`[DONE]`、结束原因和缓存用量，独立验证空闲与总超时、取消、断流、错帧及 256 KiB 上限。非 SSE 的 400、402、429、500 和 `Retry-After` 按原合同分类，未知用量保留空值。
+- **A2。** 隔离库经管理员 CLI 保存、读取和切换含分阶段参数与同源升级模型的档案。新档案只需基础连接参数，默认并发 4，拒绝越界值。旧 028 并发 31 记录原样保留并以有效上限 8 读取。未授权模型覆盖在派发前被拒；获准覆写复用同一端点与凭证。
+- **A3。** 三种模式发送同一显式 `system` 与 `user` 文本，Schema 仅在 `json_schema` 的 `response_format` 中配置。原整期调用保持既有信封。主代理核对固定 DNS/TLS、禁止重定向、活动版本撤权、Codex 隔离和响应有界的差异，复用相关契约回归。
+
+```sh
+HIKARI_TEST_DATABASE_URL="$ISOLATED_T01_DATABASE_URL" pnpm test:workspace tests/contracts/journal-model-profiles.test.ts tests/contracts/journal-model.test.ts tests/contracts/journal-codex-runtime.test.ts tests/contracts/workspace-transport.test.ts
+pnpm typecheck
+git diff --check
+```
+
+四个测试文件 141/141 通过，类型和空白检查通过。Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5、macOS arm64、本机回环临时 PostgreSQL 18.4 与协议替身。基线 `76bb71d`，主代理核对九个受测文件的差异 SHA-256 为 `a0a45bfb6818cf44b995b77aa51ec0d564d44439aa81c5e187c04fea2bf1d72e`。配置为 `spec-worker-sol-high`、gpt-6.2-sol / high，未提供实际运行模型与档位记录。供应商真实 SSE 和耗时由 T05 验证。证据适用于同版传输、档案、数据库权限和隔离运行依赖。

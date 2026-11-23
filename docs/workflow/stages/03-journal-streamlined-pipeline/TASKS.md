@@ -2,7 +2,7 @@
 
 按 T01 → T02 → T03 → T04 → T05 → T06 → T07 实施与验收。T03 与 T04 的接口共同依赖 T02，T05 同时依赖两者。每卡由独立工作者实施，主代理验收后独立提交。[需求](REQUIREMENTS.md) · [验收账本](ACCEPTANCE.md)
 
-### [ ] T01 — 扩展模型传输 SSE 流式与站点档案推理/升级参数
+### [x] T01 — 扩展模型传输 SSE 流式与站点档案推理/升级参数
 
 **Dependencies:** None
 **Worker:** spec-worker-sol-high
@@ -20,6 +20,7 @@
 - A2. 管理员 CLI 与存储契约验证保存/读取/切换含 `stageParams`、`escalationModel` 与并发 4 的档案，旧 028 档案无须迁移即可读取；越权 `modelOverride` 被拒绝。
 - A3. 确认 `text` / `json_object` / `json_schema` 三种模式请求体中均不再把巨型原始 JSON Schema 拼进 `user` 内容；DNS/TLS 固定、禁重定向与活动版本撤权回归全通。
 **Verification:** L3。在隔离 PostgreSQL 运行 `tests/contracts/journal-model-profiles.test.ts`、`tests/contracts/journal-model.test.ts`、`tests/contracts/journal-codex-runtime.test.ts`、`tests/contracts/workspace-transport.test.ts` 与 `pnpm typecheck`，并审查传输安全边界差异。
+**Evidence:** [T01-E1](ACCEPTANCE.md#t01-e1--sse-传输与命名模型档案)。四个指定契约文件 141 项通过，类型与空白检查通过。
 
 ### [ ] T02 — 定义 V2 契约、候选聚合简报与 1 次综合决策分析映射
 

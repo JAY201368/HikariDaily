@@ -20,9 +20,62 @@ export type PinnedModelResponse = {
     retryAfter: string | undefined;
     body: Buffer;
     state: "complete" | "incomplete" | "over-limit" | "headers-only";
+    eventStream?: { malformed: boolean };
 };
+type PinnedModelStreamObserver = { onHeaders: () => void; onEvent: (value: unknown) => void };
 export type PinnedModelTransport = (endpoint: string, key: string, body: unknown, signal: AbortSignal,
-    authorizeDispatch?: DispatchAuthorizer, receive?: (response: PinnedModelResponse) => void) => Promise<PinnedModelResponse>;
+    authorizeDispatch?: DispatchAuthorizer, receive?: (response: PinnedModelResponse) => void,
+    streamObserver?: PinnedModelStreamObserver) => Promise<PinnedModelResponse>;
+
+function eventStreamReader(onEvent: ((value: unknown) => void) | undefined) {
+    // Decode completed lines so an invalid byte in a later event cannot erase earlier events in the same chunk.
+    const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+    const lineParts: Buffer[] = [];
+    const data: string[] = [];
+    let afterCR = false, firstLine = true, done = false, malformed = false;
+    function handleLine() {
+        let line: string;
+        try { line = decoder.decode(Buffer.concat(lineParts)); }
+        catch { malformed = true; return; }
+        if (firstLine) line = line.replace(/^\uFEFF/, "");
+        firstLine = false;
+        if (line === "" && data.length) {
+            const event = data.join("\n");
+            data.length = 0;
+            if (event === "[DONE]") { done = true; return; }
+            let value: unknown;
+            try { value = JSON.parse(event); }
+            catch { malformed = true; return; }
+            onEvent?.(value);
+        } else if (line === "data" || line.startsWith("data:")) {
+            const value = line.slice(5);
+            data.push(value.startsWith(" ") ? value.slice(1) : value);
+        }
+    }
+    return {
+        get done() { return done; },
+        get malformed() { return malformed; },
+        read(chunk: Buffer) {
+            let start = 0;
+            for (let i = 0; i < chunk.length && !done; i++) {
+                const byte = chunk[i];
+                if (afterCR && byte === 10) {
+                    afterCR = false;
+                    start = i + 1;
+                    continue;
+                }
+                afterCR = byte === 13;
+                if (afterCR || byte === 10) {
+                    if (i > start) lineParts.push(chunk.subarray(start, i));
+                    handleLine();
+                    lineParts.length = 0;
+                    start = i + 1;
+                }
+            }
+            if (!done && start < chunk.length) lineParts.push(chunk.subarray(start));
+        },
+    };
+}
 const transportFailure = () => new WorkspaceError("MODEL_UNAVAILABLE", 502, "模型调用失败，请检查配置或稍后重试");
 export function modelHttpError(status: number): WorkspaceError {
     if (status === 401 || status === 403)
@@ -39,9 +92,10 @@ export function modelHttpError(status: number): WorkspaceError {
 }
 /** Resolves once, validates every answer and verifies TLS and its pinned peer before sending the Key. */
 export function createPinnedModelTransport(resolver?: Resolver, readErrorResponses = true): PinnedModelTransport {
-    return async (endpoint, key, body, signal, authorizeDispatch, receive) => {
+    return async (endpoint, key, body, signal, authorizeDispatch, receive, streamObserver) => {
         const pinned = await pinEndpoint(endpoint, resolver);
         signal.throwIfAborted();
+        const streamRequested = body !== null && typeof body === "object" && "stream" in body && body.stream === true;
         return new Promise((resolve, reject) => {
             const selected = pinned.addresses[0];
             const lookup: LookupFunction = (_host, options, callback) => {
@@ -53,7 +107,8 @@ export function createPinnedModelTransport(resolver?: Resolver, readErrorRespons
             const bytes = Buffer.from(JSON.stringify(body));
             const request = https.request(pinned.url, {
                 method: "POST", agent: false, lookup, family: selected.family, rejectUnauthorized: true,
-                signal, headers: { "Content-Type": "application/json", "Content-Length": bytes.length, Authorization: `Bearer ${key}` },
+                signal, headers: { "Content-Type": "application/json", "Content-Length": bytes.length, Authorization: `Bearer ${key}`,
+                    ...(streamRequested && { Accept: "text/event-stream" }) },
             });
             const report = (reply: PinnedModelResponse) => {
                 resolve(reply);
@@ -88,6 +143,7 @@ export function createPinnedModelTransport(resolver?: Resolver, readErrorRespons
             request.on("response", response => {
                 const status = response.statusCode ?? 500;
                 const retryAfter = response.headers?.["retry-after"];
+                streamObserver?.onHeaders();
                 if (status >= 300 && status < 400 || (!readErrorResponses && (status < 200 || status >= 300))) {
                     report({ status, retryAfter, body: Buffer.alloc(0), state: "headers-only" });
                     response.destroy();
@@ -97,26 +153,32 @@ export function createPinnedModelTransport(resolver?: Resolver, readErrorRespons
                 let size = 0;
                 let settled = false;
                 const chunks: Buffer[] = [];
+                const mediaType = response.headers?.["content-type"]?.split(";", 1)[0].trim().toLowerCase();
+                const reader = streamRequested && status >= 200 && status < 300 && mediaType === "text/event-stream"
+                    ? eventStreamReader(streamObserver?.onEvent) : null;
                 const finish = (state: PinnedModelResponse["state"]) => {
                     if (settled) return;
                     settled = true;
                     signal.removeEventListener("abort", incomplete);
-                    report({ status, retryAfter, state, body: Buffer.concat(chunks, size) });
+                    report({ status, retryAfter, state, body: Buffer.concat(chunks, size),
+                        ...(reader && { eventStream: { malformed: reader.malformed } }) });
                 };
                 const incomplete = () => finish("incomplete");
                 response.on("data", (chunk: Buffer) => {
                     if (settled) return;
                     const available = MAX_MODEL_RESPONSE_BYTES - size;
-                    chunks.push(chunk.length <= available ? chunk : chunk.subarray(0, available));
-                    size += Math.min(chunk.length, available);
-                    if (chunk.length > available) {
-                        finish("over-limit");
+                    const bounded = chunk.length <= available ? chunk : chunk.subarray(0, available);
+                    chunks.push(bounded);
+                    size += bounded.length;
+                    reader?.read(bounded);
+                    if (chunk.length > available || reader?.done) {
+                        finish(chunk.length > available ? "over-limit" : "complete");
                         response.destroy();
                     }
                 });
                 response.on("error", incomplete);
                 response.on("close", incomplete);
-                response.on("end", () => finish(response.complete === false ? "incomplete" : "complete"));
+                response.on("end", () => finish(reader || response.complete === false ? "incomplete" : "complete"));
                 signal.addEventListener("abort", incomplete, { once: true });
                 if (signal.aborted) incomplete();
             });

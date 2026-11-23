@@ -17,11 +17,19 @@ const endpoint = z.string().min(1).max(2048);
 const apiKey = z.string().min(1).max(4096).regex(/^[\x21-\x7e]+$/);
 export const siteHttpOutputMode = z.enum(["text", "json_object", "json_schema"]);
 export type SiteHttpOutputMode = z.infer<typeof siteHttpOutputMode>;
-const maxInFlightPerRun = z.int32().positive();
+const httpConcurrency = z.int32().min(1).max(8);
+export const httpMaxTokens = z.int32().positive();
+export const httpReasoningEffort = z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/);
+const stageOptions = z.strictObject({ maxTokens: httpMaxTokens.optional(), reasoningEffort: httpReasoningEffort.optional() }).optional();
+const stageParams = z.strictObject({ analysis: stageOptions, editorial: stageOptions, review: stageOptions });
+export type SiteHttpStageParams = z.infer<typeof stageParams>;
+const httpTuning = {
+    outputMode: siteHttpOutputMode.default("text"), stageParams: stageParams.default({}), escalationModel: model.nullable().default(null),
+};
 
 const sharedInput = { model, timeoutMs: timeoutMs.default(SITE_MODEL_BUDGET.timeoutMs) };
 const codexInput = { ...sharedInput, provider: z.literal("codex-subscription"), model: model.default("gpt-6-luna"), effort: effort.default("max"), runtimeRef };
-const httpInput = { ...sharedInput, provider: z.literal("openai-compatible"), outputMode: siteHttpOutputMode.default("text"), maxInFlightPerRun: maxInFlightPerRun.default(1) };
+const httpInput = { ...sharedInput, ...httpTuning, provider: z.literal("openai-compatible"), maxInFlightPerRun: httpConcurrency.default(4) };
 
 export const siteConfigInputSchema = z.discriminatedUnion("provider", [
     z.strictObject({ ...codexInput, baseVersion: siteVersion }),
@@ -37,7 +45,9 @@ export const profileInputSchema = z.discriminatedUnion("provider", [
 ]);
 
 export const codexSettingsSchema = z.strictObject({ settingsVersion: z.literal(1), timeoutMs, effort, runtimeRef: runtimeRef.optional() });
-export const httpSettingsSchema = z.strictObject({ settingsVersion: z.literal(1), timeoutMs, endpoint, outputMode: siteHttpOutputMode, maxInFlightPerRun });
+// Migration 028 accepted any positive int32. Keep archived settings readable within the new concurrency limit.
+export const effectiveHttpConcurrency = z.int32().positive().default(1).transform(value => Math.min(value, 8));
+export const httpSettingsSchema = z.strictObject({ ...httpTuning, settingsVersion: z.literal(1), timeoutMs, endpoint, maxInFlightPerRun: effectiveHttpConcurrency });
 export type CodexSettings = z.infer<typeof codexSettingsSchema>;
 export type HttpSettings = z.infer<typeof httpSettingsSchema>;
 export type Credential = ReturnType<typeof encryptCredential>;
@@ -74,8 +84,12 @@ export function wrapProfileCredential(id: string, revision: number, secret: stri
         return credential;
     } catch { throw new SiteModelError("SITE_MODEL_UNAVAILABLE"); }
 }
+export function mentionsKey(value: string, key: string | undefined) {
+    return key !== undefined && (key.length >= 8 ? value.includes(key) : value === key);
+}
 export function maskedSettings(profile: Profile) {
     const { timeoutMs } = profile.settings;
-    return profile.provider === "codex-subscription" ? { timeoutMs, effort: profile.settings.effort }
-        : { timeoutMs, outputMode: profile.settings.outputMode, maxInFlightPerRun: profile.settings.maxInFlightPerRun };
+    if (profile.provider === "codex-subscription") return { timeoutMs, effort: profile.settings.effort };
+    const { outputMode, maxInFlightPerRun, stageParams, escalationModel } = profile.settings;
+    return { timeoutMs, outputMode, maxInFlightPerRun, stageParams, escalationModel };
 }

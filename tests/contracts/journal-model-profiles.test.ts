@@ -15,6 +15,7 @@ import {
 import { createSiteModelGateway, createSiteModelService, type SiteModelOriginal } from "../../src/server/journal/model";
 import { createGenerationStore, createJournalGenerator, executeLeasedJournalGeneration, prepareJournalCheck } from "../../src/server/journal/generation";
 import { closeDatabase, transaction } from "../../src/server/workspace/db";
+import type { PinnedModelTransport } from "../../src/server/workspace/transport";
 import { decryptCredential, encryptCredential } from "../../src/server/workspace/credentials";
 import { pinnedReply } from "../fixtures/journal-generation/model-transport";
 import { codexCliFixture } from "../fixtures/journal-generation/codex-cli";
@@ -156,6 +157,12 @@ database("named journal model profiles in isolated PostgreSQL", () => {
         expect(json(cli(["status"], undefined, newRing))).toMatchObject({ activeProfile: { name: "default", revision: 1 }, version: 11 });
         expect(migrate(newRing).status).toBe(0);
         expect(await activeHttp(11)).toEqual(active);
+        expect(active).toMatchObject({ stageParams: {}, escalationModel: null });
+        await pool.query("UPDATE site_inference_profiles SET settings=jsonb_set(settings,'{maxInFlightPerRun}','31')");
+        await pool.query("UPDATE site_inference_configs SET settings=jsonb_set(settings,'{maxInFlightPerRun}','31')");
+        expect(await activeHttp(11)).toMatchObject({ maxInFlightPerRun: 8, outputMode: "json_schema", stageParams: {}, escalationModel: null });
+        expect(json(cli(["status"], undefined, newRing))).toMatchObject({ version: 11, maxInFlightPerRun: 8 });
+        expect((await pool.query("SELECT settings->>'maxInFlightPerRun' AS value FROM site_inference_profiles")).rows).toEqual([{ value: "31" }]);
     });
     it.each([
         { label: "enabled Codex", version: 9, enabled: true, provider: "codex-subscription", model: "gpt-6-luna", settings: { runtimeRef: privateRuntime, effort: "max", timeoutMs: 240_000 } },
@@ -246,7 +253,14 @@ database("named journal model profiles in isolated PostgreSQL", () => {
         await setup();
         privateDir = await mkdtemp(join(tmpdir(), "hikari-profile-test-"));
         const file = join(privateDir, "settings.json");
-        await writeFile(file, JSON.stringify({ ...httpB, baseRevision: 0, outputMode: "json_object", maxInFlightPerRun: 2 }), { mode: 0o600 });
+        const stageParams = { analysis: { maxTokens: 512, reasoningEffort: "high" }, editorial: { maxTokens: 1024 }, review: { reasoningEffort: "low" } };
+        const escalationModel = "gateway-b/strong";
+        await writeFile(file, JSON.stringify({ ...httpB, baseRevision: 0, outputMode: "json_object", maxInFlightPerRun: 2, stageParams, escalationModel }), { mode: 0o600 });
+        for (const options of [{ maxInFlightPerRun: 9 }, { maxInFlightPerRun: 0 }, { stageParams: { review: { maxTokens: 0 } } }, { escalationModel: keyA }]) {
+            const rejected = cli(["profile", "save", "invalid", "-"], { ...httpA, baseRevision: 0, ...options });
+            expect(rejected.status).toBe(1);
+            expect(JSON.parse(rejected.stderr)).toEqual({ code: "SITE_MODEL_INVALID_INPUT" });
+        }
         expect(json(cli(["profile", "save", "A", "-"], { ...httpA, baseRevision: 0 }))).toMatchObject({ name: "A", revision: 1, active: false });
         expect(json(cli(["profile", "save", "B", file]))).toMatchObject({ name: "B", revision: 1, active: false });
         expect(json(cli(["profile", "save", "runner", "-"], { ...codex, baseRevision: 0 }))).toMatchObject({ revision: 1, active: false });
@@ -266,10 +280,13 @@ database("named journal model profiles in isolated PostgreSQL", () => {
         });
         let version = 0;
         for (const name of ["A", "B", "A", "runner", "A"]) {
-            expect(json(cli(["activate", name, "1", String(version)]))).toMatchObject({ version: version + 1, activeProfile: { name, revision: 1 } });
+            const expected = name === "A" ? { outputMode: "text", maxInFlightPerRun: 4, stageParams: {}, escalationModel: null }
+                : name === "B" ? { outputMode: "json_object", maxInFlightPerRun: 2, stageParams, escalationModel }
+                : { outputMode: null, maxInFlightPerRun: 1, stageParams: null, escalationModel: null };
+            expect(json(cli(["activate", name, "1", String(version)]))).toMatchObject({ version: version + 1, activeProfile: { name, revision: 1 }, ...expected });
             const result = await run(request(++version));
             expect(result).toMatchObject({ configVersion: version, output: { value: 7 } });
-            if (name !== "runner") expect(await activeHttp(version)).toMatchObject({ outputMode: name === "A" ? "text" : "json_object", maxInFlightPerRun: name === "A" ? 1 : 2 });
+            if (name !== "runner") expect(await activeHttp(version)).toMatchObject(expected);
         }
         const a = { endpoint: "https://8.8.8.8/prefix/v1/chat/completions", apiKey: keyA, model: httpA.model };
         expect(observed).toEqual([a,
@@ -279,6 +296,23 @@ database("named journal model profiles in isolated PostgreSQL", () => {
         const bad = cli(["activate", "A", "1", "0"]);
         expect(bad.status).toBe(1);
         expect(JSON.parse(bad.stderr)).toEqual({ code: "SITE_CONFIG_CONFLICT", currentVersion: version });
+
+        const stub = vi.fn<PinnedModelTransport>(async (_endpoint, _key, _body, _signal, authorize) => {
+            await authorize?.(() => {});
+            return pinnedReply(answer);
+        });
+        const gateway = createSiteModelGateway({ transport: stub });
+        const call = (modelOverride: string, configVersion: number) => gateway({
+            ...request(configVersion), modelOverride, generationRunId: randomUUID(), operation: "repair", allowedWriteKeys: ["b1"], responseSchema: {},
+        });
+        await expect(call(escalationModel, version)).rejects.toMatchObject({ code: "SITE_MODEL_INVALID_INPUT" });
+        expect(json(cli(["activate", "B", "1", String(version)]))).toMatchObject({ escalationModel, stageParams });
+        version++;
+        await expect(call(httpB.model, version)).rejects.toMatchObject({ code: "SITE_MODEL_INVALID_INPUT" });
+        expect(stub).not.toHaveBeenCalled();
+        await expect(call(escalationModel, version)).resolves.toMatchObject({ requested: { model: escalationModel }, payload: '{"value":7}' });
+        expect(stub).toHaveBeenCalledExactlyOnceWith("https://1.1.1.1/another-prefix/chat/completions", keyB,
+            expect.objectContaining({ model: escalationModel }), expect.any(AbortSignal), expect.any(Function), expect.any(Function), undefined);
     }, 20_000);
     it("switches Codex to default text and back through CLI and the normal leased whole-edition entry", async () => {
         await setup();

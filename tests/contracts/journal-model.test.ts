@@ -39,6 +39,16 @@ async function configure(provider: "http" | "codex" = "http", outputMode?: SiteH
 const rawRequest = (version: number): SiteModelRequest => ({
     ...request(version), generationRunId: randomUUID(), operation: "generation", allowedWriteKeys: ["b1"], responseSchema: z.toJSONSchema(outputSchema),
 });
+const v2Prompt = { system: "只使用公共事实写作。", user: '固定前缀\n示例 {"answer":"雨街"}' };
+const v2Request = (configVersion: number): SiteModelRequest => ({
+    configVersion, requestId: randomUUID(), generationRunId: randomUUID(), purpose: "probe", promptVersion: "test-v2",
+    operation: "generation", allowedWriteKeys: ["b1"], responseSchema: { type: "object" }, prompt: v2Prompt,
+});
+const delta = (content: string, finish_reason?: string) => ({
+    model: "observed-stream-model", choices: [{ index: 0, delta: { content }, finish_reason }],
+});
+const streamUsage = { choices: [], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15, prompt_tokens_details: { cached_tokens: 7 } } };
+const frame = (event: unknown) => `data: ${JSON.stringify(event)}\n\n`;
 
 describe("public inference tool-free catalog and input boundary", () => {
     it("removes model-catalog tools that override ordinary feature toggles", () => {
@@ -220,6 +230,95 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
             const stub = replyWith({ choices: [{ message: { content: malformed } }] });
             await expect(createSiteModelGateway({ transport: stub })(rawRequest(version))).rejects.toMatchObject({ code: "SITE_MODEL_INVALID_JSON" });
         }
+    });
+    it.each(["text", "json_object", "json_schema"] as const)("sends explicit V2 messages verbatim in %s mode", async mode => {
+        const { version } = await configure("http", mode);
+        const stub = vi.fn<PinnedModelTransport>(replyWith(response));
+        const schema = { type: "object", description: "schema-only-marker".repeat(2000) };
+        await createSiteModelGateway({ transport: stub })({ ...v2Request(version), responseSchema: schema });
+        const body = stub.mock.calls[0][2];
+        expect(body).toMatchObject({ stream: false, messages: [
+            { role: "system", content: v2Prompt.system }, { role: "user", content: v2Prompt.user },
+        ] });
+        expect(body).not.toHaveProperty("max_tokens");
+        expect(body).not.toHaveProperty("reasoning_effort");
+        expect(body).not.toHaveProperty("stream_options");
+        if (mode === "json_schema") expect(body).toHaveProperty("response_format.json_schema.schema", schema);
+        else {
+            expect(JSON.stringify(body)).not.toContain("schema-only-marker");
+            if (mode === "text") expect(body).not.toHaveProperty("response_format");
+            else expect(body).toHaveProperty("response_format", { type: "json_object" });
+        }
+    });
+    it("joins SSE deltas, preserves final usage and passes explicit HTTP tuning", async () => {
+        const { version } = await configure();
+        const events = [delta('{"answer":"雨'), delta('街"}'), delta("", "stop"), streamUsage];
+        const raw = events.map(frame).join("") + "data: [DONE]\n\n";
+        const capture = vi.fn();
+        const stub = vi.fn<PinnedModelTransport>(async (_endpoint, _key, _body, _signal, authorize, _receive, stream) => {
+            await authorize?.(() => {});
+            stream!.onHeaders();
+            for (const event of events) stream!.onEvent(event);
+            return pinnedReply(raw, { eventStream: { malformed: false } });
+        });
+        const result = await createSiteModelGateway({ transport: stub })({
+            ...v2Request(version), stream: true, maxTokens: 512, reasoningEffort: "high", onOriginal: capture,
+        });
+        expect(result).toMatchObject({ payload: '{"answer":"雨街"}', observed: { model: "observed-stream-model" }, requested: { effort: "high" },
+            usage: { inputTokens: 10, cachedInputTokens: 7, outputTokens: 5, totalTokens: 15 },
+            receipt: { usageState: "reported", finishReason: "stop", httpStatus: 200, responseComplete: true, responseBytes: Buffer.byteLength(raw) } });
+        expect(stub.mock.calls[0][2]).toMatchObject({ stream: true, stream_options: { include_usage: true }, max_tokens: 512, reasoning_effort: "high" });
+        expect(capture).toHaveBeenCalledExactlyOnceWith({ source: "http-body", bytes: new Uint8Array(Buffer.from(raw)), complete: true });
+    });
+    it.each(["idle", "total", "cancel", "disconnect"] as const)("classifies SSE %s and retains received metadata", async scenario => {
+        const { version } = await configure();
+        const external = new AbortController();
+        const finish = delta('{"answer":"雨街"}', "stop");
+        const partial = { choices: [], usage: { prompt_tokens: 10, prompt_tokens_details: { cached_tokens: 7 } } };
+        const raw = scenario === "disconnect" ? frame(finish) : frame(finish) + frame(partial);
+        const stub: PinnedModelTransport = async (_endpoint, _key, _body, signal, authorize, receive, stream) => {
+            await authorize?.(() => {});
+            signal.throwIfAborted();
+            stream!.onHeaders();
+            stream!.onEvent(finish);
+            const reply = pinnedReply(raw, { state: "incomplete", eventStream: { malformed: false } });
+            if (scenario === "disconnect") return reply;
+            stream!.onEvent(partial);
+            return new Promise(resolve => {
+                const cadence = setInterval(() => stream!.onEvent(scenario === "total" ? partial : { heartbeat: true }), 15);
+                signal.addEventListener("abort", () => {
+                    clearInterval(cadence);
+                    receive?.(reply);
+                    resolve(reply);
+                }, { once: true });
+                if (scenario === "cancel") external.abort();
+            });
+        };
+        const idle = 200;
+        const started = Date.now();
+        const deadline = started + (scenario === "total" ? 500 : 2000);
+        const result = await createSiteModelGateway({ transport: stub, streamIdleTimeoutMs: idle })({
+            ...v2Request(version), stream: true, deadline, signal: external.signal,
+        }).catch(error => error);
+        const missing = scenario === "disconnect";
+        expect(result).toMatchObject({ code: scenario === "cancel" ? "SITE_MODEL_CANCELLED" : missing ? "SITE_MODEL_INCOMPLETE_RESPONSE" : "SITE_MODEL_TIMEOUT",
+            execution: { usage: { inputTokens: missing ? null : 10, cachedInputTokens: missing ? null : 7, outputTokens: null, totalTokens: null },
+                receipt: { usageState: missing ? "unknown" : "partial", finishReason: "stop", httpStatus: 200, responseComplete: false } } });
+        if (scenario === "idle") expect(result.execution.durationMs).toBeLessThan(1000);
+        if (scenario === "total") expect(new Date(result.execution.finishedAt).getTime()).toBeGreaterThanOrEqual(deadline);
+        expect(result).not.toHaveProperty("payload");
+    });
+    it.each([[400, "SITE_MODEL_REQUEST_REJECTED"], [402, "SITE_MODEL_QUOTA_EXCEEDED"],
+        [429, "SITE_MODEL_RATE_LIMITED"], [500, "SITE_MODEL_UNAVAILABLE"]] as const)("classifies non-SSE HTTP %s inside a streaming call", async (status, code) => {
+        const { version } = await configure();
+        const stub: PinnedModelTransport = async (_endpoint, _key, _body, _signal, authorize, _receive, stream) => {
+            await authorize?.(() => {});
+            stream!.onHeaders();
+            return pinnedReply({ error: secret }, { status, retryAfter: "12" });
+        };
+        const error = await createSiteModelGateway({ transport: stub })({ ...v2Request(version), stream: true }).catch(error => error);
+        expect(error).toMatchObject({ code, execution: { receipt: { httpStatus: status, retryAfterAt: expect.any(String), usageState: "unknown" } } });
+        expect(JSON.stringify(error)).not.toContain(secret);
     });
     it("binds an immutable write scope to each raw request and denies any review write keys", async () => {
         const { version } = await configure();

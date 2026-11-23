@@ -26,6 +26,8 @@ function fakeConnection(options: {
     retryAfter?: string;
     incomplete?: boolean;
     tlsError?: boolean;
+    contentType?: string;
+    write?: (response: PassThrough) => void;
 } = {}) {
     const sent: Buffer[] = [];
     let requestOptions: https.RequestOptions | undefined;
@@ -41,10 +43,11 @@ function fakeConnection(options: {
         request.destroy = (error?: Error) => { destroyed = true; if (error)
             queueMicrotask(() => request.emit("error", error)); };
         request.end = (body: Buffer) => { sent.push(body); const response = new PassThrough() as PassThrough & {
-            statusCode: number; headers: { "retry-after"?: string };
-        }; response.statusCode = options.status ?? 200; response.headers = { "retry-after": options.retryAfter };
+            statusCode: number; headers: { "retry-after"?: string; "content-type"?: string };
+        }; response.statusCode = options.status ?? 200; response.headers = { "retry-after": options.retryAfter, "content-type": options.contentType };
         queueMicrotask(() => {
             request.emit("response", response);
+            if (options.write) { options.write(response); return; }
             const body = options.body ?? '{"choices":[{"message":{"content":"ok"}}]}';
             if (options.incomplete) { response.write(body); response.destroy(new Error("fixture socket-body-closed")); }
             else response.end(body);
@@ -128,5 +131,45 @@ describe("pinned model transport (injected DNS/socket; no live external model)",
         expect(receive).toHaveBeenCalledExactlyOnceWith(reply);
         expect(connection.sent).toHaveLength(1);
         expect(https.request).toHaveBeenCalledTimes(1);
+    });
+    it("reads SSE event boundaries incrementally across UTF-8 and CRLF splits and terminates on DONE", async () => {
+        const chunk = { choices: [{ index: 0, delta: { content: "雨" } }] };
+        const usage = { choices: [], usage: { prompt_tokens: 5, prompt_tokens_details: { cached_tokens: 3 }, completion_tokens: 1, total_tokens: 6 } };
+        const writes = Buffer.from(`\uFEFF: gateway heartbeat\r\n\r\ndata: ${JSON.stringify(chunk)}\r\n\r\ndata: ${JSON.stringify(usage)}\n\ndata: [DONE]\n\n`);
+        const onHeaders = vi.fn(), onEvent = vi.fn(), receive = vi.fn();
+        const connection = fakeConnection({ contentType: "Text/Event-Stream; charset=utf-8", write: response => {
+            for (const byte of writes) response.write(Buffer.from([byte]));
+        } });
+        const reply = await createPinnedModelTransport(async () => [{ address: "8.8.8.8", family: 4 }])("https://model.example/v1", "key-secret", { stream: true },
+            new AbortController().signal, send => Promise.resolve(send()), receive, { onHeaders, onEvent });
+        expect(reply).toMatchObject({ state: "complete", eventStream: { malformed: false }, body: writes });
+        expect(onHeaders).toHaveBeenCalledTimes(1);
+        expect(onEvent.mock.calls).toEqual([[chunk], [usage]]);
+        expect(receive).toHaveBeenCalledExactlyOnceWith(reply);
+        expect(connection.requestOptions.headers).toMatchObject({ Accept: "text/event-stream", Authorization: "Bearer key-secret" });
+    });
+    it.each(["incomplete", "over-limit"] as const)("retains previous SSE events and bounded bytes when response is %s", async state => {
+        const event = { choices: [{ delta: {}, finish_reason: "stop" }] };
+        const frame = `data: ${JSON.stringify(event)}\n\n`;
+        const onEvent = vi.fn();
+        fakeConnection({ contentType: "text/event-stream", write: response => {
+            response.write(frame);
+            if (state === "incomplete") response.destroy(new Error("fixture disconnect"));
+            else response.write("x".repeat(MAX_MODEL_RESPONSE_BYTES));
+        } });
+        const reply = await createPinnedModelTransport(async () => [{ address: "8.8.8.8", family: 4 }])("https://model.example/v1", "key-secret", { stream: true },
+            new AbortController().signal, undefined, undefined, { onHeaders() {}, onEvent });
+        expect(reply.state).toBe(state);
+        expect(reply.body.length).toBe(state === "over-limit" ? MAX_MODEL_RESPONSE_BYTES : Buffer.byteLength(frame));
+        expect(onEvent).toHaveBeenCalledExactlyOnceWith(event);
+    });
+    it("rejects a malformed SSE event without losing later valid data in the same response", async () => {
+        const onEvent = vi.fn();
+        const event = { choices: [{ delta: { content: "雨" }, finish_reason: "stop" }] };
+        fakeConnection({ contentType: "text/event-stream", body: `data: bad-json\n\ndata: ${JSON.stringify(event)}\n\ndata: [DONE]\n\n` });
+        const reply = await createPinnedModelTransport(async () => [{ address: "8.8.8.8", family: 4 }])("https://model.example/v1", "key-secret", { stream: true },
+            new AbortController().signal, undefined, undefined, { onHeaders() {}, onEvent });
+        expect(reply).toMatchObject({ state: "complete", eventStream: { malformed: true } });
+        expect(onEvent).toHaveBeenCalledExactlyOnceWith(event);
     });
 });

@@ -6,13 +6,13 @@ import { pinEndpoint } from "../../workspace/endpoint";
 import { cancelSiteCalls } from "./inflight";
 import { SiteModelError } from "./errors";
 import {
-    LEGACY_PROFILE_NAME, SITE_MODEL_BUDGET, maskedSettings, profileInputSchema, profileName, profileRevision,
+    LEGACY_PROFILE_NAME, SITE_MODEL_BUDGET, effectiveHttpConcurrency, maskedSettings, mentionsKey, profileInputSchema, profileName, profileRevision,
     readProfile, readProfileCredential, siteConfigInputSchema, siteVersion, wrapProfileCredential,
-    type Credential, type Profile, type ProfileRow, type SiteHttpOutputMode,
+    type Credential, type HttpSettings, type Profile, type ProfileRow, type SiteHttpOutputMode, type SiteHttpStageParams,
 } from "./profile-settings";
 
 export { SITE_MODEL_BUDGET, siteConfigInputSchema } from "./profile-settings";
-export type { SiteConfigInput, SiteHttpOutputMode } from "./profile-settings";
+export type { SiteConfigInput, SiteHttpOutputMode, SiteHttpStageParams } from "./profile-settings";
 
 type Selection = {
     version: number; enabled: boolean; active_profile_id: string | null; active_profile_revision: number | null;
@@ -20,9 +20,10 @@ type Selection = {
 type SiteRow = Selection & {
     provider: Profile["provider"] | null; model: string | null; settings: Record<string, unknown>; active_name: string | null;
 };
+type HttpOptions = Omit<HttpSettings, "settingsVersion" | "timeoutMs">;
 export type ActiveSiteConfig = { version: number; profileId: string; profileRevision: number; model: string; timeoutMs: number } & (
     { provider: "codex-subscription"; effort: string; runtimeRef: string; maxInFlightPerRun: 1 } |
-    { provider: "openai-compatible"; endpoint: string; credential: Credential; outputMode: SiteHttpOutputMode; maxInFlightPerRun: number }
+    ({ provider: "openai-compatible"; credential: Credential } & HttpOptions)
 );
 type ProfileView = Pick<Profile, "name" | "provider" | "model" | "revision"> & { active: boolean; ready: boolean };
 
@@ -33,7 +34,9 @@ function statusView(row: SiteRow | undefined) {
         effort: row?.provider === "codex-subscription" ? row.settings.effort as string ?? null : null,
         timeoutMs: row?.settings.timeoutMs as number ?? SITE_MODEL_BUDGET.timeoutMs,
         outputMode: row?.provider === "openai-compatible" ? row.settings.outputMode as SiteHttpOutputMode ?? null : null,
-        maxInFlightPerRun: row?.settings.maxInFlightPerRun as number ?? 1,
+        maxInFlightPerRun: effectiveHttpConcurrency.safeParse(row?.settings.maxInFlightPerRun).data ?? 1,
+        stageParams: row?.provider === "openai-compatible" ? row.settings.stageParams as SiteHttpStageParams ?? {} : null,
+        escalationModel: row?.provider === "openai-compatible" ? row.settings.escalationModel as string ?? null : null,
         activeProfile: row?.enabled && row.active_name ? { name: row.active_name, revision: row.active_profile_revision! } : null,
         inputBytes: SITE_MODEL_BUDGET.inputBytes, outputBytes: SITE_MODEL_BUDGET.outputBytes, totalUsageLimit: null,
     };
@@ -77,8 +80,8 @@ export async function loadSiteConfig(version?: number): Promise<ActiveSiteConfig
         return { ...shared, provider: profile.provider, effort: profile.settings.effort, runtimeRef: profile.settings.runtimeRef, maxInFlightPerRun: 1 };
     }
     if (profile.provider === "openai-compatible" && profile.credential) {
-        const { endpoint, outputMode, maxInFlightPerRun } = profile.settings;
-        return { ...shared, provider: profile.provider, endpoint, credential: profile.credential, outputMode, maxInFlightPerRun };
+        const { endpoint, outputMode, maxInFlightPerRun, stageParams, escalationModel } = profile.settings;
+        return { ...shared, provider: profile.provider, endpoint, credential: profile.credential, outputMode, maxInFlightPerRun, stageParams, escalationModel };
     }
     throw new SiteModelError("SITE_MODEL_UNAVAILABLE");
 }
@@ -144,7 +147,7 @@ async function readStatus(client: PoolClient) {
 
 type ProfileInput =
     | { model: string; timeoutMs: number; provider: "codex-subscription"; runtimeRef: string; effort: "low" | "medium" | "high" | "xhigh" | "max" }
-    | { model: string; timeoutMs: number; provider: "openai-compatible"; endpoint: string; apiKey?: string; outputMode: SiteHttpOutputMode; maxInFlightPerRun: number };
+    | ({ model: string; timeoutMs: number; provider: "openai-compatible"; apiKey?: string } & HttpOptions);
 function makeProfile(name: string, row: ProfileRow | undefined, input: ProfileInput): Profile {
     const { model, timeoutMs } = input;
     const shared = { name, id: row?.id ?? randomUUID(), revision: nextVersion(row?.revision ?? 0), model };
@@ -160,9 +163,12 @@ function makeProfile(name: string, row: ProfileRow | undefined, input: ProfileIn
             throw new SiteModelError("SITE_MODEL_INVALID_INPUT");
         key = readProfileCredential(previous.id, previous.revision, previous.credential);
     }
+    const { endpoint, outputMode, maxInFlightPerRun, stageParams, escalationModel } = input;
+    if ([model, escalationModel, ...Object.values(stageParams).map(stage => stage?.reasoningEffort)]
+        .some(value => typeof value === "string" && mentionsKey(value, key))) throw new SiteModelError("SITE_MODEL_INVALID_INPUT");
     return {
         ...shared, provider: input.provider,
-        settings: { settingsVersion: 1, timeoutMs, endpoint: input.endpoint, outputMode: input.outputMode, maxInFlightPerRun: input.maxInFlightPerRun },
+        settings: { settingsVersion: 1, timeoutMs, endpoint, outputMode, maxInFlightPerRun, stageParams, escalationModel },
         credential: wrapProfileCredential(shared.id, shared.revision, key),
     };
 }
