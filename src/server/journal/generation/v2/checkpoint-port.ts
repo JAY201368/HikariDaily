@@ -25,6 +25,8 @@ export type JournalV2RunProgress = {
     status: 'running' | 'assembled' | 'completed' | 'failed' | 'superseded';
     frozenAnalysis: JournalV2FrozenAnalysis | null;
     technicalRetriesUsed: number;
+    /** Shared provider cooldown reserved with a technical retry; retained across claims. */
+    retryNotBeforeAt: string | null;
     fallbackSectionIds: string[];
     usage: JournalV2Usage;
 };
@@ -75,7 +77,10 @@ export type JournalV2CheckpointMutation = Readonly<{
 }>;
 
 export interface JournalCheckpointStore {
-    /** Continue the same unfinished identity with its original deadline, or insert the proposed run. */
+    /**
+     * Continue the same unfinished identity with its original deadline, or return its failed
+     * checkpoint so a terminal budget cannot reset. New work requires a new generation identity.
+     */
     open(input: Readonly<{identity: JournalV2RunIdentity; proposedRunId: string; deadlineAt: string}>): Promise<JournalV2Checkpoint>;
     load(runId: string): Promise<JournalV2Checkpoint | null>;
     /**

@@ -41,13 +41,13 @@
 **Verification:** L2。运行 `tests/unit/journal-v2-analysis.test.ts`、`pnpm typecheck` 与定向 ESLint，检查冻结样本简报字节数与融合映射边界。
 **Evidence:** [T02-E1](ACCEPTANCE.md#t02-e1--精简简报与冻结融合)。13 项定向单测、类型、定向 ESLint 与冻结目录检查通过。
 
-### [ ] T03 — 实现 4 组并行编辑、分层轻审与返修/升级/降级引擎
+### [x] T03 — 实现 4 组并行编辑、分层轻审与返修/升级/降级引擎
 
 **Dependencies:** T02
 **Worker:** spec-worker-sol-xhigh
 **Routing rationale:** 并发组调度、稳定前缀复用、宽松容错的组内/跨组审查、每栏 2 次返修与升级切换、边缘手册降级及技术重试状态机耦合度高，需要严格状态不变量。
 **Requirements:** [R03、R04、R05](REQUIREMENTS.md)，设计 §3.3、§3.4、§4、§5。
-**Scope:** 新增 `src/server/journal/generation/v2/{groups.ts,prompts.ts,validate.ts,review.ts,fallback.ts,engine.ts,memory-store.ts}` 及全面单元测试 `tests/unit/journal-v2-engine.test.ts`。仅通过 T02 的 `JournalCheckpointStore` 端口读写状态，暂不写 PostgreSQL 迁移（归 T04）。
+**Scope:** 新增 `src/server/journal/generation/v2/{groups.ts,prompts.ts,validate.ts,review.ts,fallback.ts,engine.ts,memory-store.ts}` 及全面单元测试 `tests/unit/journal-v2-engine.test.ts`。通过 `JournalCheckpointStore` 端口读写状态。运行进度支持持久退避时间，PostgreSQL 迁移归 T04。
 **Behavior:**
 1. 固定按 4 个高内聚语义主题组（`overview` / `landscape` / `portrait` / `street`）规划栏目，单组超 10 栏自动拆为 `core` + `manual` 两小组；每组消息严格使用 `StablePrefix` + 本组后缀（自然中文 `{short, full, knowledgeKeys}`，附精简字段示例而非原始 JSON Schema）。
 2. 实现轻量确定性硬校验 `validateSectionHard`（JSON 结构、必需键、长度上下限、安全文本 `unsafeProse`、授权 `knowledgeKeys`），零中文语义正则。
@@ -62,6 +62,7 @@
 - A4. 从中途已保存的内存 Checkpoint 恢复运行，已验收栏目零新增派发，原栏目审查版本、组级轮次、整期截止及未到期的供应商退避时间保留。
 - A5. 协议替身执行初审失败 → 一修 → 二审仍失败 → 二修使用已配置的升级模型 → 三审增量终审。覆盖三审通过、核心栏耗尽阻断、边缘栏耗尽转确定性降级，断言同组合格栏零重审、`FALLBACK_READY` 零模型审查和缺最终版本证明时拒绝装配。另覆盖硬校验先占用一次返修、二审再次失败时直接耗尽，以及总览或 `advice` 的跨组三轮与普通手册改动的零新增跨组审查。
 **Verification:** L2。运行 `tests/unit/journal-v2-engine.test.ts`、`pnpm typecheck` 与定向 ESLint，覆盖全部正反例与并发边界。
+**Evidence:** [T03-E1](ACCEPTANCE.md#t03-e1--分组编排三轮审查与增量恢复)。T03 33 项与 T02 回归 13 项通过，类型、定向 ESLint 及冻结目录检查通过。
 
 ### [ ] T04 — 实现迁移 029 与 PostgreSQL 轻量块级 Checkpoint 持久化
 
@@ -79,7 +80,7 @@
 **Acceptance:**
 - A1. 在全新及从 028 升级的隔离 PostgreSQL 上成功执行迁移 029，不破坏既有表与数据。
 - A2. 隔离库双连接并发测试证明：合法并发栏写入互不冲突；旧 fence 或过时 revision 写入被 CAS 拒绝；重复写入幂等。
-- A3. 模拟中断后恢复查询，精确还原未完结 `run_id`、原 `deadline_at`、已验收栏目集合、审查轮次及对应栏目修订、累计 `usage_summary`、`technical_retries_used` 与 `retry_not_before_at`。配置或知识摘要变化时不复用旧轮次。
+- A3. 模拟中断后恢复查询，精确还原未完结 `run_id`、原 `deadline_at`、已验收栏目集合、审查轮次及对应栏目修订、累计 `usage_summary`、`technical_retries_used` 与 `retry_not_before_at`。同一失败目标继续关闭。配置或知识摘要变化时不复用旧轮次。
 **Verification:** L3。在临时隔离 PostgreSQL 18 运行迁移与 `tests/contracts/journal-v2-checkpoints.test.ts` 及 `pnpm typecheck`。
 
 ### [ ] T05 — 对接真实 Checkpoint 并在隔离环境完成真实模型基准与续跑验收

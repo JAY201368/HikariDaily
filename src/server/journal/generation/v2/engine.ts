@@ -1,0 +1,657 @@
+import { randomUUID } from 'node:crypto';
+import type { FusionParameters } from '../../../../domain/photography/fusion';
+import { callSiteModel, SiteModelError, type SiteModelExecution, type SiteModelRequest } from '../../model';
+import type { SiteHttpStageParams } from '../../model/profile-settings';
+import { digest } from '../../store/contracts';
+import type { JournalContent, KnowledgeSelection, ModelArtifact } from '../contracts';
+import { buildStablePrefix, compileCompactAnalysis, digestStablePrefix } from './analysis';
+import { buildAnalysisPrompt, projectBrief } from './brief';
+import type {
+    JournalCheckpointStore, JournalV2Checkpoint, JournalV2CheckpointIssue, JournalV2CheckpointMutation, JournalV2FrozenAnalysis, JournalV2Item,
+    JournalV2ItemCheckpoint, JournalV2RunIdentity, JournalV2RunProgress,
+} from './checkpoint-port';
+import {
+    JOURNAL_V2_LIMITS, JOURNAL_V2_PROTOCOL, type CompactBrief, type EditorialGroupPlan, type EditorialSectionPlan,
+    type JournalV2ReviewProgress, type JournalV2Usage, type StablePrefix,
+} from './contracts';
+import { buildV2Foundation, fallbackDraft } from './fallback';
+import { CROSS_GROUP, isManualSection, planEditorialGroups, planReviewUnits, type EditorialUnit } from './groups';
+import {
+    analysisCorrectionPrompt, analysisResponseSchema, buildEditorialPrompt, buildReviewPrompt, editorialResponseSchema,
+    PROMPT_VERSION, reviewResponseSchema,
+} from './prompts';
+import {
+    fieldForSection, hasReviewProof, rationalesForUnit, rationaleSubjects, readReviewFindings, sameRevision, sectionRevision,
+    type ReviewField,
+} from './review';
+import {
+    assembleJournalV2, checkpointIssue, decodeModelJson, JournalV2EngineError, readModelObject, sectionKey, validateSectionHard,
+} from './validate';
+
+export { JournalV2EngineError } from './validate';
+
+export type JournalV2ModelProfile =
+    | {provider: 'codex-subscription'}
+    | {provider: 'openai-compatible'; maxInFlightPerRun?: number; stageParams?: SiteHttpStageParams; escalationModel?: string | null};
+
+export type JournalV2Options = {
+    identity: JournalV2RunIdentity;
+    models: ModelArtifact;
+    knowledge: readonly KnowledgeSelection[];
+    knowledgeCoverage?: JournalContent['knowledgeCoverage'];
+    fusionParameters?: FusionParameters;
+    store: JournalCheckpointStore;
+    model: JournalV2ModelProfile;
+    claimStartedAt?: number;
+    proposedRunId?: string;
+    signal?: AbortSignal;
+    verifyAuthority?: (signal: AbortSignal) => Promise<void>;
+    authorizeDispatch?: SiteModelRequest['authorize'];
+    callModel?: typeof callSiteModel;
+    now?: () => number;
+};
+
+type Item<T extends JournalV2Item['kind']> = Extract<JournalV2ItemCheckpoint, {kind: T}>;
+type ReviewPayload = NonNullable<JournalV2ReviewProgress['pending']>;
+type Stage = 'analysis' | 'editorial' | 'review';
+type CallSpec = {
+    stage: Stage; purpose: string; prompt: StablePrefix; schema: Record<string, unknown>; escalate?: boolean;
+} & ({operation: 'generation' | 'repair'; keys: readonly string[]} | {operation: 'review'});
+type CallOutput = {payload: string | null; lastModel: string | null; lastUsage: JournalV2Item['lastUsage']; formatCode?: string};
+type AttemptOutcome = {output: CallOutput} | {retryAt: number};
+
+const RETRY_BACKOFF_MS = [10_000, 30_000, 60_000];
+const REPAIR_RESERVED = 'REPAIR_RESERVED';
+const EMPTY_ITEM = {revision: 0, repairCount: 0, contentDigest: null, payload: null, lastModel: null, lastUsage: null, issues: []};
+const EMPTY_REVIEW: JournalV2ReviewProgress = {roundsUsed: 0, rounds: [], pending: null};
+
+function item<T extends JournalV2Item['kind']>(snapshot: JournalV2Checkpoint, key: string, kind: T): Item<T> | undefined {
+    const row = snapshot.items.find(entry => entry.itemKey === key);
+    return row?.kind === kind ? row as Item<T> : undefined;
+}
+function update(next: JournalV2Item, previous?: JournalV2ItemCheckpoint) {
+    // Checkpoint values own CAS metadata, which must not enter persisted item payloads.
+    const value: JournalV2Item & {version?: number} = {...next};
+    delete value.version;
+    return {expectedVersion: previous?.version ?? null, next: value};
+}
+function runUpdate(snapshot: JournalV2Checkpoint, next: Partial<JournalV2RunProgress>) {
+    return {expectedVersion: snapshot.run.version, next: {...snapshot.run.progress, ...next}};
+}
+function receiptUsage(execution: SiteModelExecution | undefined): CallOutput['lastUsage'] {
+    if (!execution?.receipt || execution.receipt.dispatchState === 'not-dispatched') return null;
+    const {inputTokens, cachedInputTokens, outputTokens} = execution.usage;
+    return {inputTokens, cachedInputTokens, outputTokens, providerMs: execution.receipt.providerDurationMs ?? 0};
+}
+function settleUsage(usage: JournalV2Usage, execution: SiteModelExecution | undefined): JournalV2Usage {
+    const measurement = receiptUsage(execution);
+    if (execution?.receipt?.dispatchState === 'not-dispatched')
+        return {...usage, calls: usage.calls - 1, unknownUsageCalls: usage.unknownUsageCalls - 1};
+    if (!measurement) return usage;
+    const sum = (a: number | null, b: number | null) => b === null ? a : (a ?? 0) + b;
+    const fullyReported = execution?.receipt?.dispatchState === 'dispatched' && execution.receipt.usageState === 'reported' &&
+        measurement.inputTokens !== null && measurement.cachedInputTokens !== null && measurement.outputTokens !== null;
+    return {
+        calls: usage.calls, unknownUsageCalls: usage.unknownUsageCalls - Number(fullyReported),
+        inputTokens: sum(usage.inputTokens, measurement.inputTokens), cachedInputTokens: sum(usage.cachedInputTokens, measurement.cachedInputTokens),
+        outputTokens: sum(usage.outputTokens, measurement.outputTokens), providerMs: usage.providerMs + measurement.providerMs,
+    };
+}
+
+class Execution {
+    readonly now: () => number;
+    readonly signal: AbortSignal;
+    runId = '';
+    private readonly controller = new AbortController();
+    private readonly model: JournalV2ModelProfile;
+    private readonly baseConcurrency: number;
+    private concurrency: number;
+    private inFlight = 0;
+    private cooldownUntil = 0;
+    private readonly waiters = new Set<() => void>();
+    private deadline = Infinity;
+    private timer?: ReturnType<typeof setTimeout>;
+    private writes = Promise.resolve();
+
+    constructor(private readonly options: JournalV2Options) {
+        this.now = options.now ?? (() => Date.now());
+        this.signal = this.controller.signal;
+        this.model = structuredClone(options.model);
+        this.baseConcurrency = this.model.provider === 'codex-subscription' ? 1 : this.model.maxInFlightPerRun ?? 4;
+        if (!Number.isInteger(this.baseConcurrency) || this.baseConcurrency < 1 || this.baseConcurrency > 8)
+            throw new JournalV2EngineError('JOURNAL_V2_MODEL_CONCURRENCY');
+        this.concurrency = this.baseConcurrency;
+        options.signal?.addEventListener('abort', this.cancel, {once: true});
+        if (options.signal?.aborted) this.cancel();
+    }
+
+    setDeadline(deadline: number) {
+        if (!Number.isFinite(deadline)) throw new JournalV2EngineError('JOURNAL_V2_DEADLINE');
+        this.deadline = deadline;
+        clearTimeout(this.timer);
+        this.check();
+        this.timer = setTimeout(() => this.controller.abort(new JournalV2EngineError('JOURNAL_V2_DEADLINE')), Math.max(1, deadline - this.now()));
+    }
+
+    resetConcurrency() {
+        if (this.now() >= this.cooldownUntil) this.concurrency = this.baseConcurrency;
+    }
+
+    restoreCooldown(at: string | null) {
+        if (at === null) return;
+        this.cooldownUntil = Date.parse(at);
+        if (!Number.isFinite(this.cooldownUntil)) throw new JournalV2EngineError('JOURNAL_V2_RETRY_COOLDOWN');
+        if (this.cooldownUntil > this.now()) this.reduceConcurrency();
+    }
+
+    private reduceConcurrency() {
+        this.concurrency = Math.max(1, Math.floor(this.concurrency / 2));
+    }
+
+    close() {
+        clearTimeout(this.timer);
+        this.options.signal?.removeEventListener('abort', this.cancel);
+        this.cancel();
+    }
+
+    private cancel = () => this.controller.abort(new JournalV2EngineError('JOURNAL_V2_CANCELLED'));
+
+    private check() {
+        if (this.now() >= this.deadline) this.controller.abort(new JournalV2EngineError('JOURNAL_V2_DEADLINE'));
+        this.signal.throwIfAborted();
+    }
+
+    async through<T>(action: () => Promise<T>): Promise<T> {
+        this.check();
+        let abort!: () => void;
+        const interrupted = new Promise<never>((_resolve, reject) => {
+            abort = () => reject(this.signal.reason);
+            this.signal.addEventListener('abort', abort, {once: true});
+        });
+        try {
+            const result = await Promise.race([interrupted, action()]);
+            this.check();
+            return result;
+        } finally {
+            this.signal.removeEventListener('abort', abort);
+        }
+    }
+
+    async verifyAuthority() {
+        await this.through(async () => this.options.verifyAuthority?.(this.signal));
+    }
+
+    async read(): Promise<JournalV2Checkpoint> {
+        const snapshot = await this.through(() => this.options.store.load(this.runId));
+        if (!snapshot) throw new JournalV2EngineError('JOURNAL_V2_CHECKPOINT_LOST');
+        return snapshot;
+    }
+
+    mutate(build: (snapshot: JournalV2Checkpoint) => JournalV2CheckpointMutation | undefined) {
+        const write = this.writes.then(async () => {
+            for (;;) {
+                const current = await this.read();
+                if (!['running', 'assembled'].includes(current.run.progress.status))
+                    throw new JournalV2EngineError('JOURNAL_V2_RUN_CLOSED');
+                const mutation = build(current);
+                if (!mutation) return;
+                const result = await this.through(() => this.options.store.compareAndSwap(this.runId, mutation));
+                if (result !== 'conflict') return;
+            }
+        });
+        this.writes = write.catch(() => {});
+        return write;
+    }
+
+    private async wait(ms: number) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+            await this.through(() => new Promise<void>(resolve => { timer = setTimeout(resolve, Math.max(0, ms)); }));
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    private async acquire() {
+        for (;;) {
+            this.check();
+            if (this.now() < this.cooldownUntil) {
+                await this.wait(this.cooldownUntil - this.now());
+                continue;
+            }
+            if (this.inFlight < this.concurrency) {
+                this.inFlight++;
+                return;
+            }
+            let ready!: () => void;
+            try {
+                await this.through(() => new Promise<void>(resolve => { ready = resolve; this.waiters.add(ready); }));
+            } finally {
+                this.waiters.delete(ready);
+            }
+        }
+    }
+
+    private release() {
+        this.inFlight--;
+        for (const ready of this.waiters) ready();
+    }
+
+    private async attempt(spec: CallSpec, reacquireAfterCooldown: () => Promise<void>): Promise<AttemptOutcome> {
+        const http = this.model.provider === 'openai-compatible' ? this.model : undefined;
+        const request: SiteModelRequest = {
+            configVersion: this.options.identity.configVersion, generationRunId: this.runId, requestId: randomUUID(),
+            purpose: spec.purpose, promptVersion: PROMPT_VERSION, prompt: spec.prompt, responseSchema: spec.schema,
+            deadline: this.deadline, signal: this.signal, authorize: this.options.authorizeDispatch,
+            ...(spec.operation === 'review' ? {operation: 'review', allowedWriteKeys: []} : {operation: spec.operation, allowedWriteKeys: spec.keys}),
+            ...(http ? {stream: true, ...http.stageParams?.[spec.stage],
+                ...(spec.escalate && http.escalationModel ? {modelOverride: http.escalationModel} : {})} : {}),
+        };
+        // Reserve the attempt as unknown before entering the transport. A process that
+        // dies with an uncertain receipt leaves truthful counts on the original run.
+        await this.verifyAuthority();
+        await this.mutate(snapshot => {
+            if (snapshot.run.progress.status !== 'running') throw new JournalV2EngineError('JOURNAL_V2_RUN_CLOSED');
+            const {usage} = snapshot.run.progress;
+            return {run: runUpdate(snapshot, {usage: {...usage, calls: usage.calls + 1, unknownUsageCalls: usage.unknownUsageCalls + 1}})};
+        });
+        await reacquireAfterCooldown();
+        const model = this.options.callModel ?? callSiteModel;
+        let result: Awaited<ReturnType<typeof callSiteModel>> | undefined;
+        let fault: SiteModelError | undefined;
+        try {
+            result = await this.through(() => model(request));
+        } catch (error) {
+            if (!(error instanceof SiteModelError) ||
+                ['SITE_CONFIG_CHANGED', 'SITE_CONFIG_CONFLICT', 'SITE_MODEL_CANCELLED'].includes(error.code)) throw error;
+            fault = error;
+        }
+        const rateLimited = fault?.code === 'SITE_MODEL_RATE_LIMITED';
+        const failedAt = this.now();
+        const retryAfter = Date.parse(fault?.execution?.receipt?.retryAfterAt ?? '') || 0;
+        if (rateLimited) this.reduceConcurrency();
+        if (rateLimited || retryAfter > failedAt)
+            this.cooldownUntil = Math.max(this.cooldownUntil, rateLimited ? failedAt + RETRY_BACKOFF_MS[0] : 0, retryAfter);
+
+        await this.verifyAuthority();
+        const execution = result ?? fault?.execution;
+        let retryAt: number | undefined;
+        let exhausted = false;
+        await this.mutate(snapshot => {
+            const progress = snapshot.run.progress;
+            const changes: Partial<JournalV2RunProgress> = {usage: settleUsage(progress.usage, execution)};
+            if (fault?.retryClass === 'transport') {
+                const used = progress.technicalRetriesUsed;
+                exhausted = used === JOURNAL_V2_LIMITS.technicalRetries;
+                if (exhausted) changes.status = 'failed';
+                else {
+                    retryAt = Math.max(failedAt + RETRY_BACKOFF_MS[used], retryAfter);
+                    changes.technicalRetriesUsed = used + 1;
+                    if (rateLimited) this.cooldownUntil = Math.max(this.cooldownUntil, retryAt);
+                }
+                if (this.cooldownUntil > failedAt)
+                    changes.retryNotBeforeAt = new Date(this.cooldownUntil).toISOString();
+            }
+            return {run: runUpdate(snapshot, changes)};
+        });
+        if (exhausted) throw new JournalV2EngineError('JOURNAL_V2_TECHNICAL_RETRIES_EXHAUSTED');
+        if (retryAt !== undefined) return {retryAt};
+        if (fault && fault.retryClass !== 'format') throw fault;
+        return {output: {
+            payload: result?.payload ?? null, formatCode: fault?.code,
+            lastModel: execution?.observed.model ?? execution?.requested.model ?? null, lastUsage: receiptUsage(execution),
+        }};
+    }
+
+    async call(spec: CallSpec): Promise<CallOutput> {
+        for (;;) {
+            await this.acquire();
+            let holdsSlot = true;
+            let attempt: AttemptOutcome;
+            try {
+                attempt = await this.attempt(spec, async () => {
+                    if (this.now() >= this.cooldownUntil) return;
+                    this.release();
+                    holdsSlot = false;
+                    await this.acquire();
+                    holdsSlot = true;
+                });
+            } finally {
+                if (holdsSlot) this.release();
+            }
+            if ('output' in attempt) return attempt.output;
+            await this.wait(attempt.retryAt - this.now());
+        }
+    }
+}
+
+function publicAnalysisError(error: unknown): string {
+    const codes = new Set([
+        'JOURNAL_V2_GOAL_COVERAGE', 'JOURNAL_V2_WINDOW_SCOPE', 'JOURNAL_V2_DUPLICATE_PREFERRED_WINDOW',
+        'JOURNAL_V2_DUPLICATE_WINDOW_NOTE', 'JOURNAL_V2_UNKNOWN_SUNSET', 'JOURNAL_V2_GOAL_KNOWLEDGE_SCOPE',
+        'JOURNAL_V2_SUNSET_KNOWLEDGE_SCOPE', 'JOURNAL_V2_DUPLICATE_KNOWLEDGE_KEY', 'JOURNAL_V2_UNSAFE_ANALYSIS_TEXT',
+    ]);
+    return error instanceof Error && codes.has(error.message) ? error.message : 'ANALYSIS_SHAPE';
+}
+
+async function freezeAnalysis(execution: Execution, options: JournalV2Options, brief: CompactBrief): Promise<JournalV2FrozenAnalysis> {
+    const prompt = buildAnalysisPrompt(brief);
+    for (;;) {
+        const snapshot = await execution.read();
+        if (snapshot.run.progress.frozenAnalysis) return snapshot.run.progress.frozenAnalysis;
+        const current = item(snapshot, 'analysis', 'analysis');
+        if (current?.state === 'FAILED') throw new JournalV2EngineError('JOURNAL_V2_ANALYSIS_EXHAUSTED');
+        const correction = current?.state === 'REPAIR_PENDING';
+        let repairCount = current?.repairCount ?? 0;
+        if (correction && !isRepairReserved(current)) {
+            repairCount++;
+            await execution.mutate(checkpoint => {
+                const previous = item(checkpoint, 'analysis', 'analysis')!;
+                return {items: [update({...previous, repairCount, issues: [...previous.issues, checkpointIssue(REPAIR_RESERVED)]}, previous)]};
+            });
+        }
+        const out = await execution.call({
+            stage: 'analysis', purpose: 'v2-analysis', operation: correction ? 'repair' : 'generation', keys: ['analysis'],
+            prompt: analysisCorrectionPrompt(prompt, current?.issues[0]?.code ?? null, repairCount), schema: analysisResponseSchema,
+        });
+
+        let compiled: JournalV2FrozenAnalysis | null = null;
+        let code = out.formatCode ?? 'ANALYSIS_SHAPE';
+        if (out.payload !== null) {
+            try {
+                const {analysis, editorialPlan, briefDigest, stablePrefixDigest} = compileCompactAnalysis(
+                    decodeModelJson(out.payload).value, brief, options.models, options.knowledge, options.fusionParameters,
+                );
+                compiled = {analysis, editorialPlan, briefDigest, stablePrefixDigest};
+            } catch (error) {
+                code = publicAnalysisError(error);
+            }
+        }
+        const exhausted = compiled === null && repairCount === JOURNAL_V2_LIMITS.contentRepairs;
+        const analysis = compiled;
+        await execution.mutate(checkpoint => {
+            const previous = item(checkpoint, 'analysis', 'analysis');
+            return {
+                run: analysis ? runUpdate(checkpoint, {frozenAnalysis: analysis}) : exhausted ? runUpdate(checkpoint, {status: 'failed'}) : undefined,
+                items: [update({
+                    ...EMPTY_ITEM, kind: 'analysis', itemKey: 'analysis', groupId: null, repairCount,
+                    revision: analysis ? 1 : 0, contentDigest: analysis ? digest(analysis.analysis) : null,
+                    lastModel: out.lastModel, lastUsage: out.lastUsage, issues: analysis ? [] : [checkpointIssue(code)],
+                    state: analysis ? 'ACCEPTED' : exhausted ? 'FAILED' : 'REPAIR_PENDING',
+                }, previous)],
+            };
+        });
+        if (analysis) return analysis;
+        if (exhausted) throw new JournalV2EngineError('JOURNAL_V2_ANALYSIS_EXHAUSTED');
+    }
+}
+
+function isRepairReserved(row: JournalV2Item) {
+    return row.issues.some(issue => issue.code === REPAIR_RESERVED);
+}
+const reviewKey = (id: EditorialUnit['id']) => `review:${id}` as const;
+
+class EditorialRun {
+    private readonly groups;
+    private readonly units;
+    private readonly bySection;
+    private readonly foundation: JournalContent;
+
+    constructor(
+        private readonly execution: Execution, private readonly options: JournalV2Options,
+        private readonly frozen: JournalV2FrozenAnalysis, private readonly prefix: StablePrefix,
+    ) {
+        this.groups = planEditorialGroups(frozen.editorialPlan);
+        this.units = planReviewUnits(frozen.editorialPlan, this.groups);
+        this.bySection = new Map(this.groups.flatMap(group => group.sections.map(section => [section.id, {group, section}] as const)));
+        this.foundation = buildV2Foundation(options.models, frozen.analysis, options.knowledge,
+            options.knowledgeCoverage ?? (options.knowledge.length ? 'available' : 'empty'));
+    }
+
+    private get plan() { return this.frozen.editorialPlan; }
+
+    async run() {
+        let snapshot = await this.execution.read();
+        if (snapshot.run.progress.status === 'running') {
+            this.execution.resetConcurrency();
+            await Promise.all(this.groups.map(group => this.writeInitial(group, snapshot)));
+            for (;;) {
+                snapshot = await this.execution.read();
+                if (await this.completePendingReviews(snapshot)) continue;
+                if (await this.repairOrResolve(snapshot)) continue;
+                if (!await this.reserveReviews(snapshot)) break;
+            }
+            snapshot = await this.execution.read();
+        }
+        const result = assembleJournalV2(snapshot, this.options.models, this.options.knowledge, this.foundation);
+        await this.execution.verifyAuthority();
+        await this.execution.mutate(checkpoint => checkpoint.run.progress.status === 'running'
+            ? {run: runUpdate(checkpoint, {status: 'assembled'})} : undefined);
+        return result;
+    }
+
+    private writeInitial(group: EditorialGroupPlan, snapshot: JournalV2Checkpoint) {
+        const pending = group.sections.filter(section => !item(snapshot, sectionKey(section.id), 'section'));
+        return pending.length ? this.writeSections(group, pending) : Promise.resolve();
+    }
+
+    private async writeSections(group: EditorialGroupPlan, sections: readonly EditorialSectionPlan[], repair?: Item<'section'>) {
+        const repairCount = repair?.repairCount ?? 0;
+        const out = await this.execution.call({
+            stage: 'editorial', purpose: repair ? 'v2-section-repair' : `v2-edit:${group.id}`,
+            operation: repair ? 'repair' : 'generation', keys: sections.map(section => section.id),
+            prompt: buildEditorialPrompt(this.prefix, this.plan, sections, repair && {
+                count: repairCount, draft: repair.payload, issues: repair.issues.filter(issue => issue.code !== REPAIR_RESERVED),
+            }),
+            schema: editorialResponseSchema(sections), escalate: repairCount === JOURNAL_V2_LIMITS.contentRepairs,
+        });
+        let output: ReturnType<typeof readModelObject> = null;
+        if (out.payload !== null) {
+            try { output = readModelObject(out.payload); } catch { /* A malformed response leaves each required key missing. */ }
+        }
+        const inspected = sections.map(section => {
+            if (!output || !Object.hasOwn(output.values, section.id))
+                return {section, draft: null, issues: [checkpointIssue(out.formatCode ?? 'MISSING_SECTION')]};
+            if (output.duplicates.has(section.id)) return {section, draft: null, issues: [checkpointIssue('DUPLICATE_SECTION_KEY')]};
+            const checked = validateSectionHard(output.values[section.id], section, this.plan);
+            if (checked.draft && repair?.issues.some(issue => issue.finding) && digest(checked.draft) === repair.contentDigest)
+                return {section, draft: null, issues: [...repair.issues.filter(issue => issue.code !== REPAIR_RESERVED), checkpointIssue('REPAIR_UNCHANGED')]};
+            return {section, ...checked};
+        });
+        await this.execution.mutate(snapshot => ({items: inspected.flatMap(({section, draft, issues}) => {
+            const itemKey = sectionKey(section.id);
+            const previous = item(snapshot, itemKey, 'section');
+            if (!repair && previous || repair && (!previous || previous.version !== repair.version)) return [];
+            return [update({
+                ...EMPTY_ITEM, kind: 'section', itemKey, groupId: group.id, repairCount,
+                revision: (previous?.revision ?? 0) + Number(draft !== null),
+                payload: draft ?? previous?.payload ?? null, contentDigest: draft ? digest(draft) : previous?.contentDigest ?? null,
+                lastModel: out.lastModel, lastUsage: out.lastUsage, issues, state: draft ? 'ACCEPTED' : 'REPAIR_PENDING',
+            }, previous)];
+        })}));
+    }
+
+    private async repairOrResolve(snapshot: JournalV2Checkpoint) {
+        const pending = snapshot.items.filter((row): row is Item<'section'> => row.kind === 'section' && row.state === 'REPAIR_PENDING');
+        if (!pending.length) return false;
+        const exhausted = pending.filter(row => row.repairCount === JOURNAL_V2_LIMITS.contentRepairs && !isRepairReserved(row));
+        if (exhausted.length) {
+            await this.resolveExhausted(snapshot, exhausted);
+            return true;
+        }
+
+        this.execution.resetConcurrency();
+        await Promise.all(pending.map(async row => {
+            const {group, section} = this.bySection.get(row.itemKey.slice('section:'.length))!;
+            if (!isRepairReserved(row)) {
+                await this.execution.mutate(current => ({items: [update({
+                    ...row, repairCount: row.repairCount + 1, issues: [...row.issues, checkpointIssue(REPAIR_RESERVED)],
+                }, item(current, row.itemKey, 'section'))]}));
+            }
+            const reserved = item(await this.execution.read(), row.itemKey, 'section')!;
+            await this.writeSections(group, [section], reserved);
+        }));
+        return true;
+    }
+
+    private async resolveExhausted(snapshot: JournalV2Checkpoint, exhausted: Item<'section'>[]) {
+        const sections = exhausted.map(row => this.bySection.get(row.itemKey.slice('section:'.length))!.section);
+        const core = sections.filter(section => !section.fallbackAllowed || !isManualSection(section.id));
+        const count = snapshot.run.progress.fallbackSectionIds.length + exhausted.length;
+        const code = core.length ? 'JOURNAL_V2_CORE_SECTION_EXHAUSTED' :
+            count > JOURNAL_V2_LIMITS.fallbackSections ? 'JOURNAL_V2_FALLBACK_LIMIT' : null;
+        const changes = exhausted.map((row, index) => {
+            if (code) return update({...row, state: 'FAILED', issues: [...row.issues, checkpointIssue(code)]}, row);
+            const payload = fallbackDraft(this.foundation, sections[index], this.plan);
+            return update({
+                ...row, state: 'FALLBACK_READY', revision: row.revision + 1, contentDigest: digest(payload), payload,
+                issues: [...row.issues, checkpointIssue('TEMPLATE_FALLBACK')],
+            }, row);
+        });
+        await this.execution.mutate(current => ({
+            run: runUpdate(current, code ? {status: 'failed'} : {
+                fallbackSectionIds: [...current.run.progress.fallbackSectionIds, ...sections.map(section => section.id)],
+            }),
+            items: changes,
+        }));
+        if (code) throw new JournalV2EngineError(code, (core.length ? core : sections).map(section => section.id));
+    }
+
+    private async reserveReviews(snapshot: JournalV2Checkpoint) {
+        const changes = this.units.flatMap(unit => {
+            const previous = item(snapshot, reviewKey(unit.id), 'review');
+            const progress = previous?.payload ?? EMPTY_REVIEW;
+            const drafts = unit.sections.flatMap(section => {
+                const row = item(snapshot, sectionKey(section.id), 'section');
+                return row?.state === 'ACCEPTED' ? [sectionRevision(section.id, row)] : [];
+            });
+            const subjects = drafts.filter(subject => !hasReviewProof(progress, subject));
+            if (!progress.roundsUsed) subjects.push(...rationaleSubjects(this.plan, unit));
+            if (progress.roundsUsed && !subjects.length) return [];
+            if (progress.roundsUsed === JOURNAL_V2_LIMITS.reviewRounds)
+                throw new JournalV2EngineError('JOURNAL_V2_REVIEW_ROUND_LIMIT', subjects.map(subject => subject.sectionId));
+            const round = progress.roundsUsed + 1;
+            const payload = subjects.length
+                ? {...progress, roundsUsed: round, pending: {round, subjects}}
+                : progress;
+            return [update({
+                ...EMPTY_ITEM, ...previous, kind: 'review', itemKey: reviewKey(unit.id), groupId: unit.id === CROSS_GROUP ? null : unit.id,
+                state: subjects.length ? 'PENDING' : 'ACCEPTED', payload,
+            }, previous)];
+        });
+        if (!changes.length) return false;
+        await this.execution.mutate(() => ({items: changes}));
+        return true;
+    }
+
+    private async completePendingReviews(snapshot: JournalV2Checkpoint) {
+        const active = this.units.flatMap(unit => {
+            const row = item(snapshot, reviewKey(unit.id), 'review');
+            return row?.payload.pending ? [{unit, row, pending: row.payload.pending}] : [];
+        });
+        if (!active.length) return false;
+        this.execution.resetConcurrency();
+        await Promise.all(active.map(({unit, row, pending}) => this.review(unit, row, pending, snapshot)));
+        return true;
+    }
+
+    private async review(unit: EditorialUnit, row: Item<'review'>, pending: ReviewPayload, snapshot: JournalV2Checkpoint) {
+        const {round, subjects} = pending;
+        const subjectIds = new Set(subjects.map(subject => subject.sectionId));
+        const fields = new Map<string, ReviewField>();
+        const passages = unit.sections.flatMap(section => {
+            if (!subjectIds.has(section.id)) return [];
+            const current = item(snapshot, sectionKey(section.id), 'section');
+            const subject = subjects.find(candidate => candidate.sectionId === section.id)!;
+            if (!current?.payload || !sameRevision(subject, sectionRevision(section.id, current)) || digest(current.payload) !== subject.contentDigest)
+                throw new JournalV2EngineError('JOURNAL_V2_STALE_REVIEW_SUBJECT', [section.id]);
+            const field = fieldForSection(unit, section.id);
+            fields.set(section.id, field);
+            return [{id: section.id, duty: section.duty, short: current.payload.short,
+                ...(field === 'both' ? {full: current.payload.full} : {})}];
+        });
+        const rationales = rationalesForUnit(this.plan, unit).filter(rationale => subjectIds.has(rationale.id));
+        const immutable = new Set(rationales.map(rationale => rationale.id));
+        for (const rationale of rationales) fields.set(rationale.id, 'full');
+        if (fields.size !== subjects.length || rationales.some(rationale =>
+            !subjects.some(subject => subject.sectionId === rationale.id && subject.revision === 0 && subject.contentDigest === digest(rationale))))
+            throw new JournalV2EngineError('JOURNAL_V2_STALE_REVIEW_SUBJECT');
+
+        const context = unit.id === CROSS_GROUP && round > 1 ? unit.sections.flatMap(section => {
+            if (subjectIds.has(section.id)) return [];
+            const current = item(snapshot, sectionKey(section.id), 'section');
+            return current?.payload ? [{id: section.id, short: current.payload.short}] : [];
+        }) : [];
+        const out = await this.execution.call({
+            stage: 'review', purpose: `v2-review:${unit.id}`, operation: 'review',
+            prompt: buildReviewPrompt(this.prefix, unit.id, round, passages, rationales, context), schema: reviewResponseSchema(fields),
+        });
+        let parsed: ReturnType<typeof readReviewFindings> = null;
+        if (out.payload !== null) {
+            try {
+                const output = readModelObject(out.payload);
+                if (output && !output.duplicates.has('findings')) parsed = readReviewFindings(output.values, fields);
+            } catch { /* Missing proof fails closed. */ }
+        }
+        const findings = parsed?.valid ?? [];
+        const issuesFor = (id: string): JournalV2CheckpointIssue[] => findings.filter(finding => finding.sectionId === id).map(finding => ({
+            code: finding.category, fieldPath: [finding.field], finding,
+        }));
+        const immutableFailures = findings.filter(finding => immutable.has(finding.sectionId));
+        const reviewIssues = parsed?.ignored.map(index => checkpointIssue('IGNORED_REVIEW_FINDING', ['findings', index])) ?? [];
+        if (!parsed?.usable) reviewIssues.push(checkpointIssue(out.formatCode ?? 'INVALID_REVIEW_RESPONSE'));
+        const terminal = !parsed?.usable ? 'JOURNAL_V2_REVIEW_RESPONSE' :
+            immutableFailures.length ? 'JOURNAL_V2_ANALYSIS_REVIEW_BLOCKED' : null;
+        await this.execution.mutate(current => {
+            const reviewing = item(current, row.itemKey, 'review')!;
+            const changes = unit.sections.flatMap(section => {
+                const issues = issuesFor(section.id);
+                if (!issues.length) return [];
+                const target = item(current, sectionKey(section.id), 'section')!;
+                return [update({...target, state: 'REPAIR_PENDING', issues: [...target.issues, ...issues]}, target)];
+            });
+            changes.push(update({
+                ...reviewing, state: terminal ? 'FAILED' : 'ACCEPTED', lastModel: out.lastModel, lastUsage: out.lastUsage,
+                issues: [...reviewing.issues, ...reviewIssues, ...immutableFailures.flatMap(finding => issuesFor(finding.sectionId))],
+                payload: {
+                    roundsUsed: round, pending: null,
+                    rounds: [...reviewing.payload.rounds, {round, covered: subjects.map(subject => ({
+                        ...subject, passed: !!parsed?.usable && !findings.some(finding => finding.sectionId === subject.sectionId),
+                    }))}],
+                },
+            }, reviewing));
+            return {items: changes, run: terminal ? runUpdate(current, {status: 'failed'}) : undefined};
+        });
+        if (terminal) throw new JournalV2EngineError(terminal, immutableFailures.map(finding => finding.sectionId));
+    }
+}
+
+export async function runJournalV2(options: JournalV2Options) {
+    if (options.identity.protocolVersion !== JOURNAL_V2_PROTOCOL ||
+        options.identity.evidenceId !== options.models.evidence.id ||
+        options.identity.localDate !== options.models.evidence.target.localDate)
+        throw new JournalV2EngineError('JOURNAL_V2_IDENTITY');
+    const execution = new Execution(options);
+    try {
+        const proposedDeadline = (options.claimStartedAt ?? execution.now()) + JOURNAL_V2_LIMITS.durationMs;
+        execution.setDeadline(proposedDeadline);
+        await execution.verifyAuthority();
+        const checkpoint = await execution.through(() => options.store.open({
+            identity: options.identity, proposedRunId: options.proposedRunId ?? randomUUID(), deadlineAt: new Date(proposedDeadline).toISOString(),
+        }));
+        if (digest(checkpoint.run.identity) !== digest(options.identity)) throw new JournalV2EngineError('JOURNAL_V2_IDENTITY');
+        execution.runId = checkpoint.run.runId;
+        execution.setDeadline(Date.parse(checkpoint.run.deadlineAt));
+        execution.restoreCooldown(checkpoint.run.progress.retryNotBeforeAt);
+        if (!['running', 'assembled'].includes(checkpoint.run.progress.status)) throw new JournalV2EngineError('JOURNAL_V2_RUN_CLOSED');
+        const {brief} = projectBrief(options.models, options.knowledge);
+        const frozen = await freezeAnalysis(execution, options, brief);
+        const prefix = buildStablePrefix(brief, frozen.editorialPlan);
+        if (frozen.briefDigest !== digest(brief) || frozen.stablePrefixDigest !== digestStablePrefix(prefix))
+            throw new JournalV2EngineError('JOURNAL_V2_FROZEN_INPUT_CHANGED');
+        const result = await new EditorialRun(execution, options, frozen, prefix).run();
+        return {...result, analysis: frozen.analysis, editorialPlan: frozen.editorialPlan};
+    } finally {
+        execution.close();
+    }
+}

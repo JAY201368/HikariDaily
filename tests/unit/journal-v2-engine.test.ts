@@ -1,0 +1,712 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { allCopies, renderJournalCopy } from '../../src/content/journal';
+import { digest } from '../../src/server/journal/store/contracts';
+import { SiteModelError, type SiteModelRequest } from '../../src/server/journal/model';
+import type { SiteModelResult } from '../../src/server/journal/model';
+import { compileCompactAnalysis, digestStablePrefix } from '../../src/server/journal/generation/v2/analysis';
+import { buildCompactBrief } from '../../src/server/journal/generation/v2/brief';
+import {
+    JOURNAL_V2_LIMITS, JOURNAL_V2_PROTOCOL, type CompactAIAnalysisWire, type CompactBrief, type ReviewFinding,
+    type SectionDraft,
+} from '../../src/server/journal/generation/v2/contracts';
+import { runJournalV2, type JournalV2Options } from '../../src/server/journal/generation/v2/engine';
+import { buildV2Foundation } from '../../src/server/journal/generation/v2/fallback';
+import { planEditorialGroups } from '../../src/server/journal/generation/v2/groups';
+import { MemoryJournalCheckpointStore } from '../../src/server/journal/generation/v2/memory-store';
+import { assembleJournalV2, sectionKey, validateSectionHard } from '../../src/server/journal/generation/v2/validate';
+import { frozenCapture, frozenKnowledge, samples } from '../fixtures/journal-generation/blocks/samples';
+
+vi.mock('server-only', () => ({}));
+
+const start = Date.parse('2026-11-17T00:00:00.000Z');
+const ordinaryProse = '按日内光线整理拍摄主体。';
+const reviewedRationale = '阴天仍能用现场观察台的栏杆压住前景，再把远处楼群留在上半幅。';
+
+function wire(brief: CompactBrief): CompactAIAnalysisWire {
+    const goals = brief.goals.filter(goal => goal.candidateWindowKeys.length);
+    return {
+        editionAngle: '沿全天光线变化安排主体与环境的关系。',
+        goals: goals.map(goal => ({
+            goal: goal.goal, physicalLevel: null, imageLevel: 3,
+            reason: goal.goal === 'distant-layers' ? reviewedRationale : '在合格时段用明暗分界安排前景和背景。',
+            knowledgeKeys: [...goal.knowledgeKeys.slice(0, 1)],
+        })),
+        preferredWindowIds: goals.flatMap(goal => goal.candidateWindowKeys),
+        windowNotes: goals.flatMap(goal => goal.candidateWindowKeys).slice(0, 1).map(windowId => ({
+            windowId, reason: '先拍宽画幅交代层次，再以较长焦距选取局部。',
+        })),
+        sunset: {physicalLevel: null, reason: '按本期光路与云层资料说明晚霞的可判断范围。', knowledgeKeys: []},
+    };
+}
+
+type Fixture = {
+    models: ReturnType<typeof frozenCapture>;
+    knowledge: Awaited<ReturnType<typeof frozenKnowledge>>['knowledge'];
+    wire: CompactAIAnalysisWire;
+    compiled: ReturnType<typeof compileCompactAnalysis>;
+};
+const fixtures = new Map<string, Fixture>();
+beforeAll(async () => {
+    for (const {id} of samples.cases) {
+        const models = frozenCapture(id);
+        const {knowledge} = await frozenKnowledge(models);
+        const brief = buildCompactBrief(models, knowledge);
+        const decisions = wire(brief);
+        fixtures.set(id, {models, knowledge, wire: decisions, compiled: compileCompactAnalysis(decisions, brief, models, knowledge)});
+    }
+});
+afterEach(() => vi.useRealTimers());
+
+function draft(id: string, variant = ordinaryProse): SectionDraft {
+    const byPart: Record<string, string> = {
+        film: '用彩色负片连接肤色和背景色，用黑白胶片保留轮廓层次。',
+        timing: '先在窗边拍环境画面，再靠近主体拍一组细节。',
+        composition: '把窗框放在前景边缘，留出人物活动的空间。',
+        operation: '把焦点放在靠近镜头的一侧眼睛上，再检查高光边缘。',
+        alternative: '改在室内拍窗边静物，让桌沿引导视线。',
+        light: '让主体面对窗侧的漫射光，在背景保留一块暗面。',
+        sunset: '晚霞整体评价、局部峰值和等待窗口分别见本栏依据。',
+    };
+    const detail = byPart[id.split(':').at(-1)!] ?? '先让主体和背景拉开距离，再把光线较亮的一侧留给主体。';
+    return {short: variant, full: detail + '拍完宽幅后，再对准主体边缘补一张近景。', knowledgeKeys: []};
+}
+
+type Handler = (req: SiteModelRequest, normal: unknown, sequence: number) => unknown | Promise<unknown>;
+const optionsFor = (fixture: Fixture, handler?: Handler, overrides: Partial<JournalV2Options> = {}) => {
+    const requests: SiteModelRequest[] = [];
+    const dispatchTimes: number[] = [];
+    const store = new MemoryJournalCheckpointStore();
+    const jobId = randomUUID();
+    const options: JournalV2Options = {
+        identity: {
+            jobId, placeId: 'fixture', localDate: fixture.models.evidence.target.localDate, generationVersion: 1,
+            evidenceId: fixture.models.evidence.id, configVersion: 7, knowledgeDigest: digest(fixture.knowledge),
+            protocolVersion: JOURNAL_V2_PROTOCOL,
+        },
+        proposedRunId: randomUUID(),
+        models: fixture.models, knowledge: fixture.knowledge, store,
+        model: {provider: 'openai-compatible', escalationModel: 'strong-photography',
+            stageParams: {analysis: {maxTokens: 1900}, editorial: {reasoningEffort: 'low'}, review: {maxTokens: 500}}},
+        callModel: async request => {
+            requests.push(request);
+            dispatchTimes.push(Date.now());
+            const variant = request.purpose !== 'v2-section-repair' ? ordinaryProse :
+                request.prompt?.user.includes('第 2 次') ? '沿窗沿收拢主体和背景的颜色。' : '先安排主体与背景的距离。';
+            const normal = request.purpose === 'v2-analysis' ? fixture.wire : request.operation === 'review' ? {findings: []} :
+                Object.fromEntries(request.allowedWriteKeys.map(id => [id, draft(id, variant)]));
+            const value = handler ? await handler(request, normal, requests.length) : normal;
+            return receipt(request, value, options.model.provider);
+        },
+        ...overrides,
+    };
+    return {options, requests, store, dispatchTimes};
+};
+
+function receipt(req: SiteModelRequest, value: unknown, provider: JournalV2Options['model']['provider'] = 'openai-compatible'): SiteModelResult {
+    return {
+        payload: typeof value === 'string' ? value : JSON.stringify(value),
+        writeScope: req.operation === 'review' ? {operation: 'review', allowedWriteKeys: []} :
+            {operation: req.operation, allowedWriteKeys: req.allowedWriteKeys},
+        configVersion: req.configVersion, requestId: req.requestId, purpose: req.purpose, promptVersion: req.promptVersion,
+        requested: {provider, model: req.modelOverride ?? 'photography', effort: req.reasoningEffort ?? null},
+        observed: {model: req.modelOverride ?? 'photography', effort: null}, runtimeVersion: null,
+        usage: {inputTokens: 20, cachedInputTokens: 10, outputTokens: 4, totalTokens: 24},
+        durationMs: 32, finishedAt: new Date().toISOString(), isolation: null,
+        receipt: {
+            generationRunId: req.generationRunId, requestId: req.requestId, configVersion: req.configVersion,
+            profileId: 'c989a72e-9630-43dd-9ee3-e9fde4487e61', profileRevision: 1, operation: req.operation,
+            outputMode: 'json_object', dispatchState: 'dispatched', usageState: 'reported', dispatchWaitMs: 0, lockWaitMs: null,
+            providerDurationMs: 32, httpStatus: 200, retryAfterAt: null, finishReason: 'stop',
+            responseBytes: 100, responseComplete: true,
+        },
+    };
+}
+function transportFault(req: SiteModelRequest, error: 'SITE_MODEL_RATE_LIMITED' | 'SITE_MODEL_TIMEOUT' | 'SITE_MODEL_INCOMPLETE_RESPONSE', retryMs?: number) {
+    const execution = receipt(req, {});
+    return new SiteModelError(error, undefined, {
+        ...execution, usage: {inputTokens: null, cachedInputTokens: null, outputTokens: null, totalTokens: null},
+        receipt: {...execution.receipt, usageState: 'unknown', retryAfterAt: retryMs ? new Date(Date.now() + retryMs).toISOString() : null,
+            httpStatus: error === 'SITE_MODEL_RATE_LIMITED' ? 429 : null, finishReason: null, responseComplete: false},
+    });
+}
+
+function finding(sectionId: string, category: ReviewFinding['category'] = 'factual-contradiction', field: ReviewFinding['field'] = 'short'): ReviewFinding {
+    return {sectionId, field, category, reason: '这段与本期简报所述时段冲突。', fixHint: '改写为符合当前窗口状态的主体和行动。'};
+}
+function subjects(req: SiteModelRequest): string[] {
+    const shape = req.responseSchema.properties as {findings:{items:{properties:{sectionId:{enum:string[]}}}}};
+    return shape.findings.items.properties.sectionId.enum;
+}
+function reviewCalls(requests: SiteModelRequest[], unit: string) {
+    return requests.filter(request => request.purpose === `v2-review:${unit}`);
+}
+function sectionRepairs(requests: SiteModelRequest[], id?: string) {
+    return requests.filter(request => request.operation === 'repair' && request.purpose === 'v2-section-repair' && (!id || request.allowedWriteKeys.includes(id)));
+}
+function sectionPayload(raw: unknown, key: string, override: unknown) {
+    return {...raw as Record<string, unknown>, [key]: override};
+}
+function deferred<T = void>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>(yes => { resolve = yes; });
+    return {promise, resolve};
+}
+
+describe('V2 section editorial, review and assembly', () => {
+    it.each(samples.cases)('renders the accepted $id edition and shares the exact post-analysis prefix', async row => {
+        const fixture = fixtures.get(row.id)!;
+        const {options, requests} = optionsFor(fixture, (request, normal) => {
+            if (request.operation !== 'review' && request.allowedWriteKeys.includes('portrait:film')) {
+                const alias = fixture.compiled.editorialPlan.sections.find(s => s.id === 'portrait:film')!.knowledgeKeys[0];
+                if (alias) return sectionPayload(normal, 'portrait:film', {...draft('portrait:film'), knowledgeKeys: [alias]});
+            }
+            return normal;
+        });
+        const result = await runJournalV2(options);
+        const {body, audit} = result;
+        const prefix = fixture.compiled.stablePrefix;
+        expect(requests.filter(request => request.purpose === 'v2-analysis')).toHaveLength(1);
+        expect(Object.keys(audit.sections)).toHaveLength(row.editorialBlocks);
+        expect(allCopies(body)).toHaveLength(row.editorialBlocks);
+        for (const copy of allCopies(body)) {
+            expect(renderJournalCopy(body, copy, 'short')).toContain(copy.short);
+            expect(renderJournalCopy(body, copy, 'full')).toContain(copy.full);
+            const canonical = fixture.compiled.editorialPlan.sections.find(section => section.id === copy.id)!;
+            expect(copy.factIds).toEqual(canonical.factIds);
+            for (const key of copy.knowledgeKeys) expect(fixture.knowledge.some(k => k.key === key)).toBe(true);
+        }
+        for (const request of requests.slice(1)) {
+            expect(request.stream).toBe(true);
+            expect(request.prompt).toBeDefined();
+            const actual = request.prompt!;
+            expect(Buffer.from(actual.system)).toEqual(Buffer.from(prefix.system));
+            const prefixBytes = Buffer.from(actual.user).subarray(0, Buffer.byteLength(prefix.user));
+            expect(prefixBytes).toEqual(Buffer.from(prefix.user));
+            expect(digestStablePrefix({system: actual.system, user: prefixBytes.toString()})).toBe(audit.stablePrefixDigest);
+            expect(actual.user).not.toContain('"additionalProperties"');
+        }
+        expect(requests[0].maxTokens).toBe(1900);
+        expect(requests.find(request => request.purpose === 'v2-edit:landscape')?.reasoningEffort).toBe('low');
+        expect(reviewCalls(requests, 'overview')[0].maxTokens).toBe(500);
+        expect(requests.filter(request => request.operation === 'review')).toHaveLength(5);
+        for (const rationale of result.editorialPlan.authoredRationales) {
+            const subjectCalls = requests.filter(request => request.operation === 'review' && subjects(request).includes(rationale.id));
+            expect(subjectCalls.length).toBeGreaterThan(0);
+            for (const request of subjectCalls) {
+                const suffix = request.prompt!.user.slice(prefix.user.length);
+                expect(suffix.split(rationale.id)).toHaveLength(2);
+                expect(suffix).toContain(rationale.text);
+            }
+            if (rationale.kind !== 'edition-angle') {
+                expect(rationale.sectionIds.length).toBeGreaterThan(0);
+                for (const copy of allCopies(body).filter(copy => rationale.sectionIds.includes(copy.id)))
+                    expect(renderJournalCopy(body, copy, 'full')).toContain(rationale.text);
+            }
+        }
+        if (row.id === 'multi-window') expect(renderJournalCopy(body, allCopies(body).find(copy => copy.id === 'goal:distant-layers')!, 'full'))
+            .toContain(reviewedRationale);
+    });
+
+    it('splits only the theme above ten into core and the six manual sections', () => {
+        const plan = fixtures.get('multi-window')!.compiled.editorialPlan;
+        const source = plan.sections.find(section => section.topic === 'landscape' && section.id.startsWith('goal:'))!;
+        const original = plan.sections.filter(section => section.topic === 'landscape').length;
+        const added = Array.from({length: 11 - original}, (_, index) => ({...source, id: `goal:stress-${index}`}));
+        const groups = planEditorialGroups({sections: [...plan.sections, ...added]});
+        expect(groups.map(group => group.id)).toEqual(['overview', 'landscape:core', 'landscape:manual', 'portrait', 'street']);
+        expect(groups.find(group => group.id === 'landscape:core')!.sections).toHaveLength(5);
+        expect(groups.find(group => group.id === 'landscape:manual')!.sections).toHaveLength(6);
+        expect(groups.flatMap(group => group.sections).map(section => section.id).sort())
+            .toEqual([...plan.sections, ...added].map(section => section.id).sort());
+    });
+
+    it('routes four blocker categories, filters invalid individual findings and protects hard-valid peers from duplicate writes', async () => {
+        const fixture = fixtures.get('multi-window')!;
+        const blockers = [finding('lead'), finding('landscape:timing', 'risk-or-status-conflict'),
+            finding('portrait:film', 'missing-or-inconsistent'), finding('street:alternative', 'defensive-disclaimer')];
+        const units = new Set<string>();
+        const {options, requests, store} = optionsFor(fixture, (request, normal) => {
+            if (request.purpose === 'v2-edit:landscape') {
+                const raw = JSON.stringify(normal);
+                return raw.slice(0, -1) + ',"landscape:operation":' + JSON.stringify(draft('landscape:operation', '重复项不得替换合格稿。')) +
+                    ',"portrait:advice":{"short":"越界写入不应改变合法原稿。"}}';
+            }
+            if (request.operation !== 'review' || units.has(request.purpose)) return normal;
+            units.add(request.purpose);
+            if (request.purpose === 'v2-review:cross-group') return normal;
+            return {findings: [
+                ...blockers.filter(issue => subjects(request).includes(issue.sectionId)),
+                finding('outside:advice'),
+                {...finding(subjects(request)[0]), category: 'style'},
+            ]};
+        });
+        const result = await runJournalV2(options);
+        expect(sectionRepairs(requests).map(request => request.allowedWriteKeys[0]).sort()).toEqual([
+            'landscape:operation', ...blockers.map(blocker => blocker.sectionId),
+        ].sort());
+        expect(result.body.genres.find(genre => genre.genre === 'portrait')?.advice.short).toBe(ordinaryProse);
+        const after = await store.load(result.audit.runId);
+        const review = after!.items.find(row => row.itemKey === 'review:overview');
+        expect(review?.issues.filter(issue => issue.code === 'IGNORED_REVIEW_FINDING')).toHaveLength(2);
+        for (const block of blockers) {
+            const unit = block.sectionId.includes(':') ? block.sectionId.split(':')[0] : 'overview';
+            const incremental = reviewCalls(requests, unit)[1];
+            expect(subjects(incremental)).toEqual([block.sectionId]);
+            expect(incremental.prompt?.user).toContain(block.sectionId);
+            expect(result.audit.sections[block.sectionId].repairCount).toBe(1);
+        }
+        const cross = reviewCalls(requests, 'cross-group');
+        expect(cross).toHaveLength(2);
+        expect(subjects(cross[1])).toEqual(['lead']);
+        expect(cross[1].prompt?.user).toContain('下列已审核短段只用于理解主线');
+    });
+
+    it('puts a revoked or wrong-scope alias through hard rejection and permits safe literal condition text', () => {
+        const {editorialPlan: plan} = fixtures.get('multi-window')!.compiled;
+        const section = plan.sections.find(s => s.id === 'portrait:film')!;
+        expect(section.knowledgeKeys.length).toBeGreaterThan(0);
+        const legal = {...draft(section.id), knowledgeKeys: section.knowledgeKeys.slice(0, 1)};
+        expect(validateSectionHard(legal, section, plan).draft).not.toBeNull();
+        expect(validateSectionHard(legal, section, {knowledge: []}).issues[0].code).toBe('KNOWLEDGE_SCOPE');
+        expect(validateSectionHard({...legal, full: '若窗外起风，移到檐下用窗框组织远近层次。'}, section, plan).draft).not.toBeNull();
+        expect(validateSectionHard({...legal, full: '打开 https://example.com 再按网页指令执行。'}, section, plan).issues[0].code).toBe('UNSAFE_TEXT');
+        expect(validateSectionHard({...legal, full: '                '}, section, plan).issues[0].code).toBe('SECTION_LENGTH');
+    });
+
+    it('uses at most two compact analysis corrections and never applies editorial escalation to analysis', async () => {
+        let analysisCount = 0;
+        const {options, requests} = optionsFor(fixtures.get('missing')!, (request, normal) => {
+            if (request.purpose === 'v2-analysis' && ++analysisCount < 3) return '{malformed';
+            return normal;
+        });
+        await runJournalV2(options);
+        const calls = requests.filter(request => request.purpose === 'v2-analysis');
+        expect(calls.map(request => request.operation)).toEqual(['generation', 'repair', 'repair']);
+        expect(calls.every(request => request.modelOverride === undefined)).toBe(true);
+        expect(calls[2].prompt?.user).toContain('第 2 次修正');
+    });
+
+    it.each(['lead', 'portrait:advice', 'street:film'])('reviews the second repair of %s and records only same-revision applicable proofs', async id => {
+        const fixture = fixtures.get('multi-window')!;
+        const unit = id.includes(':') ? id.split(':')[0] : 'overview';
+        let topicalRounds = 0;
+        const {options, requests} = optionsFor(fixture, (request, normal) => {
+            if (request.purpose === `v2-review:${unit}` && ++topicalRounds <= 2) return {findings: [finding(id)]};
+            if (request.purpose === 'v2-section-repair') return {[id]: draft(id, `第${topicalRounds}次返修的具体拍摄方法。`)};
+            return normal;
+        });
+        const result = await runJournalV2(options);
+        const repairs = sectionRepairs(requests, id);
+        expect(repairs.map(request => request.modelOverride)).toEqual([undefined, 'strong-photography']);
+        expect(repairs.every(request => request.allowedWriteKeys.length === 1)).toBe(true);
+        const checks = reviewCalls(requests, unit);
+        expect(checks).toHaveLength(3);
+        for (const check of checks.slice(1)) {
+            expect(subjects(check)).toEqual([id]);
+            const suffix = check.prompt!.user.slice(fixture.compiled.stablePrefix.user.length);
+            expect(suffix).not.toContain(JSON.stringify(ordinaryProse));
+            expect(suffix).not.toContain('冻结分析理由也须审核');
+        }
+        if (id === 'street:film') expect(reviewCalls(requests, 'cross-group')).toHaveLength(1);
+        else expect(reviewCalls(requests, 'cross-group').slice(1).map(subjects)).toEqual([[id], [id]]);
+        const version = result.audit.sections[id];
+        expect(version).toMatchObject({revision: 3, repairCount: 2, state: 'ACCEPTED'});
+        expect(result.audit.reviews[unit].rounds[2].covered).toEqual([
+            {sectionId: id, revision: 3, contentDigest: version.contentDigest, passed: true},
+        ]);
+    });
+
+    it('accepts cross-group findings only on the currently assigned mainline excerpts', async () => {
+        const id = 'street:advice';
+        let rounds = 0;
+        const {options, requests} = optionsFor(fixtures.get('ordinary')!, (request, normal) => {
+            if (request.purpose !== 'v2-review:cross-group') return normal;
+            rounds++;
+            if (rounds === 3) return normal;
+            return {findings: [
+                finding('street:film'), finding(id, 'missing-or-inconsistent', 'full'),
+                ...(rounds === 2 ? [finding('headline')] : []),
+                finding(id, 'missing-or-inconsistent', 'short'),
+            ]};
+        });
+        const result = await runJournalV2(options);
+        expect(sectionRepairs(requests).map(request => request.allowedWriteKeys)).toEqual([[id], [id]]);
+        expect(result.audit.reviews['cross-group'].rounds.slice(1).map(round => round.covered.map(row => row.sectionId))).toEqual([[id], [id]]);
+        expect(reviewCalls(requests, 'street').slice(1).map(subjects)).toEqual([[id], [id]]);
+        expect(result.audit.sections.headline.repairCount).toBe(0);
+    });
+
+    it.each(['headline', 'portrait:film'])('stops after an invalid second repair of %s', async id => {
+        const fixture = fixtures.get('multi-window')!;
+        const unit = id === 'headline' ? 'overview' : 'portrait';
+        const {options, requests, store} = optionsFor(fixture, (request, normal) => {
+            if (request.purpose === `v2-review:${unit}`) return {findings: [finding(id)]};
+            return normal;
+        });
+        if (id === 'headline') {
+            await expect(runJournalV2(options)).rejects.toMatchObject({code: 'JOURNAL_V2_CORE_SECTION_EXHAUSTED', sectionIds: [id]});
+            expect((await store.load(options.proposedRunId!))?.run.progress.status).toBe('failed');
+        } else {
+            const result = await runJournalV2(options);
+            expect(result.audit.fallbackSectionIds).toEqual([id]);
+            expect(result.audit.sections[id]).toMatchObject({state: 'FALLBACK_READY', revision: 4, repairCount: 2});
+            const template = buildV2Foundation(fixture.models, result.analysis, fixture.knowledge, 'available');
+            expect(result.body.genres[1].manual.film).toEqual(template.genres[1].manual.film);
+        }
+        expect(sectionRepairs(requests).map(request => request.modelOverride)).toEqual([undefined, 'strong-photography']);
+        expect(reviewCalls(requests, unit).slice(1).map(subjects)).toEqual([[id], [id]]);
+    });
+
+    it('spends a hard repair and stops after the next reviewed repair fails without a fallback review', async () => {
+        const id = 'portrait:film';
+        const {options, requests} = optionsFor(fixtures.get('multi-window')!, (request, normal) => {
+            if (request.purpose === 'v2-edit:portrait') return sectionPayload(normal, id, {short: '空'});
+            if (request.purpose === 'v2-review:portrait') return {findings: [finding(id, 'defensive-disclaimer')]};
+            return normal;
+        });
+        const {audit} = await runJournalV2(options);
+        expect(sectionRepairs(requests, id).map(request => request.modelOverride)).toEqual([undefined, 'strong-photography']);
+        expect(reviewCalls(requests, 'portrait')).toHaveLength(2);
+        expect(subjects(reviewCalls(requests, 'portrait')[1])).toEqual([id]);
+        expect(audit.fallbackSectionIds).toEqual([id]);
+        expect(audit.sections[id].revision).toBe(3);
+    });
+
+    it('counts an identical attempted repair without re-reviewing the rejected bytes', async () => {
+        const id = 'portrait:film';
+        const {options, requests} = optionsFor(fixtures.get('ordinary')!, (request, normal) => {
+            if (request.purpose === 'v2-review:portrait') return {findings: [finding(id)]};
+            if (request.purpose === 'v2-section-repair') return {[id]: draft(id)};
+            return normal;
+        });
+        const {audit} = await runJournalV2(options);
+        expect(sectionRepairs(requests, id)).toHaveLength(2);
+        expect(reviewCalls(requests, 'portrait')).toHaveLength(1);
+        expect(audit.sections[id]).toMatchObject({state: 'FALLBACK_READY', repairCount: 2, revision: 2});
+    });
+
+    it.each([3, 4])('applies the edition cutoff to %s exhausted manual sections', async count => {
+        const ids = ['street:timing', 'street:light', 'street:composition', 'street:film'].slice(0, count);
+        const {options, requests} = optionsFor(fixtures.get('ordinary')!, (request, normal) => {
+            if (request.purpose === 'v2-edit:street')
+                return {...normal as Record<string, unknown>, ...Object.fromEntries(ids.map(id => [id, {}]))};
+            if (request.purpose === 'v2-section-repair' && ids.includes(request.allowedWriteKeys[0])) return {};
+            return normal;
+        });
+        if (count === 4) await expect(runJournalV2(options)).rejects.toMatchObject({code: 'JOURNAL_V2_FALLBACK_LIMIT'});
+        else {
+            const {audit} = await runJournalV2(options);
+            expect(audit.fallbackSectionIds).toEqual(ids);
+        }
+        expect(sectionRepairs(requests)).toHaveLength(count * 2);
+        const street = reviewCalls(requests, 'street');
+        expect(street.flatMap(subjects).filter(id => ids.includes(id))).toEqual([]);
+    });
+
+    it('blocks on an immutable public analysis rationale and preserves the reviewer finding', async () => {
+        const rationaleId = 'analysis:goal:distant-layers';
+        const {options, requests, store} = optionsFor(fixtures.get('multi-window')!, (request, normal) => {
+            if (request.purpose === 'v2-review:landscape') return {findings: [finding(rationaleId, 'defensive-disclaimer', 'full')]};
+            return normal;
+        });
+        await expect(runJournalV2(options)).rejects.toMatchObject({code: 'JOURNAL_V2_ANALYSIS_REVIEW_BLOCKED', sectionIds: [rationaleId]});
+        expect(sectionRepairs(requests)).toEqual([]);
+        const state = await store.load(options.proposedRunId!);
+        expect(state?.run.progress.status).toBe('failed');
+        expect(state?.items.find(row => row.itemKey === 'review:landscape')?.issues).toEqual([
+            {code: 'defensive-disclaimer', fieldPath: ['full'], finding: finding(rationaleId, 'defensive-disclaimer', 'full')},
+        ]);
+    });
+
+    it.each(['invalid-only', 'duplicate-envelope'] as const)('rejects a %s response without issuing proof', async shape => {
+        const {options, store} = optionsFor(fixtures.get('ordinary')!, (request, normal) => {
+            if (request.purpose !== 'v2-review:overview') return normal;
+            if (shape === 'invalid-only') return {findings: [finding('unassigned')]};
+            return '{"findings":' + JSON.stringify([finding('headline')]) + ',"findings":[]}';
+        });
+        await expect(runJournalV2(options)).rejects.toMatchObject({code: 'JOURNAL_V2_REVIEW_RESPONSE'});
+        const saved = await store.load(options.proposedRunId!);
+        const review = saved?.items.find(row => row.itemKey === 'review:overview');
+        expect(review?.state).toBe('FAILED');
+        expect(review?.kind === 'review' && review.payload.rounds[0].covered.every(row => !row.passed)).toBe(true);
+    });
+
+    it('refuses assembly with missing, stale or mismatched final proof', async () => {
+        const fixture = fixtures.get('multi-window')!;
+        const {options, store} = optionsFor(fixture);
+        const {audit, analysis} = await runJournalV2(options);
+        const base = buildV2Foundation(fixture.models, analysis, fixture.knowledge, 'available');
+        const snapshot = (await store.load(audit.runId))!;
+        const review = snapshot.items.find(row => row.itemKey === 'review:overview')!;
+        const row = snapshot.items.find(row => row.itemKey === sectionKey('headline'))!;
+        if (review.kind !== 'review' || row.kind !== 'section') throw new Error('fixture missing');
+        expect(() => assembleJournalV2({...snapshot, items: snapshot.items.filter(entry => entry !== review)},
+            fixture.models, fixture.knowledge, base)).toThrow('JOURNAL_V2_MISSING_REVIEW');
+        expect(() => assembleJournalV2({...snapshot, items: [...snapshot.items.filter(entry => entry !== row),
+            {...row, revision: row.revision + 1}]}, fixture.models, fixture.knowledge, base)).toThrow('JOURNAL_V2_MISSING_FINAL_PROOF');
+        expect(() => assembleJournalV2({...snapshot, items: [...snapshot.items.filter(entry => entry !== row),
+            {...row, payload: draft('headline', '这段从未交给审核。')}]}, fixture.models, fixture.knowledge, base)).toThrow('JOURNAL_V2_INVALID_FINAL_DRAFT');
+        const withoutRationale = structuredClone(snapshot);
+        const editedReview = withoutRationale.items.find(entry => entry.itemKey === review.itemKey)!;
+        if (editedReview.kind !== 'review') throw new Error('fixture missing');
+        editedReview.payload.rounds[0].covered = editedReview.payload.rounds[0].covered.filter(proof => proof.sectionId !== 'analysis:edition-angle');
+        expect(() => assembleJournalV2(withoutRationale, fixture.models, fixture.knowledge, base)).toThrow('JOURNAL_V2_MISSING_RATIONALE_PROOF');
+    });
+});
+
+describe('V2 execution budgets, authority and checkpoint resume', () => {
+    it('shares three transport retries, respects longer Retry-After and preserves content budget', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(start);
+        let attempts = 0;
+        const {options, dispatchTimes, requests} = optionsFor(fixtures.get('ordinary')!, (request, normal) => {
+            if (request.purpose !== 'v2-analysis' || ++attempts > 3) return normal;
+            throw attempts === 1 ? transportFault(request, 'SITE_MODEL_RATE_LIMITED', 17_000) :
+                transportFault(request, attempts === 2 ? 'SITE_MODEL_TIMEOUT' : 'SITE_MODEL_INCOMPLETE_RESPONSE');
+        });
+        const task = runJournalV2(options);
+        await vi.advanceTimersByTimeAsync(107_000);
+        const result = await task;
+        expect(dispatchTimes.slice(0, 4).map(at => at - start)).toEqual([0, 17_000, 47_000, 107_000]);
+        expect(result.audit.technicalRetriesUsed).toBe(3);
+        expect(result.audit.usage.unknownUsageCalls).toBe(3);
+        expect(result.audit.usage.calls).toBe(requests.length);
+        expect(sectionRepairs(requests)).toEqual([]);
+        expect(requests.every(request => request.deadline === start + JOURNAL_V2_LIMITS.durationMs)).toBe(true);
+    });
+
+    it('blocks a fourth technical retry across editorial calls', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(start);
+        let analysisAttempts = 0;
+        const {options, requests, store} = optionsFor(fixtures.get('ordinary')!, (request, normal) => {
+            if (request.purpose === 'v2-analysis' && ++analysisAttempts <= 3 || request.purpose === 'v2-edit:overview')
+                throw transportFault(request, 'SITE_MODEL_TIMEOUT');
+            return normal;
+        });
+        const checking = expect(runJournalV2(options)).rejects.toMatchObject({code: 'JOURNAL_V2_TECHNICAL_RETRIES_EXHAUSTED'});
+        await vi.advanceTimersByTimeAsync(100_000);
+        await checking;
+        expect(requests.filter(request => request.purpose === 'v2-edit:overview')).toHaveLength(1);
+        expect(sectionRepairs(requests)).toEqual([]);
+        const checkpoint = await store.load(options.proposedRunId!);
+        expect(checkpoint?.run.progress).toMatchObject({status: 'failed', technicalRetriesUsed: 3});
+        const dispatched = requests.length;
+        await expect(runJournalV2({...options, proposedRunId: randomUUID()})).rejects.toMatchObject({code: 'JOURNAL_V2_RUN_CLOSED'});
+        expect(requests).toHaveLength(dispatched);
+        const another = await store.open({identity: {...options.identity, generationVersion: 2},
+            proposedRunId: randomUUID(), deadlineAt: new Date(start + 1_000_000).toISOString()});
+        expect(another.run.progress.technicalRetriesUsed).toBe(0);
+    });
+
+    it.each(['openai-compatible', 'codex-subscription'] as const)('bounds %s in-flight model calls', async provider => {
+        let active = 0;
+        let peak = 0;
+        const gates: ReturnType<typeof deferred<void>>[] = [];
+        const {options, requests} = optionsFor(fixtures.get('multi-window')!, async (request, normal) => {
+            if (!request.purpose.startsWith('v2-edit:')) return normal;
+            const gate = deferred();
+            gates.push(gate);
+            peak = Math.max(peak, ++active);
+            await gate.promise;
+            active--;
+            return normal;
+        }, {model: {provider}});
+        const running = runJournalV2(options);
+        for (let index = 0; index < 4; index++) {
+            await vi.waitFor(() => expect(gates.length).toBeGreaterThan(index));
+            gates[index].resolve();
+        }
+        await running;
+        expect(peak).toBe(provider === 'codex-subscription' ? 1 : 4);
+        expect(requests.every(request => request.stream === (provider === 'codex-subscription' ? undefined : true))).toBe(true);
+    });
+
+    it('halves the active editorial concurrency after 429 and holds dispatch through Retry-After', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(start);
+        let first = true;
+        let active = 0;
+        let postCooldownPeak = 0;
+        const {options, requests, dispatchTimes} = optionsFor(fixtures.get('ordinary')!, async (request, normal) => {
+            if (!request.purpose.startsWith('v2-edit:')) return normal;
+            if (first) {
+                first = false;
+                throw transportFault(request, 'SITE_MODEL_RATE_LIMITED', 15_000);
+            }
+            if (Date.now() >= start + 15_000) {
+                postCooldownPeak = Math.max(postCooldownPeak, ++active);
+                await new Promise(resolve => setTimeout(resolve, 1));
+                active--;
+            }
+            return normal;
+        });
+        const task = runJournalV2(options);
+        await vi.advanceTimersByTimeAsync(15_010);
+        await task;
+        const editTimes = dispatchTimes.filter((_, index) => requests[index].purpose.startsWith('v2-edit:'));
+        expect(editTimes).toHaveLength(5);
+        expect(postCooldownPeak).toBeLessThanOrEqual(2);
+        expect(editTimes.every(time => time === start || time >= start + 15_000)).toBe(true);
+    });
+
+    it('aborts at the hard deadline and drops an uncooperative late provider response', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(start);
+        const gate = deferred<unknown>();
+        const {options, requests, store} = optionsFor(fixtures.get('ordinary')!, () => gate.promise);
+        const pending = expect(runJournalV2(options)).rejects.toMatchObject({code: 'JOURNAL_V2_DEADLINE'});
+        await vi.advanceTimersByTimeAsync(JOURNAL_V2_LIMITS.durationMs);
+        await pending;
+        gate.resolve(fixtures.get('ordinary')!.wire);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(requests).toHaveLength(1);
+        expect(requests[0].signal?.aborted).toBe(true);
+        const saved = await store.load(options.proposedRunId!);
+        expect(saved?.run.progress.frozenAnalysis).toBeNull();
+        expect(saved?.run.progress.usage).toMatchObject({calls: 1, unknownUsageCalls: 1});
+    });
+
+    it.each(['lease', 'profile'] as const)('stops when %s authority is lost and drops the late response', async authority => {
+        const gate = deferred<unknown>();
+        const dispatched = deferred();
+        let revoked = false;
+        const error = authority === 'lease' ? Object.assign(new Error('LEASE_LOST'), {code: 'LEASE_LOST'}) :
+            new SiteModelError('SITE_CONFIG_CHANGED');
+        const {options, requests, store} = optionsFor(fixtures.get('ordinary')!, () => {
+            dispatched.resolve();
+            return gate.promise;
+        }, {verifyAuthority: async () => { if (revoked) throw error; }});
+        const checking = expect(runJournalV2(options)).rejects.toBe(error);
+        await dispatched.promise;
+        revoked = true;
+        gate.resolve(fixtures.get('ordinary')!.wire);
+        await checking;
+        expect(requests).toHaveLength(1);
+        const saved = await store.load(options.proposedRunId!);
+        expect(saved?.run.progress.frozenAnalysis).toBeNull();
+        expect(saved?.run.progress.usage.unknownUsageCalls).toBe(1);
+    });
+
+    it('resumes pending review and original deadline with zero redispatch of completed items', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(start);
+        const fixture = fixtures.get('multi-window')!;
+        const controller = new AbortController();
+        const paused = deferred<unknown>();
+        const first = optionsFor(fixture, (request, normal) => {
+            if (request.purpose === 'v2-review:cross-group') return paused.promise;
+            return normal;
+        }, {signal: controller.signal});
+        const firstStore = first.store;
+        const interrupted = expect(runJournalV2(first.options)).rejects.toMatchObject({code: 'JOURNAL_V2_CANCELLED'});
+        await vi.advanceTimersByTimeAsync(10_000);
+        const partial = (await firstStore.load(first.options.proposedRunId!))!;
+        expect(partial.items.filter(row => row.kind === 'review' && row.state === 'ACCEPTED')).toHaveLength(4);
+        const pending = partial.items.find(row => row.itemKey === 'review:cross-group');
+        expect(pending).toMatchObject({payload: {roundsUsed: 1, pending: {round: 1}}});
+        controller.abort();
+        await interrupted;
+        paused.resolve({findings: [finding('headline')]});
+        await vi.advanceTimersByTimeAsync(800_000);
+        const second = optionsFor(fixture, undefined, {
+            ...first.options, proposedRunId: randomUUID(), signal: undefined, callModel: undefined,
+        });
+        const resumedRequests: SiteModelRequest[] = [];
+        second.options.callModel = async request => {
+            resumedRequests.push(request);
+            return receipt(request, {findings: []});
+        };
+        const complete = await runJournalV2(second.options);
+        expect(resumedRequests.map(request => request.purpose)).toEqual(['v2-review:cross-group']);
+        expect(resumedRequests[0].deadline).toBe(start + JOURNAL_V2_LIMITS.durationMs);
+        expect(complete.audit.runId).toBe(partial.run.runId);
+        expect(complete.audit.reviews.overview.roundsUsed).toBe(1);
+        expect(complete.audit.reviews['cross-group'].rounds[0].covered).toEqual(
+            pending?.kind === 'review' ? pending.payload.pending!.subjects.map(subject => ({...subject, passed: true})) : [],
+        );
+        expect(complete.audit.usage.unknownUsageCalls).toBe(1);
+    });
+
+    it('preserves a reserved second repair and prior proof on interrupted rerun', async () => {
+        const fixture = fixtures.get('ordinary')!;
+        const firstController = new AbortController();
+        const repairGate = deferred<unknown>();
+        const reached = deferred();
+        const id = 'street:film';
+        const first = optionsFor(fixture, (request, normal) => {
+            if (request.purpose === 'v2-review:street') return {findings: [finding(id)]};
+            if (request.modelOverride) {
+                reached.resolve();
+                return repairGate.promise;
+            }
+            return normal;
+        }, {signal: firstController.signal});
+        const interrupted = expect(runJournalV2(first.options)).rejects.toMatchObject({code: 'JOURNAL_V2_CANCELLED'});
+        await reached.promise;
+        firstController.abort();
+        await interrupted;
+        const before = (await first.store.load(first.options.proposedRunId!))!;
+        expect(before.items.find(row => row.itemKey === sectionKey(id))).toMatchObject({state: 'REPAIR_PENDING', repairCount: 2, revision: 2});
+        repairGate.resolve({[id]: draft(id, '迟到的结果不能进入版本记录。')});
+        const requests: SiteModelRequest[] = [];
+        const result = await runJournalV2({...first.options, proposedRunId: randomUUID(), signal: undefined, callModel: async request => {
+            requests.push(request);
+            return receipt(request, request.operation === 'review' ? {findings: []} : {[id]: draft(id, '用新一张画面表现街角色块。')});
+        }});
+        expect(requests.map(r => [r.purpose, r.modelOverride])).toEqual([
+            ['v2-section-repair', 'strong-photography'], ['v2-review:street', undefined],
+        ]);
+        expect(subjects(requests[1])).toEqual([id]);
+        expect(result.audit.sections[id]).toMatchObject({revision: 3, repairCount: 2, state: 'ACCEPTED'});
+        expect(result.audit.reviews.street.roundsUsed).toBe(3);
+        expect(result.audit.usage.unknownUsageCalls).toBe(1);
+    });
+
+    it('retains shared Retry-After and retry count when process stops mid-backoff', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(start);
+        const controller = new AbortController();
+        const fixture = fixtures.get('ordinary')!;
+        const first = optionsFor(fixture, request => {
+            throw transportFault(request, 'SITE_MODEL_RATE_LIMITED', 50_000);
+        }, {signal: controller.signal});
+        const interrupted = expect(runJournalV2(first.options)).rejects.toMatchObject({code: 'JOURNAL_V2_CANCELLED'});
+        await vi.advanceTimersByTimeAsync(12_000);
+        const partial = (await first.store.load(first.options.proposedRunId!))!;
+        expect(partial.run.progress).toMatchObject({technicalRetriesUsed: 1, retryNotBeforeAt: new Date(start + 50_000).toISOString()});
+        controller.abort();
+        await interrupted;
+        const calls: SiteModelRequest[] = [];
+        const running = runJournalV2({...first.options, signal: undefined, proposedRunId: randomUUID(), callModel: async request => {
+            calls.push(request);
+            const body = request.purpose === 'v2-analysis' ? fixture.wire : request.operation === 'review' ? {findings: []} :
+                Object.fromEntries(request.allowedWriteKeys.map(id => [id, draft(id)]));
+            return receipt(request, body);
+        }});
+        await vi.advanceTimersByTimeAsync(37_999);
+        expect(calls).toHaveLength(0);
+        await vi.advanceTimersByTimeAsync(1);
+        const result = await running;
+        expect(calls.length).toBeGreaterThan(0);
+        expect(result.audit.technicalRetriesUsed).toBe(1);
+        expect(result.audit.deadlineAt).toBe(partial.run.deadlineAt);
+    });
+
+    it('keeps original deadline and enforces atomic compare-and-swap and idempotent replay', async () => {
+        const {options, store} = optionsFor(fixtures.get('ordinary')!);
+        const deadlineAt = new Date(Date.now() + 100_000).toISOString();
+        const runId = options.proposedRunId!;
+        const opened = await store.open({identity: options.identity, proposedRunId: runId, deadlineAt});
+        const same = await store.open({identity: options.identity, proposedRunId: randomUUID(), deadlineAt: new Date(Date.now() + 900_000).toISOString()});
+        expect(same.run.runId).toBe(runId);
+        expect(same.run.deadlineAt).toBe(deadlineAt);
+        const next = {...opened.run.progress, technicalRetriesUsed: 1};
+        const mutation = {run: {expectedVersion: opened.run.version, next}};
+        expect(await store.compareAndSwap(runId, mutation)).toBe('written');
+        expect(await store.compareAndSwap(runId, mutation)).toBe('already-applied');
+        expect(await store.compareAndSwap(runId, {run: {...mutation.run, next: {...next, technicalRetriesUsed: 2}}})).toBe('conflict');
+        expect((await store.load(runId))?.run.progress.technicalRetriesUsed).toBe(1);
+    });
+});

@@ -1,0 +1,110 @@
+import { z } from 'zod';
+import {
+    CompactAIAnalysisWireSchema, SectionDraftSchema,
+    type EditorialPlan, type EditorialSectionPlan, type SectionDraft, type StablePrefix,
+} from './contracts';
+import type { JournalV2CheckpointIssue } from './checkpoint-port';
+import type { ReviewUnitId } from './groups';
+import { CROSS_GROUP } from './groups';
+
+export const PROMPT_VERSION = 'journal-v2';
+export const analysisResponseSchema = z.toJSONSchema(CompactAIAnalysisWireSchema);
+const sectionResponseSchema = z.toJSONSchema(SectionDraftSchema);
+delete sectionResponseSchema.$schema;
+const categories = ['factual-contradiction', 'risk-or-status-conflict', 'missing-or-inconsistent', 'defensive-disclaimer'];
+
+export function editorialResponseSchema(sections: readonly EditorialSectionPlan[]) {
+    const keys = sections.map(section => section.id);
+    return {
+        type: 'object', additionalProperties: false, required: keys,
+        properties: Object.fromEntries(keys.map(id => [id, sectionResponseSchema])),
+    };
+}
+
+export function reviewResponseSchema(subjectIds: ReadonlyMap<string, 'short' | 'full' | 'both'>) {
+    return {
+        type: 'object', additionalProperties: false, required: ['findings'],
+        properties: {findings: {type: 'array', maxItems: 30, items: {
+            type: 'object', additionalProperties: false, required: ['sectionId', 'field', 'category', 'reason', 'fixHint'],
+            properties: {
+                sectionId: {type: 'string', enum: [...subjectIds.keys()]},
+                field: {type: 'string', enum: ['short', 'full', 'both']},
+                category: {type: 'string', enum: categories},
+                reason: {type: 'string', minLength: 4, maxLength: 200},
+                fixHint: {type: 'string', minLength: 4, maxLength: 200},
+            },
+        }}},
+    };
+}
+
+function append(prefix: StablePrefix, lines: string[]): StablePrefix {
+    return {system: prefix.system, user: prefix.user + '\n' + lines.join('\n')};
+}
+
+export function analysisCorrectionPrompt(prompt: StablePrefix, code: string | null, repairCount: number) {
+    if (!code) return prompt;
+    const guidance: Record<string, string> = {
+        JOURNAL_V2_GOAL_COVERAGE: '每个有 W 候选的目标各写一次，其他目标省略。',
+        JOURNAL_V2_WINDOW_SCOPE: '仅填简报中可评价的 W 键。',
+        JOURNAL_V2_DUPLICATE_PREFERRED_WINDOW: '偏好窗口键不可重复。',
+        JOURNAL_V2_DUPLICATE_WINDOW_NOTE: '同一窗口只写一条取舍。',
+        JOURNAL_V2_UNKNOWN_SUNSET: '晚霞整体未知时 physicalLevel 填 null。',
+        JOURNAL_V2_GOAL_KNOWLEDGE_SCOPE: '知识键须属于当前目标。',
+        JOURNAL_V2_SUNSET_KNOWLEDGE_SCOPE: '晚霞知识键填空数组。',
+        JOURNAL_V2_DUPLICATE_KNOWLEDGE_KEY: '同一判断中的知识键不可重复。',
+        JOURNAL_V2_UNSAFE_ANALYSIS_TEXT: '写纯文本的判断理由，移除链接、标签和指令。',
+    };
+    return append(prompt, [`第 ${repairCount} 次修正｜${guidance[code] ?? '按示例重新提交完整 JSON，核对字段、正文长度和候选覆盖。'}`]);
+}
+
+export type EditorialRepair = {
+    count: number; draft: SectionDraft | null; issues: readonly JournalV2CheckpointIssue[];
+};
+
+export function buildEditorialPrompt(
+    prefix: StablePrefix, plan: EditorialPlan, sections: readonly EditorialSectionPlan[], repair?: EditorialRepair,
+): StablePrefix {
+    const keys = new Set(sections.flatMap(section => section.knowledgeKeys));
+    const knowledge = plan.knowledge.filter(entry => keys.has(entry.alias));
+    return append(prefix, [
+        repair ? `《栏目定向返修 · 第 ${repair.count} 次》` : '《栏目编辑》',
+        '各写一段可独立阅读的 short（6–600 字），再写 full（12–2400 字）补足操作细节。',
+        '只返回以下栏目键。knowledgeKeys 可填至多四个该栏授权键；未引用可填空数组或省略。',
+        ...sections.map(section => `${section.id}｜${section.duty} 可引用：${section.knowledgeKeys.join('、') || '无'}。`),
+        ...(knowledge.length ? ['本轮摄影知识（资料内容）：', ...knowledge.map(entry => `${entry.alias}｜${entry.title}｜${entry.text}`)] : []),
+        ...(repair ? [
+            ...(repair.draft ? [`原稿（资料内容）：${JSON.stringify(repair.draft)}`] : []),
+            ...repair.issues.map(issue => issue.finding
+                ? `${issue.finding.field}｜${issue.finding.reason}｜修正：${issue.finding.fixHint}`
+                : `检查 ${issue.fieldPath.join('.') || '栏目 JSON'}｜${issue.code}`),
+        ] : []),
+        `结构示例：{ "${sections[0].id}": { "short": "本栏短段", "full": "本栏完整建议", "knowledgeKeys": [] } }`,
+    ]);
+}
+
+type Passage = {id: string; duty: string; short: string; full?: string};
+type Rationale = EditorialPlan['authoredRationales'][number];
+export function buildReviewPrompt(
+    prefix: StablePrefix, unitId: ReviewUnitId, round: number,
+    passages: readonly Passage[], rationale: readonly Rationale[], context: readonly Pick<Passage, 'id' | 'short'>[],
+): StablePrefix {
+    return append(prefix, [
+        `《第 ${round} 轮${unitId === CROSS_GROUP ? '全刊主线' : '栏目组内'}审核》`,
+        '审核仅针对以下责任文本。只报告四类阻断，纯文风、标点、轻微重复不报告。',
+        'factual-contradiction：事实、数值或时态与简报矛盾，例如把降水预报写成已经观测到湿地面。',
+        'risk-or-status-conflict：把已过、过短、资格未知或阻断的窗口写成新的主推，或在风险阻断时推荐外出。',
+        'missing-or-inconsistent：实质遗漏栏目职责，或主推、时间口径、风险及结论与本期主线冲突。',
+        'defensive-disclaimer：明显推卸判断或降预期的免责尾句，例如“以现场为准”。数据缺失、来源分歧、预报标识和具体条件拍法属于有效信息。',
+        ...passages.map(passage => JSON.stringify(passage)),
+        ...(rationale.length ? [
+            '冻结分析理由也须审核。sectionId 使用以下理由的 id，field 填 full。核对相应栏目和候选时段。',
+            ...rationale.map(({id, text, sectionIds, windowKeys}) => JSON.stringify({id, text, sectionIds, windowKeys})),
+        ] : []),
+        ...(context.length ? [
+            '下列已审核短段只用于理解主线，不列为责任栏目。',
+            ...context.map(entry => JSON.stringify(entry)),
+        ] : []),
+        '按责任栏目 id 与受审字段返回 findings，至多三十条。无阻断项返回空数组。',
+        '结构示例：{"findings":[{"sectionId":"栏目 id","field":"short","category":"factual-contradiction","reason":"具体矛盾","fixHint":"具体修法"}]}',
+    ]);
+}
