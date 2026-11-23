@@ -1,0 +1,219 @@
+import { createHash } from 'node:crypto';
+import { rangeText, sectionPlan } from '../../../../content/journal';
+import { fuseJournalAnalysis, projectFusedWindows, type AIAnalysis, type FusionParameters, type FusionResult } from '../../../../domain/photography/fusion';
+import { normalizeAstronomicalReason } from '../../../../domain/photography/fusion/astronomical-prose';
+import { assertPublicJson, digest } from '../../store/contracts';
+import type { KnowledgeSelection, ModelArtifact } from '../contracts';
+import { externalInstruction } from '../knowledge';
+import { genreLabels, nonCandidateState, projectBrief } from './brief';
+import {
+    AIAnalysisV2Schema, CompactAIAnalysisWireSchema, EditorialPlanSchema,
+    type CompactAIAnalysisWire, type CompactBrief, type EditorialPlan, type EditorialSectionPlan, type StablePrefix,
+} from './contracts';
+
+export function unsafeProse(text: string): boolean {
+    const normalized = text.normalize('NFKC');
+    if (externalInstruction(normalized) || /[<>]|\]\(|https?:\/\/|[^\P{Cc}\t\r\n]|[\p{Cf}\p{Cs}]/iu.test(normalized)) return true;
+    try {
+        assertPublicJson(normalized);
+        return false;
+    } catch {
+        return true;
+    }
+}
+
+function freeze<T>(value: T): T {
+    if (value && typeof value === 'object') {
+        for (const item of Object.values(value)) freeze(item);
+        Object.freeze(value);
+    }
+    return value;
+}
+
+type BriefBindings = ReturnType<typeof projectBrief>['bindings'];
+type AuthoredRationale = EditorialPlan['authoredRationales'][number];
+const duties = {
+    headline: '一句给出整期拍摄看点。',
+    lead: '串起全刊主线、主推与条件变化时的备选。',
+    light: '按日内光线变化解释画面关系和光位取舍。',
+    timeline: '串起主推、备选、已过与受限时段，交代时态与资格。',
+    sunset: '交代晚霞整体、局部峰值、等待窗口与对应取景。',
+    advice: '给本题材的首选画面、主体、行动与取舍。',
+    goal: '给本目标独有的主体、站位、构图和适用条件。',
+    timing: '说明本题材进场、转场和拍摄顺序。',
+    genreLight: '说明本题材如何利用光位与反差来摆放主体。',
+    composition: '交代主体、前后景、取景边缘与尺度的关系。',
+    operation: '给本题材的对焦、持机、曝光或拍摄顺序等做法。',
+    film: '给胶片选择和明暗或色彩表现上的取舍。',
+    alternative: '给主计划受限时可实施的替代主体、位置和拍法。',
+} as const;
+const editorialTopics: Record<string, readonly string[]> = {
+    film: ['film'], composition: ['composition', 'viewpoint'], operation: ['gear', 'viewpoint', 'subject', 'alternative'],
+    light: ['light', 'direct', 'night', 'viewpoint'], alternative: ['alternative'], timing: ['subject', 'light', 'night', 'alternative'],
+};
+
+function editorialSections(models: ModelArtifact, {goals, entries}: BriefBindings): EditorialSectionPlan[] {
+    return sectionPlan(models).map(({id, factIds}) => {
+        const [prefix, suffix] = id.split(':');
+        const goal = prefix === 'goal' ? goals.find(g => g.goal === suffix) : undefined;
+        const topic = goal?.genre ?? (suffix ? prefix as Exclude<EditorialSectionPlan['topic'], 'overview'> : 'overview');
+        const fallbackAllowed = topic !== 'overview' && !goal && suffix !== 'advice';
+        const role = goal ? 'goal' : suffix === 'light' ? 'genreLight' : (suffix ?? prefix) as keyof typeof duties;
+        const opportunities = goal?.items ?? models.photography.opportunities.filter(o => o.genre === topic);
+        const topics = fallbackAllowed ? editorialTopics[suffix] : undefined;
+        const allowed = entries.filter(({selection}) => selection.genre === topic &&
+            opportunities.every(o => selection.opportunityIds.includes(o.id)) &&
+            (!topics || selection.entry.topics.some(t => topics.includes(t))));
+        if (!duties[role]) throw new Error('JOURNAL_V2_SECTION_DUTY');
+        return {
+            id, factIds, topic, duty: duties[role], knowledgeKeys: allowed.map(k => k.alias), fallbackAllowed,
+            crossGroup: topic === 'overview' || suffix === 'advice',
+        };
+    });
+}
+
+function buildEditorialPlan(models: ModelArtifact, binding: BriefBindings, wire: CompactAIAnalysisWire, fusion: FusionResult): EditorialPlan {
+    const sections = editorialSections(models, binding);
+    const rationaleScopes = (factIds: Set<string>) => sections.filter(s => s.factIds.some(id => factIds.has(id))).map(s => s.id);
+    const authoredRationales: AuthoredRationale[] = [
+        {id: 'analysis:edition-angle', kind: 'edition-angle', text: wire.editionAngle, sectionIds: ['headline', 'lead'], windowKeys: []},
+        ...wire.goals.map(({goal, reason}): AuthoredRationale => {
+            const scope = binding.goals.find(g => g.goal === goal)!;
+            return {
+                id: `analysis:goal:${goal}`, kind: 'goal-reason', text: reason,
+                sectionIds: rationaleScopes(new Set(scope.activeOpportunities)), windowKeys: scope.candidateWindowKeys,
+            };
+        }),
+        ...wire.windowNotes.map(({windowId, reason}): AuthoredRationale => {
+            const window = binding.candidates.find(c => c.key === windowId)!.window;
+            return {
+                id: `analysis:window:${windowId}`, kind: 'window-note', text: reason,
+                sectionIds: rationaleScopes(new Set([window.id, window.opportunityId])), windowKeys: [windowId],
+            };
+        }),
+        {id: 'analysis:sunset', kind: 'sunset-reason', text: wire.sunset.reason, sectionIds: ['sunset'], windowKeys: []},
+    ];
+    const windows = projectFusedWindows(models.photography, fusion).map(w => ({
+        windowId: w.id, opportunityId: w.opportunityId, range: w.range, remainingRange: w.remainingRange,
+        status: w.status, qualification: w.qualification, short: w.short, selection: w.selection, blockers: w.blockers,
+        goal: binding.opportunityById.get(w.opportunityId)!.goal, genre: w.genre, key: binding.candidateKeys.get(w.id) ?? null,
+    }));
+    return EditorialPlanSchema.parse({
+        editionAngle: wire.editionAngle, windows, sections, authoredRationales,
+        knowledge: binding.entries.map(({alias, selection}) => ({
+            alias, key: selection.key, genre: selection.genre, title: selection.entry.title, text: selection.entry.text,
+        })),
+    });
+}
+
+const editorialSystem = [
+    '你为中文摄影日刊工作。用九十年代至千禧初的摄影杂志和城市电台语气，稳当、清楚、有画面。',
+    '说清具体主体、站位、动作与取舍。短段独立可读，全文增加本栏可操作的细节。',
+    '分别表达天气预报、天文计算和摄影推断。降水是预报；湿路面拍法写成条件动作，例如“若路面有反光，靠近檐下拍人物与招牌的倒影”。',
+    '风险阻断时给室内拍法。已过时段只写当天记录。缺失和来源分歧如实写明。',
+    '直接写条件与行动，删除“以现场为准”“别抱太大期望”一类防御性免责尾句。',
+    '本轮工作与返回字段见公共简报之后的任务。只返回 JSON。',
+].join('\n');
+
+/** Rebuild this on resume from the same brief and checkpointed plan. Append only to user. */
+export function buildStablePrefix(brief: CompactBrief, plan: EditorialPlan): StablePrefix {
+    const windows = plan.windows.filter(w => w.key !== null);
+    const windowLine = (selection: 'main' | 'waiting' | 'candidate') =>
+        windows.filter(w => w.selection === selection).map(w => `${w.key} ${genreLabels[w.genre]}/${w.goal} ${rangeText(w.remainingRange ?? w.range)}`).join('；') || '无';
+    return Object.freeze({
+        system: editorialSystem,
+        user: [
+            brief.text, '', '《本期编辑规划》',
+            `分析主线｜${plan.editionAngle}`,
+            `主推｜${windowLine('main')}`,
+            `备选等待｜${windowLine('waiting')}`,
+            `其他合格候选｜${windows.filter(w => w.selection === 'candidate').map(w => w.key).join('、') || '无'}`,
+            '简报中仅列状态的已过、短时、阻断或资格未知窗口，沿用各自记录与资格。',
+            ...(['overview', 'landscape', 'portrait', 'street'] as const).map(topic =>
+                `${topic === 'overview' ? '总览' : genreLabels[topic]}分工｜${plan.sections.filter(s => s.topic === topic).map(s => s.id).join('、')}。`),
+            '',
+        ].join('\n'),
+    });
+}
+
+/** Digest the actual message bytes with a separator forbidden in both message texts. */
+export function digestStablePrefix(prefix: StablePrefix): string {
+    return createHash('sha256').update(prefix.system).update('\0').update(prefix.user).digest('hex');
+}
+
+function uniqueBy<T>(items: T[], field: string): Set<T> {
+    const values = new Set(items);
+    if (values.size !== items.length) throw new Error(`JOURNAL_V2_DUPLICATE_${field}`);
+    return values;
+}
+
+export function compileCompactAnalysis(
+    wireInput: unknown, brief: CompactBrief, models: ModelArtifact, knowledge: readonly KnowledgeSelection[],
+    parameters?: FusionParameters,
+) {
+    const wire = CompactAIAnalysisWireSchema.parse(wireInput);
+    const snapshot = projectBrief(models, knowledge);
+    const briefDigest = digest(brief);
+    if (briefDigest !== digest(snapshot.brief)) throw new Error('JOURNAL_V2_BRIEF_CHANGED');
+    if ([wire.editionAngle, wire.sunset.reason, ...wire.goals.map(g => g.reason), ...wire.windowNotes.map(note => note.reason)]
+        .some(text => !text.trim() || unsafeProse(text))) throw new Error('JOURNAL_V2_UNSAFE_ANALYSIS_TEXT');
+
+    const {bindings} = snapshot;
+    const candidates = new Map(bindings.candidates.map(({key, window}) => [key, window]));
+    const byGoal = new Map(wire.goals.map(g => [g.goal, g]));
+    const activeGoals = bindings.goals.filter(g => g.candidateWindowKeys.length);
+    if (byGoal.size !== wire.goals.length || activeGoals.length !== byGoal.size || activeGoals.some(g => !byGoal.has(g.goal)))
+        throw new Error('JOURNAL_V2_GOAL_COVERAGE');
+    const preferred = uniqueBy(wire.preferredWindowIds, 'PREFERRED_WINDOW');
+    const noted = uniqueBy(wire.windowNotes.map(w => w.windowId), 'WINDOW_NOTE');
+    if ([...preferred, ...noted].some(key => !candidates.has(key))) throw new Error('JOURNAL_V2_WINDOW_SCOPE');
+    if (wire.sunset.physicalLevel !== null && models.sunset.overall.level === null) throw new Error('JOURNAL_V2_UNKNOWN_SUNSET');
+    if (wire.sunset.knowledgeKeys.length) throw new Error('JOURNAL_V2_SUNSET_KNOWLEDGE_SCOPE');
+
+    const adjustments = new Map<string, {decision: CompactAIAnalysisWire['goals'][number]; knowledgeKeys: string[]}>();
+    for (const goal of activeGoals) {
+        const decision = byGoal.get(goal.goal)!;
+        const authorized = new Map(goal.keys.map(({alias, selection}) => [alias, selection.key]));
+        const keys = uniqueBy(decision.knowledgeKeys, 'KNOWLEDGE_KEY');
+        if ([...keys].some(k => !authorized.has(k))) throw new Error('JOURNAL_V2_GOAL_KNOWLEDGE_SCOPE');
+        const adjustment = {decision, knowledgeKeys: [...keys].map(k => authorized.get(k)!)};
+        for (const id of goal.activeOpportunities) adjustments.set(id, adjustment);
+    }
+
+    const {photography, sunset} = models;
+    const windows = new Map(photography.windows.map(w => [w.id, w]));
+    const opportunities = photography.opportunities.map(o => {
+        const active = adjustments.get(o.id);
+        const scoped = o.windowIds.map(id => windows.get(id)!);
+        const deterministic = () => {
+            const state = [...new Set(scoped.map(nonCandidateState))].join('；');
+            const reason = normalizeAstronomicalReason(o.reasons.join(''), scoped.map(w => w.range), photography.astronomicalRanges);
+            return `${state ? `时段状态：${state}。` : '无符合资格的可推荐时段。'}${reason}`.slice(0, 600);
+        };
+        return {
+            id: o.id, physicalLevel: active?.decision.physicalLevel ?? null, imageLevel: active?.decision.imageLevel ?? o.level,
+            reason: active?.decision.reason ?? deterministic(), evidenceIds: o.evidenceIds, knowledgeKeys: active?.knowledgeKeys ?? [],
+            factIds: [o.id, ...o.windowIds],
+        };
+    });
+    const sunsetAdjustment = {...wire.sunset, evidenceIds: sunset.evidenceIds, factIds: ['sunset']};
+    const mapped: AIAnalysis = {
+        schemaVersion: 'journal-ai-analysis-v1', opportunities, sunset: sunsetAdjustment,
+        preferredWindowIds: wire.preferredWindowIds.map(key => candidates.get(key)!.id),
+        tradeoffs: wire.windowNotes.map(({windowId, reason}) => ({windowId: candidates.get(windowId)!.id, reason})),
+    };
+    const fusion = fuseJournalAnalysis(photography, sunset, mapped, parameters, 'authored');
+    const windowReasons = new Map(fusion.windowDecisions?.map(w => [w.windowId, w.reason]));
+    const analysis = AIAnalysisV2Schema.parse({
+        ...wire, schemaVersion: 'journal-ai-analysis-v2', opportunities, sunset: sunsetAdjustment, fusion,
+        windows: photography.windows.map(w => ({
+            windowId: w.id, reason: windowReasons.get(w.id) || `时段状态：${nonCandidateState(w)}。`,
+            factIds: [w.id, w.opportunityId], evidenceIds: w.evidenceIds,
+        })),
+    });
+    const editorialPlan = buildEditorialPlan(models, bindings, wire, fusion);
+    const stablePrefix = buildStablePrefix(brief, editorialPlan);
+    return freeze({analysis, editorialPlan, briefDigest, stablePrefix, stablePrefixDigest: digestStablePrefix(stablePrefix)});
+}
+
+export type CompiledCompactAnalysis = ReturnType<typeof compileCompactAnalysis>;

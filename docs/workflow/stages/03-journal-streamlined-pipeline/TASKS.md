@@ -22,7 +22,7 @@
 **Verification:** L3。在隔离 PostgreSQL 运行 `tests/contracts/journal-model-profiles.test.ts`、`tests/contracts/journal-model.test.ts`、`tests/contracts/journal-codex-runtime.test.ts`、`tests/contracts/workspace-transport.test.ts` 与 `pnpm typecheck`，并审查传输安全边界差异。
 **Evidence:** [T01-E1](ACCEPTANCE.md#t01-e1--sse-传输与命名模型档案)。四个指定契约文件 141 项通过，类型与空白检查通过。
 
-### [ ] T02 — 定义 V2 契约、候选聚合简报与 1 次综合决策分析映射
+### [x] T02 — 定义 V2 契约、候选聚合简报与 1 次综合决策分析映射
 
 **Dependencies:** T01
 **Worker:** spec-worker-sol-high
@@ -39,6 +39,7 @@
 - A2. `compileCompactAnalysis` 正确执行物理/画面融合权重上限与风险资格约束，将 1 次决策输出映射为满足现有 `PublicJournalContentSchema` 的融合结构，自动绑定 `factIds`/`evidenceIds`，并拒绝非法目标、越权窗口、未知晚霞升级与非法知识键。
 - A3. 确认 `src/domain/photography/` 零改动，`StablePrefix` 跨组 SHA-256 完全一致。
 **Verification:** L2。运行 `tests/unit/journal-v2-analysis.test.ts`、`pnpm typecheck` 与定向 ESLint，检查冻结样本简报字节数与融合映射边界。
+**Evidence:** [T02-E1](ACCEPTANCE.md#t02-e1--精简简报与冻结融合)。13 项定向单测、类型、定向 ESLint 与冻结目录检查通过。
 
 ### [ ] T03 — 实现 4 组并行编辑、分层轻审与返修/升级/降级引擎
 

@@ -12,7 +12,7 @@
 
 ## 任务验收
 
-每卡记录实际命令、代码状态、运行环境与结果，关联对应验收点。记录跳过、失效条件和真实外部验证边界。当前 1/7。
+每卡记录实际命令、代码状态、运行环境与结果，关联对应验收点。记录跳过、失效条件和真实外部验证边界。当前 2/7。
 
 ### T01-E1 · SSE 传输与命名模型档案
 
@@ -27,3 +27,19 @@ git diff --check
 ```
 
 四个测试文件 141/141 通过，类型和空白检查通过。Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5、macOS arm64、本机回环临时 PostgreSQL 18.4 与协议替身。基线 `76bb71d`，主代理核对九个受测文件的差异 SHA-256 为 `a0a45bfb6818cf44b995b77aa51ec0d564d44439aa81c5e187c04fea2bf1d72e`。配置为 `spec-worker-sol-high`、gpt-6.2-sol / high，未提供实际运行模型与档位记录。供应商真实 SSE 和耗时由 T05 验证。证据适用于同版传输、档案、数据库权限和隔离运行依赖。
+
+### T02-E1 · 精简简报与冻结融合
+
+- **A1。** 普通、多窗口、缺测样本的简报分别为 3,308、6,068、2,443 UTF-8 字节，覆盖全天光线、天气及来源分歧、时段状态、风险、未知和晚霞。多窗口样本 33 个机会、33 个窗口中有 12 个可评价候选，保留 31 个编辑栏。
+- **A2。** 验证全量事实、证据及适用知识绑定，空证据沿用真实空集，非法或重复目标、越权窗口、撤回后的知识键和未知晚霞升级均被拒绝。窗口偏好保留模型顺序供内部审计，公开选择沿用冻结融合的评分、风险、资格与平局处理。真实 `PublicJournalContentSchema` 和 `renderJournalCopy` 验证栏目的消费和分析理由展示范围。T03 可按 `authoredRationales` 将详情中的 AI 生成理由分配到对应组审。
+- **A3。** 冻结领域目录与旧分块实现差异为零。用六种编辑、审查及返修后缀核对前缀一致，检查点 JSON 重建的字节相同。多窗口前缀 8,066 字节，摘要 SHA-256 为 `9b82fad9f2abd91a98139c248f228dced3ba881dfb3a0de98c1093557c9eb16c`。
+
+```sh
+pnpm exec vitest run tests/unit/journal-v2-analysis.test.ts
+pnpm typecheck
+pnpm exec eslint src/server/journal/generation/v2/{contracts,brief,analysis,checkpoint-port}.ts tests/unit/journal-v2-analysis.test.ts --max-warnings=0
+git diff --exit-code HEAD -- src/domain/photography src/server/journal/generation/blocks
+git diff --check
+```
+
+13/13 单测及列出的检查通过。Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5、Darwin arm64，基线 `21b66d1`。主代理核对按 contracts、brief、analysis、checkpoint-port、测试文件顺序，以 UTF-8 仓库相对路径、NUL、文件内容、NUL 连接，SHA-256 为 `723c7a8153cd0d715eeef473a04c39c4e6b756ee7cef8bbe517206f47a2e5910`。配置为 `spec-worker-sol-high`、gpt-6.2-sol / high，未提供实际运行模型与档位。验证使用冻结样本与本地夹具，语义审查、数据库恢复及供应商实测由后续卡取证。
