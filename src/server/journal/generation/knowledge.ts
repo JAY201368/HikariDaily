@@ -1,6 +1,6 @@
 import 'server-only';
 import type { Pool } from 'pg';
-import type { KnowledgeContext, KnowledgeEvidence, KnowledgeReference } from '../../../domain/workspace/knowledge';
+import type { KnowledgeContext, KnowledgeEvidence } from '../../../domain/workspace/knowledge';
 import { applicable, referenceKey, evidenceReference } from '../../workspace/knowledge';
 import { transaction } from '../../workspace/db';
 import {
@@ -189,7 +189,7 @@ export function externalInstruction(text: string): boolean {
 export function assertSafeExternal(models: ModelArtifact, entries: KnowledgeEvidence[]): void {
     // Weather metadata is data too; never promote provider prose into instructions.
     if (externalInstruction(JSON.stringify(models.evidence)) || entries.some(entry => !safeKnowledgeText(entry)))
-        throw new Error('EXTERNAL_INJECTION');
+        throw Object.assign(new Error('EXTERNAL_INJECTION'), {code: 'external-injection'});
 }
 function safeKnowledgeText(entry: KnowledgeEvidence): boolean {
     return !externalInstruction(JSON.stringify(entry)) && !unsuitablePublicText(entry.text);

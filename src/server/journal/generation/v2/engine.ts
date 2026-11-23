@@ -41,6 +41,8 @@ export type JournalV2StageEvent = {stage: JournalV2Stage; state: 'started' | 'co
 export type JournalV2Options = {
     identity: JournalV2RunIdentity;
     models: ModelArtifact;
+    /** Production binds the full immutable stored artifact. Standalone runs bind raw weather. */
+    storedEvidenceId?: string;
     knowledge: readonly KnowledgeSelection[];
     knowledgeCoverage?: JournalContent['knowledgeCoverage'];
     fusionParameters?: FusionParameters;
@@ -356,7 +358,7 @@ class Execution {
             }
             return {run: runUpdate(snapshot, changes)};
         });
-        if (exhausted) throw new JournalV2EngineError('JOURNAL_V2_TECHNICAL_RETRIES_EXHAUSTED');
+        if (exhausted) throw new JournalV2EngineError('JOURNAL_V2_TECHNICAL_RETRIES_EXHAUSTED', [], {cause: fault});
         if (retryAt !== undefined) return {retryAt};
         if (fault && fault.retryClass !== 'format') throw fault;
         return {output: {
@@ -840,7 +842,7 @@ class EditorialRun {
 
 export async function runJournalV2(options: JournalV2Options) {
     if (options.identity.protocolVersion !== JOURNAL_V2_PROTOCOL ||
-        options.identity.evidenceId !== options.models.evidence.id ||
+        options.identity.evidenceId !== (options.storedEvidenceId ?? options.models.evidence.id) ||
         options.identity.localDate !== options.models.evidence.target.localDate)
         throw new JournalV2EngineError('JOURNAL_V2_IDENTITY');
     const execution = new Execution(options);

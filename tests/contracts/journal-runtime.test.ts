@@ -2,6 +2,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { seedJournalSiteConfig } from '../fixtures/journal-generation/site-config';
 vi.mock('server-only', () => ({}));
 import { Pool } from 'pg';
+import { z } from 'zod';
+import * as briefing from '../../src/server/briefing-service';
+import { GET as briefingRoute } from '../../src/app/api/briefing/route';
+import { BriefingEnvelopeSchema, PublicJournalContentSchema, SharedJournalReadSchema } from '../../src/shared/journal-read';
+import { pageHtml, detailHtml } from '../../src/components/prototype-frontend/adapter';
+import { createJournalStore } from '../../src/server/journal/store';
+import { applyEditorial, allCopies, createFoundation } from '../../src/content/journal';
+import { JOURNAL_VALIDATOR_VERSION } from '../../src/server/journal/generation/contracts';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFile, readdir } from 'node:fs/promises';
@@ -27,10 +35,8 @@ import {
 import {
     generationFixture,
     syntheticModel,
-    outputFor,
-    patchFor,
-    scopedFixtureWire,
-    wireFor,
+    editorialReply,
+    fixtureModelProfile,
     syntheticKnowledge,
     emptyKnowledge,
 } from '../fixtures/journal-generation/synthetic';
@@ -39,7 +45,6 @@ import { weatherAvailability } from '../../src/server/source-loader/place-eviden
 import { exportJournalBackup, restoreJournalBackup } from '../../src/server/journal/store/recovery';
 import corpus from '../../src/content/knowledge/original-fieldcraft.v1.json';
 import { prepareFoundationCheck } from '../../src/server/journal/runtime/preparation';
-import {AIAnalysisSchema} from '../../src/server/journal/generation/contracts';
 import { SiteModelError } from '../../src/server/journal/model';
 import { assertPublicJson, digest, type Lease } from '../../src/server/journal/store/contracts';
 import { diagnosticCode, diagnosticIssues } from '../../src/server/journal/store/diagnostics';
@@ -120,8 +125,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             knowledge: options.knowledge ?? knowledge,
             execute: options.execute,
             prepare: options.prepare,
-            model: model.model,
-            clock: () => clock,
+            callModel: model.model, modelProfile: fixtureModelProfile,
             checkConfig: async () => {},
             load: async ({ location: target }) => {
                 loads++;
@@ -190,19 +194,19 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
                 ...s.parameters,evidence:target.weather,solar:target.analysis.models.solar,
                 now:target.analysis.models.photography.assessedAt,pointId:'observer',
                 requestId:'t10b-interruption',configVersion:1,
-            },{model:s.model.model,knowledge,checkConfig:async () => {},clock:() => clock});
+            },{callModel:s.model.model,modelProfile: fixtureModelProfile,knowledge,checkConfig:async () => {}});
             if (state === 'pending') await expect(generation).rejects.toBe(interrupted);
             else expect((await generation).candidate).toBeTruthy();
         } finally { transition?.mockRestore(); }
         const original = (await s.store.inspectJob(lease.jobId))!.attempts.at(-1)!;
         expect(original).toMatchObject({fence:lease.fence,outcome:null,editionId:null,
             candidateValidation:state === 'ready' ? 'passed' : 'pending'});
-        expect(s.model.calls).toHaveLength(2);
+        expect(s.model.calls).toHaveLength(10);
         return {lease,original};
     }
     function restarted(s: ReturnType<typeof setup>, store = createGenerationStore({pool,now}), currentKnowledge = knowledge) {
         return createJournalScheduler({store,knowledge:currentKnowledge,checkConfig:async () => {},
-            model:s.model.model,clock:() => clock,parameters:s.parameters,onError:error => s.errors.push(error),
+            callModel:s.model.model,modelProfile: fixtureModelProfile,parameters:s.parameters,onError:error => s.errors.push(error),
             synchronizePins:false});
     }
     async function insertKnowledge(value: KnowledgeImport, active = true) {
@@ -255,7 +259,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         await s.scheduler.generateOne();
         expect((await s.scheduler.reader.read(s.key)).body?.knowledgeCoverage).toBe('empty');
         expect(retrieve).toHaveBeenCalledTimes(emptyCalls);
-        expect(s.model.calls).toHaveLength(2);
+        expect(s.model.calls).toHaveLength(10);
         await insertKnowledge(fixture);
         corpusChanged = true;
         try {
@@ -297,7 +301,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             expect((await s.scheduler.reader.read(s.key)).body?.knowledge).toEqual(stored.knowledge);
             expect(retrieve).toHaveBeenCalledTimes(preparedCalls);
             expect(s.errors).toEqual([]);
-            expect(s.model.calls).toHaveLength(4);
+            expect(s.model.calls).toHaveLength(20);
         } finally {
             await pool.query('DELETE FROM knowledge_sources WHERE id=$1', [fixture.source.id]);
         }
@@ -346,7 +350,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
                 return publish(...args);
             });
             await s.scheduler.generateOne();
-            expect(s.model.calls).toHaveLength(2);
+            expect(s.model.calls).toHaveLength(10);
             expect(s.errors).toContainEqual(expect.objectContaining({code: 'KNOWLEDGE_CHANGED'}));
             const view = await s.scheduler.reader.read(s.key);
             expect(view.edition).toBeNull();
@@ -411,7 +415,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             const failedCalls = retrieve.mock.calls.length;
             expect((await s.scheduler.reader.read(s.key)).edition?.id).toBe(before.edition.id);
             expect(retrieve).toHaveBeenCalledTimes(failedCalls);
-            expect(s.model.calls).toHaveLength(2);
+            expect(s.model.calls).toHaveLength(10);
             available = true;
             await s.scheduler.generateOne();
             const after = await s.scheduler.reader.read(s.key);
@@ -421,7 +425,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
                 .toEqual([{reason: 'time', consumed_at: null}, {reason: 'authority', consumed_at: expect.any(Date)}]);
             expect((await pool.query('SELECT consumed_at FROM journal_refresh_requests WHERE event_id=$1', [eventId])).rows[0].consumed_at)
                 .toBeNull();
-            expect(s.model.calls).toHaveLength(4);
+            expect(s.model.calls).toHaveLength(20);
         } finally {
             await pool.query('DELETE FROM knowledge_sources WHERE id=$1', [fixture.source.id]);
         }
@@ -436,12 +440,12 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const worker = restarted(s);
         expect(await worker.generateOne()).toEqual({acquired:true,result:true});
         expect(s.errors).toEqual([]);
-        expect(s.model.calls).toHaveLength(2);
+        expect(s.model.calls).toHaveLength(10);
         const finished = (await statusAfterReconnect(lease.jobId)).attempts;
         expect(finished[0]).toMatchObject({fence:lease.fence,outcome:'lease_expired',
             candidateValidation:original.candidateValidation,candidateDigest:original.candidateDigest,auditDigest:original.auditDigest});
         expect(finished[1]).toMatchObject({outcome:'published',edition:1,candidateValidation:'passed',
-            candidateValidationVersion:'journal-validator-v15'});
+            candidateValidationVersion:JOURNAL_VALIDATOR_VERSION});
         expect(finished[1].fence).toBeGreaterThan(lease.fence);
         expect(finished[1].diagnostics!.map(entry=>entry.event.step)).toEqual([
             'claimed','candidate-recovered','publication-started','applicability-checked','published','attempt-finished',
@@ -453,7 +457,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(view.edition).toMatchObject({edition:1,contentGeneratedAt:source.candidate.source.contentGeneratedAt});
         const audit = await worker.store.getGenerationAnalysis(finished[1].auditDigest!);
         expect(audit!.analysis).toMatchObject({...stored!.analysis,recovery:{
-            source:source.candidate.source,check:{sequence:before.latest.checkSequence,evidenceId:before.latest.evidenceId,validator:'journal-validator-v15'},
+            source:source.candidate.source,check:{sequence:before.latest.checkSequence,evidenceId:before.latest.evidenceId,validator:JOURNAL_VALIDATOR_VERSION},
         }});
         expect(audit!.digest).not.toBe(original.auditDigest);
         expect(await worker.store.getGenerationAnalysis(original.auditDigest!)).toEqual(stored);
@@ -526,7 +530,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             vi.useRealTimers();
         }
         expect(s.errors).toEqual([]);
-        expect(s.model.calls).toHaveLength(2);
+        expect(s.model.calls).toHaveLength(10);
         expect(current!.fence).toBeGreaterThan(old.fence);
         const receipt = await publish(current!,operation!);
         await expect(publish(old,{operationId:old.jobId,expectedDigest:original.candidateDigest!})).rejects.toMatchObject({code:'PUBLISH_CONFLICT'});
@@ -554,7 +558,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             step:'candidate-recovery-rejected',sourceFence:lease.fence,reason,issues:[],
         });
         expect(status.attempts.at(-1)?.candidateDigest).toBeNull();
-        expect(s.model.calls).toHaveLength(2);
+        expect(s.model.calls).toHaveLength(10);
         expect(await restarted(s).generateOne()).toEqual({acquired:true,result:false});
     });
     it('T10B A2 reclaims the already-ready fourth attempt through another interrupted recovery without model calls', async () => {
@@ -579,7 +583,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(published).toMatchObject({status:'published',attempt:6,retryCycle:0});
         const audit = await s.store.getGenerationAnalysis(published.attempts.at(-1)!.auditDigest!);
         expect(audit!.analysis.recovery?.source).toMatchObject({fence:lease.fence,candidateDigest:original.candidateDigest,analysisDigest:original.auditDigest});
-        expect(s.model.calls).toHaveLength(2);
+        expect(s.model.calls).toHaveLength(10);
     });
     it('T10B A2 rejects a digest-valid candidate without authored analysis', async () => {
         const s = setup();
@@ -594,7 +598,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(status.attempts.at(-1)?.diagnostics?.map(e=>e.event)).toContainEqual({
             step:'candidate-recovery-rejected',sourceFence:lease.fence,reason:'unauthored',issues:[],
         });
-        expect(s.model.calls).toHaveLength(2);
+        expect(s.model.calls).toHaveLength(10);
     });
     it('T10B A2 records expired weather before using any recovered candidate', async () => {
         const s = setup();
@@ -606,7 +610,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(status.attempts.at(-1)?.diagnostics?.map(e=>e.event)).toContainEqual({
             step:'candidate-recovery-rejected',sourceFence:lease.fence,reason:'weather-expired',issues:[],
         });
-        expect(s.model.calls).toHaveLength(2);
+        expect(s.model.calls).toHaveLength(10);
     });
     it('T10B A2 denies recovery when site authority is revoked during the recheck', async () => {
         const s = setup();
@@ -624,116 +628,64 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             step:'candidate-recovery-rejected',sourceFence:lease.fence,reason:'site-config',issues:[],
         });
         expect(status.attempts.at(-1)?.candidateDigest).toBeNull();
-        expect(s.model.calls).toHaveLength(2);
+        expect(s.model.calls).toHaveLength(10);
     });
     it('diagnostics keep controlled reason and field locations without provider copy', () => {
         const privateCopy = 'sensitive generated material';
-        const op = 'opportunity:fnv64:00f7b3a652d56022';
         expect(diagnosticCode({ code: privateCopy })).toBe('WORKER_ERROR');
         expect(diagnosticIssues([
-            privateCopy, `defensive-disclaimer:${privateCopy}`,
-            `quantity-display-precision:${op}/reason[0]/quantities[2]`,
-        ], new Set([op]))).toEqual([
-            { code: 'unclassified-issue', location: [] },
-            { code: 'defensive-disclaimer', location: ['unresolved'] },
-            { code: 'quantity-display-precision', location: [op, 'reason[0]', 'quantities[2]'] },
+            privateCopy, `unsafe-text:${privateCopy}`, 'section-draft:headline',
+        ], new Set(['headline']))).toEqual([
+            {code: 'unclassified-issue', location: []},
+            {code: 'unsafe-text', location: ['unresolved']},
+            {code: 'section-draft', location: ['headline']},
         ]);
     });
-    it('diagnostics preserve timeout, correction, usage and publication across connections and retries', async () => {
-        const model = syntheticModel(async (request, count) => {
-            await request.onCallBudget?.({ provider: 'codex-subscription', deadline: clock + 1000 });
-            if (count === 1) {
-                clock += 1000;
-                throw new SiteModelError('SITE_MODEL_TIMEOUT');
-            }
-            if (count === 2 || count === 3) {
-                if (count === 3) {
-                    const draft = scopedFixtureWire(wireFor(AIAnalysisSchema.parse(outputFor(request))), request.input);
-                    Object.assign(draft.opportunities[0], {physicalLevel: 'invalid shape'});
-                    request.onSchemaRejected?.(draft);
-                }
-                throw new SiteModelError('SITE_MODEL_INVALID_OUTPUT', undefined, {
-                    configVersion: request.configVersion, requestId: request.requestId, purpose: request.purpose,
-                    promptVersion: request.promptVersion, requested: { provider: 'codex-subscription', model: 'synthetic', effort: null },
-                    observed: { model: null, effort: null }, runtimeVersion: null, durationMs: 25,
-                    finishedAt: now().toISOString(), isolation: null,
-                    usage: { inputTokens: 17, outputTokens: 5, totalTokens: 22, cachedInputTokens: null },
-                });
-            }
-            if (count === 4) return patchFor(request, block => ({...block.originals[0].value as object, physicalLevel: null}));
+    it('resumes the same checkpoint across scheduler connections with no redispatch of accepted sections', async () => {
+        const model = syntheticModel(request => {
+            if (request.purpose === 'v2-edit:landscape' && interrupt) throw Error('worker interrupted');
         });
-        const s = setup({ model });
+        let interrupt = true;
+        const s = setup({model});
         await s.visit();
         await drainChecks(s);
         const jobId = await jobFor(s.id);
         await s.scheduler.generateOne();
         const failed = await statusAfterReconnect(jobId);
-        expect(failed).toMatchObject({ status: 'retry_wait', localDate: s.key.localDate, generationVersion: 1 });
-        expect(failed.targetIdentity).toMatch(/^[a-f0-9]{64}$/);
-        expect(failed.attempts[0]).toMatchObject({
-            outcome: 'retry_wait', failure: { code: 'validation-failed' }, generationFailure: 'deadline-exceeded',
-            auditDigest: expect.stringMatching(/^[a-f0-9]{64}$/), candidateDigest: null,
-        });
-        const initial = failed.attempts[0].diagnostics!.map(entry => entry.event);
-        expect(initial).toEqual([
-            { step: 'claimed' }, { step: 'generating' },
-            { step: 'call-prepared', phase: 'analysis', purpose: 'journal-analysis', call: 1, inputBytes: expect.any(Number), generationDeadline: expect.any(String) },
-            { step: 'call-budget', phase: 'analysis', purpose: 'journal-analysis', call: 1, provider: 'codex-subscription', deadline: now().toISOString() },
-            { step: 'call-failed', phase: 'analysis', purpose: 'journal-analysis', call: 1, provider: 'codex-subscription', code: 'SITE_MODEL_TIMEOUT', durationMs: 1000, usage: null },
-            { step: 'generation-failed', reason: 'deadline-exceeded' },
-            { step: 'audit-saved', auditDigest: failed.attempts[0].auditDigest },
-            { step: 'attempt-finished', outcome: 'retry_wait', reason: 'validation-failed', dimensions: [] },
-        ]);
-        const failure = await s.store.getGenerationAnalysis(failed.attempts[0].auditDigest!);
-        expect(initial[2]).toMatchObject({ inputBytes: failure!.analysis.prompts[0].serializedBytes });
-
+        expect(failed).toMatchObject({status: 'retry_wait', attempts: [{generationFailure: 'WORKER_ERROR', candidateDigest: null}]});
+        const initial = (await pool.query('SELECT run_id,deadline_at,usage_summary FROM journal_v2_runs WHERE job_id=$1', [jobId])).rows[0];
+        const accepted = (await pool.query("SELECT item_key,revision,content_digest FROM journal_v2_items WHERE run_id=$1 AND kind='section' AND state='ACCEPTED'", [initial.run_id])).rows;
+        expect(accepted.some(row => row.item_key === 'section:headline')).toBe(true);
+        const before = model.calls.length;
+        interrupt = false;
         clock += 60000;
-        // A fresh scheduler gets the existing queue and progress using only PG.
-        const worker = createJournalScheduler({ store: createGenerationStore({ pool, now }), knowledge,
-            checkConfig: async () => {}, model: model.model, clock: () => clock, parameters: s.parameters, synchronizePins: false });
-        await worker.generateOne();
-        const invalid = await statusAfterReconnect(jobId);
-        expect(invalid).toMatchObject({status: 'retry_wait', attempts: [failed.attempts[0], expect.objectContaining({
-            attempt: 2, outcome: 'retry_wait', generationFailure: 'invalid-analysis', candidateDigest: null,
-        })]});
-        const invalidSteps = invalid.attempts[1].diagnostics!.map(entry => entry.event);
-        expect(invalidSteps).toContainEqual({step: 'analysis-checked', call: 1, passed: false, issues: [{code: 'invalid-analysis-format', location: []}]});
-        expect(invalidSteps.some(step => step.step === 'correction-started')).toBe(false);
-        clock += 300000;
-        await worker.generateOne();
-        const published = await statusAfterReconnect(jobId);
-        expect(published.status).toBe('published');
-        expect(published.attempts.slice(0, 2)).toEqual(invalid.attempts);
-        const retry = published.attempts[2];
-        expect(retry.fence).toBeGreaterThan(failed.attempts[0].fence);
-        expect(retry).toMatchObject({ attempt: 3, outcome: 'published', candidateValidation: 'passed', edition: 1, editionId: expect.any(String) });
-        const steps = retry.diagnostics!.map(entry => entry.event);
-        expect(steps).toEqual(expect.arrayContaining([
-            expect.objectContaining({ step: 'call-failed', call: 1, code: 'SITE_MODEL_INVALID_OUTPUT', durationMs: 25, usage: { inputTokens: 17, outputTokens: 5, totalTokens: 22 } }),
-            expect.objectContaining({step: 'analysis-checked', call: 1, passed: false, issues: expect.arrayContaining([expect.objectContaining({code: 'invalid-field'})])}),
-            { step: 'correction-started', phase: 'analysis-correction', afterCall: 1 },
-            expect.objectContaining({ step: 'call-returned', phase: 'analysis-correction', call: 2 }),
-            { step: 'analysis-checked', call: 2, passed: true, issues: [] },
-            expect.objectContaining({ step: 'call-returned', phase: 'editorial', call: 3 }),
-            { step: 'editorial-checked', call: 3, passed: true, issues: [] },
-            { step: 'applicability-checked', passed: true, issues: [] },
-            { step: 'published', candidateDigest: retry.candidateDigest, edition: 1, editionId: retry.editionId },
-        ]));
-        expect(JSON.stringify(published)).not.toContain('lease_token');
-        expect(JSON.stringify(published)).not.toContain('instructions');
-        expect(s.errors).toEqual([]);
+        const other = new Pool({connectionString: url, options: `-c search_path=${schema}`});
+        try {
+            const worker = restarted(s, createGenerationStore({pool: other, now}));
+            await worker.generateOne();
+            const published = await statusAfterReconnect(jobId);
+            expect(published).toMatchObject({status: 'published', attempts: [failed.attempts[0], {outcome: 'published', edition: 1}]});
+            const resumed = model.calls.slice(before);
+            expect(resumed.every(request => request.purpose !== 'v2-analysis' && request.generationRunId === initial.run_id)).toBe(true);
+            expect(resumed.flatMap(request => request.allowedWriteKeys).some(id => accepted.some(row => row.item_key === `section:${id}`))).toBe(false);
+            const audit = await worker.store.getGenerationAnalysis(published.attempts[1].auditDigest!);
+            expect(audit?.analysis.v2Audit).toMatchObject({runId: initial.run_id, deadlineAt: initial.deadline_at.toISOString(),
+                usage: {calls: model.calls.length}});
+            expect((await other.query('SELECT status FROM journal_v2_runs WHERE job_id=$1', [jobId])).rows).toEqual([{status: 'completed'}]);
+        } finally {
+            await other.end();
+        }
     });
 
     it('diagnostics preserve candidate and applicability rejection after publication is denied', async () => {
         const model = syntheticModel(request => {
-            if (request.purpose !== 'journal-editorial') return;
-            const output = outputFor(request) as { sections: { short: string }[] };
-            output.sections[0].short = '现在先选主体，再整理画面。';
-            return output;
+            if (!request.allowedWriteKeys.some(key => key === 'headline')) return;
+            const draft = editorialReply(request);
+            draft.headline.short = '现在先选主体，再整理画面。';
+            return draft;
         });
         const s = setup({model, execute: async (store, lease, input, dependencies) => {
             const saved = await executeLeasedJournalGeneration(store, lease, input, dependencies);
-            if (saved.result.status !== 'generated') throw Error(saved.result.reason);
             const boundary = Math.min(...saved.result.candidate.analysis.models.photography.windows
                 .map(window => Date.parse(window.range.end)).filter(end => end > clock));
             await store.heartbeat(lease, boundary - clock + 60000);
@@ -752,7 +704,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const events = status.attempts[0].diagnostics!.map(entry => entry.event);
         expect(events).toEqual(expect.arrayContaining([
             expect.objectContaining({ step: 'candidate-saved', candidateDigest: status.attempts[0].candidateDigest }),
-            expect.objectContaining({ step: 'applicability-checked', passed: false, issues: expect.arrayContaining([{ code: 'temporal-copy-expired', location: [] }]) }),
+            expect.objectContaining({ step: 'applicability-checked', passed: false, issues: expect.arrayContaining([{ code: 'time-projection-changed', location: [] }]) }),
             expect.objectContaining({ step: 'publication-rejected' }),
         ]));
         expect(events.find(event => event.step === 'published')).toBeUndefined();
@@ -781,7 +733,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             ...s.parameters, evidence: target.weather, solar: target.analysis.models.solar,
             now: target.analysis.models.photography.assessedAt, pointId: inputs.observerPointId,
             requestId: 'interrupted-candidate', configVersion: 1,
-        }, { model: s.model.model, knowledge, checkConfig: async () => {}, clock: () => clock });
+        }, { callModel: s.model.model, modelProfile: fixtureModelProfile, knowledge, checkConfig: async () => {} });
         const interrupted = await statusAfterReconnect(jobId);
         expect(interrupted).toMatchObject({ status: 'ready', attempts: [
             { fence: lease.fence, outcome: null, candidateValidation: 'passed', editionId: null },
@@ -810,10 +762,9 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         });
     });
 
-    it('diagnostics retain a cancellation receipt for a superseded in-flight call', async () => {
+    it('diagnostics retain the failure code and audit for a superseded in-flight call', async () => {
         let supersede: () => Promise<unknown> = async () => {};
-        const model = syntheticModel(async request => {
-            await request.onCallBudget?.({ provider: 'codex-subscription', deadline: clock + 1000 });
+        const model = syntheticModel(async () => {
             await supersede();
             throw new SiteModelError('SITE_MODEL_CANCELLED');
         });
@@ -829,19 +780,18 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         });
         await s.scheduler.generateOne();
         const status = await statusAfterReconnect(jobId);
-        expect(status.attempts[0]).toMatchObject({ outcome: 'superseded', generationFailure: 'cancelled', candidateDigest: null });
+        expect(status.attempts[0]).toMatchObject({ outcome: 'superseded', generationFailure: 'SITE_MODEL_CANCELLED', candidateDigest: null });
         const events = status.attempts[0].diagnostics!.map(entry => entry.event);
         expect(events).toEqual(expect.arrayContaining([
             expect.objectContaining({ step: 'attempt-finished', outcome: 'superseded', dimensions: expect.arrayContaining(['prompt-version']) }),
-            expect.objectContaining({ step: 'call-failed', code: 'SITE_MODEL_CANCELLED', usage: null }),
-            { step: 'generation-failed', reason: 'cancelled' },
+            { step: 'generation-failed', reason: 'SITE_MODEL_CANCELLED' },
             { step: 'audit-saved', auditDigest: status.attempts[0].auditDigest },
         ]));
     });
-    it('diagnostics retain returned analysis and editorial when the target changes before candidate save', async () => {
+    it('diagnostics retain checkpoint usage when the target changes before candidate save', async () => {
         let supersede: () => Promise<unknown> = async () => {};
         const model = syntheticModel(async request => {
-            if (request.purpose === 'journal-editorial') await supersede();
+            if (request.allowedWriteKeys.some(key => key === 'headline')) await supersede();
         });
         const s = setup({ model });
         await s.visit();
@@ -856,16 +806,16 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         await s.scheduler.generateOne();
         const status = await statusAfterReconnect(jobId);
         const attempt = status.attempts[0];
-        expect(attempt).toMatchObject({ outcome: 'superseded', generationFailure: 'lease-lost', candidateDigest: null, editionId: null });
+        expect(attempt).toMatchObject({ outcome: 'superseded', generationFailure: 'LEASE_LOST', candidateDigest: null, editionId: null });
         expect(attempt.diagnostics!.map(entry => entry.event)).toEqual(expect.arrayContaining([
-            expect.objectContaining({ step: 'call-returned', phase: 'editorial' }),
             expect.objectContaining({ step: 'attempt-finished', outcome: 'superseded' }),
             { step: 'audit-saved', auditDigest: attempt.auditDigest },
         ]));
         const record = await s.store.getGenerationAnalysis(attempt.auditDigest!);
-        expect(record?.analysis.outputs.map(output => output.purpose)).toEqual(['journal-analysis', 'journal-editorial']);
+        expect(record?.analysis.interruptedRun?.usage).toMatchObject({calls: 2, inputTokens: 25, unknownUsageCalls: 1});
     });
     it('first visit is durable/deduplicated and shares one immutable issue; same weather reuses it without a model call', async () => {
+        clock = Date.parse('2026-11-17T02:00:00Z');
         const s = setup();
         const visits = await Promise.all(Array.from({ length: 12 }, () => s.visit()));
         expect(visits.filter((v) => v.check.created)).toHaveLength(1);
@@ -898,8 +848,89 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
                 .rows[0].count,
         ).toBe('1');
     });
+    it('serves the current V2 edition and its deterministic edge fallback through briefing and desktop rendering', async () => {
+        const model = syntheticModel(request => {
+            if (!request.allowedWriteKeys.some(key => key === 'portrait:film')) return;
+            const copy = editorialReply(request);
+            copy['portrait:film'].short = '';
+            return copy;
+        });
+        const retrieve = vi.fn(knowledge.retriever.retrieve);
+        const s = setup({model, knowledge: {...knowledge, retriever: {...knowledge.retriever, retrieve}}});
+        const service = briefing.createSharedBriefingService({clock: () => clock, resolveLocation: resolver, reader: s.scheduler.reader});
+        const readApi = async () => {
+            const stub = vi.spyOn(briefing, 'getBriefing').mockImplementationOnce(service);
+            try {
+                const response = await briefingRoute(new Request(`http://127.0.0.1/api/briefing?place=${s.id}`));
+                expect(response.status).toBe(200);
+                return BriefingEnvelopeSchema.parse(await response.json());
+            } finally {
+                stub.mockRestore();
+            }
+        };
+        expect((await readApi()).journal).toMatchObject({status: 'preparing', edition: null, latest: null});
+        await s.visit();
+        await drainChecks(s);
+        expect((await readApi()).journal).toMatchObject({status: 'preparing', body: {mode: 'foundation'}});
+        expect(model.calls).toHaveLength(0);
+        await s.scheduler.generateOne();
+        const calls = model.calls.length, retrievals = retrieve.mock.calls.length;
+        const first = await readApi();
+        const journal = SharedJournalReadSchema.parse(first.journal);
+        const body = PublicJournalContentSchema.parse(journal.body);
+        expect(journal.status).toBe('published');
+        expect(body.mode).toBe('ai');
+        const inspected = await statusAfterReconnect(await jobFor(s.id));
+        const audit = await s.store.getGenerationAnalysis(inspected.attempts[0].auditDigest!);
+        expect(audit?.analysis.v2Audit).toMatchObject({fallbackSectionIds: ['portrait:film'],
+            sections: {'portrait:film': {state: 'FALLBACK_READY', repairCount: 2}}});
+        const html = pageHtml(first.data!, 8, null, journal);
+        expect(html).toContain(body.headline.short);
+        for (const genre of body.genres) {
+            expect(html).toContain(genre.manual.film.short);
+            expect(detailHtml(first.data!, `advice-${genre.genre}`, 8, null, journal)).toContain(genre.manual.film.full);
+        }
+        expect(detailHtml(first.data!, 'timeline', 8, null, journal)).toContain(body.timeline.windows[0].id);
+        expect(detailHtml(first.data!, 'sunset', 8, null, journal)).toContain(body.sunset.copy.full);
+        expect((await readApi()).journal?.edition?.id).toBe(journal.edition?.id);
+        await pool.query("UPDATE site_inference_configs SET version=2,enabled=false WHERE id='site'");
+        expect((await readApi()).journal).toMatchObject({status: 'foundation', edition: null, body: {mode: 'foundation'}});
+        clock += 24 * 3600000;
+        expect((await readApi()).journal).toMatchObject({localDate: '2026-11-18', edition: null});
+        expect(model.calls).toHaveLength(calls);
+        expect(retrieve).toHaveBeenCalledTimes(retrievals);
+        expect(s.loads).toBe(1);
+    });
+
+    it('serves the foundation for a legacy edition and deduplicates its V2 refresh', async () => {
+        const s = setup();
+        await s.visit();
+        await drainChecks(s);
+        const oldStore = createJournalStore({...s.store.options, generationAnalysisSchema: z.unknown()});
+        const lease = (await oldStore.claim({kind: 'generate', placeId: s.id, leaseMs: 60000}))!;
+        const stored = (await oldStore.getEvidence(lease.evidenceId!))!;
+        const foundation = createFoundation(stored.analysis.models, stored.analysis.fusion);
+        const obsolete = applyEditorial(foundation, allCopies(foundation));
+        obsolete.headline.short = '历史期次的正文不会进入本次读取。';
+        await oldStore.transition(lease, 'generating');
+        const candidate = await oldStore.saveCandidate(lease, obsolete, {generatedAt: now().toISOString(), runs: []},
+            {schemaVersion: 'journal-generation-audit-v1', promptVersion: 'journal-prompts-v9', ai: {schemaVersion: 'journal-ai-analysis-v1'}});
+        await oldStore.transition(lease, 'validating');
+        await oldStore.validateCandidate(lease, {passed: true, version: 'journal-validator-v15'});
+        const old = await oldStore.publish(lease, {operationId: lease.jobId, expectedDigest: candidate.digest});
+        const view = await s.scheduler.reader.read(s.key);
+        expect(view).toMatchObject({edition: null, recordedEdition: {id: old.id}, body: {mode: 'foundation'}});
+        expect(view.refreshEventId).toBeTruthy();
+        expect((await s.scheduler.reader.read(s.key)).refreshEventId).toBe(view.refreshEventId);
+        expect(s.model.calls).toHaveLength(0);
+        await s.scheduler.generateOne();
+        const published = await s.scheduler.reader.read(s.key);
+        expect(published).toMatchObject({status: 'published', edition: {edition: 2}, body: {mode: 'ai'}});
+        expect(published.edition?.id).not.toBe(old.id);
+        expect(s.loads).toBe(1);
+    });
     it('weather numbers can change while valid judgments and prose are reused; changed judgment replaces the target', async () => {
-        clock = Date.parse('2026-11-17T00:00:00Z');
+        clock = Date.parse('2026-11-17T02:00:00Z');
         let wind = 2;
         const s = setup({
             loadChange: (e) => {
@@ -911,14 +942,14 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         await drainChecks(s);
         await s.scheduler.generateOne();
         const first = await s.scheduler.reader.read(s.key);
-        expect(first.status).toBe('published');
+        expect(first.status, JSON.stringify('invalidationReasons' in first ? first.invalidationReasons : [])).toBe('published');
         const calls = s.model.calls.length;
         clock += 3600000;
         wind = 2.1;
         await s.scheduler.tick();
         await drainChecks(s);
         const second = await s.scheduler.reader.read(s.key);
-        expect(second.status).toBe('published');
+        expect(second.status, JSON.stringify('invalidationReasons' in second ? second.invalidationReasons : [])).toBe('published');
         expect(s.model.calls).toHaveLength(calls);
         expect('auditId' in second && second.auditId).toBeTruthy();
         clock += 3600000;
@@ -977,15 +1008,11 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         });
     });
     it('same-hour temporal invalidation is persistently deduplicated, re-evaluated at dequeue, and leaves the real weather clock intact', async () => {
-        const model = syntheticModel((request) => {
-            if (request.purpose !== 'journal-editorial') return;
-            const output = outputFor(request) as {
-                sections: {
-                    short: string;
-                }[];
-            };
-            output.sections[0].short = '现在先选主体，再整理画面。';
-            return output;
+        const model = syntheticModel(request => {
+            if (!request.allowedWriteKeys.some(key => key === 'headline')) return;
+            const draft = editorialReply(request);
+            draft.headline.short = '现在先选主体，再整理画面。';
+            return draft;
         });
         const s = setup({ model });
         clock = Date.parse('2026-11-16T22:20:00Z');
@@ -1332,9 +1359,30 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(view.edition).toBeNull();
         expect(view).not.toHaveProperty('archivedEdition');
     });
+    it('blocks an authentication failure for the active config version and resumes after the version advances', async () => {
+        const model = syntheticModel(request => {
+            if (request.configVersion === 1) throw new SiteModelError('SITE_MODEL_AUTH_FAILED');
+        });
+        const s = setup({model});
+        await s.visit();
+        await drainChecks(s);
+        await s.scheduler.generateOne();
+        const failed = await statusAfterReconnect(await jobFor(s.id));
+        expect(failed.attempts[0]).toMatchObject({generationFailure: 'SITE_MODEL_AUTH_FAILED', candidateDigest: null});
+        expect((await queueMetrics(s.store)).find(row => row.place_id === s.id)).toMatchObject({blocked_config_version: 1});
+        clock += 60000;
+        expect(await nextRetryAt(s.store)).toBeNull();
+        expect(await s.scheduler.generateOne()).toEqual({acquired: true, result: false});
+        expect(model.calls).toHaveLength(1);
+        await pool.query("UPDATE site_inference_configs SET version=2 WHERE id='site'");
+        await s.scheduler.reader.read(s.key);
+        await s.scheduler.generateOne();
+        expect((await s.scheduler.reader.read(s.key)).status).toBe('published');
+        expect(model.calls.slice(1).every(request => request.configVersion === 2)).toBe(true);
+    });
     it('four failures obey 1/5/15-minute retry waits and repeated reads do not restart the exhausted cycle', async () => {
         const model = syntheticModel(() => {
-            throw new SiteModelError('SITE_MODEL_UNAVAILABLE');
+            throw new SiteModelError('SITE_MODEL_RUNTIME_UNAVAILABLE');
         });
         const s = setup({ model });
         await s.visit();
@@ -1359,7 +1407,6 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
     });
     async function holdGeneration(options: {
         currentCopy?: boolean;
-        quantity?: 'exact' | 'lt';
         knowledge?: typeof syntheticKnowledge;
     } = {}) {
         let release!: () => void;
@@ -1368,40 +1415,20 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const dispatched = new Promise<void>(resolve => { started = resolve; });
         let wind = 2;
         let lease!: Lease;
-        let originalBasis: Awaited<ReturnType<ReturnType<typeof createGenerationStore>['getEvidence']>>;
         const model = syntheticModel(async (request,count) => {
             if (count === 1) {
                 started();
                 await Promise.race([pause,new Promise<never>((_resolve,reject) =>
                     request.signal!.addEventListener('abort',() => reject(new SiteModelError('SITE_MODEL_CANCELLED')),{once:true}))]);
-                if (options.quantity) {
-                    const models = originalBasis!.analysis.models;
-                    const wire = scopedFixtureWire(wireFor(AIAnalysisSchema.parse(outputFor(request))),request.input);
-                    const series = models.evidence.series.find(row => row.field === 'windSpeed')!;
-                    const alias = Object.entries(originalBasis!.analysis.supportIndex).find(([key,ids]) => /^s\d+$/u.test(key) && ids.length === 1 && ids[0] === series.id)![0];
-                    const indexOfOpportunity = wire.opportunities.findIndex((o,i)=>o.evidenceIds.includes(alias) && models.photography.windows.some(w=>w.opportunityId===models.photography.opportunities[i].id));
-                    const opportunity = wire.opportunities[indexOfOpportunity];
-                    const window = models.photography.windows.find(w => w.opportunityId === models.photography.opportunities[indexOfOpportunity].id)!;
-                    const index = Math.floor((Date.parse(window.range.start) - Date.parse(models.evidence.requestedRange.start)) / 3600000);
-                    const {references} = request.input as {references:{weatherFacts:[string,string|null][]}};
-                    opportunity.factIds.push(references.weatherFacts.find(([,group])=>group===alias)![0]);
-                    opportunity.reason = [{
-                        quantities:[{id:`qw${alias.slice(1)}.${index}.v`,
-                            display:{unit:'m/s',precision:1,mode:options.quantity,threshold:options.quantity==='lt' ? 3 : null}}],
-                        explanation:'将远景轮廓与前景枝线错开，保留主体层次。',
-                    }];
-                    return wire;
-                }
             }
-            if (options.currentCopy && count === 2) {
-                const body = outputFor(request) as {sections:{short:string}[]};
-                body.sections[0].short = '现在先选主体，再整理画面。';
-                return body;
+            if (options.currentCopy && request.allowedWriteKeys.some(key => key === 'headline')) {
+                const draft = editorialReply(request);
+                draft.headline.short = '现在先选主体，再整理画面。';
+                return draft;
             }
         });
         const s = setup({model,knowledge:options.knowledge,execute: async (store,current,input,deps) => {
             lease = current;
-            originalBasis = await store.getEvidence(lease.evidenceId!);
             await store.heartbeat(lease,4 * 3600000);
             return executeLeasedJournalGeneration(store,current,input,deps);
         },loadChange:e => {
@@ -1427,8 +1454,8 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         return {s,model,lease,running,release,update};
     }
     it('T10C A1 coalesces two ordinary weather targets and publishes the unmodified prose once under the latest claim', async () => {
-        clock = Date.parse('2026-11-17T00:59:00Z');
-        const {s,model,lease,running,release,update} = await holdGeneration({quantity:'lt'});
+        clock = Date.parse('2026-11-17T02:59:00Z');
+        const {s,model,lease,running,release,update} = await holdGeneration();
         const other = new Pool({connectionString:url,options:`-c search_path=${schema}`});
         const worker = restarted(s,createGenerationStore({pool:other,now}));
         try {
@@ -1457,9 +1484,9 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             expect(view.body?.headline.short).toBe(source.candidate.payload.body.headline.short);
             const audit = await worker.store.getGenerationAnalysis(state.edition.generationAnalysisDigest!);
             const {handoff,...raw} = audit!.analysis;
+            expect(handoff).toBeDefined();
             expect(digest(raw)).toBe(digest(source.candidate.analysis));
-            expect(raw.ai?.quantityProtocol?.reasons.flatMap(reason=>reason.blocks.flatMap(block=>block.quantities))
-                .some(quantity=>quantity.display.mode==='lt' && quantity.originalText.includes('3'))).toBe(true);
+            expect(raw.v2Audit?.protocolVersion).toBe('journal-pipeline-v2');
             expect(handoff).toMatchObject({
                 source:source.candidate.source,
                 target:{jobId:latest,fence:audit!.fence,generationVersion:state.generation.version,evidenceId:state.latest.evidenceId,identity:state.generation.identity},
@@ -1468,22 +1495,18 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             expect(audit!.fence).toBeGreaterThan(lease.fence);
             const storedSource=(await worker.store.getEvidence(lease.evidenceId!))!;
             expect(checkSavedJournalCandidate(source.candidate,storedSource).issues).toEqual([]);
-            for (const change of ['value','digest'] as const) {
-                const tampered=structuredClone(source.candidate);
-                const proof=tampered.analysis.ai!.quantityProtocol!.reasons.flatMap(reason=>reason.blocks.flatMap(block=>block.quantities))[0];
-                if (change==='value') proof.originalSupport.value++;
-                else proof.originalSupportDigest='0'.repeat(64);
-                expect(checkSavedJournalCandidate(tampered,storedSource).issues).toContain('quantity-snapshot-digest');
-            }
+            const tampered = structuredClone(source.candidate);
+            tampered.payload.body.headline.short = '替换后的标题绕过了原审查。';
+            expect(checkSavedJournalCandidate(tampered, storedSource).issues).toContain('section-draft:headline');
             expect(await worker.store.getPublicationReceipt({...lease,jobId:latest},{operationId:latest,expectedDigest:state.edition.digest})).toEqual(state.edition);
             expect(await worker.generateOne()).toEqual({acquired:true,result:false});
-            expect(model.calls).toHaveLength(2);
+            expect(model.calls).toHaveLength(10);
             expect((await queueMetrics(worker.store)).find(row=>row.place_id===s.id)).toMatchObject({successful_editions:'1',cancelled_ms:'0'});
         } finally { release(); await running; await other.end(); }
     });
-    it.each(['quantity','risk','time'] as const)('T10C A2 rejects original %s assertions and uses the deduplicated latest target', async kind => {
+    it.each(['risk','time'] as const)('T10C A2 rejects original %s assertions and uses the deduplicated latest target', async kind => {
         if (kind === 'time') clock = Date.parse('2026-11-16T22:20:00Z');
-        const {s,model,lease,running,release,update} = await holdGeneration({currentCopy:kind === 'time',quantity:kind === 'quantity' ? 'exact' : undefined});
+        const {s,model,lease,running,release,update} = await holdGeneration({currentCopy:kind === 'time'});
         try {
             const basis = (await s.store.getEvidence(lease.evidenceId!))!;
             const boundary = Math.min(...basis.analysis.models.photography.windows.map(w=>Date.parse(w.range.end)).filter(t=>t>clock));
@@ -1505,17 +1528,17 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             const retired = await statusAfterReconnect(lease.jobId);
             expect(retired.attempts[0].diagnostics?.map(entry=>entry.event)).toEqual(expect.arrayContaining([
                 expect.objectContaining({step:'candidate-recovery-rejected',reason:'current-applicability',issues:expect.arrayContaining([
-                    expect.objectContaining({code:kind === 'quantity' ? 'quantity-assertion-expired' : kind === 'risk' ? 'photography-judgment-changed' : 'temporal-copy-expired'}),
+                    expect.objectContaining({code:kind === 'risk' ? 'photography-judgment-changed' : 'time-projection-changed'}),
                 ])}),
             ]));
             expect(retired.attempts[0]).toMatchObject({candidateValidation:'passed',editionId:null,outcome:'superseded'});
             expect(await jobFor(s.id)).toBe(latest);
-            expect(model.calls.length).toBe(4);
+            expect(model.calls.length).toBe(20);
             const count = (await pool.query("SELECT count(*)::int AS count FROM journal_editions WHERE place_id=$1 AND job_id<>$2",[s.id,latest])).rows[0].count;
             expect(count).toBe(0);
             for (let i=0;i<3;i++) await s.scheduler.reader.read(s.key);
             await s.scheduler.generateOne();
-            expect(model.calls.length).toBe(4);
+            expect(model.calls.length).toBe(20);
         } finally { release(); await running; }
     });
     it('T10C A2 discards a reviewed handoff when a separate connection completes a newer check before publish', async () => {
@@ -1538,11 +1561,11 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             expect(latest).toBeTruthy();
             expect((await store.inspectJob(stale))?.attempts[0]).toMatchObject({editionId:null,candidateDigest:null});
             expect((await store.inspectJob(lease.jobId))?.status).toBe('ready');
-            expect(model.calls).toHaveLength(2);
+            expect(model.calls).toHaveLength(10);
             expect((await store.read(s.key)).status).toBe('available');
             expect(await worker.generateOne()).toEqual({acquired:true,result:true});
             expect(await store.read(s.key)).toMatchObject({edition:{jobId:latest}});
-            expect(model.calls).toHaveLength(2);
+            expect(model.calls).toHaveLength(10);
         } finally { release(); await running; race.mockRestore(); await other.end(); }
     });
     it.each(['pending','ready'] as const)('T10C A1 hands off the interrupted %s source across a new target', async state => {
@@ -1586,7 +1609,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(audit?.analysis.handoff).toMatchObject({retainedFence,source:{jobId:lease.jobId,fence:lease.fence,
             candidateDigest:original.candidateDigest,analysisDigest:original.auditDigest}});
         expect((await worker.reader.read(s.key)).status).toBe('published');
-        expect(s.model.calls).toHaveLength(2);
+        expect(s.model.calls).toHaveLength(10);
     });
     it.each(['date','inactive','config-version','config-disabled','knowledge'] as const)(
         'T10C A2 rejects an old retained dispatch and cancels it on a cross-instance %s hard invalidation', async kind => {
@@ -1624,7 +1647,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
                     expect(attempt).toMatchObject({candidateDigest:null,editionId:null});
                     expect(attempt.auditDigest).toBeTruthy();
                     expect((await store.getGenerationAnalysis(attempt.auditDigest!))?.analysis.failure).toBe(
-                        kind==='knowledge' ? 'knowledge-changed' : kind.startsWith('config-') ? 'configuration-changed' : 'lease-lost',
+                        kind==='knowledge' ? 'KNOWLEDGE_CHANGED' : kind.startsWith('config-') ? 'SITE_CONFIG_CHANGED' : kind === 'inactive' ? 'TARGET_CHANGED' : 'LEASE_LOST',
                     );
                     expect(await store.read(s.key)).toMatchObject({edition:null});
                 } finally { release(); await running; }
@@ -1710,51 +1733,29 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             },
         });
     });
-    it('a long call whose current-action prose expires keeps immutable candidates and exhausts one bounded cycle', async () => {
-        clock = Date.parse('2026-11-16T22:20:00Z');
-        const model = syntheticModel((request) => {
-            if (request.purpose !== 'journal-editorial') return;
-            clock += 10 * 60000;
-            const output = outputFor(request) as {
-                sections: {
-                    short: string;
-                }[];
-            };
-            output.sections[0].short = '现在先选主体，再整理画面。';
-            return output;
-        });
-        const s = setup({
-            model,
-            execute: async (store, lease, input, deps) => {
-                await store.heartbeat(lease, 30 * 60000);
-                return executeLeasedJournalGeneration(store, lease, input, deps);
-            },
-        });
+    it('keeps the original deadline after lease expiry and rejects an expired V2 run without redispatch', async () => {
+        const s = setup();
         await s.visit();
         await drainChecks(s);
-        const job = (
-            await pool.query("SELECT id FROM journal_jobs WHERE place_id=$1 AND kind='generate'", [
-                s.id,
-            ])
-        ).rows[0];
-        for (const wait of [60000, 300000, 900000, 0]) {
-            await s.scheduler.generateOne();
-            const inspected = await s.store.inspectJob(job.id);
-            expect(inspected!.status).toBe(wait ? 'retry_wait' : 'failed');
-            if (wait) clock = Date.parse(inspected!.availableAt);
-        }
-        expect(
-            (await pool.query('SELECT count(*) FROM journal_candidates WHERE job_id=$1', [job.id]))
-                .rows[0].count,
-        ).toBe('4');
-        expect(
-            (await pool.query('SELECT count(*) FROM journal_editions WHERE place_id=$1', [s.id]))
-                .rows[0].count,
-        ).toBe('0');
-        expect((await s.store.inspectJob(job.id))!.attempt).toBe(4);
-        for (let i = 0; i < 3; i++) await s.scheduler.reader.read(s.key);
-        expect((await s.store.inspectJob(job.id))!.retryCycle).toBe(0);
+        const jobId = await jobFor(s.id);
+        const lease = (await s.store.claim({kind: 'generate', placeId: s.id, leaseMs: 60000}))!;
+        const stored = (await s.store.getEvidence(lease.evidenceId!))!;
+        const input = {...s.parameters, evidence: stored.weather, solar: stored.analysis.models.solar,
+            now: stored.analysis.models.photography.assessedAt, pointId: 'observer', configVersion: 1, requestId: 'deadline'};
+        const first = syntheticModel(() => { throw Error('worker interrupted'); });
+        const deps = {knowledge, modelProfile: fixtureModelProfile, clock: () => clock};
+        await expect(executeLeasedJournalGeneration(s.store, lease, input, {...deps, callModel: first.model}))
+            .rejects.toThrow('worker interrupted');
+        const initial = (await pool.query('SELECT run_id,deadline_at FROM journal_v2_runs WHERE job_id=$1', [jobId])).rows[0];
+        clock += 900001;
+        const next = (await s.store.claim({kind: 'generate', placeId: s.id, leaseMs: 60000}))!;
+        await expect(executeLeasedJournalGeneration(s.store, next, input, {...deps, callModel: s.model.model}))
+            .rejects.toMatchObject({code: 'JOURNAL_V2_DEADLINE'});
+        expect(s.model.calls).toHaveLength(0);
+        expect((await pool.query('SELECT run_id,deadline_at FROM journal_v2_runs WHERE job_id=$1', [jobId])).rows).toEqual([initial]);
+        expect(await s.store.read(s.key)).toMatchObject({edition: null});
     });
+
     it('same-hour config and full parameter authority refreshes publish successfully against an unchanged real weather check', async () => {
         const s = setup();
         await s.visit();
@@ -1873,7 +1874,6 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const prepared = await prepareJournalCheck(input, {
             knowledge,
             checkConfig: async () => {},
-            clock: () => clock,
         });
         const inputs = (await computationInputs(s.store, state.latest.evidenceId))!;
         const baseline = {
@@ -1993,7 +1993,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             await running;
             const audits = (await pool.query('SELECT payload,candidate_digest FROM journal_generation_analysis WHERE job_id=$1', [job.id])).rows;
             expect(audits).toHaveLength(1);
-            expect(audits[0].payload.failure).toBe('lease-lost');
+            expect(audits[0].payload.failure).toBe('LEASE_LOST');
             expect(audits[0].payload.calls).toBe(1);
             expect(audits[0].candidate_digest).toBeNull();
         } finally {

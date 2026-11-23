@@ -138,9 +138,14 @@ async function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: AnyJ
     const a=row.generation_analysis_digest ? artifacts.get(row.generation_analysis_digest) : null;
     if (a && (a.job_id!==row.job_id || String(a.fence)!==String(row.fence) || a.candidate_digest!==row.digest)) fail('RESTORE_INVALID');
   }
+  const parseArchivedAudit = (value: unknown) => {
+    const active = store.options.generationAnalysisSchema;
+    if (!active) return fail('RESTORE_INVALID');
+    const archival = store.options.archivalGenerationAnalysisSchema;
+    return parsePublic(archival ? z.union([active, archival]) : active, value);
+  };
   for (const row of data.journal_generation_analysis) {
-    if (!store.options.generationAnalysisSchema) fail('RESTORE_INVALID');
-    const analysis=parsePublic(store.options.generationAnalysisSchema!,row.payload), job=jobs.get(row.job_id), c=candidates.get(`${row.job_id}:${row.fence}`), fence=Number(row.fence);
+    const analysis=parseArchivedAudit(row.payload), job=jobs.get(row.job_id), c=candidates.get(`${row.job_id}:${row.fence}`), fence=Number(row.fence);
     if (!Number.isSafeInteger(fence) || fence<=0 || !job || job.kind!=='generate' || job.evidence_id!==row.evidence_id || !data.journal_attempts.some(a=>a.job_id===row.job_id && String(a.fence)===String(row.fence)) || generationAnalysisDigest(row.job_id as string,fence,row.evidence_id as string,row.payload)!==row.digest) fail('RESTORE_INVALID');
     if (row.candidate_digest===null ? !!c : !c || c.generation_analysis_digest!==row.digest || c.digest!==row.candidate_digest) fail('RESTORE_INVALID');
     const {recovery,handoff,...original} = analysis as {recovery?:unknown;handoff?:unknown};
@@ -166,7 +171,7 @@ async function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: AnyJ
         c.content_generated_at!==source.content_generated_at || c.validation!=='passed' || c.validation_version!==proof.check.validator ||
         check.evidence_id!==proof.check.evidenceId || new Date(check.checked_at as string).toISOString()!==proof.check.weatherCheckedAt ||
         digest((c.payload as {body:unknown}).body)!==proof.bodyDigest || digest((c.payload as {runs:unknown}).runs)!==digest((source.payload as {runs:unknown}).runs) ||
-        digest(original)!==digest(parsePublic(store.options.generationAnalysisSchema!,audit.payload))) fail('RESTORE_INVALID');
+        digest(original)!==digest(parseArchivedAudit(audit.payload))) fail('RESTORE_INVALID');
     }
     if (recovery) {
       const proof = parsePublic(CandidateRecoverySchema,recovery);
@@ -181,7 +186,7 @@ async function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: AnyJ
         new Date(source.content_generated_at as string).toISOString()!==proof.source.contentGeneratedAt ||
         c.content_generated_at!==source.content_generated_at || c.validation!=='passed' || c.validation_version!==proof.check.validator ||
         check.evidence_id!==proof.check.evidenceId || new Date(check.checked_at as string).toISOString()!==proof.check.weatherCheckedAt ||
-        digest(c.payload)!==digest(source.payload) || digest(original)!==digest(parsePublic(store.options.generationAnalysisSchema!,audit.payload))) fail('RESTORE_INVALID');
+        digest(c.payload)!==digest(source.payload) || digest(original)!==digest(parseArchivedAudit(audit.payload))) fail('RESTORE_INVALID');
     }
   }
   for (const row of data.journal_editions) {
@@ -193,7 +198,7 @@ async function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: AnyJ
       if (a.job_id!==row.job_id || a.evidence_id!==row.evidence_id || a.candidate_digest!==row.digest) fail('RESTORE_INVALID');
     }
   }
-  const contentIdentity = (weather: unknown) => { const {id: _id,...content}=parsePublic(WeatherEvidenceSchema,weather); return weatherEvidenceId(content); };
+  const contentIdentity = (weather: unknown) => weatherEvidenceId(parsePublic(WeatherEvidenceSchema,weather));
   // v1/v2 used latest evidence as the target. Match the 022 upgrade exactly, without reviving jobs.
   if (!['journal-backup-v3','journal-backup-v4','journal-backup-v5'].includes(input.schemaVersion)) for (const row of data.journal_days) {
     const target=data.journal_jobs.find(j=>sameDay(row,j) && j.kind==='generate' && String(j.generation_version)===String(row.generation_version) && j.target_identity===row.desired_identity && j.evidence_id===row.latest_evidence_id);

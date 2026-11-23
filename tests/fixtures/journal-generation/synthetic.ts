@@ -1,19 +1,16 @@
-import { z } from 'zod';
+import { randomUUID } from 'node:crypto';
 import { calculateSolarEvents } from '../../../src/domain/solar';
 import { evidenceCoverage } from '../../../src/domain/normalization/evidence';
 import type { WeatherEvidence, EvidenceSeries } from '../../../src/domain/schemas/evidence';
 import { DEFAULT_PHYSICAL_SUNSET_PARAMETERS } from '../../../src/domain/photography/sunset-physics/parameters';
 import type { JournalGenerationInput } from '../../../src/server/journal/generation/service';
-import type { StructuredRequest, StructuredResult } from '../../../src/server/journal/model';
+import type { SiteModelRequest, SiteModelResult } from '../../../src/server/journal/model';
+import type { CompactAIAnalysisWire } from '../../../src/server/journal/generation/v2/contracts';
 import corpus from '../../../src/content/knowledge/original-fieldcraft.v1.json';
 import { evidenceReference, rankKnowledge, referenceKey } from '../../../src/server/workspace/knowledge';
 import { digest } from '../../../src/server/journal/store/contracts';
 import type { KnowledgeEvidence } from '../../../src/domain/workspace/knowledge';
 import type { KnowledgeGateway } from '../../../src/server/journal/generation/knowledge';
-import { AIAnalysisSchema, AIAnalysisWireSchema, CORRECTION_WIRE_VERSION, type AIAnalysis, type AIAnalysisWire, type ScopedAIAnalysisWire } from '../../../src/server/journal/generation/contracts';
-import type { scopedQuantityCatalog } from '../../../src/server/journal/generation/scoped-quantities';
-import { SiteModelError } from '../../../src/server/journal/model';
-import type { RepairIssue } from '../../../src/server/journal/generation/correction';
 export function generationFixture(id = 'synthetic-generation', localDate = '2026-11-17'): JournalGenerationInput {
     const target = {
         locationId: 'geonames:1792947', localDate, latitude: 31.23, longitude: 121.47
@@ -91,134 +88,80 @@ export function fixtureKnowledge(entries: KnowledgeEvidence[]): KnowledgeGateway
 }
 export const syntheticKnowledge = fixtureKnowledge(corpus.chunks.map(c => ({...c, source: corpus.source})) as KnowledgeEvidence[]);
 export const emptyKnowledge = fixtureKnowledge([]);
-export function outputFor(request: StructuredRequest<unknown>): unknown {
-    const input = request.input as Record<string, unknown>;
-    if (request.purpose === 'journal-analysis') {
-        const os = input.opportunities as {
-            id: string;
-            level: number;
-            evidenceIds: string[];
-        }[], ws = input.windows as {
-            id: string;
-            qualification: string;
-            short: boolean;
-            status: string;
-        }[];
-        return {
-            schemaVersion: 'journal-ai-analysis-v1', opportunities: os.map(o => ({
-                id: o.id, physicalLevel: o.level, imageLevel: Math.min(5, o.level + .8), reason: '先整理主体轮廓，再移动机位拉开前后层次。', evidenceIds: o.evidenceIds, factIds: [o.id], knowledgeKeys: [], factors: [{
-                        kind: 'composition', effect: 'boost', factIds: [o.id]
-                    }]
-            })),
-            sunset: {
-                physicalLevel: null, reason: '保留完整画幅，同时准备近景与背景的组合。', evidenceIds: [], factIds: ['sunset'], knowledgeKeys: [], factors: [{
-                        kind: 'missing', effect: 'neutral', factIds: ['sunset']
-                    }]
-            }, preferredWindowIds: ws.filter(w => w.qualification === 'eligible' && !w.short && w.status !== 'past').slice(0, 1).map(w => w.id),
-            tradeoffs: ws.map(w => ({
-                windowId: w.id, factIds: [w.id], reason: '按该段资格安排拍摄，先选主体再整理边缘。'
-            }))
-        };
+export const fixtureModelProfile = {provider: 'codex-subscription'} as const;
+
+export function analysisReply(goals: CompactAIAnalysisWire['goals'][number]['goal'][]): CompactAIAnalysisWire {
+    return {
+        editionAngle: '沿全天光线变化安排主体与环境的关系。',
+        goals: goals.map(goal => ({
+            goal, physicalLevel: null, imageLevel: 3, reason: '沿明暗分界取出单独的主体轮廓。', knowledgeKeys: [],
+        })),
+        preferredWindowIds: [], windowNotes: [],
+        sunset: {physicalLevel: null, reason: '沿本期的云层与光路安排傍晚的取景。', knowledgeKeys: []},
+    };
+}
+
+export function editorialReply(request: SiteModelRequest) {
+    return Object.fromEntries(request.allowedWriteKeys.map(key => [key, {
+        short: '沿窗光整理画面的明暗。',
+        full: '先用宽画幅交代主体的位置，再缩小取景范围，沿光线较亮的一边取一张细节。',
+        knowledgeKeys: [] as string[],
+    }]));
+}
+
+export function outputFor(request: SiteModelRequest) {
+    if (request.purpose === 'v2-analysis') {
+        const text = request.prompt?.user.split('结构示例')[0] ?? '';
+        const goals = [...text.matchAll(/^([a-z-]+) · [^\n]+\n(?:依据：[^\n]*\n)?可评价：W\d+/gm)]
+            .map(match => match[1] as CompactAIAnalysisWire['goals'][number]['goal']);
+        return analysisReply(goals);
     }
-    return {
-        sections: (input.sectionPlan as {
-            id: string;
-            factIds: string[];
-        }[]).map((p, i) => ({
-            id: p.id, short: `${p.id === 'headline' ? '把日常装进画面' : '先选主体，再整理画面'}。`, full: `${['移动机位', '降低视角', '靠近主体', '留出边缘', '整理轮廓', '检查背景'][i % 6]}，让前后景各自留出间隔。${i % 2 ? '拍下完整画幅，再补一张细节。' : '用横竖画幅比较主体与背景的关系。'}先看${({
-                advice: '主体与环境的关系', light: '受光方向', composition: '画面边缘', operation: '对焦位置', film: '色彩组织', alternative: '室内安排'
-            } as Record<string, string>)[p.id.split(':')[1]] ?? '主要轮廓'}，再完成取景。`, knowledgeKeys: []
-        }))
-    };
+    return request.operation === 'review' ? {findings: []} : editorialReply(request);
 }
-export function repairInput(request: StructuredRequest<unknown>) {
-    return request.input as {
-        draftDigest: string;
-        blocks: {
-            blockId: string;
-            kind: string;
-            originals: {index: number | null; value: unknown}[];
-            issues: RepairIssue[];
-        }[];
-        source: unknown;
-    };
-}
-export function patchFor(request: StructuredRequest<unknown>, edit: (block: ReturnType<typeof repairInput>['blocks'][number]) => unknown) {
-    const {draftDigest, blocks} = repairInput(request);
-    return {
-        schemaVersion: request.purpose === 'journal-analysis' ? CORRECTION_WIRE_VERSION.analysis : CORRECTION_WIRE_VERSION.editorial,
-        draftDigest,
-        patches: Object.fromEntries(blocks.map(block => {
-            if (block.kind === 'discard') return [block.blockId, null];
-            const value = edit(block);
-            if (block.kind === 'window' || block.kind === 'opportunity' || block.kind === 'section') {
-                const body = {...value as Record<string, unknown>};
-                delete body[block.kind === 'window' ? 'windowId' : 'id'];
-                return [block.blockId, body];
-            }
-            return [block.blockId, value];
-        })) as Record<string, unknown>,
-    };
-}
-export function syntheticModel(onCall?: (r: StructuredRequest<unknown>, count: number) => unknown | Promise<unknown>) {
-    const calls: StructuredRequest<unknown>[] = [];
-    const model = async <T>(r: StructuredRequest<T>): Promise<StructuredResult<T>> => {
-        calls.push(r as StructuredRequest<unknown>);
-        const override = await onCall?.(r as StructuredRequest<unknown>, calls.length);
-        const authored=override ?? outputFor(r as StructuredRequest<unknown>);
-        // Older fixture callbacks author canonical prose or v2 selectors. Adapt
-        // them inside the test provider, never through the production boundary.
-        const legacy=r.purpose==='journal-analysis'?AIAnalysisSchema.safeParse(authored):null;
-        const candidate = legacy?.success ? wireFor(legacy.data) : authored;
-        const typed = r.purpose === 'journal-analysis' && Object.hasOwn(r.input as object, 'references')
-            ? AIAnalysisWireSchema.safeParse(candidate) : null;
-        const value = typed?.success ? scopedFixtureWire(typed.data, r.input) : candidate;
-        const parsed = r.outputSchema.safeParse(value);
-        if (!parsed.success) {
-            r.onSchemaRejected?.(value);
-            throw new SiteModelError('SITE_MODEL_INVALID_OUTPUT');
-        }
-        const output = parsed.data;
+
+export function syntheticModel(onCall?: (request: SiteModelRequest, count: number) => unknown | Promise<unknown>) {
+    const calls: SiteModelRequest[] = [];
+    const model = async (request: SiteModelRequest): Promise<SiteModelResult> => {
+        calls.push(request);
+        const override = await onCall?.(request, calls.length);
+        const payload = JSON.stringify(override ?? outputFor(request));
+        const {configVersion, requestId, purpose, promptVersion, operation, generationRunId} = request;
         return {
-            output, configVersion: r.configVersion, requestId: r.requestId, purpose: r.purpose, promptVersion: r.promptVersion, requested: {
-                provider: 'codex-subscription', model: 'synthetic-model', effort: 'max'
-            }, observed: {
-                model: null, effort: null
-            }, runtimeVersion: 'synthetic-runtime', usage: {
-                inputTokens: 10, outputTokens: 20, totalTokens: 30, cachedInputTokens: null
-            }, durationMs: 5, finishedAt: '2026-11-17T00:00:00Z', isolation: null
+            configVersion, requestId, purpose, promptVersion, payload,
+            writeScope: operation === 'review' ? {operation, allowedWriteKeys: []} : {operation, allowedWriteKeys: request.allowedWriteKeys},
+            requested: {provider: 'codex-subscription', model: 'synthetic', effort: null},
+            observed: {model: null, effort: null}, runtimeVersion: null, isolation: null,
+            durationMs: 5, finishedAt: new Date().toISOString(),
+            usage: {inputTokens: 25, cachedInputTokens: 12, outputTokens: 5, totalTokens: 30},
+            receipt: {configVersion, requestId, operation, generationRunId, profileId: randomUUID(), profileRevision: 1,
+                outputMode: null, dispatchState: 'dispatched', usageState: 'reported', dispatchWaitMs: 0,
+                lockWaitMs: null, providerDurationMs: 5, httpStatus: null, retryAfterAt: null,
+                finishReason: 'stop', responseBytes: Buffer.byteLength(payload), responseComplete: true},
         };
     };
+    return {calls, model};
+}
+
+export async function fixtureEdition(input = generationFixture(), callModel = syntheticModel().model) {
+    const [{prepareFoundationCheck}, {runJournalV2}, {MemoryJournalCheckpointStore}, {JOURNAL_V2_PROTOCOL}] = await Promise.all([
+        import('../../../src/server/journal/runtime/preparation'),
+        import('../../../src/server/journal/generation/v2/engine'),
+        import('../../../src/server/journal/generation/v2/memory-store'),
+        import('../../../src/server/journal/generation/v2/contracts'),
+    ]);
+    const {analysis} = prepareFoundationCheck(input);
+    const result = await runJournalV2({
+        identity: {
+            jobId: randomUUID(), placeId: input.evidence.target.locationId, localDate: input.evidence.target.localDate,
+            generationVersion: 1, evidenceId: input.evidence.id, configVersion: input.configVersion,
+            knowledgeDigest: digest([]), protocolVersion: JOURNAL_V2_PROTOCOL,
+        },
+        models: analysis.models, knowledge: [], fusionParameters: input.fusionParameters,
+        store: new MemoryJournalCheckpointStore(), model: fixtureModelProfile, callModel,
+    });
     return {
-        model, calls
+        body: result.body, audit: result.audit, analysis: {
+            ...analysis, ai: result.analysis, fusion: result.analysis.fusion, v2Audit: result.audit, calls: result.audit.usage.calls,
+        },
     };
 }
-export function wireFor(analysis: AIAnalysis): AIAnalysisWire {
-    const value = {...analysis};
-    delete value.quantityProtocol;
-    delete value.referenceVersion;
-    const reason=(explanation:string)=>[{quantities:[],explanation}];
-    return {...value,schemaVersion:'journal-ai-analysis-v2',opportunities:value.opportunities.map(o=>({...o,reason:reason(o.reason)})),sunset:{...value.sunset,reason:reason(value.sunset.reason)},tradeoffs:value.tradeoffs.map(({windowId, factIds, reason: prose})=>({windowId,factIds,reason:reason(prose)}))};
-}
-export function scopedFixtureWire(wire: AIAnalysisWire, input: unknown): ScopedAIAnalysisWire {
-    const {references} = input as {references: ReturnType<typeof scopedQuantityCatalog>['prompt']};
-    const reason = (blocks: AIAnalysisWire['sunset']['reason']) => blocks.map(block => ({
-        explanation: block.explanation,
-        quantities: block.quantities.map(({ref, display}) => {
-            for (const [group, [owner, choices]] of references.scalars.entries()) {
-                if (owner !== ref.id) continue;
-                const choice = choices.findIndex(([field]) =>
-                    references.fields[field][0] === ref.kind && references.fields[field][1] === ref.path.join('.'));
-                if (choice >= 0) return {id: `q${group}.${choice}`, display};
-            }
-            throw new Error(`TEST_QUANTITY_CHOICE_UNAVAILABLE:${JSON.stringify(ref)}`);
-        }),
-    }));
-    return {
-        ...wire, schemaVersion: 'journal-ai-analysis-v3' as const,
-        opportunities: wire.opportunities.map(item => ({...item, reason: reason(item.reason)})),
-        sunset: {...wire.sunset, reason: reason(wire.sunset.reason)},
-        tradeoffs: wire.tradeoffs.map(item => ({...item, reason: reason(item.reason), evidenceIds: [], knowledgeKeys: []})),
-    };
-}
-export { z };

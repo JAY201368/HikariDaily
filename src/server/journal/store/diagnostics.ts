@@ -13,7 +13,7 @@ export const targetDimensions = [
     'authority-refresh', 'target-cleared', 'missing-evidence', 'missing-check',
 ] as const;
 export type TargetDimension = typeof targetDimensions[number];
-const failures = [
+const historicalFailures = [
     'cancelled', 'deadline-exceeded', 'budget-exceeded', 'model-unavailable', 'invalid-analysis',
     'invalid-editorial', 'semantic-check-failed', 'configuration-changed', 'knowledge-changed',
     'knowledge-unavailable', 'external-injection', 'invalid-input', 'lease-lost',
@@ -30,39 +30,25 @@ const errorCodes = [
     'SITE_MODEL_INCOMPLETE_RESPONSE', 'SITE_MODEL_ENDPOINT_REJECTED', 'SITE_MODEL_DUPLICATE_REQUEST',
     'SITE_MODEL_RUNTIME_UNAVAILABLE', 'SITE_MODEL_ISOLATION_FAILED', 'KNOWLEDGE_CHANGED', 'LEASE_LOST',
     'TARGET_CHANGED', 'PUBLISH_CONFLICT', 'INVALID_TRANSITION', 'INVALID_PUBLIC_PAYLOAD', 'STORAGE_UNAVAILABLE',
-    'ABORTED', 'WORKER_ERROR',
+    'ABORTED', 'WORKER_ERROR', 'external-injection', 'knowledge-unavailable', 'invalid-input',
+    'JOURNAL_V2_DEADLINE_EXCEEDED', 'JOURNAL_V2_CANCELLED', 'JOURNAL_V2_RUN_CLOSED',
+    'JOURNAL_V2_CORE_SECTION_EXHAUSTED', 'JOURNAL_V2_FALLBACK_LIMIT',
+    'JOURNAL_V2_TECHNICAL_RETRIES_EXHAUSTED', 'JOURNAL_V2_ANALYSIS_EXHAUSTED',
+    'JOURNAL_V2_ANALYSIS_REVIEW_BLOCKED', 'JOURNAL_V2_REVIEW_ROUND_LIMIT', 'JOURNAL_V2_REVIEW_RESPONSE',
+    'JOURNAL_V2_CHECKPOINT_LOST', 'JOURNAL_V2_IDENTITY', 'JOURNAL_V2_FROZEN_INPUT_CHANGED',
+    'JOURNAL_V2_KNOWLEDGE_AUTHORITY', 'JOURNAL_V2_INVALID_FINAL_DRAFT',
 ] as const;
-const issueCodes = [
-    'defensive-disclaimer', 'unsafe-text', 'production-directions', 'incomplete-copy', 'free-factual-value',
-    'free-physical-claim', 'analysis-unobserved-surface', 'analysis-risk-denial', 'analysis-peak-overall-conflict',
-    'analysis-unsupported-number', 'analysis-unsupported-time', 'analysis-free-quantity',
-    'editorial-structure', 'section-coverage', 'fact-envelope', 'knowledge-scope', 'knowledge-topic',
-    'incomplete-sentence', 'risk-action', 'short-full-duplicate', 'duplicated-manual',
-    'analysis-opportunity-coverage', 'analysis-opportunity-missing', 'analysis-opportunity-reference',
-    'analysis-evidence-reference', 'analysis-evidence-scope', 'analysis-fact-reference', 'analysis-fact-scope',
-    'analysis-knowledge-scope', 'factor-fact-reference', 'unknown-sunset-promoted', 'sunset-reference',
-    'sunset-knowledge-scope', 'ineligible-preference', 'tradeoff-coverage', 'tradeoff-missing',
-    'tradeoff-window-reference', 'tradeoff-fact-reference', 'content-structure',
-    'immutable-fact-risk-time-envelope', 'fusion-boundary', 'foundation-risk-action', 'empty-export',
-    'knowledge-inapplicable', 'quantity-compilation', 'invalid-analysis-format', 'invalid-editorial-format',
-    'invalid-analysis-patch', 'invalid-editorial-patch', 'missing-block', 'duplicated-block', 'unexpected-block', 'invalid-field',
+export const GenerationFailureCodeSchema = z.enum(errorCodes);
+const failures = [...historicalFailures, ...errorCodes] as const;
+const issueCode = z.enum([
+    'unsafe-text', 'section-coverage', 'knowledge-scope', 'content-structure',
+    'immutable-fact-risk-time-envelope', 'fusion-boundary', 'knowledge-inapplicable',
     'computation-authority-changed', 'photography-judgment-changed', 'missing-published-analysis',
-    'temporal-copy-expired', 'fact-unresolved', 'fact-scope-changed', 'reference-unresolved', 'reference-ambiguous',
-    'analysis-quantity-coverage', 'analysis-quantity-invalid', 'analysis-quantity-protocol', 'analysis-quantity-render',
-    'quantity-unit', 'quantity-scope-reference', 'quantity-reference-unresolved', 'quantity-unavailable',
-    'quantity-path', 'quantity-range', 'quantity-ambiguous-source', 'quantity-statistic', 'quantity-evidence-scope',
-    'quantity-fact-reference', 'quantity-threshold', 'quantity-clock-format', 'quantity-display-precision',
-    'quantity-unsupported-assertion', 'quantity-invalid', 'quantity-reason-length', 'quantity-snapshot-digest',
-    'quantity-original-assertion', 'quantity-identity-changed', 'quantity-assertion-expired',
-    'quantity-render-changed', 'quantity-reference-time-changed', 'quantity-reference-ambiguous',
-    'unclassified-issue',
-] as const;
-const issueCode = z.union([
-    z.enum(issueCodes),
-    z.string().regex(/^analysis-(?:direct|diffuse|contrast|visibility|seeing|transparency|cloud|clouds|clear|haze|precipitation|wind)-(?:unknown-conflict|contradiction)$/u),
+    'time-projection-changed', 'analysis-structure', 'section-audit-coverage', 'section-draft', 'section-fallback',
+    'section-review-proof', 'rationale-audit-coverage', 'rationale-review-proof', 'unclassified-issue',
 ]);
 const Issue = z.strictObject({
-    code: issueCode,
+    code: z.string().regex(/^[a-z][a-z0-9-]{0,80}$/u),
     // Only server-derived identifiers and structural slots reach this shape.
     location: z.array(z.string().regex(/^[A-Za-z0-9:_\[\].=,-]{1,160}$/u)).max(8),
 });
@@ -111,7 +97,7 @@ export function diagnosticFailure(reason: unknown) {
 
 export function diagnosticCode(error: unknown) {
     const code = (error as { code?: unknown } | null)?.code;
-    const parsed = z.enum(errorCodes).safeParse(code);
+    const parsed = GenerationFailureCodeSchema.safeParse(code === 'JOURNAL_V2_DEADLINE' ? 'JOURNAL_V2_DEADLINE_EXCEEDED' : code);
     return parsed.success ? parsed.data : 'WORKER_ERROR' as const;
 }
 
@@ -124,8 +110,6 @@ export function diagnosticIssues(values: readonly string[], known: ReadonlySet<s
         const location = parsed.success && separator >= 0 ? value.slice(separator + 1).split('/').slice(0, 8).map(part => {
             const variant = part.match(/^(.*):(short|full)$/u);
             if ((known.has(part) || variant && known.has(variant[1])) && /^[A-Za-z0-9:_\[\].-]{1,160}$/u.test(part))
-                return part;
-            if (/^(?:sunset(?:\.(?:reason|physicalLevel|knowledgeKeys))?|factors\[\d{1,3}\]|reason(?:\[\d{1,3}\])?|quantities\[\d{1,3}\]|ref|display|expected=\d{1,4},received=\d{1,4})$/u.test(part))
                 return part;
             return 'unresolved';
         }) : [];

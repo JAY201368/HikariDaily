@@ -23,8 +23,7 @@ import {
     type JournalGenerationInput,
 } from '../generation/service';
 import {
-    JournalAnalysisSchema,
-    JOURNAL_GENERATION_BUDGET,
+    type GenerationFailure,
     type JournalAnalysis,
     type JournalContent,
 } from '../generation/contracts';
@@ -35,6 +34,7 @@ import {
     JournalStoreError,
     shanghaiDay,
     type DayKey,
+    type Failure,
     type Lease,
     type CandidateRecovery,
     type CandidateHandoff,
@@ -49,6 +49,7 @@ import {
 import {
     diagnosticCode, JournalTargetChangedError, type DiagnosticEvent, type RecoveryRejection, type TargetDimension,
 } from '../store/diagnostics';
+import { SiteModelError } from '../model/errors';
 import { MAX_ATTEMPTS } from '../jobs/policy';
 import type { ComputationInputs } from '../store/reuse';
 import { createJournalReader, targetSnapshot } from '../reader';
@@ -63,6 +64,26 @@ import {
     withGenerationSlot,
 } from './queue';
 const dayKey = ({ placeId, localDate }: DayKey): DayKey => ({ placeId, localDate });
+const attemptFailures: Partial<Record<GenerationFailure, Failure['code']>> = {
+    'knowledge-unavailable': 'upstream-unavailable',
+    'external-injection': 'validation-failed',
+    ABORTED: 'cancelled',
+    SITE_MODEL_CANCELLED: 'cancelled',
+    SITE_MODEL_RATE_LIMITED: 'rate-limited',
+    SITE_MODEL_TIMEOUT: 'timeout',
+    JOURNAL_V2_CANCELLED: 'cancelled',
+    JOURNAL_V2_DEADLINE_EXCEEDED: 'timeout',
+    JOURNAL_V2_CORE_SECTION_EXHAUSTED: 'validation-failed',
+    JOURNAL_V2_FALLBACK_LIMIT: 'validation-failed',
+    JOURNAL_V2_ANALYSIS_EXHAUSTED: 'validation-failed',
+    JOURNAL_V2_ANALYSIS_REVIEW_BLOCKED: 'validation-failed',
+    JOURNAL_V2_REVIEW_ROUND_LIMIT: 'validation-failed',
+    JOURNAL_V2_REVIEW_RESPONSE: 'validation-failed',
+    JOURNAL_V2_INVALID_FINAL_DRAFT: 'validation-failed',
+    JOURNAL_V2_RUN_CLOSED: 'validation-failed',
+    TARGET_CHANGED: 'validation-failed',
+    INVALID_PUBLIC_PAYLOAD: 'validation-failed',
+};
 export type SchedulerDependencies = GenerationDependencies & {
     parameters?: Pick<
         JournalGenerationInput,
@@ -468,6 +489,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     return true;
                 throw error;
             }
+            const started = Date.now();
             const lease = await store.claim({
                 kind: 'generate',
                 placeId,
@@ -482,7 +504,6 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             if (signal?.aborted || slotSignal.aborted) abort();
             controllers.set(placeId, {controller,lease});
             const watch = maintainGenerationLease(store, lease, { ...dependencies, knowledge }, controller.signal);
-            const started = Date.now();
             let publication: 'pending' | 'committed' | null = null;
             let publicationIssues: ReturnType<typeof diagnoseJournalIssues> = [];
             let transferring = false;
@@ -545,14 +566,14 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         pointId:basisInputs.observerPointId,configVersion:currentConfig.version,
                     },selected);
                     const applicable = assessPublishedContent(original,models,latestInputs,selected);
-                    const issues = diagnoseJournalIssues(applicable.reasons,models,selected,original.analysis.supportIndex);
+                    const issues = diagnoseJournalIssues(applicable.reasons,models,selected);
                     const authorize = async (client: PoolClient) => {
                         assertRunning();
                         await assertCurrentTarget(client,lease,expected,store.instant());
                         const current = projectModelsAt(models,store.instant().toISOString(),latestInputs);
                         const rechecked = assessPublishedContent(original,current,latestInputs,selected);
                         if (!rechecked.applicable) {
-                            publicationIssues = diagnoseJournalIssues(rechecked.reasons,current,selected,original.analysis.supportIndex);
+                            publicationIssues = diagnoseJournalIssues(rechecked.reasons,current,selected);
                             throw new JournalTargetChangedError(['time-projection']);
                         }
                         if (rechecked.event !== applicable.event || transferring && digest(rechecked.references) !== digest(applicable.references))
@@ -565,6 +586,10 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         if (projectionEvent(projectModelsAt(models,end.toISOString(),latestInputs)) !== applicable.event)
                             throw new JournalTargetChangedError(['time-projection']);
                         await assertActivePublication(client,store,lease);
+                        await client.query(`UPDATE journal_v2_runs SET status='completed',version=version+1,updated_at=$3
+                            WHERE run_id=$1 AND job_id=$2 AND status='assembled'`, [
+                            original.analysis.v2Audit!.runId, transfer?.proof.source.jobId ?? lease.jobId, end,
+                        ]);
                     };
                     return {applicable,issues,authorize,assessedAt};
                 };
@@ -602,7 +627,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     } else {
                         const reason = 'reason' in read ? read.reason : !originalBasis || !strict?.sourceMatches ? 'source-evidence'
                             : !originalInputs ? 'computation-inputs' : !strict.authored ? 'unauthored' : 'current-validation';
-                        const issues = strict?.issues.length ? diagnoseJournalIssues(strict.issues,strict.analysis.models,strict.analysis.knowledge,strict.analysis.supportIndex) : [];
+                        const issues = strict?.issues.length ? diagnoseJournalIssues(strict.issues,strict.analysis.models,strict.analysis.knowledge) : [];
                         await store.rejectHandoff(lease,source,check,{step:'candidate-recovery-rejected',sourceFence:source.fence,reason,issues});
                     }
                 }
@@ -617,7 +642,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     if (!strict.sourceMatches) { await reject(fence,'source-evidence'); continue; }
                     if (!strict.authored) { await reject(fence,'unauthored'); continue; }
                     if (strict.issues.length) {
-                        await reject(fence,'current-validation',diagnoseJournalIssues(strict.issues,strict.analysis.models,strict.analysis.knowledge,strict.analysis.supportIndex));
+                        await reject(fence,'current-validation',diagnoseJournalIssues(strict.issues,strict.analysis.models,strict.analysis.knowledge));
                         continue;
                     }
                     try {
@@ -667,17 +692,10 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         configVersion: lease.versions!.siteConfig,
                         requestId: randomUUID(),
                         signal: watch.signal,
-                        deadline: Date.now() + JOURNAL_GENERATION_BUDGET.durationMs,
                         authorize: (client) => assertActivePublication(client, store, lease),
                     };
-                    const saved = await execute(store,lease,input,{...dependencies,knowledge,leaseWatch:watch});
-                    if (!saved.candidate || saved.result.status !== 'generated') {
-                        const analysis = saved.result.status === 'foundation' ? saved.result.analysis : null;
-                        if (analysis?.attempts.some(a => a.code === 'SITE_MODEL_AUTH_FAILED'))
-                            await store.pool().query('UPDATE journal_runtime_queue SET blocked_config_version=$2 WHERE place_id=$1',[placeId,lease.versions!.siteConfig]);
-                        await store.failAttempt(lease,{code:'validation-failed'});
-                        return true;
-                    }
+                    const saved = await execute(store,lease,input,{...dependencies,knowledge,leaseWatch:watch,
+                        claimStartedAt: dependencies.clock?.() ?? started});
                     candidateDigest = saved.candidate.digest;
                     publication = 'pending';
                     await report({step:'publication-started'});
@@ -750,27 +768,19 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
         });
     }
     async function fail(lease: Lease, error: unknown) {
-        const code = (
-            error as {
-                code?: string;
-            }
-        ).code;
-        if (code === 'LEASE_LOST') return;
-        if (code === 'TARGET_CHANGED') {
-            await store.failAttempt(lease, { code: 'validation-failed' }).catch(() => {});
-            return;
+        const code = diagnosticCode(error);
+        if (code === 'LEASE_LOST' || lease.kind === 'generate' && ['SITE_CONFIG_CHANGED', 'KNOWLEDGE_CHANGED'].includes(code)) return;
+        const transport = error instanceof Error && error.cause instanceof SiteModelError ? error.cause : error;
+        const providerCode = diagnosticCode(transport);
+        if (code === 'SITE_MODEL_AUTH_FAILED' && lease.versions) {
+            await store.pool().query(`UPDATE journal_runtime_queue q SET blocked_config_version=$2
+                WHERE q.place_id=$1 AND EXISTS (SELECT 1 FROM site_inference_configs
+                    WHERE id='site' AND version=$2 AND enabled)`, [lease.placeId, lease.versions.siteConfig]);
         }
+        const retryAt = transport instanceof SiteModelError ? transport.execution?.receipt?.retryAfterAt : null;
         await store.failAttempt(lease, {
-            code:
-                code === 'knowledge-unavailable'
-                    ? 'upstream-unavailable'
-                    : code === 'external-injection'
-                    ? 'validation-failed'
-                    : code === 'SITE_MODEL_RATE_LIMITED'
-                    ? 'rate-limited'
-                    : code === 'ABORTED' || code === 'cancelled'
-                      ? 'cancelled'
-                      : 'worker-error',
+            code: attemptFailures[providerCode] ?? attemptFailures[code] ?? 'worker-error',
+            ...(retryAt && {retryAfterMs: Math.max(0, Date.parse(retryAt) - Date.now())}),
         });
     }
     return {

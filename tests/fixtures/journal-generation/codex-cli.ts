@@ -26,7 +26,7 @@ else if(mode==='refresh-conflict'){
 }
 else if(mode==='whole-journal'){
  const outputs=JSON.parse(fs.readFileSync(path.join(root,'outputs.json'),'utf8'));
- const text=outputs[JSON.parse(prompt).purpose];
+ const text=outputs[prompt];
  console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text}}));
  console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:12,cached_input_tokens:3,output_tokens:4}}));
 }

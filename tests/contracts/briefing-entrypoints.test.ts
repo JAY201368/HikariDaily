@@ -116,7 +116,7 @@ describe('T11 shared edition SSR/API contract', () => {
     expect(html).toContain(result.journal!.body!.genres[0].advice.full);
     expect(html).toContain('<noscript>'); expect(html).toContain('光线时刻 · 天文推算');
     expect(html).not.toContain('登录后可配置模型'); expect(html).not.toContain('重新生成建议');
-    expect(html).not.toContain('<strong>null'); expect(html).toContain('胶片建议');
+    expect(html).not.toContain('<strong>null'); expect(html).toContain('<h3>胶片</h3>');
   });
   it('prints background update status while preserving the current edition and editorial clocks', async () => {
     const { sharedJournalFixture } = await import('../fixtures/shared-journal');
@@ -141,7 +141,7 @@ describe('T11 shared edition SSR/API contract', () => {
     expect(html).not.toContain('<script>editorial()'); expect(html).not.toContain('<script>source()'); expect(html).not.toContain('<img src=x');
     expect(html).toContain('&lt;script&gt;editorial()'); expect(html).toContain('&lt;img');
     const noScript = html.slice(html.indexOf('<noscript>'));
-    expect(noScript).toContain('&lt;script&gt;editorial()'); expect(noScript).toContain('胶片建议');
+    expect(noScript).toContain('&lt;script&gt;editorial()'); expect(noScript).toContain('<h3>胶片</h3>');
   });
 });
 

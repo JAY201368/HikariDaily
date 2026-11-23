@@ -34,7 +34,7 @@
 
 ## 尚未完成
 
-- 正常后台当前使用 prompt-v9 / validator-v15 / patch-v2，已验收公共检索、命名模型配置和三种 HTTP 输出模式。阶段 03 逐卡实施 SSE、V2 生成与审查、持久恢复、隔离实测、后台切换、真实首期和原 01/T15 验收余额。[阶段 03 进度](workflow/stages/03-journal-streamlined-pipeline/PROGRESS.md)
+- 正常后台调度、读端适用性与原子发布已切换为 V2 引擎（综合分析、主题组编辑、3 类客观阻断分层轻审与 PostgreSQL 逐栏 Checkpoint），旧 `prompt-v9 / validator-v15 / patch-v2` 与 99 块死代码已清理；当前正在执行阶段 03 收官卡 T07（三例真实样本复核、空白地点首期端到端出刊、真实进程中断恢复与原 `01/T15` 余额核销）。[阶段 03 进度](workflow/stages/03-journal-streamlined-pipeline/PROGRESS.md)
 - 新天气字段已有低量真实响应及独立证据加载入口。站点可保存多套 Codex 和 OpenAI 兼容档案，同时启用一套。Codex 配置默认模型为 gpt-6-luna/max。站点总用量无上限。Railway Hobby 容器与调度适配已实现，实际开通及部署待明确授权。[站点模型操作说明](../src/server/journal/model/README.md)
 - 用户确认定量模型对照采用Eye2Sky连续观测与历史GFS。筛选、标注和历史预报空间输入已验收，校准与独立模型运行及定量报告已完成。中国地域预测表现为待验证项。
 - T09独立区间的发生/强弱指标优于基线，晚霞面积误差更大，整窗正例物理检出15/18。独立AI原自动成功1/8，唯一成功正文含违规尾句，公开文案QA0/8；已补齐文案守卫并完成离线/人工构造补证，最终新版真实整期生成仍未完成。累计已知3174704tokens，9次执行未知，总量保持null。

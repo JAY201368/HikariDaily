@@ -115,7 +115,7 @@
 **Verification:** L3。运行 `tests/unit/journal-v2-analysis.test.ts`、`tests/unit/journal-v2-engine.test.ts`、`tests/contracts/journal-v2-checkpoints.test.ts`、`tests/contracts/journal-v2-checkpoint-run.test.ts`、`pnpm typecheck`，以及获准隔离环境下的 `scripts/journal-v2-sample.ts` 真实运行与人工正文核查（脱敏摘要录入 `ACCEPTANCE.md`）。
 **Evidence:** [T05-E1](ACCEPTANCE.md#t05-e1--a7-3-类阻断审查离线验收与-t05-整卡结项) · [T05-P8](ACCEPTANCE.md#t05-p8--完整-deepseek-隔离候选与人工审读) · [T05-P7](ACCEPTANCE.md#t05-p7--审查格式恢复离线验收) · [T05-P5](ACCEPTANCE.md#t05-p5--理由返修恢复与总览预热) · [T05-P1](ACCEPTANCE.md#t05-p1--隔离入口与真实进程离线恢复) · [REV-03-05](ACCEPTANCE.md#rev-03-05--静态文案红线分层与-3-类阻断审查)。A1–A7 全部验收通过（A7 离线 63 项单测 + 12 项隔离 PostgreSQL 契约 + 类型/ESLint 通过；A2/A3 按 REV-03-05 复用 P8 真实 31 栏 DeepSeek 基准与审读证据，新提示线上复核归 T07 A1）。
 
-### [ ] T06 — 切换每小时调度与原子发布并彻底清理旧协议死代码
+### [x] T06 — 切换每小时调度与原子发布并彻底清理旧协议死代码
 
 **Dependencies:** T05
 **Worker:** spec-worker-sol-xhigh
@@ -133,6 +133,7 @@
 - A2. 隔离 PostgreSQL 调度、存储与 reader 契约测试全通：覆盖正常每小时检查、V2 首期生成与原子发布、同目标断点续跑、最新目标接管、配置切换撤权、知识撤回、旧期复用及读端零模型派发。
 - A3. 验证前端消费适配与 `SharedJournalReadSchema` 严格校验通过，报纸、手册、时间轴与详情均能正常渲染 V2 发布期次。
 **Verification:** L3。在隔离 PostgreSQL 运行全量受影响的 `tests/contracts/journal-*.test.ts` 与 `tests/unit/journal-*.test.ts`，执行 `pnpm typecheck`、`pnpm build`（或定向打包检查）与 `git diff --check`。
+**Evidence:** [T06-E1](ACCEPTANCE.md#t06-e1--v2-后台调度切换读端简化与旧协议清理验收)。主代理独立验证通过：删除 60 个旧协议/测试文件且全仓零残留引用；8 份单测 260/260 通过；12 份隔离 PostgreSQL 契约 246 通过 / 1 可选计量跳过；`pnpm typecheck`、32 文件 ESLint（0 warning）及 `pnpm build`（重试越过 Next.js 16.4.2 安全提醒）全部通过。
 
 ### [ ] T07 — 端到端真实出刊、进程中断恢复、三例质量复核与 01/T15 余额验收
 

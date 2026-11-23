@@ -17,7 +17,7 @@ import { MemoryJournalCheckpointStore } from '../../src/server/journal/generatio
 import { fallbackRationale } from '../../src/server/journal/generation/v2/rationales';
 import { readReviewResponse, type ReviewField } from '../../src/server/journal/generation/v2/review';
 import { assembleJournalV2, sectionKey, validateSectionHard } from '../../src/server/journal/generation/v2/validate';
-import { frozenCapture, frozenKnowledge, samples } from '../fixtures/journal-generation/blocks/samples';
+import { frozenCapture, frozenKnowledge, samples } from '../fixtures/journal-generation/v2/samples';
 
 vi.mock('server-only', () => ({}));
 

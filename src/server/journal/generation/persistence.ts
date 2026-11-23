@@ -1,5 +1,5 @@
 import 'server-only';
-import { JournalAnalysisSchema, JOURNAL_PROMPT_VERSION, type JournalAnalysis, type JournalContent, type JournalGenerationAudit } from './contracts';
+import { JournalAnalysisSchema, JournalContentSchema, JOURNAL_PROMPT_VERSION, type JournalAnalysis, type JournalContent, type JournalGenerationAudit } from './contracts';
 import type { GenerationStore } from './store';
 import type { JournalGenerationInput } from './service';
 import { knowledgeReferences } from './knowledge';
@@ -9,18 +9,16 @@ import { DEFAULT_PHYSICAL_SUNSET_PARAMETERS } from '../../../domain/photography/
 import { PHYSICAL_SUNSET_MODEL_VERSION } from '../../../domain/photography/sunset-physics/types';
 import { DEFAULT_FUSION_PARAMETERS } from '../../../domain/photography/fusion';
 import { weatherEvidenceId } from '../../cache/evidence-key';
-import { digest, fail, parsePublic } from '../store/contracts';
+import { digest, fail, parsePublic, JournalStoreError } from '../store/contracts';
 import type { AnalysisStorageCodec } from '../store/artifacts';
 import { ComputationInputsSchema, type ComputationInputs } from '../store/reuse';
 import { computationInputs } from '../store/runtime';
-import { restoreQuantitySnapshotOrder } from './quantity-protocol';
+import { JOURNAL_V2_PROTOCOL } from './v2/contracts';
 
 const reference = Object.freeze({$journalWeather:'external-weather-v1'});
 export function restoreJournalAnalysis(audit: JournalGenerationAudit, models: JournalAnalysis['models']): JournalAnalysis {
-  const {evidenceIdentity: _identity, storedEvidenceId: _stored, failure: _failure, recovery: _recovery, handoff: _handoff, ...raw} = audit;
-  const analysis = parsePublic(JournalAnalysisSchema,{...raw,schemaVersion:'journal-analysis-v1',models});
-  if (analysis.ai) restoreQuantitySnapshotOrder(analysis.ai,models,analysis.supportIndex);
-  return analysis;
+  const raw = Object.fromEntries(Object.entries(audit).filter(([key]) => Object.hasOwn(JournalAnalysisSchema.shape, key)));
+  return parsePublic(JournalAnalysisSchema,{...raw,schemaVersion:'journal-analysis-v1',models});
 }
 /** Reuse always starts with the generator's assertion and reference namespace. */
 export async function readPublishedOriginal(store: GenerationStore, edition: {
@@ -28,8 +26,15 @@ export async function readPublishedOriginal(store: GenerationStore, edition: {
   generationAnalysisDigest: string | null;
   payload: {body: JournalContent};
 }) {
-  const record = edition.generationAnalysisDigest ? await store.getGenerationAnalysis(edition.generationAnalysisDigest) : null;
-  if (!record || record.analysis.failure) return null;
+  if (!edition.generationAnalysisDigest) return null;
+  const record = await store.getGenerationAnalysis(edition.generationAnalysisDigest).catch(error => {
+    if (error instanceof JournalStoreError && ['INVALID_PUBLIC_PAYLOAD', 'PUBLISH_CONFLICT'].includes(error.code))
+      return null;
+    throw error;
+  });
+  if (!record || record.evidenceId !== edition.evidenceId || record.analysis.failure ||
+      record.analysis.ai?.schemaVersion !== 'journal-ai-analysis-v2' ||
+      record.analysis.v2Audit?.protocolVersion !== JOURNAL_V2_PROTOCOL) return null;
   let evidenceId = edition.evidenceId, body = edition.payload.body;
   if (record.analysis.handoff) {
     const reference = record.analysis.handoff.source;
@@ -38,8 +43,18 @@ export async function readPublishedOriginal(store: GenerationStore, edition: {
     evidenceId = reference.evidenceId;
     body = original.candidate.payload.body;
   }
+  if (!JournalContentSchema.safeParse(body).success) return null;
   const [stored, inputs] = await Promise.all([store.getEvidence(evidenceId),computationInputs(store,evidenceId)]);
-  return stored && inputs ? {body,analysis:restoreJournalAnalysis(record.analysis,stored.analysis.models),inputs} : null;
+  if (!stored || !inputs ||
+      record.analysis.storedEvidenceId !== evidenceId ||
+      digest(record.analysis.evidenceIdentity) !== digest({
+        weatherId: stored.weather.id, photographyInputHash: stored.analysis.models.photography.inputHash,
+        sunsetInputHash: stored.analysis.models.sunset.input.hash,
+      }) ||
+      digest(record.analysis.knowledgeSnapshot ?? null) !== digest(stored.analysis.knowledgeSnapshot ?? null) ||
+      digest(record.analysis.knowledge) !== digest(stored.analysis.knowledge))
+    return null;
+  return {body,analysis:restoreJournalAnalysis(record.analysis,stored.analysis.models),inputs};
 }
 /** The one registered production codec only removes the proven duplicate weather. */
 export const journalAnalysisStorageCodec: AnalysisStorageCodec<JournalAnalysis> = {

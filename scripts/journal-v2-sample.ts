@@ -22,7 +22,7 @@ import { createPgJournalCheckpointStore } from '../src/server/journal/store/v2-c
 import { closeDatabase, getPool, query, transaction } from '../src/server/workspace/db';
 import { WorkspaceError } from '../src/server/workspace/errors';
 import { assertKnowledgeActive, importKnowledge } from '../src/server/workspace/knowledge';
-import { frozenCapture, frozenKnowledge, samples } from '../tests/fixtures/journal-generation/blocks/samples';
+import { frozenCapture, frozenKnowledge, samples } from '../tests/fixtures/journal-generation/v2/samples';
 
 const CASE_IDS = ['ordinary', 'multi-window', 'missing'] as const;
 const databaseName = /^[a-z][a-z0-9_]{0,57}_test$/u;

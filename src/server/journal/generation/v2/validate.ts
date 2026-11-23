@@ -73,8 +73,8 @@ export function readModelObject(payload: string) {
 }
 
 export class JournalV2EngineError extends Error {
-    constructor(readonly code: string, readonly sectionIds: readonly string[] = []) {
-        super(code);
+    constructor(readonly code: string, readonly sectionIds: readonly string[] = [], options?: ErrorOptions) {
+        super(code, options);
         this.name = 'JournalV2EngineError';
     }
 }

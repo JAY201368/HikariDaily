@@ -5,7 +5,6 @@ import {
     type JournalGenerationInput,
 } from '../generation/service';
 import { JournalAnalysisSchema, JOURNAL_PROMPT_VERSION } from '../generation/contracts';
-import { summarizeModels } from '../generation/evidence';
 import { fuseJournalAnalysis } from '../../../domain/photography/fusion';
 import { createFoundation } from '../../../content/journal';
 import { checkJournal } from '../generation/validation';
@@ -25,7 +24,7 @@ export function prepareFoundationCheck(input: JournalGenerationInput) {
         ai: null,
         fusion,
         knowledge: [],
-        supportIndex: summarizeModels(models).supportIndex,
+        supportIndex: {},
         attempts: [],
         outputs: [],
         promptVersion: JOURNAL_PROMPT_VERSION,

@@ -12,14 +12,14 @@ import {
     activateSiteModelProfile, assertSiteConfigVersion, decryptSiteCredential, disableSiteConfig, getSiteConfigView,
     listSiteModelProfiles, loadSiteConfig, removeSiteModelProfile, saveSiteModelProfile,
 } from "../../src/server/journal/model/config";
-import { createSiteModelGateway, createSiteModelService, type SiteModelOriginal } from "../../src/server/journal/model";
-import { createGenerationStore, createJournalGenerator, executeLeasedJournalGeneration, prepareJournalCheck } from "../../src/server/journal/generation";
+import { createSiteModelGateway, createSiteModelService, type SiteModelOriginal, type SiteModelResult } from "../../src/server/journal/model";
+import { createGenerationStore, executeLeasedJournalGeneration, prepareJournalCheck } from "../../src/server/journal/generation";
 import { closeDatabase, transaction } from "../../src/server/workspace/db";
 import type { PinnedModelTransport } from "../../src/server/workspace/transport";
 import { decryptCredential, encryptCredential } from "../../src/server/workspace/credentials";
 import { pinnedReply } from "../fixtures/journal-generation/model-transport";
 import { codexCliFixture } from "../fixtures/journal-generation/codex-cli";
-import { emptyKnowledge, generationFixture, syntheticModel } from "../fixtures/journal-generation/synthetic";
+import { emptyKnowledge, generationFixture, outputFor } from "../fixtures/journal-generation/synthetic";
 
 const testUrl = process.env.HIKARI_TEST_DATABASE_URL;
 const database = testUrl ? describe : describe.skip;
@@ -329,12 +329,20 @@ database("named journal model profiles in isolated PostgreSQL", () => {
         expect(json(cli(["profile", "save", "text", "-"], { provider: "openai-compatible", baseRevision: 0, baseUrl, apiKey, model: modelId }))).toMatchObject({ name: "text", revision: 1 });
         const store = createGenerationStore({ pool, now: () => new Date() });
         const http: { endpoint: string; key: string; body: unknown }[] = [];
-        const model = createSiteModelService({ transport: async (endpoint, key, body, _signal, authorize) => {
-            await authorize?.(() => http.push({ endpoint, key, body }));
-            const { purpose } = JSON.parse(z.object({ messages: z.array(z.object({ content: z.string() })).length(2) }).parse(body).messages[1].content);
-            const replies = JSON.parse(await readFile(join(privateDir!, "outputs.json"), "utf8"));
-            return pinnedReply({ model: "fixture-observed-text", choices: [{ finish_reason: "stop", message: { content: replies[purpose] } }], usage: { prompt_tokens: 7, completion_tokens: 3, total_tokens: 10 } });
-        } });
+        const replies = new Map<string, string>();
+        const gateway = createSiteModelGateway({ transport: async (endpoint, key, body, signal, authorize, receive, sse) => {
+            await authorize?.(() => {signal.throwIfAborted(); http.push({endpoint, key, body});});
+            const {messages} = z.object({messages: z.array(z.object({content: z.string()})).length(2)}).parse(body);
+            const event = {model: "fixture-observed-text", choices: [{index: 0, delta: {
+                content: replies.get(messages.map(message => message.content).join("\n\n")),
+            }, finish_reason: "stop"}], usage: {prompt_tokens: 7, completion_tokens: 3, total_tokens: 10, prompt_tokens_details: {cached_tokens: 0}}};
+            expect(sse).toBeDefined();
+            sse!.onHeaders();
+            sse!.onEvent(event);
+            const response = pinnedReply(`data: ${JSON.stringify(event)}\n\ndata: [DONE]\n\n`, {eventStream: {malformed: false}});
+            receive?.(response);
+            return response;
+        }});
         let version = 0;
         for (const profile of ["runner", "text", "runner"]) {
             const selected = json(cli(["activate", profile, "1", String(version)]));
@@ -347,16 +355,6 @@ database("named journal model profiles in isolated PostgreSQL", () => {
             for (const series of input.evidence.series) series.fetchedAt = series.checkedAt = input.now;
             input.evidence.target.locationId = `geonames:${891900000 + version}`;
             input.configVersion = version;
-            const outputs: Record<string, string> = {};
-            const synthetic = syntheticModel();
-            const replay = createJournalGenerator({ knowledge: emptyKnowledge, checkConfig: async () => {}, model: async request => {
-                const reply = await synthetic.model(request);
-                outputs[request.purpose] = JSON.stringify(reply.output);
-                return reply;
-            } });
-            expect((await replay(input)).status).toBe("generated");
-            await writeFile(join(privateDir, "outputs.json"), JSON.stringify(outputs), { mode: 0o600 });
-
             const deps = { knowledge: emptyKnowledge, clock: Date.now };
             const checked = await prepareJournalCheck(input, deps);
             const { locationId: placeId, localDate } = input.evidence.target;
@@ -365,43 +363,48 @@ database("named journal model profiles in isolated PostgreSQL", () => {
             await store.completeCheck((await store.claim({ kind: "check", leaseMs: 60_000 }))!, checked);
             const lease = (await store.claim({ kind: "generate", leaseMs: 60_000 }))!;
             expect(lease.placeId).toBe(placeId);
-            const result = await executeLeasedJournalGeneration(store, lease, input, { ...deps, model });
-            expect(result.result.status, result.result.status === "foundation" ? result.result.reason : "").toBe("generated");
+            const executions: SiteModelResult[] = [];
+            const result = await executeLeasedJournalGeneration(store, lease, input, { ...deps, callModel: async request => {
+                const prompt = request.prompt!;
+                const text = `${prompt.system}\n\n${prompt.user}`;
+                replies.set(text, JSON.stringify(outputFor(request)));
+                if (profile === "runner")
+                    await writeFile(join(privateDir!, "outputs.json"), JSON.stringify(Object.fromEntries(replies)), {mode: 0o600});
+                const execution = await gateway(request);
+                executions.push(execution);
+                return execution;
+            }});
             const auditRow = (await pool.query("SELECT digest FROM journal_generation_analysis WHERE job_id=$1", [lease.jobId])).rows[0];
             const audit = await store.getGenerationAnalysis(auditRow.digest);
-            expect(audit?.analysis.attempts).toHaveLength(2);
-            expect(audit?.analysis.attempts.map(attempt => attempt.execution?.requested.model)).toEqual(Array(2).fill(config.model));
-            for (const [index, attempt] of audit!.analysis.attempts.entries()) {
-                expect(attempt).toMatchObject({ outcome: "succeeded", provider: config.provider, receipt: {
-                    generationRunId: lease.jobId, requestId: `${input.requestId}:${index + 1}`, operation: "generation", configVersion: version,
+            expect(audit?.analysis.v2Audit?.usage).toMatchObject({calls: executions.length, unknownUsageCalls: 0});
+            expect(executions.length).toBeGreaterThanOrEqual(10);
+            for (const execution of executions) {
+                expect(execution).toMatchObject({requested: {model: config.model, provider: config.provider}, receipt: {
+                    generationRunId: audit?.analysis.v2Audit?.runId, configVersion: version,
                     profileId: config.profileId, profileRevision: 1, outputMode: profile === "text" ? "text" : null,
                     dispatchState: "dispatched", usageState: "reported", responseComplete: true,
-                } });
-                expect(attempt.receipt?.providerDurationMs).toBeGreaterThanOrEqual(0);
+                }});
+                expect(execution.receipt?.providerDurationMs).toBeGreaterThanOrEqual(0);
                 if (profile === "runner") {
-                    expect(attempt.receipt?.lockWaitMs).toBeGreaterThanOrEqual(0);
-                    expect(attempt.execution?.observed.model).toBeNull();
-                } else expect(attempt.execution?.observed.model).toBe("fixture-observed-text");
+                    expect(execution.receipt?.lockWaitMs).toBeGreaterThanOrEqual(0);
+                    expect(execution.observed.model).toBeNull();
+                } else expect(execution.observed.model).toBe("fixture-observed-text");
             }
             const edition = await store.publish(result.candidate!.lease, { operationId: randomUUID(), expectedDigest: result.candidate!.digest });
             const read = await store.read({ placeId, localDate });
             expect(read.status === "available" && read.edition?.id).toBe(edition.id);
-            const diagnosticCalls = (await store.inspectJob(lease.jobId))?.attempts[0].diagnostics?.filter(({ event }) => event.step === "call-returned");
-            expect(diagnosticCalls?.map(({ event }) => event)).toMatchObject(audit!.analysis.attempts.map(attempt => ({
-                step: "call-returned", receipt: attempt.receipt,
-            })));
         }
         const actualCli = (await readFile(logPath, "utf8")).trim().split("\n").map(line => JSON.parse(line));
-        expect(actualCli).toHaveLength(4);
-        expect(actualCli.map(item => JSON.parse(item.prompt).purpose)).toEqual(["journal-analysis", "journal-editorial", "journal-analysis", "journal-editorial"]);
+        expect(actualCli.length).toBeGreaterThanOrEqual(20);
+        expect(actualCli.filter(record => record.prompt.includes("结构示例（值按本期简报填写）"))).toHaveLength(2);
         for (const record of actualCli) {
             expect(record.config).toMatchObject({ model: "gpt-6-luna", model_reasoning_effort: "max", "features.shell_tool": false });
             expect(record.args).toContain("--output-schema");
             expect(record.prompt).not.toMatch(/synthetic-access|synthetic-refresh|auth.json/);
         }
-        expect(http).toHaveLength(2);
+        expect(http.length).toBeGreaterThanOrEqual(10);
         for (const observed of http) {
-            expect(observed).toMatchObject({ endpoint: "https://8.8.8.8/prefix/v1/chat/completions", key: keyA, body: { model: modelId, stream: false } });
+            expect(observed).toMatchObject({ endpoint: "https://8.8.8.8/prefix/v1/chat/completions", key: keyA, body: { model: modelId, stream: true } });
             expect(observed.body).not.toHaveProperty("response_format");
             expect(observed.body).not.toHaveProperty("tools");
         }
@@ -423,18 +426,18 @@ database("named journal model profiles in isolated PostgreSQL", () => {
         const reviewRequest = () => ({ ...request(version), generationRunId: randomUUID(), operation: "review" as const, allowedWriteKeys: [] as const, responseSchema: { type: "object" } });
         const holder = call({ ...reviewRequest(), signal: stopHolder.signal }).catch(error => error);
         try {
-            await waitFor(async () => (await readFile(logPath, "utf8")).trim().split("\n").length === 6);
+            await waitFor(async () => (await readFile(logPath, "utf8")).trim().split("\n").length === actualCli.length + 2);
             const queued = await call({ ...reviewRequest(), deadline: Date.now() + 150 }).catch(error => error);
             expect(queued).toMatchObject({ code: "SITE_MODEL_TIMEOUT", execution: { receipt: {
                 dispatchState: "not-dispatched", usageState: "not-dispatched", providerDurationMs: null, lockWaitMs: null,
             } } });
             expect(queued.execution.receipt.dispatchWaitMs).toBeGreaterThanOrEqual(140);
-            expect((await readFile(logPath, "utf8")).trim().split("\n")).toHaveLength(6);
+            expect((await readFile(logPath, "utf8")).trim().split("\n")).toHaveLength(actualCli.length + 2);
         } finally { stopHolder.abort(); }
         expect(await holder).toMatchObject({ code: "SITE_MODEL_CANCELLED", execution: { receipt: {
             dispatchState: "dispatched", usageState: "unknown", responseBytes: null,
         } } });
-    }, 30_000);
+    }, 60_000);
     it("rejects exposed input paths and malformed payloads while preserving legacy update and recover-runtime", async () => {
         await setup();
         privateDir = await mkdtemp(join(tmpdir(), "hikari-profile-test-"));
@@ -470,7 +473,7 @@ database("named journal model profiles in isolated PostgreSQL", () => {
         await saveSiteModelProfile("B", { ...httpB, baseRevision: 0 });
         await activateSiteModelProfile("A", 1, 0);
         const original = await activeHttp(1);
-        const { apiKey: _key, ...edit } = httpA;
+        const edit = {...httpA, apiKey: undefined};
         await expect(saveSiteModelProfile("A", { ...edit, baseRevision: 1 })).rejects.toMatchObject({ code: "SITE_CONFIG_CONFLICT" });
         await expect(saveSiteModelProfile("A", { ...edit, baseRevision: 1, baseVersion: 0 })).rejects.toMatchObject({ code: "SITE_CONFIG_CONFLICT" });
         await expect(saveSiteModelProfile("A", { ...edit, baseUrl: httpB.baseUrl, baseRevision: 1, baseVersion: 1 })).rejects.toMatchObject({ code: "SITE_MODEL_INVALID_INPUT" });

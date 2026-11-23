@@ -199,7 +199,7 @@ export function createPgJournalCheckpointStore({pool, identity: inputIdentity, a
                 if (!row) return 'conflict';
                 const current = decodeRun(row);
                 const existing = await lockItems(client, runId, keys);
-                if (now() >= Date.parse(current.deadlineAt)) throw new Error('JOURNAL_V2_DEADLINE');
+                if (now() >= Date.parse(current.deadlineAt)) throw Object.assign(new Error('JOURNAL_V2_DEADLINE'), {code: 'JOURNAL_V2_DEADLINE'});
 
                 const writes = items.map(({expectedVersion, next}) => ({
                     expectedVersion, previous: existing.get(next.itemKey), next: {...next, version: (expectedVersion ?? 0) + 1},

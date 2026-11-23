@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { createGenerationStore, executeLeasedJournalGeneration, prepareJournalCheck } from '../../src/server/journal/generation/store';
 import { SiteModelError } from '../../src/server/journal/model';
-import { emptyKnowledge, generationFixture, syntheticModel } from '../fixtures/journal-generation/synthetic';
+import { emptyKnowledge, fixtureModelProfile, generationFixture, syntheticModel } from '../fixtures/journal-generation/synthetic';
 import { decodeArtifact } from '../../src/server/journal/store/artifacts';
 import { digest } from '../../src/server/journal/store';
 import { exportJournalBackup, restoreJournalBackup } from '../../src/server/journal/store/recovery';
@@ -90,7 +90,7 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
             }
         });
         const result = await executeLeasedJournalGeneration(store, prepared.lease, prepared.input, {
-            ...prepared.dependencies, model: model.model
+            ...prepared.dependencies, modelProfile: fixtureModelProfile, callModel: model.model
         });
         expect(result.result.status).toBe('generated');
         expect(result.candidate).not.toBeNull();
@@ -98,7 +98,11 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
         expect(job?.status).toBe('ready');
         const candidate = await pool.query('SELECT generation_analysis_digest FROM journal_candidates WHERE job_id=$1', [prepared.lease.jobId]);
         const audit = await store.getGenerationAnalysis(candidate.rows[0].generation_analysis_digest);
-        expect(audit?.analysis.calls).toBe(2);
+        expect(audit?.analysis.calls).toBe(model.calls.length);
+        expect(audit?.analysis.v2Audit?.usage).toMatchObject({calls: model.calls.length, inputTokens: 25 * model.calls.length});
+        expect(audit?.analysis.ai?.schemaVersion).toBe('journal-ai-analysis-v2');
+        expect((await pool.query('SELECT evidence_id,status FROM journal_v2_runs WHERE run_id=$1', [audit?.analysis.v2Audit?.runId])).rows[0])
+            .toEqual({evidence_id: prepared.saved.evidenceId, status: 'assembled'});
         expect(audit?.analysis.storedEvidenceId).toBe(prepared.saved.evidenceId);
         expect(audit?.analysis.failure).toBeNull();
         expect(audit?.analysis).not.toHaveProperty('models');
@@ -135,36 +139,23 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
     });
     it.each(['SITE_MODEL_INVALID_OUTPUT', 'SITE_MODEL_INVALID_JSON'] as const)('persists failed generation usage for %s without candidate or head', async code => {
         const prepared = await target('pg-failure');
-        const model = syntheticModel();
-        const metadata = await model.model({
-            configVersion: 1, requestId: 'metadata-only', purpose: 'journal-analysis', promptVersion: 'test', input: {
-                opportunities: [], windows: []
-            }, outputSchema: (await import('zod')).z.unknown()
+        const receiptModel = syntheticModel();
+        const model = syntheticModel(async request => {
+            const execution = await receiptModel.model(request);
+            throw new SiteModelError(code, undefined, execution);
         });
-        const { output, ...execution } = metadata;
-        const receipt = {
-            generationRunId: prepared.lease.jobId, requestId: 'metadata-only', configVersion: 1, profileId: randomUUID(), profileRevision: 1,
-            operation: 'generation', outputMode: 'text', dispatchState: 'dispatched', usageState: 'reported',
-            dispatchWaitMs: 4, lockWaitMs: null, providerDurationMs: 5, httpStatus: 200, retryAfterAt: null,
-            finishReason: 'stop', responseBytes: 23, responseComplete: true,
-        } as const;
-        const error = new SiteModelError(code, undefined, { ...execution, receipt });
-        const result = await executeLeasedJournalGeneration(store, prepared.lease, prepared.input, {
-            ...prepared.dependencies, model: async () => { throw error; }
-        });
-        expect(result.result.status).toBe('foundation');
-        expect(result.candidate).toBeNull();
+        await expect(executeLeasedJournalGeneration(store, prepared.lease, prepared.input, {
+            ...prepared.dependencies, modelProfile: fixtureModelProfile, callModel: model.model,
+        })).rejects.toMatchObject({code: 'JOURNAL_V2_ANALYSIS_EXHAUSTED'});
         expect((await pool.query('SELECT 1 FROM journal_candidates WHERE job_id=$1', [prepared.lease.jobId])).rowCount).toBe(0);
         const row = (await pool.query('SELECT digest FROM journal_generation_analysis WHERE job_id=$1', [prepared.lease.jobId])).rows[0];
         const audit = await store.getGenerationAnalysis(row.digest);
         expect(audit?.candidateDigest).toBeNull();
-        // No schema-rejected draft was captured, so there is no repairable block.
-        expect(audit?.analysis.calls).toBe(1);
-        expect(audit?.analysis.runs).toHaveLength(1);
-        expect(audit?.analysis.failure).toBe('invalid-analysis');
-        expect(audit?.analysis.attempts.every(a => a.execution?.usage.totalTokens === 30)).toBe(true);
-        expect(audit?.analysis.attempts[0]).toMatchObject({ code, receipt });
+        expect(audit?.analysis).toMatchObject({
+            calls: 3, failure: 'JOURNAL_V2_ANALYSIS_EXHAUSTED',
+            interruptedRun: {usage: {calls: 3, inputTokens: 75, outputTokens: 15, unknownUsageCalls: 0}},
+        });
         const diagnostics = (await store.inspectJob(prepared.lease.jobId))?.attempts[0].diagnostics;
-        expect(diagnostics?.find(item => item.event.step === 'call-failed')?.event).toMatchObject({ code, receipt });
+        expect(diagnostics?.map(entry => entry.event)).toContainEqual({step: 'generation-failed', reason: 'JOURNAL_V2_ANALYSIS_EXHAUSTED'});
     });
 });

@@ -9,7 +9,7 @@ import { buildAnalysisPrompt, buildCompactBrief, isCandidate } from '../../src/s
 import { EditorialPlanSchema, SectionDraftSchema, type CompactAIAnalysisWire, type CompactBrief } from '../../src/server/journal/generation/v2/contracts';
 import { planEditorialGroups, planReviewUnits } from '../../src/server/journal/generation/v2/groups';
 import { buildEditorialPrompt, buildRationaleRepairPrompt, buildReviewPrompt } from '../../src/server/journal/generation/v2/prompts';
-import { frozenCapture, frozenKnowledge, samples } from '../fixtures/journal-generation/blocks/samples';
+import { frozenCapture, frozenKnowledge, samples } from '../fixtures/journal-generation/v2/samples';
 
 vi.mock('server-only', () => ({}));
 

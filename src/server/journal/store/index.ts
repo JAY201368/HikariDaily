@@ -48,6 +48,7 @@ export type JournalStoreOptions<B,A,P,G=unknown> = {
   now: () => Date;
   /** Pass server-owned strict schemas. Never derive them from an HTTP request. */
   bodySchema: z.ZodType<B>; analysisSchema: z.ZodType<A>; projectionSchema: z.ZodType<P>; generationAnalysisSchema?: z.ZodType<G>;
+  archivalGenerationAnalysisSchema?: z.ZodType;
   analysisStorageCodec?: AnalysisStorageCodec<A>;
   candidateRecoveryValidator?: string;
 };
@@ -171,7 +172,7 @@ export class JournalStore<B,A,P,G=unknown> {
    * refresh. One failed cycle per original check+expiry/authority event. */
   async requestWeatherRecheck(keyInput:DayKey,expected:{evidenceId:string;checkSequence:number},event:string){
     const key=DayKeySchema.parse(keyInput);z.string().regex(/^[a-f0-9]{64}$/).parse(event);
-    const normal=await this.enqueueCurrentCheck(key.placeId);
+    await this.enqueueCurrentCheck(key.placeId);
     return this.transaction(async client=>{
       const day=await this.lockDay(client,key),now=this.instant();
       if(key.localDate!==shanghaiDay(now) || day.latest_evidence_id!==expected.evidenceId || asSafeNumber(day.latest_check_sequence)!==expected.checkSequence)fail('TARGET_CHANGED');

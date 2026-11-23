@@ -1,16 +1,10 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { hasDefensiveDisclaimer, unsafeAdviceText } from '../../src/server/workspace/advice-policy';
-import { analyzeJournalEvidence, JournalGenerationError, prepareJournalModels } from '../../src/server/journal/generation/service';
-import { createJournalGenerator } from '../../src/server/journal/generation/graph';
-import { AIAnalysisSchema, CheckSchema, JournalAnalysisSchema, JournalGenerationAuditSchema, JOURNAL_GENERATION_BUDGET, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, generationAudit } from '../../src/server/journal/generation/contracts';
-import { validateAIAnalysis, validateEditorial, checkJournal } from '../../src/server/journal/generation/validation';
-import { compileAnalysisQuantities, quantityDigest } from '../../src/server/journal/generation/quantity-protocol';
-import { summarizeModels } from '../../src/server/journal/generation/evidence';
-import { assessPublishedContent } from '../../src/server/journal/reader/applicability';
-import { journalComputationInputs } from '../../src/server/journal/generation/persistence';
-import { allCopies, sectionPlan } from '../../src/content/journal';
-import { emptyKnowledge, generationFixture, outputFor, syntheticModel, patchFor, wireFor } from '../fixtures/journal-generation/synthetic';
+import { allCopies, renderJournalCopy } from '../../src/content/journal';
+import { prepareFoundationCheck } from '../../src/server/journal/runtime/preparation';
+import { createFoundation } from '../../src/content/journal';
+import { editorialReply, fixtureEdition, generationFixture, syntheticModel } from '../fixtures/journal-generation/synthetic';
 
 const discovered = '模型等级不能推出具体色相';
 const observationDiscovered = '这不是霞色或可着色天空范围的实测确认';
@@ -198,19 +192,6 @@ const allowed = [
     '雷暴风险仍在，选择室内拍摄。',
     '霞色数据缺失，观测确认记录尚未获取。',
 ];
-const knowledge = emptyKnowledge;
-const dependencies = (mock = syntheticModel()) => ({ model: mock.model, knowledge, checkConfig: async () => {} });
-const input = generationFixture('disclaimer-cross-exit');
-const models = prepareJournalModels(input), support = summarizeModels(models).supportIndex;
-function legacy() {
-    return AIAnalysisSchema.parse(outputFor({ purpose: 'journal-analysis', input: { opportunities: models.photography.opportunities, windows: models.photography.windows } } as Parameters<typeof outputFor>[0]));
-}
-let candidate: Extract<Awaited<ReturnType<ReturnType<typeof createJournalGenerator>>>, { status: 'generated' }>['candidate'];
-beforeAll(async () => {
-    const result = await createJournalGenerator(dependencies())(input);
-    if (result.status !== 'generated') throw Error(result.reason);
-    candidate = result.candidate;
-});
 describe('shared photography prose policy', () => {
     it('handles bounded observation, outcome and proof orders across the relation vocabulary', () => {
         for (const denial of ['不是', '并非', '不构成', '不能作为']) {
@@ -250,149 +231,33 @@ describe('shared photography prose policy', () => {
         expect(hasDefensiveDisclaimer(facts + '不预设霞色。')).toBe(true);
         expect(hasDefensiveDisclaimer('模型'.repeat(10000) + '无法确定云场覆盖。')).toBe(false);
     });
-    it('rejects the actual opportunity explanation without deleting its factual prefix', () => {
-        const ai = legacy();
-        ai.opportunities[0].reason = expectationDiscovered;
-        const typed = compileAnalysisQuantities(wireFor(ai), models, support);
-        for (const value of [ai, typed]) {
-            const before = quantityDigest(value);
-            expect(validateAIAnalysis(value, models, [], support)).toContain('defensive-disclaimer');
-            expect(value.opportunities[0].reason).toContain('不预设霞色');
-            expect(quantityDigest(value)).toBe(before);
-        }
+    it('keeps foundation and deterministic fallback copy free of defensive disclaimers', async () => {
+        const input = generationFixture();
+        const {analysis} = prepareFoundationCheck(input);
+        const foundation = createFoundation(analysis.models, analysis.fusion);
+        const fake = syntheticModel(request => {
+            if (!request.allowedWriteKeys.some(key => key === 'portrait:film')) return;
+            const draft = editorialReply(request);
+            draft['portrait:film'].short = '';
+            return draft;
+        });
+        const v2 = await fixtureEdition(input, fake.model);
+        expect(v2.audit.fallbackSectionIds).toEqual(['portrait:film']);
+        for (const copy of allCopies(foundation)) for (const variant of ['short', 'full'] as const)
+            expect(hasDefensiveDisclaimer(renderJournalCopy(foundation, copy, variant))).toBe(false);
+        const fallback = allCopies(v2.body).find(copy => copy.id === 'portrait:film')!;
+        for (const variant of ['short', 'full'] as const)
+            expect(hasDefensiveDisclaimer(renderJournalCopy(v2.body, fallback, variant))).toBe(false);
     });
-    it.each(discoveredCases.flatMap(text => (['legacy', 'typed'] as const).map(mode => ({text, mode}))))('rejects original sunset reason through $mode analysis: $text', ({text, mode}) => {
-        const ai = legacy();
-        ai.sunset.reason = text;
-        const value = mode === 'typed' ? compileAnalysisQuantities(wireFor(ai), models, support) : ai;
-        expect(validateAIAnalysis(value, models, [], support)).toEqual(expect.arrayContaining(['defensive-disclaimer', 'defensive-disclaimer:sunset.reason']));
-    });
-    it.each(allowed)('keeps factual prose through typed and legacy analysis: %s', text => {
-        const ai = legacy();
-        ai.sunset.reason = `${text}将前景枝线与主体轮廓错开。`;
-        for (const value of [ai, compileAnalysisQuantities(wireFor(ai), models, support)])
-            expect(validateAIAnalysis(value, models, [], support)).not.toContain('defensive-disclaimer');
-    });
-    it.each([
-        '局部峰值只指模型局部条件增强，不能替代整体评价。',
-        '晚霞范围来自模型计算，不是实测数据。',
-        '模型给出局部峰值，不能直接代表整片天空着色。',
-        '局部优势不能外推到整片天空，避免据此扩大天空占比。',
-        '着色面积时间是天空比例加权积分，不等同持续时长。',
-    ])('preserves method or source facts through normal generation and reader reuse: %s', async text => {
+
+    it('preserves a concrete cautious sentence after V2 review', async () => {
         const mock = syntheticModel(request => {
-            if (request.purpose !== 'journal-analysis') return outputFor(request);
-            const ai = AIAnalysisSchema.parse(outputFor(request));
-            ai.sunset.reason = text;
-            return wireFor(ai);
+            if (!request.allowedWriteKeys.some(key => key === 'light')) return;
+            const draft = editorialReply(request);
+            draft.light.full = '到场后先看主体是否有硬影，调整人物朝向和背景亮度。';
+            return draft;
         });
-        const current = generationFixture('disclaimer-positive');
-        const generated = await createJournalGenerator(dependencies(mock))(current);
-        expect(generated.status).toBe('generated');
-        if (generated.status !== 'generated') throw Error(generated.reason);
-        const value = generated.candidate, before = quantityDigest(value);
-        expect(value.analysis.analysisChecks).toEqual({version: JOURNAL_VALIDATOR_VERSION, passed: true, issues: []});
-        expect(value.analysis.ai!.sunset.reason).toBe(text);
-        const inputs = journalComputationInputs(current, []);
-        const result = assessPublishedContent({...value, inputs}, value.analysis.models, inputs, []);
-        expect(result.reasons).toEqual([]);
-        expect(result.applicable).toBe(true);
-        expect(result.ai!.sunset.reason).toBe(text);
-        expect(quantityDigest(value)).toBe(before);
-    });
-    it.each(discoveredCases)('rejects normal analysis, retains raw attempts and correction bound: %s', async discovered => {
-        const mock = syntheticModel((request, count) => {
-            if (count === 2) return patchFor(request, block => block.originals[0].value);
-            const ai = AIAnalysisSchema.parse(outputFor(request));
-            ai.sunset.reason = discovered;
-            return wireFor(ai);
-        });
-        try {
-            await analyzeJournalEvidence(generationFixture('disclaimer-analysis'), dependencies(mock));
-            throw Error('EXPECTED_REJECTION');
-        } catch (error) {
-            expect(error).toBeInstanceOf(JournalGenerationError);
-            const audit = (error as JournalGenerationError).audit!;
-            expect(audit.failure).toBe('invalid-analysis');
-            expect(audit.analysisChecks).toMatchObject({ version: JOURNAL_VALIDATOR_VERSION, passed: false });
-            expect(audit.analysisChecks!.issues).toContain('defensive-disclaimer:sunset.reason');
-            expect(audit.calls).toBe(2);
-            expect(audit.prompts[1].correctionIssues).toContain('defensive-disclaimer:sunset.reason');
-            expect(audit.outputs).toHaveLength(2);
-            for (const output of audit.outputs) {
-                expect(output.digest).toBe(quantityDigest(output.wire));
-                expect(output.decodedDigest).toBe(quantityDigest(output.output));
-                expect(JSON.stringify(output.wire)).toContain(discovered);
-            }
-        }
-        expect(mock.calls).toHaveLength(2);
-        expect(mock.calls.every(call => call.purpose === 'journal-analysis')).toBe(true);
-    });
-    it.each(discoveredCases)('rejects editorial short/full and finished-content strings: %s', discovered => {
-        const plan = sectionPlan(models);
-        const sections = allCopies(candidate.body).map(copy => structuredClone(copy));
-        for (const variant of ['short', 'full'] as const) {
-            sections[0][variant] = `${discovered}。`;
-            expect(validateEditorial({ sections }, models, [])).toContain(`defensive-disclaimer:${plan[0].id}:${variant}`);
-            const body = structuredClone(candidate.body);
-            body.headline[variant] = `${discovered}。`;
-            expect(checkJournal(body, models, candidate.analysis.fusion, candidate.analysis.ai, []).issues).toContain('defensive-disclaimer');
-        }
-        const body = structuredClone(candidate.body);
-        body.unknowns.push(discovered);
-        expect(checkJournal(body, models, candidate.analysis.fusion, candidate.analysis.ai, []).issues).toContain('defensive-disclaimer');
-    });
-    it.each(discoveredCases)('rejects normal editorial generation and its single correction: %s', async discovered => {
-        const mock = syntheticModel((request, count) => {
-            if (request.purpose === 'journal-analysis') return outputFor(request);
-            if (count === 3) return patchFor(request, block => block.originals[0].value);
-            const editorial = outputFor(request) as { sections: { short: string; full: string }[] };
-            editorial.sections[0].full = `${discovered}。`;
-            return editorial;
-        });
-        const result = await createJournalGenerator(dependencies(mock))(generationFixture('disclaimer-editorial'));
-        expect(result.status).toBe('foundation');
-        if (result.status !== 'foundation') throw Error('EXPECTED_REJECTION');
-        expect(result.reason).toBe('semantic-check-failed');
-        expect(result.analysis.calls).toBe(3);
-        expect(mock.calls.filter(call => call.purpose === 'journal-editorial')).toHaveLength(2);
-        expect(result.analysis.prompts[2].correctionIssues).toContain('defensive-disclaimer:headline:full');
-        expect(result.analysis.outputs.slice(1).every(output => JSON.stringify(output.wire).includes(discovered))).toBe(true);
-    });
-    it.each(discoveredCases.flatMap(text => (['legacy', 'typed', 'editorial'] as const).map(mode => ({text, mode}))))('reader rejects stored $mode prose without rewriting the original: $text', ({text: discovered, mode}) => {
-        const original = structuredClone(candidate);
-        if (mode === 'editorial') original.body.headline.full = `${discovered}。`;
-        else {
-            const ai = legacy();
-            ai.sunset.reason = discovered;
-            original.analysis.ai = mode === 'typed' ? compileAnalysisQuantities(wireFor(ai), models, support) : ai;
-        }
-        const before = quantityDigest(original);
-        const inputs = journalComputationInputs(input, []);
-        const result = assessPublishedContent({ ...original, inputs }, models, inputs, []);
-        expect(result.applicable).toBe(false);
-        expect(result.reasons.some(reason => reason.startsWith('defensive-disclaimer'))).toBe(true);
-        expect(result.body.mode).toBe('foundation');
-        expect(result.ai).toBeNull();
-        expect(quantityDigest(original)).toBe(before);
-    });
-    it('keeps historical v1–v14 audit digests and v2–v14 revalidation identities', () => {
-        for (let version = 1; version <= 14; version++) {
-            const old = structuredClone(candidate.analysis);
-            old.checks.version = `journal-validator-v${version}` as typeof old.checks.version;
-            old.analysisChecks!.version = old.checks.version;
-            const before = quantityDigest(old);
-            expect(CheckSchema.parse(old.checks)).toEqual(old.checks);
-            expect(quantityDigest(JournalAnalysisSchema.parse(old))).toBe(before);
-            const audit = generationAudit(old);
-            expect(quantityDigest(JournalGenerationAuditSchema.parse(audit))).toBe(quantityDigest(audit));
-            if (version >= 2) {
-                old.revalidation = { version: 'journal-revalidation-v1', validatorVersion: old.checks.version as NonNullable<typeof old.revalidation>['validatorVersion'], windowSelectionVersion: 'journal-window-selection-v1', sourceRequestIds: ['original-request'], sourceResponseDigests: ['original-response-digest'], selectedAnalysisRequestId: 'original-request', originalPromptsDigest: 'original-prompts-digest', originalResultDigest: before, revalidatedAt: input.now };
-                expect(quantityDigest(JournalAnalysisSchema.parse(old))).toBe(quantityDigest(old));
-            }
-        }
-        expect(JOURNAL_VALIDATOR_VERSION).toBe('journal-validator-v15');
-        expect(JOURNAL_PROMPT_VERSION).toBe('journal-prompts-v9');
-        expect(JOURNAL_GENERATION_BUDGET).toEqual({ calls: 3, corrections: 1, durationMs: 1800000, inputBytes: 262144 });
+        expect((await fixtureEdition(generationFixture(), mock.model)).body.light.full)
+            .toBe('到场后先看主体是否有硬影，调整人物朝向和背景亮度。');
     });
 });

@@ -237,3 +237,23 @@ git diff --check
 
 - 主代理独立执行单测 63/63 通过（2 文件）、`pnpm typecheck` 通过、7 文件定向 ESLint 退出码 0、`git diff --check` 退出码 0。工作者在同一 6 文件状态下于临时隔离 PostgreSQL 18.4（`127.0.0.1:56200`，验证后已停止并清理数据目录）运行两份检查点契约 12/12 通过。验证环境：macOS 15.7.5 arm64、Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5。6 个受检文件按路径排序并以 UTF-8 仓库相对路径、NUL、文件内容、NUL 连接，SHA-256 为 `346c7220ab699057e6809a03a0415c003458a3adcfb2b84faaf30976669829fc`。
 - **整卡证据汇总（A1–A7）。** A1（`T05-P1`、`T05-P5`、`T05-P7`）、A4（`T05-P5`、`T05-P8`）、A5（`T05-P5`、`T05-P6`、`T05-P8`）、A6（`T05-P7`）、A7（本条目）均通过；A2/A3 复用 `T05-P8` 的真实 31 栏 DeepSeek 隔离基准与审读证据（按 `REV-03-05` 确认结项口径，A7 补齐的 3 类审查与未知光线提示线上表现纳入 `T07 A1` 三例真实复核）。跨卡备忘：A7 变更了 `StablePrefix` 与 `ReviewCategorySchema`，T06 切换生产调度后新建的 `journal_v2_runs` 均使用新版本，旧隔离测试库数据无需迁移。
+
+### T06-E1 · V2 后台调度切换、读端简化与旧协议清理验收
+
+**A1–A3 全部通过，T06 整卡验收通过。** 2026-11-24 由 `codex-bridge` 任务 `stage03-t06-scheduler-cutover`（session `01a20958-3302-7013-94c7-f3bff89c5f1a`，`xhigh`，基线 `e8ed9f2`）实施，主代理审查核心架构改动并独立完成全套验证。
+
+- **A1 死代码清理与构建。** 删除 60 个旧阶段 01/02 协议与测试文件（含整个 `src/server/journal/generation/blocks/`、旧数量协议/短语/作用域、旧 `correction*`、`graph.ts`、`src/content/journal/prompts.ts`、`scripts/journal-block-sample.ts` 及失效旧单测），将共享 V2 样本夹具迁移至 `tests/fixtures/journal-generation/v2/`。`src/` 与 `tests/` 全仓 `grep` 确认零残留 `quantityProtocol`、`generation/blocks`、已删模块或中文语义正则（`validation.ts` 与 `applicability.ts` 仅保留结构、安全文本、覆盖、融合与知识权限硬校验）。受保护边界（`src/domain/photography/`、`src/components/prototype-frontend/`、`src/shared/journal-read.ts`、`src/server/workspace/advice*`）零改动。`pnpm typecheck` 与 32 文件 ESLint（`--max-warnings=0`）退出码 0；`pnpm build` 首次因 Next.js 16.4.2 已知安全升级提示中断，按其重试指令执行后退出码 0（20 个静态/动态路由全部生成；该安全升级提醒将在汇报时转交用户决定，不擅自升级依赖）。
+- **A2 调度、检查点续跑与旧期平滑回退。** `executeLeasedJournalGeneration` 与 `createJournalScheduler` 已切换为 `runJournalV2` + `createPgJournalCheckpointStore`（绑定 `storedEvidenceId`、原 15 分钟截止、租约心跳与配置/知识撤权），优先接管有效候选、次选同目标零重派续跑，原子发布前复核最新目标与权威。`readPublishedOriginal` 与 `assessPublishedContent` 对库中遗留 v1 旧期次平滑回退确定性基础版并去重触发 V2 刷新。主代理在临时隔离 PostgreSQL 18.4（`127.0.0.1:56219`，验毕已停库删除）独立运行 12 份契约测试，**246 项通过、1 项可选研究计量跳过**；同时独立运行 8 份受影响单测 **260/260 通过**。
+- **A3 前台与共享读端兼容。** `briefing-entrypoints.test.ts`（26/26）与 `journal-runtime.test.ts`（57/57）覆盖 `SharedJournalReadSchema` / `PublicJournalContentSchema` 严格校验、SSR、`/api/briefing`、含 `FALLBACK_READY` 边缘降级审计的 V2 期次渲染以及读端零模型/远程检索调用。
+
+```sh
+pnpm exec vitest run tests/unit/journal-*.test.ts tests/unit/workspace-advice-disclaimer.test.ts
+HIKARI_TEST_DATABASE_URL="$ISOLATED_TEST_DATABASE_URL" pnpm test:workspace tests/contracts/journal-*.test.ts tests/contracts/briefing-entrypoints.test.ts
+pnpm typecheck
+pnpm build
+pnpm exec eslint --max-warnings=0 <32 modified/added TS files>
+git diff --check
+```
+
+- **环境与文件摘要。** macOS 15.7.5 arm64、Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5、Next.js 16.4.2、隔离 PostgreSQL 18.4。94 条变更状态（按 `git status --porcelain` 排序并连接状态、路径与现存文件内容）SHA-256 为 `8b51d4484c951803838337098d60b30e65270f6b5ad2b0da3f631b92324ebc42`。
+- **T07 授权记录。** 2026-11-24 用户明确授权：验收提交 T06 后无需再次确认，直接启动 T07 隔离环境真实模型与端到端验收（沿用独立隔离库、私有目录与本机已配置 DeepSeek 隔离档案，零写生产表、零推送/部署/新付费服务）。

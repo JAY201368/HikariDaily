@@ -39,7 +39,7 @@ try {
         if (!stored) throw Error(`Missing immutable evidence for fence ${source.fence}`);
         const strict = checkSavedJournalCandidate(candidate,stored);
         const diagnostic = (issues: string[]) =>
-            diagnoseJournalIssues(issues,strict.analysis.models,strict.analysis.knowledge,strict.analysis.supportIndex);
+            diagnoseJournalIssues(issues,strict.analysis.models,strict.analysis.knowledge);
         const sourceInputs = await computationInputs(store,source.evidenceId);
         const sourceDay = await store.read(day);
         const currentDay = await store.read({...day,localDate});

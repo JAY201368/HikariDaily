@@ -9,7 +9,6 @@ import {frozenAssessFrame} from '../../scripts/interpretation-evaluation/frozen-
 import {DEFAULT_PHYSICAL_SUNSET_PARAMETERS,validatePhysicalSunsetParameters} from '../../src/domain/photography/sunset-physics/parameters';
 import {baselineContributions} from '../../scripts/interpretation-evaluation/baseline-contributions';
 import {baselineAngularProjection} from '../../scripts/interpretation-evaluation/baseline-angular';
-import {firstPassingResponse,jsonDigest,summarizeOriginalUsage,validateRevalidationSelection} from '../../scripts/interpretation-evaluation/ai-records';
 import {validateFrozenExecutionIdentity} from '../../scripts/interpretation-evaluation/independent_execution';
 import {createHash} from 'node:crypto';
 
@@ -22,34 +21,6 @@ describe('T09 frozen independent execution boundary',()=>{
     expect(()=>validateFrozenExecutionIdentity({...input,declaredRoot:null})).toThrow('INDEPENDENT_EXECUTION_REQUIRES_FROZEN_ROOT');
     expect(()=>validateFrozenExecutionIdentity({...input,moduleRoot:'/live/worktree'})).toThrow('INDEPENDENT_EXECUTION_REQUIRES_FROZEN_ROOT');
     expect(()=>validateFrozenExecutionIdentity({...input,freezeSha256:'changed'})).toThrow('INDEPENDENT_EXECUTION_SNAPSHOT_BINDING_CHANGED');
-  });
-});
-
-describe('T09 immutable AI revalidation',()=>{
-  it('selects the earliest passing original response without selecting a later preferred answer',()=>{
-    const values=[{n:0},{n:1}],outputs=values.map(output=>({output,digest:jsonDigest(output)}));
-    const both=firstPassingResponse(outputs,()=>[]);
-    expect(both.selected!.index).toBe(0);expect(both.checked.map(row=>row.issues)).toEqual([[],[]]);
-    expect(firstPassingResponse(outputs,value=>(value as {n:number}).n===0?['wrong-citation']:[]).selected!.index).toBe(1);
-    const raw={id:'o0'},decoded={id:'opportunity:stable'};
-    expect(firstPassingResponse([{output:decoded,rawOutput:raw,digest:jsonDigest(raw)}],()=>[]).selected!.decodedDigest).toBe(jsonDigest(decoded));
-    expect(()=>firstPassingResponse([{...outputs[0],digest:'changed'}],()=>[])).toThrow('ORIGINAL_RESPONSE_DIGEST_CHANGED');
-  });
-  it('preserves a failed reference with both checked responses and no selected analysis',()=>{
-    const outputs=[{id:0},{id:1}].map(output=>({output,digest:jsonDigest(output)}));
-    const failed=firstPassingResponse(outputs,value=>[(value as {id:number}).id===0?'wrong-duration':'wrong-citation']);
-    expect(failed.selected).toBeNull();expect(failed.checked).toHaveLength(2);
-    expect(validateRevalidationSelection(outputs,failed.checked,null)).toBeNull();
-    expect(()=>validateRevalidationSelection(outputs,failed.checked,0)).toThrow('REVALIDATION_SELECTION_DOES_NOT_MATCH_CHECKS');
-    const tampered=structuredClone(failed.checked);tampered[0].issues=[];
-    expect(()=>validateRevalidationSelection(outputs,tampered,null)).toThrow('REVALIDATION_SELECTION_DOES_NOT_MATCH_CHECKS');
-  });
-  it('counts an offline reference and its original run only once and rejects conflicting usage',()=>{
-    const origin={runIdentity:'ai-v4/run/case',providerCalls:2,runs:[{usage:{inputTokens:5,outputTokens:2,totalTokens:7}},{usage:{inputTokens:5,outputTokens:3,totalTokens:8}}]};
-    expect(summarizeOriginalUsage([origin,structuredClone(origin)])).toMatchObject({originalRunCount:1,providerCalls:2,totalTokens:15});
-    expect(summarizeOriginalUsage([origin,{runIdentity:'failed-transport',providerCalls:1,runs:[]}]))
-      .toMatchObject({providerCalls:3,totalTokens:null,knownTotalTokens:15,unknownUsageRuns:1,usageComplete:false});
-    expect(()=>summarizeOriginalUsage([origin,{...origin,providerCalls:3}])).toThrow('CONFLICTING_ORIGINAL_RUN_ACCOUNTING');
   });
 });
 
