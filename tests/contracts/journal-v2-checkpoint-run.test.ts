@@ -173,6 +173,59 @@ database('isolated V2 checkpoint execution', () => {
         }
     }, 20_000);
 
+    it('resumes a reserved rationale attempt after SIGKILL and keeps every editorial section unchanged', async () => {
+        const runId = randomUUID(), rationaleId = 'analysis:sunset';
+        const first = worker(isolatedUrl, runId, 'multi-window', 'rationale', true);
+        try {
+            const {claim} = await first.paused;
+            const prepared = await prepareFrozenSample('multi-window');
+            const stale = bindSampleCheckpoint(prepared, claim);
+            const before = (await stale.store.load(runId))!;
+            const accepted = before.items.filter(row => row.kind === 'section');
+            expect(accepted).toHaveLength(31);
+            expect(accepted.every(row => row.state === 'ACCEPTED')).toBe(true);
+            expect(before.items.find(row => row.itemKey === rationaleId)).toMatchObject({
+                state: 'REPAIR_PENDING', repairCount: 2, revision: 1,
+                issues: expect.arrayContaining([expect.objectContaining({code: 'REPAIR_RESERVED'})]),
+            });
+            expect(first.calls.filter(call => call.purpose === 'v2-rationale-repair')).toHaveLength(1);
+            first.child.kill('SIGKILL');
+            expect(await first.exited).toEqual({code: null, signal: 'SIGKILL'});
+
+            const second = worker(isolatedUrl, runId, 'multi-window', 'rationale');
+            try {
+                const result = await second.finished();
+                if (result.kind !== 'assembled') throw new Error(result.code);
+                expect(result.readable).toBe(true);
+                expect(result.claim.fence).toBeGreaterThan(claim.fence);
+                expect(second.calls.map(call => [call.purpose, call.sectionIds, call.subjects, call.model])).toEqual([
+                    ['v2-rationale-repair', [rationaleId], [], 'fixture-strong-model'],
+                    ['v2-review:overview', [], [rationaleId], 'fixture-main-model'],
+                ]);
+                const after = (await bindSampleCheckpoint(prepared, result.claim).store.load(runId))!;
+                expect(after.run.deadlineAt).toBe(before.run.deadlineAt);
+                expect(after.run.progress.frozenAnalysis).toEqual(before.run.progress.frozenAnalysis);
+                expect(after.items.filter(row => row.kind === 'section')).toEqual(accepted);
+                for (const prior of reviews(before.items)) {
+                    const final = reviews(after.items).find(review => review.itemKey === prior.itemKey)!;
+                    expect(final.payload.rounds.slice(0, prior.payload.rounds.length)).toEqual(prior.payload.rounds);
+                    if (prior.itemKey !== 'review:overview') expect(final).toEqual(prior);
+                }
+                const rationale = after.items.find(row => row.itemKey === rationaleId);
+                expect(rationale).toMatchObject({state: 'ACCEPTED', repairCount: 2, revision: 2});
+                expect(reviews(after.items).find(review => review.itemKey === 'review:overview')?.payload.rounds.at(-1)?.covered)
+                    .toEqual([{sectionId: rationaleId, revision: 2, contentDigest: rationale?.contentDigest, passed: true}]);
+                await expect(stale.store.compareAndSwap(runId, {})).rejects.toMatchObject({code: 'LEASE_LOST'});
+            } finally {
+                second.child.kill('SIGKILL');
+                await second.exited;
+            }
+        } finally {
+            first.child.kill('SIGKILL');
+            await first.exited;
+        }
+    }, 20_000);
+
     it.each([
         ['ordinary', 'edge', 'portrait:film', 'FALLBACK_READY'],
         ['missing', 'core', 'lead', 'FAILED'],

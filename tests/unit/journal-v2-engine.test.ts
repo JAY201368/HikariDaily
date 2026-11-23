@@ -14,6 +14,7 @@ import { runJournalV2, type JournalV2Options } from '../../src/server/journal/ge
 import { buildV2Foundation } from '../../src/server/journal/generation/v2/fallback';
 import { planEditorialGroups } from '../../src/server/journal/generation/v2/groups';
 import { MemoryJournalCheckpointStore } from '../../src/server/journal/generation/v2/memory-store';
+import { fallbackRationale } from '../../src/server/journal/generation/v2/rationales';
 import { assembleJournalV2, sectionKey, validateSectionHard } from '../../src/server/journal/generation/v2/validate';
 import { frozenCapture, frozenKnowledge, samples } from '../fixtures/journal-generation/blocks/samples';
 
@@ -262,7 +263,7 @@ describe('V2 section editorial, review and assembly', () => {
         const cross = reviewCalls(requests, 'cross-group');
         expect(cross).toHaveLength(2);
         expect(subjects(cross[1])).toEqual(['lead']);
-        expect(cross[1].prompt?.user).toContain('下列已审核短段只用于理解主线');
+        expect(cross[1].prompt?.user).toContain('下列短段只用于理解主线');
     });
 
     it('puts a revoked or wrong-scope alias through hard rejection and permits safe literal condition text', () => {
@@ -309,7 +310,7 @@ describe('V2 section editorial, review and assembly', () => {
             expect(subjects(check)).toEqual([id]);
             const suffix = check.prompt!.user.slice(fixture.compiled.stablePrefix.user.length);
             expect(suffix).not.toContain(JSON.stringify(ordinaryProse));
-            expect(suffix).not.toContain('冻结分析理由也须审核');
+            expect(suffix).not.toContain('核对以下分析展示文字');
         }
         if (id === 'street:film') expect(reviewCalls(requests, 'cross-group')).toHaveLength(1);
         else expect(reviewCalls(requests, 'cross-group').slice(1).map(subjects)).toEqual([[id], [id]]);
@@ -407,19 +408,131 @@ describe('V2 section editorial, review and assembly', () => {
         expect(street.flatMap(subjects).filter(id => ids.includes(id))).toEqual([]);
     });
 
-    it('blocks on an immutable public analysis rationale and preserves the reviewer finding', async () => {
-        const rationaleId = 'analysis:goal:distant-layers';
-        const {options, requests, store} = optionsFor(fixtures.get('multi-window')!, (request, normal) => {
-            if (request.purpose === 'v2-review:landscape') return {findings: [finding(rationaleId, 'defensive-disclaimer', 'full')]};
+    it('merges duplicate window findings across groups and verifies the replacement in each group', async () => {
+        const fixture = fixtures.get('multi-window')!;
+        const {stablePrefix, editorialPlan, analysis} = fixture.compiled;
+        const entry = editorialPlan.authoredRationales.find(entry => entry.kind === 'window-note')!;
+        const right = editorialPlan.windows.find(window => window.key === entry.windowKeys[0])!;
+        const correction = '这一段留给压低机位拍摄人物与墙面色块。';
+        const problem = finding(entry.id, 'factual-contradiction', 'full');
+        const {options, requests, store} = optionsFor(fixture, (request, normal) => {
+            if (request.purpose === 'v2-rationale-repair') return {[entry.id]: correction};
+            if (request.operation === 'review' && subjects(request).includes(entry.id) && request.prompt?.user.includes('第 1 轮'))
+                return {findings: [problem, problem]};
             return normal;
         });
-        await expect(runJournalV2(options)).rejects.toMatchObject({code: 'JOURNAL_V2_ANALYSIS_REVIEW_BLOCKED', sectionIds: [rationaleId]});
+        const result = await runJournalV2(options);
+        const repairs = requests.filter(request => request.purpose === 'v2-rationale-repair');
+        expect(repairs).toHaveLength(1);
+        expect(repairs[0].allowedWriteKeys).toEqual([entry.id]);
+        expect(repairs[0].prompt?.system).toBe(stablePrefix.system);
+        expect(repairs[0].prompt?.user.startsWith(stablePrefix.user)).toBe(true);
+        expect(repairs[0].prompt?.user.split(problem.reason)).toHaveLength(2);
+        const reviewed = requests.filter(request => request.operation === 'review' && subjects(request).includes(entry.id));
+        expect(reviewed).toHaveLength(4);
+        expect(reviewed.filter(request => !request.prompt?.user.includes('第 1 轮')).map(subjects)).toEqual([[entry.id], [entry.id]]);
         expect(sectionRepairs(requests)).toEqual([]);
-        const state = await store.load(options.proposedRunId!);
-        expect(state?.run.progress.status).toBe('failed');
-        expect(state?.items.find(row => row.itemKey === 'review:landscape')?.issues).toEqual([
-            {code: 'defensive-disclaimer', fieldPath: ['full'], finding: finding(rationaleId, 'defensive-disclaimer', 'full')},
-        ]);
+        expect(result.audit.rationales[entry.id]).toMatchObject({state: 'ACCEPTED', revision: 1, repairCount: 1});
+        expect(result.analysis.windowNotes[0].reason).toBe(correction);
+        expect(result.analysis.windows.find(window => window.windowId === right.windowId)?.reason).toBe(correction);
+        expect(result.body.fusion.windowDecisions?.find(window => window.windowId === right.windowId)?.reason).toBe(correction);
+        expect(result.body.fusion.mainWindowIds).toEqual(analysis.fusion.mainWindowIds);
+        expect(result.body.fusion.waitingWindowIds).toEqual(analysis.fusion.waitingWindowIds);
+        expect(result.analysis.preferredWindowIds).toEqual(analysis.preferredWindowIds);
+        expect(result.editorialPlan).toEqual(editorialPlan);
+
+        const saved = (await store.load(result.audit.runId))!;
+        expect(saved.run.progress.frozenAnalysis?.analysis).toEqual(analysis);
+        const outdated = {...saved, items: saved.items.map(row => row.kind === 'review' && row.itemKey === 'review:overview'
+            ? {...row, payload: {...row.payload, rounds: row.payload.rounds.slice(0, 1)}} : row)};
+        expect(() => assembleJournalV2(outdated, options.models, options.knowledge,
+            buildV2Foundation(options.models, analysis, options.knowledge, 'available')))
+            .toThrow('JOURNAL_V2_MISSING_RATIONALE_PROOF');
+    });
+
+    it.each([true, false])('uses model reasons for exhausted goal, window and sunset explanations (sunset reasons: %s)', async hasSunsetReasons => {
+        const baseline = fixtures.get('multi-window')!;
+        const models = structuredClone(baseline.models);
+        const {editorialPlan} = baseline.compiled;
+        const goal = editorialPlan.authoredRationales.find(entry => entry.kind === 'goal-reason' &&
+            new Set(editorialPlan.windows.filter(window => window.key && entry.windowKeys.includes(window.key)).map(window => window.opportunityId)).size > 1)!;
+        const window = editorialPlan.authoredRationales.find(entry => entry.kind === 'window-note')!;
+        const sunset = editorialPlan.authoredRationales.find(entry => entry.kind === 'sunset-reason')!;
+        const ids = new Set<string>([goal.id, window.id, sunset.id]);
+        const matching = editorialPlan.windows.filter(window => window.key && goal.windowKeys.includes(window.key));
+        for (const [index, id] of [...new Set(matching.map(window => window.opportunityId))].entries())
+            models.photography.opportunities.find(row => row.id === id)!.reasons = [`模型记录第 ${index + 1} 档明暗与通透关系。`];
+        const windowId = editorialPlan.windows.find(row => row.key === window.windowKeys[0])!.windowId;
+        models.photography.windows.find(row => row.id === windowId)!.reasons = ['模型记录该时段漫射光占主导。'];
+        models.sunset.reasons = hasSunsetReasons ? ['模型按低空云层与两段光路计算晚霞。'] : [];
+        const fixture = {...baseline, models, compiled: compileCompactAnalysis(baseline.wire,
+            buildCompactBrief(models, baseline.knowledge), models, baseline.knowledge)};
+        const {options, requests} = optionsFor(fixture, (request, normal) => {
+            if (request.purpose === 'v2-rationale-repair') return {[request.allowedWriteKeys[0]]: hasSunsetReasons
+                ? request.modelOverride ? '先辨光线的来向，再为主体选择一处背景。' : '结合光路和时段安排画面层次。'
+                : '<unsafe>'};
+            if (request.operation === 'review') return {findings: subjects(request).filter(id => ids.has(id)).map(id => finding(id, 'factual-contradiction', 'full'))};
+            return normal;
+        });
+        const result = await runJournalV2(options);
+        expect(result.analysis.goals).toHaveLength(baseline.wire.goals.length);
+        expect(result.audit.fallbackSectionIds).toEqual([]);
+        expect(sectionRepairs(requests)).toEqual([]);
+        for (const entry of [goal, window, sunset]) {
+            expect(result.audit.rationales[entry.id]).toMatchObject({state: 'FALLBACK_READY', repairCount: 2});
+            expect(requests.filter(request => request.operation === 'repair' && request.purpose === 'v2-rationale-repair' &&
+                request.allowedWriteKeys.includes(entry.id))).toHaveLength(2);
+        }
+        const incremental = requests.filter(request => request.operation === 'review' && !request.prompt?.user.includes('第 1 轮'));
+        expect(incremental.length > 0).toBe(hasSunsetReasons);
+        expect(incremental.every(request => subjects(request).every(id => ids.has(id)))).toBe(true);
+        expect(result.audit.rationales[goal.id]?.revision).toBe(hasSunsetReasons ? 3 : 1);
+        const sourceGoal = fallbackRationale(models, result.editorialPlan, goal);
+        expect(new Set(sourceGoal.opportunities!.map(entry => entry.text)).size).toBeGreaterThan(1);
+        for (const reason of sourceGoal.opportunities!) {
+            expect(result.analysis.opportunities.find(row => row.id === reason.id)?.reason).toBe(reason.text);
+            expect(result.body.fusion.opportunities.find(row => row.id === reason.id)?.reason).toBe(reason.text);
+        }
+        expect(result.analysis.windowNotes[0].reason).toBe('模型记录该时段漫射光占主导。');
+        expect(result.body.fusion.windowDecisions?.find(row => row.windowId === windowId)?.reason).toBe(result.analysis.windowNotes[0].reason);
+        expect(result.body.fusion.sunset.reason).toBe(hasSunsetReasons ? models.sunset.reasons[0] : '晚霞模型未提供可展示的判断依据。');
+        expect(result.analysis.sunset.reason).toBe(result.body.fusion.sunset.reason);
+        const scores = (published: typeof result.analysis) => published.fusion.opportunities.map(row =>
+            [row.id, row.physicalScore, row.imageScore, row.rankingScore]);
+        expect(scores(result.analysis)).toEqual(scores(fixture.compiled.analysis));
+    });
+
+    it.each([true, false])('requires same-version overview and cross-group proof for a clarified angle (passes: %s)', async passes => {
+        const fixture = fixtures.get('multi-window')!;
+        const id = 'analysis:edition-angle';
+        const clarification = '按光线变化安排主体和环境，逐段表现空间层次。';
+        const {options, requests, store} = optionsFor(fixture, (request, normal) => {
+            if (request.purpose === 'v2-rationale-repair') return {[id]: request.modelOverride ? '随光线变化表现主体与环境的层次关系。' : clarification};
+            if (request.operation === 'review' && subjects(request).includes(id) &&
+                (request.prompt?.user.includes('第 1 轮') || !passes && request.purpose === 'v2-review:cross-group'))
+                return {findings: [finding(id, 'missing-or-inconsistent', 'full')]};
+            return normal;
+        });
+        if (passes) {
+            const result = await runJournalV2(options);
+            expect(result.analysis.editionAngle).toBe(clarification);
+            expect(result.editorialPlan.editionAngle).toBe(fixture.wire.editionAngle);
+            expect(result.audit.rationales[id]).toMatchObject({state: 'ACCEPTED', revision: 1, repairCount: 1});
+        } else {
+            await expect(runJournalV2(options)).rejects.toMatchObject({code: 'JOURNAL_V2_ANALYSIS_REVIEW_BLOCKED', sectionIds: [id]});
+            const failed = await store.load(options.proposedRunId!);
+            expect(failed?.run.progress.status).toBe('failed');
+            expect(failed?.items.find(row => row.itemKey === id)).toMatchObject({state: 'FAILED', repairCount: 2});
+        }
+        for (const unit of ['overview', 'cross-group']) {
+            const updated = reviewCalls(requests, unit).slice(1);
+            expect(updated).toHaveLength(passes ? 1 : 2);
+            for (const call of updated) {
+                expect(subjects(call)).toEqual([id]);
+                expect(call.prompt?.user).toContain('不列为责任栏目');
+            }
+        }
+        expect(sectionRepairs(requests)).toEqual([]);
     });
 
     it.each(['invalid-only', 'duplicate-envelope'] as const)('rejects a %s response without issuing proof', async shape => {
@@ -512,18 +625,99 @@ describe('V2 execution budgets, authority and checkpoint resume', () => {
             const gate = deferred();
             gates.push(gate);
             peak = Math.max(peak, ++active);
+            request.onHttpStreamProgress?.('response-start');
             await gate.promise;
             active--;
             return normal;
         }, {model: {provider}});
         const running = runJournalV2(options);
-        for (let index = 0; index < 4; index++) {
-            await vi.waitFor(() => expect(gates.length).toBeGreaterThan(index));
+        if (provider === 'openai-compatible') {
+            await vi.waitFor(() => expect(gates).toHaveLength(4));
+            gates.forEach(gate => gate.resolve());
+        } else for (let index = 0; index < 4; index++) {
+            await vi.waitFor(() => expect(gates).toHaveLength(index + 1));
             gates[index].resolve();
         }
         await running;
         expect(peak).toBe(provider === 'codex-subscription' ? 1 : 4);
         expect(requests.every(request => request.stream === (provider === 'codex-subscription' ? undefined : true))).toBe(true);
+        if (provider === 'codex-subscription') expect(requests.some(request => request.onHttpStreamProgress)).toBe(false);
+    });
+
+    it.each(['response-start', 'timeout', 'completion'] as const)('opens HTTP initial groups on overview %s', async trigger => {
+        vi.useFakeTimers();
+        vi.setSystemTime(start);
+        const overview = deferred();
+        const {options, requests, dispatchTimes} = optionsFor(fixtures.get('multi-window')!, async (request, normal) => {
+            if (request.purpose === 'v2-edit:overview') {
+                request.onHttpStreamProgress?.('dispatched');
+                await overview.promise;
+            }
+            return normal;
+        });
+        const task = runJournalV2(options);
+        const edits = () => requests.filter(request => request.purpose.startsWith('v2-edit:'));
+        await vi.advanceTimersByTimeAsync(trigger === 'timeout' ? 2999 : 500);
+        expect(edits().map(request => request.purpose)).toEqual(['v2-edit:overview']);
+        if (trigger === 'response-start') edits()[0].onHttpStreamProgress?.('response-start');
+        if (trigger === 'completion') overview.resolve();
+        await vi.advanceTimersByTimeAsync(trigger === 'timeout' ? 1 : 0);
+        expect(edits()).toHaveLength(4);
+        expect(dispatchTimes.slice(2, 5).map(at => at - start)).toEqual(Array(3).fill(trigger === 'timeout' ? 3000 : 500));
+        overview.resolve();
+        await task;
+    });
+
+    it('starts the overview wait after dispatch admission and drops a late readiness signal on deadline', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(start);
+        const authority = deferred(), overview = deferred();
+        let editorial = false;
+        const {options, requests} = optionsFor(fixtures.get('multi-window')!, async (request, normal) => {
+            if (request.purpose === 'v2-edit:overview') await overview.promise;
+            return normal;
+        }, {
+            claimStartedAt: start - JOURNAL_V2_LIMITS.durationMs + 6000,
+            verifyAuthority: async () => { if (editorial) await authority.promise; },
+            onStage: event => { if (event.stage === 'editorial') editorial = true; },
+        });
+        const task = expect(runJournalV2(options)).rejects.toMatchObject({code: 'JOURNAL_V2_DEADLINE'});
+        await vi.advanceTimersByTimeAsync(4000);
+        expect(requests.map(request => request.purpose)).toEqual(['v2-analysis']);
+        authority.resolve();
+        await vi.advanceTimersByTimeAsync(2000);
+        await task;
+        expect(requests.map(request => request.purpose)).toEqual(['v2-analysis', 'v2-edit:overview']);
+        requests[1].onHttpStreamProgress?.('response-start');
+        overview.resolve();
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(requests).toHaveLength(2);
+    });
+
+    it('resumes pending editorial groups without warming an overview already checkpointed', async () => {
+        const fixture = fixtures.get('multi-window')!;
+        const controller = new AbortController();
+        const {options, store, requests} = optionsFor(fixture, undefined, {signal: controller.signal});
+        const firstStore = {
+            open: store.open.bind(store), load: store.load.bind(store),
+            compareAndSwap: async (...args: Parameters<typeof store.compareAndSwap>) => {
+                const status = await store.compareAndSwap(...args);
+                if (args[1].items?.some(change => change.next.itemKey === sectionKey('headline'))) controller.abort();
+                return status;
+            },
+        };
+        await expect(runJournalV2({...options, store: firstStore})).rejects.toMatchObject({code: 'JOURNAL_V2_CANCELLED'});
+        expect(requests.map(request => request.purpose)).toEqual(['v2-analysis', 'v2-edit:overview']);
+        const resumedCalls: SiteModelRequest[] = [];
+        await runJournalV2({...options, signal: undefined, proposedRunId: randomUUID(), callModel: async request => {
+            resumedCalls.push(request);
+            return receipt(request, request.operation === 'review' ? {findings: []} :
+                Object.fromEntries(request.allowedWriteKeys.map(id => [id, draft(id)])));
+        }});
+        expect(resumedCalls.filter(request => request.purpose.startsWith('v2-edit:')).map(request => request.purpose)).toEqual([
+            'v2-edit:landscape', 'v2-edit:portrait', 'v2-edit:street',
+        ]);
+        expect(resumedCalls.some(request => request.onHttpStreamProgress)).toBe(false);
     });
 
     it('halves the active editorial concurrency after 429 and holds dispatch through Retry-After', async () => {

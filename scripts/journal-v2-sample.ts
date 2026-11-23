@@ -236,7 +236,9 @@ type CallStart = {
     stream: boolean; escalation: boolean; at: number;
 };
 type CallEnd = {type: 'receipt'; requestId: string; code: string | null; execution: SiteModelExecution | null; at: number};
-type RecordLine = CallStart | CallEnd | {type: 'authorized'; requestId: string} |
+type StreamProgress = {type: 'stream-progress'; requestId: string;
+    phase: Parameters<NonNullable<SiteModelRequest['onHttpStreamProgress']>>[0]; at: number};
+type RecordLine = CallStart | CallEnd | StreamProgress | {type: 'authorized'; requestId: string} |
     ({type: 'stage'; fence: number; at: number} & JournalV2StageEvent);
 
 function reportedExecution(execution: SiteModelExecution | undefined): SiteModelExecution | null {
@@ -282,7 +284,8 @@ function summarize(records: RecordLine[]) {
         const [fence, stage] = key.split(':');
         stages.push({fence: Number(fence), stage: stage as JournalV2StageEvent['stage'], outcome: 'failed', wallMs: null});
     }
-    return {phases: stages, calls, metrics: {
+    const streamProgress = records.filter(record => record.type === 'stream-progress');
+    return {phases: stages, calls, streamProgress, metrics: {
         authorizedCalls: authorized.size, dispatchedCalls: provider.filter(call => call.dispatch === 'dispatched').length,
         possiblyDispatchedCalls: provider.filter(call => call.dispatch === 'possibly-dispatched').length,
         modelTimeouts: calls.filter(call => call.code === 'SITE_MODEL_TIMEOUT').length,
@@ -338,7 +341,11 @@ async function runActual(input: string, outputDir: string, simulateCrash: boolea
                     record({type: 'call', requestId: request.requestId, purpose: request.purpose, operation: request.operation,
                         sectionIds: request.allowedWriteKeys, stream: request.stream === true, escalation: request.modelOverride !== undefined, at: Date.now()});
                     try {
-                        const result = await callSiteModel({...request, authorize: async client => {
+                        const onProgress = request.onHttpStreamProgress;
+                        const result = await callSiteModel({...request, ...(onProgress && {onHttpStreamProgress: phase => {
+                            onProgress(phase);
+                            record({type: 'stream-progress', requestId: request.requestId, phase, at: Date.now()});
+                        }}), authorize: async client => {
                             await request.authorize?.(client);
                             if (permitted >= spec.maxProviderCalls) throw new SiteModelError('SITE_MODEL_BUDGET_EXCEEDED');
                             record({type: 'authorized', requestId: request.requestId});
@@ -382,7 +389,7 @@ async function runActual(input: string, outputDir: string, simulateCrash: boolea
                 const sections = outcome ? allCopies(outcome.body).map(copy => ({
                     ...copy, renderedShort: renderJournalCopy(outcome.body, copy, 'short'), renderedFull: renderJournalCopy(outcome.body, copy, 'full'),
                 })) : [];
-                const {calls, phases, metrics} = summarize(records);
+                const {calls, phases, streamProgress, metrics} = summarize(records);
                 const basename = `${spec.runId}-fence-${claim.fence}`;
                 const file = `${basename}.json`, readableFile = outcome ? `${basename}.md` : null;
                 const summary = {runId: spec.runId, case: spec.case, status: outcome ? 'assembled' : 'failed', code,
@@ -394,7 +401,8 @@ async function runActual(input: string, outputDir: string, simulateCrash: boolea
                     await writeFile(join(directory, readableFile), `# ${prepared.sample.targetDate} 逐光日刊\n\n${copy}`, {flag: 'wx', mode: 0o600});
                 }
                 await writeFile(join(directory, file), JSON.stringify({
-                    summary, phases, calls, frozen: prepared.sample, knowledgeSelectionDigest: prepared.knowledgeSnapshot.selectionDigest,
+                    summary, phases, calls, streamProgress, frozen: prepared.sample,
+                    knowledgeSelectionDigest: prepared.knowledgeSnapshot.selectionDigest,
                     profile: {provider: config.provider, version: config.version, revision: config.profileRevision, timeoutMs: config.timeoutMs,
                         maxInFlightPerRun: config.maxInFlightPerRun, outputMode: config.provider === 'openai-compatible' ? config.outputMode : null},
                     brief: projectBrief(prepared.models, prepared.knowledge).brief,
@@ -407,7 +415,7 @@ async function runActual(input: string, outputDir: string, simulateCrash: boolea
                             state: item.state, revision: item.revision, repairCount: item.repairCount, lastModel: item.lastModel,
                             issues: item.issues.map(issue => issue.code)}] : []),
                     } : null,
-                    audit: outcome?.audit ?? null, sections,
+                    audit: outcome?.audit ?? null, candidate: outcome?.body ?? null, analysis: outcome?.analysis ?? null, sections,
                 }, null, 2) + '\n', {flag: 'wx', mode: 0o600});
                 console.info(JSON.stringify(summary));
                 if (!outcome) process.exitCode = 1;

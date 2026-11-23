@@ -1,8 +1,8 @@
-import { digest } from '../../store/contracts';
 import { unsafeProse } from './analysis';
 import type { JournalV2ItemCheckpoint } from './checkpoint-port';
 import { ReviewFindingSchema, type EditorialPlan, type JournalV2ReviewProgress, type ReviewFinding } from './contracts';
 import { CROSS_GROUP, type EditorialUnit } from './groups';
+import { rationaleCheckpoint, rationaleVersion } from './rationales';
 
 export type Revision = {sectionId: string; revision: number; contentDigest: string};
 export type ReviewField = 'short' | 'full' | 'both';
@@ -20,14 +20,15 @@ export function hasReviewProof(progress: JournalV2ReviewProgress, subject: Revis
     return progress.rounds.some(round => round.covered.some(row => row.passed && sameRevision(row, subject)));
 }
 
-export function rationalesForUnit(plan: EditorialPlan, unit: EditorialUnit) {
-    if (unit.id === CROSS_GROUP) return [];
+export function reviewRationales(plan: EditorialPlan, unit: EditorialUnit, items: readonly JournalV2ItemCheckpoint[]) {
     const sections = new Set(unit.sections.map(section => section.id));
-    return plan.authoredRationales.filter(entry => entry.sectionIds.some(id => sections.has(id)));
-}
-
-export function rationaleSubjects(plan: EditorialPlan, unit: EditorialUnit): Revision[] {
-    return rationalesForUnit(plan, unit).map(entry => ({sectionId: entry.id, revision: 0, contentDigest: digest(entry)}));
+    return plan.authoredRationales.flatMap(entry => {
+        const row = rationaleCheckpoint(items, entry.id);
+        const relevant = unit.id === CROSS_GROUP ? entry.kind === 'edition-angle' && (row?.revision ?? 0) > 0 :
+            entry.sectionIds.some(id => sections.has(id));
+        if (!relevant || row?.state === 'FALLBACK_READY') return [];
+        return [{...rationaleVersion(entry, row), entry}];
+    });
 }
 
 export function fieldForSection(unit: EditorialUnit, sectionId: string): ReviewField {

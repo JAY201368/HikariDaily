@@ -8,7 +8,7 @@ import { externalInstruction } from '../knowledge';
 import { genreLabels, nonCandidateState, projectBrief } from './brief';
 import {
     AIAnalysisV2Schema, CompactAIAnalysisWireSchema, EditorialPlanSchema,
-    type CompactAIAnalysisWire, type CompactBrief, type EditorialPlan, type EditorialSectionPlan, type StablePrefix,
+    type AuthoredRationale, type CompactAIAnalysisWire, type CompactBrief, type EditorialPlan, type EditorialSectionPlan, type StablePrefix,
 } from './contracts';
 
 export function unsafeProse(text: string): boolean {
@@ -31,7 +31,6 @@ function freeze<T>(value: T): T {
 }
 
 type BriefBindings = ReturnType<typeof projectBrief>['bindings'];
-type AuthoredRationale = EditorialPlan['authoredRationales'][number];
 const duties = {
     headline: '一句给出整期拍摄看点。',
     lead: '串起全刊主线、主推与条件变化时的备选。',
@@ -87,7 +86,7 @@ function buildEditorialPlan(models: ModelArtifact, binding: BriefBindings, wire:
         ...wire.windowNotes.map(({windowId, reason}): AuthoredRationale => {
             const window = binding.candidates.find(c => c.key === windowId)!.window;
             return {
-                id: `analysis:window:${windowId}`, kind: 'window-note', text: reason,
+                id: `analysis:window:${windowId}` as const, kind: 'window-note', text: reason,
                 sectionIds: rationaleScopes(new Set([window.id, window.opportunityId])), windowKeys: [windowId],
             };
         }),

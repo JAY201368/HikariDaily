@@ -294,6 +294,29 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
         expect(stub.mock.calls[0][2]).toMatchObject({ stream: true, stream_options: { include_usage: true }, max_tokens: 512, reasoning_effort: "high" });
         expect(capture).toHaveBeenCalledExactlyOnceWith({ source: "http-body", bytes: new Uint8Array(Buffer.from(raw)), complete: true });
     });
+    it.each(["headers", "event"] as const)("signals response-start once on SSE %s even when its observer fails", async first => {
+        const { version } = await configure();
+        const response = delta('{"answer":"雨街"}', "stop");
+        const progress = vi.fn((phase: string) => {
+            if (phase === "response-start") throw new Error("observer failure");
+        });
+        const transport: PinnedModelTransport = async (_endpoint, _key, _body, _signal, authorize, _receive, stream) => {
+            expect(progress).not.toHaveBeenCalled();
+            await authorize?.(() => {});
+            expect(progress.mock.calls).toEqual([["dispatched"]]);
+            if (first === "headers") {
+                stream!.onHeaders();
+                expect(progress.mock.calls).toEqual([["dispatched"], ["response-start"]]);
+            }
+            stream!.onEvent(response);
+            expect(progress.mock.calls).toEqual([["dispatched"], ["response-start"]]);
+            stream!.onEvent(streamUsage);
+            return pinnedReply(frame(response) + frame(streamUsage) + "data: [DONE]\n\n", {eventStream: {malformed: false}});
+        };
+        const result = await createSiteModelGateway({transport})({...v2Request(version), stream: true, onHttpStreamProgress: progress});
+        expect(progress.mock.calls).toEqual([["dispatched"], ["response-start"]]);
+        expect(result).toMatchObject({payload: '{"answer":"雨街"}', receipt: {responseComplete: true, finishReason: "stop"}});
+    });
     it("assembles editorial JSON and late usage after the raw audit prefix fills", async () => {
         const { version } = await configure("http", "json_object");
         const subjects = { lead: "旧桥", light: "临水白墙", timeline: "沿江步道", sunset: "西岸轮廓",

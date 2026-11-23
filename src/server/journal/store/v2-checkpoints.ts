@@ -8,7 +8,7 @@ import type {
 } from '../generation/v2/checkpoint-port';
 import {
     AIAnalysisV2Schema, EditorialPlanSchema, JOURNAL_V2_LIMITS, JOURNAL_V2_PROTOCOL, JournalV2ReviewProgressSchema,
-    JournalV2UsageSchema, ReviewFindingSchema, SectionDraftSchema,
+    JournalV2UsageSchema, RationaleIdSchema, RationalePayloadSchema, ReviewFindingSchema, SectionDraftSchema, rationaleTextLimits,
 } from '../generation/v2/contracts';
 import { digest, fail, parsePublic } from './contracts';
 
@@ -43,8 +43,15 @@ const ItemMeta = z.strictObject({
     lastModel: id.nullable(),
     lastUsage: JournalV2UsageSchema.omit({calls: true, unknownUsageCalls: true}).nullable(),
 });
-const Item = z.discriminatedUnion('kind', [
+const Item = z.union([
     ItemMeta.extend({kind: z.literal('analysis'), itemKey: z.literal('analysis'), groupId: z.null(), payload: z.null()}),
+    ItemMeta.extend({kind: z.literal('analysis'), itemKey: RationaleIdSchema, groupId: z.null(), payload: RationalePayloadSchema})
+        .refine(item => {
+            const {min, max} = rationaleTextLimits(item.itemKey);
+            return !!item.contentDigest && item.state !== 'PENDING' && item.payload.text.trim().length >= (item.revision === 0 ? 1 : min) && item.payload.text.length <= max &&
+                (item.state === 'FALLBACK_READY' ? item.itemKey !== 'analysis:edition-angle' && item.repairCount === JOURNAL_V2_LIMITS.contentRepairs &&
+                    item.itemKey.startsWith('analysis:goal:') === !!item.payload.opportunities : item.payload.opportunities === undefined);
+        }),
     ItemMeta.extend({
         kind: z.literal('section'), itemKey: z.templateLiteral(['section:', z.string()]).refine(key => key.length > 'section:'.length),
         groupId: GroupId, payload: SectionDraftSchema.extend({knowledgeKeys: SectionDraftSchema.shape.knowledgeKeys.unwrap()}).nullable(),

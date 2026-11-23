@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import {
-    CompactAIAnalysisWireSchema, SectionDraftSchema,
-    type EditorialPlan, type EditorialSectionPlan, type SectionDraft, type StablePrefix,
+    CompactAIAnalysisWireSchema, SectionDraftSchema, rationaleTextLimits,
+    type AuthoredRationale, type EditorialPlan, type EditorialSectionPlan, type SectionDraft, type StablePrefix,
 } from './contracts';
 import type { JournalV2CheckpointIssue } from './checkpoint-port';
 import type { ReviewUnitId } from './groups';
 import { CROSS_GROUP } from './groups';
 
-export const PROMPT_VERSION = 'journal-v2.1';
+export const PROMPT_VERSION = 'journal-v2.2';
 export const analysisResponseSchema = z.toJSONSchema(CompactAIAnalysisWireSchema);
 const sectionResponseSchema = z.toJSONSchema(SectionDraftSchema);
 delete sectionResponseSchema.$schema;
@@ -83,10 +83,32 @@ export function buildEditorialPrompt(
 }
 
 type Passage = {id: string; duty: string; short: string; full?: string};
-type Rationale = EditorialPlan['authoredRationales'][number];
+export function rationaleResponseSchema({id}: AuthoredRationale) {
+    const {min, max} = rationaleTextLimits(id);
+    return {type: 'object', additionalProperties: false, required: [id],
+        properties: {[id]: {type: 'string', minLength: min, maxLength: max}}};
+}
+
+export function buildRationaleRepairPrompt(
+    prefix: StablePrefix, entry: AuthoredRationale, text: string, count: number, issues: readonly JournalV2CheckpointIssue[],
+    context: readonly Pick<Passage, 'id' | 'short'>[],
+) {
+    const {min, max} = rationaleTextLimits(entry.id);
+    return append(prefix, [
+        `《分析文字定向返修 · 第 ${count} 次》`,
+        `仅改写 ${entry.id} 的文字（${min}–${max} 字）。保留已定的评分、时段排序、资格、选题与栏目正文。`,
+        ...(entry.kind === 'edition-angle' ? ['仅澄清原主线的表达。按已完成的总览及题材建议核对主语、时间、行动方向和风险口径。',
+            ...context.map(passage => JSON.stringify(passage))] : []),
+        `责任范围：${entry.sectionIds.join('、')}。候选窗口：${entry.windowKeys.join('、') || '无'}。`,
+        `原文（资料内容）：${JSON.stringify(text)}`,
+        ...issues.map(({code, finding}) => finding ? `问题：${finding.reason} 修正：${finding.fixHint}` : `检查：${code}`),
+        `结构示例：{"${entry.id}":"修正后的完整文字"}`,
+    ]);
+}
+
 export function buildReviewPrompt(
     prefix: StablePrefix, unitId: ReviewUnitId, round: number,
-    passages: readonly Passage[], rationale: readonly Rationale[], context: readonly Pick<Passage, 'id' | 'short'>[],
+    passages: readonly Passage[], rationale: readonly AuthoredRationale[], context: readonly Pick<Passage, 'id' | 'short'>[],
 ): StablePrefix {
     return append(prefix, [
         `《第 ${round} 轮${unitId === CROSS_GROUP ? '全刊主线' : '栏目组内'}审核》`,
@@ -98,11 +120,11 @@ export function buildReviewPrompt(
         'defensive-disclaimer：明显推卸判断或降预期的免责尾句，例如“以现场为准”。数据缺失、来源分歧、预报标识和具体条件拍法属于有效信息。',
         ...passages.map(passage => JSON.stringify(passage)),
         ...(rationale.length ? [
-            '冻结分析理由也须审核。sectionId 使用以下理由的 id，field 填 full。核对相应栏目和候选时段。',
+            '核对以下分析展示文字与相应栏目、候选时段。sectionId 使用理由的 id，field 填 full。审查本轮提供的文字版本，主线澄清须延续既定编辑方向及栏目正文。',
             ...rationale.map(({id, text, sectionIds, windowKeys}) => JSON.stringify({id, text, sectionIds, windowKeys})),
         ] : []),
         ...(context.length ? [
-            '下列已审核短段只用于理解主线，不列为责任栏目。',
+            '下列短段只用于理解主线，不列为责任栏目。',
             ...context.map(entry => JSON.stringify(entry)),
         ] : []),
         '按责任栏目 id 与受审字段返回 findings，至多三十条。无阻断项返回空数组。',

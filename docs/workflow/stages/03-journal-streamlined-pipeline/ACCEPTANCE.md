@@ -157,3 +157,17 @@ git diff --check
 ### REV-03-03 · 分析理由局部修订与 HTTP 编辑预热
 
 2026-11-23 用户确认 T05 架构修正。目标、窗口、晚霞展示理由可按原前缀单项返修两次，变动后的版本增量审查，耗尽回退该确定性依据。冻结评分、排序和已生成发布栏目保持原值，主线角度无法修正才阻断分析。HTTP 并发编辑由总览先发，收到响应头、首个 SSE 事件或等待 3 秒后发其余组。离线 A4/A5 通过后，用户已授权按当前档案进行一次隔离 DeepSeek 基准。
+
+### T05-P5 · 理由返修、恢复与总览预热
+
+- **A4。** 同一理由在多组被指出时合并诊断，定点修正后仅复核新文字。二修额度和升级模型参数随检查点保留。真实 `SIGKILL` 在第二次修订预留后中断，新进程仅发一次该理由修订和一次总览增量审查，冻结分析、截止和 31 个栏目检查点逐项一致。验证目标、窗口、晚霞的确定性理由回退、缺少原始理由时的来源状态说明、旧理由的审查证明兼容，以及主线角度可修与耗尽阻断。
+- **A5 离线路径。** 兼容 HTTP 请求先发总览，响应头或首个 SSE 事件只通知一次。组在收到信号、总览提前完成或 3 秒上限到达时释放。覆盖到期后禁发、总览已保存时零重派、串行与 Codex 路径。隔离报告记录总览通知时间、完整候选、最终分析与 31 栏可读正文。
+
+```sh
+pnpm exec vitest run tests/unit/journal-v2-analysis.test.ts tests/unit/journal-v2-engine.test.ts
+HIKARI_TEST_DATABASE_URL="$ISOLATED_TEST_DATABASE_URL" pnpm test:workspace tests/contracts/journal-v2-checkpoints.test.ts tests/contracts/journal-v2-checkpoint-run.test.ts tests/contracts/journal-model.test.ts
+pnpm typecheck
+git diff --check
+```
+
+55/55 项单测、59/59 项 PostgreSQL 隔离契约通过。检查了首轮类型错误并修正测试的类型收窄。定向 ESLint 退出码 0，模型入口仍有既有 `_writeScope` 警告。验证环境为 Darwin arm64、Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5、临时回环 PostgreSQL 18.4。基线 `ebd7244`，16 个代码及测试文件按路径排序并以 UTF-8 仓库相对路径、NUL、文件内容、NUL 连接，SHA-256 为 `6076fa81a46fec377df98a93e5ad6977341684a49d3e60fde1e0ec5afd214caf`。工作者配置为 `spec-worker-sol-xhigh`、gpt-6.2-sol / xhigh，运行时档位不可独立核验。A2、A3 和真实缓存数据由授权隔离基准取证。

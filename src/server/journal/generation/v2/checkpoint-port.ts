@@ -1,6 +1,6 @@
 import type {
     AIAnalysisV2, EditorialGroupId, EditorialPlan, JournalV2ReviewProgress, JournalV2Usage,
-    JOURNAL_V2_PROTOCOL, ReviewFinding, SectionDraft,
+    JOURNAL_V2_PROTOCOL, RationaleId, RationalePayload, ReviewFinding, SectionDraft,
 } from './contracts';
 
 /** The store is bound to a current claim. Lease and authority checks are supplied by the adapter. */
@@ -56,6 +56,7 @@ type ItemMeta = {
 };
 export type JournalV2Item = ItemMeta & (
     | {kind: 'analysis'; itemKey: 'analysis'; groupId: null; payload: null}
+    | {kind: 'analysis'; itemKey: RationaleId; groupId: null; payload: RationalePayload}
     | {kind: 'section'; itemKey: `section:${string}`; groupId: EditorialGroupId; payload: SectionDraft | null}
     | {kind: 'review'; itemKey: `review:${EditorialGroupId | 'cross-group'}`; groupId: EditorialGroupId | null; payload: JournalV2ReviewProgress}
 );
@@ -63,6 +64,7 @@ export type JournalV2ItemCheckpoint = JournalV2Item & {
     /** Storage CAS version. Increases on each write, including proof and state updates. */
     version: number;
 };
+export type RationaleCheckpoint = Extract<JournalV2ItemCheckpoint, {itemKey: RationaleId}>;
 export type JournalV2Checkpoint = Readonly<{
     run: JournalV2RunCheckpoint;
     items: readonly JournalV2ItemCheckpoint[];

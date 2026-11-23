@@ -45,6 +45,8 @@ export type SiteModelRequest = ModelRequest & SiteModelWriteScope & PromptInput 
     maxTokens?: number;
     reasoningEffort?: string;
     stream?: boolean;
+    /** Trusted local observation of the HTTP stream, without headers, bytes or credentials. */
+    onHttpStreamProgress?: (phase: 'dispatched' | 'response-start') => void;
     /** Trusted private capture. Called at most once for an authorized, bounded original. */
     onOriginal?: (original: SiteModelOriginal) => void;
 };
@@ -192,6 +194,16 @@ export function createSiteModelGateway(dependencies: ModelDependencies = {}) {
             clearTimeout(idleTimer);
             if (!controller.signal.aborted) idleTimer = setTimeout(expire, dependencies.streamIdleTimeoutMs ?? HTTP_IDLE_TIMEOUT_MS);
         };
+        let responseStarted = false;
+        const observeHttpStream = (phase: 'dispatched' | 'response-start') => {
+            if (!request.onHttpStreamProgress || !http || !stream || controller.signal.aborted || dispatchedAt === undefined) return;
+            if (phase === 'response-start') {
+                if (responseStarted) return;
+                responseStarted = true;
+            }
+            try { void Promise.resolve(request.onHttpStreamProgress(phase)).catch(() => {}); }
+            catch { /* An observer cannot affect the provider call. */ }
+        };
         request.signal?.addEventListener("abort", onAbort, { once: true });
         if (request.signal?.aborted) onAbort();
         const authorize = (dispatch: () => void) => {
@@ -204,7 +216,10 @@ export function createSiteModelGateway(dependencies: ModelDependencies = {}) {
                 checkDeadline();
                 dispatch();
                 reservedAt = Date.now();
-                if (config.provider === "openai-compatible") dispatchedAt = reservedAt;
+                if (http) {
+                    dispatchedAt = reservedAt;
+                    observeHttpStream('dispatched');
+                }
             });
         };
         const recordUsage = (value: TokenUsage) => {
@@ -296,8 +311,12 @@ export function createSiteModelGateway(dependencies: ModelDependencies = {}) {
             if (streaming) resetIdle();
             const response = await (dependencies.transport ?? transport)(config.endpoint, key, completionBody(model, config.outputMode, prompt, schema,
                 { maxTokens, reasoningEffort, stream }), controller.signal, authorize, receive, streaming && {
-                onHeaders: resetIdle,
+                onHeaders: () => {
+                    resetIdle();
+                    observeHttpStream('response-start');
+                },
                 onEvent: event => {
+                    observeHttpStream('response-start');
                     const advanced = streaming.receive(event);
                     if (streaming.overLimit) return "over-limit";
                     if (advanced) resetIdle();

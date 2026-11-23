@@ -303,6 +303,9 @@ database('journal V2 checkpoints on isolated PostgreSQL', () => {
                 providerMs: 48120, unknownUsageCalls: 1}};
         const mutation: JournalV2CheckpointMutation = {run: {expectedVersion: 1, next: progress}, ...insert(
             {...meta, itemKey: 'analysis', kind: 'analysis', groupId: null, state: 'ACCEPTED', payload: null, revision: 1, contentDigest: digest(analysis)},
+            {...meta, itemKey: 'analysis:sunset', kind: 'analysis', groupId: null, state: 'REPAIR_PENDING',
+                payload: {text: analysis.sunset.reason}, contentDigest: digest(editorialPlan.authoredRationales.find(entry => entry.id === 'analysis:sunset')!),
+                revision: 0, repairCount: 1, issues: [{code: 'REPAIR_RESERVED', fieldPath: [], finding: null}]},
             headline,
             {...meta, itemKey: 'section:portrait:timing', kind: 'section', groupId: 'portrait:manual', state: 'FALLBACK_READY',
                 revision: 2, repairCount: 2, payload, contentDigest: digest(payload), lastModel: 'fixture-model',
@@ -315,7 +318,7 @@ database('journal V2 checkpoints on isolated PostgreSQL', () => {
         expect(await left.store.compareAndSwap(run.runId, mutation)).toBe('written');
         const saved = await left.store.load(run.runId);
         expect(saved?.run.progress).toEqual(progress);
-        expect(saved?.items).toHaveLength(5);
+        expect(saved?.items).toHaveLength(6);
         expect(digestStablePrefix(buildStablePrefix(brief, saved!.run.progress.frozenAnalysis!.editorialPlan))).toBe(stablePrefixDigest);
         const claimedAgain = await reclaim(second, first);
         const resumed = bind(second, claimedAgain, () => startedAt + 4 * 60_000);

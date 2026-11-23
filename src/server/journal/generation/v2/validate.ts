@@ -7,7 +7,8 @@ import type { JournalV2Checkpoint, JournalV2CheckpointIssue } from './checkpoint
 import { JournalV2AuditSchema, JOURNAL_V2_LIMITS, JOURNAL_V2_PROTOCOL, SectionDraftSchema,
     type EditorialPlan, type EditorialSectionPlan, type JournalV2Audit, type SectionDraft } from './contracts';
 import { isManualSection, planEditorialGroups, planReviewUnits } from './groups';
-import { rationaleSubjects, sectionRevision, sameRevision, hasReviewProof } from './review';
+import { sectionRevision, hasReviewProof, reviewRationales } from './review';
+import { projectDisplayRationales } from './rationales';
 
 export function checkpointIssue(code: string, fieldPath: (string | number)[] = []): JournalV2CheckpointIssue {
     return {code, fieldPath, finding: null};
@@ -85,11 +86,11 @@ export function sectionKey(id: string): `section:${string}` {
 export function assembleJournalV2(
     checkpoint: JournalV2Checkpoint, models: ModelArtifact, knowledge: readonly KnowledgeSelection[],
     foundation: JournalContent,
-): {body: JournalContent; audit: JournalV2Audit} {
+) {
     const {run, items} = checkpoint;
     const frozen = run.progress.frozenAnalysis;
     if (!frozen) throw new JournalV2EngineError('JOURNAL_V2_MISSING_ANALYSIS');
-    const {editorialPlan: plan, analysis} = frozen;
+    const {editorialPlan: plan} = frozen;
     if (digest(sectionPlan(models)) !== digest(plan.sections.map(({id, factIds}) => ({id, factIds}))))
         throw new JournalV2EngineError('JOURNAL_V2_SECTION_COVERAGE');
     const itemMap = new Map(items.map(item => [item.itemKey, item]));
@@ -103,9 +104,7 @@ export function assembleJournalV2(
         if (review?.kind !== 'review' || review.payload.pending || review.state !== 'ACCEPTED')
             throw new JournalV2EngineError('JOURNAL_V2_MISSING_REVIEW', [unit.id]);
         reviews[unit.id] = review.payload;
-        const rationale = rationaleSubjects(plan, unit);
-        const initial = review.payload.rounds.find(round => round.round === 1);
-        if (rationale.some(subject => !initial?.covered.some(proof => proof.passed && sameRevision(proof, subject))))
+        if (reviewRationales(plan, unit, items).some(({subject}) => !hasReviewProof(review.payload, subject)))
             throw new JournalV2EngineError('JOURNAL_V2_MISSING_RATIONALE_PROOF', [unit.id]);
         for (const section of unit.sections) {
             const item = itemMap.get(sectionKey(section.id));
@@ -143,6 +142,7 @@ export function assembleJournalV2(
     if (digest(allCopies(foundation).map(copy => copy.id)) !== digest(copies.map(copy => copy.id)))
         throw new JournalV2EngineError('JOURNAL_V2_SECTION_COVERAGE');
 
+    const {analysis, rationales} = projectDisplayRationales(frozen.analysis, plan, models, items);
     // The foundation's structural selection has already been projected. Reattach exact
     // reviewed reasons because the foundation's public-source cleaner also touches fusion text.
     const body = applyEditorial({...foundation, fusion: analysis.fusion}, copies);
@@ -153,7 +153,7 @@ export function assembleJournalV2(
         schemaVersion: 'journal-v2-audit-v1', protocolVersion: JOURNAL_V2_PROTOCOL,
         runId: run.runId, deadlineAt: run.deadlineAt, briefDigest: frozen.briefDigest, stablePrefixDigest: frozen.stablePrefixDigest,
         usage: run.progress.usage, technicalRetriesUsed: run.progress.technicalRetriesUsed,
-        fallbackSectionIds, reviews, sections,
+        fallbackSectionIds, reviews, sections, rationales,
     });
-    return {body, audit};
+    return {body, audit, analysis};
 }

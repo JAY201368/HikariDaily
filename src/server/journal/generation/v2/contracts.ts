@@ -14,6 +14,19 @@ const ids = z.array(id);
 const level = z.number().min(1).max(5);
 const goal = EvidenceOpportunitySchema.shape.goal;
 const windowKey = z.string().regex(/^W[1-9]\d*$/u);
+export const RationaleIdSchema = z.union([
+    z.literal('analysis:edition-angle'), z.literal('analysis:sunset'),
+    z.templateLiteral(['analysis:goal:', goal]), z.templateLiteral(['analysis:window:', windowKey]),
+]);
+export type RationaleId = z.infer<typeof RationaleIdSchema>;
+export function rationaleTextLimits(id: RationaleId) {
+    return {min: id === 'analysis:edition-angle' ? 10 : 8, max: id.startsWith('analysis:window:') ? 160 : 240};
+}
+export const RationalePayloadSchema = z.strictObject({
+    text: z.string().min(8).max(240),
+    opportunities: z.array(z.strictObject({id, text: z.string().min(8).max(600)})).min(1).optional(),
+});
+export type RationalePayload = z.infer<typeof RationalePayloadSchema>;
 const knowledgeKey = z.string().regex(/^K_[a-z0-9-]+$/u);
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
 const count = z.number().int().nonnegative();
@@ -78,7 +91,7 @@ const plannedWindow = EvidenceWindowSchema.pick({range: true, remainingRange: tr
     windowId: id, opportunityId: id, goal, genre: GenreSchema, key: windowKey.nullable(),
 });
 const rationale = z.strictObject({
-    id, kind: z.enum(['edition-angle', 'goal-reason', 'window-note', 'sunset-reason']), text: id,
+    id: RationaleIdSchema, kind: z.enum(['edition-angle', 'goal-reason', 'window-note', 'sunset-reason']), text: id,
     sectionIds: ids.min(1), windowKeys: z.array(windowKey),
 });
 export const EditorialPlanSchema = z.strictObject({
@@ -89,6 +102,7 @@ export const EditorialPlanSchema = z.strictObject({
     knowledge: z.array(z.strictObject({alias: knowledgeKey, key: id, genre: GenreSchema, title: id, text: id})),
 });
 export type EditorialPlan = z.infer<typeof EditorialPlanSchema>;
+export type AuthoredRationale = EditorialPlan['authoredRationales'][number];
 export type EditorialSectionPlan = z.infer<typeof sectionPlan>;
 export type EditorialTopic = z.infer<typeof topic>;
 export type EditorialGroupId = EditorialTopic | `${z.infer<typeof GenreSchema>}:${'core' | 'manual'}`;
@@ -124,6 +138,10 @@ export const JournalV2ReviewProgressSchema = z.strictObject({
 });
 export type JournalV2ReviewProgress = z.infer<typeof JournalV2ReviewProgressSchema>;
 
+const finalRevision = z.strictObject({
+    revision: count, contentDigest: sha256, repairCount: count.max(JOURNAL_V2_LIMITS.contentRepairs),
+    state: z.enum(['ACCEPTED', 'FALLBACK_READY']),
+});
 export const JournalV2AuditSchema = z.strictObject({
     schemaVersion: z.literal('journal-v2-audit-v1'), protocolVersion: z.literal(JOURNAL_V2_PROTOCOL),
     runId: z.uuid(), deadlineAt: z.iso.datetime(),
@@ -132,9 +150,7 @@ export const JournalV2AuditSchema = z.strictObject({
     technicalRetriesUsed: count.max(JOURNAL_V2_LIMITS.technicalRetries),
     fallbackSectionIds: ids.max(JOURNAL_V2_LIMITS.fallbackSections),
     reviews: z.record(id, JournalV2ReviewProgressSchema),
-    sections: z.record(id, z.strictObject({
-        revision: count, contentDigest: sha256, repairCount: count.max(JOURNAL_V2_LIMITS.contentRepairs),
-        state: z.enum(['ACCEPTED', 'FALLBACK_READY']),
-    })),
+    sections: z.record(id, finalRevision),
+    rationales: z.partialRecord(RationaleIdSchema, finalRevision),
 });
 export type JournalV2Audit = z.infer<typeof JournalV2AuditSchema>;

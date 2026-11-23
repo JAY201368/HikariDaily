@@ -8,20 +8,21 @@ import { buildStablePrefix, compileCompactAnalysis, digestStablePrefix } from '.
 import { buildAnalysisPrompt, projectBrief } from './brief';
 import type {
     JournalCheckpointStore, JournalV2Checkpoint, JournalV2CheckpointIssue, JournalV2CheckpointMutation, JournalV2FrozenAnalysis, JournalV2Item,
-    JournalV2ItemCheckpoint, JournalV2RunIdentity, JournalV2RunProgress,
+    JournalV2ItemCheckpoint, JournalV2RunIdentity, JournalV2RunProgress, RationaleCheckpoint,
 } from './checkpoint-port';
 import {
-    JOURNAL_V2_LIMITS, JOURNAL_V2_PROTOCOL, type CompactBrief, type EditorialGroupPlan, type EditorialSectionPlan,
-    type JournalV2ReviewProgress, type JournalV2Usage, type StablePrefix,
+    JOURNAL_V2_LIMITS, JOURNAL_V2_PROTOCOL, type AuthoredRationale, type CompactBrief, type EditorialGroupPlan, type EditorialSectionPlan,
+    type JournalV2ReviewProgress, type JournalV2Usage, type RationalePayload, type StablePrefix,
 } from './contracts';
 import { buildV2Foundation, fallbackDraft } from './fallback';
 import { CROSS_GROUP, isManualSection, planEditorialGroups, planReviewUnits, type EditorialUnit } from './groups';
 import {
-    analysisCorrectionPrompt, analysisResponseSchema, buildEditorialPrompt, buildReviewPrompt, editorialResponseSchema,
-    PROMPT_VERSION, reviewResponseSchema,
+    analysisCorrectionPrompt, analysisResponseSchema, buildEditorialPrompt, buildRationaleRepairPrompt, buildReviewPrompt,
+    editorialResponseSchema, PROMPT_VERSION, rationaleResponseSchema, reviewResponseSchema,
 } from './prompts';
+import { fallbackRationale, rationaleCheckpoint, rationaleVersion, validRationaleText } from './rationales';
 import {
-    fieldForSection, hasReviewProof, rationalesForUnit, rationaleSubjects, readReviewFindings, sameRevision, sectionRevision,
+    fieldForSection, hasReviewProof, reviewRationales, readReviewFindings, sameRevision, sectionRevision,
     type ReviewField,
 } from './review';
 import {
@@ -59,13 +60,15 @@ export type JournalV2Options = {
 type Item<T extends JournalV2Item['kind']> = Extract<JournalV2ItemCheckpoint, {kind: T}>;
 type ReviewPayload = NonNullable<JournalV2ReviewProgress['pending']>;
 type Stage = 'analysis' | 'editorial' | 'review';
+type OverviewWarmup = {start: () => void; release: () => void};
 type CallSpec = {
-    stage: Stage; purpose: string; prompt: StablePrefix; schema: Record<string, unknown>; escalate?: boolean;
+    stage: Stage; purpose: string; prompt: StablePrefix; schema: Record<string, unknown>; escalate?: boolean; warmup?: OverviewWarmup;
 } & ({operation: 'generation' | 'repair'; keys: readonly string[]} | {operation: 'review'});
 type CallOutput = {payload: string | null; lastModel: string | null; lastUsage: JournalV2Item['lastUsage']; formatCode?: string};
 type AttemptOutcome = {output: CallOutput} | {retryAt: number};
 
 const RETRY_BACKOFF_MS = [10_000, 30_000, 60_000];
+const OVERVIEW_WARMUP_MS = 3000;
 const REPAIR_RESERVED = 'REPAIR_RESERVED';
 const EMPTY_ITEM = {revision: 0, repairCount: 0, contentDigest: null, payload: null, lastModel: null, lastUsage: null, issues: []};
 const EMPTY_REVIEW: JournalV2ReviewProgress = {roundsUsed: 0, rounds: [], pending: null};
@@ -199,6 +202,31 @@ class Execution {
         return result;
     }
 
+    async warmOverview(
+        writeOverview: (warmup?: OverviewWarmup) => Promise<void>, writeRemaining: () => Promise<void>,
+    ) {
+        if (this.model.provider !== 'openai-compatible' || this.baseConcurrency === 1) {
+            await Promise.all([writeOverview(), writeRemaining()]);
+            return;
+        }
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let opened = false;
+        let unblock!: () => void;
+        const ready = new Promise<void>(resolve => { unblock = resolve; });
+        const release = () => { opened = true; clearTimeout(timer); unblock(); };
+        const start = () => {
+            if (!opened && timer === undefined) timer = setTimeout(release, OVERVIEW_WARMUP_MS);
+        };
+        const overview = writeOverview({start, release});
+        try {
+            await this.through(() => Promise.race([overview, ready]));
+            release();
+            await Promise.all([overview, writeRemaining()]);
+        } finally {
+            release();
+        }
+    }
+
     async read(): Promise<JournalV2Checkpoint> {
         const snapshot = await this.through(() => this.options.store.load(this.runId));
         if (!snapshot) throw new JournalV2EngineError('JOURNAL_V2_CHECKPOINT_LOST');
@@ -263,7 +291,10 @@ class Execution {
             deadline: this.deadline, signal: this.signal, authorize: this.options.authorizeDispatch,
             ...(spec.operation === 'review' ? {operation: 'review', allowedWriteKeys: []} : {operation: spec.operation, allowedWriteKeys: spec.keys}),
             ...(http ? {stream: true, ...http.stageParams?.[spec.stage],
-                ...(spec.escalate && http.escalationModel ? {modelOverride: http.escalationModel} : {})} : {}),
+                ...(spec.escalate && http.escalationModel ? {modelOverride: http.escalationModel} : {}),
+                ...(spec.warmup && {onHttpStreamProgress: phase =>
+                    phase === 'dispatched' ? spec.warmup!.start() : spec.warmup!.release()}),
+            } : {}),
         };
         // Reserve the attempt as unknown before entering the transport. A process that
         // dies with an uncertain receipt leaves truthful counts on the original run.
@@ -278,7 +309,11 @@ class Execution {
         let result: Awaited<ReturnType<typeof callSiteModel>> | undefined;
         let fault: SiteModelError | undefined;
         try {
-            result = await this.through(() => model(request));
+            result = await this.through(() => {
+                // Bound the wait even when an injected gateway does not report dispatch.
+                spec.warmup?.start();
+                return model(request);
+            });
         } catch (error) {
             if (!(error instanceof SiteModelError) ||
                 ['SITE_CONFIG_CHANGED', 'SITE_CONFIG_CONFLICT', 'SITE_MODEL_CANCELLED'].includes(error.code)) throw error;
@@ -428,12 +463,30 @@ class EditorialRun {
 
     private get plan() { return this.frozen.editorialPlan; }
 
+    private mainlineContext(snapshot: JournalV2Checkpoint, excluded: ReadonlySet<string> = new Set()) {
+        return this.plan.sections.flatMap(section => {
+            if (!section.crossGroup || excluded.has(section.id)) return [];
+            const row = item(snapshot, sectionKey(section.id), 'section');
+            return row?.payload ? [{id: section.id, short: row.payload.short}] : [];
+        });
+    }
+
     async run() {
         let snapshot = await this.execution.read();
         if (snapshot.run.progress.status === 'running') {
             await this.execution.stage('editorial', async () => {
                 this.execution.resetConcurrency();
-                await Promise.all(this.groups.map(group => this.writeInitial(group, snapshot)));
+                const pending = this.groups.flatMap(group => {
+                    const sections = group.sections.filter(section => !item(snapshot, sectionKey(section.id), 'section'));
+                    return sections.length ? [{group, sections}] : [];
+                });
+                const [first, ...others] = pending;
+                if (first?.group.id === 'overview' && others.length) {
+                    await this.execution.warmOverview(
+                        warmup => this.writeSections(first.group, first.sections, undefined, warmup),
+                        async () => { await Promise.all(others.map(({group, sections}) => this.writeSections(group, sections))); },
+                    );
+                } else await Promise.all(pending.map(({group, sections}) => this.writeSections(group, sections)));
             });
             snapshot = await this.execution.stage('review', async () => {
                 for (;;) {
@@ -453,12 +506,9 @@ class EditorialRun {
         });
     }
 
-    private writeInitial(group: EditorialGroupPlan, snapshot: JournalV2Checkpoint) {
-        const pending = group.sections.filter(section => !item(snapshot, sectionKey(section.id), 'section'));
-        return pending.length ? this.writeSections(group, pending) : Promise.resolve();
-    }
-
-    private async writeSections(group: EditorialGroupPlan, sections: readonly EditorialSectionPlan[], repair?: Item<'section'>) {
+    private async writeSections(
+        group: EditorialGroupPlan, sections: readonly EditorialSectionPlan[], repair?: Item<'section'>, warmup?: OverviewWarmup,
+    ) {
         const repairCount = repair?.repairCount ?? 0;
         const out = await this.execution.call({
             stage: 'editorial', purpose: repair ? 'v2-section-repair' : `v2-edit:${group.id}`,
@@ -466,7 +516,7 @@ class EditorialRun {
             prompt: buildEditorialPrompt(this.prefix, this.plan, sections, repair && {
                 count: repairCount, draft: repair.payload, issues: repair.issues.filter(issue => issue.code !== REPAIR_RESERVED),
             }),
-            schema: editorialResponseSchema(sections), escalate: repairCount === JOURNAL_V2_LIMITS.contentRepairs,
+            schema: editorialResponseSchema(sections), escalate: repairCount === JOURNAL_V2_LIMITS.contentRepairs, warmup,
         });
         let output: ReturnType<typeof readModelObject> = null;
         if (out.payload !== null) {
@@ -495,26 +545,99 @@ class EditorialRun {
     }
 
     private async repairOrResolve(snapshot: JournalV2Checkpoint) {
-        const pending = snapshot.items.filter((row): row is Item<'section'> => row.kind === 'section' && row.state === 'REPAIR_PENDING');
-        if (!pending.length) return false;
-        const exhausted = pending.filter(row => row.repairCount === JOURNAL_V2_LIMITS.contentRepairs && !isRepairReserved(row));
+        const sections = snapshot.items.filter((row): row is Item<'section'> => row.kind === 'section' && row.state === 'REPAIR_PENDING');
+        const rationales = this.plan.authoredRationales.flatMap(entry => {
+            const row = rationaleCheckpoint(snapshot.items, entry.id);
+            return row?.state === 'REPAIR_PENDING' ? [{entry, row}] : [];
+        });
+        if (!sections.length && !rationales.length) return false;
+        const spent = (row: JournalV2Item) => row.repairCount === JOURNAL_V2_LIMITS.contentRepairs && !isRepairReserved(row);
+        const exhausted = sections.filter(spent);
         if (exhausted.length) {
             await this.resolveExhausted(snapshot, exhausted);
             return true;
         }
+        const exhaustedRationales = rationales.filter(({row}) => spent(row));
+        if (exhaustedRationales.length) {
+            await this.resolveRationales(exhaustedRationales);
+            return true;
+        }
 
         this.execution.resetConcurrency();
-        await Promise.all(pending.map(async row => {
+        const sectionTasks = sections.map(async row => {
             const {group, section} = this.bySection.get(row.itemKey.slice('section:'.length))!;
-            if (!isRepairReserved(row)) {
-                await this.execution.mutate(current => ({items: [update({
-                    ...row, repairCount: row.repairCount + 1, issues: [...row.issues, checkpointIssue(REPAIR_RESERVED)],
-                }, item(current, row.itemKey, 'section'))]}));
-            }
-            const reserved = item(await this.execution.read(), row.itemKey, 'section')!;
+            const reserved = await this.reserveRepair(row);
             await this.writeSections(group, [section], reserved);
-        }));
+        });
+        await Promise.all([...sectionTasks, ...rationales.map(async ({entry, row}) =>
+            this.repairRationale(entry, await this.reserveRepair(row), snapshot))]);
         return true;
+    }
+
+    private async reserveRepair<T extends Item<'section'> | RationaleCheckpoint>(row: T): Promise<T> {
+        if (isRepairReserved(row)) return row;
+        await this.execution.mutate(current => {
+            const previous = current.items.find(item => item.itemKey === row.itemKey);
+            if (!previous || previous.version !== row.version)
+                throw new JournalV2EngineError('JOURNAL_V2_STALE_REPAIR_SUBJECT', [row.itemKey]);
+            return {items: [update({
+                ...row, repairCount: row.repairCount + 1, issues: [...row.issues, checkpointIssue(REPAIR_RESERVED)],
+            }, previous)]};
+        });
+        return {...row, version: row.version + 1, repairCount: row.repairCount + 1};
+    }
+
+    private async repairRationale(entry: AuthoredRationale, row: RationaleCheckpoint, snapshot: JournalV2Checkpoint) {
+        const issues = row.issues.filter(issue => issue.code !== REPAIR_RESERVED);
+        const out = await this.execution.call({
+            stage: 'analysis', purpose: 'v2-rationale-repair', operation: 'repair', keys: [entry.id],
+            prompt: buildRationaleRepairPrompt(this.prefix, entry, row.payload.text, row.repairCount, issues,
+                entry.kind === 'edition-angle' ? this.mainlineContext(snapshot) : []),
+            schema: rationaleResponseSchema(entry), escalate: row.repairCount === JOURNAL_V2_LIMITS.contentRepairs,
+        });
+        let payload: RationalePayload | null = null;
+        let code = out.formatCode ?? 'RATIONALE_SHAPE';
+        if (out.payload !== null) {
+            try {
+                const output = readModelObject(out.payload);
+                if (output && Object.keys(output.values).length === 1 && !output.duplicates.has(entry.id)) {
+                    const value = output.values[entry.id];
+                    if (!validRationaleText(entry.id, value)) code = 'RATIONALE_TEXT';
+                    else if (value.trim() === row.payload.text.trim()) code = 'REPAIR_UNCHANGED';
+                    else payload = {text: value};
+                }
+            } catch { /* Unusable JSON consumes this content attempt. */ }
+        }
+        await this.execution.mutate(current => {
+            const previous = rationaleCheckpoint(current.items, entry.id);
+            if (!previous || previous.version !== row.version)
+                throw new JournalV2EngineError('JOURNAL_V2_STALE_REPAIR_SUBJECT', [entry.id]);
+            return {items: [update({
+                ...previous, state: payload ? 'ACCEPTED' : 'REPAIR_PENDING', payload: payload ?? row.payload,
+                revision: row.revision + Number(payload !== null), contentDigest: payload ? digest(payload) : row.contentDigest,
+                issues: payload ? [] : [...issues, checkpointIssue(code)], lastModel: out.lastModel, lastUsage: out.lastUsage,
+            }, previous)]};
+        });
+    }
+
+    private async resolveRationales(exhausted: {entry: AuthoredRationale; row: RationaleCheckpoint}[]) {
+        const angle = exhausted.find(({entry}) => entry.kind === 'edition-angle');
+        const code = angle ? 'JOURNAL_V2_ANALYSIS_REVIEW_BLOCKED' : null;
+        const targets = angle ? [angle] : exhausted;
+        const writes = targets.map(({entry, row}) => {
+            if (code) return update({...row, state: 'FAILED', issues: [...row.issues, checkpointIssue(code)]}, row);
+            const payload = fallbackRationale(this.options.models, this.plan, entry);
+            return update({
+                ...row, state: 'FALLBACK_READY', revision: row.revision + 1, contentDigest: digest(payload), payload,
+                issues: [...row.issues, checkpointIssue('DETERMINISTIC_RATIONALE_FALLBACK')],
+            }, row);
+        });
+        await this.execution.mutate(current => {
+            const stale = targets.find(({entry, row}) => rationaleCheckpoint(current.items, entry.id)?.version !== row.version);
+            if (stale) throw new JournalV2EngineError('JOURNAL_V2_STALE_REPAIR_SUBJECT', [stale.entry.id]);
+            return {items: writes, run: code ? runUpdate(current, {status: 'failed'}) : undefined};
+        });
+        if (code && angle) throw new JournalV2EngineError(code, [angle.entry.id]);
     }
 
     private async resolveExhausted(snapshot: JournalV2Checkpoint, exhausted: Item<'section'>[]) {
@@ -548,8 +671,9 @@ class EditorialRun {
                 const row = item(snapshot, sectionKey(section.id), 'section');
                 return row?.state === 'ACCEPTED' ? [sectionRevision(section.id, row)] : [];
             });
-            const subjects = drafts.filter(subject => !hasReviewProof(progress, subject));
-            if (!progress.roundsUsed) subjects.push(...rationaleSubjects(this.plan, unit));
+            const rationales = reviewRationales(this.plan, unit, snapshot.items)
+                .filter(({state}) => state === 'ACCEPTED').map(({subject}) => subject);
+            const subjects = [...drafts, ...rationales].filter(subject => !hasReviewProof(progress, subject));
             if (progress.roundsUsed && !subjects.length) return [];
             if (progress.roundsUsed === JOURNAL_V2_LIMITS.reviewRounds)
                 throw new JournalV2EngineError('JOURNAL_V2_REVIEW_ROUND_LIMIT', subjects.map(subject => subject.sectionId));
@@ -593,21 +717,18 @@ class EditorialRun {
             return [{id: section.id, duty: section.duty, short: current.payload.short,
                 ...(field === 'both' ? {full: current.payload.full} : {})}];
         });
-        const rationales = rationalesForUnit(this.plan, unit).filter(rationale => subjectIds.has(rationale.id));
-        const immutable = new Set(rationales.map(rationale => rationale.id));
-        for (const rationale of rationales) fields.set(rationale.id, 'full');
-        if (fields.size !== subjects.length || rationales.some(rationale =>
-            !subjects.some(subject => subject.sectionId === rationale.id && subject.revision === 0 && subject.contentDigest === digest(rationale))))
+        const rationales = reviewRationales(this.plan, unit, snapshot.items).filter(({entry}) => subjectIds.has(entry.id));
+        for (const {entry} of rationales) fields.set(entry.id, 'full');
+        if (fields.size !== subjects.length || rationales.some(({subject}) => !subjects.some(assigned => sameRevision(assigned, subject))))
             throw new JournalV2EngineError('JOURNAL_V2_STALE_REVIEW_SUBJECT');
 
-        const context = unit.id === CROSS_GROUP && round > 1 ? unit.sections.flatMap(section => {
-            if (subjectIds.has(section.id)) return [];
-            const current = item(snapshot, sectionKey(section.id), 'section');
-            return current?.payload ? [{id: section.id, short: current.payload.short}] : [];
-        }) : [];
+        const angleClarified = rationales.some(({entry, subject}) => entry.kind === 'edition-angle' && subject.revision > 0);
+        const context = angleClarified || unit.id === CROSS_GROUP && round > 1 ? this.mainlineContext(snapshot, subjectIds) : [];
         const out = await this.execution.call({
             stage: 'review', purpose: `v2-review:${unit.id}`, operation: 'review',
-            prompt: buildReviewPrompt(this.prefix, unit.id, round, passages, rationales, context), schema: reviewResponseSchema(fields),
+            prompt: buildReviewPrompt(this.prefix, unit.id, round, passages,
+                rationales.map(({entry, payload}) => ({...entry, text: payload.text})), context),
+            schema: reviewResponseSchema(fields),
         });
         let parsed: ReturnType<typeof readReviewFindings> = null;
         if (out.payload !== null) {
@@ -620,22 +741,39 @@ class EditorialRun {
         const issuesFor = (id: string): JournalV2CheckpointIssue[] => findings.filter(finding => finding.sectionId === id).map(finding => ({
             code: finding.category, fieldPath: [finding.field], finding,
         }));
-        const immutableFailures = findings.filter(finding => immutable.has(finding.sectionId));
         const reviewIssues = parsed?.ignored.map(index => checkpointIssue('IGNORED_REVIEW_FINDING', ['findings', index])) ?? [];
         if (!parsed?.usable) reviewIssues.push(checkpointIssue(out.formatCode ?? 'INVALID_REVIEW_RESPONSE'));
-        const terminal = !parsed?.usable ? 'JOURNAL_V2_REVIEW_RESPONSE' :
-            immutableFailures.length ? 'JOURNAL_V2_ANALYSIS_REVIEW_BLOCKED' : null;
+        const terminal = !parsed?.usable ? 'JOURNAL_V2_REVIEW_RESPONSE' : null;
         await this.execution.mutate(current => {
-            const reviewing = item(current, row.itemKey, 'review')!;
+            const reviewing = item(current, row.itemKey, 'review');
+            if (reviewing?.version !== row.version)
+                throw new JournalV2EngineError('JOURNAL_V2_STALE_REVIEW_SUBJECT', [unit.id]);
             const changes = unit.sections.flatMap(section => {
+                const subject = subjects.find(subject => subject.sectionId === section.id);
+                if (!subject) return [];
+                const target = item(current, sectionKey(section.id), 'section');
+                if (!target || !sameRevision(subject, sectionRevision(section.id, target)))
+                    throw new JournalV2EngineError('JOURNAL_V2_STALE_REVIEW_SUBJECT', [section.id]);
                 const issues = issuesFor(section.id);
-                if (!issues.length) return [];
-                const target = item(current, sectionKey(section.id), 'section')!;
-                return [update({...target, state: 'REPAIR_PENDING', issues: [...target.issues, ...issues]}, target)];
+                return issues.length ? [update({...target, state: 'REPAIR_PENDING', issues: [...target.issues, ...issues]}, target)] : [];
             });
+            for (const {entry, subject} of rationales) {
+                const previous = rationaleCheckpoint(current.items, entry.id);
+                const version = rationaleVersion(entry, previous);
+                if (!sameRevision(subject, version.subject))
+                    throw new JournalV2EngineError('JOURNAL_V2_STALE_REVIEW_SUBJECT', [entry.id]);
+                const issues = issuesFor(entry.id);
+                if (!issues.length) continue;
+                const combined = new Map([...(previous?.issues ?? []), ...issues].map(issue => [digest(issue), issue]));
+                changes.push(update({
+                    ...EMPTY_ITEM, ...previous, kind: 'analysis', itemKey: entry.id, groupId: null,
+                    state: 'REPAIR_PENDING', revision: subject.revision, payload: version.payload,
+                    contentDigest: subject.contentDigest, issues: [...combined.values()],
+                }, previous));
+            }
             changes.push(update({
                 ...reviewing, state: terminal ? 'FAILED' : 'ACCEPTED', lastModel: out.lastModel, lastUsage: out.lastUsage,
-                issues: [...reviewing.issues, ...reviewIssues, ...immutableFailures.flatMap(finding => issuesFor(finding.sectionId))],
+                issues: [...reviewing.issues, ...reviewIssues],
                 payload: {
                     roundsUsed: round, pending: null,
                     rounds: [...reviewing.payload.rounds, {round, covered: subjects.map(subject => ({
@@ -645,7 +783,7 @@ class EditorialRun {
             }, reviewing));
             return {items: changes, run: terminal ? runUpdate(current, {status: 'failed'}) : undefined};
         });
-        if (terminal) throw new JournalV2EngineError(terminal, immutableFailures.map(finding => finding.sectionId));
+        if (terminal) throw new JournalV2EngineError(terminal);
     }
 }
 
@@ -675,7 +813,7 @@ export async function runJournalV2(options: JournalV2Options) {
         if (frozen.briefDigest !== digest(brief) || frozen.stablePrefixDigest !== digestStablePrefix(prefix))
             throw new JournalV2EngineError('JOURNAL_V2_FROZEN_INPUT_CHANGED');
         const result = await new EditorialRun(execution, options, frozen, prefix).run();
-        return {...result, analysis: frozen.analysis, editorialPlan: frozen.editorialPlan};
+        return {...result, editorialPlan: frozen.editorialPlan};
     } finally {
         execution.close();
     }

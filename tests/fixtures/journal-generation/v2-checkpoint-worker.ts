@@ -14,7 +14,7 @@ import { closeDatabase } from '../../../src/server/workspace/db';
 import { pinnedReply } from './model-transport';
 
 type Case = 'ordinary' | 'multi-window' | 'missing';
-type Scenario = 'repair' | 'edge' | 'core';
+type Scenario = 'repair' | 'rationale' | 'edge' | 'core';
 type BoundClaim = Awaited<ReturnType<typeof claimFrozenSample>>;
 export type WorkerMessage =
     | {kind: 'paused'; claim: BoundClaim}
@@ -53,13 +53,22 @@ async function worker(runId: string, caseId: Case, scenario: Scenario, pause: bo
         };
         const finding: ReviewFinding = {sectionId: 'headline', field: 'short', category: 'factual-contradiction',
             reason: '标题的光线判断与本期简报冲突。', fixHint: '按明暗变化改写标题。'};
+        const rationaleId = 'analysis:sunset';
         function modelOutput(request: SiteModelRequest) {
             if (request.purpose === 'v2-analysis') return analysis;
             if (request.operation === 'review') {
-                const flagged = scenario === 'repair' && request.purpose === 'v2-review:overview' &&
-                    reviewSubjects(request).includes('headline') && !request.prompt?.user.includes('第 3 轮');
-                return {findings: flagged ? [finding] : []};
+                const assigned = reviewSubjects(request);
+                if (request.purpose === 'v2-review:overview' && !request.prompt?.user.includes('第 3 轮')) {
+                    if (scenario === 'repair' && assigned.includes('headline')) return {findings: [finding]};
+                    if (scenario === 'rationale' && assigned.includes(rationaleId)) return {findings: [{
+                        ...finding, sectionId: rationaleId, field: 'full', reason: '本栏需要分开描述整体与局部峰值。',
+                        fixHint: '把局部峰值单列在整体判断后。'
+                    }]};
+                }
+                return {findings: []};
             }
+            if (request.purpose === 'v2-rationale-repair') return {[rationaleId]:
+                request.modelOverride ? '整体使用评价范围内的云层与光路，另列局部峰值。' : '先描述整体光路，再写局部峰值时间。'};
             const broken = scenario === 'edge' ? 'portrait:film' : scenario === 'core' ? 'lead' : null;
             return Object.fromEntries(request.allowedWriteKeys.map(id => [id, {
                 short: id === broken ? '' : request.operation === 'generation' ? '沿窗光整理画面的明暗。' :
@@ -95,14 +104,19 @@ async function worker(runId: string, caseId: Case, scenario: Scenario, pause: bo
             ...bound.store,
             async compareAndSwap(id, mutation) {
                 const applied = await bound.store.compareAndSwap(id, mutation);
-                if (applied === 'written' && mutation.items?.some(item => item.next.kind === 'review' && item.next.state === 'ACCEPTED')) {
+                let shouldPause = applied === 'written' && scenario === 'rationale' && mutation.items?.some(({next}) =>
+                    next.itemKey === rationaleId && next.repairCount === 2 && next.state === 'REPAIR_PENDING' &&
+                    next.issues.some(issue => issue.code === 'REPAIR_RESERVED'));
+                if (applied === 'written' && scenario === 'repair' &&
+                    mutation.items?.some(item => item.next.kind === 'review' && item.next.state === 'ACCEPTED')) {
                     const snapshot = await bound.store.load(id);
                     const settled = snapshot?.items.filter(item => item.kind === 'review' && item.payload.rounds.length === 1);
-                    if (settled?.length === 5) {
-                        await send({kind: 'paused', claim});
-                        // The checkpoint transaction has committed and the lease is still renewable.
-                        await new Promise<never>(() => { setInterval(() => {}, 60_000); });
-                    }
+                    shouldPause = settled?.length === 5;
+                }
+                if (shouldPause) {
+                    await send({kind: 'paused', claim});
+                    // The checkpoint transaction has committed and the lease is still renewable.
+                    await new Promise<never>(() => { setInterval(() => {}, 60_000); });
                 }
                 return applied;
             },
