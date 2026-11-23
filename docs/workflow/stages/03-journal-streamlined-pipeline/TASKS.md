@@ -108,7 +108,7 @@
 - A4. 定向验证目标、窗口、晚霞展示理由的定点返修与同版增量复审、两次后确定性回退、主线可修与耗尽阻断。断点恢复保留理由版本与额度，冻结评分、排序、前缀及既有栏目零改写。
 - A5. 验证 HTTP 总览先发、收到信号与 3 秒超时两条释放路径、恢复零重派及串行模式。真实缓存命中率以同一已授权运行的已知返回统计。
 **Verification:** L3。运行 `tests/contracts/journal-v2-checkpoint-run.test.ts`、`pnpm typecheck`，以及获准隔离环境下的 `scripts/journal-v2-sample.ts` 真实运行与人工正文核查（脱敏摘要录入 `ACCEPTANCE.md`）。
-**Current evidence:** [T05-P1](ACCEPTANCE.md#t05-p1--隔离入口与真实进程离线恢复)。A1 通过。首次 DeepSeek 实测见 [T05-P2](ACCEPTANCE.md#t05-p2--首次-deepseek-流式基准)，分析响应触及 SSE 上限。原思考设置复测已验证传输和编辑。[T05-P3](ACCEPTANCE.md#t05-p3--原思考设置的-deepseek-复测) 并列比较判据已离线修订，真实效果待授权复验。[T05-P4](ACCEPTANCE.md#t05-p4--并列比较提示词复核) A2、A3 仍待完整候选和人工审读。T06/T07 等待 T05 整体验收。
+**Current evidence:** A1 通过。[T05-P1](ACCEPTANCE.md#t05-p1--隔离入口与真实进程离线恢复) A4 通过，A5 已核对离线路径、实际派发与已知缓存数据。[T05-P5](ACCEPTANCE.md#t05-p5--理由返修恢复与总览预热) 最新隔离复测完成 31 栏初稿，风光审查响应完整但无有效证明，运行关闭。A2、A3 尚待完整候选与正文审读，T06/T07 等待 T05 整体验收。[T05-P6](ACCEPTANCE.md#t05-p6--理由返修与总览预热后的-deepseek-复测)
 
 ### [ ] T06 — 切换每小时调度与原子发布并彻底清理旧协议死代码
 
