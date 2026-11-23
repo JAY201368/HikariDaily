@@ -9,12 +9,12 @@ export const BLOCK_VERSIONS = {
     context: 'journal-group-context-v6',
     factSheet: 'journal-block-facts-v1',
     wire: 'journal-block-draft-v2',
-    analysisPrompt: 'journal-block-analysis-v6',
+    analysisPrompt: 'journal-block-analysis-v7',
     editorialPrompt: 'journal-block-editorial-v4',
     compiler: 'journal-block-compiler-v2',
-    validator: 'journal-block-validator-v4',
+    validator: 'journal-block-validator-v5',
     editorial: 'journal-editorial-plan-v1',
-    review: 'journal-review-v2',
+    review: 'journal-review-v3',
 } as const;
 
 export type BlockKind = 'opportunity' | 'window' | 'sunset' | 'preferences' | 'section';

@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AIAnalysisSchema, type AIAnalysis, type AIAnalysisWire, type ModelArtifact } from './contracts';
-import { type BoundQuantity, type QuantityReference, type QuantityRequest, type QuantitySnapshot, type QuantityAssertion, type ReasonBinding, type WireReason, BlockQuantityProtocolSchema, QuantityProtocolSchema, QuantitySnapshotSchema, QuantityUnitError } from './quantity-contracts';
-import { factualQuantityFindings } from './quantity-phrases';
+import { type QuantityReference, type QuantityRequest, type QuantitySnapshot, type QuantityAssertion, type ReasonBinding, type WireReason, BlockQuantityProtocolSchema, QuantityProtocolSchema, QuantitySnapshotSchema, QuantityUnitError } from './quantity-contracts';
 import { componentQuantities, convertedQuantity, quantitySupported, quantityUnitOptions, quantityUnitCatalog, type QuantityClaim } from './quantities';
 import { evidenceGroupApplies, type SupportIndex } from './evidence';
 import { PHOTOGRAPHY_GOAL_UNITS } from '../../../domain/photography/evidence-units';
@@ -646,104 +645,6 @@ export function freeQuantityExplanationIssues(text: string): string[] {
     return new RegExp(forbiddenQuantityProse, 'u').test(prose) ? ['analysis-free-quantity'] : [];
 }
 
-const freeQuantity = ['analysis-free-quantity'];
-type Explanation = ReasonBinding['blocks'][number];
-type ProofSource = {quantity: BoundQuantity; current: QuantitySnapshot};
-const otherScope = /(?:[上下另](?:一|二|两)?|[前后](?:一|二|两)|其他|其余|别的)个?(?:窗口|时段|小时|机会|地点|站点)|昨(?:天|日|晚)|明(?:天|日|早|晚)|后天|异地|外地|全[日天窗程]|各(?:地|时段|窗口)|全市|全区|实测|测得|观测到/u;
-const mismatchedAggregate = (claim: QuantityClaim) => !!claim.localScope &&
-    ['overallLevel', 'peakLevel', 'activeDuration', 'colouredAreaTime'].includes(claim.field);
-
-function sameQuantitySource(sources: ProofSource[]) {
-    return sources.length > 0 && sources.every(({quantity}) =>
-        same(quantity.originalSupport.semanticIdentity, sources[0].quantity.originalSupport.semanticIdentity));
-}
-
-const proofRange = QuantitySnapshotSchema.shape.ranges.element;
-const windowTime = z.object({range: proofRange, remainingRange: proofRange.nullable(), assessedAt: z.string()});
-function wholeWindowRemains(snapshot: QuantitySnapshot) {
-    const {data} = windowTime.safeParse(snapshot.provenance);
-    return !!data?.remainingRange && same(data.range, data.remainingRange) &&
-        Date.parse(data.assessedAt) === Date.parse(data.range.start);
-}
-
-function claimWithSelectedField(claim: QuantityClaim, {quantity, current}: ProofSource) {
-    const {field} = quantity.assertion;
-    if (claim.field === field) return claim;
-    if (quantity.ref.kind === 'window' && claim.field === 'remainingDuration' && field === 'duration' &&
-        wholeWindowRemains(quantity.originalSupport) && wholeWindowRemains(current)) return {...claim, field};
-    return null;
-}
-
-/** Use the already authorized display as well as the underlying snapshot.
- * A bound also cannot become an equality or a stricter comparison in prose. */
-function repeatsQuantity(claim: QuantityClaim, {quantity, current}: ProofSource) {
-    const {assertion, originalSupport} = quantity;
-    if (!supportsAssertion(claim, originalSupport) || !supportsAssertion(claim, current)) return false;
-    const factor = convertedQuantity({unit: originalSupport.unit, value: 1, precision: null}, assertion.unit)?.value;
-    if (!factor) return false;
-    const display = {...originalSupport, value: assertion.value / factor,
-        precision: assertion.approximate ? 10 ** -assertion.digits / factor : originalSupport.precision};
-    if (assertion.comparison === 'eq') return supportsAssertion(claim, display);
-    const threshold = convert(display, claim.unit)?.value;
-    if (threshold === undefined || claim.comparison === 'eq') return false;
-    const inclusive = claim.comparison.endsWith('e') || !assertion.comparison.endsWith('e');
-    if (assertion.comparison.startsWith('l')) return claim.comparison.startsWith('l') &&
-        (threshold < claim.value || threshold === claim.value && inclusive);
-    return claim.comparison.startsWith('g') && (threshold > claim.value || threshold === claim.value && inclusive);
-}
-
-function clockField(clause: string, instant: string, quantity: BoundQuantity) {
-    const phrase = clause.trim().replace(instant, '#').replace(/\s+/gu, '');
-    const window = /^(剩余)?(?:窗口|时段)(?:(开始|结束)(?:于|在|为)?#|(?:于|在)?#(开始|结束))$/u.exec(phrase);
-    if (window) {
-        const end = (window[2] ?? window[3]) === '结束';
-        return quantity.ref.kind === 'window' && quantity.assertion.field === (window[1] ? end ? 'remainingEnd' : 'remainingStart' : end ? 'end' : 'start');
-    }
-    const solar = /^(?:今天|今日)?(日出|日落)(?:时刻)?(?:于|在|为)?#$/u.exec(phrase);
-    return !!solar && quantity.ref.kind === 'solar' && quantity.ref.path.length === 1 &&
-        quantity.ref.path[0] === (solar[1] === '日出' ? 'sunrise' : 'sunset');
-}
-
-export function blockExplanationQuantityIssues(block: Explanation, sources = block.quantities.map(quantity =>
-    ({quantity, current: quantity.originalSupport}))): string[] {
-    const parsed = factualQuantityFindings(block.explanation);
-    if (parsed.unresolved) return freeQuantity;
-    for (const {claim, clause} of parsed.quantities) {
-        const exactField = sources.filter(({quantity}) => quantity.assertion.field === claim.field);
-        const field = (exactField.length ? exactField : sources).flatMap(item => {
-            const selectedClaim = claimWithSelectedField(claim, item);
-            return selectedClaim ? [{...item, selectedClaim}] : [];
-        });
-        if (mismatchedAggregate(claim) || otherScope.test(parsed.text.slice(clause.sentenceStart, clause.end)) ||
-            !sameQuantitySource(field) || !field.some(item => repeatsQuantity(item.selectedClaim, item))) return freeQuantity;
-    }
-    for (const time of parsed.clocks) {
-        const clause = parsed.clauses.find(clause => time.index >= clause.index && time.end <= clause.end);
-        if (!clause || otherScope.test(parsed.text.slice(clause.sentenceStart, clause.end))) return freeQuantity;
-        const field = sources.filter(({quantity}) => quantity.assertion.unit === 'clock' && clockField(clause.text, time.text, quantity));
-        if (!sameQuantitySource(field) || !field.some(({quantity, current}) =>
-            clock(new Date(quantity.assertion.value).toISOString()) === time.text.padStart(5, '0') &&
-            supportsAssertion(quantity.assertion, current))) return freeQuantity;
-    }
-    return [];
-}
-
-/** The renderer inserts a program sentence before a segment's typed quantities.
- * Adjacent free segments may otherwise form a new claim across their boundary. */
-export function joinedExplanationQuantityIssues(blocks: Explanation[]): string[] {
-    if (blocks.length !== 2 || blocks[1].quantities.length) return [];
-    const [first, second] = blocks.map(block => factualQuantityFindings(block.explanation));
-    const combined = factualQuantityFindings(first.text + second.text);
-    if (combined.unresolved && !first.unresolved && !second.unresolved) return freeQuantity;
-    const claims = [...first.quantities.map(({claim}) => claim), ...second.quantities.map(({claim}) =>
-        ({...claim, index: claim.index + first.text.length}))];
-    const clocks = [...first.clocks, ...second.clocks.map(time => ({...time, index: time.index + first.text.length, end: time.end + first.text.length}))];
-    if (combined.quantities.some(({claim, clause}) => !claims.some(item => same(item, claim)) ||
-        otherScope.test(combined.text.slice(clause.sentenceStart, clause.end))) ||
-        combined.clocks.some(time => !clocks.some(item => same(item, time)))) return freeQuantity;
-    return [];
-}
-
 export const renderBlocks = (blocks: ReasonBinding['blocks']) => blocks.map(block => [...block.quantities.map(q => q.originalText), block.explanation].join('')).join('');
 
 export function bindQuantity(request: QuantityRequest, resolved: ReturnType<typeof resolveQuantity>) {
@@ -919,7 +820,6 @@ export function validateAnalysisQuantities(analysis: AIAnalysis, models: ModelAr
             const context = contextFor(analysis, scope, models);
             for (const block of binding.blocks) {
                 if (policy === 'legacy') for (const issue of freeQuantityExplanationIssues(block.explanation)) add(issue);
-                const sources: ProofSource[] = [];
                 for (const quantity of block.quantities) {
                     if (quantityDigest(quantity.originalSupport) !== quantity.originalSupportDigest)
                         fail('snapshot-digest');
@@ -937,11 +837,8 @@ export function validateAnalysisQuantities(analysis: AIAnalysis, models: ModelAr
                     const expected = `${current.scopeLabel}的${current.label}${numberText(quantity.assertion)}。`;
                     if (expected !== quantity.originalText)
                         fail('render-changed');
-                    sources.push({quantity, current: current.snapshot});
                 }
-                if (policy === 'block-publication') for (const issue of blockExplanationQuantityIssues(block, sources)) add(issue);
             }
-            if (policy === 'block-publication') for (const issue of joinedExplanationQuantityIssues(binding.blocks)) add(issue);
         }
         catch (error) {
             add(error instanceof Error ? error.message : 'analysis-quantity-invalid');

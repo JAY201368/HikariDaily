@@ -106,8 +106,8 @@ export function validateBlock(block: CompiledBlock, context: BlockContext, input
 
 function localIssues(block: CompiledBlock, context: BlockContext, inputs: CompilerInputs) {
     switch (block.kind) {
-        case 'opportunity': return BlockContracts.opportunity.validate(block, context, inputs);
-        case 'window': return BlockContracts.window.validate(block, context, inputs);
+        case 'opportunity': return BlockContracts.opportunity.validate(block);
+        case 'window': return BlockContracts.window.validate(block);
         case 'sunset': return BlockContracts.sunset.validate(block, context, inputs);
         case 'preferences': return BlockContracts.preferences.validate(block, context, inputs);
         case 'section': return BlockContracts.section.validate(block, context, inputs);

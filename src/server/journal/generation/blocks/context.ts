@@ -142,8 +142,6 @@ const REPAIR_INSTRUCTIONS = '为当前键提交完整替换草稿。用对应父
 const REPAIR_ENTRY_INSTRUCTIONS = '本块目录项是 sharedEntryIds 与本块 entries 的并集，在共用 evidence 中按键取值。';
 const ANALYSIS_REPAIR_GUIDANCE = {
     'analysis-evidence-scope': 'analysis-evidence-scope：删除未被已选天气事实支持的 evidenceIds。逐块按 allowed.evidence 和 allowed.evidenceNeedsFacts 检查，保留已经有依据的证据与数量。',
-    'analysis-unobserved-surface': 'analysis-unobserved-surface：把湿面、积水或倒影写成有明确条件的拍法，保留合法 quantities。',
-    'analysis-free-quantity': 'analysis-free-quantity：核对数值与本段 quantities 的字段、范围、比较和精度。用已选事实支撑数值；正文可省掉程序已写出的数值，保留摄影因果与动作。',
 };
 
 function editorialDependencyDirectory(contexts: readonly BlockContext[]) {

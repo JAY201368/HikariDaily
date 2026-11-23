@@ -62,7 +62,7 @@ export function projectFusedWindows(photography: EvidencePhotographyAnalysis, fu
 /** Pure fusion: ranges, facts, risk qualification and unknowns are never AI output fields. */
 export function fuseJournalAnalysis(photography: EvidencePhotographyAnalysis, sunset: PhysicalSunsetAssessment, analysis: AIAnalysis | null, parameters: FusionParameters = {
     ...DEFAULT_FUSION_PARAMETERS
-}): FusionResult {
+}, reasonPublication: 'legacy' | 'authored' = 'legacy'): FusionResult {
     const p = FusionParametersSchema.parse(parameters);
     const ids = photography.opportunities.map(o => o.id);
     if (analysis && (analysis.opportunities.length !== ids.length || new Set(analysis.opportunities.map(a => a.id)).size !== ids.length || analysis.opportunities.some(a => !ids.includes(a.id))))
@@ -74,7 +74,8 @@ export function fuseJournalAnalysis(photography: EvidencePhotographyAnalysis, su
         return {
             id: o.id, modelLevel: o.level, aiPhysicalLevel: a?.physicalLevel ?? null, aiImageLevel: a?.imageLevel ?? o.level,
             physicalScore, imageScore, rankingScore: (physicalScore + imageScore) / 2,
-            reason: normalizeAstronomicalReason(a?.reason ?? o.reasons.join(''),photography.windows.filter(window=>o.windowIds.includes(window.id)).map(window=>window.range),photography.astronomicalRanges), evidenceIds: a?.evidenceIds ?? o.evidenceIds, knowledgeKeys: a?.knowledgeKeys ?? []
+            reason: a && reasonPublication === 'authored' ? a.reason : normalizeAstronomicalReason(a?.reason ?? o.reasons.join(''),
+                photography.windows.filter(window => o.windowIds.includes(window.id)).map(window => window.range), photography.astronomicalRanges), evidenceIds: a?.evidenceIds ?? o.evidenceIds, knowledgeKeys: a?.knowledgeKeys ?? []
         };
     });
     const preferred = new Set(analysis?.preferredWindowIds ?? []);
@@ -91,6 +92,11 @@ export function fuseJournalAnalysis(photography: EvidencePhotographyAnalysis, su
         mainWindowIds, waitingWindowIds: eligible.filter(w => w.status === 'future' && !mainWindowIds.includes(w.id)).map(w => w.id),
         recordWindowIds: photography.windows.filter(w => w.status === 'past').map(w => w.id),
         windowSelectionVersion: WINDOW_SELECTION_VERSION,
-        windowDecisions: photography.windows.map(window => ({windowId: window.id, preferred: eligible.some(eligible => eligible.id === window.id) && preferred.has(window.id), reason: normalizeAstronomicalReason(analysis?.tradeoffs?.find(tradeoff => tradeoff.windowId === window.id)?.reason ?? window.reasons.join(''),[window.range],photography.astronomicalRanges)}))
+        windowDecisions: photography.windows.map(window => {
+            const tradeoff = analysis?.tradeoffs?.find(tradeoff => tradeoff.windowId === window.id);
+            return {windowId: window.id, preferred: eligible.some(item => item.id === window.id) && preferred.has(window.id),
+                reason: tradeoff && reasonPublication === 'authored' ? tradeoff.reason : normalizeAstronomicalReason(
+                    tradeoff?.reason ?? window.reasons.join(''), [window.range], photography.astronomicalRanges)};
+        })
     });
 }

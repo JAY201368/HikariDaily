@@ -1,19 +1,19 @@
 import { assertPublicJson, digest } from '../../store/contracts';
 import type { SiteModelRequest } from '../../model';
 import { externalInstruction } from '../knowledge';
-import { allCopies } from '../../../../content/journal';
-import type { JournalContent } from '../contracts';
+import { allCopies, rangeText } from '../../../../content/journal';
+import type { AIAnalysis, JournalContent } from '../contracts';
 import type { AcceptedBlock } from './compiler';
 import type { RepairContext } from './context';
 import { journalEditionDraftDigest, type AssembledEdition, type AttributedBlockIssue, type EditionClosure } from './assembly';
 import { assertEditorialPlan, type EditorialPlan } from './editorial-plan';
-import { assertBlockManifest, BLOCK_VERSIONS, stableCompare, type BlockKey, type BlockManifest } from './manifest';
+import { assertBlockManifest, BLOCK_VERSIONS, stableCompare, type BlockKey, type BlockSpec, type BlockManifest } from './manifest';
 import { decodeJournalObject } from './parse';
-import { isReviewStyleNote, ReviewBindingSchema, ReviewInputSchema, ReviewProofSchema, reviewOutputSchema, reviewPrompt, reviewSectionGrants, reviewSectionType,
+import { isReviewStyleNote, ReviewBindingSchema, ReviewInputSchema, ReviewProofSchema, reviewOutputSchema, reviewPreviousIssue, reviewPrompt, reviewReasonGrants, reviewSectionGrants, reviewSectionType,
     type ReviewAuthorityShape,
-    type ReviewBinding, type ReviewInput, type ReviewIssue, type ReviewProof } from './review-contract';
+    type ReviewBinding, type ReviewField, type ReviewInput, type ReviewIssue, type ReviewProof } from './review-contract';
 
-type Authority = {id: string; kind: 'fact' | 'claim' | 'knowledge' | 'duty'; text: string};
+type Authority = {id: string; kind: 'fact' | 'claim' | 'knowledge' | 'duty' | 'snapshot'; text: string};
 export type JournalReviewRequest = {
     generationRunId: string;
     configurationVersion: number;
@@ -33,83 +33,165 @@ type ValidReview = {
 export type JournalReviewResult = ReviewFailure | (ValidReview & {status: 'issues'}) |
     (ValidReview & {status: 'passed'; proof: ReviewProof});
 
-function buildReviewAuthority(content: JournalContent, manifest: BlockManifest, plan: EditorialPlan, grants: JournalReviewRequest['grants']) {
+type SectionRow = ReviewInput['sections'][number];
+type ReasonRow = ReviewInput['reasons'][number];
+type ReviewRow = SectionRow | ReasonRow;
+type ReasonSpec = BlockSpec & {kind: ReviewAuthorityShape['reasons'][number]['reasonType']};
+
+const copyFor = (row: ReviewRow, field: ReviewField) => field === 'reason' ? 'reason' in row ? row.reason : null
+    : 'short' in row ? row[field] : null;
+
+function publicReason(content: JournalContent, spec: ReasonSpec) {
+    if (spec.kind === 'sunset') return content.fusion.sunset.reason;
+    if (spec.kind === 'opportunity') return content.fusion.opportunities.find(item => item.id === spec.objectId)?.reason;
+    return content.fusion.windowDecisions?.find(item => item.windowId === spec.objectId)?.reason;
+}
+
+function buildReviewAuthority(content: JournalContent, manifest: BlockManifest, plan: EditorialPlan, analysis?: AIAnalysis) {
     const facts = new Map(content.facts.map(fact => [fact.id, fact]));
-    const copy = new Map(allCopies(content).map(copy => [copy.id, copy]));
-    const sections = new Map(manifest.blocks.filter(block => block.kind === 'section').map(block => [block.blockKey, block]));
+    const copies = allCopies(content);
+    const byCopy = new Map(copies.map(copy => [copy.id, copy]));
+    const specs = new Map(manifest.blocks.map(block => [block.blockKey, block]));
     const byWindow = new Map(Object.values(plan.claims).map(claim => [claim.windowId, claim]));
+    const windows = new Map(content.timeline.windows.map(window => [window.id, window]));
+    const sections = reviewSectionGrants(manifest);
+    const reasons = reviewReasonGrants(manifest);
     const authority: JournalReviewRequest['authority'] = {};
     const aliases = new Map<string, string>();
     function add(item: Authority) {
-        const alias = aliases.get(item.id) ?? `a${aliases.size}`;
+        const existing = aliases.get(item.id);
+        if (existing) {
+            const prior = authority[existing];
+            if (prior.kind !== item.kind || prior.text !== item.text) throw new Error('review-authority-identity');
+            return existing;
+        }
+        const alias = `a${aliases.size}`;
         authority[alias] = item;
         aliases.set(item.id, alias);
         return alias;
     }
-    const riskFacts = content.facts.filter(fact => fact.id.startsWith('risk:')).map(fact => fact.id);
-    const byKey = new Map(Object.entries(grants).map(([wire, blockKey]) => [blockKey, wire]));
-    const rows = Object.entries(grants).map(([key, blockKey]) => {
-        const spec = sections.get(blockKey)!;
+    function fact(id: string) {
+        const row = facts.get(id);
+        if (!row) throw new Error('review-fact-identity');
+        const range = row.range && id.startsWith('risk:') ? `风险区间 ${rangeText(row.range)}。` : '';
+        const light = id.startsWith('light:') ? content.lightSequence[Number(id.slice('light:'.length))] : undefined;
+        const states = light ? `直漫射 ${light.directDiffuse.value}，反差 ${light.contrast.value}，通透 ${light.transparency.value}。` : '';
+        return add({id: `fact:${id}`, kind: 'fact', text: `${row.kind}：${row.text}${range}${states}`});
+    }
+    function claim(windowId: string) {
+        const row = byWindow.get(windowId);
+        if (!row) throw new Error('review-claim-identity');
+        return add({id: row.id, kind: 'claim',
+            text: `${row.rendered}时态 ${row.status}，资格 ${row.qualification}，原区间 ${rangeText(row.range)}${row.blockers.length ? `，阻断 ${row.blockers.join('、')}` : ''}。`});
+    }
+    function knowledge(id: string, genre: BlockSpec['genre']) {
+        const selection = content.knowledge.find(entry => entry.key === id && entry.genre === genre);
+        if (!selection) throw new Error('review-knowledge-identity');
+        const {entry} = selection;
+        return add({id: `knowledge:${id}`, kind: 'knowledge', text: `${entry.title}（${entry.source.title}）：${entry.text}`});
+    }
+    const ground = add({id: 'fact:ground-observation', kind: 'fact',
+        text: '本期底稿无湿路面、积水或倒影的地表观测。降水是预报，可支持作准备或提出条件拍法。'});
+    const sourceScope = add({id: 'fact:review-evidence-scope', kind: 'fact',
+        text: '本期事实来源为天气预报、天文计算、摄影与晚霞推断，以及对应知识。只有有据可查的读数、精度与范围可写为事实；null 表示该字段未知。'});
+    const overview = add({id: 'fact:edition-selection', kind: 'fact',
+        text: `评估时刻 ${manifest.asOf}，当地时区 ${manifest.timeZone}。全期主线：${plan.publicPlan.editionAngle}`});
+    const riskIds = content.facts.filter(row => row.id.startsWith('risk:')).map(row => row.id);
+    const commons = [ground, sourceScope, fact('day'), overview];
+    const byKey = new Map(Object.entries(sections).map(([wire, blockKey]) => [blockKey, wire]));
+    const sectionRows = Object.entries(sections).map(([key, blockKey]): SectionRow => {
+        const spec = specs.get(blockKey)!;
         const duty = plan.duties[blockKey];
-        const section = copy.get(spec.objectId);
+        const section = byCopy.get(spec.objectId);
         if (!section || !duty) throw new Error('review-section-identity');
         const own = add({id: blockKey, kind: 'duty', text: duty.owns});
         const ownedBy = duty.deferTo.map(id => byKey.get(id as BlockKey)!);
-        const factIds = new Set(['day', ...section.factIds, ...riskFacts]);
-        const factsForSection = [...factIds].map(id => {
-            const fact = facts.get(id);
-            if (!fact) throw new Error('review-fact-identity');
-            return add({id: `fact:${fact.id}`, kind: 'fact', text: `${fact.kind}：${fact.text}`});
-        });
-        const claimsForSection = spec.windowIds.map(id => {
-            const claim = byWindow.get(id);
-            if (!claim) throw new Error('review-claim-identity');
-            return add({id: claim.id, kind: 'claim', text: claim.rendered});
-        });
-        const knowledgeForSection = section.knowledgeKeys.map(id => {
-            const selection = content.knowledge.find(entry => entry.key === id && entry.genre === spec.genre);
-            if (!selection) throw new Error('review-knowledge-identity');
-            const {entry} = selection;
-            return add({id: `knowledge:${id}`, kind: 'knowledge', text: `${entry.title}（${entry.source.title}）：${entry.text}`});
-        });
         return {key, short: section.short, full: section.full, duty: `${duty.question}${duty.owns}`, ownedBy,
-            authorityRefs: [...new Set([own, ...factsForSection, ...claimsForSection, ...knowledgeForSection])]};
+            authorityRefs: [...new Set([own, ...commons, ...section.factIds.map(fact), ...riskIds.map(fact),
+                ...spec.windowIds.map(claim), ...section.knowledgeKeys.map(id => knowledge(id, spec.genre))])]};
     });
-    return {authority, rows};
+    const bindingById = new Map(analysis?.quantityProtocol?.reasons.map(binding => [binding.scope.id, binding]));
+    const analysisById = new Map<string, AIAnalysis['opportunities'][number] | AIAnalysis['tradeoffs'][number] | AIAnalysis['sunset']>([...analysis?.opportunities.map(item => [item.id, item] as const) ?? [],
+        ...analysis?.tradeoffs.map(item => [item.windowId, item] as const) ?? [], ...(analysis ? [['sunset', analysis.sunset] as const] : [])]);
+    const overlaps = (a: {start: string; end: string}, b: {start: string; end: string}) =>
+        Date.parse(a.start) < Date.parse(b.end) && Date.parse(a.end) > Date.parse(b.start);
+    const reasonRows = Object.entries(reasons).map(([key, blockKey]): ReasonRow => {
+        const spec = specs.get(blockKey)! as ReasonSpec;
+        const {kind, objectId, windowIds, opportunityIds, genre} = spec;
+        const ranges = kind === 'sunset' ? content.sunset.evaluationRanges : windowIds.map(id => windows.get(id)!.range);
+        const duty = {opportunity: '说明本机会的摄影依据、适用条件或具体拍法。',
+            window: '解释此时段的拍摄取舍，保留本时段的时态与风险资格。',
+            sunset: '解释晚霞整体、局部或可用时段的依据，区分局部峰值与整体并保留未知。'}[kind];
+        const own = add({id: blockKey, kind: 'duty', text: duty});
+        const exactFacts = ['solar', ...opportunityIds, ...(kind === 'sunset' ? ['sunset'] : []),
+            ...content.facts.filter(row => (row.id.startsWith('light:') || row.id.startsWith('risk:')) &&
+                row.range && ranges.some(range => overlaps(row.range!, range))).map(row => row.id)];
+        const exports = Object.entries(sections).flatMap(([alias, sectionKey]) => {
+            const copy = byCopy.get(specs.get(sectionKey)!.objectId)!;
+            return (kind === 'sunset' ? copy.id === 'sunset' :
+                copy.factIds.includes(objectId) || kind === 'window' && opportunityIds.some(id => copy.factIds.includes(id))) ? [alias] : [];
+        });
+        const binding = bindingById.get(objectId);
+        const item = analysisById.get(objectId);
+        const reason = publicReason(content, spec);
+        if (analysis && (!binding || !item || reason !== item.reason || reason !== binding.renderedReason))
+            throw new Error('review-reason-identity');
+        const cited = item ? [...item.factIds, ...('factors' in item ? item.factors.flatMap(factor => factor.factIds) : [])] : [];
+        const quantities = binding?.blocks.flatMap(block => block.quantities).map(quantity => {
+            const {field, value, unit, precision, ranges} = quantity.originalSupport;
+            const detail = {
+                source: quantity.ref.kind, field, value, unit, precision,
+                ranges: ranges.map(rangeText), display: quantity.originalText,
+            };
+            return add({id: `snapshot:${digest(detail)}`, kind: 'snapshot', text: JSON.stringify(detail)});
+        }) ?? [];
+        return {key, duty, reason: reason ?? '', exports, authorityRefs: [...new Set([own, ...commons, ...riskIds.map(fact),
+            ...[...new Set([...exactFacts, ...cited])].map(fact), ...windowIds.map(claim),
+            ...item?.knowledgeKeys?.map(id => knowledge(id, genre)) ?? [], ...quantities])]};
+    });
+    // Verify against the renderer's public projection. Planning uses the
+    // same static rows; accepted citations and typed snapshots arrive later.
+    if (reasonRows.some(row => !row.exports.length) || analysis && (bindingById.size !== reasonRows.length || analysisById.size !== reasonRows.length))
+        throw new Error('review-reason-coverage');
+    return {authority, sectionRows, reasonRows, grants: {...sections, ...reasons}};
 }
 
 export function journalReviewPlanningShape(content: JournalContent, manifest: BlockManifest, plan: EditorialPlan): ReviewAuthorityShape {
-    const grants = reviewSectionGrants(manifest);
-    const {authority, rows} = buildReviewAuthority(content, manifest, plan, grants);
+    const {authority, sectionRows, reasonRows, grants} = buildReviewAuthority(content, manifest, plan);
+    const specs = new Map(manifest.blocks.map(block => [block.blockKey, block]));
     return {version: BLOCK_VERSIONS.review, editionDraftDigest: '0'.repeat(64), planDigest: plan.planDigest,
         authority: Object.fromEntries(Object.entries(authority).map(([alias, value]) => [alias, value.text])),
-        sections: rows.map(({key, duty, authorityRefs, ownedBy}) => ({key, duty, authorityRefs, ownedBy,
-            sectionType: reviewSectionType(grants[key].slice('section:'.length))}))};
+        sections: sectionRows.map(({key, duty, authorityRefs, ownedBy}) => ({key, duty, authorityRefs, ownedBy,
+            sectionType: reviewSectionType(specs.get(grants[key])!.objectId)})),
+        reasons: reasonRows.map(({key, duty, authorityRefs, exports}) => ({
+            key, duty, authorityRefs, exports, reasonType: (specs.get(grants[key])! as ReasonSpec).kind,
+        }))};
 }
 
 export type ReviewPrevious = {request: JournalReviewRequest; result: JournalReviewResult};
-function previousRound(previous: ReviewPrevious, rows: ReviewInput['sections'], authority: JournalReviewRequest['authority']): ReviewInput['previous'] {
-    const byKey = new Map(previous.request.input.sections.map(section => [section.key, section]));
-    const changes = rows.flatMap(section => (['short', 'full'] as const).flatMap(field => {
-        const before = byKey.get(section.key)?.[field];
-        const after = section[field];
-        if (before === undefined) throw new Error('review-round-section-identity');
+function previousRound(previous: ReviewPrevious, rows: ReviewRow[], authority: JournalReviewRequest['authority']): ReviewInput['previous'] {
+    const byKey = new Map([...previous.request.input.sections, ...previous.request.input.reasons].map(row => [row.key, row]));
+    const changes = rows.flatMap(row => ('reason' in row ? ['reason'] as const : ['short', 'full'] as const).flatMap(field => {
+        const prior = byKey.get(row.key);
+        const before = prior && copyFor(prior, field);
+        const after = copyFor(row, field);
+        if (before == null || after === null) throw new Error('review-round-field-identity');
         if (before === after) return [];
         let changedFrom = 0;
         while (changedFrom < before.length && changedFrom < after.length && before[changedFrom] === after[changedFrom]) changedFrom++;
         let suffix = 0;
         while (suffix < before.length - changedFrom && suffix < after.length - changedFrom &&
             before[before.length - 1 - suffix] === after[after.length - 1 - suffix]) suffix++;
-        return [{fieldPath: [section.key, field] as [string, typeof field], before: digest(before), after: digest(after), changedFrom,
-            removedLength: before.length - changedFrom - suffix, insertedLength: after.length - changedFrom - suffix}];
+        const change: NonNullable<ReviewInput['previous']>['changes'][number] =
+            [[row.key, field], changedFrom, before.length - changedFrom - suffix, after.length - changedFrom - suffix];
+        return [change];
     }));
     const {result} = previous;
     if (result.status !== 'invalid' && (!validReviewRecord(result) || result.requestDigest !== previous.request.requestDigest))
         throw new Error('review-round-record-identity');
     const currentAliases = new Map(Object.entries(authority).map(([alias, item]) => [item.id, alias]));
-    const issues = result.status === 'invalid' ? [] : result.issues.map(({wire}) => ({
-        ...wire, authorityRefs: wire.authorityRefs.flatMap(alias => currentAliases.get(previous.request.authority[alias].id) ?? []),
-    }));
+    const issues = result.status === 'invalid' ? [] : result.issues.map(({wire}) =>
+        reviewPreviousIssue(wire, wire.authorityRefs.flatMap(alias => currentAliases.get(previous.request.authority[alias].id) ?? [])));
     return {issues,
         changes, protocolIssue: result.status === 'invalid' ? result.code : null};
 }
@@ -126,8 +208,9 @@ function currentEdition(edition: AssembledEdition) {
 export function createJournalReview(edition: AssembledEdition, manifest: BlockManifest, plan: EditorialPlan,
     reviewId: string, previous?: ReviewPrevious): JournalReviewRequest {
     assertBlockManifest(manifest);
-    const grants = reviewSectionGrants(manifest);
-    assertEditorialPlan(plan, Object.values(grants));
+    if (manifest.versions.review !== BLOCK_VERSIONS.review) throw new Error('review-manifest-version');
+    assertEditorialPlan(plan, Object.values(reviewSectionGrants(manifest)));
+    const {authority, sectionRows, reasonRows, grants} = buildReviewAuthority(edition.content, manifest, plan, edition.analysis);
     const {closure} = edition;
     if (!currentEdition(edition) || plan.planDigest !== closure.planDigest || Object.keys(closure.blockRevisionDigests).length !== manifest.blocks.length ||
         manifest.blocks.some(block => !Object.hasOwn(closure.blockRevisionDigests, block.blockKey)))
@@ -136,12 +219,11 @@ export function createJournalReview(edition: AssembledEdition, manifest: BlockMa
         previous.request.generationRunId !== manifest.run.generationRunId || previous.request.configurationVersion !== manifest.configuration.version ||
         previous.request.binding.reviewId === reviewId || digest(previous.request.grants) !== digest(grants)))
         throw new Error('review-round-identity');
-    const {authority, rows} = buildReviewAuthority(edition.content, manifest, plan, grants);
     const binding = ReviewBindingSchema.parse({reviewId, ...closure, reviewerVersion: BLOCK_VERSIONS.review});
     const input = ReviewInputSchema.parse({
         version: BLOCK_VERSIONS.review, round: previous ? 2 : 1, editionDraftDigest: binding.editionDraftDigest, planDigest: binding.planDigest,
         authority: Object.fromEntries(Object.entries(authority).map(([alias, value]) => [alias, value.text])),
-        sections: rows, previous: previous ? previousRound(previous, rows, authority) : null,
+        sections: sectionRows, reasons: reasonRows, previous: previous ? previousRound(previous, [...sectionRows, ...reasonRows], authority) : null,
     });
     const record = {generationRunId: manifest.run.generationRunId, configurationVersion: manifest.configuration.version,
         deadlineMs: manifest.deadlineMs, binding, input, grants, authority};
@@ -163,8 +245,9 @@ const invalid = (code: string): ReviewFailure => ({status: 'invalid', code});
 
 function supportsReviewRule(rule: ReviewIssue['ruleCode'], authority: Authority, blockKey: BlockKey) {
     if (rule === 'missing-content') return authority.kind === 'duty' && authority.id === blockKey;
-    if (rule === 'risk-conflict') return authority.id.startsWith('fact:risk:') || authority.id.startsWith('claim:avoid:');
-    return authority.kind === 'claim' || authority.kind === 'fact';
+    if (rule === 'risk-conflict') return authority.id.startsWith('fact:risk:') ||
+        ['claim:avoid:', 'claim:review:', 'claim:conditional:'].some(prefix => authority.id.startsWith(prefix));
+    return authority.kind === 'claim' || authority.kind === 'fact' || authority.kind === 'snapshot';
 }
 
 export function parseJournalReview(request: JournalReviewRequest, text: string): JournalReviewResult {
@@ -177,38 +260,45 @@ export function parseJournalReview(request: JournalReviewRequest, text: string):
     // field validation; duplicate rule codes can conceal a substantive issue.
     if (decoded.duplicates.some(({path}) => path.length < 3 || path[0] !== 'issues' || typeof path[1] !== 'number' ||
         (path.length === 3 && path[2] === 'ruleCode') || !isReviewStyleNote(rawIssues[path[1]]))) return invalid('duplicate-json-key');
-    const validated = reviewOutputSchema(request.input.sections.length).safeParse({issues: rawIssues.filter(row => !isReviewStyleNote(row))});
+    const validated = reviewOutputSchema(request.input.sections.length, request.input.reasons.length).safeParse({issues: rawIssues.filter(row => !isReviewStyleNote(row))});
     if (!validated.success) return invalid('review-wire-structure');
     try { assertPublicJson(validated.data); } catch { return invalid('review-nonpublic-json'); }
-    const known = new Map(request.input.sections.map(section => [section.key, section]));
+    const known = new Map([...request.input.sections, ...request.input.reasons].map(row => [row.key, row]));
     const diagnoses = new Map<string, ReviewDiagnosis>();
     const sorted = [...validated.data.issues].sort((a, b) => stableCompare(digest(a), digest(b)));
     for (const wire of sorted) {
         const {ruleCode, relatedKeys, fieldPath: [alias, variant], quote, authorityRefs, repairInstruction} = wire;
-        const section = known.get(alias);
-        if (!section || wire.responsibleKeys[0] !== alias || relatedKeys.includes(alias) || new Set(relatedKeys).size !== relatedKeys.length ||
+        const row = known.get(alias);
+        if (!row || wire.responsibleKeys[0] !== alias || relatedKeys.includes(alias) || new Set(relatedKeys).size !== relatedKeys.length ||
             relatedKeys.some(key => !known.has(key))) return invalid('review-block-scope');
-        if (!quote.trim() || !section[variant].includes(quote)) return invalid('review-quote');
+        if (!quote.trim() || !copyFor(row, variant)?.includes(quote)) return invalid('review-quote');
         if (!repairInstruction.trim() || externalInstruction(repairInstruction)) return invalid('review-repair-instruction');
-        const applicable = new Set([section, ...relatedKeys.map(key => known.get(key)!)].flatMap(item => item.authorityRefs));
+        const applicable = new Set([row, ...relatedKeys.map(key => known.get(key)!)].flatMap(item => item.authorityRefs));
         if (new Set(authorityRefs).size !== authorityRefs.length || authorityRefs.some(key => !applicable.has(key)))
             return invalid('review-authority-scope');
         const authorities = authorityRefs.map(key => request.authority[key]);
         const blockKey = request.grants[alias];
         const related = relatedKeys.map(key => request.grants[key]).sort(stableCompare);
         if (!authorities.some(authority => supportsReviewRule(ruleCode, authority, blockKey))) return invalid('review-authority-rule');
-        if (!authorityRefs.some(ref => section.authorityRefs.includes(ref) && supportsReviewRule(ruleCode, request.authority[ref], blockKey)))
+        if (!authorityRefs.some(ref => row.authorityRefs.includes(ref) && supportsReviewRule(ruleCode, request.authority[ref], blockKey)))
             return invalid('review-authority-owner');
         const attributed = {
             code: ruleCode, fieldPath: [variant], blockKey, relatedKeys: related,
             parentRevisionDigest: request.binding.blockRevisionDigests[blockKey],
             relatedRevisionDigests: Object.fromEntries(related.map(key => [key, request.binding.blockRevisionDigests[key]])),
             authorityRefs: authorities.map(item => item.id),
-            received: {quote, related: relatedKeys.map(key => ({key: request.grants[key], quote: known.get(key)![variant].slice(0, 160)}))},
+            received: {quote, authority: authorities.map(({id, text}) => ({id, text})),
+                related: relatedKeys.map(key => {
+                    const owner = known.get(key)!;
+                    const text = copyFor(owner, variant) ?? ('reason' in owner ? owner.reason : owner.full);
+                    return {key: request.grants[key], quote: text.slice(0, 160)};
+                })},
             detail: repairInstruction,
         };
-        const key = `${alias}/${variant}/${ruleCode}`;
-        if (!diagnoses.has(key)) diagnoses.set(key, {wire, attributed, issueDigest: digest({binding: request.binding, attributed})});
+        const key = variant === 'reason' ? alias : `${alias}/${variant}/${ruleCode}`;
+        const prior = diagnoses.get(key);
+        if (variant === 'reason' && prior && digest(prior.wire) !== digest(wire)) return invalid('review-reason-issue-limit');
+        if (!prior) diagnoses.set(key, {wire, attributed, issueDigest: digest({binding: request.binding, attributed})});
     }
     const record = {requestDigest: request.requestDigest, binding: request.binding, rawDigest: decoded.rawDigest,
         issues: [...diagnoses.values()]};

@@ -115,7 +115,7 @@ type Work = {
 export type TimelineInput = {
     config: PlanningConfig; evidence: ConfigurationEvidence | null;
     claimedAtMs: number; nowMs: number; deadlineMs: number;
-    work: Work; phase: 'before-editorial' | 'editorial' | 'review' | 'closing';
+    work: Work; phase: 'before-editorial' | 'analysis-revision' | 'editorial' | 'review' | 'closing';
     planningStage: 'initial' | 'remaining';
     waitMs?: number; preparationMs: number; fusionMs: number; compilationMs: number; finalizationMs: number; commitMs: number;
     scheduling?: 'waves';

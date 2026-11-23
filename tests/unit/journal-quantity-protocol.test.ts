@@ -470,7 +470,7 @@ describe('quantity applicability preserves original statements', () => {
         expect(migrated.opportunities[0].reason).toContain('25公里');
         expect(validateAnalysisQuantities(migrated, current, currentSupport)).toContain('quantity-assertion-expired');
     });
-    it('rechecks a block prose repeat against current evidence even if the typed display stays valid', () => {
+    it('keeps authored repetition for review while revalidating the typed display', () => {
         const withVisibility = (value: number) => {
             const input = generationFixture('quantity-protocol');
             for (const series of input.evidence.series.filter(s => s.field === 'visibility'))
@@ -486,8 +486,8 @@ describe('quantity applicability preserves original statements', () => {
         expect(validateAnalysisQuantities(ai, original, originalSupport, 'block-publication')).toEqual([]);
         const migrated = migrateAnalysisQuantityReferences(ai, original, current, originalSupport, currentSupport, identityMap);
         const issues = validateAnalysisQuantities(migrated, current, currentSupport, 'block-publication');
-        expect(issues).toContain('analysis-free-quantity');
-        expect(issues).not.toContain('quantity-assertion-expired');
+        expect(issues).toEqual([]);
+        expect(migrated.opportunities[0].reason).toContain(wire.opportunities[0].reason[0].explanation);
         expect(validateAnalysisQuantities(ai, original, originalSupport)).toContain('analysis-free-quantity');
     });
     it('accepts a still-true remaining bound as time advances', () => {

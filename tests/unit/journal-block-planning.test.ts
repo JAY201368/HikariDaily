@@ -9,7 +9,7 @@ import {
     batchModelRequest, checkActualReview, checkCallCapacity, configurationIdentity, createAnalysisFactSheet, createBlockCatalogs,
     createBlockManifest, createDispatchBudget, createEditorialPlan, createGroupContexts, estimateEditionTimeline,
     makeBatchEnvelope, measureModelPrompt, packBlockBatches, planEditionBatches, planReviewRounds, reviewOutputSchema,
-    reviewSectionGrants, reviewSectionType, serializeModelPrompt, windowKey,
+    reviewReasonGrants, reviewSectionGrants, reviewSectionType, serializeModelPrompt, windowKey,
     type CallEnvelope, type ConfigurationEvidence, type PlanningConfig, type ReviewAuthorityShape, type ReviewInput,
     type ReviewMeasurement, type TimelineInput,
 } from '../../src/server/journal/generation/blocks';
@@ -77,6 +77,10 @@ function shapeFor(sample: Awaited<ReturnType<typeof prep>>): ReviewAuthorityShap
             key, duty: sample.plan.duties[blockKey].owns,
             sectionType: reviewSectionType(sample.manifest.blocks.find(block => block.blockKey === blockKey)!.objectId),
             authorityRefs: ['a0'], ownedBy: [],
+        })),
+        reasons: Object.entries(reviewReasonGrants(sample.manifest)).map(([key, blockKey]) => ({
+            key, duty: '解释摄影依据。', authorityRefs: ['a0'], exports: ['s0'],
+            reasonType: sample.manifest.blocks.find(block => block.blockKey === blockKey)!.kind as 'opportunity' | 'window' | 'sunset',
         }))};
 }
 const roundCalls = (profile: PlanningConfig = config): [CallEnvelope, CallEnvelope] => [
@@ -371,22 +375,25 @@ describe('T01 frozen block planning', () => {
         expect(noMeasure).toMatchObject({state: 'measurement-required', reason: 'review-copy-envelope'});
         expect(noMeasure.hardBounds[0].promptBytes).toBeGreaterThan(SITE_MODEL_BUDGET.inputBytes);
         const measurement: ReviewMeasurement = {identity: configurationIdentity(compatible), source: 'controlled UTF-8 fixture',
-            reservedAuthorityBytes: 2500, copy: Object.fromEntries(shape.sections.map(s => [s.sectionType, {short: 120, full: 500}]))};
+            reservedAuthorityBytes: 2500, reasons: {text: {opportunity: 500, window: 450, sunset: 450}, reservedAuthorityBytes: 20_000}, copy: Object.fromEntries(shape.sections.map(s => [s.sectionType, {short: 120, full: 500}]))};
         const planned = planReviewRounds(shape, compatible, evidence, measurement);
         expect(planned.state).toBe('fits');
         if (!('rounds' in planned) || !planned.rounds) throw new Error('missing planned review rounds');
         expect(planned.rounds[1].promptBytes).toBeGreaterThan(planned.rounds[0].promptBytes + 50_000);
         expect(planned.rounds[1].httpBodyBytes).toBeGreaterThan(planned.rounds[1].promptBytes);
-        const expectedKeys = shape.sections.map(section => section.key);
-        const input: ReviewInput = {...shape, round: 1, previous: null, sections: shape.sections.map(({key, duty, authorityRefs, ownedBy}) => ({
+        expect(planReviewRounds(shape, compatible, evidence, {...measurement, reasons: undefined})).toMatchObject({
+            state: 'measurement-required', reason: 'review-reason-envelope'});
+        const expectedKeys = {sections: shape.sections.map(section => section.key), reasons: shape.reasons.map(reason => reason.key)};
+        const input: ReviewInput = {...shape, round: 1, previous: null,
+            reasons: shape.reasons.map(({key, duty, authorityRefs, exports}) => ({key, duty, authorityRefs, exports, reason: '在窗边调整机位。'})),
+            sections: shape.sections.map(({key, duty, authorityRefs, ownedBy}) => ({
             key, duty, authorityRefs, ownedBy, short: '整理近处物体的轮廓。', full: '在窗边把台面和墙角作为构图边界。',
         }))};
         expect(checkActualReview(input, expectedKeys, compatible, evidence, planned.rounds[0])).toMatchObject({capacity: {state: 'fits'}, exceededPlan: false});
 
         const later: ReviewInput = {...input, round: 2, previous: {
-            issues: [{ruleCode: 'missing-content', responsibleKeys: ['s0'], relatedKeys: ['s1'], fieldPath: ['s0', 'short'],
-                quote: '整理近处物体的轮廓', authorityRefs: ['a0'], repairInstruction: '给出当前最值得拍摄的主体。'}],
-            changes: [{fieldPath: ['s0', 'short'], before: digest('before'), after: digest('after'), changedFrom: 0, removedLength: 5, insertedLength: 7}],
+            issues: [[['s0', 'short'], 'missing-content', '整理近处物体的轮廓', ['a0'], '给出当前最值得拍摄的主体。', ['s1']]],
+            changes: [[['s0', 'short'], 0, 5, 7]],
             protocolIssue: null,
         }};
         const actualSecond = checkActualReview(later, expectedKeys, compatible, evidence, planned.rounds[1]);
@@ -398,7 +405,9 @@ describe('T01 frozen block planning', () => {
         expect(() => checkActualReview({...input, sections: input.sections.slice(1)}, expectedKeys, compatible, evidence)).toThrow('review-round-shape');
         const smallContext = {...evidence, capacity: {...evidence.capacity, maxContextTokens: 10_000}};
         expect(checkCallCapacity(planned.rounds[0], compatible, smallContext)).toMatchObject({state: 'infeasible', reason: 'context-tokens'});
-        expect(reviewOutputSchema(input.sections.length).safeParse({issues: [], body: 'extra'}).success).toBe(false);
+        expect(() => checkActualReview({...input, reasons: input.reasons.slice(1)}, expectedKeys, compatible, evidence)).toThrow('review-round-shape');
+        expect(() => checkActualReview({...input, reasons: [...input.reasons.slice(1), input.reasons[1]]}, expectedKeys, compatible, evidence)).toThrow('review-round-shape');
+        expect(reviewOutputSchema(input.sections.length, input.reasons.length).safeParse({issues: [], body: 'extra'}).success).toBe(false);
         console.info('T01 full review rounds:', JSON.stringify({hard: planned.hardBounds, planned: planned.rounds}));
     });
 

@@ -1,5 +1,5 @@
 import { allCopies, applyEditorial, createFoundation, renderJournalCopy } from '../../../../content/journal';
-import { finalizeReaderSections, READER_FINALIZATION_VERSION } from '../../../../content/journal/editorial';
+import type { finalizeReaderSections } from '../../../../content/journal/editorial';
 import { fuseJournalAnalysis } from '../../../../domain/photography/fusion';
 import { digest } from '../../store/contracts';
 import { BlockAIAnalysisSchema, type AIAnalysis, type JournalContent, type KnowledgeSelection } from '../contracts';
@@ -7,10 +7,9 @@ import { SCOPED_REFERENCE_VERSION } from '../quantity-contracts';
 import { checkJournal, validateAIAnalysis } from '../validation';
 import { scopedKnowledgeKey } from './catalog';
 import { matchesAcceptedContext, validateBlock, type AcceptedBlock, type CompilerInputs } from './compiler';
-import { sectionFreeText } from './compiler-steps';
 import type { BlockContext } from './context';
 import { assertEditorialPlan, type EditorialPlan } from './editorial-plan';
-import { assertBlockManifest, type BlockKey, type BlockManifest, type BlockStage } from './manifest';
+import { assertBlockManifest, BLOCK_VERSIONS, type BlockKey, type BlockManifest, type BlockStage } from './manifest';
 import { MasterJournalSchema, type BlockIssue } from './wire';
 
 export type AttributedBlockIssue = BlockIssue & {
@@ -128,13 +127,13 @@ export function assembleAnalysis(read: BlockRead, inputs: CompilerInputs, parame
     const issues = validateAIAnalysis(parsed.data, inputs.models, inputs.knowledge, inputs.catalogs.supportIndex,
         inputs.catalogs.references, 'block-publication');
     if (issues.length) return analysisIssues(issues, stage.blocks);
-    const fusion = fuseJournalAnalysis(inputs.models.photography, inputs.models.sunset, parsed.data, parameters);
+    const fusion = fuseJournalAnalysis(inputs.models.photography, inputs.models.sunset, parsed.data, parameters, 'authored');
     return {ok: true, analysis: parsed.data, fusion};
 }
 
 export function journalEditionDraftDigest(analysis: AIAnalysis, content: JournalContent) {
     const exports = allCopies(content).map(copy => [copy.id, renderJournalCopy(content, copy, 'short'), renderJournalCopy(content, copy, 'full')]);
-    return digest({version: READER_FINALIZATION_VERSION, analysis, content, exports});
+    return digest({version: BLOCK_VERSIONS.validator, analysis, content, exports});
 }
 
 export type AssembledEdition = {
@@ -161,26 +160,22 @@ export function assembleJournal(
     const sections = editorial.blocks.filter(block => block.kind === 'section');
     assertEditorialPlan(plan, sections.map(section => section.blockKey));
     if (plan.fusionDigest !== digest(fusion)) return stop('assembly-plan-fusion');
-    const {sections: final, changes} = finalizeReaderSections(sections.map(section => section.value));
+    const final = sections.map(section => section.value);
     const base = createFoundation(models, fusion, knowledge, coverage);
     if (digest(allCopies(base).map(copy => [copy.id, copy.factIds])) !== digest(final.map(copy => [copy.id, copy.factIds])))
         return stop('assembly-section-envelope');
     const content = applyEditorial(base, final);
     const master = MasterJournalSchema.safeParse({analysis, content});
     if (!master.success) return stop('assembly-master-schema');
-    const free = new Map(sections.map(section => [section.value.id, {
-        short: sectionFreeText(section.sectionSources!.short), full: sectionFreeText(section.sectionSources!.full),
-    }]));
     const exact: AttributedBlockIssue[] = [];
     for (const block of sections) {
         const context = read.contexts.find(context => context.block.blockKey === block.blockKey)!;
         const validation = validateBlock(block, context, inputs);
         if (validation.issues) exact.push(...validation.issues.map(issue => locate(block.blockKey, block, issue)));
     }
-    const checked = checkJournal(content, models, fusion, analysis, knowledge, free, 'block-publication');
+    const checked = checkJournal(content, models, fusion, analysis, knowledge, undefined, 'block-publication');
     const programIssues: string[] = [];
-    const copyCodes = new Set(['unsafe-text', 'incomplete-copy',
-        'free-factual-value', 'free-physical-claim', 'risk-action', 'knowledge-scope', 'knowledge-topic']);
+    const copyCodes = new Set(['unsafe-text', 'empty-copy', 'knowledge-scope', 'knowledge-topic']);
     for (const description of checked.issues) {
         const separator = description.indexOf(':');
         const code = separator < 0 ? description : description.slice(0, separator);
@@ -194,5 +189,5 @@ export function assembleJournal(
     if (exact.length || programIssues.length) return {ok: false, issues: exact, programIssues: [...new Set(programIssues)]};
     const closure = {editionDraftDigest: journalEditionDraftDigest(analysis, content), planDigest: plan.planDigest,
         blockRevisionDigests: Object.fromEntries(manifest.blocks.map(spec => [spec.blockKey, accepted[spec.blockKey].revisionDigest]))};
-    return {ok: true, edition: {analysis, content, closure, finalization: changes}};
+    return {ok: true, edition: {analysis, content, closure, finalization: []}};
 }

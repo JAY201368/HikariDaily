@@ -34,6 +34,10 @@ const evidenceSchema = z.strictObject({
 const reviewSchema = z.strictObject({
     identity: modelIdentity, source: sourceText, copy: z.record(z.string(), z.strictObject({short: positive, full: positive})),
     reservedAuthorityBytes: natural,
+    reasons: z.strictObject({
+        text: z.strictObject({opportunity: positive, window: positive, sunset: positive}),
+        reservedAuthorityBytes: natural,
+    }).optional(),
 });
 export const BlockRunMeasurementsSchema = z.strictObject({
     mode: z.enum(['acceptance', 'calibration', 'test']),
@@ -148,7 +152,7 @@ export function planRunWork(planning: PlanningInputs, nowMs: number, evidence: C
     const base = {config, evidence, claimedAtMs: run.claimedAtMs, nowMs, deadlineMs, phase: work.phase,
         planningStage: work.initial ? 'initial' as const : 'remaining' as const, waitMs: work.waitMs,
         scheduling: 'waves' as const,
-        preparationMs: 0, fusionMs: work.phase === 'before-editorial' ? fusionMs : 0,
+        preparationMs: 0, fusionMs: work.phase === 'before-editorial' || work.phase === 'analysis-revision' ? fusionMs : 0,
         compilationMs: compilePerCallMs * (work.repairs.length + work.fixed.length + work.reviews.length + Number(work.keepRepairReserve)),
         compilationPerCallMs: compilePerCallMs, fixedAnalysis, fixedEditorial, pack,
         finalizationMs, commitMs,

@@ -47,6 +47,7 @@ function measurements(config: PlanningConfig, verifiedParallelism = 1): BlockRun
         durations: (['analysis', 'editorial', 'analysis-repair', 'editorial-repair', 'review', 'review-followup'] as const)
             .map(kind => ({kind, maxPromptBytes: 262_144, maxOutputBytes: 262_144, providerMs: 700, sampleCount: 1, timedOut: false, source}))},
         review: {identity, source, reservedAuthorityBytes: 8_000,
+            reasons: {text: {opportunity: 500, window: 450, sunset: 450}, reservedAuthorityBytes: 20_000},
             copy: Object.fromEntries(['headline', 'lead', 'light', 'timeline', 'sunset', 'advice', 'goal', 'timing', 'composition', 'operation', 'film', 'alternative']
                 .map(section => [section, {short: 300, full: 500}]))},
         batch: {source, unbornEditorialBytesPerBlock: 4_000, unbornRepairBytesPerBlock: 2_000,
@@ -169,6 +170,16 @@ describe('frozen full-issue block execution', () => {
     it('repairs a contradictory role and preserves cross-batch repeated copy and frozen siblings', async () => {
         const first = 'section:headline', second = 'section:portrait:film', owner = 'section:landscape:film';
         const result = await harness('multi-window', {handle({call, inputs}) {
+            const review = reviewFor(call);
+            if (review?.input.round === 1) {
+                const {alias, section} = agreeSection(review, first);
+                const quote = '继续等待这个窗口。';
+                expect(section.short).toContain(quote);
+                const authority = section.authorityRefs.find(key => review.authority[key].id.startsWith('claim:review:') &&
+                    section.short.includes(review.authority[key].text.split('时态')[0]))!;
+                return ok({issues: [{ruleCode: 'risk-conflict', responsibleKeys: [alias], relatedKeys: [], fieldPath: [alias, 'short'],
+                    quote, authorityRefs: [authority], repairInstruction: '把已过时段作为当天记录。'}]});
+            }
             if (call.request.operation !== 'generation' || !call.request.purpose.includes('editorial')) return;
             const context = call.dispatch.context;
             if (!('groups' in context)) return;
@@ -342,11 +353,115 @@ describe('edition review and absolute dispatch limits', () => {
         const candidate = generated(result);
         const reviewRequests = result.requests.flatMap(call => reviewFor(call) ?? []);
         expect(reviewRequests).toHaveLength(2);
-        expect(reviewRequests[1].input.previous).toMatchObject({issues: [{ruleCode: 'missing-content'}], changes: [{insertedLength: expect.any(Number)}]});
+        expect(reviewRequests[1].input.previous?.issues.map(row => row[1])).toEqual(['missing-content']);
+        expect(reviewRequests[1].input.previous?.changes[0][3]).toBeGreaterThan(0);
         expect(candidate.proof.binding.editionDraftDigest).toBe(reviewRequests[1].binding.editionDraftDigest);
         expect(repairs(result.events).flatMap(row => row.operation.blockKeys)).toEqual([key]);
         expect(result.budget.reviewRemaining).toBe(0);
     }, 40_000);
+
+    it('repairs a public analysis reason and an editorial issue before binding the full second review', async () => {
+        const sample = cases.get('multi-window')!;
+        const id = sample.inputs.models.photography.opportunities.find(item => item.goal === 'rain-reflections')!.id;
+        const analysisKey = id as BlockKey;
+        const editorialKey = 'section:landscape:film';
+        const falseObservation = '路面已经积水，倒影现在清晰可见。';
+        const repairText = '若路面有积水，降低机位拍倒影。';
+        const result = await harness('multi-window', {handle({call, inputs}) {
+            const review = reviewFor(call);
+            if (review?.input.round === 1) {
+                const row = review.input.reasons.find(item => review.grants[item.key] === analysisKey)!;
+                expect(row.reason).toBe(falseObservation);
+                expect(row.exports.length).toBeGreaterThan(1);
+                const authority = row.authorityRefs.find(ref => review.authority[ref].id === 'fact:ground-observation')!;
+                expect(review.input.authority[authority]).toContain('无湿路面、积水或倒影的地表观测');
+                return ok({issues: [reportProblem(review, editorialKey), {
+                    ruleCode: 'contradiction', responsibleKeys: [row.key], relatedKeys: [], fieldPath: [row.key, 'reason'],
+                    quote: falseObservation, authorityRefs: [authority], repairInstruction: '改成可操作的积水条件拍法。',
+                }]});
+            }
+            if (review?.input.round === 2) {
+                const row = review.input.reasons.find(item => review.grants[item.key] === analysisKey)!;
+                expect(row.reason).toBe(repairText);
+                expect(review.input.previous?.issues.map(item => [item[0], item[2]])).toContainEqual([[row.key, 'reason'], falseObservation]);
+                expect(review.input.previous?.changes.map(item => item[0])).toContainEqual([row.key, 'reason']);
+                return ok({issues: []});
+            }
+            return ok(body(call, inputs, context => {
+                if (context.block.blockKey === analysisKey) return {...analysisWire(context, inputs),
+                    reason: [{explanation: call.request.operation === 'repair' ? repairText : falseObservation, quantities: []}]};
+                if (context.block.blockKey === editorialKey && call.request.operation === 'repair')
+                    return {...sectionWire(context, context.block.rank), full: [{text: '选黑白胶片表现窗边亮部与深色背景的层次。'}]};
+                return standardWire(context, inputs);
+            }));
+        }})();
+        const {edition, proof} = generated(result);
+        const requests = result.requests.flatMap(call => reviewFor(call) ?? []);
+        expect(requests.map(request => [request.input.sections.length, request.input.reasons.length])).toEqual([[31, 67], [31, 67]]);
+        expect(repairs(result.events).flatMap(row => row.operation.blockKeys)).toEqual([analysisKey, editorialKey]);
+        expect(requests[0].binding.planDigest).not.toBe(requests[1].binding.planDigest);
+        expect(proof.binding).toEqual(requests[1].binding);
+        expect(matchesJournalReviewProof(edition, proof)).toBe(true);
+        const final = requests[1].input.reasons.find(row => requests[1].grants[row.key] === analysisKey)!;
+        for (const sectionKey of final.exports) {
+            const id = requests[1].grants[sectionKey].slice('section:'.length);
+            expect(renderJournalCopy(edition.content, allCopies(edition.content).find(copy => copy.id === id)!, 'full')).toContain(repairText);
+        }
+        const rebound = result.events.flatMap(event => event.type === 'rebound' ? [event] : []);
+        expect(rebound.length).toBeGreaterThan(0);
+        for (const event of rebound) {
+            const key = event.accepted.blockKey;
+            expect(requests[0].binding.blockRevisionDigests[key]).toBe(event.expectedRevisionDigest);
+            expect(requests[1].binding.blockRevisionDigests[key]).toBe(event.accepted.revisionDigest);
+            expect(result.requests.filter(call => call.request.allowedWriteKeys.some(grant => grant === key))).toHaveLength(1);
+        }
+        const unaffected = 'section:portrait:film';
+        expect(requests[0].binding.blockRevisionDigests[unaffected]).toBe(requests[1].binding.blockRevisionDigests[unaffected]);
+        expect(result.dispatches.reviews).toBe(2);
+    }, 90_000);
+
+    it('requests a dependent repair only when its original alias cannot keep the same bound claim', async () => {
+        const analysisKey = 'opportunity:fnv64:2aa90a8e061478ea';
+        const dependent = 'section:street:advice';
+        const falseObservation = '街面已经积水，画面可见反光。';
+        let firstClaim: string | undefined, secondClaim: string | undefined;
+        const result = await harness('multi-window', {handle({call, inputs}) {
+            const review = reviewFor(call);
+            if (review?.input.round === 1) {
+                const row = review.input.reasons.find(item => review.grants[item.key] === analysisKey)!;
+                const authority = row.authorityRefs.find(ref => review.authority[ref].id === 'fact:ground-observation')!;
+                return ok({issues: [{ruleCode: 'contradiction', responsibleKeys: [row.key], relatedKeys: [], fieldPath: [row.key, 'reason'],
+                    quote: falseObservation, authorityRefs: [authority], repairInstruction: '依据未确认积水，重估画面价值。'}]});
+            }
+            if (review) return ok({issues: []});
+            return ok(body(call, inputs, context => {
+                if (context.block.blockKey === analysisKey) {
+                    const repairing = call.request.operation === 'repair';
+                    return {...analysisWire(context, inputs), imageLevel: repairing ? 1 : 3,
+                        reason: [{explanation: repairing ? '沿建筑边缘取景，留出前景的层次。' : falseObservation, quantities: []}]};
+                }
+                if (context.block.blockKey === 'section:timeline') return {
+                    short: [{text: '沿建筑边缘取景。'}], full: [{text: '选择能遮雨的构图位置。'}], knowledgeKeys: [],
+                };
+                if (context.block.blockKey === dependent) {
+                    const [alias, claim] = Object.entries(context.claimKeys).find(([, id]) => context.editorial?.claims[id]?.act === 'recommend')!;
+                    if (call.request.operation === 'repair') {
+                        secondClaim = claim;
+                        expect(context.repair?.issues.some(issue =>
+                            ['claim-out-of-scope', 'block-draft-structure', 'dependency-claim-changed'].includes(issue.code))).toBe(true);
+                    } else firstClaim = claim;
+                    return {short: [{claim: alias}], full: [{claim: alias}, {text: '沿建筑边缘取景。'}], knowledgeKeys: []};
+                }
+                return standardWire(context, inputs);
+            }));
+        }})();
+        const {proof} = generated(result);
+        expect(firstClaim).toBeDefined();
+        expect(secondClaim).toBeDefined();
+        expect(firstClaim).not.toBe(secondClaim);
+        expect(repairs(result.events).flatMap(row => row.operation.blockKeys)).toEqual([analysisKey, dependent]);
+        expect(proof.binding).toEqual(reviewFor(result.requests.at(-1)!)?.binding);
+    }, 90_000);
 
     it.each(['invalid-first', 'both-concerned', 'refused'] as const)('preserves failure correctly when review is %s', async scenario => {
         const key = 'section:landscape:composition';
@@ -455,6 +570,7 @@ describe('edition review and absolute dispatch limits', () => {
         const measured = measurements(config);
         measured.review.copy = Object.fromEntries(Object.keys(measured.review.copy).map(section => [section, {short: 2, full: 2}]));
         measured.review.reservedAuthorityBytes = 0;
+        measured.review.reasons = {text: {opportunity: 2, window: 2, sunset: 2}, reservedAuthorityBytes: 0};
         const result = await harness('multi-window', {measured})();
         generated(result);
         expect(result.events.some(event => event.type === 'planned' && typeof event.decision === 'object' &&

@@ -122,7 +122,7 @@ describe('block compile, proof and response ownership', () => {
         expect(accept(preference, multiple.inputs, {windowKeys: keys}).value).toEqual(keys.map(key => preference.catalog.preferredWindowKeys[key]));
     });
 
-    it('rejects unsupported units, precision, scope and free literals, retaining independent field paths', () => {
+    it('rejects invalid typed quantities and permits authored literal text', () => {
         const context = multiple.contexts.find(c => c.block.kind === 'window' && multiple.inputs.catalogs.quantities
             .repairChoices(c.catalog.scope!, [], [c.block.objectId]).length > 0)!;
         const {catalog} = context;
@@ -141,9 +141,12 @@ describe('block compile, proof and response ownership', () => {
             {explanation: '预留二十分钟，先用前景衬托主体的轮廓。', quantities: []},
         ]});
         expect(free.compiled).toBeDefined();
-        expect(validateBlock(free.compiled!, context, multiple.inputs).issues).toContainEqual({
-            code: 'analysis-free-quantity', fieldPath: ['reason', 0, 'explanation'],
-        });
+        expect(validateBlock(free.compiled!, context, multiple.inputs).accepted).toBeDefined();
+        const invalidReference = compileBlock(context, multiple.inputs, {...analysisWire(context, multiple.inputs),
+            factIds: ['constructor']});
+        expect(invalidReference.issues).toContainEqual(expect.objectContaining({
+            code: 'reference-out-of-scope', fieldPath: ['factIds', 0],
+        }));
         const supportedUnit = selected.displays[0][0];
         const precision = compileBlock(context, multiple.inputs, {...wire, reason: [{explanation, quantities: [
             {id: selected.id, display: {unit: supportedUnit, precision: 0, mode: 'gte', threshold: 2.356}},
@@ -151,7 +154,7 @@ describe('block compile, proof and response ownership', () => {
         expect(precision.issues?.[0].code).toMatch(/^quantity-/u);
     });
 
-    it('revalidates same-reason quantity repeats, conversions and bounds through assembly', () => {
+    it('revalidates structured quantity proof through assembly while preserving exact authored text', () => {
         const {inputs, contexts} = multiple;
         const window = inputs.models.photography.windows.find(window =>
             Math.abs((Date.parse(window.range.end) - Date.parse(window.range.start)) / 60_000 - 18.54) < 0.005)!;
@@ -173,17 +176,13 @@ describe('block compile, proof and response ownership', () => {
         for (const text of ['窗口19分钟。', '窗口约20分钟。', '窗口不足18分钟。', '另一窗口只有约19分钟。',
             '本窗口剩余约19分钟。', '窗口约19分钟；云量80%。', '窗口约19分钟但降雨量翻倍。']) {
             const compiled = compileBlock(context, inputs, wire(text)).compiled!;
-            expect(validateBlock(compiled, context, inputs).issues ?? [], text).toContainEqual({
-                code: 'analysis-free-quantity', fieldPath: ['reason', 0, 'explanation'],
-            });
+            expect(validateBlock(compiled, context, inputs).accepted, text).toBeDefined();
         }
         const bounded: Request = {...quantity, display: {...quantity.display, mode: 'lt', threshold: 20}};
         expect(accept(context, inputs, wire('窗口不到20分钟。', [bounded])).reason?.blocks[0].explanation).toBe('窗口不到20分钟。');
         for (const text of ['窗口约19分钟。', '窗口不足19分钟。']) {
             const compiled = compileBlock(context, inputs, wire(text, [bounded])).compiled!;
-            expect(validateBlock(compiled, context, inputs).issues ?? [], text).toContainEqual({
-                code: 'analysis-free-quantity', fieldPath: ['reason', 0, 'explanation'],
-            });
+            expect(validateBlock(compiled, context, inputs).accepted, text).toBeDefined();
         }
         const selected = [quantity, clockQuantity];
         const repeated = wire(`窗口在${clock}开始；总时长约19分钟。`, selected);
@@ -200,9 +199,7 @@ describe('block compile, proof and response ownership', () => {
         }]};
         for (const text of ['主推窗口还剩四小时min。', '主推窗口还剩至多至少四小时。']) {
             const compiled = compileBlock(startedContext, inputs, {...allRemains, reason: [{...allRemains.reason[0], explanation: text}]}).compiled!;
-            expect(validateBlock(compiled, startedContext, inputs).issues ?? [], text).toContainEqual({
-                code: 'analysis-free-quantity', fieldPath: ['reason', 0, 'explanation'],
-            });
+            expect(validateBlock(compiled, startedContext, inputs).accepted, text).toBeDefined();
         }
         const accepted = Object.fromEntries(contexts.map(item => [
             item.block.blockKey, accept(item, inputs, item === context ? repeated :
@@ -216,49 +213,31 @@ describe('block compile, proof and response ownership', () => {
         later.photography.assessedAt = new Date(Date.parse(justStarted.range.start) + 5 * 60_000).toISOString();
         later.photography.windows.find(item => item.id === justStarted.id)!.remainingRange!.start = later.photography.assessedAt;
         const rechecked = validateAnalysisQuantities(result.analysis, later, inputs.catalogs.supportIndex, 'block-publication');
-        expect(rechecked).toContain(`analysis-free-quantity:${justStarted.id}`);
+        expect(rechecked).toEqual([]);
         expect(rechecked).not.toContain('quantity-assertion-expired');
         const incorrectClockRole = compileBlock(context, inputs, wire(`窗口于${clock}结束。`, [clockQuantity])).compiled!;
-        expect(validateBlock(incorrectClockRole, context, inputs).issues).toContainEqual({
-            code: 'analysis-free-quantity', fieldPath: ['reason', 0, 'explanation'],
-        });
+        expect(validateBlock(incorrectClockRole, context, inputs).accepted).toBeDefined();
         const acrossReasons = compileBlock(context, inputs, {...draft, reason: [
             {explanation: '窗口约19分钟；总云', quantities: [quantity]}, {explanation: '量80%。', quantities: []},
         ]}).compiled!;
-        expect(validateBlock(acrossReasons, context, inputs).issues).toContainEqual({code: 'analysis-free-quantity', fieldPath: ['reason']});
+        expect(validateBlock(acrossReasons, context, inputs).accepted).toBeDefined();
     });
 
-    it('explains how to repair a wet-surface assertion without introducing a free quantity', () => {
-        const {contexts, groups, inputs, manifest, facts} = multiple;
+    it('preserves wet-surface, numeric and conditional language in the compiled reason', () => {
+        const {contexts, groups, inputs} = multiple;
         const context = contexts.find(({block}) => block.kind === 'opportunity' &&
             inputs.models.photography.opportunities.some(opportunity => opportunity.id === block.objectId && opportunity.goal === 'rain-reflections'))!;
-        const key = context.block.blockKey;
-        const initial = makeBatchEnvelope(groups, [key]);
+        const initial = makeBatchEnvelope(groups, [context.block.blockKey]);
         const draft = analysisWire(context, inputs);
-        const withReason = (text: string) => JSON.stringify({b0: {...draft, reason: [{explanation: text, quantities: []}]}});
         expect(initial.message.instructions).toContain('湿面、积水或倒影写成条件拍法');
         expect(initial.message.instructions).toContain('天气测值、钟点、等级和窗口时长用 quantities');
-        const rejected = compileBatchDraft(withReason('雨面反光勾勒行人剪影，沿檐下调整取景。'), initial, inputs).receipts[0];
-        expect(rejected).toMatchObject({state: 'validation-failed', issues: [{code: 'analysis-unobserved-surface'}]});
-        if (rejected.state !== 'validation-failed') throw new Error('expected failed surface assertion');
-        const repairGroups = createGroupContexts(manifest, inputs.catalogs, facts, [key], {repairs: {[key]: rejected.repair}});
-        const repair = makeBatchEnvelope(repairGroups, [key]);
-        expect(repair.message.instructions).toContain('analysis-unobserved-surface：');
-        expect(repair.message.instructions).not.toContain('analysis-free-quantity：');
-        expect(JSON.stringify(repair.message.responseSchema)).not.toContain('"minLength":8');
-        const scene = '若路面有积水，降低机位拍路灯倒影。';
-        const numericRewrite = compileBatchDraft(withReason(`总短波辐射归零。${scene}`), repair, inputs).receipts[0];
-        expect(numericRewrite).toMatchObject({state: 'validation-failed', issues: [{code: 'analysis-free-quantity'}]});
-        if (numericRewrite.state !== 'validation-failed') throw new Error('expected failed numeric assertion');
-        const numericGroups = createGroupContexts(manifest, inputs.catalogs, facts, [key], {repairs: {[key]: numericRewrite.repair}});
-        expect(makeBatchEnvelope(numericGroups, [key]).message.instructions).toContain('analysis-free-quantity：');
-        for (const text of [scene, '拍半身', '若有积水，贴近湿地面收入倒影。', '等风速下降再架相机',
-            '画面留出30%的空白', '按预报准备后先拍3张合照'])
-            expect(compileBatchDraft(withReason(text), repair, inputs).receipts[0]).toMatchObject({state: 'accepted'});
-        for (const text of ['若有积水，改拍倒影。路面已经积水。', '带上雨伞，路面有积水。'])
-            expect(compileBatchDraft(withReason(text), repair, inputs).receipts[0]).toMatchObject({
-                state: 'validation-failed', issues: [{code: 'analysis-unobserved-surface'}],
+        for (const text of ['若路面有积水，降低机位拍路灯倒影。', '拍半身', '等风速下降再架相机',
+            '总短波辐射归零。', '带上雨伞，路面有积水。', '画面留出30%的空白']) {
+            const raw = JSON.stringify({b0: {...draft, reason: [{explanation: text, quantities: []}]}});
+            expect(compileBatchDraft(raw, initial, inputs).receipts[0]).toMatchObject({
+                state: 'accepted', accepted: {value: {reason: text}},
             });
+        }
     });
 
     it('revalidates a short analysis reason through block assembly while retaining the legacy schema minimum', () => {
@@ -380,7 +359,7 @@ describe('deterministic master, attribution and all consumer copy', () => {
         expect(completed(stage).edition.closure).toEqual(edition.closure);
     });
 
-    it('allows copy style in both variants while locating risk, time and unsupported editorial facts', () => {
+    it('keeps authored risk, time and factual-looking copy while blocking unsafe text', () => {
         const stage = editorialStage(multiple);
         const headline = section(stage, 'section:headline'), timeline = section(stage, 'section:timeline');
         const past = Object.keys(headline.claimKeys).find(key => stage.plan.claims[headline.claimKeys[key]].status === 'past')!;
@@ -390,8 +369,7 @@ describe('deterministic master, attribution and all consumer copy', () => {
         const pair = makeBatchEnvelope(stage.editorialGroups, [headline.block.blockKey, timeline.block.blockKey]);
         const responses = {[pair.slots[0].grant.wireKey]: conflict, [pair.slots[1].grant.wireKey]: sectionWire(timeline, 0)};
         const result = compileBatchDraft(JSON.stringify(responses), pair, stage.inputs);
-        expect(result.receipts).toMatchObject([{blockKey: 'section:headline', state: 'validation-failed',
-            issues: expect.arrayContaining([expect.objectContaining({code: 'window-past-action', fieldPath: ['short', 1, 'text']})])},
+        expect(result.receipts).toMatchObject([{blockKey: 'section:headline', state: 'accepted'},
             {blockKey: 'section:timeline', state: 'accepted'}]);
         const handbook = section(stage, 'section:portrait:composition');
         const foil = section(stage, 'section:portrait:operation');
@@ -401,27 +379,18 @@ describe('deterministic master, attribution and all consumer copy', () => {
             full: [{text: '让人物靠近窗边。最终呈现仍视现场而定。'}], knowledgeKeys: []};
         const handbookResult = compileBatchDraft(JSON.stringify({b0: styled, b1: good}), batch, stage.inputs);
         expect(handbookResult.receipts).toMatchObject([{state: 'accepted'}, {state: 'accepted'}]);
-        for (const text of ['若有积水，贴近湿地面收入倒影。', '等风速下降再架相机', '拍半身…', '画面留出30%的空白']) {
+        for (const text of ['若有积水，贴近湿地面收入倒影。', '等风速下降再架相机', '拍半身…', '画面留出30%的空白',
+            '若有积水，改拍倒影。路面已经积水。', '云量99%，靠窗拍半身。', '正文待补']) {
             const draft = {...good, short: [{text}], full: [{text}]};
             expect(accept(handbook, stage.inputs, draft).value).toMatchObject({short: text, full: text});
         }
-        for (const [text, code] of [
-            ['若有积水，改拍倒影。路面已经积水。', 'free-physical-claim'],
-            ['云量99%，靠窗拍半身。', 'free-factual-value'],
-            ['<script>alert()</script>拍窗边。', 'unsafe-text'],
-            ['正文待补', 'incomplete-copy'],
-        ]) {
+        for (const text of ['<script>alert()</script>拍窗边。', '窗边​站立。']) {
             const compiled = compileBlock(handbook, stage.inputs, {...good, short: [{text}]}).compiled!;
-            expect(validateBlock(compiled, handbook, stage.inputs).issues).toContainEqual({code, fieldPath: ['short']});
+            expect(validateBlock(compiled, handbook, stage.inputs).issues).toContainEqual({code: 'unsafe-text', fieldPath: ['short']});
         }
-        const risky = structuredClone(stage.inputs.models);
-        risky.photography.risks.push({code: 'heavy-rain', start: risky.evidence.requestedRange.start, end: risky.evidence.requestedRange.end,
-            message: '持续降雨。', sourceIds: []});
-        const unsafe = compileBlock(handbook, {...stage.inputs, models: risky}, {...good, short: [{text: '前往河岸拍摄人物。'}]}).compiled!;
-        expect(validateBlock(unsafe, handbook, {...stage.inputs, models: risky}).issues).toContainEqual({code: 'risk-action', fieldPath: ['short']});
     });
 
-    it('keeps a past action canceled while checking independent travel and a different active window', () => {
+    it('passes past or future travel wording to the reviewer without interpreting negation', () => {
         const stage = editorialStage(multiple);
         const context = section(stage, 'section:goal:blue-city');
         const claimed = (status: 'past' | 'future') => Object.keys(context.claimKeys).find(key => {
@@ -438,20 +407,17 @@ describe('deterministic master, attribution and all consumer copy', () => {
         expect(outdoorInvitation(canceled)).toBe(true);
         for (const text of ['现在仍可前往河岸拍摄。', '这一段不再作为出发目标但现在出发去河岸。',
             '这一段不再作为出发目标，仍可前往河岸。', canceled + '仍可前往岸边。', '这段不得不出发。']) {
-            const bad = compileBlock(context, stage.inputs, draft(text)).compiled!;
-            expect(validateBlock(bad, context, stage.inputs).issues ?? [], text).toContainEqual(expect.objectContaining({
-                code: 'window-past-action', fieldPath: ['short', 1, 'text'],
-            }));
+            expect(accept(context, stage.inputs, draft(text)).value, text).toMatchObject({short: expect.stringContaining(text)});
         }
         const risky = structuredClone(stage.inputs.models);
         risky.photography.risks.push({code: 'heavy-rain', start: risky.evidence.requestedRange.start, end: risky.evidence.requestedRange.end,
             message: '持续降雨。', sourceIds: []});
         const riskyInputs = {...stage.inputs, models: risky};
         const compiled = compileBlock(context, riskyInputs, draft(canceled)).compiled!;
-        expect(validateBlock(compiled, context, riskyInputs).issues).toEqual([{code: 'risk-action', fieldPath: ['full']}]);
+        expect(validateBlock(compiled, context, riskyInputs).accepted).toBeDefined();
     });
 
-    it('accepts suffix hypotheses for wet-surface technique and rejects independent observations', () => {
+    it('preserves suffix hypotheses and independent observations for semantic review', () => {
         const stage = editorialStage(multiple);
         const context = section(stage, 'section:timeline');
         const active = Object.keys(context.claimKeys).find(key => {
@@ -468,10 +434,7 @@ describe('deterministic master, attribution and all consumer copy', () => {
         for (const text of [condition + '路面已经积水。', '雨面反光出现时，先保城市轮廓，路面已经积水。',
             '雨面反光出现时先保城市轮廓但路面已经积水。',
             '雨面反光已出现，先保城市轮廓。', '现场已经拍到了雨面反光出现时，先保城市轮廓。']) {
-            const compiled = compileBlock(context, stage.inputs, draft(text)).compiled!;
-            expect(validateBlock(compiled, context, stage.inputs).issues ?? [], text).toContainEqual({
-                code: 'free-physical-claim', fieldPath: ['full'],
-            });
+            expect(accept(context, stage.inputs, draft(text)).value, text).toMatchObject({full: expect.stringContaining(text)});
         }
     });
 
@@ -565,7 +528,9 @@ describe('review is read-only and bound to exact final copy', () => {
         const request = createJournalReview(edition, stage.manifest, plan, 'review-first');
         expect(journalReviewModelRequest(request)).toMatchObject({operation: 'review', allowedWriteKeys: []});
         expect(request.input.sections).toHaveLength(allCopies(edition.content).length);
-        expect(edition.finalization.some(change => change.path === 'portrait:composition.full')).toBe(true);
+        expect(edition.finalization).toEqual([]);
+        expect(request.input.sections.find(row => row.key === byBlock(request, 'section:portrait:composition'))?.full)
+            .toContain('沿用已选主拍安排');
         const issue = missingContent(request);
         const response = parseJournalReview(request, JSON.stringify({issues: [issue, issue]}));
         expect(response).toMatchObject({status: 'issues', issues: [{attributed: {
@@ -581,7 +546,7 @@ describe('review is read-only and bound to exact final copy', () => {
         expect(authorizeReviewReopen(edition, response, {...old, revisionDigest: digest('new')}, [entry.issueDigest])).toBeNull();
         expect(authorizeReviewReopen(edition, response, accepted['section:portrait:light'], [entry.issueDigest])).toBeNull();
         for (const [edit, code] of [
-            [{quote: '沿用已选主拍安排'}, 'review-quote'],
+            [{quote: '按选定时段组织拍摄'}, 'review-quote'],
             [{authorityRefs: ['a99999']}, 'review-authority-scope'],
             [{responsibleKeys: ['s999']}, 'review-block-scope'],
             [{fieldPath: [issue.relatedKeys[0], 'full'], responsibleKeys: [issue.relatedKeys[0]], relatedKeys: issue.responsibleKeys,

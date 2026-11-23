@@ -1,10 +1,8 @@
-import { finalizeReaderText } from '../../../../content/journal/editorial';
 import type { KnowledgeSelection, ModelArtifact } from '../contracts';
-import { blockExplanationQuantityIssues, joinedExplanationQuantityIssues } from '../quantity-protocol';
 import { bindScopedReason } from '../scoped-quantities';
 import { scopedReferenceInspector } from '../reference-scopes';
 import type { ReasonBinding } from '../quantity-contracts';
-import { analysisReasonIssues, editorialCopyIssues, editorialKnowledgeIssues, outdoorInvitation, publicationActionClauses } from '../validation';
+import { blockTextIssues, editorialKnowledgeIssues } from '../validation';
 import type { BlockCatalogs } from './catalog';
 import type { BlockContext } from './context';
 import { canWriteEditorialClaim, type EditorialPlan } from './editorial-plan';
@@ -144,106 +142,23 @@ const compileSection: CompileStep<'section'> = (draft, {block, catalog, claimKey
         {id: block.objectId, short: render('short'), full: render('full'), factIds: [...block.factIds], knowledgeKeys}, null, sectionSources);
 };
 
-function validateReason<K extends 'opportunity' | 'window' | 'sunset'>(block: BlockFragment<K>, context: BlockContext, inputs: CompilerInputs) {
-    const {catalog} = context;
-    if (!block.reason || !catalog.scope) throw new Error('block-reason-required');
-    const scope = catalog.scope;
-    const {models, catalogs} = inputs;
-    const ranges = catalogs.references.rules.forScope(scope).ranges;
-    const window = scope.kind === 'tradeoff' ? catalogs.references.rules.windows.get(scope.id)! : null;
-    const opportunity = scope.kind === 'opportunity' ? scope.id : window?.opportunityId ?? null;
-    const factIds = [...block.value.factIds, ...('factors' in block.value ? block.value.factors.flatMap(factor => factor.factIds) : [])];
-    const checks = (text: string) => analysisReasonIssues(text, models, opportunity, ranges, factIds, 'block-publication');
+function validateReason<K extends 'opportunity' | 'window' | 'sunset'>(block: BlockFragment<K>) {
+    if (!block.reason) throw new Error('block-reason-required');
     const local = block.reason.blocks.flatMap((item, index) =>
-        sortedUnique([...blockExplanationQuantityIssues(item), ...checks(item.explanation)])
-            .map(code => issue(code, ['reason', index, 'explanation'])));
+        blockTextIssues(item.explanation).map(code => issue(code, ['reason', index, 'explanation'])));
     if (block.reason.blocks.length > 1) {
         const joint = block.reason.blocks.map(item => item.explanation).join('');
-        local.push(...sortedUnique([...joinedExplanationQuantityIssues(block.reason.blocks), ...checks(joint)])
-            .filter(code => !local.some(item => item.code === code)).map(code => issue(code, ['reason'])));
+        local.push(...blockTextIssues(joint).filter(code => !local.some(item => item.code === code)).map(code => issue(code, ['reason'])));
     }
-    const action = block.reason.blocks.some(item => temporalAction(item.explanation).invites || outdoorInvitation(item.explanation));
-    if (window?.status === 'past' && action)
-        local.push(issue('window-past-action', ['reason']));
-    if (window && window.qualification !== 'eligible' && action)
-        local.push(issue('window-qualification-action', ['reason'], [window.qualification]));
-    if (models.photography.risks.some(risk => risk.code !== 'air-quality' && ranges.some(range =>
-        Date.parse(risk.start) < Date.parse(range.end) && Date.parse(risk.end) > Date.parse(range.start))) &&
-        block.reason.blocks.some(item => outdoorInvitation(item.explanation)))
-        local.push(issue('risk-action', ['reason']));
     return local;
 }
 
-export function sectionFreeText(parts: SectionPart[]) {
-    // Authority always replaces a complete segment. Delimit it when checking
-    // author-written factual claims, while retaining text split across text parts.
-    return finalizeReaderText(parts.map(part => part.kind === 'text' ? part.value : '。').join(''));
-}
-function temporalAction(text: string, editorial = false) {
-    const clauses = editorial ? publicationActionClauses(text) : text.split(/[。！？；，\n]/u).map(clause => clause.trim());
-    const invites = clauses.some(clause => !/^(?:别|不要|无需|不必|停止|取消|放弃|不再|不宜|不安排|不推荐)/u.test(clause) &&
-        /继续(?:等待|等候|守候|蹲守)|(?:现在|仍可|还可|还得|接下来).{0,8}(?:前往|等待|等候|守候|出发|赶到)|(?:等待|等候|守候)(?:该|这个|此|下个)?(?:窗口|时段|机会)|(?:窗口|时段|机会).{0,6}(?:尚未开始|还没开始|继续有效|尚可赶上|仍可赶上)|(?:抓紧|赶紧).{0,6}(?:拍摄|出发|到场)/u.test(clause));
-    const retired = clauses.some(clause => /(?:窗口|时段|机会).{0,6}(?:已结束|已经结束|已过|错过)|(?:列入|归入|仅作|只作)当天记录/u.test(clause));
-    return {invites, retired};
-}
-
-export function checkSectionActions(parts: SectionPart[], context: BlockContext, inputs: CompilerInputs, variant: keyof SectionSources): BlockIssue[] {
-    const {plan, models} = inputs;
-    const note = context.editorial;
-    if (!plan || !note) throw new Error('block-section-plan');
-    const issues: BlockIssue[] = [];
-    const claims = Object.values(plan.claims).filter(claim => context.block.windowIds.includes(claim.windowId));
-    const referenced = (part: SectionPart) => part.kind === 'claim' ? plan.claims[part.id!] :
-        part.kind === 'fact' ? claims.find(claim => claim.windowId === part.id) : undefined;
-    let last: ReturnType<typeof referenced>;
-    for (let index = 0; index < parts.length; index++) {
-        const item = parts[index];
-        if (item.kind !== 'text') {
-            last = referenced(item);
-            continue;
-        }
-        const start = index;
-        let text = item.value;
-        while (parts[index + 1]?.kind === 'text') text += parts[++index].value;
-        const finalized = finalizeReaderText(text);
-        const {invites, retired} = temporalAction(finalized, true);
-        const named = claims.filter(claim => models.photography.opportunities.some(opportunity => opportunity.id === claim.opportunityId && text.includes(opportunity.title)));
-        const near = last ?? (parts[index + 1] && referenced(parts[index + 1]));
-        const scope = named.length ? named : near ? [near] : claims;
-        const path = [variant, start, 'text'];
-        const scheduled = invites || !!(near || named.length) && outdoorInvitation(finalized, 'block-publication');
-        if (scheduled && (scope.length === 0 || scope.every(claim => claim.status === 'past')))
-            issues.push(issue('window-past-action', path, scope.map(claim => claim.id)));
-        else if (scheduled && scope.length && scope.every(claim => claim.status === 'past' || claim.qualification !== 'eligible'))
-            issues.push(issue('window-qualification-action', path, scope.map(claim => claim.id)));
-        if (retired && (near || named.length) && scope.every(claim => claim.status !== 'past'))
-            issues.push(issue('window-future-as-past', path, scope.map(claim => claim.id)));
-        if (/(?:今天|本期|当前)?(?:没有|无|不存在)(?:合资格的)?主推(?:时段|窗口)?/u.test(text) && plan.publicPlan.main &&
-            (context.block.objectId === 'headline' || context.block.objectId === 'lead' || context.block.objectId === 'timeline'))
-            issues.push(issue('edition-main-conflict', path, [plan.publicPlan.main]));
-        if (/(?:建议|主推|首选|优先).{0,6}(?:该|此|这个)?(?:时段|窗口)|(?:窗口|时段).{0,6}(?:列为主推|作为主推)/u.test(text) &&
-            (scope.length === 0 || scope.every(claim => claim.act !== 'recommend')))
-            issues.push(issue('window-main-conflict', path, scope.map(claim => claim.id)));
-        if (/(?:天气|降雨|风力)?(?:风险|资格).{0,4}(?:已经解除|已解除|肯定通过|确定通过)|(?:没有|无|不存在)(?:任何|天气)?(?:风险|危险)/u.test(text) &&
-            (models.photography.risks.length || scope.some(claim => claim.qualification !== 'eligible')))
-            issues.push(issue('risk-claim-conflict', path));
-        if (context.block.objectId === 'sunset' && models.sunset.overall.level === null &&
-            /(?:霞色|晚霞|霞光|天空).{0,8}(?:一定|肯定|准会|将会|会出现|满天|必然|鲜艳)/u.test(text))
-            issues.push(issue('unknown-sunset-promoted', path));
-    }
-    return issues;
-}
-
-const validateSection: ValidateStep<'section'> = ({value, sectionSources}, context, inputs) => {
+const validateSection: ValidateStep<'section'> = ({value, sectionSources}, _context, inputs) => {
     if (!sectionSources) throw new Error('block-section-sources');
     const {models, knowledge} = inputs;
     const issues = (['short', 'full'] as const).flatMap(variant => {
-        const text = finalizeReaderText(value[variant]);
-        const free = sectionFreeText(sectionSources[variant]);
-        return [
-            ...editorialCopyIssues(text, models, free, 'block-publication').map(code => issue(code, [variant])),
-            ...checkSectionActions(sectionSources[variant], context, inputs, variant),
-        ];
+        const source = sectionSources[variant].map(part => part.value).join('');
+        return blockTextIssues(source).map(code => issue(code, [variant]));
     });
     for (const [index, key] of value.knowledgeKeys.entries())
         issues.push(...editorialKnowledgeIssues(value.id, key, models, knowledge).map(code => issue(code, ['knowledgeKeys', index])));
@@ -253,9 +168,9 @@ const validateSection: ValidateStep<'section'> = ({value, sectionSources}, conte
 export const BlockSteps = {
     opportunity: {compile: compileOpportunity, validate: validateReason<'opportunity'>},
     window: {compile: compileWindow, validate: validateReason<'window'>},
-    sunset: {compile: compileSunset, validate: (block, context, inputs) => [
+    sunset: {compile: compileSunset, validate: (block, _context, inputs) => [
         ...(block.value.physicalLevel !== null && inputs.models.sunset.overall.level === null ? [issue('unknown-sunset-promoted', ['physicalLevel'], [null])] : []),
-        ...validateReason(block, context, inputs),
+        ...validateReason(block),
     ]},
     preferences: {compile: compilePreferences, validate: (block, _context, {models}) => block.value.flatMap((id, index) =>
         models.photography.windows.some(window => window.id === id && isPreferredWindow(window)) ? [] : [issue('ineligible-preference', ['windowKeys', index])])},

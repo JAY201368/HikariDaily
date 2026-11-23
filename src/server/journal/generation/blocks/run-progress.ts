@@ -3,7 +3,7 @@ import type { FusionParameters } from '../../../../domain/photography/fusion';
 import type { SiteModelExecution } from '../../model';
 import type { AssembledEdition } from './assembly';
 import type { CallEnvelope, DispatchBudget, DispatchOperation } from './budget';
-import type { BlockReceipt } from './compiler';
+import type { AcceptedBlock, BlockReceipt } from './compiler';
 import type { GroupContext, RepairContext } from './context';
 import type { AnalysisFactSheet, EditorialPlan } from './editorial-plan';
 import type { BlockKey, BlockManifest } from './manifest';
@@ -60,6 +60,7 @@ export type RunProgressEvent =
     | {type: 'compiled'; dispatchId: string; atMs: number; durationMs: number; rawDigest: string; envelopeIssues: unknown; blocks: BlockReceipt[]}
     | {type: 'analysis-assembled'; atMs: number; analysisDigest: string; fusionDigest: string}
     | {type: 'reopen'; atMs: number; blockKey: BlockKey; expectedRevisionDigest: string; repair: RepairContext}
+    | {type: 'rebound'; atMs: number; expectedRevisionDigest: string; accepted: AcceptedBlock}
     | {type: 'reviewed'; dispatchId: string; atMs: number; result: JournalReviewResult}
     | {type: 'assembled'; atMs: number; closure: AssembledEdition['closure']}
     | {type: 'waiting'; atMs: number; untilMs: number; dispatchIds: string[]}

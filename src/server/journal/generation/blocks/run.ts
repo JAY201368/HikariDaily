@@ -10,13 +10,13 @@ import { projectJournalModels } from '../service';
 import { assembleAnalysis, assembleJournal, type AssembledEdition, type AttributedBlockIssue } from './assembly';
 import { createDispatchBudget, RUN_TECHNICAL_LIMIT, type CallEnvelope, type DispatchOperation } from './budget';
 import { createBlockCatalogs } from './catalog';
-import { acceptedBlockSummary, compileBatchDraft, type AcceptedBlock, type BlockReceipt, type CompilerInputs } from './compiler';
-import { batchModelRequest, createGroupContexts, makeBatchEnvelope, type BatchEnvelope, type RepairContext } from './context';
+import { acceptedBlockSummary, compileBatchDraft, compileBlock, matchesAcceptedContext, validateBlock, type AcceptedBlock, type BlockReceipt, type CompilerInputs } from './compiler';
+import { batchModelRequest, createGroupContexts, makeBatchEnvelope, type AcceptedBlockSummary, type BatchEnvelope, type RepairContext } from './context';
 import { createAnalysisFactSheet, createEditorialPlan, type EditorialPlan } from './editorial-plan';
 import { createBlockManifest, type BlockKey, type BlockManifest, type BlockStage, type PlanningConfig, type RunIdentity } from './manifest';
 import { authorizeDeterministicReopen, authorizeReviewReopen, createJournalReview, journalReviewModelRequest,
     matchesJournalReviewProof, parseJournalReview, type JournalReviewRequest, type ReviewPrevious } from './review';
-import { checkActualReview, type ReviewProof } from './review-contract';
+import { checkActualReview, reviewReasonGrants, reviewSectionGrants, type ReviewProof } from './review-contract';
 import { realBlockExecutionClock, safeParseIssue, settleBlockCall, type BlockCall, type BlockCallExecutor, type BlockExecutionClock } from './run-execution';
 import { bindRunMeasurements, createRunPlanning, operationOrder, packRepairs, planRunWork, previewFusion, RunPlanUnavailable, stageKeys,
     type BlockRunMeasurements, type PackedRunBatch } from './run-planning';
@@ -140,9 +140,11 @@ export async function runJournalBlocks(input: BlockRunInput, dependencies: Block
     let firstPlanning = true;
     let previous: ReviewPrevious | undefined;
     const summaries = () => Object.fromEntries(Object.values(accepted).map(block => [block.blockKey, acceptedBlockSummary(block)]));
-    const groups = (keys: BlockKey[], planningOnly = false, repairs?: Record<string, RepairContext>) => createGroupContexts(
-        manifest, compiler.catalogs, facts, keys, {accepted: planningOnly ? undefined : summaries(), plan: editorialPlan ?? (planningOnly ? planner.preview : undefined),
-            planningOnly, repairs});
+    const groups = (keys: BlockKey[], planningOnly = false, repairs?: Record<string, RepairContext>,
+        acceptedSummaries: Record<string, AcceptedBlockSummary> = summaries()) => createGroupContexts(
+        manifest, compiler.catalogs, facts, keys, {accepted: planningOnly ? undefined : acceptedSummaries,
+            plan: editorialPlan ?? (planningOnly ? planner.preview : undefined), planningOnly, repairs});
+    let preRepairSummaries: Record<string, AcceptedBlockSummary> | undefined;
     const currentReviews = () => previous ? [planner.reviewBounds[1]] as const : planner.reviewBounds;
 
     function observe(outcome: DispatchOutcome, size: CallEnvelope) {
@@ -313,7 +315,7 @@ export async function runJournalBlocks(input: BlockRunInput, dependencies: Block
         }
     }
 
-    function repairPartitions(stage: BlockStage) {
+    function repairPartitions(stage: BlockStage, prior?: Record<string, AcceptedBlockSummary>) {
         const partitions = new Map<string, Record<string, RepairContext>>();
         const stageSet = new Set(stageKeys(manifest, stage));
         for (const [key, {partition, repair}] of pending) {
@@ -322,7 +324,7 @@ export async function runJournalBlocks(input: BlockRunInput, dependencies: Block
             current[key] = repair;
             partitions.set(partition, current);
         }
-        return [...partitions.values()].map(repairs => groups(Object.keys(repairs) as BlockKey[], false, repairs));
+        return [...partitions.values()].map(repairs => groups(Object.keys(repairs) as BlockKey[], false, repairs, prior));
     }
 
     async function planWork(stage: BlockStage | 'review' | 'closing', fixed: CallEnvelope[], retries: Retry[],
@@ -330,12 +332,14 @@ export async function runJournalBlocks(input: BlockRunInput, dependencies: Block
         const beforeEditorial = stage === 'analysis';
         const unseen = (kind: BlockStage) => stageKeys(manifest, kind).filter(key => !spent(key, 'initial'));
         const repairs = stage === 'analysis' || stage === 'editorial' ? packRepairs(planner, repairPartitions(stage), evidence()) : [];
+        const downstream = beforeEditorial && preRepairSummaries ?
+            packRepairs(planner, repairPartitions('editorial', preRepairSummaries), evidence()).map(batch => batch.size) : [];
         const planned = planRunWork(planner, now(), evidence(), {
             analysis: beforeEditorial ? groups(unseen('analysis')) : [],
             editorial: beforeEditorial ? groups(unseen('editorial'), true) : stage === 'editorial' ? groups(unseen('editorial')) : [],
             repairs,
-            reviews: reviewing ?? currentReviews(), fixed,
-            initial: firstPlanning, phase: beforeEditorial ? 'before-editorial' : stage === 'editorial' ? 'editorial' : stage,
+            reviews: reviewing ?? currentReviews(), fixed: [...fixed, ...downstream],
+            initial: firstPlanning, phase: beforeEditorial ? (previous ? 'analysis-revision' : 'before-editorial') : stage === 'editorial' ? 'editorial' : stage,
             keepRepairReserve: stage !== 'closing' && !previous && pending.size === 0 &&
                 !fixed.some(call => call.kind.endsWith('-repair')), waitMs: Math.max(0, ...retries.map(retry => retry.untilMs - now())),
         });
@@ -415,8 +419,9 @@ export async function runJournalBlocks(input: BlockRunInput, dependencies: Block
     async function review(edition: AssembledEdition) {
         const request = createJournalReview(edition, manifest, editorialPlan!, randomUUID(), previous);
         const planned = planner.reviewBounds[request.input.round - 1];
-        const measured = checkActualReview(request.input, Object.keys(request.grants), config, evidence(), planned);
-        await append({type: 'planned', atMs: now(), decision: {actualReview: measured, sections: Object.keys(request.grants)}});
+        const coverage = {sections: Object.keys(reviewSectionGrants(manifest)), reasons: Object.keys(reviewReasonGrants(manifest))};
+        const measured = checkActualReview(request.input, coverage, config, evidence(), planned);
+        await append({type: 'planned', atMs: now(), decision: {actualReview: measured, ...coverage}});
         if (measured.capacity.state !== 'fits') return stop(measured.capacity.reason, measured);
         const reviewing = request.input.round === 1 ? [measured.call, planner.reviewBounds[1]] as const : [measured.call] as const;
         let operation: Operation | undefined;
@@ -467,13 +472,51 @@ export async function runJournalBlocks(input: BlockRunInput, dependencies: Block
                 await reopen(merged.issues);
             }
         }
-        const {analysis, fusion} = await analysisStage();
-        await append({type: 'analysis-assembled', atMs: now(), analysisDigest: digest(analysis), fusionDigest: digest(fusion)});
-        editorialPlan = createEditorialPlan(manifest, models, facts, fusion);
-        await append({type: 'editorial-plan', atMs: now(), plan: editorialPlan});
+        async function refreshAnalysis() {
+            const merged = await analysisStage();
+            await append({type: 'analysis-assembled', atMs: now(), analysisDigest: digest(merged.analysis), fusionDigest: digest(merged.fusion)});
+            editorialPlan = createEditorialPlan(manifest, models, facts, merged.fusion);
+            await append({type: 'editorial-plan', atMs: now(), plan: editorialPlan});
+            return merged;
+        }
+        async function refreshEditorial() {
+            const contexts = groups(stageKeys(manifest, 'editorial')).flatMap(group => group.blocks);
+            const changed: AttributedBlockIssue[] = [];
+            for (const context of contexts) {
+                const key = context.block.blockKey;
+                const block = accepted[key];
+                if (!block || matchesAcceptedContext(block, context)) continue;
+                const inputs = {...compiler, plan: editorialPlan};
+                const compiled = compileBlock(context, inputs, block.original);
+                const validated = compiled.compiled && validateBlock(compiled.compiled, context, inputs);
+                if (validated?.accepted?.fragmentDigest === block.fragmentDigest) {
+                    // Reuse text and its exact bound fact/claim segments. A
+                    // short alias can resolve differently after a new selection.
+                    await append({type: 'rebound', atMs: now(), expectedRevisionDigest: block.revisionDigest, accepted: validated.accepted});
+                    accepted[key] = validated.accepted;
+                    continue;
+                }
+                const rebound = validated && validated.accepted;
+                const aliasChanges = block.kind === 'section' && rebound && rebound.kind === 'section' ?
+                    (['short', 'full'] as const).flatMap(field => block.sectionSources![field].flatMap((prior, index) => {
+                        const next = rebound.sectionSources![field][index];
+                        return digest(prior) === digest(next) ? [] : [{
+                            code: 'dependency-claim-changed', fieldPath: [field, index, 'claim'],
+                            received: {prior, current: next}, legalChoices: Object.keys(context.claimKeys),
+                            detail: '依据已变动。按本栏当前的主张及时间选择别名。',
+                        }];
+                    })) : [];
+                const issues = compiled.issues ?? (validated ? validated.issues : undefined) ?? aliasChanges;
+                if (!issues.length) return stop('editorial-rebind-invariant', {blockKey: key});
+                changed.push(...issues.map(issue => ({...issue, blockKey: key, relatedKeys: [], authorityRefs: [],
+                    parentRevisionDigest: block.revisionDigest, relatedRevisionDigests: {}})));
+            }
+            if (changed.length) await reopen(changed);
+        }
+        let {analysis, fusion} = await refreshAnalysis();
         while (true) {
             await stage('editorial');
-            const merged = assembleJournal(read(manifest.blocks.map(block => block.blockKey)), {...compiler, plan: editorialPlan},
+            const merged = assembleJournal(read(manifest.blocks.map(block => block.blockKey)), {...compiler, plan: editorialPlan!},
                 analysis, fusion, snapshot.coverage, knowledge);
             if (!merged.ok) {
                 if (merged.programIssues.length) return stop('edition-assembly-failed', merged);
@@ -498,7 +541,18 @@ export async function runJournalBlocks(input: BlockRunInput, dependencies: Block
                         proof, projection, generatedAt: new Date(now()).toISOString()}};
             }
             if (!reservations().reviewRemaining) return stop('review-budget-exhausted', {status: report.result.status});
-            if (report.result.status === 'issues') await reopen(report.result.issues.map(issue => issue.attributed), draft, report.result);
+            if (report.result.status === 'issues') {
+                const issues = report.result.issues.map(issue => issue.attributed);
+                const analyses = new Set(stageKeys(manifest, 'analysis'));
+                const needsAnalysis = issues.some(issue => analyses.has(issue.blockKey));
+                if (needsAnalysis) preRepairSummaries = summaries();
+                await reopen(issues, draft, report.result);
+                if (needsAnalysis) {
+                    ({analysis, fusion} = await refreshAnalysis());
+                    preRepairSummaries = undefined;
+                    await refreshEditorial();
+                }
+            }
         }
     } catch (error) {
         const failure = error instanceof RunPlanUnavailable ? error
