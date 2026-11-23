@@ -93,4 +93,4 @@ git diff --exit-code HEAD -- src/domain/photography src/server/journal/generatio
 
 组合 49/49 通过（T05 3、T03 33、T02 13）。模拟中断改为单轮只触发一次后重跑 T05 3/3 通过。类型、定向 ESLint、空白与冻结目录检查通过。直接调用 CLI 缺少显式授权参数时退出码 1 且返回 `SAMPLE_AUTHORIZATION_REQUIRED`。环境为 Darwin arm64、Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5、临时 PostgreSQL 18.4，基线 `f37b442`。主代理按脚本、引擎、测试、子进程夹具顺序，以 UTF-8 相对路径、NUL、文件内容、NUL 连接，核对 SHA-256 为 `a37fd3a48e333c0f5abd5b14c41f7556e25f39a126d0362bfbd07b1479a0d2df`。工作者配置为 `spec-worker-sol-xhigh`、gpt-6.2-sol / xhigh，未提供实际运行档位元数据。
 
-**A2/A3 待验。** 等待用户确认同一代表样本的一次真实模型运行及可解密隔离档案。当前无真实模型和真实天气派发，耗时、Token、缓存提升及真实正文质量仍待实测。
+**A2/A3 待验。** 2026-11-23 用户已授权一次 `deepseek-flash` 多窗口隔离运行。已通过本机独立回环 PostgreSQL 18.4 的迁移 029 和空账户、空任务、空期次检查，数据库在等待档案期间停止。当前仍缺可解密的独立活动模型档案，样本的实际模型派发为零。耗时、Token、缓存提升及真实正文质量仍待实测。
