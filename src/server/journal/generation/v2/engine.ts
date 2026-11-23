@@ -34,6 +34,9 @@ export type JournalV2ModelProfile =
     | {provider: 'codex-subscription'}
     | {provider: 'openai-compatible'; maxInFlightPerRun?: number; stageParams?: SiteHttpStageParams; escalationModel?: string | null};
 
+export type JournalV2Stage = 'preparation' | 'analysis' | 'editorial' | 'review' | 'assembly';
+export type JournalV2StageEvent = {stage: JournalV2Stage; state: 'started' | 'completed' | 'failed'};
+
 export type JournalV2Options = {
     identity: JournalV2RunIdentity;
     models: ModelArtifact;
@@ -48,6 +51,8 @@ export type JournalV2Options = {
     verifyAuthority?: (signal: AbortSignal) => Promise<void>;
     authorizeDispatch?: SiteModelRequest['authorize'];
     callModel?: typeof callSiteModel;
+    /** Trusted local observer. A completed stage has committed all its checkpoint writes. */
+    onStage?: (event: JournalV2StageEvent) => void;
     now?: () => number;
 };
 
@@ -179,6 +184,19 @@ class Execution {
 
     async verifyAuthority() {
         await this.through(async () => this.options.verifyAuthority?.(this.signal));
+    }
+
+    async stage<T>(stage: JournalV2Stage, work: () => Promise<T>) {
+        this.options.onStage?.({stage, state: 'started'});
+        let result: T;
+        try {
+            result = await work();
+        } catch (error) {
+            this.options.onStage?.({stage, state: 'failed'});
+            throw error;
+        }
+        this.options.onStage?.({stage, state: 'completed'});
+        return result;
     }
 
     async read(): Promise<JournalV2Checkpoint> {
@@ -413,21 +431,26 @@ class EditorialRun {
     async run() {
         let snapshot = await this.execution.read();
         if (snapshot.run.progress.status === 'running') {
-            this.execution.resetConcurrency();
-            await Promise.all(this.groups.map(group => this.writeInitial(group, snapshot)));
-            for (;;) {
-                snapshot = await this.execution.read();
-                if (await this.completePendingReviews(snapshot)) continue;
-                if (await this.repairOrResolve(snapshot)) continue;
-                if (!await this.reserveReviews(snapshot)) break;
-            }
-            snapshot = await this.execution.read();
+            await this.execution.stage('editorial', async () => {
+                this.execution.resetConcurrency();
+                await Promise.all(this.groups.map(group => this.writeInitial(group, snapshot)));
+            });
+            snapshot = await this.execution.stage('review', async () => {
+                for (;;) {
+                    const current = await this.execution.read();
+                    if (await this.completePendingReviews(current)) continue;
+                    if (await this.repairOrResolve(current)) continue;
+                    if (!await this.reserveReviews(current)) return current;
+                }
+            });
         }
-        const result = assembleJournalV2(snapshot, this.options.models, this.options.knowledge, this.foundation);
-        await this.execution.verifyAuthority();
-        await this.execution.mutate(checkpoint => checkpoint.run.progress.status === 'running'
-            ? {run: runUpdate(checkpoint, {status: 'assembled'})} : undefined);
-        return result;
+        return this.execution.stage('assembly', async () => {
+            const result = assembleJournalV2(snapshot, this.options.models, this.options.knowledge, this.foundation);
+            await this.execution.verifyAuthority();
+            await this.execution.mutate(checkpoint => checkpoint.run.progress.status === 'running'
+                ? {run: runUpdate(checkpoint, {status: 'assembled'})} : undefined);
+            return result;
+        });
     }
 
     private writeInitial(group: EditorialGroupPlan, snapshot: JournalV2Checkpoint) {
@@ -633,19 +656,21 @@ export async function runJournalV2(options: JournalV2Options) {
         throw new JournalV2EngineError('JOURNAL_V2_IDENTITY');
     const execution = new Execution(options);
     try {
-        const proposedDeadline = (options.claimStartedAt ?? execution.now()) + JOURNAL_V2_LIMITS.durationMs;
-        execution.setDeadline(proposedDeadline);
-        await execution.verifyAuthority();
-        const checkpoint = await execution.through(() => options.store.open({
-            identity: options.identity, proposedRunId: options.proposedRunId ?? randomUUID(), deadlineAt: new Date(proposedDeadline).toISOString(),
-        }));
-        if (digest(checkpoint.run.identity) !== digest(options.identity)) throw new JournalV2EngineError('JOURNAL_V2_IDENTITY');
-        execution.runId = checkpoint.run.runId;
-        execution.setDeadline(Date.parse(checkpoint.run.deadlineAt));
-        execution.restoreCooldown(checkpoint.run.progress.retryNotBeforeAt);
-        if (!['running', 'assembled'].includes(checkpoint.run.progress.status)) throw new JournalV2EngineError('JOURNAL_V2_RUN_CLOSED');
-        const {brief} = projectBrief(options.models, options.knowledge);
-        const frozen = await freezeAnalysis(execution, options, brief);
+        const {brief} = await execution.stage('preparation', async () => {
+            const proposedDeadline = (options.claimStartedAt ?? execution.now()) + JOURNAL_V2_LIMITS.durationMs;
+            execution.setDeadline(proposedDeadline);
+            await execution.verifyAuthority();
+            const checkpoint = await execution.through(() => options.store.open({
+                identity: options.identity, proposedRunId: options.proposedRunId ?? randomUUID(), deadlineAt: new Date(proposedDeadline).toISOString(),
+            }));
+            if (digest(checkpoint.run.identity) !== digest(options.identity)) throw new JournalV2EngineError('JOURNAL_V2_IDENTITY');
+            execution.runId = checkpoint.run.runId;
+            execution.setDeadline(Date.parse(checkpoint.run.deadlineAt));
+            execution.restoreCooldown(checkpoint.run.progress.retryNotBeforeAt);
+            if (!['running', 'assembled'].includes(checkpoint.run.progress.status)) throw new JournalV2EngineError('JOURNAL_V2_RUN_CLOSED');
+            return projectBrief(options.models, options.knowledge);
+        });
+        const frozen = await execution.stage('analysis', () => freezeAnalysis(execution, options, brief));
         const prefix = buildStablePrefix(brief, frozen.editorialPlan);
         if (frozen.briefDigest !== digest(brief) || frozen.stablePrefixDigest !== digestStablePrefix(prefix))
             throw new JournalV2EngineError('JOURNAL_V2_FROZEN_INPUT_CHANGED');

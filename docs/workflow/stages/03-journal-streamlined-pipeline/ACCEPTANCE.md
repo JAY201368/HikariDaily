@@ -76,3 +76,21 @@ git diff --check
 ```
 
 7/7 项通过。初次类型检查发现测试夹具的覆盖枚举值不匹配，修正后通过。验证环境为 Darwin arm64、Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5、临时回环 PostgreSQL 18.4，基线 `85fff49`。主代理按迁移、适配器、测试顺序以 UTF-8 相对路径、NUL、文件内容、NUL 连接，核对 SHA-256 为 `c53687c64db4d8f8e09b06eb3e68286d562a0dc3c5c79beb691b3af3a781a080`。工作者配置为 `spec-worker-sol-high`、gpt-6.2-sol / high，未提供实际运行模型和档位。验证仅覆盖隔离库，T05 组合取证。
+
+### T05-P1 · 隔离入口与真实进程离线恢复
+
+**A1 通过。** 运行正式隔离入口组合所用的引擎、短续租与 PostgreSQL 适配器，网络以 SSE 协议替身代替。多窗口样本在首轮审查提交后对 Node 子进程执行 SIGKILL。原进程 10 次替身派发，留有 30 栏已通过的同版证明和五条首轮审查。另一个 PID 在租约到期后重领新 fence，保持原 900 秒截止，原 30 栏逐字节保留且零重派。新增 6 次替身派发限于标题的两次返修和第二、三轮局部审查。最终装配 31 栏，确认同日活跃任务不可抢占，旧 fence 无法派发或写入。普通样本验证 `portrait:film` 确定性降级，缺测样本验证核心 `lead` 耗尽阻断，隔离库期次表零写入。
+
+采样入口只在显式授权参数和独立回环数据库存在时运行。输入须为拥有者私有文件，报告保存在私有目录。默认租约 60 秒、每 15 秒短续租，等待模型期间释放数据库连接与锁。检查点观测器在阶段写入提交后记录边界。输出区分已授权派发、已知/未知回执、缓存分母、阶段耗时与可审读正文。
+
+```sh
+HIKARI_TEST_DATABASE_URL=postgresql://hikari_checkpoint@127.0.0.1:55974/hikari_journal_v2_t05_test pnpm test:workspace tests/contracts/journal-v2-checkpoint-run.test.ts tests/unit/journal-v2-engine.test.ts tests/unit/journal-v2-analysis.test.ts
+pnpm typecheck
+pnpm exec eslint --max-warnings=0 scripts/journal-v2-sample.ts src/server/journal/generation/v2/engine.ts tests/contracts/journal-v2-checkpoint-run.test.ts tests/fixtures/journal-generation/v2-checkpoint-worker.ts
+git diff --check
+git diff --exit-code HEAD -- src/domain/photography src/server/journal/generation/blocks
+```
+
+组合 49/49 通过（T05 3、T03 33、T02 13）。模拟中断改为单轮只触发一次后重跑 T05 3/3 通过。类型、定向 ESLint、空白与冻结目录检查通过。直接调用 CLI 缺少显式授权参数时退出码 1 且返回 `SAMPLE_AUTHORIZATION_REQUIRED`。环境为 Darwin arm64、Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5、临时 PostgreSQL 18.4，基线 `f37b442`。主代理按脚本、引擎、测试、子进程夹具顺序，以 UTF-8 相对路径、NUL、文件内容、NUL 连接，核对 SHA-256 为 `a37fd3a48e333c0f5abd5b14c41f7556e25f39a126d0362bfbd07b1479a0d2df`。工作者配置为 `spec-worker-sol-xhigh`、gpt-6.2-sol / xhigh，未提供实际运行档位元数据。
+
+**A2/A3 待验。** 等待用户确认同一代表样本的一次真实模型运行及可解密隔离档案。当前无真实模型和真实天气派发，耗时、Token、缓存提升及真实正文质量仍待实测。
