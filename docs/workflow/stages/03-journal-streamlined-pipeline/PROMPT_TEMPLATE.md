@@ -15,3 +15,5 @@
 6. **绝不恢复“静态最坏估时提前自杀”**：去掉 `estimateEditionTimeline` 和前置校准测量表，严格以 15 分钟真实墙钟截止时间 + SSE 60s 空闲超时 / 180s 总超时 + 明确重试次数上限控制运行边界。
 7. **边缘降级必须有硬红线保护**：只有 6 类手册分项（`timing/light/composition/operation/film/alternative`）允许在 2 次返修耗尽后进入 `FALLBACK_READY`，且单期最多允许 3 栏；总览 5 栏、三题材 `advice`、所有动态 `goal:*` 永不降级；降级模板文案同样须通过安全校验且不含防御性免责尾句。
 8. **不动冻结领域模型**：`src/domain/photography/`（含 `evidence-analysis.ts`、`evidence-windows.ts`、`sunset-physics/`、`fusion/`）保持冻结边界，仅在 `src/server/journal/generation/v2/` 做候选聚合与结果回填映射。
+
+组内轻审与跨组主线审各最多三轮。后两轮组审仅传前缀和当轮改动栏目，跨组仅随总览或题材 `advice` 变动触发。最终 AI 稿，包括使用升级模型的二修稿，须完成同版适用审查。硬校验与语义审查共用两次返修额度，确定性降级栏只执行硬校验与降级计数。

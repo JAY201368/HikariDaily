@@ -55,14 +55,15 @@
   → 逐栏【确定性硬校验】（结构、必填、长度边界、安全文本、knowledgeKeys 合法性）
   → 合格栏目立即 Checkpoint 落库（ACCEPTED）；失败栏目进入单栏精准返修（最多 2 次）
 
-[阶段 3：分层轻量语义审查 · 4 组并行轻审 + 1 次跨组主线审 · 墙钟 ~20–30s]
+[阶段 3：分层轻量语义审查 · 4 组并行初审 + 1 次跨组主线初审 · 初审墙钟 ~20–30s]
   ├─ 组内语义轻审（每组独立调用，复用 StablePrefix + 本组 5–9 栏正文，输入 ~10–15 KB）
   └─ 跨组主线一致性审（1 次极轻调用，StablePrefix + 总览 5 栏与三题材 advice 短文，~8 KB）
   审查口径：仅 4 类高危项触发返修（事实/时态矛盾、风险/资格冲突、实质缺失/主线冲突、明显防御性免责尾句）
   审查输出：宽松容错列表 { sectionId, field, category, reason, fixHint }（单条非法忽略，不整包作废）
   → 仅重开责任栏目进入精准返修（共用每栏 2 次内容返修上限；第 2 次返修可触发同源升级模型）
   → 边缘手册子项 2 次返修仍耗尽时，按配置降级为确定性模板（FALLBACK_READY，整期上限 ≤ 3 栏）
-  → 仅对变动过的栏目/组执行局部复审（不再重审整刊）
+  → 组内与跨组审查各最多 3 轮，后两轮仅复核当轮变动范围
+  → 二修稿仍须通过语义审查，确定性降级模板只执行硬校验和降级计数
 
 [阶段 4：确定性组装与原子发布 · 纯代码 · < 1s]
   → 程序按固定顺序装配 26 固定栏 + 全部动态 goal 栏，确定性注入 factIds、journalShortContext、出处
@@ -179,11 +180,11 @@ const SectionDraftSchema = z.strictObject({
 
 废除单次 140 KB 全刊巨审（`journal-review-v3`）与 304 条编号字典，拆分为两类极轻调用：
 
-1. **组内语义轻审（4 组并行，每组 ~10–15 KB）**
+1. **组内语义轻审（4 主题组并行初审，每组 ~10–15 KB）**
    - 前缀直接复用阶段 2 的 `StablePrefix`（命中 Prompt Cache）。
    - 后缀仅放本组 5–9 个栏目的最终 `short` / `full` 正文与各栏职责。
    - 核查本组每一栏是否违背事实、时态、风险资格、职责完整度或出现防御性免责尾句。
-2. **跨组主线一致性轻审（1 次调用，~6–8 KB）**
+2. **跨组主线一致性轻审（初审 1 次，~6–8 KB）**
    - 复用 `StablePrefix`。
    - 后缀仅放 `overview` 5 栏正文 + 三题材 `advice.short` + `sunset.short`，核查整期主推窗口、时间口径、风险态度与跨题材结论是否自相矛盾。
 
@@ -222,7 +223,9 @@ const ReviewResponseSchema = z.strictObject({
 ```
 
 - **单条过滤而非整包作废**：程序校验每条 `finding` 的 `sectionId` 是否属于本次受审范围且属于合法 `category`。若模型偶发多吐 1 条非法/越界项，记录诊断并丢弃该非法项，**保留其余有效项继续路由返修**，彻底杜绝因 1 个引号或编号偏差导致整包审查作废。
-- **增量复审**：返修完成后，**仅重审包含变动栏目的那个小组**（若变动涉及总览或三题材 `advice`，再补跑 1 次跨组轻审）；未改动组零新增审查调用。每个组最多执行 **2 轮审查**（初审 + 改动复审）。
+- **最多 3 轮**：每个组内审查单元和跨组主线审各自最多三轮，依次为初审、一修复审、二修终审。最终发布的每个 AI 正文版本都须完成适用语义审查，二修版亦须取得通过结果。
+- **组内增量复审**：第二、第三轮仅发送 `StablePrefix` 和本轮返修变动的栏目。未变动组零新增审查调用，同组已通过的原栏目零重审。审查通过记录绑定其所覆盖的栏目版本。
+- **跨组增量复审**：仅当总览 5 栏或三题材 `advice` 发生返修变动时触发相应复审，核对改动与既有主线的关系。跨组审轮次同样受三轮上限约束。
 
 ---
 
@@ -235,12 +238,12 @@ const ReviewResponseSchema = z.strictObject({
 若硬校验或语义审查不通过：`ACCEPTED / GENERATING → REPAIR_PENDING → REPAIRING → ACCEPTED`
 若技术故障（超时/5xx/429/连接中断）：`RETRY_WAIT`（不扣内容返修额度）
 
-- **每栏最多 2 次内容返修**：
+- **每栏最多 2 次内容返修**：硬校验与语义审查共用 `repair_count`。任一轮未通过且计数小于 2 时进入下一次返修，硬校验通过后复核新版本。计数已达 2 时立即判定耗尽，包括第三轮终审仍失败，以及硬校验已消耗一次返修导致第二轮审查失败时额度用尽的情形。
   - **第 1 次返修**：使用当前主模型，按目标栏目（或同组同根因的少量失败栏，最多 ≤ 3 栏）发送 `StablePrefix` + 原稿 + 精确诊断/审查 `fixHint`，返回目标栏完整替换草稿。
   - **第 2 次返修**：若档案配置了同源 `escalationModel`，自动使用 `escalationModel` 执行单栏精准重生成；未配置则使用主模型配更聚焦的单栏提示。
 - **核心栏严阻 + 边缘栏降级（`FALLBACK_READY`）**：
   - **核心栏**（`headline`, `lead`, `light`, `timeline`, `sunset`, 三题材 `advice`, 全部动态 `goal:*`）：2 次返修耗尽仍未通过 → 整期失败并阻止发布（线上保留当天有效旧期或确定性基础版）。
-  - **边缘手册子项**（`{genre}:{timing,light,composition,operation,film,alternative}`）：2 次返修耗尽后，允许调用确定性模板（`createFoundation` 对应栏目规则，确保通过硬校验且不含风险冲突与免责尾句）将状态置为 `FALLBACK_READY`，记录告警与审计字段 `fallbackSectionIds`。
+  - **边缘手册子项**（`{genre}:{timing,light,composition,operation,film,alternative}`）：2 次返修耗尽后，使用 `createFoundation` 的确定性栏目模板，通过硬校验后进入 `FALLBACK_READY`，记录告警与 `fallbackSectionIds`，并计入整期降级上限。模板须符合风险与免责文案红线，仅执行确定性核验，零新增语义审查调用。
   - **防系统性降级熔断**：单期允许降级的边缘栏目上限为 **≤ 3 栏**；超过 3 栏说明存在系统性故障，直接判整期失败阻止发布，防止整本手册悄悄退化成模板。
 - **阶段 1 综合分析容错**：综合分析调用允许最多 2 次内容修正（不计入技术重试）；仍失败则整期失败。
 
@@ -283,6 +286,7 @@ const ReviewResponseSchema = z.strictObject({
    - `revision INT DEFAULT 0`、`repair_count INT DEFAULT 0`
    - `payload_json JSONB`（当前最新合格产物或降级产物）、`issues_json JSONB`（当前未决问题）、`content_digest TEXT`
    - `last_model TEXT`、`last_usage JSONB`、`updated_at TIMESTAMPTZ`
+   - 审查项的载荷保存已消耗轮次、覆盖的栏目版本和结果，以便验证最终稿并在恢复时延续相同额度。
    - `PRIMARY KEY (run_id, item_key)`
 
 ### 6.2 恢复与接管不变量
@@ -290,9 +294,9 @@ const ReviewResponseSchema = z.strictObject({
 - **原子防覆盖**：写入 `journal_v2_items` 均在短事务内检查当前 `job_id + fence`、活动 `config_version` 与知识未撤回；网络调用绝不持有数据库锁。
 - **真断点续跑**：进程崩溃重启或换租约重新领取同一 `generation_version + evidence_id + config_version + knowledge_digest` 的未完结 `run_id` 时：
   - 若 `analysis_json` 与 `editorial_plan_json` 已落库 → 直接跳过阶段 1；
-  - 已处于 `ACCEPTED` / `FALLBACK_READY` 且已通过对应组审的栏目 → **零新增派发直接复用**；
+  - 已处于 `ACCEPTED` 且同版审查通过的 AI 栏目，以及已通过硬校验的 `FALLBACK_READY` 模板栏目 → **零新增派发直接复用**；
   - 仅续跑未完成、待返修或待复审的栏目/组，且继续沿用原 `deadline_at`（不重置截止时间）。
-- **整期原子发布**：Checkpoint 仅属内部生产态，绝不暴露给读端；只有全部核心栏 `ACCEPTED`、边缘栏 `ACCEPTED | FALLBACK_READY`（降级总数 ≤ 3）、全部分组与跨组复审通过、且最新目标/证据/配置/知识复核通过后，才原子写入 `journal_editions` 并切换 head。
+- **整期原子发布**：Checkpoint 仅属内部生产态，绝不暴露给读端。全部核心栏与选用 AI 正文的边缘栏须有该最终版本的适用语义审查通过记录，确定性 `FALLBACK_READY` 栏须通过硬校验且总数 ≤ 3。最新目标、证据、配置和知识复核通过后，原子写入 `journal_editions` 并切换 head。
 
 ---
 

@@ -171,8 +171,8 @@ git commit -m "chore(workflow): initialize stage 03 streamlined journal pipeline
 | R01 | 站点模型调用层（HTTP）支持 SSE 流式读取、空闲超时与总超时分离、原生 `json_object`/`json_schema` 优先、按阶段可选 `reasoningEffort`/`maxTokens`、可选同源 `escalationModel` 升级位与默认并发 4，同时保持单活动档案版本撤销、DNS/TLS 固定、禁重定向与 Codex 单认证串行隔离 | T01 |
 | R02 | 不改 `src/domain/photography/` 冻结边界；生成入口将细碎机会/窗口按核心目标与有效候选窗口聚合，构造人类可读 `CompactBrief`，通过 1 次轻量综合决策调用产出 `CompactAIAnalysis` 并映射回确定性融合（保留物理/画面权重上限与风险门禁），彻底废除位掩码数量协议与手工 `factIds`/`evidenceIds` 选键 | T02 |
 | R03 | 编辑阶段按 4 个高内聚语义主题组（总览 / 风光 / 人像 / 街拍，超 10 栏自动拆分）并行生成，所有组严格共享字节一致的稳定前缀以利用 Prompt Cache；外层按栏目键结构化 JSON，内层直接输出自然中文 `short`/`full` 与可选可读 `knowledgeKeys`，事实与证据由程序按作用域自动绑定 | T03 |
-| R04 | 确定性硬校验仅保留零误杀的结构、覆盖、长度、安全文本、知识与权限门禁，彻底废除中文语义正则；大模型语义审查拆分为 4 组并行轻审 + 1 次跨组主线一致性审，仅阻断 4 类高危项（事实/时态矛盾、风险/资格冲突、实质缺失或主线冲突、明显防御性免责尾句），单条非法项容错过滤，返修后仅增量复审改动范围 | T03 |
-| R05 | 单栏支持最多 2 次内容返修（第 2 次可选同源强模型升级）；核心栏失败严格阻断发布，边缘手册子项耗尽后允许降级为确定性模板（`FALLBACK_READY` 并告警，整期上限 ≤ 3 栏）；废除静态最坏估时提前中止与强制校准门禁，改为 15 分钟整期硬上限、3 次共享技术重试与真实超时控制 | T03、T05 |
+| R04 | 确定性硬校验仅保留零误杀的结构、覆盖、长度、安全文本、知识与权限门禁，彻底废除中文语义正则；4 主题组并行轻审加跨组主线审。组内与跨组各最多三轮（初审、一修复审、二修终审），后两轮只复核变动范围，跨组仅在总览或三题材 `advice` 有改动时触发。最终 AI 正文须有同版适用审查通过记录。仅阻断 4 类高危项（事实/时态矛盾、风险/资格冲突、实质缺失或主线冲突、明显防御性免责尾句），单条非法项容错过滤 | T03 |
+| R05 | 单栏硬校验与语义审查共用最多两次内容返修，第 2 次可选同源升级。核心栏耗尽阻断发布，边缘手册子项耗尽后允许降级为确定性模板（`FALLBACK_READY` 并告警，整期 ≤ 3 栏），仅执行硬校验和降级计数。以 15 分钟整期硬上限、3 次共享技术重试与真实超时控制运行，废除静态估时提前中止与强制校准 | T03、T05 |
 | R06 | 新增轻量 PostgreSQL Checkpoint 账本（迁移 `029`），实时持久化运行上下文、分析结果、逐栏合格版本与审查状态；受租约/fencing/配置版本保护，进程崩溃或重领后跳过已合格栏目实现零重派续跑，且在真实模型整期验收前前置落地 | T04、T05 |
 | R07 | 将 V2 引擎接入正常每小时后台调度、简化版读端适用性检查与原子发布路径，保持前端报纸/手册/时间轴/详情正常消费，彻底清理旧数量编码、`patch-v2`、旧 99 块编排与中文语义正则死代码 | T06 |
 | R08 | 完成隔离环境真实模型基准与端到端出刊验收：验证耗时（目标 3–5 分钟、硬上限 ≤ 15 分钟）、Prompt Cache 命中率提升与 Token 显著下降、真进程中断零重派恢复、三例冻结样本人工复核、以及原 `01/T15` A1–A6 全部遗留验收余额 | T05、T07 |
@@ -263,15 +263,16 @@ T07 (端到端隔离首期出刊、真实进程恢复、三例复核与 01/T15 �
 **Behavior:**
 1. 固定按 4 个高内聚语义主题组（`overview` / `landscape` / `portrait` / `street`）规划栏目，单组超 10 栏自动拆为 `core` + `manual` 两小组；每组消息严格使用 `StablePrefix` + 本组后缀（自然中文 `{short, full, knowledgeKeys}`，附精简字段示例而非原始 JSON Schema）。
 2. 实现轻量确定性硬校验 `validateSectionHard`（JSON 结构、必需键、长度上下限、安全文本 `unsafeProse`、授权 `knowledgeKeys`），零中文语义正则。
-3. 实现分层语义轻审：4 组并行组内轻审 + 1 次跨组主线一致性轻审；审查仅阻断 4 类高危项（`factual-contradiction`、`risk-or-status-conflict`、`missing-or-inconsistent`、`defensive-disclaimer`）；解析采用单条容错过滤（丢弃越界/非法单条而非整包作废）；返修后仅对变动栏目所在组增量复审（涉及总览或题材 `advice` 时补跑跨组审）。
-4. 实现编排引擎 `runJournalV2`：阶段 1 综合分析（最多 2 次内容修正）→ 融合冻结 → 阶段 2 有界并发编辑（HTTP 默认并发 4，Codex 1）→ 阶段 3 分层轻审 → 阶段 4 确定性组装与 `Master` 校验。每栏最多 2 次内容返修（第 2 次可选 `escalationModel`），核心栏耗尽阻断，边缘手册子项耗尽转 `FALLBACK_READY`（经确定性模板生成并校验，整期上限 ≤ 3 栏）。采用 15 分钟整期硬 Deadline 与全周期 3 次共享技术重试（指数退避 + `Retry-After` + 429 降并发），无静态估时自杀。
+3. 实现分层语义轻审：4 主题组并行组内轻审与跨组主线一致性审各最多三轮。仅阻断 `factual-contradiction`、`risk-or-status-conflict`、`missing-or-inconsistent`、`defensive-disclaimer`。逐条过滤非法或越界项。第二、第三轮组审只携带 `StablePrefix` 和当轮变动栏，同组已通过栏零重审。跨组审仅在总览 5 栏或三题材 `advice` 有变动时触发相应复审。每个发布栏目的最终 AI 正文版本须通过适用语义审查。
+4. 实现编排引擎 `runJournalV2`：阶段 1 综合分析（最多 2 次内容修正）→ 融合冻结 → 阶段 2 有界并发编辑（HTTP 默认并发 4，Codex 1）→ 阶段 3 分层轻审 → 阶段 4 确定性组装与 `Master` 校验。硬校验与语义审查共用每栏最多两次内容返修，第 2 次在配置时使用 `escalationModel`。审查不通过时，`repair_count < 2` 进入下一次返修，硬校验通过后审查新版本。`repair_count == 2` 立即判定耗尽，核心栏阻断，边缘手册子项转 `FALLBACK_READY`。确定性模板只执行硬校验和降级计数，整期 ≤ 3 栏。采用 15 分钟整期硬 Deadline 与全周期 3 次共享技术重试（指数退避 + `Retry-After` + 429 降并发），无静态估时自杀。
 5. 实现内存版 `JournalCheckpointStore` 支持断点恢复单测。
 **Boundaries:** 合格栏目在同组或跨组返修中绝不被覆盖或重复派发；迟到或取消响应不写入状态；超过 3 栏边缘降级立即阻断发布；防御性免责审查提示明确区分合法数据缺失/来源分歧/条件拍法与违规免责尾句；所有阶段复用同一活动配置版本与知识快照，版本变化或取消信号到达时立刻停止新派发。
 **Acceptance:**
 - A1. 使用协议替身在普通、多窗口（31 栏）、缺测样本上完成全流程生成与组装，真实读端函数 `renderJournalCopy` 逐栏可读；校验所有编辑与组审请求的共享前缀字节完全一致。
 - A2. 故障注入验证：单栏硬错仅修该栏、同组合格栏零重派；审查回包混入 1 条非法越界项时有效项仍正常路由；4 类高危项触发返修、纯文风忽略；返修后仅复审变动组。
 - A3. 故障注入验证：第 2 次返修在配置了 `escalationModel` 时正确升级；边缘手册子项耗尽后转 `FALLBACK_READY` 并计入告警，超过 3 栏降级或任意核心栏耗尽则阻断发布；429/超时走 3 次技术重试且不扣内容返修额度；超过 15 分钟硬 Deadline 立即终止。
-- A4. 从中途已保存的内存 Checkpoint 恢复运行，已验收栏目零新增派发。
+- A4. 从中途已保存的内存 Checkpoint 恢复运行，已验收栏目零新增派发，原栏目审查版本与组级轮次保留。
+- A5. 协议替身执行初审失败 → 一修 → 二审仍失败 → 二修使用已配置的升级模型 → 三审增量终审。覆盖三审通过、核心栏耗尽阻断、边缘栏耗尽转确定性降级，断言同组合格栏零重审、`FALLBACK_READY` 零模型审查和缺最终版本证明时拒绝装配。另覆盖硬校验先占用一次返修、二审再次失败时直接耗尽，以及总览或 `advice` 的跨组三轮与普通手册改动的零新增跨组审查。
 **Verification:** L2。运行 `tests/unit/journal-v2-engine.test.ts`、`pnpm typecheck` 与定向 ESLint，覆盖全部正反例与并发边界。
 ```
 
@@ -288,13 +289,13 @@ T07 (端到端隔离首期出刊、真实进程恢复、三例复核与 01/T15 �
 **Behavior:**
 1. 编写幂等迁移 `029_journal_v2_checkpoints.sql`，创建 `journal_v2_runs` 与 `journal_v2_items` 表及查询索引（按 `place_id, local_date, generation_version, evidence_id, config_version, knowledge_digest` 查找可续跑轮次）。
 2. 实现 `createPgJournalCheckpointStore`：所有状态写入在短事务内校验调用方提供的 `assertLeaseAndAuthority(client)`（租约 fence、活动配置版本、知识未撤回），并按 `revision` CAS 更新 `journal_v2_items`，防止迟到响应或旧 fence 覆盖新版本。
-3. 支持按同一目标身份（`evidence_id + config_version + knowledge_digest + protocol_version`）恢复未完结 `run_id`，完整读回 `deadline_at`、已落库分析与编辑规划、已验收/降级栏目、累计用量与已消耗技术重试次数；网络调用期间不持有数据库连接或锁。
+3. 支持按同一目标身份（`evidence_id + config_version + knowledge_digest + protocol_version`）恢复未完结 `run_id`，完整读回 `deadline_at`、已落库分析与编辑规划、已验收/降级栏目、审查轮次及覆盖的栏目修订、累计用量与已消耗技术重试次数。网络调用期间不持有数据库连接或锁。
 4. 仅保存公共安全 JSON（经 `assertPublicJson` 校验），严禁落库凭证、私钥或私人账户数据。
 **Boundaries:** 覆盖同组并发写多栏、双连接旧 fence 抢写拒收、崩溃后重领保留原 `deadline_at` 与已用技术重试计数、配置版本切换或知识变化后拒绝复用旧轮次、以及重复迁移重入安全。
 **Acceptance:**
 - A1. 在全新及从 028 升级的隔离 PostgreSQL 上成功执行迁移 029，不破坏既有表与数据。
 - A2. 隔离库双连接并发测试证明：合法并发栏写入互不冲突；旧 fence 或过时 revision 写入被 CAS 拒绝；重复写入幂等。
-- A3. 模拟中断后恢复查询，精确还原未完结 `run_id`、原 `deadline_at`、已验收栏目集合、累计 `usage_summary` 与 `technical_retries_used`；配置或知识摘要变化时不复用旧轮次。
+- A3. 模拟中断后恢复查询，精确还原未完结 `run_id`、原 `deadline_at`、已验收栏目集合、审查轮次及对应栏目修订、累计 `usage_summary` 与 `technical_retries_used`。配置或知识摘要变化时不复用旧轮次。
 **Verification:** L3。在临时隔离 PostgreSQL 18 运行迁移与 `tests/contracts/journal-v2-checkpoints.test.ts` 及 `pnpm typecheck`。
 ```
 
@@ -315,7 +316,7 @@ T07 (端到端隔离首期出刊、真实进程恢复、三例复核与 01/T15 �
 4. 在用户明确授权的真实模型配置（至少覆盖现有 OpenAI 兼容配置如 DeepSeek；若 Codex 凭据获准一并运行）下完成至少 1 次完整 `multi-window` 隔离运行，实测验证：整期成功生成完整候选、墙钟耗时满足 ≤ 15 分钟硬上限（记录与 3–5 分钟目标差距）、Prompt Cache 命中率与 Token 消耗较阶段 02（115.6 万 / 0.8%）显著改善、并人工核查正文自然度、事实一致性与无防御性免责尾句。
 **Boundaries:** 真实模型运行须使用独立隔离库与私有输出目录（不入 Git、不泄露密钥），零写入生产期次表。如某类模型（如 Codex）暂缓授权，须如实记录待验范围，不得用替身冒充实测。
 **Acceptance:**
-- A1. 离线契约测试通过：引擎 + 隔离 PostgreSQL 完成全链路生成、真实中途断连恢复后已通过栏目零重派。
+- A1. 离线契约测试通过：引擎 + 隔离 PostgreSQL 完成全链路生成。真实中途断连恢复后已通过栏目零重派，继续保存的审查轮次并复核改动版本。
 - A2. 至少一套获准真实兼容模型配置在冻结 `multi-window`（31 栏）样本上跑通完整 V2 流程并产出合格候选，墙钟耗时 ≤ 900 秒，单次调用无超时，且报告完整的 Token、Prompt Cache 命中率、返修与降级明细。
 - A3. 人工审读该次真实生成的报纸与手册正文：确认时间/风险/未知口径一致、中文流畅无机械重复、无防御性免责声明。
 **Verification:** L3。运行 `tests/contracts/journal-v2-checkpoint-run.test.ts`、`pnpm typecheck`，以及获准隔离环境下的 `scripts/journal-v2-sample.ts` 真实运行与人工正文核查（脱敏摘要录入 `ACCEPTANCE.md`）。
