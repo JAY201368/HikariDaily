@@ -247,7 +247,7 @@ export function buildAnalysisPrompt(brief: CompactBrief): StablePrefix {
     const goalExample = firstGoal ? [{goal: firstGoal.goal, physicalLevel: null, imageLevel: 3, reason: '取舍依据（8–240 字）', knowledgeKeys: []}] : [];
     const noteExample = windowId ? [{windowId, reason: '一句取舍（8–160 字）'}] : [];
     return Object.freeze({
-        system: '你为中文摄影日刊整理当日拍摄决策。用简报中的资格、时段和光线支持结论。把天气预报、天文计算和摄影推断分别表达。未知保留未知，地表反光只写条件拍法。风险阻断时给室内办法。直接写取舍，少用“以现场为准”等免责套话。只返回 JSON。',
+        system: '你为中文摄影日刊整理当日拍摄决策。用简报中的资格、时段和光线支持结论。把天气预报、天文计算和摄影推断分别表达。未知保留未知，地表反光只写条件拍法。风险阻断时给室内办法。直接写取舍，少用“以现场为准”等免责套话。面向读者的文案（editionAngle 与各 reason）只写具体时间段、题材与条件，不出现 W 编号或 K_ 键名。只返回 JSON。',
         user: [
             brief.text,
             '',

@@ -58,6 +58,7 @@ describe('V2 compact daily analysis', () => {
         expect(prompt.user.startsWith(brief.text)).toBe(true);
         expect(prompt.system).toContain('未知保留未知');
         expect(prompt.system).toContain('直接写取舍，少用“以现场为准”等免责套话。');
+        expect(prompt.system).toContain('面向读者的文案（editionAngle 与各 reason）只写具体时间段、题材与条件，不出现 W 编号或 K_ 键名。');
         expect(brief.text).toContain('北京时间');
         for (const word of ['日出', '日落', '晨蓝调', '晨黄金', '晚黄金', '晚蓝调', '夜间', '蓝调', '黄金时段', '白昼',
             '气温', '总云量', '能见度', '风速', '降水量', 'AOD', '天气来源', '来源分歧', '天气风险', '摄影状态',

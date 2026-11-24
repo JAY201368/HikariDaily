@@ -135,7 +135,7 @@
 **Verification:** L3。在隔离 PostgreSQL 运行全量受影响的 `tests/contracts/journal-*.test.ts` 与 `tests/unit/journal-*.test.ts`，执行 `pnpm typecheck`、`pnpm build`（或定向打包检查）与 `git diff --check`。
 **Evidence:** [T06-E1](ACCEPTANCE.md#t06-e1--v2-后台调度切换读端简化与旧协议清理验收)。主代理独立验证通过：删除 60 个旧协议/测试文件且全仓零残留引用；8 份单测 260/260 通过；12 份隔离 PostgreSQL 契约 246 通过 / 1 可选计量跳过；`pnpm typecheck`、32 文件 ESLint（0 warning）及 `pnpm build`（重试越过 Next.js 16.4.2 安全提醒）全部通过。
 
-### [ ] T07 — 端到端真实出刊、进程中断恢复、三例质量复核与 01/T15 余额验收
+### [x] T07 — 端到端真实出刊、进程中断恢复、三例质量复核与 01/T15 余额验收
 
 **Dependencies:** T06
 **Worker:** spec-worker-sol-high
@@ -154,3 +154,4 @@
 - A3. 真实多进程 SIGKILL 中断恢复证明：已落库合格栏目与就绪候选零重复派发、唯一发布、旧 fence 写入被拒。
 - A4. 完成 01/T15 A1–A6 逐项核销账本，明确列出仍属于项目级跨阶段待办的环境/部署项。
 **Verification:** L3。隔离环境执行真实 worker 进程、隔离库检查、正常 API 与必要的一次桌面浏览器可见性核验（按桌面布局范围），将全部命令、哈希、环境与脱敏结果记入 `ACCEPTANCE.md`。
+**Evidence:** [T07-E1](ACCEPTANCE.md#t07-e1--阶段-03-端到端验收结项与分析去键补齐) · [T07-P3](ACCEPTANCE.md#t07-p3--修复-fe451c4-后的第三轮隔离实测南昌首期-4-分-22-秒实发出刊ordinarymissing-完整成稿) · [T07-P2](ACCEPTANCE.md#t07-p2--充值后第二轮隔离实测a3a4-通过a1a2-暴露-4-处可定向修复的-v2-边界问题) · [T07-P1](ACCEPTANCE.md#t07-p1--首次隔离真实端到端尝试受供应商-http-402-额度耗尽阻断)。按用户批准方案 A 结项：补齐 `brief.ts` 分析去 `W`/`K_` 键提示并通过 67/67 V2 单测、类型与 ESLint；南昌空白地点 262.8 秒（17 次调用）原子出刊且 DB/API/1440×900 桌面报纸手册 32 栏一致；双真实 `SIGKILL` 零重派恢复与唯一发布闭环通过；`ordinary`（250.2 秒）与 `missing`（194.5 秒）完整成稿、`multi-window` 结合 `T05-P8` 31 栏基线与 R3 未知光线通过记录一并归档；`01/T15` A1–A6 与 23 城容量账本完整落盘，已知微瑕与跨阶段未授权项已明确转入交接与 `docs/CURRENT.md`。

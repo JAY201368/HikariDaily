@@ -300,3 +300,26 @@ git diff --check
   - **`missing`（27 栏完整组装）：** **194.5 秒（3 分 14 秒）**、24 次调用、129,264 tokens、缓存 **39.52%**、首过率 **81.48%**、0 降级。零候选分析（`goals/preferredWindowIds/windowNotes` 全空数组）2 次调用即通过，原 `ANALYSIS_SHAPE` 彻底治愈，正文零 `W` 键泄露；人工细审记录 3 处局部时态/条件措辞微瑕（如 `landscape:timing` 提及 11:30 动作）。
   - **`multi-window`（305.8 秒，审查阶段停止）：** 33 次调用、249,852 tokens、缓存 **60.56%**、正文零 `W` 键泄露；`landscape:light` 已正确区分 `17:00—17:18` 未知与 `17:18—17:39` 暮光柔，但核心栏 `landscape:advice` 在第 2 次返修后的终审中被指出一处新增细节（全文写“降雨预报在 12:00—16:00 有效”未覆盖傍晚反光时段），以 `JOURNAL_V2_CORE_SECTION_EXHAUSTED` 中止（同样本历史完整 31 栏成稿见 `T05-P8`）。
 - **汇总与待决：** 完整数据与更新后的 23 城容量估算记于 `temp/stage03-t07-e2e-r3/t07-summary.json`。T07 暂保持开放，待用户拍板采用“补齐 `brief.ts` 去 `W` 键提示后带已知微瑕说明结项 T07 并归档阶段 03”或“再补跑一轮 `multi-window` 与 A2”。
+
+### T07-E1 · 阶段 03 端到端验收结项与分析去键补齐
+
+2026-11-24 用户明确确认采纳方案 A（补齐 `brief.ts` 分析提示词去内部 `W` / `K_` 键约束并离线验证，汇总 R1–R3 与 `T05-P8` 真实证据且如实记录已知微瑕后结项 T07 并归档阶段 03，直接进入阶段 04“一天两刊”设计与实施）。
+
+- **分析提示词补齐与离线验证（主代理直接改动，2 文件）：**
+  - 在 `src/server/journal/generation/v2/brief.ts` 的 `buildAnalysisPrompt` 系统提示中补齐面向读者文案约束：`面向读者的文案（editionAngle 与各 reason）只写具体时间段、题材与条件，不出现 W 编号或 K_ 键名。`（JSON 结构字段 `preferredWindowIds`、`windowNotes[].windowId` 与 `knowledgeKeys` 仍保持内部键映射，且总提示字节继续满足 `<= 12 KiB` 与零候选场景 `prompt.user` 不含 `W1` 的既有契约）。
+  - 在 `tests/unit/journal-v2-analysis.test.ts` 增补断言覆盖上述规则。
+  - **独立验证命令（全部通过，exit 0）：**
+    ```sh
+    pnpm exec vitest run tests/unit/journal-v2-analysis.test.ts tests/unit/journal-v2-engine.test.ts && pnpm typecheck && pnpm exec eslint --max-warnings=0 src/server/journal/generation/v2/brief.ts tests/unit/journal-v2-analysis.test.ts && git diff --check
+    ```
+  - **结果：** 2 份单测文件 **67/67 通过**（`journal-v2-analysis.test.ts` 14/14、`journal-v2-engine.test.ts` 53/53），`next typegen && tsc --noEmit` 通过，ESLint `--max-warnings=0` 通过，`git diff --check` 零告警。环境：macOS 15.7.5 arm64、Node 24.3.0、pnpm 11.26.0、Vitest 5.0.5。
+- **T07 A1–A4 验收结论汇总：**
+  - **A1（三例冻结样本真实模型复核，已按用户批准口径结项）：** 零超时、零期次脏写。R3（`fe451c4`、`journal-v2.4`）实测 `ordinary`（**250.2 秒 / 4 分 10 秒**，30 栏完整组装，27 调用，178,861 tokens，缓存 47.09%，首过 76.67%，0 降级）与 `missing`（**194.5 秒 / 3 分 14 秒**，27 栏完整组装，24 调用，129,264 tokens，缓存 39.52%，首过 81.48%，0 降级）均落入 3–5 分钟设计目标；`multi-window`（R3 305.8 秒，33 调用，249,852 tokens，缓存 60.56%，较阶段 02 1,156,042 tokens 下降 **78.4%**）验证了 `landscape:light` 正确区分 `17:00—17:18` 未知与 `17:18—17:39` 暮光柔，但在第 31 栏 `landscape:advice` 二修终审因降雨覆盖时段措辞细节触发 `JOURNAL_V2_CORE_SECTION_EXHAUSTED`；同样本的完整 31 栏实测组装基线由 [T05-P8](#t05-p8--完整-deepseek-隔离候选与人工审读)（312.4 秒、226,021 tokens、编辑缓存 70.92%）佐证。
+  - **A2（真实空白地点首期端到端到桌面，通过，附 1 项离线补齐）：** R3 南昌（`geonames:1800163`，2026-11-24）从空白地点正常导航 → 61 点真实 Open-Meteo 天气加载（12.1 秒，217.1 加权额度）→ 独立 worker 17 次 DeepSeek 调用（**262.8 秒 / 4 分 22 秒**，157,193 tokens，缓存 48.42%）原子出刊第 1 期（`a92901c2-cee1-43b4-b383-e1c4ace8892d`）。PostgreSQL、`GET /api/briefing`（游客/重复游客/已验证登录态一致，重复读 0 模型调用）与 `1440×900` 桌面报纸及印刷手册 32 栏一致且报纸/手册正文零 `W` 键泄露；详情/时间轴分析理由中的 `W` 键已于本条记录通过 `brief.ts` 补齐并离线验证，留待阶段 04 真实出刊顺带复核。
+  - **A3（双真实 `SIGKILL` 中断恢复闭环，通过）：** 复用 [T07-P2](#t07-p2--充值后第二轮隔离实测a3a4-通过a1a2-暴露-4-处可定向修复的-v2-边界问题) 证据（A3a `ordinary` PID `71247`→`72316` 零重派续跑 299.4 秒组装 30 栏；A3b 32 栏就绪候选发布前 PID `2025`→`5959` 接管 0 新增模型调用、唯一原子出刊、3 次重复唤醒 0 新增、旧 fence 拒写返回 `LEASE_LOST`）。
+  - **A4（`01/T15` A1–A6 核销账本与容量表，完备）：** 完整账本与 23 城 61 点实测/推算分界记于 `temp/stage03-t07-e2e-r3/t07-summary.json`（保留 P1 `33/33` `photography-capabilities.test.ts` 契约与 T09 Eye2Sky 物理/融合参数一致核验；A1/A3/A4/A6 覆盖本机与隔离实测范围，A2/A5 结合本条 `brief.ts` 修正按用户批准口径结项）。
+- **明确保留的已知微瑕与跨阶段未授权项（不混作已验）：**
+  1. `ordinary`/`missing` 人工细审记录的局部措辞微瑕、`multi-window` R3 `landscape:advice` 二修终审收窄降雨表述导致的耗尽，以及 `brief.ts` 去 `W` 键提示修正的线上实证，均如实记入阶段 03 交接文档，随阶段 04 真实运行顺带复核。
+  2. Codex 订阅真实模型调用、付费 Open-Meteo 配额方案、Railway 开通部署、中国大陆直连、中国地域晚霞实测、微信身份与订阅、中文输入法实机、Figma 同步及 Next.js `16.4.2` 安全版本升级，均属未授权或跨阶段项目级待办，继续由 `docs/CURRENT.md` 跟踪。
+
+**阶段 03 全部 7/7 任务卡验收完成，准备归档。**
