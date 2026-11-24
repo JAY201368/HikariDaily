@@ -10,7 +10,9 @@ import { emptyKnowledge, fixtureModelProfile, generationFixture, syntheticModel 
 import { decodeArtifact } from '../../src/server/journal/store/artifacts';
 import { digest } from '../../src/server/journal/store';
 import { exportJournalBackup, restoreJournalBackup } from '../../src/server/journal/store/recovery';
-import { journalAnalysisStorageCodec } from '../../src/server/journal/generation/persistence';
+import { allCopies } from '../../src/content/journal';
+import { journalComputationInputs, restoreJournalAnalysis, journalAnalysisStorageCodec } from '../../src/server/journal/generation/persistence';
+import { assessPublishedContent, projectModelsAt } from '../../src/server/journal/reader/applicability';
 const testUrl = process.env.HIKARI_TEST_DATABASE_URL;
 const database = testUrl ? describe : describe.skip;
 database('strict generation adapter and immutable audit in isolated PostgreSQL', () => {
@@ -120,6 +122,18 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
             operationId: randomUUID(), expectedDigest: result.candidate!.digest
         });
         expect(edition.generationAnalysisDigest).toBe(audit?.digest);
+        const analysis = restoreJournalAnalysis(audit!.analysis, evidence!.analysis.models);
+        const inputs = journalComputationInputs(prepared.input, analysis.knowledge);
+        const ending = analysis.models.photography.windows.find(window => window.status === 'ongoing')!;
+        const later = projectModelsAt(analysis.models, ending.range.end, inputs);
+        const projected = assessPublishedContent({body: edition.payload.body, analysis, inputs}, later, inputs);
+        expect(projected).toMatchObject({applicable: true, reasons: []});
+        expect(projected.body.timeline.recordWindowIds).toContain(ending.id);
+        expect(allCopies(projected.body)).toEqual(allCopies(edition.payload.body));
+        const tampered = structuredClone(analysis);
+        tampered.v2Audit!.reviews.overview.rounds = [];
+        expect(assessPublishedContent({body: edition.payload.body, analysis: tampered, inputs}, later, inputs))
+            .toMatchObject({applicable: false, reasons: expect.arrayContaining(['section-review-proof:headline'])});
         const read = await store.read({
             placeId: prepared.input.evidence.target.locationId, localDate: prepared.input.evidence.target.localDate
         });

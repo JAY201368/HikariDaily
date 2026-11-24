@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { EditionSlotSchema } from './journal-schedule';
+export { EditionSlotSchema, type JournalEditionSlot } from './journal-schedule';
 import { BriefingSchema, GenreSchema, InstantSchema, LocationSchema, RiskNoteSchema, SolarEventsSchema, SourceTargetSchema, TimeRangeSchema } from '../domain/schemas';
 import { EvidenceSeriesSchema, WeatherEvidenceSchema } from '../domain/schemas/evidence';
 import { knowledgeChunkSchema, knowledgeSourceSchema } from '../domain/workspace/knowledge';
@@ -48,7 +50,7 @@ export const SharedJournalModelDetailsSchema = z.strictObject({
     })),
   }),
 });
-const recordedEdition = z.strictObject({ id: text, edition: z.number().int().positive(), contentGeneratedAt: InstantSchema, publishedAt: InstantSchema });
+const recordedEdition = z.strictObject({ id: text, edition: z.number().int().positive(), slot: EditionSlotSchema, contentGeneratedAt: InstantSchema, publishedAt: InstantSchema });
 export const SharedJournalReadSchema = z.strictObject({
   schemaVersion: z.literal('shared-journal-read-v1'),
   status: z.enum(['published', 'preparing', 'foundation', 'updating', 'storage-unavailable']), backgroundUpdating: z.boolean(),

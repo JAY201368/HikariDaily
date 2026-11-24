@@ -4,7 +4,13 @@ import type { PoolClient } from 'pg';
 import { calculateSolarEvents } from '../../../domain/solar';
 import { fuseJournalAnalysis } from '../../../domain/photography/fusion';
 import { loadPlaceWeatherEvidence } from '../../source-loader/place-evidence';
-import { MAX_SOURCE_AGE_MS } from '../../cache/source-store';
+import {
+    editionSlotFromInstant,
+    JOURNAL_WEATHER_MAX_AGE_MS,
+    PRE_MORNING_CHECK_HOUR,
+    scheduledEditionSlot,
+    slotStartMs,
+} from '../../../shared/journal-schedule';
 import { weatherEvidenceId } from '../../cache/evidence-key';
 import {
     createGenerationStore,
@@ -134,7 +140,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
         for (const {controller,lease} of controllers.values())
             if (lease.localDate !== today || !activeIds.has(lease.placeId)) controller.abort();
         const checks = [];
-        for (const place of active) checks.push(await store.enqueueCurrentCheck(place.placeId));
+        for (const place of active) checks.push(await store.enqueueScheduledCheck(place.placeId));
         return {
             activePlaces: active.length,
             checksCreated: checks.filter((c) => c.created).length,
@@ -181,7 +187,10 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             const place = (
                 await store
                     .pool()
-                    .query('SELECT target FROM journal_places WHERE id=$1', [lease.placeId])
+                    .query(`SELECT p.target,c.check_hour FROM journal_places p
+                        JOIN journal_checks c ON c.place_id=p.id
+                        JOIN journal_jobs j ON j.check_id=c.id
+                        WHERE p.id=$1 AND j.id=$2`, [lease.placeId, lease.jobId])
             ).rows[0];
             const location = { ...place.target, localDate: lease.localDate };
             const from = Date.parse(`${lease.localDate}T00:00:00+08:00`);
@@ -205,11 +214,22 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 latest?.analysis.models.sunset.input.pointId ?? 'observer',
             );
             input.signal = controller.signal;
-            if (!(await config()).enabled) {
+            const { enabled } = await config();
+            const slot = scheduledEditionSlot(input.now);
+            if (!enabled || slot === null || place.check_hour === PRE_MORNING_CHECK_HOUR) {
                 await store.completeCheck(lease, prepareFoundationCheck(input));
-                controllers.get(lease.placeId)?.controller.abort();
+                if (!enabled) controllers.get(lease.placeId)?.controller.abort();
                 return true;
             }
+            const priorEditionSlot = prior.edition ? editionSlotFromInstant(prior.edition.payload.body.asOf) : null;
+            const priorTarget = prior.generation.evidenceId
+                ? await store.getEvidence(prior.generation.evidenceId)
+                : null;
+            const priorGenerationSlot = priorTarget
+                ? editionSlotFromInstant(priorTarget.analysis.models.photography.assessedAt)
+                : null;
+            const sameSlot = (!prior.edition || priorEditionSlot === slot) &&
+                (!prior.generation.evidenceId || priorGenerationSlot === slot);
             let reusable: {
                 projection: typeof latest extends null
                     ? never
@@ -217,8 +237,10 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 inputs: NonNullable<typeof oldInputs>;
             } | null = null;
             if (
+                sameSlot &&
                 latest &&
                 oldInputs &&
+                scheduledEditionSlot(latest.analysis.models.photography.assessedAt) === slot &&
                 weatherEvidenceId(latest.weather) === weatherEvidenceId(loaded.evidence)
             ) {
                 const projected = projectModelsAt(
@@ -242,7 +264,6 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     };
             }
             let retained: RetainGeneration | undefined;
-            let advancedEvent: string | undefined;
             if (
                 reusable &&
                 prior.generation.identity &&
@@ -257,13 +278,6 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         evidenceId: prior.generation.evidenceId,
                         versions: prior.generation.versions,
                     };
-                    if (prior.jobs.some(job => job.kind==='generate' && ['generating','validating','ready'].includes(job.status))) {
-                        const target = await store.getEvidence(retained.evidenceId);
-                        if (target) {
-                            const event = projectionEvent(projectModelsAt(target.analysis.models,input.now,targetInputs));
-                            if (event !== projectionEvent(target.analysis.models)) advancedEvent = event;
-                        }
-                    }
                 }
             }
             if (reusable && latest && prior.latest) {
@@ -283,7 +297,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 const checked = await prepare(input, { ...dependencies, knowledge }, latest?.analysis);
                 const inputs = journalComputationInputs(input, checked.analysis.knowledge);
                 let applicable = false;
-                if (prior.edition) {
+                if (prior.edition && priorEditionSlot === slot) {
                     const original = await readPublishedOriginal(store,prior.edition);
                     if (original)
                         applicable = assessPublishedContent(
@@ -297,7 +311,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     ...checked,
                     generation: applicable ? null : checked.generation,
                     reuseContext: { computationInputs: inputs, verification: loaded.validation },
-                    ...(!applicable ? {retainInFlight:true} : {}),
+                    ...(!applicable && sameSlot ? {retainInFlight:true} : {}),
                 });
                 const running = controllers.get(lease.placeId);
                 // The store distinguishes ordinary updates from revoked work authority.
@@ -306,20 +320,8 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             }
             await heartbeat;
             if (heartbeatError) throw heartbeatError;
-            // Only an explicit later hourly check starts another bounded failed cycle.
+            // Only a later edition boundary can restart an exhausted cycle.
             if (retained) {
-                if (advancedEvent) {
-                    const current = await store.read(dayKey(lease));
-                    if (current.status === 'available' && current.latest && current.generation.identity === retained.targetIdentity &&
-                        current.jobs.some(job => job.kind==='generate' && ['generating','validating','ready'].includes(job.status))) {
-                        try {
-                            await requestRefresh(store,dayKey(lease),targetSnapshot(current)!,retained.targetIdentity,advancedEvent,'time');
-                            await refreshBeforeClaim(lease.placeId,true,controller.signal);
-                        } catch (error) {
-                            if (diagnosticCode(error) !== 'TARGET_CHANGED') throw error;
-                        }
-                    }
-                }
                 const row = (
                     await store
                         .pool()
@@ -336,10 +338,10 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                             [lease.placeId],
                         )
                 ).rows[0]?.blocked_config_version;
-                const hourStart = Math.floor(store.instant().getTime() / 3600000) * 3600000;
+                const boundaryStart = slotStartMs(store.instant());
                 if (
                     row &&
-                    new Date(row.updated_at).getTime() < hourStart &&
+                    new Date(row.updated_at).getTime() < boundaryStart &&
                     blocked !== input.configVersion
                 ) {
                     const current = await store.read(dayKey(lease));
@@ -349,7 +351,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                             dayKey(lease),
                             targetSnapshot(current)!,
                             retained.targetIdentity,
-                            digest({ failure: row.id, hour: current.latest.checkSequence }),
+                            digest({ failure: row.id, checkSequence: current.latest.checkSequence }),
                             'time',
                         );
                 }
@@ -364,8 +366,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 !view.refreshEventId &&
                 !view.weatherRefresh
             ) {
-                // First issue after recovery/no target. A temporal event goes through the
-                // refresh CAS below instead of reusing a completed identity.
+                // First issue after recovery or a check with no retained target.
                 const evidence = await store.getEvidence(after.latest.evidenceId);
                 const inputs = await computationInputs(store, after.latest.evidenceId);
                 if (evidence && inputs)
@@ -385,12 +386,14 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             signal?.removeEventListener('abort', abort);
         }
     }
-    async function refreshBeforeClaim(placeId: string, inFlightProjection = false, signal?: AbortSignal) {
-        const key = { placeId, localDate: shanghaiDay(store.instant()) };
+    async function refreshBeforeClaim(placeId: string, signal?: AbortSignal) {
+        const now = store.instant();
+        if (scheduledEditionSlot(now) === null) return;
+        const key = { placeId, localDate: shanghaiDay(now) };
         const state = await store.read(key);
         if (state.status !== 'available' || !state.latest) return;
         let expected = targetSnapshot(state)!;
-        let request = (
+        const request = (
             await store
                 .pool()
                 .query(
@@ -405,46 +408,9 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     ],
                 )
         ).rows[0];
-        if (!request && state.generation.evidenceId) {
-            const target = await store.getEvidence(state.generation.evidenceId);
-            const inputs = await computationInputs(store, state.generation.evidenceId);
-            const job = (
-                await store
-                    .pool()
-                    .query(
-                        "SELECT attempt,status FROM journal_jobs WHERE place_id=$1 AND local_date=$2 AND generation_version=$3 AND kind='generate'",
-                        [placeId, key.localDate, state.generation.version],
-                    )
-            ).rows[0];
-            if (target && inputs && job?.attempt === 0 && job.status === 'queued') {
-                const projected = projectModelsAt(
-                    target.analysis.models,
-                    store.instant().toISOString(),
-                    inputs,
-                );
-                if (projectionEvent(projected) !== projectionEvent(target.analysis.models)) {
-                    const eventId = await requestRefresh(
-                        store,
-                        key,
-                        expected,
-                        state.generation.identity!,
-                        projectionEvent(projected),
-                        'time',
-                    );
-                    request = (
-                        await store
-                            .pool()
-                            .query(
-                                'SELECT * FROM journal_refresh_requests WHERE event_id=$1 AND consumed_at IS NULL',
-                                [eventId],
-                            )
-                    ).rows[0];
-                }
-            }
-        }
         if (!request) return;
         const completed = await store.getCompletedCheck(key, expected.checkSequence);
-        if (!completed) return;
+        if (!completed || Date.parse(completed.weatherCheckedAt) < slotStartMs(now)) return;
         const old = await store.getEvidence(expected.generationEvidenceId ?? expected.evidenceId);
         if (!old) return;
         const input = await inputFor(completed.weather, old.analysis.models.sunset.input.pointId);
@@ -458,7 +424,6 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             if (previous && digest(previous) !== digest(inputs)) {
                 eventId = await requestRefresh(store, key, expected, request.original_identity, request.event_key, 'authority');
                 expected = {...expected, identity: null, generationEvidenceId: null};
-                inFlightProjection = false;
             }
         }
         await store.refreshTimeTarget(key, {
@@ -469,15 +434,15 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             projection: checked.projection,
             versions: checked.generation,
             computationInputs: inputs,
-            ...(inFlightProjection ? {inFlightProjection:true} : {}),
         });
     }
     async function generateOne(signal?: AbortSignal) {
+        if (scheduledEditionSlot(store.instant()) === null) return { acquired: false } as const;
         return withGenerationSlot(store, async (slotSignal) => {
             const placeId = await nextQueuedPlace(store);
             if (!placeId) return false;
             try {
-                await refreshBeforeClaim(placeId, false, signal ? AbortSignal.any([signal, slotSignal]) : slotSignal);
+                await refreshBeforeClaim(placeId, signal ? AbortSignal.any([signal, slotSignal]) : slotSignal);
             } catch (error) {
                 if (
                     (
@@ -527,6 +492,9 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     for (const fence of sources) await reject(fence, !target ? 'source-evidence' : 'computation-inputs');
                     throw new JournalTargetChangedError(['missing-evidence']);
                 }
+                const targetSlot = scheduledEditionSlot(target.analysis.models.photography.assessedAt);
+                if (targetSlot === null || scheduledEditionSlot(store.instant()) !== targetSlot)
+                    throw new JournalTargetChangedError(['time-projection']);
                 const latestCheck = async () => {
                     const state = await store.read(dayKey(lease));
                     if (state.status !== 'available' || !state.latest)
@@ -536,8 +504,13 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         throw new JournalTargetChangedError(['missing-check']);
                     return {completed,expected:targetSnapshot(state)!};
                 };
-                const weatherExpired = (weather: JournalGenerationInput['evidence']) =>
-                    weather.series.some(s => store.instant().getTime() - Date.parse(s.fetchedAt) > MAX_SOURCE_AGE_MS);
+                const weatherExpired = (weather: JournalGenerationInput['evidence']) => {
+                    const now = store.instant().getTime();
+                    return weather.series.some(({fetchedAt}) => {
+                        const fetched = Date.parse(fetchedAt);
+                        return now < fetched || now - fetched > JOURNAL_WEATHER_MAX_AGE_MS;
+                    });
+                };
                 const initial = await latestCheck();
                 if (weatherExpired(initial.completed.weather)) {
                     for (const fence of sources) await reject(fence, 'weather-expired');
@@ -554,6 +527,9 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     const basisInputs = sameTargetWeather ? inputs : await computationInputs(store,completed.evidenceId);
                     if (!basis || !basisInputs) throw new JournalTargetChangedError(['missing-evidence']);
                     const assessedAt = store.instant().toISOString();
+                    const editionSlot = editionSlotFromInstant(original.body.asOf);
+                    if (scheduledEditionSlot(assessedAt) !== editionSlot)
+                        throw new JournalTargetChangedError(['time-projection']);
                     const models = projectModelsAt({...basis.analysis.models,evidence:completed.weather},assessedAt,basisInputs);
                     const selected = await readPreparedKnowledge(models,basis.analysis,knowledge.authority,basisInputs);
                     const currentConfig = await config();
@@ -576,16 +552,16 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                             publicationIssues = diagnoseJournalIssues(rechecked.reasons,current,selected);
                             throw new JournalTargetChangedError(['time-projection']);
                         }
-                        if (rechecked.event !== applicable.event || transferring && digest(rechecked.references) !== digest(applicable.references))
+                        if (transferring && digest(rechecked.references) !== digest(applicable.references))
                             throw new JournalTargetChangedError(['time-projection']);
                         if (weatherExpired(completed.weather))
                             throw new JournalTargetChangedError(['weather-content']);
                         assertRunning();
                         await recordPublication(client,lease,store.instant());
-                        const end = store.instant();
-                        if (projectionEvent(projectModelsAt(models,end.toISOString(),latestInputs)) !== applicable.event)
-                            throw new JournalTargetChangedError(['time-projection']);
                         await assertActivePublication(client,store,lease);
+                        const end = store.instant();
+                        if (scheduledEditionSlot(end) !== editionSlot)
+                            throw new JournalTargetChangedError(['time-projection']);
                         await client.query(`UPDATE journal_v2_runs SET status='completed',version=version+1,updated_at=$3
                             WHERE run_id=$1 AND job_id=$2 AND status='assembled'`, [
                             original.analysis.v2Audit!.runId, transfer?.proof.source.jobId ?? lease.jobId, end,

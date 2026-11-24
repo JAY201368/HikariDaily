@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { seedJournalSiteConfig } from '../fixtures/journal-generation/site-config';
 vi.mock('server-only', () => ({}));
 import { Pool } from 'pg';
+import { hasDueJournalWork } from '../../scripts/journal-worker-cron';
 import { z } from 'zod';
 import * as briefing from '../../src/server/briefing-service';
 import { GET as briefingRoute } from '../../src/app/api/briefing/route';
@@ -41,6 +42,8 @@ import {
     emptyKnowledge,
 } from '../fixtures/journal-generation/synthetic';
 import { createWeatherValidation } from '../../src/server/source-loader/validation';
+import { weatherEvidenceId } from '../../src/server/cache/evidence-key';
+import { evidenceCoverage } from '../../src/domain/normalization/evidence';
 import { weatherAvailability } from '../../src/server/source-loader/place-evidence';
 import { exportJournalBackup, restoreJournalBackup } from '../../src/server/journal/store/recovery';
 import corpus from '../../src/content/knowledge/original-fieldcraft.v1.json';
@@ -61,6 +64,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
     let clock = Date.parse('2026-11-17T00:00:00Z');
     let next = 880000000;
     const now = () => new Date(clock);
+    const at = (time: string) => { clock = Date.parse(`2026-11-17T${time}:00+08:00`); };
     const knowledge = emptyKnowledge;
     const location = (id: string): Location => ({
         id,
@@ -109,6 +113,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             knowledge?: typeof syntheticKnowledge;
             execute?: typeof executeLeasedJournalGeneration;
             prepare?: typeof prepareJournalCheck;
+            sunsetParameters?: ReturnType<typeof generationFixture>['sunsetParameters'];
         } = {},
     ) {
         const errors: unknown[] = [];
@@ -116,7 +121,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const model = options.model ?? syntheticModel();
         const store = createGenerationStore({ pool, now });
         let loads = 0;
-        const parameters = { sunsetParameters: generationFixture().sunsetParameters };
+        const parameters = { sunsetParameters: options.sunsetParameters ?? generationFixture().sunsetParameters };
         const scheduler = createJournalScheduler({
             store,
             synchronizePins: false,
@@ -162,6 +167,18 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
     }
     async function jobFor(placeId: string) {
         return (await pool.query("SELECT id FROM journal_jobs WHERE place_id=$1 AND kind='generate' ORDER BY generation_version DESC LIMIT 1", [placeId])).rows[0].id as string;
+    }
+    async function recheck(s: ReturnType<typeof setup>, reason: string) {
+        const state = await s.store.read(s.key);
+        if (state.status !== 'available' || !state.latest) throw Error('Missing completed check');
+        const {evidenceId, checkSequence} = state.latest;
+        return s.store.requestWeatherRecheck(s.key, {evidenceId, checkSequence}, digest(reason));
+    }
+    async function workCounts(placeId: string) {
+        return (await pool.query(`SELECT
+            (SELECT count(*)::int FROM journal_jobs WHERE place_id=$1 AND kind='check') AS weather,
+            (SELECT count(*)::int FROM journal_jobs WHERE place_id=$1 AND kind='generate') AS ai,
+            (SELECT count(*)::int FROM journal_refresh_requests WHERE place_id=$1) AS refresh`, [placeId])).rows[0];
     }
     async function statusAfterReconnect(jobId: string) {
         const other = new Pool({ connectionString: url, options: `-c search_path=${schema}` });
@@ -266,7 +283,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             expect((await s.scheduler.reader.read(s.key)).status).toBe('published');
             expect(retrieve).toHaveBeenCalledTimes(emptyCalls);
             clock += 3600000;
-            await s.scheduler.tick();
+            await recheck(s, 'corpus changed');
             await drainChecks(s);
             const prepared = await s.store.read(s.key);
             if (prepared.status !== 'available' || !prepared.generation.evidenceId) throw Error('missing subsequent target');
@@ -601,9 +618,11 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(s.model.calls).toHaveLength(10);
     });
     it('T10B A2 records expired weather before using any recovered candidate', async () => {
-        const s = setup();
+        const s = setup({loadChange: e => {
+            e.series[0].fetchedAt = new Date(clock - 11 * 3600000).toISOString();
+        }});
         const {lease} = await interruptedCandidate(s,'ready');
-        clock += 3 * 3600000 + 1;
+        clock += 3600000 + 1;
         await restarted(s).generateOne();
         const status = await statusAfterReconnect(lease.jobId);
         expect(status).toMatchObject({status:'retry_wait',failure:{code:'upstream-unavailable'}});
@@ -677,47 +696,55 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         }
     });
 
-    it('diagnostics preserve candidate and applicability rejection after publication is denied', async () => {
-        const model = syntheticModel(request => {
-            if (!request.allowedWriteKeys.some(key => key === 'headline')) return;
-            const draft = editorialReply(request);
-            draft.headline.short = '现在先选主体，再整理画面。';
-            return draft;
-        });
-        const s = setup({model, execute: async (store, lease, input, dependencies) => {
-            const saved = await executeLeasedJournalGeneration(store, lease, input, dependencies);
-            const boundary = Math.min(...saved.result.candidate.analysis.models.photography.windows
-                .map(window => Date.parse(window.range.end)).filter(end => end > clock));
-            await store.heartbeat(lease, boundary - clock + 60000);
-            clock = boundary + 1000;
-            return saved;
-        }});
-        clock = Date.parse('2026-11-16T22:20:00Z');
+    it('rejects a reviewed morning candidate when the clock crosses into the afternoon before publication', async () => {
+        const s = setup();
+        const publish = s.store.publish.bind(s.store);
+        vi.spyOn(s.store, 'publish').mockImplementationOnce((lease, operation, authorize, transfer) =>
+            publish(lease, operation, async client => {
+                at('14:00');
+                await authorize!(client);
+            }, transfer));
+        at('13:59');
         await s.visit();
         await drainChecks(s);
         const jobId = await jobFor(s.id);
         await s.scheduler.generateOne();
         const status = await statusAfterReconnect(jobId);
-        expect(status.attempts[0]).toMatchObject({
-            outcome: 'retry_wait', generationFailure: null, candidateValidation: 'passed', editionId: null,
-        });
+        expect(status.attempts[0]).toMatchObject({candidateValidation: 'passed', editionId: null});
         const events = status.attempts[0].diagnostics!.map(entry => entry.event);
-        expect(events).toEqual(expect.arrayContaining([
-            expect.objectContaining({ step: 'candidate-saved', candidateDigest: status.attempts[0].candidateDigest }),
-            expect.objectContaining({ step: 'applicability-checked', passed: false, issues: expect.arrayContaining([{ code: 'time-projection-changed', location: [] }]) }),
-            expect.objectContaining({ step: 'publication-rejected' }),
-        ]));
-        expect(events.find(event => event.step === 'published')).toBeUndefined();
-        await s.store.requireGeneration(s.key, {
-            evidenceId: status.evidenceId!,
-            versions: { ...status.versions!, prompt: 'replacement-prompts' },
+        expect(events).toContainEqual(expect.objectContaining({
+            step: 'publication-rejected', code: 'TARGET_CHANGED', dimensions: ['time-projection'],
+        }));
+        expect(await s.store.read(s.key)).toMatchObject({edition: null});
+        expect(await s.scheduler.tick()).toMatchObject({checksCreated: 1});
+        await drainChecks(s);
+        expect(await jobFor(s.id)).not.toBe(jobId);
+        await s.scheduler.generateOne();
+        expect(await s.scheduler.reader.read(s.key)).toMatchObject({status: 'published', edition: {slot: 'afternoon', edition: 1}});
+    });
+
+    it('keeps the original queued target and publishes through a second same-slot window transition at authorization', async () => {
+        at('08:59');
+        const s = setup({loadChange: evidence => {
+            const direct = evidence.series.find(series => series.field === 'directRadiationHorizontal')!;
+            for (const index of [10, 11, 12, 13]) direct.samples[index].value = 80;
+        }});
+        await s.visit();
+        await drainChecks(s);
+        const jobId = await jobFor(s.id);
+        at('09:00');
+        const publish = s.store.publish.bind(s.store);
+        vi.spyOn(s.store, 'publish').mockImplementationOnce(async (lease, operation, authorize, transfer) => {
+            await s.store.heartbeat(lease, 3 * 3600000);
+            return publish(lease, operation, async client => {
+                at('10:00');
+                await authorize!(client);
+            }, transfer);
         });
-        expect((await statusAfterReconnect(jobId)).attempts[0]).toMatchObject({
-            outcome: 'retry_wait',
-            diagnostics: [...status.attempts[0].diagnostics!, expect.objectContaining({
-                event: { step: 'target-changed', dimensions: ['target-identity','generation-version','prompt-version'] },
-            })],
-        });
+        expect(await s.scheduler.generateOne()).toMatchObject({acquired: true, result: true});
+        expect(await jobFor(s.id)).toBe(jobId);
+        expect(await s.scheduler.reader.read(s.key)).toMatchObject({status: 'published', edition: {slot: 'morning'}});
+        expect(await workCounts(s.id)).toEqual({weather: 1, ai: 1, refresh: 0});
     });
 
     it('diagnostics distinguish interrupted ready candidates, expiry and replacement target dimensions', async () => {
@@ -814,6 +841,175 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const record = await s.store.getGenerationAnalysis(attempt.auditDigest!);
         expect(record?.analysis.interruptedRun?.usage).toMatchObject({calls: 2, inputTokens: 25, unknownUsageCalls: 1});
     });
+    it('runs two editions in Shanghai and projects both through the public reader without additional jobs', async () => {
+        const parameters = generationFixture().sunsetParameters!;
+        const s = setup({
+            sunsetParameters: {...parameters, minimumCoverage: .1, maximumInterpolationKm: 500,
+                cloudCorrelationLengthM: 50000, opportunityCellScore: .000001},
+            loadChange: evidence => {
+                const direct = evidence.series.find(series => series.field === 'directRadiationHorizontal')!;
+                for (const index of [10, 11, 12, 13]) direct.samples[index].value = 80;
+                // A synthetic, verified grid gives the real physical model a sunset window.
+                const atmosphere = evidence.series.filter(series => series.pressureHpa || series.field === 'aerosolOpticalDepth550');
+                for (const series of atmosphere) {
+                    series.grid.nativeCell = series.grid.responseReference;
+                    series.grid.nativeCellStatus = 'verified';
+                    if (series.field === 'cloudCoverPressure')
+                        for (const sample of series.samples) sample.value = series.pressureHpa === 500 ? 40 : 0;
+                    if (series.field === 'aerosolOpticalDepth550')
+                        for (const sample of series.samples) sample.value = .03;
+                }
+                for (let lat = -12; lat <= 12; lat += 4) {
+                    for (let lon = -20; lon <= 20; lon += 4) {
+                        if (!lat && !lon) continue;
+                        const id = `grid:${lat}:${lon}`;
+                        const coordinates = {latitude: evidence.target.latitude + lat, longitude: evidence.target.longitude + lon};
+                        evidence.samplingPlan.points.push({id, ...coordinates});
+                        for (const original of atmosphere) {
+                            const series = structuredClone(original);
+                            series.id += `:${id}`;
+                            series.pointId = id;
+                            series.grid = {...series.grid, requested: coordinates, responseReference: coordinates,
+                                nativeCell: coordinates, nativeResolutionDegrees: 4};
+                            series.samples = series.samples.slice(14, 20);
+                            evidence.series.push(series);
+                        }
+                    }
+                }
+                evidence.actualCoverage = evidenceCoverage(evidence.series, evidence.requestedRange);
+            },
+        });
+        const service = briefing.createSharedBriefingService({clock: () => clock, resolveLocation: resolver, reader: s.scheduler.reader});
+        const read = async () => SharedJournalReadSchema.parse((await service(s.id)).journal);
+        at('02:00');
+        const {latitude, longitude} = location(s.id);
+        await s.store.setPinned({latitude, longitude, locationId: s.id, localDate: s.key.localDate}, true);
+        expect(await s.scheduler.tick()).toMatchObject({activePlaces: 1, checksCreated: 0});
+        expect(await workCounts(s.id)).toEqual({weather: 0, ai: 0, refresh: 0});
+        const visits = await Promise.all([s.visit(), s.visit(), s.visit()]);
+        expect(visits.filter(visit => visit.check.created)).toHaveLength(1);
+        expect(await read()).toMatchObject({status: 'preparing', backgroundUpdating: true, edition: null});
+        await drainChecks(s);
+        expect(await s.scheduler.generateOne()).toMatchObject({acquired: false});
+        for (const time of ['02:00', '05:30', '07:59']) {
+            at(time);
+            expect(await read()).toMatchObject({status: 'foundation', backgroundUpdating: false, edition: null, recordedEdition: null});
+            expect(await s.scheduler.tick()).toMatchObject({checksCreated: 0});
+        }
+        expect(await workCounts(s.id)).toEqual({weather: 1, ai: 0, refresh: 0});
+        expect(s.model.calls).toHaveLength(0);
+
+        at('08:00');
+        expect(await s.scheduler.tick()).toMatchObject({checksCreated: 1});
+        await drainChecks(s);
+        const morningTarget = await s.store.read(s.key);
+        if (morningTarget.status !== 'available' || !morningTarget.latest) throw Error('Missing morning check');
+        const morningWeather = await s.store.getCompletedCheck(s.key, morningTarget.latest.checkSequence);
+        const morningJob = await jobFor(s.id);
+        await s.scheduler.generateOne();
+        const morning = await read();
+        expect(morning).toMatchObject({status: 'published', backgroundUpdating: false,
+            edition: {slot: 'morning', edition: 1}, recordedEdition: {slot: 'morning', edition: 1}});
+        const boundaryWindow = morning.body!.timeline.windows.find(window =>
+            window.genre === 'landscape' && window.range.start.includes('T09:00:00') && window.range.end.includes('T10:00:00'))!;
+        expect(boundaryWindow.status).toBe('future');
+        expect(morning.body!.sunset.windows[0].status).toBe('future');
+        const calls = s.model.calls.length;
+
+        for (const time of ['09:00', '09:30', '11:30', '13:30']) {
+            at(time);
+            const view = await read();
+            const current = view.body!.timeline.windows.find(window => window.id === boundaryWindow.id)!;
+            const past = time >= '10:00';
+            expect(current.status).toBe(past ? 'past' : 'ongoing');
+            expect(current.remainingMinutes).toBe(past ? 0 : time === '09:00' ? 60 : 30);
+            expect(view.body!.timeline.recordWindowIds.includes(current.id)).toBe(past);
+            expect(view.body!.timeline.mainWindowIds).not.toEqual(morning.body!.timeline.mainWindowIds);
+            expect(view).toMatchObject({status: 'published', edition: morning.edition, backgroundUpdating: false,
+                weatherCheckedAt: morning.weatherCheckedAt});
+            expect(allCopies(view.body!)).toEqual(allCopies(morning.body!));
+            expect(view.projection!.windows).toEqual(view.body!.timeline.windows);
+            expect(await s.scheduler.tick()).toMatchObject({checksCreated: 0});
+        }
+        expect(s.model.calls).toHaveLength(calls);
+        expect(await workCounts(s.id)).toEqual({weather: 2, ai: 1, refresh: 0});
+
+        at('14:00');
+        expect(await s.scheduler.tick()).toMatchObject({checksCreated: 1});
+        await drainChecks(s);
+        const afternoonTarget = await s.store.read(s.key);
+        if (afternoonTarget.status !== 'available' || !afternoonTarget.latest) throw Error('Missing afternoon check');
+        const afternoonWeather = await s.store.getCompletedCheck(s.key, afternoonTarget.latest.checkSequence);
+        expect(weatherEvidenceId(afternoonWeather!.weather)).toBe(weatherEvidenceId(morningWeather!.weather));
+        expect(await jobFor(s.id)).not.toBe(morningJob);
+        at('14:01');
+        expect(await read()).toMatchObject({status: 'published', backgroundUpdating: true, edition: morning.edition});
+        await s.scheduler.generateOne();
+        const afternoon = await read();
+        expect(afternoon).toMatchObject({status: 'published', backgroundUpdating: false,
+            edition: {slot: 'afternoon', edition: 2}, recordedEdition: {slot: 'afternoon', edition: 2}});
+        expect(s.model.calls.length).toBeGreaterThan(calls);
+        const afternoonCalls = s.model.calls.length;
+        const sunsetWindow = afternoon.body!.sunset.windows[0];
+        clock = Date.parse(sunsetWindow.range.start) + 1000;
+        expect((await read()).body!.sunset.windows[0].status).toBe('ongoing');
+        for (const time of ['18:30', '22:30']) {
+            at(time);
+            const view = await read();
+            expect(view).toMatchObject({status: 'published', backgroundUpdating: false, edition: afternoon.edition});
+            expect(view.body!.sunset.windows[0]).toMatchObject({status: 'past', remainingMinutes: 0});
+            expect(view.projection!.sunset.windows).toEqual(view.body!.sunset.windows);
+            expect(view.body!.timeline.mainWindowIds).toEqual([]);
+            expect(await s.scheduler.tick()).toMatchObject({checksCreated: 0});
+        }
+        expect(s.model.calls).toHaveLength(afternoonCalls);
+        expect(await workCounts(s.id)).toEqual({weather: 3, ai: 2, refresh: 0});
+        expect((await pool.query('SELECT check_hour AS hour,check_revision AS revision FROM journal_checks WHERE place_id=$1 ORDER BY sequence',
+            [s.id])).rows).toEqual([{hour: 0, revision: 0}, {hour: 8, revision: 0}, {hour: 14, revision: 0}]);
+    });
+
+    it('prepares fresh afternoon evidence when the morning check has no edition or live generation target', async () => {
+        const s = setup();
+        await s.visit();
+        await drainChecks(s);
+        const morning = await s.store.read(s.key);
+        if (morning.status !== 'available' || !morning.latest) throw Error('Missing morning check');
+        await requestRefresh(s.store, s.key, targetSnapshot(morning)!, morning.generation.identity!, digest('retire morning target'), 'authority');
+        expect(await s.store.read(s.key)).toMatchObject({edition: null, generation: {evidenceId: null}});
+        at('14:00');
+        expect(await s.scheduler.tick()).toMatchObject({checksCreated: 1});
+        await drainChecks(s);
+        const afternoon = await s.store.read(s.key);
+        if (afternoon.status !== 'available' || !afternoon.generation.evidenceId) throw Error('Missing afternoon target');
+        expect(afternoon.generation.evidenceId).not.toBe(morning.latest.evidenceId);
+        expect((await s.store.getEvidence(afternoon.generation.evidenceId))!.analysis.models.photography.assessedAt)
+            .toBe('2026-11-17T14:00:00.000+08:00');
+        await s.scheduler.generateOne();
+        expect(await s.scheduler.reader.read(s.key)).toMatchObject({status: 'published', edition: {edition: 1, slot: 'afternoon'}});
+    });
+
+    it('uses scheduled revisions for cron due checks and still wakes for a queued pre-morning visit', async () => {
+        const s = setup();
+        at('02:00');
+        const {latitude, longitude} = location(s.id);
+        await s.store.setPinned({latitude, longitude, locationId: s.id, localDate: s.key.localDate}, true);
+        await pool.query('UPDATE journal_runtime_control SET acknowledged_at=wake_requested_at');
+        await pool.query("UPDATE site_inference_configs SET enabled=false WHERE id='site'");
+        const due = () => hasDueJournalWork(pool, now(), [s.id]);
+        expect(await due()).toBe(false);
+        await s.visit();
+        expect(await due()).toBe(true);
+        await drainChecks(s);
+        expect(await due()).toBe(false);
+        for (const time of ['08:00', '14:00']) {
+            at(time);
+            expect(await due()).toBe(true);
+            expect(await s.scheduler.tick()).toMatchObject({checksCreated: 1});
+            await drainChecks(s);
+            expect(await due()).toBe(false);
+        }
+    });
+
     it('first visit is durable/deduplicated and shares one immutable issue; same weather reuses it without a model call', async () => {
         clock = Date.parse('2026-11-17T02:00:00Z');
         const s = setup();
@@ -831,7 +1027,8 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const calls = s.model.calls.length;
         const generatedAt = 'contentGeneratedAt' in view ? view.contentGeneratedAt : null;
         clock += 3600000;
-        await s.scheduler.tick();
+        expect(await s.scheduler.tick()).toMatchObject({checksCreated: 0});
+        await recheck(s, 'supplemental weather verification');
         const updating = await s.scheduler.reader.read(s.key);
         expect(updating.status).toBe('published');
         expect('backgroundUpdating' in updating && updating.backgroundUpdating).toBe(true);
@@ -946,18 +1143,21 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const calls = s.model.calls.length;
         clock += 3600000;
         wind = 2.1;
-        await s.scheduler.tick();
+        await recheck(s, 'small wind change');
         await drainChecks(s);
         const second = await s.scheduler.reader.read(s.key);
         expect(second.status, JSON.stringify('invalidationReasons' in second ? second.invalidationReasons : [])).toBe('published');
         expect(s.model.calls).toHaveLength(calls);
         expect('auditId' in second && second.auditId).toBeTruthy();
-        clock += 3600000;
+        at('14:00');
         wind = 30;
         await s.scheduler.tick();
         await drainChecks(s);
         const risk = await s.scheduler.reader.read(s.key);
-        expect(risk.status).not.toBe('published');
+        expect(risk).toMatchObject({
+            status: 'preparing', backgroundUpdating: true, edition: null, recordedEdition: {slot: 'morning'},
+            invalidationReasons: ['photography-judgment-changed'],
+        });
         expect(risk.body?.risks.length).toBeGreaterThan(0);
         expect(risk.body?.timeline.mainWindowIds).toEqual([]);
     });
@@ -1007,73 +1207,10 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             result: true,
         });
     });
-    it('same-hour temporal invalidation is persistently deduplicated, re-evaluated at dequeue, and leaves the real weather clock intact', async () => {
-        const model = syntheticModel(request => {
-            if (!request.allowedWriteKeys.some(key => key === 'headline')) return;
-            const draft = editorialReply(request);
-            draft.headline.short = '现在先选主体，再整理画面。';
-            return draft;
-        });
-        const s = setup({ model });
-        clock = Date.parse('2026-11-16T22:20:00Z');
-        await s.visit();
-        await drainChecks(s);
-        await s.scheduler.generateOne();
-        const before = await s.store.read(s.key);
-        expect(before.status === 'available' && before.edition).toBeTruthy();
-        if (before.status !== 'available' || !before.latest || !before.edition)
-            throw Error('missing issue');
-        const artifact = await s.store.getEvidence(before.latest.evidenceId);
-        const boundary = artifact!.analysis.models.photography.windows
-            .map((w) => Date.parse(w.range.end))
-            .filter((t) => t > clock && t < Math.floor(clock / 3600000) * 3600000 + 3600000)
-            .sort()[0];
-        expect(boundary).toBeDefined();
-        clock = boundary + 1000;
-        const views = await Promise.all(
-            Array.from({ length: 6 }, () => s.scheduler.reader.read(s.key)),
-        );
-        expect(views.every((v) => v.body?.mode === 'foundation')).toBe(true);
-        expect(
-            (
-                await pool.query(
-                    'SELECT count(*) FROM journal_refresh_requests WHERE place_id=$1',
-                    [s.id],
-                )
-            ).rows[0].count,
-        ).toBe('1');
-        const waiting = (
-            await pool.query(
-                'SELECT requested_at FROM journal_refresh_requests WHERE place_id=$1',
-                [s.id],
-            )
-        ).rows[0].requested_at;
-        clock += 30000;
-        await s.scheduler.refreshBeforeClaim(s.id);
-        const after = await s.store.read(s.key);
-        if (after.status !== 'available') throw Error('storage');
-        expect(after.latest?.weatherCheckedAt).toBe(before.latest.weatherCheckedAt);
-        expect(after.generation.identity).not.toBe(before.generation.identity);
-        const newEvidence = await s.store.getEvidence(after.generation.evidenceId!);
-        expect(newEvidence!.analysis.models.photography.assessedAt).toBe(
-            new Date(clock + 8 * 3600000).toISOString().replace('Z', '+08:00'),
-        );
-        expect(
-            (
-                await pool.query(
-                    'SELECT requested_at FROM journal_refresh_requests WHERE place_id=$1',
-                    [s.id],
-                )
-            ).rows[0].requested_at,
-        ).toEqual(waiting);
-        const version = after.generation.version;
-        await s.scheduler.reader.read(s.key);
-        await s.scheduler.refreshBeforeClaim(s.id);
-        const final = await s.store.read(s.key);
-        expect(final.status === 'available' && final.generation.version).toBe(version);
-    });
     it('source expiry, config revocation and cross-day reads produce complete foundations without weather/model calls', async () => {
-        const s = setup();
+        const s = setup({ loadChange: e => {
+            for (const series of e.series) series.fetchedAt = new Date(clock - 11 * 3600000).toISOString();
+        }});
         await s.visit();
         await drainChecks(s);
         await s.scheduler.generateOne();
@@ -1084,7 +1221,9 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(revoked.body?.mode).toBe('foundation');
         expect(revoked.body?.genres).toHaveLength(3);
         await pool.query("UPDATE site_inference_configs SET enabled=true WHERE id='site'");
-        clock += 3 * 3600000 + 1;
+        clock += 3600000;
+        expect(await s.scheduler.reader.read(s.key)).toMatchObject({status: 'published', edition: {slot: 'morning'}});
+        clock += 1;
         const expired = await s.scheduler.reader.read(s.key);
         expect(expired.body?.mode).toBe('foundation');
         expect(expired.body?.timeline.mainWindowIds).toEqual([]);
@@ -1094,6 +1233,20 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(tomorrow.body?.genres).toHaveLength(3);
         expect(s.loads).toBe(loads);
         expect(s.model.calls).toHaveLength(calls);
+    });
+    it('marks future weather clocks missing and registers a bounded pre-morning weather recheck', async () => {
+        at('02:00');
+        const s = setup({loadChange: e => {
+            e.series[0].fetchedAt = new Date(clock + 1).toISOString();
+        }});
+        await s.visit();
+        await s.scheduler.checkOne();
+        const read = await s.scheduler.reader.read(s.key);
+        expect(read).toMatchObject({status: 'foundation', invalidationReasons: ['source-expired']});
+        expect(read.body?.facts.find(fact => fact.id === 'weather:synthetic:weatherCode:surface')?.text)
+            .toContain('天气代码：缺失');
+        await drainChecks(s);
+        expect(await workCounts(s.id)).toEqual({weather: 2, ai: 0, refresh: 0});
     });
     it('services every one of 23 fixed places through the real fair queue with synthetic model calls', async () => {
         const start = performance.now();
@@ -1274,7 +1427,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
                 fresh.id = 'fresh-wind';
                 fresh.sourceId = 'fresh-weather';
                 e.series.push(fresh);
-                wind.fetchedAt = new Date(clock - 4 * 3600000).toISOString();
+                wind.fetchedAt = new Date(clock - 13 * 3600000).toISOString();
                 e.comparisons.push({
                     id: 'expired-comparison',
                     evidenceIds: [wind.id, fresh.id],
@@ -1313,7 +1466,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         await drainChecks(s);
         expect(s.loads).toBe(loads);
         expect(s.model.calls).toHaveLength(0);
-        clock += 3600000;
+        at('14:00');
         await s.scheduler.tick();
         await drainChecks(s);
         const current = await s.store.read(s.key);
@@ -1403,7 +1556,16 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         for (let i = 0; i < 3; i++) await s.scheduler.reader.read(s.key);
         expect((await s.store.inspectJob(ids[0].id))!.attempt).toBe(4);
         expect((await s.store.inspectJob(ids[0].id))!.retryCycle).toBe(0);
+        at('11:30');
+        expect(await s.scheduler.tick()).toMatchObject({checksCreated: 0});
         expect(await s.scheduler.generateOne()).toMatchObject({ acquired: true, result: false });
+        expect(await workCounts(s.id)).toEqual({weather: 1, ai: 1, refresh: 0});
+        at('14:00');
+        expect(await s.scheduler.tick()).toMatchObject({checksCreated: 1});
+        await drainChecks(s);
+        expect(await s.store.inspectJob(await jobFor(s.id))).toMatchObject({attempt: 0, retryCycle: 0, status: 'queued'});
+        expect(await workCounts(s.id)).toEqual({weather: 2, ai: 2, refresh: 0});
+        expect(await s.scheduler.tick()).toMatchObject({checksCreated: 0});
     });
     async function holdGeneration(options: {
         currentCopy?: boolean;
@@ -1442,11 +1604,10 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const update = async (value:number, elapsed = 60000) => {
             const before = await s.store.read(s.key);
             if (before.status !== 'available' || !before.latest) throw Error('Missing prior check');
-            const previousHour = Math.floor(clock / 3600000);
             clock += elapsed;
             wind = value;
-            await s.scheduler.tick();
-            if (Math.floor(clock / 3600000) === previousHour)
+            const tick = await s.scheduler.tick();
+            if (tick.checksCreated === 0)
                 await s.store.requestWeatherRecheck(s.key,{evidenceId:before.latest.evidenceId,checkSequence:before.latest.checkSequence},digest({kind:'source-recheck',value}));
             await drainChecks(s);
             return jobFor(s.id);
@@ -1504,23 +1665,31 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             expect((await queueMetrics(worker.store)).find(row=>row.place_id===s.id)).toMatchObject({successful_editions:'1',cancelled_ms:'0'});
         } finally { release(); await running; await other.end(); }
     });
-    it.each(['risk','time'] as const)('T10C A2 rejects original %s assertions and uses the deduplicated latest target', async kind => {
-        if (kind === 'time') clock = Date.parse('2026-11-16T22:20:00Z');
-        const {s,model,lease,running,release,update} = await holdGeneration({currentCopy:kind === 'time'});
+    it('retains a queued or in-flight generation as window status changes inside its slot', async () => {
+        at('08:59');
+        const {s,model,lease,running,release,update} = await holdGeneration({currentCopy:true});
         try {
-            const basis = (await s.store.getEvidence(lease.evidenceId!))!;
-            const boundary = Math.min(...basis.analysis.models.photography.windows.map(w=>Date.parse(w.range.end)).filter(t=>t>clock));
-            const latest = await update(kind === 'risk' ? 30 : kind==='time' ? 2 : 2.1,kind === 'time' ? boundary-clock+1000 : 60000);
-            if (kind==='time') {
-                expect(latest).not.toBe(lease.jobId);
-                expect(await s.store.read(s.key)).toMatchObject({latest:{evidenceId:lease.evidenceId}});
-            }
+            const latest = await update(2, 60000);
+            expect(latest).toBe(lease.jobId);
+            expect(await workCounts(s.id)).toEqual({weather: 2, ai: 1, refresh: 0});
+            expect(model.calls[0].signal?.aborted).toBe(false);
+            release();
+            await running;
+            expect(await s.scheduler.reader.read(s.key)).toMatchObject({
+                status: 'published', edition: {slot: 'morning'},
+                body: {headline: {short: '现在先选主体，再整理画面。'}},
+            });
+            expect(model.calls).toHaveLength(10);
+        } finally { release(); await running; }
+    });
+    it('T10C A2 rejects a handoff after a changed risk judgment and generates the latest target', async () => {
+        const {s,model,lease,running,release,update} = await holdGeneration();
+        try {
+            const latest = await update(30);
             const pending = await s.scheduler.reader.read(s.key);
             expect(pending.body?.mode).toBe('foundation');
-            if (kind === 'risk') {
-                expect(pending.body?.risks.length).toBeGreaterThan(0);
-                expect(pending.body?.timeline.mainWindowIds).toEqual([]);
-            }
+            expect(pending.body?.risks.length).toBeGreaterThan(0);
+            expect(pending.body?.timeline.mainWindowIds).toEqual([]);
             expect(model.calls[0].signal?.aborted).toBe(false);
             release();
             await running;
@@ -1528,7 +1697,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             const retired = await statusAfterReconnect(lease.jobId);
             expect(retired.attempts[0].diagnostics?.map(entry=>entry.event)).toEqual(expect.arrayContaining([
                 expect.objectContaining({step:'candidate-recovery-rejected',reason:'current-applicability',issues:expect.arrayContaining([
-                    expect.objectContaining({code:kind === 'risk' ? 'photography-judgment-changed' : 'time-projection-changed'}),
+                    expect.objectContaining({code:'photography-judgment-changed'}),
                 ])}),
             ]));
             expect(retired.attempts[0]).toMatchObject({candidateValidation:'passed',editionId:null,outcome:'superseded'});
@@ -1693,7 +1862,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(view.edition).toBeNull();
         expect(view).not.toHaveProperty('archivedEdition');
     });
-    it('a late supplemental result cannot overwrite the following hourly check or revive its old target', async () => {
+    it('a late supplemental result cannot overwrite the next edition check or revive its old target', async () => {
         const s = setup();
         await s.visit();
         await drainChecks(s);
@@ -1712,7 +1881,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         });
         expect(extra).toBeTruthy();
         const old = await s.store.getEvidence(before.latest.evidenceId);
-        clock += 3600000;
+        at('14:00');
         await s.scheduler.tick();
         await drainChecks(s);
         const after = await s.store.read(s.key);
@@ -1905,7 +2074,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
                 evidenceId: expected.generationEvidenceId,
             },
         });
-        clock += 3600000;
+        at('14:00');
         await s.scheduler.tick();
         await drainChecks(s);
         const current = await s.store.read(s.key);
@@ -1953,7 +2122,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         await pool.query("UPDATE site_inference_configs SET enabled=true WHERE id='site'");
         expect(await nextRetryAt(s.store)).toEqual(now());
         await pool.query("UPDATE site_inference_configs SET enabled=false WHERE id='site'");
-        clock += 3600000;
+        at('14:00');
         await s.store.enqueueCurrentCheck(s.id);
         const check = await s.store.claim({
             kind: 'check',

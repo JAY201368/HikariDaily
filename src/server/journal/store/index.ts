@@ -2,6 +2,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import { z } from 'zod';
+import { scheduledCheckHour, visitCheckHour } from '../../../shared/journal-schedule';
 import { SourceTargetSchema } from '../../../domain/schemas/primitives';
 import { WeatherEvidenceSchema, type WeatherEvidence } from '../../../domain/schemas/evidence';
 import type { SourceTarget } from '../../../domain/normalization/snapshot';
@@ -13,7 +14,7 @@ import { LEASED_STATES, MAX_ATTEMPTS, nextRetry } from '../jobs/policy';
 import { encodeArtifact, insertArtifact, readEvidence, FULL_ANALYSIS_CODEC, type AnalysisStorageCodec } from './artifacts';
 import { ComputationInputsSchema, ReuseContextSchema, WeatherValidationSchema, validateReuseContext, reconstructVerifiedWeather, checkVerificationDigest, type ReuseContext, type ComputationInputs, type WeatherValidation } from './reuse';
 import { CandidateMetadataSchema, CandidateHandoffSchema, CandidateRecoverySchema, RecoverySourceSchema, RetainGenerationSchema, DayKeySchema, FailureSchema, GenerationVersionsSchema, LeaseSchema, RunMetadataSchema,
-  JournalStoreError, digest, candidateDigest, generationAnalysisDigest, fail, parsePublic, shanghaiDay, shanghaiHour,
+  JournalStoreError, digest, candidateDigest, generationAnalysisDigest, fail, parsePublic, shanghaiDay,
   type CandidateHandoff, type CandidateRecovery, type RetainGeneration, type DayKey, type Failure, type GenerationVersions, type JobStatus, type Lease, type RecoverySource } from './contracts';
 import { appendAttemptDiagnostic, AttemptDiagnostics, diagnosticFailure, JournalTargetChangedError, targetVersionChanges, type DiagnosticEvent, type RecoveryRejection, type TargetDimension } from './diagnostics';
 export * from './contracts';
@@ -167,15 +168,25 @@ export class JournalStore<B,A,P,G=unknown> {
     else await client.query("UPDATE journal_jobs SET status='superseded' WHERE id=$1",[jobId]);
     return {jobId,sequence,created:true};
   }
-  async enqueueCurrentCheck(placeId:string){const now=this.instant();return this.enqueueCheck({placeId,localDate:shanghaiDay(now)},shanghaiHour(now));}
+  async enqueueCurrentCheck(placeId:string){
+    const now=this.instant();
+    return this.enqueueCheck({placeId,localDate:shanghaiDay(now)},visitCheckHour(now));
+  }
+  async enqueueScheduledCheck(placeId:string){
+    const now=this.instant(),hour=scheduledCheckHour(now);
+    if(hour===null)return {jobId:null,sequence:null,created:false};
+    return this.enqueueCheck({placeId,localDate:shanghaiDay(now)},hour);
+  }
   /** Read-side registration of an actual new weather check, not a model/time
    * refresh. One failed cycle per original check+expiry/authority event. */
   async requestWeatherRecheck(keyInput:DayKey,expected:{evidenceId:string;checkSequence:number},event:string){
     const key=DayKeySchema.parse(keyInput);z.string().regex(/^[a-f0-9]{64}$/).parse(event);
-    await this.enqueueCurrentCheck(key.placeId);
+    const requestedAt=this.instant(),hour=visitCheckHour(requestedAt);
+    if(key.localDate!==shanghaiDay(requestedAt))fail('TARGET_CHANGED');
+    await this.enqueueCheck(key,hour);
     return this.transaction(async client=>{
       const day=await this.lockDay(client,key),now=this.instant();
-      if(key.localDate!==shanghaiDay(now) || day.latest_evidence_id!==expected.evidenceId || asSafeNumber(day.latest_check_sequence)!==expected.checkSequence)fail('TARGET_CHANGED');
+      if(key.localDate!==shanghaiDay(now) || visitCheckHour(now)!==hour || day.latest_evidence_id!==expected.evidenceId || asSafeNumber(day.latest_check_sequence)!==expected.checkSequence)fail('TARGET_CHANGED');
       if(!(await client.query('SELECT 1 FROM journal_places WHERE id=$1 AND(pinned OR active_until>$2) FOR SHARE',[key.placeId,now])).rowCount)fail('TARGET_CHANGED');
       const current=(await client.query('SELECT j.id,j.status,c.sequence,c.check_revision,c.recheck_reason FROM journal_checks c JOIN journal_jobs j ON j.check_id=c.id WHERE c.place_id=$1 AND c.local_date=$2 AND c.sequence=$3',[key.placeId,key.localDate,day.check_sequence])).rows[0];
       if(current && Number(current.check_revision)>0 && current.recheck_reason===event)return {jobId:current.id as string,sequence:Number(current.sequence),created:false};
@@ -183,7 +194,7 @@ export class JournalStore<B,A,P,G=unknown> {
       const identity=digest({key,expected,event});
       const old=(await client.query('SELECT j.id,c.sequence FROM journal_checks c JOIN journal_jobs j ON j.check_id=c.id WHERE c.place_id=$1 AND c.local_date=$2 AND c.recheck_event=$3',[key.placeId,key.localDate,identity])).rows[0];
       if(old)return {jobId:old.id as string,sequence:Number(old.sequence),created:false};
-      const hour=shanghaiHour(now),revision=Number((await client.query('SELECT COALESCE(MAX(check_revision),0)+1 AS revision FROM journal_checks WHERE place_id=$1 AND local_date=$2 AND check_hour=$3',[key.placeId,key.localDate,hour])).rows[0].revision);
+      const revision=Number((await client.query('SELECT COALESCE(MAX(check_revision),0)+1 AS revision FROM journal_checks WHERE place_id=$1 AND local_date=$2 AND check_hour=$3',[key.placeId,key.localDate,hour])).rows[0].revision);
       return this.insertCheck(client,key,hour,revision,expected.checkSequence,identity,event);
     });
   }

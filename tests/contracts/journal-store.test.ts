@@ -98,7 +98,8 @@ async function retainingCheck(id:string,hour:number,retainGeneration:RetainGener
 }
 // Produce the exact old inline column set, preserving all historical digest formulas.
 async function legacyTables(s:typeof store,backup:JournalBackup):Promise<JournalBackupV3['tables']> {
-  const {journal_artifact_objects:omitted,journal_runtime_queue:_q,journal_refresh_requests:_r,journal_reuse_audits:_a,...data}=structuredClone(backup.tables);void omitted;
+  const {journal_artifact_objects:omitted,journal_runtime_queue:_q,journal_refresh_requests:_r,journal_reuse_audits:_a,...data}=structuredClone(backup.tables);
+  void omitted;void _q;void _r;void _a;
   for(const row of data.journal_evidence) {
     const logical=(await s.getEvidence(row.id as string))!;row.weather=logical.weather;row.analysis=logical.analysis;
     for(const k of ['storage_format','weather_object_digest','analysis_object_digest','analysis_codec','computation_inputs','computation_identity'])delete row[k];
@@ -163,11 +164,41 @@ database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
     await store.setPinned(target(pinned),false);expect((await store.listActivePlaces()).some(p=>p.placeId===pinned)).toBe(false);
     expect((await store.visit(target(id))).activeUntil).toBe(nowPlus(72*3600000));
   });
+  it('uses a visit-only weather check before 08:00 and deduplicates scheduled checks and supplemental revisions by slot',async()=>{
+    // Legacy backup fixtures elsewhere in this suite use the shared revision-zero history.
+    const slotPool=await isolatedPool();
+    try {
+      await applyMigrations(slotPool);
+      const slotStore=makeStore(slotPool),id=`geonames:${++placeCounter}`;
+      clock=Date.parse('2026-11-17T02:00:00+08:00');
+      await slotStore.visit(target(id));
+      expect(await slotStore.enqueueScheduledCheck(id)).toEqual({jobId:null,sequence:null,created:false});
+      expect((await slotPool.query('SELECT 1 FROM journal_days WHERE place_id=$1',[id])).rowCount).toBe(0);
+      for(const [instant,hour] of [['02:00',0],['08:00',8],['14:00',14]] as const){
+        clock=Date.parse(`2026-11-17T${instant}:00+08:00`);
+        const first=hour===0 ? await slotStore.enqueueCurrentCheck(id) : await slotStore.enqueueScheduledCheck(id);
+        expect(first.created).toBe(true);
+        expect(await slotStore.enqueueCurrentCheck(id)).toEqual({...first,created:false});
+        const lease=await claim('check',slotStore);
+        expect(lease.jobId).toBe(first.jobId);
+        const completed=await slotStore.completeCheck(lease,{weather:weather(id),analysis,
+          projection:{risk:'unknown',phases:['day'],asOf:now().toISOString()},generation:null});
+        const expected={evidenceId:completed.evidenceId,checkSequence:first.sequence!};
+        const revision=await slotStore.requestWeatherRecheck(key(id),expected,digest({hour}));
+        expect(revision.created).toBe(true);
+        expect(await slotStore.requestWeatherRecheck(key(id),expected,digest({hour}))).toEqual({...revision,created:false});
+        if(hour===0) expect(await slotStore.enqueueScheduledCheck(id)).toMatchObject({created:false,jobId:null});
+        else expect(await slotStore.enqueueScheduledCheck(id)).toEqual({...first,created:false});
+      }
+      expect((await slotPool.query('SELECT check_hour,check_revision FROM journal_checks WHERE place_id=$1 ORDER BY sequence',[id])).rows)
+        .toEqual([0,8,14].flatMap(check_hour=>[0,1].map(check_revision=>({check_hour,check_revision}))));
+    } finally { await slotPool.end(); }
+  });
   it('uses explicit Shanghai dates across midnight without changing earlier day heads',async()=>{
     const id=await place();clock=Date.parse('2026-11-17T15:59:59Z');await store.enqueueCurrentCheck(id);
     clock+=1000;await store.enqueueCurrentCheck(id);
     const rows=(await pool.query("SELECT to_char(local_date,'YYYY-MM-DD') AS date,check_hour FROM journal_checks WHERE place_id=$1 ORDER BY local_date",[id])).rows;
-    expect(rows).toEqual([{date:'2026-11-17',check_hour:23},{date:'2026-11-18',check_hour:0}]);
+    expect(rows).toEqual([{date:'2026-11-17',check_hour:14},{date:'2026-11-18',check_hour:0}]);
     const day1=await claim('check'),day2=await claim('check');expect(day1.localDate).toBe('2026-11-17');expect(day2.localDate).toBe('2026-11-18');
   });
   it('recovers a crashed check with a higher fence and refuses late heartbeat/completion',async()=>{

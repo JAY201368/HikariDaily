@@ -2,7 +2,7 @@
 
 依赖顺序：`T01 → T02`。主代理维护状态与验收；每卡完成后提交局部检查点。
 
-### [ ] T01 — 每日两刊档期契约、后端调度与期次间纯确定性时间投影
+### [x] T01 — 每日两刊档期契约、后端调度与期次间纯确定性时间投影
 
 **Dependencies:** None
 **Worker:** spec-worker-sol-high
@@ -27,6 +27,7 @@
   - `source-loader.test.ts` 与 `sunset-source.test.ts` 既有 3 小时上游缓存契约零回归。
 - A3. `pnpm typecheck` 与全部受影响文件 ESLint（`--max-warnings=0`）及 `git diff --check` 通过。
 **Verification:** L3。运行 `tests/unit/journal-*.test.ts`、受影响隔离 PostgreSQL `tests/contracts/{journal-*,briefing-entrypoints,source-loader,sunset-source}.test.ts`、`pnpm typecheck`、ESLint 与 `git diff --check`。
+**Evidence:** [T01-E1](ACCEPTANCE.md#t01-e1--每日两刊档期契约与纯确定性投影验收)。主代理独立复核 18 份变更文件并在全新隔离 PostgreSQL 18.4 验证通过：8 份单测 104/104 通过；13 份隔离契约 302/302 通过（1 opt-in 跳过，含 `source-loader` 37/37 与 `sunset-source` 14/14 上游 3h 缓存零回归）；`pnpm typecheck`、ESLint（0 warning）与 `git diff --check` 全部通过。
 
 ### [ ] T02 — 前台「晨刊 / 午刊」最简报头、详情出处与订阅预览同步及桌面视觉验收
 

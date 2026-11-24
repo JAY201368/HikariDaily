@@ -6,7 +6,7 @@ import { DEFAULT_EVIDENCE_PHOTOGRAPHY_PARAMETERS } from '../../../domain/photogr
 import { fuseJournalAnalysis } from '../../../domain/photography/fusion';
 import { digest } from '../store/contracts';
 import { JournalAnalysisSchema, JOURNAL_PROMPT_VERSION, type JournalAnalysis, type JournalContent, type KnowledgeSelection, type ModelArtifact } from '../generation/contracts';
-import { checkJournal, projectV2Analysis } from '../generation/validation';
+import { checkJournal, projectPublishedV2Analysis } from '../generation/validation';
 import { buildV2Foundation } from '../generation/v2/fallback';
 import { JOURNAL_V2_PROTOCOL, type AIAnalysisV2 } from '../generation/v2/contracts';
 import type { ComputationInputs } from '../store/reuse';
@@ -175,8 +175,6 @@ export function assessPublishedContent(
         reasons.push('computation-authority-changed');
     if (digest(photographyJudgments(saved.models)) !== digest(photographyJudgments(models)))
         reasons.push('photography-judgment-changed');
-    if (projectionEvent(saved.models) !== event)
-        reasons.push('time-projection-changed');
     if (reasons.length) return fallback();
 
     const {ai: originalAI, v2Audit} = saved;
@@ -186,7 +184,7 @@ export function assessPublishedContent(
         return fallback();
     }
     try {
-        const {analysis: ai} = projectV2Analysis(originalAI!, models, knowledge, inputs.parameters.fusion);
+        const ai = projectPublishedV2Analysis(originalAI!, models, inputs.parameters.fusion);
         const body = applyEditorial({
             ...buildV2Foundation(models, ai, knowledge, original.body.knowledgeCoverage), fusion: ai.fusion,
         }, allCopies(original.body));

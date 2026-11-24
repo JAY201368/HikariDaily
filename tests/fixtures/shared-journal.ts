@@ -1,3 +1,4 @@
+import { editionSlotFromInstant } from '../../src/shared/journal-schedule';
 import { calculateSolarEvents } from '../../src/domain/solar';
 import { generationFixture } from './journal-generation/synthetic';
 import { prepareJournalModels, projectJournalModels } from '../../src/server/journal/generation/service';
@@ -27,9 +28,9 @@ export function sharedJournalFixture(options: { now?: string; edition?: number; 
   const body = createFoundation(models, fusion, [], 'empty');
   const number = options.edition ?? 1;
   const status = options.status ?? 'published';
-  const edition = { id: `synthetic-edition-${number}`, edition: number, digest: `synthetic-digest-${number}`, evidenceId: models.evidence.id, contentGeneratedAt: input.now, publishedAt: input.now };
+  const edition = { id: `synthetic-edition-${number}`, edition: number, slot: editionSlotFromInstant(input.now), digest: `synthetic-digest-${number}`, evidenceId: models.evidence.id, contentGeneratedAt: input.now, publishedAt: input.now };
   const read = { status, backgroundUpdating: options.backgroundUpdating ?? (status === 'preparing' || status === 'updating'), models, body, projection: projectJournalModels(models, fusion),
-    edition: status === 'published' ? edition : null, recordedEdition: { id: edition.id, edition: number, contentGeneratedAt: input.now, publishedAt: input.now }, projectedAt: options.now ?? input.now,
+    edition: status === 'published' ? edition : null, recordedEdition: { id: edition.id, edition: number, slot: edition.slot, contentGeneratedAt: input.now, publishedAt: input.now }, projectedAt: options.now ?? input.now,
     latest: { evidenceId: models.evidence.id, checkSequence: 1, weatherCheckedAt: input.now },
     contentGeneratedAt: status === 'published' ? input.now : null, weatherCheckedAt: input.now,
     weatherRefresh: null, refreshEventId: null, auditId: null, invalidationReasons: [], versions: null,

@@ -23,10 +23,13 @@ belong to the generation validator; successful storage is not that validation.
    creating a visit. `listActivePlaces()` never extends activity. Targets retain the
    last explicit target date; the scheduler supplies the current date when working.
 2. `enqueueCheck({ placeId, localDate }, checkHour)` deduplicates an hour `0..23`.
-   `enqueueCurrentCheck(placeId)` derives both fields from the injected clock.
-   The daily sequence is the chronological hour ordinal `checkHour + 1`; late
-   enqueueing of an earlier hour cannot supersede a later hour. Backfill dates
-   must be supplied explicitly. A newer hour supersedes unfinished older checks.
+   `enqueueCurrentCheck(placeId)` derives the Shanghai date and the visit hour
+   from the injected clock. It uses `0` before 08:00, `8` from 08:00, and `14` from
+   14:00. `enqueueScheduledCheck(placeId)` enqueues only the `8` and `14` checks.
+   `requestWeatherRecheck` attaches a supplemental revision to the current visit
+   hour. Revision zero is unique per date and hour. Sequences start with the ordinal
+   `checkHour + 1` and remain unique when revisions are present. A later slot
+   supersedes unfinished earlier checks. Backfill dates are explicit.
 3. `claim({ kind?, leaseMs })` returns a `Lease` or `null`. The lease carries a
    random token, monotonically increasing database fence, attempt number and
    absolute expiry. It also carries generation versions/evidence references.
@@ -202,7 +205,7 @@ independent foundation path. Other programming/contract errors propagate.
 `generation` exposes `{ version, identity, evidenceId, versions }`; the evidence
 and versions are null when no current target exists. A generation lease validates
 against this separate target pointer, so an explicitly retained queued or active
-task can finish after later hourly checks. Creating a new target still supersedes
+task can finish after a later same-slot supplemental check. Creating a new target still supersedes
 unfinished old jobs. Immutable candidates, analyses and editions always retain
 the original target evidence.
 
@@ -213,8 +216,10 @@ the original evidence projection. Normal reads select only the compact
 projection plus the published body; they do not load or serialize complete weather
 and model evidence. `getEvidence(evidenceId)` retrieves full artifacts for trusted
 server analysis/detail workflows. Consumer routes choose which detail to expose.
-The store does not decide recommendation validity or freshness; T10/T11 use the
-latest risk/time projection and explicit versions for that decision.
+The reader and scheduler enforce the 12-hour stored journal weather limit and
+reject future fetch clocks. The upstream cache has a separate 3-hour limit. The
+reader verifies the original edition and projects its structured time fields
+deterministically while preserving the stored reviewed copy.
 
 PostgreSQL triggers reject UPDATE/DELETE of immutable editions/evidence, and
 composite foreign keys prevent heads/evidence/jobs crossing places or dates.

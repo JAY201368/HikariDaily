@@ -1,6 +1,6 @@
 import { allCopies, createFoundation, sectionPlan } from '../../../content/journal';
 import { PublicJournalContentSchema } from '../../../shared/journal-read';
-import type { FusionResult } from '../../../domain/photography/fusion';
+import { fuseJournalAnalysis, type AIAnalysis, type FusionResult } from '../../../domain/photography/fusion';
 import { assertPublicJson, digest } from '../store/contracts';
 import { JournalContentSchema, JOURNAL_VALIDATOR_VERSION, type JournalContent, type KnowledgeSelection, type ModelArtifact } from './contracts';
 import { knowledgeApplies } from './knowledge';
@@ -38,6 +38,27 @@ export function projectV2Analysis(ai: AIAnalysisV2, models: ModelArtifact, knowl
         },
         editorialPlan,
     };
+}
+
+/** Recompute selection using the reviewed decisions bound to domain window IDs. */
+export function projectPublishedV2Analysis(originalAI: AIAnalysisV2, models: ModelArtifact, parameters: FusionResult['parameters']): AIAnalysisV2 {
+    const decisions = originalAI.fusion.windowDecisions ?? [];
+    const mapped: AIAnalysis = {
+        schemaVersion: 'journal-ai-analysis-v1',
+        opportunities: originalAI.opportunities,
+        sunset: originalAI.sunset,
+        preferredWindowIds: decisions.filter(row => row.preferred).map(row => row.windowId),
+        tradeoffs: decisions.map(({windowId, reason}) => ({windowId, reason})),
+    };
+    const fusion = fuseJournalAnalysis(models.photography, models.sunset, mapped, parameters, 'authored');
+    const reasons = new Map(originalAI.windows.map(row => [row.windowId, row.reason]));
+    const windows = models.photography.windows.map(window => ({
+        windowId: window.id,
+        factIds: [window.id, window.opportunityId],
+        evidenceIds: window.evidenceIds,
+        reason: reasons.get(window.id) ?? window.reasons.join(''),
+    }));
+    return AIAnalysisV2Schema.parse({...originalAI, fusion, windows});
 }
 
 function factEnvelope(body: JournalContent) {
@@ -85,15 +106,29 @@ export function checkJournal(
     if ([...ai.opportunities.map(row => row.reason), ...ai.windows.map(row => row.reason),
         ...ai.fusion.windowDecisions?.map(row => row.reason) ?? []].some(unsafeProse))
         issues.push('unsafe-text');
-    const template = projected ? null : new Map(allCopies(baseline).map(copy => [copy.id, copy]));
     try {
-        const projected = projectV2Analysis(ai, models, knowledge, fusion.parameters);
-        if (!same(ai, projected.analysis) || !same(fusion, ai.fusion)) issues.push('fusion-boundary');
-        checkEditorialProofs(copies, projected.editorialPlan, audit, issues, template);
+        if (projected) {
+            if (unsafeProse(ai.sunset.reason)) issues.push('unsafe-text');
+            const recomputed = projectPublishedV2Analysis(ai, models, fusion.parameters);
+            if (!same(ai.fusion, recomputed.fusion) || !same(fusion, ai.fusion)) issues.push('fusion-boundary');
+            checkSectionAuditCoverage(copies.map(copy => copy.id), audit, issues);
+        } else {
+            const template = new Map(allCopies(baseline).map(copy => [copy.id, copy]));
+            const strict = projectV2Analysis(ai, models, knowledge, fusion.parameters);
+            if (!same(ai, strict.analysis) || !same(fusion, ai.fusion)) issues.push('fusion-boundary');
+            checkEditorialProofs(copies, strict.editorialPlan, audit, issues, template);
+        }
     } catch {
         issues.push('analysis-structure');
     }
     return result();
+}
+
+function checkSectionAuditCoverage(ids: string[], audit: JournalV2Audit, issues: string[]) {
+    const fallbackIds = Object.entries(audit.sections).filter(([, row]) => row.state === 'FALLBACK_READY').map(([id]) => id);
+    if (!same(Object.keys(audit.sections).sort(), ids.sort()) ||
+        !same([...audit.fallbackSectionIds].sort(), fallbackIds.sort()))
+        issues.push('section-audit-coverage');
 }
 
 function checkEditorialProofs(
@@ -102,10 +137,7 @@ function checkEditorialProofs(
 ) {
     const aliases = new Map(plan.knowledge.map(entry => [`${entry.genre}:${entry.key}`, entry.alias]));
     const byId = new Map(copies.map(copy => [copy.id, copy]));
-    const fallbackIds = Object.entries(audit.sections).filter(([, row]) => row.state === 'FALLBACK_READY').map(([id]) => id);
-    if (!same(Object.keys(audit.sections).sort(), [...byId.keys()].sort()) ||
-        !same([...audit.fallbackSectionIds].sort(), fallbackIds.sort()))
-        issues.push('section-audit-coverage');
+    checkSectionAuditCoverage([...byId.keys()], audit, issues);
     for (const section of plan.sections) {
         const copy = byId.get(section.id);
         const version = audit.sections[section.id];

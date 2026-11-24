@@ -108,7 +108,11 @@ describe('T11 shared edition SSR/API contract', () => {
     entry.getBriefing.mockResolvedValue(result);
     const guest = await GET(new Request(`https://local.test/api/briefing?place=${f.location.id}`));
     const member = await GET(new Request(`https://local.test/api/briefing?place=${f.location.id}`, { headers: { cookie: 'private-account-session=synthetic-member' } }));
-    expect(await guest.json()).toEqual(await member.json());
+    const publicView = await guest.json();
+    expect(publicView).toEqual(await member.json());
+    expect(publicView.journal).toMatchObject({
+      edition: { slot: 'morning' }, recordedEdition: { slot: 'morning' },
+    });
     const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: f.location.id }) }));
     expect(html).toContain('data-journal-edition="synthetic-edition-1"');
     expect(html).toContain('aria-label="共享日刊状态"');

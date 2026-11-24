@@ -4,10 +4,10 @@ import type { SourceTarget } from '../../../domain/normalization';
 import { calculateSolarEvents } from '../../../domain/solar';
 import { weatherEvidenceId } from '../../cache/evidence-key';
 import { fuseJournalAnalysis } from '../../../domain/photography/fusion';
-import { allCopies, createFoundation } from '../../../content/journal';
+import { createFoundation } from '../../../content/journal';
 import { assertSiteConfigVersion } from '../model/config';
 import { assertKnowledgeActive } from '../../workspace/knowledge';
-import { MAX_SOURCE_AGE_MS } from '../../cache/source-store';
+import { editionSlotFromInstant, JOURNAL_WEATHER_MAX_AGE_MS, scheduledEditionSlot } from '../../../shared/journal-schedule';
 import type { GenerationStore } from '../generation/store';
 import {
     generationVersions,
@@ -15,7 +15,7 @@ import {
     projectJournalModels,
     type JournalGenerationInput,
 } from '../generation/service';
-import type { JournalAnalysis, KnowledgeSelection, ModelArtifact } from '../generation/contracts';
+import type { KnowledgeSelection, ModelArtifact } from '../generation/contracts';
 import { createSqlKnowledgeAuthority, type PublicKnowledgeAuthority } from '../../workspace/knowledge/retrieval';
 import { readPreparedKnowledge } from '../generation/knowledge';
 import { journalComputationInputs, readPublishedOriginal } from '../generation/persistence';
@@ -120,6 +120,7 @@ export function createJournalReader(
     ) {
         const key = DayKeySchema.parse(keyInput);
         const now = store.instant().toISOString();
+        const currentSlot = scheduledEditionSlot(now);
         const state = await store.read(key);
         if (state.status !== 'available')
             return {
@@ -214,7 +215,7 @@ export function createJournalReader(
         const expired = models.evidence.series.some(
             (s) =>
                 Date.parse(now) < Date.parse(s.fetchedAt) ||
-                Date.parse(now) - Date.parse(s.fetchedAt) > MAX_SOURCE_AGE_MS,
+                Date.parse(now) - Date.parse(s.fetchedAt) > JOURNAL_WEATHER_MAX_AGE_MS,
         );
         if (expired) {
             const evidence = structuredClone(models.evidence);
@@ -222,7 +223,7 @@ export function createJournalReader(
             for (const series of evidence.series)
                 if (
                     Date.parse(now) < Date.parse(series.fetchedAt) ||
-                    Date.parse(now) - Date.parse(series.fetchedAt) > MAX_SOURCE_AGE_MS
+                    Date.parse(now) - Date.parse(series.fetchedAt) > JOURNAL_WEATHER_MAX_AGE_MS
                 ) {
                     expiredIds.add(series.id);
                     series.samples = series.samples.map((sample) => ({
@@ -296,6 +297,7 @@ export function createJournalReader(
         }
         if (
             state.edition &&
+            currentSlot !== null &&
             expected &&
             inputs &&
             currentInputs &&
@@ -328,7 +330,7 @@ export function createJournalReader(
             active &&
             shanghaiDay(new Date(now)) === key.localDate &&
             context.registerRefresh !== false &&
-            (expired || (!inputs && config?.enabled))
+            (expired || (currentSlot !== null && !inputs && config?.enabled))
                 ? await store.requestWeatherRecheck(
                       key,
                       { evidenceId: expected.evidenceId, checkSequence: expected.checkSequence },
@@ -343,14 +345,19 @@ export function createJournalReader(
                               : [],
                           config: config?.version ?? 0,
                       }),
-                  )
+                  ).catch((error: unknown) => {
+                      if ((error as {code?: string}).code !== 'TARGET_CHANGED') throw error;
+                      return null;
+                  })
                 : null;
         if (weatherRefresh) await options.wake?.();
         // Work registration is a DB-only idempotent side effect. It never renews a visit.
         if (
+            currentSlot !== null &&
             expected &&
             inputs &&
             active &&
+            !expired &&
             shanghaiDay(new Date(now)) === key.localDate &&
             context.registerRefresh !== false &&
             (!authority ||
@@ -364,8 +371,8 @@ export function createJournalReader(
                     key,
                     expected,
                     state.edition?.digest ?? state.generation.identity ?? expected.evidenceId,
-                    result?.event ?? projectionEvent(models),
-                    authority ? 'time' : 'authority',
+                    digest({ config: config ?? null, inputs: currentInputs, reasons: result?.reasons ?? [] }),
+                    'authority',
                 );
                 await options.wake?.();
             } catch (error) {
@@ -431,7 +438,7 @@ export function createJournalReader(
                             result,
                         );
                     }
-                    if (active && context.registerRefresh !== false) {
+                    if (currentSlot !== null && active && context.registerRefresh !== false) {
                         refreshEventId = await requestRefresh(
                             store,
                             key,
@@ -471,8 +478,16 @@ export function createJournalReader(
                 } else throw error;
             }
         const pendingWork = state.jobs.some((job) =>
+            (currentSlot !== null || job.kind === 'check') &&
             ['queued', 'leased', 'retry_wait', 'generating', 'validating', 'ready'].includes(job.status),
         );
+        const recordedEdition = state.edition && state.edition.localDate === key.localDate ? {
+            id: state.edition.id,
+            edition: state.edition.edition,
+            slot: editionSlotFromInstant(state.edition.payload.body.asOf),
+            contentGeneratedAt: state.edition.contentGeneratedAt,
+            publishedAt: state.edition.publishedAt,
+        } : null;
         return {
             // Internal adapters derive legacy observations from this same checked snapshot.
             // Public serialization selects observer fields and excludes the spatial grid.
@@ -480,32 +495,14 @@ export function createJournalReader(
             backgroundUpdating: pendingWork || !!refreshEventId || !!weatherRefresh,
             status: result?.applicable
                 ? ('published' as const)
-                : !config?.enabled
-                  ? ('foundation' as const)
-                  : pendingWork || refreshEventId
-                    ? ('preparing' as const)
-                    : ('foundation' as const),
+                : (currentSlot === null || config?.enabled) && (pendingWork || refreshEventId)
+                  ? ('preparing' as const)
+                  : ('foundation' as const),
             body,
-            edition:
-                result?.applicable && state.edition
-                    ? {
-                          id: state.edition.id,
-                          edition: state.edition.edition,
-                          digest: state.edition.digest,
-                          evidenceId: state.edition.evidenceId,
-                          contentGeneratedAt: state.edition.contentGeneratedAt,
-                          publishedAt: state.edition.publishedAt,
-                      }
-                    : null,
-            recordedEdition:
-                state.edition && state.edition.localDate === key.localDate
-                    ? {
-                          id: state.edition.id,
-                          edition: state.edition.edition,
-                          contentGeneratedAt: state.edition.contentGeneratedAt,
-                          publishedAt: state.edition.publishedAt,
-                      }
-                    : null,
+            edition: result?.applicable && state.edition && recordedEdition
+                ? { ...recordedEdition, digest: state.edition.digest, evidenceId: state.edition.evidenceId }
+                : null,
+            recordedEdition,
             projectedAt: now,
             latest: state.latest
                 ? {
@@ -522,7 +519,7 @@ export function createJournalReader(
             auditId,
             invalidationReasons:
                 result?.reasons ??
-                (expired ? ['source-expired'] : !authority ? ['authority-changed'] : []),
+                (expired ? ['source-expired'] : currentSlot !== null && !authority ? ['authority-changed'] : []),
             versions:
                 inputs && config
                     ? generationVersions(
