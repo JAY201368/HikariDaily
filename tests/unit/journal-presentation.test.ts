@@ -1,9 +1,49 @@
 vi.mock('server-only', () => ({}));
 import { describe, expect, it, vi } from 'vitest';
 import { sharedJournalFixture } from '../fixtures/shared-journal';
-import { pageHtml, detailHtml } from '../../src/components/prototype-frontend/adapter';
-import { journalStatus } from '../../src/components/prototype-frontend/journal-view';
+import { bookHtml, detailHtml, newspaperHtml, pageHtml } from '../../src/components/prototype-frontend/adapter';
+import { journalIdentity, journalStatus } from '../../src/components/prototype-frontend/journal-view';
 describe('shared journal presentation', () => {
+    it.each([
+        { now: '2026-11-17T08:00:00+08:00', edition: 1, slot: 'morning', label: '晨刊', time: '08:00' },
+        { now: '2026-11-17T14:00:00+08:00', edition: 2, slot: 'afternoon', label: '午刊', time: '14:00' },
+    ])('keeps $label concise on paper and shows the schedule and issue number in sources', async ({ now, edition, slot, label, time }) => {
+        const f = sharedJournalFixture({ now, edition });
+        const { data, journal } = await f.service(f.location.id);
+        const heading = `${journal!.localDate} · ${label}`;
+        const dateline = newspaperHtml(data!, null, journal!).split('<div class="dateline">')[1].split('</div>')[0];
+        expect(journal!.edition?.slot).toBe(slot);
+        expect(journal!.recordedEdition?.slot).toBe(slot);
+        expect(dateline).toContain(`<span>${heading}</span>`);
+        expect(dateline).not.toContain(`第 ${edition} 期`);
+        expect(dateline).toMatch(/内容生成 \d{2}:\d{2} · 天气检查 \d{2}:\d{2}/);
+        expect(bookHtml(data!, null, journal!)).toContain(`<span>${heading}</span>`);
+        const identity = `${f.location.name} · ${heading} · 北京时间`;
+        expect(journalIdentity(journal!)).toBe(identity);
+        expect(detailHtml(data!, 'overview', 8, null, journal!)).toContain(identity);
+        expect(detailHtml(data!, 'sources', 8, null, journal!)).toContain(
+            `<dl>\n<dt>当前期次</dt>\n<dd>${label}（${time}） · 第 ${edition} 期</dd>\n<dt>内容生成</dt>`,
+        );
+    });
+    it.each([
+        { status: 'preparing', label: '正在准备当地天气与基础版。 · 后台正在检查或更新' },
+        { status: 'foundation', label: '天气与摄影基础版' },
+    ] as const)('renders the pre-morning $status dateline and foundation sources', async ({ status, label }) => {
+        const f = sharedJournalFixture({ status, now: '2026-11-17T02:30:00+08:00' });
+        const { data, journal } = await f.service(f.location.id);
+        expect(journal!.edition).toBeNull();
+        expect(journal!.recordedEdition?.slot).toBe('morning');
+        expect(newspaperHtml(data!, null, journal!)).toContain(`<span>${journal!.localDate} · ${label}</span>`);
+        expect(detailHtml(data!, 'sources', 2, null, journal!)).toContain(
+            '<dl>\n<dt>当前期次</dt>\n<dd>天气与摄影基础版</dd>\n<dt>内容生成</dt>',
+        );
+    });
+    it('honors an explicit fixture slot even when reading during a later slot', async () => {
+        const f = sharedJournalFixture({ slot: 'morning', now: '2026-11-17T14:30:00+08:00' });
+        const { journal } = await f.service(f.location.id);
+        expect(journal!.edition?.slot).toBe('morning');
+        expect(journal!.recordedEdition?.slot).toBe('morning');
+    });
     it('reports initial preparation accurately before weather is available', async () => {
         const f = sharedJournalFixture({ status: 'preparing' });
         const { journal } = await f.service(f.location.id);

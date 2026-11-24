@@ -14,6 +14,7 @@ import { WorkspaceAccountProvider, WorkspaceAccountButton, WORKSPACE_EVENT } fro
 import '../account/account.css';
 import { ShootingPlanner } from '../shooting-planner';
 import type { SharedJournalRead } from '../../shared/journal-read';
+import { editionSlotLabel, scheduledEditionSlot } from '../../shared/journal-schedule';
 
 const adviceReasons: Record<string,string> = {
  MODEL_NOT_CONFIGURED:'尚未配置模型', TEXT_CAPABILITY_UNVERIFIED:'模型文本能力尚未验证', TEXT_CAPABILITY_UNAVAILABLE:'模型文本能力不可用',
@@ -90,7 +91,16 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
   {state.visitError&&<p className="empty-state" role="status">{state.visitError}<button type="button" className="text-button" onClick={controller.retry} disabled={state.loading}>重试登记</button></p>}
   {state.result?.error&&<section className="empty-state" role="alert"><h2>简报暂不可用</h2><p>{state.result.error.message}</p><p>错误代码：{state.result.error.code}</p><button type="button" className="text-button" onClick={controller.retry} disabled={state.loading}>重新读取</button><button className="text-button" onClick={()=>controller.selectPlace(null)}>返回地点入口</button></section>}
   {b&&<><p className="sr-only" aria-live="polite">当前题材：{genreNames[state.genre]}。{fixture(b)?'演示数据：人工合成，非真实预报或观测。':''}</p>
-   {journal&&<aside className="sr-only" aria-label="共享日刊状态"><span role="status">{journal.status==='preparing'?(journal.latest?'当地天气已就绪，日刊正在准备。':'正在准备当地天气与首期日刊。'):journal.status==='updating'?'正在更新日刊，当前展示基础版。':journal.edition?`第 ${journal.edition.edition} 期 · 内容生成 ${shanghaiIso(journal.contentGeneratedAt!).slice(11,16)}`:'当前展示天气与摄影基础版。'}{journal.backgroundUpdating?' · 后台正在检查或更新':''}{journal.weatherCheckedAt?` · 天气检查 ${shanghaiIso(journal.weatherCheckedAt).slice(11,16)}`:''}</span></aside>}
+   {journal&&<aside className="sr-only" aria-label="共享日刊状态"><span role="status">
+    {journal.status === 'preparing'
+     ? (scheduledEditionSlot(journal.projectedAt) === null ? '正在准备当地天气与基础版。'
+      : journal.latest ? '当地天气已就绪，日刊正在准备。' : '正在准备当地天气与首期日刊。')
+     : journal.status === 'updating' ? '正在更新日刊，当前展示基础版。'
+      : journal.edition ? `${editionSlotLabel(journal.edition.slot)} · 内容生成 ${shanghaiIso(journal.contentGeneratedAt!).slice(11,16)}`
+       : '当前展示天气与摄影基础版。'}
+    {journal.backgroundUpdating?' · 后台正在检查或更新':''}
+    {journal.weatherCheckedAt?` · 天气检查 ${shanghaiIso(journal.weatherCheckedAt).slice(11,16)}`:''}
+   </span></aside>}
    {!journal&&adviceStatus!=='当前为规则建议 · 尚未配置模型'&&<aside className="advice-status" aria-label="摄影建议状态"><span role="status">{adviceStatus}</span>{state.adviceContext?.enabled&&<button type="button" className="text-button" onClick={controller.retryAdvice} disabled={state.adviceLoading||state.loading}>重新生成建议</button>}</aside>}
    {!journal&&state.advice&&<details className="advice-generation-status"><summary>三种题材的生成状态</summary><ul>{genres.map(g=>{const x=state.advice!.enhancement[g];return <li key={g}>{genreNames[g]}：{x.status==='generated'?'AI 建议已生成':`${adviceReasons[x.reason??'']??'本次 AI 建议未生成'}，使用规则建议`}</li>;})}</ul></details>}
    <PrototypeSheet briefing={b} journal={journal} readingContext={readingContext} controller={controller} hour={state.selectedHour} genre={state.genre} advice={state.advice} /></>}

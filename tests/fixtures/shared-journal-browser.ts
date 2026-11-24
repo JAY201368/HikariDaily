@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import type { Page } from '@playwright/test';
 import type { BriefingResult } from '../../src/server/briefing-service';
+import type { JournalEditionSlot } from '../../src/shared/journal-schedule';
 /** Explicit synthetic service output. The subprocess imports server-only schemas
  * with the server condition and never opens the database or weather providers. */
 export function browserJournal(options: {
     now?: string;
     edition?: number;
+    slot?: JournalEditionSlot;
     status?: 'published' | 'preparing' | 'foundation' | 'updating';
     missing?: boolean;
     partial?: boolean;

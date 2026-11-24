@@ -33,9 +33,7 @@ test('paper completes two hinges before entering the real bag, then reverses',as
  expect(await page.locator('#folding .fold-panel.right').first().evaluate(n=>getComputedStyle(n).transform)).toContain('-1');
  expect(await page.locator('#folding .fold-row.lower').evaluate(n=>getComputedStyle(n).transform)).toBe('matrix(1, 0, 0, 1, 0, 0)');
  await at(.28);await expect(page.locator('#paper-object')).toHaveAttribute('data-aligned','false');
- await page.screenshot({path:'/tmp/hikari-t12-review/two-folds.png'});
  await at(.39);await expect(page.locator('#paper-object')).toHaveAttribute('data-aligned','true');
- await page.screenshot({path:'/tmp/hikari-t12-review/bag.png'});
  const overlap=await page.evaluate(()=>{const front=document.querySelector('#bag-front')!,paper=document.querySelector('#paper-object')!;return {front:Number(getComputedStyle(front).zIndex),paper:Number(getComputedStyle(paper).zIndex)};});
  expect(overlap.front).toBeGreaterThan(overlap.paper);
  await page.evaluate(()=>scrollTo(0,0));await expect(page.locator('#newspaper')).toBeVisible();
@@ -45,7 +43,7 @@ test('handbook extraction and a real leaf preserve object and keyboard return',a
  const lift=await stopAtPhase(page,'#peer-reader','extracting','#handbook');
  await page.locator('.handbook-pull').focus();await page.keyboard.press('Enter');await lift.wait();
  expect(await page.locator('#handbook').evaluate(n=>n.parentElement?.id)).toBe('instruments');
- await lift.seek(219);await page.screenshot({path:'/tmp/hikari-t12-review/handbook-lift.png'});await lift.release('finish');
+ await lift.seek(219);await lift.release('finish');
  await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
  await page.locator('#book-nav #next-page').click();await expect(page.locator('#turn-leaf')).toBeVisible();
  const transform=await page.locator('#turn-leaf').evaluate(n=>getComputedStyle(n).transform);expect(transform).not.toBe('none');
@@ -55,7 +53,7 @@ test('subscription draft and chosen hour survive replacement while planner stays
  const route=await openBrowserJournal(page);await bag(page);
  await page.locator('#hour-dial').focus();await page.keyboard.press('End');await expect(page.locator('#hour-dial')).toHaveAttribute('aria-valuenow','23');
  await page.locator('.subscription-pull').click();await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
- await page.locator('#place').fill('纸单草稿');await page.locator('#subscription input[value="12:00"]').check();await page.locator('#subscription button[type="submit"]').click();
+ await page.locator('#place').fill('纸单草稿');await page.locator('#subscription input[value="14:00"]').check();await page.locator('#subscription button[type="submit"]').click();
  await page.evaluate(()=>{(window as unknown as {planner:Element|null}).planner=document.querySelector('.shooting-reader-host');});
  await route.update(browserJournal({edition:2,now:'2026-11-17T00:02:00Z'}));
  await expect(page.locator('[data-journal-edition]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');

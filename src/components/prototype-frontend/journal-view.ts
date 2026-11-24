@@ -1,5 +1,6 @@
 import type { Briefing, Genre } from '../../domain/types';
 import type { SharedJournalRead } from '../../shared/journal-read';
+import { editionSlotLabel, editionSlotScheduleLabel, scheduledEditionSlot } from '../../shared/journal-schedule';
 import { renderJournalCopy } from '../../content/journal';
 import { escapeHtml as e, genreNames, notes, range, solarHtml, stamp, time } from './adapter';
 type Body = NonNullable<SharedJournalRead['body']>;
@@ -18,13 +19,15 @@ function safeLink(url: string, label: string) {
     return /^https?:\/\//i.test(url) ? `<a href="${e(url)}" target="_blank" rel="noreferrer">${e(label)}</a>` : e(label);
 }
 export function journalIdentity(journal: SharedJournalRead) {
-    return `${journal.location.name} · ${journal.localDate} · ${journal.edition ? `第 ${journal.edition.edition} 期` : '基础版'} · 北京时间`;
+    return `${journal.location.name} · ${journal.localDate} · ${journal.edition ? editionSlotLabel(journal.edition.slot) : '基础版'} · 北京时间`;
 }
 export function journalStatus(journal: SharedJournalRead) {
-    const status = journal.status === 'preparing' ? (journal.latest ? '当地天气已就绪，首期日刊正在准备。' : '正在准备当地天气与首期日刊。')
+    const status = journal.status === 'preparing'
+        ? (scheduledEditionSlot(journal.projectedAt) === null ? '正在准备当地天气与基础版。'
+            : journal.latest ? '当地天气已就绪，首期日刊正在准备。' : '正在准备当地天气与首期日刊。')
         : journal.status === 'updating' ? '日刊正在更新，当前阅读天气与摄影基础版。'
             : journal.status === 'storage-unavailable' ? '共享日刊存储暂不可用。'
-                : journal.edition ? `第 ${journal.edition.edition} 期` : '天气与摄影基础版';
+                : journal.edition ? editionSlotLabel(journal.edition.slot) : '天气与摄影基础版';
     return `${status}${journal.backgroundUpdating ? ' · 后台正在检查或更新' : ''}`;
 }
 function copyHtml(body: Body, copy: Copy, full = false) {
@@ -148,6 +151,8 @@ export function journalSourcesHtml(journal: SharedJournalRead) {
     const body = journal.body;
     return `<section class="journal-source-context">
 <h2>共享日刊与原始证据</h2>${paragraph(journalIdentity(journal))}<dl>
+<dt>当前期次</dt>
+<dd>${e(journal.edition ? `${editionSlotScheduleLabel(journal.edition.slot)} · 第 ${journal.edition.edition} 期` : '天气与摄影基础版')}</dd>
 <dt>内容生成</dt>
 <dd>${e(stamp(journal.contentGeneratedAt))}</dd>
 <dt>天气检查</dt>
@@ -165,7 +170,7 @@ export function journalBookHtml(journal: SharedJournalRead) {
     return body.genres.map((item, index) => `<article class="spread journal-spread" data-genre="${index}" aria-label="${genreNames[item.genre]}，今天怎么拍">${[journalManualParts.slice(0, 3), journalManualParts.slice(3)].map((parts, side) => `<section class="book-page">
 <div class="page-running">
 <span>逐光 / 外拍手册</span>
-<span>${e(journal.localDate)} · ${journal.edition ? `第 ${journal.edition.edition} 期` : '基础版'}</span>
+<span>${e(journal.localDate)} · ${journal.edition ? editionSlotLabel(journal.edition.slot) : '基础版'}</span>
 </div>${side === 0 ? `<div class="genre-heading">
 <h2>${genreNames[item.genre]}</h2>
 <span>${genreStates[item.state.state]}</span>

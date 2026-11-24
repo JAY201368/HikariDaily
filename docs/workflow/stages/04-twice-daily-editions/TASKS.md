@@ -29,7 +29,7 @@
 **Verification:** L3。运行 `tests/unit/journal-*.test.ts`、受影响隔离 PostgreSQL `tests/contracts/{journal-*,briefing-entrypoints,source-loader,sunset-source}.test.ts`、`pnpm typecheck`、ESLint 与 `git diff --check`。
 **Evidence:** [T01-E1](ACCEPTANCE.md#t01-e1--每日两刊档期契约与纯确定性投影验收)。主代理独立复核 18 份变更文件并在全新隔离 PostgreSQL 18.4 验证通过：8 份单测 104/104 通过；13 份隔离契约 302/302 通过（1 opt-in 跳过，含 `source-loader` 37/37 与 `sunset-source` 14/14 上游 3h 缓存零回归）；`pnpm typecheck`、ESLint（0 warning）与 `git diff --check` 全部通过。
 
-### [ ] T02 — 前台「晨刊 / 午刊」最简报头、详情出处与订阅预览同步及桌面视觉验收
+### [x] T02 — 前台「晨刊 / 午刊」最简报头、详情出处与订阅预览同步及桌面视觉验收
 
 **Dependencies:** T01
 **Worker:** spec-worker-sol-high
@@ -51,3 +51,4 @@
   - 凌晨基础版：展示 `天气与摄影基础版` 且无多余报错或免责声明；
   - 订阅预览纸单：默认选中 `晨刊 08:00`，可切换 `午刊 14:00` 并正确渲染预览回执。
 **Verification:** L2/L3（含桌面视觉核验）。运行受影响单测、Playwright 桌面 E2E + 视觉截图脚本、`pnpm typecheck`、ESLint、`pnpm build` 与 `git diff --check`，由主代理直接审阅截图并核对静态文案红线。
+**Evidence:** [T02-E1](ACCEPTANCE.md#t02-e1--前台晨刊午刊最简呈现与桌面视觉验收)。主代理逐行复核 12 份变更文件并确认静态文案零防御性免责声明，直接审阅全部 7 张 `1440×900` 桌面实景截图（晨刊/午刊报头、手册天头、数据与出处抽屉首行档期与期号、凌晨基础版及订阅预览纸单 `08:00/14:00`）；独立运行 5 份单测 233/233 通过、`pnpm typecheck`、ESLint（0 warning）、`pnpm build`（同版本重试通过）与 `git diff --check` 全通，结合桌面 Playwright E2E 21/21 通过（1 条件跳过）。

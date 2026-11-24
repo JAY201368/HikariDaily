@@ -1,7 +1,5 @@
 import { test, expect } from '@playwright/test';
 import { browserJournal, openBrowserJournal } from '../fixtures/shared-journal-browser';
-import { mkdir } from 'node:fs/promises';
-const capture='/tmp/hikari-t12-review';
 
 test('shared edition has three columns, complete timeline, real sunset and consistent detail', async ({ page }) => {
   const result=browserJournal();await openBrowserJournal(page,result);
@@ -11,7 +9,6 @@ test('shared edition has three columns, complete timeline, real sunset and consi
   await expect(page.locator('#newspaper .column-title')).toHaveText(['今日光线','拍摄提案','晚霞观察']);
   const geometry=await page.locator('#newspaper').evaluate(node=>({width:node.clientWidth,scroll:node.scrollWidth,columns:getComputedStyle(node.querySelector('.journal-columns')!).gridTemplateColumns}));
   expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);expect(geometry.columns.split(' ')).toHaveLength(3);
-  await mkdir(capture,{recursive:true});await page.locator('#newspaper').screenshot({path:`${capture}/published-paper.png`});
   const window=page.locator('#newspaper [data-window-id]').first();
   await window.focus();await page.keyboard.press('Enter');
   await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail-body')).toContainText('预报时段与粒度');
@@ -19,7 +16,6 @@ test('shared edition has three columns, complete timeline, real sunset and consi
   await page.locator('#newspaper [data-detail="sunset"]').click();
   await expect(page.locator('#detail-body')).toContainText(result.journal!.modelDetails!.sunset.modelVersion);
   await expect(page.locator('#detail-body')).toContainText('方向与时间变化');
-  await page.locator('#detail').screenshot({path:`${capture}/sunset-detail.png`});
 });
 
 test('edition refresh retains detail, reading anchor, hour and handbook page', async ({ page }) => {
@@ -28,12 +24,16 @@ test('edition refresh retains detail, reading anchor, hour and handbook page', a
   await page.locator('#book-nav [data-genre="1"]').click();await expect(page.locator('#turn-leaf')).toBeHidden();
   const full=page.locator('#spreads>.spread[data-genre="1"] [data-detail="advice-portrait"]').last();
   await full.click();await expect(page.locator('#detail')).toBeVisible();
+  await expect(page.locator('#detail-body .note')).toContainText('晨刊');
   await page.locator('#detail-body [data-copy-id="portrait:operation"]').scrollIntoViewIfNeeded();
   const top=await page.locator('#detail').evaluate(n=>n.scrollTop);
-  await route.update(browserJournal({edition:2,now:'2026-11-17T00:02:00Z'}));
+  await route.update(browserJournal({edition:2,now:'2026-11-17T06:00:00Z'}));
   await expect(page.locator('[data-frontend="prototype"]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');
   await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
-  await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail-body')).toContainText('第 2 期');
+  await expect(page.locator('#detail')).toBeVisible();
+  await expect(page.locator('#detail-body .note')).toContainText('午刊');
+  await expect(page.locator('#detail-body .note')).not.toContainText('晨刊');
+  await expect(page.locator('#spreads>.spread[aria-hidden="false"] .page-running').first()).toContainText('2026-11-17 · 午刊');
   expect(await page.locator('#detail').evaluate(n=>n.scrollTop)).toBeGreaterThan(top-120);
   await expect(page.locator('body')).toHaveCSS('overflow','hidden');
   await page.keyboard.press('Escape');await expect(full).toBeFocused();
@@ -60,7 +60,6 @@ test('long manual short paragraphs continue across physical paper without losing
   await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
   await expect(page.locator('#spreads>.spread[aria-hidden="false"]')).toHaveAttribute('data-genre-page',continuation!);
   await page.locator('#book-nav [data-genre="2"]').click();await expect(page.locator('#book-nav [data-genre="2"]')).toHaveAttribute('aria-current','');
-  await page.locator('#peer-reader').screenshot({path:`${capture}/handbook.png`});
 });
 
 for(const scenario of [
@@ -76,7 +75,6 @@ for(const scenario of [
   const result=browserJournal(scenario.options);await openBrowserJournal(page,result);
   if(result.data){await expect(page.locator('#newspaper')).toBeVisible();await expect(page.locator('#newspaper')).toContainText(scenario.name==='retained-edition'?'后台正在检查或更新':result.journal!.localDate);}
   else await expect(page.getByRole('alert')).toBeVisible();
-  if(['preparing','partial-missing','past'].includes(scenario.name))await page.screenshot({path:`${capture}/${scenario.name}.png`});
 });
 
 test('reduced motion uses full desktop paper, keyboard selection and complete manual',async({page})=>{
@@ -90,7 +88,6 @@ test('reduced motion uses full desktop paper, keyboard selection and complete ma
 
 test('empty location and across-day replacement keep explicit state',async({page})=>{
   await page.goto('/');await expect(page.getByRole('heading',{name:'尚未选择地点'})).toBeVisible();
-  await page.screenshot({path:`${capture}/empty.png`});
   const route=await openBrowserJournal(page);
   await page.locator('#newspaper [data-detail="advice-landscape"]').click();
   const next=browserJournal({date:'2026-11-18',now:'2026-11-18T00:00:00Z',status:'preparing'});
@@ -123,14 +120,12 @@ test('historical accepted real issue reads in all paper and handbook outlets',as
   const result=browserJournalArchive(process.env.HIKARI_T12_HISTORICAL_SNAPSHOT!);
   expect(result.error).toBeNull();await openBrowserJournal(page,result);
   await expect(page.locator('#newspaper .headline h2')).toHaveText(result.journal!.body!.headline.short);
-  await page.locator('#newspaper').screenshot({path:`${capture}/historical-paper.png`});
   await page.locator('#newspaper [data-nav="book"]').click();await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
   for(const [index,genre] of result.journal!.body!.genres.entries()){
     await page.locator(`#book-nav [data-genre="${index}"]`).click();await expect(page.locator('#turn-leaf')).toBeHidden();
     for(const copy of Object.values(genre.manual))expect((await page.locator(`#spreads [data-copy-id="${copy.id}"] p`).allTextContents()).join('')).toContain(copy.short);
     const visible=page.locator('#spreads>.spread[aria-hidden="false"]');
     expect(await visible.locator('.book-page').evaluateAll(nodes=>nodes.every(n=>{const c=n.querySelector<HTMLElement>('.journal-page-content')!,link=n.querySelector<HTMLElement>('.journal-page-link')!;return c.offsetTop+c.offsetHeight<=link.offsetTop;}))).toBe(true);
-    if(index===1)await page.locator('#peer-reader').screenshot({path:`${capture}/historical-handbook.png`});
     await visible.locator(`[data-detail="advice-${genre.genre}"]`).first().click();
     for(const copy of Object.values(genre.manual))await expect(page.locator('#detail-body')).toContainText(copy.full);
     await page.keyboard.press('Escape');
@@ -167,5 +162,4 @@ test('explicit synthetic sunset direction and ongoing wait use the public model 
   await page.locator('#newspaper [data-detail="sunset"]').click();
   await expect(page.locator('#detail-body')).toContainText('剩余 16:50–17:10，20 分钟');
   await expect(page.locator('#detail-body')).toContainText('值得等待');
-  await page.locator('#detail').screenshot({path:`${capture}/synthetic-known-sunset.png`});
 });

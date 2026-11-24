@@ -661,7 +661,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     e.preventDefault();const place=$<HTMLInputElement>('#place').value.trim();
     $<HTMLInputElement>('#place').setCustomValidity(place?'':'请填写关注地点。');if(!form.reportValidity())return;
     const slot=$<HTMLInputElement>('input[name="slot"]:checked',form).value;
-    if(!['07:00','12:00'].includes(slot))return;
+    if(!['08:00','14:00'].includes(slot))return;
     $('#registration-text').textContent=`${place} · ${slot} 北京时间 / 简报摘要与对应地点网页入口的界面预览`;
     $('#registration').hidden=false;$('#subscription-status').textContent='';scheduleScene();
   });

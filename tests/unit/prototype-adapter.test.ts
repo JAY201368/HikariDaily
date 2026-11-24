@@ -25,6 +25,10 @@ describe('V03 concise presentation copy',()=>{
   const b=syntheticBriefing();b.warnings=['演示数据：人工合成'];
   const html=pageHtml(b);
   for(const fact of ['预报','天文推算','今天怎么拍','美国 EPA','45 km','原生3小时','含插值','人工合成','订阅预览'])expect(html).toContain(fact);
+  const slip=html.split('id="subscription">')[1].split('</form>')[0];
+  expect(slip).toContain('name="slot" value="08:00" checked> 晨刊 08:00');
+  expect(slip).toContain('name="slot" value="14:00"> 午刊 14:00');
+  expect(slip).not.toMatch(/07:00|12:00/);
   // The no-script fallback includes the sources audit; scan the visible template separately.
   expect(html.split('<noscript>')[0]).not.toMatch(BANNED);
   expect(bookHtml(b)).not.toMatch(BANNED);

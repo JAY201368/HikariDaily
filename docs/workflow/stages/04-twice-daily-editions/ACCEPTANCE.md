@@ -25,3 +25,34 @@
   - **环境与边界：** macOS 15.7.5 arm64、Node v24.3.0、pnpm 11.26.0、Vitest 5.0.5、PostgreSQL 18.4（临时实例已停止删除）；天气与模型调用使用合成夹具，不含真实上游付费调用。
 
 **T01 A1–A3 全部满足，验收通过。**
+
+### T02-E1 · 前台晨刊午刊最简呈现与桌面视觉验收
+
+2026-11-24 在基线 `0aa284c` 上派发 `codex-bridge` 任务 `stage04-t02-twice-daily-frontend`（session `01a20c08-e1ea-72c1-beb5-d4894f19775b`，`high`），完成全部 12 份前台与测试文件改动，未触及后端逻辑、`prototype/`、Next.js 版本或共享流程文档。
+
+- **主代理逐行代码与静态文案红线复核：**
+  - `src/components/prototype-frontend/journal-view.ts`：`journalStatus`（报纸日期栏左侧）、`journalBookHtml`（外拍手册天头）与 `journalIdentity`（详情副标题）对已发布期次均采用最简「晨刊」/「午刊」（不再在报头显示期号），凌晨 `00:00–07:59` 准备天气时写「正在准备当地天气与基础版。」；`journalSourcesHtml`（「数据与出处」抽屉）首位新增 `当前期次` 行，展示 `晨刊（08:00） · 第 N 期` / `午刊（14:00） · 第 N 期`（基础版写 `天气与摄影基础版`），保留全部时间戳、来源与知识条目。
+  - `src/components/prototype-frontend/index.tsx`：`sr-only` 状态栏同步「晨刊」/「午刊」与凌晨基础版准备文案。
+  - `src/components/prototype-frontend/template.ts` 与 `runtime.ts`：订阅预览纸单投递时段由 `07:00 / 12:00` 更新为 `晨刊 08:00`（默认选中）与 `午刊 14:00`，白名单同步为 `['08:00', '14:00']`，纸张材质、红线排版与交互行为保持不变。
+  - **静态文案红线复核通过：** 逐行审阅全部修改后的静态 UI 与确定性文案，零防御性免责声明或同义表述。
+- **主代理独立验证与桌面视觉审阅（1440×900）：**
+  ```sh
+  pnpm exec vitest run tests/unit/journal-presentation.test.ts tests/unit/prototype-adapter.test.ts tests/unit/briefing-client.test.ts tests/unit/journal-schedule.test.ts tests/unit/workspace-advice-disclaimer.test.ts
+  pnpm typecheck
+  git ls-files -m -o --exclude-standard -z -- '*.ts' '*.tsx' | xargs -0 pnpm exec eslint --max-warnings=0
+  pnpm build || pnpm build
+  git diff --check
+  ```
+  - **单测：** 5 份文件 **233/233 通过**（含 `journal-presentation.test.ts` 9/9、`prototype-adapter.test.ts` 37/37、`workspace-advice-disclaimer.test.ts` 167/167、`briefing-client.test.ts` 13/13、`journal-schedule.test.ts` 7/7）。
+  - **桌面 Playwright E2E（工作者实跑 `--project=wide`）：** `home-advice`、`peer-objects`、`interpretation-v10` **20/20 通过**（1 项需外部历史实刊路径的 `HIKARI_T12_HISTORICAL_SNAPSHOT` 按条件跳过）；`HIKARI_SOURCE_MODE=fixture` 下 `subscription-overlay` **1/1 通过**。
+  - **静态检查与构建：** `pnpm typecheck` 通过；全部 12 份改动 TS/TSX 文件 ESLint `--max-warnings=0` 通过；`pnpm build` 首次遇 Next.js `16.4.2` 已知安全公告中断，同版本重试编译与 `20/20` 静态页面生成全部通过（退出码 0，维持既有 2 条 `codex.ts:75` Turbopack 追踪警告，未升级 Next.js）；`git diff --check` 通过。
+  - **桌面 `1440×900` 实景截图主代理逐图核验（零控制台/页面错误、零意外网络请求，存 `temp/stage04-t02-desktop/`，不入库）：**
+    - `morning-newspaper-1440x900.png`：报头日期栏仅见 `2026-11-17 · 晨刊` 与右侧 `内容生成 08:02 · 天气检查 08:00`，三栏与时间轴版式完整；
+    - `morning-handbook-1440x900.png`：外拍手册左右对开天头统一显示 `2026-11-17 · 晨刊`，无页内滚动；
+    - `morning-sources-1440x900.png`：「数据与出处」抽屉首行清晰展示 `当前期次：晨刊（08:00） · 第 1 期`；
+    - `afternoon-newspaper-1440x900.png` 与 `afternoon-sources-1440x900.png`：报头显示 `2026-11-17 · 午刊` 与 `内容生成 14:02 · 天气检查 14:00`，出处抽屉首行显示 `午刊（14:00） · 第 2 期`；
+    - `premorning-foundation-1440x900.png`：凌晨 `02:30` 清晰呈现 `2026-11-17 · 天气与摄影基础版` 与 `天气检查 02:30`；
+    - `subscription-slip-1440x900.png`：订阅预览纸单居中 760px、单选更新为 `晨刊 08:00` / `午刊 14:00`，选中 `14:00` 提交后准确显示预览回执与 `预览单` 印章。
+  - **环境：** macOS 15.7.5 arm64、Node v24.3.0、pnpm 11.26.0、Next.js 16.4.2、Vitest 5.0.5、Playwright 1.64.1、Chromium 156.0.8078.4（仅桌面布局，无遗留进程）。
+
+**T02 A1–A3 全部满足，阶段 04 全部 2/2 任务卡验收完成，待用户确认后归档。**
