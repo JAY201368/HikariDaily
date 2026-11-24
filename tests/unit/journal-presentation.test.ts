@@ -68,9 +68,79 @@ describe('shared journal presentation', () => {
         expect(detailHtml(data!, 'sunset', 8, null, journal!)).toContain(journal!.modelDetails!.sunset.methodVersion);
         for (const w of body.timeline.windows)
             expect(detailHtml(data!, 'timeline', 8, null, journal!)).toContain(w.id);
-        for (const label of ['内容生成', '天气检查', '阅读投影', '原始证据', '署名与使用许可'])
+        for (const label of ['内容生成', '天气检查', '当前阅读时间', '原始证据', '署名与使用许可'])
             expect(detailHtml(data!, 'sources', 8, null, journal!)).toContain(label);
         expect(html).not.toMatch(/以现场为准|不保证|仅供参考|实际.*仍需.*判断|别抱太大期望|参考价值打折扣/);
+    });
+    it('renders complete authored prose and groups repeated evidence once per sheet', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const body = journal!.body!;
+        const landscape = body.genres.find(g => g.genre === 'landscape')!;
+        const windows = body.timeline.windows.filter(w => w.genre === 'landscape');
+        expect(windows.length).toBeGreaterThan(1);
+        const historic = '天气预报：云量较少。天文计算：17:00–17:16 为蓝调。摄影推断：保留天际线。';
+        const diagnostic = '天气证据：COVERAGE_INCOMPLETE';
+        const translated = '部分时段预报覆盖不完整';
+        const method = '测试用光线推断方法。';
+        landscape.advice.short = historic;
+        landscape.advice.full = historic + '\n用横幅拍一张带地景的全景。';
+        landscape.state.state = 'no-opportunity';
+        for (const window of windows) {
+            window.status = 'past';
+            window.qualification = 'eligible';
+            window.reasons.push(diagnostic);
+        }
+        body.fusion.windowDecisions = windows.map(w => ({windowId: w.id, preferred: false, reason: '同一条时段取舍。物理分项3.00，画面价值3.00。'}));
+        for (const component of body.lightSequence) {
+            component.unknowns.push(diagnostic);
+            component.approximations.push(method);
+        }
+        body.unknowns.push(diagnostic);
+        journal!.invalidationReasons.push('computation-authority-changed');
+        const paper = newspaperHtml(data!, null, journal!);
+        const detail = (kind: string) => detailHtml(data!, kind, 8, null, journal!);
+        expect(paper).toContain(historic);
+        expect(paper).toContain('<span data-state-tone="muted">今日已结束</span>');
+        expect(detail('advice-landscape')).toContain(landscape.advice.full);
+        for (const html of [detail('advice-landscape'), detail('timeline'), detail('overview')]) {
+            expect(html.split(translated)).toHaveLength(2);
+            expect(html).toContain('<details class="detail-evidence"><summary>判断依据与气象说明</summary>');
+            expect(html).toContain('适用时段：');
+        }
+        expect(detail('advice-landscape').split('同一条时段取舍。')).toHaveLength(2);
+        expect(detail('overview').split(method)).toHaveLength(2);
+        expect(detail('overview')).toContain('<details class="detail-tech"><summary>光线推断方法与数据说明</summary>');
+        expect(detail('sources')).toContain('日刊采用的计算依据或版本已更新。');
+        expect(detail('sources').split('当前阅读时间')).toHaveLength(2);
+        expect(detail('sources').split(translated)).toHaveLength(2);
+        expect(detail(`window-${windows[0].id}`)).toContain('<details class="detail-tech"><summary>预报时段与粒度</summary>');
+        expect([paper, detail('advice-landscape'), detail('timeline'), detail('overview'), detail('sunset'), detail(`window-${windows[0].id}`)].join(''))
+            .not.toMatch(/纸面短段|当前无符合资格的主推窗口|天气条件可用|COVERAGE_INCOMPLETE|物理分项3\.00/);
+        Object.assign(windows[0], {status: 'ongoing', qualification: 'unknown', remainingRange: windows[0].range});
+        const uncertainWindow = detail(`window-${windows[0].id}`);
+        expect(uncertainWindow).toContain('气象风险资料不足');
+        expect(uncertainWindow).toContain('余下时段');
+        expect(uncertainWindow).not.toContain('可用时段');
+    });
+
+    it('groups adjacent unknown sunset frames and keeps the methods collapsed', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const model = journal!.modelDetails!.sunset;
+        const first = model.sequence[0];
+        const frame = (start: string, end: string) => ({
+            ...first, range: { start: `2026-11-17T${start}:00+08:00`, end: `2026-11-17T${end}:00+08:00` },
+            score: null, level: null, directions: [], qualification: 'eligible' as const,
+            unknowns: ['气溶胶光路超出其真实网格支持。'],
+        });
+        model.sequence = [frame('16:45', '17:00'), frame('17:00', '17:15')];
+        const html = detailHtml(data!, 'sunset', 8, null, journal!);
+        expect(html).toContain('16:45–17:15 · 各方向资料不足');
+        expect(html.split('各方向资料不足')).toHaveLength(2);
+        expect(html.split('部分光路超出气溶胶网格覆盖范围。')).toHaveLength(2);
+        expect(html.split('<details class="detail-tech"><summary>模型方法与技术记录</summary>')[1])
+            .toContain(model.methodVersion);
     });
     it('escapes authored text and limits source links to HTTP(S)', async () => {
         const f = sharedJournalFixture();

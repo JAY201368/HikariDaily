@@ -1,0 +1,123 @@
+import type { SharedJournalRead } from '../../shared/journal-read';
+import { rangeText } from '../../content/journal';
+
+export { lightCharacterLabel, contrastLabel, transparencyLabel } from '../../content/journal/wording';
+
+type Body = NonNullable<SharedJournalRead['body']>;
+type Range = Body['timeline']['windows'][number]['range'];
+
+const diagnostics = new Map(Object.entries({
+    COVERAGE_INCOMPLETE: '部分时段预报覆盖不完整',
+    CACHE_UNAVAILABLE: '共享天气缓存暂不可用',
+    CACHE_INVALID: '缓存预报记录无法读取',
+    CACHE_EXPIRED: '缓存预报已过期',
+    SOURCE_DISABLED: '该天气来源已停用',
+    OUTSIDE_FORECAST_COVERAGE: '所选时段超出预报覆盖范围',
+    NO_VALID_SAMPLES: '天气来源缺少有效数据',
+    TIMEOUT: '获取天气数据超时',
+    NETWORK_ERROR: '获取天气数据时连接失败',
+    HTTP_ERROR: '天气来源返回请求错误',
+    INVALID_RESPONSE: '天气来源返回的数据无法读取',
+    INVALID_JSON: '天气来源返回的数据格式有误',
+    INVALID_METADATA: '天气来源的起报或覆盖信息有误',
+    METADATA_NOT_READY: '天气来源尚未提供起报或覆盖信息',
+    QUOTA_EXHAUSTED: '天气数据获取额度已用完',
+    '受光云位置超出高度场空间支持': '远方受光云层位置超出高空预报覆盖范围。',
+    '气溶胶光路超出其真实网格支持': '部分光路超出气溶胶网格覆盖范围。',
+    '部分光路超出真实空间采样支持': '部分光路超出空间采样覆盖范围。',
+    '缺少同源同区间的水平直射与散射辐射配对': '缺少同来源的直射与散射辐射配对数据。',
+    '缺少相邻的同源时段，光线变化未知': '缺少相邻时段同源预报，该段光线变化未知。',
+    '部分天气来源在本时段达到显著分歧阈值': '多家天气预报在该时段结论分歧较大。',
+    '550纳米气溶胶光学厚度缺失': '缺少气溶胶光学厚度预报。',
+    '低层垂直云场缺失': '缺少低层云的垂直分布资料。',
+    '部分分项使用旧预报': '部分光线判断使用了较早的预报。',
+    '能见度支持远景轮廓，通透分项决定远近反差': '能见度足以辨认远景轮廓，大气通透度影响远近景物的反差。',
+    'missing-published-analysis': '原期刊的分析记录缺失或版本已更新。',
+    'computation-authority-changed': '日刊采用的计算依据或版本已更新。',
+    'photography-judgment-changed': '天气资料更新后，拍摄时段或判断已经变化。',
+    'authority-revoked-at-read': '这期采用的资料授权已变更。',
+    'analysis-structure': '原期刊的分析记录无法读取。',
+    'immutable-fact-risk-time-envelope': '原期刊的事实、风险或时段与其分析记录不一致。',
+}));
+
+export function humanizeDiagnostic(text: string): string {
+    const value = text.replace(/物理分项\s*\d+(?:\.\d+)?\s*[，,]\s*画面价值\s*\d+(?:\.\d+)?[。.]?/gu, '').trim();
+    const key = value.replace(/^天气证据\s*[：:]\s*/u, '').replace(/[。.]$/u, '');
+    return diagnostics.get(key) ?? value
+        .replace(/550纳米整柱AOD为(\d+(?:\.\d+)?)/gu, '气溶胶光学厚度预报为 $1')
+        .replace(/远处很通透/gu, '远处很清晰');
+}
+
+const noteKey = (value: string) => value.replace(/[。.]$/u, '');
+
+export function deduplicateTextList(items: readonly string[]): string[] {
+    const unique = new Map<string, string>();
+    for (const item of items) {
+        const text = item.trim();
+        if (text && !unique.has(noteKey(text))) unique.set(noteKey(text), text);
+    }
+    return [...unique.values()];
+}
+
+export function humanizeDiagnostics(items: readonly string[]): string[] {
+    return deduplicateTextList(items.map(humanizeDiagnostic));
+}
+
+/** Unknown machine records retain their original text in the technical disclosure. */
+export function isTechnicalDiagnostic(text: string): boolean {
+    return /^(?:天气证据\s*[：:]\s*)?[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+[。.]?$/u.test(text) ||
+        /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+(?:[:][\w:-]+)?$/u.test(text);
+}
+
+/** Published prose is displayed as authored. Diagnostics are formatted separately. */
+export function cleanReaderProse(text: string): string {
+    return text;
+}
+
+export function qualificationBadge(q: 'eligible' | 'blocked' | 'unknown'): string | null {
+    switch (q) {
+        case 'eligible': return null;
+        case 'blocked': return '天气风险阻断';
+        case 'unknown': return '气象风险资料不足';
+    }
+}
+
+export function genreDisplayState(genre: Body['genres'][number], windows: Body['timeline']['windows']): {
+    label: string; tone: 'good' | 'warn' | 'muted' | 'risk';
+} {
+    switch (genre.state.state) {
+        case 'available': return { label: '有可拍时段', tone: 'good' };
+        case 'short-only': return { label: '仅有短时机会', tone: 'warn' };
+        case 'blocked': return { label: '天气风险阻断', tone: 'risk' };
+        case 'unknown': return { label: '判断资料不足', tone: 'muted' };
+        case 'no-opportunity':
+            return { label: windows.some(w => w.genre === genre.genre && w.status === 'past') ? '今日已结束' : '暂无可推荐机会', tone: 'muted' };
+    }
+}
+
+/** Merge duplicate, overlapping and touching intervals, retaining disjoint intervals. */
+export function mergeRanges(ranges: readonly Range[]): Range[] {
+    const merged: Range[] = [];
+    for (const range of [...ranges].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))) {
+        const previous = merged.at(-1);
+        if (previous && Date.parse(range.start) <= Date.parse(previous.end)) {
+            if (Date.parse(range.end) > Date.parse(previous.end)) previous.end = range.end;
+        } else {
+            merged.push({ ...range });
+        }
+    }
+    return merged;
+}
+
+export function mergeTimedNotes(items: readonly { range: Range; notes: readonly string[] }[]): { text: string; ranges: string[] }[] {
+    const groups = new Map<string, { text: string; ranges: Range[] }>();
+    for (const item of items) {
+        for (const text of humanizeDiagnostics(item.notes)) {
+            const key = noteKey(text);
+            const group = groups.get(key);
+            if (group) group.ranges.push(item.range);
+            else groups.set(key, { text, ranges: [item.range] });
+        }
+    }
+    return [...groups.values()].map(({ text, ranges }) => ({ text, ranges: mergeRanges(ranges).map(range => rangeText(range).replace('—', '–')) }));
+}

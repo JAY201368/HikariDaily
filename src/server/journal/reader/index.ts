@@ -28,7 +28,7 @@ import {
     requestRefresh,
     type CurrentTarget,
 } from '../store/runtime';
-import { assessPublishedContent, projectModelsAt, projectionEvent, verifyPublishedOriginal, type VerifiedPublishedOriginal } from './applicability';
+import { assessPublishedContent, normalizeReadablePromptVersion, projectModelsAt, projectionEvent, verifyPublishedOriginal, type VerifiedPublishedOriginal } from './applicability';
 export function emptyJournalModels(
     target: SourceTarget,
     now: string,
@@ -292,7 +292,7 @@ export function createJournalReader(
                     },
                     currentKnowledge,
                 );
-                authority = authority && digest(currentInputs) === digest(inputs);
+                authority = authority && digest(currentInputs) === digest(normalizeReadablePromptVersion(inputs));
             } catch {
                 authority = false;
             }

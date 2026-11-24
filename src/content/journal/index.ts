@@ -3,10 +3,8 @@ import type { z } from 'zod';
 import type { FusionSchema, FactSchema } from '../../server/journal/generation/contracts';
 import { projectFusedWindows } from '../../domain/photography/fusion';
 import { cleanPublicData } from './copy-policy';
+import { contrastLabel, lightCharacterLabel, transparencyLabel } from './wording';
 export const GENRES = ['landscape', 'portrait', 'street'] as const;
-const names = {
-    landscape: '风光', portrait: '人像', street: '街拍'
-};
 export const MANUAL_PARTS = ['timing', 'light', 'composition', 'operation', 'film', 'alternative'] as const;
 export const clock = (iso: string) => new Intl.DateTimeFormat('zh-CN', {
     timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false
@@ -88,61 +86,139 @@ export function sectionPlan(models: ModelArtifact) {
         ...s, factIds: s.factIds.length ? s.factIds : ['day']
     }));
 }
+const manuals = {
+    landscape: {
+        composition: '用近景建立尺度，沿河岸、道路或建筑边缘整理前后层次。', operation: '固定相机后检查画面边缘与高光，横竖画幅各拍一组。', film: '彩色负片适合记录物体之间的色彩关系；黑白胶片适合突出线条和明暗层次。'
+    },
+    portrait: {
+        composition: '让人物与背景保持间隔，先整理轮廓，再选择半身或环境人像。', operation: '对焦落在靠近相机的眼睛，连续拍摄时检查动作与衣物边缘。', film: '彩色负片用来保留肤色与环境色的关系；黑白胶片用表情、衣物和背景的明暗组织画面。'
+    },
+    street: {
+        composition: '选定有层次的背景，再等待人物进入画面；把招牌、窗框或道路当作边界。', operation: '预先选择站位与焦点，拍摄人物进入和离开画面前后的连续动作。', film: '彩色负片适合招牌和衣物色块；黑白胶片适合动作、轮廓和街道结构。'
+    },
+};
+const indoor = '在室内用窗框、桌面与物体轮廓组织画面。';
+const detailStep = '先拍完整画面，再靠近主体补充局部细节。';
+const alternativeStep = '先确定主体，再调整站位和画面边缘。';
+
+/** Rebuild only the manual fallback templates attested by v2.4 publication proofs. */
+export function legacyV24ManualCopies(models: ModelArtifact, fusion: z.infer<typeof FusionSchema>) {
+    const p = models.photography;
+    const names = { landscape: '风光', portrait: '人像', street: '街拍' };
+    const blocked = p.risks.some(r => r.code !== 'air-quality');
+    return new Map(GENRES.flatMap(genre => {
+        const main = p.windows.find(w => fusion.mainWindowIds.includes(w.id) && w.genre === genre);
+        const selected = main && p.opportunities.find(o => o.id === main.opportunityId);
+        const timing = main && selected ? `${rangeText(main.remainingRange!)}拍${selected.title}。` : `${names[genre]}当前没有符合资格的主推时段。`;
+        const manual = {
+            ...manuals[genre], timing, light: blocked || !selected ? indoor : selected.action,
+            composition: blocked ? indoor : manuals[genre].composition,
+            alternative: blocked || !selected ? '选择室内静物或窗边人物，调整主体与背景之间的间隔。' : selected.alternative,
+        };
+        return MANUAL_PARTS.map(part => {
+            const short = manual[part];
+            const detail = part === 'timing' ? ` ${timing}` : part === 'alternative' ? alternativeStep : detailStep;
+            return [`${genre}:${part}`, cleanPublicData({short, full: short + detail})] as const;
+        });
+    }));
+}
+
 /** A complete evidence-backed issue, also the fixed factual envelope of AI copy. */
 export function createFoundation(models: ModelArtifact, fusion: z.infer<typeof FusionSchema>, knowledge: KnowledgeSelection[] = [], knowledgeCoverage: JournalContent['knowledgeCoverage'] = 'empty'): JournalContent {
     const { evidence: e, photography: p, sunset: s } = models, facts = factsFor(models);
+    const plan = new Map(sectionPlan(models).map(({id, factIds}) => [id, factIds]));
     const section = (id: string, short: string, full: string): JournalCopy => ({
-        id, short, full, factIds: sectionPlan(models).find(v => v.id === id)!.factIds, knowledgeKeys: []
+        id, short, full, factIds: plan.get(id)!, knowledgeKeys: []
     });
-    const selectionText = fusion.mainWindowIds.map(id => { const w = p.windows.find(w => w.id === id)!; return `${names[w.genre]}${rangeText(w.remainingRange!)}，${p.opportunities.find(o => o.id === w.opportunityId)!.title}`; }).join('；');
-    const lead = selectionText ? `今日主推：${selectionText}。` : '当前没有符合天气风险资格与剩余时长的主推窗口。';
-    const manuals = {
-        landscape: {
-            composition: '用近景建立尺度，沿河岸、道路或建筑边缘整理前后层次。', operation: '固定相机后检查画面边缘与高光，横竖画幅各拍一组。', film: '彩色负片适合记录物体之间的色彩关系；黑白胶片适合突出线条和明暗层次。'
-        },
-        portrait: {
-            composition: '让人物与背景保持间隔，先整理轮廓，再选择半身或环境人像。', operation: '对焦落在靠近相机的眼睛，连续拍摄时检查动作与衣物边缘。', film: '彩色负片用来保留肤色与环境色的关系；黑白胶片用表情、衣物和背景的明暗组织画面。'
-        },
-        street: {
-            composition: '选定有层次的背景，再等待人物进入画面；把招牌、窗框或道路当作边界。', operation: '预先选择站位与焦点，拍摄人物进入和离开画面前后的连续动作。', film: '彩色负片适合招牌和衣物色块；黑白胶片适合动作、轮廓和街道结构。'
-        },
+    const windows = projectFusedWindows(p, fusion);
+    const mainWindows = fusion.mainWindowIds.flatMap(id => windows.find(w => w.id === id) ?? []);
+    const opportunities = new Map(p.opportunities.map(o => [o.id, o]));
+    const first = mainWindows[0];
+    const indoorAlternative = '在室内拍窗边静物或人物，拉开主体与背景的间隔，用窗光勾出轮廓。';
+    const blocked = p.selection.state === 'blocked' || (!first && p.risks.some(r => r.code !== 'air-quality'));
+    const shoot = (window: typeof windows[number]) => `${rangeText(window.remainingRange ?? window.range)}拍${opportunities.get(window.opportunityId)!.title}。`;
+    const lead = first
+        ? `${shoot(first)}${opportunities.get(first.opportunityId)!.action}${mainWindows[1] ? shoot(mainWindows[1]) : opportunities.get(first.opportunityId)!.alternative}`
+        : `${blocked ? '户外安排受天气风险影响，改拍室内题材。' : '今日暂无户外主推时段。'}${indoorAlternative}`;
+    const headline = first ? `为${opportunities.get(first.opportunityId)!.title}选一段合适的光线` :
+        blocked ? '有天气风险的日子，在窗边拍室内光影' : '从窗边光影入手，拍出主体和背景的层次';
+
+    const dayLight = p.components.filter(c => c.phase !== 'night' && c.directDiffuse.value !== null);
+    const overlaps = (a: typeof e.requestedRange, b: typeof e.requestedRange) =>
+        Date.parse(a.start) < Date.parse(b.end) && Date.parse(b.start) < Date.parse(a.end);
+    const primaryLight = (first && dayLight.find(c => overlaps(c.range, first.remainingRange ?? first.range))) ?? dayLight[0];
+    const lightAction = {
+        direct: '用侧光勾出立体轮廓，让投影成为画面的一部分。',
+        diffuse: '让主体朝向开阔天面，拍出面部或静物柔和的明暗过渡。',
+        mixed: '用亮处突出主体，再借云影压低背景的亮度。',
+        twilight: '把天际线留在画面上方，用天空的余光衬出轮廓。',
     };
-    const blocked = p.risks.some(r => r.code !== 'air-quality');
-    const indoor = '在室内用窗框、桌面与物体轮廓组织画面。';
+    const character = primaryLight?.directDiffuse.value;
+    const lightShort = primaryLight && character
+        ? `${rangeText(primaryLight.range)}以${lightCharacterLabel(character)}为主，${contrastLabel(primaryLight.contrast.value)}。${blocked ? indoor : lightAction[character]}`
+        : '白昼光线特点缺少足够的预报资料。拍室内静物时，把主体靠近窗边，用窗框的阴影拉开画面层次。';
+    const otherLight = primaryLight && dayLight.find(c => c.directDiffuse.value !== character);
+    const lightFull = `${lightShort}${otherLight ? `${rangeText(otherLight.range)}以${lightCharacterLabel(otherLight.directDiffuse.value)}为主，${contrastLabel(otherLight.contrast.value)}。` : ''}${primaryLight ? `${rangeText(primaryLight.range)}${transparencyLabel(primaryLight.transparency.value)}。` : ''}`;
+
+    const sunsetRanges = s.evaluationRanges.map(rangeText).join('、');
+    const sunsetRange = sunsetRanges ? `${sunsetRanges}的` : '当天的';
+    const sunsetFinding = s.overall.level === null ? '晚霞整体着色资料不足' : `晚霞整体为${s.overall.level}级`;
+    const peakDirection = s.peak ? `，局部峰值在 ${s.peak.azimuthRange.join('–')}°方向` : '';
+    const sunsetAction = s.selection.state === 'blocked' ? '该段有天气风险，改从室内朝日落方向取景。'
+        : s.overall.level === null && !s.peak ? '用建筑轮廓作前景，让天空成为画面的留白。'
+            : '沿日落方向把地平线压低，给天空色彩留出空间。';
+    const sunsetShort = `${sunsetRange}${sunsetFinding}${peakDirection}。${sunsetAction}`;
+    const sunsetFull = `${sunsetShort}${s.peak ? '先拍一张带地景的全景，再用较长焦段取天空中颜色集中的部分。' : ''}`;
+    const timelineIntro = '沿着蓝调、黄金时刻和白昼的光线变化安排拍摄。各时段列出对应题材和天气风险。';
+    const timelineFull = `${timelineIntro}${mainWindows.map(shoot).join('') || `今日暂无户外主推时段。${indoor}`}`;
+
     return cleanPublicData({
         schemaVersion: 'journal-content-v1', mode: 'foundation', target: e.target, asOf: p.assessedAt, evidenceId: e.id, fusion,
-        headline: section('headline', '今日摄影日刊。', '从光线、天气风险和拍摄目标安排今天的画面。'),
-        lead: section('lead', lead, `${lead}已结束的机会列入当天记录；未来时段保留真实预报覆盖与风险资格。`),
-        light: section('light', '按各段光线组织主体、背景与画面层次。', '先选择画面的明暗关系，再决定主体与背景的位置。直射、漫射、反差和通透分项见各时段依据。'),
+        headline: section('headline', headline, `${headline}。从光线、天气风险和画面取舍安排这一天的拍摄。`),
+        lead: section('lead', lead, `${lead}${first ? '按题材挑好站位，再把同一路线上的备选画面安排在一起。' : '先拍窗边的环境，再收紧画幅补拍主体细节。'}`),
+        light: section('light', lightShort, lightFull),
         lightSequence: p.components,
         genres: GENRES.map(g => {
-            const os = p.opportunities.filter(o => o.genre === g), main = p.windows.find(w => fusion.mainWindowIds.includes(w.id) && w.genre === g);
-            const intro = main ? `${rangeText(main.remainingRange!)}拍${os.find(o => o.id === main.opportunityId)!.title}。` : `${names[g]}当前没有符合资格的主推时段。`;
-            const selected = main ? os.find(o => o.id === main.opportunityId) : undefined;
-            const action = blocked || !selected ? indoor : selected.action;
-            const alt = blocked || !selected ? '选择室内静物或窗边人物，调整主体与背景之间的间隔。' : selected.alternative;
-            const pair = (part: string, body: string) => section(`${g}:${part}`, body, `${body}${part === 'timing' ? ` ${intro}` : part === 'alternative' ? '先确定主体，再调整站位和画面边缘。' : '先拍完整画面，再靠近主体补充局部细节。'}`);
+            const os = p.opportunities.filter(o => o.genre === g);
+            const main = mainWindows.find(w => w.genre === g);
+            const brief = p.genres[g].state === 'short-only'
+                ? windows.find(w => w.genre === g && w.short && w.status !== 'past' && w.qualification === 'eligible') : undefined;
+            const selectedWindow = main ?? brief;
+            const selected = selectedWindow && opportunities.get(selectedWindow.opportunityId);
+            const intro = main ? shoot(main) : brief ? `${rangeText(brief.remainingRange ?? brief.range)}可就近拍${selected!.title}。`
+                : p.genres[g].state === 'blocked' || blocked ? '户外时段有天气风险，安排室内拍摄。'
+                    : p.genres[g].state === 'unknown' ? '户外拍摄时段的天气资料不足。' : '今日暂无户外主推时段。';
+            const action = selected?.action ?? indoorAlternative;
+            const alt = selected?.alternative ?? indoor;
+            const pair = (part: typeof MANUAL_PARTS[number], body: string, detail: string) => section(`${g}:${part}`, body, `${body}${detail}`);
             return {
                 genre: g, state: {
-                    ...p.genres[g], mainWindowIds: fusion.mainWindowIds.filter(id => p.windows.some(w => w.id === id && w.genre === g)), waitingWindowIds: fusion.waitingWindowIds.filter(id => p.windows.some(w => w.id === id && w.genre === g))
+                    ...p.genres[g], mainWindowIds: fusion.mainWindowIds.filter(id => windows.some(w => w.id === id && w.genre === g)),
+                    waitingWindowIds: fusion.waitingWindowIds.filter(id => windows.some(w => w.id === id && w.genre === g))
                 }, advice: section(`${g}:advice`, `${intro}${action}`, `${intro}${action}${alt}`),
                 goals: [...new Set(os.map(o => o.goal))].map(goal => {
-                    const items = os.filter(o => o.goal === goal), eligible = items.find(o => p.windows.some(w => o.windowIds.includes(w.id) && w.qualification === 'eligible' && w.status !== 'past' && !w.short)), o = eligible ?? items[0];
-                    const canShoot = !blocked && !!eligible;
-                    return {
-                        goal, copy: section(`goal:${goal}`, `${o.title}。${canShoot ? o.action : '该目标没有当前可推荐窗口。'}`, `${o.title}。${canShoot ? `${o.action}${o.alternative}` : `该目标保留时段记录与具体资格。${indoor}`}`), opportunities: items, windowIds: items.flatMap(o => o.windowIds)
-                    };
+                    const items = os.filter(o => o.goal === goal);
+                    const windowIds = items.flatMap(o => o.windowIds);
+                    const best = windows.find(w => windowIds.includes(w.id) && w.qualification === 'eligible' && w.status !== 'past' && !w.short);
+                    const o = best ? opportunities.get(best.opportunityId)! : items[0];
+                    const plan = best ? `${shoot(best)}${o.action}` : `${o.title}暂无主推时段。${indoor}`;
+                    return { goal, copy: section(`goal:${goal}`, plan, `${plan}${best ? o.alternative : '靠近窗框取景，用前景线条引出主体。'}`), opportunities: items, windowIds };
                 }),
                 manual: {
-                    timing: pair('timing', intro), light: pair('light', action), composition: pair('composition', blocked ? indoor : manuals[g].composition), operation: pair('operation', manuals[g].operation), film: pair('film', manuals[g].film), alternative: pair('alternative', alt)
+                    timing: pair('timing', intro, selectedWindow ? '选好站位后先拍主体，再沿同一路线补拍环境。' : indoor),
+                    light: pair('light', action, detailStep),
+                    composition: pair('composition', !selected && blocked ? indoor : manuals[g].composition, detailStep),
+                    operation: pair('operation', manuals[g].operation, detailStep),
+                    film: pair('film', manuals[g].film, detailStep),
+                    alternative: pair('alternative', alt, alternativeStep),
                 }
             };
         }),
         timeline: {
-            introduction: section('timeline', lead, `${lead}当天记录${fusion.recordWindowIds.length}段；其余候选按天气资格与剩余时间分别展示。`), windows: projectFusedWindows(p, fusion), mainWindowIds: fusion.mainWindowIds, waitingWindowIds: fusion.waitingWindowIds, recordWindowIds: fusion.recordWindowIds
+            introduction: section('timeline', timelineIntro, timelineFull), windows, mainWindowIds: fusion.mainWindowIds, waitingWindowIds: fusion.waitingWindowIds, recordWindowIds: fusion.recordWindowIds
         },
         sunset: {
-            copy: section('sunset', s.overall.level === null ? '晚霞物理判断未知。' : `晚霞整体${s.overall.level}级。`, `${joinData(s.reasons)}${joinData(s.unknowns)} ${s.windows.map(w => `${rangeText(w.range)}：${w.status === 'past' ? '当天记录' : w.qualification === 'eligible' && w.remainingLevel !== null ? `剩余窗口${w.remainingLevel}级` : '停止等待推荐'}。`).join('')}` || '晚霞评价窗口内缺少可判断的云场与光路证据。'), state: s.state, overall: s.overall, peak: s.peak, evaluationRanges: s.evaluationRanges, windows: s.windows, selection: s.selection, fusedPhysicalLevel: fusion.sunset.physicalScore
+            copy: section('sunset', sunsetShort, sunsetFull), state: s.state, overall: s.overall, peak: s.peak, evaluationRanges: s.evaluationRanges, windows: s.windows, selection: s.selection, fusedPhysicalLevel: fusion.sunset.physicalScore
         },
         facts, risks: p.risks, unknowns: [...new Set([...p.unknowns, ...s.unknowns])],
         sources: [...new Map(e.series.map(row => [`${row.sourceId}/${row.model}`, {

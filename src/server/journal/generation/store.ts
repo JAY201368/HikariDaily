@@ -48,7 +48,7 @@ export function checkSavedJournalCandidate(
         analysis.v2Audit?.protocolVersion === JOURNAL_V2_PROTOCOL && audit.data.failure === null &&
         audit.data.checks.passed && !audit.data.recovery && !audit.data.handoff &&
         audit.data.calls === analysis.v2Audit.usage.calls &&
-        candidate.payload.versions.prompt === JOURNAL_PROMPT_VERSION &&
+        candidate.payload.versions.prompt === JOURNAL_PROMPT_VERSION && audit.data.promptVersion === JOURNAL_PROMPT_VERSION &&
         digest(candidate.payload.runs) === digest(audit.data.runs);
     const checks = checkJournal(body, models, analysis.fusion, analysis.ai, analysis.knowledge, analysis.v2Audit);
     return {analysis, sourceMatches, authored, issues: checks.issues, validator: checks.version};
@@ -60,7 +60,7 @@ export async function saveJournalGenerationResult(store: GenerationStore, lease:
     const {analysis, body, versions, generatedAt, runs, checks} = result.candidate;
     const models = analysis.models;
     if (lease.kind !== 'generate' || !lease.evidenceId || lease.placeId !== models.evidence.target.locationId ||
-        lease.localDate !== models.evidence.target.localDate || digest(versions) !== digest(lease.versions))
+        lease.localDate !== models.evidence.target.localDate || analysis.promptVersion !== JOURNAL_PROMPT_VERSION || digest(versions) !== digest(lease.versions))
         throw new JournalStoreError('TARGET_CHANGED');
     const stored = await store.getEvidence(lease.evidenceId);
     if (!stored || digest(stored.analysis.models) !== digest(models) ||

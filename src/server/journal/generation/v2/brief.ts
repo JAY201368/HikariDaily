@@ -1,3 +1,4 @@
+import { contrastLabel, lightCharacterLabel, transparencyLabel } from '../../../../content/journal/wording';
 import { clock, rangeText } from '../../../../content/journal';
 import type { EvidenceOpportunity, EvidenceRange, EvidenceWindow } from '../../../../domain/photography/evidence-types';
 import type { EvidenceSeries } from '../../../../domain/schemas/evidence';
@@ -136,9 +137,6 @@ function weatherBrief({evidence, sunset}: ModelArtifact) {
 
 function lightBrief({solar, photography}: ModelArtifact) {
     const phases = {night: '夜间', blue: '蓝调', golden: '黄金时段', day: '白昼', twilight: '暮光', unknown: '阶段未知'};
-    const direct = {direct: '直射', diffuse: '漫射', mixed: '直漫混合', twilight: '暮光'};
-    const contrast = {strong: '强', soft: '柔', moderate: '中'};
-    const transparency = {clear: '清晰', hazy: '偏浑浊', mixed: '一般'};
     const events = (name: 'sunrise' | 'sunset') => {
         const main = solar[name];
         return (solar.occurrences?.[name] ?? (main ? [main] : [])).map(clock).join('、') || '无对应事件';
@@ -149,11 +147,11 @@ function lightBrief({solar, photography}: ModelArtifact) {
     };
     const merged = coalesce(photography.components.map(c => ({
         range: c.range,
-        value: `${phases[c.phase]} ${c.directDiffuse.value ? direct[c.directDiffuse.value] : '未知'}/${c.contrast.value ? contrast[c.contrast.value] : '未知'}/${c.transparency.value ? transparency[c.transparency.value] : '未知'}`,
+        value: `${phases[c.phase]} ${lightCharacterLabel(c.directDiffuse.value)} / ${contrastLabel(c.contrast.value)} / ${transparencyLabel(c.transparency.value)}`,
     })));
     return [
         `天文计算｜日出 ${events('sunrise')}，日落 ${events('sunset')}；晨蓝调 ${solarRange('morningBlue')}，晨黄金 ${solarRange('morningGolden')}，晚黄金 ${solarRange('eveningGolden')}，晚蓝调 ${solarRange('eveningBlue')}。`,
-        '全天光线推断（阶段 直射/漫射特征、反差、通透）',
+        '全天光线推断（阶段、光线特点、反差、大气通透度）',
         ...(merged.length ? merged.map(({range, value}) => `${rangeText(range)} ${value}`) : ['当日光线分项未知。']),
     ];
 }
@@ -247,7 +245,7 @@ export function buildAnalysisPrompt(brief: CompactBrief): StablePrefix {
     const goalExample = firstGoal ? [{goal: firstGoal.goal, physicalLevel: null, imageLevel: 3, reason: '取舍依据（8–240 字）', knowledgeKeys: []}] : [];
     const noteExample = windowId ? [{windowId, reason: '一句取舍（8–160 字）'}] : [];
     return Object.freeze({
-        system: '你为中文摄影日刊整理当日拍摄决策。用简报中的资格、时段和光线支持结论。把天气预报、天文计算和摄影推断分别表达。未知保留未知，地表反光只写条件拍法。风险阻断时给室内办法。直接写取舍，少用“以现场为准”等免责套话。面向读者的文案（editionAngle 与各 reason）只写具体时间段、题材与条件，不出现 W 编号或 K_ 键名。只返回 JSON。',
+        system: '你为中文摄影日刊整理当日拍摄决策。用简报中的资格、时段和光线支持结论。把天气预报、天文计算和摄影推断分别表达。未知保留未知，地表反光只写条件拍法。风险阻断时给室内办法。直接写取舍，少用“以现场为准”等免责套话。面向读者的文案（editionAngle 与各 reason）只写绝对时间段、题材与条件，不写“现在 HH:MM”“正在进行”“刚刚过去”或相对剩余分钟，不出现 W 编号或 K_ 键名。用摄影白话说明光线、画面与拍法，能见度写远景清晰程度，大气通透度单独描述。只返回 JSON。',
         user: [
             brief.text,
             '',

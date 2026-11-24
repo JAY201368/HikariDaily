@@ -11,14 +11,14 @@ import {
 import { periodBoundaries } from "../../src/content/interpret/periods";
 import { PHOTO_DATE, photoLight, photoMetric, photoSolar } from "../fixtures/photography-synthetic";
 
-const BANNED = /空气通透|空气很通透|一天里最好看|几乎不透光|放心|窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字|medium/;
+const BANNED = /空气通透|空气很清晰|一天里最好看|几乎不透光|放心|窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字|medium/;
 
 describe("plain-language levels", () => {
   it.each([[0.2, 0], [0.3, 1], [3.3, 2], [3.4, 3], [5.4, 3], [5.5, 4], [17.1, 7], [17.2, 8], [32.6, 11], [32.7, 12]])(
     "wind %s m/s is level %s (GB/T 28591)", (speed, level) => expect(windLevel(speed)).toBe(level));
   it.each([[0, "none"], [0.04, "trace"], [0.05, "trace"], [0.099, "trace"], [0.1, "light"], [1.5, "light"], [1.6, "moderate"], [6.9, "moderate"], [7, "heavy"], [14.9, "heavy"], [15, "storm"]] as const)(
     "rain %s mm/h is %s (GB/T 28592)", (mm, name) => expect(rainClass(mm)).toBe(name));
-  it.each([[25000, "很通透"], [20000, "很通透"], [19999, "通透"], [10000, "通透"], [9999, "远处发灰"], [5000, "远处发灰"], [4220, "朦胧"], [999, "很难看远"]])(
+  it.each([[25000, "很清晰"], [20000, "很清晰"], [19999, "清晰"], [10000, "清晰"], [9999, "远处发灰"], [5000, "远处发灰"], [4220, "朦胧"], [999, "很难看远"]])(
     "visibility %s m reads %s", (meters, label) => expect(visibilityReading(photoMetric(meters)).label).toBe(label));
   it.each([[50, "良好"], [51, "中等"], [100, "中等"], [101, "对敏感人群不健康"], [151, "不健康"], [201, "非常不健康"], [301, "有害"]])(
     "US AQI %s is %s", (aqi, label) => expect(airLevel(aqi).label).toBe(label));

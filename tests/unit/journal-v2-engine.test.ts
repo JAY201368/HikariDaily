@@ -731,7 +731,7 @@ describe('V2 section editorial, review and assembly', () => {
         expect(calls[1].prompt?.user).not.toContain('unsupported-style');
         expect(calls.every(request => request.promptVersion === 'journal-v2.4')).toBe(true);
         expect(sectionRepairs(requests).map(request => request.allowedWriteKeys)).toEqual([['lead']]);
-        expect(requests.filter(request => request.operation !== 'review').every(request => request.promptVersion === 'journal-v2.4')).toBe(true);
+        expect(requests.filter(request => request.operation !== 'review').every(request => request.promptVersion === 'journal-v2.5')).toBe(true);
         expect(result.audit.reviews[unit].roundsUsed).toBe(2);
         expect(result.audit.reviews[unit].rounds[0].covered.find(row => row.sectionId === 'lead')).toMatchObject({revision: 1, passed: false});
         expect(result.audit.reviews[unit].rounds[1].covered).toEqual([{

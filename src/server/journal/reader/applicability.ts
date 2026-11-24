@@ -5,7 +5,7 @@ import { projectPhysicalSunset } from '../../../domain/photography/sunset-physic
 import { DEFAULT_EVIDENCE_PHOTOGRAPHY_PARAMETERS } from '../../../domain/photography/evidence-types';
 import { fuseJournalAnalysis } from '../../../domain/photography/fusion';
 import { digest } from '../store/contracts';
-import { JournalAnalysisSchema, JOURNAL_PROMPT_VERSION, type JournalAnalysis, type JournalContent, type KnowledgeSelection, type ModelArtifact } from '../generation/contracts';
+import { JournalAnalysisSchema, ReadableJournalPromptVersionSchema, JOURNAL_PROMPT_VERSION, type JournalAnalysis, type JournalContent, type KnowledgeSelection, type ModelArtifact } from '../generation/contracts';
 import { checkJournal, projectPublishedV2Analysis } from '../generation/validation';
 import { buildV2Foundation } from '../generation/v2/fallback';
 import { JOURNAL_V2_PROTOCOL, type AIAnalysisV2 } from '../generation/v2/contracts';
@@ -157,18 +157,24 @@ export type VerifiedPublishedOriginal = PublishedOriginal & {
     originalIssues: readonly string[];
 };
 
-const authority = (inputs: ComputationInputs) => digest({...inputs, weatherContentIdentity: null});
+export function normalizeReadablePromptVersion(inputs: ComputationInputs): ComputationInputs {
+    return ReadableJournalPromptVersionSchema.safeParse(inputs.promptVersion).success
+        ? {...inputs, promptVersion: JOURNAL_PROMPT_VERSION} : inputs;
+}
+
+const authority = (inputs: ComputationInputs) => digest({...normalizeReadablePromptVersion(inputs), weatherContentIdentity: null});
 
 function parsePublishedAnalysis(original: PublishedOriginal) {
     const analysis = JournalAnalysisSchema.safeParse(original.analysis);
     if (!analysis.success || !analysis.data.ai || analysis.data.v2Audit?.protocolVersion !== JOURNAL_V2_PROTOCOL ||
-        original.body?.mode !== 'ai' || analysis.data.promptVersion !== JOURNAL_PROMPT_VERSION)
+        original.body?.mode !== 'ai' || !ReadableJournalPromptVersionSchema.safeParse(analysis.data.promptVersion).success ||
+        analysis.data.promptVersion !== original.inputs.promptVersion)
         return null;
     return analysis.data;
 }
 
 function checkPublishedOriginal(body: JournalContent, saved: JournalAnalysis) {
-    return checkJournal(body, saved.models, saved.fusion, saved.ai, saved.knowledge, saved.v2Audit, false).issues;
+    return checkJournal(body, saved.models, saved.fusion, saved.ai, saved.knowledge, saved.v2Audit, false, saved.promptVersion).issues;
 }
 
 export function verifyPublishedOriginal(original: PublishedOriginal): VerifiedPublishedOriginal | {invalidReasons: string[]} {
@@ -204,7 +210,7 @@ export function assessPublishedContent(
         reasons.push('missing-published-analysis');
         return fallback();
     }
-    if (inputs.promptVersion !== JOURNAL_PROMPT_VERSION || (cached?.savedAuthorityDigest ?? authority(original.inputs)) !== authority(inputs) ||
+    if (!ReadableJournalPromptVersionSchema.safeParse(inputs.promptVersion).success || (cached?.savedAuthorityDigest ?? authority(original.inputs)) !== authority(inputs) ||
         digest(knowledge) !== inputs.knowledgeContentDigest || (!cached && digest(saved.knowledge) !== original.inputs.knowledgeContentDigest))
         reasons.push('computation-authority-changed');
     if ((cached?.savedJudgmentsDigest ?? digest(photographyJudgments(saved.models))) !== digest(photographyJudgments(models)))

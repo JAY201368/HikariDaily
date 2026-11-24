@@ -58,7 +58,8 @@ describe('V2 compact daily analysis', () => {
         expect(prompt.user.startsWith(brief.text)).toBe(true);
         expect(prompt.system).toContain('未知保留未知');
         expect(prompt.system).toContain('直接写取舍，少用“以现场为准”等免责套话。');
-        expect(prompt.system).toContain('面向读者的文案（editionAngle 与各 reason）只写具体时间段、题材与条件，不出现 W 编号或 K_ 键名。');
+        expect(prompt.system).toContain('面向读者的文案（editionAngle 与各 reason）只写绝对时间段、题材与条件');
+        expect(prompt.system).toContain('不写“现在 HH:MM”“正在进行”“刚刚过去”或相对剩余分钟，不出现 W 编号或 K_ 键名。');
         expect(brief.text).toContain('北京时间');
         for (const word of ['日出', '日落', '晨蓝调', '晨黄金', '晚黄金', '晚蓝调', '夜间', '蓝调', '黄金时段', '白昼',
             '气温', '总云量', '能见度', '风速', '降水量', 'AOD', '天气来源', '来源分歧', '天气风险', '摄影状态',
@@ -184,6 +185,8 @@ describe('V2 compact daily analysis', () => {
         expect(stablePrefix.system).toContain('同时保留相邻已知时段原有光线性质，不得把已知时段误扩大为未知。');
         expect(stablePrefix.system).toContain('简报中的 W1、W2 等窗口编号与 K_ 知识键仅作内部索引，面向读者的正文（short 与 full）只写具体时间段、题材与拍法，不出现 W 编号或 K_ 键名。');
         expect(stablePrefix.user).toMatch(/主推｜W[^\n]+\n主推与备选由融合结果冻结；若分析主线与主推窗口侧重不同，所有栏目一律以“主推”为准。/u);
+        expect(stablePrefix.system).toContain('所有正文一律使用绝对时间段');
+        expect(stablePrefix.system).toContain('能见度描述远景清晰程度');
         expect(stablePrefix.system).toContain('少用“以现场为准”“别抱太大期望”等模板式免责套话。');
         expect(() => assertPublicJson(frozen)).not.toThrow();
         const current = JSON.parse(JSON.stringify(frozen));
@@ -191,8 +194,9 @@ describe('V2 compact daily analysis', () => {
         const prefix = buildStablePrefix(brief, plan);
         const groups = planEditorialGroups(plan);
         const overview = buildEditorialPrompt(prefix, plan, groups.find(group => group.id === 'overview')!.sections);
-        expect(overview.user).toContain('headline｜一句给出整期核心主推看点（short 15–45 字，full 40–180 字');
-        expect(overview.user).toContain('lead｜串起全刊主线、主推与条件变化时的关键备选，不机械罗列全部备选窗口。');
+        expect(overview.user).toContain('直接写绝对时间段、主体和拍法');
+        expect(overview.user).toContain('headline｜一句给出整期核心主推看点（short 15–35 字，full 40–160 字');
+        expect(overview.user).toContain('lead｜short 50–110 字、2–3 句，用绝对时间段');
         const rationale = plan.authoredRationales[0];
         const prompts = [
             overview,

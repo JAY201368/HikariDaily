@@ -140,8 +140,8 @@ export function skyReading(code: Metric<number>, cloud: Metric<number>): Reading
 export function visibilityReading(visibility: Metric<number>, humidity?: Metric<number>, code?: Metric<number>): Reading {
   if (!present(visibility)) return { label: "远景不明", key: "unknown", detail: "这一小时没有能见度预报。" };
   const m = visibility.value, far = distanceText(m);
-  if (m >= 20000) return { label: "很通透", key: "clear-far", detail: `能见度约 ${far}，远山和天际线都清楚。` };
-  if (m >= 10000) return { label: "通透", key: "clear", detail: `能见度约 ${far}，远景清楚，层次拉得开。` };
+  if (m >= 20000) return { label: "很清晰", key: "clear-far", detail: `能见度约 ${far}，远山和天际线都清楚。` };
+  if (m >= 10000) return { label: "清晰", key: "clear", detail: `能见度约 ${far}，远景清楚，层次拉得开。` };
   if (m >= 5000) return { label: "远处发灰", key: "hazy", detail: `能见度约 ${far}，再远就开始发灰，远景层次变浅。` };
   if (m >= 1000) return { label: "朦胧", key: "misty", detail: `能见度约 ${far}，稍远一点就灰蒙蒙的，适合拍近景和朦胧氛围。` };
   if ((humidity && present(humidity) && humidity.value >= 90) || (code && present(code) && [45, 48].includes(code.value))) {

@@ -133,8 +133,8 @@ describe('V08B instrument screens and hourly reading',()=>{
  it('adds compact light, distant view and air context while preserving weather, wind and final risk or advice',()=>{
   const b=syntheticBriefing(),r=b.interpretation.hours[6];
   r.sentences=['多云，无雨，23°C。','阵风 4 级，三脚架容易抖。','这一小时风很大，别架三脚架。'];
-  r.light.label='柔光';r.visibility.label='很通透';r.air.label='空气中等';
-  expect(selectedHourSummary(r)).toEqual([r.sentences[0],r.sentences[1],'光线：柔光 · 远景：很通透','空气中等',r.sentences[2]]);
+  r.light.label='柔光';r.visibility.label='很清晰';r.air.label='空气中等';
+  expect(selectedHourSummary(r)).toEqual([r.sentences[0],r.sentences[1],'光线：柔光 · 远景：很清晰','空气中等',r.sentences[2]]);
   const html=pageHtml(b,6).split('class="reading-index"')[1].split('</div>')[0];
   expect(html).toContain(selectedHourSummary(r).map((x,i)=>`<p${i===0?' id="weather-index"':''}>${x}</p>`).join(''));
   r.sentences=r.sentences.slice(0,2);r.light.label='光线不明';r.visibility.label='远景不明';r.air.label='空气不明';

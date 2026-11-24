@@ -12,6 +12,8 @@ import { AIAnalysisV2Schema, JOURNAL_V2_LIMITS, JournalV2AuditSchema, JournalV2U
 import { PROMPT_VERSION, REVIEW_PROMPT_VERSION } from './v2/prompts';
 export const JOURNAL_CONTENT_VERSION = 'journal-content-v1' as const;
 export const JOURNAL_PROMPT_VERSION = `${PROMPT_VERSION}/${REVIEW_PROMPT_VERSION}` as const;
+export const LEGACY_JOURNAL_PROMPT_VERSION = 'journal-v2.4/journal-v2.4';
+export const ReadableJournalPromptVersionSchema = z.literal([JOURNAL_PROMPT_VERSION, LEGACY_JOURNAL_PROMPT_VERSION]);
 export const JOURNAL_VALIDATOR_VERSION = 'journal-v2-hard-checks-v1' as const;
 export const JOURNAL_GENERATION_BUDGET = Object.freeze({ durationMs: JOURNAL_V2_LIMITS.durationMs });
 const text = z.string().min(1), ids = z.array(text), genre = z.enum(['landscape', 'portrait', 'street']);
@@ -113,7 +115,7 @@ export const JournalGenerationAuditSchema = JournalAnalysisSchema.omit({
     models: true
 }).extend({
     schemaVersion: z.literal('journal-generation-audit-v1'),
-    promptVersion: z.literal(JOURNAL_PROMPT_VERSION),
+    promptVersion: ReadableJournalPromptVersionSchema,
     evidenceIdentity: z.strictObject({
         weatherId: text, photographyInputHash: text, sunsetInputHash: text
     }),

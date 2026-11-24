@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-import { fixtureEdition, generationFixture, outputFor, syntheticModel } from '../fixtures/journal-generation/synthetic';
+import { editorialReply, fixtureEdition, generationFixture, outputFor, syntheticModel } from '../fixtures/journal-generation/synthetic';
 import { projectBrief } from '../../src/server/journal/generation/v2/brief';
 import { prepareJournalModels } from '../../src/server/journal/generation/service';
 import type { CompactAIAnalysisWire } from '../../src/server/journal/generation/v2/contracts';
@@ -8,7 +8,9 @@ import { journalComputationInputs } from '../../src/server/journal/generation/pe
 import { assessPublishedContent, projectModelsAt, projectionEvent, verifyPublishedOriginal } from '../../src/server/journal/reader/applicability';
 import corpus from '../../src/content/knowledge/original-fieldcraft.v1.json';
 import { knowledgeImportSchema } from '../../src/domain/workspace/knowledge';
-import type { KnowledgeSelection } from '../../src/server/journal/generation/contracts';
+import { generationAudit, LEGACY_JOURNAL_PROMPT_VERSION, type KnowledgeSelection } from '../../src/server/journal/generation/contracts';
+import { rangeText } from '../../src/content/journal';
+import { digest } from '../../src/server/journal/store/contracts';
 
 const input = generationFixture('v2-applicability');
 const inputs = journalComputationInputs(input, []);
@@ -104,6 +106,36 @@ describe('V2 edition applicability', () => {
         if ('invalidReasons' in verified || 'invalidReasons' in tamperedVerification) throw new Error('Expected a parsed V2 original');
         expect(assessPublishedContent(tampered, original.analysis.models, inputs, [], verified)).toEqual(result);
         expect(assessPublishedContent(tampered, original.analysis.models, inputs, [], tamperedVerification)).toEqual(result);
+    });
+
+    it('reads a v2.4 edition with its original audited manual fallback after the writing update', async () => {
+        const legacyModel = syntheticModel(request => {
+            if (!request.allowedWriteKeys.some(key => key === 'portrait:timing')) return;
+            const draft = editorialReply(request);
+            draft['portrait:timing'].short = '';
+            return draft;
+        });
+        const legacy = {...await fixtureEdition(input, legacyModel.model), inputs: {...inputs, promptVersion: LEGACY_JOURNAL_PROMPT_VERSION}};
+        legacy.analysis.promptVersion = LEGACY_JOURNAL_PROMPT_VERSION;
+        const portrait = legacy.body.genres.find(g => g.genre === 'portrait')!;
+        const fallback = portrait.manual.timing;
+        const main = legacy.body.timeline.windows.find(w => w.genre === 'portrait' && w.selection === 'main');
+        const title = portrait.goals.flatMap(g => g.opportunities).find(o => o.id === main?.opportunityId)?.title;
+        const originalCopy = main ? `${rangeText(main.remainingRange!)}拍${title}。` : '人像当前没有符合资格的主推时段。';
+        expect(fallback.full).not.toBe(`${originalCopy} ${originalCopy}`);
+        fallback.short = originalCopy;
+        fallback.full = `${originalCopy} ${originalCopy}`;
+        legacy.analysis.v2Audit.sections[fallback.id].contentDigest = digest({short: fallback.short, full: fallback.full, knowledgeKeys: []});
+        expect(generationAudit(legacy.analysis).promptVersion).toBe(LEGACY_JOURNAL_PROMPT_VERSION);
+
+        const verified = verifyPublishedOriginal(legacy);
+        expect(verified).toMatchObject({originalIssues: []});
+        const read = assessPublishedContent(legacy, legacy.analysis.models, inputs);
+        expect(read).toMatchObject({applicable: true, reasons: []});
+        expect(read.body.genres.find(g => g.genre === 'portrait')!.manual.timing).toEqual(fallback);
+
+        fallback.full = '更改旧版回退段会导致审计失败。';
+        expect(assessPublishedContent(legacy, legacy.analysis.models, inputs).reasons).toContain('section-fallback:portrait:timing');
     });
 
     it('falls back for an obsolete edition without mutating the saved copy', () => {

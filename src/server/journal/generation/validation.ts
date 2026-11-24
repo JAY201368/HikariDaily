@@ -1,8 +1,8 @@
-import { allCopies, createFoundation, sectionPlan } from '../../../content/journal';
+import { allCopies, createFoundation, legacyV24ManualCopies, sectionPlan } from '../../../content/journal';
 import { PublicJournalContentSchema } from '../../../shared/journal-read';
 import { fuseJournalAnalysis, type AIAnalysis, type FusionResult } from '../../../domain/photography/fusion';
 import { assertPublicJson, digest } from '../store/contracts';
-import { JournalContentSchema, JOURNAL_VALIDATOR_VERSION, type JournalContent, type KnowledgeSelection, type ModelArtifact } from './contracts';
+import { JournalContentSchema, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, LEGACY_JOURNAL_PROMPT_VERSION, type JournalContent, type KnowledgeSelection, type ModelArtifact } from './contracts';
 import { knowledgeApplies } from './knowledge';
 import { compileCompactAnalysis, unsafeProse } from './v2/analysis';
 import { buildCompactBrief } from './v2/brief';
@@ -75,7 +75,7 @@ function factEnvelope(body: JournalContent) {
 
 export function checkJournal(
     body: JournalContent, models: ModelArtifact, fusion: FusionResult, ai: AIAnalysisV2 | null,
-    knowledge: KnowledgeSelection[], audit?: JournalV2Audit, projected = false,
+    knowledge: KnowledgeSelection[], audit?: JournalV2Audit, projected = false, promptVersion: string = JOURNAL_PROMPT_VERSION,
 ) {
     const issues: string[] = [];
     const result = () => ({version: JOURNAL_VALIDATOR_VERSION, passed: issues.length === 0, issues: [...new Set(issues)]});
@@ -113,7 +113,8 @@ export function checkJournal(
             if (!same(ai.fusion, recomputed.fusion) || !same(fusion, ai.fusion)) issues.push('fusion-boundary');
             checkSectionAuditCoverage(copies.map(copy => copy.id), audit, issues);
         } else {
-            const template = new Map(allCopies(baseline).map(copy => [copy.id, copy]));
+            const template = promptVersion === LEGACY_JOURNAL_PROMPT_VERSION ? legacyV24ManualCopies(models, fusion)
+                : new Map(allCopies(baseline).map(copy => [copy.id, copy]));
             const strict = projectV2Analysis(ai, models, knowledge, fusion.parameters);
             if (!same(ai, strict.analysis) || !same(fusion, ai.fusion)) issues.push('fusion-boundary');
             checkEditorialProofs(copies, strict.editorialPlan, audit, issues, template);
@@ -133,7 +134,7 @@ function checkSectionAuditCoverage(ids: string[], audit: JournalV2Audit, issues:
 
 function checkEditorialProofs(
     copies: ReturnType<typeof allCopies>, plan: EditorialPlan, audit: JournalV2Audit, issues: string[],
-    template: ReadonlyMap<string, ReturnType<typeof allCopies>[number]> | null,
+    template: ReadonlyMap<string, {short: string; full: string}> | null,
 ) {
     const aliases = new Map(plan.knowledge.map(entry => [`${entry.genre}:${entry.key}`, entry.alias]));
     const byId = new Map(copies.map(copy => [copy.id, copy]));

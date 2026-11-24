@@ -63,6 +63,33 @@ describe('journal generation boundaries', () => {
         expect(short).not.toContain('…');
     });
 
+    it('writes absolute time ranges into foundation sections and keeps fused recommendation order', () => {
+        const models = prepareJournalModels(generationFixture('absolute-foundation'));
+        const fusion = fuseJournalAnalysis(models.photography, models.sunset, null);
+        const body = createFoundation(models, fusion);
+        const windows = body.timeline.windows;
+        expect(body.lead.short).toMatch(/\d{2}:\d{2}—\d{2}:\d{2}拍/);
+        expect(body.light.short).toMatch(/\d{2}:\d{2}—\d{2}:\d{2}/);
+        expect(body.sunset.copy.short).toMatch(/\d{2}:\d{2}—\d{2}:\d{2}/);
+        for (const {genre, state} of body.genres) {
+            expect(state.waitingWindowIds).toEqual(fusion.waitingWindowIds.filter(id => windows.some(w => w.id === id && w.genre === genre)));
+        }
+        for (const copy of allCopies(body)) {
+            expect(copy.short + copy.full).not.toMatch(/现在 \d{2}:\d{2}|正在进行|刚刚过去|还有 \d+ 分钟|风险资格|通透分项|直漫混合|COVERAGE_INCOMPLETE/);
+        }
+    });
+
+    it('retains a known local sunset peak when overall coverage is insufficient', () => {
+        const models = prepareJournalModels(generationFixture('partial-sunset-foundation'));
+        models.sunset.overall.level = null;
+        models.sunset.peak = {
+            frameId: 'partial-peak', at: models.sunset.evaluationRanges[0].start, level: 3, score: .4, frameScore: null,
+            azimuthRange: [230, 250], elevationRange: [4, 12], pressureHpa: 600,
+        };
+        const body = createFoundation(models, fuseJournalAnalysis(models.photography, models.sunset, null));
+        expect(body.sunset.copy.short).toContain('晚霞整体着色资料不足，局部峰值在 230–250°方向');
+    });
+
     it('rejects tampered structured facts, section scope and unsafe public text', async () => {
         const {body, analysis: {models, fusion, ai}, audit} = await fixtureEdition();
         const forged = structuredClone(body);

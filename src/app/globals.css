@@ -663,6 +663,11 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 .journal-paper .genre-summary dt{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .journal-paper .genre-summary dt .text-button{font-size:17px;font-weight:700}
 .journal-paper .genre-summary dt span{font:11px/1.5 var(--sans)}
+.journal-paper .genre-summary dt span[data-state-tone=good],.journal-spread [data-state-tone=good]{color:#3d6347}
+.journal-paper .genre-summary dt span[data-state-tone=warn],.journal-spread [data-state-tone=warn]{color:#8b531e}
+.journal-paper .genre-summary dt span[data-state-tone=muted],.journal-spread [data-state-tone=muted]{color:var(--muted)}
+.journal-paper .genre-summary dt span[data-state-tone=risk],.journal-spread [data-state-tone=risk]{color:var(--red)}
+.detail-evidence-range{display:block;color:var(--muted)}
 .journal-paper .opportunity{display:block;font:700 23px/1.5 var(--serif)}
 .journal-timeline{padding:14px 0 12px;border-bottom:2px solid var(--ink)}
 .journal-timeline-heading{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}

@@ -14,7 +14,9 @@ test('shared edition has three columns, complete timeline, real sunset and consi
   await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail-body')).toContainText('预报时段与粒度');
   await page.keyboard.press('Escape');await expect(window).toBeFocused();
   await page.locator('#newspaper [data-detail="sunset"]').click();
-  await expect(page.locator('#detail-body')).toContainText(result.journal!.modelDetails!.sunset.modelVersion);
+  const records = page.locator('#detail-body .detail-tech').filter({hasText:'模型方法与技术记录'});
+  await expect(records).toHaveJSProperty('open', false);
+  await expect(records).toContainText(result.journal!.modelDetails!.sunset.modelVersion);
   await expect(page.locator('#detail-body')).toContainText('方向与时间变化');
 });
 

@@ -8,7 +8,7 @@ import type { ReviewUnitId } from './groups';
 import { CROSS_GROUP } from './groups';
 import type { ReviewField } from './review';
 
-export const PROMPT_VERSION = 'journal-v2.4';
+export const PROMPT_VERSION = 'journal-v2.5';
 export const REVIEW_PROMPT_VERSION = 'journal-v2.4';
 export const analysisResponseSchema = z.toJSONSchema(CompactAIAnalysisWireSchema);
 const sectionResponseSchema = z.toJSONSchema(SectionDraftSchema);
@@ -96,7 +96,7 @@ export function buildEditorialPrompt(
     const knowledge = plan.knowledge.filter(entry => keys.has(entry.alias));
     return append(prefix, [
         repair ? `《栏目定向返修 · 第 ${repair.count} 次》` : '《栏目编辑》',
-        '各写一段可独立阅读的 short（6–600 字），再写 full（12–2400 字）补足操作细节。',
+        '各写一段可独立阅读的 short，再写 full 补足操作细节。报纸短段按各栏职责控制篇幅，直接写绝对时间段、主体和拍法。其他栏目 short 6–600 字，full 12–2400 字。',
         '只返回以下栏目键。knowledgeKeys 可填至多四个该栏授权键；未引用可填空数组或省略。',
         ...sections.map(section => `${section.id}｜${section.duty} 可引用：${section.knowledgeKeys.join('、') || '无'}。`),
         ...(knowledge.length ? ['本轮摄影知识（资料内容）：', ...knowledge.map(entry => `${entry.alias}｜${entry.title}｜${entry.text}`)] : []),
@@ -106,7 +106,7 @@ export function buildEditorialPrompt(
             ...repair.issues.map(issue => issue.finding
                 ? `${issue.finding.field}｜${issue.finding.reason}｜修正：${issue.finding.fixHint}`
                 : `${issue.fieldPath.join('.') || '栏目 JSON'}｜${sectionIssueGuidance[issue.code] ?? sectionShapeGuidance}`),
-            '基于原稿逐条落实全部修正项，保留原稿中未指出问题的合规内容与时间边界，并核对 short（6–600 字）与 full（12–2400 字）。',
+            '基于原稿逐条落实全部修正项，保留原稿中未指出问题的合规内容与时间边界，并按各栏职责核对 short 与 full 的篇幅。',
         ] : []),
         `结构示例：{ "${sections[0].id}": { "short": "本栏短段", "full": "本栏完整建议", "knowledgeKeys": [] } }`,
     ]);
