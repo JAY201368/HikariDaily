@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { allCopies, renderJournalCopy } from '../../src/content/journal';
-import { digest } from '../../src/server/journal/store/contracts';
+import { assertPublicJson, digest } from '../../src/server/journal/store/contracts';
 import { SiteModelError, type SiteModelRequest } from '../../src/server/journal/model';
 import type { SiteModelResult } from '../../src/server/journal/model';
 import { compileCompactAnalysis, digestStablePrefix } from '../../src/server/journal/generation/v2/analysis';
@@ -14,9 +14,10 @@ import { runJournalV2, type JournalV2Options } from '../../src/server/journal/ge
 import { buildV2Foundation } from '../../src/server/journal/generation/v2/fallback';
 import { planEditorialGroups } from '../../src/server/journal/generation/v2/groups';
 import { MemoryJournalCheckpointStore } from '../../src/server/journal/generation/v2/memory-store';
+import { buildEditorialPrompt } from '../../src/server/journal/generation/v2/prompts';
 import { fallbackRationale } from '../../src/server/journal/generation/v2/rationales';
 import { readReviewResponse, type ReviewField } from '../../src/server/journal/generation/v2/review';
-import { assembleJournalV2, sectionKey, validateSectionHard } from '../../src/server/journal/generation/v2/validate';
+import { assembleJournalV2, checkpointIssue, sectionKey, validateSectionHard } from '../../src/server/journal/generation/v2/validate';
 import { frozenCapture, frozenKnowledge, samples } from '../fixtures/journal-generation/v2/samples';
 
 vi.mock('server-only', () => ({}));
@@ -289,6 +290,31 @@ describe('V2 section editorial, review and assembly', () => {
         expect(validateSectionHard({...legal, full: '                '}, section, plan).issues[0].code).toBe('SECTION_LENGTH');
     });
 
+    it('reports hard section issues by field and provides actionable repair instructions', () => {
+        const {editorialPlan: plan, stablePrefix} = fixtures.get('multi-window')!.compiled;
+        const section = plan.sections.find(s => s.id === 'light')!;
+        const original = draft('light');
+        const invalid = validateSectionHard({...original, short: '短', full: '光'.repeat(2401), extra: '忽略'}, section, plan);
+        expect(invalid).toEqual({draft: null, issues: [
+            checkpointIssue('SECTION_TOO_SHORT', ['short']), checkpointIssue('SECTION_TOO_LONG', ['full']), checkpointIssue('UNAUTHORIZED_FIELD'),
+        ]});
+        const badKey = validateSectionHard({...original, knowledgeKeys: ['K-not-an-alias']}, section, plan);
+        expect(badKey.issues).toEqual([checkpointIssue('SECTION_SHAPE', ['knowledgeKeys', 0])]);
+        const unsafeAndOutOfScope = validateSectionHard({...original, full: 'https://example.com/', knowledgeKeys: ['K_missing']}, section, plan);
+        expect(unsafeAndOutOfScope.issues).toEqual([checkpointIssue('UNSAFE_TEXT', ['full']), checkpointIssue('KNOWLEDGE_SCOPE', ['knowledgeKeys'])]);
+        const prompt = buildEditorialPrompt(stablePrefix, plan, [section], {
+            count: 2, draft: original, issues: [...invalid.issues, ...badKey.issues, ...unsafeAndOutOfScope.issues],
+        });
+        const suffix = prompt.user.slice(stablePrefix.user.length);
+        expect(suffix).toContain('short｜字数不足（short 须 6–600 字、full 须 12–2400 字）。');
+        expect(suffix).toContain('full｜超出上限（short ≤ 600 字、full ≤ 2400 字、knowledgeKeys ≤ 4 项），请压缩篇幅。');
+        expect(suffix).toContain('栏目 JSON｜包含未授权字段，只保留 short、full、knowledgeKeys。');
+        expect(suffix).toContain('knowledgeKeys.0｜只返回本次指定栏目键的合法 JSON 对象');
+        expect(suffix).toContain('full｜移除链接、标签、控制字符或外部指令');
+        expect(suffix).toContain('knowledgeKeys｜knowledgeKeys 只能从本栏授权键中选择且不可重复。');
+        expect(suffix).toContain('逐条落实全部修正项，保留原稿中未指出问题的合规内容与时间边界');
+    });
+
     it('uses at most two compact analysis corrections and never applies editorial escalation to analysis', async () => {
         let analysisCount = 0;
         const {options, requests} = optionsFor(fixtures.get('missing')!, (request, normal) => {
@@ -300,6 +326,52 @@ describe('V2 section editorial, review and assembly', () => {
         expect(calls.map(request => request.operation)).toEqual(['generation', 'repair', 'repair']);
         expect(calls.every(request => request.modelOverride === undefined)).toBe(true);
         expect(calls[2].prompt?.user).toContain('第 2 次修正');
+    });
+
+    it('checkpoints bounded analysis issues and includes every safe field diagnosis in the correction', async () => {
+        const fixture = fixtures.get('missing')!;
+        const privateValue = 'sk-test-input-sentinel';
+        const privateKey = 'sk-test-key-sentinel';
+        const expected = [
+            checkpointIssue('ANALYSIS_TOO_LONG', ['editionAngle']),
+            checkpointIssue('ANALYSIS_INVALID_TYPE', ['goals']),
+            checkpointIssue('ANALYSIS_SHAPE', ['preferredWindowIds', 0]),
+            checkpointIssue('ANALYSIS_TOO_SHORT', ['sunset', 'reason']),
+            checkpointIssue('ANALYSIS_UNAUTHORIZED_FIELD', ['sunset']),
+        ];
+        let attempts = 0;
+        const {options, store, requests} = optionsFor(fixture, async (request, normal) => {
+            if (request.purpose !== 'v2-analysis') return normal;
+            if (++attempts === 1) return {
+                ...fixture.wire, editionAngle: privateValue.repeat(25), goals: {[privateKey]: privateValue}, preferredWindowIds: [privateValue],
+                sunset: {...fixture.wire.sunset, reason: '短', [privateKey]: privateValue},
+            };
+            const snapshot = await store.load(options.proposedRunId!);
+            const row = snapshot?.items.find(item => item.itemKey === 'analysis');
+            expect(row).toMatchObject({state: 'REPAIR_PENDING', repairCount: attempts - 1});
+            expect(() => assertPublicJson(row?.issues)).not.toThrow();
+            for (const value of [privateValue, privateKey]) {
+                expect(JSON.stringify(row?.issues)).not.toContain(value);
+                expect(request.prompt?.user).not.toContain(value);
+            }
+            expect(request.prompt?.user).not.toContain('REPAIR_RESERVED');
+            if (attempts === 2) {
+                expect(row?.issues.filter(issue => issue.code !== 'REPAIR_RESERVED')).toEqual(expected);
+                return {...fixture.wire, windowNotes: Array(12).fill(privateValue)};
+            }
+            expect(row?.issues.filter(issue => issue.code !== 'REPAIR_RESERVED')).toEqual(
+                Array.from({length: 8}, (_, index) => checkpointIssue('ANALYSIS_INVALID_TYPE', ['windowNotes', index])),
+            );
+            return normal;
+        });
+        await runJournalV2(options);
+        const [, firstRepair, secondRepair] = requests.filter(r => r.purpose === 'v2-analysis');
+        for (const guidance of ['editionAngle｜超出上限', 'goals｜类型错误', 'preferredWindowIds.0｜结构不符合示例',
+            'sunset.reason｜低于下限', 'sunset｜包含未授权的额外字段'])
+            expect(firstRepair.prompt?.user).toContain(guidance);
+        expect(firstRepair.prompt?.user).toContain('windowNotes 至多 12 条且每条 reason 8–160 字');
+        expect(secondRepair.prompt?.user).toContain('windowNotes.7｜类型错误');
+        expect(secondRepair.prompt?.user).not.toContain('windowNotes.8');
     });
 
     it.each(['lead', 'portrait:advice', 'street:film'])('reviews the second repair of %s and records only same-revision applicable proofs', async id => {
@@ -397,6 +469,7 @@ describe('V2 section editorial, review and assembly', () => {
         });
         const {audit} = await runJournalV2(options);
         expect(sectionRepairs(requests, id)).toHaveLength(2);
+        expect(sectionRepairs(requests, id)[1].prompt?.user).toContain('修改后的正文与原稿完全相同，请按上述问题实际改写。');
         expect(reviewCalls(requests, 'portrait')).toHaveLength(1);
         expect(audit.sections[id]).toMatchObject({state: 'FALLBACK_READY', repairCount: 2, revision: 2});
     });
@@ -546,6 +619,37 @@ describe('V2 section editorial, review and assembly', () => {
         expect(sectionRepairs(requests)).toEqual([]);
     });
 
+    it('carries a clarified angle and the original review finding into a headline repair after a hard failure', async () => {
+        const fixture = fixtures.get('multi-window')!;
+        const {stablePrefix} = fixture.compiled;
+        const clarification = '顺着冻结的主推时段安排主体，把其余时段留作备选。';
+        const issue = finding('headline', 'missing-or-inconsistent');
+        const {options, requests} = optionsFor(fixture, (request, normal) => {
+            if (request.prompt?.user.includes('第 1 轮')) {
+                if (request.purpose === 'v2-review:overview')
+                    return {findings: [finding('analysis:edition-angle', 'missing-or-inconsistent', 'full')]};
+                if (request.purpose === 'v2-review:cross-group') return {findings: [issue]};
+            }
+            if (request.purpose === 'v2-rationale-repair') return {'analysis:edition-angle': clarification};
+            if (request.purpose === 'v2-section-repair' && !request.modelOverride)
+                return {headline: {...draft('headline'), short: '光'.repeat(700)}};
+            return normal;
+        });
+        const {audit} = await runJournalV2(options);
+        const repairs = sectionRepairs(requests, 'headline');
+        expect(repairs).toHaveLength(2);
+        expect(repairs[0].prompt?.user).not.toContain('最新已澄清主线');
+        const suffix = repairs[1].prompt!.user.slice(stablePrefix.user.length);
+        expect(suffix).toContain(`最新已澄清主线：${clarification}`);
+        expect(suffix).toContain(`short｜${issue.reason}｜修正：${issue.fixHint}`);
+        expect(suffix).toContain('short｜超出上限');
+        expect(audit.sections.headline).toMatchObject({state: 'ACCEPTED', repairCount: 2, revision: 2});
+        for (const {prompt} of requests.filter(request => request.purpose !== 'v2-analysis')) {
+            const user = Buffer.from(prompt!.user).subarray(0, Buffer.byteLength(stablePrefix.user)).toString();
+            expect(digestStablePrefix({system: prompt!.system, user})).toBe(audit.stablePrefixDigest);
+        }
+    });
+
     it.each([
         ['overview', 'all-findings-invalid'], ['cross-group', 'duplicate-findings'],
     ] as const)('fails closed after the %s exhausts its single format correction', async (unit, cause) => {
@@ -627,7 +731,7 @@ describe('V2 section editorial, review and assembly', () => {
         expect(calls[1].prompt?.user).not.toContain('unsupported-style');
         expect(calls.every(request => request.promptVersion === 'journal-v2.4')).toBe(true);
         expect(sectionRepairs(requests).map(request => request.allowedWriteKeys)).toEqual([['lead']]);
-        expect(requests.filter(request => request.operation !== 'review').every(request => request.promptVersion === 'journal-v2.3')).toBe(true);
+        expect(requests.filter(request => request.operation !== 'review').every(request => request.promptVersion === 'journal-v2.4')).toBe(true);
         expect(result.audit.reviews[unit].roundsUsed).toBe(2);
         expect(result.audit.reviews[unit].rounds[0].covered.find(row => row.sectionId === 'lead')).toMatchObject({revision: 1, passed: false});
         expect(result.audit.reviews[unit].rounds[1].covered).toEqual([{

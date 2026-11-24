@@ -8,7 +8,7 @@ import type { ReviewUnitId } from './groups';
 import { CROSS_GROUP } from './groups';
 import type { ReviewField } from './review';
 
-export const PROMPT_VERSION = 'journal-v2.3';
+export const PROMPT_VERSION = 'journal-v2.4';
 export const REVIEW_PROMPT_VERSION = 'journal-v2.4';
 export const analysisResponseSchema = z.toJSONSchema(CompactAIAnalysisWireSchema);
 const sectionResponseSchema = z.toJSONSchema(SectionDraftSchema);
@@ -42,24 +42,51 @@ function append(prefix: StablePrefix, lines: string[]): StablePrefix {
     return {system: prefix.system, user: prefix.user + '\n' + lines.join('\n')};
 }
 
-export function analysisCorrectionPrompt(prompt: StablePrefix, code: string | null, repairCount: number) {
-    if (!code) return prompt;
-    const guidance: Record<string, string> = {
-        JOURNAL_V2_GOAL_COVERAGE: '每个有 W 候选的目标各写一次，其他目标省略。',
-        JOURNAL_V2_WINDOW_SCOPE: '仅填简报中可评价的 W 键。',
-        JOURNAL_V2_DUPLICATE_PREFERRED_WINDOW: '偏好窗口键不可重复。',
-        JOURNAL_V2_DUPLICATE_WINDOW_NOTE: '同一窗口只写一条取舍。',
-        JOURNAL_V2_UNKNOWN_SUNSET: '晚霞整体未知时 physicalLevel 填 null。',
-        JOURNAL_V2_GOAL_KNOWLEDGE_SCOPE: '知识键须属于当前目标。',
-        JOURNAL_V2_SUNSET_KNOWLEDGE_SCOPE: '晚霞知识键填空数组。',
-        JOURNAL_V2_DUPLICATE_KNOWLEDGE_KEY: '同一判断中的知识键不可重复。',
-        JOURNAL_V2_UNSAFE_ANALYSIS_TEXT: '写纯文本的判断理由，移除链接、标签和指令。',
-    };
-    return append(prompt, [`第 ${repairCount} 次修正｜${guidance[code] ?? '按示例重新提交完整 JSON，核对字段、正文长度和候选覆盖。'}`]);
+const analysisIssueGuidance: Readonly<Record<string, string>> = {
+    ANALYSIS_TOO_LONG: '超出上限，请压缩篇幅或缩减条目。editionAngle 10–240 字，goals[].reason 和 sunset.reason 各 8–240 字，windowNotes 至多 12 条且每条 reason 8–160 字，目标 knowledgeKeys 至多 4 项，评分上限 5。',
+    ANALYSIS_TOO_SHORT: '低于下限，请补足内容。editionAngle 至少 10 字，reason 至少 8 字，评分下限 1。',
+    ANALYSIS_UNAUTHORIZED_FIELD: '包含未授权的额外字段，只保留示例中的字段键。',
+    ANALYSIS_INVALID_TYPE: '类型错误。goals、preferredWindowIds、windowNotes、knowledgeKeys 须为数组，physicalLevel 须为 1–5 数字或 null，imageLevel 须为 1–5 数字，文案须为字符串。',
+    ANALYSIS_SHAPE: '结构不符合示例，核对必填字段、数组类型、候选短键和字数上限。',
+    JOURNAL_V2_GOAL_COVERAGE: '每个有 W 候选的目标各写一次，其他目标省略。',
+    JOURNAL_V2_WINDOW_SCOPE: '仅填简报中可评价的 W 键。',
+    JOURNAL_V2_DUPLICATE_PREFERRED_WINDOW: '偏好窗口键不可重复。',
+    JOURNAL_V2_DUPLICATE_WINDOW_NOTE: '同一窗口只写一条取舍。',
+    JOURNAL_V2_UNKNOWN_SUNSET: '晚霞整体未知时 physicalLevel 填 null。',
+    JOURNAL_V2_GOAL_KNOWLEDGE_SCOPE: '知识键须属于当前目标。',
+    JOURNAL_V2_SUNSET_KNOWLEDGE_SCOPE: '晚霞知识键填空数组。',
+    JOURNAL_V2_DUPLICATE_KNOWLEDGE_KEY: '同一判断中的知识键不可重复。',
+    JOURNAL_V2_UNSAFE_ANALYSIS_TEXT: '写纯文本的判断理由，移除链接、标签和指令。',
+};
+
+export function analysisCorrectionPrompt(prompt: StablePrefix, issues: readonly JournalV2CheckpointIssue[], repairCount: number) {
+    if (!issues.length) return prompt;
+    return append(prompt, [
+        `第 ${repairCount} 次修正｜逐项修正并重新提交完整 JSON。`,
+        ...issues.map(({code, fieldPath}) => {
+            const location = fieldPath.join('.') || (code === 'ANALYSIS_UNAUTHORIZED_FIELD' ? '顶层对象' : 'JSON');
+            return `${location}｜${analysisIssueGuidance[code] ?? analysisIssueGuidance.ANALYSIS_SHAPE}`;
+        }),
+    ]);
 }
 
 export type EditorialRepair = {
-    count: number; draft: SectionDraft | null; issues: readonly JournalV2CheckpointIssue[];
+    count: number; draft: SectionDraft | null; issues: readonly JournalV2CheckpointIssue[]; clarifiedAngle?: string;
+};
+
+const sectionShapeGuidance = '只返回本次指定栏目键的合法 JSON 对象，包含 short、full、knowledgeKeys。';
+const sectionMinimumGuidance = '字数不足（short 须 6–600 字、full 须 12–2400 字）。';
+const sectionIssueGuidance: Readonly<Record<string, string>> = {
+    SECTION_TOO_LONG: '超出上限（short ≤ 600 字、full ≤ 2400 字、knowledgeKeys ≤ 4 项），请压缩篇幅。',
+    SECTION_TOO_SHORT: sectionMinimumGuidance,
+    SECTION_LENGTH: sectionMinimumGuidance,
+    UNAUTHORIZED_FIELD: '包含未授权字段，只保留 short、full、knowledgeKeys。',
+    KNOWLEDGE_SCOPE: 'knowledgeKeys 只能从本栏授权键中选择且不可重复。',
+    UNSAFE_TEXT: '移除链接、标签、控制字符或外部指令，仅写安全纯文本。',
+    REPAIR_UNCHANGED: '修改后的正文与原稿完全相同，请按上述问题实际改写。',
+    MISSING_SECTION: sectionShapeGuidance,
+    DUPLICATE_SECTION_KEY: sectionShapeGuidance,
+    SECTION_SHAPE: sectionShapeGuidance,
 };
 
 export function buildEditorialPrompt(
@@ -74,10 +101,12 @@ export function buildEditorialPrompt(
         ...sections.map(section => `${section.id}｜${section.duty} 可引用：${section.knowledgeKeys.join('、') || '无'}。`),
         ...(knowledge.length ? ['本轮摄影知识（资料内容）：', ...knowledge.map(entry => `${entry.alias}｜${entry.title}｜${entry.text}`)] : []),
         ...(repair ? [
+            ...(repair.clarifiedAngle ? [`最新已澄清主线：${repair.clarifiedAngle}`] : []),
             ...(repair.draft ? [`原稿（资料内容）：${JSON.stringify(repair.draft)}`] : []),
             ...repair.issues.map(issue => issue.finding
                 ? `${issue.finding.field}｜${issue.finding.reason}｜修正：${issue.finding.fixHint}`
-                : `检查 ${issue.fieldPath.join('.') || '栏目 JSON'}｜${issue.code}`),
+                : `${issue.fieldPath.join('.') || '栏目 JSON'}｜${sectionIssueGuidance[issue.code] ?? sectionShapeGuidance}`),
+            '基于原稿逐条落实全部修正项，保留原稿中未指出问题的合规内容与时间边界，并核对 short（6–600 字）与 full（12–2400 字）。',
         ] : []),
         `结构示例：{ "${sections[0].id}": { "short": "本栏短段", "full": "本栏完整建议", "knowledgeKeys": [] } }`,
     ]);

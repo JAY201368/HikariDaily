@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import type { FusionParameters } from '../../../../domain/photography/fusion';
 import { callSiteModel, SiteModelError, type SiteModelExecution, type SiteModelRequest } from '../../model';
 import type { SiteHttpStageParams } from '../../model/profile-settings';
@@ -389,13 +390,32 @@ class Execution {
     }
 }
 
-function publicAnalysisError(error: unknown): string {
-    const codes = new Set([
-        'JOURNAL_V2_GOAL_COVERAGE', 'JOURNAL_V2_WINDOW_SCOPE', 'JOURNAL_V2_DUPLICATE_PREFERRED_WINDOW',
-        'JOURNAL_V2_DUPLICATE_WINDOW_NOTE', 'JOURNAL_V2_UNKNOWN_SUNSET', 'JOURNAL_V2_GOAL_KNOWLEDGE_SCOPE',
-        'JOURNAL_V2_SUNSET_KNOWLEDGE_SCOPE', 'JOURNAL_V2_DUPLICATE_KNOWLEDGE_KEY', 'JOURNAL_V2_UNSAFE_ANALYSIS_TEXT',
-    ]);
-    return error instanceof Error && codes.has(error.message) ? error.message : 'ANALYSIS_SHAPE';
+const analysisBusinessCodes = new Set([
+    'JOURNAL_V2_GOAL_COVERAGE', 'JOURNAL_V2_WINDOW_SCOPE', 'JOURNAL_V2_DUPLICATE_PREFERRED_WINDOW',
+    'JOURNAL_V2_DUPLICATE_WINDOW_NOTE', 'JOURNAL_V2_UNKNOWN_SUNSET', 'JOURNAL_V2_GOAL_KNOWLEDGE_SCOPE',
+    'JOURNAL_V2_SUNSET_KNOWLEDGE_SCOPE', 'JOURNAL_V2_DUPLICATE_KNOWLEDGE_KEY', 'JOURNAL_V2_UNSAFE_ANALYSIS_TEXT',
+]);
+const analysisShapeCodes: Readonly<Record<string, string>> = {
+    too_big: 'ANALYSIS_TOO_LONG',
+    too_small: 'ANALYSIS_TOO_SHORT',
+    unrecognized_keys: 'ANALYSIS_UNAUTHORIZED_FIELD',
+    invalid_type: 'ANALYSIS_INVALID_TYPE',
+};
+
+function analysisErrorIssues(error: unknown): JournalV2CheckpointIssue[] {
+    if (error instanceof z.ZodError) {
+        const issues = new Map<string, JournalV2CheckpointIssue>();
+        for (const issue of error.issues) {
+            // These schemas use fixed property names and array indices. Unknown keys
+            // and invalid values may appear in Zod metadata, which stays out of checkpoints.
+            const fieldPath = issue.path.map(part => typeof part === 'number' ? part : String(part));
+            const code = analysisShapeCodes[issue.code] ?? 'ANALYSIS_SHAPE';
+            issues.set(JSON.stringify([code, fieldPath]), checkpointIssue(code, fieldPath));
+            if (issues.size === 8) break;
+        }
+        if (issues.size) return [...issues.values()];
+    }
+    return [checkpointIssue(error instanceof Error && analysisBusinessCodes.has(error.message) ? error.message : 'ANALYSIS_SHAPE')];
 }
 
 async function freezeAnalysis(execution: Execution, options: JournalV2Options, brief: CompactBrief): Promise<JournalV2FrozenAnalysis> {
@@ -416,11 +436,12 @@ async function freezeAnalysis(execution: Execution, options: JournalV2Options, b
         }
         const out = await execution.call({
             stage: 'analysis', purpose: 'v2-analysis', operation: correction ? 'repair' : 'generation', keys: ['analysis'],
-            prompt: analysisCorrectionPrompt(prompt, current?.issues[0]?.code ?? null, repairCount), schema: analysisResponseSchema,
+            prompt: analysisCorrectionPrompt(prompt, current?.issues.filter(issue => issue.code !== REPAIR_RESERVED) ?? [], repairCount),
+            schema: analysisResponseSchema,
         });
 
         let compiled: JournalV2FrozenAnalysis | null = null;
-        let code = out.formatCode ?? 'ANALYSIS_SHAPE';
+        let analysisIssues = [checkpointIssue(out.formatCode ?? 'ANALYSIS_SHAPE')];
         if (out.payload !== null) {
             try {
                 const {analysis, editorialPlan, briefDigest, stablePrefixDigest} = compileCompactAnalysis(
@@ -428,7 +449,7 @@ async function freezeAnalysis(execution: Execution, options: JournalV2Options, b
                 );
                 compiled = {analysis, editorialPlan, briefDigest, stablePrefixDigest};
             } catch (error) {
-                code = publicAnalysisError(error);
+                analysisIssues = analysisErrorIssues(error);
             }
         }
         const exhausted = compiled === null && repairCount === JOURNAL_V2_LIMITS.contentRepairs;
@@ -440,7 +461,7 @@ async function freezeAnalysis(execution: Execution, options: JournalV2Options, b
                 items: [update({
                     ...EMPTY_ITEM, kind: 'analysis', itemKey: 'analysis', groupId: null, repairCount,
                     revision: analysis ? 1 : 0, contentDigest: analysis ? digest(analysis.analysis) : null,
-                    lastModel: out.lastModel, lastUsage: out.lastUsage, issues: analysis ? [] : [checkpointIssue(code)],
+                    lastModel: out.lastModel, lastUsage: out.lastUsage, issues: analysis ? [] : analysisIssues,
                     state: analysis ? 'ACCEPTED' : exhausted ? 'FAILED' : 'REPAIR_PENDING',
                 }, previous)],
             };
@@ -519,14 +540,17 @@ class EditorialRun {
     }
 
     private async writeSections(
-        group: EditorialGroupPlan, sections: readonly EditorialSectionPlan[], repair?: Item<'section'>, warmup?: OverviewWarmup,
+        group: EditorialGroupPlan, sections: readonly EditorialSectionPlan[],
+        correction?: {row: Item<'section'>; clarifiedAngle?: string}, warmup?: OverviewWarmup,
     ) {
+        const repair = correction?.row;
         const repairCount = repair?.repairCount ?? 0;
         const out = await this.execution.call({
             stage: 'editorial', purpose: repair ? 'v2-section-repair' : `v2-edit:${group.id}`,
             operation: repair ? 'repair' : 'generation', keys: sections.map(section => section.id),
             prompt: buildEditorialPrompt(this.prefix, this.plan, sections, repair && {
                 count: repairCount, draft: repair.payload, issues: repair.issues.filter(issue => issue.code !== REPAIR_RESERVED),
+                clarifiedAngle: correction?.clarifiedAngle,
             }),
             schema: editorialResponseSchema(sections), escalate: repairCount === JOURNAL_V2_LIMITS.contentRepairs, warmup,
         });
@@ -540,7 +564,7 @@ class EditorialRun {
             if (output.duplicates.has(section.id)) return {section, draft: null, issues: [checkpointIssue('DUPLICATE_SECTION_KEY')]};
             const checked = validateSectionHard(output.values[section.id], section, this.plan);
             if (checked.draft && repair?.issues.some(issue => issue.finding) && digest(checked.draft) === repair.contentDigest)
-                return {section, draft: null, issues: [...repair.issues.filter(issue => issue.code !== REPAIR_RESERVED), checkpointIssue('REPAIR_UNCHANGED')]};
+                return {section, draft: null, issues: [checkpointIssue('REPAIR_UNCHANGED')]};
             return {section, ...checked};
         });
         await this.execution.mutate(snapshot => ({items: inspected.flatMap(({section, draft, issues}) => {
@@ -551,7 +575,10 @@ class EditorialRun {
                 ...EMPTY_ITEM, kind: 'section', itemKey, groupId: group.id, repairCount,
                 revision: (previous?.revision ?? 0) + Number(draft !== null),
                 payload: draft ?? previous?.payload ?? null, contentDigest: draft ? digest(draft) : previous?.contentDigest ?? null,
-                lastModel: out.lastModel, lastUsage: out.lastUsage, issues, state: draft ? 'ACCEPTED' : 'REPAIR_PENDING',
+                lastModel: out.lastModel, lastUsage: out.lastUsage,
+                // A failed attempt retains the previous draft, so its review findings still apply.
+                issues: draft ? [] : [...(previous?.issues.filter(issue => issue.finding) ?? []), ...issues],
+                state: draft ? 'ACCEPTED' : 'REPAIR_PENDING',
             }, previous)];
         })}));
     }
@@ -575,11 +602,13 @@ class EditorialRun {
             return true;
         }
 
+        const angle = rationaleCheckpoint(snapshot.items, 'analysis:edition-angle');
+        const clarifiedAngle = angle && angle.revision > 0 ? angle.payload?.text : undefined;
         this.execution.resetConcurrency();
         const sectionTasks = sections.map(async row => {
             const {group, section} = this.bySection.get(row.itemKey.slice('section:'.length))!;
             const reserved = await this.reserveRepair(row);
-            await this.writeSections(group, [section], reserved);
+            await this.writeSections(group, [section], {row: reserved, clarifiedAngle});
         });
         await Promise.all([...sectionTasks, ...rationales.map(async ({entry, row}) =>
             this.repairRationale(entry, await this.reserveRepair(row), snapshot))]);

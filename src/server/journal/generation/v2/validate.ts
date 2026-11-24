@@ -15,11 +15,16 @@ export function checkpointIssue(code: string, fieldPath: (string | number)[] = [
 }
 
 type DraftCheck = {draft: SectionDraft; issues: []} | {draft: null; issues: JournalV2CheckpointIssue[]};
+const sectionShapeCodes: Readonly<Record<string, string>> = {
+    unrecognized_keys: 'UNAUTHORIZED_FIELD',
+    too_big: 'SECTION_TOO_LONG',
+    too_small: 'SECTION_TOO_SHORT',
+};
 
 export function validateSectionHard(input: unknown, section: EditorialSectionPlan, plan: Pick<EditorialPlan, 'knowledge'>): DraftCheck {
     const parsed = SectionDraftSchema.safeParse(input);
     if (!parsed.success) return {draft: null, issues: parsed.error.issues.map(issue =>
-        checkpointIssue(issue.code === 'unrecognized_keys' ? 'UNAUTHORIZED_FIELD' : 'SECTION_SHAPE',
+        checkpointIssue(sectionShapeCodes[issue.code] ?? 'SECTION_SHAPE',
             issue.path.map(part => typeof part === 'number' ? part : String(part))))};
     const draft = parsed.data;
     const issues = (['short', 'full'] as const).flatMap(field => {

@@ -5,7 +5,7 @@ import { DEFAULT_FUSION_PARAMETERS, fuseJournalAnalysis } from '../../src/domain
 import { PublicJournalContentSchema } from '../../src/shared/journal-read';
 import { assertPublicJson } from '../../src/server/journal/store/contracts';
 import { buildStablePrefix, compileCompactAnalysis, digestStablePrefix } from '../../src/server/journal/generation/v2/analysis';
-import { buildAnalysisPrompt, buildCompactBrief, isCandidate } from '../../src/server/journal/generation/v2/brief';
+import { buildAnalysisPrompt, buildCompactBrief, isCandidate, nonCandidateState } from '../../src/server/journal/generation/v2/brief';
 import { EditorialPlanSchema, SectionDraftSchema, type CompactAIAnalysisWire, type CompactBrief } from '../../src/server/journal/generation/v2/contracts';
 import { planEditorialGroups, planReviewUnits } from '../../src/server/journal/generation/v2/groups';
 import { buildEditorialPrompt, buildRationaleRepairPrompt, buildReviewPrompt } from '../../src/server/journal/generation/v2/prompts';
@@ -180,14 +180,21 @@ describe('V2 compact daily analysis', () => {
         expect(stablePrefix.system).toContain('未知光线项保持未知。《全天光线推断》中，时段的直射/漫射或反差标为未知时');
         expect(stablePrefix.system).toContain('只写该时段已知的光线阶段与通透度，即使该段属于黄金时段');
         expect(stablePrefix.system).toContain('不得凭常识补成柔、硬、漫射、直射或低而柔，也不得并入相邻时段沿用其光线性质');
+        expect(stablePrefix.system).toContain('同时保留相邻已知时段原有光线性质，不得把已知时段误扩大为未知。');
+        expect(stablePrefix.system).toContain('简报中的 W1、W2 等窗口编号与 K_ 知识键仅作内部索引，面向读者的正文（short 与 full）只写具体时间段、题材与拍法，不出现 W 编号或 K_ 键名。');
+        expect(stablePrefix.user).toMatch(/主推｜W[^\n]+\n主推与备选由融合结果冻结；若分析主线与主推窗口侧重不同，所有栏目一律以“主推”为准。/u);
         expect(stablePrefix.system).toContain('少用“以现场为准”“别抱太大期望”等模板式免责套话。');
         expect(() => assertPublicJson(frozen)).not.toThrow();
         const current = JSON.parse(JSON.stringify(frozen));
         const plan = EditorialPlanSchema.parse(current.editorialPlan);
         const prefix = buildStablePrefix(brief, plan);
         const groups = planEditorialGroups(plan);
+        const overview = buildEditorialPrompt(prefix, plan, groups.find(group => group.id === 'overview')!.sections);
+        expect(overview.user).toContain('headline｜一句给出整期核心主推看点（short 15–45 字，full 40–180 字');
+        expect(overview.user).toContain('lead｜串起全刊主线、主推与条件变化时的关键备选，不机械罗列全部备选窗口。');
         const rationale = plan.authoredRationales[0];
         const prompts = [
+            overview,
             ...groups.map(group => buildEditorialPrompt(prefix, plan, group.sections)),
             ...planReviewUnits(plan, groups).map(unit => buildReviewPrompt(prefix, unit.id, 1,
                 unit.sections.map(({id, duty}) => ({id, duty, short: '沿窗光拍人物轮廓。'})), [], [])),
@@ -217,6 +224,8 @@ describe('V2 compact daily analysis', () => {
             expect(brief.goals.every(g => !g.candidateWindowKeys.length && !g.knowledgeKeys.length)).toBe(true);
             expect(prompt.user).toContain('"goals":[]');
             expect(prompt.user).toContain('"preferredWindowIds":[]');
+            expect(prompt.user).toContain('"windowNotes":[]');
+            expect(prompt.user).toContain('goals、preferredWindowIds、windowNotes 必须全部填空数组 []');
             expect(prompt.user).not.toContain('W1');
             const {analysis, editorialPlan} = compileCompactAnalysis(decisions(brief), brief, models, []);
             expect(analysis.fusion.mainWindowIds).toEqual([]);
@@ -229,6 +238,18 @@ describe('V2 compact daily analysis', () => {
         expect(brief.text).toContain('气温 未知');
         expect(brief.text).toContain('总云量 未知');
         expect(brief.text).toContain('缺少同地点可比数据');
+    });
+
+    it('distinguishes previously eligible records, unknown qualification, short and blocked windows', () => {
+        const {models, knowledge} = fixtures.get('ordinary')!;
+        const brief = buildCompactBrief(models, knowledge);
+        expect(brief.text).toMatch(/soft-portrait ·[^\n]*\n可评价：无。 仅列状态：已过、原合格 1段（17:00—17:18）/u);
+        expect(brief.text).toMatch(/blue-city ·[^\n]*\n可评价：无。 仅列状态：已过、资格未知 1段（06:16—06:25）；已过、原合格 1段（17:39—17:49）/u);
+        const window = models.photography.windows.find(w => w.status === 'past' && w.qualification === 'eligible' && !w.short)!;
+        expect(nonCandidateState(window)).toBe('已过、原合格');
+        expect(nonCandidateState({...window, qualification: 'unknown'})).toBe('已过、资格未知');
+        expect(nonCandidateState({...window, status: 'future', short: true})).toBe('未开始、短时');
+        expect(nonCandidateState({...window, status: 'future', qualification: 'blocked'})).toBe('未开始、阻断');
     });
 
     it('uses blocked, short and past posture without offering ineligible keys and preserves empty evidence', () => {
