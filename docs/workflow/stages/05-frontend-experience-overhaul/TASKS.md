@@ -2,7 +2,7 @@
 
 依赖顺序：`T01 → T02 → T03 → T04`。主代理维护共享流程文档、逐卡独立验证、审阅桌面视觉截图并提交局部检查点；工作者按单卡派发范围在 `codex-bridge` 上独立实施与自测。
 
-### [ ] T01 — 清理机器语言、消除冗余倾倒与统一绝对时间及文案词表
+### [x] T01 — 清理机器语言、消除冗余倾倒与统一绝对时间及文案词表
 
 **Dependencies:** None
 **Worker:** codex (`gpt-6.2-sol`, `high`)
@@ -34,6 +34,7 @@
 - A2. V2 生成提示词与 `createFoundation` 明确禁止相对时间措辞并采用绝对时间段、精练三栏短段与自然摄影词表；能见度与空气通透感在 `interpret` 与 `journal` 出口间语义统一、无“很通透 vs 偏浑浊”矛盾。
 - A3. 全部受影响单测（含 `journal-*`、`interpret*`、`prototype-adapter`、`workspace-advice-disclaimer`）、`pnpm typecheck`、变更文件 ESLint（`--max-warnings=0`）与 `git diff --check` 全通，且静态文案零防御性免责声明。
 **Verification:** L2/L3。运行 `vitest` 受影响单测、`pnpm typecheck`、ESLint 与 `git diff --check`。
+**Evidence:** [T01-E1](ACCEPTANCE.md#t01-e1--清理机器语言消除冗余倾倒与绝对时间词表统一验收)。主代理逐行复核提交 `95b7f32`（24 份文件）并确认受保护边界零越界、静态文案零防御性免责、`v2.4` 存量期次读端与回退兼容完好；独立运行 21 份单测 1268/1268 通过（1 项需数据库的缓存测试由工作者在隔离 PG 补验 2/2 通过）、`pnpm typecheck`、ESLint（0 warning）与 `git diff --check` 全通。
 
 ### [ ] T02 — 报纸首页三栏重排、三轨跨栏时间轴与图形化组件
 
