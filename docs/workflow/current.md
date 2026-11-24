@@ -1,12 +1,12 @@
 # Current workflow
 
-**Stage:** 03-journal-streamlined-pipeline
-**Status:** archived
-**Requirements:** docs/workflow/archive/03-journal-streamlined-pipeline/files/docs/workflow/stages/03-journal-streamlined-pipeline/REQUIREMENTS.md
-**Tasks:** docs/workflow/archive/03-journal-streamlined-pipeline/files/docs/workflow/stages/03-journal-streamlined-pipeline/TASKS.md
-**Progress:** docs/workflow/archive/03-journal-streamlined-pipeline/files/docs/workflow/stages/03-journal-streamlined-pipeline/PROGRESS.md
-**Acceptance:** docs/workflow/archive/03-journal-streamlined-pipeline/files/docs/workflow/stages/03-journal-streamlined-pipeline/ACCEPTANCE.md
-**Prompt:** docs/workflow/archive/03-journal-streamlined-pipeline/files/docs/workflow/stages/03-journal-streamlined-pipeline/PROMPT_TEMPLATE.md
-**Architecture:** docs/workflow/archive/03-journal-streamlined-pipeline/files/docs/ARCHITECTURE.md
-**Decisions:** docs/workflow/archive/03-journal-streamlined-pipeline/files/docs/DECISIONS.md
-**Instructions:** docs/workflow/archive/03-journal-streamlined-pipeline/files/AGENTS.md
+**Stage:** 04-twice-daily-editions
+**Status:** active
+**Requirements:** docs/workflow/stages/04-twice-daily-editions/REQUIREMENTS.md
+**Tasks:** docs/workflow/stages/04-twice-daily-editions/TASKS.md
+**Progress:** docs/workflow/stages/04-twice-daily-editions/PROGRESS.md
+**Acceptance:** docs/workflow/stages/04-twice-daily-editions/ACCEPTANCE.md
+**Prompt:** docs/workflow/stages/04-twice-daily-editions/PROMPT_TEMPLATE.md
+**Architecture:** docs/ARCHITECTURE.md
+**Decisions:** docs/DECISIONS.md
+**Instructions:** AGENTS.md

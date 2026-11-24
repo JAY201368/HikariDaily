@@ -4,9 +4,7 @@
 
 ## 当前目标
 
-阶段 03（`03-journal-streamlined-pipeline`）已完成 7/7 任务卡验收并归档：轻量化 V2 共享日刊流水线（精简简报与综合分析、4 主题组共享前缀并行编辑、3 类客观高危阻断轻审、迁移 `029` PostgreSQL 逐栏 Checkpoint 与原子发布）已接管主调度与读端路径，并通过真实空白地点 4 分 22 秒首期端到端出刊与双真实 `SIGKILL` 零重派恢复验证。[V2 设计](JOURNAL_PIPELINE_V2_DESIGN.md) · [当前流程](workflow/current.md) · [阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)
-
-下一阶段目标为“一天两刊（北京时间 08:00 晨刊 + 14:00 午刊）”：将常规共享天气检查与 AI 共享日刊生成频次从每小时切换为每日两刊，期次间仅由前台实时确定性投影更新时间状态，空白地点首次访问按需即刻补齐首期，并同步更新报头、手册页眉、状态栏与订阅预览纸单的期次文案（待视觉文案最终确认后启动阶段 04）。
+阶段 03（`03-journal-streamlined-pipeline`）已完成 7/7 任务卡验收并归档；当前已启动阶段 04（`04-twice-daily-editions`），目标是将常规共享天气检查与 AI 共享日刊生成从每小时切换为北京时间每日两刊（**08:00 晨刊** / **14:00 午刊**），`00:00–07:59` 空白首访先提供基础版天气、期次间仅做确定性实时投影不自动重跑 AI，并同步报头/手册最简「晨刊 / 午刊」、详情抽屉档期与期号以及订阅预览 `08:00 / 14:00`。[阶段 04 进度](workflow/stages/04-twice-daily-editions/PROGRESS.md) · [当前流程](workflow/current.md) · [阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)
 
 计划本沿用[已确认设计](SHOOTING_PLANNER_DESIGN.md)，本机使用与显式账户同步已接入。新增能力入口需兼容本机快照、上传后的账户计划和既有数据。
 
