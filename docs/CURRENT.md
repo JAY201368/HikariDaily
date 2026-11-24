@@ -4,7 +4,7 @@
 
 ## 当前目标
 
-阶段 03（`03-journal-streamlined-pipeline`）已完成 7/7 任务卡验收并归档；阶段 04（`04-twice-daily-editions`）已完成 2/2 任务卡验收并归档：常规共享天气检查与 AI 共享日刊生成已切换为北京时间每日两刊（**08:00 晨刊** / **14:00 午刊**），`00:00–07:59` 空白首访仅拉取一次基础版天气不派发 AI，期次间通过确定性前向投影实时更新窗口状态且零自动重跑 AI，前台报头/手册/状态栏最简化为「晨刊 / 午刊」、档期时刻与期号入「数据与出处」抽屉、订阅预览同步为 `08:00 / 14:00`。[阶段 04 交接](workflow/archive/04-twice-daily-editions/HANDOFF.md) · [当前流程](workflow/current.md) · [阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)
+阶段 05（`05-frontend-experience-overhaul`）已于 2026-11-24 初始化（0/4 进行中），聚焦全站前端信息架构、图形化呈现与阅读体验重构：正文只用绝对时间、保留三栏报纸并压缩正文与图形化（三轨时间轴、光线小表、天气格、晚霞罗盘）、详情升级为左目录右正文阅读层与热力矩阵/结构化时段表、24 小时明细改横向矩阵并恢复外拍手册图文排版。[阶段 05 任务卡](workflow/stages/05-frontend-experience-overhaul/TASKS.md) · [当前流程](workflow/current.md) · [阶段 04 交接](workflow/archive/04-twice-daily-editions/HANDOFF.md) · [阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)
 
 计划本沿用[已确认设计](SHOOTING_PLANNER_DESIGN.md)，本机使用与显式账户同步已接入。新增能力入口需兼容本机快照、上传后的账户计划和既有数据。
 
