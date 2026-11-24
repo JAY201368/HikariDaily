@@ -5,7 +5,10 @@ import { projectBrief } from '../../src/server/journal/generation/v2/brief';
 import { prepareJournalModels } from '../../src/server/journal/generation/service';
 import type { CompactAIAnalysisWire } from '../../src/server/journal/generation/v2/contracts';
 import { journalComputationInputs } from '../../src/server/journal/generation/persistence';
-import { assessPublishedContent, projectModelsAt, projectionEvent } from '../../src/server/journal/reader/applicability';
+import { assessPublishedContent, projectModelsAt, projectionEvent, verifyPublishedOriginal } from '../../src/server/journal/reader/applicability';
+import corpus from '../../src/content/knowledge/original-fieldcraft.v1.json';
+import { knowledgeImportSchema } from '../../src/domain/workspace/knowledge';
+import type { KnowledgeSelection } from '../../src/server/journal/generation/contracts';
 
 const input = generationFixture('v2-applicability');
 const inputs = journalComputationInputs(input, []);
@@ -60,12 +63,47 @@ describe('V2 edition applicability', () => {
             .toEqual(expect.arrayContaining(['computation-authority-changed', 'photography-judgment-changed']));
     });
 
+    it('gives identical results with verified originals and rechecks each live authority', () => {
+        const verified = verifyPublishedOriginal(original);
+        if ('invalidReasons' in verified) throw new Error(verified.invalidReasons.join(', '));
+        expect(verified.originalIssues).toEqual([]);
+        const current = original.analysis.models;
+        const changedModels = structuredClone(current);
+        changedModels.photography.eligibility[0].qualification = 'blocked';
+        const {source, chunks} = knowledgeImportSchema.parse(corpus);
+        const changedKnowledge: KnowledgeSelection[] = [{
+            key: 'changed', genre: 'landscape', opportunityIds: [], windowIds: [],
+            entry: {...chunks[0], source},
+        }];
+        const scenarios = [
+            {models: current, inputs, knowledge: [], reasons: []},
+            {models: projectModelsAt(current, preferred.window.range.end, inputs), inputs, knowledge: [], reasons: []},
+            {models: current, inputs: {...inputs, promptVersion: 'superseded'}, knowledge: [], reasons: ['computation-authority-changed']},
+            {models: current, inputs: {...inputs, siteConfigVersion: 2}, knowledge: [], reasons: ['computation-authority-changed']},
+            {models: current, inputs, knowledge: changedKnowledge, reasons: ['computation-authority-changed']},
+            {models: changedModels, inputs, knowledge: [], reasons: ['photography-judgment-changed']},
+        ];
+        for (const scenario of scenarios) {
+            const {models, inputs, knowledge, reasons} = scenario;
+            const uncached = assessPublishedContent(original, models, inputs, knowledge);
+            expect(uncached).toMatchObject({applicable: !reasons.length, reasons});
+            expect(JSON.stringify(assessPublishedContent(original, models, inputs, knowledge, verified)))
+                .toBe(JSON.stringify(uncached));
+        }
+    });
+
     it('rejects tampered prose and review proofs', () => {
         const tampered = structuredClone(original);
         tampered.body.headline.short = '<b>unsafe headline</b>';
         tampered.analysis.v2Audit.reviews.overview.rounds = [];
-        expect(assessPublishedContent(tampered, original.analysis.models, inputs).reasons)
+        const result = assessPublishedContent(tampered, original.analysis.models, inputs);
+        expect(result.reasons)
             .toEqual(expect.arrayContaining(['unsafe-text', 'section-review-proof:headline']));
+        const verified = verifyPublishedOriginal(original);
+        const tamperedVerification = verifyPublishedOriginal(tampered);
+        if ('invalidReasons' in verified || 'invalidReasons' in tamperedVerification) throw new Error('Expected a parsed V2 original');
+        expect(assessPublishedContent(tampered, original.analysis.models, inputs, [], verified)).toEqual(result);
+        expect(assessPublishedContent(tampered, original.analysis.models, inputs, [], tamperedVerification)).toEqual(result);
     });
 
     it('falls back for an obsolete edition without mutating the saved copy', () => {
@@ -75,5 +113,6 @@ describe('V2 edition applicability', () => {
         expect(assessPublishedContent(legacy, original.analysis.models, inputs))
             .toMatchObject({applicable: false, reasons: ['missing-published-analysis'], body: {mode: 'foundation'}});
         expect(legacy).toEqual(before);
+        expect(verifyPublishedOriginal(legacy)).toEqual({invalidReasons: ['missing-published-analysis']});
     });
 });

@@ -1,5 +1,6 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import { z } from 'zod';
 import { scheduledCheckHour, visitCheckHour } from '../../../shared/journal-schedule';
@@ -17,6 +18,7 @@ import { CandidateMetadataSchema, CandidateHandoffSchema, CandidateRecoverySchem
   JournalStoreError, digest, candidateDigest, generationAnalysisDigest, fail, parsePublic, shanghaiDay,
   type CandidateHandoff, type CandidateRecovery, type RetainGeneration, type DayKey, type Failure, type GenerationVersions, type JobStatus, type Lease, type RecoverySource } from './contracts';
 import { appendAttemptDiagnostic, AttemptDiagnostics, diagnosticFailure, JournalTargetChangedError, targetVersionChanges, type DiagnosticEvent, type RecoveryRejection, type TargetDimension } from './diagnostics';
+import { LruCache } from './lru';
 export * from './contracts';
 export * from './reuse';
 export type { AnalysisStorageCodec } from './artifacts';
@@ -36,6 +38,14 @@ export type SavedCandidateSource<B,G> = {
 };
 type CandidateSourceResult<B,G> = {candidate: SavedCandidateSource<B,G>} | {reason: RecoveryRejection};
 type SourceAttempt = {jobId:string;fence:number};
+type CompletedCheck<P> = {
+  checkSequence: number;
+  evidenceId: string;
+  weatherCheckedAt: string;
+  projection: P;
+  verification: WeatherValidation | null;
+  weather: WeatherEvidence;
+};
 const IN_FLIGHT_STATES: JobStatus[] = ['generating','validating','ready'];
 const recoverySourcesSQL = `FROM journal_candidates c
   JOIN journal_attempts a USING(job_id,fence)
@@ -70,6 +80,15 @@ function edition<B>(row: QueryResultRow): Edition<B> {
     validation: { status: 'passed', version: row.validation_version, validatedAt: iso(row.validated_at) } };
 }
 export class JournalStore<B,A,P,G=unknown> {
+  private readonly evidenceCache = new LruCache<string, NonNullable<Awaited<ReturnType<typeof readEvidence<A,P>>>>>(16);
+  private readonly inFlightEvidence = new Map<string, ReturnType<typeof readEvidence<A,P>>>();
+  private readonly completedCheckCache = new LruCache<string, {
+    projection: unknown;
+    verification: unknown;
+    check: CompletedCheck<P>;
+  }>(16);
+  private readonly generationAnalysisCache = new LruCache<string, NonNullable<Awaited<ReturnType<JournalStore<B,A,P,G>['readGenerationAnalysis']>>>>(16);
+
   constructor(readonly options: JournalStoreOptions<B,A,P,G>) {}
   pool(): Pool {
     if (this.options.pool === null) return fail('STORAGE_UNAVAILABLE');
@@ -891,25 +910,58 @@ export class JournalStore<B,A,P,G=unknown> {
     return {digest:row.digest as string,jobId:row.job_id as string,fence,evidenceId:row.evidence_id as string,candidateDigest:row.candidate_digest as string|null,analysis};
   }
   /** Trusted server-only artifact reader. The ordinary reader exposes only its digest. */
-  async getGenerationAnalysis(analysisDigest: string) {
+  async getGenerationAnalysis(analysisDigest: string): ReturnType<JournalStore<B,A,P,G>['readGenerationAnalysis']> {
     z.string().regex(/^[a-f0-9]{64}$/).parse(analysisDigest);
-    return this.readGenerationAnalysis(this.pool(),analysisDigest);
+    const pool = this.pool();
+    const cached = this.generationAnalysisCache.get(analysisDigest);
+    if (cached) {
+      if ((await pool.query('SELECT 1 FROM journal_generation_analysis WHERE digest=$1',[analysisDigest])).rowCount)
+        return cached;
+      this.generationAnalysisCache.delete(analysisDigest);
+      return null;
+    }
+    const record = await this.readGenerationAnalysis(pool,analysisDigest);
+    if (record) this.generationAnalysisCache.set(analysisDigest,record);
+    return record;
   }
-  async getCompletedCheck(keyInput: DayKey, checkSequence: number) {
+  async getCompletedCheck(keyInput: DayKey, checkSequence: number): Promise<CompletedCheck<P> | null> {
     const key=DayKeySchema.parse(keyInput); z.number().int().positive().parse(checkSequence);
     const row=(await this.pool().query("SELECT *,to_char(local_date,'YYYY-MM-DD') AS local_date FROM journal_checks WHERE place_id=$1 AND local_date=$2 AND sequence=$3 AND checked_at IS NOT NULL",[key.placeId,key.localDate,checkSequence])).rows[0];
     if (!row) return null;
+    const weatherCheckedAt = iso(row.checked_at);
+    const cacheKey = `${row.id}:${row.evidence_id}:${weatherCheckedAt}:${row.verification_digest ?? 'null'}:${row.computation_identity ?? 'null'}:${key.placeId}:${key.localDate}:${checkSequence}`;
+    const cached = this.completedCheckCache.get(cacheKey);
+    // Completed check rows have no immutability trigger. Compare the fields covered by the receipt.
+    if (cached && isDeepStrictEqual(cached.projection,row.projection) && isDeepStrictEqual(cached.verification,row.verification))
+      return cached.check;
+    this.completedCheckCache.delete(cacheKey);
     const evidence=await this.getEvidence(row.evidence_id); if (!evidence) return fail('INVALID_PUBLIC_PAYLOAD');
     const projection=parsePublic(this.options.projectionSchema,row.projection ?? evidence.projection);
-    if (row.verification === null) return {checkSequence,evidenceId:row.evidence_id as string,weatherCheckedAt:iso(row.checked_at),projection,verification:null,weather:evidence.weather};
-    const verification=parsePublic(WeatherValidationSchema,row.verification);
-    if (checkVerificationDigest({checkId:row.id,placeId:key.placeId,localDate:key.localDate,checkSequence,weatherCheckedAt:iso(row.checked_at),evidenceId:row.evidence_id,projection,computationIdentity:row.computation_identity,verification}) !== row.verification_digest) fail('INVALID_PUBLIC_PAYLOAD');
-    return {checkSequence,evidenceId:row.evidence_id as string,weatherCheckedAt:iso(row.checked_at),projection,verification,weather:reconstructVerifiedWeather(evidence.weather,verification)};
+    const verification = row.verification === null ? null : parsePublic(WeatherValidationSchema,row.verification);
+    if (verification && checkVerificationDigest({checkId:row.id,placeId:key.placeId,localDate:key.localDate,checkSequence,weatherCheckedAt,evidenceId:row.evidence_id,projection,computationIdentity:row.computation_identity,verification}) !== row.verification_digest) fail('INVALID_PUBLIC_PAYLOAD');
+    const check = {checkSequence,evidenceId:row.evidence_id as string,weatherCheckedAt,projection,verification,weather:verification ? reconstructVerifiedWeather(evidence.weather,verification) : evidence.weather};
+    this.completedCheckCache.set(cacheKey,{projection:row.projection,verification:row.verification,check});
+    return check;
   }
   /** Server-only detailed evidence endpoint; callers decide access/serialization, not the default reader. */
   async getEvidence(evidenceId: string) {
     z.string().regex(/^[a-f0-9]{64}$/).parse(evidenceId);
-    return readEvidence(this.pool(),evidenceId,this.options);
+    const pool = this.pool();
+    const cached = this.evidenceCache.get(evidenceId);
+    if (cached) {
+      if ((await pool.query('SELECT 1 FROM journal_evidence WHERE id=$1',[evidenceId])).rowCount)
+        return cached;
+      this.evidenceCache.delete(evidenceId);
+      return null;
+    }
+    const pending = this.inFlightEvidence.get(evidenceId);
+    if (pending) return pending;
+    const read = readEvidence(pool,evidenceId,this.options).then(result => {
+      if (result) this.evidenceCache.set(evidenceId,result);
+      return result;
+    }).finally(() => this.inFlightEvidence.delete(evidenceId));
+    this.inFlightEvidence.set(evidenceId,read);
+    return read;
   }
 }
 export function createJournalStore<B,A,P,G=unknown>(options: JournalStoreOptions<B,A,P,G>): JournalStore<B,A,P,G> { return new JournalStore(options); }

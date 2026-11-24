@@ -15,11 +15,12 @@ import {
     projectJournalModels,
     type JournalGenerationInput,
 } from '../generation/service';
-import type { KnowledgeSelection, ModelArtifact } from '../generation/contracts';
+import { JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, type KnowledgeSelection, type ModelArtifact } from '../generation/contracts';
 import { createSqlKnowledgeAuthority, type PublicKnowledgeAuthority } from '../../workspace/knowledge/retrieval';
 import { readPreparedKnowledge } from '../generation/knowledge';
 import { journalComputationInputs, readPublishedOriginal } from '../generation/persistence';
-import { DayKeySchema, digest, shanghaiDay, type DayKey } from '../store/contracts';
+import { DayKeySchema, digest, JournalStoreError, shanghaiDay, type DayKey } from '../store/contracts';
+import { LruCache } from '../store/lru';
 import {
     assertCurrentTarget,
     computationInputs,
@@ -27,7 +28,7 @@ import {
     requestRefresh,
     type CurrentTarget,
 } from '../store/runtime';
-import { assessPublishedContent, projectModelsAt, projectionEvent } from './applicability';
+import { assessPublishedContent, projectModelsAt, projectionEvent, verifyPublishedOriginal, type VerifiedPublishedOriginal } from './applicability';
 export function emptyJournalModels(
     target: SourceTarget,
     now: string,
@@ -111,6 +112,7 @@ export function createJournalReader(
     } = {},
 ) {
     const knowledge = options.knowledgeAuthority ?? createSqlKnowledgeAuthority(() => store.pool(), work => store.transaction(work));
+    const verifiedOriginals = new LruCache<string, VerifiedPublishedOriginal>(16);
     async function readOnce(
         keyInput: DayKey,
         context: {
@@ -305,13 +307,40 @@ export function createJournalReader(
             authority &&
             shanghaiDay(new Date(now)) === key.localDate
         ) {
-            const original = await readPublishedOriginal(store,state.edition);
+            const edition = state.edition;
+            const cacheKey = `${edition.id}:${edition.digest}:${edition.evidenceId}:${edition.generationAnalysisDigest ?? 'null'}:${JOURNAL_PROMPT_VERSION}:${JOURNAL_VALIDATOR_VERSION}`;
+            let verified = verifiedOriginals.get(cacheKey);
+            if (verified && edition.generationAnalysisDigest) {
+                const record = await store.getGenerationAnalysis(edition.generationAnalysisDigest).catch(error => {
+                    if (error instanceof JournalStoreError && ['INVALID_PUBLIC_PAYLOAD', 'PUBLISH_CONFLICT'].includes(error.code))
+                        return null;
+                    throw error;
+                });
+                const source = record?.analysis.handoff?.source;
+                // A handoff's candidate validation metadata can change independently of the published row.
+                const candidate = source ? await store.candidateSource(source.jobId, source.fence) : null;
+                const originalInputs = record ? await computationInputs(store, source?.evidenceId ?? edition.evidenceId) : null;
+                if (!originalInputs || digest(originalInputs) !== digest(verified.inputs) ||
+                    source && (!candidate || !('candidate' in candidate) || digest(candidate.candidate.source) !== digest(source))) {
+                    verifiedOriginals.delete(cacheKey);
+                    verified = undefined;
+                }
+            }
+            const original = verified ?? await readPublishedOriginal(store, edition);
             if (original) {
+                if (!verified) {
+                    const verification = verifyPublishedOriginal(original);
+                    if (!('invalidReasons' in verification)) {
+                        verified = verification;
+                        if (!verified.originalIssues.length) verifiedOriginals.set(cacheKey, verified);
+                    }
+                }
                 result = assessPublishedContent(
                     original,
                     models,
                     currentInputs,
                     currentKnowledge,
+                    verified,
                 );
                 body = result.body;
                 fusion = result.fusion;

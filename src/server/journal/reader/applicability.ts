@@ -150,44 +150,78 @@ export type Applicability = {
     event: string;
 };
 
+type PublishedOriginal = {body: JournalContent; analysis: JournalAnalysis; inputs: ComputationInputs};
+export type VerifiedPublishedOriginal = PublishedOriginal & {
+    savedAuthorityDigest: string;
+    savedJudgmentsDigest: string;
+    originalIssues: readonly string[];
+};
+
+const authority = (inputs: ComputationInputs) => digest({...inputs, weatherContentIdentity: null});
+
+function parsePublishedAnalysis(original: PublishedOriginal) {
+    const analysis = JournalAnalysisSchema.safeParse(original.analysis);
+    if (!analysis.success || !analysis.data.ai || analysis.data.v2Audit?.protocolVersion !== JOURNAL_V2_PROTOCOL ||
+        original.body?.mode !== 'ai' || analysis.data.promptVersion !== JOURNAL_PROMPT_VERSION)
+        return null;
+    return analysis.data;
+}
+
+function checkPublishedOriginal(body: JournalContent, saved: JournalAnalysis) {
+    return checkJournal(body, saved.models, saved.fusion, saved.ai, saved.knowledge, saved.v2Audit, false).issues;
+}
+
+export function verifyPublishedOriginal(original: PublishedOriginal): VerifiedPublishedOriginal | {invalidReasons: string[]} {
+    const saved = parsePublishedAnalysis(original);
+    if (!saved) return {invalidReasons: ['missing-published-analysis']};
+    if (digest(saved.knowledge) !== original.inputs.knowledgeContentDigest)
+        return {invalidReasons: ['computation-authority-changed']};
+    return {
+        ...original,
+        savedAuthorityDigest: authority(original.inputs),
+        savedJudgmentsDigest: digest(photographyJudgments(saved.models)),
+        originalIssues: checkPublishedOriginal(original.body, saved),
+    };
+}
+
 export function assessPublishedContent(
-    original: {body: JournalContent; analysis: JournalAnalysis; inputs: ComputationInputs},
+    original: PublishedOriginal,
     models: ModelArtifact,
     inputs: ComputationInputs,
     knowledge: KnowledgeSelection[] = original.analysis.knowledge,
+    verified?: VerifiedPublishedOriginal,
 ): Applicability {
     const event = projectionEvent(models);
     const reasons: string[] = [];
-    const analysis = JournalAnalysisSchema.safeParse(original.analysis);
+    const cached = verified?.body === original.body && verified.analysis === original.analysis && verified.inputs === original.inputs
+        ? verified : undefined;
+    const saved = cached ? cached.analysis : parsePublishedAnalysis(original);
     const fallback = (): Applicability => {
         const fusion = fuseJournalAnalysis(models.photography, models.sunset, null, inputs.parameters.fusion);
         return {applicable: false, reasons, body: createFoundation(models, fusion), fusion, ai: null, event, references: []};
     };
-    if (!analysis.success || !analysis.data.ai || analysis.data.v2Audit?.protocolVersion !== JOURNAL_V2_PROTOCOL ||
-        original.body?.mode !== 'ai' || analysis.data.promptVersion !== JOURNAL_PROMPT_VERSION) {
+    if (!saved) {
         reasons.push('missing-published-analysis');
         return fallback();
     }
-    const saved = analysis.data;
-    const authority = (input: ComputationInputs) => digest({...input, weatherContentIdentity: null});
-    if (inputs.promptVersion !== JOURNAL_PROMPT_VERSION || authority(original.inputs) !== authority(inputs) ||
-        digest(knowledge) !== inputs.knowledgeContentDigest || digest(saved.knowledge) !== original.inputs.knowledgeContentDigest)
+    if (inputs.promptVersion !== JOURNAL_PROMPT_VERSION || (cached?.savedAuthorityDigest ?? authority(original.inputs)) !== authority(inputs) ||
+        digest(knowledge) !== inputs.knowledgeContentDigest || (!cached && digest(saved.knowledge) !== original.inputs.knowledgeContentDigest))
         reasons.push('computation-authority-changed');
-    if (digest(photographyJudgments(saved.models)) !== digest(photographyJudgments(models)))
+    if ((cached?.savedJudgmentsDigest ?? digest(photographyJudgments(saved.models))) !== digest(photographyJudgments(models)))
         reasons.push('photography-judgment-changed');
     if (reasons.length) return fallback();
 
     const {ai: originalAI, v2Audit} = saved;
-    const originalCheck = checkJournal(original.body, saved.models, saved.fusion, originalAI, saved.knowledge, v2Audit);
-    if (!originalCheck.passed) {
-        reasons.push(...originalCheck.issues);
+    const originalIssues = cached?.originalIssues ?? checkPublishedOriginal(original.body, saved);
+    if (originalIssues.length) {
+        reasons.push(...originalIssues);
         return fallback();
     }
     try {
         const ai = projectPublishedV2Analysis(originalAI!, models, inputs.parameters.fusion);
         const body = applyEditorial({
             ...buildV2Foundation(models, ai, knowledge, original.body.knowledgeCoverage), fusion: ai.fusion,
-        }, allCopies(original.body));
+        }, structuredClone(allCopies(original.body)));
         reasons.push(...checkJournal(body, models, ai.fusion, ai, knowledge, v2Audit, true).issues);
         if (!reasons.length) return {applicable: true, reasons, references: [], body, fusion: ai.fusion, ai, event};
     } catch {
