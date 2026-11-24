@@ -1,0 +1,49 @@
+{
+  "source": {
+    "Stage": "03-journal-streamlined-pipeline",
+    "Status": "active",
+    "Requirements": "docs/workflow/stages/03-journal-streamlined-pipeline/REQUIREMENTS.md",
+    "Tasks": "docs/workflow/stages/03-journal-streamlined-pipeline/TASKS.md",
+    "Progress": "docs/workflow/stages/03-journal-streamlined-pipeline/PROGRESS.md",
+    "Acceptance": "docs/workflow/stages/03-journal-streamlined-pipeline/ACCEPTANCE.md",
+    "Prompt": "docs/workflow/stages/03-journal-streamlined-pipeline/PROMPT_TEMPLATE.md",
+    "Architecture": "docs/ARCHITECTURE.md",
+    "Decisions": "docs/DECISIONS.md",
+    "Instructions": "AGENTS.md"
+  },
+  "archived": {
+    "Stage": "03-journal-streamlined-pipeline",
+    "Status": "archived",
+    "Requirements": "docs/workflow/archive/03-journal-streamlined-pipeline/files/docs/workflow/stages/03-journal-streamlined-pipeline/REQUIREMENTS.md",
+    "Tasks": "docs/workflow/archive/03-journal-streamlined-pipeline/files/docs/workflow/stages/03-journal-streamlined-pipeline/TASKS.md",
+    "Progress": "docs/workflow/archive/03-journal-streamlined-pipeline/files/docs/workflow/stages/03-journal-streamlined-pipeline/PROGRESS.md",
+    "Acceptance": "docs/workflow/archive/03-journal-streamlined-pipeline/files/docs/workflow/stages/03-journal-streamlined-pipeline/ACCEPTANCE.md",
+    "Prompt": "docs/workflow/archive/03-journal-streamlined-pipeline/files/docs/workflow/stages/03-journal-streamlined-pipeline/PROMPT_TEMPLATE.md",
+    "Architecture": "docs/workflow/archive/03-journal-streamlined-pipeline/files/docs/ARCHITECTURE.md",
+    "Decisions": "docs/workflow/archive/03-journal-streamlined-pipeline/files/docs/DECISIONS.md",
+    "Instructions": "docs/workflow/archive/03-journal-streamlined-pipeline/files/AGENTS.md"
+  },
+  "source_hashes": {
+    "Requirements": "ecfa29a50adb1c05d47a09e769b16b863ed76df4eb7fdd361c09f7ac5b36f5b9",
+    "Tasks": "512127ce5540780a6bcf68ee047a90e37ca5c800114ebc4911f147397e78f99c",
+    "Progress": "82caa9ba7942655f83bdaa479d14c91e2fc48a6c26d4c1f920b07c512002b234",
+    "Acceptance": "3a8203e2c9cc8a1e1812a6696d66c834f5aebc324c0909a557a580727bff7b24",
+    "Prompt": "1c5d06259e1f29a749844737dc5f81eedebce3b932787d55faed53cb89681bf5",
+    "Architecture": "c54056fa5d5d8a4ac8165e526847e95c3dcd85af2e84e99ac38acd3597335716",
+    "Decisions": "a50d309f6dc5f598df1528a033e72a1617c9ffcd2f5003218cc54c4948234269",
+    "Instructions": "ce926c72a282822cadce46efa7923c44c52e3a5ca9ec9ecc0e21c39892ab9975"
+  },
+  "additional_source_hashes": {},
+  "snapshot_hashes": {
+    ".stage": "0e272a393d2eaf7fbb24af5f6d5b41989966c65fac6ffe237f966caa360fb2f5",
+    "HANDOFF.md": "213115b011e5c0a15cf18777739bacc2b075e6dd31bf839850a1ab4ebd91d38d",
+    "files/AGENTS.md": "211b235ca082223508222808f279c95bf98845045f90588cdc9fa37f46deb38e",
+    "files/docs/ARCHITECTURE.md": "f1bb833aee1ffb93d2791941f2f547e7100481c1ad3a8029568f53b647571069",
+    "files/docs/DECISIONS.md": "f719892e26663a8152dabc693707b4907f5b2a62c2bc3b19d70773e81993cc20",
+    "files/docs/workflow/stages/03-journal-streamlined-pipeline/REQUIREMENTS.md": "c15fd2482fb52181f87f143a33d5ec567060ca87f9f549399d4a0df448675cb3",
+    "files/docs/workflow/stages/03-journal-streamlined-pipeline/PROMPT_TEMPLATE.md": "399d0dc73ffb885d5893d1de748e0e021a81a4b3a34a650d110fe6a253702bf7",
+    "files/docs/workflow/stages/03-journal-streamlined-pipeline/PROGRESS.md": "ee31391525236f32c6eb943fbff1601b5e814fa6671ea50ccd24ba3a654f788d",
+    "files/docs/workflow/stages/03-journal-streamlined-pipeline/TASKS.md": "20ed402b7d64b30b980c6d0108037a166ff72bb3e090f65d8e058d89b16bf148",
+    "files/docs/workflow/stages/03-journal-streamlined-pipeline/ACCEPTANCE.md": "1bc05472f3ea76bae7f912c0a6b59c2586584424634009d1bb7071212c2be3b1"
+  }
+}
