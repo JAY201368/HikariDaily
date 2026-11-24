@@ -4,7 +4,7 @@
 
 ## 当前目标
 
-阶段 03（`03-journal-streamlined-pipeline`）已完成 7/7 任务卡验收并归档；阶段 04（`04-twice-daily-editions`）已完成 2/2 任务卡验收（待用户确认归档）：常规共享天气检查与 AI 共享日刊生成已切换为北京时间每日两刊（**08:00 晨刊** / **14:00 午刊**），`00:00–07:59` 空白首访仅拉取一次基础版天气不派发 AI，期次间通过确定性前向投影实时更新窗口状态且零自动重跑 AI，前台报头/手册/状态栏最简化为「晨刊 / 午刊」、档期时刻与期号入「数据与出处」抽屉、订阅预览同步为 `08:00 / 14:00`。[阶段 04 进度](workflow/stages/04-twice-daily-editions/PROGRESS.md) · [当前流程](workflow/current.md) · [阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)
+阶段 03（`03-journal-streamlined-pipeline`）已完成 7/7 任务卡验收并归档；阶段 04（`04-twice-daily-editions`）已完成 2/2 任务卡验收并归档：常规共享天气检查与 AI 共享日刊生成已切换为北京时间每日两刊（**08:00 晨刊** / **14:00 午刊**），`00:00–07:59` 空白首访仅拉取一次基础版天气不派发 AI，期次间通过确定性前向投影实时更新窗口状态且零自动重跑 AI，前台报头/手册/状态栏最简化为「晨刊 / 午刊」、档期时刻与期号入「数据与出处」抽屉、订阅预览同步为 `08:00 / 14:00`。[阶段 04 交接](workflow/archive/04-twice-daily-editions/HANDOFF.md) · [当前流程](workflow/current.md) · [阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)
 
 计划本沿用[已确认设计](SHOOTING_PLANNER_DESIGN.md)，本机使用与显式账户同步已接入。新增能力入口需兼容本机快照、上传后的账户计划和既有数据。
 
@@ -34,7 +34,7 @@
 
 ## 尚未完成
 
-- 阶段 04（`04-twice-daily-editions`）2/2 任务卡已验收待用户确认归档；阶段 03 `T07-E1` 补齐的分析理由去 `W` 键提示与既有局部微瑕，留待后续获准的真实模型出刊顺带复核。[阶段 04 验收账本](workflow/stages/04-twice-daily-editions/ACCEPTANCE.md) · [阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)
+- 阶段 04（`04-twice-daily-editions`）2/2 任务卡已验收归档；阶段 03 `T07-E1` 补齐的分析理由去 `W` 键提示与既有局部微瑕，留待后续获准的真实模型出刊顺带复核。[阶段 04 交接](workflow/archive/04-twice-daily-editions/HANDOFF.md) · [阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)
 - 新天气字段已有低量真实响应及独立证据加载入口。站点可保存多套 Codex 和 OpenAI 兼容档案，同时启用一套。Codex 配置默认模型为 gpt-6-luna/max，其真实模型运行待显式授权与可用凭据。站点总用量无上限。Railway Hobby 容器与调度适配已实现，实际开通及部署待明确授权。[站点模型操作说明](../src/server/journal/model/README.md)
 - 用户确认定量模型对照采用Eye2Sky连续观测与历史GFS。筛选、标注和历史预报空间输入已验收，校准与独立模型运行及定量报告已完成。中国地域预测表现为待验证项。
 - T09 独立区间的发生/强弱指标优于基线，晚霞面积误差更大，整窗正例物理检出 15/18；历史旧协议 1/8 失败对照已由阶段 03 V2 真实出刊与三例实测替代，详见[阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)。

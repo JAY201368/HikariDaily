@@ -1,0 +1,49 @@
+{
+  "source": {
+    "Stage": "04-twice-daily-editions",
+    "Status": "active",
+    "Requirements": "docs/workflow/stages/04-twice-daily-editions/REQUIREMENTS.md",
+    "Tasks": "docs/workflow/stages/04-twice-daily-editions/TASKS.md",
+    "Progress": "docs/workflow/stages/04-twice-daily-editions/PROGRESS.md",
+    "Acceptance": "docs/workflow/stages/04-twice-daily-editions/ACCEPTANCE.md",
+    "Prompt": "docs/workflow/stages/04-twice-daily-editions/PROMPT_TEMPLATE.md",
+    "Architecture": "docs/ARCHITECTURE.md",
+    "Decisions": "docs/DECISIONS.md",
+    "Instructions": "AGENTS.md"
+  },
+  "archived": {
+    "Stage": "04-twice-daily-editions",
+    "Status": "archived",
+    "Requirements": "docs/workflow/archive/04-twice-daily-editions/files/docs/workflow/stages/04-twice-daily-editions/REQUIREMENTS.md",
+    "Tasks": "docs/workflow/archive/04-twice-daily-editions/files/docs/workflow/stages/04-twice-daily-editions/TASKS.md",
+    "Progress": "docs/workflow/archive/04-twice-daily-editions/files/docs/workflow/stages/04-twice-daily-editions/PROGRESS.md",
+    "Acceptance": "docs/workflow/archive/04-twice-daily-editions/files/docs/workflow/stages/04-twice-daily-editions/ACCEPTANCE.md",
+    "Prompt": "docs/workflow/archive/04-twice-daily-editions/files/docs/workflow/stages/04-twice-daily-editions/PROMPT_TEMPLATE.md",
+    "Architecture": "docs/workflow/archive/04-twice-daily-editions/files/docs/ARCHITECTURE.md",
+    "Decisions": "docs/workflow/archive/04-twice-daily-editions/files/docs/DECISIONS.md",
+    "Instructions": "docs/workflow/archive/04-twice-daily-editions/files/AGENTS.md"
+  },
+  "source_hashes": {
+    "Requirements": "dad8ffd2b801e344e6ebd4c09b1359abc1c8eb252631decd10679e3643621e85",
+    "Tasks": "7799761286351fb459ec66530fcdc1d30d0abe0947da9c730a7e0b66dfbf9861",
+    "Progress": "1ee71f014f8447846e1d8e694d4928c816dcd06502335347f1a6637adc7e493f",
+    "Acceptance": "70b9056881b1312419b7b27c85657c8c7f4aeb5d3c7a733ed461250b50b82971",
+    "Prompt": "8d950d6123e5a5d6afaa18e17dc4ccb548ee445acb60a894033c5921dfd3ca6f",
+    "Architecture": "0243d05c62da1fd89a70c79f6a157ac91d525a71bfc8330a12212c89581f6ab2",
+    "Decisions": "3986d1fe0a7c521367fb6641f8a23d2930f9346794e79039f37d301f66c279d8",
+    "Instructions": "ce926c72a282822cadce46efa7923c44c52e3a5ca9ec9ecc0e21c39892ab9975"
+  },
+  "additional_source_hashes": {},
+  "snapshot_hashes": {
+    ".stage": "319add48416722cc78528f2a512959079df6215c2582daa11d8d9cc8cb78eb21",
+    "HANDOFF.md": "f5570cc1d7dc3ac70e63e47db6ad65218e3bbb3a31206d3cd2a2d65d7f76f686",
+    "files/AGENTS.md": "211b235ca082223508222808f279c95bf98845045f90588cdc9fa37f46deb38e",
+    "files/docs/ARCHITECTURE.md": "8b4f0cd3daa1fa463d78adce714d19ec75b1061d69e2f61270112931b89a8f85",
+    "files/docs/DECISIONS.md": "e96435b5dc394d3a8d013022af6eb68ecfe1562f927d9d032878b3f6d85af602",
+    "files/docs/workflow/stages/04-twice-daily-editions/REQUIREMENTS.md": "37ba7b8573476526395a773468baab7d69939e2e32ea7f5077975bb8b6f0af98",
+    "files/docs/workflow/stages/04-twice-daily-editions/PROMPT_TEMPLATE.md": "d9235a228dcf25a5f71359e3375639f64a077d9f05fface4fbda7b0a51575018",
+    "files/docs/workflow/stages/04-twice-daily-editions/PROGRESS.md": "2ee8e7d1d6ca83f4e262764323a5037fbba29040ede9dda899767bc1bbf4d929",
+    "files/docs/workflow/stages/04-twice-daily-editions/TASKS.md": "bc3120e80b2567c95041e3bf177f8397e9888f5c59f8fde1e92f7e98616d92df",
+    "files/docs/workflow/stages/04-twice-daily-editions/ACCEPTANCE.md": "70b9056881b1312419b7b27c85657c8c7f4aeb5d3c7a733ed461250b50b82971"
+  }
+}

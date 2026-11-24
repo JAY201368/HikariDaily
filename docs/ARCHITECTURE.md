@@ -2,7 +2,7 @@
 
 本页描述当前源码的模块关系及本阶段目标合同；产品目标见 [需求](../requirement.md)，详细约定见 [规格](../spec.md)。依赖版本由 [package.json](../package.json) 与锁文件决定。
 
-已有共享后台、SSR/API 读取、桌面呈现及独立评价来自[摄影解释层与共享日刊设计](INTERPRETATION_DESIGN.md)。下文数据流描述现有日刊后台。阶段 03 已完成 V2 轻量化生成流水线切换与归档，阶段 04 正在将常规天气检查与共享日刊切换为北京时间每日两刊（08:00 晨刊 / 14:00 午刊）及期次间纯确定性投影。[V2 设计](JOURNAL_PIPELINE_V2_DESIGN.md) · [阶段入口](workflow/current.md)
+已有共享后台、SSR/API 读取、桌面呈现及独立评价来自[摄影解释层与共享日刊设计](INTERPRETATION_DESIGN.md)。下文数据流描述现有日刊后台。阶段 03 已完成 V2 轻量化生成流水线切换与归档，阶段 04 已完成北京时间每日两刊（08:00 晨刊 / 14:00 午刊）、凌晨基础版与期次间纯确定性投影切换并归档。[V2 设计](JOURNAL_PIPELINE_V2_DESIGN.md) · [阶段入口](workflow/current.md)
 
 ## 数据流
 
