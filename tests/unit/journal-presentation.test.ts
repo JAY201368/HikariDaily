@@ -101,7 +101,7 @@ describe('shared journal presentation', () => {
         const paper = newspaperHtml(data!, null, journal!);
         const detail = (kind: string) => detailHtml(data!, kind, 8, null, journal!);
         expect(paper).toContain(historic);
-        expect(paper).toContain('<span data-state-tone="muted">今日已结束</span>');
+        expect(paper).toContain('<span class="state-pill" data-state-tone="muted">今日已结束</span>');
         expect(detail('advice-landscape')).toContain(landscape.advice.full);
         for (const html of [detail('advice-landscape'), detail('timeline'), detail('overview')]) {
             expect(html.split(translated)).toHaveLength(2);
@@ -150,6 +150,38 @@ describe('shared journal presentation', () => {
         expect(pageHtml(data!, 8, null, journal!)).toContain('&lt;img src=x onerror=alert(1)&gt;');
         expect(detailHtml(data!, 'sources', 8, null, journal!)).not.toContain('href="javascript:');
     });
+    it('prints concrete diagnostics, coalesces them and omits the empty footer summary', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        journal!.body!.unknowns = [];
+        const footer = () => newspaperHtml(data!, null, journal!).split('<footer class="paper-footer">')[1].split('</footer>')[0];
+        expect(footer()).not.toContain('<span>');
+        data!.hours[8].weather.cloudTotal.state = 'conflict';
+        data!.hours[9].weather.cloudTotal.state = 'conflict';
+        journal!.body!.unknowns = [
+            '部分天气来源在本时段达到显著分歧阈值。',
+            '缺少同源同区间的水平直射与散射辐射配对。',
+            '天气证据：COVERAGE_INCOMPLETE',
+        ];
+        expect(footer()).toContain('总云量多源分歧；直射与散射辐射未配对等 3 项');
+    });
+
+    it('collapses empty selections, distinguishing elapsed light and outdoor risk', async () => {
+        const f = sharedJournalFixture({ now: '2026-11-17T23:00:00+08:00' });
+        const { data, journal } = await f.service(f.location.id);
+        const paper = () => newspaperHtml(data!, null, journal!);
+        expect(paper()).toContain('今日自然光时段已结束。明早清晨蓝调');
+        expect(paper()).not.toContain('journal-window-groups');
+        journal!.body!.timeline.windows = [];
+        expect(paper()).toContain('今日全天暂无户外拍摄窗口');
+        expect(paper()).toContain('今日暂无符合条件的主推或等待时段。');
+        const range = { start: data!.hours[8].start, end: data!.hours[8].end };
+        journal!.body!.risks.push({ ...range, code: 'air-quality', message: '空气污染', sourceIds: [] });
+        expect(paper()).toContain('今日暂无符合条件的主推或等待时段。');
+        journal!.body!.risks[0].code = 'strong-wind';
+        expect(paper()).toContain('今日户外受天气风险限制，转室内或窗边取景。');
+    });
+
     it('keeps a known sunset rating independent from legacy unknown compatibility fields', async () => {
         const f = sharedJournalFixture();
         const { data, journal } = await f.service(f.location.id);

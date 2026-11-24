@@ -36,7 +36,7 @@
 **Verification:** L2/L3。运行 `vitest` 受影响单测、`pnpm typecheck`、ESLint 与 `git diff --check`。
 **Evidence:** [T01-E1](ACCEPTANCE.md#t01-e1--清理机器语言消除冗余倾倒与绝对时间词表统一验收)。主代理逐行复核提交 `95b7f32`（24 份文件）并确认受保护边界零越界、静态文案零防御性免责、`v2.4` 存量期次读端与回退兼容完好；独立运行 21 份单测 1268/1268 通过（1 项需数据库的缓存测试由工作者在隔离 PG 补验 2/2 通过）、`pnpm typecheck`、ESLint（0 warning）与 `git diff --check` 全通。
 
-### [ ] T02 — 报纸首页三栏重排、三轨跨栏时间轴与图形化组件
+### [x] T02 — 报纸首页三栏重排、三轨跨栏时间轴与图形化组件
 
 **Dependencies:** T01
 **Worker:** codex (`gpt-6.2-sol`, `high`)
@@ -65,6 +65,7 @@
 - A2. 左栏出现结构化光线小表与天气格、中栏状态签按语义分级（红仅留给风险）、右栏展示 SVG 晚霞罗盘图与语义状态签、页脚呈现具体缺失摘要；折报入袋动效与键盘导航零回归。
 - A3. 受影响单测、Playwright 桌面 E2E（`--project=wide`）、`pnpm typecheck`、ESLint（0 warning）、`git diff --check` 及 `1440×900` 桌面实景截图（有推荐态 + 日落后空态）通过主代理核验。
 **Verification:** L2/L3（含桌面截图）。
+**Evidence:** [T02-E1](ACCEPTANCE.md#t02-e1--三轨跨栏时间轴平衡三栏报纸与晚霞罗盘图验收)。主代理复核 8 份源码/测试文件并目视审阅 4 张 `1440×900` 实景图，修正了晨昏双标引线交叉微瑕并二次截图复验通过；独立运行 13 份单测 343/343 通过、Playwright `--project=wide` 19/19 通过（1 项无外部快照跳过）、`pnpm typecheck`、ESLint（0 warning）与 `git diff --check` 全通，静态文案零防御性免责声明。
 
 ### [ ] T03 — 左目录右正文详情阅读层、晚霞热力矩阵、时段表与出处重构
 

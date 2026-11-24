@@ -1,18 +1,63 @@
-import { test, expect } from '@playwright/test';
+import { mkdir } from 'node:fs/promises';
+import { test, expect, type Page } from '@playwright/test';
 import { browserJournal, openBrowserJournal } from '../fixtures/shared-journal-browser';
 
-test('shared edition has three columns, complete timeline, real sunset and consistent detail', async ({ page }) => {
-  const result=browserJournal();await openBrowserJournal(page,result);
+async function captureNewspaper(page: Page, state: string) {
+  if (!process.env.HIKARI_T02_CAPTURE) return;
+  const directory = 'temp/stage05-t02-desktop';
+  await mkdir(directory, { recursive: true });
+  const footer = page.locator('#newspaper .paper-footer');
+  if (await footer.evaluate(node => node.getBoundingClientRect().bottom > innerHeight - 25)) {
+    await footer.evaluate(node => scrollBy({ top: node.getBoundingClientRect().bottom - innerHeight + 35, behavior: 'instant' }));
+  }
+  await expect(footer).toBeInViewport();
+  await expect(page.locator('#newspaper .sky-timeline')).toBeInViewport();
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await page.screenshot({
+    path: `${directory}/newspaper-${state}-1440x900.png`,
+    animations: 'disabled',
+    style: 'nextjs-portal { visibility: hidden !important; }',
+  });
+}
+
+test('shared edition has three columns, aligned tracks, real sunset and window keyboard navigation', async ({ page }) => {
+  await page.setViewportSize({width:1440,height:900});
+  const result=browserJournal();const route=await openBrowserJournal(page,result);
   await expect(page.locator('#newspaper .headline h2')).toHaveText(result.journal!.body!.headline.short);
   await expect(page.locator('#newspaper .journal-columns>.column-title')).toHaveCount(0);
   await expect(page.locator('#newspaper .journal-columns>section')).toHaveCount(3);
   await expect(page.locator('#newspaper .column-title')).toHaveText(['今日光线','拍摄提案','晚霞观察']);
   const geometry=await page.locator('#newspaper').evaluate(node=>({width:node.clientWidth,scroll:node.scrollWidth,columns:getComputedStyle(node.querySelector('.journal-columns')!).gridTemplateColumns}));
   expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);expect(geometry.columns.split(' ')).toHaveLength(3);
-  const window=page.locator('#newspaper [data-window-id]').first();
+  const newspaper=page.locator('#newspaper');
+  await expect(newspaper.locator('.sky-timeline + .tl-opportunities')).toBeVisible();
+  await expect(newspaper.locator('.tl-opp-bar')).toHaveCount(result.journal!.body!.timeline.windows.length);
+  await expect(newspaper.locator('.sky-timeline .tl-opp-bar')).toHaveCount(0);
+  await expect(newspaper.locator('.tl-solar-callout')).toHaveCount(4);
+  await expect(newspaper.locator('.tl-legend')).toContainText('表盘选时');
+  await expect(newspaper.locator('.light-mini-table .light-night')).toHaveCount(1);
+  await expect(newspaper.locator('.weather-box-metrics dt')).toHaveText(['风况','远景','空气']);
+  await expect(newspaper.locator('.genre-trigger')).toHaveText(['风光','人像','街拍']);
+  await expect(newspaper.locator('.genre-summary .state-pill').first()).toHaveCSS('color','rgb(61, 99, 71)');
+  const tracks=await newspaper.locator('.tl-light,.tl-sky,.tl-ticks,.tl-opp-row').evaluateAll(nodes=>nodes.map(node=>{
+    const {left,right}=node.getBoundingClientRect();return {left,right};
+  }));
+  for(const track of tracks)expect(track).toEqual(tracks[0]);
+  const tickHeights=await newspaper.locator('.tl-ticks span').evaluateAll(nodes=>nodes.map(node=>node.clientHeight));
+  expect(new Set(tickHeights).size).toBe(1);
+
+  await captureNewspaper(page,'active');
+  const window= newspaper.locator('.tl-opp-bar').first();
   await window.focus();await page.keyboard.press('Enter');
   await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail-body')).toContainText('预报时段与粒度');
   await page.keyboard.press('Escape');await expect(window).toBeFocused();
+  const card = newspaper.locator('.journal-window').first();
+  await card.focus();await page.keyboard.press('Enter');
+  await expect(page.locator('#detail')).toBeVisible();
+  await route.update(browserJournal({edition:2,now:'2026-11-17T00:02:00Z'}));
+  await expect(page.locator('[data-frontend="prototype"]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');
+  await expect(page.locator('#detail')).toBeVisible();
+  await page.keyboard.press('Escape');await expect(card).toBeFocused();
   await page.locator('#newspaper [data-detail="sunset"]').click();
   const records = page.locator('#detail-body .detail-tech').filter({hasText:'模型方法与技术记录'});
   await expect(records).toHaveJSProperty('open', false);
@@ -77,6 +122,46 @@ for(const scenario of [
   const result=browserJournal(scenario.options);await openBrowserJournal(page,result);
   if(result.data){await expect(page.locator('#newspaper')).toBeVisible();await expect(page.locator('#newspaper')).toContainText(scenario.name==='retained-edition'?'后台正在检查或更新':result.journal!.localDate);}
   else await expect(page.getByRole('alert')).toBeVisible();
+});
+
+test('post-sunset edition collapses the window groups and keeps the sunset compass',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await openBrowserJournal(page,browserJournal({now:'2026-11-17T15:00:00Z'}));
+  const paper=page.locator('#newspaper');
+  await expect(paper.locator('.journal-window-groups')).toHaveCount(0);
+  await expect(paper.locator('.journal-window-empty')).toContainText('今日自然光时段已结束');
+  await expect(paper.locator('.journal-window-empty [data-detail="timeline"]')).toBeVisible();
+  await expect(paper.locator('.genre-summary .state-pill[data-state-tone="muted"]')).toHaveText(Array(3).fill('今日已结束'));
+  await expect(paper.locator('.genre-summary .state-pill').first()).toHaveCSS('color','rgb(104, 99, 85)');
+  await expect(paper.locator('.opportunity-muted')).toHaveText('资料不足');
+  await expect(paper.locator('.sunset-compass .compass-sunset')).toBeVisible();
+  await expect(paper.locator('.sunset-compass .compass-sector')).toHaveCount(0);
+  await captureNewspaper(page,'post-sunset');
+});
+
+test('dial selection persists on the newspaper through the fold transition',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await openBrowserJournal(page);
+  const selected=page.locator('#newspaper [data-timeline-selected]');
+  await expect(selected).toHaveAttribute('data-selected-hour','08:00（表盘所选）');
+  const now=await page.locator('#newspaper .tl-now').getAttribute('style');
+  const scrollToProgress = (progress:number) => page.locator('#journey').evaluate((journey:HTMLElement,progress)=>{
+    scrollTo({top:journey.offsetTop+Number(journey.dataset.readingDistance)*progress,behavior:'instant'});
+  },progress);
+  await scrollToProgress(.15);
+  await expect(page.locator('#folding')).toBeVisible();
+  await scrollToProgress(.46);
+  await expect(page.locator('#instruments')).toHaveAttribute('aria-hidden','false');
+  const dial=page.locator('#hour-dial');
+  await expect(dial).toBeInViewport();
+  await dial.focus();await dial.press('ArrowRight');await dial.press('ArrowRight');
+  await expect(dial).toHaveAttribute('aria-valuenow','10');
+  await page.locator('.site-header [data-nav="paper"]').click();
+  await expect(selected).toBeVisible();
+  await expect(selected).toHaveAttribute('title','10:00（表盘所选）');
+  await expect(selected).toHaveAttribute('style','left: 43.75%;');
+  await expect(page.locator('#newspaper .tl-now')).toHaveAttribute('style',now!);
+  await captureNewspaper(page,'dial-synced');
 });
 
 test('reduced motion uses full desktop paper, keyboard selection and complete manual',async({page})=>{
@@ -150,6 +235,7 @@ test('source table and nested hourly detail retain their identity across an edit
 });
 
 test('explicit synthetic sunset direction and ongoing wait use the public model fields',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
   const result=browserJournal({now:'2026-11-17T08:50:00Z'}),journal=result.journal!,sunset=journal.body!.sunset;
   const frame=journal.modelDetails!.sunset.sequence[0];
   const extent={solidAngleSr:.4,skyFraction:.12,sectors:[{azimuthRange:[250,280] as [number,number],elevationRange:[5,20] as [number,number]}]};
@@ -161,6 +247,9 @@ test('explicit synthetic sunset direction and ongoing wait use the public model 
   Object.assign(journal.projection!.sunset,{state:sunset.state,windows:sunset.windows,selection:sunset.selection});
   await openBrowserJournal(page,result);await expect(page.locator('#newspaper .sun-column')).toContainText('4 / 5 · 较高');
   await expect(page.locator('#newspaper .sun-column')).toContainText('250–280°');
+  await expect(page.locator('#newspaper .sunset-compass .compass-sector')).toBeVisible();
+  await expect(page.locator('#newspaper .sunset-elevation')).toHaveAccessibleName(/5–20°/);
+  await captureNewspaper(page,'sunset-assessed');
   await page.locator('#newspaper [data-detail="sunset"]').click();
   await expect(page.locator('#detail-body')).toContainText('剩余 16:50–17:10，20 分钟');
   await expect(page.locator('#detail-body')).toContainText('值得等待');

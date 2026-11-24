@@ -1,3 +1,5 @@
+import { calculateSolarEvents, calculateSolarPosition } from '../../domain/solar';
+import { shanghaiDate } from '../../domain/time';
 import type { Briefing, Genre } from '../../domain/types';
 import type { SharedJournalRead } from '../../shared/journal-read';
 import { editionSlotLabel, editionSlotScheduleLabel, scheduledEditionSlot } from '../../shared/journal-schedule';
@@ -6,12 +8,16 @@ import {
     lightCharacterLabel, mergeTimedNotes, qualificationBadge, transparencyLabel,
 } from './journal-format';
 import { escapeHtml as e, genreNames, notes, range, solarHtml, stamp, time } from './adapter';
+import {
+    currentWeatherGridHtml, journalSkyTimelineHtml, lightMiniTableHtml, opportunityTracksHtml,
+    sunsetCompassSvg, sunsetElevationHtml, timelineLegendHtml, windowStatusNames,
+} from './journal-graphics';
+import { fieldKeys, fieldNames, hourMetric } from './sources-view';
 type Body = NonNullable<SharedJournalRead['body']>;
 type Copy = Body['headline'];
 type Window = Body['timeline']['windows'][number];
 const paragraph = (value: string, className = '') => `<p${className ? ` class="${className}"` : ''}>${e(value)}</p>`;
 const heading = (value: string) => `<h3>${e(value)}</h3>`;
-const statusNames = { future: '未开始', ongoing: '进行中', past: '已结束' };
 const manualNames = { timing: '时机', light: '用光', composition: '取景', operation: '操作', film: '胶片', alternative: '备选' };
 export const journalManualParts = Object.keys(manualNames) as (keyof typeof manualNames)[];
 const levels = ['很低', '偏低', '一般', '较高', '很高'];
@@ -99,33 +105,82 @@ function lightSequenceHtml(body: Body) {
 }
 
 function windowLabel(window: Window) {
-    return `${statusNames[window.status]}${window.status === 'ongoing' ? ` · 剩余 ${Math.round(window.remainingMinutes)} 分钟` : ''}`;
+    return `${windowStatusNames[window.status]}${window.status === 'ongoing' ? ` · 剩余 ${Math.round(window.remainingMinutes)} 分钟` : ''}`;
 }
+const timelineAction = '<button type="button" class="paper-action" data-detail="timeline">全部时段与当天记录</button>';
+
 function windowLink(body: Body, window: Window) {
     const badge = qualificationBadge(window.qualification);
-    return `<button type="button" class="journal-window text-button" data-detail="window-${e(window.id)}" data-window-id="${e(window.id)}">
-<span>${e(range(window.range))} · ${e(windowLabel(window))}</span>
-<strong>${e(genreNames[window.genre])} · ${e(windowName(body, window))} ↗</strong>${badge ? `<span>${e(badge)}</span>` : ''}</button>`;
+    const tone = window.qualification === 'blocked' ? 'risk'
+        : window.qualification === 'unknown' || window.status === 'past' ? 'muted'
+            : window.short ? 'warn' : 'good';
+    const id = e(window.id);
+    return `<button type="button" class="journal-window" id="paper-window-${id}" data-detail="window-${id}" data-window-id="${id}">
+<span class="journal-window-time">${e(range(window.range))}</span><strong>${e(genreNames[window.genre])} · ${e(windowName(body, window))}</strong>
+<span class="state-pill" data-state-tone="${tone}">${e(windowStatusNames[window.status])}</span>${badge ? `<span class="window-qualification">${e(badge)}</span>` : ''}</button>`;
 }
+
 function windowGroup(body: Body, label: string, ids: string[], empty: string) {
     const rows = ids.flatMap(id => body.timeline.windows.find(w => w.id === id) ?? []);
-    return `<section>${heading(label)}${rows.length ? rows.slice(0, 3).map(window => windowLink(body, window)).join('') + (rows.length > 3 ? `<button type="button" class="text-button" data-detail="timeline">其余 ${rows.length - 3} 段与完整依据 ↗</button>` : '') : paragraph(empty)}</section>`;
+    return `<section><h4>${label}${rows.length > 3 ? ` <small>共 ${rows.length} 段</small>` : ''}</h4>
+${rows.length ? `<div class="journal-window-cards">${rows.slice(0, 3).map(window => windowLink(body, window)).join('')}</div>` : paragraph(empty)}</section>`;
 }
-export function journalTimelineHtml(journal: SharedJournalRead, weatherTimeline: string) {
+
+function emptyWindowStatus(body: Body, briefing: Briefing) {
+    const windows = body.timeline.windows;
+    if (body.risks.some(risk => risk.code !== 'air-quality') && !windows.some(window => window.qualification === 'eligible' && window.status !== 'past'))
+        return '今日户外受天气风险限制，转室内或窗边取景。';
+    if (windows.length && windows.every(window => window.status === 'past')) {
+        const tomorrow = calculateSolarEvents(shanghaiDate(briefing.hours[23].end), briefing.location);
+        if (tomorrow.morningBlue) return `今日自然光时段已结束。明早清晨蓝调 ${range(tomorrow.morningBlue)}。`;
+        if (tomorrow.sunrise) return `今日自然光时段已结束。明早日出 ${time(tomorrow.sunrise)}。`;
+        return '今日自然光时段已结束。';
+    }
+    return '今日暂无符合条件的主推或等待时段。';
+}
+
+export function journalTimelineHtml(briefing: Briefing, journal: SharedJournalRead, selectedHour: number) {
     const body = journal.body!;
+    const { windows, mainWindowIds, waitingWindowIds } = body.timeline;
+    const empty = !mainWindowIds.length && !waitingWindowIds.length;
     return `<section class="journal-timeline" data-reading-anchor="timeline" aria-label="全天拍摄时间轴">
 <div class="journal-timeline-heading">
 <h3>一天的天气与拍摄时段</h3>
 <span>现在 ${e(time(journal.projectedAt))} · 北京时间</span>
-</div>${weatherTimeline}<div class="journal-solar-ranges">${(['morningBlue', 'morningGolden', 'eveningGolden', 'eveningBlue'] as const).map((key, index) => `<span>${['清晨蓝调', '清晨黄金', '傍晚黄金', '傍晚蓝调'][index]} ${e(range(journal.observer?.solar[key] ?? null))}</span>`).join('')}</div>
-<div class="journal-window-groups">${windowGroup(body, '接下来可拍', body.timeline.mainWindowIds, '暂无主推拍摄时段。')}${windowGroup(body, '值得等待', body.timeline.waitingWindowIds, '暂无推荐等待时段。')}</div>
-<button type="button" class="text-button" data-detail="timeline">全部时段与当天记录 ↗</button>
+${empty ? '' : timelineAction}
+</div>
+${journalSkyTimelineHtml(briefing, journal.projectedAt, selectedHour)}
+${opportunityTracksHtml(windows, Date.parse(briefing.hours[0].start), window => windowName(body, window))}
+${timelineLegendHtml(windows)}
+${empty ? `<div class="journal-window-empty">${paragraph(emptyWindowStatus(body, briefing))}${timelineAction}</div>` :
+        `<div class="journal-window-groups">${windowGroup(body, '接下来可拍', mainWindowIds, '暂无主推拍摄时段。')}${windowGroup(body, '值得等待', waitingWindowIds, '暂无推荐等待时段。')}</div>`}
 </section>`;
 }
-export function journalNewspaperHtml(b: Briefing, journal: SharedJournalRead, weatherTimeline: string) {
+
+const shortDiagnostics = new Map([
+    ['缺少同来源的直射与散射辐射配对数据', '直射与散射辐射未配对'],
+    ['缺少相邻时段同源预报，该段光线变化未知', '相邻时段缺少同源预报'],
+    ['远方受光云层位置超出高空预报覆盖范围', '高空预报未覆盖远方受光云层'],
+    ['多家天气预报在该时段结论分歧较大', '部分时段多源预报分歧'],
+]);
+
+function footerUnknownSummary(body: Body, briefing: Briefing) {
+    const conflicts = fieldKeys.filter(key => briefing.hours.some(hour => hourMetric(hour, key).state === 'conflict'))
+        .map(key => `${fieldNames[key]}多源分歧`);
+    const unknowns = humanizeDiagnostics(body.unknowns)
+        .filter(item => !isTechnicalDiagnostic(item))
+        .map(item => item.replace(/[。.]$/u, ''))
+        .map(item => shortDiagnostics.get(item) ?? item)
+        .filter(item => item && !(conflicts.length && item === '部分时段多源预报分歧'));
+    const items = [...new Set([...conflicts, ...unknowns])];
+    return items.slice(0, 2).join('；') + (items.length > 2 ? `等 ${items.length} 项` : '');
+}
+
+export function journalNewspaperHtml(b: Briefing, journal: SharedJournalRead, selectedHour: number) {
     const body = journal.body!;
     const sunset = body.sunset;
-    const current = b.interpretation.hours[Number(time(journal.projectedAt).slice(0, 2))];
+    const azimuth = b.solar.sunset ? calculateSolarPosition(b.solar.sunset, b.location).azimuth : null;
+    const footerSummary = footerUnknownSummary(body, b);
     return `<article class="newspaper plain journal-paper" id="newspaper" tabindex="-1" aria-label="逐光日刊，今天的拍摄天气" data-edition="${e(journal.edition?.id ?? 'foundation')}">
 <div class="masthead">
 <div class="ear">拍摄地点<strong>${e(b.location.name)}</strong>
@@ -144,29 +199,43 @@ export function journalNewspaperHtml(b: Briefing, journal: SharedJournalRead, we
 <span>${journal.contentGeneratedAt ? `内容生成 ${e(time(journal.contentGeneratedAt))} · ` : ''}天气检查 ${e(time(journal.weatherCheckedAt))}</span>
 </div>
 <header class="headline" data-reading-anchor="headline">
-<h2>${e(body.headline.short)}</h2>${paragraph(body.lead.short, 'lead')}${body.risks.length ? `<div class="briefing-risk" role="note">${notes(body.risks.map(r => r.message))}</div>` : ''}</header>${journalTimelineHtml(journal, weatherTimeline)}<div class="news-grid journal-columns">
+<h2>${e(body.headline.short)}</h2>${paragraph(body.lead.short, 'lead')}${body.risks.length ? `<div class="briefing-risk" role="note">${notes(body.risks.map(r => r.message))}</div>` : ''}</header>${journalTimelineHtml(b, journal, selectedHour)}<div class="news-grid journal-columns">
 <section data-reading-anchor="light">
-<h3 class="column-title">今日光线</h3>${prose(body.light.short)}${lightSequenceHtml(body)}<p class="journal-current">${e(time(journal.projectedAt))} · ${e(current.sky.label)} · ${e(current.temperature.label)}<br>${e(current.wind.label)} · 能见度 ${e(current.visibility.label)}</p>
-<button type="button" class="text-button" data-detail="overview">光线变化与完整依据 ↗</button>
+<h3 class="column-title">今日光线</h3>${prose(body.light.short)}
+${lightMiniTableHtml(body, journal.projectedAt)}
+${currentWeatherGridHtml(b, journal.projectedAt)}
+<button type="button" class="paper-action" data-detail="overview">光线变化与完整依据</button>
 </section>
 <section class="genre-column" data-reading-anchor="genres">
 <h3 class="column-title">拍摄提案</h3>
-<dl class="genre-summary">${body.genres.map(g => `<div>
-<dt>
-<button type="button" class="text-button" data-detail="advice-${g.genre}">${genreNames[g.genre]} ↗</button>
-${genreStateHtml(g, body)}
-</dt>
-<dd>${prose(g.advice.short)}</dd>
-</div>`).join('')}</dl>
-<button type="button" class="text-button" data-nav="book">翻开外拍手册 →</button>
+<dl class="genre-summary">${body.genres.map(genre => {
+        const { label, tone } = genreDisplayState(genre, body.timeline.windows);
+        return `<div>
+<dt><button type="button" class="genre-trigger" data-detail="advice-${genre.genre}">${genreNames[genre.genre]}</button>
+<span class="state-pill" data-state-tone="${tone}">${label}</span></dt>
+<dd>${prose(genre.advice.short)}</dd>
+</div>`;
+    }).join('')}</dl>
+<button type="button" class="paper-action paper-action-primary" data-nav="book">翻开外拍手册 →</button>
 </section>
 <section class="sun-column" data-reading-anchor="sunset">
 <h3 class="column-title">晚霞观察</h3>
-<strong class="opportunity">${e(level(sunset.overall.level))}</strong>${prose(sunset.copy.short)}${sunset.peak ? paragraph(`局部峰值 ${time(sunset.peak.at)} · 方位 ${sunset.peak.azimuthRange.join('–')}° · 仰角 ${sunset.peak.elevationRange.join('–')}°`) : paragraph('局部峰值方向未知。')}${paragraph('方位从正北起顺时针计算。', 'note')}<button type="button" class="text-button" data-detail="sunset">方向、变化与模型依据 ↗</button>
+${sunset.overall.level === null ? '<strong class="opportunity opportunity-muted state-pill" data-state-tone="muted">资料不足</strong>' :
+        `<strong class="opportunity opportunity-assessed state-pill">${e(level(sunset.overall.level))}</strong>`}
+${prose(sunset.copy.short)}
+<div class="sunset-diagram">${sunsetCompassSvg(sunset, b.solar, azimuth)}
+<dl class="sunset-facts">
+<div><dt class="sunset-ray-key">日落方位</dt><dd>${azimuth === null ? '未知' : `${Math.round(azimuth) % 360}°`}</dd></div>
+${sunset.peak ? `<div><dt class="sunset-sector-key">局部峰值</dt><dd>${e(time(sunset.peak.at))} · ${e(sunset.peak.azimuthRange.join('–'))}°<br>仰角 ${e(sunset.peak.elevationRange.join('–'))}°</dd></div>` :
+        '<div><dt>局部峰值方向</dt><dd>未知</dd></div>'}
+</dl></div>
+${sunset.peak ? sunsetElevationHtml(sunset.peak) : ''}
+<p class="sunset-evaluation">评价时段 <span>${e(sunset.evaluationRanges.map(range).join('、') || '未知')}</span></p>
+<button type="button" class="paper-action" data-detail="sunset">方向、变化与模型依据</button>
 </section>
 </div>
 <footer class="paper-footer">
-<button type="button" class="text-button" data-detail="sources">数据与出处 ↗</button>${journal.body?.unknowns.length ? '<span>部分资料缺失，具体字段见完整依据。</span>' : ''}</footer>
+<button type="button" class="paper-action" data-detail="sources">数据与出处</button>${footerSummary ? `<span>${e(footerSummary)}</span>` : ''}</footer>
 </article>`;
 }
 export function journalWindowHtml(journal: SharedJournalRead, id: string) {
@@ -259,7 +328,7 @@ export function journalSunsetHtml(journal: SharedJournalRead) {
     const windowRows = s.windows.map(w => {
         const badge = qualificationBadge(w.qualification);
         const state = badge === waiting[w.waitingValue] ? [badge] : [waiting[w.waitingValue], badge];
-        return `<section>${heading(`${range(w.range)} · ${statusNames[w.status]}`)}
+        return `<section>${heading(`${range(w.range)} · ${windowStatusNames[w.status]}`)}
 ${paragraph([...state, w.status === 'ongoing' && w.remainingRange ? `剩余 ${range(w.remainingRange)}，${Math.round(w.remainingMinutes)} 分钟` : null].filter(Boolean).join(' · '))}
 ${paragraph(`全段 ${level(w.level)}${w.remainingLevel !== null && w.remainingLevel !== w.level ? ` · 余下时段 ${level(w.remainingLevel)}` : ''}`)}</section>`;
     });

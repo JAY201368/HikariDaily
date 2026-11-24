@@ -25,3 +25,28 @@
   - **环境：** macOS 15.7.5 arm64、Node v24.3.0、pnpm 11.26.0、Vitest 5.0.5。
 
 **T01 A1–A3 全部满足，验收通过。**
+
+### T02-E1 · 三轨跨栏时间轴、平衡三栏报纸与晚霞罗盘图验收
+
+2026-11-24 在基线 `c435a0b` 上派发 `codex-bridge` 任务 `stage05-t02-newspaper-timeline-compass`（session `01a20d44-96a3-7f93-957f-b4beecdbf48a`，`gpt-6.2-sol` / `high`），完成 8 份前台源码/样式/测试文件改动，零触碰受保护边界与共享流程文档。
+
+- **主代理逐行代码、文案红线与桌面视觉审阅结论：**
+  - `src/components/prototype-frontend/journal-graphics.ts` 与 `journal-view.ts`：实现同轴对齐三轨时间轴（光线轨与早晚蓝调/黄金定位标、天色与降水轨含图例与表盘选时游标、按风光墨绿/人像暖赭/街拍靛蓝着色的可点击机会轨，重叠窗口自动分行且支持键盘 Enter 打开与 Escape 焦点回归）；`接下来可拍 / 值得等待` 双空时收合为单行状态条并给出明早清晨蓝调天文参考时刻；左栏升级为紧凑「时段｜光质｜反差」小表（夜间合并单行、当前段高亮）+ 报刊式「当前天气格」；中栏状态签语义分级（红色仅留给天气风险）且标题去冗余 `↗`、底部按钮统一印刷风格；右栏以语义状态签 + SVG 晚霞方位罗盘（北 N/东 E/南 S/西 W、日落方位虚线、峰值方位扇区与 0°–90° 仰角标尺）取代大字“未知”与冗长方位注释；页脚输出具体的多源分歧与缺失摘要。
+  - `src/components/prototype-frontend/runtime.ts` 与 `adapter.ts`：表盘拨动实时同步报纸及折报副本上的选时游标；`pageHtml` 锚点转换后 `<a>` 与 `<button>` 呈现一致；保持桌面折报入袋动效与无脚本阅读。
+  - **主代理视觉审阅与微调：** 审阅 `temp/stage05-t02-desktop/` 4 张 `1440×900` 实景图（日间活跃、日落后空态、晚霞 4 级方位扇区、表盘联动），发现晨昏蓝调/黄金双标引线存在轻微文字交叉，主代理在 `src/app/globals.css` 修正为向外错向展开（清晨蓝调向左、清晨黄金向右；傍晚黄金向左、傍晚蓝调向右）并补拍 `timeline-solar-polish.png` 复验确认零交叉、三栏高度平衡、材质与旧报一致。
+  - **静态文案零防御性红线复核通过：** 全部新增空态、图例、表头、罗盘说明与页脚摘要零防御性免责声明。
+- **主代理独立验证命令与结果（全部退出码 0）：**
+  ```sh
+  pnpm exec vitest run tests/unit/journal-*.test.ts tests/unit/prototype-adapter.test.ts tests/unit/workspace-advice-disclaimer.test.ts
+  pnpm typecheck
+  git ls-files -m -o --exclude-standard -z -- '*.ts' '*.tsx' | xargs -0 pnpm exec eslint --max-warnings=0
+  pnpm exec playwright test tests/e2e/interpretation-v10.spec.ts tests/e2e/home-advice.spec.ts --project=wide
+  git diff --check
+  ```
+  - **单测：** 13 份文件 **343/343 通过**（1 项需数据库的缓存测试跳过；含新增 `tests/unit/journal-graphics.test.ts` 与 167/167 免责测试）。
+  - **桌面 Playwright E2E（`--project=wide`）：** `interpretation-v10.spec.ts` + `home-advice.spec.ts` **19/19 通过**（1 项需获批外部历史快照路径按条件跳过；Next.js 16.4.2 首次启动遇既有安全公告提醒，同版本重试通过）。
+  - **静态检查：** `pnpm typecheck`、全部改动 TS/TSX ESLint `--max-warnings=0` 与 `git diff --check` 全通。
+  - **视觉证据（存 `temp/stage05-t02-desktop/`，不入库）：** `newspaper-active-1440x900.png`、`newspaper-post-sunset-1440x900.png`、`newspaper-sunset-assessed-1440x900.png`、`newspaper-dial-synced-1440x900.png`、`timeline-solar-polish.png`。
+  - **环境：** macOS 15.7.5 arm64、Node v24.3.0、pnpm 11.26.0、Next.js 16.4.2、Vitest 5.0.5、Playwright 1.64.1。
+
+**T02 A1–A3 全部满足，验收通过。**

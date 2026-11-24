@@ -1,4 +1,5 @@
 import { paginateJournalHandbook } from './handbook-pagination';
+import { selectedHourMarker } from './journal-graphics';
 import type { SharedJournalRead } from '../../shared/journal-read';
 import { activePeer, dockLift, forgetPeer, objectMotion, rectTransform, registerPeer, requestPeer, type PeerObject } from './peer-objects';
 import { bindPaperGestures } from '../shared/paper-wheel';
@@ -129,6 +130,15 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     dial.setAttribute('aria-valuenow',String(hour));
     dial.setAttribute('aria-valuetext',`${String(hour).padStart(2,'0')} 时，${r.sky.label}，${r.light.label}`);
     dial.style.setProperty('--hour-angle',`${hour*15}deg`);
+    const { left, label } = selectedHourMarker(hour);
+    for (const sheet of [newspaper, folding, pocketPaper]) {
+      for (const marker of $$<HTMLElement>('[data-timeline-selected]', sheet)) {
+        marker.style.left = left;
+        marker.dataset.selectedHour = label;
+        marker.title = label;
+        marker.closest('.sky-timeline')?.setAttribute('aria-description', label);
+      }
+    }
     const labels:Record<string,string>={wind:'风温湿仪',direction:'太阳方位仪',light:'经典测光表',weather:'气象记录卡'};
     $$('[data-device]').forEach(n=>n.setAttribute('aria-label',`${labels[n.dataset.device!] }，${selectedTime}，打开说明`));
     if($<HTMLDialogElement>('#detail').open&&['wind','direction','light','weather'].includes(activeDetail)){const top=$<HTMLDialogElement>('#detail').scrollTop;renderDetail(activeDetail);$<HTMLDialogElement>('#detail').scrollTop=top;}
@@ -166,7 +176,9 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     $('#motion-toggle').setAttribute('aria-pressed',String(staticMode));
     $('#motion-toggle').textContent=staticMode?'恢复动态':'减少动态';
     const cameraScale=Math.min(1,(innerWidth-60)/1120,(innerHeight-125)/780);
-    widePaperFlow=!compact&&!staticMode&&newspaper.offsetHeight*cameraScale>(innerHeight-144)/.75;
+    // Keep the smaller type in the journal tables readable when the sheet runs long.
+    const minPaperFit=journal?.body ? .85 : .75;
+    widePaperFlow=!compact&&!staticMode&&newspaper.offsetHeight*cameraScale>(innerHeight-144)/minPaperFit;
     document.body.classList.toggle('flow-paper',widePaperFlow);
     mobileHome.classList.toggle('mobile-intro',compact&&!staticMode);
     if((compact||widePaperFlow)&&!staticMode){
