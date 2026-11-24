@@ -2,7 +2,7 @@ import { DAY_MS } from '../../domain/schemas/primitives';
 import type { Briefing } from '../../domain/types';
 import type { SharedJournalRead } from '../../shared/journal-read';
 import { escapeHtml as e, genreNames, genres, range, time } from './adapter';
-import { contrastLabel, lightCharacterLabel, qualificationBadge } from './journal-format';
+import { contrastLabel, lightCharacterLabel, qualificationBadge, transparencyLabel } from './journal-format';
 
 type Body = NonNullable<SharedJournalRead['body']>;
 type Window = Body['timeline']['windows'][number];
@@ -145,7 +145,7 @@ const compassPoint = (degrees: number, radius: number) => {
     return [compassCenter + Math.sin(angle) * radius, compassCenter - Math.cos(angle) * radius].map(v => v.toFixed(2)).join(' ');
 };
 
-export function sunsetCompassSvg(sunset: Body['sunset'], solar: Solar, azimuth: number | null) {
+export function sunsetCompassSvg(sunset: Body['sunset'], solar: Pick<Solar, 'sunset'>, azimuth: number | null) {
     const peak = sunset.peak;
     const bearing = azimuth === null ? null : Math.round(azimuth) % 360;
     const description = [
@@ -176,4 +176,157 @@ export function sunsetElevationHtml(peak: NonNullable<Body['sunset']['peak']>) {
 <span class="sunset-elevation-rail"><i style="left:${percent(start / 90 * 100)};width:${percent((end - start) / 90 * 100)}"></i></span>
 <span class="sunset-elevation-labels"><span>0° 地平线</span><span>90° 天顶</span></span>
 </div>`;
+}
+
+type SunsetModel = NonNullable<SharedJournalRead['modelDetails']>['sunset'];
+const heatmapLevels = ['很低', '偏低', '一般', '较高', '很高'];
+const compassNames = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
+const coverage = (fraction: number) => `${Math.round(fraction * 100)}%`;
+
+export function sunsetHeatmapHtml(sequence: SunsetModel['sequence'], thresholds: readonly number[] = [0.001, 0.004, 0.16, 0.28]) {
+    if (!sequence.length) return '<p class="sunset-heatmap-empty">暂无逐帧方位资料。</p>';
+    const frames = [...sequence].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    if (frames.every(frame => frame.level === null && frame.score === null && frame.directions.every(d => d.score === null))) {
+        const mean = frames.reduce((sum, frame) => sum + frame.coverageFraction, 0) / frames.length;
+        const max = Math.max(...frames.map(frame => frame.coverageFraction));
+        const badges = [...new Set(frames.flatMap(frame => qualificationBadge(frame.qualification) ?? []))];
+        return `<div class="sunset-heatmap-empty">
+<strong>${e(range({ start: frames[0].range.start, end: frames.at(-1)!.range.end }))} · 各方向资料不足</strong>
+<span>平均覆盖 ${coverage(mean)} · 最高 ${coverage(max)}</span>${badges.map(badge => `<span class="state-pill">${e(badge)}</span>`).join('')}
+<p>该评价时段内高空云场或光路采样不足，暂无逐帧方位着色分布。</p></div>`;
+    }
+
+    const sectors = [...new Map(frames.flatMap(frame => frame.directions.map(d => [d.azimuthRange.join('–'), d.azimuthRange] as const))).entries()]
+        .sort(([, a], [, b]) => a[0] - b[0] || a[1] - b[1]);
+    const tone = (score: number | null) => score === null ? 'unknown' : 1 + thresholds.filter(threshold => score >= threshold).length;
+    const labels = frames.map(frame => {
+        const tier = frame.level ?? tone(frame.score);
+        return `<th scope="col"><i class="hm-tone-${tier}" aria-hidden="true"></i><time datetime="${e(frame.at)}">${time(frame.at)}</time><span class="sr-only"> · 整体${tier === 'unknown' ? '未知' : heatmapLevels[tier - 1]}</span></th>`;
+    });
+    const cellsByFrame = frames.map(frame => new Map(frame.directions.map(d => [d.azimuthRange.join('–'), d])));
+    const rows = sectors.map(([key, [start, end]]) => {
+        const midpoint = (start + (end < start ? end + 360 : end)) / 2;
+        const label = `${key}° ${compassNames[Math.round(midpoint / 45) % 8]}`;
+        return `<tr><th scope="row">${e(label)}</th>${frames.map((frame, index) => {
+            const cell = cellsByFrame[index].get(key);
+            const tier = tone(cell?.score ?? null);
+            const strength = tier === 'unknown' ? '未知' : `${heatmapLevels[tier - 1]}（${cell!.score!.toFixed(3)}）`;
+            const info = e(`${time(frame.at)} · ${label} · 着色强度 ${strength} · 覆盖率 ${cell ? coverage(cell.coverageFraction) : '未知'}`);
+            return `<td><button type="button" class="hm-cell hm-tone-${tier}" data-hm-info="${info}" title="${info}" aria-label="${info}"></button></td>`;
+        }).join('')}</tr>`;
+    });
+    return `<div class="sunset-heatmap-scroll" role="region" aria-label="晚霞分时方位矩阵，可左右滚动" tabindex="0"><table class="sunset-heatmap">
+<caption>列为时刻，行为方位。列首色点表示该时刻的整体等级。</caption>
+<thead><tr><th scope="col">方位 / 时刻</th>${labels.join('')}</tr></thead>
+<tbody>${rows.join('') || `<tr><th scope="row">方位未知</th><td colspan="${frames.length}">暂无方向分项</td></tr>`}</tbody>
+</table></div>
+<ul class="hm-legend" aria-label="着色强度图例">${[...heatmapLevels, '未知'].map((label, i) => `<li><i class="hm-tone-${i === 5 ? 'unknown' : i + 1}" aria-hidden="true"></i>${label}</li>`).join('')}</ul>
+<p class="hm-readout" data-heatmap-readout aria-live="polite">悬停或聚焦任意方格查看对应时刻与方位的着色强度和覆盖率。</p>`;
+}
+
+const lightPhases = { day: '白昼', golden: '黄金时段', blue: '蓝调时段', twilight: '晨昏', night: '夜间', unknown: '阶段未知' };
+const detailTable = (label: string, headers: string[], rows: string) =>
+    `<table class="detail-data-table" aria-label="${label}"><thead><tr>${headers.map(name => `<th scope="col">${name}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+
+export function lightStageTableHtml(body: Body, projectedAt: string) {
+    const rows: { range: Range; phase: keyof typeof lightPhases; readings: string[] }[] = [];
+    for (const item of body.lightSequence) {
+        const night = item.phase === 'night';
+        const readings = [night ? '无自然光' : lightCharacterLabel(item.directDiffuse.value), night ? '—' : contrastLabel(item.contrast.value), transparencyLabel(item.transparency.value)];
+        const previous = rows.at(-1);
+        if (previous?.phase === item.phase && previous.readings.every((value, i) => value === readings[i]) &&
+            Date.parse(previous.range.end) === Date.parse(item.range.start)) previous.range.end = item.range.end;
+        else rows.push({ range: { ...item.range }, phase: item.phase, readings });
+    }
+    const now = Date.parse(projectedAt);
+    return rows.length ? detailTable('全天光线变化', ['时段', '光质', '反差', '大气通透'], rows.map(row => {
+        const current = Date.parse(row.range.start) <= now && now < Date.parse(row.range.end);
+        return `<tr${current ? ' aria-current="time"' : ''}><th scope="row"><time>${e(range(row.range))}</time><small>${lightPhases[row.phase]}${current ? ' · 当前' : ''}</small></th>${row.readings.map(label => `<td>${e(label)}</td>`).join('')}</tr>`;
+    }).join('')) : '<p>暂无分时光线资料。</p>';
+}
+
+type LightSample = { start: number; end: number; value: number };
+function radiationSamples(body: Body, journal: SharedJournalRead) {
+    const observer = journal.observer;
+    const used = new Set(body.lightSequence.flatMap(item => item.directDiffuse.evidenceIds));
+    const series = observer?.series.filter(series => series.pointId === observer.pointId &&
+        series.field === 'shortwaveRadiation' && series.unit === 'W/m2' &&
+        (series.temporalSemantics === 'preceding-hour-mean' || series.temporalSemantics === 'interval-mean'))
+        .map(series => ({ used: used.has(series.id), samples: series.samples.flatMap(sample =>
+            sample.value === null || !sample.validRange ? [] : [{
+                start: Date.parse(sample.validRange.start), end: Date.parse(sample.validRange.end), value: sample.value,
+            }],
+        ) }))
+        .filter(series => series.samples.length)
+        .sort((a, b) => Number(b.used) - Number(a.used) || b.samples.length - a.samples.length);
+    if (series?.length) return series[0].samples;
+    return body.lightSequence.flatMap(item => {
+        // Older editions retain the rounded measurement in a deterministic analysis sentence.
+        const value = item.directDiffuse.reasons.map(reason => /^对应预报区间总短波辐射约(\d+(?:\.\d+)?)瓦\/平方米。?$/u.exec(reason)).find(Boolean);
+        return value ? [{ start: Date.parse(item.range.start), end: Date.parse(item.range.end), value: Number(value[1]) }] : [];
+    });
+}
+
+export function lightRadiationChartSvg(body: Body, journal: SharedJournalRead, briefing: Briefing) {
+    const dayStart = Date.parse(briefing.hours[0].start), dayEnd = dayStart + DAY_MS;
+    const overlaps = (sample: LightSample, start: number, end: number) => sample.start < end && sample.end > start;
+    const radiation = radiationSamples(body, journal).filter(sample => overlaps(sample, dayStart, dayEnd));
+    const cloudKey = briefing.hours.some(hour => hour.weather.cloudLow.value !== null) ? 'cloudLow' : 'cloudTotal';
+    const cloudLabel = cloudKey === 'cloudLow' ? '低云量' : '总云量';
+    const cloud = briefing.hours.flatMap(hour => {
+        const value = hour.weather[cloudKey].value;
+        return value === null ? [] : [{ start: Date.parse(hour.start), end: Date.parse(hour.end), value }];
+    });
+    if (!radiation.length && !cloud.length && !body.lightSequence.some(item => item.phase !== 'night' && item.phase !== 'unknown')) return '';
+
+    const x = (epoch: number) => 72 + Math.min(1, Math.max(0, (epoch - dayStart) / DAY_MS)) * 580;
+    const radiationMax = Math.max(100, Math.ceil(Math.max(...radiation.map(sample => sample.value)) / 100) * 100);
+    const solar = briefing.solar;
+    const daylight = solar.sunrise && solar.sunset ? [{ start: solar.sunrise, end: solar.sunset }] :
+        body.lightSequence.filter(item => item.altitude !== null && item.altitude >= 0).map(item => item.range);
+    const radiationLabel = radiation.length ? '短波辐射' : '日照时段';
+    const radiationPanel = radiation.length ? radiation.map(sample => {
+        const start = x(sample.start), end = x(sample.end), top = 76 - 47 * sample.value / radiationMax;
+        return `<path class="light-chart-radiation" d="M ${start} 76 V ${top} H ${end} V 76 Z"/><path class="light-chart-line" d="M ${start} ${top} H ${end}"/>`;
+    }).join('') : daylight.map(period => {
+        const start = x(Date.parse(period.start)), end = x(Date.parse(period.end));
+        return end > start ? `<rect class="light-chart-radiation" x="${start}" y="43" width="${end - start}" height="32"/>` : '';
+    }).join('');
+    const cloudPanel = cloud.map(sample => {
+        const start = x(sample.start), height = Math.max(1, 39 * sample.value / 100);
+        return `<rect class="light-chart-cloud" x="${start + 1}" y="${131 - height}" width="${x(sample.end) - start - 2}" height="${height}"/>`;
+    }).join('');
+    const ticks = [0, 6, 12, 18, 24].map(hour => {
+        const at = x(dayStart + hour * DAY_MS / 24);
+        return `<path class="light-chart-grid" d="M ${at} 24 V 132"/><text x="${at}" y="150" text-anchor="middle">${String(hour).padStart(2, '0')}</text>`;
+    });
+    const segments: { range: Range; phase: keyof typeof lightPhases; change: Body['lightSequence'][number]['change']['value'] }[] = [];
+    for (const item of body.lightSequence) {
+        if (item.phase === 'night' || item.phase === 'unknown') continue;
+        const previous = segments.at(-1);
+        const change = item.change.value;
+        if (previous?.phase === item.phase && previous.change === change &&
+            Date.parse(previous.range.end) === Date.parse(item.range.start)) previous.range.end = item.range.end;
+        else segments.push({ phase: item.phase, range: { ...item.range }, change });
+    }
+    const span = (samples: LightSample[], start: number, end: number, unit: string) => {
+        const values = samples.filter(sample => overlaps(sample, start, end)).map(sample => Math.round(sample.value));
+        if (!values.length) return '—';
+        const min = Math.min(...values), max = Math.max(...values);
+        return `${min === max ? min : `${min}–${max}`}${unit}`;
+    };
+    const rows = segments.map(segment => {
+        const start = Date.parse(segment.range.start), end = Date.parse(segment.range.end);
+        const watts = span(radiation, start, end, ' W/m²'), clouds = span(cloud, start, end, '%');
+        if (watts === '—' && clouds === '—' && segment.change !== 'changing') return '';
+        return `<tr><th scope="row"><time>${e(range(segment.range))}</time><small>${lightPhases[segment.phase]}</small></th><td>${watts}</td><td>${clouds}</td><td>${segment.change === 'changing' ? '变化明显' : segment.change === 'steady' ? '变化较小' : '—'}</td></tr>`;
+    }).join('');
+    return `<figure class="light-chart">
+<svg viewBox="0 0 680 158" role="img" aria-label="北京时间 00 至 24 时，${radiationLabel}与${cloudLabel}">
+${ticks.join('')}<path class="light-chart-grid" d="M 72 76 H 652 M 72 132 H 652"/>
+<text x="6" y="22">${radiationLabel}</text>${radiation.length ? `<text x="6" y="36">${radiationMax} W/m²</text>` : ''}
+<text x="6" y="106">${cloudLabel}</text><text x="6" y="120">0–100%</text>
+${radiationPanel}${cloudPanel}</svg>
+<figcaption>金色 · ${radiation.length ? '短波辐射预报区间均值' : '日照时段（天文计算）'}　灰蓝 · ${cloudLabel}${cloud.length ? '预报' : '暂无预报'}　·　北京时间</figcaption></figure>
+${rows ? detailTable('白昼与晨昏的辐射和云量', ['时段', '短波辐射', cloudLabel, '光线变化'], rows) : ''}`;
 }

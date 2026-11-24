@@ -2,6 +2,7 @@ vi.mock('server-only', () => ({}));
 import { describe, expect, it, vi } from 'vitest';
 import { sharedJournalFixture } from '../fixtures/shared-journal';
 import { bookHtml, detailHtml, newspaperHtml, pageHtml } from '../../src/components/prototype-frontend/adapter';
+import fieldcraft from '../../src/content/knowledge/original-fieldcraft.v1.json';
 import { journalIdentity, journalStatus } from '../../src/components/prototype-frontend/journal-view';
 describe('shared journal presentation', () => {
     it.each([
@@ -22,7 +23,7 @@ describe('shared journal presentation', () => {
         expect(journalIdentity(journal!)).toBe(identity);
         expect(detailHtml(data!, 'overview', 8, null, journal!)).toContain(identity);
         expect(detailHtml(data!, 'sources', 8, null, journal!)).toContain(
-            `<dl>\n<dt>当前期次</dt>\n<dd>${label}（${time}） · 第 ${edition} 期</dd>\n<dt>内容生成</dt>`,
+            `<dt>当前期次</dt><dd>${label}（${time}） · 第 ${edition} 期</dd>`,
         );
     });
     it.each([
@@ -35,7 +36,7 @@ describe('shared journal presentation', () => {
         expect(journal!.recordedEdition?.slot).toBe('morning');
         expect(newspaperHtml(data!, null, journal!)).toContain(`<span>${journal!.localDate} · ${label}</span>`);
         expect(detailHtml(data!, 'sources', 2, null, journal!)).toContain(
-            '<dl>\n<dt>当前期次</dt>\n<dd>天气与摄影基础版</dd>\n<dt>内容生成</dt>',
+            '<dt>当前期次</dt><dd>天气与摄影基础版</dd>',
         );
     });
     it('honors an explicit fixture slot even when reading during a later slot', async () => {
@@ -108,7 +109,8 @@ describe('shared journal presentation', () => {
             expect(html).toContain('<details class="detail-evidence"><summary>判断依据与气象说明</summary>');
             expect(html).toContain('适用时段：');
         }
-        expect(detail('advice-landscape').split('同一条时段取舍。')).toHaveLength(2);
+        const evidence = detail('advice-landscape').split('<details class="detail-evidence">')[1].split('</details>')[0];
+        expect(evidence.split('同一条时段取舍。')).toHaveLength(2);
         expect(detail('overview').split(method)).toHaveLength(2);
         expect(detail('overview')).toContain('<details class="detail-tech"><summary>光线推断方法与数据说明</summary>');
         expect(detail('sources')).toContain('日刊采用的计算依据或版本已更新。');
@@ -122,6 +124,54 @@ describe('shared journal presentation', () => {
         expect(uncertainWindow).toContain('气象风险资料不足');
         expect(uncertainWindow).toContain('余下时段');
         expect(uncertainWindow).not.toContain('可用时段');
+    });
+
+    it('uses one reading shell for every article and groups the schedule by time status', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const detail = (kind: string) => detailHtml(data!, kind, 8, null, journal!);
+        const window = journal!.body!.timeline.windows[0];
+        const kinds = ['overview', 'timeline', `window-${window.id}`, 'window-retired', 'advice-landscape',
+            'advice-portrait', 'advice-street', 'sunset', 'sources'];
+        for (const kind of kinds) {
+            const html = detail(kind);
+            expect(html.match(/<h2>/g)).toHaveLength(1);
+            expect(html).toContain('<nav class="detail-toc" aria-label="详情目录">');
+            expect(html).toContain('<div class="detail-main">');
+            const targets = [...html.matchAll(/data-toc-target="([^"]+)"/g)];
+            for (const [, id] of targets) expect(html).toContain(`id="detail-sec-${id}" data-detail-section="${id}"`);
+        }
+        const timeline = detail('timeline');
+        expect(timeline.match(/data-timeline-genre=/g)).toHaveLength(4);
+        expect(timeline.match(/class="window-schedule-table"/g)).toHaveLength(2);
+        expect(timeline.match(/data-window-genre=/g)).toHaveLength(journal!.body!.timeline.windows.length);
+        expect(timeline).toContain('<details class="timeline-past-group">');
+        for (const row of journal!.body!.timeline.windows) row.status = 'past';
+        expect(detail('timeline')).toContain('<details class="timeline-past-group" open>');
+        expect(detail('timeline')).toContain('今日可拍时段均已结束。');
+    });
+
+    it('consolidates genre references and leaves each manual anchor and full paragraph intact', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const body = journal!.body!;
+        const genre = body.genres.find(item => item.genre === 'landscape')!;
+        const entries = fieldcraft.chunks.slice(0, 2).map(chunk => ({
+            key: chunk.id, entry: { ...chunk, source: fieldcraft.source }, genre: 'landscape',
+            opportunityIds: [], windowIds: [],
+        } as typeof body.knowledge[number]));
+        body.knowledge = [...entries, entries[0]];
+        genre.advice.knowledgeKeys = entries.map(item => item.key);
+        const html = detailHtml(data!, 'advice-landscape', 8, null, journal!);
+        expect(html.match(/data-toc-target="manual-/g)).toHaveLength(6);
+        expect(html.match(/class="knowledge-number"/g)).toHaveLength(2);
+        expect(html.match(/逐光原创摄影现场方法/g)).toHaveLength(1);
+        expect(html).toContain('CC BY 4.0');
+        expect(html).not.toMatch(/#\/chunks|版本 1/);
+        for (const [part, copy] of Object.entries(genre.manual)) {
+            expect(html).toContain(`data-detail-section="manual-${part}" data-copy-id="${copy.id}"`);
+            expect(html).toContain(copy.full);
+        }
     });
 
     it('groups adjacent unknown sunset frames and keeps the methods collapsed', async () => {

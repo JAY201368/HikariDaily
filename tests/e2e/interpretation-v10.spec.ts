@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
 import { browserJournal, openBrowserJournal } from '../fixtures/shared-journal-browser';
@@ -15,6 +16,18 @@ async function captureNewspaper(page: Page, state: string) {
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await page.screenshot({
     path: `${directory}/newspaper-${state}-1440x900.png`,
+    animations: 'disabled',
+    style: 'nextjs-portal { visibility: hidden !important; }',
+  });
+}
+
+async function captureDetail(page: Page, state: string) {
+  if (process.env.HIKARI_T03_CAPTURE !== '1' && process.env.HIKARI_T03_CAPTURE !== state) return;
+  const directory = 'temp/stage05-t03-desktop';
+  await mkdir(directory, { recursive: true });
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({
+    path: `${directory}/detail-${state}-1440x900.png`,
     animations: 'disabled',
     style: 'nextjs-portal { visibility: hidden !important; }',
   });
@@ -71,15 +84,15 @@ test('edition refresh retains detail, reading anchor, hour and handbook page', a
   await page.locator('#book-nav [data-genre="1"]').click();await expect(page.locator('#turn-leaf')).toBeHidden();
   const full=page.locator('#spreads>.spread[data-genre="1"] [data-detail="advice-portrait"]').last();
   await full.click();await expect(page.locator('#detail')).toBeVisible();
-  await expect(page.locator('#detail-body .note')).toContainText('晨刊');
+  await expect(page.locator('#detail-body .detail-header .note')).toContainText('晨刊');
   await page.locator('#detail-body [data-copy-id="portrait:operation"]').scrollIntoViewIfNeeded();
   const top=await page.locator('#detail').evaluate(n=>n.scrollTop);
   await route.update(browserJournal({edition:2,now:'2026-11-17T06:00:00Z'}));
   await expect(page.locator('[data-frontend="prototype"]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');
   await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
   await expect(page.locator('#detail')).toBeVisible();
-  await expect(page.locator('#detail-body .note')).toContainText('午刊');
-  await expect(page.locator('#detail-body .note')).not.toContainText('晨刊');
+  await expect(page.locator('#detail-body .detail-header .note')).toContainText('午刊');
+  await expect(page.locator('#detail-body .detail-header .note')).not.toContainText('晨刊');
   await expect(page.locator('#spreads>.spread[aria-hidden="false"] .page-running').first()).toContainText('2026-11-17 · 午刊');
   expect(await page.locator('#detail').evaluate(n=>n.scrollTop)).toBeGreaterThan(top-120);
   await expect(page.locator('body')).toHaveCSS('overflow','hidden');
@@ -186,7 +199,6 @@ test('empty location and across-day replacement keep explicit state',async({page
 
 test('no-script exports complete shared text, time records and sources',async({browser})=>{
   const {browserJournalHtml}=await import('../fixtures/shared-journal-browser');
-  const {readFileSync}=await import('node:fs');
   const result=browserJournal();const html=browserJournalHtml(result);
   const context=await browser.newContext({javaScriptEnabled:false,viewport:{width:1440,height:1000}});
   const page=await context.newPage();
@@ -196,6 +208,11 @@ test('no-script exports complete shared text, time records and sources',async({b
   for(const genre of result.journal!.body!.genres)for(const copy of Object.values(genre.manual))await expect(page.locator('.static-reading')).toContainText(copy.full);
   await expect(page.locator('.static-reading')).toContainText('内容生成');await expect(page.locator('.static-reading')).toContainText('天气检查');
   await expect(page.locator('.static-reading')).toContainText('署名与使用许可');
+  await expect(page.locator('.static-reading .detail-toc').first()).toBeHidden();
+  await expect(page.locator('.static-reading .timeline-filters')).toBeHidden();
+  await expect(page.locator('#static-sources [href="#static-hours"]')).toBeVisible();
+  await page.locator('#static-timeline [data-detail^="window-"]:visible').first().click();
+  await expect(page).toHaveURL(/#static-window-/);
   await page.locator('#newspaper [data-detail="advice-portrait"]').click();await expect(page).toHaveURL(/#static-advice-portrait$/);
   await expect(page.locator('#static-advice-portrait')).toBeInViewport();
   await context.close();
@@ -221,12 +238,24 @@ test('historical accepted real issue reads in all paper and handbook outlets',as
 
 test('source table and nested hourly detail retain their identity across an edition',async({page})=>{
   const route=await openBrowserJournal(page);
-  await page.locator('#newspaper [data-detail="sources"]').click();await page.locator('#detail [data-source-table]').click();
-  await page.locator('#detail [data-source-cell="temperature"][data-source-hour="8"]').click();
+  await page.locator('#newspaper [data-detail="sources"]').click();
+  const dialog = page.locator('#detail');
+  const forward = dialog.locator('[data-source-table]');
+  await dialog.locator('[data-toc-target="providers"]').click();
+  await forward.scrollIntoViewIfNeeded();
+  await expect.poll(() => dialog.evaluate(node => node.scrollTop)).toBeGreaterThan(100);
+  const overviewTop = await dialog.evaluate(node => node.scrollTop);
+  await forward.click();
+  const temperature = dialog.locator('[data-source-cell="temperature"][data-source-hour="8"]');
+  await temperature.click();
   await route.update(browserJournal({edition:2,now:'2026-11-17T00:02:00Z'}));
   await expect(page.locator('[data-journal-edition]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');
   await expect(page.locator('#detail-body h2')).toContainText('气温');
-  await page.locator('#detail [data-source-back="table"]').click();await expect(page.locator('#detail-body h2')).toContainText('24 小时数据表');
+  await dialog.locator('[data-source-back="table"]').click();await expect(page.locator('#detail-body h2')).toContainText('24 小时数据表');
+  await expect(temperature).toBeFocused();
+  await dialog.locator('[data-source-back="overview"]').click();
+  await expect(forward).toBeFocused();
+  expect(Math.abs(await dialog.evaluate(node => node.scrollTop) - overviewTop)).toBeLessThan(2);
   await page.keyboard.press('Escape');await expect(page.locator('#newspaper [data-detail="sources"]')).toBeFocused();
   await page.locator('#newspaper .sky-timeline').click();await page.locator('#detail [data-hour-detail="8"]').click();
   await route.update(browserJournal({edition:3,now:'2026-11-17T00:04:00Z'}));
@@ -237,10 +266,33 @@ test('source table and nested hourly detail retain their identity across an edit
 test('explicit synthetic sunset direction and ongoing wait use the public model fields',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
   const result=browserJournal({now:'2026-11-17T08:50:00Z'}),journal=result.journal!,sunset=journal.body!.sunset;
-  const frame=journal.modelDetails!.sunset.sequence[0];
+  const model = journal.modelDetails!.sunset;
+  const frame = model.sequence[0];
+  const azimuths: [number, number][] = [[190,220],[220,250],[250,280],[280,310],[310,340]];
+  const scores = [
+    [null, null, .003, .004, .0005, null, null, null],
+    [null, .003, .007, .06, .02, .003, .001, null],
+    [.003, .025, .18, .32, .42, .24, .07, .004],
+    [null, .006, .11, .245, .29, .165, .10, .008],
+    [null, null, .002, .018, .05, .02, .006, null],
+  ];
+  const start = Date.parse('2026-11-17T16:30:00+08:00');
+  const minute = (offset: number) => new Date(start + offset * 60_000).toISOString();
+  model.sequence = Array.from({ length: 8 }, (_, index) => ({
+    ...frame, id: index ? `t03-assessed-frame-${index}` : frame.id,
+    at: minute(index * 5 + 2), range: { start: minute(index * 5), end: minute((index + 1) * 5) },
+    level: ([1,2,3,4,5,4,3,2] as const)[index], score: scores[2][index], coverageFraction: .9,
+    directions: azimuths.map((azimuthRange, row) => ({
+      ...frame.directions[0], azimuthRange, score: scores[row][index],
+      coverageFraction: scores[row][index] === null ? 0 : .9,
+    })),
+  }));
+  const peakFrame = model.sequence[4];
+  sunset.evaluationRanges = [{ start:minute(0), end:minute(40) }];
+  journal.projection!.sunset.evaluationRanges = sunset.evaluationRanges;
   const extent={solidAngleSr:.4,skyFraction:.12,sectors:[{azimuthRange:[250,280] as [number,number],elevationRange:[5,20] as [number,number]}]};
   sunset.state='assessed';sunset.overall={...sunset.overall,level:4,score:.6,coverageFraction:1,activeMinutes:25,extent};
-  sunset.peak={score:.7,azimuthRange:[250,280],elevationRange:[5,20],pressureHpa:500,frameId:frame.id,at:frame.at,level:5,frameScore:.6};
+  sunset.peak={score:.7,azimuthRange:[250,280],elevationRange:[5,20],pressureHpa:500,frameId:peakFrame.id,at:peakFrame.at,level:5,frameScore:.6};
   sunset.copy={...sunset.copy,short:'人工合成方向与等待展示样例。',full:'人工合成方向与等待展示样例，保留逐帧方向和剩余时间。',factIds:[]};
   sunset.windows=[{id:'synthetic-sunset-display',range:{start:'2026-11-17T16:40:00+08:00',end:'2026-11-17T17:10:00+08:00'},frameIds:[frame.id],level:4,qualification:'eligible',blockers:[],status:'ongoing',remainingRange:{start:'2026-11-17T16:50:00+08:00',end:'2026-11-17T17:10:00+08:00'},remainingMinutes:20,waitingValue:'worthwhile',extent,remainingLevel:4,remainingExtent:extent}];
   sunset.selection={state:'available',windowIds:['synthetic-sunset-display'],waitingWindowIds:[],activeWindowIds:['synthetic-sunset-display'],recordWindowIds:[]};
@@ -253,4 +305,185 @@ test('explicit synthetic sunset direction and ongoing wait use the public model 
   await page.locator('#newspaper [data-detail="sunset"]').click();
   await expect(page.locator('#detail-body')).toContainText('剩余 16:50–17:10，20 分钟');
   await expect(page.locator('#detail-body')).toContainText('值得等待');
+  const dialog = page.locator('#detail');
+  await expect(dialog.locator('.detail-kpi-grid > div')).toHaveCount(4);
+  await expect(dialog.locator('.sunset-elevation')).toBeVisible();
+  await dialog.locator('[data-toc-target="heatmap"]').click();
+  const heatmap = dialog.locator('.sunset-heatmap');
+  await expect(heatmap.locator('th[scope="col"]')).toHaveCount(9);
+  await expect(heatmap.locator('tbody tr')).toHaveCount(5);
+  await expect(dialog.locator('[data-detail-section="heatmap"] details')).toHaveCount(0);
+  const cells = heatmap.locator('[data-hm-info]');
+  const inspected = cells.nth(20);
+  await inspected.focus();
+  await expect(dialog.locator('[data-heatmap-readout]')).toHaveText((await inspected.getAttribute('data-hm-info'))!);
+  const unknown = heatmap.locator('button.hm-tone-unknown').first();
+  await unknown.hover();
+  await expect(dialog.locator('[data-heatmap-readout]')).toContainText('着色强度 未知');
+  await inspected.click();
+  await expect(inspected).toHaveClass(/is-inspected/);
+  await expect(dialog.locator('[data-toc-target="heatmap"]')).toHaveAttribute('aria-current', 'location');
+  await expect(dialog.locator('[data-heatmap-readout]')).toBeInViewport();
+  await captureDetail(page, 'sunset-heatmap');
+});
+
+test('T03 consolidates 25 unknown sunset frames on the reading sheet', async ({ page }) => {
+  await page.setViewportSize({ width:1440, height:900 });
+  const result = browserJournal({ now:'2026-11-17T08:50:00Z' });
+  const model = result.journal!.modelDetails!.sunset;
+  const first = model.sequence[0];
+  const start = Date.parse('2026-11-17T16:16:00+08:00');
+  const at = (index: number) => new Date(start + index * 276_000).toISOString();
+  model.sequence = Array.from({ length:25 }, (_, index) => ({
+    ...first, id: `t03-unknown-${index}`, at: at(index + .5), range: { start:at(index), end:at(index + 1) },
+    score:null, level:null, coverageFraction:0, qualification:'unknown',
+    directions:first.directions.map(direction => ({ ...direction, score:null, coverageFraction:0 })),
+  }));
+  const evaluationRanges = [{ start:at(0), end:at(25) }];
+  const sunset = result.journal!.body!.sunset;
+  sunset.evaluationRanges = evaluationRanges;
+  sunset.copy.full = '16:16—18:11 的晚霞整体着色资料不足。用建筑轮廓作前景，让天空成为画面的留白。';
+  result.journal!.projection!.sunset.evaluationRanges = evaluationRanges;
+  await openBrowserJournal(page, result);
+  await page.locator('#newspaper [data-detail="sunset"]').click();
+  const dialog = page.locator('#detail');
+  await expect(dialog).toHaveCSS('width', '980px');
+  await expect(dialog.locator('.detail-toc')).toHaveCSS('position', 'sticky');
+  await expect(dialog.locator('.detail-kpi-grid > div')).toHaveCount(4);
+  const banner = dialog.locator('.sunset-heatmap-empty');
+  await expect(banner).toHaveCount(1);
+  await expect(banner).toContainText('16:16–18:11');
+  await expect(banner).toContainText('气象风险资料不足');
+  await expect(dialog.locator('.sunset-heatmap,[data-detail-section="heatmap"] details')).toHaveCount(0);
+  await expect(dialog.locator('.detail-main details[open]')).toHaveCount(0);
+  await expect(banner).toBeInViewport();
+  await captureDetail(page, 'sunset-unknown');
+});
+
+test('T03 filters both timeline groups and keeps the selection on issue refresh', async ({ page }) => {
+  await page.setViewportSize({ width:1440, height:900 });
+  const result = browserJournal({ now:'2026-11-17T09:05:00Z' });
+  const route = await openBrowserJournal(page, result);
+  const opener = page.locator('#newspaper [data-detail="timeline"]');
+  await opener.click();
+  const dialog = page.locator('#detail');
+  const past = dialog.locator('.timeline-past-group');
+  const active = dialog.locator('[data-detail-section="active"]');
+  await expect(past).toHaveJSProperty('open', false);
+  await expect(past.locator('summary')).toBeInViewport();
+  await captureDetail(page, 'timeline');
+  const portraits = dialog.locator('[data-timeline-genre="portrait"]');
+  await portraits.press('Enter');
+  await expect(portraits).toHaveAttribute('aria-pressed', 'true');
+  await expect(active.locator('[data-timeline-filter-empty]')).toBeVisible();
+  await past.locator('summary').click();
+  await expect(past.locator('tbody tr:not([hidden])')).toHaveCount(result.journal!.body!.timeline.windows.filter(w => w.status === 'past' && w.genre === 'portrait').length);
+  for (const row of await past.locator('tbody tr:not([hidden])').all()) await expect(row).toHaveAttribute('data-window-genre', 'portrait');
+  await route.update(browserJournal({ now:'2026-11-17T09:06:00Z', edition:2 }));
+  await expect(page.locator('[data-journal-edition]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');
+  await expect(portraits).toHaveAttribute('aria-pressed', 'true');
+  await expect(past).toHaveJSProperty('open', true);
+  const entry = past.locator('tr:not([hidden]) .table-open-btn').first();
+  await entry.press('Enter');
+  await expect(dialog.getByRole('heading', { name:'拍摄安排' })).toBeVisible();
+  await expect(dialog.getByText('预报时段与粒度')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+});
+
+test('T03 keeps native detail scrolling, a sticky directory and manual sub-anchors', async ({ page }) => {
+  await page.setViewportSize({ width:1440, height:900 });
+  await page.emulateMedia({ reducedMotion:'reduce' });
+  const result = browserJournal({ now:'2026-11-17T09:05:00Z' });
+  const body = result.journal!.body!;
+  const landscape = body.genres.find(genre => genre.genre === 'landscape')!;
+  const fieldcraft = JSON.parse(readFileSync('src/content/knowledge/original-fieldcraft.v1.json', 'utf8')) as
+    typeof import('../../src/content/knowledge/original-fieldcraft.v1.json');
+  body.knowledge = fieldcraft.chunks.slice(0, 2).map(chunk => ({
+    key:chunk.id, entry:{ ...chunk, source:fieldcraft.source } as typeof body.knowledge[number]['entry'],
+    genre:'landscape', opportunityIds:[], windowIds:[],
+  }));
+  landscape.advice.knowledgeKeys = body.knowledge.map(item => item.key);
+  const radiationSeries = result.journal!.observer!.series.find(series => series.field === 'shortwaveRadiation')!;
+  const dayStart = Date.parse(result.data!.hours[0].start);
+  for (const sample of radiationSeries.samples) {
+    if (sample.value === null || !sample.validRange) continue;
+    const hour = (Date.parse(sample.validRange.end) - dayStart) / 3_600_000 - .5;
+    sample.value = hour >= 7 && hour <= 17 ? Math.round(580 * Math.sin(Math.PI * (hour - 7) / 10)) : 0;
+  }
+  for (const [index, hour] of result.data!.hours.entries()) {
+    hour.weather.cloudLow = { ...hour.weather.cloudTotal, value:index < 10 ? 14 : index < 17 ? 36 : 62 };
+  }
+  await openBrowserJournal(page, result);
+  const dialog = page.locator('#detail');
+  const launch = (kind: string) => page.locator(`#newspaper [data-detail="${kind}"]`).click();
+  await launch('overview');
+  const stages = dialog.locator('[data-detail-section="stages"]');
+  const radiation = dialog.locator('[data-detail-section="radiation"]');
+  await expect(stages.locator('tr[aria-current="time"]')).toHaveCount(1);
+  await expect(radiation.locator('svg')).toBeVisible();
+  await expect(radiation.locator('table')).toBeVisible();
+  await dialog.locator('[data-toc-target="stages"]').press('Enter');
+  await expect(stages.getByRole('heading')).toBeFocused();
+  await expect(dialog.locator('[data-toc-target="stages"]')).toHaveAttribute('aria-current', 'location');
+  await expect(radiation.locator('svg')).toHaveAccessibleName(/短波辐射与低云量/);
+  await expect(radiation.locator('svg')).toBeInViewport();
+  await stages.getByRole('heading').blur();
+  await captureDetail(page, 'overview-light');
+  await radiation.evaluate(node => {
+    const dialog = node.closest('dialog')!;
+    dialog.scrollTop += node.getBoundingClientRect().top - dialog.getBoundingClientRect().top - 14;
+  });
+  await expect(dialog.locator('[data-toc-target="radiation"]')).toHaveAttribute('aria-current','location');
+  const geometry = await dialog.evaluate(node => {
+    const toc = node.querySelector('.detail-toc')!;
+    return {
+      inset:toc.getBoundingClientRect().top - node.getBoundingClientRect().top,
+      expectedInset:node.clientTop + parseFloat(getComputedStyle(node).paddingTop) + parseFloat(getComputedStyle(toc).top),
+      scroll:node.scrollTop, main:node.querySelector('.detail-main')!.scrollTop, pageWidth:node.clientWidth, contents:node.scrollWidth,
+    };
+  });
+  expect(geometry.scroll).toBeGreaterThan(0);
+  expect(geometry.inset).toBeCloseTo(geometry.expectedInset, 0);
+  expect(geometry.main).toBe(0);
+  expect(geometry.contents).toBeLessThanOrEqual(geometry.pageWidth + 1);
+
+  await page.keyboard.press('Escape');
+  await launch('advice-landscape');
+  await expect(dialog.locator('.detail-toc-sub button')).toHaveCount(6);
+  await expect(dialog.locator('.window-schedule-table').first()).toBeInViewport();
+  await expect(dialog.locator('.detail-evidence').first()).toHaveJSProperty('open', false);
+  await captureDetail(page, 'advice-landscape');
+  const scrollHeight = await dialog.evaluate(node => node.scrollHeight);
+  if (process.env.HIKARI_T03_CAPTURE) console.info(`T03 landscape detail scrollHeight: ${scrollHeight}px (1440×900, synthetic issue with two knowledge references)`);
+  expect(scrollHeight).toBeLessThan(33437);
+  await dialog.locator('[data-toc-target="manual-operation"]').press('Enter');
+  await expect(dialog.locator('[data-copy-id="landscape:operation"] h4')).toBeFocused();
+  await expect(dialog.locator('[data-copy-id="landscape:operation"]')).toBeInViewport();
+  await dialog.locator('[data-toc-target="knowledge"]').click();
+  await expect(dialog.locator('.knowledge-list > li')).toHaveCount(2);
+  await expect(dialog.locator('.knowledge-attribution')).toBeInViewport();
+  await expect(dialog.locator('.knowledge-attribution')).toContainText('CC BY 4.0');
+  await expect(dialog.locator('.detail-evidence').first()).toBeInViewport();
+  await captureDetail(page, 'advice-landscape-references');
+});
+
+test('T03 sources keeps the issue row and nested source record focus', async ({ page }) => {
+  await page.setViewportSize({ width:1440, height:900 });
+  const result = browserJournal();
+  await openBrowserJournal(page, result);
+  await page.locator('#newspaper [data-detail="sources"]').click();
+  const dialog = page.locator('#detail');
+  await expect(dialog.locator('[data-detail-section="edition"]')).toContainText('晨刊（08:00） · 第 1 期');
+  await expect(dialog.locator('.sources-catalog thead th')).toHaveCount(4);
+  await captureDetail(page, 'sources');
+  const row = dialog.locator('[data-source-record]').first();
+  await row.scrollIntoViewIfNeeded();
+  const top = await dialog.evaluate(node => node.scrollTop);
+  await row.click();
+  await expect(page.locator('#source-record')).toBeVisible();
+  await expect(page.locator('#close-source-record')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(row).toBeFocused();
+  expect(await dialog.evaluate(node => node.scrollTop)).toBe(top);
 });

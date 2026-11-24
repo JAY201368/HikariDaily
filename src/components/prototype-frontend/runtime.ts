@@ -536,13 +536,36 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   });
   let sourceGroup:SourceGroup='weather', sourceFilter=false;
   let sourceView:{kind:'overview'|'table'|'metric';field?:FieldKey|'light';hour?:number}={kind:'overview'};
-  type SourcePosition={html:string;top:number;left:number;focus:string;label:string};
+  type SourcePosition=SourceReturn & {html:string;focus:string;label:string};
   let sourceOverview:SourcePosition|null=null,sourceTable:SourcePosition|null=null;
   const sourcePositions=new Map<string,SourcePosition>();
   function sourcePosition(button:HTMLElement):SourcePosition {
     const dialog=$<HTMLDialogElement>('#detail');
     const token=`source-return-${Date.now()}`;button.id=token;
-    return {html:$('#detail-body').innerHTML,top:dialog.scrollTop,left:dialog.querySelector('.source-table-scroll')?.scrollLeft??0,focus:token,label:$('#detail .dialog-top span').textContent??''};
+    const { sourceJump, sourceHour, sourceCell } = button.dataset;
+    const selector = sourceJump ? `[data-source-jump="${CSS.escape(sourceJump)}"][data-source-hour="${CSS.escape(sourceHour ?? '')}"]` :
+      sourceCell ? `[data-source-cell="${CSS.escape(sourceCell)}"][data-source-hour="${CSS.escape(sourceHour ?? '')}"]` : '[data-source-table]';
+    return {html:$('#detail-body').innerHTML,top:dialog.scrollTop,left:dialog.querySelector('.source-table-scroll')?.scrollLeft??0,
+      focus:token,label:$('#detail .dialog-top span').textContent??'',selector,expanded:expandedDetails(dialog)};
+  }
+  function expandedDetails(root: HTMLElement) {
+    return $$<HTMLDetailsElement>('details', root).flatMap((node, index) => node.open ? [index] : []);
+  }
+  function restoreExpanded(root: HTMLElement, expanded: number[]) {
+    $$<HTMLDetailsElement>('details', root).forEach((node, index) => { node.open = expanded.includes(index); });
+  }
+  function rebuildSourcePosition(saved: SourceReturn | undefined, fallback: string) {
+    const button = detailBody.querySelector<HTMLElement>(saved?.selector ?? fallback) ??
+      detailBody.querySelector<HTMLElement>(fallback);
+    if (!button) return null;
+    if (saved) restoreExpanded(detailBody, saved.expanded);
+    const position = sourcePosition(button);
+    return saved ? { ...position, top: saved.top, left: saved.left } : position;
+  }
+  function sourceReturn(position: SourcePosition | null): SourceReturn | undefined {
+    if (!position) return undefined;
+    const { top, left, selector, expanded } = position;
+    return { top, left, selector, expanded };
   }
   function showSource(html:string,label='24 小时数据表'){
     $('#detail-body').innerHTML=html;
@@ -556,7 +579,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     $('#detail .dialog-top span').textContent=saved.label;
     const button=document.getElementById(saved.focus);button?.focus({preventScroll:true});
     const region=$<HTMLDialogElement>('#detail').querySelector('.source-table-scroll');if(region)region.scrollLeft=saved.left;
-    $<HTMLDialogElement>('#detail').scrollTop=saved.top;pinSourceHeader();
+    $<HTMLDialogElement>('#detail').scrollTop=saved.top;pinSourceHeader();syncDetailToc();
   }
   function pinSourceHeader(){
     const dialog=$<HTMLDialogElement>('#detail'),table=dialog.querySelector<HTMLTableElement>('.source-data .source-table');
@@ -565,7 +588,89 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const offset=Math.max(0,Math.min(dialog.getBoundingClientRect().top-top,table.offsetHeight-table.tHead.offsetHeight-(table.caption?.offsetHeight??0)));
     for(const cell of table.tHead.querySelectorAll<HTMLElement>('th'))cell.style.transform=`translateY(${offset}px)`;
   }
-  on($<HTMLDialogElement>('#detail'),'scroll',pinSourceHeader,{passive:true});
+  const detailDialog = $<HTMLDialogElement>('#detail');
+  const detailBody = $('#detail-body');
+  let tocJump: { section: HTMLElement; top: number; reached: boolean } | null = null;
+
+  function markDetailSection(id: string) {
+    for (const link of $$<HTMLButtonElement>('[data-toc-target]', detailBody)) {
+      if (link.dataset.tocTarget === id) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+  }
+
+  function syncDetailToc() {
+    if (!detailDialog.open || !detailBody.querySelector('.detail-toc')) return;
+    if (tocJump?.section.isConnected) {
+      const atDestination = Math.abs(detailDialog.scrollTop - tocJump.top) < 2;
+      if (!tocJump.reached || atDestination) {
+        tocJump.reached = atDestination;
+        return;
+      }
+    }
+    tocJump = null;
+    const sections = $$<HTMLElement>('[data-detail-section]', detailBody);
+    const boundary = detailDialog.getBoundingClientRect().top + 28;
+    const current = sections.findLast(section => section.getBoundingClientRect().top <= boundary) ?? sections[0];
+    if (current?.dataset.detailSection) markDetailSection(current.dataset.detailSection);
+  }
+
+  function filterTimeline(genre: string) {
+    for (const button of $$<HTMLButtonElement>('[data-timeline-genre]', detailBody)) {
+      button.setAttribute('aria-pressed', String(button.dataset.timelineGenre === genre));
+    }
+    for (const schedule of $$('.window-schedule', detailBody)) {
+      const rows = $$<HTMLTableRowElement>('tbody tr[data-window-genre]', schedule);
+      for (const row of rows) row.hidden = genre !== 'all' && row.dataset.windowGenre !== genre;
+      $('[data-timeline-filter-empty]', schedule).hidden = rows.some(row => !row.hidden);
+    }
+    syncDetailToc();
+  }
+
+  function inspectHeatmap(target: EventTarget | null) {
+    if (!(target instanceof Element)) return;
+    const cell = target.closest<HTMLButtonElement>('.hm-cell[data-hm-info]');
+    const caption = detailBody.querySelector<HTMLElement>('[data-heatmap-readout]');
+    if (!cell || !caption || cell.classList.contains('is-inspected')) return;
+    detailBody.querySelector('.hm-cell.is-inspected')?.classList.remove('is-inspected');
+    cell.classList.add('is-inspected');
+    caption.textContent = cell.dataset.hmInfo ?? '';
+  }
+
+  on(detailDialog, 'click', event => {
+    if (!(event.target instanceof Element)) return;
+    const toc = event.target.closest<HTMLButtonElement>('[data-toc-target]');
+    const id = toc?.dataset.tocTarget;
+    if (id) {
+      const section = detailBody.querySelector<HTMLElement>(`[data-detail-section="${CSS.escape(id)}"]`);
+      const heading = section?.querySelector<HTMLElement>('h3, h4');
+      if (!section || !heading) return;
+      const top = clamp(detailDialog.scrollTop + section.getBoundingClientRect().top - detailDialog.getBoundingClientRect().top - 14,
+        0, Math.max(0, detailDialog.scrollHeight - detailDialog.clientHeight));
+      tocJump = { section, top, reached: Math.abs(detailDialog.scrollTop - top) < 2 };
+      heading.focus({ preventScroll: true });
+      detailDialog.scrollTo({ top, behavior: staticMode || reducedQuery.matches ? 'instant' : 'smooth' });
+      markDetailSection(id);
+      return;
+    }
+    const filter = event.target.closest<HTMLButtonElement>('[data-timeline-genre]');
+    if (filter?.dataset.timelineGenre) filterTimeline(filter.dataset.timelineGenre);
+    inspectHeatmap(event.target);
+  });
+  on(detailDialog, 'mouseover', event => inspectHeatmap(event.target));
+  on(detailDialog, 'focusin', event => {
+    if (tocJump && event.target instanceof Node && !tocJump.section.contains(event.target)) tocJump = null;
+    inspectHeatmap(event.target);
+  });
+  on(detailDialog, 'scroll', () => { pinSourceHeader(); syncDetailToc(); }, { passive: true });
+  // Interrupt an in-flight directory jump when the reader takes over scrolling.
+  on(detailDialog, 'wheel', () => { tocJump = null; }, { passive: true });
+  on(detailDialog, 'pointerdown', event => {
+    if (tocJump && event.target instanceof Node && !tocJump.section.contains(event.target)) tocJump = null;
+  }, { passive: true });
+  on(detailDialog, 'keydown', event => {
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) tocJump = null;
+  });
   function renderSourceTable(){sourceView={kind:'table'};showSource(sourceTableHtml(briefing,sourceGroup,sourceFilter,hour));}
 
   function sourceAction(target:Element){
@@ -598,7 +703,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   function renderDetail(kind:string){
     closeSourceRecord(false);
     closeHourDetail(false);
-    const labels:Record<string,string>={overview:'天气概览',sources:'数据与出处',sunset:'晚霞判断',hours:'24 小时明细',wind:'风温湿说明',direction:'太阳位置说明',light:'光线说明',weather:'天色与空气说明','advice-landscape':'风光建议','advice-portrait':'人像建议','advice-street':'街拍建议'};
+    const labels:Record<string,string>={overview:'天气概览',timeline:'拍摄时段',sources:'数据与出处',sunset:'晚霞判断',hours:'24 小时明细',wind:'风温湿说明',direction:'太阳位置说明',light:'光线说明',weather:'天色与空气说明','advice-landscape':'风光建议','advice-portrait':'人像建议','advice-street':'街拍建议'};
     $('#detail .dialog-top span').textContent=`逐光 · ${labels[kind]??'详情'}`;
     const content=el('div','dialog-content');
     // detailHtml escapes all data; it contains no user-authored markup.
@@ -705,21 +810,23 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const detail=saved.detail;if(!detail)return;
     const target=(detail.opener?document.querySelector<HTMLElement>(detail.opener):null)??printedSpreads()[spreadIndex].querySelector<HTMLElement>(`[data-detail="${CSS.escape(detail.kind)}"]`);
     openDetail(detail.kind,target??newspaper);
-    if(detail.kind==='sources'&&detail.sourceView?.kind!=='overview'){
-      sourceOverview=sourcePosition($('#detail-body [data-source-table],#detail-body [data-source-jump]'));
+    if(detail.kind==='sources'&&detail.sourceView&&detail.sourceView.kind!=='overview'){
+      sourceOverview=rebuildSourcePosition(detail.sourceOverview, '[data-source-table],[data-source-jump]');
       sourceGroup=detail.sourceGroup??'weather';sourceFilter=detail.sourceFilter??false;renderSourceTable();
       if(detail.sourceView?.kind==='metric'&&detail.sourceView.field!==undefined&&detail.sourceView.hour!==undefined){
-        sourceTable=sourcePosition($('#detail-body [data-source-cell]'));
+        sourceTable=rebuildSourcePosition(detail.sourceTable, '[data-source-cell]');
         sourceView=detail.sourceView;
         showSource(sourceMetricHtml(briefing,detail.sourceView.hour,detail.sourceView.field),'指标依据');
       }
     }
     const dialog=$<HTMLDialogElement>('#detail');
-    dialog.querySelectorAll<HTMLDetailsElement>('details').forEach((node,index)=>{node.open=detail.expanded?.includes(index)??false;});
+    if(detail.timelineGenre && detailBody.querySelector('[data-timeline-genre]')) filterTimeline(detail.timelineGenre);
+    restoreExpanded(dialog, detail.expanded ?? []);
     dialog.scrollTop=detail.scroll;
     if(detail.anchor){const node=[...dialog.querySelectorAll<HTMLElement>('[data-copy-id]')].find(n=>n.dataset.copyId===detail.anchor!.key);if(node)dialog.scrollTop+=node.getBoundingClientRect().top-dialog.getBoundingClientRect().top-65-detail.anchor.offset;}
     const region=dialog.querySelector<HTMLElement>('.hours-scroll,.source-table-scroll');if(region){region.scrollLeft=detail.tableLeft??0;region.scrollTop=detail.tableTop??0;}
     if(detail.hour!==null&&detail.hour!==undefined){const button=dialog.querySelector<HTMLElement>(`[data-hour-detail="${detail.hour}"]`);if(button){openHourDetail(button);hourDialog.scrollTop=detail.childScroll??0;}}
+    syncDetailToc();pinSourceHeader();
     if(detail.sourceId){const index=briefing.sources.findIndex(source=>source.id===detail.sourceId);const button=dialog.querySelector<HTMLElement>(`[data-source-record="${index}"]`);if(button){openSourceRecord(button);sourceDialog.scrollTop=detail.childScroll??0;}}
   }
   renderHours();renderReadings();setupMode();
@@ -738,8 +845,10 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       const firstCopy=page.querySelector<HTMLElement>('[data-copy-id]');
       return {activeObject:activePeer(),genre,spread:spreadIndex,manualAnchor:firstCopy?{id:firstCopy.dataset.copyId!,offset:Number(firstCopy.dataset.copyOffset??0)}:null,
         scroll:scrollY,progress,reading:paperReadingFraction,paperAnchor:readingAnchor(newspaper,'[data-reading-anchor]'),
-        detail:dialog.open?{kind:activeDetail,scroll:dialog.scrollTop,opener:targetSelector(opener),anchor:readingAnchor(dialog,'[data-copy-id]'),expanded:[...dialog.querySelectorAll('details')].flatMap((n,i)=>n.open?[i]:[]),
+        detail:dialog.open?{kind:activeDetail,scroll:dialog.scrollTop,opener:targetSelector(opener),anchor:readingAnchor(dialog,'[data-copy-id]'),expanded:expandedDetails(dialog),
+          timelineGenre:dialog.querySelector<HTMLButtonElement>('[data-timeline-genre][aria-pressed=true]')?.dataset.timelineGenre,
           childScroll:hourDialog.open?hourDialog.scrollTop:sourceDialog.scrollTop,tableLeft:region?.scrollLeft,tableTop:region?.scrollTop,sourceView,sourceGroup,sourceFilter,
+          sourceOverview:sourceReturn(sourceOverview),sourceTable:sourceReturn(sourceTable),
           hour:hourDialog.open&&hourReturn?Number(hourReturn.button.dataset.hourDetail):null,
           sourceId:sourceDialog.open&&sourceOpener?briefing.sources[Number(sourceOpener.dataset.sourceRecord)]?.id:null}:null,
         place:$<HTMLInputElement>('#place').value,slot:$<HTMLInputElement>('input[name="slot"]:checked',slip).value,preview:!$('#registration').hidden,previewText:$('#registration-text').textContent??'',status:$('#subscription-status').textContent??'',returnScroll,returnTarget,handbookScroll:currentObject==='handbook'?surface.scrollTop:handbookScroll,subscriptionScroll:currentObject==='subscription'?surface.scrollTop:subscriptionScroll};
@@ -762,12 +871,13 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     destroy(){destroyed=true;cancelTurn();unbindPaper();unregister.forEach(fn=>fn());forgetPeer('handbook');forgetPeer('subscription');closeSourceRecord(false);closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);[...reader.getAnimations({subtree:true}),...book.getAnimations(),...slip.getAnimations()].forEach(a=>a.cancel());reader.close();unlockModalPage(holder);reader.remove();const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();unlockModalPage(detailHolder);pocketPaper.remove();document.body.classList.remove('compact','flow-paper','peer-objects','bag-footer-visible');document.body.classList.add('static');}
   };
 }
+type SourceReturn={top:number;left:number;selector:string;expanded:number[]};
 type ReadingAnchor={key:string;offset:number};
 export type ObjectSnapshot={
   activeObject:PeerObject|null;genre:number;place:string;slot:string;preview:boolean;previewText:string;status:string;
   returnScroll:number;returnTarget:string|null;handbookScroll:number;subscriptionScroll:number;
   spread?:number;manualAnchor?:{id:string;offset:number}|null;scroll?:number;progress?:number;reading?:number|null;paperAnchor?:ReadingAnchor|null;
   detail?:{kind:string;scroll:number;opener:string|null;anchor:ReadingAnchor|null;expanded:number[];
-    childScroll?:number;tableLeft?:number;tableTop?:number;sourceView?:{kind:'overview'|'table'|'metric';field?:FieldKey|'light';hour?:number};sourceGroup?:SourceGroup;sourceFilter?:boolean;
-    hour?:number|null;sourceId?:string|null}|null;
+    timelineGenre?:string;childScroll?:number;tableLeft?:number;tableTop?:number;sourceView?:{kind:'overview'|'table'|'metric';field?:FieldKey|'light';hour?:number};sourceGroup?:SourceGroup;sourceFilter?:boolean;
+    sourceOverview?:SourceReturn;sourceTable?:SourceReturn;hour?:number|null;sourceId?:string|null}|null;
 };

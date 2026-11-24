@@ -67,7 +67,7 @@
 **Verification:** L2/L3（含桌面截图）。
 **Evidence:** [T02-E1](ACCEPTANCE.md#t02-e1--三轨跨栏时间轴平衡三栏报纸与晚霞罗盘图验收)。主代理复核 8 份源码/测试文件并目视审阅 4 张 `1440×900` 实景图，修正了晨昏双标引线交叉微瑕并二次截图复验通过；独立运行 13 份单测 343/343 通过、Playwright `--project=wide` 19/19 通过（1 项无外部快照跳过）、`pnpm typecheck`、ESLint（0 warning）与 `git diff --check` 全通，静态文案零防御性免责声明。
 
-### [ ] T03 — 左目录右正文详情阅读层、晚霞热力矩阵、时段表与出处重构
+### [x] T03 — 左目录右正文详情阅读层、晚霞热力矩阵、时段表与出处重构
 
 **Dependencies:** T02
 **Worker:** codex (`gpt-6.2-sol`, `high`)
@@ -103,6 +103,7 @@
 - A2. 晚霞详情彻底消灭 25 行重复 `<details>`，正确渲染热力矩阵（有值态）与紧凑合并横幅（全未知态）；全天时段呈结构化筛选表；光线概览呈辐射走势图与去重近似说明；风光建议滚动高度大幅收敛、无重复倾倒。
 - A3. 受影响单测、Playwright 桌面 E2E（含 `interpretation-v10` 与 `sources-detail`）、`pnpm typecheck`、ESLint（0 warning）、`git diff --check` 及 `1440×900` 桌面实景截图通过主代理核验。
 **Verification:** L2/L3（含桌面截图）。
+**Evidence:** [T03-E1](ACCEPTANCE.md#t03-e1--左目录右正文详情阅读层晚霞热力矩阵与结构化时段表验收)。主代理逐图审阅 `temp/stage05-t03-desktop/` 7 张 `1440×900` 实景图（晚霞未知单横幅、晚霞热力矩阵与读数条、全天时段筛选表与已结束折叠、光线阶段表与辐射/低云 SVG 双图、风光建议左目录含 6 项手册子锚点与文末集中知识引用、共享日刊数据与出处）并核查静态文案零防御性红线；独立运行 14 份单测 355/355 通过、Playwright `--project=wide` 23/23 通过（含 4 项新增 T03 用例）、`pnpm typecheck`、ESLint（0 warning）与 `git diff --check` 全通（旧 fixture `sources-detail.spec.ts` 依赖已下线页头刷新按钮，工作者已在接回旧入口的隔离副本中核验其两项全通）。
 
 ### [ ] T04 — 24 小时横向时间轴矩阵、仪器/表盘精修、外拍手册排版恢复与全站视觉验收
 

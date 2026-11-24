@@ -50,3 +50,28 @@
   - **环境：** macOS 15.7.5 arm64、Node v24.3.0、pnpm 11.26.0、Next.js 16.4.2、Vitest 5.0.5、Playwright 1.64.1。
 
 **T02 A1–A3 全部满足，验收通过。**
+
+### T03-E1 · 左目录右正文详情阅读层、晚霞热力矩阵与结构化时段表验收
+
+2026-11-24 在基线 `5bc5248` 上派发 `codex-bridge` 任务 `stage05-t03-detail-toc-heatmap-tables`（session `01a20d57-0200-7c60-a53e-250206a37a4f`，`gpt-6.2-sol` / `high`），完成 9 份源码/样式/测试文件改动，零触碰受保护边界与共享流程文档。
+
+- **主代理逐行代码、文案红线与桌面视觉审阅结论：**
+  - **左目录右正文双栏阅读层（`.detail-shell`）：** 6 类共享日刊详情（光线概览、全天时段、单个窗口、三题材建议、晚霞判断、共享日刊数据与出处）全部接入左侧粘性目录 `.detail-toc` + 右侧正文 `.detail-main`，保持 `dialog#detail` 作为单一原生垂直滚动容器，完整保留点击定位、滚动联动高亮、跨期刷新 `scrollTop` / `data-copy-id` / 筛选态 / 来源视图返回位置恢复以及 `<noscript>` 线性导出。
+  - **晚霞详情与热力矩阵：** 彻底移除 25 行空 `<details>`；顶部呈现 4 格指标卡 + 方位罗盘与仰角标尺；全未知帧自动合并为单个事实横幅（含平均/最高覆盖率与非合格资格签）；有值时渲染时间×方位热力矩阵、5 档暖色色阶与未知斜线底纹及实时读数栏；判断依据与技术记录（模型版本、近似、R1–R5、JSON）默认折叠。
+  - **全天时段表、光线走势图、题材建议与数据出处：** 全天时段提供 `全部 / 风光 / 人像 / 街拍` 题材筛选与结构化 5 列表格（已结束组默认折叠，全过时自动展开）；光线概览呈现全天阶段表 + SVG 短波辐射与低云量双走势图 + 去重近似方法；风光建议支持 6 项手册子目录跳转，合成期次实测高度收敛至 `2,112 px`，参考知识集中呈现在文末且去 `#/chunks/N · 版本 1` 噪声；数据与出处保留阶段 04 首行期次与 24 小时表下钻。
+  - **视觉证据（存 `temp/stage05-t03-desktop/`，不入库）：** 主代理逐图审阅 7 张 `1440×900` 实景图（`detail-sunset-unknown`、`detail-sunset-heatmap`、`detail-timeline`、`detail-overview-light`、`detail-advice-landscape`、`detail-advice-landscape-references`、`detail-sources`），排版层次清晰、暖纸印记风格统一、零溢出错位；静态文案零防御性免责声明。
+- **主代理独立验证命令与结果（全部退出码 0）：**
+  ```sh
+  pnpm exec vitest run tests/unit/journal-*.test.ts tests/unit/sources-view.test.ts tests/unit/prototype-adapter.test.ts tests/unit/workspace-advice-disclaimer.test.ts
+  pnpm typecheck
+  git ls-files -m -o --exclude-standard -z -- '*.ts' '*.tsx' | xargs -0 pnpm exec eslint --max-warnings=0
+  pnpm exec playwright test tests/e2e/interpretation-v10.spec.ts tests/e2e/home-advice.spec.ts --project=wide
+  git diff --check
+  ```
+  - **单测：** 14 份文件 **355/355 通过**（1 项需数据库环境的缓存用例跳过）。
+  - **桌面 Playwright E2E（`--project=wide`）：** `interpretation-v10.spec.ts` + `home-advice.spec.ts` **23/23 通过**（1 项需外部历史快照跳过；含 4 项新增 T03 目录/热力图/筛选/出处回归用例；Next.js 16.4.2 首次启动遇既有安全公告提醒，同版本重试通过）。
+  - **既有遗留边界说明：** 旧夹具测试 `tests/e2e/sources-detail.spec.ts` 依赖阶段 01 以前已移除的 `.header-refresh` 按钮与非共享日刊入口，在当前主入口不可直接命中；工作者在接回旧入口的隔离副本中独立验证 `sourcesHtml(b, null)` 仍 2/2 通过，确认未引入回归。
+  - **静态检查：** `pnpm typecheck`、全部改动 TS/TSX ESLint `--max-warnings=0` 与 `git diff --check` 全通。
+  - **环境：** macOS 15.7.5 arm64、Node v24.3.0、pnpm 11.26.0、Next.js 16.4.2、Vitest 5.0.5、Playwright 1.64.1。
+
+**T03 A1–A3 全部满足（遗留旧夹具边界已如实核验记录），验收通过。**

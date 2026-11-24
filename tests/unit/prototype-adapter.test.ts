@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GenreAdvice } from '../../src/domain/types';
 import { createInterpretation, deviceReadings, hourReadings } from '../../src/content/interpret';
 import { syntheticBriefing } from '../fixtures/domain-synthetic';
+import { browserJournal } from '../fixtures/shared-journal-browser';
 import { adviceHtml, bookHtml, detailHtml, hourDetailHtml, newspaperHtml, pageHtml, readings, selectedHourSummary, time, range, opportunity } from '../../src/components/prototype-frontend/adapter';
 
 const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字/;
@@ -330,5 +331,28 @@ describe('source reading sheet',()=>{
   expect(html.match(/data-source-record="/g)).toHaveLength(4);expect(html.match(/scope="col"/g)).toHaveLength(4);
   expect(html).not.toContain('<script>');
   b.sources=[];expect(detailHtml(b,'sources',0)).toContain('本次简报未提供来源记录。');
+ });
+});
+
+describe('shared sources and static reading', () => {
+ it('keeps runtime source drill-down controls and uses working native links in static reading', () => {
+  const {data, journal} = browserJournal();
+  const b = data!;
+  b.hours[0].weather.temperature.value = null;
+  b.hours[0].weather.temperature.state = 'missing';
+  const sources = detailHtml(b,'sources',8,null,journal);
+  for (const value of ['class="detail-shell"', '当前期次', '署名与使用许可', 'data-source-table', 'data-source-record="0"', 'data-source-jump="temperature"'])
+   expect(sources).toContain(value);
+  const staticHtml = pageHtml(b,8,null,journal).split('<noscript>')[1];
+  expect(staticHtml).toContain('.static-reading .detail-shell{display:block}');
+  expect(staticHtml).toContain('href="#static-source-0"');
+  expect(staticHtml).toContain('id="static-source-0"');
+  expect(staticHtml).toContain('href="#hour-0"');
+  expect(staticHtml).toContain('href="#static-hours"');
+  const window = journal!.body!.timeline.windows[0];
+  expect(staticHtml).toContain(`class="table-open-btn" data-detail="window-${window.id}"`);
+  expect(staticHtml).toContain(`href="#static-window-${window.id}"`);
+  expect(staticHtml).toContain(`id="static-window-${window.id}"`);
+  expect(staticHtml).not.toContain('id="detail-sec-');
  });
 });

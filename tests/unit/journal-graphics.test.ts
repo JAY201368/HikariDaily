@@ -2,8 +2,8 @@ vi.mock('server-only', () => ({}));
 import { describe, expect, it, vi } from 'vitest';
 import { sharedJournalFixture } from '../fixtures/shared-journal';
 import {
-    journalSkyTimelineHtml, lightMiniTableHtml, opportunityTracksHtml, packOpportunityBars,
-    selectedHourMarker, sunsetCompassSvg, sunsetElevationHtml,
+    journalSkyTimelineHtml, lightMiniTableHtml, lightRadiationChartSvg, lightStageTableHtml, opportunityTracksHtml, packOpportunityBars,
+    selectedHourMarker, sunsetCompassSvg, sunsetElevationHtml, sunsetHeatmapHtml,
 } from '../../src/components/prototype-frontend/journal-graphics';
 
 describe('journal graphics', () => {
@@ -65,4 +65,61 @@ describe('journal graphics', () => {
         expect(html).toContain('局部峰值方位 350–10°，仰角 5–20°');
         expect(sunsetElevationHtml(peak)).toContain('left:5.5556%;width:16.6667%');
     });
+    it('consolidates unknown sunset frames, coverage and qualification in one notice', async () => {
+        const fixture = sharedJournalFixture();
+        const { journal } = await fixture.service(fixture.location.id);
+        const frames = journal!.modelDetails!.sunset.sequence.map((frame, i) => ({
+            ...frame, coverageFraction: i === 0 ? .25 : 0, score: null, level: null, directions: [],
+            qualification: i === 0 ? 'blocked' as const : 'eligible' as const,
+        }));
+        const html = sunsetHeatmapHtml(frames);
+        expect(html.match(/class="sunset-heatmap-empty"/g)).toHaveLength(1);
+        expect(html).toContain(`平均覆盖 ${Math.round(25 / frames.length)}% · 最高 25%`);
+        expect(html).toContain('天气风险阻断');
+        expect(html).not.toMatch(/<details|<button|<table/);
+    });
+
+    it('sorts measured sectors and frame times, keeps known zero and hatches missing scores', async () => {
+        const fixture = sharedJournalFixture();
+        const { journal } = await fixture.service(fixture.location.id);
+        const [first, second] = journal!.modelDetails!.sunset.sequence;
+        const native = first.directions[0];
+        const html = sunsetHeatmapHtml([
+            { ...second, directions: [{ ...native, azimuthRange: [350, 10], score: 0, coverageFraction: 1 }] },
+            { ...first, directions: [{ ...native, azimuthRange: [250, 280], score: .3, coverageFraction: .8 }] },
+        ]);
+        expect(html.indexOf(first.at)).toBeLessThan(html.indexOf(second.at));
+        expect(html.indexOf('250–280° 西')).toBeLessThan(html.indexOf('350–10° 北'));
+        expect(html.match(/class="hm-cell hm-tone-unknown"/g)).toHaveLength(2);
+        expect(html).toContain('着色强度 很低（0.000） · 覆盖率 100%');
+        expect(html).toContain('着色强度 很高（0.300） · 覆盖率 80%');
+        expect(html).toContain('data-heatmap-readout aria-live="polite"');
+        expect(html).not.toContain('<details');
+    });
+
+    it('shows native radiation and low cloud, then uses the documented daylight and total-cloud fallback', async () => {
+        const fixture = sharedJournalFixture();
+        const { data, journal } = await fixture.service(fixture.location.id);
+        const briefing = data!, read = journal!, body = read.body!;
+        briefing.hours[8].weather.cloudLow.value = 42;
+        const measured = lightRadiationChartSvg(body, read, briefing);
+        expect(measured).toContain('短波辐射与低云量');
+        expect(measured).toContain('42%');
+        expect(measured).toContain('500 W/m²');
+        expect(measured).toContain('<path class="light-chart-line"');
+        expect(measured).not.toContain('对应预报区间');
+        for (const hour of briefing.hours) hour.weather.cloudLow.value = null;
+        const historical = { ...read, observer: null };
+        expect(lightRadiationChartSvg(body, historical, briefing)).toContain('短波辐射与总云量');
+        const noRadiation = { ...body, lightSequence: body.lightSequence.map(item =>
+            ({ ...item, directDiffuse: { ...item.directDiffuse, reasons: [] } })) };
+        const fallback = lightRadiationChartSvg(noRadiation, historical, briefing);
+        expect(fallback).toContain('日照时段（天文计算）');
+        expect(fallback).not.toContain('class="light-chart-line"');
+        const stages = lightStageTableHtml(body, read.projectedAt);
+        expect(stages).toContain('大气通透');
+        expect(stages.match(/aria-current="time"/g)).toHaveLength(1);
+        expect(stages.match(/<tr/g)!.length).toBeLessThan(body.lightSequence.length);
+    });
+
 });

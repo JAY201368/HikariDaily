@@ -4,7 +4,7 @@
 
 ## 当前目标
 
-阶段 05（`05-frontend-experience-overhaul`）已于 2026-11-24 初始化（2/4 已验收：T01 `95b7f32`、T02 已通过，T03 进行中），聚焦全站前端信息架构、图形化呈现与阅读体验重构：正文只用绝对时间、保留三栏报纸并压缩正文与图形化（三轨时间轴、光线小表、天气格、晚霞罗盘）、详情升级为左目录右正文阅读层与热力矩阵/结构化时段表、24 小时明细改横向矩阵并恢复外拍手册图文排版。[阶段 05 任务卡](workflow/stages/05-frontend-experience-overhaul/TASKS.md) · [当前流程](workflow/current.md) · [阶段 04 交接](workflow/archive/04-twice-daily-editions/HANDOFF.md) · [阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)
+阶段 05（`05-frontend-experience-overhaul`）已于 2026-11-24 初始化（3/4 已验收：T01 `95b7f32`、T02 `5bc5248`、T03 已通过，T04 进行中），聚焦全站前端信息架构、图形化呈现与阅读体验重构：正文只用绝对时间、保留三栏报纸并压缩正文与图形化（三轨时间轴、光线小表、天气格、晚霞罗盘）、详情升级为左目录右正文阅读层与热力矩阵/结构化时段表、24 小时明细改横向矩阵并恢复外拍手册图文排版。[阶段 05 任务卡](workflow/stages/05-frontend-experience-overhaul/TASKS.md) · [当前流程](workflow/current.md) · [阶段 04 交接](workflow/archive/04-twice-daily-editions/HANDOFF.md) · [阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)
 
 计划本沿用[已确认设计](SHOOTING_PLANNER_DESIGN.md)，本机使用与显式账户同步已接入。新增能力入口需兼容本机快照、上传后的账户计划和既有数据。
 

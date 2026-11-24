@@ -1,5 +1,5 @@
 import type { SharedJournalRead } from '../../shared/journal-read';
-import { journalNewspaperHtml, journalBookHtml, journalAdviceHtml, journalDetailHtml, journalSourcesHtml, journalSunsetHtml, journalWindowHtml } from './journal-view';
+import { journalNewspaperHtml, journalBookHtml, journalAdviceHtml, journalDetailHtml, journalSourcesHtml, journalWindowHtml } from './journal-view';
 import { anomaliesHtml, sourcesNoScriptHtml, sourceRecordHtml } from './sources-view';
 import type { Briefing, Genre, Hour, Metric, RecommendedWindow } from '../../domain/types';
 import { AIR_UNITS, WEATHER_UNITS } from '../../domain/schemas';
@@ -63,7 +63,7 @@ export function hourHtml(b:Briefing,h:Hour,index:number){return `<section id="ho
 /** Sources is a reading sheet: current context first, complete audit details on demand. */
 export function sourcesHtml(b:Briefing,journal:SharedJournalRead|null=null){
  const dataNote=b.state==='ready'?null:visibleDataNote(b);
- const diagnostics=journal ? [] : [...new Set(b.warnings)];
+ const diagnostics=[...new Set(b.warnings)];
  const notices=[...new Set([...(dataNote?[dataNote]:[]),...(b.warnings.some(x=>x.includes('演示数据')||x.includes('人工合成'))?['演示数据：人工合成，非真实预报或观测，不用于判断当前天气。']:[])])];
  const row=(label:string,value:string)=>`<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`;
  const sourceTime=(value:string|null)=>value?stamp(value):'未提供';
@@ -74,14 +74,24 @@ export function sourcesHtml(b:Briefing,journal:SharedJournalRead|null=null){
   <td data-label="数据获取">${s.kind==='astronomical'?'按地点与日期计算':e(sourceTime(s.fetchedAt))}</td>
 
  </tr>`).join('');
+ const facts=row('地点',`${b.location.name} · ${b.location.administrativePath.join(' / ')}`)+row('对应日期',`${b.localDate} · 北京时间`);
+ const catalog=sources?`<table class="sources-catalog"><caption class="sr-only">各来源状态与时间</caption><thead><tr>${['来源／数据集','类型','状态','数据获取'].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${sources}</tbody></table>`:p('本次简报未提供来源记录。');
+ const credits=`<section class="sources-reference sources-credits"><h3>署名与使用许可</h3><p>地点：Open-Meteo Geocoding / <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</p><p>气象：<a href="https://open-meteo.com/en/terms">Open-Meteo 条款</a>、<a href="https://api.met.no/doc/License">MET Norway 许可</a>。各数据集的署名链接保留在上方来源详情中。</p></section>`;
+ const anomalies=anomaliesHtml(b);
+ if(journal)return journalSourcesHtml(journal,b,{
+  facts:facts+row('数据状态',states[b.state]),
+  providers:catalog+p('数据获取时间为本站取得预报的时刻，缓存保留原始获取时间。','sources-caption'),
+  anomalies:(dataNote?p(dataNote,'note'):'')+anomalies,
+  credits,
+ });
  return `<article class="sources-sheet"><header class="sources-intro"><p class="sources-kicker">数据与出处 / REFERENCE</p><h2>来源、更新时间与缺失说明</h2></header>
- ${journal?journalSourcesHtml(journal,b.warnings):''}<section class="sources-context"><h3>本次简报</h3><dl class="sources-facts">
-  ${row('地点',`${b.location.name} · ${b.location.administrativePath.join(' / ')}`)}${row('对应日期',`${b.localDate} · 北京时间`)}${journal?'':row('简报生成',sourceTime(b.generatedAt))}${row('数据状态',states[b.state])}
+ <section class="sources-context"><h3>本次简报</h3><dl class="sources-facts">
+  ${facts}${row('简报生成',sourceTime(b.generatedAt))}${row('数据状态',states[b.state])}
  </dl></section>
- <section class="sources-list"><div class="sources-section-heading"><h3>各来源的状态</h3><span>时间均为北京时间</span></div>${sources?`<table class="sources-catalog"><caption class="sr-only">各来源状态与时间</caption><thead><tr>${['来源／数据集','类型','状态','数据获取'].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${sources}</tbody></table>`:p('本次简报未提供来源记录。')}
+ <section class="sources-list"><div class="sources-section-heading"><h3>各来源的状态</h3><span>时间均为北京时间</span></div>${catalog}
  ${p('“数据获取”是本站取得该份数据的时间，使用缓存时保留原获取时刻；点击来源名可查看适用时段、模型和署名等完整详情。未提供的时间保留为空缺。','sources-caption')}</section>
- ${journal?'<button type="button" class="text-button" data-source-table>查看逐小时数据与指标依据 ↗</button>':''}<section class="sources-notices"><h3>缺失与使用提醒</h3>${notes(notices)}${anomaliesHtml(b)}${diagnostics.length?`<section class="sources-diagnostics"><h4>来源诊断 · ${diagnostics.length} 条</h4>${notes(diagnostics)}</section>`:''}</section>
- <section class="sources-reference sources-credits"><h3>署名与使用许可</h3><p>地点：Open-Meteo Geocoding / <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</p><p>气象：<a href="https://open-meteo.com/en/terms">Open-Meteo 条款</a>、<a href="https://api.met.no/doc/License">MET Norway 许可</a>。各数据集的署名链接保留在上方来源详情中。</p></section></article>`;
+ <section class="sources-notices"><h3>缺失与使用提醒</h3>${notes(notices)}${anomalies}${diagnostics.length?`<section class="sources-diagnostics"><h4>来源诊断 · ${diagnostics.length} 条</h4>${notes(diagnostics)}</section>`:''}</section>
+ ${credits}</article>`;
 }
 const deviceTitles = {wind:'风',direction:'太阳位置',light:'光线',weather:'天色与空气'} as const;
 type DeviceKind = keyof typeof deviceTitles;
@@ -194,10 +204,15 @@ export function newspaperHtml(b:Briefing,advice:AdviceEnhancementResult|null=nul
 export function pageHtml(b:Briefing,hour=16,advice:AdviceEnhancementResult|null=null,journal:SharedJournalRead|null=null){
  const r=b.interpretation.hours[hour],dataNote=visibleDataNote(b);
  const replacements:Record<string,string>={WIND_LABEL:e(r.wind.label),WIND_SHORT:e(r.wind.short),SUN_LABEL:e(r.sun.label),LIGHT_LABEL:e(r.light.label),LIGHT_SHORT:e(r.light.short),SKY_LABEL:e(r.sky.label),RAIN_LABEL:e(r.rain.label),VISIBILITY_LABEL:e(r.visibility.label),AIR_LABEL:e(r.air.label),HOUR_READING:e(`${String(hour).padStart(2,'0')} 时，${r.sky.label}，${r.light.label}`),SENTENCES:selectedHourSummary(r).map((sentence,i)=>`<p${i===0?' id="weather-index"':''}>${e(sentence)}</p>`).join(''),STATE_HIDDEN:b.state==='ready'||!dataNote?' hidden':'',NEWSPAPER:newspaperHtml(b,advice,journal,hour),BOOK:bookHtml(b,advice,journal),FULL_ADVICE:`<section class="full-advice-reading" aria-label="三种题材完整建议">${genres.map(g=>adviceHtml(b,g,advice,journal)).join('')}</section>`,LOCATION_DATE:e(`${b.location.name} · ${b.localDate}`),PLACE:e(b.location.name),HOUR:e(time(b.hours[hour].start)),HOUR_INDEX:String(hour),STATE:e(b.state==='ready'?'':dataNote),SOURCE:e(`预报 · ${time(journal?.weatherCheckedAt??b.generatedAt)}`)};
- const html=template.replace(/@@([A-Z_]+)@@/g,(_,key:string)=>replacements[key]??'')+`<noscript><style>#instruments,#bag-front,#handbook,#book-nav,.subscribe-section,.full-advice-reading,.scroll-caption,dialog{display:none!important}.static-reading{width:min(960px,calc(100% - 48px));overflow-wrap:anywhere}.static-reading pre{white-space:pre-wrap;overflow-wrap:anywhere}.static-reading nav{display:flex;gap:20px;flex-wrap:wrap}.static-reading section{margin-top:28px}.static-reading h2,.static-reading h3{margin:18px 0 10px}</style><section class="empty-state static-reading"><h2>静态阅读说明</h2><nav aria-label="完整日刊目录">${genres.map(g=>`<a href="#static-advice-${g}">${genreNames[g]}建议</a>`).join('')}<a href="#static-timeline">全部时段</a><a href="#static-sunset">晚霞观察</a><a href="#static-sources">数据与出处</a></nav><p>JavaScript 未启用：以下按顺序保留全部字段与来源；地点搜索和小时切换需要脚本。</p><section id="static-overview">${detailHtml(b,'overview',hour,advice,journal)}</section>${genres.map(g=>`<section id="static-advice-${g}">${adviceHtml(b,g,advice,journal)}</section>`).join('')}<section id="static-timeline">${journal?.body?`<h2>全天拍摄时段</h2>${p(journal.body.timeline.introduction.full)}`+journal.body.timeline.windows.map(w=>`<section id="static-window-${e(w.id)}">${journalWindowHtml(journal,w.id)}</section>`).join(''):''}</section>${solarHtml(b)}<section id="static-sunset">${journal?.body?journalSunsetHtml(journal):sunsetHtml(b)}</section><section id="static-sources">${sourcesHtml(b,journal)}</section><section id="static-hours">${sourcesNoScriptHtml(b)}</section>${b.sources.map((_,index)=>sourceRecordHtml(b,index)).join('')}</section></noscript>`;
+ const journalWindows=journal?.body?.timeline.windows;
+ const staticSources=journal?sourcesHtml(b,journal)
+  .replace(/<button type="button" class="paper-action" data-source-table>(.*?)<\/button>/g,'<a class="paper-action" href="#static-hours">$1</a>')
+  .replace(/<button type="button" class="source-name" data-source-record="(\d+)" aria-haspopup="dialog">(.*?)<\/button>/g,'<a class="source-name" href="#static-source-$1">$2</a>')
+  .replace(/<button type="button" data-source-jump="[^"]+" data-source-hour="(\d+)">(.*?)<\/button>/g,'<a href="#hour-$1">$2</a>'):sourcesHtml(b);
+ const html=template.replace(/@@([A-Z_]+)@@/g,(_,key:string)=>replacements[key]??'')+`<noscript><style>#instruments,#bag-front,#handbook,#book-nav,.subscribe-section,.full-advice-reading,.scroll-caption,dialog{display:none!important}.static-reading{width:min(960px,calc(100% - 48px));overflow-wrap:anywhere}.static-reading pre{white-space:pre-wrap;overflow-wrap:anywhere}.static-reading nav{display:flex;gap:20px;flex-wrap:wrap}.static-reading section{margin-top:28px}.static-reading .detail-toc,.static-reading .timeline-filters,.static-reading .hm-readout{display:none}.static-reading .detail-shell{display:block}.static-reading h2,.static-reading h3{margin:18px 0 10px}</style><section class="empty-state static-reading"><h2>静态阅读说明</h2><nav aria-label="完整日刊目录">${genres.map(g=>`<a href="#static-advice-${g}">${genreNames[g]}建议</a>`).join('')}<a href="#static-timeline">全部时段</a><a href="#static-sunset">晚霞观察</a><a href="#static-sources">数据与出处</a></nav><p>JavaScript 未启用：以下按顺序保留全部字段与来源；地点搜索和小时切换需要脚本。</p><section id="static-overview">${detailHtml(b,'overview',hour,advice,journal)}</section>${genres.map(g=>`<section id="static-advice-${g}">${adviceHtml(b,g,advice,journal)}</section>`).join('')}<section id="static-timeline">${journalWindows?detailHtml(b,'timeline',hour,advice,journal)+journalWindows.map(w=>`<section id="static-window-${e(w.id)}">${journalWindowHtml(journal!,w.id)}</section>`).join(''):''}</section>${journalWindows?'':solarHtml(b)}<section id="static-sunset">${detailHtml(b,'sunset',hour,advice,journal)}</section><section id="static-sources">${staticSources}</section><section id="static-hours">${sourcesNoScriptHtml(b)}</section>${b.sources.map((_,index)=>journal?`<section id="static-source-${index}">${sourceRecordHtml(b,index)}</section>`:sourceRecordHtml(b,index)).join('')}</section></noscript>`;
  if(!journal)return html;
  // Native anchors expose the same complete reading sections without JavaScript.
- return html.replace(/<button\b([^>]*\bdata-detail="([^"]+)"[^>]*)>([\s\S]*?)<\/button>/g,(_,attributes:string,kind:string,content:string)=>`<a${attributes.replace(/\s*type="button"/,'')} href="#static-${kind}">${content}</a>`)
+ return html.replace(/ id="detail-sec-[^"]+"/g,'').replace(/<button\b([^>]*\bdata-detail="([^"]+)"[^>]*)>([\s\S]*?)<\/button>/g,(_,attributes:string,kind:string,content:string)=>`<a${attributes.replace(/\s*type="button"/,'')} href="#static-${kind}">${content}</a>`)
   .replace(/<button\b([^>]*\bdata-nav="book"[^>]*)>([\s\S]*?)<\/button>/g,(_,attributes:string,content:string)=>`<a${attributes.replace(/\s*type="button"/,'')} href="#static-advice-landscape">${content}</a>`);
 
 }
