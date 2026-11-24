@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { sharedJournalFixture } from '../fixtures/shared-journal';
 import { bookHtml, detailHtml, newspaperHtml, pageHtml } from '../../src/components/prototype-frontend/adapter';
 import fieldcraft from '../../src/content/knowledge/original-fieldcraft.v1.json';
-import { journalIdentity, journalStatus } from '../../src/components/prototype-frontend/journal-view';
+import { journalBookHtml, journalIdentity, journalStatus } from '../../src/components/prototype-frontend/journal-view';
 describe('shared journal presentation', () => {
     it.each([
         { now: '2026-11-17T08:00:00+08:00', edition: 1, slot: 'morning', label: '晨刊', time: '08:00' },
@@ -72,6 +72,29 @@ describe('shared journal presentation', () => {
         for (const label of ['内容生成', '天气检查', '当前阅读时间', '原始证据', '署名与使用许可'])
             expect(detailHtml(data!, 'sources', 8, null, journal!)).toContain(label);
         expect(html).not.toMatch(/以现场为准|不保证|仅供参考|实际.*仍需.*判断|别抱太大期望|参考价值打折扣/);
+    });
+    it('prints diagrams, film examples and one footer entry per genre, preferring supplied film stock', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const html = bookHtml(data!, null, journal!);
+        const spreads = html.split('<article').slice(1);
+        for (const [index, item] of journal!.body!.genres.entries()) {
+            const [left, right] = spreads[index].split('<section class="book-page">').slice(1);
+            expect(left).toContain(item.manual.composition.id);
+            expect(left).not.toMatch(/journal-manual-visual|journal-page-link/);
+            expect(right).toContain(item.manual.operation.id);
+            expect(right).toContain(item.manual.film.short);
+            expect(right).toContain(item.manual.alternative.id);
+            expect(right).toContain('示例 · ');
+            expect(right).toContain('class="film-can"');
+            expect(right).toContain(`data-diagram="${item.genre === 'landscape' ? 'horizon' : item.genre}"`);
+            expect(spreads[index].match(/class="paper-action journal-page-link"/g)).toHaveLength(1);
+        }
+        expect(journalBookHtml(journal!)).not.toContain('class="film-can"');
+        data!.advice.landscape.film = { ...data!.advice.landscape.film, type: '彩色反转片', sensitivity: '低感' };
+        const landscape = journalBookHtml(journal!, data!).split('</article>')[0];
+        expect(landscape).toContain('FUJICHROME PROVIA 100F');
+        expect(landscape).not.toContain('示例 · ');
     });
     it('renders complete authored prose and groups repeated evidence once per sheet', async () => {
         const f = sharedJournalFixture();

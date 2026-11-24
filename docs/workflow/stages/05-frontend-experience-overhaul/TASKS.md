@@ -105,7 +105,7 @@
 **Verification:** L2/L3（含桌面截图）。
 **Evidence:** [T03-E1](ACCEPTANCE.md#t03-e1--左目录右正文详情阅读层晚霞热力矩阵与结构化时段表验收)。主代理逐图审阅 `temp/stage05-t03-desktop/` 7 张 `1440×900` 实景图（晚霞未知单横幅、晚霞热力矩阵与读数条、全天时段筛选表与已结束折叠、光线阶段表与辐射/低云 SVG 双图、风光建议左目录含 6 项手册子锚点与文末集中知识引用、共享日刊数据与出处）并核查静态文案零防御性红线；独立运行 14 份单测 355/355 通过、Playwright `--project=wide` 23/23 通过（含 4 项新增 T03 用例）、`pnpm typecheck`、ESLint（0 warning）与 `git diff --check` 全通（旧 fixture `sources-detail.spec.ts` 依赖已下线页头刷新按钮，工作者已在接回旧入口的隔离副本中核验其两项全通）。
 
-### [ ] T04 — 24 小时横向时间轴矩阵、仪器/表盘精修、外拍手册排版恢复与全站视觉验收
+### [x] T04 — 24 小时横向时间轴矩阵、仪器/表盘精修、外拍手册排版恢复与全站视觉验收
 
 **Dependencies:** T03
 **Worker:** codex (`gpt-6.2-sol`, `high`)
@@ -133,3 +133,4 @@
 - A2. 外拍手册清晰呈现受光示意图与胶片罐插画、左右对开充实平衡、无重复详情链接、长段续页无溢出且无页内滚动。
 - A3. 全部单测、Playwright 桌面 E2E（`--project=wide`）、`pnpm typecheck`、ESLint（0 warning）、`pnpm build`、`git diff --check` 全通，且 `temp/stage05-desktop/` 全套 `1440×900` 桌面实景图通过主代理逐图审阅与静态文案零防御性红线复核。
 **Verification:** L3（全量构建 + 桌面 E2E + 全表面视觉核验）。
+**Evidence:** [T04-E1](ACCEPTANCE.md#t04-e1--24-小时横向时间轴矩阵仪器表盘精修外拍手册图文恢复与全站桌面构建验收)。主代理逐图审阅 `temp/stage05-t04-desktop/` 8 张 `1440×900` 实景图（24 小时横向矩阵与全天一致摘要条、整点详述弹层、夜间太阳方位仪与测光表去复读/去无关定义、表盘小时摘要卡、外拍手册风光与人像受光示意图+胶片罐插画+单一详情入口、首页全貌）并确认零防御性免责声明与零边界越界；独立运行 22 份单测 1300/1300 通过（1 项 DB 缓存跳过）、Playwright `--project=wide` 30/30 + 订阅覆盖层 1/1 通过、`pnpm typecheck`、0-warning ESLint、`pnpm build`（同版本 Next.js `16.4.2`，20/20 静态页通过）与 `git diff --check` 全通。

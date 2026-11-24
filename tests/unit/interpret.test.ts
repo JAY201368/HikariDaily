@@ -332,13 +332,35 @@ describe("V08C device explanations", () => {
     expect(d.direction.fields.map((f) => f.name)).toEqual(["方位", "高度"]);
     expect(d.direction.trend).toMatchObject({ value: hour.light.altitude, key: "above" });
     expect(d.light.fields.slice(1).map((f) => f.value)).toEqual(["低云很多（80%）", "中云有一些（50%）", "高云少（20%）"]);
-    expect(d.light.reference).toHaveLength(3);
+    expect(d.light.reference).toHaveLength(1);
     expect(d.weather.fields).toEqual(expect.arrayContaining([
       { name: "雨", value: "小雨 · 约 0.8 毫米/小时" }, { name: "降水概率", value: "67%" },
       { name: "能见度", value: "朦胧 · 4.2 公里" }, { name: "空气", value: "空气中等 · 美国标准 AQI 73" },
       { name: "PM2.5", value: "17.3 μg/m³" }, { name: "PM10", value: "29.8 μg/m³" },
     ]));
     expect(d.weather.reference).toContain("空气质量和能见度是两回事，空气差不等于看不远。");
+  });
+  it.each([
+    [4, -12, "城市灯光"], [5, -6, "建筑剪影"], [6, 0, "拉长投影"],
+    [9, 15, "侧逆光"], [10, 35, "立体感"], [12, 36, "屋檐或树荫"],
+    [18, -2, "西边仍有余光"], [20, -12, "街灯和橱窗"], [20, null, "暂时算不出来"],
+  ] as const)("explains the shooting implication at %s:00 and solar altitude %s", (hour, altitude, guidance) => {
+    const current = { ...base, start: at(hour), light: { ...base.light, altitude } };
+    const readings = hourReadings(current);
+    const direction = explain(current).direction;
+    expect(direction.meaning).toEqual([expect.stringContaining(guidance)]);
+    if (altitude !== null) expect(direction.meaning).not.toContain(readings.sun.detail);
+    expect(direction.reference).toEqual(["方位北 0° 顺时针计算，高度 0° 即地平线。"]);
+  });
+  it.each([
+    ["night", "direct", -15, undefined], ["unknown", "unknown", null, undefined],
+    ["blue", "unknown", -5, "天空高光"], ["golden", "direct", 1, "天空高光"],
+    ["day", "diffuse", 40, "柔光："], ["day", "direct", 40, "硬光："],
+    ["day", "direct", 20, "硬光："], ["day", "variable", 40, "忽明忽暗："],
+    ["day", "unknown", 40, undefined],
+  ] as const)("keeps the glossary relevant to %s / %s / %s", (phase, character, altitude, reference) => {
+    const current = { ...base, light: { ...base.light, phase, character, altitude } };
+    expect(explain(current).light.reference).toEqual(reference ? [expect.stringContaining(reference)] : []);
   });
   it("keeps simultaneous stale/conflict, all field notices, and supplied comparison values without IDs", () => {
     const hour = structuredClone(base);

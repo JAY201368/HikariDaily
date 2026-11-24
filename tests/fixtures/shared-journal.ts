@@ -1,5 +1,6 @@
 import { editionSlotFromInstant, type JournalEditionSlot } from '../../src/shared/journal-schedule';
 import { calculateSolarEvents } from '../../src/domain/solar';
+import { shanghaiIso } from '../../src/domain/time';
 import { generationFixture } from './journal-generation/synthetic';
 import { prepareJournalModels, projectJournalModels } from '../../src/server/journal/generation/service';
 import { fuseJournalAnalysis } from '../../src/domain/photography/fusion';
@@ -9,7 +10,7 @@ import type { JournalReader } from '../../src/server/journal/reader';
 import { createSharedBriefingService } from '../../src/server/briefing-service/shared-service';
 
 /** Explicit synthetic evidence; never calls a provider, account model or DB. */
-export function sharedJournalFixture(options: { now?: string; edition?: number; slot?: JournalEditionSlot; status?: 'published' | 'preparing' | 'foundation' | 'updating'; missing?: boolean; partial?: boolean; noOpportunity?: boolean; date?: string; backgroundUpdating?: boolean } = {}) {
+export function sharedJournalFixture(options: { now?: string; edition?: number; slot?: JournalEditionSlot; status?: 'published' | 'preparing' | 'foundation' | 'updating'; missing?: boolean; partial?: boolean; noOpportunity?: boolean; date?: string; backgroundUpdating?: boolean; variedWeather?: boolean } = {}) {
   let input = generationFixture();
   if(options.date){
     const shift=Date.parse(options.date)-Date.parse(input.evidence.target.localDate);
@@ -20,8 +21,17 @@ export function sharedJournalFixture(options: { now?: string; edition?: number; 
   if(options.date)input.solar=calculateSolarEvents(options.date,input.evidence.target);
   const temperature = structuredClone(input.evidence.series[0]);
   Object.assign(temperature, { id: 'synthetic:temperature:surface', field: 'temperature', unit: '°C', rawUnit: '°C' });
-  temperature.samples.forEach(s => { s.value = 22; });
+  temperature.samples.forEach(s => {
+    const hour = Number(shanghaiIso(s.validTime).slice(11, 13));
+    s.value = options.variedWeather ? Math.round(17 + 7 * Math.cos((hour - 14) * Math.PI / 12)) : 22;
+  });
   input.evidence.series.push(temperature);
+  if (options.variedWeather) {
+    const air = structuredClone(temperature);
+    Object.assign(air, { id: 'synthetic:air:surface', field: 'referenceAqi', unit: 'USAQI', rawUnit: 'USAQI' });
+    air.samples.forEach(s => { s.value = 123; });
+    input.evidence.series.push(air);
+  }
   if (options.missing) for (const s of input.evidence.series) for (const sample of s.samples) Object.assign(sample, { value: null, state: 'missing', reasonCode: 'SYNTHETIC_MISSING' });
   const models = prepareJournalModels({ ...input, now: options.now ?? input.now });
   const fusion = fuseJournalAnalysis(models.photography, models.sunset, null);

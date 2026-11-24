@@ -75,3 +75,29 @@
   - **环境：** macOS 15.7.5 arm64、Node v24.3.0、pnpm 11.26.0、Next.js 16.4.2、Vitest 5.0.5、Playwright 1.64.1。
 
 **T03 A1–A3 全部满足（遗留旧夹具边界已如实核验记录），验收通过。**
+
+### T04-E1 · 24 小时横向时间轴矩阵、仪器/表盘精修、外拍手册图文恢复与全站桌面构建验收
+
+2026-11-24 在基线 `9b77e5c` 上派发 `codex-bridge` 任务 `stage05-t04-24h-matrix-handbook-qa`（session `01a20d71-946a-7ff1-bb12-29f11eee612e`，`gpt-6.2-sol` / `high`），完成 14 份源码/样式/测试文件改动，零触碰受保护边界（`src/domain/photography/`、`prototype/`、`src/components/shooting-planner/`、`src/components/account/`、`package.json` 及共享流程文档）。
+
+- **主代理逐行代码、文案红线与桌面视觉审阅结论：**
+  - **24 小时横向时间轴矩阵（`adapter.ts` + `runtime.ts` + `globals.css`）：** 自动检测全天 24 小时恒定维度（如远景、空气或降水）并提炼至表格上方「全天一致」摘要条，避免 24 格重复折行；主体呈现 `00`–`23` 整点横向列 + 左侧粘性指标行头（天色、气温附 24 小时 SVG 迷你折线走势、降水、风力、带色块光线及非常量维度），当前小时与表盘选中小时高亮联动，点击任意整点正常打开 `#hour-detail` 弹层并保留返回焦点与期次刷新恢复。
+  - **仪器详情与表盘摘要精修（`devices.ts` + `adapter.ts` + `runtime.ts`）：** 太阳方位仪 `directionMeaning` 取消对读数的机械复读，改为按太阳高度阶段输出拍摄含义（日落后提示自然光退去与人工光/夜景、低角度提示长投影与侧逆光、中低/高角度提示投影与光位）；测光表/光线仪 `lightReferences` 按当前光线类型动态收敛，天黑时段只说明人工光与夜景、不再堆砌白昼柔光/硬光/忽明忽暗三条科普定义；表盘下方 `.reading-index` 升级为带标签的报刊记录风格小时摘要卡（天色气温、光线、风况远景与关键提示）。
+  - **外拍手册图文恢复与版面平衡（`journal-view.ts` + `handbook-pagination.ts` + `globals.css`）：** 在共享日刊外拍手册恢复每个题材的受光示意图（`diagramHtml`）与经典胶片罐插画卡（`filmIllustrationHtml` + `filmLabel`），左页排 `时机 / 用光 / 取景`，右页排 `受光示意图 / 操作 / 胶片 / 备选`；`paginateJournalHandbook` 基于 `Intl.Segmenter` 与不可分割块（`.journal-manual-visual`、首段 `.film-cans`）完成定纸续页，无页内滚动或截字；取消左右两页重复入口，每个题材仅在末页页脚保留唯一 `完整XX建议与依据 ↗`。
+  - **视觉证据（存 `temp/stage05-t04-desktop/`，不入库）：** 主代理逐图目视审阅全部 8 张 `1440×900` 实景图（`hours-matrix-1440x900.png`、`hours-detail-popup-1440x900.png`、`device-direction-night-1440x900.png`、`device-light-night-1440x900.png`、`bag-dial-card-1440x900.png`、`handbook-landscape-1440x900.png`、`handbook-portrait-1440x900.png`、`newspaper-final-1440x900.png`），整体版面层次、对齐、印刷暖纸材质与信息可读性一致，零重叠裁切与零防御性免责声明。
+- **主代理独立验证命令与结果（全部退出码 0）：**
+  ```sh
+  pnpm exec vitest run tests/unit/journal-*.test.ts tests/unit/interpret*.test.ts tests/unit/prototype-adapter.test.ts tests/unit/sources-view.test.ts tests/unit/workspace-advice-disclaimer.test.ts
+  pnpm typecheck
+  git diff --name-only -- '*.ts' '*.tsx' | xargs pnpm exec eslint --max-warnings=0
+  pnpm exec playwright test tests/e2e/interpretation-v10.spec.ts tests/e2e/home-advice.spec.ts tests/e2e/handbook-overlay.spec.ts tests/e2e/peer-objects.spec.ts --project=wide
+  pnpm exec playwright test tests/e2e/subscription-overlay.spec.ts --project=wide
+  pnpm build
+  git diff --check
+  ```
+  - **单测：** 22 份文件 **1300/1300 通过**（1 项需数据库环境的 `journal-store-cache.test.ts` 用例跳过）。
+  - **桌面 Playwright E2E（`--project=wide`）：** `interpretation-v10` + `home-advice` + `handbook-overlay` + `peer-objects` **30/30 通过**（1 项需获批外部历史快照跳过）；`subscription-overlay` **1/1 通过**（首次启动遇 Next.js 16.4.2 既有安全公告提醒，同版本重试通过）；`prototype-frontend.spec.ts` 已同步更新选择器，其在非 `HIKARI_SOURCE_MODE=fixture` 默认模式下按预期跳过 21/21。
+  - **静态检查与完整构建：** `pnpm typecheck` 通过；全部 13 份改动 TS/TSX 文件 ESLint `--max-warnings=0` 零告警；`pnpm build`（同版本 Next.js `16.4.2`，首次遇已知安全公告提醒，重试编译 2.8s、TypeScript 2.6s、生成 20/20 静态页通过；仅存在既有 `src/server/journal/model/codex.ts:75` 两项 Turbopack 路径追踪提示）；`git diff --check` 通过。
+  - **环境：** macOS 15.7.5 arm64、Node v24.3.0、pnpm 11.26.0、Next.js 16.4.2、Vitest 5.0.5、Playwright 1.64.1。
+
+**T04 A1–A3 全部满足，阶段 05（4/4 任务卡）验收通过，待用户确认归档。**

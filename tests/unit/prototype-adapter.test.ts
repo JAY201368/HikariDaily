@@ -4,7 +4,7 @@ import type { GenreAdvice } from '../../src/domain/types';
 import { createInterpretation, deviceReadings, hourReadings } from '../../src/content/interpret';
 import { syntheticBriefing } from '../fixtures/domain-synthetic';
 import { browserJournal } from '../fixtures/shared-journal-browser';
-import { adviceHtml, bookHtml, detailHtml, hourDetailHtml, newspaperHtml, pageHtml, readings, selectedHourSummary, time, range, opportunity } from '../../src/components/prototype-frontend/adapter';
+import { adviceHtml, bookHtml, detailHtml, hourDetailHtml, hoursHtml, newspaperHtml, pageHtml, readings, selectedHourCardHtml, selectedHourSummary, time, range, opportunity } from '../../src/components/prototype-frontend/adapter';
 
 const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字/;
 
@@ -136,12 +136,16 @@ describe('V08B instrument screens and hourly reading',()=>{
   r.sentences=['多云，无雨，23°C。','阵风 4 级，三脚架容易抖。','这一小时风很大，别架三脚架。'];
   r.light.label='柔光';r.visibility.label='很清晰';r.air.label='空气中等';
   expect(selectedHourSummary(r)).toEqual([r.sentences[0],r.sentences[1],'光线：柔光 · 远景：很清晰','空气中等',r.sentences[2]]);
-  const html=pageHtml(b,6).split('class="reading-index"')[1].split('</div>')[0];
-  expect(html).toContain(selectedHourSummary(r).map((x,i)=>`<p${i===0?' id="weather-index"':''}>${x}</p>`).join(''));
-  r.sentences=r.sentences.slice(0,2);r.light.label='光线不明';r.visibility.label='远景不明';r.air.label='空气不明';
-  expect(selectedHourSummary(r)).toEqual([r.sentences[0],'光线：光线不明 · 远景：远景不明','空气不明',r.sentences[1]]);
-  r.air.label='<script>alert(1)</script>';
-  expect(pageHtml(b,6).split('class="reading-index"')[1].split('</div>')[0]).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  const card=selectedHourCardHtml(r);
+  expect(pageHtml(b,6)).toContain(card);
+  expect(card).toContain('<p id="weather-index" class="reading-card-lead">多云，无雨，23°C。</p>');
+  expect(card).toContain('<dt>光线</dt><dd>柔光</dd>');
+  expect(card).toContain('<dt>远景</dt><dd>很清晰</dd>');
+  expect(card).toContain('<dt>空气</dt><dd>中等</dd>');
+  expect(card).toContain('<p class="reading-card-note">阵风 4 级，三脚架容易抖。这一小时风很大，别架三脚架。</p>');
+  r.sentences=[r.sentences[0],'<script>alert(1)</script>'];r.air.label='<img>';
+  expect(selectedHourCardHtml(r)).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  expect(selectedHourCardHtml(r)).toContain('&lt;img&gt;');
  });
  it('prints interpretation labels and sentences without recalculating raw metrics',()=>{
   const b=syntheticBriefing(),r=b.interpretation.hours[6];
@@ -152,7 +156,7 @@ describe('V08B instrument screens and hourly reading',()=>{
   const html=pageHtml(b,6),scene=html.split('<section class="bag-scene"')[1].split('<section class="handbook"')[0];
   for(const value of [r.wind.label,r.wind.short,r.sun.label,r.light.label,r.light.short,r.sky.label,r.rain.label,r.visibility.label,r.air.label,...r.sentences])expect(scene).toContain(value);
   expect(scene).toContain('aria-valuetext="06 时，多云，柔光"');
-  expect(scene).toContain('aria-live="polite"');expect(scene).toContain('<p id="weather-index">多云，小雨，20°C。</p>');
+  expect(scene).toContain('aria-live="polite"');expect(scene).toContain('<p id="weather-index" class="reading-card-lead">多云，小雨，20°C。</p>');
   expect(scene).toContain('美国标准');expect(scene).toContain('预报 · 12:00');
   for(const old of ['m/s','μg/m³','US_EPA','PM2.5','PM10','预报光照解释','condition-index','solar-index','light-index','hour-note'])expect(scene).not.toContain(old);
   expect(readings(b,6)).not.toHaveProperty('light');expect(readings(b,6)).not.toHaveProperty('stage');
@@ -192,12 +196,22 @@ describe('V08C separate instrument details',()=>{
   for(const forbidden of ['open-meteo','US_EPA','有效 ·','暂无数据','窗口','本版','模型提示','依据置信度','不适用','漫射','金调','主推荐','读数来自所选小时的简报','不保证','非现场'])expect(html).not.toContain(forbidden);
  });
  it('isolates all four field sets, solar events and references',()=>{
-  const b=syntheticBriefing(),wind=detailHtml(b,'wind',0),sun=detailHtml(b,'direction',0),light=detailHtml(b,'light',0),weather=detailHtml(b,'weather',0);
+  const b=syntheticBriefing(),night=b.hours[0];
+  night.light={...night.light,phase:'night',altitude:-20,azimuth:60};
+  const nightReading=hourReadings(night);
+  Object.assign(b.interpretation.hours[0],nightReading,{devices:deviceReadings(night,nightReading,b.solar)});
+  const wind=detailHtml(b,'wind',0),sun=detailHtml(b,'direction',0),light=detailHtml(b,'light',0),weather=detailHtml(b,'weather',0);
   for(const field of ['阵风','风向','气温','湿度','3 级发丝乱'])expect(wind).toContain(field);
   for(const field of ['PM2.5','低云','能见度','日出'])expect(wind).not.toContain(field);
   for(const field of ['方位','高度','日出','日落','清晨黄金时刻','傍晚黄金时刻','清晨蓝调时刻','傍晚蓝调时刻'])expect(sun).toContain(field);
   for(const field of ['PM2.5','湿度','低云'])expect(sun).not.toContain(field);
-  for(const field of ['总云','低云','中云','高云','柔光：','硬光：','忽明忽暗：'])expect(light).toContain(field);
+  for(const field of ['总云','低云','中云','高云','灯光和夜景'])expect(light).toContain(field);
+  for(const reference of ['柔光：','硬光：','忽明忽暗：'])expect(light).not.toContain(reference);
+  expect(sun).toContain('适合借助城市灯光');expect(sun).not.toContain(nightReading.sun.detail);
+  const day=b.hours[12];day.light={...day.light,phase:'day',character:'diffuse'};
+  const r=hourReadings(day);b.interpretation.hours[12].devices=deviceReadings(day,r,b.solar);
+  const dayLight=detailHtml(b,'light',12);
+  expect(dayLight).toContain('柔光：');expect(dayLight).not.toMatch(/硬光：|忽明忽暗：/);
   for(const field of ['PM2.5','湿度','日出','能见度'])expect(light).not.toContain(field);
   for(const field of ['天色','降水概率','能见度','空气','PM2.5','PM10','两回事'])expect(weather).toContain(field);
   for(const field of ['湿度','低云','日出'])expect(weather).not.toContain(field);
@@ -220,39 +234,64 @@ describe('V08C separate instrument details',()=>{
 });
 
 
-describe('V08D eight-column daily table and raw source audit',()=>{
+describe('24-hour matrix and raw source audit',()=>{
  const rebuild=(b:ReturnType<typeof syntheticBriefing>)=>{b.interpretation=createInterpretation({...b,now:b.generatedAt});};
- it('renders 24 semantic rows using interpretation labels and generatedAt marks, not the selected dial hour',()=>{
+ it('compares 24 columns and marks the current and selected hour independently',()=>{
   const b=syntheticBriefing();b.generatedAt='2026-10-22T09:30:00+08:00';
   const win=(start:string,end:string,reasonCodes=['D2'])=>({start,end,reasonCodes,status:'future' as const,reasons:[],limitations:[],sourceIds:[]});
   b.advice.landscape.recommendedWindows=[win(b.hours[9].start,b.hours[9].end)];
   b.advice.portrait.recommendedWindows=[win(b.hours[9].start,b.hours[9].end)];
   b.advice.street.recommendedWindows=[win(b.hours[9].start,b.hours[9].end,['D0'])];
   b.hours[10].risks=[{code:'strong-wind',start:b.hours[10].start,end:b.hours[10].end,message:'hidden-raw-message',sourceIds:['raw-source-id']}];
+  b.hours[9].weather.temperature={value:20,state:'ok',sourceIds:['synthetic-weather'],notes:[]};
   rebuild(b);
-  const r=b.interpretation.hours[9];r.temperature.label='20°C';r.sky.label='独有天色标签';r.rain.label='独有雨标签';
+  const r=b.interpretation.hours[9];r.sky.label='独有天色标签';r.rain={...r.rain,key:'light',label:'独有雨标签'};
   const html=detailHtml(b,'hours',22);
-  expect(html).toContain('<caption>今天24小时的天气和光线</caption>');
-  expect(html.match(/scope="col"/g)).toHaveLength(8);expect(html.match(/scope="row"/g)).toHaveLength(24);
-  expect(html.match(/<tr data-hour=/g)).toHaveLength(24);expect(html.match(/aria-current="time"/g)).toHaveLength(1);
-  expect(html).toContain('<tr data-hour="9" class="hour-current" aria-current="time">');
+  expect(html).toContain('<caption class="sr-only">今天24小时的天气和光线</caption>');
+  expect(html.match(/scope="col"/g)).toHaveLength(25);
+  expect(html.match(/<th scope="col" data-hour=/g)).toHaveLength(24);
+  expect(html.match(/aria-current="time"/g)).toHaveLength(1);
+  expect(html).toContain('<th scope="col" data-hour="9" class="hour-current" aria-current="time">');
+  expect(html).toContain('<th scope="col" data-hour="22" class="hour-future hour-selected">');
+  expect(hoursHtml(b)).not.toContain('hour-selected');
   expect(html).toContain('现在');expect(html).toContain('好时段 · 风光、人像');expect(html).not.toContain('好时段 · 街拍');
-  expect(html).toContain('⚠ 风很大');expect(html).toContain('class="hour-past"');
-  expect(html).toContain('<span class="hour-label">20°</span>');
-  for(const key of ['sky','rain','wind','visibility','air','light'] as const)expect(html).toContain(r[key].label);
+  expect(html).toContain('title="风很大"');expect(html).toContain('⚠');expect(html).toContain('class="hour-past"');
+  expect(html).toContain('>20°</td>');
+  for(const key of ['sky','rain','wind','light'] as const)expect(html).toContain(r[key].label);
+  expect(html).toContain('<dt>远景</dt><dd>不明</dd>');
   expect(html).toContain('2026-10-22 · 北京时间 · 天气为预报，光线为推算');
   expect(html).toContain('tabindex="0" role="region" aria-label=');
   expect(html.match(/data-hour-detail="/g)).toHaveLength(24);
-  expect(html.match(/<tr /g)).toHaveLength(24);expect(html).not.toContain('colspan');
   expect(html).toContain('aria-label="09:00，天气和光线说明"');
-  const row=html.split('<tr data-hour="9"')[1].split('</tr>')[0];
-  expect(row.split('</th>')[0]).toContain('好时段 · 风光、人像');
-  expect(row.split('</th>')[1]).not.toContain('hour-recommendation');
+  expect(html).toContain('colspan="24"><svg class="hours-temp-curve"');
   const popup=hourDetailHtml(b,9);
   expect(popup).toContain(`${b.location.name} · ${b.localDate} · 09:00 · 北京时间`);
   for(const key of ['sky','temperature','rain','wind','visibility','air','light'] as const)expect(popup).toContain(r[key].detail);
   for(const raw of ['data-field','raw-source-id','hidden-raw-message','来源分歧','对比来源','有效 ·','暂无数据','US_EPA'])expect(html).not.toContain(raw);
-  expect(detailHtml(b,'hours',0)).toBe(html);
+ });
+ it('moves only constant scenery and air labels into the strip, and breaks the curve at missing temperatures',()=>{
+  const b=syntheticBriefing();
+  for(const [i,hour] of b.hours.entries()){
+   if(i!==2)hour.weather.temperature={value:10+i,state:'ok',sourceIds:['synthetic-weather'],notes:[]};
+  }
+  rebuild(b);
+  for(const hour of b.interpretation.hours){
+   hour.visibility={...hour.visibility,label:'很清晰'};
+   hour.air={...hour.air,label:'空气对敏感人群不健康',key:'sensitive'};
+  }
+  const constant=hoursHtml(b);
+  expect(constant).toContain('全天一致');expect(constant).toContain('<dt>远景</dt><dd>很清晰</dd>');
+  expect(constant).toContain('<dt>空气</dt><dd>对敏感人群不健康（美国标准）</dd>');
+  expect(constant).not.toMatch(/data-metric="(visibility|air)"/);
+  for(const key of ['sky','temperature','rain','wind','light'])expect(constant).toContain(`data-metric="${key}"`);
+  expect(constant.match(/<ellipse /g)).toHaveLength(23);
+  expect(constant).toMatch(/<path d="M0\.5[^"]*M3\.5/);
+  b.interpretation.hours[9].visibility.label='清晰';b.interpretation.hours[10].air.label='空气良好';
+  b.interpretation.hours[10].air.key='good';
+  const varying=hoursHtml(b);
+  expect(varying).not.toContain('hours-constant-summary');
+  expect(varying).toContain('data-metric="visibility"');expect(varying).toContain('data-metric="air"');
+  expect(varying).toContain('title="空气对敏感人群不健康">敏感注意');
  });
  it('retains all 24 complete raw hours and solar notes at the end of sources, once in noscript',()=>{
   const b=syntheticBriefing();b.solar.notes=['morningBlue technical note <script>'];
@@ -268,7 +307,7 @@ describe('V08D eight-column daily table and raw source audit',()=>{
  it('escapes table labels, details and supplied semantic marks',()=>{
   const b=syntheticBriefing(),r=b.interpretation.hours[0];r.sky.label='<script>';r.sky.detail='<img onerror=x>';
   r.marks.recommendation='<b>好时段</b>';r.marks.risks=['<svg>'];
-  const html=detailHtml(b,'hours',0)+hourDetailHtml(b,0);for(const value of ['&lt;script&gt;','&lt;img onerror=x&gt;','&lt;b&gt;好时段&lt;/b&gt;','⚠ &lt;svg&gt;'])expect(html).toContain(value);
+  const html=detailHtml(b,'hours',0)+hourDetailHtml(b,0);for(const value of ['&lt;script&gt;','&lt;img onerror=x&gt;','&lt;b&gt;好时段&lt;/b&gt;','&lt;svg&gt;'])expect(html).toContain(value);
   expect(html).not.toMatch(/<script>|<img|<svg>/);
  });
  it('keeps complete deduplicated hourly explanation and escapes its location context',()=>{

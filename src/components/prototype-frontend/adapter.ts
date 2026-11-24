@@ -34,6 +34,11 @@ export function selectedHourSummary(r:Briefing['interpretation']['hours'][number
  // Preserve every authored sentence, especially the final risk or genre advice.
  return [...r.sentences.slice(0,-1),...context,...r.sentences.slice(-1)];
 }
+export function selectedHourCardHtml(r:Briefing['interpretation']['hours'][number]):string {
+ const [lead,...sentences]=r.sentences;
+ const metrics=[['光线',r.light.label],['远景',r.visibility.label],['风况',r.wind.label],['空气',r.air.label.replace(/^空气/u,'')]];
+ return `<div class="reading-card"><p id="weather-index" class="reading-card-lead">${e(lead)}</p><dl class="reading-card-grid">${metrics.map(([label,value])=>`<div><dt>${label}</dt><dd>${e(value)}</dd></div>`).join('')}</dl>${sentences.length?p(sentences.join(''),'reading-card-note'):''}</div>`;
+}
 export function readings(b:Briefing, hour:number) {
  const d=b.hours[hour];
  return {time:time(d.start),wind:metric(d.weather.windSpeed.value),gust:metric(d.weather.windGust.value),temperature:metric(d.weather.temperature.value),humidity:metric(d.weather.humidity.value),cloud:metric(d.weather.cloudTotal.value),rain:metric(d.weather.precipitation.value),visibility:metric(d.weather.visibility.value===null?null:d.weather.visibility.value/1000,1),aqi:metric(d.air.referenceAqi.value),pm25:metric(d.air.pm25.value),pm10:metric(d.air.pm10.value),azimuth:metric(d.light.azimuth,1),altitude:metric(d.light.altitude,1)};
@@ -109,16 +114,58 @@ export function deviceHtml(b:Briefing,kind:DeviceKind,hour:number){
  const r=b.interpretation.hours[hour],d=r.devices[kind],main=kind==='wind'?r.wind:kind==='direction'?r.sun:kind==='light'?r.light:r.sky;
  return `<h2>${deviceTitles[kind]}</h2>${p(`${time(b.hours[hour].start)} · 北京时间`,'note')}<section class="device-reading"><h3>读数</h3>${p(main.label,'detail-reading')}${d.notices.length?`<div class="detail-notices" role="note">${notes(d.notices)}</div>`:''}<dl class="device-fields">${d.fields.map(f=>`<div><dt>${e(f.name)}</dt><dd>${e(f.value)}</dd></div>`).join('')}</dl></section><section class="device-meaning"><h3>这意味着什么</h3>${d.meaning.map(x=>p(x)).join('')}${d.reference.map(x=>p(x,'note')).join('')}${kind==='direction'?solarHtml(b):''}</section><section class="device-day"><h3>今天的走势</h3>${deviceStrip(b,kind,hour)}</section>`;
 }
-/** Eight readable columns; all semantic marks arrive from the interpretation layer. */
-export function hoursHtml(b:Briefing){
- const keys=['sky','temperature','rain','wind','visibility','air','light'] as const;
- const labels=['时','天色','气温','雨','风','远景','空气','光线'];
- const rows=b.interpretation.hours.map((r,i)=>{
-  const m=r.marks;
-  const marks=`${m.recommendation?`<span class="hour-recommendation">${e(m.recommendation)}</span>`:''}${m.risks.map(risk=>`<span class="hour-risk">⚠ ${e(risk)}</span>`).join('')}`;
-  return `<tr data-hour="${i}" class="hour-${m.timing}"${m.timing==='current'?' aria-current="time"':''}><th scope="row"><button type="button" class="hour-open" data-hour-detail="${i}" aria-haspopup="dialog" aria-label="${e(`${time(b.hours[i].start)}，天气和光线说明`)}"><time datetime="${e(b.hours[i].start)}">${e(time(b.hours[i].start))}</time></button>${m.timing==='current'?'<span class="hour-now">现在</span>':''}${marks}</th>${keys.map(key=>`<td><span class="hour-label">${e(key==='temperature'?r[key].label.replace('°C','°'):r[key].label)}</span></td>`).join('')}</tr>`;
+const matrixLabels = {sky:'天色',temperature:'气温',rain:'降水',wind:'风力',light:'光线',visibility:'远景',air:'空气'} as const;
+type MatrixMetric = keyof typeof matrixLabels;
+type HourReading = Briefing['interpretation']['hours'][number];
+const shortLight: Partial<Record<string,string>> = {blue:'蓝调',golden:'黄金', 'low-sun':'斜射',mixed:'交替',unknown:'不明'};
+const shortAir: Partial<Record<string,string>> = {sensitive:'敏感注意','very-unhealthy':'非常差'};
+function hourCell(r:HourReading,key:MatrixMetric) {
+ const reading=r[key],label=reading.label;
+ if(key==='temperature')return e(reading.key==='unknown'?'—':label.replace('°C','°'));
+ if(key==='rain')return reading.key==='none'?'<span title="无雨" aria-label="无雨">—</span>':`<span class="hours-rain">${e(label)}</span>`;
+ if(key==='wind'){
+  const level=r.devices.wind.trend.value;
+  return `<span${level!==null&&level>=4?' class="hours-wind-strong"':''} title="${e(label)}">${e(level===null?'不明':`${level}级`)}</span>`;
+ }
+ if(key==='sky'||key==='light'){
+  const palette=key==='sky'?'tl-sky':'tl-light';
+  const tone=key==='sky'?'sky':'lt';
+  const short=key==='light'?shortLight[reading.key]??label:label;
+  return `<span class="hours-${key}-cell" title="${e(label)}"><span class="hours-swatch ${palette}" aria-hidden="true"><i class="${tone}-${e(reading.key)}"></i></span>${e(short)}${short!==label?`<span class="sr-only">（${e(label)}）</span>`:''}</span>`;
+ }
+ return `<span title="${e(label)}">${e(key==='air'?shortAir[reading.key]??label.replace(/^空气/u,''):label)}</span>`;
+}
+function temperatureBand(b:Briefing,columns:string[]) {
+ const temperatures=b.hours.map(h=>h.weather.temperature.value);
+ const known=temperatures.filter(value=>value!==null);
+ const min=Math.min(...known),max=Math.max(...known);
+ const points=temperatures.map((value,i)=>value===null?null:{
+  x:i+.5,y:max===min?18:32-28*(value-min)/(max-min),
+ });
+ const path=points.map((point,i)=>point?`${points[i-1]?'L':'M'}${point.x} ${point.y.toFixed(2)}`:'').join(' ');
+ return `<tr class="hours-temp-band"><th scope="row">气温走势</th><td colspan="${columns.length}"><svg class="hours-temp-curve" viewBox="0 0 ${columns.length} 36" preserveAspectRatio="none" aria-hidden="true">${columns.map((cls,i)=>cls.includes('hour-current')||cls.includes('hour-selected')?`<rect class="${cls}" x="${i}" width="1" height="36"/>`:'').join('')}<path d="${path}"/>${points.map(point=>point?`<ellipse cx="${point.x}" cy="${point.y.toFixed(2)}" rx=".045" ry="2.1"/>`:'').join('')}</svg></td></tr>`;
+}
+export function hoursHtml(b:Briefing,selectedHour?:number){
+ const hours=b.interpretation.hours;
+ const constant=(['visibility','air'] as const).filter(key=>hours.length===24&&hours.every(r=>r[key].label===hours[0][key].label));
+ const columns=hours.map((r,i)=>`hour-${r.marks.timing}${i===selectedHour?' hour-selected':''}`);
+ const summary=constant.length?`<div class="hours-constant-summary"><strong>全天一致</strong><dl>${constant.map(key=>{
+  const reading=hours[0][key];
+  const label=reading.label.replace(key==='air'?/^空气/u:/^远景(?=不明$)/u,'');
+  return `<div><dt>${matrixLabels[key]}</dt><dd>${e(label)}${key==='air'&&reading.key!=='unknown'?'（美国标准）':''}</dd></div>`;
+ }).join('')}</dl></div>`:'';
+ const headers=hours.map(({marks:m},i)=>{
+  const risks=m.risks.join('；');
+  return `<th scope="col" data-hour="${i}" class="${columns[i]}"${m.timing==='current'?' aria-current="time"':''}>
+   <button type="button" class="hour-open" data-hour-detail="${i}" aria-haspopup="dialog" aria-label="${e(`${time(b.hours[i].start)}，天气和光线说明`)}"><time datetime="${e(b.hours[i].start)}">${String(i).padStart(2,'0')}</time></button>
+   <div class="hours-marks">${m.timing==='current'?'<span class="hour-now">现在</span>':''}${i===selectedHour?'<span class="hour-chosen">所选</span>':''}${m.recommendation?`<span class="hour-recommendation" title="${e(m.recommendation)}"><span aria-hidden="true">好时段</span><span class="sr-only">${e(m.recommendation)}</span></span>`:''}${risks?`<span class="hour-risk" title="${e(risks)}"><span aria-hidden="true">⚠</span><span class="sr-only">${e(risks)}</span></span>`:''}</div>
+  </th>`;
  }).join('');
- return `<h2>24 小时天气与光线</h2>${p(`${b.localDate} · 北京时间 · 天气为预报，光线为推算`)}<div class="hours-scroll" tabindex="0" role="region" aria-label="今天24小时的天气和光线，可左右滚动"><table class="hours-table"><caption>今天24小时的天气和光线</caption><thead><tr>${labels.map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+ const rows=(Object.keys(matrixLabels) as MatrixMetric[]).map(key=>{
+  if((key==='visibility'||key==='air')&&constant.includes(key))return '';
+  return `<tr data-metric="${key}"><th scope="row">${matrixLabels[key]}</th>${hours.map((r,i)=>`<td class="${columns[i]}">${hourCell(r,key)}</td>`).join('')}</tr>${key==='temperature'?temperatureBand(b,columns):''}`;
+ }).join('');
+ return `<section class="hours-matrix-sheet"><header class="detail-header"><h2>24 小时天气与光线</h2>${p(`${b.localDate} · 北京时间 · 天气为预报，光线为推算`,'note')}</header>${summary}<p class="hours-instruction"><span>点击整点时刻查看逐时详细说明</span><span>左右滚动浏览 00–23 时</span></p><div class="hours-scroll" tabindex="0" role="region" aria-label="今天24小时的天气和光线，可左右滚动"><table class="hours-matrix"><caption class="sr-only">今天24小时的天气和光线</caption><thead><tr><th scope="col">指标 / 时</th>${headers}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 /** Reuse the full, deduplicated explanation formerly expanded inside each row. */
 export function hourDetailHtml(b:Briefing,index:number){
@@ -134,7 +181,7 @@ export function detailHtml(b:Briefing,kind:string,hour:number,advice:AdviceEnhan
  if(adviceGenre)return adviceHtml(b,adviceGenre,advice);
  if(kind==='sources')return sourcesHtml(b,journal);
  if(kind==='sunset')return sunsetHtml(b);
- if(kind==='hours')return hoursHtml(b);
+ if(kind==='hours')return hoursHtml(b,hour);
  if(Object.hasOwn(deviceTitles,kind))return deviceHtml(b,kind as DeviceKind,hour);
  return '';
 }
@@ -144,7 +191,7 @@ const diagramArt = {
       portrait:'<circle cx="183" cy="78" r="28"/><path d="M183 106V148M183 121L145 144M183 121L217 144M169 148L157 171M193 148L204 171"/><circle cx="303" cy="43" r="20" fill="#d7b33e"/><path d="M279 61L211 88M271 44L211 65M284 76L219 112" stroke="#943b2d" stroke-dasharray="5 4"/><path d="M57 41L91 148H126L91 41Z" fill="#27251f" opacity=".12"/><text x="24" y="24">开放阴影 · 柔光备选</text><text x="226" y="174">太阳可见时再用侧逆光</text>',
       street:'<path d="M28 20V150H345M64 20V118H131V20M181 20V90H235V20M290 20V125H333V20"/><path d="M131 118L216 164H162L64 118M235 90L340 144H301L181 90" fill="#27251f" opacity=".15"/><circle cx="172" cy="104" r="9"/><path d="M172 113V139M172 120L159 130M172 120L187 129M172 138L163 153M172 138L183 153"/><path d="M41 171L308 171" stroke="#943b2d" stroke-dasharray="4 5"/><text x="31" y="193">云隙直射出现时，等主体走入亮处</text>'
 };
-function diagramHtml(g:Genre) {
+export function diagramHtml(g:Genre) {
  const kind=g==='landscape'?'horizon':g;
  const caption=kind==='horizon'?'日落与云层的方向关系示意。':kind==='portrait'?'受光关系示意。':'街头投影与人物构图示意。';
  return `<figure class="diagram" data-diagram="${kind}"><svg viewBox="0 0 370 205" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><g>${diagramArt[kind]}</g><style>text{font:11px sans-serif;fill:#686355;stroke:none}</style></svg><figcaption>${caption}</figcaption></figure>`;
@@ -170,7 +217,7 @@ function printedText(value:string,limit:number,fallback:string){
  const text=value.replace(/\s+/gu,' ').trim();
  return text&&Array.from(text).length<=limit?text:fallback;
 }
-export function bookHtml(b:Briefing,advice:AdviceEnhancementResult|null=null,journal:SharedJournalRead|null=null){if(journal?.body)return journalBookHtml(journal);return genres.map((g,i)=>{
+export function bookHtml(b:Briefing,advice:AdviceEnhancementResult|null=null,journal:SharedJournalRead|null=null){if(journal?.body)return journalBookHtml(journal,b);return genres.map((g,i)=>{
  const a=b.advice[g],x=genreEnhancement(b,g,advice),context=`${b.location.name} ${b.localDate}，`;
  const timing=a.timing.startsWith(context)?a.timing.slice(context.length):a.timing;
  const detail=`<button type="button" class="text-button" data-detail="advice-${g}">完整${genreNames[g]}建议 ↗</button>`;
@@ -203,7 +250,7 @@ export function newspaperHtml(b:Briefing,advice:AdviceEnhancementResult|null=nul
 }
 export function pageHtml(b:Briefing,hour=16,advice:AdviceEnhancementResult|null=null,journal:SharedJournalRead|null=null){
  const r=b.interpretation.hours[hour],dataNote=visibleDataNote(b);
- const replacements:Record<string,string>={WIND_LABEL:e(r.wind.label),WIND_SHORT:e(r.wind.short),SUN_LABEL:e(r.sun.label),LIGHT_LABEL:e(r.light.label),LIGHT_SHORT:e(r.light.short),SKY_LABEL:e(r.sky.label),RAIN_LABEL:e(r.rain.label),VISIBILITY_LABEL:e(r.visibility.label),AIR_LABEL:e(r.air.label),HOUR_READING:e(`${String(hour).padStart(2,'0')} 时，${r.sky.label}，${r.light.label}`),SENTENCES:selectedHourSummary(r).map((sentence,i)=>`<p${i===0?' id="weather-index"':''}>${e(sentence)}</p>`).join(''),STATE_HIDDEN:b.state==='ready'||!dataNote?' hidden':'',NEWSPAPER:newspaperHtml(b,advice,journal,hour),BOOK:bookHtml(b,advice,journal),FULL_ADVICE:`<section class="full-advice-reading" aria-label="三种题材完整建议">${genres.map(g=>adviceHtml(b,g,advice,journal)).join('')}</section>`,LOCATION_DATE:e(`${b.location.name} · ${b.localDate}`),PLACE:e(b.location.name),HOUR:e(time(b.hours[hour].start)),HOUR_INDEX:String(hour),STATE:e(b.state==='ready'?'':dataNote),SOURCE:e(`预报 · ${time(journal?.weatherCheckedAt??b.generatedAt)}`)};
+ const replacements:Record<string,string>={WIND_LABEL:e(r.wind.label),WIND_SHORT:e(r.wind.short),SUN_LABEL:e(r.sun.label),LIGHT_LABEL:e(r.light.label),LIGHT_SHORT:e(r.light.short),SKY_LABEL:e(r.sky.label),RAIN_LABEL:e(r.rain.label),VISIBILITY_LABEL:e(r.visibility.label),AIR_LABEL:e(r.air.label),HOUR_READING:e(`${String(hour).padStart(2,'0')} 时，${r.sky.label}，${r.light.label}`),SENTENCES:selectedHourCardHtml(r),STATE_HIDDEN:b.state==='ready'||!dataNote?' hidden':'',NEWSPAPER:newspaperHtml(b,advice,journal,hour),BOOK:bookHtml(b,advice,journal),FULL_ADVICE:`<section class="full-advice-reading" aria-label="三种题材完整建议">${genres.map(g=>adviceHtml(b,g,advice,journal)).join('')}</section>`,LOCATION_DATE:e(`${b.location.name} · ${b.localDate}`),PLACE:e(b.location.name),HOUR:e(time(b.hours[hour].start)),HOUR_INDEX:String(hour),STATE:e(b.state==='ready'?'':dataNote),SOURCE:e(`预报 · ${time(journal?.weatherCheckedAt??b.generatedAt)}`)};
  const journalWindows=journal?.body?.timeline.windows;
  const staticSources=journal?sourcesHtml(b,journal)
   .replace(/<button type="button" class="paper-action" data-source-table>(.*?)<\/button>/g,'<a class="paper-action" href="#static-hours">$1</a>')

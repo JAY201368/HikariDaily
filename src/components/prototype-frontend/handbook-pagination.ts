@@ -1,111 +1,107 @@
-/** Print complete manual paragraphs into fixed paper faces. Measurement uses the
- * same desktop font and paper dimensions as the original physical book. */
+/** Lay out each genre on fixed paper, measuring the same blocks that will be printed. */
 export function paginateJournalHandbook(spreads: HTMLElement) {
     const originals = [...spreads.querySelectorAll<HTMLElement>(':scope > .journal-spread')];
-    if (!originals.length)
-        return;
-    const measure = document.createElement('section');
-    measure.className = 'book-page journal-measure';
+    if (!originals.length) return;
+
+    const measure = document.createElement('div');
+    measure.className = 'journal-measure';
     measure.setAttribute('aria-hidden', 'true');
     measure.inert = true;
     document.body.append(measure);
+    const graphemes = new Intl.Segmenter('zh', { granularity: 'grapheme' });
+    const sentences = new Intl.Segmenter('zh', { granularity: 'sentence' });
+    const result: HTMLElement[] = [];
     let pageNumber = 0;
     try {
-        const result: HTMLElement[] = [];
         for (const original of originals) {
-            const sourcePages = [...original.querySelectorAll<HTMLElement>(':scope > .book-page')];
+            const sources = [...original.querySelectorAll<HTMLElement>(':scope > .book-page')];
+            const link = original.querySelector<HTMLButtonElement>('.journal-page-link')!;
             const faces: HTMLElement[] = [];
-            const header = sourcePages[0].querySelector<HTMLElement>('.page-running')!;
-            const title = sourcePages[0].querySelector<HTMLElement>('.genre-heading')!;
-            const link = sourcePages[0].querySelector<HTMLElement>('[data-detail]')!;
+            let source = sources[0];
             let page: HTMLElement;
             let content: HTMLElement;
+
             const nextPage = () => {
                 page = document.createElement('section');
                 page.className = 'book-page';
-                page.append(header.cloneNode(true));
-                if (!faces.length)
-                    page.append(title.cloneNode(true));
+                page.append(source.querySelector('.page-running')!.cloneNode(true));
+                if (!faces.length) page.append(source.querySelector('.genre-heading')!.cloneNode(true));
                 content = document.createElement('div');
                 content.className = 'journal-page-content';
-                page.append(content);
-                const detailLink = link.cloneNode(true) as HTMLElement;
-                detailLink.classList.add('journal-page-link');
-                page.append(detailLink);
-                const footer = document.createElement('div');
-                footer.className = 'page-number';
-                const label = document.createElement('span');
-                label.textContent = original.getAttribute('aria-label') ?? '外拍手册';
-                const number = document.createElement('span');
-                number.textContent = String(++pageNumber);
-                footer.append(label, number);
-                page.append(footer);
+                const footer = source.querySelector('.page-number')!.cloneNode(true) as HTMLElement;
+                footer.lastElementChild!.textContent = String(++pageNumber);
+                page.append(content, footer);
                 faces.push(page);
-                measure.replaceChildren(...[...page.children].map(n => n.cloneNode(true)));
+                measure.replaceChildren(page);
             };
             const fits = () => {
-                measure.replaceChildren(...[...page.children].map(n => n.cloneNode(true)));
-                const footer = measure.querySelector<HTMLElement>('.journal-page-link')!;
-                const body = measure.querySelector<HTMLElement>('.journal-page-content')!;
-                return body.offsetTop + body.offsetHeight <= footer.offsetTop - 12;
+                const footer = page.querySelector<HTMLElement>('.page-number')!;
+                const entry = page.querySelector<HTMLElement>('.journal-page-link');
+                const bottom = Math.min(footer.offsetTop, entry?.offsetTop ?? Infinity);
+                return content.offsetTop + content.offsetHeight <= bottom - 10;
             };
+
             nextPage();
-            for (const [side, source] of sourcePages.entries()) {
-                // Keep the authored operation / film / alternative face when it fits.
-                if (side && content!.children.length)
-                    nextPage();
-                for (const block of source.querySelectorAll<HTMLElement>('.journal-manual-part')) {
+            for (const [side, authored] of sources.entries()) {
+                source = authored;
+                if (side) nextPage();
+                for (const block of source.querySelectorAll<HTMLElement>('.journal-page-content > *')) {
                     const whole = block.cloneNode(true) as HTMLElement;
                     content!.append(whole);
-                    if (fits())
-                        continue;
+                    if (fits()) continue;
                     whole.remove();
-                    if (content!.children.length)
-                        nextPage();
+                    if (content!.children.length) nextPage();
                     content!.append(whole);
-                    if (fits())
-                        continue;
+                    if (fits()) continue;
                     whole.remove();
-                    // A single long paragraph continues on paper. Prefer complete sentence
-                    // boundaries. An over-page sentence continues without dropping a glyph.
-                    let remaining = block.querySelector('p')!.textContent ?? '';
-                    let offset = 0;
-                    while (remaining) {
+                    if (block.matches('.journal-manual-visual')) {
+                        throw new Error('Handbook illustration exceeds the paper height');
+                    }
+
+                    const text = block.querySelector('p')!.textContent ?? '';
+                    const ends = Array.from(graphemes.segment(text), ({ index, segment }) => index + segment.length);
+                    const sentenceEnds = new Set(Array.from(sentences.segment(text), ({ index, segment }) => index + segment.length));
+                    let start = 0;
+                    while (start < ends.length) {
+                        const offset = ends[start - 1] ?? 0;
                         const fragment = block.cloneNode(true) as HTMLElement;
                         fragment.dataset.copyOffset = String(offset);
-                        if (offset)
+                        if (offset) {
                             fragment.querySelector('h3')?.remove();
+                            fragment.querySelector('.film-cans')?.remove();
+                        }
                         const paragraph = fragment.querySelector('p')!;
                         content!.append(fragment);
-                        let low = 1, high = Array.from(remaining).length, best = 0;
-                        const characters = Array.from(remaining);
+                        let low = start, high = ends.length - 1, best = start - 1;
                         while (low <= high) {
                             const middle = Math.floor((low + high) / 2);
-                            paragraph.textContent = characters.slice(0, middle).join('');
+                            paragraph.textContent = text.slice(offset, ends[middle]);
                             if (fits()) {
                                 best = middle;
                                 low = middle + 1;
-                            }
-                            else
+                            } else {
                                 high = middle - 1;
+                            }
                         }
-                        if (!best)
-                            throw new Error('Manual paper cannot fit a single character');
-                        const fitting = characters.slice(0, best).join('');
-                        const sentenceEnds = [...fitting.matchAll(/[。！？!?](?:[”’」』])?/gu)];
-                        const last = sentenceEnds.at(-1);
-                        const length = best < characters.length && last ? Array.from(fitting.slice(0, last.index! + last[0].length)).length : best;
-                        const printed = characters.slice(0, length).join('');
-                        paragraph.textContent = printed;
-                        offset += printed.length;
-                        remaining = characters.slice(length).join('');
-                        if (remaining)
-                            nextPage();
+                        if (best < start) throw new Error('Handbook paper cannot fit a single character');
+                        if (best < ends.length - 1) {
+                            const boundary = ends.findLastIndex((end, index) => index <= best && index >= start && sentenceEnds.has(end));
+                            if (boundary >= start) best = boundary;
+                        }
+                        paragraph.textContent = text.slice(offset, ends[best]);
+                        start = best + 1;
+                        if (start < ends.length) nextPage();
                     }
                 }
             }
-            if (faces.length % 2)
+            const detail = link.cloneNode(true);
+            page!.insertBefore(detail, page!.lastElementChild);
+            if (!fits()) {
                 nextPage();
+                page!.insertBefore(detail, page!.lastElementChild);
+            }
+            if (faces.length % 2) nextPage();
+
             for (let i = 0; i < faces.length; i += 2) {
                 const spread = original.cloneNode(false) as HTMLElement;
                 spread.dataset.genrePage = String(i / 2);
@@ -114,8 +110,7 @@ export function paginateJournalHandbook(spreads: HTMLElement) {
             }
         }
         spreads.replaceChildren(...result);
-    }
-    finally {
+    } finally {
         measure.remove();
     }
 }

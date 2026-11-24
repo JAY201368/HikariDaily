@@ -8,7 +8,7 @@ import { sourceGroups, sourceRecordHtml, sourceTableHtml, sourceMetricHtml, grou
 // Native actions directly transplanted from prototype/app.js. Fixture rendering is replaced by adapter.ts.
 import type { AdviceEnhancementResult } from '../../domain/workspace/advice';
 import type { Briefing } from '../../domain/types';
-import { detailHtml, hourDetailHtml, selectedHourSummary, time, visibleDataNote } from './adapter';
+import { detailHtml, hourDetailHtml, selectedHourCardHtml, time, visibleDataNote } from './adapter';
 export function mountPrototype(briefing:Briefing, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null, advice:AdviceEnhancementResult|null=null, journal:SharedJournalRead|null=null) {
   const scope=new AbortController(); let rafId=0, destroyed=false, lastPublishedGenre=initialGenre;
   const $ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T => {const node=root.querySelector<T>(selector);if(!node)throw new Error(`Missing prototype node: ${selector}`);return node;};
@@ -120,9 +120,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     Object.entries(labelsByValue).forEach(([key,value])=>text(`[data-value="${key}"]`,value));
     $$('.sun-dial').forEach(n=>{n.classList.toggle('sun-unknown',h.light.azimuth===null);if(h.light.azimuth===null)n.style.removeProperty('--sun-angle');else n.style.setProperty('--sun-angle',`${h.light.azimuth}deg`);});
     text('.card-source',`预报 · ${time(journal?.weatherCheckedAt??briefing.generatedAt)}`);
-    $('.reading-index').replaceChildren(...selectedHourSummary(r).map((sentence,index)=>{
-      const paragraph=el('p','',sentence);if(index===0)paragraph.id='weather-index';return paragraph;
-    }));
+    $('.reading-index').innerHTML=selectedHourCardHtml(r);
     const stateNote=$('#state-note');
     const dataNote=visibleDataNote(briefing);
     stateNote.hidden=briefing.state==='ready'||!dataNote;
@@ -790,6 +788,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   function targetSelector(node:HTMLElement|null):string|null {
     if(!node)return null;
     if(node.id)return `#${CSS.escape(node.id)}`;
+    if(node.matches('.journal-page-link'))return `#spreads > .journal-spread .journal-page-link[data-detail="${CSS.escape(node.dataset.detail!)}"]`;
     const spread=node.closest<HTMLElement>('.spread');
     const side=node.closest<HTMLElement>('[data-page-side]')?.dataset.pageSide;
     const parent=spread?`#spreads > .spread[data-genre="${spread.dataset.genre}"][data-genre-page="${spread.dataset.genrePage??'0'}"]${side?` [data-page-side="${side}"]`:''}`:node.closest('#newspaper')?'#newspaper':node.closest('#detail')?'#detail':node.closest('#instruments')?'#instruments':'';
@@ -857,6 +856,11 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       genre=saved.genre;goGenre(genre,false);
       if(saved.manualAnchor){const candidates=printedSpreads().flatMap((page,index)=>[...page.querySelectorAll<HTMLElement>('[data-copy-id]')].filter(n=>n.dataset.copyId===saved.manualAnchor!.id&&Number(n.dataset.copyOffset??0)<=saved.manualAnchor!.offset).map(()=>index));if(candidates.length)goSpread(candidates.at(-1)!,false);}
       else if(saved.spread!==undefined)goSpread(saved.spread,false);
+      if(saved.activeObject==='handbook'&&saved.detail?.opener){
+        const entry=document.querySelector(saved.detail.opener);
+        const page=entry?.matches('.journal-page-link')?entry.closest<HTMLElement>('.journal-spread'):null;
+        if(page)goSpread(printedSpreads().indexOf(page),false);
+      }
       $<HTMLInputElement>('#place').value=saved.place;
       const radio=slip.querySelector<HTMLInputElement>(`input[name="slot"][value="${saved.slot}"]`);if(radio)radio.checked=true;
       $('#registration').hidden=!saved.preview;$('#registration-text').textContent=saved.previewText;$('#subscription-status').textContent=saved.status;

@@ -7,7 +7,8 @@ import {
     cleanReaderProse, genreDisplayState, humanizeDiagnostics, isTechnicalDiagnostic,
     mergeTimedNotes, qualificationBadge,
 } from './journal-format';
-import { escapeHtml as e, genreNames, genres, notes, range, solarHtml, stamp, time } from './adapter';
+import { diagramHtml, escapeHtml as e, genreNames, genres, notes, range, solarHtml, stamp, time } from './adapter';
+import { filmIllustrationHtml, filmLabel } from './film-illustration';
 import {
     currentWeatherGridHtml, journalSkyTimelineHtml, lightMiniTableHtml, lightRadiationChartSvg, lightStageTableHtml, opportunityTracksHtml,
     sunsetCompassSvg, sunsetElevationHtml, sunsetHeatmapHtml, timelineLegendHtml, windowStatusNames,
@@ -20,6 +21,12 @@ const paragraph = (value: string, className = '') => `<p${className ? ` class="$
 const heading = (value: string) => `<h3>${e(value)}</h3>`;
 const manualNames = { timing: '时机', light: '用光', composition: '取景', operation: '操作', film: '胶片', alternative: '备选' };
 export const journalManualParts = Object.keys(manualNames) as (keyof typeof manualNames)[];
+// Shared issues carry film prose. The stock illustrations use labeled examples when the read has no structured stock.
+const handbookFilmExamples = {
+    landscape: { type: '彩色负片', sensitivity: '低感' },
+    portrait: { type: '彩色负片', sensitivity: '较高感' },
+    street: { type: '黑白负片', sensitivity: '中感' },
+} as const;
 const levels = ['很低', '偏低', '一般', '较高', '很高'];
 const level = (value: number | null) => value === null ? '资料不足' : `${value} / 5 · ${levels[value - 1] ?? '模型判断'}`;
 function safeLink(url: string, label: string) {
@@ -442,21 +449,37 @@ export function journalSourcesHtml(journal: SharedJournalRead, briefing: Briefin
         { id: 'technical', label: '技术记录', content: technicalHtml('观察点原生序列、时间与来源分歧', technical) },
     ])}</article>`;
 }
-export function journalBookHtml(journal: SharedJournalRead) {
+export function journalBookHtml(journal: SharedJournalRead, briefing?: Briefing) {
     const body = journal.body!;
-    return body.genres.map((item, index) => `<article class="spread journal-spread" data-genre="${index}" aria-label="${genreNames[item.genre]}，今天怎么拍">${[journalManualParts.slice(0, 3), journalManualParts.slice(3)].map((parts, side) => `<section class="book-page">
-<div class="page-running">
-<span>逐光 / 外拍手册</span>
-<span>${e(journal.localDate)} · ${journal.edition ? editionSlotLabel(journal.edition.slot) : '基础版'}</span>
-</div>${side === 0 ? `<div class="genre-heading">
-<h2>${genreNames[item.genre]}</h2>
-${genreStateHtml(item, body)}
-</div>` : `<h2 class="journal-manual-heading">${genreNames[item.genre]} · 随身笔记</h2>`}${parts.map(part => `<section class="journal-manual-part" data-copy-id="${e(item.manual[part].id)}">${heading(manualNames[part])}${prose(item.manual[part].short)}</section>`).join('')}<button type="button" class="text-button" data-detail="advice-${item.genre}">完整${genreNames[item.genre]}建议与依据 ↗</button>
-<div class="page-number">
-<span>${side ? '操作 / 胶片 / 备选' : '时机 / 用光 / 取景'}</span>
-<span>${index * 2 + side + 1}</span>
-</div>
-</section>`).join('')}</article>`).join('');
+    const identity = `${e(journal.localDate)} · ${journal.edition ? editionSlotLabel(journal.edition.slot) : '基础版'}`;
+    return body.genres.map((item, index) => {
+        const name = genreNames[item.genre];
+        const film = briefing?.advice[item.genre].film;
+        const hasStock = film?.type != null && film.sensitivity != null;
+        const illustrated = film && (hasStock ? film : { ...film, ...handbookFilmExamples[item.genre] });
+        const cans = illustrated ? filmIllustrationHtml(illustrated) : '';
+        const partHtml = (part: typeof journalManualParts[number]) => {
+            const copy = item.manual[part];
+            const text = prose(copy.short);
+            return part === 'film'
+                ? `<section class="journal-manual-part journal-film-part" data-copy-id="${e(copy.id)}"><h3>胶片${illustrated ? `<small>${hasStock ? '' : '示例 · '}${e(filmLabel(illustrated))}</small>` : ''}</h3><div class="journal-film-row">${cans}${text}</div></section>`
+                : `<section class="journal-manual-part" data-copy-id="${e(copy.id)}">${heading(manualNames[part])}${text}</section>`;
+        };
+        return `<article class="spread journal-spread" data-genre="${index}" aria-label="${name}，今天怎么拍">
+<section class="book-page">
+<div class="page-running"><span>逐光 / 外拍手册</span><span>${identity}</span></div>
+<div class="genre-heading"><h2>${name}</h2>${genreStateHtml(item, body)}</div>
+<div class="journal-page-content">${journalManualParts.slice(0, 3).map(partHtml).join('')}</div>
+<div class="page-number"><span>时机 / 用光 / 取景</span><span>${index * 2 + 1}</span></div>
+</section>
+<section class="book-page">
+<div class="page-running"><span>看光的方法</span><span>${identity}</span></div>
+<div class="journal-page-content"><div class="journal-manual-visual">${diagramHtml(item.genre)}</div>${journalManualParts.slice(3).map(partHtml).join('')}</div>
+<button type="button" class="paper-action journal-page-link" data-detail="advice-${item.genre}">完整${name}建议与依据</button>
+<div class="page-number"><span>图示 / 操作 / 胶片 / 备选</span><span>${index * 2 + 2}</span></div>
+</section>
+</article>`;
+    }).join('');
 }
 export function journalDetailHtml(b: Briefing, journal: SharedJournalRead, kind: string): string | null {
     if (!journal.body)
