@@ -287,3 +287,16 @@ git diff --check
   4. **`ordinary` 正文审读 1 处资格口径误写：** `brief.ts` 中已过合格窗口仅写 `已过 1段（17:00—17:18）`，模型受顶部 `摄影状态｜部分可评估，资格未知` 误导，将该历史窗口写成了 `资格未知`。
 
 主代理已将上述 4 处根因整理为极小范围的 V2 定向修正方案，待用户确认后实施离线修复并补跑 A1 与 A2 闭环验收。
+
+### T07-P3 · 修复 `fe451c4` 后的第三轮隔离实测（南昌首期 4 分 22 秒实发出刊；`ordinary`/`missing` 完整成稿）
+
+2026-11-24 经用户批准实施 4 处定向 V2 修复（含引擎保留硬校验失败前原审查 finding，提交 `fe451c4`，离线 264/264 单测与 73/73 隔离 PostgreSQL 契约通过）后，执行 `codex-bridge` 任务 `stage03-t07-e2e-live-r3`（session `01a20bad-b142-7ea2-8343-df29d867508a`，`high`），先完成 `pnpm build`（匹配 `journal-v2.4/journal-v2.4`），随后串行补跑 A1 与 A2（复用 `T07-P2` 已通过的 A3 与 A4）。全部 70 项脱敏产物保存于 `temp/stage03-t07-e2e-r3/`（`SHA256SUMS` 与 71 文件密钥扫描零泄露，零遗留进程，工作区干净）。
+
+- **A2 · 真实空白地点首期端到端闭环（核心流程全部打通）：**
+  - 南昌（`geonames:1800163`，2026-11-24，初始零期次）经正常网页导航 → 61 点真实 Open-Meteo 天气加载 → 独立 worker（`scripts/journal-worker.ts`）仅用 **17 次 DeepSeek 调用、262.8 秒（4 分 22 秒）** 原子发布第 1 期（`editionId: a92901c2-cee1-43b4-b383-e1c4ace8892d`），零超时。
+  - PostgreSQL、`GET /api/briefing`（游客、重复游客、已验证登录态三者完全一致，重复读新增模型调用 **0**）与 `1440×900` Playwright 桌面实测（`desktop/newspaper-1440x900.png`、`handbook-1440x900.png`）全部 32 栏一致，零未捕获页面错误。报纸头条精炼、报纸与印刷手册正文 **0 处 `W` 编号泄露**；仅详情/时间轴抽屉中附加的 `analysis` 展示理由（`fusion.opportunities[].reason` / `fusion.windowDecisions[].reason`）因 `buildAnalysisPrompt` 未同步禁止 `W` 编号而仍含 `W1..W11`。
+- **A1 · 三例冻结样本串行实测（零超时、零期次写入）：**
+  - **`ordinary`（30 栏完整组装）：** **250.2 秒（4 分 10 秒）**、27 次调用、178,861 tokens、缓存 **47.09%**、首过率 **76.67%**、0 降级。原 `soft-portrait` `17:00—17:18` 已过资格口径与清晨未知光线均已通过，正文零 `W` 键泄露；人工细审记录 3 处局部微瑕（如 `portrait:light` 将 `漫射/柔/一般` 写为 `漫射、柔、反差一般`）。
+  - **`missing`（27 栏完整组装）：** **194.5 秒（3 分 14 秒）**、24 次调用、129,264 tokens、缓存 **39.52%**、首过率 **81.48%**、0 降级。零候选分析（`goals/preferredWindowIds/windowNotes` 全空数组）2 次调用即通过，原 `ANALYSIS_SHAPE` 彻底治愈，正文零 `W` 键泄露；人工细审记录 3 处局部时态/条件措辞微瑕（如 `landscape:timing` 提及 11:30 动作）。
+  - **`multi-window`（305.8 秒，审查阶段停止）：** 33 次调用、249,852 tokens、缓存 **60.56%**、正文零 `W` 键泄露；`landscape:light` 已正确区分 `17:00—17:18` 未知与 `17:18—17:39` 暮光柔，但核心栏 `landscape:advice` 在第 2 次返修后的终审中被指出一处新增细节（全文写“降雨预报在 12:00—16:00 有效”未覆盖傍晚反光时段），以 `JOURNAL_V2_CORE_SECTION_EXHAUSTED` 中止（同样本历史完整 31 栏成稿见 `T05-P8`）。
+- **汇总与待决：** 完整数据与更新后的 23 城容量估算记于 `temp/stage03-t07-e2e-r3/t07-summary.json`。T07 暂保持开放，待用户拍板采用“补齐 `brief.ts` 去 `W` 键提示后带已知微瑕说明结项 T07 并归档阶段 03”或“再补跑一轮 `multi-window` 与 A2”。
