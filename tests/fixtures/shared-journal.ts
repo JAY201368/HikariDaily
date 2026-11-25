@@ -10,7 +10,7 @@ import type { JournalReader } from '../../src/server/journal/reader';
 import { createSharedBriefingService } from '../../src/server/briefing-service/shared-service';
 
 /** Explicit synthetic evidence; never calls a provider, account model or DB. */
-export function sharedJournalFixture(options: { now?: string; edition?: number; slot?: JournalEditionSlot; status?: 'published' | 'preparing' | 'foundation' | 'updating'; missing?: boolean; partial?: boolean; noOpportunity?: boolean; date?: string; backgroundUpdating?: boolean; variedWeather?: boolean } = {}) {
+export function sharedJournalFixture(options: { now?: string; edition?: number; slot?: JournalEditionSlot; status?: 'published' | 'preparing' | 'foundation' | 'updating'; missing?: boolean; partial?: boolean; noOpportunity?: boolean; date?: string; backgroundUpdating?: boolean; variedWeather?: boolean; aqiByHour?: Readonly<Record<number, number>> } = {}) {
   let input = generationFixture();
   if(options.date){
     const shift=Date.parse(options.date)-Date.parse(input.evidence.target.localDate);
@@ -26,10 +26,10 @@ export function sharedJournalFixture(options: { now?: string; edition?: number; 
     s.value = options.variedWeather ? Math.round(17 + 7 * Math.cos((hour - 14) * Math.PI / 12)) : 22;
   });
   input.evidence.series.push(temperature);
-  if (options.variedWeather) {
+  if (options.variedWeather || options.aqiByHour) {
     const air = structuredClone(temperature);
     Object.assign(air, { id: 'synthetic:air:surface', field: 'referenceAqi', unit: 'USAQI', rawUnit: 'USAQI' });
-    air.samples.forEach(s => { s.value = 123; });
+    air.samples.forEach((sample, hour) => { sample.value = options.aqiByHour?.[hour] ?? 123; });
     input.evidence.series.push(air);
   }
   if (options.missing) for (const s of input.evidence.series) for (const sample of s.samples) Object.assign(sample, { value: null, state: 'missing', reasonCode: 'SYNTHETIC_MISSING' });

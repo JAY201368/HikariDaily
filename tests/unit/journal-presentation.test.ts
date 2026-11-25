@@ -55,6 +55,18 @@ describe('shared journal presentation', () => {
         journal!.latest = null;
         expect(journalStatus(journal!)).toContain('正在准备当地天气与首期日刊。');
     });
+    it('prints one AQI warning for consecutive risk hours while the first issue is preparing', async () => {
+        const f = sharedJournalFixture({
+            status: 'preparing', now: '2026-11-17T15:47:00+08:00', aqiByHour: { 15: 155, 16: 156, 17: 157 },
+        });
+        const { data, journal } = await f.service(f.location.id);
+        const paper = newspaperHtml(data!, null, journal!);
+        expect(paper).toContain('首期日刊正在准备');
+        expect(journal!.body!.risks.filter(risk => risk.code === 'air-quality').length).toBeGreaterThan(3);
+        expect(paper.match(/class="briefing-risk"[^>]*>(.*?)<\/div>/s)?.[1]).toBe(
+            '<ul><li>15–17 时空气不健康（美国标准 AQI 最高 157），户外别久留</li></ul>',
+        );
+    });
     it('uses the authoritative issue for paper, all genres, timeline, sunset and no-script', async () => {
         const f = sharedJournalFixture();
         const { data, journal } = await f.service(f.location.id);

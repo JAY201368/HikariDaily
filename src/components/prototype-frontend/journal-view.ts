@@ -189,6 +189,7 @@ function footerUnknownSummary(body: Body, briefing: Briefing) {
 
 export function journalNewspaperHtml(b: Briefing, journal: SharedJournalRead, selectedHour: number) {
     const body = journal.body!;
+    const risks = b.interpretation.risks;
     const sunset = body.sunset;
     const azimuth = b.solar.sunset ? calculateSolarPosition(b.solar.sunset, b.location).azimuth : null;
     const footerSummary = footerUnknownSummary(body, b);
@@ -210,7 +211,7 @@ export function journalNewspaperHtml(b: Briefing, journal: SharedJournalRead, se
 <span>${journal.contentGeneratedAt ? `内容生成 ${e(time(journal.contentGeneratedAt))} · ` : ''}天气检查 ${e(time(journal.weatherCheckedAt))}</span>
 </div>
 <header class="headline" data-reading-anchor="headline">
-<h2>${e(body.headline.short)}</h2>${paragraph(body.lead.short, 'lead')}${body.risks.length ? `<div class="briefing-risk" role="note">${notes(body.risks.map(r => r.message))}</div>` : ''}</header>${journalTimelineHtml(b, journal, selectedHour)}<div class="news-grid journal-columns">
+<h2>${e(body.headline.short)}</h2>${paragraph(body.lead.short, 'lead')}${risks.length ? `<div class="briefing-risk" role="note">${notes(risks.map(r => r.text))}</div>` : ''}</header>${journalTimelineHtml(b, journal, selectedHour)}<div class="news-grid journal-columns">
 <section data-reading-anchor="light">
 <h3 class="column-title">今日光线</h3>${prose(body.light.short)}
 ${lightMiniTableHtml(body, journal.projectedAt)}
