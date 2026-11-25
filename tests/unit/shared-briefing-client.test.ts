@@ -90,7 +90,7 @@ describe('shared reading controller', () => {
     for (const state of snapshots) {
       const result = state.result!;
       expect(result.data?.generatedAt).toBe(result.journal?.projectedAt);
-      expect(result.data?.summary.headline).toBe(result.journal?.body?.headline.short);
+      expect(result.data?.summary.headline).toBe(result.journal?.body?.editorial?.frontPage.headline);
       expect(result.journal?.body?.timeline.windows).toEqual(result.journal?.projection?.windows);
     }
     expect(h.fetcher.mock.calls.filter(c => c[0] === '/api/journal/visit')).toHaveLength(1); h.controller.stop();

@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { hasDefensiveDisclaimer, unsafeAdviceText } from '../../src/server/workspace/advice-policy';
-import { allCopies, renderJournalCopy } from '../../src/content/journal';
-import { prepareFoundationCheck } from '../../src/server/journal/runtime/preparation';
-import { createFoundation } from '../../src/content/journal';
-import { editorialReply, fixtureEdition, generationFixture, syntheticModel } from '../fixtures/journal-generation/synthetic';
+import { prepareDataOnlyCheck } from '../../src/server/journal/runtime/preparation';
+import { createDataOnlyContent } from '../../src/content/journal';
+import { fixtureEdition, generationFixture, syntheticModel } from '../fixtures/journal-generation/synthetic';
 
 const discovered = '模型等级不能推出具体色相';
 const observationDiscovered = '这不是霞色或可着色天空范围的实测确认';
@@ -231,33 +230,10 @@ describe('shared photography prose policy', () => {
         expect(hasDefensiveDisclaimer(facts + '不预设霞色。')).toBe(true);
         expect(hasDefensiveDisclaimer('模型'.repeat(10000) + '无法确定云场覆盖。')).toBe(false);
     });
-    it('keeps foundation and deterministic fallback copy free of defensive disclaimers', async () => {
-        const input = generationFixture();
-        const {analysis} = prepareFoundationCheck(input);
-        const foundation = createFoundation(analysis.models, analysis.fusion);
-        const fake = syntheticModel(request => {
-            if (!request.allowedWriteKeys.some(key => key === 'portrait:film')) return;
-            const draft = editorialReply(request);
-            draft['portrait:film'].short = '';
-            return draft;
-        });
-        const v2 = await fixtureEdition(input, fake.model);
-        expect(v2.audit.fallbackSectionIds).toEqual(['portrait:film']);
-        for (const copy of allCopies(foundation)) for (const variant of ['short', 'full'] as const)
-            expect(hasDefensiveDisclaimer(renderJournalCopy(foundation, copy, variant))).toBe(false);
-        const fallback = allCopies(v2.body).find(copy => copy.id === 'portrait:film')!;
-        for (const variant of ['short', 'full'] as const)
-            expect(hasDefensiveDisclaimer(renderJournalCopy(v2.body, fallback, variant))).toBe(false);
-    });
-
-    it('preserves a concrete cautious sentence after V2 review', async () => {
-        const mock = syntheticModel(request => {
-            if (!request.allowedWriteKeys.some(key => key === 'light')) return;
-            const draft = editorialReply(request);
-            draft.light.full = '到场后先看主体是否有硬影，调整人物朝向和背景亮度。';
-            return draft;
-        });
-        expect((await fixtureEdition(generationFixture(), mock.model)).body.light.full)
-            .toBe('到场后先看主体是否有硬影，调整人物朝向和背景亮度。');
+    it('keeps data-only and pending chapters free of synthetic editorial paragraphs', async () => {
+        const input = generationFixture(), {analysis} = prepareDataOnlyCheck(input);
+        expect(createDataOnlyContent(analysis.models, analysis.fusion).editorial).toBeNull();
+        const fake = syntheticModel(request => request.purpose === 'v3-author' && request.allowedWriteKeys[0] === 'chapter:portrait' ? {} : undefined);
+        expect((await fixtureEdition(input,fake.model)).body.editorial).toMatchObject({chapters:{portrait:null},pendingGenres:['portrait']});
     });
 });

@@ -138,7 +138,7 @@ describe.runIf(!!url)('journal artifact caches in isolated PostgreSQL', () => {
             expect(materialize).toHaveBeenCalledTimes(1);
             expect(reconstruct).toHaveBeenCalledTimes(1);
             expect(originalRead).toHaveBeenCalledTimes(1);
-            expect(check.mock.calls.map(args => args[6])).toEqual([false, true, true]);
+            expect(check).toHaveBeenCalledTimes(1);
 
             await pool.query("UPDATE site_inference_configs SET version=2 WHERE id='site'");
             expect(await read()).toMatchObject({edition: null, invalidationReasons: ['authority-changed']});

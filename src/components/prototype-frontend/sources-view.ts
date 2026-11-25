@@ -1,5 +1,6 @@
 import type { Briefing, Hour, Metric } from '../../domain/types';
 import { AIR_UNITS, WEATHER_UNITS } from '../../domain/schemas';
+import { compactTimeRange as span } from './journal-format';
 import { shanghaiIso } from '../../domain/time';
 
 type WeatherKey = keyof Hour['weather'];
@@ -54,7 +55,6 @@ export function tableValue(key:FieldKey,m:Metric<number>){
 const e=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const list=(items:readonly string[])=>`<ul>${[...new Set(items)].map(x=>`<li>${e(x)}</li>`).join('')}</ul>`;
 const clock=(v:string)=>shanghaiIso(v).slice(11,16);
-const span=(h:{start:string;end:string})=>`${clock(h.start)}–${clock(h.end)}${clock(h.end)==='00:00'?'（次日）':''}`;
 const context=(b:Briefing)=>`<p>${e(b.location.name)} · ${e(b.localDate)} · 北京时间</p>`;
 function sourceInfo(b:Briefing,id:string,heading=true){
  const s=b.sources.find(s=>s.id===id);

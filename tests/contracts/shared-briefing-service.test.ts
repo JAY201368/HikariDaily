@@ -27,9 +27,9 @@ describe('shared journal public reading service', () => {
     expect(result.data?.hours[8].light.sourceIds).toEqual(expect.arrayContaining(['synthetic-gfs', 'synthetic-cams']));
     expect(result.data?.hours[8].light.sourceIds).toHaveLength(2);
     expect(result.data?.generatedAt).toBe(journal.projectedAt);
-    expect(result.data?.summary.headline).toBe(journal.body?.headline.short);
+    expect(result.data?.summary.headline).toBe(journal.body?.editorial?.frontPage.headline);
     expect(result.data?.sunsetOpportunity).toMatchObject({ status: 'unknown', level: null, confidence: null });
-    expect(result.data?.interpretation.sunset.line).toBe(journal.body?.sunset.copy.full);
+    expect(result.data?.interpretation.sunset.line).toBe(f.models.sunset.reasons.join('') || result.data!.sunsetOpportunity.label);
     for (const key of ['models', 'refreshEventId', 'weatherRefresh', 'auditId', 'versions', 'runs', 'prompts']) expect(journal).not.toHaveProperty(key);
   });
   it('publishes every original frame and direction summary with exact model identities, excluding cell/layer grids', async () => {
@@ -43,7 +43,7 @@ describe('shared journal public reading service', () => {
       const original = f.models.sunset.sequence[i];
       expect(frame.directions).toHaveLength(original.directions.length);
       const { directions, ...withoutDirections } = original;
-      expect(frame).toEqual({ ...withoutDirections, directions: directions.map(({ cells: _cells, ...summary }) => summary) });
+      expect(frame).toEqual({ ...withoutDirections, directions: directions.map(direction => Object.fromEntries(Object.entries(direction).filter(([key]) => key !== 'cells'))) });
       for (const direction of frame.directions) expect(direction).not.toHaveProperty('cells');
     }
     expect(details.sunset).not.toHaveProperty('weatherSupport');
@@ -83,7 +83,7 @@ describe('shared journal public reading service', () => {
     expect(read.mock.calls).toEqual([[{ placeId: f.location.id, localDate: '2026-11-17' }], [{ placeId: f.location.id, localDate: '2026-11-18' }]]);
     expect(result.journal?.localDate).toBe('2026-11-18'); expect(result.data?.localDate).toBe('2026-11-18');
   });
-  it.each(['preparing', 'foundation', 'updating'] as const)('retains factual weather in %s and exposes recorded edition metadata only', async status => {
+  it.each(['preparing', 'data-only', 'updating'] as const)('retains factual weather in %s and exposes recorded edition metadata only', async status => {
     const fixture = sharedJournalFixture({ status });
     const result = await fixture.service(fixture.location.id);
     expect(result.status).toBe(200); expect(result.data?.hours.some(h => h.weather.temperature.value !== null)).toBe(true);
@@ -106,9 +106,9 @@ describe('shared journal public reading service', () => {
     expect(JSON.stringify(result)).not.toContain('private database address');
   });
   it('completed weather failure is distinct from first preparation', async () => {
-    const fixture = sharedJournalFixture({ status: 'foundation', missing: true });
+    const fixture = sharedJournalFixture({ status: 'data-only', missing: true });
     const result = await fixture.service(fixture.location.id);
-    expect(result).toMatchObject({ status: 503, error: { code: 'WEATHER_UNAVAILABLE' }, journal: { status: 'foundation', latest: { checkSequence: 1 } } });
+    expect(result).toMatchObject({ status: 503, error: { code: 'WEATHER_UNAVAILABLE' }, journal: { status: 'data-only', latest: { checkSequence: 1 } } });
     expect(result.data?.solar.sunset).toBeTruthy();
   });
   it('does not invent hourly amounts for a longer accumulation or a mismatched unit', async () => {
@@ -179,7 +179,8 @@ describe('shared journal public reading service', () => {
     expect(journal.observer?.series).toEqual(result.journal?.observer?.series);
   });
   it('preserves unknown film attributes and old explicit catalogue values', async () => {
-    const result = await f.service(f.location.id), film = result.data!.advice.landscape.film;
+    const dataOnly = sharedJournalFixture({status:'data-only'});
+    const result = await dataOnly.service(dataOnly.location.id), film = result.data!.advice.landscape.film;
     expect(film.type).toBeNull(); expect(film.sensitivity).toBeNull(); expect(filmLabel(film)).toBe('胶片建议'); expect(filmIllustrationHtml(film)).toBe('');
     const explicit = { ...film, type: '黑白负片' as const, sensitivity: '较高感' as const };
     expect(filmLabel(explicit)).toBe('黑白负片 · 较高感'); expect(filmIllustrationHtml(explicit)).toContain('ilford-delta-3200');

@@ -34,7 +34,7 @@ import {
     type JournalContent,
 } from '../generation/contracts';
 import { journalComputationInputs, readPublishedOriginal } from '../generation/persistence';
-import { JournalV2EngineError } from '../generation/v2/engine';
+
 import { canReuseKnowledge, createJournalKnowledge, readPreparedKnowledge } from '../generation/knowledge';
 import {
     digest,
@@ -61,7 +61,7 @@ import { MAX_ATTEMPTS } from '../jobs/policy';
 import type { ComputationInputs } from '../store/reuse';
 import { createJournalReader, targetSnapshot } from '../reader';
 import { assessPublishedContent, projectModelsAt, projectionEvent } from '../reader/applicability';
-import { prepareFoundationCheck } from '../runtime/preparation';
+import { prepareDataOnlyCheck } from '../runtime/preparation';
 import { synchronizePinnedPlaces } from '../places';
 import {
     assertActivePublication,
@@ -78,32 +78,16 @@ const attemptFailures: Partial<Record<GenerationFailure, Failure['code']>> = {
     SITE_MODEL_CANCELLED: 'cancelled',
     SITE_MODEL_RATE_LIMITED: 'rate-limited',
     SITE_MODEL_TIMEOUT: 'timeout',
-    JOURNAL_V2_CANCELLED: 'cancelled',
-    JOURNAL_V2_DEADLINE_EXCEEDED: 'timeout',
-    JOURNAL_V2_CORE_SECTION_EXHAUSTED: 'validation-failed',
-    JOURNAL_V2_FALLBACK_LIMIT: 'validation-failed',
-    JOURNAL_V2_ANALYSIS_EXHAUSTED: 'validation-failed',
-    JOURNAL_V2_ANALYSIS_REVIEW_BLOCKED: 'validation-failed',
-    JOURNAL_V2_REVIEW_ROUND_LIMIT: 'validation-failed',
-    JOURNAL_V2_REVIEW_RESPONSE: 'validation-failed',
-    JOURNAL_V2_INVALID_FINAL_DRAFT: 'validation-failed',
-    JOURNAL_V2_RUN_CLOSED: 'validation-failed',
+    JOURNAL_V3_DEADLINE: 'timeout',
+    JOURNAL_V3_REPRINT_EXHAUSTED: 'validation-failed',
+    JOURNAL_V3_HEADLINE_EXHAUSTED: 'validation-failed',
     TARGET_CHANGED: 'validation-failed',
     INVALID_PUBLIC_PAYLOAD: 'validation-failed',
 };
 const terminalGenerationFailures: ReadonlySet<string> = new Set([
-    'JOURNAL_V2_DEADLINE_EXCEEDED',
-    'JOURNAL_V2_RUN_CLOSED',
-    'JOURNAL_V2_CORE_SECTION_EXHAUSTED',
-    'JOURNAL_V2_FALLBACK_LIMIT',
-    'JOURNAL_V2_TECHNICAL_RETRIES_EXHAUSTED',
-    'JOURNAL_V2_ANALYSIS_EXHAUSTED',
-    'JOURNAL_V2_ANALYSIS_REVIEW_BLOCKED',
-    'JOURNAL_V2_REVIEW_ROUND_LIMIT',
-    'JOURNAL_V2_REVIEW_RESPONSE',
-    'JOURNAL_V2_INVALID_FINAL_DRAFT',
-    'JOURNAL_V2_FROZEN_INPUT_CHANGED',
-    'JOURNAL_V2_IDENTITY',
+    'JOURNAL_V3_DEADLINE', 'JOURNAL_V3_RUN_CLOSED', 'JOURNAL_V3_RUN_FAILED', 'JOURNAL_V3_HEADLINE_EXHAUSTED',
+    'JOURNAL_V3_TECHNICAL_RETRIES_EXHAUSTED', 'JOURNAL_V3_DIRECTOR_EXHAUSTED', 'JOURNAL_V3_REPRINT_EXHAUSTED',
+    'JOURNAL_V3_CHIEF_INVALID', 'JOURNAL_V3_FROZEN_PLAN_CHANGED',
 ]);
 export type SchedulerDependencies = GenerationDependencies & {
     parameters?: Pick<
@@ -239,7 +223,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             const { enabled } = await config();
             const slot = scheduledEditionSlot(input.now);
             if (!enabled || slot === null || place.check_hour === PRE_MORNING_CHECK_HOUR) {
-                await store.completeCheck(lease, prepareFoundationCheck(input));
+                await store.completeCheck(lease, prepareDataOnlyCheck(input));
                 if (!enabled) controllers.get(lease.placeId)?.controller.abort();
                 return true;
             }
@@ -586,26 +570,28 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         const end = store.instant();
                         if (scheduledEditionSlot(end) !== editionSlot)
                             throw new JournalTargetChangedError(['time-projection']);
-                        const v2Audit = original.analysis.v2Audit;
-                        if (!v2Audit) throw new JournalV2EngineError('JOURNAL_V2_RUN_CLOSED');
+                        const v3Audit = original.analysis.v3Audit;
+                        if (!v3Audit) throw Error('JOURNAL_V3_RUN_CLOSED');
                         const deadlineCheckAt = new Date(deadlineNow());
-                        if (isDeadlineExpired(v2Audit.deadlineAt, deadlineCheckAt.getTime()))
-                            throw new JournalV2EngineError('JOURNAL_V2_DEADLINE');
+                        if (isDeadlineExpired(v3Audit.deadlineAt, deadlineCheckAt.getTime()))
+                            throw Error('JOURNAL_V3_DEADLINE');
                         const runJobId = transfer?.proof.source.jobId ?? lease.jobId;
                         const updatedRun = await client.query(
                             `UPDATE journal_v2_runs SET status='completed',version=version+1,updated_at=$3
                              WHERE run_id=$1 AND job_id=$2 AND status='assembled' AND deadline_at>$4
+                               AND protocol_version=$5 AND evidence_id=$6 AND config_version=$7 AND knowledge_digest=$8
                              RETURNING deadline_at`,
-                            [v2Audit.runId, runJobId, end, deadlineCheckAt],
+                            [v3Audit.runId, runJobId, end, deadlineCheckAt, v3Audit.plan.protocol, v3Audit.plan.evidenceId,
+                                v3Audit.plan.configVersion, v3Audit.plan.knowledgeDigest],
                         );
                         if (updatedRun.rowCount !== 1) {
                             const {rows: [currentRun]} = await client.query<{deadline_at: Date}>(
                                 'SELECT deadline_at FROM journal_v2_runs WHERE run_id=$1 AND job_id=$2',
-                                [v2Audit.runId, runJobId],
+                                [v3Audit.runId, runJobId],
                             );
                             if (currentRun && currentRun.deadline_at.getTime() <= deadlineCheckAt.getTime())
-                                throw new JournalV2EngineError('JOURNAL_V2_DEADLINE');
-                            throw new JournalV2EngineError('JOURNAL_V2_RUN_CLOSED');
+                                throw Error('JOURNAL_V3_DEADLINE');
+                            throw Error('JOURNAL_V3_RUN_CLOSED');
                         }
                     };
                     return {applicable,issues,authorize,assessedAt};
@@ -625,12 +611,12 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         weatherCheckedAt:initial.completed.weatherCheckedAt,assessedAt:store.instant().toISOString(),
                         projectedEvent:projectionEvent(target.analysis.models),validator:strict?.validator ?? target.analysis.checks.version,
                     };
-                    if (!candidate || !originalInputs || !strict?.sourceMatches || !strict.authored || strict.issues.length) {
+                    if (!candidate || candidate.payload.body.editorial?.pendingGenres.length || !originalInputs || !strict?.sourceMatches || !strict.authored || strict.issues.length) {
                         const reason = 'reason' in read ? read.reason : !originalBasis || !strict?.sourceMatches ? 'source-evidence'
                             : !originalInputs ? 'computation-inputs' : !strict.authored ? 'unauthored' : 'current-validation';
                         const issues = strict?.issues.length ? diagnoseJournalIssues(strict.issues,strict.analysis.models,strict.analysis.knowledge) : [];
                         await store.rejectHandoff(lease,source,check,{step:'candidate-recovery-rejected',sourceFence:source.fence,reason,issues});
-                    } else if (!strict.analysis.v2Audit || isDeadlineExpired(strict.analysis.v2Audit.deadlineAt)) {
+                    } else if (!strict.analysis.v3Audit || isDeadlineExpired(strict.analysis.v3Audit.deadlineAt)) {
                         await store.rejectHandoff(lease,source,check,{step:'candidate-recovery-rejected',sourceFence:source.fence,reason:'deadline-expired',issues:[]});
                     } else {
                         const checked = await publicationReview({body:candidate.payload.body,analysis:strict.analysis,inputs:originalInputs},initial);
@@ -664,9 +650,9 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         await reject(fence,'current-validation',diagnoseJournalIssues(strict.issues,strict.analysis.models,strict.analysis.knowledge));
                         continue;
                     }
-                    if (!strict.analysis.v2Audit || isDeadlineExpired(strict.analysis.v2Audit.deadlineAt)) {
+                    if (!strict.analysis.v3Audit || isDeadlineExpired(strict.analysis.v3Audit.deadlineAt)) {
                         await reject(fence,'deadline-expired');
-                        throw new JournalV2EngineError('JOURNAL_V2_DEADLINE');
+                        throw Error('JOURNAL_V3_DEADLINE');
                     }
                     try {
                         const original = {body:candidate.payload.body,analysis:strict.analysis,inputs};
@@ -715,7 +701,10 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         configVersion: lease.versions!.siteConfig,
                         requestId: randomUUID(),
                         signal: watch.signal,
-                        authorize: (client) => assertActivePublication(client, store, lease),
+                        authorize: async client => {
+                            if (scheduledEditionSlot(store.instant()) !== targetSlot) throw new JournalTargetChangedError(['time-projection']);
+                            await assertActivePublication(client, store, lease);
+                        },
                     };
                     const saved = await execute(store,lease,input,{...dependencies,knowledge,leaseWatch:watch,claimStartedAt});
                     candidateDigest = saved.candidate.digest;

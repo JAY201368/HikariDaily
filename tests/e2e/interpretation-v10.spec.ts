@@ -48,7 +48,7 @@ async function captureT04(page: Page, state: string) {
 test('shared edition has three columns, aligned tracks, real sunset and window keyboard navigation', async ({ page }) => {
   await page.setViewportSize({width:1440,height:900});
   const result=browserJournal();const route=await openBrowserJournal(page,result);
-  await expect(page.locator('#newspaper .headline h2')).toHaveText(result.journal!.body!.headline.short);
+  await expect(page.locator('#newspaper .headline h2')).toHaveText(result.journal!.body!.editorial!.frontPage.headline);
   await expect(page.locator('#newspaper .journal-columns>.column-title')).toHaveCount(0);
   await expect(page.locator('#newspaper .journal-columns>section')).toHaveCount(3);
   await expect(page.locator('#newspaper .column-title')).toHaveText(['今日光线','拍摄提案','晚霞观察']);
@@ -100,7 +100,7 @@ test('edition refresh retains detail, reading anchor, hour and handbook page', a
   await page.locator('#detail-body [data-copy-id="portrait:operation"]').scrollIntoViewIfNeeded();
   const top=await page.locator('#detail').evaluate(n=>n.scrollTop);
   const updated=browserJournal({edition:2,now:'2026-11-17T06:00:00Z'});
-  updated.journal!.body!.genres[1].manual.film.short='光'.repeat(1200);
+  updated.journal!.body!.editorial!.chapters.portrait!.film.note='光'.repeat(140);
   await route.update(updated);
   await expect(page.locator('[data-frontend="prototype"]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');
   await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
@@ -119,14 +119,12 @@ test('long manual short paragraphs continue across physical paper without losing
   await page.setViewportSize({width:1440,height:900});
   const result=browserJournal();
   const body=result.journal!.body!;
-  for(const part of Object.values(body.genres[0].manual))part.short='先选定主体，沿着建筑边缘调整站位，观察画面里物体的间隔。'.repeat(17);
-  body.genres[0].manual.film.short='光'.repeat(1200);
+  const chapter=body.editorial!.chapters.landscape!;
+  chapter.sections[0].paragraphs = Array(3).fill('先选定主体，沿着建筑边缘调整站位，观察画面里物体的间隔。'.repeat(8));
   const route=await openBrowserJournal(page,result);await page.locator('#newspaper [data-nav="book"]').click();await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
   const spreads=page.locator('#spreads>.spread');expect(await spreads.count()).toBeGreaterThan(3);
-  for(const part of Object.values(body.genres[0].manual)){
-    const text=await page.locator(`#spreads [data-copy-id="${part.id}"] p`).allTextContents();
-    expect(text.join('')).toBe(part.short);
-    if (part !== body.genres[0].manual.film) for (const fragment of text.slice(0, -1)) expect(fragment).toMatch(/。$/);
+  for(const paragraph of chapter.sections.flatMap(s => s.paragraphs)) {
+    expect((await page.locator('#spreads>.spread[data-genre="0"] .journal-page-content p').allTextContents()).join('')).toContain(paragraph);
   }
   const landscape = page.locator('#spreads>.spread[data-genre="0"]');
   await expect(landscape.locator('.diagram')).toHaveCount(1);
@@ -152,7 +150,7 @@ test('long manual short paragraphs continue across physical paper without losing
   }
   await page.locator('#book-nav #next-page').click();await expect(page.locator('#turn-leaf')).toBeHidden();
   const continuation=await page.locator('#spreads>.spread[aria-hidden="false"]').getAttribute('data-genre-page');
-  const next=browserJournal({edition:2,now:'2026-11-17T00:02:00Z'});next.journal!.body!.genres[0].manual=structuredClone(body.genres[0].manual);
+  const next=browserJournal({edition:2,now:'2026-11-17T00:02:00Z'});next.journal!.body!.editorial!.chapters.landscape=structuredClone(chapter);
   await route.update(next);await expect(page.locator('[data-journal-edition]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');
   await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
   await expect(page.locator('#spreads>.spread[aria-hidden="false"]')).toHaveAttribute('data-genre-page',continuation!);
@@ -161,7 +159,7 @@ test('long manual short paragraphs continue across physical paper without losing
 
 for(const scenario of [
   {name:'preparing',options:{status:'preparing' as const}},
-  {name:'foundation',options:{status:'foundation' as const}},
+  {name:'data-only',options:{status:'data-only' as const}},
   {name:'updating',options:{status:'updating' as const}},
   {name:'retained-edition',options:{backgroundUpdating:true}},
   {name:'partial-missing',options:{partial:true}},
@@ -352,7 +350,7 @@ test('no-script exports complete shared text, time records and sources',async({b
   await page.route('**/synthetic-journal',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${readFileSync('src/app/globals.css','utf8')}</style></head><body class="static"><header class="site-header">人工合成共享日刊 · 无脚本阅读</header>${html}</body></html>`}));
   await page.goto('http://127.0.0.1:3100/synthetic-journal');
   await expect(page.locator('noscript').getByRole('heading',{name:'静态阅读说明'})).toBeVisible();
-  for(const genre of result.journal!.body!.genres)for(const copy of Object.values(genre.manual))await expect(page.locator('.static-reading')).toContainText(copy.full);
+  for(const chapter of Object.values(result.journal!.body!.editorial!.chapters))await expect(page.locator('.static-reading')).toContainText(chapter!.film.note);
   await expect(page.locator('.static-reading')).toContainText('内容生成');await expect(page.locator('.static-reading')).toContainText('天气检查');
   await expect(page.locator('.static-reading')).toContainText('署名与使用许可');
   await expect(page.locator('.static-reading .detail-toc').first()).toBeHidden();
@@ -363,35 +361,6 @@ test('no-script exports complete shared text, time records and sources',async({b
   await page.locator('#newspaper [data-detail="advice-portrait"]').click();await expect(page).toHaveURL(/#static-advice-portrait$/);
   await expect(page.locator('#static-advice-portrait')).toBeInViewport();
   await context.close();
-});
-
-test('historical accepted real issue reads in all paper and handbook outlets',async({page})=>{
-  test.skip(!process.env.HIKARI_T12_HISTORICAL_SNAPSHOT,'Explicit approved historical content path required');
-  const {browserJournalArchive}=await import('../fixtures/shared-journal-browser');
-  const result=browserJournalArchive(process.env.HIKARI_T12_HISTORICAL_SNAPSHOT!);
-  expect(result.error).toBeNull();await openBrowserJournal(page,result);
-  await expect(page.locator('#newspaper .headline h2')).toHaveText(result.journal!.body!.headline.short);
-  await page.locator('#newspaper [data-nav="book"]').click();await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
-  for(const [index,genre] of result.journal!.body!.genres.entries()){
-    await page.locator(`#book-nav [data-genre="${index}"]`).click();await expect(page.locator('#turn-leaf')).toBeHidden();
-    for(const copy of Object.values(genre.manual))expect((await page.locator(`#spreads [data-copy-id="${copy.id}"] p`).allTextContents()).join('')).toContain(copy.short);
-    const visible=page.locator('#spreads>.spread[aria-hidden="false"]');
-    const link=visible.locator(`[data-detail="advice-${genre.genre}"]`);
-    const genreSpreads=page.locator(`#spreads>.spread[data-genre="${index}"]`);
-    for (let i=0, count=await genreSpreads.count();i<count;i++) {
-      expect(await visible.locator('.book-page').evaluateAll(nodes=>nodes.every(n=>{
-        const content=n.querySelector<HTMLElement>('.journal-page-content')!;
-        const bottom=n.querySelector<HTMLElement>('.journal-page-link')??n.querySelector<HTMLElement>('.page-number')!;
-        return content.offsetTop+content.offsetHeight<=bottom.offsetTop-10;
-      }))).toBe(true);
-      if (await link.count()) break;
-      await page.locator('#book-nav #next-page').click();
-      await expect(page.locator('#turn-leaf')).toBeHidden();
-    }
-    await link.click();
-    for(const copy of Object.values(genre.manual))await expect(page.locator('#detail-body')).toContainText(copy.full);
-    await page.keyboard.press('Escape');
-  }
 });
 
 test('source table and nested hourly detail retain their identity across an edition',async({page})=>{
@@ -451,7 +420,6 @@ test('explicit synthetic sunset direction and ongoing wait use the public model 
   const extent={solidAngleSr:.4,skyFraction:.12,sectors:[{azimuthRange:[250,280] as [number,number],elevationRange:[5,20] as [number,number]}]};
   sunset.state='assessed';sunset.overall={...sunset.overall,level:4,score:.6,coverageFraction:1,activeMinutes:25,extent};
   sunset.peak={score:.7,azimuthRange:[250,280],elevationRange:[5,20],pressureHpa:500,frameId:peakFrame.id,at:peakFrame.at,level:5,frameScore:.6};
-  sunset.copy={...sunset.copy,short:'人工合成方向与等待展示样例。',full:'人工合成方向与等待展示样例，保留逐帧方向和剩余时间。',factIds:[]};
   sunset.windows=[{id:'synthetic-sunset-display',range:{start:'2026-11-17T16:40:00+08:00',end:'2026-11-17T17:10:00+08:00'},frameIds:[frame.id],level:4,qualification:'eligible',blockers:[],status:'ongoing',remainingRange:{start:'2026-11-17T16:50:00+08:00',end:'2026-11-17T17:10:00+08:00'},remainingMinutes:20,waitingValue:'worthwhile',extent,remainingLevel:4,remainingExtent:extent}];
   sunset.selection={state:'available',windowIds:['synthetic-sunset-display'],waitingWindowIds:[],activeWindowIds:['synthetic-sunset-display'],recordWindowIds:[]};
   Object.assign(journal.projection!.sunset,{state:sunset.state,windows:sunset.windows,selection:sunset.selection});
@@ -514,7 +482,6 @@ test('T03 consolidates 25 unknown sunset frames on the reading sheet', async ({ 
   const evaluationRanges = [{ start:at(0), end:at(25) }];
   const sunset = result.journal!.body!.sunset;
   sunset.evaluationRanges = evaluationRanges;
-  sunset.copy.full = '16:16—18:11 的晚霞整体着色资料不足。用建筑轮廓作前景，让天空成为画面的留白。';
   result.journal!.projection!.sunset.evaluationRanges = evaluationRanges;
   await openBrowserJournal(page, result);
   await page.locator('#newspaper [data-detail="sunset"]').click();
@@ -632,14 +599,13 @@ test('T03 keeps native detail scrolling, a sticky directory and manual sub-ancho
   await page.emulateMedia({ reducedMotion:'reduce' });
   const result = browserJournal({ now:'2026-11-17T09:05:00Z' });
   const body = result.journal!.body!;
-  const landscape = body.genres.find(genre => genre.genre === 'landscape')!;
   const fieldcraft = JSON.parse(readFileSync('src/content/knowledge/original-fieldcraft.v1.json', 'utf8')) as
     typeof import('../../src/content/knowledge/original-fieldcraft.v1.json');
   body.knowledge = fieldcraft.chunks.slice(0, 2).map(chunk => ({
     key:chunk.id, entry:{ ...chunk, source:fieldcraft.source } as typeof body.knowledge[number]['entry'],
     genre:'landscape', opportunityIds:[], windowIds:[],
   }));
-  landscape.advice.knowledgeKeys = body.knowledge.map(item => item.key);
+  body.editorial!.chapters.landscape!.knowledgeKeys = body.knowledge.map(item => item.key);
   const radiationSeries = result.journal!.observer!.series.find(series => series.field === 'shortwaveRadiation')!;
   const dayStart = Date.parse(result.data!.hours[0].start);
   for (const sample of radiationSeries.samples) {
@@ -686,16 +652,16 @@ test('T03 keeps native detail scrolling, a sticky directory and manual sub-ancho
 
   await page.keyboard.press('Escape');
   await launch('advice-landscape');
-  await expect(dialog.locator('.detail-toc-sub button')).toHaveCount(6);
+  await expect(dialog.locator('[data-toc-target="goals"]')).toHaveCount(1);
   await expect(dialog.locator('.window-schedule-table').first()).toBeInViewport();
   await expect(dialog.locator('.detail-evidence').first()).toHaveJSProperty('open', false);
   await captureDetail(page, 'advice-landscape');
   const scrollHeight = await dialog.evaluate(node => node.scrollHeight);
   if (process.env.HIKARI_T03_CAPTURE) console.info(`T03 landscape detail scrollHeight: ${scrollHeight}px (1440×900, synthetic issue with two knowledge references)`);
   expect(scrollHeight).toBeLessThan(33437);
-  await dialog.locator('[data-toc-target="manual-operation"]').press('Enter');
-  await expect(dialog.locator('[data-copy-id="landscape:operation"] h4')).toBeFocused();
-  await expect(dialog.locator('[data-copy-id="landscape:operation"]')).toBeInViewport();
+  await dialog.locator('[data-toc-target="goals"]').press('Enter');
+  await expect(dialog.locator('[data-detail-section="goals"] h3')).toBeFocused();
+  await expect(dialog.locator('[data-detail-section="goals"]')).toBeInViewport();
   await dialog.locator('[data-toc-target="knowledge"]').click();
   await expect(dialog.locator('.knowledge-list > li')).toHaveCount(2);
   await expect(dialog.locator('.knowledge-attribution')).toBeInViewport();

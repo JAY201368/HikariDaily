@@ -4,7 +4,7 @@
 
 ## 当前目标
 
-阶段 05（`05-frontend-experience-overhaul`）4/4 任务卡已归档（详见[阶段 05 交接](workflow/archive/05-frontend-experience-overhaul/HANDOFF.md)）。现已按用户 `/grill-me` 拍板结果初始化阶段 06（`06-editorial-v3-architecture`，0/4 待确认启动首卡 `T01`）：推进日刊 V3 双轨分治架构（`journal-content-v2` 公开契约、前置封闭真值卡、纯结构定盘融合、4 篇完整专栏并行撰稿、单次总编统稿直改、退役 `createFoundation` 伪文章模板、头版准入出刊与单章补印）及全站版面重构（老报纸左文右图不对称双栏、外拍手册杂志专栏流式跨页配真实胶片插画、纯数据详情抽屉与 `/showcase` 统一）。[V3 设计规格](JOURNAL_PIPELINE_V3_DESIGN.md) · [阶段 06 任务卡](workflow/stages/06-editorial-v3-architecture/TASKS.md) · [当前流程](workflow/current.md) · [阶段 05 交接](workflow/archive/05-frontend-experience-overhaul/HANDOFF.md) · [阶段 04 交接](workflow/archive/04-twice-daily-editions/HANDOFF.md)
+阶段 06 已完成 T01 生成引擎和 T02 发布、读取与补印切换（2/4，代码及离线验收）。按用户指示暂停在 T03 报纸与手册改版之前。[阶段任务](workflow/stages/06-editorial-v3-architecture/TASKS.md) · [验收与环境边界](workflow/stages/06-editorial-v3-architecture/ACCEPTANCE.md)
 
 计划本沿用[已确认设计](SHOOTING_PLANNER_DESIGN.md)，本机使用与显式账户同步已接入。新增能力入口需兼容本机快照、上传后的账户计划和既有数据。
 
@@ -14,11 +14,11 @@
 
 拍摄计划本的正式组件由独立宿主承载，天气 HTML 更新时保留书本编辑状态。已接入本机文档和图片保存、账户导入、版本同步、冲突副本合并、私有图片接口、批注草稿、裁剪旋转与框选、手动分页、跨页键盘选择及复制粘贴、目录管理、回收恢复和天气快照收录。目录物理页序、连续长文、逐项准备清单、左末页直接加页及整组删除撤销沿用确认的交互。独立原型继续保留。
 
-本机已应用迁移覆盖至 029，包含账户/计划、命名站点模型档案（028）、共享期刊/天气配额与运行账本及 V2 逐栏 Checkpoint（029）。图片当前存于 PostgreSQL 私有表，正式部署环境确定后可替换独立图片适配器。账户内容及图片按所有者隔离，自动保存的重试身份与本机时钟用于处理迟到响应和多窗口修改。
+此前记录的本机迁移覆盖至 029，包含账户/计划、命名站点模型档案（028）、共享期刊/天气配额与运行账本及 V2 逐栏 Checkpoint（029）。V3 新增迁移 030（断点协议）与 031（单章补印）；本阶段尚未在隔离 PostgreSQL 上运行。图片当前存于 PostgreSQL 私有表，正式部署环境确定后可替换独立图片适配器。账户内容及图片按所有者隔离，自动保存的重试身份与本机时钟用于处理迟到响应和多窗口修改。
 
-核心网页已有地点选择、当天24小时、太阳与摄影模型、物件交互和出处表。正常SSR/API现共用共享reader，返回shared-journal-read-v1和同源Briefing v2兼容数据，公开生成时间/天气检查时间/后台更新状态。三栏报纸、时间轴、手册和详情已共用这份快照，长短段以实体续页保留全文，更新后保留物件阅读与详情上下文。
+SSR/API 通过共享 reader 读取 `journal-content-v2` 和同源 Briefing v2。数据版的 `editorial` 为空，AI 版包含头版、就绪专栏和待补印题材。原报纸、手册与无脚本入口已适配新字段，桌面版式重构属于 T03。
 
-后台天气使用持久分区、来源元数据验证及加权额度，生成使用站点配置和串行持久队列。23省会名单含台北，普通地点真实访问续72小时，预取与轮询不续期；每日两刊（08:00 晨刊 / 14:00 午刊）与凌晨空白首访基础版检查、同档纯确定性投影与有效内容复用、迟到拒绝、知识/配置撤回、重试与基础版已有定向验收。四项天气/分析/计划读写能力入口已接入。
+后台天气使用持久分区、来源元数据验证及加权额度，生成使用站点配置和串行持久队列。23省会名单含台北，普通地点真实访问续72小时，预取与轮询不续期；每日两刊（08:00 晨刊 / 14:00 午刊）与凌晨首访数据版检查、同档纯确定性投影与有效内容复用、迟到拒绝、知识/配置撤回、重试与数据版已有定向测试。四项天气/分析/计划读写能力入口已接入。
 
 新晚霞使用GFS垂直云场、CAMS气溶胶和球面双路径模型，保留逐帧方向/范围与未知。德国西北Eye2Sky案例已准备，T09已完成德国64输入日/84区间独立定量对照，当前参数和完整结果见[评价报告](../research/interpretation/T09-RESULTS.md)。旧22节点简报图、photo-rules-v0.3和ECMWF16点模型保留显式兼容/研究基线，正常共享日刊使用新的发布链路。
 
@@ -34,7 +34,7 @@
 
 ## 尚未完成
 
-- 阶段 04（`04-twice-daily-editions`）与阶段 05（`05-frontend-experience-overhaul`）已全部验收归档；阶段 03 遗留的分析碎理由微瑕将在阶段 06 V3 切换时随旧碎理由契约一并清理退役。[阶段 05 交接](workflow/archive/05-frontend-experience-overhaul/HANDOFF.md) · [阶段 04 交接](workflow/archive/04-twice-daily-editions/HANDOFF.md)
+- T03/T04 等待继续授权。T02 的隔离 PostgreSQL 迁移、发布切换和补印事务契约尚待可连接的数据库环境。
 - 新天气字段已有低量真实响应及独立证据加载入口。站点可保存多套 Codex 和 OpenAI 兼容档案，同时启用一套。Codex 配置默认模型为 gpt-6-luna/max，其真实模型运行待显式授权与可用凭据。站点总用量无上限。Railway Hobby 容器与调度适配已实现，实际开通及部署待明确授权。[站点模型操作说明](../src/server/journal/model/README.md)
 - 用户确认定量模型对照采用Eye2Sky连续观测与历史GFS。筛选、标注和历史预报空间输入已验收，校准与独立模型运行及定量报告已完成。中国地域预测表现为待验证项。
 - T09 独立区间的发生/强弱指标优于基线，晚霞面积误差更大，整窗正例物理检出 15/18；历史旧协议 1/8 失败对照已由阶段 03 V2 真实出刊与三例实测替代，详见[阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)。

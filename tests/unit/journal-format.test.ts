@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { rangeText } from '../../src/content/journal';
 import {
-    cleanReaderProse, contrastLabel, deduplicateTextList, genreDisplayState, humanizeDiagnostic,
+    cleanReaderProse, compactTimeRange, contrastLabel, deduplicateTextList, genreDisplayState, humanizeDiagnostic,
     humanizeDiagnostics, isTechnicalDiagnostic, isTelemetryDiagnostic, lightCharacterLabel, mergeTimedNotes, qualificationBadge,
     summarizeTelemetryNotes, transparencyLabel,
 } from '../../src/components/prototype-frontend/journal-format';
@@ -10,6 +11,16 @@ type Body = NonNullable<SharedJournalRead['body']>;
 const range = (start: string, end: string) => ({ start: `2026-11-17T${start}:00+08:00`, end: `2026-11-17T${end}:00+08:00` });
 
 describe('journal reader formatting', () => {
+    it.each([
+        ['2026-11-16T16:00:00Z', '2026-11-17T16:00:00Z', '00:00—次日00:00', '00:00–00:00（次日）'],
+        ['2026-11-17T14:00:00Z', '2026-11-17T16:00:00Z', '22:00—次日00:00', '22:00–00:00（次日）'],
+        ['2026-11-17T23:47:00+08:00', '2026-11-18T00:25:00+08:00', '23:47—次日00:25', '23:47–00:25（次日）'],
+        ['2026-11-17T23:00:00Z', '2026-11-18T01:00:00Z', '07:00—09:00', '07:00–09:00'],
+    ])('marks the Shanghai date change from %s to %s in prose and compact ranges', (start, end, prose, compact) => {
+        expect(rangeText({start, end})).toBe(prose);
+        expect(compactTimeRange({start, end})).toBe(compact);
+    });
+
     it.each([
         ['天气证据：COVERAGE_INCOMPLETE', '部分时段预报覆盖不完整'],
         ['COVERAGE_INCOMPLETE', '部分时段预报覆盖不完整'],

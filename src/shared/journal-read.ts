@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { JournalEditorialSchema } from './journal-editorial';
 import { EditionSlotSchema } from './journal-schedule';
 export { EditionSlotSchema, type JournalEditionSlot } from './journal-schedule';
 import { BriefingSchema, GenreSchema, InstantSchema, LocationSchema, RiskNoteSchema, SolarEventsSchema, SourceTargetSchema, TimeRangeSchema } from '../domain/schemas';
@@ -10,8 +11,7 @@ import { FusionParametersSchema } from '../domain/photography/fusion';
 import { EvidenceOpportunitySchema, EvidenceWindowSchema, PhotographyAnalysisSchema, PhysicalSunsetSchema, SunsetWindowSchema } from '../server/journal/generation/model-schemas';
 
 const text = z.string().min(1), ids = z.array(text), range = TimeRangeSchema;
-const copy = z.strictObject({ id: text, short: text.max(1200), full: text.max(5000), factIds: ids, knowledgeKeys: ids });
-const fusion = z.strictObject({
+export const PublicFusionSchema = z.strictObject({
   schemaVersion: z.literal('journal-fusion-v1'), parameters: FusionParametersSchema,
   opportunities: z.array(z.strictObject({ id: text, modelLevel: z.number(), aiPhysicalLevel: z.number().nullable(), aiImageLevel: z.number(), physicalScore: z.number(), imageScore: z.number(), rankingScore: z.number(), reason: z.string(), evidenceIds: ids, knowledgeKeys: ids })),
   sunset: z.strictObject({ modelLevel: z.number().nullable(), aiLevel: z.number().nullable(), physicalScore: z.number().nullable(), reason: z.string(), evidenceIds: ids, knowledgeKeys: ids }),
@@ -21,21 +21,20 @@ const fusion = z.strictObject({
 });
 /** Explicit browser-safe serialization of the public content, excluding audits. */
 export const PublicJournalContentSchema = z.strictObject({
-  schemaVersion: z.literal('journal-content-v1'), mode: z.enum(['ai', 'foundation']), target: SourceTargetSchema, asOf: InstantSchema, evidenceId: text,
-  fusion, headline: copy, lead: copy, light: copy, lightSequence: PhotographyAnalysisSchema.shape.components,
+  schemaVersion: z.literal('journal-content-v2'), mode: z.enum(['ai', 'data-only']), target: SourceTargetSchema, asOf: InstantSchema, evidenceId: text,
+  fusion: PublicFusionSchema, editorial: JournalEditorialSchema.nullable(), lightSequence: PhotographyAnalysisSchema.shape.components,
   genres: z.array(z.strictObject({
-    genre: GenreSchema, state: PhotographyAnalysisSchema.shape.genres.shape.landscape, advice: copy,
-    goals: z.array(z.strictObject({ goal: EvidenceOpportunitySchema.shape.goal, copy, opportunities: z.array(EvidenceOpportunitySchema), windowIds: ids })),
-    manual: z.strictObject({ timing: copy, light: copy, composition: copy, operation: copy, film: copy, alternative: copy }),
+    genre: GenreSchema, state: PhotographyAnalysisSchema.shape.genres.shape.landscape,
+    goals: z.array(z.strictObject({ goal: EvidenceOpportunitySchema.shape.goal, opportunities: z.array(EvidenceOpportunitySchema), windowIds: ids })),
   })).length(3),
-  timeline: z.strictObject({ introduction: copy, windows: z.array(EvidenceWindowSchema), mainWindowIds: ids, waitingWindowIds: ids, recordWindowIds: ids }),
-  sunset: z.strictObject({ copy, state: PhysicalSunsetSchema.shape.state, overall: PhysicalSunsetSchema.shape.overall, peak: PhysicalSunsetSchema.shape.peak, evaluationRanges: z.array(range), windows: z.array(SunsetWindowSchema), selection: PhysicalSunsetSchema.shape.selection, fusedPhysicalLevel: z.number().nullable() }),
-  facts: z.array(z.strictObject({ id: text, kind: z.enum(['forecast', 'calculation', 'inference', 'data-state']), text, evidenceIds: ids, range: range.nullable() })),
+  timeline: z.strictObject({ windows: z.array(EvidenceWindowSchema), mainWindowIds: ids, waitingWindowIds: ids, recordWindowIds: ids }),
+  sunset: z.strictObject({ state: PhysicalSunsetSchema.shape.state, overall: PhysicalSunsetSchema.shape.overall, peak: PhysicalSunsetSchema.shape.peak, evaluationRanges: z.array(range), windows: z.array(SunsetWindowSchema), selection: PhysicalSunsetSchema.shape.selection, fusedPhysicalLevel: z.number().nullable() }),
   risks: z.array(RiskNoteSchema), unknowns: ids,
   sources: z.array(z.strictObject({ id: text, provider: text, dataset: text, model: text, attributionUrl: text, issuedAt: InstantSchema.nullable(), fetchedAt: InstantSchema })),
   knowledge: z.array(z.strictObject({ key: text, entry: knowledgeChunkSchema.extend({ source: knowledgeSourceSchema }), genre: GenreSchema, opportunityIds: ids, windowIds: ids })),
   knowledgeCoverage: z.enum(['available', 'empty', 'unavailable']),
-});
+}).refine(body => (body.mode === 'ai') === (body.editorial !== null), 'mode 与 editorial 不一致')
+  .refine(body => new Set(body.genres.map(item => item.genre)).size === 3, '题材重复');
 export const PublicJournalProjectionSchema = z.strictObject({
   schemaVersion: z.literal('journal-projection-v1'), target: SourceTargetSchema, asOf: InstantSchema, evidenceId: text,
   windows: z.array(EvidenceWindowSchema), mainWindowIds: ids, waitingWindowIds: ids, recordWindowIds: ids,
@@ -53,7 +52,7 @@ export const SharedJournalModelDetailsSchema = z.strictObject({
 const recordedEdition = z.strictObject({ id: text, edition: z.number().int().positive(), slot: EditionSlotSchema, contentGeneratedAt: InstantSchema, publishedAt: InstantSchema });
 export const SharedJournalReadSchema = z.strictObject({
   schemaVersion: z.literal('shared-journal-read-v1'),
-  status: z.enum(['published', 'preparing', 'foundation', 'updating', 'storage-unavailable']), backgroundUpdating: z.boolean(),
+  status: z.enum(['published', 'preparing', 'data-only', 'updating', 'storage-unavailable']), backgroundUpdating: z.boolean(),
   location: LocationSchema, localDate: SourceTargetSchema.shape.localDate, projectedAt: InstantSchema,
   body: PublicJournalContentSchema.nullable(), projection: PublicJournalProjectionSchema.nullable(), modelDetails: SharedJournalModelDetailsSchema.nullable(),
   edition: recordedEdition.extend({ digest: text, evidenceId: text }).nullable(), recordedEdition: recordedEdition.nullable(),
@@ -66,6 +65,7 @@ export const SharedJournalReadSchema = z.strictObject({
   if (view.status === 'storage-unavailable' ? view.body !== null || view.projection !== null || view.observer !== null || view.modelDetails !== null : !view.body || !view.projection || !view.observer || !view.modelDetails)
     ctx.addIssue({ code: 'custom', message: '读取状态与公共内容不一致' });
   if (view.status === 'storage-unavailable' && view.backgroundUpdating) ctx.addIssue({ code: 'custom', message: '存储不可用时无法声明后台工作状态' });
+  if (view.body && (view.status === 'published') !== (view.body.mode === 'ai')) ctx.addIssue({code: 'custom', message: '发布状态与正文不一致'});
   if ((view.status === 'published') !== (view.edition !== null)) ctx.addIssue({ code: 'custom', message: '仅有效发布期可关联正文' });
   if (view.edition && view.contentGeneratedAt !== view.edition.contentGeneratedAt) ctx.addIssue({ code: 'custom', message: '正文时间必须来自有效期次' });
   for (const value of [view.body, view.projection]) if (value && (value.target.locationId !== view.location.id || value.target.localDate !== view.localDate || value.target.latitude !== view.location.latitude || value.target.longitude !== view.location.longitude))

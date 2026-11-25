@@ -2,7 +2,7 @@
 
 依赖顺序：`T01 → T02 → T03 → T04`。主代理维护共享流程文档、逐卡独立验证、审阅桌面视觉截图并提交局部检查点；工作者按单卡派发范围在 `codex-castor` 上独立实施与自测。完整技术与版面规格以 [JOURNAL_PIPELINE_V3_DESIGN.md](../../../JOURNAL_PIPELINE_V3_DESIGN.md) 为准。
 
-### [ ] T01 — 前置封闭真值卡、V3 成篇撰稿与单次总编统稿核心引擎
+### [x] T01 — 前置封闭真值卡、V3 成篇撰稿与单次总编统稿核心引擎
 
 **Dependencies:** None
 **Worker:** codex
@@ -35,7 +35,7 @@
 - A3. 新增 V3 单测与既有全量单测、`pnpm typecheck`、变更文件 ESLint（`--max-warnings=0`）与 `git diff --check` 全通，零中文语义正则与零防御性免责模板。
 **Verification:** L2/L3。运行 `vitest`、`pnpm typecheck`、ESLint 与 `git diff --check`。
 
-### [ ] T02 — 公开双轨契约 Clean Cutover、无伪文章存储/调度/读端接入、单章补印与旧死代码清理
+### [x] T02 — 公开双轨契约 Clean Cutover、无伪文章存储/调度/读端接入、单章补印与旧死代码清理
 
 **Dependencies:** T01
 **Worker:** codex

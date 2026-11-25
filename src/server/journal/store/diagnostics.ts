@@ -31,6 +31,9 @@ const errorCodes = [
     'SITE_MODEL_RUNTIME_UNAVAILABLE', 'SITE_MODEL_ISOLATION_FAILED', 'KNOWLEDGE_CHANGED', 'LEASE_LOST',
     'TARGET_CHANGED', 'PUBLISH_CONFLICT', 'INVALID_TRANSITION', 'INVALID_PUBLIC_PAYLOAD', 'STORAGE_UNAVAILABLE',
     'ABORTED', 'WORKER_ERROR', 'external-injection', 'knowledge-unavailable', 'invalid-input',
+    'JOURNAL_V3_DEADLINE', 'JOURNAL_V3_RUN_CLOSED', 'JOURNAL_V3_RUN_FAILED', 'JOURNAL_V3_HEADLINE_EXHAUSTED',
+    'JOURNAL_V3_DIRECTOR_EXHAUSTED', 'JOURNAL_V3_REPRINT_EXHAUSTED', 'JOURNAL_V3_TECHNICAL_RETRIES_EXHAUSTED',
+    'JOURNAL_V3_CHIEF_INVALID', 'JOURNAL_V3_FROZEN_PLAN_CHANGED',
     'JOURNAL_V2_DEADLINE_EXCEEDED', 'JOURNAL_V2_CANCELLED', 'JOURNAL_V2_RUN_CLOSED',
     'JOURNAL_V2_CORE_SECTION_EXHAUSTED', 'JOURNAL_V2_FALLBACK_LIMIT',
     'JOURNAL_V2_TECHNICAL_RETRIES_EXHAUSTED', 'JOURNAL_V2_ANALYSIS_EXHAUSTED',
@@ -96,7 +99,7 @@ export function diagnosticFailure(reason: unknown) {
 }
 
 export function diagnosticCode(error: unknown) {
-    const code = (error as { code?: unknown } | null)?.code;
+    const code = (error as { code?: unknown } | null)?.code ?? (error instanceof Error ? error.message : null);
     const parsed = GenerationFailureCodeSchema.safeParse(code === 'JOURNAL_V2_DEADLINE' ? 'JOURNAL_V2_DEADLINE_EXCEEDED' : code);
     return parsed.success ? parsed.data : 'WORKER_ERROR' as const;
 }

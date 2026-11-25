@@ -2,7 +2,7 @@ import 'server-only';
 import { LocationSchema } from '../../domain/schemas';
 import { shanghaiDate } from '../../domain/time';
 import { fuseJournalAnalysis } from '../../domain/photography/fusion';
-import { createFoundation } from '../../content/journal';
+import { createDataOnlyContent } from '../../content/journal';
 import { SharedJournalReadSchema, SharedJournalModelDetailsSchema, type SharedJournalRead } from '../../shared/journal-read';
 import { LocationError } from '../http/errors';
 import { parseLocationId } from '../providers/geocoding/adapter';
@@ -41,7 +41,7 @@ export function createSharedBriefingService(deps: SharedBriefingDependencies) {
         const models = 'models' in read && read.models ? read.models : emptyJournalModels(target, now);
         const viewLocation = { ...location, latitude: models.evidence.target.latitude, longitude: models.evidence.target.longitude };
         const fallbackFusion = fuseJournalAnalysis(models.photography, models.sunset, null);
-        const body = read.body ?? createFoundation(models, fallbackFusion, [], 'empty');
+        const body = read.body ?? createDataOnlyContent(models, fallbackFusion, [], 'empty');
         const projection = 'projection' in read && read.projection ? read.projection : projectJournalModels(models, body.fusion);
         const pointId = models.sunset.input.pointId;
         const observerSeries = models.evidence.series.filter(s => s.pointId === pointId);

@@ -376,11 +376,11 @@ database("named journal model profiles in isolated PostgreSQL", () => {
             }});
             const auditRow = (await pool.query("SELECT digest FROM journal_generation_analysis WHERE job_id=$1", [lease.jobId])).rows[0];
             const audit = await store.getGenerationAnalysis(auditRow.digest);
-            expect(audit?.analysis.v2Audit?.usage).toMatchObject({calls: executions.length, unknownUsageCalls: 0});
-            expect(executions.length).toBeGreaterThanOrEqual(10);
+            expect(audit?.analysis.v3Audit?.usage).toMatchObject({calls: executions.length, unknownUsageCalls: 0});
+            expect(executions.length).toBe(6);
             for (const execution of executions) {
                 expect(execution).toMatchObject({requested: {model: config.model, provider: config.provider}, receipt: {
-                    generationRunId: audit?.analysis.v2Audit?.runId, configVersion: version,
+                    generationRunId: audit?.analysis.v3Audit?.runId, configVersion: version,
                     profileId: config.profileId, profileRevision: 1, outputMode: profile === "text" ? "text" : null,
                     dispatchState: "dispatched", usageState: "reported", responseComplete: true,
                 }});
@@ -395,14 +395,14 @@ database("named journal model profiles in isolated PostgreSQL", () => {
             expect(read.status === "available" && read.edition?.id).toBe(edition.id);
         }
         const actualCli = (await readFile(logPath, "utf8")).trim().split("\n").map(line => JSON.parse(line));
-        expect(actualCli.length).toBeGreaterThanOrEqual(20);
-        expect(actualCli.filter(record => record.prompt.includes("结构示例（值按本期简报填写）"))).toHaveLength(2);
+        expect(actualCli.length).toBe(12);
+        expect(actualCli.filter(record => record.prompt.includes("有合格窗口的目标各写一次"))).toHaveLength(2);
         for (const record of actualCli) {
             expect(record.config).toMatchObject({ model: "gpt-6-luna", model_reasoning_effort: "max", "features.shell_tool": false });
             expect(record.args).toContain("--output-schema");
             expect(record.prompt).not.toMatch(/synthetic-access|synthetic-refresh|auth.json/);
         }
-        expect(http.length).toBeGreaterThanOrEqual(10);
+        expect(http.length).toBe(6);
         for (const observed of http) {
             expect(observed).toMatchObject({ endpoint: "https://8.8.8.8/prefix/v1/chat/completions", key: keyA, body: { model: modelId, stream: true } });
             expect(observed.body).not.toHaveProperty("response_format");

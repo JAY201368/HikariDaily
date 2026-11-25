@@ -10,7 +10,6 @@ import { emptyKnowledge, fixtureModelProfile, generationFixture, syntheticModel 
 import { decodeArtifact } from '../../src/server/journal/store/artifacts';
 import { digest } from '../../src/server/journal/store';
 import { exportJournalBackup, restoreJournalBackup } from '../../src/server/journal/store/recovery';
-import { allCopies } from '../../src/content/journal';
 import { journalComputationInputs, restoreJournalAnalysis, journalAnalysisStorageCodec } from '../../src/server/journal/generation/persistence';
 import { assessPublishedContent, projectModelsAt } from '../../src/server/journal/reader/applicability';
 const testUrl = process.env.HIKARI_TEST_DATABASE_URL;
@@ -101,9 +100,9 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
         const candidate = await pool.query('SELECT generation_analysis_digest FROM journal_candidates WHERE job_id=$1', [prepared.lease.jobId]);
         const audit = await store.getGenerationAnalysis(candidate.rows[0].generation_analysis_digest);
         expect(audit?.analysis.calls).toBe(model.calls.length);
-        expect(audit?.analysis.v2Audit?.usage).toMatchObject({calls: model.calls.length, inputTokens: 25 * model.calls.length});
-        expect(audit?.analysis.ai?.schemaVersion).toBe('journal-ai-analysis-v2');
-        expect((await pool.query('SELECT evidence_id,status FROM journal_v2_runs WHERE run_id=$1', [audit?.analysis.v2Audit?.runId])).rows[0])
+        expect(audit?.analysis.v3Audit?.usage).toMatchObject({calls: model.calls.length, inputTokens: 25 * model.calls.length});
+        expect(audit?.analysis.v3Audit?.plan.protocol).toBe('journal-pipeline-v3');
+        expect((await pool.query('SELECT evidence_id,status FROM journal_v2_runs WHERE run_id=$1', [audit?.analysis.v3Audit?.runId])).rows[0])
             .toEqual({evidence_id: prepared.saved.evidenceId, status: 'assembled'});
         expect(audit?.analysis.storedEvidenceId).toBe(prepared.saved.evidenceId);
         expect(audit?.analysis.failure).toBeNull();
@@ -129,11 +128,11 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
         const projected = assessPublishedContent({body: edition.payload.body, analysis, inputs}, later, inputs);
         expect(projected).toMatchObject({applicable: true, reasons: []});
         expect(projected.body.timeline.recordWindowIds).toContain(ending.id);
-        expect(allCopies(projected.body)).toEqual(allCopies(edition.payload.body));
+        expect(projected.body.editorial).toEqual(edition.payload.body.editorial);
         const tampered = structuredClone(analysis);
-        tampered.v2Audit!.reviews.overview.rounds = [];
+        tampered.v3Audit!.editorialDigest = '0'.repeat(64);
         expect(assessPublishedContent({body: edition.payload.body, analysis: tampered, inputs}, later, inputs))
-            .toMatchObject({applicable: false, reasons: expect.arrayContaining(['section-review-proof:headline'])});
+            .toMatchObject({applicable: false, reasons: expect.arrayContaining(['analysis-structure'])});
         const read = await store.read({
             placeId: prepared.input.evidence.target.locationId, localDate: prepared.input.evidence.target.localDate
         });
@@ -161,18 +160,18 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
             leaseWatch: {
                 signal: new AbortController().signal,
                 error: null,
-                async drained() { wallTime = started + 900_000; },
+                async drained() { wallTime = started + 600_000; },
                 async stop() {},
             },
-        })).rejects.toMatchObject({code: 'JOURNAL_V2_DEADLINE'});
+        })).rejects.toThrow('JOURNAL_V3_DEADLINE');
         const jobId = prepared.lease.jobId;
         expect((await pool.query('SELECT status FROM journal_v2_runs WHERE job_id=$1', [jobId])).rows)
             .toEqual([{status: 'assembled'}]);
         expect((await pool.query('SELECT 1 FROM journal_candidates WHERE job_id=$1', [jobId])).rowCount).toBe(0);
         const [attempt] = (await store.inspectJob(jobId))!.attempts;
-        expect(attempt.generationFailure).toBe('JOURNAL_V2_DEADLINE_EXCEEDED');
+        expect(attempt.generationFailure).toBe('JOURNAL_V3_DEADLINE');
         expect(attempt.diagnostics?.map(entry => entry.event)).toEqual(expect.arrayContaining([
-            {step: 'generation-failed', reason: 'JOURNAL_V2_DEADLINE_EXCEEDED'},
+            {step: 'generation-failed', reason: 'JOURNAL_V3_DEADLINE'},
             expect.objectContaining({step: 'audit-saved'}),
         ]));
     });
@@ -185,16 +184,16 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
         });
         await expect(executeLeasedJournalGeneration(store, prepared.lease, prepared.input, {
             ...prepared.dependencies, modelProfile: fixtureModelProfile, callModel: model.model,
-        })).rejects.toMatchObject({code: 'JOURNAL_V2_ANALYSIS_EXHAUSTED'});
+        })).rejects.toThrow('JOURNAL_V3_DIRECTOR_EXHAUSTED');
         expect((await pool.query('SELECT 1 FROM journal_candidates WHERE job_id=$1', [prepared.lease.jobId])).rowCount).toBe(0);
         const row = (await pool.query('SELECT digest FROM journal_generation_analysis WHERE job_id=$1', [prepared.lease.jobId])).rows[0];
         const audit = await store.getGenerationAnalysis(row.digest);
         expect(audit?.candidateDigest).toBeNull();
         expect(audit?.analysis).toMatchObject({
-            calls: 4, failure: 'JOURNAL_V2_ANALYSIS_EXHAUSTED',
-            interruptedRun: {usage: {calls: 4, inputTokens: 100, outputTokens: 20, unknownUsageCalls: 0}},
+            calls: 3, failure: 'JOURNAL_V3_DIRECTOR_EXHAUSTED',
+            interruptedRun: {usage: {calls: 3, inputTokens: 75, outputTokens: 15, unknownUsageCalls: 0}},
         });
         const diagnostics = (await store.inspectJob(prepared.lease.jobId))?.attempts[0].diagnostics;
-        expect(diagnostics?.map(entry => entry.event)).toContainEqual({step: 'generation-failed', reason: 'JOURNAL_V2_ANALYSIS_EXHAUSTED'});
+        expect(diagnostics?.map(entry => entry.event)).toContainEqual({step: 'generation-failed', reason: 'JOURNAL_V3_DIRECTOR_EXHAUSTED'});
     });
 });

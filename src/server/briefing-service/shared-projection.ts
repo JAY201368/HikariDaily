@@ -132,17 +132,21 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
     });
     const allWindows = windows.map(projectWindow);
     const recommendedWindows = projection.mainWindowIds.flatMap(id => windows.filter(w => w.id === id && w.status !== 'past' && w.qualification === 'eligible' && !w.short).map(projectWindow)).slice(0, 3);
-    const film = section.manual.film.full;
-    const value: GenreAdvice = { genre, allWindows, recommendedWindows, timing: section.manual.timing.full, light: section.manual.light.full,
-      opportunities: [section.advice.full, ...section.goals.map(g => g.copy.full)], limitations: [...new Set([...windows.flatMap(w => w.blockers), ...projection.unknowns])],
-      alternatives: [section.manual.alternative.full], film: { type: null, sensitivity: null, reason: film, caveat: '胶片类型与感光度未单独指定。' },
+    const chapter = body.editorial?.chapters[genre];
+    const film = chapter?.film;
+    const timing = recommendedWindows.length ? `主推时段 ${recommendedWindows.length} 段` : '无主推时段';
+    const value: GenreAdvice = { genre, allWindows, recommendedWindows, timing, light: chapter?.lead ?? `光线阶段 ${body.lightSequence.length} 段`,
+      opportunities: section.goals.flatMap(g => g.opportunities.map(o => o.title)), limitations: [...new Set([...windows.flatMap(w => w.blockers), ...projection.unknowns])],
+      alternatives: [], film: { type: film?.type ?? null, sensitivity: film?.sensitivity ?? null, reason: film?.note ?? '无胶片装填建议', caveat: film?.sensitivity ?? '感光度未指定' },
     };
     return [genre, value];
   })) as Record<Genre, GenreAdvice>;
   // The old confidence enum has no equivalent in the physical model. Keep it
   // unknown; the authoritative physical level and windows remain in journal.
-  const sunsetOpportunity: Briefing['sunsetOpportunity'] = { status: 'unknown', level: null, label: body.sunset.copy.short,
-    targetTime: null, confidence: null, reasons: [body.sunset.copy.full], limitations: projection.unknowns, sourceIds: [] };
+  const sunsetLabel = body.sunset.overall.level === null ? '晚霞等级未知' : `晚霞物理等级 ${body.sunset.overall.level} / 5`;
+  const headline = body.editorial?.frontPage.headline ?? `${location.name}天气与摄影数据版`;
+  const sunsetOpportunity: Briefing['sunsetOpportunity'] = { status: 'unknown', level: null, label: sunsetLabel,
+    targetTime: null, confidence: null, reasons: models.sunset.reasons, limitations: projection.unknowns, sourceIds: [] };
   const interpretation = createInterpretation({ hours, solar, advice, location, sunsetOpportunity, sources, now });
   const genreNames = { landscape: '风光', portrait: '人像', street: '街拍' };
   interpretation.hours.forEach((reading, index) => {
@@ -161,23 +165,23 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
   });
   const future = projection.windows.filter(w => w.status !== 'past');
   interpretation.tone = models.photography.state === 'unknown' ? 'unknown' : projection.mainWindowIds.length ? 'go' : future.some(w => w.qualification === 'blocked') ? 'poor' : future.length ? 'maybe' : 'done';
-  interpretation.headline = Array.from(body.headline.short).length <= 28 ? body.headline.short : '今日摄影日刊';
-  interpretation.lead = body.lead.short;
-  interpretation.nextUp = [body.timeline.introduction.short];
-  interpretation.sunset = { title: body.sunset.copy.short, line: body.sunset.copy.full };
+  interpretation.headline = Array.from(headline).length <= 28 ? headline : '今日摄影日刊';
+  interpretation.lead = body.editorial?.frontPage.paragraphs[0] ?? '当天气象与拍摄时段';
+  interpretation.nextUp = [`主推时段 ${projection.mainWindowIds.length} 段`];
+  interpretation.sunset = { title: sunsetLabel, line: models.sunset.reasons.join('') || sunsetLabel };
   for (const genre of GenreSchema.options) {
     const section = body.genres.find(g => g.genre === genre)!;
     const main = projection.windows.filter(w => w.genre === genre && projection.mainWindowIds.includes(w.id));
     const waiting = projection.windows.filter(w => w.genre === genre && projection.waitingWindowIds.includes(w.id));
     interpretation.genres[genre] = { status: main.some(w => w.status === 'ongoing') ? 'now' : main.length || waiting.length ? 'upcoming' : projection.windows.some(w => w.genre === genre && w.status === 'past') ? 'passed' : 'none',
-      when: section.manual.timing.short, line: section.advice.short };
+      when: advice[genre].timing, line: body.editorial?.frontPage.genreHighlights[genre] ?? `${genreNames[section.genre]} · ${advice[genre].timing}` };
   }
   const metrics = hours.flatMap(h => [...Object.values(h.weather), ...Object.values(h.air)]);
   const temperatures = hours.flatMap(h => h.weather.temperature.value === null ? [] : [h.weather.temperature.value]);
   return BriefingSchema.parse({ schemaVersion: SCHEMA_VERSION, rulesVersion: RULES_VERSION, generatedAt: view.projectedAt, localDate: view.localDate, location,
     state: !metrics.some(m => m.value !== null) ? 'unavailable' : metrics.some(m => m.state === 'stale') ? 'stale' : metrics.some(m => m.value === null) || evidence.failures.length ? 'partial' : 'ready',
     sources, hours, solar, advice, sunsetOpportunity, interpretation,
-    summary: { headline: body.headline.short, changes: [body.light.full], opportunities: body.genres.map(g => g.advice.short), limitations: body.unknowns,
+    summary: { headline: headline, changes: [], opportunities: Object.values(body.editorial?.frontPage.genreHighlights ?? {}), limitations: body.unknowns,
       temperatureRange: { min: temperatures.length ? Math.min(...temperatures) : null, max: temperatures.length ? Math.max(...temperatures) : null, coveredHours: temperatures.length, totalHours: 24 } },
     warnings: [...new Set([...evidence.failures.map(f => f.message), ...body.unknowns])],
   });

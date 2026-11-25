@@ -4,13 +4,14 @@ import { shanghaiIso } from '../../src/domain/time';
 import { generationFixture } from './journal-generation/synthetic';
 import { prepareJournalModels, projectJournalModels } from '../../src/server/journal/generation/service';
 import { fuseJournalAnalysis } from '../../src/domain/photography/fusion';
-import { createFoundation } from '../../src/content/journal';
+import { createDataOnlyContent } from '../../src/content/journal';
+import { front, chapter } from './journal-generation/v3';
 import { syntheticBriefing } from './domain-synthetic';
 import type { JournalReader } from '../../src/server/journal/reader';
 import { createSharedBriefingService } from '../../src/server/briefing-service/shared-service';
 
 /** Explicit synthetic evidence; never calls a provider, account model or DB. */
-export function sharedJournalFixture(options: { now?: string; edition?: number; slot?: JournalEditionSlot; status?: 'published' | 'preparing' | 'foundation' | 'updating'; missing?: boolean; partial?: boolean; noOpportunity?: boolean; date?: string; backgroundUpdating?: boolean; variedWeather?: boolean; aqiByHour?: Readonly<Record<number, number>> } = {}) {
+export function sharedJournalFixture(options: { now?: string; edition?: number; slot?: JournalEditionSlot; status?: 'published' | 'preparing' | 'data-only' | 'updating'; missing?: boolean; partial?: boolean; noOpportunity?: boolean; date?: string; backgroundUpdating?: boolean; variedWeather?: boolean; aqiByHour?: Readonly<Record<number, number>> } = {}) {
   let input = generationFixture();
   if(options.date){
     const shift=Date.parse(options.date)-Date.parse(input.evidence.target.localDate);
@@ -35,9 +36,13 @@ export function sharedJournalFixture(options: { now?: string; edition?: number; 
   if (options.missing) for (const s of input.evidence.series) for (const sample of s.samples) Object.assign(sample, { value: null, state: 'missing', reasonCode: 'SYNTHETIC_MISSING' });
   const models = prepareJournalModels({ ...input, now: options.now ?? input.now });
   const fusion = fuseJournalAnalysis(models.photography, models.sunset, null);
-  const body = createFoundation(models, fusion, [], 'empty');
+  const body = createDataOnlyContent(models, fusion, [], 'empty');
   const number = options.edition ?? 1;
   const status = options.status ?? 'published';
+  if (status === 'published') {
+    body.mode = 'ai';
+    body.editorial = structuredClone({frontPage:front,chapters:{landscape:chapter,portrait:chapter,street:chapter},pendingGenres:[]});
+  }
   const slot = options.slot ?? editionSlotFromInstant(options.now ?? input.now);
   const edition = { id: `synthetic-edition-${number}`, edition: number, slot, digest: `synthetic-digest-${number}`, evidenceId: models.evidence.id, contentGeneratedAt: input.now, publishedAt: input.now };
   const read = { status, backgroundUpdating: options.backgroundUpdating ?? (status === 'preparing' || status === 'updating'), models, body, projection: projectJournalModels(models, fusion),

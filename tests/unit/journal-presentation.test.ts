@@ -30,8 +30,8 @@ describe('shared journal presentation', () => {
         );
     });
     it.each([
-        { status: 'preparing', label: '正在准备当地天气与基础版。 · 后台正在检查或更新' },
-        { status: 'foundation', label: '天气与摄影基础版' },
+        { status: 'preparing', label: '正在准备当地天气数据。 · 后台正在检查或更新' },
+        { status: 'data-only', label: '天气与摄影数据版' },
     ] as const)('renders the pre-morning $status dateline and foundation sources', async ({ status, label }) => {
         const f = sharedJournalFixture({ status, now: '2026-11-17T02:30:00+08:00' });
         const { data, journal } = await f.service(f.location.id);
@@ -39,7 +39,7 @@ describe('shared journal presentation', () => {
         expect(journal!.recordedEdition?.slot).toBe('morning');
         expect(newspaperHtml(data!, null, journal!)).toContain(`<span>${journal!.localDate} · ${label}</span>`);
         expect(detailHtml(data!, 'sources', 2, null, journal!)).toContain(
-            '<dt>当前期次</dt><dd>天气与摄影基础版</dd>',
+            '<dt>当前期次</dt><dd>天气与摄影数据版</dd>',
         );
     });
     it('honors an explicit fixture slot even when reading during a later slot', async () => {
@@ -71,16 +71,16 @@ describe('shared journal presentation', () => {
         const f = sharedJournalFixture();
         const { data, journal } = await f.service(f.location.id);
         const body = journal!.body!;
-        body.headline.short = '共享正文头条。';
+        body.editorial!.frontPage.headline = '共享正文头条。';
         data!.interpretation.headline = '旧适配头条';
         const html = pageHtml(data!, 8, null, journal!);
         expect(html).toContain('共享正文头条。');
         expect(html).not.toContain('旧适配头条');
-        for (const genre of body.genres)
-            for (const copy of Object.values(genre.manual)) {
-                expect(html).toContain(copy.short);
-                expect(detailHtml(data!, `advice-${genre.genre}`, 8, null, journal!)).toContain(copy.full);
-            }
+        for (const genre of body.genres) {
+            const chapter = body.editorial!.chapters[genre.genre]!;
+            expect(html).toContain(chapter.lead);
+            expect(detailHtml(data!, `advice-${genre.genre}`, 8, null, journal!)).not.toContain(chapter.lead);
+        }
         expect(detailHtml(data!, 'sunset', 8, null, journal!)).toContain(journal!.modelDetails!.sunset.methodVersion);
         for (const w of body.timeline.windows)
             expect(detailHtml(data!, 'timeline', 8, null, journal!)).toContain(w.id);
@@ -95,19 +95,16 @@ describe('shared journal presentation', () => {
         const spreads = html.split('<article').slice(1);
         for (const [index, item] of journal!.body!.genres.entries()) {
             const [left, right] = spreads[index].split('<section class="book-page">').slice(1);
-            expect(left).toContain(item.manual.composition.id);
-            expect(left).not.toMatch(/journal-manual-visual|journal-page-link/);
-            expect(right).toContain(item.manual.operation.id);
-            expect(right).toContain(item.manual.film.short);
-            expect(right).toContain(item.manual.alternative.id);
-            expect(right).toContain('示例 · ');
+            const chapter = journal!.body!.editorial!.chapters[item.genre]!;
+            expect(left).toContain(chapter.lead);
+            expect(right).toContain(chapter.film.note);
+            expect(right).not.toContain('示例 · ');
             expect(right).toContain('class="film-can"');
             expect(right).toContain(`data-diagram="${item.genre === 'landscape' ? 'horizon' : item.genre}"`);
             expect(spreads[index].match(/class="paper-action journal-page-link"/g)).toHaveLength(1);
         }
-        expect(journalBookHtml(journal!)).not.toContain('class="film-can"');
-        data!.advice.landscape.film = { ...data!.advice.landscape.film, type: '彩色反转片', sensitivity: '低感' };
-        const landscape = journalBookHtml(journal!, data!).split('</article>')[0];
+        Object.assign(journal!.body!.editorial!.chapters.landscape!.film,{type:'彩色反转片',sensitivity:'低感'});
+        const landscape = journalBookHtml(journal!).split('</article>')[0];
         expect(landscape).toContain('FUJICHROME PROVIA 100F');
         expect(landscape).not.toContain('示例 · ');
     });
@@ -122,8 +119,7 @@ describe('shared journal presentation', () => {
         const diagnostic = '天气证据：COVERAGE_INCOMPLETE';
         const translated = '部分时段预报覆盖不完整';
         const method = '测试用光线推断方法。';
-        landscape.advice.short = historic;
-        landscape.advice.full = historic + '\n用横幅拍一张带地景的全景。';
+        body.editorial!.frontPage.genreHighlights.landscape = historic;
         landscape.state.state = 'no-opportunity';
         for (const window of windows) {
             window.status = 'past';
@@ -141,7 +137,7 @@ describe('shared journal presentation', () => {
         const detail = (kind: string) => detailHtml(data!, kind, 8, null, journal!);
         expect(paper).toContain(historic);
         expect(paper).toContain('<span class="state-pill" data-state-tone="muted">今日已结束</span>');
-        expect(detail('advice-landscape')).toContain(landscape.advice.full);
+        expect(detail('advice-landscape')).not.toContain(historic);
         for (const html of [detail('advice-landscape'), detail('timeline'), detail('overview')]) {
             expect(html.split(translated)).toHaveLength(2);
             expect(html).toContain('<details class="detail-evidence"><summary>判断依据与气象说明</summary>');
@@ -424,17 +420,13 @@ describe('shared journal presentation', () => {
             opportunityIds: [], windowIds: [],
         } as typeof body.knowledge[number]));
         body.knowledge = [...entries, entries[0]];
-        genre.advice.knowledgeKeys = entries.map(item => item.key);
+        body.editorial!.chapters[genre.genre]!.knowledgeKeys = entries.map(item => item.key);
         const html = detailHtml(data!, 'advice-landscape', 8, null, journal!);
-        expect(html.match(/data-toc-target="manual-/g)).toHaveLength(6);
+        expect(html).toContain('data-toc-target="knowledge"');
         expect(html.match(/class="knowledge-number"/g)).toHaveLength(2);
         expect(html.match(/逐光原创摄影现场方法/g)).toHaveLength(1);
         expect(html).toContain('CC BY 4.0');
         expect(html).not.toMatch(/#\/chunks|版本 1/);
-        for (const [part, copy] of Object.entries(genre.manual)) {
-            expect(html).toContain(`data-detail-section="manual-${part}" data-copy-id="${copy.id}"`);
-            expect(html).toContain(copy.full);
-        }
     });
 
     it('groups adjacent unknown sunset frames and keeps the methods collapsed', async () => {
@@ -519,7 +511,7 @@ describe('shared journal presentation', () => {
     it('escapes authored text and limits source links to HTTP(S)', async () => {
         const f = sharedJournalFixture();
         const { data, journal } = await f.service(f.location.id);
-        journal!.body!.headline.short = '<img src=x onerror=alert(1)>';
+        journal!.body!.editorial!.frontPage.headline = '<img src=x onerror=alert(1)>';
         journal!.body!.sources[0].attributionUrl = 'javascript:alert(1)';
         expect(pageHtml(data!, 8, null, journal!)).toContain('&lt;img src=x onerror=alert(1)&gt;');
         expect(detailHtml(data!, 'sources', 8, null, journal!)).not.toContain('href="javascript:');
@@ -560,7 +552,6 @@ describe('shared journal presentation', () => {
         const f = sharedJournalFixture();
         const { data, journal } = await f.service(f.location.id);
         journal!.body!.sunset.overall.level = 4;
-        journal!.body!.sunset.copy.short = '人工合成晚霞观察。';
         data!.sunsetOpportunity.level = null;
         expect(pageHtml(data!, 8, null, journal!)).toContain('4 / 5 · 较高');
         expect(detailHtml(data!, 'sunset', 8, null, journal!)).toContain('4 / 5 · 较高');

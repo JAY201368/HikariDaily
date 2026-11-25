@@ -15,34 +15,26 @@ import {
 } from './journal-graphics';
 import { fieldKeys, fieldNames, hourMetric } from './sources-view';
 type Body = NonNullable<SharedJournalRead['body']>;
-type Copy = Body['headline'];
+
 type Window = Body['timeline']['windows'][number];
 type Observer = NonNullable<SharedJournalRead['observer']>;
 const paragraph = (value: string, className = '') => `<p${className ? ` class="${className}"` : ''}>${e(value)}</p>`;
 const heading = (value: string) => `<h3>${e(value)}</h3>`;
-const manualNames = { timing: '时机', light: '用光', composition: '取景', operation: '操作', film: '胶片', alternative: '备选' };
-export const journalManualParts = Object.keys(manualNames) as (keyof typeof manualNames)[];
-// Shared issues carry film prose. The stock illustrations use labeled examples when the read has no structured stock.
-const handbookFilmExamples = {
-    landscape: { type: '彩色负片', sensitivity: '低感' },
-    portrait: { type: '彩色负片', sensitivity: '较高感' },
-    street: { type: '黑白负片', sensitivity: '中感' },
-} as const;
 const levels = ['很低', '偏低', '一般', '较高', '很高'];
 const level = (value: number | null) => value === null ? '资料不足' : `${value} / 5 · ${levels[value - 1] ?? '模型判断'}`;
 function safeLink(url: string, label: string) {
     return /^https?:\/\//i.test(url) ? `<a href="${e(url)}" target="_blank" rel="noreferrer">${e(label)}</a>` : e(label);
 }
 export function journalIdentity(journal: SharedJournalRead) {
-    return `${journal.location.name} · ${journal.localDate} · ${journal.edition ? editionSlotLabel(journal.edition.slot) : '基础版'} · 北京时间`;
+    return `${journal.location.name} · ${journal.localDate} · ${journal.edition ? editionSlotLabel(journal.edition.slot) : '天气与摄影数据版'} · 北京时间`;
 }
 export function journalStatus(journal: SharedJournalRead) {
     const status = journal.status === 'preparing'
-        ? (scheduledEditionSlot(journal.projectedAt) === null ? '正在准备当地天气与基础版。'
+        ? (scheduledEditionSlot(journal.projectedAt) === null ? '正在准备当地天气数据。'
             : journal.latest ? '当地天气已就绪，首期日刊正在准备。' : '正在准备当地天气与首期日刊。')
-        : journal.status === 'updating' ? '日刊正在更新，当前阅读天气与摄影基础版。'
+        : journal.status === 'updating' ? '日刊正在更新，当前阅读天气与摄影数据版。'
             : journal.status === 'storage-unavailable' ? '共享日刊存储暂不可用。'
-                : journal.edition ? editionSlotLabel(journal.edition.slot) : '天气与摄影基础版';
+                : journal.edition ? editionSlotLabel(journal.edition.slot) : '天气与摄影数据版';
     return `${status}${journal.backgroundUpdating ? ' · 后台正在检查或更新' : ''}`;
 }
 const prose = (text: string) => paragraph(cleanReaderProse(text));
@@ -78,9 +70,9 @@ ${visible.map((section, i) => tocLink(section, i === 0) + (section.subItems ?
 <h3 tabindex="-1">${e(label)}</h3>${content}</section>`).join('')}</div></div>`;
 }
 
-function knowledgeHtml(body: Body, copies?: Copy[]) {
-    const keys = copies ? new Set(copies.flatMap(copy => copy.knowledgeKeys)) : null;
-    const entries = new Map(body.knowledge.filter(item => !keys || keys.has(item.key)).map(({ key, entry }) => [key, entry]));
+function knowledgeHtml(body: Body, selected?: readonly string[]) {
+    const keys = new Set(selected ?? [body.editorial?.frontPage, ...Object.values(body.editorial?.chapters ?? {})].flatMap(article => article?.knowledgeKeys ?? []));
+    const entries = new Map(body.knowledge.filter(item => keys.has(item.key)).map(({ key, entry }) => [key, entry]));
     if (!entries.size) return '';
     const sources = new Map([...entries.values()].map(({ source }) =>
         [JSON.stringify([source.title, source.author, source.permission, source.permissionUrl]), source]));
@@ -190,7 +182,7 @@ export function journalNewspaperHtml(b: Briefing, journal: SharedJournalRead, se
     const sunset = body.sunset;
     const azimuth = b.solar.sunset ? calculateSolarPosition(b.solar.sunset, b.location).azimuth : null;
     const footerSummary = footerUnknownSummary(body, b);
-    return `<article class="newspaper plain journal-paper" id="newspaper" tabindex="-1" aria-label="逐光日刊，今天的拍摄天气" data-edition="${e(journal.edition?.id ?? 'foundation')}">
+    return `<article class="newspaper plain journal-paper" id="newspaper" tabindex="-1" aria-label="逐光日刊，今天的拍摄天气" data-edition="${e(journal.edition?.id ?? 'data-only')}">
 <div class="masthead">
 <div class="ear">拍摄地点<strong>${e(b.location.name)}</strong>
 <span>${e(b.location.administrativePath.join(' · '))}</span>
@@ -208,9 +200,9 @@ export function journalNewspaperHtml(b: Briefing, journal: SharedJournalRead, se
 <span>${journal.contentGeneratedAt ? `内容生成 ${e(time(journal.contentGeneratedAt))} · ` : ''}天气检查 ${e(time(journal.weatherCheckedAt))}</span>
 </div>
 <header class="headline" data-reading-anchor="headline">
-<h2>${e(body.headline.short)}</h2>${paragraph(body.lead.short, 'lead')}${risks.length ? `<div class="briefing-risk" role="note">${notes(risks.map(r => r.text))}</div>` : ''}</header>${journalTimelineHtml(b, journal, selectedHour)}<div class="news-grid journal-columns">
+<h2>${e(body.editorial?.frontPage.headline ?? `${b.location.name}天气与拍摄时段`)}</h2>${body.editorial?.frontPage.paragraphs.map(prose).join('') ?? ''}${risks.length ? `<div class="briefing-risk" role="note">${notes(risks.map(r => r.text))}</div>` : ''}</header>${journalTimelineHtml(b, journal, selectedHour)}<div class="news-grid journal-columns">
 <section data-reading-anchor="light">
-<h3 class="column-title">今日光线</h3>${prose(body.light.short)}
+<h3 class="column-title">今日光线</h3>
 ${lightMiniTableHtml(body, journal.projectedAt)}
 ${currentWeatherGridHtml(b, journal.projectedAt)}
 <button type="button" class="paper-action" data-detail="overview">光线变化与完整依据</button>
@@ -222,7 +214,7 @@ ${currentWeatherGridHtml(b, journal.projectedAt)}
         return `<div>
 <dt><button type="button" class="genre-trigger" data-detail="advice-${genre.genre}">${genreNames[genre.genre]}</button>
 <span class="state-pill" data-state-tone="${tone}">${label}</span></dt>
-<dd>${prose(genre.advice.short)}</dd>
+<dd>${body.editorial ? prose(body.editorial.frontPage.genreHighlights[genre.genre]) : ''}</dd>
 </div>`;
     }).join('')}</dl>
 <button type="button" class="paper-action paper-action-primary" data-nav="book">翻开外拍手册 →</button>
@@ -231,7 +223,7 @@ ${currentWeatherGridHtml(b, journal.projectedAt)}
 <h3 class="column-title">晚霞观察</h3>
 ${sunset.overall.level === null ? '<strong class="opportunity opportunity-muted state-pill" data-state-tone="muted">资料不足</strong>' :
         `<strong class="opportunity opportunity-assessed state-pill">${e(level(sunset.overall.level))}</strong>`}
-${prose(sunset.copy.short)}
+
 <div class="sunset-diagram">${sunsetCompassSvg(sunset, b.solar, azimuth)}
 <dl class="sunset-facts">
 <div><dt class="sunset-ray-key">日落方位</dt><dd>${azimuth === null ? '未知' : `${Math.round(azimuth) % 360}°`}</dd></div>
@@ -526,7 +518,7 @@ ${(['all', ...genres] as const).map(genre => {
         return `<button type="button" data-timeline-genre="${genre}" aria-pressed="${genre === 'all'}">${genre === 'all' ? '全部' : genreNames[genre]} <small>(${count})</small></button>`;
     }).join('')}</div>`;
     return detailShellHtml(title, journalIdentity(journal), [
-        { id: 'overview', label: '时段概览', content: notice + prose(body.timeline.introduction.full) + filters },
+        { id: 'overview', label: '时段概览', content: notice + filters },
         { id: 'active', label: '进行中与未开始', content: groups.active },
         { id: 'past', label: '今日已结束', content: groups.past },
         { id: 'evidence', label: '判断依据', content: evidenceHtml(windowEvidence(body, windows)) },
@@ -544,19 +536,16 @@ export function journalAdviceHtml(journal: SharedJournalRead, genre: Genre) {
         const pastCount = active.length ? 0 : groupScheduleWindows(body, goalWindows).length;
         const times = active.length ? `<div class="detail-goal-times">${active.map(w => windowOpen(w, range(w.range), 'window-time-chip')).join('')}</div>`
             : pastCount ? paragraph(`今日 ${pastCount} 段相关时段均已结束，可在上方「相关时段」展开查看。`, 'note') : '';
-        return `<section class="detail-goal"><h4>${e(goal.opportunities[0]?.title ?? '拍摄目标')}</h4>${prose(goal.copy.full)}${times}</section>`;
+        return `<section class="detail-goal"><h4>${e(goal.opportunities[0]?.title ?? '拍摄目标')}</h4>${times}</section>`;
     }).join('');
-    const manualItems = journalManualParts.map(part => ({ id: `manual-${part}`, label: manualNames[part] }));
-    const manual = journalManualParts.map((part, index) => `<section class="detail-manual-part" id="detail-sec-${manualItems[index].id}" data-detail-section="${manualItems[index].id}" data-copy-id="${e(item.manual[part].id)}"><h4 tabindex="-1">${manualNames[part]}</h4>${prose(item.manual[part].full)}</section>`).join('');
     const methods = humanizeDiagnostics(item.goals.flatMap(goal => goal.opportunities.flatMap(o => o.approximations)));
     const state = genreDisplayState(item, body.timeline.windows);
     return `<section class="advice-detail" data-advice-genre="${genre}" data-advice-origin="${e(body.mode)}">${detailShellHtml(`${genreNames[genre]} · 今天怎么拍`, journalIdentity(journal), [
-        { id: 'overview', label: '今日建议', content: statePill(state.label, state.tone) + prose(item.advice.full) },
+        { id: 'overview', label: '今日建议', content: statePill(state.label, state.tone) },
         { id: 'windows', label: '相关时段', content: groups.active + groups.past },
         { id: 'goals', label: '拍摄目标', content: goals },
-        { id: 'manual', label: '外拍方法', content: manual, subItems: manualItems },
         { id: 'evidence', label: '判断依据', content: evidenceHtml(windowEvidence(body, windows)) + technicalHtml('推断方法', notes(methods)) },
-        { id: 'knowledge', label: '参考知识', content: knowledgeHtml(body, [item.advice, ...item.goals.map(g => g.copy), ...Object.values(item.manual)]) },
+        { id: 'knowledge', label: '参考知识', content: knowledgeHtml(body, body.editorial?.chapters[genre]?.knowledgeKeys ?? []) },
     ])}</section>`;
 }
 
@@ -567,13 +556,12 @@ export function journalLightHtml(journal: SharedJournalRead, briefing?: Briefing
     ] }));
     const methods = humanizeDiagnostics([...body.lightSequence.flatMap(c => c.approximations), ...(journal.modelDetails?.photography.approximations ?? [])]);
     return detailShellHtml('今天的光线与拍摄要点', journalIdentity(journal), [
-        { id: 'summary', label: '今日要点', content: `<p class="detail-lead">${e(body.headline.full)}</p>` + prose(body.lead.full) + prose(body.light.full) },
         { id: 'stages', label: '全天光线变化', content: lightStageTableHtml(body, journal.projectedAt) },
         { id: 'radiation', label: '辐射与云层走势', content: briefing ? lightRadiationChartSvg(body, journal, briefing) : '' },
         { id: 'solar', label: '天文时刻', content: briefing ? solarHtml(briefing) : '' },
         { id: 'methods', label: '方法与数据说明', content: evidenceHtml(judgments, journal.modelDetails?.photography.unknowns ?? body.unknowns) +
             technicalHtml('光线推断方法与数据说明', notes(methods)) },
-        { id: 'knowledge', label: '参考知识', content: knowledgeHtml(body, [body.headline, body.lead, body.light]) },
+        { id: 'knowledge', label: '参考知识', content: knowledgeHtml(body, body.editorial?.frontPage.knowledgeKeys ?? []) },
     ]);
 }
 
@@ -626,13 +614,13 @@ ${paragraph(`全段 ${level(w.level)}${w.remainingLevel !== null && w.remainingL
 ${s.peak ? `<p class="sunset-sector-key">峰值仰角 ${e(s.peak.elevationRange.join('–'))}°</p>${sunsetElevationHtml(s.peak)}` : '<p>峰值仰角未知</p>'}
 </figcaption></figure>`;
     return detailShellHtml('晚霞观察', journalIdentity(journal), [
-        { id: 'summary', label: '结论与关键指标', content: prose(s.copy.full) + `<dl class="detail-kpi-grid">${kpis.map(([label, value, extra]) =>
+        { id: 'summary', label: '结论与关键指标', content: `<dl class="detail-kpi-grid">${kpis.map(([label, value, extra]) =>
             `<div><dt>${label}</dt><dd><strong>${e(value)}</strong>${extra ? `<small>${e(extra)}</small>` : ''}</dd></div>`).join('')}</dl>` + diagrams },
         { id: 'windows', label: '等待时段', content: windowRows.join('') || paragraph('暂无推荐的晚霞等待时段。', 'note') },
         { id: 'heatmap', label: '方向与时间变化', content: model ? sunsetHeatmapHtml(model.sequence, model.parameters.levelThresholds) : '' },
         { id: 'evidence', label: '判断依据', content: evidenceHtml(judgments, [...(model?.reasons ?? []), ...(model?.unknowns ?? []), body.fusion.sunset.reason]) },
         { id: 'technical', label: '技术记录', content: technical },
-        { id: 'knowledge', label: '参考知识', content: knowledgeHtml(body, [s.copy]) },
+        { id: 'knowledge', label: '参考知识', content: '' },
     ]);
 }
 
@@ -726,7 +714,7 @@ export function journalSourcesHtml(journal: SharedJournalRead, briefing: Briefin
         (sourceModels.size ? '<h4>来源所用模型</h4>' + detailTable('来源所用模型', ['来源标识', '提供方', '模型'], [...sourceModels.values()].join('')) : '') +
         (journal.observer ? observerEvidenceHtml(journal.observer) : '');
     const rows: [string, string][] = [
-        ['当前期次', journal.edition ? `${editionSlotScheduleLabel(journal.edition.slot)} · 第 ${journal.edition.edition} 期` : '天气与摄影基础版'],
+        ['当前期次', journal.edition ? `${editionSlotScheduleLabel(journal.edition.slot)} · 第 ${journal.edition.edition} 期` : '天气与摄影数据版'],
         ['内容生成', stamp(journal.contentGeneratedAt)],
         ['天气检查', stamp(journal.weatherCheckedAt)],
         ['当前阅读时间', stamp(journal.projectedAt)],
@@ -745,34 +733,26 @@ export function journalSourcesHtml(journal: SharedJournalRead, briefing: Briefin
         { id: 'technical', label: '技术记录', content: technicalHtml('观察点原生序列、时间与来源分歧', technical) },
     ])}</article>`;
 }
-export function journalBookHtml(journal: SharedJournalRead, briefing?: Briefing) {
+export function journalBookHtml(journal: SharedJournalRead) {
     const body = journal.body!;
-    const identity = `${e(journal.localDate)} · ${journal.edition ? editionSlotLabel(journal.edition.slot) : '基础版'}`;
+    const identity = `${e(journal.localDate)} · ${journal.edition ? editionSlotLabel(journal.edition.slot) : '天气与摄影数据版'}`;
     return body.genres.map((item, index) => {
         const name = genreNames[item.genre];
-        const film = briefing?.advice[item.genre].film;
-        const hasStock = film?.type != null && film.sensitivity != null;
-        const illustrated = film && (hasStock ? film : { ...film, ...handbookFilmExamples[item.genre] });
-        const cans = illustrated ? filmIllustrationHtml(illustrated) : '';
-        const partHtml = (part: typeof journalManualParts[number]) => {
-            const copy = item.manual[part];
-            const text = prose(copy.short);
-            return part === 'film'
-                ? `<section class="journal-manual-part journal-film-part" data-copy-id="${e(copy.id)}"><h3>胶片${illustrated ? `<small>${hasStock ? '' : '示例 · '}${e(filmLabel(illustrated))}</small>` : ''}</h3><div class="journal-film-row">${cans}${text}</div></section>`
-                : `<section class="journal-manual-part" data-copy-id="${e(copy.id)}">${heading(manualNames[part])}${text}</section>`;
-        };
+        const chapter = body.editorial?.chapters[item.genre];
+        const film = chapter && {...chapter.film, reason: chapter.film.note, caveat: ''};
+        const article = chapter ? chapter.sections.map(section => `<section class="journal-manual-part">${heading(section.heading)}${section.paragraphs.map(prose).join('')}</section>`).join('') : '';
         return `<article class="spread journal-spread" data-genre="${index}" aria-label="${name}，今天怎么拍">
 <section class="book-page">
 <div class="page-running"><span>逐光 / 外拍手册</span><span>${identity}</span></div>
 <div class="genre-heading"><h2>${name}</h2>${genreStateHtml(item, body)}</div>
-<div class="journal-page-content">${journalManualParts.slice(0, 3).map(partHtml).join('')}</div>
-<div class="page-number"><span>时机 / 用光 / 取景</span><span>${index * 2 + 1}</span></div>
+<div class="journal-page-content">${chapter ? prose(chapter.lead) + article : paragraph(body.editorial ? '本篇待补印' : '天气与摄影数据版')}</div>
+<div class="page-number"><span>外拍专栏</span><span>${index * 2 + 1}</span></div>
 </section>
 <section class="book-page">
 <div class="page-running"><span>看光的方法</span><span>${identity}</span></div>
-<div class="journal-page-content"><div class="journal-manual-visual">${diagramHtml(item.genre)}</div>${journalManualParts.slice(3).map(partHtml).join('')}</div>
+<div class="journal-page-content"><div class="journal-manual-visual">${diagramHtml(item.genre)}</div>${film ? `<section class="journal-film-part">${heading('胶片装填')}${filmIllustrationHtml(film)}${prose(filmLabel(film))}${prose(film.note)}</section>` : ''}</div>
 <button type="button" class="paper-action journal-page-link" data-detail="advice-${item.genre}">完整${name}建议与依据</button>
-<div class="page-number"><span>图示 / 操作 / 胶片 / 备选</span><span>${index * 2 + 2}</span></div>
+<div class="page-number"><span>受光示意</span><span>${index * 2 + 2}</span></div>
 </section>
 </article>`;
     }).join('');

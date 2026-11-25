@@ -1,14 +1,12 @@
 import 'server-only';
-import { allCopies, applyEditorial, createFoundation } from '../../../content/journal';
+import { createDataOnlyContent } from '../../../content/journal';
 import { projectEvidencePhotography } from '../../../domain/photography/time-projection';
 import { projectPhysicalSunset } from '../../../domain/photography/sunset-physics/time-projection';
 import { DEFAULT_EVIDENCE_PHOTOGRAPHY_PARAMETERS } from '../../../domain/photography/evidence-types';
 import { fuseJournalAnalysis } from '../../../domain/photography/fusion';
 import { digest } from '../store/contracts';
-import { JournalAnalysisSchema, ReadableJournalPromptVersionSchema, JOURNAL_PROMPT_VERSION, type JournalAnalysis, type JournalContent, type KnowledgeSelection, type ModelArtifact } from '../generation/contracts';
-import { checkJournal, projectPublishedV2Analysis } from '../generation/validation';
-import { buildV2Foundation } from '../generation/v2/fallback';
-import { JOURNAL_V2_PROTOCOL, type AIAnalysisV2 } from '../generation/v2/contracts';
+import { JournalAnalysisSchema, JOURNAL_PROMPT_VERSION, type JournalAnalysis, type JournalContent, type KnowledgeSelection, type ModelArtifact } from '../generation/contracts';
+import { checkJournal, projectPublishedFusion } from '../generation/validation';
 import type { ComputationInputs } from '../store/reuse';
 const part = (p: { state: string; value: string | null }) => ({ state: p.state, value: p.value });
 /** Explicit public photography judgments, independent of raw weather values,
@@ -146,7 +144,6 @@ export type Applicability = {
     references: {original: string; current: string; originalSupport: string[]; currentSupport: string[]}[];
     body: JournalContent;
     fusion: JournalAnalysis['fusion'];
-    ai: AIAnalysisV2 | null;
     event: string;
 };
 
@@ -157,24 +154,19 @@ export type VerifiedPublishedOriginal = PublishedOriginal & {
     originalIssues: readonly string[];
 };
 
-export function normalizeReadablePromptVersion(inputs: ComputationInputs): ComputationInputs {
-    return ReadableJournalPromptVersionSchema.safeParse(inputs.promptVersion).success
-        ? {...inputs, promptVersion: JOURNAL_PROMPT_VERSION} : inputs;
-}
-
-const authority = (inputs: ComputationInputs) => digest({...normalizeReadablePromptVersion(inputs), weatherContentIdentity: null});
+const authority = (inputs: ComputationInputs) => digest({...inputs, weatherContentIdentity: null});
 
 function parsePublishedAnalysis(original: PublishedOriginal) {
     const analysis = JournalAnalysisSchema.safeParse(original.analysis);
-    if (!analysis.success || !analysis.data.ai || analysis.data.v2Audit?.protocolVersion !== JOURNAL_V2_PROTOCOL ||
-        original.body?.mode !== 'ai' || !ReadableJournalPromptVersionSchema.safeParse(analysis.data.promptVersion).success ||
+    if (original.body.schemaVersion !== 'journal-content-v2' || !analysis.success || !analysis.data.v3Audit ||
+        original.body?.mode !== 'ai' || analysis.data.promptVersion !== JOURNAL_PROMPT_VERSION ||
         analysis.data.promptVersion !== original.inputs.promptVersion)
         return null;
     return analysis.data;
 }
 
 function checkPublishedOriginal(body: JournalContent, saved: JournalAnalysis) {
-    return checkJournal(body, saved.models, saved.fusion, saved.ai, saved.knowledge, saved.v2Audit, false, saved.promptVersion).issues;
+    return checkJournal(body, saved.models, saved.fusion, saved.knowledge, saved.v3Audit).issues;
 }
 
 export function verifyPublishedOriginal(original: PublishedOriginal): VerifiedPublishedOriginal | {invalidReasons: string[]} {
@@ -204,32 +196,30 @@ export function assessPublishedContent(
     const saved = cached ? cached.analysis : parsePublishedAnalysis(original);
     const fallback = (): Applicability => {
         const fusion = fuseJournalAnalysis(models.photography, models.sunset, null, inputs.parameters.fusion);
-        return {applicable: false, reasons, body: createFoundation(models, fusion), fusion, ai: null, event, references: []};
+        return {applicable: false, reasons, body: createDataOnlyContent(models, fusion), fusion, event, references: []};
     };
     if (!saved) {
-        reasons.push('missing-published-analysis');
+        reasons.push(original.body.schemaVersion !== 'journal-content-v2' ? 'legacy-content-schema' : 'missing-published-analysis');
         return fallback();
     }
-    if (!ReadableJournalPromptVersionSchema.safeParse(inputs.promptVersion).success || (cached?.savedAuthorityDigest ?? authority(original.inputs)) !== authority(inputs) ||
+    if (inputs.promptVersion !== JOURNAL_PROMPT_VERSION || (cached?.savedAuthorityDigest ?? authority(original.inputs)) !== authority(inputs) ||
         digest(knowledge) !== inputs.knowledgeContentDigest || (!cached && digest(saved.knowledge) !== original.inputs.knowledgeContentDigest))
         reasons.push('computation-authority-changed');
     if ((cached?.savedJudgmentsDigest ?? digest(photographyJudgments(saved.models))) !== digest(photographyJudgments(models)))
         reasons.push('photography-judgment-changed');
     if (reasons.length) return fallback();
 
-    const {ai: originalAI, v2Audit} = saved;
+
     const originalIssues = cached?.originalIssues ?? checkPublishedOriginal(original.body, saved);
     if (originalIssues.length) {
         reasons.push(...originalIssues);
         return fallback();
     }
     try {
-        const ai = projectPublishedV2Analysis(originalAI!, models, inputs.parameters.fusion);
-        const body = applyEditorial({
-            ...buildV2Foundation(models, ai, knowledge, original.body.knowledgeCoverage), fusion: ai.fusion,
-        }, structuredClone(allCopies(original.body)));
-        reasons.push(...checkJournal(body, models, ai.fusion, ai, knowledge, v2Audit, true).issues);
-        if (!reasons.length) return {applicable: true, reasons, references: [], body, fusion: ai.fusion, ai, event};
+        const fusion = projectPublishedFusion(saved.fusion, models);
+        const body: JournalContent = {...createDataOnlyContent(models, fusion, knowledge, original.body.knowledgeCoverage),
+            mode: 'ai', editorial: original.body.editorial};
+        return {applicable: true, reasons, references: [], body, fusion, event};
     } catch {
         reasons.push('analysis-structure');
     }

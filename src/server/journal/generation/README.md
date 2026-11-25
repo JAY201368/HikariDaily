@@ -1,24 +1,15 @@
 # Journal generation
 
-The hourly worker prepares deterministic photography and sunset evidence, selects
-public knowledge, and freezes both in the generation target. The scheduler checks
-for a recoverable candidate or handoff before starting model work.
+The worker prepares deterministic photography and sunset evidence and freezes the public knowledge selection. The scheduler first checks for a recoverable candidate. A new generation uses the V3 engine and the active site profile.
 
-`executeLeasedJournalGeneration` runs the V2 engine with the active site model
-profile and PostgreSQL checkpoints. Its identity includes the immutable stored
-evidence artifact, config version, knowledge digest, and protocol. A new lease for
-the same target resumes the same run and deadline. Checkpoint writes and model
-dispatch verify the current fence, config version, and knowledge authority.
+The director scores eligible goals against a closed truth packet. The engine freezes the fusion and sends the same factual prefix to the front page and three genre writers. A chief editor reviews the accepted drafts together and can revise them in one response. The front page must pass before publication. A missing chapter is recorded in `pendingGenres`. Each reprint uses the original plan and one outstanding chapter.
 
-V2 runs compact analysis, grouped editorial requests, and revision-bound reviews.
-The engine assembles the complete issue after hard checks and review proofs. The
-candidate audit records usage, accepted revisions, and any deterministic fallback
-sections. A failed attempt records a controlled code and available checkpoint
-usage. Candidate persistence precedes publication so a later lease can recover
-a completed candidate.
+`executeLeasedJournalGeneration` binds checkpoints to the job, stored evidence, configuration version, knowledge digest and protocol. A new lease on that job recovers persisted drafts and the original ten-minute deadline. The audit records reported tokens and calls with unknown usage. Apply database migrations 030 and 031 before running a V3 worker.
 
-The scheduler reviews applicability against the latest evidence before publication.
-The publishing transaction checks the head target, lease, config, knowledge, and
-time projection again, then writes the edition, advances the head, and completes
-the assembled run. The reader projects deterministic evidence and only reuses V2
-copy while its structured judgments and authority still match.
+The publication transaction checks the active target, lease, configuration, knowledge and edition slot, completes the run, and switches the head. Reprints are bound to their source edition. An exhausted chapter yields to the next untried chapter. Readers serve a deterministic data edition when no applicable editorial exists.
+
+An offline sample exercises all six normal model steps with synthetic inputs and a simulated gateway.
+
+```sh
+node --conditions=react-server --import tsx scripts/journal-v3-sample.ts
+```

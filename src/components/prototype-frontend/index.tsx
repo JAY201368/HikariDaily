@@ -93,11 +93,11 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
   {b&&<><p className="sr-only" aria-live="polite">当前题材：{genreNames[state.genre]}。{fixture(b)?'演示数据：人工合成，非真实预报或观测。':''}</p>
    {journal&&<aside className="sr-only" aria-label="共享日刊状态"><span role="status">
     {journal.status === 'preparing'
-     ? (scheduledEditionSlot(journal.projectedAt) === null ? '正在准备当地天气与基础版。'
+     ? (scheduledEditionSlot(journal.projectedAt) === null ? '正在准备当地天气数据。'
       : journal.latest ? '当地天气已就绪，日刊正在准备。' : '正在准备当地天气与首期日刊。')
-     : journal.status === 'updating' ? '正在更新日刊，当前展示基础版。'
+     : journal.status === 'updating' ? '正在更新日刊，当前展示天气与摄影数据版。'
       : journal.edition ? `${editionSlotLabel(journal.edition.slot)} · 内容生成 ${shanghaiIso(journal.contentGeneratedAt!).slice(11,16)}`
-       : '当前展示天气与摄影基础版。'}
+       : '当前展示天气与摄影数据版。'}
     {journal.backgroundUpdating?' · 后台正在检查或更新':''}
     {journal.weatherCheckedAt?` · 天气检查 ${shanghaiIso(journal.weatherCheckedAt).slice(11,16)}`:''}
    </span></aside>}

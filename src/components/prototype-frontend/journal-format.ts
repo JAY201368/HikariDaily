@@ -1,10 +1,18 @@
 import type { SharedJournalRead } from '../../shared/journal-read';
+import { shanghaiIso } from '../../domain/time';
 import { rangeText } from '../../content/journal';
 
 export { lightCharacterLabel, contrastLabel, transparencyLabel } from '../../content/journal/wording';
 
 type Body = NonNullable<SharedJournalRead['body']>;
 type Range = Body['timeline']['windows'][number]['range'];
+
+export function compactTimeRange(range: Range) {
+    const start = shanghaiIso(range.start);
+    const end = shanghaiIso(range.end);
+    const crossesMidnight = start.slice(0, 10) !== end.slice(0, 10);
+    return `${start.slice(11, 16)}–${end.slice(11, 16)}${crossesMidnight ? '（次日）' : ''}`;
+}
 
 const diagnostics = new Map(Object.entries({
     COVERAGE_INCOMPLETE: '部分时段预报覆盖不完整',

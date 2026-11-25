@@ -24,7 +24,7 @@ export * from './reuse';
 export type { AnalysisStorageCodec } from './artifacts';
 
 type DayRow = QueryResultRow & { place_id: string; local_date: Date; local_date_text: string; check_sequence: string; latest_check_sequence: string; latest_evidence_id: string | null; generation_evidence_id: string | null; generation_version: string; desired_identity: string | null; head_id: string | null; weather_checked_at: Date | null };
-type JobRow = QueryResultRow & { id: string; place_id: string; local_date: Date; kind: 'check' | 'generate'; dedupe_key: string; target_identity: string | null; retry_cycle: number; check_id: string | null; generation_version: string | null; evidence_id: string | null; versions: GenerationVersions | null; status: JobStatus; attempt: number; fence: string; lease_token: string | null; lease_expires_at: Date | null };
+type JobRow = QueryResultRow & { reprint_edition_id: string | null; reprint_genres: string[]; id: string; place_id: string; local_date: Date; kind: 'check' | 'generate'; dedupe_key: string; target_identity: string | null; retry_cycle: number; check_id: string | null; generation_version: string | null; evidence_id: string | null; versions: GenerationVersions | null; status: JobStatus; attempt: number; fence: string; lease_token: string | null; lease_expires_at: Date | null };
 type CandidateRow = QueryResultRow & { generation_analysis_digest: string | null; digest: string; payload: unknown; content_generated_at: Date; validation: 'pending' | 'passed' | 'failed'; validation_version: string | null; validated_at: Date | null };
 export type PublicSnapshot<B> = { schemaVersion: 'journal-public-v1'; versions: GenerationVersions; body: B; runs: z.infer<typeof CandidateMetadataSchema>['runs'] };
 export type SavedCandidateSource<B,G> = {
@@ -59,14 +59,17 @@ export type JournalStoreOptions<B,A,P,G=unknown> = {
   now: () => Date;
   /** Pass server-owned strict schemas. Never derive them from an HTTP request. */
   bodySchema: z.ZodType<B>; analysisSchema: z.ZodType<A>; projectionSchema: z.ZodType<P>; generationAnalysisSchema?: z.ZodType<G>;
+  archivalBodySchema?: z.ZodType;
   archivalGenerationAnalysisSchema?: z.ZodType;
   analysisStorageCodec?: AnalysisStorageCodec<A>;
   candidateRecoveryValidator?: string;
+  pendingReprints?: (body: B) => readonly string[];
 };
 const unavailableCodes = new Set(['ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENOTFOUND','57P01','57P02','57P03','42P01','42703','53300','57014','WORKSPACE_UNAVAILABLE']);
 export function databaseUnavailable(error: unknown): boolean {
   if (error instanceof JournalStoreError) return error.code === 'STORAGE_UNAVAILABLE';
-  const code = (error as {code?: string})?.code;
+  const { code, syscall } = (error ?? {}) as NodeJS.ErrnoException;
+  if (syscall === 'connect' && (code === 'EPERM' || code === 'EACCES')) return true;
   if (code && (unavailableCodes.has(code) || code.startsWith('08'))) return true;
   return /Connection terminated unexpectedly|Connection terminated due to connection timeout|timeout exceeded when trying to connect/i.test((error as {message?:string})?.message ?? '');
 }
@@ -124,6 +127,7 @@ export class JournalStore<B,A,P,G=unknown> {
     const job = (await client.query<JobRow>('SELECT * FROM journal_jobs WHERE id=$1 AND place_id=$2 AND local_date=$3 FOR UPDATE', [lease.jobId,lease.placeId,lease.localDate])).rows[0];
     const now = this.instant();
     if (!job || !LEASED_STATES.includes(job.status) || job.lease_token !== lease.token || asSafeNumber(job.fence) !== lease.fence || !job.lease_expires_at || job.lease_expires_at.getTime() <= now.getTime()) fail('LEASE_LOST');
+    if (job.reprint_edition_id && day.head_id !== job.reprint_edition_id) fail('TARGET_CHANGED');
     const current = await this.currentJob(client,day,job);
     const guardedWork = work && job.kind === 'generate' && this.options.candidateRecoveryValidator;
     if (!current && !(guardedWork && IN_FLIGHT_STATES.includes(job.status)))
@@ -140,7 +144,9 @@ export class JournalStore<B,A,P,G=unknown> {
   }
   async assertGenerationDispatch(client: PoolClient, lease: Lease) {
     const now = this.instant();
-    const result = await client.query(`SELECT 1 FROM journal_jobs WHERE id=$1 AND lease_token=$2 AND fence=$3 AND lease_expires_at>$4 AND status='generating' AND attempt<=$5 FOR SHARE`,
+    const result = await client.query(`SELECT 1 FROM journal_jobs j JOIN journal_days d ON d.place_id=j.place_id AND d.local_date=j.local_date
+      WHERE j.id=$1 AND j.lease_token=$2 AND j.fence=$3 AND j.lease_expires_at>$4 AND j.status='generating' AND j.attempt<=$5
+      AND (j.reprint_edition_id IS NULL OR (j.reprint_edition_id=d.head_id AND j.generation_version=d.generation_version)) FOR SHARE OF j`,
       [lease.jobId,lease.token,lease.fence,now,MAX_ATTEMPTS]);
     if (!result.rowCount) fail('LEASE_LOST');
     await this.assertGenerationAuthority(client,lease,now);
@@ -297,6 +303,8 @@ export class JournalStore<B,A,P,G=unknown> {
           cleaned = true;
           if (!current) await this.finishAttempt(client,job,now,'superseded',null,this.dayTargetChanges(day,job));
           await client.query('UPDATE journal_jobs SET status=$2,lease_token=NULL,lease_expires_at=NULL,updated_at=$3,failure=$4 WHERE id=$1',[job.id,current ? 'failed' : 'superseded',now,current ? JSON.stringify({code:'lease-expired'}) : null]);
+          if (current && job.reprint_edition_id && day.head_id === job.reprint_edition_id)
+            await this.queueReprint(client,job,day.local_date_text,job.reprint_edition_id,job.reprint_genres.slice(1),now);
           continue;
         }
         if (LEASED_STATES.includes(job.status)) {
@@ -342,6 +350,7 @@ export class JournalStore<B,A,P,G=unknown> {
       await client.query('UPDATE journal_jobs SET status=$2,available_at=$3,lease_token=NULL,lease_expires_at=NULL,failure=$4,updated_at=$5 WHERE id=$1',[job.id,status,retry ?? now,JSON.stringify(failure),now]);
       if (diagnostic && job.kind === 'generate') await appendAttemptDiagnostic(client,job.id,job.fence,diagnostic,now);
       await this.finishAttempt(client,job,now,status,failure);
+      if (!retry && job.reprint_edition_id) await this.queueReprint(client,job,day.local_date_text,job.reprint_edition_id,job.reprint_genres.slice(1),now);
       this.assertAlive(job);
       return {status,availableAt:retry ? iso(retry) : null};
     });
@@ -653,8 +662,9 @@ export class JournalStore<B,A,P,G=unknown> {
   async findHandoffSource(lease: Lease) {
     const row = (await this.pool().query(`SELECT j.id,j.fence FROM journal_jobs j JOIN journal_candidates c ON c.job_id=j.id AND c.fence=j.fence
       WHERE j.place_id=$1 AND j.local_date=$2 AND j.kind='generate' AND j.generation_version<$3
+        AND j.reprint_edition_id IS NULL AND EXISTS(SELECT 1 FROM journal_jobs t WHERE t.id=$5 AND t.reprint_edition_id IS NULL)
         AND j.status=ANY($4::text[]) AND c.validation IN ('pending','passed') ORDER BY j.generation_version DESC LIMIT 1`,
-      [lease.placeId,lease.localDate,lease.generationVersion,IN_FLIGHT_STATES])).rows[0];
+      [lease.placeId,lease.localDate,lease.generationVersion,IN_FLIGHT_STATES,lease.jobId])).rows[0];
     if (!row) return null;
     const source = {jobId:row.id as string,fence:asSafeNumber(row.fence)};
     return {source,read:await this.readHandoffSource(this.pool(),source)};
@@ -674,7 +684,7 @@ export class JournalStore<B,A,P,G=unknown> {
   }
   private async lockHandoffJob(client: PoolClient, lease: Lease, source: SourceAttempt) {
     const job = (await client.query<JobRow>(`SELECT * FROM journal_jobs WHERE id=$1 AND fence=$2 AND place_id=$3 AND local_date=$4
-      AND kind='generate' AND generation_version<$5 AND status=ANY($6::text[]) FOR UPDATE`,
+      AND reprint_edition_id IS NULL AND kind='generate' AND generation_version<$5 AND status=ANY($6::text[]) FOR UPDATE`,
       [source.jobId,source.fence,lease.placeId,lease.localDate,lease.generationVersion,IN_FLIGHT_STATES])).rows[0];
     if (!job) return fail('PUBLISH_CONFLICT');
     return job;
@@ -704,7 +714,7 @@ export class JournalStore<B,A,P,G=unknown> {
     return {audit,snapshot,auditDigest,digest:candidateDigest(snapshot,source.source.contentGeneratedAt,auditDigest)};
   }
   private async installHandoff(client: PoolClient, lease: Lease, day: DayRow, job: JobRow, now: Date, handoff: CandidateHandoff, body: B, expectedDigest: string) {
-    if (job.status !== 'leased' || job.attempt > MAX_ATTEMPTS) fail('INVALID_TRANSITION');
+    if (job.status !== 'leased' || job.reprint_edition_id || job.attempt > MAX_ATTEMPTS) fail('INVALID_TRANSITION');
     if (digest(handoff.target) !== digest({jobId:job.id,fence:asSafeNumber(job.fence),generationVersion:asSafeNumber(job.generation_version!),evidenceId:job.evidence_id,identity:job.target_identity}) ||
       handoff.source.fence > handoff.retainedFence || handoff.retainedFence >= lease.fence || handoff.check.validator !== this.options.candidateRecoveryValidator ||
       Date.parse(handoff.check.assessedAt) > now.getTime() || Date.parse(handoff.check.assessedAt) < Date.parse(handoff.check.weatherCheckedAt) ||
@@ -775,6 +785,27 @@ export class JournalStore<B,A,P,G=unknown> {
     if (previous.job_id !== lease.jobId || previous.digest !== operation.expectedDigest || previous.place_id !== lease.placeId || previous.local_date_text !== lease.localDate) fail('PUBLISH_CONFLICT');
     return edition<B>(previous);
   }
+  private async queueReprint(client: PoolClient, job: JobRow, localDate: string, headId: string, genres: readonly string[], now: Date) {
+    if (!genres.length) return;
+    const next = asSafeNumber(job.generation_version!) + 1;
+    const target = await client.query(`UPDATE journal_days SET generation_version=$3 WHERE place_id=$1 AND local_date=$2
+      AND generation_version=$4 AND head_id=$5 AND desired_identity=$6 AND generation_evidence_id=$7`,
+      [job.place_id,localDate,next,job.generation_version,headId,job.target_identity,job.evidence_id]);
+    if (target.rowCount !== 1) return fail('TARGET_CHANGED');
+    await client.query(`INSERT INTO journal_jobs(id,place_id,local_date,kind,dedupe_key,generation_version,evidence_id,versions,
+      available_at,created_at,updated_at,target_identity,reprint_edition_id,reprint_genres) VALUES($1,$2,$3,'generate',$4,$5,$6,$7,$8,$8,$8,$9,$10,$11)`,
+      [randomUUID(),job.place_id,localDate,`reprint:${headId}:${genres[0]}`,next,job.evidence_id,JSON.stringify(job.versions),now,job.target_identity,headId,genres]);
+  }
+  async reprintEdition(lease: Lease): Promise<{edition:Edition<B>; genre:string} | null> {
+    return this.transaction(async client => {
+      const {job} = await this.lockedLease(client, lease);
+      if (!job.reprint_edition_id) return null;
+      const row = (await client.query(`SELECT *,to_char(local_date,'YYYY-MM-DD') AS local_date_text FROM journal_editions
+        WHERE id=$1 AND place_id=$2 AND local_date=$3 AND evidence_id=$4 AND identity=$5`,
+        [job.reprint_edition_id,lease.placeId,lease.localDate,lease.evidenceId,job.target_identity])).rows[0];
+      return row ? {edition: edition<B>(row), genre: job.reprint_genres[0]} : fail('TARGET_CHANGED');
+    });
+  }
   /** Resolve a lost commit acknowledgment without repeating authorization or changing the head. */
   async getPublicationReceipt(lease: Lease, operation: {operationId:string;expectedDigest:string}) {
     return this.publicationReceipt(this.pool(),lease,operation);
@@ -821,6 +852,9 @@ export class JournalStore<B,A,P,G=unknown> {
       await client.query("UPDATE journal_jobs SET status='published',lease_token=NULL,lease_expires_at=NULL,updated_at=$2 WHERE id=$1",[job.id,now]);
       await appendAttemptDiagnostic(client,job.id,job.fence,{step:'published',candidateDigest:candidate.digest,editionId:row.id,edition:Number(number)},publishedAt);
       await this.finishAttempt(client,job,publishedAt,'published');
+      const missing = this.options.pendingReprints?.(snapshot.body) ?? [];
+      const remaining = job.reprint_edition_id ? job.reprint_genres.slice(1).filter(g => missing.includes(g)) : missing;
+      await this.queueReprint(client,job,lease.localDate,row.id,remaining,publishedAt);
       this.assertAlive(job);
       return edition<B>(row);
     });

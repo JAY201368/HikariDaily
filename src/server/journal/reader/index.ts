@@ -4,7 +4,7 @@ import type { SourceTarget } from '../../../domain/normalization';
 import { calculateSolarEvents } from '../../../domain/solar';
 import { weatherEvidenceId } from '../../cache/evidence-key';
 import { fuseJournalAnalysis } from '../../../domain/photography/fusion';
-import { createFoundation } from '../../../content/journal';
+import { createDataOnlyContent } from '../../../content/journal';
 import { assertSiteConfigVersion } from '../model/config';
 import { assertKnowledgeActive } from '../../workspace/knowledge';
 import { editionSlotFromInstant, JOURNAL_WEATHER_MAX_AGE_MS, scheduledEditionSlot } from '../../../shared/journal-schedule';
@@ -28,7 +28,7 @@ import {
     requestRefresh,
     type CurrentTarget,
 } from '../store/runtime';
-import { assessPublishedContent, normalizeReadablePromptVersion, projectModelsAt, projectionEvent, verifyPublishedOriginal, type VerifiedPublishedOriginal } from './applicability';
+import { assessPublishedContent, projectModelsAt, projectionEvent, verifyPublishedOriginal, type VerifiedPublishedOriginal } from './applicability';
 export function emptyJournalModels(
     target: SourceTarget,
     now: string,
@@ -266,7 +266,7 @@ export function createJournalReader(
             null,
             inputs?.parameters.fusion,
         );
-        let body = createFoundation(models, fusion, [], 'empty');
+        let body = createDataOnlyContent(models, fusion, [], 'empty');
         let result: ReturnType<typeof assessPublishedContent> | null = null;
         let auditId: string | null = null;
         const config = (
@@ -276,6 +276,7 @@ export function createJournalReader(
         ).rows[0];
         let currentInputs = inputs;
         let currentKnowledge: KnowledgeSelection[] = [];
+        const legacy = !!state.edition && state.edition.payload.body.schemaVersion !== 'journal-content-v2';
         let authority =
             !!inputs && !!config?.enabled && config.version === inputs.siteConfigVersion;
         if (inputs && latest && authority && !expired) {
@@ -292,13 +293,13 @@ export function createJournalReader(
                     },
                     currentKnowledge,
                 );
-                authority = authority && digest(currentInputs) === digest(normalizeReadablePromptVersion(inputs));
+                authority = authority && digest(currentInputs) === digest(inputs);
             } catch {
                 authority = false;
             }
         }
         if (
-            state.edition &&
+            state.edition && !legacy &&
             currentSlot !== null &&
             expected &&
             inputs &&
@@ -353,6 +354,8 @@ export function createJournalReader(
                 );
             } else authority = false;
         }
+        const currentGenerationExists = state.jobs.some(job => job.kind === 'generate');
+        const legacyNeedsRefresh = legacy && (state.generation.versions?.prompt !== JOURNAL_PROMPT_VERSION || !currentGenerationExists);
         let refreshEventId: string | null = null;
         const weatherRefresh =
             expected &&
@@ -389,10 +392,10 @@ export function createJournalReader(
             !expired &&
             shanghaiDay(new Date(now)) === key.localDate &&
             context.registerRefresh !== false &&
-            (!authority ||
+            (legacyNeedsRefresh || !authority ||
                 (result &&
                     !result.applicable &&
-                    !state.jobs.some((job) => job.kind === 'generate')))
+                    !currentGenerationExists))
         ) {
             try {
                 refreshEventId = await requestRefresh(
@@ -443,20 +446,20 @@ export function createJournalReader(
                         ).code ?? '',
                     )
                 ) {
-                    const foundationFusion = fuseJournalAnalysis(
+                    const dataFusion = fuseJournalAnalysis(
                         models.photography,
                         models.sunset,
                         null,
                         inputs?.parameters.fusion,
                     );
-                    body = createFoundation(models, foundationFusion, [], 'empty');
-                    fusion = foundationFusion;
+                    body = createDataOnlyContent(models, dataFusion, [], 'empty');
+                    fusion = dataFusion;
                     if (result) {
                         result = {
                             ...result,
                             applicable: false,
                             body,
-                            fusion: foundationFusion,
+                            fusion: dataFusion,
                             reasons: [...result.reasons, 'authority-revoked-at-read'],
                         };
                         auditId = await recordApplicability(
@@ -490,7 +493,7 @@ export function createJournalReader(
                         status: 'updating' as const,
                         backgroundUpdating: true,
                         models,
-                        body: createFoundation(
+                        body: createDataOnlyContent(
                             models,
                             fuseJournalAnalysis(
                                 models.photography,
@@ -524,9 +527,9 @@ export function createJournalReader(
             backgroundUpdating: pendingWork || !!refreshEventId || !!weatherRefresh,
             status: result?.applicable
                 ? ('published' as const)
-                : (currentSlot === null || config?.enabled) && (pendingWork || refreshEventId)
+                : !legacy && (currentSlot === null || config?.enabled) && (pendingWork || refreshEventId)
                   ? ('preparing' as const)
-                  : ('foundation' as const),
+                  : ('data-only' as const),
             body,
             edition: result?.applicable && state.edition && recordedEdition
                 ? { ...recordedEdition, digest: state.edition.digest, evidenceId: state.edition.evidenceId }
@@ -548,7 +551,7 @@ export function createJournalReader(
             auditId,
             invalidationReasons:
                 result?.reasons ??
-                (expired ? ['source-expired'] : currentSlot !== null && !authority ? ['authority-changed'] : []),
+                (legacy ? ['legacy-content-schema'] : expired ? ['source-expired'] : currentSlot !== null && !authority ? ['authority-changed'] : []),
             versions:
                 inputs && config
                     ? generationVersions(

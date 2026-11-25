@@ -19,7 +19,7 @@ const columns = {
   journal_artifact_objects: ['digest','kind','codec','compressed','compressed_length','uncompressed_length'],
   journal_evidence: ['id','place_id','local_date','source_identity','weather','analysis','projection','captured_at','storage_format','weather_object_digest','analysis_object_digest','analysis_codec','computation_inputs','computation_identity'],
   journal_checks: ['id','place_id','local_date','check_hour','sequence','checked_at','evidence_id','projection','computation_identity','verification','verification_digest','check_revision','recheck_of_sequence','recheck_event','recheck_reason'],
-  journal_jobs: ['id','place_id','local_date','kind','dedupe_key','target_identity','check_id','generation_version','evidence_id','versions','status','attempt','retry_cycle','fence','lease_token','lease_expires_at','available_at','created_at','updated_at','failure'],
+  journal_jobs: ['id','place_id','local_date','kind','dedupe_key','target_identity','check_id','generation_version','evidence_id','versions','status','attempt','retry_cycle','fence','lease_token','lease_expires_at','available_at','created_at','updated_at','failure','reprint_edition_id','reprint_genres'],
   journal_attempts: ['job_id','attempt','retry_cycle','fence','started_at','finished_at','outcome','failure','diagnostics'],
   journal_candidates: ['job_id','fence','digest','payload','content_generated_at','saved_at','validation','validation_version','validated_at','generation_analysis_digest'],
   journal_generation_analysis: ['digest','job_id','fence','evidence_id','candidate_digest','payload','saved_at'],
@@ -52,6 +52,11 @@ export async function exportJournalBackup<B,A,P,G>(store: JournalStore<B,A,P,G>)
     const data = {} as Tables;
     for (const table of tables) {
       data[table] = (await client.query<{row:Record<string,unknown>}>(`SELECT to_jsonb(t) AS row FROM ${table} t ORDER BY to_jsonb(t)::text`)).rows.map(r => r.row);
+      // V5 snapshots without reprints keep their original column set.
+      if (table === 'journal_jobs') for (const row of data[table]) if (!row.reprint_edition_id) {
+        delete row.reprint_edition_id;
+        delete row.reprint_genres;
+      }
       if (table === 'journal_attempts') for (const row of data[table]) if (row.diagnostics === null) delete row.diagnostics;
       if (table === 'journal_artifact_objects') for (const row of data[table]) {
         const bytes=Buffer.from((row.compressed as string).slice(2),'hex');
@@ -73,11 +78,25 @@ async function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: AnyJ
   const {checksum,...body} = input;
   if (digest(body)!==checksum) fail('RESTORE_INVALID');
   for (const table of sourceTables) for (const row of (input.tables as Tables)[table]) {
-    const expected: readonly string[] = columns[table].filter(c => (c !== 'diagnostics' || v5 && Object.hasOwn(row,c)) && (v5 || table!=='journal_checks' || !['check_revision','recheck_of_sequence','recheck_event','recheck_reason'].includes(c)) && (!legacy || c !== 'generation_analysis_digest') && (['journal-backup-v3','journal-backup-v4','journal-backup-v5'].includes(input.schemaVersion) || c !== 'generation_evidence_id') && (v4 || !(table === 'journal_evidence' && newEvidenceColumns.includes(c) || table === 'journal_checks' && newCheckColumns.includes(c))));
+    const expected: readonly string[] = columns[table].filter(c =>
+      (!['reprint_edition_id','reprint_genres'].includes(c) || v5 && Object.hasOwn(row,'reprint_edition_id')) &&
+      (c !== 'diagnostics' || v5 && Object.hasOwn(row,c)) && (v5 || table!=='journal_checks' || !['check_revision','recheck_of_sequence','recheck_event','recheck_reason'].includes(c)) && (!legacy || c !== 'generation_analysis_digest') && (['journal-backup-v3','journal-backup-v4','journal-backup-v5'].includes(input.schemaVersion) || c !== 'generation_evidence_id') && (v4 || !(table === 'journal_evidence' && newEvidenceColumns.includes(c) || table === 'journal_checks' && newCheckColumns.includes(c))));
     if (Object.keys(row).length!==expected.length || Object.keys(row).some(k => !expected.includes(k))) fail('RESTORE_INVALID');
     if (table === 'journal_attempts' && row.diagnostics != null) parsePublic(AttemptDiagnostics,row.diagnostics);
   }
   const data: Tables = structuredClone({...input.tables,journal_generation_analysis:legacy ? [] : (input as JournalBackup).tables.journal_generation_analysis,journal_artifact_objects:v4 ? (input as JournalBackup).tables.journal_artifact_objects : [],journal_runtime_queue:v5 ? (input as JournalBackup).tables.journal_runtime_queue : [],journal_refresh_requests:v5 ? (input as JournalBackup).tables.journal_refresh_requests : [],journal_reuse_audits:v5 ? (input as JournalBackup).tables.journal_reuse_audits : []});
+  for (const job of data.journal_jobs) {
+    if (!Object.hasOwn(job,'reprint_edition_id')) Object.assign(job,{reprint_edition_id:null,reprint_genres:[]});
+    else {
+      const genres = parsePublic(z.array(z.enum(['landscape','portrait','street'])).min(1).max(3),job.reprint_genres);
+      const seed = data.journal_editions.find(e => e.id === job.reprint_edition_id);
+      if (job.kind !== 'generate' || genres.length !== new Set(genres).size || !seed ||
+          seed.place_id !== job.place_id || seed.local_date !== job.local_date ||
+          seed.evidence_id !== job.evidence_id || seed.identity !== job.target_identity ||
+          Number(seed.generation_version) >= Number(job.generation_version) ||
+          job.dedupe_key !== `reprint:${seed.id}:${genres[0]}`) fail('RESTORE_INVALID');
+    }
+  }
   if(!v5)for(const row of data.journal_checks)Object.assign(row,{check_revision:0,recheck_of_sequence:null,recheck_event:null,recheck_reason:null});
   if (!v4) {
     for (const row of data.journal_evidence) Object.assign(row,{storage_format:'inline-v1',weather_object_digest:null,analysis_object_digest:null,analysis_codec:null,computation_inputs:null,computation_identity:null});
@@ -126,8 +145,9 @@ async function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: AnyJ
     if (!e || !sameDay(row,e) || digest({evidenceId:row.evidence_id,versions})!==row.target_identity || logicalEvidence.get(e.id as string)!.weather.schemaVersion!==versions.evidence) fail('RESTORE_INVALID');
 
   }
+  const bodySchema = store.options.archivalBodySchema ? z.union([store.options.bodySchema,store.options.archivalBodySchema]) : store.options.bodySchema;
   for (const row of [...data.journal_candidates,...data.journal_editions]) {
-    const payload = parsePublic(z.strictObject({schemaVersion:z.literal('journal-public-v1'),versions:GenerationVersionsSchema,body:store.options.bodySchema,runs:z.array(RunMetadataSchema)}),row.payload);
+    const payload = parsePublic(z.strictObject({schemaVersion:z.literal('journal-public-v1'),versions:GenerationVersionsSchema,body:bodySchema,runs:z.array(RunMetadataSchema)}),row.payload);
     const generatedAt=parsePublic(InstantSchema,row.content_generated_at), analysisDigest=parsePublic(z.string().regex(/^[a-f0-9]{64}$/).nullable(),row.generation_analysis_digest);
     const job=jobs.get(row.job_id);
     if (!job || job.kind!=='generate' || digest(payload.versions)!==digest(job.versions) || candidateDigest(row.payload,new Date(generatedAt).toISOString(),analysisDigest)!==row.digest) fail('RESTORE_INVALID');

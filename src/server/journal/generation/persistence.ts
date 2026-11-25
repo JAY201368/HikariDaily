@@ -13,7 +13,7 @@ import { digest, fail, parsePublic, JournalStoreError } from '../store/contracts
 import type { AnalysisStorageCodec } from '../store/artifacts';
 import { ComputationInputsSchema, type ComputationInputs } from '../store/reuse';
 import { computationInputs } from '../store/runtime';
-import { JOURNAL_V2_PROTOCOL } from './v2/contracts';
+
 
 const reference = Object.freeze({$journalWeather:'external-weather-v1'});
 export function restoreJournalAnalysis(audit: JournalGenerationAudit, models: JournalAnalysis['models']): JournalAnalysis {
@@ -33,8 +33,7 @@ export async function readPublishedOriginal(store: GenerationStore, edition: {
     throw error;
   });
   if (!record || record.evidenceId !== edition.evidenceId || record.analysis.failure ||
-      record.analysis.ai?.schemaVersion !== 'journal-ai-analysis-v2' ||
-      record.analysis.v2Audit?.protocolVersion !== JOURNAL_V2_PROTOCOL) return null;
+      !record.analysis.v3Audit) return null;
   let evidenceId = edition.evidenceId, body = edition.payload.body;
   if (record.analysis.handoff) {
     const reference = record.analysis.handoff.source;
@@ -46,7 +45,9 @@ export async function readPublishedOriginal(store: GenerationStore, edition: {
   if (!JournalContentSchema.safeParse(body).success) return null;
   const [stored, inputs] = await Promise.all([store.getEvidence(evidenceId),computationInputs(store,evidenceId)]);
   if (!stored || !inputs ||
-      record.analysis.storedEvidenceId !== evidenceId ||
+      record.analysis.storedEvidenceId !== evidenceId || record.analysis.v3Audit.plan.evidenceId !== evidenceId ||
+      record.analysis.v3Audit.plan.configVersion !== inputs.siteConfigVersion ||
+      record.analysis.v3Audit.plan.knowledgeDigest !== digest(stored.analysis.knowledge) ||
       digest(record.analysis.evidenceIdentity) !== digest({
         weatherId: stored.weather.id, photographyInputHash: stored.analysis.models.photography.inputHash,
         sunsetInputHash: stored.analysis.models.sunset.input.hash,

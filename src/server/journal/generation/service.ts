@@ -12,10 +12,11 @@ import { DEFAULT_FUSION_PARAMETERS, projectFusedWindows, type FusionParameters, 
 import { type callSiteModel } from '../model';
 import type { GenerationVersions } from '../store/contracts';
 import { diagnosticIssues } from '../store/diagnostics';
-import { factsFor, sectionPlan } from '../../../content/journal';
+
 import { JournalProjectionSchema, ModelArtifactSchema, JOURNAL_PROMPT_VERSION, type ModelArtifact, type GenerationFailure, type KnowledgeSelection } from './contracts';
 import { knowledgeReferences, type KnowledgeGateway, type KnowledgeUnavailable } from './knowledge';
-import type { JournalV2ModelProfile } from './v2/engine';
+import type { JournalV3Options } from './v3';
+type ModelProfile = JournalV3Options['model'];
 
 export type JournalGenerationInput = {
     evidence: WeatherEvidence;
@@ -32,8 +33,8 @@ export type JournalGenerationInput = {
 };
 export type GenerationDependencies = {
     callModel?: typeof callSiteModel;
-    modelProfile?: JournalV2ModelProfile;
-    resolveModelProfile?: (version: number) => Promise<JournalV2ModelProfile>;
+    modelProfile?: ModelProfile;
+    resolveModelProfile?: (version: number) => Promise<ModelProfile>;
     checkConfig?: (version: number) => Promise<void>;
     knowledge?: KnowledgeGateway;
     clock?: () => number;
@@ -78,7 +79,7 @@ export function generationVersions(models: ModelArtifact, configVersion: number,
 }
 export function diagnoseJournalIssues(issues: readonly string[], models: ModelArtifact, knowledge: KnowledgeSelection[]) {
     return diagnosticIssues(issues, new Set([
-        ...factsFor(models).map(fact => fact.id), ...sectionPlan(models).map(section => section.id),
+        ...models.photography.windows.map(window => window.id),
         ...knowledge.map(entry => entry.key),
     ]));
 }

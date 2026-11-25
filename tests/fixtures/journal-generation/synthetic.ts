@@ -5,7 +5,8 @@ import type { WeatherEvidence, EvidenceSeries } from '../../../src/domain/schema
 import { DEFAULT_PHYSICAL_SUNSET_PARAMETERS } from '../../../src/domain/photography/sunset-physics/parameters';
 import type { JournalGenerationInput } from '../../../src/server/journal/generation/service';
 import type { SiteModelRequest, SiteModelResult } from '../../../src/server/journal/model';
-import type { CompactAIAnalysisWire } from '../../../src/server/journal/generation/v2/contracts';
+import { front, chapter } from './v3';
+import { createDataOnlyContent } from '../../../src/content/journal';
 import corpus from '../../../src/content/knowledge/original-fieldcraft.v1.json';
 import { evidenceReference, rankKnowledge, referenceKey } from '../../../src/server/workspace/knowledge';
 import { digest } from '../../../src/server/journal/store/contracts';
@@ -90,33 +91,14 @@ export const syntheticKnowledge = fixtureKnowledge(corpus.chunks.map(c => ({...c
 export const emptyKnowledge = fixtureKnowledge([]);
 export const fixtureModelProfile = {provider: 'codex-subscription'} as const;
 
-export function analysisReply(goals: CompactAIAnalysisWire['goals'][number]['goal'][]): CompactAIAnalysisWire {
-    return {
-        editionAngle: '沿全天光线变化安排主体与环境的关系。',
-        goals: goals.map(goal => ({
-            goal, physicalLevel: null, imageLevel: 3, reason: '沿明暗分界取出单独的主体轮廓。', knowledgeKeys: [],
-        })),
-        preferredWindowIds: [], windowNotes: [],
-        sunset: {physicalLevel: null, reason: '沿本期的云层与光路安排傍晚的取景。', knowledgeKeys: []},
-    };
-}
-
-export function editorialReply(request: SiteModelRequest) {
-    return Object.fromEntries(request.allowedWriteKeys.map(key => [key, {
-        short: '沿窗光整理画面的明暗。',
-        full: '先用宽画幅交代主体的位置，再缩小取景范围，沿光线较亮的一边取一张细节。',
-        knowledgeKeys: [] as string[],
-    }]));
-}
-
 export function outputFor(request: SiteModelRequest) {
-    if (request.purpose === 'v2-analysis') {
-        const text = request.prompt?.user.split('结构示例')[0] ?? '';
-        const goals = [...text.matchAll(/^([a-z-]+) · [^\n]+\n(?:依据：[^\n]*\n)?可评价：W\d+/gm)]
-            .map(match => match[1] as CompactAIAnalysisWire['goals'][number]['goal']);
-        return analysisReply(goals);
+    if (request.purpose === 'v3-director') {
+        const match = /有合格窗口的目标各写一次：([^。]+)/u.exec(request.prompt?.user ?? '');
+        const goals = !match || match[1] === '无' ? [] : match[1].split('、');
+        return {internalAngle: '沿全天光线变化安排主体与环境的关系。', goals: goals.map(goal => ({goal,physicalLevel:null,imageLevel:3})), preferredWindowIds:[],sunsetPhysicalLevel:null};
     }
-    return request.operation === 'review' ? {findings: []} : editorialReply(request);
+    if (request.purpose === 'v3-chief-editor') return {status: 'pass'};
+    return structuredClone(request.allowedWriteKeys[0] === 'front-page' ? front : chapter);
 }
 
 export function syntheticModel(onCall?: (request: SiteModelRequest, count: number) => unknown | Promise<unknown>) {
@@ -143,25 +125,21 @@ export function syntheticModel(onCall?: (request: SiteModelRequest, count: numbe
 }
 
 export async function fixtureEdition(input = generationFixture(), callModel = syntheticModel().model) {
-    const [{prepareFoundationCheck}, {runJournalV2}, {MemoryJournalCheckpointStore}, {JOURNAL_V2_PROTOCOL}] = await Promise.all([
-        import('../../../src/server/journal/runtime/preparation'),
-        import('../../../src/server/journal/generation/v2/engine'),
-        import('../../../src/server/journal/generation/v2/memory-store'),
-        import('../../../src/server/journal/generation/v2/contracts'),
+    const [{prepareDataOnlyCheck}, {runJournalV3, MemoryV3CheckpointStore, JOURNAL_V3_PROTOCOL}] = await Promise.all([
+        import('../../../src/server/journal/runtime/preparation'), import('../../../src/server/journal/generation/v3'),
     ]);
-    const {analysis} = prepareFoundationCheck(input);
-    const result = await runJournalV2({
+    const {analysis} = prepareDataOnlyCheck(input);
+    const result = await runJournalV3({
         identity: {
             jobId: randomUUID(), placeId: input.evidence.target.locationId, localDate: input.evidence.target.localDate,
             generationVersion: 1, evidenceId: input.evidence.id, configVersion: input.configVersion,
-            knowledgeDigest: digest([]), protocolVersion: JOURNAL_V2_PROTOCOL,
+            knowledgeDigest: digest([]), protocolVersion: JOURNAL_V3_PROTOCOL,
         },
         models: analysis.models, knowledge: [], fusionParameters: input.fusionParameters,
-        store: new MemoryJournalCheckpointStore(), model: fixtureModelProfile, callModel,
+        store: new MemoryV3CheckpointStore(), model: fixtureModelProfile, callModel,
     });
-    return {
-        body: result.body, audit: result.audit, analysis: {
-            ...analysis, ai: result.analysis, fusion: result.analysis.fusion, v2Audit: result.audit, calls: result.audit.usage.calls,
-        },
-    };
+    const {plan, usage, runId, deadlineAt, technicalRetriesUsed, editorial} = result;
+    const audit = {plan, usage, runId, deadlineAt, technicalRetriesUsed, editorialDigest: digest(editorial)};
+    const body = {...createDataOnlyContent(analysis.models,plan.fusion), mode:'ai' as const, editorial};
+    return {body, audit, analysis: {...analysis, fusion:plan.fusion, v3Audit:audit, calls:usage.calls}};
 }
