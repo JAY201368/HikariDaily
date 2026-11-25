@@ -18,6 +18,9 @@ test('public issue remains the same across account events and never starts priva
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await expect(page.locator('#peer-reader')).toBeHidden();
+    const guide=page.locator(`#newspaper [data-genre-target="${genre.genre}"]`);
+    await expect(guide).toBeFocused();
+    await expect(guide).toBeInViewport();
   }
   expect(privateCalls).toBe(0);
   await page.emulateMedia({media:'print'});

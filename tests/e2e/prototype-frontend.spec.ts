@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createInterpretation } from '../../src/content/interpret';
 import { BriefingSchema } from '../../src/domain/schemas';
+import { BriefingEnvelopeSchema } from '../../src/shared/journal-read';
 import type { Location } from '../../src/domain/types';
 import { selectedHourCardHtml, time } from '../../src/components/prototype-frontend/adapter';
 import { browserJournal, browserJournalHtml, openBrowserJournal } from '../fixtures/shared-journal-browser';
@@ -24,7 +25,17 @@ async function routeLocations(page:Page, first:Location) {
  });
  return second;
 }
-async function nav(page:Page,section:string){await page.locator(`.site-header nav [data-nav="${section}"]`).click();if(section==='book'||section==='subscribe')await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');}
+async function readPaper(page:Page) {
+ await page.locator('.site-header .brand').click();
+ await expect(page.locator('#newspaper')).toBeInViewport();
+}
+async function openBagObject(page:Page, object:'handbook'|'subscription') {
+ await readInstruments(page);
+ await page.getByRole('button',{name:object==='handbook'?'从背包取出摄影手册':'从背包取出订阅单',exact:true}).click();
+ const reader=page.locator('#peer-reader');
+ await expect(reader).toHaveAttribute('data-object',object);
+ await expect(reader).toHaveAttribute('data-phase','reading');
+}
 async function scene(page:Page,p:number){
  await page.evaluate(p=>{const j=document.querySelector<HTMLElement>('#journey')!;window.scrollTo({top:j.offsetTop+Number(j.dataset.readingDistance)*p,behavior:'instant'});},p);
  await expect.poll(async()=>Number(await page.locator('#stage').getAttribute('data-progress'))).toBeCloseTo(p,2);
@@ -61,7 +72,7 @@ test('direct prototype structure, authored assets and readable newspaper',async(
 
 test('detail dialog keeps backdrop wheel from scrolling the page',async({page})=>{
  if(test.info().project.name!=='wide')test.skip();
- await open(page);await nav(page,'bag');
+ await open(page);await readInstruments(page);
  await page.locator('.light-device').click();
  const backgroundScroll=await page.evaluate(()=>scrollY);
  await expect(page.locator('#detail')).toBeVisible();
@@ -90,7 +101,7 @@ test('no location has no fake weather; debounced search uses administrative cont
 
 test('dial keyboard, buttons and touch select hours without fetching weather',async({page})=>{
  const result=browserJournal(),b=result.data!;
- await open(page,'landscape',result);await nav(page,'bag');
+ await open(page,'landscape',result);await readInstruments(page);
  let calls=0;page.on('request',r=>{if(r.url().includes('/api/briefing'))calls++;});
  const dial=page.locator('#hour-dial');await dial.focus();await dial.press('Home');await expect(dial).toHaveAttribute('aria-valuenow','0');
  await dial.press('ArrowLeft');await expect(dial).toHaveAttribute('aria-valuenow','23');await dial.press('ArrowRight');await expect(dial).toHaveAttribute('aria-valuenow','0');await dial.press('End');await expect(dial).toHaveAttribute('aria-valuenow','23');
@@ -162,12 +173,12 @@ test('four screens and spoken reading follow every selected hour without LCD cli
 });
 
 test('sources, sunset evaluation, instrument notes, Escape and return focus',async({page})=>{
- await open(page);const source=page.locator('#newspaper [data-detail="sources"]');await source.click();
+ await open(page,'landscape',browserJournal({variedWeather:true}));const source=page.locator('#newspaper [data-detail="sources"]');await source.click();
  await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail .sources-credits')).toContainText('CC BY 4.0');
  await expect(page.locator('#detail [data-source-table]')).toHaveCount(1);
  await page.keyboard.press('Escape');await expect(page.locator('#detail')).not.toBeVisible();await expect(source).toBeFocused();
  await page.locator('#newspaper [data-detail="sunset"]').click();await expect(page.locator('#detail .sunset-compass')).toBeVisible();await expect(page.locator('#detail')).toContainText('评价时段');await page.keyboard.press('Escape');
- await nav(page,'bag');const device=page.locator('[data-device="weather"]').first();await device.focus();await device.press('Enter');
+ await readInstruments(page);const device=page.locator('[data-device="weather"]').first();await device.focus();await device.press('Enter');
  await expect(page.locator('#detail h2')).toHaveText('天色与空气');await expect(page.locator('#detail')).toContainText('两回事');
  await expect(page.locator('#detail')).toContainText('美国标准');await expect(page.locator('#detail')).toContainText('公里');
  await page.keyboard.press('Tab');await expect(page.locator('#close-detail')).toBeFocused();
@@ -225,7 +236,7 @@ test('genre buttons, URL, history, memory and mobile native horizontal reader',a
  const result=browserJournal();await open(page,'portrait',result);await expect(page).toHaveURL(/genre=portrait/);
  await expect(page.locator('#book-nav button[data-genre="1"]')).toHaveAttribute('aria-current','');
  const historyLength=await page.evaluate(()=>history.length);
- await nav(page,'book');expect(await page.evaluate(()=>history.length)).toBe(historyLength);await page.locator('#book-nav button[data-genre="2"]').click();expect(await page.evaluate(()=>history.length)).toBe(historyLength+1);await expect(page).toHaveURL(/genre=street/);
+ await openBagObject(page,'handbook');expect(await page.evaluate(()=>history.length)).toBe(historyLength);await page.locator('#book-nav button[data-genre="2"]').click();expect(await page.evaluate(()=>history.length)).toBe(historyLength+1);await expect(page).toHaveURL(/genre=street/);
  await expect(page.locator('#spreads > .spread[data-genre="2"]').first()).toContainText(result.journal!.body!.editorial!.chapters.street!.lead);await screenshot(page,'street-book');
  await page.goBack();await expect(page).toHaveURL(/genre=portrait/);await expect(page.locator('#book-nav button[data-genre="1"]')).toHaveAttribute('aria-current','');await expect(page.locator('#turn-leaf')).toBeHidden();
  if(test.info().project.name!=='wide'){
@@ -242,66 +253,66 @@ test('genre buttons, URL, history, memory and mobile native horizontal reader',a
 });
 
 test('subscription is local preview and untrusted text stays text',async({page})=>{
- await open(page);await nav(page,'subscribe');
+ await open(page);await openBagObject(page,'subscription');
  let mutations=0;page.on('request',r=>{if(r.method()!=='GET')mutations++;});
  const value='<img src=x onerror=alert(1)>';
  await page.locator('#place').fill(value);await page.getByRole('button',{name:'预览订阅单'}).click();
- await expect(page.locator('#registration-text')).toContainText(value);await expect(page.locator('#registration img')).toHaveCount(0);await expect(page.locator('#registration .stamp')).toHaveText('预览单');
+ await expect(page.locator('#registration-text')).toContainText(value);await expect(page.locator('#registration img')).toHaveCount(0);await expect(page.locator('#subscription #registration .stamp')).toHaveText('预览单');
  await page.locator('#edit-preview').click();await expect(page.locator('#place')).toBeFocused();await page.getByRole('button',{name:'预览订阅单'}).click();await page.locator('#stop-preview').click();await expect(page.locator('#subscription-status')).toContainText('已停止本次预览');expect(mutations).toBe(0);await screenshot(page,'subscription');
 });
 
 test('runtime mode switches keep focus and no duplicate DOM/listener effect on refresh',async({page})=>{
- const route=await open(page);await nav(page,'bag');
+ const route=await open(page);await readInstruments(page);
  const toggle=page.locator('#motion-toggle');await toggle.click();await expect(toggle).toBeFocused();
  await route.update(browserJournal({edition:2,now:'2026-11-17T09:00:00+08:00'}));
  await expect(page.locator('#newspaper')).toHaveAttribute('data-edition','synthetic-edition-2');
  await expect(page.locator('#peer-reader')).toHaveCount(1);await expect(page.locator('.dial-marks line')).toHaveCount(24);await expect(page.locator('.discovery-leaf')).toHaveCount(0);
- await nav(page,'bag');await page.locator('#hour-dial').focus();await page.locator('#hour-dial').press('Home');await page.locator('#next-hour').click();await expect(page.locator('#hour-dial')).toHaveAttribute('aria-valuenow','1');
+ await readInstruments(page);await page.locator('#hour-dial').focus();await page.locator('#hour-dial').press('Home');await page.locator('#next-hour').click();await expect(page.locator('#hour-dial')).toHaveAttribute('aria-valuenow','1');
  const ids=await page.evaluate(()=>{const ids=[...document.querySelectorAll('[id]')].map(n=>n.id);return ids.filter((id,i)=>ids.indexOf(id)!==i);});expect(ids).toEqual([]);
  await page.emulateMedia({reducedMotion:'no-preference'});await page.emulateMedia({reducedMotion:'reduce'});await expect(page.locator('body')).toHaveClass(/static/);await expect(page.locator('#spreads .genre-heading')).toHaveCount(3);
 });
 
 test('missing/conflicting/stale/unavailable payload preserves semantics and solar',async({page})=>{
- const base=browserJournal(),original=base.data!;const route=await open(page,'landscape',base);
- for(const state of ['partial','stale','unavailable'] as const){
-  const b=structuredClone(original);b.state=state;b.interpretation.dataNote=`测试${state}：缺少风的预报`;b.interpretation.headline=`${state}<script>`;b.summary.temperatureRange={min:-4,max:8,coveredHours:7,totalHours:24};
+ const route=await open(page);
+ for(const [index,state] of (['partial','stale','unavailable'] as const).entries()){
+  const next=browserJournal({edition:index+2,now:`2026-11-17T${String(9+index).padStart(2,'0')}:00:00+08:00`});
+  const b=next.data!;
+  b.state=state;
+  b.summary.temperatureRange={min:-4,max:8,coveredHours:7,totalHours:24};
   b.hours[0].weather.visibility={value:null,state:'missing',sourceIds:[],notes:['测试缺失能见度，不由AQI推导']};
   b.hours[0].weather.temperature={value:4,state:'conflict',sourceIds:[b.sources[0].id],notes:['测试多源分歧'],alternatives:[{sourceId:b.sources[0].id,value:12}]};
   b.hours[0].light.azimuth=null;b.sunsetOpportunity={...b.sunsetOpportunity,status:'unknown',level:null,confidence:null,label:'暂无法判断'};
   if(state==='unavailable'){b.hours.forEach(h=>{for(const m of [...Object.values(h.weather),...Object.values(h.air)])Object.assign(m,{value:null,state:'missing',sourceIds:[],alternatives:undefined});});}
   b.hours[0].risks=[{code:'strong-wind',message:'测试大风风险必须醒目',start:b.hours[0].start,end:b.hours[0].end,sourceIds:[b.sources[0].id]}];
-  b.interpretation.risks=[{code:'strong-wind',status:'future',text:'测试大风风险必须醒目',start:b.hours[23].start,end:b.hours[23].end}];
   b.interpretation=createInterpretation({...b,now:b.generatedAt});
   b.interpretation.dataNote=`测试${state}：缺少风的预报`;b.interpretation.headline=`${state}<script>`;
   b.interpretation.risks=[{code:'strong-wind',status:'future',text:'测试大风风险必须醒目',start:b.hours[23].start,end:b.hours[23].end}];
-  BriefingSchema.parse(b);
-  const slot=['partial','stale','unavailable'].indexOf(state);
-  const next=browserJournal({edition:slot+2,now:`2026-11-17T${String(9+slot).padStart(2,'0')}:00:00+08:00`});
-  next.data=b;
   next.journal!.body!.editorial!.frontPage.headline=`今日天气 ${state}<script>`;
   if(state==='unavailable'){next.status=503;next.error={code:'WEATHER_UNAVAILABLE',message:'测试整体不可用'};}
+  BriefingEnvelopeSchema.parse({data:b,error:next.error,journal:next.journal});
   await route.update(next);await expect(page.locator('#newspaper .headline')).toContainText(`${state}<script>`);
   await expect(page.locator('#newspaper .briefing-risk')).toContainText('测试大风风险必须醒目');
-  await expect(page.locator('#newspaper .masthead .right')).toContainText(time(original.solar.sunrise));
+  await expect(page.locator('#newspaper .masthead .right')).toContainText(time(b.solar.sunrise));
   await expect(page.locator('#newspaper script')).toHaveCount(0);
-  await nav(page,'bag');await expect(page.locator('#state-note')).toBeVisible();await expect(page.locator('#state-note')).toHaveText(b.interpretation.dataNote!);await page.locator('#hour-dial').focus();await page.locator('#hour-dial').press('Home');await expect(page.locator('.sun-dial').first()).toHaveClass(/sun-unknown/);
-  await nav(page,'paper');await page.locator('#newspaper [data-detail="sources"]').click();
-  await page.locator('[data-source-jump="temperature"]').first().click();
+  await readInstruments(page);await expect(page.locator('#state-note')).toBeVisible();await expect(page.locator('#state-note')).toHaveText(b.interpretation.dataNote!);await page.locator('#hour-dial').focus();await page.locator('#hour-dial').press('Home');await expect(page.locator('.sun-dial').first()).toHaveClass(/sun-unknown/);
+  await readPaper(page);await page.locator('#newspaper [data-detail="sources"]').click();
+  await page.locator('#detail [data-source-jump="temperature"]').first().click();
   await page.locator('[data-source-cell="temperature"][data-source-hour="0"]').click();
   if(state!=='unavailable'){await expect(page.locator('#detail')).toContainText('来源分歧');await expect(page.locator('#detail')).toContainText('对比来源');}
   await page.locator('[data-source-back="table"]').click();await page.locator('[data-source-group="cloud"]').click();
   await page.locator('[data-source-cell="visibility"][data-source-hour="0"]').click();
   await expect(page.locator('#detail')).toContainText('测试缺失能见度');await page.keyboard.press('Escape');
+  await expect(page.locator('#detail')).toBeHidden();
 
  }
 });
 
 test('native reversible fold ends in the bag and scrolling never extracts a peer',async({page})=>{
- await open(page);if(test.info().project.name==='reduced-motion')await page.locator('#motion-toggle').click();await nav(page,'bag');
+ await open(page);if(test.info().project.name==='reduced-motion')await page.locator('#motion-toggle').click();await readInstruments(page);
  for(const p of [.12,.23,.32,.39,.32,.23,.12]){await scene(page,p);await expect(page.locator('#handbook')).toHaveAttribute('data-phase','docked');await expect(page.locator('#peer-reader')).not.toBeVisible();await expect(page.locator('#subscription')).toHaveAttribute('data-phase','docked');}
- await nav(page,'book');await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
+ await openBagObject(page,'handbook');await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
  await page.keyboard.press('Escape');await expect(page.locator('#handbook')).toHaveAttribute('data-phase','docked');
- await nav(page,'subscribe');await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');await expect(page.locator('#place')).toBeEditable();
+ await openBagObject(page,'subscription');await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');await expect(page.locator('#place')).toBeEditable();
  await page.keyboard.press('Escape');await expect(page.locator('#subscription')).toHaveAttribute('data-phase','docked');
 });
 
@@ -357,7 +368,7 @@ test('risk stays visible above the full-width timeline and a long editorial hand
 });
 
 test('manual stays anchored through local paper wheel and both printed turns',async({page})=>{
- await open(page);await nav(page,'book');await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
+ await open(page);await openBagObject(page,'handbook');await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
  const book=page.locator('#handbook'),anchor=(await book.boundingBox())!,scroll=await page.evaluate(()=>scrollY);
  for(const i of [1,2,1,0]){
   await page.locator(`#book-nav [data-genre="${i}"]`).click();
@@ -394,7 +405,7 @@ test('a late place response and queued rendering cannot restore the previous sel
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  const initial=browserJournal();const location=initial.journal!.location;
  const second=await routeLocations(page,location);
- await open(page,'landscape',initial);await nav(page,'bag');
+ await open(page,'landscape',initial);await readInstruments(page);
  let release!:()=>void;const held=new Promise<void>(done=>{release=done;});let started=false;
  await page.route('**/api/briefing?*',async route=>{
   if(new URL(route.request().url()).searchParams.get('place')!==second.id)return route.fallback();
@@ -409,9 +420,10 @@ test('a late place response and queued rendering cannot restore the previous sel
  await select('北京');await expect.poll(()=>started).toBe(true);await expect(page.locator('#newspaper')).toHaveCount(0);
  await select('上海');await expect(page.locator('#newspaper')).toContainText(location.name);release();
  await expect(page.locator('section[role="alert"]')).toHaveCount(0);
+ await openBagObject(page,'handbook');
  await page.route('**/api/briefing?*',route=>route.fulfill({contentType:'application/json',body:'{malformed'}));
  await page.clock.setFixedTime(new Date(Date.parse(initial.journal!.projectedAt)+61_000));
- await page.evaluate(()=>{dispatchEvent(new Event('scroll'));document.querySelector<HTMLAnchorElement>('.site-header nav [data-nav="book"]')!.click();document.querySelector<HTMLAnchorElement>('.site-header nav [data-nav="bag"]')!.click();dispatchEvent(new Event('focus'));});
+ await page.evaluate(()=>{dispatchEvent(new Event('scroll'));dispatchEvent(new Event('focus'));});
  await expect(page.locator('section[role="alert"]')).toContainText('BRIEFING_UNAVAILABLE');
  await expect(page.locator('#newspaper')).toHaveCount(0);
  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
@@ -512,32 +524,47 @@ test('24-column hourly matrix uses generated time, readable marks, plain details
 });
 
 test('physical handbook keeps its shell and correct double-sided leaf at print scale',async({page})=>{
- await open(page);await nav(page,'book');await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
+ await open(page);await openBagObject(page,'handbook');await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
  await expect(page.locator('#book-cover')).toBeAttached();
  const surfaces=await page.locator('.paper-stack').evaluateAll(ns=>ns.map(n=>({clipped:!!n.closest('#spreads'),shadow:getComputedStyle(n).boxShadow})));
  expect(surfaces).toHaveLength(2);for(const n of surfaces){expect(n.clipped).toBe(false);expect(n.shadow).not.toBe('none');}
- await page.locator('#book-nav [data-genre="1"]').click();
- if(test.info().project.name!=='reduced-motion'){
-  await expect(page.locator('#turn-leaf')).toBeVisible();
-  expect(await page.locator('#turn-leaf').evaluate(n=>n.getAnimations().some(a=>a.playState==='running'))).toBe(true);
-  const clone=page.locator('.leaf-front>.book-page');
+ const reader=page.locator('#peer-reader');
+ const spreads=reader.locator('#spreads > .spread');
+ const first=spreads.nth(0),next=spreads.nth(1);
+ const leaf=reader.locator('#turn-leaf');
+ async function turn(forward:boolean){
+  const button=reader.getByRole('button',{name:forward?'下一对开':'上一对开',exact:true});
+  if(test.info().project.name==='reduced-motion'){await button.click();return;}
+  // The real click starts the animation synchronously. Pause in the first
+  // mutation callback so slow machines inspect the same intermediate frame.
+  await leaf.evaluate(node=>{
+   const observer=new MutationObserver(()=>{
+    const animation=node.getAnimations()[0];
+    if(!animation)return;
+    observer.disconnect();animation.pause();animation.currentTime=210;
+   });
+   observer.observe(node,{attributes:true,attributeFilter:['style']});
+  });
+  await button.click();
+  await expect(leaf).toBeVisible();
+  await expect.poll(()=>leaf.evaluate(node=>node.getAnimations()[0]?.playState)).toBe('paused');
   if(test.info().project.name==='wide'){
-   expect(await clone.evaluate(n=>({width:(n as HTMLElement).offsetWidth,height:(n as HTMLElement).offsetHeight}))).toEqual({width:460,height:598});
-   expect(await clone.textContent()).toBe(await page.locator('#spreads > .spread[data-genre="0"]').first().locator('.book-page').last().textContent());await expect(page.locator('.leaf-back .genre-heading')).toContainText('人像');
+   const front=leaf.locator('.leaf-front > .book-page');
+   const back=leaf.locator('.leaf-back > .book-page');
+   expect(await front.evaluate(n=>({width:(n as HTMLElement).offsetWidth,height:(n as HTMLElement).offsetHeight}))).toEqual({width:460,height:598});
+   expect(await front.textContent()).toBe(await first.locator('.book-page').last().textContent());
+   expect(await back.textContent()).toBe(await next.locator('.book-page').first().textContent());
+  }else{
+   expect(await leaf.locator('.leaf-front > .spread').textContent()).toBe(await first.textContent());
+   expect(await leaf.locator('.leaf-back > .spread').textContent()).toBe(await next.textContent());
+   expect(await leaf.evaluate(n=>getComputedStyle(n).transformOrigin)).toMatch(/^0px /);
   }
-  if(test.info().project.name==='narrow'){await expect(page.locator('.leaf-front>.spread[data-genre="0"]')).toHaveCount(1);await expect(page.locator('.leaf-back>.spread[data-genre="1"]')).toHaveCount(1);}
-  expect(await page.locator('#turn-leaf button').evaluateAll(ns=>ns.every(n=>n.tabIndex===-1&&!!n.closest('[inert]')))).toBe(true);
+  expect(await leaf.locator('button,a').evaluateAll(ns=>ns.every(n=>(n as HTMLElement).tabIndex===-1&&!!n.closest('[inert]')))).toBe(true);
+  await leaf.evaluate(n=>n.getAnimations()[0].play());
+  await expect(leaf).toBeHidden();
  }
- await expect(page.locator('#turn-leaf')).toBeHidden();
- await expect(page.locator('#book-nav [data-genre="1"]')).toHaveAttribute('aria-current','');
- await page.locator('#book-nav [data-genre="0"]').click();
- if(test.info().project.name==='narrow'){
-  await expect(page.locator('#turn-leaf')).toBeVisible();
-  await page.locator('#turn-leaf').evaluate(n=>{const a=n.getAnimations()[0];a.pause();a.currentTime=270;});
-  await expect(page.locator('.leaf-front>.spread[data-genre="0"]')).toHaveCount(1);await expect(page.locator('.leaf-back>.spread[data-genre="1"]')).toHaveCount(1);
-  expect(await page.locator('#turn-leaf').evaluate(n=>getComputedStyle(n).transformOrigin)).toMatch(/^0px /);
-  if(!existsSync('/tmp/hikari-t10-review/mid-reverse-narrow.png'))await page.screenshot({path:'/tmp/hikari-t10-review/mid-reverse-narrow.png'});
-  await page.locator('#turn-leaf').evaluate(n=>n.getAnimations()[0].play());
- }
- await expect(page.locator('#turn-leaf')).toBeHidden();
+ await turn(true);await expect(next).toHaveAttribute('aria-hidden','false');
+ const genre=await next.getAttribute('data-genre');
+ await expect(reader.locator(`#book-nav [data-genre="${genre}"]`)).toHaveAttribute('aria-current','');
+ await turn(false);await expect(first).toHaveAttribute('aria-hidden','false');
 });

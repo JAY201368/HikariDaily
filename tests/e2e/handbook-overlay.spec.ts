@@ -26,13 +26,16 @@ test('the newspaper guide opens each illustrated chapter and preserves every sec
     await expect(spreads.locator('.journal-manual-part h3')).toHaveText(chapter.sections.map(s=>s.heading));
     await expect(spreads.locator('.journal-page-link')).toHaveCount(1);
     for (let i=1; i<await spreads.count(); i++) {
-      await page.locator('#next-page').press('Enter');
+      await page.locator('#peer-reader #book-nav').getByRole('button',{name:'下一对开'}).press('Enter');
       await expect(page.locator('#turn-leaf')).toBeHidden();
     }
     const film=spreads.last().locator('.journal-film-card');
     await expect(film).toBeVisible();
     await expect(film).toContainText(chapter.film.note);
-    await expect.poll(()=>film.locator('.film-can').evaluateAll(images=>images.length>0 && images.every(img=>(img as HTMLImageElement).naturalWidth>0))).toBe(true);
+    await expect(film.locator('.journal-film-row strong')).toHaveText(`${chapter.film.type} · ${chapter.film.sensitivity}`);
+    const stock=film.getByRole('img',{name:'Kodak ULTRAMAX 400'});
+    await expect(stock).toBeVisible();
+    await expect.poll(()=>stock.evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await captureStage06(page,`handbook-${genre}-film`);
     const entry=spreads.last().locator('.journal-page-link');
     await entry.press('Enter');

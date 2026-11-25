@@ -454,10 +454,13 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     phase('extracting');await objectMotion(node,[{transform:lift.raised},{transform:lift.pose}],220,immediate);
     if(destroyed)return;
     unlockModalPage(holder);currentObject=null;surface.inert=false;dockObjects();
-    scrollTo({top:returnScroll,behavior:'instant'});
+    const target=returnFocus?.isConnected?returnFocus:(returnTarget?document.querySelector<HTMLElement>(returnTarget):null);
+    // A focused guide on the sticky sheet can scroll past its handoff before
+    // the next frame starts the fold. Return it to the readable side.
+    const paperReturn=!staticMode&&(widePaperFlow||compact)&&newspaper.contains(target);
+    scrollTo({top:paperReturn?Math.min(returnScroll,journey.offsetTop):returnScroll,behavior:'instant'});
     renderScene();
     const fallback=value==='handbook'?bookTrigger:slipTrigger;
-    const target=returnFocus?.isConnected?returnFocus:(returnTarget?document.querySelector<HTMLElement>(returnTarget):null);
     const focus=target?.getClientRects().length&&!target.closest('[inert]')?target:fallback;
     focus.focus({preventScroll:true});
     phase('docked');

@@ -28,7 +28,16 @@ async function bag(page:Page){
 }
 test('paper completes two hinges before entering the real bag, then reverses',async({page})=>{
  await openBrowserJournal(page);await expect(page.locator('#newspaper')).toBeVisible();
- const at=async(progress:number)=>{await page.evaluate(progress=>{const journey=document.querySelector<HTMLElement>('#journey')!;scrollTo(0,journey.offsetTop+Number(journey.dataset.readingDistance)*progress);},progress);await expect.poll(()=>page.locator('#stage').getAttribute('data-progress')).toBe(progress.toFixed(4));};
+ const at=async(progress:number)=>{
+   const reached=await page.evaluate(progress=>{
+     const journey=document.querySelector<HTMLElement>('#journey')!;
+     const distance=Number(journey.dataset.readingDistance);
+     const pixels=Math.ceil(distance*progress);
+     scrollTo({top:journey.offsetTop+pixels,behavior:'instant'});
+     return (pixels/distance).toFixed(4);
+   },progress);
+   await expect(page.locator('#stage')).toHaveAttribute('data-progress',reached);
+ };
  await at(.15);
  expect(await page.locator('#folding .fold-panel.right').first().evaluate(n=>getComputedStyle(n).transform)).toContain('-1');
  expect(await page.locator('#folding .fold-row.lower').evaluate(n=>getComputedStyle(n).transform)).toBe('matrix(1, 0, 0, 1, 0, 0)');

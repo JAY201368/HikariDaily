@@ -42,7 +42,7 @@ test('Shanghai exhibits use the published pages and generate their three desktop
   const film = spreads.locator('.journal-film-card');
   const filmSpread = Number(await film.evaluate(node => node.closest<HTMLElement>('.spread')!.dataset.genrePage));
   for (let turn = 0; turn < filmSpread; turn++) {
-    await page.locator('#next-page').click();
+    await page.locator('#peer-reader #book-nav').getByRole('button', {name: '下一对开'}).click();
     await expect(page.locator('#turn-leaf')).toBeHidden();
   }
   await expect(film).toBeVisible();
@@ -51,11 +51,12 @@ test('Shanghai exhibits use the published pages and generate their three desktop
 
   await page.goto('/showcase/demo?view=planner');
   const planner = page.locator('.demo-planner-inline .shooting-reader-host[data-ready="true"]');
-  await expect(planner.locator('[data-open]').first()).toBeVisible();
+  const entry = planner.locator('#spread .plan-entry').filter({hasText: '江边的午后'});
+  await expect(entry).toBeVisible();
   await expect(page.locator('#newspaper')).toHaveCount(0);
   await screenshot(page, 'planner');
-  await planner.locator('[data-open]').first().click();
-  await expect(planner.locator('[data-field="intent"]').first()).toBeEditable();
+  await entry.click();
+  await expect(planner.locator('#spread textarea[data-field="intent"]').first()).toBeEditable();
   await screenshot(page, 'planner-writing');
   expect(errors).toEqual([]);
 
@@ -81,7 +82,8 @@ test('the exhibition folds the newspaper and opens the same illustrated chapters
   const handbook = page.frameLocator('.exhibit-handbook iframe');
   await expect(page.locator('.exhibit-handbook')).toHaveAttribute('data-ready','true');
   await expect(handbook.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
-  await handbook.locator('#book-nav [data-genre="1"]').click();
+  await expect(page.locator('.exhibit-handbook')).toBeInViewport({ratio: 0.99});
+  await handbook.locator('#peer-reader #book-nav').getByRole('button',{name:'人像'}).click();
   await expect(handbook.locator('#turn-leaf')).toBeHidden();
   await expect(handbook.locator('#spreads .spread[aria-hidden="false"] .chapter-lead')).toHaveText(editorial.chapters.portrait!.lead);
   await screenshot(page,'exhibition-handbook');

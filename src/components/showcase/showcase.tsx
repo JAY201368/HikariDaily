@@ -140,7 +140,7 @@ export function Showcase({ repositoryUrl }: { repositoryUrl?: string } = {}) {
           <div><p className="chapter-context">风光 / 人像 / 街拍</p><h2>外拍手册</h2></div>
           <p>时段、用光、构图与胶片。<br />点击题材或在书页上滚动翻页。</p>
         </div>
-        <ExhibitFrame kind="handbook" register={register} />
+        <div className="chapter-surface"><ExhibitFrame kind="handbook" register={register} /></div>
         <div className="chapter-footnote"><p>本期收录风光、人像、街拍三篇专栏。</p><button onClick={() => post('handbook', { type: 'open-handbook' })}>翻开手册 ↗</button></div>
       </section>
 
@@ -149,7 +149,7 @@ export function Showcase({ repositoryUrl }: { repositoryUrl?: string } = {}) {
           <div><p className="chapter-context">想法 / 安排 / 准备 / 参考</p><h2>拍摄计划本</h2></div>
           <p>从目录打开「江边的午后」。<br />直接写在纸上，或给参考图做批注。</p>
         </div>
-        <ExhibitFrame kind="planner" register={register} />
+        <div className="chapter-surface"><ExhibitFrame kind="planner" register={register} /></div>
         <div className="chapter-footnote"><p>应用支持本机自动保存与账户同步。</p><span>此处为可编辑示例 · 刷新恢复</span></div>
       </section>
     </main>
