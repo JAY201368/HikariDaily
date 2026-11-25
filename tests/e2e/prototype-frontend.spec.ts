@@ -551,9 +551,17 @@ test('physical handbook keeps its shell and correct double-sided leaf at print s
   if(test.info().project.name==='wide'){
    const front=leaf.locator('.leaf-front > .book-page');
    const back=leaf.locator('.leaf-back > .book-page');
-   expect(await front.evaluate(n=>({width:(n as HTMLElement).offsetWidth,height:(n as HTMLElement).offsetHeight}))).toEqual({width:460,height:598});
-   expect(await front.textContent()).toBe(await first.locator('.book-page').last().textContent());
-   expect(await back.textContent()).toBe(await next.locator('.book-page').first().textContent());
+   const originalFront=first.locator('.book-page').last();
+   const originalBack=next.locator('.book-page').first();
+   const size=(node:HTMLElement)=>({width:node.offsetWidth,height:node.offsetHeight});
+   expect(await first.evaluate(size)).toEqual({width:920,height:610});
+   expect(await leaf.evaluate(size)).toEqual({width:460,height:610});
+   // The desktop reader zoom rounds the upper and lower borders to device pixels.
+   // The printed faces must keep the dimensions of their corresponding resting pages.
+   expect(await front.evaluate(size)).toEqual(await originalFront.evaluate(size));
+   expect(await back.evaluate(size)).toEqual(await originalBack.evaluate(size));
+   expect(await front.textContent()).toBe(await originalFront.textContent());
+   expect(await back.textContent()).toBe(await originalBack.textContent());
   }else{
    expect(await leaf.locator('.leaf-front > .spread').textContent()).toBe(await first.textContent());
    expect(await leaf.locator('.leaf-back > .spread').textContent()).toBe(await next.textContent());
