@@ -32,6 +32,7 @@ async function scheduleRetry() {
     try {
         const due = await nextRetryAt(scheduler.store, visitedSince);
         if (timer) clearTimeout(timer);
+        timer = null;
         if (due) {
             const delay = Math.min(2_147_483_647, Math.max(1000, due.getTime() - Date.now()));
             timer = setTimeout(wake, delay);

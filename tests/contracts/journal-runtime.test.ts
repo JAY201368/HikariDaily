@@ -116,6 +116,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             prepare?: typeof prepareJournalCheck;
             sunsetParameters?: ReturnType<typeof generationFixture>['sunsetParameters'];
             visitedSince?: Date;
+            clock?: () => number;
         } = {},
     ) {
         const errors: unknown[] = [];
@@ -128,6 +129,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             store,
             synchronizePins: false,
             visitedSince: options.visitedSince,
+            clock: options.clock,
             parameters,
             onError: (error) => errors.push(error),
             knowledge: options.knowledge ?? knowledge,
@@ -164,6 +166,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             get loads() {
                 return loads;
             },
+            generationClock: options.clock,
             visit: () => registerJournalVisit(store, id, resolver),
             key: { placeId: id, localDate: '2026-11-17' },
         };
@@ -243,7 +246,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
                 ...s.parameters,evidence:target.weather,solar:target.analysis.models.solar,
                 now:target.analysis.models.photography.assessedAt,pointId:'observer',
                 requestId:'t10b-interruption',configVersion:1,
-            },{callModel:s.model.model,modelProfile: fixtureModelProfile,knowledge,checkConfig:async () => {}});
+            },{callModel:s.model.model,modelProfile: fixtureModelProfile,knowledge,checkConfig:async () => {},clock:s.generationClock});
             if (state === 'pending') await expect(generation).rejects.toBe(interrupted);
             else expect((await generation).candidate).toBeTruthy();
         } finally { transition?.mockRestore(); }
@@ -256,7 +259,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
     function restarted(s: ReturnType<typeof setup>, store = createGenerationStore({pool,now}), currentKnowledge = knowledge) {
         return createJournalScheduler({store,knowledge:currentKnowledge,checkConfig:async () => {},
             callModel:s.model.model,modelProfile: fixtureModelProfile,parameters:s.parameters,onError:error => s.errors.push(error),
-            synchronizePins:false});
+            synchronizePins:false,clock:s.generationClock});
     }
     async function insertKnowledge(value: KnowledgeImport, active = true) {
         const store = createGenerationStore({pool, now});
@@ -1934,8 +1937,8 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             },
         });
     });
-    it('keeps the original deadline after lease expiry and rejects an expired V2 run without redispatch', async () => {
-        const s = setup();
+    it('keeps the original deadline after lease expiry and fails the job without retry or redispatch', async () => {
+        const s = setup({clock: () => clock});
         await s.visit();
         await drainChecks(s);
         const jobId = await jobFor(s.id);
@@ -1949,12 +1952,181 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             .rejects.toThrow('worker interrupted');
         const initial = (await pool.query('SELECT run_id,deadline_at FROM journal_v2_runs WHERE job_id=$1', [jobId])).rows[0];
         clock += 900001;
-        const next = (await s.store.claim({kind: 'generate', placeId: s.id, leaseMs: 60000}))!;
-        await expect(executeLeasedJournalGeneration(s.store, next, input, {...deps, callModel: s.model.model}))
-            .rejects.toMatchObject({code: 'JOURNAL_V2_DEADLINE'});
+        expect(await s.scheduler.generateOne()).toEqual({acquired:true,result:true});
+        expect(await s.store.inspectJob(jobId)).toMatchObject({
+            status:'failed',attempt:2,failure:{code:'timeout'},
+            attempts:[{outcome:'lease_expired'},{outcome:'failed',generationFailure:'JOURNAL_V2_DEADLINE_EXCEEDED'}],
+        });
+        expect(await nextRetryAt(s.store)).toBeNull();
+        expect(await s.scheduler.generateOne()).toEqual({acquired:true,result:false});
         expect(s.model.calls).toHaveLength(0);
         expect((await pool.query('SELECT run_id,deadline_at FROM journal_v2_runs WHERE job_id=$1', [jobId])).rows).toEqual([initial]);
         expect(await s.store.read(s.key)).toMatchObject({edition: null});
+    });
+
+    it('fails an exhausted core section on the first attempt without scheduling another claim', async () => {
+        const model = syntheticModel(request => request.purpose === 'v2-review:overview'
+            ? {findings: [{sectionId:'headline', category:'factual-contradiction', field:'short',
+                reason:'这段与本期简报所述时段冲突。', fixHint:'改写为符合当前窗口状态的主体和行动。'}]}
+            : undefined);
+        const s = setup({model,clock: () => clock});
+        await s.visit();
+        await drainChecks(s);
+        const jobId = await jobFor(s.id);
+        expect(await s.scheduler.generateOne()).toEqual({acquired:true,result:true});
+        expect((await pool.query('SELECT status FROM journal_v2_runs WHERE job_id=$1', [jobId])).rows)
+            .toEqual([{status:'failed'}]);
+        expect(await s.store.inspectJob(jobId)).toMatchObject({
+            status:'failed',attempt:1,failure:{code:'validation-failed'},
+            attempts:[{outcome:'failed',generationFailure:'JOURNAL_V2_CORE_SECTION_EXHAUSTED'}],
+        });
+        expect(await nextRetryAt(s.store)).toBeNull();
+        const calls = model.calls.length;
+        clock += 60_000;
+        expect(await s.scheduler.generateOne()).toEqual({acquired:true,result:false});
+        expect(model.calls).toHaveLength(calls);
+    });
+
+    it('treats exhausted V2 transport retries as terminal despite the provider Retry-After', async () => {
+        const receipt = syntheticModel();
+        const model = syntheticModel(async request => {
+            // Seed the spent retry budget so this exercise does not wait through backoffs.
+            await pool.query('UPDATE journal_v2_runs SET technical_retries_used=3 WHERE job_id=$1',[jobId]);
+            const execution = await receipt.model(request);
+            execution.receipt!.retryAfterAt = new Date(clock+60_000).toISOString();
+            throw new SiteModelError('SITE_MODEL_RATE_LIMITED',undefined,execution);
+        });
+        const s = setup({model,clock: () => clock});
+        await s.visit();
+        await drainChecks(s);
+        const jobId = await jobFor(s.id);
+        expect(await s.scheduler.generateOne()).toEqual({acquired:true,result:true});
+        expect((await pool.query('SELECT status FROM journal_v2_runs WHERE job_id=$1',[jobId])).rows)
+            .toEqual([{status:'failed'}]);
+        const job = await s.store.inspectJob(jobId);
+        expect(job).toMatchObject({status:'failed',attempt:1,attempts:[{outcome:'failed'}]});
+        expect(job?.failure).toEqual({code:'rate-limited'});
+        expect(job?.attempts[0].diagnostics?.map(entry => entry.event)).toContainEqual({
+            step:'generation-failed',reason:'JOURNAL_V2_TECHNICAL_RETRIES_EXHAUSTED',
+        });
+        expect(await nextRetryAt(s.store)).toBeNull();
+        expect(model.calls).toHaveLength(1);
+    });
+
+    it.each(['audit','database'] as const)('rolls back publication when the %s deadline expires inside authorization', async expired => {
+        const started = clock;
+        let wallTime = started;
+        const s = setup({clock: () => wallTime});
+        const publish = s.store.publish.bind(s.store);
+        const race = vi.spyOn(s.store,'publish').mockImplementationOnce((lease, operation, authorize, transfer) =>
+            publish(lease, operation, async client => {
+                if (expired === 'audit') {
+                    wallTime = started + 900_001;
+                } else {
+                    wallTime = started + 1_000;
+                    await client.query('UPDATE journal_v2_runs SET deadline_at=$2 WHERE job_id=$1',
+                        [lease.jobId,new Date(wallTime)]);
+                }
+                await authorize!(client);
+            }, transfer));
+        await s.visit();
+        await drainChecks(s);
+        const jobId = await jobFor(s.id);
+        try {
+            expect(await s.scheduler.generateOne()).toEqual({acquired:true,result:true});
+            expect(race).toHaveBeenCalledOnce();
+        } finally { race.mockRestore(); }
+        expect(await s.store.read(s.key)).toMatchObject({edition:null});
+        expect((await pool.query('SELECT 1 FROM journal_editions WHERE job_id=$1', [jobId])).rowCount).toBe(0);
+        expect((await queueMetrics(s.store)).find(row => row.place_id === s.id)).toMatchObject({
+            successful_editions:'0',last_published_at:null,
+        });
+        expect((await pool.query('SELECT status,deadline_at FROM journal_v2_runs WHERE job_id=$1', [jobId])).rows)
+            .toEqual([{status:'assembled',deadline_at:new Date(started+900_000)}]);
+        const job = await s.store.inspectJob(jobId);
+        expect(job).toMatchObject({
+            status:'failed',attempt:1,failure:{code:'timeout'},
+            attempts:[{outcome:'failed',candidateValidation:'passed',editionId:null}],
+        });
+        expect(job?.attempts[0].diagnostics?.map(entry => entry.event)).toContainEqual({
+            step:'publication-rejected',code:'JOURNAL_V2_DEADLINE_EXCEEDED',dimensions:[],issues:[],
+        });
+        expect(await nextRetryAt(s.store)).toBeNull();
+    });
+
+    it.each([false,true])('rejects expired same-job recovery and fails terminally (recovery-only lease: %s)', async finalAttempt => {
+        let wallTime = clock;
+        const s = setup({clock: () => wallTime});
+        const {lease} = await interruptedCandidate(s,'ready',finalAttempt);
+        clock += 120_001;
+        wallTime += 900_001;
+        const worker = restarted(s);
+        expect(await worker.generateOne()).toEqual({acquired:true,result:true});
+        const job = await worker.store.inspectJob(lease.jobId);
+        expect(job).toMatchObject({status:'failed',attempt:lease.attempt+1,failure:{code:'timeout'}});
+        const attempt = job?.attempts.at(-1);
+        expect(attempt).toMatchObject({outcome:'failed',candidateDigest:null,editionId:null});
+        expect(attempt?.diagnostics?.map(entry => entry.event)).toContainEqual({
+            step:'candidate-recovery-rejected',sourceFence:lease.fence,reason:'deadline-expired',issues:[],
+        });
+        expect(await worker.store.read(s.key)).toMatchObject({edition:null});
+        expect(await nextRetryAt(worker.store)).toBeNull();
+        expect(s.model.calls).toHaveLength(10);
+    });
+
+    it.each(['before review','during authorization'] as const)('generates a fresh edition after the handoff source expires %s', async expired => {
+        let wallTime = clock;
+        let wind = 2;
+        const s = setup({clock: () => wallTime,loadChange:e => {
+            for (const row of e.series.filter(series => series.field === 'windSpeed'))
+                for (const sample of row.samples) sample.value = wind;
+        }});
+        const {lease} = await interruptedCandidate(s,'pending');
+        const sourceDeadline = wallTime + 900_000;
+        clock += 120_001;
+        wind = 2.1;
+        await recheck(s,'handoff-source-deadline');
+        await drainChecks(s);
+        const latest = await jobFor(s.id);
+        expect(latest).not.toBe(lease.jobId);
+        expect(await s.store.inspectJob(lease.jobId)).toMatchObject({generationVersion:1,status:'generating'});
+        expect(await nextRetryAt(s.store)).toBeNull();
+        const worker = restarted(s);
+        if (expired === 'during authorization') {
+            const publish = worker.store.publish.bind(worker.store);
+            const race = vi.spyOn(worker.store,'publish').mockImplementationOnce((target, operation, authorize, transfer) => {
+                expect(transfer?.proof.source.jobId).toBe(lease.jobId);
+                return publish(target, operation, async client => {
+                    wallTime = sourceDeadline + 1;
+                    await authorize!(client);
+                }, transfer);
+            });
+            try {
+                expect(await worker.generateOne()).toEqual({acquired:true,result:true});
+                expect(race).toHaveBeenCalledOnce();
+            } finally { race.mockRestore(); }
+            const target = await worker.store.inspectJob(latest);
+            expect(target).toMatchObject({status:'retry_wait',attempt:1,failure:{code:'timeout'}});
+            expect(target?.attempts[0].diagnostics?.map(entry => entry.event)).toContainEqual({
+                step:'publication-rejected',code:'JOURNAL_V2_DEADLINE_EXCEEDED',dimensions:[],issues:[],
+            });
+            expect(await worker.store.read(s.key)).toMatchObject({edition:null});
+            expect(s.model.calls).toHaveLength(10);
+            clock += 60_000;
+        } else {
+            wallTime = sourceDeadline + 1;
+        }
+        expect(await worker.generateOne()).toEqual({acquired:true,result:true});
+        const old = await worker.store.inspectJob(lease.jobId);
+        expect(old).toMatchObject({status:'superseded'});
+        expect(old?.attempts[0].diagnostics?.map(entry => entry.event)).toContainEqual({
+            step:'candidate-recovery-rejected',sourceFence:lease.fence,reason:'deadline-expired',issues:[],
+        });
+        expect(await worker.store.inspectJob(latest)).toMatchObject({generationVersion:2,status:'published'});
+        expect(await worker.store.read(s.key)).toMatchObject({edition:{jobId:latest,generationVersion:2}});
+        expect((await pool.query('SELECT status,deadline_at FROM journal_v2_runs WHERE job_id=$1', [latest])).rows)
+            .toEqual([{status:'completed',deadline_at:new Date(wallTime+900_000)}]);
+        expect(s.model.calls).toHaveLength(20);
     });
 
     it('same-hour config and full parameter authority refreshes publish successfully against an unchanged real weather check', async () => {
@@ -2169,6 +2341,47 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             new Date(clock - 1),
         ]);
         expect(await nextRetryAt(s.store)).toBeNull();
+    });
+    it('schedules the earliest eligible lease expiry or retry for an idle worker', async () => {
+        const s = setup();
+        await s.visit();
+        await drainChecks(s);
+        expect(await nextRetryAt(s.store)).toBeNull();
+        const generation = (await s.store.claim({kind:'generate',placeId:s.id,leaseMs:60_000}))!;
+        const expiresAt = new Date(generation.expiresAt);
+        expect(await nextRetryAt(s.store)).toEqual(expiresAt);
+        await s.store.transition(generation,'generating');
+        expect(await nextRetryAt(s.store,now())).toEqual(expiresAt);
+        expect(await nextRetryAt(s.store,new Date(clock+1))).toBeNull();
+        clock += 86_400_000;
+        expect(await nextRetryAt(s.store)).toBeNull();
+        clock -= 86_400_000;
+
+        const {rows: [{active_until: activeUntil}]} = await pool.query('SELECT active_until FROM journal_places WHERE id=$1',[s.id]);
+        await pool.query('UPDATE journal_places SET active_until=$2 WHERE id=$1',[s.id,now()]);
+        expect(await nextRetryAt(s.store)).toBeNull();
+        await pool.query('UPDATE journal_places SET active_until=$2 WHERE id=$1',[s.id,activeUntil]);
+        await pool.query("UPDATE site_inference_configs SET version=2 WHERE id='site'");
+        expect(await nextRetryAt(s.store)).toBeNull();
+        await pool.query("UPDATE site_inference_configs SET version=1 WHERE id='site'");
+        await pool.query('INSERT INTO journal_runtime_queue(place_id,blocked_config_version) VALUES($1,1)',[s.id]);
+        expect(await nextRetryAt(s.store)).toBeNull();
+        await pool.query('UPDATE journal_runtime_queue SET blocked_config_version=NULL WHERE place_id=$1',[s.id]);
+        expect(await nextRetryAt(s.store)).toEqual(expiresAt);
+
+        await pool.query("UPDATE site_inference_configs SET enabled=false WHERE id='site'");
+        expect(await nextRetryAt(s.store)).toBeNull();
+        const other = setup();
+        await other.visit();
+        const check = (await other.store.claim({kind:'check',placeId:other.id,leaseMs:75_000}))!;
+        expect(await nextRetryAt(s.store)).toEqual(new Date(check.expiresAt));
+        await other.store.failAttempt(check,{code:'upstream-unavailable',retryAfterMs:90_000});
+        const retriesAt = new Date(clock+90_000);
+        expect(await nextRetryAt(s.store)).toEqual(retriesAt);
+        await pool.query("UPDATE site_inference_configs SET enabled=true WHERE id='site'");
+        expect(await nextRetryAt(s.store)).toEqual(expiresAt);
+        await s.store.heartbeat(generation,120_000);
+        expect(await nextRetryAt(s.store)).toEqual(retriesAt);
     });
     it('cross-instance heartbeat revocation preserves the cancelled call audit without local cancellation', async () => {
         let dispatched!: () => void;

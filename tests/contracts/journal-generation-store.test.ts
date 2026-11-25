@@ -151,6 +151,31 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
             expect((await restored.read({placeId:prepared.input.evidence.target.locationId,localDate:prepared.input.evidence.target.localDate}))).toMatchObject({edition:{digest:edition.digest},generation:{identity:null,evidenceId:null}});
         } finally {await restorePool.end();await admin.query(`DROP SCHEMA ${restoreSchema} CASCADE`);}
     });
+    it('rejects an assembled result when the wall clock reaches its deadline before candidate save', async () => {
+        const prepared = await target('pg-save-deadline');
+        const model = syntheticModel();
+        const started = now().getTime();
+        let wallTime = started;
+        await expect(executeLeasedJournalGeneration(store, prepared.lease, prepared.input, {
+            ...prepared.dependencies, modelProfile: fixtureModelProfile, callModel: model.model, clock: () => wallTime,
+            leaseWatch: {
+                signal: new AbortController().signal,
+                error: null,
+                async drained() { wallTime = started + 900_000; },
+                async stop() {},
+            },
+        })).rejects.toMatchObject({code: 'JOURNAL_V2_DEADLINE'});
+        const jobId = prepared.lease.jobId;
+        expect((await pool.query('SELECT status FROM journal_v2_runs WHERE job_id=$1', [jobId])).rows)
+            .toEqual([{status: 'assembled'}]);
+        expect((await pool.query('SELECT 1 FROM journal_candidates WHERE job_id=$1', [jobId])).rowCount).toBe(0);
+        const [attempt] = (await store.inspectJob(jobId))!.attempts;
+        expect(attempt.generationFailure).toBe('JOURNAL_V2_DEADLINE_EXCEEDED');
+        expect(attempt.diagnostics?.map(entry => entry.event)).toEqual(expect.arrayContaining([
+            {step: 'generation-failed', reason: 'JOURNAL_V2_DEADLINE_EXCEEDED'},
+            expect.objectContaining({step: 'audit-saved'}),
+        ]));
+    });
     it.each(['SITE_MODEL_INVALID_OUTPUT', 'SITE_MODEL_INVALID_JSON'] as const)('persists failed generation usage for %s without candidate or head', async code => {
         const prepared = await target('pg-failure');
         const receiptModel = syntheticModel();

@@ -34,6 +34,7 @@ import {
     type JournalContent,
 } from '../generation/contracts';
 import { journalComputationInputs, readPublishedOriginal } from '../generation/persistence';
+import { JournalV2EngineError } from '../generation/v2/engine';
 import { canReuseKnowledge, createJournalKnowledge, readPreparedKnowledge } from '../generation/knowledge';
 import {
     digest,
@@ -90,6 +91,20 @@ const attemptFailures: Partial<Record<GenerationFailure, Failure['code']>> = {
     TARGET_CHANGED: 'validation-failed',
     INVALID_PUBLIC_PAYLOAD: 'validation-failed',
 };
+const terminalGenerationFailures: ReadonlySet<string> = new Set([
+    'JOURNAL_V2_DEADLINE_EXCEEDED',
+    'JOURNAL_V2_RUN_CLOSED',
+    'JOURNAL_V2_CORE_SECTION_EXHAUSTED',
+    'JOURNAL_V2_FALLBACK_LIMIT',
+    'JOURNAL_V2_TECHNICAL_RETRIES_EXHAUSTED',
+    'JOURNAL_V2_ANALYSIS_EXHAUSTED',
+    'JOURNAL_V2_ANALYSIS_REVIEW_BLOCKED',
+    'JOURNAL_V2_REVIEW_ROUND_LIMIT',
+    'JOURNAL_V2_REVIEW_RESPONSE',
+    'JOURNAL_V2_INVALID_FINAL_DRAFT',
+    'JOURNAL_V2_FROZEN_INPUT_CHANGED',
+    'JOURNAL_V2_IDENTITY',
+]);
 export type SchedulerDependencies = GenerationDependencies & {
     parameters?: Pick<
         JournalGenerationInput,
@@ -114,6 +129,11 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
     const load = dependencies.load ?? loadPlaceWeatherEvidence;
     const prepare = dependencies.prepare ?? prepareJournalCheck;
     const execute = dependencies.execute ?? executeLeasedJournalGeneration;
+    const deadlineNow = () => dependencies.clock?.() ?? Date.now();
+    const isDeadlineExpired = (deadlineAt: string, atMs = deadlineNow()) => {
+        const ms = Date.parse(deadlineAt);
+        return !Number.isFinite(ms) || atMs >= ms;
+    };
     const reader = createJournalReader(store, { knowledgeAuthority: knowledge.authority, parameters: dependencies.parameters });
     let pinsSynchronized = false;
     const controllers = new Map<string, {controller:AbortController;lease:Lease}>();
@@ -457,6 +477,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 throw error;
             }
             const started = Date.now();
+            const claimStartedAt = deadlineNow();
             const lease = await store.claim({
                 kind: 'generate',
                 placeId,
@@ -565,10 +586,27 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         const end = store.instant();
                         if (scheduledEditionSlot(end) !== editionSlot)
                             throw new JournalTargetChangedError(['time-projection']);
-                        await client.query(`UPDATE journal_v2_runs SET status='completed',version=version+1,updated_at=$3
-                            WHERE run_id=$1 AND job_id=$2 AND status='assembled'`, [
-                            original.analysis.v2Audit!.runId, transfer?.proof.source.jobId ?? lease.jobId, end,
-                        ]);
+                        const v2Audit = original.analysis.v2Audit;
+                        if (!v2Audit) throw new JournalV2EngineError('JOURNAL_V2_RUN_CLOSED');
+                        const deadlineCheckAt = new Date(deadlineNow());
+                        if (isDeadlineExpired(v2Audit.deadlineAt, deadlineCheckAt.getTime()))
+                            throw new JournalV2EngineError('JOURNAL_V2_DEADLINE');
+                        const runJobId = transfer?.proof.source.jobId ?? lease.jobId;
+                        const updatedRun = await client.query(
+                            `UPDATE journal_v2_runs SET status='completed',version=version+1,updated_at=$3
+                             WHERE run_id=$1 AND job_id=$2 AND status='assembled' AND deadline_at>$4
+                             RETURNING deadline_at`,
+                            [v2Audit.runId, runJobId, end, deadlineCheckAt],
+                        );
+                        if (updatedRun.rowCount !== 1) {
+                            const {rows: [currentRun]} = await client.query<{deadline_at: Date}>(
+                                'SELECT deadline_at FROM journal_v2_runs WHERE run_id=$1 AND job_id=$2',
+                                [v2Audit.runId, runJobId],
+                            );
+                            if (currentRun && currentRun.deadline_at.getTime() <= deadlineCheckAt.getTime())
+                                throw new JournalV2EngineError('JOURNAL_V2_DEADLINE');
+                            throw new JournalV2EngineError('JOURNAL_V2_RUN_CLOSED');
+                        }
                     };
                     return {applicable,issues,authorize,assessedAt};
                 };
@@ -587,7 +625,14 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         weatherCheckedAt:initial.completed.weatherCheckedAt,assessedAt:store.instant().toISOString(),
                         projectedEvent:projectionEvent(target.analysis.models),validator:strict?.validator ?? target.analysis.checks.version,
                     };
-                    if (candidate && originalInputs && strict?.sourceMatches && strict.authored && !strict.issues.length) {
+                    if (!candidate || !originalInputs || !strict?.sourceMatches || !strict.authored || strict.issues.length) {
+                        const reason = 'reason' in read ? read.reason : !originalBasis || !strict?.sourceMatches ? 'source-evidence'
+                            : !originalInputs ? 'computation-inputs' : !strict.authored ? 'unauthored' : 'current-validation';
+                        const issues = strict?.issues.length ? diagnoseJournalIssues(strict.issues,strict.analysis.models,strict.analysis.knowledge) : [];
+                        await store.rejectHandoff(lease,source,check,{step:'candidate-recovery-rejected',sourceFence:source.fence,reason,issues});
+                    } else if (!strict.analysis.v2Audit || isDeadlineExpired(strict.analysis.v2Audit.deadlineAt)) {
+                        await store.rejectHandoff(lease,source,check,{step:'candidate-recovery-rejected',sourceFence:source.fence,reason:'deadline-expired',issues:[]});
+                    } else {
                         const checked = await publicationReview({body:candidate.payload.body,analysis:strict.analysis,inputs:originalInputs},initial);
                         if (checked.applicable.applicable) {
                             const proof: CandidateHandoff = {
@@ -603,11 +648,6 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         } else {
                             await store.rejectHandoff(lease,source,check,{step:'candidate-recovery-rejected',sourceFence:source.fence,reason:'current-applicability',issues:checked.issues});
                         }
-                    } else {
-                        const reason = 'reason' in read ? read.reason : !originalBasis || !strict?.sourceMatches ? 'source-evidence'
-                            : !originalInputs ? 'computation-inputs' : !strict.authored ? 'unauthored' : 'current-validation';
-                        const issues = strict?.issues.length ? diagnoseJournalIssues(strict.issues,strict.analysis.models,strict.analysis.knowledge) : [];
-                        await store.rejectHandoff(lease,source,check,{step:'candidate-recovery-rejected',sourceFence:source.fence,reason,issues});
                     }
                 }
                 for (const fence of sources) {
@@ -623,6 +663,10 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     if (strict.issues.length) {
                         await reject(fence,'current-validation',diagnoseJournalIssues(strict.issues,strict.analysis.models,strict.analysis.knowledge));
                         continue;
+                    }
+                    if (!strict.analysis.v2Audit || isDeadlineExpired(strict.analysis.v2Audit.deadlineAt)) {
+                        await reject(fence,'deadline-expired');
+                        throw new JournalV2EngineError('JOURNAL_V2_DEADLINE');
                     }
                     try {
                         const original = {body:candidate.payload.body,analysis:strict.analysis,inputs};
@@ -673,8 +717,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                         signal: watch.signal,
                         authorize: (client) => assertActivePublication(client, store, lease),
                     };
-                    const saved = await execute(store,lease,input,{...dependencies,knowledge,leaseWatch:watch,
-                        claimStartedAt: dependencies.clock?.() ?? started});
+                    const saved = await execute(store,lease,input,{...dependencies,knowledge,leaseWatch:watch,claimStartedAt});
                     candidateDigest = saved.candidate.digest;
                     publication = 'pending';
                     await report({step:'publication-started'});
@@ -734,7 +777,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     if (!retainedWork) {
                         if (publication === 'pending' && dimensions.some(d => d === 'latest-evidence' || d === 'check-sequence'))
                             await store.failAttempt(lease,{code:'worker-error'}).catch(() => {});
-                        else await fail(lease, error).catch(() => {});
+                        else await fail(lease, error, { transferring }).catch(() => {});
                     }
                 }
                 return true;
@@ -746,8 +789,9 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             }
         });
     }
-    async function fail(lease: Lease, error: unknown) {
+    async function fail(lease: Lease, error: unknown, options?: { transferring?: boolean }) {
         const code = diagnosticCode(error);
+        const terminal = lease.kind === 'generate' && !options?.transferring && terminalGenerationFailures.has(code);
         if (code === 'LEASE_LOST' || lease.kind === 'generate' && ['SITE_CONFIG_CHANGED', 'KNOWLEDGE_CHANGED'].includes(code)) return;
         const transport = error instanceof Error && error.cause instanceof SiteModelError ? error.cause : error;
         const providerCode = diagnosticCode(transport);
@@ -759,8 +803,8 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
         const retryAt = transport instanceof SiteModelError ? transport.execution?.receipt?.retryAfterAt : null;
         await store.failAttempt(lease, {
             code: attemptFailures[providerCode] ?? attemptFailures[code] ?? 'worker-error',
-            ...(retryAt && {retryAfterMs: Math.max(0, Date.parse(retryAt) - Date.now())}),
-        });
+            ...(!terminal && retryAt && {retryAfterMs: Math.max(0, Date.parse(retryAt) - Date.now())}),
+        }, undefined, terminal ? { terminal: true } : undefined);
     }
     return {
         store,

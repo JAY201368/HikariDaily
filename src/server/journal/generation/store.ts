@@ -13,7 +13,7 @@ import { computationInputs } from '../store/runtime';
 import { prepareFoundationCheck } from '../runtime/preparation';
 import { createPgJournalCheckpointStore } from '../store/v2-checkpoints';
 import { JOURNAL_V2_PROTOCOL } from './v2/contracts';
-import { runJournalV2, type JournalV2ModelProfile } from './v2/engine';
+import { JournalV2EngineError, runJournalV2, type JournalV2ModelProfile } from './v2/engine';
 import type { JournalV2RunIdentity } from './v2/checkpoint-port';
 import { callSiteModel, SiteModelError } from '../model';
 
@@ -188,6 +188,9 @@ export async function executeLeasedJournalGeneration(
         });
         await watch.drained();
         assertRunning();
+        const deadlineMs = Date.parse(result.audit.deadlineAt);
+        if (!Number.isFinite(deadlineMs) || clock() >= deadlineMs)
+            throw new JournalV2EngineError('JOURNAL_V2_DEADLINE');
         const fusion = result.analysis.fusion;
         const checks = checkJournal(result.body, models, fusion, result.analysis, selected, result.audit);
         const analysis = JournalAnalysisSchema.parse({

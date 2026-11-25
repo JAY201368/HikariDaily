@@ -230,6 +230,21 @@ database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
     expect(await store.restartFailed(key(id),check.jobId)).toMatchObject({retryCycle:1});const restarted=await claim('check');expect(restarted.attempt).toBe(1);
     expect((await pool.query('SELECT count(*)::int AS n FROM journal_attempts WHERE job_id=$1',[check.jobId])).rows[0].n).toBe(5);
   });
+  it('ends a terminal first attempt and only claims it again after an explicit restart',async()=>{
+    const id=await place();
+    await checked(id);
+    const lease=await claim('generate');
+    expect(await store.failAttempt(lease,{code:'timeout'},undefined,{terminal:true}))
+      .toEqual({status:'failed',availableAt:null});
+    expect(await store.inspectJob(lease.jobId)).toMatchObject({
+      status:'failed',attempt:1,availableAt:nowPlus(0),leaseExpiresAt:null,failure:{code:'timeout'},
+      attempts:[{attempt:1,outcome:'failed',failure:{code:'timeout'}}],
+    });
+    clock+=900001;
+    expect(await store.claim({kind:'generate',leaseMs:60000})).toBeNull();
+    await expect(store.restartFailed(key(id),lease.jobId)).resolves.toMatchObject({retryCycle:1});
+    expect(await claim('generate')).toMatchObject({jobId:lease.jobId,attempt:1});
+  });
   it('exhausts repeated crash leases without an implicit fifth attempt',async()=>{
     const id=await place();await store.enqueueCheck(key(id),10);
     for(let n=1;n<=4;n++){expect((await claim('check')).attempt).toBe(n);clock+=60000+([60000,300000,900000,0][n-1]);}

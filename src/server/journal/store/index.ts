@@ -328,15 +328,16 @@ export class JournalStore<B,A,P,G=unknown> {
       return { ...lease, expiresAt: iso(expires) };
     });
   }
-  async failAttempt(lease: Lease, input: Failure, diagnostic?: DiagnosticEvent) {
+  async failAttempt(lease: Lease, input: Failure, diagnostic?: DiagnosticEvent, options?: { terminal?: boolean }) {
     const failure = parsePublic(FailureSchema,input);
+    const policy = z.strictObject({ terminal: z.boolean().optional() }).optional().parse(options);
     return this.transaction(async client => {
       const {day,job,now} = await this.lockedLease(client,lease,true);
       if (job.kind === 'generate' && !await this.currentJob(client,day,job)) {
         await this.retireWork(client,day,job,now,diagnostic);
         return {status:'superseded' as const,availableAt:null};
       }
-      const retry = nextRetry(job.attempt,now,failure.retryAfterMs);
+      const retry = policy?.terminal ? null : nextRetry(job.attempt,now,failure.retryAfterMs);
       const status = retry ? 'retry_wait' : 'failed';
       await client.query('UPDATE journal_jobs SET status=$2,available_at=$3,lease_token=NULL,lease_expires_at=NULL,failure=$4,updated_at=$5 WHERE id=$1',[job.id,status,retry ?? now,JSON.stringify(failure),now]);
       if (diagnostic && job.kind === 'generate') await appendAttemptDiagnostic(client,job.id,job.fence,diagnostic,now);

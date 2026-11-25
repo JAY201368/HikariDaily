@@ -2,6 +2,7 @@ import 'server-only';
 import type { PoolClient } from 'pg';
 import { CURRENT_JOB_ELIGIBILITY_SQL, CURRENT_REFRESH_ELIGIBILITY_SQL } from './eligibility';
 import type { GenerationStore } from '../generation/store';
+import { LEASED_STATES } from '../jobs/policy';
 import { shanghaiDay, type Lease } from '../store/contracts';
 import { JournalTargetChangedError } from '../store/diagnostics';
 // Authentication-wide slot, deliberately independent of HTTP workers/instances.
@@ -123,15 +124,16 @@ export async function nextRetryAt(store: GenerationStore, visitedSince?: Date): 
     const now = store.instant();
     const row = (
         await store.pool().query(
-            `SELECT MIN(j.available_at) AS due
+            `SELECT MIN(CASE WHEN j.status='retry_wait' THEN j.available_at ELSE j.lease_expires_at END) AS due
       FROM journal_jobs j
       JOIN journal_places p ON p.id=j.place_id
       JOIN journal_days d ON d.place_id=j.place_id AND d.local_date=j.local_date
       LEFT JOIN journal_checks c ON c.id=j.check_id
       LEFT JOIN journal_runtime_queue q ON q.place_id=j.place_id
-      WHERE j.status='retry_wait' AND ${CURRENT_JOB_ELIGIBILITY_SQL}
+      WHERE (j.status='retry_wait' OR (j.status=ANY($4::text[]) AND j.lease_expires_at IS NOT NULL))
+        AND ${CURRENT_JOB_ELIGIBILITY_SQL}
         AND ($3::timestamptz IS NULL OR (p.last_visited_at>=$3 AND p.active_until>$1))`,
-            [now, shanghaiDay(now), visitedSince ?? null],
+            [now, shanghaiDay(now), visitedSince ?? null, LEASED_STATES],
         )
     ).rows[0];
     return row?.due ? new Date(row.due) : null;
