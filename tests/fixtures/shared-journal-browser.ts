@@ -23,7 +23,10 @@ export function browserJournal(options: {
 export async function openBrowserJournal(page: Page, initial = browserJournal(), genre = 'landscape') {
     let current = initial;
     await page.clock.setFixedTime(new Date(initial.journal!.projectedAt));
-    await page.addInitScript(({ place, genre }) => localStorage.setItem('hikari-daily.preferences.v1', JSON.stringify({ place, genre })), { place: initial.journal!.location.id, genre });
+    await page.addInitScript(({ place, genre }) => {
+        const key = 'hikari-daily.preferences.v1';
+        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ place, genre }));
+    }, { place: initial.journal!.location.id, genre });
     await page.route('**/api/journal/visit', route => route.fulfill({ json: { data: { registered: true }, error: null } }));
     await page.route('**/api/briefing?*', route => route.fulfill({ status: current.status, json: { data: current.data, error: current.error, journal: current.journal } }));
     await page.goto('/');

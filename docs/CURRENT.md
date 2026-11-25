@@ -4,7 +4,7 @@
 
 ## 当前目标
 
-阶段 06 的生成引擎、发布读取与补印已进入 `4355684`。T03 报纸与手册改版已接入；按用户要求，与 T04 展示页一并验收。[阶段任务](workflow/stages/06-editorial-v3-architecture/TASKS.md) · [验收与环境边界](workflow/stages/06-editorial-v3-architecture/ACCEPTANCE.md)
+阶段 06 的生成引擎、发布读取与补印已进入 `4355684`。T03 报纸与手册改版和 T04 上海展示样刊均已接入。下一步按用户要求统一验收桌面交互、长文分页和三张实景海报。[阶段任务](workflow/stages/06-editorial-v3-architecture/TASKS.md) · [验收与环境边界](workflow/stages/06-editorial-v3-architecture/ACCEPTANCE.md)
 
 计划本沿用[已确认设计](SHOOTING_PLANNER_DESIGN.md)，本机使用与显式账户同步已接入。新增能力入口需兼容本机快照、上传后的账户计划和既有数据。
 

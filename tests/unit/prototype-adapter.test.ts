@@ -1,6 +1,7 @@
 import { sourceMetricHtml, sourceRecordHtml } from '../../src/components/prototype-frontend/sources-view';
 import { describe, expect, it } from 'vitest';
 import type { GenreAdvice } from '../../src/domain/types';
+import { filmIllustrationHtml } from '../../src/components/prototype-frontend/film-illustration';
 import { createInterpretation, deviceReadings, hourReadings } from '../../src/content/interpret';
 import { syntheticBriefing } from '../fixtures/domain-synthetic';
 import { browserJournal } from '../fixtures/shared-journal-browser';
@@ -43,13 +44,13 @@ describe('V03 concise presentation copy',()=>{
 });
 
 describe('V02 formal briefing to original prototype presentation',()=>{
- it('prints the shared headline and day summary in the newspaper without a duplicate overview link',()=>{
+ it('uses weather facts for a briefing with no shared journal',()=>{
   const b=syntheticBriefing();
   b.interpretation.headline='上午云多光柔，10 时前后最值得出门';
   b.summary.headline=`${b.location.name} ${b.localDate}：完整的当天摘要，包含气温、云、雨、风和光线的变化。`;
   const html=newspaperHtml(b);
-  expect(html).toContain('<h2>上午云多光柔，10 时前后最值得出门</h2>');expect(html).not.toContain(b.summary.headline);
-  expect(html).toContain(`<h3 class="column-title">今天的天色</h3><p class="note">${b.interpretation.weatherLine}</p><button type="button" class="sky-timeline"`);
+  expect(html).toContain(`<h2>${b.location.name}天气与拍摄时段</h2>`);expect(html).not.toContain(b.interpretation.headline);expect(html).not.toContain(b.summary.headline);
+  expect(html).toContain('data-detail="hours"');expect(html).not.toContain('class="news-grid"');
   expect(html).not.toContain('data-detail="overview"');
   expect(detailHtml(b,'overview',0)).toContain(b.interpretation.headline);expect(detailHtml(b,'overview',0)).not.toContain(b.summary.headline);
   expect(pageHtml(b).split('<noscript>')[1]).toContain(b.interpretation.headline);
@@ -57,17 +58,17 @@ describe('V02 formal briefing to original prototype presentation',()=>{
  it('consumes the authoritative temperature range and coverage instead of recomputing hourly values',()=>{
   const b=syntheticBriefing();b.summary.temperatureRange={min:-7,max:11,coveredHours:9,totalHours:24};
   b.hours[0].weather.temperature={value:99,state:'ok',sourceIds:['fixture'],notes:[]};
-  const html=newspaperHtml(b);expect(html).toContain('-7<span>—</span>11');expect(html).toContain('9/24 小时有气温预报，缺的小时不算在内');
+  const html=newspaperHtml(b);expect(html).toContain('-7–11 °C · 9/24 小时');
  });
  it('keeps risk messages above the newspaper columns, not inside collapsed explanations',()=>{
   const b=syntheticBriefing(),{start,end}=b.hours[20];
   b.interpretation.risks=[{code:'strong-wind',status:'future',text:'人工测试大风，先考虑安全',start,end},
    {code:'heavy-rain',status:'past',text:'人工测试已过的雨',start:b.hours[2].start,end:b.hours[2].end}];
-  const html=newspaperHtml(b);expect(html).not.toContain('人工测试已过的雨');expect(html.indexOf('人工测试大风')).toBeLessThan(html.indexOf('class="news-grid"'));expect(html).toContain('class="briefing-risk"');
+  const html=newspaperHtml(b);expect(html).not.toContain('人工测试已过的雨');expect(html.indexOf('人工测试大风')).toBeLessThan(html.indexOf('class="column-title"'));expect(html).toContain('class="briefing-risk"');
  });
- it('retains genre-specific timing, light, opportunities, alternatives, film and all three original diagrams',()=>{
+ it('retains timing and diagrams on the compatibility paper and routes full advice to its detail',()=>{
   const b=syntheticBriefing();for(const [g,a] of Object.entries(b.advice)){a.timing=`${g}时机`;a.light=`${g}光线`;a.opportunities=[`${g}机会`];a.alternatives=[`${g}调整`];}
-  const html=bookHtml(b);for(const g of ['landscape','portrait','street'])for(const label of ['时机','光线','机会','调整'])expect(html).toContain(g+label);
+  const html=bookHtml(b);for(const g of ['landscape','portrait','street']){expect(html).toContain(`data-detail="advice-${g}"`);for(const label of ['时机','光线','机会','调整'])expect(html).not.toContain(g+label);}
   for(const kind of ['horizon','portrait','street'])expect(html).toContain(`data-diagram="${kind}"`);
  });
  it.each<[GenreAdvice['film']['type'],GenreAdvice['film']['sensitivity'],string[]]>([
@@ -82,7 +83,7 @@ describe('V02 formal briefing to original prototype presentation',()=>{
   const b=syntheticBriefing();
   b.advice.landscape.film={...b.advice.landscape.film,type,sensitivity};
   const original=structuredClone(b.advice.landscape.film);
-  const html=bookHtml(b).split('</article>')[0];
+  const html=filmIllustrationHtml(b.advice.landscape.film);
   for(const label of labels)expect(html).toContain(`alt="${label}"`);
   expect(html.match(/class="film-can"/g)).toHaveLength(labels.length);
   expect(html).toContain('src="/films/illustrated/');
@@ -330,9 +331,9 @@ describe('V08E printed wording and state branches',()=>{
   for(const g of ['landscape','portrait','street'] as const){b.advice[g].recommendedWindows=[];b.interpretation.genres[g].when=`${g}今天没有好时段`;}
   const paper=bookHtml(b);
   for(const [g,name] of [['landscape','风光'],['portrait','人像'],['street','街拍']] as const){
-   expect(paper).toContain(`${g}今天没有好时段`);expect(paper).toContain(`aria-label="${name}，今天怎么拍"`);
+   expect(paper).not.toContain(`${g}今天没有好时段`);expect(paper).toContain(`aria-label="${name}拍摄时段"`);
   }
-  expect(paper.match(/<small>拍摄时段<\/small>/g)).toHaveLength(3);
+  expect(paper.match(/当前没有合格的候选时段。/g)).toHaveLength(3);
   expect(paper).not.toContain("<small>最值得拍的时间</small>");
   expect(adviceHtml(b,"landscape")).toContain("时段记录（含已经过去的）");
   expect(adviceHtml(b,"landscape")).not.toContain("今天所有可以拍");

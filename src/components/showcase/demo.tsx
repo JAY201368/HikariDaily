@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
-import type { Briefing } from '@/domain/types';
+import { showcaseBriefing, showcaseJournal } from '@/content/showcase/journal';
+import { shanghaiHourOf } from '@/shared/journal-schedule';
 import { pageHtml } from '../prototype-frontend/adapter';
 import { mountPrototype } from '../prototype-frontend/runtime';
 import { requestPeer } from '../prototype-frontend/peer-objects';
@@ -10,9 +11,11 @@ import './demo.css';
 
 export type DemoView = 'journey' | 'handbook' | 'planner';
 
-export function ShowcaseDemo({ briefing, view }: { briefing: Briefing; view: DemoView }) {
+const issueHour = shanghaiHourOf(showcaseJournal.projectedAt);
+
+export function ShowcaseDemo({ view }: { view: DemoView }) {
   const host = useRef<HTMLDivElement>(null);
-  const html = useMemo(() => pageHtml(briefing, 15), [briefing]);
+  const html = useMemo(() => view === 'planner' ? '' : pageHtml(showcaseBriefing, issueHour, null, showcaseJournal), [view]);
   useEffect(() => {
     document.body.classList.add('showcase-demo');
     document.body.dataset.showcaseView = view;
@@ -20,7 +23,7 @@ export function ShowcaseDemo({ briefing, view }: { briefing: Briefing; view: Dem
     let runtime: ReturnType<typeof mountPrototype> | undefined;
     if (view !== 'planner') {
       host.current!.innerHTML = html;
-      runtime = mountPrototype(briefing, 15, 0, () => {}, () => {});
+      runtime = mountPrototype(showcaseBriefing, issueHour, 0, () => {}, () => {}, null, null, showcaseJournal);
     }
     const send = (message: object) => { if (window.parent !== window) window.parent.postMessage({ channel: 'hikari-showcase', ...message }, location.origin); };
     let progress = 0;
@@ -31,11 +34,18 @@ export function ShowcaseDemo({ briefing, view }: { briefing: Briefing; view: Dem
       if (runtime.isStatic()) {
         document.getElementById(progress < .22 ? 'newspaper' : 'instruments')?.scrollIntoView({ block: 'start' });
       } else {
-        window.scrollTo({ top: progress === 0 ? 0 : journey.offsetTop + Number(journey.dataset.readingDistance) * progress, behavior: 'instant' });
+        const bagTop = journey.offsetTop + Number(journey.dataset.readingDistance) * .46;
+        window.scrollTo({ top: bagTop * progress / .46, behavior: 'instant' });
       }
+    }
+    function reportReady() {
+      const ready = view === 'planner' ? document.querySelector('.demo-planner-inline .shooting-reader-host[data-ready="true"]')
+        : view === 'handbook' ? document.querySelector('#peer-reader[data-phase="reading"]') : runtime;
+      if (ready) send({type: 'ready'});
     }
     window.addEventListener('message', event => {
       if (event.origin !== location.origin || event.source !== window.parent || event.data?.channel !== 'hikari-showcase') return;
+      if (event.data.type === 'request-ready') reportReady();
       if (event.data.type === 'progress' && Number.isFinite(event.data.value)) position(event.data.value);
       if (event.data.type === 'motion' && typeof event.data.reduced === 'boolean') {
         document.body.dataset.showcaseMotion = event.data.reduced ? 'reduced' : 'full';
@@ -55,20 +65,24 @@ export function ShowcaseDemo({ briefing, view }: { briefing: Briefing; view: Dem
       event.preventDefault();
       send({ type: 'wheel', delta: event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1) });
     }, { passive: false, signal: abort.signal });
-    if (view === 'handbook') requestPeer('handbook', document.querySelector<HTMLElement>('.handbook-pull'), true);
-    const reportReady = () => {
-      if (document.querySelector('.shooting-reader-host[data-ready="true"]')) send({ type: 'ready' });
-    };
-    window.addEventListener('hikari:showcase-planner-ready', reportReady, { signal: abort.signal });
+    const reading = view === 'handbook' ? new MutationObserver(() => {
+      if (document.querySelector('#peer-reader[data-phase="reading"]')) { reportReady(); reading?.disconnect(); }
+    }) : null;
+    if (reading) {
+      reading.observe(document.getElementById('peer-reader')!, {attributes: true, attributeFilter: ['data-phase']});
+      requestPeer('handbook', document.querySelector<HTMLElement>('.handbook-pull'), true);
+    }
+    if (view === 'planner') window.addEventListener('hikari:showcase-planner-ready', reportReady, { signal: abort.signal });
     reportReady();
     return () => {
-      abort.abort(); runtime?.destroy(); document.body.classList.remove('showcase-demo'); delete document.body.dataset.showcaseView; delete document.body.dataset.showcaseMotion;
+      abort.abort(); reading?.disconnect(); runtime?.destroy(); document.body.classList.remove('showcase-demo'); delete document.body.dataset.showcaseView; delete document.body.dataset.showcaseMotion;
     };
-  }, [briefing, html, view]);
+  }, [html, view]);
 
   if (view === 'planner') return <DemoPlanner inline />;
   return <>
     <button id="motion-toggle" className="sr-only" type="button" aria-pressed="false">减少动态</button>
+    <div className="showcase-sample-label">上海 · 人工合成样刊</div>
     <div ref={host} data-frontend="prototype" dangerouslySetInnerHTML={{ __html: html }} />
     <DemoPlanner />
   </>;

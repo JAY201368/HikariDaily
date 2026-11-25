@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import './showcase.css';
 
 type Exhibit = 'journey' | 'handbook' | 'planner';
@@ -25,6 +25,7 @@ function ExhibitFrame({ kind, register }: { kind: Exhibit; register: (kind: Exhi
       }
     };
     window.addEventListener('message', loaded);
+    frame.current?.contentWindow?.postMessage({channel:'hikari-showcase',type:'request-ready'},location.origin);
     return () => { resize.disconnect(); window.removeEventListener('message', loaded); };
   }, []);
   useEffect(() => {
@@ -34,7 +35,7 @@ function ExhibitFrame({ kind, register }: { kind: Exhibit; register: (kind: Exhi
   }, [ready, attempt]);
   return <div ref={box} className={`exhibit-frame exhibit-${kind}`} data-ready={ready}>
     {/* Native product screenshots are the loading and no-script surface. */}
-    <img className="exhibit-poster" src={`/showcase/${kind}.webp`} alt={titles[kind]} width={1440} height={1000} />
+    <div className="exhibit-poster" role="img" aria-label={titles[kind]} style={{backgroundImage: `url(/showcase/${kind}.webp)`}} />
     <iframe key={attempt} ref={bind} src={`/showcase/demo?view=${kind}`} title={titles[kind]} loading={kind === 'journey' ? 'eager' : 'lazy'} tabIndex={0} />
     {!ready && <div className="exhibit-status" role="status">
       <span>{failed ? '交互内容载入失败' : '正在载入交互内容'}</span>
@@ -43,10 +44,19 @@ function ExhibitFrame({ kind, register }: { kind: Exhibit; register: (kind: Exhi
   </div>;
 }
 
+const motionQuery = '(prefers-reduced-motion: reduce)';
+function subscribeMotion(update: () => void) {
+  const media = matchMedia(motionQuery);
+  media.addEventListener('change', update);
+  return () => media.removeEventListener('change', update);
+}
+
 export function Showcase({ repositoryUrl }: { repositoryUrl?: string } = {}) {
   const journey = useRef<HTMLElement>(null);
   const frames = useRef<Partial<Record<Exhibit, HTMLIFrameElement>>>({});
-  const [reduced, setReduced] = useState(false);
+  const systemReduced = useSyncExternalStore(subscribeMotion, () => matchMedia(motionQuery).matches, () => false);
+  const [motionOverride, setMotionOverride] = useState<boolean | null>(null);
+  const reduced = motionOverride ?? systemReduced;
   const [inBag, setInBag] = useState(false);
   const [staticBag, setStaticBag] = useState(false);
   const register = useCallback((kind: Exhibit, frame: HTMLIFrameElement | null) => {
@@ -57,13 +67,6 @@ export function Showcase({ repositoryUrl }: { repositoryUrl?: string } = {}) {
     frames.current[kind]?.contentWindow?.postMessage({ channel: 'hikari-showcase', ...message }, location.origin);
   }, []);
 
-  useEffect(() => {
-    const media = matchMedia('(prefers-reduced-motion: reduce)');
-    setReduced(media.matches);
-    const change = () => setReduced(media.matches);
-    media.addEventListener('change', change);
-    return () => media.removeEventListener('change', change);
-  }, []);
   useEffect(() => {
     let animation = 0;
     function update() {
@@ -117,7 +120,7 @@ export function Showcase({ repositoryUrl }: { repositoryUrl?: string } = {}) {
         <div className="showcase-sticky">
           <div className="exhibit-heading">
             <h1>{inBag ? '随身仪表' : '摄影天气日报'}</h1>
-            <p>{inBag ? '拨针选时 · 点击物件' : '上海 · 2026.11.16 · 人工天气样例'}</p>
+            <p>{inBag ? '拨针选时 · 点击物件' : '上海 · 2026.11.16 · 人工合成样刊'}</p>
           </div>
           <ExhibitFrame kind="journey" register={register} />
           <div className="journey-controls">
@@ -127,7 +130,7 @@ export function Showcase({ repositoryUrl }: { repositoryUrl?: string } = {}) {
               <button aria-pressed={inBag} onClick={() => showScene(true)}>背包</button>
             </div>
             <span className="journey-instruction">{inBag ? '风 · 太阳位置 · 光线 · 天色与空气' : '向下滚动，收起报纸 ↓'}</span>
-            <button className="motion-preference" aria-pressed={reduced} onClick={() => { setStaticBag(inBag); setReduced(value => !value); }}>{reduced ? '开启动效' : '减少动态'}</button>
+            <button className="motion-preference" aria-pressed={reduced} onClick={() => { setStaticBag(inBag); setMotionOverride(!reduced); }}>{reduced ? '开启动效' : '减少动态'}</button>
           </div>
         </div>
       </section>
@@ -138,7 +141,7 @@ export function Showcase({ repositoryUrl }: { repositoryUrl?: string } = {}) {
           <p>时段、用光、构图与胶片。<br />点击题材或在书页上滚动翻页。</p>
         </div>
         <ExhibitFrame kind="handbook" register={register} />
-        <div className="chapter-footnote"><p>可连接自己的模型，结合天气与摄影知识生成建议。</p><button onClick={() => post('handbook', { type: 'open-handbook' })}>翻开手册 ↗</button></div>
+        <div className="chapter-footnote"><p>本期收录风光、人像、街拍三篇专栏。</p><button onClick={() => post('handbook', { type: 'open-handbook' })}>翻开手册 ↗</button></div>
       </section>
 
       <section id="planner-showcase" className="showcase-chapter showcase-planner">

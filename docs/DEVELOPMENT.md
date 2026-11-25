@@ -43,6 +43,14 @@ pnpm exec vitest run tests/contracts/briefing-graph.test.ts tests/contracts/brie
 
 ## 显式人工数据检查
 
+阶段 06 的桌面用例直接载入固定的共享期刊样例，地点搜索与天气读取使用测试响应。在仓库根目录运行两卡的联合验收命令：
+
+```sh
+HIKARI_STAGE06_CAPTURE=1 pnpm exec playwright test --project=wide --workers=2
+```
+
+该命令使用 1440×900 的桌面浏览器，将报纸、手册和抽屉实景保存到 `temp/stage06-t03-desktop/`，将展示页实景保存到 `temp/stage06-t04-showcase/`。展示页用例会用同一次运行中的场景截图更新 `public/showcase/{journey,handbook,planner}.webp`。仅需执行交互断言时省略 `HIKARI_STAGE06_CAPTURE`。
+
 普通命令不会自动启用人工天气。需要确定性浏览器样例时：
 
 ```sh

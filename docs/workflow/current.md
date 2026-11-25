@@ -1,7 +1,7 @@
 # Current workflow
 
 **Stage:** 06-editorial-v3-architecture
-**Status:** active (T03 implementation checkpoint; T03 and T04 will be accepted together)
+**Status:** active (implementation checkpoints ready; T03/T04 joint desktop acceptance pending)
 **Design:** docs/JOURNAL_PIPELINE_V3_DESIGN.md
 **Requirements:** docs/workflow/stages/06-editorial-v3-architecture/REQUIREMENTS.md
 **Tasks:** docs/workflow/stages/06-editorial-v3-architecture/TASKS.md

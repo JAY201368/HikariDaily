@@ -6,7 +6,7 @@ import { AIR_UNITS, WEATHER_UNITS } from '../../domain/schemas';
 import { shanghaiIso, windowStatus } from '../../domain/time';
 import { compactTimeRange } from './journal-format';
 import { template } from './template';
-import { filmIllustrationHtml, filmLabel } from './film-illustration';
+import { filmLabel } from './film-illustration';
 import type { AdviceEnhancementResult, GenreEnhancement } from '../../domain/workspace/advice';
 
 /** Only authored markup is trusted. Every Briefing string and attribute crosses this escape boundary. */
@@ -212,42 +212,38 @@ export function adviceHtml(b:Briefing,g:Genre,advice:AdviceEnhancementResult|nul
  const a=b.advice[g],x=genreEnhancement(b,g,advice),n=x?.full;
  return `<section class="advice-detail" data-advice-genre="${g}" data-advice-origin="${n?'model':'rules'}"><h2>${genreNames[g]} · 今天怎么拍</h2>${p(`${b.location.name} · ${b.localDate} · 时间均为北京时间`)}${n?p('AI 摄影建议 · 依据当前天气与摄影知识生成','advice-origin'):''}${title('什么时候拍')}${p(a.timing)}${n?p(n.timing.text):''}${title('光线')}${p(n?.light.text??a.light)}${title('可以拍什么')}${n?p(n.subject.text):notes(a.opportunities)}${n?`${title('构图')}${p(n.composition.text)}${title('视角')}${p(n.viewpoint.text)}`:''}${title(a.recommendedWindows.length?'最值得拍的时间':'拍摄时段')}${windows(a.recommendedWindows)}${title('时段记录（含已经过去的）')}${windows(a.allWindows)}${title('要注意的')}${notes(a.limitations)}${visibleDataNote(b)?p(visibleDataNote(b)!):''}${notes(b.interpretation.risks.map(r=>r.text))}${title('条件不好时怎么办')}${n?p(n.alternative.text):notes(a.alternatives)}${title('胶片怎么选')}${p(filmLabel(a.film))}${p(n?.film.text??a.film.reason)}${p(a.film.caveat)}${x&&advice?evidenceHtml(x,advice):''}</section>`;
 }
-// A printed page contains complete short passages. A longer passage is moved
-// in full to the linked dialog; never truncate a sentence or scroll the paper.
-function printedText(value:string,limit:number,fallback:string){
- const text=value.replace(/\s+/gu,' ').trim();
- return text&&Array.from(text).length<=limit?text:fallback;
+/** The compatibility Briefing carries weather and window records, but no published editorial. */
+export function bookHtml(b: Briefing, advice: AdviceEnhancementResult | null = null, journal: SharedJournalRead | null = null) {
+ if (journal?.body) return journalBookHtml(journal);
+ return genres.map((genre, index) => {
+  const candidates = b.advice[genre].recommendedWindows;
+  const label = genreNames[genre];
+  const footer = (number: number) => `<div class="page-number"><span>${label} · 时段</span><span>${number}</span></div>`;
+  return `<article class="spread briefing-data-spread" data-genre="${index}" aria-label="${label}拍摄时段">
+<section class="book-page"><div class="page-running"><span>逐光 / 外拍手册</span><span>${e(b.localDate)}</span></div>
+<div class="genre-heading"><h2>${label}</h2></div><h3>候选时段</h3>${candidates.length
+   ? `<ul>${candidates.map(w => `<li>${e(range(w))}</li>`).join('')}</ul>`
+   : p('当前没有合格的候选时段。')}${footer(index * 2 + 1)}</section>
+<section class="book-page"><div class="page-running"><span>${e(b.location.name)} / ${label}</span><span>天气与摄影数据版</span></div>
+${diagramHtml(genre)}<button type="button" class="paper-action journal-page-link" data-detail="advice-${genre}">${genreEnhancement(b,genre,advice) ? '查看我的摄影建议' : '查看本题材时段与依据'} ↗</button>
+${footer(index * 2 + 2)}</section></article>`;
+ }).join('');
 }
-export function bookHtml(b:Briefing,advice:AdviceEnhancementResult|null=null,journal:SharedJournalRead|null=null){if(journal?.body)return journalBookHtml(journal);return genres.map((g,i)=>{
- const a=b.advice[g],x=genreEnhancement(b,g,advice),context=`${b.location.name} ${b.localDate}，`;
- const timing=a.timing.startsWith(context)?a.timing.slice(context.length):a.timing;
- const detail=`<button type="button" class="text-button" data-detail="advice-${g}">完整${genreNames[g]}建议 ↗</button>`;
- return `<article class="spread" data-genre="${i}" aria-label="${genreNames[g]}，今天怎么拍"><section class="book-page"><div class="page-running"><span>逐光 / 外拍手册</span><span>${e(b.localDate)}</span></div><div class="genre-heading"><b>0${i+1}</b><div><h2>${genreNames[g]}</h2><span>${g.toUpperCase()}</span></div></div><h3>${{landscape:'等云层，也看远方。',portrait:'看见光，再靠近。',street:'把变化留在街头。'}[g]}</h3><div class="window">${e(a.recommendedWindows[0]?range(a.recommendedWindows[0]):b.interpretation.genres[g].when)}<small>${a.recommendedWindows.length?'最值得拍的时间':'拍摄时段'}</small></div>${p(printedText(x?.short?.manual.timing??timing,52,'打开完整建议，看看什么时候拍。'),'genre-reason')}<ol class="plan"><li><time>看光</time><div><strong>光线特点</strong>${p(printedText(x?.short?.manual.light??a.light,44,'打开完整建议，看看怎么用光。'))}</div></li><li><time>取景</time><div><strong>画面机会</strong>${p(printedText(x?.short?.manual.opportunity??a.opportunities[0]??'',44,'打开完整建议，看看能拍什么。'))}</div></li></ol><div class="page-number"><span>用光 / 主体 / 构图</span><span>0${i*2+1}</span></div></section><section class="book-page"><div class="page-running"><span>看光的方法</span><span>FIELD NOTES</span></div>${diagramHtml(g)}<div class="film-heading">胶片的性格</div><div class="film-row">${filmIllustrationHtml(a.film)}<div><strong>${e(filmLabel(a.film))}</strong>${p(printedText(x?.short?.manual.film??a.film.reason,45,'打开完整建议，看看胶片怎么选。'))}</div></div><div class="genre-limit"><b>拍摄条件 / </b>${e(printedText(a.limitations[0]??'',28,'打开完整建议，看看要注意什么。'))}<p><b>调整方向 / </b>${e(printedText(x?.short?.manual.alternative??a.alternatives[0]??'',28,'打开完整建议，看看怎么调整。'))}</p></div>${detail}<div class="page-number"><span>色彩与颗粒风格</span><span>0${i*2+2}</span></div></section></article>`;
-}).join('');}
-const TONE_NAMES={go:'值得出门',maybe:'看情况',poor:'不太适合',done:'自然光已结束',unknown:'暂时无法判断'} as const;
-const WEEKDAYS=['周日','周一','周二','周三','周四','周五','周六'];
-const weekday=(localDate:string)=>WEEKDAYS[new Date(`${localDate}T12:00:00+08:00`).getUTCDay()];
-/** Fractional hour of generatedAt within the Beijing day; the timeline pointer and "now" column follow it. */
+/** Fractional hour of generatedAt within the Beijing product day. */
 export function nowHour(b:Briefing){const f=(Date.parse(b.generatedAt)-Date.parse(b.hours[0].start))/3600000;return Math.min(23.99,Math.max(0,f));}
-const tempText=(t:{min:number;max:number}|null)=>t?t.min===t.max?`${t.min}°C`:`${t.min}–${t.max}°C`:'';
-function skyTimeline(b:Briefing){
- const it=b.interpretation,now=nowHour(b),pct=(h:number)=>`${(h/24*100).toFixed(2)}%`;
- const riskHours=new Set(b.hours.flatMap((h,i)=>h.risks.some(r=>r.code!=='air-quality')?[i]:[]));
- const light=it.hours.map((r,i)=>`<i class="lt-${e(r.light.key)}" data-h="${i}"></i>`).join('');
- const sky=it.hours.map((r,i)=>`<i class="sky-${e(r.sky.key)} rain-${e(r.rain.key)}${riskHours.has(i)?' risk':''}${i<Math.floor(now)?' past':''}" data-h="${i}"></i>`).join('');
- const dayStart=Date.parse(b.hours[0].start);
- const periods=it.periods.map(x=>{const from=(Date.parse(x.start)-dayStart)/3600000,to=(Date.parse(x.end)-dayStart)/3600000;return `<span style="width:${pct(to-from)}">${e(x.name)}</span>`;}).join('');
- return `<button type="button" class="sky-timeline" data-detail="hours" aria-label="${e(`今天的天色：${it.weatherLine}。打开 24 小时明细`)}"><span class="tl-light" aria-hidden="true">${light}</span><span class="tl-sky" aria-hidden="true">${sky}<b class="tl-now" style="left:${pct(now)}"></b></span><span class="tl-ticks" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></span><span class="tl-periods" aria-hidden="true">${periods}</span></button>`;
-}
-export function newspaperHtml(b:Briefing,advice:AdviceEnhancementResult|null=null,journal:SharedJournalRead|null=null,selectedHour=Math.floor(nowHour(b))){
- if(journal?.body)return journalNewspaperHtml(b,journal,selectedHour);
- const it=b.interpretation,temperatures=b.summary.temperatureRange,now=nowHour(b),r=it.hours[Math.floor(now)];
- const upcoming=it.risks.filter(x=>x.status!=='past');
- const big=r.sky.key==='unknown'&&r.rain.key==='unknown'?'暂无预报':['none','unknown'].includes(r.rain.key)?r.sky.label:r.rain.label;
- const nowRows=[['风',r.wind.label],['远处',r.visibility.label],['空气',r.air.label],['光线',r.light.label]];
- const dataLine=fixture(b)?'演示数据：人工合成，非真实预报或观测':visibleDataNote(b);
- const solarRow=(label:string,a:{start:string;end:string}|null,c:{start:string;end:string}|null)=>`<dt>${label}</dt><dd>${e(a?time(a.start):'—')} · ${e(c?time(c.start):'—')}</dd>`;
- return `<article class="newspaper plain" id="newspaper" tabindex="-1" aria-label="逐光日刊，今天的拍摄天气"><div class="masthead"><div class="ear">${b.location.granularity==='city'?'城市':'区县'}<strong>${e(b.location.name)}</strong><span>${e(b.location.administrativePath.join(' · '))}</span></div><div class="mast-title"><h1>逐光日刊</h1><p>THE HIKARI DAILY</p></div><div class="ear right">今日日落<strong>${e(time(b.solar.sunset))}</strong><span>日出 ${e(time(b.solar.sunrise))}</span></div></div><div class="dateline"><span>${e(b.localDate)} ${weekday(b.localDate)} · ${e(time(b.generatedAt))} 更新</span>${dataLine?`<b>${e(dataLine)}</b>`:''}</div><header class="headline"><p class="eyebrow tone-${it.tone}">今日结论 · ${TONE_NAMES[it.tone]}</p><h2>${e(it.headline)}</h2>${p(it.lead,'lead')}${upcoming.length?`<div class="briefing-risk" role="note">${notes(upcoming.map(x=>x.text))}</div>`:''}</header><div class="news-grid"><section class="now-column"><h3 class="column-title">现在 ${e(time(b.generatedAt))}</h3><p class="now-big">${e(big)}${r.temperature.key==='unknown'?'':`<span>${e(r.temperature.label)}</span>`}</p><dl class="now-rows">${nowRows.map(([k,v])=>`<dt>${k}</dt><dd>${e(v)}</dd>`).join('')}</dl>${p(r.wind.detail,'now-detail')}<h3 class="column-title second">今天气温</h3><div class="daily-temp">${e(metric(temperatures.min))}<span>—</span>${e(metric(temperatures.max))}<small>°C</small></div><p class="note temperature-coverage">${temperatures.coveredHours}/${temperatures.totalHours} 小时有气温预报${temperatures.coveredHours<temperatures.totalHours?'，缺的小时不算在内':''}</p></section><section class="sky-column"><h3 class="column-title">今天的天色</h3>${p(it.weatherLine,'note')}${skyTimeline(b)}<p class="tl-legend" aria-hidden="true"><i class="lt-golden"></i>黄金时刻 <i class="lt-blue"></i>蓝调时刻 <i class="legend-rain"></i>下雨 <i class="legend-now"></i>现在</p>${it.tone==='unknown'?'':`<ul class="periods">${it.periods.map(x=>`<li class="${x.status}"><b>${e(x.name)}</b><span>${e(tempText(x.temperature))}</span>${e(x.summary)}</li>`).join('')}</ul>`}<h3 class="column-title second">接下来</h3><ul class="next-up">${(it.nextUp.filter(x=>!upcoming.some(y=>y.text===x)).length?it.nextUp.filter(x=>!upcoming.some(y=>y.text===x)):it.nextUp.slice(0,1)).map(x=>`<li>${e(x)}</li>`).join('')}</ul></section><section class="genre-column"><h3 class="column-title">拍摄建议</h3><dl class="genre-summary">${genres.map(g=>{const x=it.genres[g];return `<div class="genre-${x.status}"><dt>${genreNames[g]}<span>${e(x.when)}</span></dt><dd>${e(genreEnhancement(b,g,advice)?.short?.newspaper??x.line)}</dd></div>`;}).join('')}</dl><button type="button" class="text-button" data-nav="book">翻开外拍手册，看具体怎么拍 →</button></section><section class="sun-column"><h3 class="column-title">晚霞与光线</h3><div class="sunset-row"><div><span class="eyebrow">晚霞机会 · 推算</span><strong class="opportunity">${e(it.sunset.title)}</strong></div><button class="text-button" data-detail="sunset" type="button">怎么判断 ↗</button></div>${p(it.sunset.line,'sunset-reason')}<dl class="almanac"><dt>日出 · 日落</dt><dd>${e(time(b.solar.sunrise))} · ${e(time(b.solar.sunset))}</dd>${solarRow('黄金时刻 早 · 晚',b.solar.morningGolden,b.solar.eveningGolden)}${solarRow('蓝调时刻 早 · 晚',b.solar.morningBlue,b.solar.eveningBlue)}</dl><p class="note">黄金时刻：太阳很低，光偏暖、影子长。蓝调时刻：太阳刚落下或快升起，天空深蓝、灯刚亮。</p></section></div><footer class="paper-footer"><button type="button" class="text-button" data-detail="sources">数据与出处 ↗</button></footer></article>`;
+
+export function newspaperHtml(b: Briefing, _advice?: AdviceEnhancementResult | null, journal: SharedJournalRead | null = null, selectedHour = Math.floor(nowHour(b))) {
+ if (journal?.body) return journalNewspaperHtml(b,journal,selectedHour);
+ const temperature = b.summary.temperatureRange;
+ const risks = b.interpretation.risks.filter(r => r.status !== 'past');
+ const notice = visibleDataNote(b);
+ return `<article class="newspaper plain briefing-data-sheet" id="newspaper" tabindex="-1" aria-label="逐光日刊天气数据">
+ <div class="masthead"><div class="ear">${e(b.location.name)}</div><div class="mast-title"><h1>逐光日刊</h1><p>THE HIKARI DAILY</p></div><div class="ear right">${e(b.localDate)}</div></div>
+ <header class="headline"><h2>${e(b.location.name)}天气与拍摄时段</h2>${risks.length ? `<div class="briefing-risk" role="note">${notes(risks.map(r=>r.text))}</div>` : ''}</header>
+ <section><h3 class="column-title">天气与摄影数据版</h3><dl class="almanac"><dt>气温</dt><dd>${e(metric(temperature.min))}–${e(metric(temperature.max))} °C · ${temperature.coveredHours}/${temperature.totalHours} 小时</dd><dt>日出 · 日落</dt><dd>${e(time(b.solar.sunrise))} · ${e(time(b.solar.sunset))}</dd></dl>${notice ? p(notice, 'note') : ''}
+ <button type="button" class="paper-action" data-detail="hours">逐小时天气 ↗</button>
+ <button type="button" class="paper-action" data-nav="book">外拍手册 ↗</button></section>
+ <footer class="paper-footer"><button type="button" class="text-button" data-detail="sources">数据与出处 ↗</button></footer></article>`;
 }
 export function pageHtml(b:Briefing,hour=16,advice:AdviceEnhancementResult|null=null,journal:SharedJournalRead|null=null){
  const r=b.interpretation.hours[hour],dataNote=visibleDataNote(b);

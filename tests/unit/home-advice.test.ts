@@ -55,12 +55,12 @@ describe("all advice projections share full text, facts and actual citations",()
     const html=renderToStaticMarkup(createElement(BriefingClient,{initialPlace:base.location.id,initialGenre:"portrait",initialResult:{status:200,data:base,error:null},initialWorkspace:{context:homeContext,advice}}));
     expect(html.includes("摄影知识暂无匹配条目，使用规则建议")).toBe(true);expect(html.includes('id="newspaper"')).toBe(true);
   });
-  it("preserves every base object and projects matching short/full text in paper, book, static and no-script",async()=>{
+  it("keeps the data paper factual and preserves matching account advice in detail and no-script",async()=>{
     const advice=await homeAdviceFixture(),b=advice.baseBriefing,before=canonicalSnapshot(b);
     expect(adviceResultSchema.safeParse(advice).success).toBe(true);
     const paper=newspaperHtml(b,advice),book=bookHtml(b,advice),page=pageHtml(b,12,advice);
     for(const g of genres){const n=advice.enhancement[g].full!,full=adviceHtml(b,g,advice);
-      expect(paper.includes(n.subject.short)).toBe(true);expect(book.includes(n.light.short)).toBe(true);
+      expect(paper).not.toContain(n.subject.short);expect(book).not.toContain(n.light.short);expect(book).toContain(`data-detail="advice-${g}"`);
       for(const f of Object.values(n)){expect(full.includes(f.text)).toBe(true);expect(page.includes(f.text)).toBe(true);}
       expect(full.includes(b.advice[g].timing)).toBe(true);expect(full.includes(b.advice[g].film.type!)).toBe(true);expect(full.includes(b.advice[g].film.caveat)).toBe(true);
       expect(detailHtml(b,`advice-${g}`,12,advice)).toBe(full);expect(full.includes("CC BY 4.0")).toBe(true);

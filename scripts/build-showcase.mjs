@@ -50,15 +50,13 @@ hydrateRoot(document.getElementById('root')!, ${showcaseElement});
 await writeFile(path.join(root, 'demo.tsx'), `
 import { createRoot } from 'react-dom/client';
 import { ShowcaseDemo } from '@/components/showcase/demo';
-import { BriefingSchema } from '@/domain/schemas';
-import snapshot from '@/content/showcase/briefing.json';
 import '@/app/globals.css';
 const requested = new URLSearchParams(location.search).get('view');
 const view = requested === 'handbook' || requested === 'planner' ? requested : 'journey';
-createRoot(document.getElementById('root')!).render(<ShowcaseDemo briefing={BriefingSchema.parse(snapshot)} view={view} />);
+createRoot(document.getElementById('root')!).render(<ShowcaseDemo view={view} />);
 `);
 
-const server = await createServer({ ...config, server: { middlewareMode: true }, appType: 'custom' });
+const server = await createServer({ ...config, server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom' });
 let markup;
 try {
   const renderer = await server.ssrLoadModule('/render.tsx');

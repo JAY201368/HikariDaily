@@ -23,12 +23,12 @@
 .exhibit-heading { padding: 13px 0 0; min-height: 36px; }
 .exhibit-heading h1 { font: 14px/1.4 var(--serif); letter-spacing: .12em; margin: 0; }
 .exhibit-heading p { font: 10px/1.5 var(--sans); color: #746b59; }
-.exhibit-frame { position: relative; width: 100%; aspect-ratio: 1440/1000; overflow: hidden; --exhibit-scale: 1; }
-.exhibit-frame iframe { position: absolute; top: 0; left: 0; width: 1440px; height: 1000px; border: 0; transform-origin: top left; transform: scale(var(--exhibit-scale)); visibility: hidden; }
+.exhibit-frame { position: relative; width: 100%; aspect-ratio: 1440/900; overflow: hidden; --exhibit-scale: 1; }
+.exhibit-frame iframe { position: absolute; top: 0; left: 0; width: 1440px; height: 900px; border: 0; transform-origin: top left; transform: scale(var(--exhibit-scale)); visibility: hidden; }
 .exhibit-frame[data-ready="true"] iframe { visibility: visible; }
 .exhibit-frame[data-ready="true"] .exhibit-poster { visibility: hidden; }
-.exhibit-poster { width: 100%; height: 100%; object-fit: contain; display: block; }
-.showcase-sticky .exhibit-frame { width: min(100%, 1440px, calc((100svh - 146px) * 1.44)); flex-shrink: 1; }
+.exhibit-poster { width: 100%; height: 100%; background: center / contain no-repeat; }
+.showcase-sticky .exhibit-frame { width: min(100%, 1440px, calc((100svh - 146px) * 1.6)); flex-shrink: 1; }
 .exhibit-status { position: absolute; inset: auto 0 22px; display: flex; justify-content: center; align-items: center; gap: 14px; font: 12px/1.5 var(--sans); color: #746b59; }
 .exhibit-status button { text-decoration: underline; text-underline-offset: 4px; }
 .journey-controls { padding: 9px 0 15px; min-height: 44px; font: 11px/1.4 var(--sans); color: #746b59; }

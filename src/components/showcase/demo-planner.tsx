@@ -16,6 +16,7 @@ export function DemoPlanner({ inline = false }: { inline?: boolean }) {
 
   useEffect(() => {
     const node = host.current!;
+    const reader = dialog.current;
     const root = node.shadowRoot ?? node.attachShadow({ mode: 'open' });
     const abort = new AbortController();
     const session = createDemoStorage(setStatus);
@@ -52,7 +53,7 @@ export function DemoPlanner({ inline = false }: { inline?: boolean }) {
         raised = trigger.getBoundingClientRect(); trigger.style.visibility = 'hidden';
       }
       if (abort.signal.aborted) return;
-      const reader = dialog.current!;
+      if (!reader) return;
       root.getElementById('book-scene')?.classList.add('cover-in-motion');
       reader.showModal(); controller?.showIndex();
       const cover = root.getElementById('cover')!;
@@ -67,7 +68,6 @@ export function DemoPlanner({ inline = false }: { inline?: boolean }) {
     }
     async function close(immediate: boolean) {
       if (inline) return;
-      const reader = dialog.current;
       const cover = root.getElementById('cover');
       const book = root.getElementById('book');
       root.getElementById('book-scene')?.classList.add('cover-in-motion');
@@ -90,7 +90,7 @@ export function DemoPlanner({ inline = false }: { inline?: boolean }) {
     return () => {
       abort.abort(); unregister();
       if (!inline) forgetPeer('planner');
-      controller?.destroy(); session.destroy(); dialog.current?.close(); unlockModalPage(holder);
+      controller?.destroy(); session.destroy(); reader?.close(); unlockModalPage(holder);
     };
   }, [inline]);
 
