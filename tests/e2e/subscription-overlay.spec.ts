@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
-
-test.skip(process.env.HIKARI_SOURCE_MODE !== 'fixture', 'Explicit fixture weather required');
+import { openBrowserJournal } from '../fixtures/shared-journal-browser';
 
 test('subscription is centered, keeps its form and closes from the background', async ({ page }) => {
-  await page.goto('/?place=geonames:1796236');
+  await openBrowserJournal(page);
   const opener = page.locator('.subscription-pull');
   const reader = page.locator('#peer-reader');
   await expect(opener).toBeAttached();

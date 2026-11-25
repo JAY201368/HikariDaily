@@ -9,6 +9,7 @@ export function browserJournal(options: {
     edition?: number;
     slot?: JournalEditionSlot;
     status?: 'published' | 'preparing' | 'data-only' | 'updating';
+    editorialDisabled?: boolean;
     missing?: boolean;
     partial?: boolean;
     noOpportunity?: boolean;
@@ -37,4 +38,28 @@ export async function openBrowserJournal(page: Page, initial = browserJournal(),
 export function browserJournalHtml(result: BriefingResult): string {
     const script = `import {readFileSync} from 'node:fs';import {pageHtml} from './src/components/prototype-frontend/adapter.ts';const result=JSON.parse(readFileSync(0,'utf8'));console.log(pageHtml(result.data,8,null,result.journal));`;
     return execFileSync(process.execPath, ['--conditions=react-server', '--import', 'tsx', '--input-type=module', '-e', script], { input: JSON.stringify(result), encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
+}
+
+export async function openChapterEvidence(page: Page, genre: 'landscape' | 'portrait' | 'street') {
+    await page.locator(`#newspaper [data-genre-target="${genre}"]`).click();
+    const reader = page.locator('#peer-reader[data-phase="reading"]');
+    await reader.waitFor();
+    const entry = reader.locator(`#spreads > .spread .journal-page-link[data-detail="advice-${genre}"]`);
+    const target = Number(await entry.evaluate(node => node.closest<HTMLElement>('.spread')!.dataset.genrePage));
+    for (let index = 1; index <= target; index++) {
+        await reader.locator('#next-page').click();
+        await reader.locator('#turn-leaf').waitFor({state:'hidden'});
+    }
+    await entry.click();
+    return entry;
+}
+
+export async function captureStage06(page: Page, state: string) {
+    if (process.env.HIKARI_STAGE06_CAPTURE !== '1') return;
+    const { mkdir } = await import('node:fs/promises');
+    const directory = 'temp/stage06-t03-desktop';
+    await mkdir(directory, {recursive:true});
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({path:`${directory}/${state}-1440x900.png`, animations:'disabled',
+        style:'nextjs-portal { visibility: hidden !important; }'});
 }

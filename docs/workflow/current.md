@@ -1,7 +1,7 @@
 # Current workflow
 
 **Stage:** 06-editorial-v3-architecture
-**Status:** paused after T02 acceptance, before T03 (user instruction, 2026-11-26)
+**Status:** active (T03 implementation checkpoint; T03 and T04 will be accepted together)
 **Design:** docs/JOURNAL_PIPELINE_V3_DESIGN.md
 **Requirements:** docs/workflow/stages/06-editorial-v3-architecture/REQUIREMENTS.md
 **Tasks:** docs/workflow/stages/06-editorial-v3-architecture/TASKS.md

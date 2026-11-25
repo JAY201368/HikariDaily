@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
-import { browserJournal, openBrowserJournal } from '../fixtures/shared-journal-browser';
+import { browserJournal, captureStage06, openBrowserJournal, openChapterEvidence } from '../fixtures/shared-journal-browser';
 
 async function captureNewspaper(page: Page, state: string) {
+  await captureStage06(page, `newspaper-${state}`);
   if (!process.env.HIKARI_T02_CAPTURE) return;
   const directory = 'temp/stage05-t02-desktop';
   await mkdir(directory, { recursive: true });
@@ -22,6 +23,7 @@ async function captureNewspaper(page: Page, state: string) {
 }
 
 async function captureDetail(page: Page, state: string) {
+  await captureStage06(page, `detail-${state}`);
   if (process.env.HIKARI_T03_CAPTURE !== '1' && process.env.HIKARI_T03_CAPTURE !== state) return;
   const directory = 'temp/stage05-t03-desktop';
   await mkdir(directory, { recursive: true });
@@ -45,15 +47,19 @@ async function captureT04(page: Page, state: string) {
   });
 }
 
-test('shared edition has three columns, aligned tracks, real sunset and window keyboard navigation', async ({ page }) => {
+test('shared edition has two editorial columns, aligned tracks, real sunset and window keyboard navigation', async ({ page }) => {
   await page.setViewportSize({width:1440,height:900});
   const result=browserJournal();const route=await openBrowserJournal(page,result);
   await expect(page.locator('#newspaper .headline h2')).toHaveText(result.journal!.body!.editorial!.frontPage.headline);
-  await expect(page.locator('#newspaper .journal-columns>.column-title')).toHaveCount(0);
-  await expect(page.locator('#newspaper .journal-columns>section')).toHaveCount(3);
-  await expect(page.locator('#newspaper .column-title')).toHaveText(['今日光线','拍摄提案','晚霞观察']);
-  const geometry=await page.locator('#newspaper').evaluate(node=>({width:node.clientWidth,scroll:node.scrollWidth,columns:getComputedStyle(node.querySelector('.journal-columns')!).gridTemplateColumns}));
-  expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);expect(geometry.columns.split(' ')).toHaveLength(3);
+  const columns=page.locator('#newspaper .journal-editorial-grid');
+  await expect(columns.locator(':scope > div')).toHaveCount(2);
+  await expect(columns.locator('.column-title')).toHaveText(['今日总编手记','外拍手册导览','今日光线','晚霞观察']);
+  const geometry=await columns.evaluate(node=>{
+    const [left,right] = getComputedStyle(node).gridTemplateColumns.split(' ').map(parseFloat);
+    return {width:node.clientWidth,scroll:node.scrollWidth,ratio:left/(left+right)};
+  });
+  expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);
+  expect(geometry.ratio).toBeCloseTo(.6,1);
   const newspaper=page.locator('#newspaper');
   await expect(newspaper.locator('.sky-timeline + .tl-opportunities')).toBeVisible();
   await expect(newspaper.locator('.tl-opp-bar')).toHaveCount(result.journal!.body!.timeline.windows.length);
@@ -62,8 +68,8 @@ test('shared edition has three columns, aligned tracks, real sunset and window k
   await expect(newspaper.locator('.tl-legend')).toContainText('表盘选时');
   await expect(newspaper.locator('.light-mini-table .light-night')).toHaveCount(1);
   await expect(newspaper.locator('.weather-box-metrics dt')).toHaveText(['风况','远景','空气']);
-  await expect(newspaper.locator('.genre-trigger')).toHaveText(['风光','人像','街拍']);
-  await expect(newspaper.locator('.genre-summary .state-pill').first()).toHaveCSS('color','rgb(61, 99, 71)');
+  await expect(newspaper.locator('.journal-guide-row strong')).toHaveText(['风光','人像','街拍']);
+  await expect(newspaper.locator('.journal-book-guide .state-pill').first()).toHaveCSS('color','rgb(61, 99, 71)');
   const tracks=await newspaper.locator('.tl-light,.tl-sky,.tl-ticks,.tl-opp-row').evaluateAll(nodes=>nodes.map(node=>{
     const {left,right}=node.getBoundingClientRect();return {left,right};
   }));
@@ -72,6 +78,7 @@ test('shared edition has three columns, aligned tracks, real sunset and window k
   expect(new Set(tickHeights).size).toBe(1);
 
   await captureNewspaper(page,'active');
+  if(process.env.HIKARI_STAGE06_CAPTURE){await columns.scrollIntoViewIfNeeded();await captureStage06(page,'newspaper-columns');}
   const window= newspaper.locator('.tl-opp-bar').first();
   await window.focus();await page.keyboard.press('Enter');
   await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail-body')).toContainText('预报时段与粒度');
@@ -92,12 +99,10 @@ test('shared edition has three columns, aligned tracks, real sunset and window k
 
 test('edition refresh retains detail, reading anchor, hour and handbook page', async ({ page }) => {
   const initial=browserJournal();const route=await openBrowserJournal(page,initial);
-  await page.locator('#newspaper [data-nav="book"]').click();await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
-  await page.locator('#book-nav [data-genre="1"]').click();await expect(page.locator('#turn-leaf')).toBeHidden();
-  const full=page.locator('#spreads>.spread[data-genre="1"] [data-detail="advice-portrait"]').last();
-  await full.click();await expect(page.locator('#detail')).toBeVisible();
+  const full=await openChapterEvidence(page,'portrait');
+  await expect(page.locator('#detail')).toBeVisible();
   await expect(page.locator('#detail-body .detail-header .note')).toContainText('晨刊');
-  await page.locator('#detail-body [data-copy-id="portrait:operation"]').scrollIntoViewIfNeeded();
+  await page.locator('#detail-body [data-toc-target="goals"]').click();
   const top=await page.locator('#detail').evaluate(n=>n.scrollTop);
   const updated=browserJournal({edition:2,now:'2026-11-17T06:00:00Z'});
   updated.journal!.body!.editorial!.chapters.portrait!.film.note='光'.repeat(140);
@@ -108,7 +113,7 @@ test('edition refresh retains detail, reading anchor, hour and handbook page', a
   await expect(page.locator('#detail-body .detail-header .note')).toContainText('午刊');
   await expect(page.locator('#detail-body .detail-header .note')).not.toContainText('晨刊');
   await expect(page.locator('#spreads>.spread[aria-hidden="false"] .page-running').first()).toContainText('2026-11-17 · 午刊');
-  await expect(page.locator('#spreads>.spread[aria-hidden="false"]')).not.toHaveAttribute('data-genre-page','0');
+  await expect(page.locator('#spreads>.spread[aria-hidden="false"] .journal-page-link')).toHaveAttribute('data-detail','advice-portrait');
   expect(await page.locator('#detail').evaluate(n=>n.scrollTop)).toBeGreaterThan(top-120);
   await expect(page.locator('body')).toHaveCSS('overflow','hidden');
   await page.keyboard.press('Escape');await expect(full).toBeFocused();
@@ -120,16 +125,25 @@ test('long manual short paragraphs continue across physical paper without losing
   const result=browserJournal();
   const body=result.journal!.body!;
   const chapter=body.editorial!.chapters.landscape!;
-  chapter.sections[0].paragraphs = Array(3).fill('先选定主体，沿着建筑边缘调整站位，观察画面里物体的间隔。'.repeat(8));
-  const route=await openBrowserJournal(page,result);await page.locator('#newspaper [data-nav="book"]').click();await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
+  chapter.lead='沿着江岸留出前景，让后方建筑形成清晰层次。';
+  chapter.film.note='在中间调保留皮肤与远景建筑的层次。'.repeat(12).slice(0,180);
+  chapter.sections=[
+    {heading:'云层下的江岸',paragraphs:['沿着岸线调整机位。'.repeat(20),'绕开近处的护栏。'.repeat(16)]},
+    {heading:'框住远处的建筑',paragraphs:['让明暗交界处穿过取景框。'.repeat(16)]},
+    {heading:'从街口收束视线',paragraphs:['选择通透的背景，在边缘留出余量。'.repeat(20)]},
+  ];
+  const last=chapter.sections[2].paragraphs;
+  const otherLength=chapter.lead.length+chapter.film.note.length+chapter.sections.flatMap(s=>s.paragraphs).slice(0,-1).join('').length;
+  last[0]=last[0].repeat(2).slice(0,950-otherLength);
+  expect(otherLength+last[0].length).toBe(950);
+  const route=await openBrowserJournal(page,result);await page.locator('#newspaper [data-genre-target="landscape"]').click();await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
   const spreads=page.locator('#spreads>.spread');expect(await spreads.count()).toBeGreaterThan(3);
-  for(const paragraph of chapter.sections.flatMap(s => s.paragraphs)) {
-    expect((await page.locator('#spreads>.spread[data-genre="0"] .journal-page-content p').allTextContents()).join('')).toContain(paragraph);
-  }
+  const printed=await page.locator('#spreads>.spread[data-genre="0"] .journal-manual-part p').allTextContents();
+  expect(printed.join('')).toBe(chapter.sections.flatMap(s=>s.paragraphs).join(''));
   const landscape = page.locator('#spreads>.spread[data-genre="0"]');
   await expect(landscape.locator('.diagram')).toHaveCount(1);
-  await expect(landscape.locator('.journal-film-part .film-cans')).toHaveCount(1);
-  await expect(landscape.locator('.journal-film-part').first().locator('.film-cans')).toHaveCount(1);
+  await expect(landscape.locator('.journal-film-card .film-cans')).toHaveCount(1);
+  await expect(landscape.locator('.journal-film-card p')).toHaveText(chapter.film.note);
   await expect(landscape.locator('.journal-page-link')).toHaveCount(1);
   await expect(landscape.nth(-1).locator('.journal-page-link')).toHaveCount(1);
   const bounds=await page.locator('#spreads>.spread>.book-page').evaluateAll(nodes=>nodes.map(n=>{
@@ -149,6 +163,7 @@ test('long manual short paragraphs continue across physical paper without losing
     expect(b.content,JSON.stringify(b)).toBeLessThanOrEqual(Math.min(b.footer,b.bottom)-10);
   }
   await page.locator('#book-nav #next-page').click();await expect(page.locator('#turn-leaf')).toBeHidden();
+  await captureStage06(page,'handbook-long-continuation');
   const continuation=await page.locator('#spreads>.spread[aria-hidden="false"]').getAttribute('data-genre-page');
   const next=browserJournal({edition:2,now:'2026-11-17T00:02:00Z'});next.journal!.body!.editorial!.chapters.landscape=structuredClone(chapter);
   await route.update(next);await expect(page.locator('[data-journal-edition]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');
@@ -168,7 +183,7 @@ for(const scenario of [
   {name:'past',options:{now:'2026-11-17T15:00:00Z'}},
 ])test(`desktop state ${scenario.name}`,async({page})=>{
   const result=browserJournal(scenario.options);await openBrowserJournal(page,result);
-  if(result.data){await expect(page.locator('#newspaper')).toBeVisible();await expect(page.locator('#newspaper')).toContainText(scenario.name==='retained-edition'?'后台正在检查或更新':result.journal!.localDate);}
+  if(result.data){await expect(page.locator('#newspaper')).toBeVisible();await expect(page.locator('#newspaper')).toContainText(result.journal!.localDate);}
   else await expect(page.getByRole('alert')).toBeVisible();
 });
 
@@ -179,8 +194,8 @@ test('post-sunset edition collapses the window groups and keeps the sunset compa
   await expect(paper.locator('.journal-window-groups')).toHaveCount(0);
   await expect(paper.locator('.journal-window-empty')).toContainText('今日自然光时段已结束');
   await expect(paper.locator('.journal-window-empty [data-detail="timeline"]')).toBeVisible();
-  await expect(paper.locator('.genre-summary .state-pill[data-state-tone="muted"]')).toHaveText(Array(3).fill('今日已结束'));
-  await expect(paper.locator('.genre-summary .state-pill').first()).toHaveCSS('color','rgb(104, 99, 85)');
+  await expect(paper.locator('.journal-book-guide .state-pill[data-state-tone="muted"]')).toHaveText(Array(3).fill('今日已结束'));
+  await expect(paper.locator('.journal-book-guide .state-pill').first()).toHaveCSS('color','rgb(104, 99, 85)');
   await expect(paper.locator('.opportunity-muted')).toHaveText('资料不足');
   await expect(paper.locator('.sunset-compass .compass-sunset')).toBeVisible();
   await expect(paper.locator('.sunset-compass .compass-sector')).toHaveCount(0);
@@ -198,6 +213,7 @@ test('dial selection persists on the newspaper through the fold transition',asyn
   },progress);
   await scrollToProgress(.15);
   await expect(page.locator('#folding')).toBeVisible();
+  await captureStage06(page,'folding');
   await scrollToProgress(.46);
   await expect(page.locator('#instruments')).toHaveAttribute('aria-hidden','false');
   const dial=page.locator('#hour-dial');
@@ -219,9 +235,9 @@ test('reduced motion uses full desktop paper, keyboard selection and complete ma
   await page.locator('#hour-dial').focus();await page.keyboard.press('End');await expect(page.locator('#hour-dial')).toHaveAttribute('aria-valuenow','23');
   await expect(page.locator('.reading-card-grid')).toContainText('天黑');
   await expectDialCardCentered(page);
-  await page.locator('#newspaper [data-nav="book"]').click();await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
+  await page.locator('#newspaper [data-genre-target="landscape"]').click();await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
   await expect(page.locator('#book-nav [aria-current]')).toBeFocused();
-  await page.keyboard.press('Escape');await expect(page.locator('#newspaper [data-nav="book"]')).toBeFocused();
+  await page.keyboard.press('Escape');await expect(page.locator('#newspaper [data-genre-target="landscape"]')).toBeFocused();
 });
 
 async function expectDialCardCentered(page: Page) {
@@ -244,7 +260,7 @@ test('T04 desktop matrix and dial retain selection, keyboard scrolling and neste
   const result=browserJournal({variedWeather:true});
   await openBrowserJournal(page,result);
   const paper=page.locator('#newspaper');
-  await expect(paper.locator('.journal-columns')).toBeVisible();
+  await expect(paper.locator('.journal-editorial-grid')).toBeVisible();
   await captureT04(page,'newspaper-final');
   await page.locator('#journey').evaluate((journey:HTMLElement)=>{
     scrollTo({top:journey.offsetTop+Number(journey.dataset.readingDistance)*.46,behavior:'instant'});
@@ -334,12 +350,12 @@ test('T04 desktop matrix and dial retain selection, keyboard scrolling and neste
 test('empty location and across-day replacement keep explicit state',async({page})=>{
   await page.goto('/');await expect(page.getByRole('heading',{name:'尚未选择地点'})).toBeVisible();
   const route=await openBrowserJournal(page);
-  await page.locator('#newspaper [data-detail="advice-landscape"]').click();
+  await page.locator('#newspaper [data-detail="overview"]').click();
   const next=browserJournal({date:'2026-11-18',now:'2026-11-18T00:00:00Z',status:'preparing'});
   await route.update(next);
   await expect(page.locator('[data-frontend="prototype"]')).toHaveAttribute('data-journal-projected-at',next.journal!.projectedAt);
   await expect(page.locator('#detail')).not.toBeVisible();await expect(page.locator('#newspaper')).toContainText('2026-11-18');
-  await expect(page.locator('#newspaper')).toContainText('首期日刊正在准备');
+  await expect(page.locator('#newspaper')).toContainText('本期总编手记与外拍专栏正在准备');
 });
 
 test('no-script exports complete shared text, time records and sources',async({browser})=>{
@@ -358,8 +374,8 @@ test('no-script exports complete shared text, time records and sources',async({b
   await expect(page.locator('#static-sources [href="#static-hours"]')).toBeVisible();
   await page.locator('#static-timeline [data-detail^="window-"]:visible').first().click();
   await expect(page).toHaveURL(/#static-window-/);
-  await page.locator('#newspaper [data-detail="advice-portrait"]').click();await expect(page).toHaveURL(/#static-advice-portrait$/);
-  await expect(page.locator('#static-advice-portrait')).toBeInViewport();
+  await page.locator('#newspaper [data-genre-target="portrait"]').click();await expect(page).toHaveURL(/#static-chapter-portrait$/);
+  await expect(page.locator('#static-chapter-portrait')).toBeInViewport();
   await context.close();
 });
 
@@ -542,7 +558,7 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
   await entry.scrollIntoViewIfNeeded();
   const before = await dialog.evaluate(node => node.scrollTop);
   await entry.press('Enter');
-  await expect(dialog.getByRole('heading', { name:'拍摄安排' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name:'时段状态' })).toBeVisible();
   await expect(dialog.locator('[data-detail-section="overview"]')).toContainText('人物与背景留出 1–2 米');
   const segments = dialog.locator('[data-detail-section="segments"] details');
   const segmentTable = segments.getByRole('table', { name:'包含子时段', includeHidden:true });
@@ -580,14 +596,13 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
 
 test('detail Back restores the goal chip that opened the window', async ({ page }) => {
   await openBrowserJournal(page);
-  const opener = page.locator('#newspaper [data-detail="advice-landscape"]');
-  await opener.click();
+  const opener = await openChapterEvidence(page,'landscape');
   const dialog = page.locator('#detail');
   const chip = dialog.locator('.window-time-chip').first();
   await chip.press('Enter');
-  await expect(dialog.getByRole('heading', { name:'拍摄安排' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name:'时段状态' })).toBeVisible();
   const back = dialog.locator('.dialog-top #detail-back');
-  await expect(back).toHaveText('← 返回风光建议');
+  await expect(back).toHaveText('← 返回风光气象依据');
   await back.click();
   await expect(chip).toBeFocused();
   await page.keyboard.press('Escape');
@@ -651,7 +666,7 @@ test('T03 keeps native detail scrolling, a sticky directory and manual sub-ancho
   expect(geometry.contents).toBeLessThanOrEqual(geometry.pageWidth + 1);
 
   await page.keyboard.press('Escape');
-  await launch('advice-landscape');
+  await openChapterEvidence(page, 'landscape');
   await expect(dialog.locator('[data-toc-target="goals"]')).toHaveCount(1);
   await expect(dialog.locator('.window-schedule-table').first()).toBeInViewport();
   await expect(dialog.locator('.detail-evidence').first()).toHaveJSProperty('open', false);
@@ -666,7 +681,7 @@ test('T03 keeps native detail scrolling, a sticky directory and manual sub-ancho
   await expect(dialog.locator('.knowledge-list > li')).toHaveCount(2);
   await expect(dialog.locator('.knowledge-attribution')).toBeInViewport();
   await expect(dialog.locator('.knowledge-attribution')).toContainText('CC BY 4.0');
-  await expect(dialog.locator('.detail-evidence').first()).toBeInViewport();
+  await expect(dialog.locator('[data-detail-section="knowledge"] h3')).toBeFocused();
   await captureDetail(page, 'advice-landscape-references');
 });
 

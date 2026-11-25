@@ -1,55 +1,79 @@
 import { expect, test } from '@playwright/test';
-import { mkdir } from 'node:fs/promises';
-import { openBrowserJournal } from '../fixtures/shared-journal-browser';
+import { browserJournal, captureStage06, openBrowserJournal } from '../fixtures/shared-journal-browser';
 
-test('T04 prints each genre on one illustrated spread with a single final entry', async ({ page }) => {
-  await page.setViewportSize({ width:1440, height:900 });
-  await openBrowserJournal(page);
-  await page.locator('#newspaper [data-nav="book"]').click();
-  await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase', 'reading');
-  const spreads=page.locator('#spreads>.journal-spread');
-  await expect(spreads).toHaveCount(3);
-  for (const [index,genre] of ['landscape','portrait','street'].entries()) {
-    const spread=spreads.nth(index);
-    await expect(spread).toHaveAttribute('aria-hidden','false');
-    const left=spread.locator('.book-page').first(), right=spread.locator('.book-page').last();
-    await expect(left.locator('.journal-manual-part h3')).toHaveText(['时机','用光','取景']);
-    await expect(left.locator('.journal-page-link')).toHaveCount(0);
-    await expect(right.locator('.journal-manual-part h3')).toHaveText(['操作',/^胶片/,'备选']);
-    await expect(right.locator('.diagram')).toHaveAttribute('data-diagram',genre==='landscape'?'horizon':genre);
-    await expect(right.locator('.journal-page-link')).toHaveAttribute('data-detail',`advice-${genre}`);
-    await expect(right.locator('.film-can').first()).toBeVisible();
-    await expect.poll(() => right.locator('.film-can').evaluateAll(images => images.every(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
-    for (const face of [left,right]) {
-      await expect(face).toHaveCSS('overflow','clip');
-      await expect(face.locator('.page-running')).toContainText('2026-11-17 · 晨刊');
-      expect(await face.evaluate(node=>{
-        const body=node.querySelector<HTMLElement>('.journal-page-content')!;
-        const bottom=node.querySelector<HTMLElement>('.journal-page-link')??node.querySelector<HTMLElement>('.page-number')!;
-        return bottom.offsetTop-body.offsetTop-body.offsetHeight;
-      })).toBeGreaterThanOrEqual(10);
+test('the newspaper guide opens each illustrated chapter and preserves every section and the matched stock', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  const result=browserJournal();
+  await openBrowserJournal(page,result);
+  for (const [index,genre] of (['landscape','portrait','street'] as const).entries()) {
+    const guide=page.locator(`#newspaper [data-genre-target="${genre}"]`);
+    await guide.press('Enter');
+    await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
+    const spreads=page.locator(`#spreads > .journal-spread[data-genre="${index}"]`);
+    const opening=spreads.first().locator('.book-page').first();
+    await expect(spreads.first()).toHaveAttribute('aria-hidden','false');
+    const chapter=result.journal!.body!.editorial!.chapters[genre]!;
+    await expect(opening.locator('.chapter-lead')).toHaveText(chapter.lead);
+    await expect(opening.locator('.diagram')).toHaveAttribute('data-diagram',genre==='landscape'?'horizon':genre);
+    const chip=opening.locator('[data-detail^="window-"]').first();
+    if(await chip.count()) {
+      await chip.press('Enter');
+      await expect(page.locator('#detail .detail-status').first()).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(chip).toBeFocused();
     }
-    if (process.env.HIKARI_T04_CAPTURE && genre !== 'street') {
-      const directory='temp/stage05-t04-desktop';
-      await mkdir(directory,{recursive:true});
-      await page.evaluate(() => document.fonts.ready);
-      await page.screenshot({ path:`${directory}/handbook-${genre}-1440x900.png`, animations:'disabled', style:'nextjs-portal { visibility: hidden !important; }' });
-    }
-    if (genre !== 'street') {
-      await page.locator('#book-nav #next-page').press('Enter');
+    await captureStage06(page,`handbook-${genre}-opening`);
+    await expect(spreads.locator('.journal-manual-part h3')).toHaveText(chapter.sections.map(s=>s.heading));
+    await expect(spreads.locator('.journal-page-link')).toHaveCount(1);
+    for (let i=1; i<await spreads.count(); i++) {
+      await page.locator('#next-page').press('Enter');
       await expect(page.locator('#turn-leaf')).toBeHidden();
     }
+    const film=spreads.last().locator('.journal-film-card');
+    await expect(film).toBeVisible();
+    await expect(film).toContainText(chapter.film.note);
+    await expect.poll(()=>film.locator('.film-can').evaluateAll(images=>images.length>0 && images.every(img=>(img as HTMLImageElement).naturalWidth>0))).toBe(true);
+    await captureStage06(page,`handbook-${genre}-film`);
+    const entry=spreads.last().locator('.journal-page-link');
+    await entry.press('Enter');
+    await expect(page.locator('#detail .detail-toc-link')).toHaveText(['相关时段','目标模型评估','气象与光线依据','参考知识','技术记录']);
+    await page.keyboard.press('Escape');
+    await expect(entry).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(guide).toBeFocused();
   }
-  const entry=spreads.nth(2).locator('.journal-page-link');
-  await entry.press('Enter');
-  await expect(page.locator('#detail')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(entry).toBeFocused();
 });
+
+for (const mode of ['disabled','pre-morning','preparing','pending'] as const) {
+  test(`prints the ${mode} chapter state on paper with the data illustration`, async ({page}) => {
+    await page.setViewportSize({width:1440,height:900});
+    const result=browserJournal(mode==='pending' ? {} : mode==='preparing' ? {status:'preparing'} :
+      {status:'data-only',editorialDisabled:mode==='disabled',now:mode==='pre-morning'?'2026-11-17T03:00:00+08:00':undefined});
+    if(mode==='pending') {
+      const editorial=result.journal!.body!.editorial!;
+      editorial.chapters.portrait=null;
+      editorial.pendingGenres=['portrait'];
+    }
+    await openBrowserJournal(page,result);
+    const guide=page.locator('#newspaper [data-genre-target="portrait"]');
+    await guide.scrollIntoViewIfNeeded();
+    if(mode!=='pending') await expect(page.locator('#newspaper .journal-candidates')).toBeVisible();
+    await captureStage06(page,`newspaper-${mode}`);
+    await guide.click();
+    await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
+    const spread=page.locator('#spreads > .journal-spread[aria-hidden="false"]');
+    await expect(spread.locator('.chapter-candidates')).toBeVisible();
+    await expect(spread.locator('.diagram')).toHaveAttribute('data-diagram','portrait');
+    await expect(spread.locator('.editorial-notice')).toContainText({pending:'本篇待补印',disabled:'站点尚未启用 AI',preparing:'正在准备','pre-morning':'08:00'}[mode]);
+    await expect(spread.locator('.journal-film-card')).toHaveCount(0);
+    await expect(spread.locator('.journal-page-link')).toBeVisible();
+    await captureStage06(page,`handbook-${mode}`);
+  });
+}
 
 test('handbook fills the reading layer and closes from its background', async ({ page }) => {
   await openBrowserJournal(page);
-  await page.locator('#newspaper [data-nav="book"]').click();
+  await page.locator('#newspaper [data-genre-target="landscape"]').click();
 
   const reader = page.locator('#peer-reader');
   await expect(reader).toHaveAttribute('data-phase', 'reading');
@@ -76,7 +100,7 @@ test('handbook fills the reading layer and closes from its background', async ({
 
   await page.locator('.peer-surface').click({ position: { x: 5, y: 5 } });
   await expect(reader).not.toBeVisible();
-  await expect(page.locator('#newspaper [data-nav="book"]')).toBeFocused();
+  await expect(page.locator('#newspaper [data-genre-target="landscape"]')).toBeFocused();
 });
 
 test('closing carries the selected left page and paper stack with the cover', async ({ page }) => {
@@ -84,7 +108,7 @@ test('closing carries the selected left page and paper stack with the cover', as
   await openBrowserJournal(page);
   const reader = page.locator('#peer-reader');
   for (const genre of [0, 1, 2]) {
-    await page.locator('#newspaper [data-nav="book"]').click();
+    await page.locator('#newspaper [data-genre-target="landscape"]').click();
     await expect(reader).toHaveAttribute('data-phase', 'reading');
     await page.locator(`#book-nav [data-genre="${genre}"]`).click();
     await expect(page.locator('#turn-leaf')).toBeHidden();

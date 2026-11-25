@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { browserJournal, openBrowserJournal } from '../fixtures/shared-journal-browser';
+import { browserJournal, openBrowserJournal, openChapterEvidence } from '../fixtures/shared-journal-browser';
 
 test('public issue remains the same across account events and never starts private advice',async({page})=>{
   let privateCalls=0;await page.route('**/api/workspace/advice',route=>{privateCalls++;return route.fulfill({status:500,json:{error:'unexpected private generation'}});});
@@ -13,9 +13,11 @@ test('public issue remains the same across account events and never starts priva
   await page.keyboard.press('Escape');
   await page.evaluate(()=>window.dispatchEvent(new Event('hikari:workspace-changed')));
   for(const genre of result.journal!.body!.genres){
-    await page.locator(`#newspaper [data-detail="advice-${genre.genre}"]`).click();
+    await openChapterEvidence(page, genre.genre);
     await expect(page.locator('#detail-body')).toContainText('相关时段');
     await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#peer-reader')).toBeHidden();
   }
   expect(privateCalls).toBe(0);
   await page.emulateMedia({media:'print'});

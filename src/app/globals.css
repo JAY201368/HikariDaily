@@ -802,15 +802,26 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 .journal-window:hover strong{text-decoration:underline;text-underline-offset:3px}
 .window-qualification{font:10px/1.4 var(--sans);color:var(--muted)}
 
-.journal-paper .journal-columns{grid-template-columns:1fr 1.08fr 1fr;padding-top:12px}
-.journal-paper .journal-columns>section{display:flex;flex-direction:column;align-items:stretch}
-.journal-paper .journal-columns>section>p{font:13.5px/1.68 var(--serif);margin:4px 0 6px}
-.journal-paper .column-title{font-size:18px;border-bottom:3px double #85775d;padding-bottom:5px}
-.journal-paper .genre-summary dd{font:13.5px/1.68 var(--serif)}
-.journal-paper .genre-summary dt{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.journal-paper .genre-trigger{font:700 17px/1.4 var(--serif);min-height:26px}
-.journal-paper .genre-trigger:hover,.journal-paper .genre-trigger:focus-visible{text-decoration:underline;text-underline-offset:4px}
-.journal-paper .state-pill,.journal-paper .genre-summary dt .state-pill{
+.journal-editorial-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:22px;padding-top:16px}
+.journal-editorial-main,.journal-atlas{min-width:0}
+.journal-atlas{border-left:1px solid #93856d;padding-left:20px}
+.journal-atlas section+section,.journal-book-guide{display:block;margin-top:18px}
+.journal-paper .column-title{margin:0 0 7px;font:700 19px/1.5 var(--serif);border-bottom:3px double #85775d;padding-bottom:4px}
+.journal-dispatch p{margin:0 0 7px;font:15px/1.85 var(--serif);text-indent:2em;overflow-wrap:anywhere}
+.journal-guide-row{display:grid;width:100%;grid-template-columns:auto 1fr auto;align-items:center;justify-items:start;column-gap:8px;padding:8px 5px;border-bottom:1px solid var(--paper-rule);text-align:left;color:var(--ink)}
+.journal-guide-row strong{font:700 16px var(--serif)}
+.journal-guide-summary{grid-column:1/3;font:13px/1.65 var(--serif);margin-top:3px;overflow-wrap:anywhere}
+.guide-arrow{grid-column:3;grid-row:1/3;color:var(--red)}
+.journal-guide-row:is(:hover,:focus-visible){background:#a68b5920}
+.journal-candidates section{padding:5px 0;border-bottom:1px solid var(--paper-rule)}
+.journal-candidates h4,.chapter-candidates h3{font:700 15px var(--serif);color:#654d36}
+.journal-candidate-list{margin:4px 0}
+.journal-candidate-list>div{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:8px;margin:3px 0}
+.journal-candidate-list dd,.journal-window-note{font:12px/1.6 var(--sans);margin:0}
+.editorial-notice{margin:16px 0 8px;padding:9px 12px;background:#967c4e0d;border-block:1px solid #978767;color:#554b3b}
+.editorial-notice strong{font:700 15px var(--serif);color:var(--red)}
+.editorial-notice p{margin:5px 0;font:14px/1.7 var(--serif)}
+.journal-paper .state-pill{
  display:inline-block;width:fit-content;padding:1px 6px;border:1px solid var(--state-rule,#8a7d6580);
  background:var(--state-fill,#8a7d6512);color:var(--state-ink,#686355);font:11px/1.45 var(--sans);white-space:nowrap
 }
@@ -830,8 +841,7 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 }
 .journal-paper .paper-action:hover{background:#e4d6ba;border-color:#655841}
 .journal-paper .paper-action-primary{background:#e3d3b3;border-color:#796348;color:#463723}
-.journal-paper .journal-columns .paper-action{margin-top:auto;align-self:start}
-.journal-paper .journal-columns .genre-summary{margin-bottom:10px}
+.journal-atlas .paper-action{margin-top:5px}
 
 .light-mini-table{width:100%;border-collapse:collapse;margin:3px 0 8px;font:11px/1.45 var(--sans)}
 .light-mini-table :is(th,td){text-align:left;border-bottom:1px solid var(--paper-rule);padding:3px 4px}
@@ -874,7 +884,7 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 .sunset-elevation-rail{display:block;position:relative;height:7px;border:1px solid var(--paper-rule);background:#f6f0e170}
 .sunset-elevation-rail i{position:absolute;inset-block:0;background:#aa6848}
 .sunset-elevation-labels{display:flex;justify-content:space-between;color:var(--muted);font:10px/1.4 var(--sans)}
-.journal-paper .journal-columns>section>.sunset-evaluation{font:11px/1.4 var(--sans);margin:6px 0 10px;color:var(--muted)}
+.journal-atlas .sunset-evaluation{font:11px/1.4 var(--sans);margin:6px 0 10px;color:var(--muted)}
 .sunset-evaluation span{font-family:var(--mono);color:#514531}
 .journal-paper .paper-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;font:11px/1.6 var(--sans)}
 .journal-paper .paper-footer>span{text-align:right}
@@ -891,8 +901,16 @@ body.peer-objects .peer-reader .book-page:has(>.journal-page-content){overflow:c
 .book-page .journal-manual-visual .diagram svg{height:122px}
 .journal-manual-visual .diagram svg text{font-size:14px}
 .journal-manual-visual figcaption{text-align:center}
-.journal-film-part{border-block:1px solid #a6947577;padding:6px 0 7px}
-.journal-film-part h3 small{margin-left:10px;color:#67573d;font:11px/1.5 var(--sans)}
+.journal-film-card{border-block:1px solid #a6947577;padding:6px 0 7px}
+.journal-film-card h3 small{margin-left:10px;color:#67573d;font:11px/1.5 var(--sans)}
+.book-page .journal-film-card h3{margin:0 0 6px;font:700 16px/1.4 var(--serif);color:var(--red)}
+.journal-film-card strong{font:700 13px/1.6 var(--serif)}
+.journal-film-card p,.book-page .chapter-lead{font:15px/1.75 var(--serif);overflow-wrap:anywhere}
+.journal-film-card p{margin-top:4px}
+.journal-time-strip{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:8px 0}
+.journal-page-content .window-time-chip,.journal-candidate-list .window-time-chip{min-height:24px;padding:2px 5px;border:1px solid #94846988;color:#674a33;font:11px/1.5 var(--mono)}
+.book-page .chapter-lead{margin:10px 0}
+.journal-manual-part p+p{margin-top:6px}
 .journal-film-row:has(.film-cans){display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:11px}
 .journal-film-row .film-can{width:42px;height:auto;aspect-ratio:50 / 67;object-fit:contain}
 .journal-source-context pre,.dialog-content pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 var(--mono)}

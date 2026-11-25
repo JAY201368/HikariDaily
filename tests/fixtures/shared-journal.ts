@@ -11,7 +11,7 @@ import type { JournalReader } from '../../src/server/journal/reader';
 import { createSharedBriefingService } from '../../src/server/briefing-service/shared-service';
 
 /** Explicit synthetic evidence; never calls a provider, account model or DB. */
-export function sharedJournalFixture(options: { now?: string; edition?: number; slot?: JournalEditionSlot; status?: 'published' | 'preparing' | 'data-only' | 'updating'; missing?: boolean; partial?: boolean; noOpportunity?: boolean; date?: string; backgroundUpdating?: boolean; variedWeather?: boolean; aqiByHour?: Readonly<Record<number, number>> } = {}) {
+export function sharedJournalFixture(options: { now?: string; edition?: number; slot?: JournalEditionSlot; status?: 'published' | 'preparing' | 'data-only' | 'updating'; missing?: boolean; partial?: boolean; noOpportunity?: boolean; date?: string; backgroundUpdating?: boolean; variedWeather?: boolean; editorialDisabled?: boolean; aqiByHour?: Readonly<Record<number, number>> } = {}) {
   let input = generationFixture();
   if(options.date){
     const shift=Date.parse(options.date)-Date.parse(input.evidence.target.localDate);
@@ -45,7 +45,7 @@ export function sharedJournalFixture(options: { now?: string; edition?: number; 
   }
   const slot = options.slot ?? editionSlotFromInstant(options.now ?? input.now);
   const edition = { id: `synthetic-edition-${number}`, edition: number, slot, digest: `synthetic-digest-${number}`, evidenceId: models.evidence.id, contentGeneratedAt: input.now, publishedAt: input.now };
-  const read = { status, backgroundUpdating: options.backgroundUpdating ?? (status === 'preparing' || status === 'updating'), models, body, projection: projectJournalModels(models, fusion),
+  const read = { status, editorialDisabled: options.editorialDisabled ?? false, backgroundUpdating: options.backgroundUpdating ?? (status === 'preparing' || status === 'updating'), models, body, projection: projectJournalModels(models, fusion),
     edition: status === 'published' ? edition : null, recordedEdition: { id: edition.id, edition: number, slot: edition.slot, contentGeneratedAt: input.now, publishedAt: input.now }, projectedAt: options.now ?? input.now,
     latest: { evidenceId: models.evidence.id, checkSequence: 1, weatherCheckedAt: input.now },
     contentGeneratedAt: status === 'published' ? input.now : null, weatherCheckedAt: input.now,

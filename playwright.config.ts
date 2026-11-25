@@ -11,7 +11,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "wide", use: { browserName: "chromium", viewport: { width: 1440, height: 1000 } } },
+    { name: "wide", use: { browserName: "chromium", viewport: { width: 1440, height: 900 } } },
     { name: "narrow", use: { browserName: "chromium", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
     { name: "reduced-motion", use: { browserName: "chromium", viewport: { width: 390, height: 844 }, reducedMotion: "reduce" } },
   ],

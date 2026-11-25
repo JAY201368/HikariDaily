@@ -524,6 +524,7 @@ export function createJournalReader(
             // Internal adapters derive legacy observations from this same checked snapshot.
             // Public serialization selects observer fields and excludes the spatial grid.
             models,
+            editorialDisabled: !config?.enabled,
             backgroundUpdating: pendingWork || !!refreshEventId || !!weatherRefresh,
             status: result?.applicable
                 ? ('published' as const)

@@ -4,7 +4,7 @@ import { sharedJournalFixture } from '../fixtures/shared-journal';
 import { bookHtml, detailHtml, newspaperHtml, pageHtml } from '../../src/components/prototype-frontend/adapter';
 import fieldcraft from '../../src/content/knowledge/original-fieldcraft.v1.json';
 import {
-    journalAdviceHtml, journalBookHtml, journalIdentity, journalLightHtml, journalSourcesHtml, journalStatus,
+    journalAdviceHtml, journalBookHtml, journalIdentity, journalLightHtml, journalSourcesHtml, journalStaticEditorialHtml, journalStatus,
     journalSunsetHtml, journalTimelineDetailHtml, journalWindowHtml,
 } from '../../src/components/prototype-frontend/journal-view';
 describe('shared journal presentation', () => {
@@ -29,18 +29,56 @@ describe('shared journal presentation', () => {
             `<dt>当前期次</dt><dd>${label}（${time}） · 第 ${edition} 期</dd>`,
         );
     });
-    it.each([
-        { status: 'preparing', label: '正在准备当地天气数据。 · 后台正在检查或更新' },
-        { status: 'data-only', label: '天气与摄影数据版' },
-    ] as const)('renders the pre-morning $status dateline and foundation sources', async ({ status, label }) => {
+    it.each(['preparing', 'data-only'] as const)('prints the pre-morning %s data edition', async status => {
         const f = sharedJournalFixture({ status, now: '2026-11-17T02:30:00+08:00' });
         const { data, journal } = await f.service(f.location.id);
-        expect(journal!.edition).toBeNull();
-        expect(journal!.recordedEdition?.slot).toBe('morning');
-        expect(newspaperHtml(data!, null, journal!)).toContain(`<span>${journal!.localDate} · ${label}</span>`);
-        expect(detailHtml(data!, 'sources', 2, null, journal!)).toContain(
-            '<dt>当前期次</dt><dd>天气与摄影数据版</dd>',
-        );
+        const paper = newspaperHtml(data!, null, journal!);
+        expect(paper).toContain(`<span>${journal!.localDate} · 天气与摄影数据版</span>`);
+        expect(paper).toContain('晨刊出刊时段从北京时间 08:00 开始');
+        expect(detailHtml(data!, 'sources', 2, null, journal!)).toContain('<dt>当前期次</dt><dd>天气与摄影数据版</dd>');
+    });
+    it('distinguishes disabled editorial from a legacy snapshot without a configuration signal', async () => {
+        const f = sharedJournalFixture({status: 'data-only', editorialDisabled: true});
+        const { data, journal } = await f.service(f.location.id);
+        expect(journal!.editorialDisabled).toBe(true);
+        expect(newspaperHtml(data!, null, journal!)).toContain('站点尚未启用 AI 撰稿');
+        delete journal!.editorialDisabled;
+        const staticHtml = journalStaticEditorialHtml(journal!);
+        expect(staticHtml).toContain('本期尚无已发布的总编手记与外拍专栏');
+        expect(staticHtml).not.toContain('尚未启用 AI');
+        expect(staticHtml).toContain('今日候选拍摄时段');
+        for (const item of journal!.body!.genres) expect(staticHtml).toContain(`id="static-chapter-${item.genre}"`);
+    });
+    it('keeps short, past, blocked and unknown windows out of candidate summaries and prints the remaining time', async () => {
+        const f = sharedJournalFixture({status: 'data-only'});
+        const {journal} = await f.service(f.location.id);
+        const body = journal!.body!, base = body.timeline.windows[0];
+        const remainingRange = {start: '2026-11-17T09:37:00+08:00', end: '2026-11-17T10:00:00+08:00'};
+        const valid = {...base, id:'valid', genre:'landscape' as const, status:'ongoing' as const, qualification:'eligible' as const, short:false, remainingRange};
+        body.timeline.windows = [valid, {...valid,id:'past',status:'past'}, {...valid,id:'short',short:true},
+            {...valid,id:'blocked',qualification:'blocked'}, {...valid,id:'unknown',qualification:'unknown'}];
+        const html = journalBookHtml(journal!);
+        expect(html).toContain('09:37–10:00</button>');
+        expect([...html.matchAll(/data-window-id="([^"]+)"/g)].map(m => m[1])).toEqual(['valid']);
+    });
+    it('keeps the published head and other columns when one chapter awaits reprint', async () => {
+        const f = sharedJournalFixture();
+        const {data, journal} = await f.service(f.location.id);
+        const editorial = journal!.body!.editorial!;
+        editorial.chapters.portrait = null;
+        editorial.pendingGenres.push('portrait');
+        const staticHtml = journalStaticEditorialHtml(journal!);
+        expect(staticHtml).toContain(editorial.frontPage.headline);
+        expect(staticHtml).toContain('本篇待补印');
+        const book = journalBookHtml(journal!).split('</article>');
+        expect(book[1]).toContain('本篇待补印');
+        expect(book[1]).not.toContain('journal-film-card');
+        expect(book[2]).toContain('journal-film-card');
+        const paper = newspaperHtml(data!, null, journal!);
+        const [main, atlas] = paper.split('<div class="journal-atlas">');
+        expect(main).toContain(editorial.frontPage.paragraphs[0]);
+        expect(atlas).not.toContain(editorial.frontPage.paragraphs[0]);
+        for (const item of journal!.body!.genres) expect(main).toContain(`data-genre-target="${item.genre}"`);
     });
     it('honors an explicit fixture slot even when reading during a later slot', async () => {
         const f = sharedJournalFixture({ slot: 'morning', now: '2026-11-17T14:30:00+08:00' });
@@ -61,7 +99,7 @@ describe('shared journal presentation', () => {
         });
         const { data, journal } = await f.service(f.location.id);
         const paper = newspaperHtml(data!, null, journal!);
-        expect(paper).toContain('首期日刊正在准备');
+        expect(paper).toContain('本期总编手记与外拍专栏正在准备');
         expect(journal!.body!.risks.filter(risk => risk.code === 'air-quality').length).toBeGreaterThan(3);
         expect(paper.match(/class="briefing-risk"[^>]*>(.*?)<\/div>/s)?.[1]).toBe(
             '<ul><li>15–17 时空气不健康（美国标准 AQI 最高 157），户外别久留</li></ul>',
@@ -100,13 +138,38 @@ describe('shared journal presentation', () => {
             expect(right).toContain(chapter.film.note);
             expect(right).not.toContain('示例 · ');
             expect(right).toContain('class="film-can"');
-            expect(right).toContain(`data-diagram="${item.genre === 'landscape' ? 'horizon' : item.genre}"`);
+            expect(left).toContain(`data-diagram="${item.genre === 'landscape' ? 'horizon' : item.genre}"`);
             expect(spreads[index].match(/class="paper-action journal-page-link"/g)).toHaveLength(1);
         }
         Object.assign(journal!.body!.editorial!.chapters.landscape!.film,{type:'彩色反转片',sensitivity:'低感'});
         const landscape = journalBookHtml(journal!).split('</article>')[0];
         expect(landscape).toContain('FUJICHROME PROVIA 100F');
         expect(landscape).not.toContain('示例 · ');
+    });
+    it('matches all nine editorial film combinations to their printed can and caption', async () => {
+        const f = sharedJournalFixture();
+        const {journal} = await f.service(f.location.id);
+        const film = journal!.body!.editorial!.chapters.landscape!.film;
+        const cans = {
+            '彩色负片': ['Kodak GOLD 200', 'Kodak ULTRAMAX 400', 'Kodak PORTRA 800'],
+            '黑白负片': ['ILFORD DELTA 100', 'ILFORD DELTA 400', 'ILFORD DELTA 3200'],
+            '彩色反转片': ['FUJICHROME PROVIA 100F', null, null],
+        } as const;
+        for (const type of ['彩色负片','黑白负片','彩色反转片'] as const) {
+            for (const [i,sensitivity] of (['低感','中感','较高感'] as const).entries()) {
+                Object.assign(film,{type,sensitivity});
+                const card = journalBookHtml(journal!).split('<section class="journal-film-card"')[1].split('</section>')[0];
+                expect(card).toContain(`<strong>${type} · ${sensitivity}</strong>`);
+                expect(card).toContain(film.note);
+                const stock = cans[type][i];
+                if (stock) expect(card).toContain(`alt="${stock}"`);
+                else {
+                    expect(card).toContain(`aria-label="彩色反转片 · ${sensitivity}胶片罐示意"`);
+                    expect(card).toContain(`>${sensitivity}</text>`);
+                    expect(card).not.toContain('100F');
+                }
+            }
+        }
     });
     it('renders complete authored prose and groups repeated evidence once per sheet', async () => {
         const f = sharedJournalFixture();
@@ -219,7 +282,8 @@ describe('shared journal presentation', () => {
 
         opportunity.reasons = [radiation];
         opportunity.action = '先沿岸线安排前景。再补拍近处细节。';
-        expect(reason()).toBe('先沿岸线安排前景。');
+        expect(reason()).toBe('气溶胶光学厚度预报为 0.10。');
+        expect(detailHtml(data!, `window-${window.id}`, 8, null, journal!)).not.toContain(opportunity.action);
         const evidence = html().split('<details class="detail-evidence"><summary>判断依据与气象说明</summary>')[1].split('</details>')[0];
         expect(evidence).toContain('<dl class="detail-telemetry-summary">');
         expect(evidence).toContain('<dt>气溶胶光学厚度（550 nm）</dt><dd><strong>0.10</strong>');
@@ -279,7 +343,7 @@ describe('shared journal presentation', () => {
         const overview = group.split('data-detail-section="overview"')[1].split('</section>')[0];
         expect(overview).toContain('共合并 4 个连续子时段');
         expect(overview).toContain(`<p>${summary}</p>`);
-        expect(overview).toContain('改从室内取景');
+        expect(overview).not.toContain('改从室内取景');
         expect(group).toContain('<details class="timeline-past-group"><summary>分段变化明细 · 共 3 段（归并自 4 个子时段）</summary>');
         const segments = group.split('aria-label="包含子时段"')[1].split('</table>')[0];
         expect([...segments.matchAll(/<time>([^<]+)<\/time>/gu)].map(([, value]) => value))

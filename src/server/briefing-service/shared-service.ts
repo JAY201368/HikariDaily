@@ -49,6 +49,7 @@ export function createSharedBriefingService(deps: SharedBriefingDependencies) {
         const journal: SharedJournalRead = SharedJournalReadSchema.parse({
           schemaVersion: 'shared-journal-read-v1', status: read.status === 'place-not-registered' ? 'preparing' : read.status,
           backgroundUpdating: read.status === 'place-not-registered' || ('backgroundUpdating' in read && read.backgroundUpdating),
+          ...('editorialDisabled' in read && read.editorialDisabled ? { editorialDisabled: true } : {}),
           location: viewLocation, localDate, projectedAt: now, body, projection, modelDetails: projectModelDetails(models),
           edition: read.edition, recordedEdition: 'recordedEdition' in read ? read.recordedEdition : null,
           latest: 'latest' in read ? read.latest : null,

@@ -52,7 +52,7 @@ export const SharedJournalModelDetailsSchema = z.strictObject({
 const recordedEdition = z.strictObject({ id: text, edition: z.number().int().positive(), slot: EditionSlotSchema, contentGeneratedAt: InstantSchema, publishedAt: InstantSchema });
 export const SharedJournalReadSchema = z.strictObject({
   schemaVersion: z.literal('shared-journal-read-v1'),
-  status: z.enum(['published', 'preparing', 'data-only', 'updating', 'storage-unavailable']), backgroundUpdating: z.boolean(),
+  status: z.enum(['published', 'preparing', 'data-only', 'updating', 'storage-unavailable']), backgroundUpdating: z.boolean(), editorialDisabled: z.literal(true).optional(),
   location: LocationSchema, localDate: SourceTargetSchema.shape.localDate, projectedAt: InstantSchema,
   body: PublicJournalContentSchema.nullable(), projection: PublicJournalProjectionSchema.nullable(), modelDetails: SharedJournalModelDetailsSchema.nullable(),
   edition: recordedEdition.extend({ digest: text, evidenceId: text }).nullable(), recordedEdition: recordedEdition.nullable(),
