@@ -136,7 +136,7 @@ export function createFoundation(models: ModelArtifact, fusion: z.infer<typeof F
     const first = mainWindows[0];
     const indoorAlternative = '在室内拍窗边静物或人物，拉开主体与背景的间隔，用窗光勾出轮廓。';
     const blocked = p.selection.state === 'blocked' || (!first && p.risks.some(r => r.code !== 'air-quality'));
-    const shoot = (window: typeof windows[number]) => `${rangeText(window.remainingRange ?? window.range)}拍${opportunities.get(window.opportunityId)!.title}。`;
+    const shoot = (window: typeof windows[number]) => `${rangeText(window.range)}${window.short ? '可就近拍' : '拍'}${opportunities.get(window.opportunityId)!.title}。`;
     const lead = first
         ? `${shoot(first)}${opportunities.get(first.opportunityId)!.action}${mainWindows[1] ? shoot(mainWindows[1]) : opportunities.get(first.opportunityId)!.alternative}`
         : `${blocked ? '户外安排受天气风险影响，改拍室内题材。' : '今日暂无户外主推时段。'}${indoorAlternative}`;
@@ -146,7 +146,7 @@ export function createFoundation(models: ModelArtifact, fusion: z.infer<typeof F
     const dayLight = p.components.filter(c => c.phase !== 'night' && c.directDiffuse.value !== null);
     const overlaps = (a: typeof e.requestedRange, b: typeof e.requestedRange) =>
         Date.parse(a.start) < Date.parse(b.end) && Date.parse(b.start) < Date.parse(a.end);
-    const primaryLight = (first && dayLight.find(c => overlaps(c.range, first.remainingRange ?? first.range))) ?? dayLight[0];
+    const primaryLight = (first && dayLight.find(c => overlaps(c.range, first.range))) ?? dayLight[0];
     const lightAction = {
         direct: '用侧光勾出立体轮廓，让投影成为画面的一部分。',
         diffuse: '让主体朝向开阔天面，拍出面部或静物柔和的明暗过渡。',
@@ -185,7 +185,7 @@ export function createFoundation(models: ModelArtifact, fusion: z.infer<typeof F
                 ? windows.find(w => w.genre === g && w.short && w.status !== 'past' && w.qualification === 'eligible') : undefined;
             const selectedWindow = main ?? brief;
             const selected = selectedWindow && opportunities.get(selectedWindow.opportunityId);
-            const intro = main ? shoot(main) : brief ? `${rangeText(brief.remainingRange ?? brief.range)}可就近拍${selected!.title}。`
+            const intro = selectedWindow ? shoot(selectedWindow)
                 : p.genres[g].state === 'blocked' || blocked ? '户外时段有天气风险，安排室内拍摄。'
                     : p.genres[g].state === 'unknown' ? '户外拍摄时段的天气资料不足。' : '今日暂无户外主推时段。';
             const action = selected?.action ?? indoorAlternative;
@@ -199,7 +199,8 @@ export function createFoundation(models: ModelArtifact, fusion: z.infer<typeof F
                 goals: [...new Set(os.map(o => o.goal))].map(goal => {
                     const items = os.filter(o => o.goal === goal);
                     const windowIds = items.flatMap(o => o.windowIds);
-                    const best = windows.find(w => windowIds.includes(w.id) && w.qualification === 'eligible' && w.status !== 'past' && !w.short);
+                    const eligible = windows.filter(w => windowIds.includes(w.id) && w.qualification === 'eligible' && w.status !== 'past');
+                    const best = eligible.find(w => !w.short) ?? eligible.find(w => w.short);
                     const o = best ? opportunities.get(best.opportunityId)! : items[0];
                     const plan = best ? `${shoot(best)}${o.action}` : `${o.title}暂无主推时段。${indoor}`;
                     return { goal, copy: section(`goal:${goal}`, plan, `${plan}${best ? o.alternative : '靠近窗框取景，用前景线条引出主体。'}`), opportunities: items, windowIds };

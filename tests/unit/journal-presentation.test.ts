@@ -174,6 +174,75 @@ describe('shared journal presentation', () => {
         expect(detail('timeline')).toContain('今日可拍时段均已结束。');
     });
 
+    it('prioritizes useful schedule reasons and keeps numeric evidence in the disclosure', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const body = journal!.body!;
+        const window = body.timeline.windows[0];
+        body.timeline.windows = [window];
+        const opportunity = body.genres.flatMap(g => g.goals.flatMap(goal => goal.opportunities))
+            .find(o => o.id === window.opportunityId)!;
+        const aod = '550纳米整柱AOD为0.10。';
+        const radiation = '对应预报区间总短波辐射约500瓦/平方米。';
+        const windowReason = '侧光能勾出地形轮廓。';
+        const opportunityReason = '远景轮廓适合叠出层次。';
+        const decision = '优先给宽画幅留出取景时间。';
+        const blocker = '阵风较强，改从室内取景。';
+        const html = () => detailHtml(data!, 'timeline', 8, null, journal!);
+        const reason = () => html().match(/<td class="schedule-reason">([^<]*)<\/td>/u)?.[1];
+        window.qualification = 'blocked';
+        window.blockers = ['NEW_RISK_DIAGNOSTIC', blocker];
+        window.reasons = [aod, windowReason];
+        opportunity.reasons = [opportunityReason];
+        body.fusion.windowDecisions = [{windowId: window.id, preferred: false, reason: `${aod}${decision}`}];
+        expect(reason()).toBe(blocker);
+
+        window.blockers = [];
+        window.qualification = 'eligible';
+        expect(reason()).toBe(decision);
+        delete body.fusion.windowDecisions;
+        expect(reason()).toBe(windowReason);
+        window.reasons = [aod];
+        expect(reason()).toBe(opportunityReason);
+
+        opportunity.reasons = [radiation];
+        opportunity.action = '先沿岸线安排前景。再补拍近处细节。';
+        expect(reason()).toBe('先沿岸线安排前景。');
+        const evidence = html().split('<details class="detail-evidence"><summary>判断依据与气象说明</summary>')[1].split('</details>')[0];
+        expect(evidence).toContain('气溶胶光学厚度预报为 0.10。');
+        expect(evidence).toContain(radiation);
+
+        window.qualification = 'unknown';
+        expect(reason()).toBe('气溶胶光学厚度预报为 0.10。');
+    });
+
+    it('shows only active goal chips and keeps ended windows in the related schedule', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const body = journal!.body!;
+        const landscape = body.genres.find(g => g.genre === 'landscape')!;
+        const goal = landscape.goals[0];
+        const window = body.timeline.windows.find(w => goal.windowIds.includes(w.id))!;
+        const past = Array.from({length: 12}, (_, i) => ({...window, id: `goal-past-${i}`, status: 'past' as const}));
+        const ongoing = {...window, id: 'goal-ongoing', status: 'ongoing' as const};
+        const future = {...window, id: 'goal-future', status: 'future' as const};
+        body.timeline.windows = [...past, ongoing, future];
+        goal.windowIds = body.timeline.windows.map(w => w.id);
+        const html = () => detailHtml(data!, 'advice-landscape', 8, null, journal!);
+        const goals = () => html().split('data-detail-section="goals"')[1].split('data-detail-section="manual"')[0];
+        const schedule = html().split('data-detail-section="windows"')[1].split('data-detail-section="goals"')[0];
+
+        expect([...goals().matchAll(/class="window-time-chip" data-detail="window-([^"]+)"/g)].map(([, id]) => id))
+            .toEqual([ongoing.id, future.id]);
+        expect(schedule).toContain('<details class="timeline-past-group"><summary>今日已结束 · 共 12 段</summary>');
+        for (const w of past) expect(schedule).toContain(`class="table-open-btn" data-detail="window-${w.id}"`);
+
+        for (const w of body.timeline.windows) w.status = 'past';
+        expect(goals()).not.toContain('window-time-chip');
+        expect(goals()).toContain('<p class="note">今日 14 段相关时段均已结束，可在上方「相关时段」展开查看。</p>');
+        expect(html()).toContain('<details class="timeline-past-group" open><summary>今日已结束 · 共 14 段</summary>');
+    });
+
     it('consolidates genre references and leaves each manual anchor and full paragraph intact', async () => {
         const f = sharedJournalFixture();
         const { data, journal } = await f.service(f.location.id);

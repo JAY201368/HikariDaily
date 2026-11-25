@@ -210,7 +210,7 @@ export function sunsetHeatmapHtml(sequence: SunsetModel['sequence'], thresholds:
         return `<tr><th scope="row">${e(label)}</th>${frames.map((frame, index) => {
             const cell = cellsByFrame[index].get(key);
             const tier = tone(cell?.score ?? null);
-            const strength = tier === 'unknown' ? '未知' : `${heatmapLevels[tier - 1]}（${cell!.score!.toFixed(3)}）`;
+            const strength = tier === 'unknown' ? '未知' : heatmapLevels[tier - 1];
             const info = e(`${time(frame.at)} · ${label} · 着色强度 ${strength} · 覆盖率 ${cell ? coverage(cell.coverageFraction) : '未知'}`);
             return `<td><button type="button" class="hm-cell hm-tone-${tier}" data-hm-info="${info}" title="${info}" aria-label="${info}"></button></td>`;
         }).join('')}</tr>`;

@@ -54,16 +54,24 @@ test('handbook fills the reading layer and closes from its background', async ({
   const reader = page.locator('#peer-reader');
   await expect(reader).toHaveAttribute('data-phase', 'reading');
   await expect(reader.locator('.peer-toolbar')).toBeHidden();
-  await expect(page.locator('#book-nav [aria-current]')).toBeFocused();
+  const navigation = reader.locator('#book-nav');
+  const current = navigation.locator('[aria-current]');
+  const inactive = navigation.locator('[data-genre]:not([aria-current])').first();
+  await expect(current).toBeFocused();
+  await expect(current).toHaveCSS('color', 'rgb(248, 240, 220)');
+  await expect(current).toHaveCSS('border-bottom-color', 'rgb(227, 154, 116)');
+  await expect(inactive).toHaveCSS('color', 'rgba(245, 236, 215, 0.72)');
+  await inactive.hover();
+  await expect(inactive).toHaveCSS('color', 'rgb(255, 248, 232)');
 
   if (test.info().project.name === 'wide') {
     const book = await page.locator('#spreads').boundingBox();
-    const navigation = await page.locator('#book-nav').boundingBox();
+    const navBounds = await navigation.boundingBox();
     expect(book).not.toBeNull();
-    expect(navigation).not.toBeNull();
+    expect(navBounds).not.toBeNull();
     expect(book!.width).toBeGreaterThan(1000);
     expect(book!.y).toBeGreaterThan(80);
-    expect(navigation!.y + navigation!.height).toBeLessThan(950);
+    expect(navBounds!.y + navBounds!.height).toBeLessThan(950);
   }
 
   await page.locator('.peer-surface').click({ position: { x: 5, y: 5 } });

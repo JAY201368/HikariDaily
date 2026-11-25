@@ -4,7 +4,7 @@ import type { Briefing, Genre } from '../../domain/types';
 import type { SharedJournalRead } from '../../shared/journal-read';
 import { editionSlotLabel, editionSlotScheduleLabel, scheduledEditionSlot } from '../../shared/journal-schedule';
 import {
-    cleanReaderProse, genreDisplayState, humanizeDiagnostics, isTechnicalDiagnostic,
+    cleanReaderProse, genreDisplayState, humanizeDiagnostics, isTechnicalDiagnostic, isTelemetryDiagnostic,
     mergeTimedNotes, qualificationBadge,
 } from './journal-format';
 import { diagramHtml, escapeHtml as e, genreNames, genres, notes, range, solarHtml, stamp, time } from './adapter';
@@ -262,18 +262,20 @@ function windowOpen(window: Window, label: string, className: string) {
 
 function scheduleTable(body: Body, windows: Window[], label: string) {
     const decisions = new Map(body.fusion.windowDecisions?.map(decision => [decision.windowId, decision.reason]));
-    const titles = new Map(opportunities(body).map(opportunity => [opportunity.id, opportunity.title]));
+    const byId = new Map(opportunities(body).map(opportunity => [opportunity.id, opportunity]));
     const ordered = [...windows].sort((a, b) => Number(b.status === 'ongoing') - Number(a.status === 'ongoing') ||
         Date.parse(a.range.start) - Date.parse(b.range.start));
     const rows = ordered.map(window => {
         const badge = qualificationBadge(window.qualification) ?? (window.short ? '短时机会' : null);
+        const opportunity = byId.get(window.opportunityId);
         const candidates = humanizeDiagnostics([
-            ...window.blockers, decisions.get(window.id) ?? '', ...window.reasons,
-        ]).filter(reason => !isTechnicalDiagnostic(reason));
-        const reason = candidates[0]?.match(/^[^。！？]+[。！？]?/u)?.[0] ?? '—';
+            ...window.blockers, decisions.get(window.id) ?? '', ...window.reasons, ...(opportunity?.reasons ?? []),
+        ].flatMap(text => text.match(/[^。！？]+[。！？]?/gu) ?? [])).filter(reason => !isTechnicalDiagnostic(reason));
+        const action = window.qualification === 'eligible' ? opportunity?.action.trim().match(/^[^。！？]+[。！？]?/u)?.[0] : undefined;
+        const reason = candidates.find(text => !isTelemetryDiagnostic(text)) ?? action ?? candidates[0] ?? '—';
         return `<tr data-window-genre="${window.genre}">
 <th scope="row"><time>${e(range(window.range))}</time></th>
-<td><span class="schedule-genre" data-genre="${window.genre}">${genreNames[window.genre]}</span><strong>${e(titles.get(window.opportunityId) ?? '拍摄时段')}</strong>
+<td><span class="schedule-genre" data-genre="${window.genre}">${genreNames[window.genre]}</span><strong>${e(opportunity?.title ?? '拍摄时段')}</strong>
 ${badge ? statePill(badge, window.qualification === 'blocked' ? 'risk' : window.qualification === 'unknown' ? 'muted' : 'warn') : ''}</td>
 <td>${windowStatusPill(window)}</td><td class="schedule-reason">${e(reason)}</td><td>${windowOpen(window, '详情', 'table-open-btn')}</td>
 </tr>`;
@@ -334,8 +336,14 @@ export function journalAdviceHtml(journal: SharedJournalRead, genre: Genre) {
     const windows = body.timeline.windows.filter(w => w.genre === genre);
     const groups = scheduleGroups(body, windows);
     const byId = new Map(windows.map(w => [w.id, w]));
-    const goals = item.goals.map(goal => `<section class="detail-goal"><h4>${e(goal.opportunities[0]?.title ?? '拍摄目标')}</h4>${prose(goal.copy.full)}
-<div class="detail-goal-times">${goal.windowIds.flatMap(id => byId.get(id) ?? []).map(w => windowOpen(w, range(w.range), 'window-time-chip')).join('')}</div></section>`).join('');
+    const goals = item.goals.map(goal => {
+        const goalWindows = goal.windowIds.flatMap(id => byId.get(id) ?? []);
+        const active = goalWindows.filter(w => w.status !== 'past');
+        const pastCount = goalWindows.length - active.length;
+        const times = active.length ? `<div class="detail-goal-times">${active.map(w => windowOpen(w, range(w.range), 'window-time-chip')).join('')}</div>`
+            : pastCount ? paragraph(`今日 ${pastCount} 段相关时段均已结束，可在上方「相关时段」展开查看。`, 'note') : '';
+        return `<section class="detail-goal"><h4>${e(goal.opportunities[0]?.title ?? '拍摄目标')}</h4>${prose(goal.copy.full)}${times}</section>`;
+    }).join('');
     const manualItems = journalManualParts.map(part => ({ id: `manual-${part}`, label: manualNames[part] }));
     const manual = journalManualParts.map((part, index) => `<section class="detail-manual-part" id="detail-sec-${manualItems[index].id}" data-detail-section="${manualItems[index].id}" data-copy-id="${e(item.manual[part].id)}"><h4 tabindex="-1">${manualNames[part]}</h4>${prose(item.manual[part].full)}</section>`).join('');
     const methods = humanizeDiagnostics(item.goals.flatMap(goal => goal.opportunities.flatMap(o => o.approximations)));

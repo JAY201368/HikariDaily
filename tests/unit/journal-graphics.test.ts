@@ -91,8 +91,9 @@ describe('journal graphics', () => {
         expect(html.indexOf(first.at)).toBeLessThan(html.indexOf(second.at));
         expect(html.indexOf('250–280° 西')).toBeLessThan(html.indexOf('350–10° 北'));
         expect(html.match(/class="hm-cell hm-tone-unknown"/g)).toHaveLength(2);
-        expect(html).toContain('着色强度 很低（0.000） · 覆盖率 100%');
-        expect(html).toContain('着色强度 很高（0.300） · 覆盖率 80%');
+        expect(html).toContain('着色强度 很低 · 覆盖率 100%');
+        expect(html).toContain('着色强度 很高 · 覆盖率 80%');
+        expect(html).not.toMatch(/（\d+\.\d+）/u);
         expect(html).toContain('data-heatmap-readout aria-live="polite"');
         expect(html).not.toContain('<details');
     });

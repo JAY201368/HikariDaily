@@ -66,10 +66,29 @@ describe('journal generation boundaries', () => {
     it('writes absolute time ranges into foundation sections and keeps fused recommendation order', () => {
         const models = prepareJournalModels(generationFixture('absolute-foundation'));
         const fusion = fuseJournalAnalysis(models.photography, models.sunset, null);
+        const main = models.photography.windows.find(w => w.id === fusion.mainWindowIds[0])!;
+        const opportunity = models.photography.opportunities.find(o => o.id === main.opportunityId)!;
+        const start = Date.parse(main.range.start), end = Date.parse(main.range.end);
+        const midpoint = new Date((start + end) / 2).toISOString();
+        main.status = 'ongoing';
+        main.remainingRange = {start: midpoint, end: main.range.end};
+        main.remainingMinutes = (end - start) / 120000;
+        const light = models.photography.components.find(c => c.phase !== 'night' && c.directDiffuse.value !== null)!;
+        const earlyLight = {start: main.range.start, end: midpoint};
+        models.photography.components = [
+            {...light, range: {start: new Date(start - 3600000).toISOString(), end: main.range.start}},
+            {...light, range: earlyLight},
+            {...light, range: main.remainingRange},
+        ];
         const body = createFoundation(models, fusion);
         const windows = body.timeline.windows;
-        expect(body.lead.short).toMatch(/\d{2}:\d{2}—\d{2}:\d{2}拍/);
-        expect(body.light.short).toMatch(/\d{2}:\d{2}—\d{2}:\d{2}/);
+        const genreCopy = body.genres.find(g => g.genre === main.genre)!;
+        const recommendation = `${rangeText(main.range)}拍${opportunity.title}。`;
+        expect(body.lead.short).toContain(recommendation);
+        expect(body.timeline.introduction.full).toContain(recommendation);
+        expect(genreCopy.advice.short).toContain(recommendation);
+        expect(genreCopy.manual.timing.short).toContain(recommendation);
+        expect(body.light.short).toContain(rangeText(earlyLight));
         expect(body.sunset.copy.short).toMatch(/\d{2}:\d{2}—\d{2}:\d{2}/);
         for (const {genre, state} of body.genres) {
             expect(state.waitingWindowIds).toEqual(fusion.waitingWindowIds.filter(id => windows.some(w => w.id === id && w.genre === genre)));
@@ -77,6 +96,27 @@ describe('journal generation boundaries', () => {
         for (const copy of allCopies(body)) {
             expect(copy.short + copy.full).not.toMatch(/现在 \d{2}:\d{2}|正在进行|刚刚过去|还有 \d+ 分钟|风险资格|通透分项|直漫混合|COVERAGE_INCOMPLETE/);
         }
+    });
+
+    it('recommends the same full short window in genre advice and goal copy', () => {
+        const models = prepareJournalModels(generationFixture('short-only-foundation'));
+        const p = models.photography;
+        const short = p.windows.find(w => w.qualification === 'eligible' && w.status !== 'past')!;
+        const opportunity = p.opportunities.find(o => o.id === short.opportunityId)!;
+        const remainingRange = {start: new Date(Date.parse(short.range.end) - 300000).toISOString(), end: short.range.end};
+        Object.assign(short, {status: 'ongoing', short: true, remainingRange, remainingMinutes: 5});
+        p.windows = [short];
+        p.opportunities = [opportunity];
+        p.genres[short.genre].state = 'short-only';
+        const fusion = fuseJournalAnalysis(p, models.sunset, null);
+        const body = createFoundation(models, fusion);
+        const genre = body.genres.find(g => g.genre === short.genre)!;
+        const plan = `${rangeText(short.range)}可就近拍${opportunity.title}。${opportunity.action}`;
+        expect(short.range.start).not.toBe(remainingRange.start);
+        expect(genre.advice).toMatchObject({short: plan, full: plan + opportunity.alternative});
+        expect(genre.goals[0].copy).toMatchObject({short: plan, full: plan + opportunity.alternative});
+        expect(genre.manual.timing.short).toContain(`${rangeText(short.range)}可就近拍`);
+        expect(checkJournal(body, models, fusion, null, []).passed).toBe(true);
     });
 
     it('retains a known local sunset peak when overall coverage is insufficient', () => {

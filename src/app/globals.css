@@ -610,6 +610,9 @@ body.peer-objects .peer-reader .book-shell{display:block}
 body.peer-objects .peer-reader .book-cover{display:block!important;height:610px}
 body.peer-objects .peer-reader .book-page{overflow:hidden}
 body.peer-objects .peer-reader .book-nav{position:relative!important;inset:auto!important;margin:24px auto 0!important;display:flex;justify-content:center;color:#f5ecd7;visibility:visible!important;background:none!important;border:0!important}
+body.peer-objects .peer-reader .book-nav button{color:#f5ecd7b8}
+body.peer-objects .peer-reader .book-nav button:hover{color:#fff8e8}
+body.peer-objects .peer-reader .book-nav button[aria-current]{color:#f8f0dc;border-bottom-color:#e39a74}
 body.peer-objects .peer-reader .subscription{position:relative;width:min(570px,100%);margin:0 auto;transform:none;min-height:570px}
 .peer-reader[data-object=subscription] .peer-toolbar{display:none}
 .peer-reader[data-object=subscription] .peer-surface{height:100%;display:flex;flex-direction:column;padding:32px 24px}

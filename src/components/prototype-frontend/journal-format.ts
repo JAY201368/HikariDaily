@@ -69,6 +69,10 @@ export function isTechnicalDiagnostic(text: string): boolean {
         /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+(?:[:][\w:-]+)?$/u.test(text);
 }
 
+export function isTelemetryDiagnostic(text: string): boolean {
+    return /^(?:天气证据\s*[：:]\s*)?(?:气溶胶光学厚度(?:预报)?|550纳米整柱AOD|对应预报区间总短波辐射|能见度预报)\s*(?:为|约|[：:])?\s*\d/u.test(text);
+}
+
 /** Published prose is displayed as authored. Diagnostics are formatted separately. */
 export function cleanReaderProse(text: string): string {
     return text;

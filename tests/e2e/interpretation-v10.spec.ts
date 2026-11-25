@@ -474,7 +474,13 @@ test('explicit synthetic sunset direction and ongoing wait use the public model 
   const cells = heatmap.locator('[data-hm-info]');
   const inspected = cells.nth(20);
   await inspected.focus();
-  await expect(dialog.locator('[data-heatmap-readout]')).toHaveText((await inspected.getAttribute('data-hm-info'))!);
+  const readout = '16:52 · 250–280° 西 · 着色强度 很高 · 覆盖率 90%';
+  await expect(dialog.locator('[data-heatmap-readout]')).toHaveText(readout);
+  await expect(inspected).toHaveAccessibleName(readout);
+  await expect(inspected).toHaveAttribute('title', readout);
+  const technical = dialog.locator('[data-detail-section="technical"] details');
+  await expect(technical).toHaveJSProperty('open', false);
+  await expect(technical.locator('pre')).toContainText('"score": 0.42');
   const unknown = heatmap.locator('button.hm-tone-unknown').first();
   await unknown.hover();
   await expect(dialog.locator('[data-heatmap-readout]')).toContainText('着色强度 未知');
