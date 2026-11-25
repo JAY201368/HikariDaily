@@ -6,7 +6,13 @@ import { createJournalScheduler } from '../src/server/journal/scheduler';
 import { diagnosticCode } from '../src/server/journal/store/diagnostics';
 import { journalSocketPath } from '../src/server/journal/runtime/wake';
 import { closeDatabase } from '../src/server/workspace/db';
+const visitCutoff = process.env.HIKARI_LOCAL_JOURNAL_VISITS_SINCE;
+const visitedSince = visitCutoff === undefined ? undefined : new Date(visitCutoff);
+if (visitedSince && !Number.isFinite(visitedSince.getTime()))
+    throw new Error('Invalid local journal visit cutoff');
 const scheduler = createJournalScheduler({
+    visitedSince,
+    synchronizePins: visitedSince === undefined,
     onError: (error, lease) =>
         console.error(JSON.stringify({
             event: 'journal-worker-error',
@@ -24,7 +30,7 @@ const report = (event: string, error: unknown) =>
 async function scheduleRetry() {
     if (stop.signal.aborted) return;
     try {
-        const due = await nextRetryAt(scheduler.store);
+        const due = await nextRetryAt(scheduler.store, visitedSince);
         if (timer) clearTimeout(timer);
         if (due) {
             const delay = Math.min(2_147_483_647, Math.max(1000, due.getTime() - Date.now()));

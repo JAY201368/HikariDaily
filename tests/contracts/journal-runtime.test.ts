@@ -26,6 +26,7 @@ import {
     queueMetrics,
     withGenerationSlot,
     nextRetryAt,
+    nextQueuedPlace,
 } from '../../src/server/journal/scheduler/queue';
 import { computationInputs, requestRefresh } from '../../src/server/journal/store/runtime';
 import {
@@ -114,6 +115,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             execute?: typeof executeLeasedJournalGeneration;
             prepare?: typeof prepareJournalCheck;
             sunsetParameters?: ReturnType<typeof generationFixture>['sunsetParameters'];
+            visitedSince?: Date;
         } = {},
     ) {
         const errors: unknown[] = [];
@@ -125,6 +127,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const scheduler = createJournalScheduler({
             store,
             synchronizePins: false,
+            visitedSince: options.visitedSince,
             parameters,
             onError: (error) => errors.push(error),
             knowledge: options.knowledge ?? knowledge,
@@ -188,6 +191,35 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
     async function drainChecks(s: ReturnType<typeof setup>) {
         while (await s.scheduler.checkOne()) {}
     }
+
+    it('scopes local worker checks, generation and retries to visits in this session', async () => {
+        const previous = setup();
+        const checked = setup();
+        await checked.visit();
+        expect(await checked.scheduler.checkOne()).toBe(true);
+        const retry = (await checked.store.claim({ kind: 'generate', placeId: checked.id, leaseMs: 60000 }))!;
+        await checked.store.failAttempt(retry, { code: 'worker-error' });
+        await previous.visit();
+
+        at('08:02');
+        const visitedSince = now();
+        const current = setup({ visitedSince });
+        expect(await current.scheduler.tick()).toEqual({ activePlaces: 0, checksCreated: 0 });
+        expect(await current.scheduler.checkOne()).toBe(false);
+        expect(await nextQueuedPlace(current.store)).toBe(checked.id);
+        expect(await nextQueuedPlace(current.store, visitedSince)).toBeNull();
+        expect(await nextRetryAt(current.store)).toBeInstanceOf(Date);
+        expect(await nextRetryAt(current.store, visitedSince)).toBeNull();
+
+        await current.visit();
+        expect(await current.scheduler.checkOne()).toBe(true);
+        expect(await current.scheduler.checkOne()).toBe(false);
+        expect(await nextQueuedPlace(current.store, visitedSince)).toBe(current.id);
+        expect(await current.store.listActivePlaces()).toHaveLength(3);
+
+        await previous.visit();
+        expect(await current.scheduler.checkOne()).toBe(true);
+    });
     async function interruptedCandidate(s: ReturnType<typeof setup>, state: 'pending' | 'ready', finalAttempt = false) {
         await s.visit();
         await drainChecks(s);

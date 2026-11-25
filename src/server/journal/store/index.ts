@@ -161,9 +161,10 @@ export class JournalStore<B,A,P,G=unknown> {
     return this.placeView(row);
   }
   private placeView(row: QueryResultRow) { return { placeId: row.id as string, target: row.target as SourceTarget, pinned: row.pinned as boolean, lastVisitedAt: row.last_visited_at ? iso(row.last_visited_at) : null, activeUntil: row.active_until ? iso(row.active_until) : null }; }
-  async listActivePlaces() {
+  async listActivePlaces(visitedSince?: Date) {
     const now = this.instant();
-    return (await this.pool().query('SELECT * FROM journal_places WHERE pinned OR active_until>$1 ORDER BY id',[now])).rows.map(r => this.placeView(r));
+    return (await this.pool().query(`SELECT * FROM journal_places WHERE (pinned OR active_until>$1)
+      AND ($2::timestamptz IS NULL OR (last_visited_at>=$2 AND active_until>$1)) ORDER BY id`,[now,visitedSince ?? null])).rows.map(r => this.placeView(r));
   }
   /** One hourly check per place / Shanghai date / hour, including concurrent first visits. */
   async enqueueCheck(keyInput: DayKey, hour: number) {
@@ -264,15 +265,24 @@ export class JournalStore<B,A,P,G=unknown> {
     }
   }
   /** SKIP LOCKED skips whole locked days; work on another place/date can continue. */
-  async claim(options: { kind?: 'check' | 'generate'; leaseMs: number; placeId?: string; currentActiveOnly?: boolean }): Promise<Lease | null> {
-    z.strictObject({kind:z.enum(['check','generate']).optional(),leaseMs:z.number().int().positive(),placeId:z.string().optional(),currentActiveOnly:z.boolean().optional()}).parse(options);
+  async claim(options: { kind?: 'check' | 'generate'; leaseMs: number; placeId?: string; currentActiveOnly?: boolean; visitedSince?: Date }): Promise<Lease | null> {
+    z.strictObject({kind:z.enum(['check','generate']).optional(),leaseMs:z.number().int().positive(),placeId:z.string().optional(),currentActiveOnly:z.boolean().optional(),visitedSince:z.date().optional()}).parse(options);
     let cleaned = false;
     const result = await this.transaction(async client => {
       const now = this.instant();
       const runnable = `((j.status IN ('queued','retry_wait') AND j.available_at<=$1) OR (j.status=ANY($2::text[]) AND j.lease_expires_at<=$1))`;
       const targetOnly = options.kind === 'generate' && options.currentActiveOnly && this.options.candidateRecoveryValidator;
       const currentGeneration = targetOnly ? 'AND j.generation_version=(SELECT generation_version FROM journal_days d WHERE d.place_id=j.place_id AND d.local_date=j.local_date)' : '';
-      const days = (await client.query<DayRow>(`SELECT d.*,to_char(d.local_date,'YYYY-MM-DD') AS local_date_text FROM journal_days d WHERE EXISTS (SELECT 1 FROM journal_jobs j WHERE j.place_id=d.place_id AND j.local_date=d.local_date AND ${runnable} AND ($3::text IS NULL OR j.kind=$3) ${currentGeneration}) AND ($4::text IS NULL OR d.place_id=$4) AND (NOT $5::boolean OR (d.local_date=$6 AND EXISTS(SELECT 1 FROM journal_places p WHERE p.id=d.place_id AND (p.pinned OR p.active_until>$1)))) ORDER BY d.local_date,d.place_id FOR UPDATE OF d SKIP LOCKED LIMIT 1`,[now,LEASED_STATES,options.kind ?? null,options.placeId ?? null,options.currentActiveOnly ?? false,shanghaiDay(now)])).rows;
+      const days = (await client.query<DayRow>(`SELECT d.*,to_char(d.local_date,'YYYY-MM-DD') AS local_date_text FROM journal_days d
+        WHERE EXISTS (SELECT 1 FROM journal_jobs j WHERE j.place_id=d.place_id AND j.local_date=d.local_date AND ${runnable} AND ($3::text IS NULL OR j.kind=$3) ${currentGeneration})
+          AND ($4::text IS NULL OR d.place_id=$4)
+          AND (NOT $5::boolean OR d.local_date=$6)
+          AND (NOT $5::boolean AND $7::timestamptz IS NULL OR EXISTS(
+            SELECT 1 FROM journal_places p WHERE p.id=d.place_id
+              AND (NOT $5::boolean OR p.pinned OR p.active_until>$1)
+              AND ($7::timestamptz IS NULL OR (p.last_visited_at>=$7 AND p.active_until>$1))
+          )) ORDER BY d.local_date,d.place_id FOR UPDATE OF d SKIP LOCKED LIMIT 1`,
+        [now,LEASED_STATES,options.kind ?? null,options.placeId ?? null,options.currentActiveOnly ?? false,shanghaiDay(now),options.visitedSince ?? null])).rows;
       if (!days[0]) return null;
       const day = days[0];
       const jobs = (await client.query<JobRow>(`SELECT j.* FROM journal_jobs j WHERE j.place_id=$4 AND j.local_date=$5 AND ${runnable} AND ($3::text IS NULL OR j.kind=$3) ${currentGeneration} ORDER BY j.available_at,j.created_at,j.id FOR UPDATE SKIP LOCKED`,[now,LEASED_STATES,options.kind ?? null,day.place_id,day.local_date_text])).rows;

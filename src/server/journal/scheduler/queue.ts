@@ -49,7 +49,7 @@ export async function synchronizeQueue(store: GenerationStore) {
         [day, now],
     );
 }
-export async function nextQueuedPlace(store: GenerationStore): Promise<string | null> {
+export async function nextQueuedPlace(store: GenerationStore, visitedSince?: Date): Promise<string | null> {
     await synchronizeQueue(store);
     const now = store.instant();
     await store.pool()
@@ -58,7 +58,8 @@ export async function nextQueuedPlace(store: GenerationStore): Promise<string | 
     const row = (
         await store.pool().query(
             `SELECT q.place_id FROM journal_runtime_queue q JOIN journal_places p ON p.id=q.place_id
-      WHERE EXISTS(
+      WHERE ($3::timestamptz IS NULL OR (p.last_visited_at>=$3 AND p.active_until>$1))
+      AND (EXISTS(
         SELECT 1 FROM journal_jobs j
         JOIN journal_days d ON d.place_id=j.place_id AND d.local_date=j.local_date
         LEFT JOIN journal_checks c ON c.id=j.check_id
@@ -67,9 +68,9 @@ export async function nextQueuedPlace(store: GenerationStore): Promise<string | 
       ) OR EXISTS(
         SELECT 1 FROM journal_refresh_requests r JOIN journal_days d ON d.place_id=r.place_id AND d.local_date=r.local_date
         WHERE r.place_id=q.place_id AND ${CURRENT_REFRESH_ELIGIBILITY_SQL}
-      )
+      ))
       ORDER BY q.last_turn,q.first_waiting_at,q.place_id LIMIT 1`,
-            [now, shanghaiDay(now)],
+            [now, shanghaiDay(now), visitedSince ?? null],
         )
     ).rows[0];
     return row?.place_id ?? null;
@@ -118,7 +119,7 @@ export async function assertActivePublication(
 
 /** No timer for disabled, inactive, stale or authentication-blocked model work.
  * Current check retries remain eligible independently of model configuration. */
-export async function nextRetryAt(store: GenerationStore): Promise<Date | null> {
+export async function nextRetryAt(store: GenerationStore, visitedSince?: Date): Promise<Date | null> {
     const now = store.instant();
     const row = (
         await store.pool().query(
@@ -128,8 +129,9 @@ export async function nextRetryAt(store: GenerationStore): Promise<Date | null> 
       JOIN journal_days d ON d.place_id=j.place_id AND d.local_date=j.local_date
       LEFT JOIN journal_checks c ON c.id=j.check_id
       LEFT JOIN journal_runtime_queue q ON q.place_id=j.place_id
-      WHERE j.status='retry_wait' AND ${CURRENT_JOB_ELIGIBILITY_SQL}`,
-            [now, shanghaiDay(now)],
+      WHERE j.status='retry_wait' AND ${CURRENT_JOB_ELIGIBILITY_SQL}
+        AND ($3::timestamptz IS NULL OR (p.last_visited_at>=$3 AND p.active_until>$1))`,
+            [now, shanghaiDay(now), visitedSince ?? null],
         )
     ).rows[0];
     return row?.due ? new Date(row.due) : null;

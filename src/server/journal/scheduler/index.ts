@@ -103,6 +103,7 @@ export type SchedulerDependencies = GenerationDependencies & {
     prepare?: typeof prepareJournalCheck;
     execute?: typeof executeLeasedJournalGeneration;
     synchronizePins?: boolean;
+    visitedSince?: Date;
     pinSynchronizer?: typeof synchronizePinnedPlaces;
 };
 export function createJournalScheduler(dependencies: SchedulerDependencies = {}) {
@@ -134,7 +135,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             }
         }
         await expireInactiveJobs(store);
-        const active = await store.listActivePlaces();
+        const active = await store.listActivePlaces(dependencies.visitedSince);
         const activeIds = new Set(active.map(place => place.placeId));
         const today = shanghaiDay(store.instant());
         for (const {controller,lease} of controllers.values())
@@ -165,6 +166,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             kind: 'check',
             leaseMs: 60000,
             currentActiveOnly: true,
+            visitedSince: dependencies.visitedSince,
         });
         if (!lease) return false;
         const controller = new AbortController();
@@ -439,7 +441,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
     async function generateOne(signal?: AbortSignal) {
         if (scheduledEditionSlot(store.instant()) === null) return { acquired: false } as const;
         return withGenerationSlot(store, async (slotSignal) => {
-            const placeId = await nextQueuedPlace(store);
+            const placeId = await nextQueuedPlace(store, dependencies.visitedSince);
             if (!placeId) return false;
             try {
                 await refreshBeforeClaim(placeId, signal ? AbortSignal.any([signal, slotSignal]) : slotSignal);
@@ -460,6 +462,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 placeId,
                 leaseMs: GENERATION_LEASE_MS,
                 currentActiveOnly: true,
+                visitedSince: dependencies.visitedSince,
             });
             if (!lease) return false;
             const controller = new AbortController();
