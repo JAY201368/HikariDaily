@@ -1,10 +1,10 @@
 # 当前状态与未完成事项
 
-更新于 2026-11-24。此页只保留现在和未解决的问题，已完成过程见 Git 或按需查阅的[历史归档](archive/README.md)。
+更新于 2026-11-26。此页只保留现在和未解决的问题，已完成过程见 Git 或按需查阅的[历史归档](archive/README.md)。
 
 ## 当前目标
 
-阶段 05（`05-frontend-experience-overhaul`）4/4 任务卡已于 2026-11-24 全部验收通过（T01 `95b7f32`、T02 `5bc5248`、T03 `9b77e5c`、T04 已验收），待用户确认归档：完成全站前端信息架构、图形化呈现与阅读体验重构（正文统一绝对时间、平衡三栏报纸与三轨时间轴/光线小表/天气格/晚霞罗盘、6 类详情升级为左目录右正文阅读层与晚霞热力矩阵/筛选时段表、24 小时横向矩阵、仪器/表盘精修与外拍手册图文恢复）。[阶段 05 任务卡](workflow/stages/05-frontend-experience-overhaul/TASKS.md) · [阶段 05 验收账本](workflow/stages/05-frontend-experience-overhaul/ACCEPTANCE.md) · [当前流程](workflow/current.md) · [阶段 04 交接](workflow/archive/04-twice-daily-editions/HANDOFF.md) · [阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)
+阶段 05（`05-frontend-experience-overhaul`）4/4 任务卡已归档（详见[阶段 05 交接](workflow/archive/05-frontend-experience-overhaul/HANDOFF.md)）。现已按用户 `/grill-me` 拍板结果初始化阶段 06（`06-editorial-v3-architecture`，0/4 待确认启动首卡 `T01`）：推进日刊 V3 双轨分治架构（`journal-content-v2` 公开契约、前置封闭真值卡、纯结构定盘融合、4 篇完整专栏并行撰稿、单次总编统稿直改、退役 `createFoundation` 伪文章模板、头版准入出刊与单章补印）及全站版面重构（老报纸左文右图不对称双栏、外拍手册杂志专栏流式跨页配真实胶片插画、纯数据详情抽屉与 `/showcase` 统一）。[V3 设计规格](JOURNAL_PIPELINE_V3_DESIGN.md) · [阶段 06 任务卡](workflow/stages/06-editorial-v3-architecture/TASKS.md) · [当前流程](workflow/current.md) · [阶段 05 交接](workflow/archive/05-frontend-experience-overhaul/HANDOFF.md) · [阶段 04 交接](workflow/archive/04-twice-daily-editions/HANDOFF.md)
 
 计划本沿用[已确认设计](SHOOTING_PLANNER_DESIGN.md)，本机使用与显式账户同步已接入。新增能力入口需兼容本机快照、上传后的账户计划和既有数据。
 
@@ -34,7 +34,7 @@
 
 ## 尚未完成
 
-- 阶段 04（`04-twice-daily-editions`）2/2 任务卡已验收归档；阶段 03 `T07-E1` 补齐的分析理由去 `W` 键提示与既有局部微瑕，留待后续获准的真实模型出刊顺带复核。[阶段 04 交接](workflow/archive/04-twice-daily-editions/HANDOFF.md) · [阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)
+- 阶段 04（`04-twice-daily-editions`）与阶段 05（`05-frontend-experience-overhaul`）已全部验收归档；阶段 03 遗留的分析碎理由微瑕将在阶段 06 V3 切换时随旧碎理由契约一并清理退役。[阶段 05 交接](workflow/archive/05-frontend-experience-overhaul/HANDOFF.md) · [阶段 04 交接](workflow/archive/04-twice-daily-editions/HANDOFF.md)
 - 新天气字段已有低量真实响应及独立证据加载入口。站点可保存多套 Codex 和 OpenAI 兼容档案，同时启用一套。Codex 配置默认模型为 gpt-6-luna/max，其真实模型运行待显式授权与可用凭据。站点总用量无上限。Railway Hobby 容器与调度适配已实现，实际开通及部署待明确授权。[站点模型操作说明](../src/server/journal/model/README.md)
 - 用户确认定量模型对照采用Eye2Sky连续观测与历史GFS。筛选、标注和历史预报空间输入已验收，校准与独立模型运行及定量报告已完成。中国地域预测表现为待验证项。
 - T09 独立区间的发生/强弱指标优于基线，晚霞面积误差更大，整窗正例物理检出 15/18；历史旧协议 1/8 失败对照已由阶段 03 V2 真实出刊与三例实测替代，详见[阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)。

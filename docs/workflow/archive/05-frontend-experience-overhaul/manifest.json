@@ -1,0 +1,49 @@
+{
+  "source": {
+    "Stage": "05-frontend-experience-overhaul",
+    "Status": "active",
+    "Requirements": "docs/workflow/stages/05-frontend-experience-overhaul/REQUIREMENTS.md",
+    "Tasks": "docs/workflow/stages/05-frontend-experience-overhaul/TASKS.md",
+    "Progress": "docs/workflow/stages/05-frontend-experience-overhaul/PROGRESS.md",
+    "Acceptance": "docs/workflow/stages/05-frontend-experience-overhaul/ACCEPTANCE.md",
+    "Prompt": "docs/workflow/stages/05-frontend-experience-overhaul/PROMPT_TEMPLATE.md",
+    "Architecture": "docs/ARCHITECTURE.md",
+    "Decisions": "docs/DECISIONS.md",
+    "Instructions": "AGENTS.md"
+  },
+  "archived": {
+    "Stage": "05-frontend-experience-overhaul",
+    "Status": "archived",
+    "Requirements": "docs/workflow/archive/05-frontend-experience-overhaul/files/docs/workflow/stages/05-frontend-experience-overhaul/REQUIREMENTS.md",
+    "Tasks": "docs/workflow/archive/05-frontend-experience-overhaul/files/docs/workflow/stages/05-frontend-experience-overhaul/TASKS.md",
+    "Progress": "docs/workflow/archive/05-frontend-experience-overhaul/files/docs/workflow/stages/05-frontend-experience-overhaul/PROGRESS.md",
+    "Acceptance": "docs/workflow/archive/05-frontend-experience-overhaul/files/docs/workflow/stages/05-frontend-experience-overhaul/ACCEPTANCE.md",
+    "Prompt": "docs/workflow/archive/05-frontend-experience-overhaul/files/docs/workflow/stages/05-frontend-experience-overhaul/PROMPT_TEMPLATE.md",
+    "Architecture": "docs/workflow/archive/05-frontend-experience-overhaul/files/docs/ARCHITECTURE.md",
+    "Decisions": "docs/workflow/archive/05-frontend-experience-overhaul/files/docs/DECISIONS.md",
+    "Instructions": "docs/workflow/archive/05-frontend-experience-overhaul/files/AGENTS.md"
+  },
+  "source_hashes": {
+    "Requirements": "2576ec5cde80fb837c2979ca64d2fe16052417408182ae433121dea9c748141c",
+    "Tasks": "0a1f93154d97816d58098fabb4cee0432b49f3157f603b22776e93404ce97ff2",
+    "Progress": "501ae106a316c11c5b3baca818cccc61a2e6ff92d2b0dd9c7cac8d1f63bcc693",
+    "Acceptance": "2ac61b826a4e7bd552c3f5dc9836a59816226f40cdb4e2f5382e1cd1b1f24cab",
+    "Prompt": "1e765868cc3516cdc9df10789309af323bd77c2c563af08c7f66c68e71a5b044",
+    "Architecture": "0243d05c62da1fd89a70c79f6a157ac91d525a71bfc8330a12212c89581f6ab2",
+    "Decisions": "581e4a5425123b4c5e6fefce847fead871b7ce56dcc7ab83297bb49690b1cf42",
+    "Instructions": "ce926c72a282822cadce46efa7923c44c52e3a5ca9ec9ecc0e21c39892ab9975"
+  },
+  "additional_source_hashes": {},
+  "snapshot_hashes": {
+    ".stage": "b216fe9466e52d13435369df64ca9cdf771b2ca2e1307cfc9be8fd841697404f",
+    "HANDOFF.md": "8095eccccce47f4090aa23ed6b66740ea05439eae9934178c6965156fb7b0423",
+    "files/docs/workflow/stages/05-frontend-experience-overhaul/REQUIREMENTS.md": "2b28b9c8c285d1e7a829a25f896b7f1848d7ea3369cedb60b039ef32eb1aa390",
+    "files/docs/workflow/stages/05-frontend-experience-overhaul/TASKS.md": "0a1f93154d97816d58098fabb4cee0432b49f3157f603b22776e93404ce97ff2",
+    "files/docs/workflow/stages/05-frontend-experience-overhaul/PROGRESS.md": "5c3f55df1f6f2dfffcf821d847d02a68163c73916e5991d3ae75058c14ef05b3",
+    "files/docs/workflow/stages/05-frontend-experience-overhaul/ACCEPTANCE.md": "2ac61b826a4e7bd552c3f5dc9836a59816226f40cdb4e2f5382e1cd1b1f24cab",
+    "files/docs/workflow/stages/05-frontend-experience-overhaul/PROMPT_TEMPLATE.md": "3be42c3d0733e90f01831326aa17660c2cc54ee3b71a07b4e2cdd35825119623",
+    "files/docs/ARCHITECTURE.md": "8b4f0cd3daa1fa463d78adce714d19ec75b1061d69e2f61270112931b89a8f85",
+    "files/docs/DECISIONS.md": "c013445578627eff6bf3f9f47f2ee6547d0855faee6c021f37ef97ad93622291",
+    "files/AGENTS.md": "e5dfbcb1c91b510af2989877b01e76c7d6240951e9d5d182e4dab6a6cb00421a"
+  }
+}

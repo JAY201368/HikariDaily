@@ -1,12 +1,13 @@
 # Current workflow
 
-**Stage:** 05-frontend-experience-overhaul
+**Stage:** 06-editorial-v3-architecture
 **Status:** active
-**Requirements:** docs/workflow/stages/05-frontend-experience-overhaul/REQUIREMENTS.md
-**Tasks:** docs/workflow/stages/05-frontend-experience-overhaul/TASKS.md
-**Progress:** docs/workflow/stages/05-frontend-experience-overhaul/PROGRESS.md
-**Acceptance:** docs/workflow/stages/05-frontend-experience-overhaul/ACCEPTANCE.md
-**Prompt:** docs/workflow/stages/05-frontend-experience-overhaul/PROMPT_TEMPLATE.md
+**Design:** docs/JOURNAL_PIPELINE_V3_DESIGN.md
+**Requirements:** docs/workflow/stages/06-editorial-v3-architecture/REQUIREMENTS.md
+**Tasks:** docs/workflow/stages/06-editorial-v3-architecture/TASKS.md
+**Progress:** docs/workflow/stages/06-editorial-v3-architecture/PROGRESS.md
+**Acceptance:** docs/workflow/stages/06-editorial-v3-architecture/ACCEPTANCE.md
+**Prompt:** docs/workflow/stages/06-editorial-v3-architecture/PROMPT_TEMPLATE.md
 **Architecture:** docs/ARCHITECTURE.md
 **Decisions:** docs/DECISIONS.md
 **Instructions:** AGENTS.md
