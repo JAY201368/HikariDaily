@@ -298,6 +298,8 @@ database('journal V2 checkpoints on isolated PostgreSQL', () => {
         const payload = fallbackDraft(foundation, fallback, editorialPlan);
         const headline = section('headline');
         const subject = {sectionId: 'headline', revision: headline.revision, contentDigest: headline.contentDigest!};
+        const priorFinding = {sectionId: 'headline', field: 'short', category: 'factual-contradiction',
+            reason: '标题时段与简报有冲突。', fixHint: '按简报时段重写标题。'} as const;
         const progress = {...run.progress, frozenAnalysis, technicalRetriesUsed: 2, retryNotBeforeAt: instant(8),
             fallbackSectionIds: [fallback.id], usage: {calls: 8, inputTokens: 10800, cachedInputTokens: 5700, outputTokens: 505,
                 providerMs: 48120, unknownUsageCalls: 1}};
@@ -308,17 +310,23 @@ database('journal V2 checkpoints on isolated PostgreSQL', () => {
                 revision: 0, repairCount: 1, issues: [{code: 'REPAIR_RESERVED', fieldPath: [], finding: null}]},
             headline,
             {...meta, itemKey: 'section:portrait:timing', kind: 'section', groupId: 'portrait:manual', state: 'FALLBACK_READY',
-                revision: 2, repairCount: 2, payload, contentDigest: digest(payload), lastModel: 'fixture-model',
+                revision: 2, repairCount: 3, payload, contentDigest: digest(payload), lastModel: 'fixture-model',
                 lastUsage: {inputTokens: 850, cachedInputTokens: 800, outputTokens: 100, providerMs: 910}},
             {...meta, itemKey: 'review:overview', kind: 'review', groupId: 'overview', state: 'ACCEPTED', revision: 0,
                 payload: {roundsUsed: 1, pending: null, rounds: [{round: 1, covered: [{...subject, passed: true}]}]}},
             {...meta, itemKey: 'review:cross-group', kind: 'review', groupId: null, state: 'PENDING', revision: 0,
-                payload: {roundsUsed: 2, pending: {round: 2, subjects: [subject]}, rounds: [{round: 1, covered: []}]}},
+                payload: {roundsUsed: 4, pending: {round: 4, subjects: [subject], priorFindings: [priorFinding]},
+                    rounds: [1, 2, 3].map(round => ({round, covered: []}))}},
         )};
         expect(await left.store.compareAndSwap(run.runId, mutation)).toBe('written');
+        expect(await left.store.compareAndSwap(run.runId, mutation)).toBe('already-applied');
         const saved = await left.store.load(run.runId);
         expect(saved?.run.progress).toEqual(progress);
         expect(saved?.items).toHaveLength(6);
+        expect(saved?.items.find(item => item.itemKey === 'section:portrait:timing')).toMatchObject({repairCount: 3, issues: []});
+        expect(saved?.items.find(item => item.itemKey === 'review:cross-group')).toMatchObject({
+            payload: {roundsUsed: 4, pending: {round: 4, priorFindings: [priorFinding]}},
+        });
         expect(digestStablePrefix(buildStablePrefix(brief, saved!.run.progress.frozenAnalysis!.editorialPlan))).toBe(stablePrefixDigest);
         const claimedAgain = await reclaim(second, first);
         const resumed = bind(second, claimedAgain, () => startedAt + 4 * 60_000);

@@ -5,7 +5,7 @@ import { normalizeAstronomicalReason } from '../../../../domain/photography/fusi
 import { assertPublicJson, digest } from '../../store/contracts';
 import type { KnowledgeSelection, ModelArtifact } from '../contracts';
 import { externalInstruction } from '../knowledge';
-import { genreLabels, nonCandidateState, projectBrief } from './brief';
+import { genreLabels, nonCandidateState, projectBrief, riskWritingGuidance } from './brief';
 import {
     AIAnalysisV2Schema, CompactAIAnalysisWireSchema, EditorialPlanSchema,
     type AuthoredRationale, type CompactAIAnalysisWire, type CompactBrief, type EditorialPlan, type EditorialSectionPlan, type StablePrefix,
@@ -114,7 +114,8 @@ const editorialSystem = [
     '分别表达天气预报、天文计算和摄影推断。降水是预报；湿路面拍法写成条件动作，例如“若路面有反光，靠近檐下拍人物与招牌的倒影”。',
     '未知光线项保持未知。《全天光线推断》中，时段的直射/漫射或反差标为未知时，只写该时段已知的光线阶段与通透度，即使该段属于黄金时段。不得凭常识补成柔、硬、漫射、直射或低而柔，也不得并入相邻时段沿用其光线性质。同时保留相邻已知时段原有光线性质，不得把已知时段误扩大为未知。',
     '简报中的 W1、W2 等窗口编号与 K_ 知识键仅作内部索引，面向读者的正文（short 与 full）只写具体时间段、题材与拍法，不出现 W 编号或 K_ 键名。',
-    '风险阻断时给室内拍法。已过时段只写当天记录。缺失和来源分歧如实写明。',
+    riskWritingGuidance,
+    '已过时段只写当天记录：客观光线、天气条件及窗口原状态。不得编造读者已检查器材、已拍人像等过去的个人行动。另行给出室内或通用拍法，写成通用建议或条件动作，不绑定已过钟点。缺失和来源分歧如实写明。',
     '直接写条件、判断与具体操作，语气自然笃定，少用“以现场为准”“别抱太大期望”等模板式免责套话。',
     '本轮工作与返回字段见公共简报之后的任务。只返回 JSON。',
 ].join('\n');

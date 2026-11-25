@@ -35,8 +35,8 @@ export function reviewRationales(plan: EditorialPlan, unit: EditorialUnit, items
     });
 }
 
-export function fieldForSection(unit: EditorialUnit, sectionId: string): ReviewField {
-    return unit.id === CROSS_GROUP && sectionId.endsWith(':advice') ? 'short' : 'both';
+export function fieldForSection(unit: EditorialUnit): ReviewField {
+    return unit.id === CROSS_GROUP ? 'short' : 'both';
 }
 
 type Diagnostic = Omit<ReviewDiagnostic, 'round' | 'attempt'>;

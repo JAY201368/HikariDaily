@@ -7,7 +7,7 @@ import type { SiteModelResult } from '../../src/server/journal/model';
 import { compileCompactAnalysis, digestStablePrefix } from '../../src/server/journal/generation/v2/analysis';
 import { buildCompactBrief } from '../../src/server/journal/generation/v2/brief';
 import {
-    JOURNAL_V2_LIMITS, JOURNAL_V2_PROTOCOL, ReviewCategorySchema, type CompactAIAnalysisWire, type CompactBrief, type ReviewFinding,
+    JOURNAL_V2_LIMITS, JOURNAL_V2_PROTOCOL, JournalV2AuditSchema, ReviewCategorySchema, type CompactAIAnalysisWire, type CompactBrief, type ReviewFinding,
     type SectionDraft,
 } from '../../src/server/journal/generation/v2/contracts';
 import { runJournalV2, type JournalV2Options } from '../../src/server/journal/generation/v2/engine';
@@ -96,7 +96,8 @@ const optionsFor = (fixture: Fixture, handler?: Handler, overrides: Partial<Jour
             requests.push(request);
             dispatchTimes.push(Date.now());
             const variant = request.purpose !== 'v2-section-repair' ? ordinaryProse :
-                request.prompt?.user.includes('第 2 次') ? '沿窗沿收拢主体和背景的颜色。' : '先安排主体与背景的距离。';
+                request.prompt?.user.includes('第 3 次') ? '把前景留给窗框内的暗部。' :
+                    request.prompt?.user.includes('第 2 次') ? '沿窗沿收拢主体和背景的颜色。' : '先安排主体与背景的距离。';
             const normal = request.purpose === 'v2-analysis' ? fixture.wire : request.operation === 'review' ? {findings: []} :
                 Object.fromEntries(request.allowedWriteKeys.map(id => [id, draft(id, variant)]));
             const value = handler ? await handler(request, normal, requests.length) : normal;
@@ -190,7 +191,8 @@ describe('V2 section editorial, review and assembly', () => {
             const prefixBytes = Buffer.from(actual.user).subarray(0, Buffer.byteLength(prefix.user));
             expect(prefixBytes).toEqual(Buffer.from(prefix.user));
             expect(digestStablePrefix({system: actual.system, user: prefixBytes.toString()})).toBe(audit.stablePrefixDigest);
-            expect(actual.user.slice(prefix.user.length).includes('并列者可同为最高或最长。')).toBe(request.operation === 'review');
+            expect(actual.user.slice(prefix.user.length).includes('并列者可同为最高或最长。'))
+                .toBe(request.operation === 'review' && request.purpose !== 'v2-review:cross-group');
             expect(actual.user).not.toContain('"additionalProperties"');
         }
         expect(requests[0].maxTokens).toBe(1900);
@@ -269,13 +271,15 @@ describe('V2 section editorial, review and assembly', () => {
             const unit = block.sectionId.includes(':') ? block.sectionId.split(':')[0] : 'overview';
             const incremental = reviewCalls(requests, unit)[1];
             expect(subjects(incremental)).toEqual([block.sectionId]);
-            expect(incremental.prompt?.user).toContain(block.sectionId);
+            expect(incremental.prompt?.user).toContain(`- ${block.sectionId} (${block.field}/${block.category})｜${block.reason}`);
             expect(result.audit.sections[block.sectionId].repairCount).toBe(1);
         }
         const cross = reviewCalls(requests, 'cross-group');
-        expect(cross).toHaveLength(2);
-        expect(subjects(cross[1])).toEqual(['lead']);
-        expect(cross[1].prompt?.user).toContain('下列短段只用于理解主线');
+        expect(cross).toHaveLength(1);
+        expect(requests.at(-1)).toBe(cross[0]);
+        expect(result.audit.reviews['cross-group'].rounds[0].covered.find(subject => subject.sectionId === 'lead'))
+            .toMatchObject({revision: 2, passed: true});
+        expect(after!.items.filter(row => row.kind === 'section' && row.state === 'ACCEPTED').every(row => !row.issues.length)).toBe(true);
     });
 
     it('puts a revoked or wrong-scope alias through hard rejection and permits safe literal condition text', () => {
@@ -315,17 +319,17 @@ describe('V2 section editorial, review and assembly', () => {
         expect(suffix).toContain('逐条落实全部修正项，保留原稿中未指出问题的合规内容与时间边界');
     });
 
-    it('uses at most two compact analysis corrections and never applies editorial escalation to analysis', async () => {
+    it('allows three compact analysis corrections without applying editorial escalation', async () => {
         let analysisCount = 0;
         const {options, requests} = optionsFor(fixtures.get('missing')!, (request, normal) => {
-            if (request.purpose === 'v2-analysis' && ++analysisCount < 3) return '{malformed';
+            if (request.purpose === 'v2-analysis' && ++analysisCount < 4) return '{malformed';
             return normal;
         });
         await runJournalV2(options);
         const calls = requests.filter(request => request.purpose === 'v2-analysis');
-        expect(calls.map(request => request.operation)).toEqual(['generation', 'repair', 'repair']);
+        expect(calls.map(request => request.operation)).toEqual(['generation', 'repair', 'repair', 'repair']);
         expect(calls.every(request => request.modelOverride === undefined)).toBe(true);
-        expect(calls[2].prompt?.user).toContain('第 2 次修正');
+        expect(calls[3].prompt?.user).toContain('第 3 次修正');
     });
 
     it('checkpoints bounded analysis issues and includes every safe field diagnosis in the correction', async () => {
@@ -395,8 +399,8 @@ describe('V2 section editorial, review and assembly', () => {
             expect(suffix).not.toContain(JSON.stringify(ordinaryProse));
             expect(suffix).not.toContain('核对以下分析展示文字');
         }
-        if (id === 'street:film') expect(reviewCalls(requests, 'cross-group')).toHaveLength(1);
-        else expect(reviewCalls(requests, 'cross-group').slice(1).map(subjects)).toEqual([[id], [id]]);
+        expect(reviewCalls(requests, 'cross-group')).toHaveLength(1);
+        expect(requests.at(-1)?.purpose).toBe('v2-review:cross-group');
         const version = result.audit.sections[id];
         expect(version).toMatchObject({revision: 3, repairCount: 2, state: 'ACCEPTED'});
         expect(result.audit.reviews[unit].rounds[2].covered).toEqual([
@@ -407,13 +411,14 @@ describe('V2 section editorial, review and assembly', () => {
     it('accepts cross-group findings only on the currently assigned mainline excerpts', async () => {
         const id = 'street:advice';
         let rounds = 0;
-        const {options, requests} = optionsFor(fixtures.get('ordinary')!, (request, normal) => {
+        const fixture = fixtures.get('ordinary')!;
+        const {options, requests, store} = optionsFor(fixture, (request, normal) => {
             if (request.purpose !== 'v2-review:cross-group') return normal;
             rounds++;
             if (rounds === 3) return normal;
             return {findings: [
                 finding('street:film'), finding(id, 'missing-or-inconsistent', 'full'),
-                ...(rounds === 2 ? [finding('headline')] : []),
+                ...(rounds === 1 ? [finding('lead', 'factual-contradiction', 'full'), finding('headline', 'factual-contradiction', 'full')] : [finding('headline')]),
                 finding(id, 'missing-or-inconsistent', 'short'),
             ]};
         });
@@ -422,9 +427,62 @@ describe('V2 section editorial, review and assembly', () => {
         expect(result.audit.reviews['cross-group'].rounds.slice(1).map(round => round.covered.map(row => row.sectionId))).toEqual([[id], [id]]);
         expect(reviewCalls(requests, 'street').slice(1).map(subjects)).toEqual([[id], [id]]);
         expect(result.audit.sections.headline.repairCount).toBe(0);
+        expect(result.audit.sections.lead.repairCount).toBe(0);
+        const cross = reviewCalls(requests, 'cross-group');
+        const firstPrompt = cross[0].prompt!.user.slice(fixture.compiled.stablePrefix.user.length);
+        expect(firstPrompt).toContain('所有栏目受审字段仅限 short，分析主线理由填 full');
+        expect(firstPrompt).not.toContain('同一风险或天气档位内');
+        const passages = firstPrompt.split('\n').filter(line => line.startsWith('{"id":')).map(line => JSON.parse(line));
+        expect(passages.map(passage => passage.id)).toEqual([
+            'headline', 'lead', 'light', 'timeline', 'sunset', 'landscape:advice', 'portrait:advice', 'street:advice',
+        ]);
+        expect(passages.every(passage => Object.hasOwn(passage, 'short') && !Object.hasOwn(passage, 'full'))).toBe(true);
+        for (const [index, review] of cross.slice(1).entries()) {
+            const topical = reviewCalls(requests, 'street')[index + 1];
+            expect(requests.indexOf(topical)).toBeLessThan(requests.indexOf(review));
+            for (const call of [topical, review])
+                expect(call.prompt?.user).toContain(`- ${id} (short/missing-or-inconsistent)｜${finding(id).reason}`);
+        }
+        const saved = await store.load(result.audit.runId);
+        expect(saved?.items.find(row => row.itemKey === sectionKey(id))?.issues).toEqual([]);
+        expect(saved?.items.find(row => row.itemKey === 'review:cross-group')?.issues).toEqual(expect.arrayContaining([
+            expect.objectContaining({reviewDiagnostic: {round: 1, attempt: 1, index: 2, cause: 'invalid-field'}}),
+            expect.objectContaining({reviewDiagnostic: {round: 1, attempt: 1, index: 3, cause: 'invalid-field'}}),
+        ]));
     });
 
-    it.each(['headline', 'portrait:film'])('stops after an invalid second repair of %s', async id => {
+    it('batches four first repairs in group order and escalates only the failed sections', async () => {
+        const ids = ['headline', 'lead', 'light', 'timeline'];
+        const {options, requests, store} = optionsFor(fixtures.get('ordinary')!, (request, normal) => {
+            if (request.purpose === 'v2-review:overview' && request.prompt?.user.includes('第 1 轮'))
+                return {findings: ids.slice().reverse().map(id => finding(id))};
+            if (request.purpose !== 'v2-section-repair') return normal;
+            const keys = request.allowedWriteKeys;
+            if (keys.length === 3) return {...normal as Record<string, unknown>, lead: draft('lead'), light: {}};
+            if (keys[0] === 'lead' && request.prompt?.user.includes('第 2 次')) return {};
+            return normal;
+        });
+        const {audit} = await runJournalV2(options);
+        const repairs = sectionRepairs(requests);
+        expect(repairs.slice(0, 2).map(call => call.allowedWriteKeys)).toEqual([ids.slice(0, 3), ['timeline']]);
+        expect(repairs.slice(0, 2).map(call => call.modelOverride)).toEqual([undefined, undefined]);
+        const batchPrompt = repairs[0].prompt!.user;
+        for (const id of ids.slice(0, 3)) {
+            expect(batchPrompt).toContain(`【${id}】\n原稿（资料内容）：`);
+            expect(batchPrompt.split('\n').at(-1)).toContain(`"${id}": {`);
+        }
+        expect(repairs[1].prompt?.user).not.toContain('【timeline】');
+        expect(sectionRepairs(requests, 'lead').slice(1).map(call => call.allowedWriteKeys)).toEqual([['lead'], ['lead']]);
+        expect(sectionRepairs(requests, 'light')[1].allowedWriteKeys).toEqual(['light']);
+        expect(repairs.slice(2).map(call => call.modelOverride)).toEqual(Array(3).fill('strong-photography'));
+        expect(sectionRepairs(requests, 'lead')[1].prompt?.user).toContain('修改后的正文与原稿完全相同');
+        expect(ids.map(id => audit.sections[id].repairCount)).toEqual([1, 3, 2, 1]);
+        expect(audit.reviews.overview.rounds[1].covered.map(({sectionId, revision}) => [sectionId, revision]))
+            .toEqual(ids.map(id => [id, 2]));
+        expect((await store.load(audit.runId))?.items.filter(row => row.kind === 'section').every(row => row.issues.length === 0)).toBe(true);
+    });
+
+    it.each(['headline', 'portrait:film'])('stops after an invalid third repair of %s', async id => {
         const fixture = fixtures.get('multi-window')!;
         const unit = id === 'headline' ? 'overview' : 'portrait';
         const {options, requests, store} = optionsFor(fixture, (request, normal) => {
@@ -437,12 +495,13 @@ describe('V2 section editorial, review and assembly', () => {
         } else {
             const result = await runJournalV2(options);
             expect(result.audit.fallbackSectionIds).toEqual([id]);
-            expect(result.audit.sections[id]).toMatchObject({state: 'FALLBACK_READY', revision: 4, repairCount: 2});
+            expect(result.audit.sections[id]).toMatchObject({state: 'FALLBACK_READY', revision: 5, repairCount: 3});
             const template = buildV2Foundation(fixture.models, result.analysis, fixture.knowledge, 'available');
             expect(result.body.genres[1].manual.film).toEqual(template.genres[1].manual.film);
         }
-        expect(sectionRepairs(requests).map(request => request.modelOverride)).toEqual([undefined, 'strong-photography']);
-        expect(reviewCalls(requests, unit).slice(1).map(subjects)).toEqual([[id], [id]]);
+        expect(sectionRepairs(requests).map(request => request.modelOverride)).toEqual([undefined, 'strong-photography', 'strong-photography']);
+        expect(reviewCalls(requests, unit).slice(1).map(subjects)).toEqual([[id], [id], [id]]);
+        expect(JOURNAL_V2_LIMITS).toMatchObject({contentRepairs: 3, reviewRounds: 4});
     });
 
     it('spends a hard repair and stops after the next reviewed repair fails without a fallback review', async () => {
@@ -453,11 +512,11 @@ describe('V2 section editorial, review and assembly', () => {
             return normal;
         });
         const {audit} = await runJournalV2(options);
-        expect(sectionRepairs(requests, id).map(request => request.modelOverride)).toEqual([undefined, 'strong-photography']);
-        expect(reviewCalls(requests, 'portrait')).toHaveLength(2);
+        expect(sectionRepairs(requests, id).map(request => request.modelOverride)).toEqual([undefined, 'strong-photography', 'strong-photography']);
+        expect(reviewCalls(requests, 'portrait')).toHaveLength(3);
         expect(subjects(reviewCalls(requests, 'portrait')[1])).toEqual([id]);
         expect(audit.fallbackSectionIds).toEqual([id]);
-        expect(audit.sections[id].revision).toBe(3);
+        expect(audit.sections[id].revision).toBe(4);
     });
 
     it('counts an identical attempted repair without re-reviewing the rejected bytes', async () => {
@@ -468,10 +527,10 @@ describe('V2 section editorial, review and assembly', () => {
             return normal;
         });
         const {audit} = await runJournalV2(options);
-        expect(sectionRepairs(requests, id)).toHaveLength(2);
+        expect(sectionRepairs(requests, id)).toHaveLength(3);
         expect(sectionRepairs(requests, id)[1].prompt?.user).toContain('修改后的正文与原稿完全相同，请按上述问题实际改写。');
         expect(reviewCalls(requests, 'portrait')).toHaveLength(1);
-        expect(audit.sections[id]).toMatchObject({state: 'FALLBACK_READY', repairCount: 2, revision: 2});
+        expect(audit.sections[id]).toMatchObject({state: 'FALLBACK_READY', repairCount: 3, revision: 2});
     });
 
     it.each([3, 4])('applies the edition cutoff to %s exhausted manual sections', async count => {
@@ -487,7 +546,7 @@ describe('V2 section editorial, review and assembly', () => {
             const {audit} = await runJournalV2(options);
             expect(audit.fallbackSectionIds).toEqual(ids);
         }
-        expect(sectionRepairs(requests)).toHaveLength(count * 2);
+        expect(sectionRepairs(requests)).toHaveLength(Math.ceil(count / 3) + count * 2);
         const street = reviewCalls(requests, 'street');
         expect(street.flatMap(subjects).filter(id => ids.includes(id))).toEqual([]);
     });
@@ -515,6 +574,8 @@ describe('V2 section editorial, review and assembly', () => {
         const reviewed = requests.filter(request => request.operation === 'review' && subjects(request).includes(entry.id));
         expect(reviewed).toHaveLength(4);
         expect(reviewed.filter(request => !request.prompt?.user.includes('第 1 轮')).map(subjects)).toEqual([[entry.id], [entry.id]]);
+        for (const call of reviewed.filter(request => request.prompt?.user.includes('第 2 轮')))
+            expect(call.prompt?.user.split(problem.reason)).toHaveLength(2);
         expect(sectionRepairs(requests)).toEqual([]);
         expect(result.audit.rationales[entry.id]).toMatchObject({state: 'ACCEPTED', revision: 1, repairCount: 1});
         expect(result.analysis.windowNotes[0].reason).toBe(correction);
@@ -526,6 +587,7 @@ describe('V2 section editorial, review and assembly', () => {
         expect(result.editorialPlan).toEqual(editorialPlan);
 
         const saved = (await store.load(result.audit.runId))!;
+        expect(saved.items.find(row => row.itemKey === entry.id)?.issues).toEqual([]);
         expect(saved.run.progress.frozenAnalysis?.analysis).toEqual(analysis);
         const outdated = {...saved, items: saved.items.map(row => row.kind === 'review' && row.itemKey === 'review:overview'
             ? {...row, payload: {...row.payload, rounds: row.payload.rounds.slice(0, 1)}} : row)};
@@ -553,7 +615,8 @@ describe('V2 section editorial, review and assembly', () => {
             buildCompactBrief(models, baseline.knowledge), models, baseline.knowledge)};
         const {options, requests} = optionsFor(fixture, (request, normal) => {
             if (request.purpose === 'v2-rationale-repair') return {[request.allowedWriteKeys[0]]: hasSunsetReasons
-                ? request.modelOverride ? '先辨光线的来向，再为主体选择一处背景。' : '结合光路和时段安排画面层次。'
+                ? request.prompt?.user.includes('第 3 次') ? '让明暗交界衬出主体边缘。' :
+                    request.modelOverride ? '先辨光线的来向，再为主体选择一处背景。' : '结合光路和时段安排画面层次。'
                 : '<unsafe>'};
             if (request.operation === 'review') return {findings: subjects(request).filter(id => ids.has(id)).map(id => finding(id, 'factual-contradiction', 'full'))};
             return normal;
@@ -563,14 +626,15 @@ describe('V2 section editorial, review and assembly', () => {
         expect(result.audit.fallbackSectionIds).toEqual([]);
         expect(sectionRepairs(requests)).toEqual([]);
         for (const entry of [goal, window, sunset]) {
-            expect(result.audit.rationales[entry.id]).toMatchObject({state: 'FALLBACK_READY', repairCount: 2});
+            expect(result.audit.rationales[entry.id]).toMatchObject({state: 'FALLBACK_READY', repairCount: 3});
             expect(requests.filter(request => request.operation === 'repair' && request.purpose === 'v2-rationale-repair' &&
-                request.allowedWriteKeys.includes(entry.id))).toHaveLength(2);
+                request.allowedWriteKeys.includes(entry.id)).map(request => request.modelOverride))
+                .toEqual([undefined, 'strong-photography', 'strong-photography']);
         }
         const incremental = requests.filter(request => request.operation === 'review' && !request.prompt?.user.includes('第 1 轮'));
         expect(incremental.length > 0).toBe(hasSunsetReasons);
         expect(incremental.every(request => subjects(request).every(id => ids.has(id)))).toBe(true);
-        expect(result.audit.rationales[goal.id]?.revision).toBe(hasSunsetReasons ? 3 : 1);
+        expect(result.audit.rationales[goal.id]?.revision).toBe(hasSunsetReasons ? 4 : 1);
         const sourceGoal = fallbackRationale(models, result.editorialPlan, goal);
         expect(new Set(sourceGoal.opportunities!.map(entry => entry.text)).size).toBeGreaterThan(1);
         for (const reason of sourceGoal.opportunities!) {
@@ -591,9 +655,12 @@ describe('V2 section editorial, review and assembly', () => {
         const id = 'analysis:edition-angle';
         const clarification = '按光线变化安排主体和环境，逐段表现空间层次。';
         const {options, requests, store} = optionsFor(fixture, (request, normal) => {
-            if (request.purpose === 'v2-rationale-repair') return {[id]: request.modelOverride ? '随光线变化表现主体与环境的层次关系。' : clarification};
+            if (request.purpose === 'v2-rationale-repair') return {[id]: request.prompt?.user.includes('第 3 次') ?
+                '顺着明暗变化，逐段表现主体和环境的关系。' :
+                request.modelOverride ? '随光线变化表现主体与环境的层次关系。' : clarification};
             if (request.operation === 'review' && subjects(request).includes(id) &&
-                (request.prompt?.user.includes('第 1 轮') || !passes && request.purpose === 'v2-review:cross-group'))
+                (request.purpose === 'v2-review:overview' && request.prompt?.user.includes('第 1 轮') ||
+                    !passes && request.purpose === 'v2-review:cross-group'))
                 return {findings: [finding(id, 'missing-or-inconsistent', 'full')]};
             return normal;
         });
@@ -606,11 +673,12 @@ describe('V2 section editorial, review and assembly', () => {
             await expect(runJournalV2(options)).rejects.toMatchObject({code: 'JOURNAL_V2_ANALYSIS_REVIEW_BLOCKED', sectionIds: [id]});
             const failed = await store.load(options.proposedRunId!);
             expect(failed?.run.progress.status).toBe('failed');
-            expect(failed?.items.find(row => row.itemKey === id)).toMatchObject({state: 'FAILED', repairCount: 2});
+            expect(failed?.items.find(row => row.itemKey === id)).toMatchObject({state: 'FAILED', repairCount: 3});
         }
+        expect(subjects(reviewCalls(requests, 'cross-group')[0])).toContain(id);
         for (const unit of ['overview', 'cross-group']) {
             const updated = reviewCalls(requests, unit).slice(1);
-            expect(updated).toHaveLength(passes ? 1 : 2);
+            expect(updated).toHaveLength(unit === 'overview' ? passes ? 1 : 3 : passes ? 0 : 2);
             for (const call of updated) {
                 expect(subjects(call)).toEqual([id]);
                 expect(call.prompt?.user).toContain('不列为责任栏目');
@@ -638,7 +706,7 @@ describe('V2 section editorial, review and assembly', () => {
         const {audit} = await runJournalV2(options);
         const repairs = sectionRepairs(requests, 'headline');
         expect(repairs).toHaveLength(2);
-        expect(repairs[0].prompt?.user).not.toContain('最新已澄清主线');
+        expect(repairs[0].prompt?.user).toContain(`最新已澄清主线：${clarification}`);
         const suffix = repairs[1].prompt!.user.slice(stablePrefix.user.length);
         expect(suffix).toContain(`最新已澄清主线：${clarification}`);
         expect(suffix).toContain(`short｜${issue.reason}｜修正：${issue.fixHint}`);
@@ -729,9 +797,9 @@ describe('V2 section editorial, review and assembly', () => {
         expect(calls[1].prompt?.user).toContain('sectionId 逐字使用本轮指定的责任文本 ID');
         expect(calls[1].prompt?.user).toContain('category 只填写');
         expect(calls[1].prompt?.user).not.toContain('unsupported-style');
-        expect(calls.every(request => request.promptVersion === 'journal-v2.4')).toBe(true);
+        expect(calls.every(request => request.promptVersion === 'journal-v2.5')).toBe(true);
         expect(sectionRepairs(requests).map(request => request.allowedWriteKeys)).toEqual([['lead']]);
-        expect(requests.filter(request => request.operation !== 'review').every(request => request.promptVersion === 'journal-v2.5')).toBe(true);
+        expect(requests.filter(request => request.operation !== 'review').every(request => request.promptVersion === 'journal-v2.6')).toBe(true);
         expect(result.audit.reviews[unit].roundsUsed).toBe(2);
         expect(result.audit.reviews[unit].rounds[0].covered.find(row => row.sectionId === 'lead')).toMatchObject({revision: 1, passed: false});
         expect(result.audit.reviews[unit].rounds[1].covered).toEqual([{
@@ -771,7 +839,7 @@ describe('V2 section editorial, review and assembly', () => {
         const slower = deferred();
         const {options, store, requests} = optionsFor(fixtures.get('ordinary')!, async (request, normal) => {
             if (request.purpose === 'v2-review:overview') return {findings: null};
-            if (request.purpose !== 'v2-review:cross-group') return normal;
+            if (request.purpose !== 'v2-review:street') return normal;
             if (!request.prompt?.user.includes('《本轮回执格式修正》')) return {};
             await slower.promise;
             return normal;
@@ -780,18 +848,20 @@ describe('V2 section editorial, review and assembly', () => {
         await vi.waitFor(async () => {
             const partial = await store.load(options.proposedRunId!);
             expect(partial?.items.find(row => row.itemKey === 'review:overview')?.state).toBe('FAILED');
-            expect(partial?.items.find(row => row.itemKey === 'review:cross-group')?.state).toBe('PENDING');
+            expect(partial?.items.find(row => row.itemKey === 'review:street')?.state).toBe('PENDING');
+            expect(partial?.items.some(row => row.itemKey === 'review:cross-group')).toBe(false);
             expect(partial?.run.progress.status).toBe('running');
         });
         slower.resolve();
         await checked;
         const saved = await store.load(options.proposedRunId!);
         expect(saved?.run.progress.status).toBe('failed');
-        expect(saved?.items.find(row => row.itemKey === 'review:cross-group')).toMatchObject({
+        expect(saved?.items.find(row => row.itemKey === 'review:street')).toMatchObject({
             state: 'ACCEPTED', payload: {rounds: [{covered: expect.arrayContaining([expect.objectContaining({passed: true})])}]},
         });
         expect(reviewCalls(requests, 'overview')).toHaveLength(2);
-        expect(reviewCalls(requests, 'cross-group')).toHaveLength(2);
+        expect(reviewCalls(requests, 'street')).toHaveLength(2);
+        expect(reviewCalls(requests, 'cross-group')).toHaveLength(0);
         expect(reviewCalls(requests, 'landscape')).toHaveLength(1);
     });
 
@@ -1143,6 +1213,49 @@ describe('V2 execution budgets, authority and checkpoint resume', () => {
         expect(complete.audit.usage.unknownUsageCalls).toBe(1);
     });
 
+    it('resumes an incremental cross-group review with persisted findings and current topical proof', async () => {
+        const controller = new AbortController();
+        const paused = deferred<unknown>();
+        const reached = deferred();
+        const problem = finding('lead', 'missing-or-inconsistent');
+        const {options, store, requests} = optionsFor(fixtures.get('ordinary')!, (request, normal) => {
+            if (request.purpose !== 'v2-review:cross-group') return normal;
+            if (request.prompt?.user.includes('第 1 轮')) return {findings: [problem]};
+            reached.resolve();
+            return paused.promise;
+        }, {signal: controller.signal});
+        const interrupted = expect(runJournalV2(options)).rejects.toMatchObject({code: 'JOURNAL_V2_CANCELLED'});
+        await reached.promise;
+        controller.abort();
+        await interrupted;
+        const before = (await store.load(options.proposedRunId!))!;
+        expect(before.items.find(row => row.itemKey === 'section:lead')).toMatchObject({
+            state: 'ACCEPTED', revision: 2, issues: [{code: 'ADDRESSED_FINDING', fieldPath: ['short'], finding: problem}],
+        });
+        expect(before.items.find(row => row.itemKey === 'review:cross-group')).toMatchObject({
+            payload: {pending: {round: 2, priorFindings: [problem]}},
+        });
+        expect(before.items.find(row => row.itemKey === 'review:overview')).toMatchObject({
+            state: 'ACCEPTED', payload: {pending: null, roundsUsed: 2, rounds: [
+                expect.anything(), {round: 2, covered: [expect.objectContaining({sectionId: 'lead', revision: 2, passed: true})]},
+            ]},
+        });
+        paused.resolve({findings: [problem]});
+        const resumeCalls: SiteModelRequest[] = [];
+        const {audit} = await runJournalV2({...options, signal: undefined, proposedRunId: randomUUID(), callModel: async request => {
+            resumeCalls.push(request);
+            return receipt(request, {findings: []});
+        }});
+        expect(resumeCalls.map(request => request.purpose)).toEqual(['v2-review:cross-group']);
+        expect(resumeCalls[0].prompt).toEqual(reviewCalls(requests, 'cross-group')[1].prompt);
+        expect(resumeCalls[0].prompt?.user).toContain(problem.reason);
+        expect((await store.load(audit.runId))?.items.find(row => row.itemKey === 'section:lead')?.issues).toEqual([]);
+        expect(audit.reviews['cross-group'].pending).toBeNull();
+        expect(audit.reviews['cross-group'].rounds[1].covered[0]).toMatchObject({sectionId: 'lead', revision: 2, passed: true});
+        expect(JournalV2AuditSchema.parse(audit)).toEqual(audit);
+        expect(JSON.stringify(audit)).not.toContain('priorFindings');
+    });
+
     it('preserves a reserved second repair and prior proof on interrupted rerun', async () => {
         const fixture = fixtures.get('ordinary')!;
         const firstController = new AbortController();
@@ -1170,7 +1283,7 @@ describe('V2 execution budgets, authority and checkpoint resume', () => {
             return receipt(request, request.operation === 'review' ? {findings: []} : {[id]: draft(id, '用新一张画面表现街角色块。')});
         }});
         expect(requests.map(r => [r.purpose, r.modelOverride])).toEqual([
-            ['v2-section-repair', 'strong-photography'], ['v2-review:street', undefined],
+            ['v2-section-repair', 'strong-photography'], ['v2-review:street', undefined], ['v2-review:cross-group', undefined],
         ]);
         expect(subjects(requests[1])).toEqual([id]);
         expect(result.audit.sections[id]).toMatchObject({revision: 3, repairCount: 2, state: 'ACCEPTED'});

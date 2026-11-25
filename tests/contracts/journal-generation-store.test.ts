@@ -191,8 +191,8 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
         const audit = await store.getGenerationAnalysis(row.digest);
         expect(audit?.candidateDigest).toBeNull();
         expect(audit?.analysis).toMatchObject({
-            calls: 3, failure: 'JOURNAL_V2_ANALYSIS_EXHAUSTED',
-            interruptedRun: {usage: {calls: 3, inputTokens: 75, outputTokens: 15, unknownUsageCalls: 0}},
+            calls: 4, failure: 'JOURNAL_V2_ANALYSIS_EXHAUSTED',
+            interruptedRun: {usage: {calls: 4, inputTokens: 100, outputTokens: 20, unknownUsageCalls: 0}},
         });
         const diagnostics = (await store.inspectJob(prepared.lease.jobId))?.attempts[0].diagnostics;
         expect(diagnostics?.map(entry => entry.event)).toContainEqual({step: 'generation-failed', reason: 'JOURNAL_V2_ANALYSIS_EXHAUSTED'});

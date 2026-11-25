@@ -12,7 +12,7 @@ import type {
     JournalV2ItemCheckpoint, JournalV2RunIdentity, JournalV2RunProgress, RationaleCheckpoint,
 } from './checkpoint-port';
 import {
-    JOURNAL_V2_LIMITS, JOURNAL_V2_PROTOCOL, type AuthoredRationale, type CompactBrief, type EditorialGroupPlan, type EditorialSectionPlan,
+    JOURNAL_V2_LIMITS, JOURNAL_V2_PROTOCOL, REVIEW_FINDING_LIMIT, type AuthoredRationale, type CompactBrief, type EditorialGroupPlan, type EditorialSectionPlan,
     type JournalV2ReviewProgress, type JournalV2Usage, type RationalePayload, type ReviewDiagnostic, type ReviewFormatCause, type StablePrefix,
 } from './contracts';
 import { buildV2Foundation, fallbackDraft } from './fallback';
@@ -24,7 +24,7 @@ import {
 import { fallbackRationale, rationaleCheckpoint, rationaleVersion, validRationaleText } from './rationales';
 import {
     fieldForSection, hasReviewProof, readReviewResponse, reviewRationales, sameRevision, sectionRevision,
-    type ReviewField,
+    type ReviewField, type Revision,
 } from './review';
 import {
     assembleJournalV2, checkpointIssue, decodeModelJson, JournalV2EngineError, readModelObject, sectionKey, validateSectionHard,
@@ -73,6 +73,8 @@ type AttemptOutcome = {output: CallOutput} | {retryAt: number};
 const RETRY_BACKOFF_MS = [10_000, 30_000, 60_000];
 const OVERVIEW_WARMUP_MS = 3000;
 const REPAIR_RESERVED = 'REPAIR_RESERVED';
+const ADDRESSED_FINDING = 'ADDRESSED_FINDING';
+const FIRST_REPAIR_BATCH_LIMIT = 3;
 const EMPTY_ITEM = {revision: 0, repairCount: 0, contentDigest: null, payload: null, lastModel: null, lastUsage: null, issues: []};
 const EMPTY_REVIEW: JournalV2ReviewProgress = {roundsUsed: 0, rounds: [], pending: null};
 
@@ -474,6 +476,20 @@ async function freezeAnalysis(execution: Execution, options: JournalV2Options, b
 function isRepairReserved(row: JournalV2Item) {
     return row.issues.some(issue => issue.code === REPAIR_RESERVED);
 }
+
+function activeIssues(issues: readonly JournalV2CheckpointIssue[]) {
+    return issues.filter(({code}) => code !== REPAIR_RESERVED && code !== ADDRESSED_FINDING);
+}
+
+function uniqueFindings<T extends {finding: NonNullable<JournalV2CheckpointIssue['finding']>}>(entries: T[]) {
+    return [...new Map(entries.map(entry => [digest(entry.finding), entry])).values()].slice(0, REVIEW_FINDING_LIMIT);
+}
+
+function addressedIssues(issues: readonly JournalV2CheckpointIssue[]) {
+    return uniqueFindings(activeIssues(issues).flatMap(({finding, fieldPath}) =>
+        finding ? [{code: ADDRESSED_FINDING, fieldPath, finding}] : []));
+}
+
 const reviewKey = (id: EditorialUnit['id']) => `review:${id}` as const;
 
 class EditorialRun {
@@ -541,18 +557,21 @@ class EditorialRun {
 
     private async writeSections(
         group: EditorialGroupPlan, sections: readonly EditorialSectionPlan[],
-        correction?: {row: Item<'section'>; clarifiedAngle?: string}, warmup?: OverviewWarmup,
+        correction?: {rows: readonly Item<'section'>[]; clarifiedAngle?: string}, warmup?: OverviewWarmup,
     ) {
-        const repair = correction?.row;
-        const repairCount = repair?.repairCount ?? 0;
+        const repairCount = correction?.rows[0].repairCount ?? 0;
+        const repairRows = new Map(correction?.rows.map(row => [row.itemKey, row]));
         const out = await this.execution.call({
-            stage: 'editorial', purpose: repair ? 'v2-section-repair' : `v2-edit:${group.id}`,
-            operation: repair ? 'repair' : 'generation', keys: sections.map(section => section.id),
-            prompt: buildEditorialPrompt(this.prefix, this.plan, sections, repair && {
-                count: repairCount, draft: repair.payload, issues: repair.issues.filter(issue => issue.code !== REPAIR_RESERVED),
-                clarifiedAngle: correction?.clarifiedAngle,
+            stage: 'editorial', purpose: correction ? 'v2-section-repair' : `v2-edit:${group.id}`,
+            operation: correction ? 'repair' : 'generation', keys: sections.map(section => section.id),
+            prompt: buildEditorialPrompt(this.prefix, this.plan, sections, correction && {
+                count: repairCount, clarifiedAngle: correction.clarifiedAngle,
+                entries: sections.map(({id}) => {
+                    const row = repairRows.get(sectionKey(id))!;
+                    return {sectionId: id, draft: row.payload, issues: activeIssues(row.issues)};
+                }),
             }),
-            schema: editorialResponseSchema(sections), escalate: repairCount === JOURNAL_V2_LIMITS.contentRepairs, warmup,
+            schema: editorialResponseSchema(sections), escalate: repairCount >= 2, warmup,
         });
         let output: ReturnType<typeof readModelObject> = null;
         if (out.payload !== null) {
@@ -563,21 +582,25 @@ class EditorialRun {
                 return {section, draft: null, issues: [checkpointIssue(out.formatCode ?? 'MISSING_SECTION')]};
             if (output.duplicates.has(section.id)) return {section, draft: null, issues: [checkpointIssue('DUPLICATE_SECTION_KEY')]};
             const checked = validateSectionHard(output.values[section.id], section, this.plan);
-            if (checked.draft && repair?.issues.some(issue => issue.finding) && digest(checked.draft) === repair.contentDigest)
+            const repairRow = repairRows.get(sectionKey(section.id));
+            if (checked.draft && repairRow && activeIssues(repairRow.issues).some(issue => issue.finding) &&
+                digest(checked.draft) === repairRow.contentDigest)
                 return {section, draft: null, issues: [checkpointIssue('REPAIR_UNCHANGED')]};
             return {section, ...checked};
         });
         await this.execution.mutate(snapshot => ({items: inspected.flatMap(({section, draft, issues}) => {
             const itemKey = sectionKey(section.id);
             const previous = item(snapshot, itemKey, 'section');
-            if (!repair && previous || repair && (!previous || previous.version !== repair.version)) return [];
+            const repairRow = repairRows.get(itemKey);
+            if (previous?.version !== repairRow?.version) return [];
+            const previousIssues = activeIssues(repairRow?.issues ?? []);
             return [update({
                 ...EMPTY_ITEM, kind: 'section', itemKey, groupId: group.id, repairCount,
                 revision: (previous?.revision ?? 0) + Number(draft !== null),
                 payload: draft ?? previous?.payload ?? null, contentDigest: draft ? digest(draft) : previous?.contentDigest ?? null,
                 lastModel: out.lastModel, lastUsage: out.lastUsage,
                 // A failed attempt retains the previous draft, so its review findings still apply.
-                issues: draft ? [] : [...(previous?.issues.filter(issue => issue.finding) ?? []), ...issues],
+                issues: draft ? addressedIssues(previousIssues) : [...previousIssues.filter(issue => issue.finding), ...issues],
                 state: draft ? 'ACCEPTED' : 'REPAIR_PENDING',
             }, previous)];
         })}));
@@ -605,11 +628,20 @@ class EditorialRun {
         const angle = rationaleCheckpoint(snapshot.items, 'analysis:edition-angle');
         const clarifiedAngle = angle && angle.revision > 0 ? angle.payload?.text : undefined;
         this.execution.resetConcurrency();
-        const sectionTasks = sections.map(async row => {
+        const reservedSections = await Promise.all(sections.map(row => this.reserveRepair(row)));
+        const firstRepairs = new Map(reservedSections.filter(row => row.repairCount === 1).map(row => [row.itemKey, row]));
+        const sectionTasks = reservedSections.filter(row => row.repairCount >= 2).map(row => {
             const {group, section} = this.bySection.get(row.itemKey.slice('section:'.length))!;
-            const reserved = await this.reserveRepair(row);
-            await this.writeSections(group, [section], {row: reserved, clarifiedAngle});
+            return this.writeSections(group, [section], {rows: [row], clarifiedAngle});
         });
+        for (const group of this.groups) {
+            const targets = group.sections.filter(section => firstRepairs.has(sectionKey(section.id)));
+            for (let start = 0; start < targets.length; start += FIRST_REPAIR_BATCH_LIMIT) {
+                const chunk = targets.slice(start, start + FIRST_REPAIR_BATCH_LIMIT);
+                const rows = chunk.map(section => firstRepairs.get(sectionKey(section.id))!);
+                sectionTasks.push(this.writeSections(group, chunk, {rows, clarifiedAngle}));
+            }
+        }
         await Promise.all([...sectionTasks, ...rationales.map(async ({entry, row}) =>
             this.repairRationale(entry, await this.reserveRepair(row), snapshot))]);
         return true;
@@ -629,12 +661,12 @@ class EditorialRun {
     }
 
     private async repairRationale(entry: AuthoredRationale, row: RationaleCheckpoint, snapshot: JournalV2Checkpoint) {
-        const issues = row.issues.filter(issue => issue.code !== REPAIR_RESERVED);
+        const issues = activeIssues(row.issues);
         const out = await this.execution.call({
             stage: 'analysis', purpose: 'v2-rationale-repair', operation: 'repair', keys: [entry.id],
             prompt: buildRationaleRepairPrompt(this.prefix, entry, row.payload.text, row.repairCount, issues,
                 entry.kind === 'edition-angle' ? this.mainlineContext(snapshot) : []),
-            schema: rationaleResponseSchema(entry), escalate: row.repairCount === JOURNAL_V2_LIMITS.contentRepairs,
+            schema: rationaleResponseSchema(entry), escalate: row.repairCount >= 2,
         });
         let payload: RationalePayload | null = null;
         let code = out.formatCode ?? 'RATIONALE_SHAPE';
@@ -656,7 +688,8 @@ class EditorialRun {
             return {items: [update({
                 ...previous, state: payload ? 'ACCEPTED' : 'REPAIR_PENDING', payload: payload ?? row.payload,
                 revision: row.revision + Number(payload !== null), contentDigest: payload ? digest(payload) : row.contentDigest,
-                issues: payload ? [] : [...issues, checkpointIssue(code)], lastModel: out.lastModel, lastUsage: out.lastUsage,
+                issues: payload ? addressedIssues(issues) : [...issues.filter(issue => issue.finding), checkpointIssue(code)],
+                lastModel: out.lastModel, lastUsage: out.lastUsage,
             }, previous)]};
         });
     }
@@ -705,7 +738,7 @@ class EditorialRun {
     }
 
     private async reserveReviews(snapshot: JournalV2Checkpoint) {
-        const changes = this.units.flatMap(unit => {
+        const reserveUnit = (unit: EditorialUnit) => {
             const previous = item(snapshot, reviewKey(unit.id), 'review');
             const progress = previous?.payload ?? EMPTY_REVIEW;
             const drafts = unit.sections.flatMap(section => {
@@ -719,14 +752,22 @@ class EditorialRun {
             if (progress.roundsUsed === JOURNAL_V2_LIMITS.reviewRounds)
                 throw new JournalV2EngineError('JOURNAL_V2_REVIEW_ROUND_LIMIT', subjects.map(subject => subject.sectionId));
             const round = progress.roundsUsed + 1;
+            const priorFindings = round > 1 ? uniqueFindings(subjects.flatMap(({sectionId}) => {
+                const targetKey = sectionId.startsWith('analysis:') ? sectionId : sectionKey(sectionId);
+                const target = snapshot.items.find(row => row.itemKey === targetKey);
+                return (target?.issues ?? []).flatMap(({code, finding}) =>
+                    code === ADDRESSED_FINDING && finding ? [{finding}] : []);
+            })).map(({finding}) => finding) : [];
             const payload = subjects.length
-                ? {...progress, roundsUsed: round, pending: {round, subjects}}
+                ? {...progress, roundsUsed: round, pending: {round, subjects, ...(priorFindings.length ? {priorFindings} : {})}}
                 : progress;
             return [update({
                 ...EMPTY_ITEM, ...previous, kind: 'review', itemKey: reviewKey(unit.id), groupId: unit.id === CROSS_GROUP ? null : unit.id,
                 state: subjects.length ? 'PENDING' : 'ACCEPTED', payload,
             }, previous)];
-        });
+        };
+        const topicalChanges = this.units.filter(unit => unit.id !== CROSS_GROUP).flatMap(reserveUnit);
+        const changes = topicalChanges.length ? topicalChanges : this.units.filter(unit => unit.id === CROSS_GROUP).flatMap(reserveUnit);
         if (!changes.length) return false;
         await this.execution.mutate(() => ({items: changes}));
         return true;
@@ -789,7 +830,7 @@ class EditorialRun {
             const subject = subjects.find(candidate => candidate.sectionId === section.id)!;
             if (!current?.payload || !sameRevision(subject, sectionRevision(section.id, current)) || digest(current.payload) !== subject.contentDigest)
                 throw new JournalV2EngineError('JOURNAL_V2_STALE_REVIEW_SUBJECT', [section.id]);
-            const field = fieldForSection(unit, section.id);
+            const field = fieldForSection(unit);
             fields.set(section.id, field);
             return [{id: section.id, duty: section.duty, short: current.payload.short,
                 ...(field === 'both' ? {full: current.payload.full} : {})}];
@@ -809,7 +850,7 @@ class EditorialRun {
         const out = await this.execution.call({
             stage: 'review', purpose: `v2-review:${unit.id}`, operation: 'review',
             prompt: buildReviewPrompt(this.prefix, unit.id, round, passages,
-                rationales.map(({entry, payload}) => ({...entry, text: payload.text})), context, correction),
+                rationales.map(({entry, payload}) => ({...entry, text: payload.text})), context, correction, pending.priorFindings),
             schema: reviewResponseSchema(fields),
         });
         const parsed = readReviewResponse(out.payload, fields, out.formatCode);
@@ -831,6 +872,17 @@ class EditorialRun {
             const reviewing = item(current, row.itemKey, 'review');
             if (reviewing?.version !== row.version)
                 throw new JournalV2EngineError('JOURNAL_V2_STALE_REVIEW_SUBJECT', [unit.id]);
+            const clearAddressed = (target: JournalV2ItemCheckpoint, subject: Revision) => {
+                if (!target.issues.some(issue => issue.code === ADDRESSED_FINDING)) return [];
+                const outstanding = this.units.some(other => {
+                    if (other.id === unit.id) return false;
+                    const assigned = target.kind === 'section' ? other.sections.some(section => section.id === subject.sectionId) :
+                        reviewRationales(this.plan, other, current.items).some(entry => sameRevision(entry.subject, subject));
+                    const progress = item(current, reviewKey(other.id), 'review')?.payload ?? EMPTY_REVIEW;
+                    return assigned && !hasReviewProof(progress, subject);
+                });
+                return outstanding ? [] : [update({...target, issues: activeIssues(target.issues)}, target)];
+            };
             const changes = unit.sections.flatMap(section => {
                 const subject = subjects.find(subject => subject.sectionId === section.id);
                 if (!subject) return [];
@@ -838,7 +890,8 @@ class EditorialRun {
                 if (!target || !sameRevision(subject, sectionRevision(section.id, target)))
                     throw new JournalV2EngineError('JOURNAL_V2_STALE_REVIEW_SUBJECT', [section.id]);
                 const issues = issuesFor(section.id);
-                return issues.length ? [update({...target, state: 'REPAIR_PENDING', issues: [...target.issues, ...issues]}, target)] : [];
+                return issues.length ? [update({...target, state: 'REPAIR_PENDING', issues: [...activeIssues(target.issues), ...issues]}, target)] :
+                    clearAddressed(target, subject);
             });
             for (const {entry, subject} of rationales) {
                 const previous = rationaleCheckpoint(current.items, entry.id);
@@ -846,8 +899,11 @@ class EditorialRun {
                 if (!sameRevision(subject, version.subject))
                     throw new JournalV2EngineError('JOURNAL_V2_STALE_REVIEW_SUBJECT', [entry.id]);
                 const issues = issuesFor(entry.id);
-                if (!issues.length) continue;
-                const combined = new Map([...(previous?.issues ?? []), ...issues].map(issue => [digest(issue), issue]));
+                if (!issues.length) {
+                    if (previous) changes.push(...clearAddressed(previous, subject));
+                    continue;
+                }
+                const combined = new Map([...activeIssues(previous?.issues ?? []), ...issues].map(issue => [digest(issue), issue]));
                 changes.push(update({
                     ...EMPTY_ITEM, ...previous, kind: 'analysis', itemKey: entry.id, groupId: null,
                     state: 'REPAIR_PENDING', revision: subject.revision, payload: version.payload,

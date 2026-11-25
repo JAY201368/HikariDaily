@@ -1115,7 +1115,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const inspected = await statusAfterReconnect(await jobFor(s.id));
         const audit = await s.store.getGenerationAnalysis(inspected.attempts[0].auditDigest!);
         expect(audit?.analysis.v2Audit).toMatchObject({fallbackSectionIds: ['portrait:film'],
-            sections: {'portrait:film': {state: 'FALLBACK_READY', repairCount: 2}}});
+            sections: {'portrait:film': {state: 'FALLBACK_READY', repairCount: 3}}});
         const html = pageHtml(first.data!, 8, null, journal);
         expect(html).toContain(body.headline.short);
         for (const genre of body.genres) {

@@ -46,6 +46,10 @@ const ItemMeta = z.strictObject({
     lastModel: id.nullable(),
     lastUsage: JournalV2UsageSchema.omit({calls: true, unknownUsageCalls: true}).nullable(),
 });
+// Migration 029 bounds the physical column at 2. Store the third attempt and
+// its issues together in JSONB so reservations and CAS replay recover the same count.
+const REPAIR_COLUMN_LIMIT = 2;
+const StoredThirdRepair = z.strictObject({repairCount: z.literal(3), issues: ItemMeta.shape.issues});
 const Item = z.union([
     ItemMeta.extend({kind: z.literal('analysis'), itemKey: z.literal('analysis'), groupId: z.null(), payload: z.null()}),
     ItemMeta.extend({kind: z.literal('analysis'), itemKey: RationaleIdSchema, groupId: z.null(), payload: RationalePayloadSchema})
@@ -105,9 +109,12 @@ function decodeRun(row: RunRow): JournalV2RunCheckpoint {
 }
 
 function decodeItem(row: ItemRow): JournalV2ItemCheckpoint {
+    const overflow = row.repair_count === REPAIR_COLUMN_LIMIT && !Array.isArray(row.issues_json)
+        ? parsePublic(StoredThirdRepair, row.issues_json) : null;
     return {...parsePublic(Item, {
         itemKey: row.item_key, kind: row.kind, groupId: row.group_id, state: row.state, revision: row.revision,
-        repairCount: row.repair_count, payload: row.payload_json, issues: row.issues_json, contentDigest: row.content_digest,
+        repairCount: overflow?.repairCount ?? row.repair_count, payload: row.payload_json,
+        issues: overflow?.issues ?? row.issues_json, contentDigest: row.content_digest,
         lastModel: row.last_model, lastUsage: row.last_usage,
     }), version: parsePublic(version, row.version)};
 }
@@ -254,7 +261,9 @@ async function saveRun(client: PoolClient, runId: string, next: z.output<typeof 
 async function saveItems(client: PoolClient, runId: string, items: JournalV2ItemCheckpoint[]) {
     const rows = items.map(item => ({
         item_key: item.itemKey, kind: item.kind, group_id: item.groupId, state: item.state, revision: item.revision, version: item.version,
-        repair_count: item.repairCount, payload_json: item.payload, issues_json: item.issues, content_digest: item.contentDigest,
+        repair_count: Math.min(item.repairCount, REPAIR_COLUMN_LIMIT), payload_json: item.payload,
+        issues_json: item.repairCount > REPAIR_COLUMN_LIMIT ? {repairCount: item.repairCount, issues: item.issues} : item.issues,
+        content_digest: item.contentDigest,
         last_model: item.lastModel, last_usage: item.lastUsage,
     }));
     await client.query(`INSERT INTO journal_v2_items (run_id, item_key, kind, group_id, state, revision, version,

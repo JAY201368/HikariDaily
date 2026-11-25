@@ -187,6 +187,9 @@ describe('V2 compact daily analysis', () => {
         expect(stablePrefix.user).toMatch(/主推｜W[^\n]+\n主推与备选由融合结果冻结；若分析主线与主推窗口侧重不同，所有栏目一律以“主推”为准。/u);
         expect(stablePrefix.system).toContain('所有正文一律使用绝对时间段');
         expect(stablePrefix.system).toContain('能见度描述远景清晰程度');
+        expect(stablePrefix.system).toContain('不改变窗口原合格状态');
+        expect(stablePrefix.system).toContain('不得编造读者已检查器材、已拍人像等过去的个人行动');
+        expect(stablePrefix.system).toContain('不绑定已过钟点');
         expect(stablePrefix.system).toContain('少用“以现场为准”“别抱太大期望”等模板式免责套话。');
         expect(() => assertPublicJson(frozen)).not.toThrow();
         const current = JSON.parse(JSON.stringify(frozen));
@@ -231,6 +234,9 @@ describe('V2 compact daily analysis', () => {
             expect(prompt.user).toContain('"preferredWindowIds":[]');
             expect(prompt.user).toContain('"windowNotes":[]');
             expect(prompt.user).toContain('goals、preferredWindowIds、windowNotes 必须全部填空数组 []');
+            expect(prompt.user).toContain('保留“原合格且已过”的窗口状态，不要改写成“风险阻断”');
+            expect(prompt.user).toContain('不要编造已发生的过去拍摄经历');
+            expect(prompt.system).toContain('不要把非阻断的空气质量提醒写成阻断');
             expect(prompt.user).not.toContain('W1');
             const {analysis, editorialPlan} = compileCompactAnalysis(decisions(brief), brief, models, []);
             expect(analysis.fusion.mainWindowIds).toEqual([]);
@@ -284,6 +290,45 @@ describe('V2 compact daily analysis', () => {
         expect(result.analysis.fusion.opportunities.every(o => o.evidenceIds.length === 0)).toBe(true);
         expect(result.analysis.windows.every(w => w.evidenceIds.length === 0)).toBe(true);
         expect(result.analysis.sunset.evidenceIds).toEqual([]);
+    });
+
+    it('merges 57 overlapping and adjacent hourly and five-minute AQI risks, keeping outdoor blockers separate', async () => {
+        const {models: original} = fixtures.get('multi-window')!;
+        const models = structuredClone(original);
+        const sourceIds = [models.evidence.series[0].sourceId];
+        const midnight = Date.parse('2026-11-17T00:00:00+08:00');
+        const instant = (minutes: number) => new Date(midnight + minutes * 60_000).toISOString();
+        const interval = (start: number, end: number) => ({start: instant(start), end: instant(end), sourceIds});
+        const disagreement = '两家预报对这一点有分歧，按更危险的一家算。';
+        models.photography.risks = Array.from({length: 24}, (_, hour): typeof models.photography.risks[number] => ({
+            ...interval(hour * 60, (hour + 1) * 60), code: 'air-quality', message: '空气不健康（美国标准 AQI 160），户外别久留。',
+        })).reverse();
+        models.sunset.risks = Array.from({length: 33}, (_, index) => ({
+            ...interval(960 + index * 5, 965 + index * 5), code: 'air-quality',
+            message: `空气不健康（美国标准 AQI 161），户外别久留。${index === 12 ? ` ${disagreement}` : ''}`,
+        }));
+        const riskLine = (text: string) => text.split('\n').find(line => line.startsWith('天气风险｜'));
+        const advisory = riskLine(buildCompactBrief(models, []).text);
+        expect(advisory).toContain('天气风险｜无户外阻断风险；空气质量提醒（不阻断窗口资格，建议缩短户外停留）：');
+        expect(advisory).toContain(`空气不健康（美国标准 AQI 160–161），户外别久留。 ${disagreement}`);
+        expect(advisory?.match(/AQI/gu)).toHaveLength(1);
+
+        models.photography.risks.push(
+            {...interval(600, 630), code: 'heavy-rain', message: '强降雨（约 5.5 毫米/小时），停止户外拍摄。'},
+            {...interval(630, 660), code: 'heavy-rain', message: '强降雨（约 7 毫米/小时），停止户外拍摄。'},
+            {...interval(665, 670), code: 'heavy-rain', message: '强降雨（约 6 毫米/小时），停止户外拍摄。'},
+            {...interval(600, 660), code: 'thunderstorm', message: '雷暴预报时段停止户外拍摄。'},
+        );
+        const {knowledge} = await frozenKnowledge(models);
+        const brief = buildCompactBrief(models, knowledge);
+        const line = riskLine(brief.text);
+        expect(line).toContain('天气风险｜户外阻断风险：10:00—11:00 强降雨（约 5.5–7 毫米/小时），停止户外拍摄；11:05—11:10 强降雨');
+        expect(line).toContain('雷暴预报时段停止户外拍摄。空气质量提醒');
+        expect(line).not.toContain('。。');
+        const prompt = buildAnalysisPrompt(brief);
+        const {stablePrefix} = compileCompactAnalysis(decisions(brief), brief, models, knowledge);
+        for (const input of [brief.text, prompt.system + prompt.user, stablePrefix.system + stablePrefix.user])
+            expect(Buffer.byteLength(input)).toBeLessThanOrEqual(12 * 1024);
     });
 
     it('includes a known sunset peak, waiting interval and stale forecast state', () => {

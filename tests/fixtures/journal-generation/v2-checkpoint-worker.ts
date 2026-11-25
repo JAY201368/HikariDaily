@@ -60,7 +60,7 @@ async function worker(runId: string, caseId: Case, scenario: Scenario, pause: bo
                 const assigned = reviewSubjects(request);
                 if (scenario === 'format' && request.purpose === 'v2-review:cross-group' && !request.prompt?.user.includes('《本轮回执格式修正》'))
                     return {findings: [{...finding, sectionId: 'unassigned-fixture-text', extra: 'untracked-fixture-text'}]};
-                if (request.purpose === 'v2-review:overview' && !request.prompt?.user.includes('第 3 轮')) {
+                if (request.purpose === 'v2-review:overview' && !request.prompt?.user.includes('第 4 轮')) {
                     if (scenario === 'repair' && assigned.includes('headline')) return {findings: [finding]};
                     if (scenario === 'rationale' && assigned.includes(rationaleId)) return {findings: [{
                         ...finding, sectionId: rationaleId, field: 'full', reason: '本栏需要分开描述整体与局部峰值。',
@@ -70,11 +70,13 @@ async function worker(runId: string, caseId: Case, scenario: Scenario, pause: bo
                 return {findings: []};
             }
             if (request.purpose === 'v2-rationale-repair') return {[rationaleId]:
-                request.modelOverride ? '整体使用评价范围内的云层与光路，另列局部峰值。' : '先描述整体光路，再写局部峰值时间。'};
+                request.prompt?.user.includes('第 3 次') ? '分开说明整体光路和傍晚的局部峰值。' :
+                    request.modelOverride ? '整体使用评价范围内的云层与光路，另列局部峰值。' : '先描述整体光路，再写局部峰值时间。'};
             const broken = scenario === 'edge' ? 'portrait:film' : scenario === 'core' ? 'lead' : null;
             return Object.fromEntries(request.allowedWriteKeys.map(id => [id, {
                 short: id === broken ? '' : request.operation === 'generation' ? '沿窗光整理画面的明暗。' :
-                    request.modelOverride ? '用檐下阴影分出前景和远处。' : '选一处低反光背景压住亮部。',
+                    request.prompt?.user.includes('第 3 次') ? '沿檐下的明暗分界取景。' :
+                        request.modelOverride ? '用檐下阴影分出前景和远处。' : '选一处低反光背景压住亮部。',
                 full: '先用宽画幅交代主体的位置，再缩小取景范围，沿光线较亮的一边取一张细节。',
                 knowledgeKeys: [],
             }]));
@@ -107,13 +109,13 @@ async function worker(runId: string, caseId: Case, scenario: Scenario, pause: bo
             async compareAndSwap(id, mutation) {
                 const applied = await bound.store.compareAndSwap(id, mutation);
                 let shouldPause = applied === 'written' && scenario === 'rationale' && mutation.items?.some(({next}) =>
-                    next.itemKey === rationaleId && next.repairCount === 2 && next.state === 'REPAIR_PENDING' &&
+                    next.itemKey === rationaleId && next.repairCount === 3 && next.state === 'REPAIR_PENDING' &&
                     next.issues.some(issue => issue.code === 'REPAIR_RESERVED'));
                 if (applied === 'written' && scenario === 'repair' &&
                     mutation.items?.some(item => item.next.kind === 'review' && item.next.state === 'ACCEPTED')) {
                     const snapshot = await bound.store.load(id);
-                    const settled = snapshot?.items.filter(item => item.kind === 'review' && item.payload.rounds.length === 1);
-                    shouldPause = settled?.length === 5;
+                    const settled = snapshot?.items.filter(item => item.kind === 'review' && item.groupId !== null && item.payload.rounds.length === 1);
+                    shouldPause = settled?.length === 4 && !snapshot?.items.some(item => item.itemKey === 'review:cross-group');
                 }
                 if (applied === 'written' && scenario === 'format' && mutation.items?.some(item => item.next.kind === 'review')) {
                     const snapshot = await bound.store.load(id);

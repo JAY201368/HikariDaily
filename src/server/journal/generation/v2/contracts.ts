@@ -6,7 +6,7 @@ import { EvidenceOpportunitySchema, EvidenceWindowSchema } from '../model-schema
 
 export const JOURNAL_V2_PROTOCOL = 'journal-pipeline-v2' as const;
 export const JOURNAL_V2_LIMITS = Object.freeze({
-    durationMs: 15 * 60_000, technicalRetries: 3, reviewRounds: 3, contentRepairs: 2, fallbackSections: 3,
+    durationMs: 15 * 60_000, technicalRetries: 3, reviewRounds: 4, contentRepairs: 3, fallbackSections: 3,
 });
 
 const id = z.string().min(1);
@@ -150,12 +150,18 @@ export const JournalV2ReviewRoundSchema = z.strictObject({
     covered: z.array(JournalV2CoverageSchema),
 });
 export type JournalV2ReviewRound = z.infer<typeof JournalV2ReviewRoundSchema>;
-export const JournalV2ReviewProgressSchema = z.strictObject({
+const ReviewPendingSchema = z.strictObject({
+    round: JournalV2ReviewRoundSchema.shape.round, subjects: z.array(JournalV2RevisionSchema),
+    formatCorrection: ReviewFormatCauseSchema.optional(),
+});
+const AuditReviewProgressSchema = z.strictObject({
     roundsUsed: count.max(JOURNAL_V2_LIMITS.reviewRounds),
     rounds: z.array(JournalV2ReviewRoundSchema).max(JOURNAL_V2_LIMITS.reviewRounds),
-    pending: z.strictObject({
-        round: JournalV2ReviewRoundSchema.shape.round, subjects: z.array(JournalV2RevisionSchema),
-        formatCorrection: ReviewFormatCauseSchema.optional(),
+    pending: ReviewPendingSchema.nullable(),
+});
+export const JournalV2ReviewProgressSchema = AuditReviewProgressSchema.extend({
+    pending: ReviewPendingSchema.extend({
+        priorFindings: z.array(ReviewFindingSchema).max(REVIEW_FINDING_LIMIT).optional(),
     }).nullable(),
 });
 export type JournalV2ReviewProgress = z.infer<typeof JournalV2ReviewProgressSchema>;
@@ -171,7 +177,7 @@ export const JournalV2AuditSchema = z.strictObject({
     usage: JournalV2UsageSchema,
     technicalRetriesUsed: count.max(JOURNAL_V2_LIMITS.technicalRetries),
     fallbackSectionIds: ids.max(JOURNAL_V2_LIMITS.fallbackSections),
-    reviews: z.record(id, JournalV2ReviewProgressSchema),
+    reviews: z.record(id, AuditReviewProgressSchema),
     sections: z.record(id, finalRevision),
     rationales: z.partialRecord(RationaleIdSchema, finalRevision),
 });

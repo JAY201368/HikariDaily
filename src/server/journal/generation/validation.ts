@@ -2,7 +2,8 @@ import { allCopies, createFoundation, legacyV24ManualCopies, sectionPlan } from 
 import { PublicJournalContentSchema } from '../../../shared/journal-read';
 import { fuseJournalAnalysis, type AIAnalysis, type FusionResult } from '../../../domain/photography/fusion';
 import { assertPublicJson, digest } from '../store/contracts';
-import { JournalContentSchema, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, LEGACY_JOURNAL_PROMPT_VERSION, type JournalContent, type KnowledgeSelection, type ModelArtifact } from './contracts';
+import { JournalContentSchema, JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, LEGACY_JOURNAL_PROMPT_VERSION,
+    LEGACY_V25_JOURNAL_PROMPT_VERSION, type JournalContent, type KnowledgeSelection, type ModelArtifact } from './contracts';
 import { knowledgeApplies } from './knowledge';
 import { compileCompactAnalysis, unsafeProse } from './v2/analysis';
 import { buildCompactBrief } from './v2/brief';
@@ -117,7 +118,7 @@ export function checkJournal(
                 : new Map(allCopies(baseline).map(copy => [copy.id, copy]));
             const strict = projectV2Analysis(ai, models, knowledge, fusion.parameters);
             if (!same(ai, strict.analysis) || !same(fusion, ai.fusion)) issues.push('fusion-boundary');
-            checkEditorialProofs(copies, strict.editorialPlan, audit, issues, template);
+            checkEditorialProofs(copies, strict.editorialPlan, audit, issues, template, promptVersion);
         }
     } catch {
         issues.push('analysis-structure');
@@ -134,8 +135,10 @@ function checkSectionAuditCoverage(ids: string[], audit: JournalV2Audit, issues:
 
 function checkEditorialProofs(
     copies: ReturnType<typeof allCopies>, plan: EditorialPlan, audit: JournalV2Audit, issues: string[],
-    template: ReadonlyMap<string, {short: string; full: string}> | null,
+    template: ReadonlyMap<string, {short: string; full: string}> | null, promptVersion: string,
 ) {
+    const expectedFallbackRepairs = promptVersion === LEGACY_JOURNAL_PROMPT_VERSION ||
+        promptVersion === LEGACY_V25_JOURNAL_PROMPT_VERSION ? 2 : JOURNAL_V2_LIMITS.contentRepairs;
     const aliases = new Map(plan.knowledge.map(entry => [`${entry.genre}:${entry.key}`, entry.alias]));
     const byId = new Map(copies.map(copy => [copy.id, copy]));
     checkSectionAuditCoverage([...byId.keys()], audit, issues);
@@ -153,7 +156,7 @@ function checkEditorialProofs(
         if (!draft || digest(draft) !== version.contentDigest) issues.push(`section-draft:${section.id}`);
         if (version.state === 'FALLBACK_READY') {
             const base = template?.get(section.id);
-            if (!isManualSection(section.id) || copy.knowledgeKeys.length || version.repairCount !== JOURNAL_V2_LIMITS.contentRepairs ||
+            if (!isManualSection(section.id) || copy.knowledgeKeys.length || version.repairCount !== expectedFallbackRepairs ||
                 template && (!base || copy.short !== base.short || copy.full !== base.full))
                 issues.push(`section-fallback:${section.id}`);
         }

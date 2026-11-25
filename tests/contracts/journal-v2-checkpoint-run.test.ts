@@ -105,7 +105,8 @@ database('isolated V2 checkpoint execution', () => {
             const priorReviews = reviews(before.items);
             expect(accepted).toHaveLength(30);
             expect(before.items.find(item => item.itemKey === 'section:headline')).toMatchObject({state: 'REPAIR_PENDING', revision: 1});
-            expect(priorReviews).toHaveLength(5);
+            expect(priorReviews).toHaveLength(4);
+            expect(priorReviews.some(row => row.itemKey === 'review:cross-group')).toBe(false);
             expect(priorReviews.every(row => row.payload.roundsUsed === 1 && row.payload.pending === null)).toBe(true);
             for (const row of accepted) {
                 expect(priorReviews.flatMap(review => review.payload.rounds[0].covered)).toContainEqual({
@@ -113,7 +114,7 @@ database('isolated V2 checkpoint execution', () => {
                 });
             }
             expect(Date.parse(before.run.deadlineAt) - claim.claimedAt).toBe(JOURNAL_V2_LIMITS.durationMs);
-            expect(before.run.progress.usage).toMatchObject({calls: 10, inputTokens: 250, outputTokens: 50, cachedInputTokens: 120, unknownUsageCalls: 0});
+            expect(before.run.progress.usage).toMatchObject({calls: 9, inputTokens: 225, outputTokens: 45, cachedInputTokens: 108, unknownUsageCalls: 0});
             expect(first.calls.every(call => call.stream)).toBe(true);
             first.child.kill('SIGKILL');
             expect(await first.exited).toEqual({code: null, signal: 'SIGKILL'});
@@ -130,11 +131,14 @@ database('isolated V2 checkpoint execution', () => {
                 expect(result.readable).toBe(true);
                 expect(second.calls.map(call => call.purpose)).not.toContain('v2-analysis');
                 expect(second.calls.filter(call => call.purpose.startsWith('v2-edit:'))).toHaveLength(0);
-                const retriedSections = new Set(second.calls.flatMap(call => [...call.sectionIds, ...call.subjects]));
+                const [cross] = second.calls.slice(-1);
+                expect(cross.purpose).toBe('v2-review:cross-group');
+                expect(cross.subjects).toHaveLength(8);
+                const retriedSections = new Set(second.calls.slice(0, -1).flatMap(call => [...call.sectionIds, ...call.subjects]));
                 expect([...retriedSections]).toEqual(['headline']);
                 expect(accepted.filter(row => retriedSections.has(sectionId(row)))).toHaveLength(0);
                 const repairs = second.calls.filter(call => call.purpose === 'v2-section-repair');
-                expect(repairs.map(call => call.model)).toEqual(['fixture-main-model', 'fixture-strong-model']);
+                expect(repairs.map(call => call.model)).toEqual(['fixture-main-model', 'fixture-strong-model', 'fixture-strong-model']);
 
                 const resumed = bindSampleCheckpoint(prepared, result.claim);
                 const after = (await resumed.store.load(runId))!;
@@ -150,16 +154,20 @@ database('isolated V2 checkpoint execution', () => {
                 for (const prior of priorReviews) {
                     const final = reviews(after.items).find(item => item.itemKey === prior.itemKey)!;
                     expect(final.payload.rounds[0]).toEqual(prior.payload.rounds[0]);
-                    if (prior.groupId !== 'overview' && prior.groupId !== null) expect(final).toEqual(prior);
+                    if (prior.groupId !== 'overview') expect(final).toEqual(prior);
                     else {
-                        expect(final.payload.roundsUsed).toBe(3);
+                        expect(final.payload.roundsUsed).toBe(4);
                         expect(final.payload.rounds.slice(1).map(round => round.covered.map(entry => [entry.sectionId, entry.revision])))
-                            .toEqual([[['headline', 2]], [['headline', 3]]]);
-                        expect(final.payload.rounds[2].covered[0].passed).toBe(true);
+                            .toEqual([[['headline', 2]], [['headline', 3]], [['headline', 4]]]);
+                        expect(final.payload.rounds[3].covered[0].passed).toBe(true);
                     }
                 }
+                const crossReview = reviews(after.items).find(item => item.itemKey === 'review:cross-group')!;
+                expect(crossReview.payload.roundsUsed).toBe(1);
+                expect(crossReview.payload.rounds[0].covered.find(entry => entry.sectionId === 'headline'))
+                    .toMatchObject({revision: 4, passed: true});
                 expect(after.items.find(item => item.itemKey === 'section:headline')).toMatchObject({
-                    state: 'ACCEPTED', revision: 3, repairCount: 2, lastModel: 'fixture-strong-model',
+                    state: 'ACCEPTED', revision: 4, repairCount: 3, lastModel: 'fixture-strong-model', issues: [],
                 });
                 await expect(stale.store.compareAndSwap(runId, {})).rejects.toMatchObject({code: 'LEASE_LOST'});
                 await expect(transaction(stale.authorizeDispatch)).rejects.toMatchObject({code: 'LEASE_LOST'});
@@ -185,10 +193,11 @@ database('isolated V2 checkpoint execution', () => {
             expect(accepted).toHaveLength(31);
             expect(accepted.every(row => row.state === 'ACCEPTED')).toBe(true);
             expect(before.items.find(row => row.itemKey === rationaleId)).toMatchObject({
-                state: 'REPAIR_PENDING', repairCount: 2, revision: 1,
+                state: 'REPAIR_PENDING', repairCount: 3, revision: 2,
                 issues: expect.arrayContaining([expect.objectContaining({code: 'REPAIR_RESERVED'})]),
             });
-            expect(first.calls.filter(call => call.purpose === 'v2-rationale-repair')).toHaveLength(1);
+            expect(first.calls.filter(call => call.purpose === 'v2-rationale-repair').map(call => call.model))
+                .toEqual(['fixture-main-model', 'fixture-strong-model']);
             first.child.kill('SIGKILL');
             expect(await first.exited).toEqual({code: null, signal: 'SIGKILL'});
 
@@ -201,6 +210,7 @@ database('isolated V2 checkpoint execution', () => {
                 expect(second.calls.map(call => [call.purpose, call.sectionIds, call.subjects, call.model])).toEqual([
                     ['v2-rationale-repair', [rationaleId], [], 'fixture-strong-model'],
                     ['v2-review:overview', [], [rationaleId], 'fixture-main-model'],
+                    ['v2-review:cross-group', [], ['headline', 'lead', 'light', 'timeline', 'sunset', 'landscape:advice', 'portrait:advice', 'street:advice'], 'fixture-main-model'],
                 ]);
                 const after = (await bindSampleCheckpoint(prepared, result.claim).store.load(runId))!;
                 expect(after.run.deadlineAt).toBe(before.run.deadlineAt);
@@ -212,9 +222,9 @@ database('isolated V2 checkpoint execution', () => {
                     if (prior.itemKey !== 'review:overview') expect(final).toEqual(prior);
                 }
                 const rationale = after.items.find(row => row.itemKey === rationaleId);
-                expect(rationale).toMatchObject({state: 'ACCEPTED', repairCount: 2, revision: 2});
+                expect(rationale).toMatchObject({state: 'ACCEPTED', repairCount: 3, revision: 3, issues: []});
                 expect(reviews(after.items).find(review => review.itemKey === 'review:overview')?.payload.rounds.at(-1)?.covered)
-                    .toEqual([{sectionId: rationaleId, revision: 2, contentDigest: rationale?.contentDigest, passed: true}]);
+                    .toEqual([{sectionId: rationaleId, revision: 3, contentDigest: rationale?.contentDigest, passed: true}]);
                 await expect(stale.store.compareAndSwap(runId, {})).rejects.toMatchObject({code: 'LEASE_LOST'});
             } finally {
                 second.child.kill('SIGKILL');
@@ -292,10 +302,11 @@ database('isolated V2 checkpoint execution', () => {
         const run = worker(isolatedUrl, runId, caseId, scenario);
         try {
             const result = await run.finished();
-            const {rows: [row]} = await query(`SELECT r.status,r.fallback_section_ids,i.state,i.repair_count,i.content_digest
+            const {rows: [row]} = await query(`SELECT r.status,r.fallback_section_ids,i.state,i.repair_count,i.issues_json,i.content_digest
                 FROM journal_v2_runs r JOIN journal_v2_items i USING(run_id) WHERE r.run_id=$1 AND i.item_key=$2`, [runId, `section:${id}`]);
-            expect(row).toMatchObject({state, repair_count: 2});
-            expect(run.calls.filter(call => call.purpose === 'v2-section-repair').map(call => call.sectionIds)).toEqual([[id], [id]]);
+            expect(row).toMatchObject({state, repair_count: 2, issues_json: {repairCount: 3}});
+            expect(run.calls.filter(call => call.purpose === 'v2-section-repair').map(call => [call.sectionIds, call.model]))
+                .toEqual([[[id], 'fixture-main-model'], [[id], 'fixture-strong-model'], [[id], 'fixture-strong-model']]);
             expect(run.calls.flatMap(call => call.subjects)).not.toContain(id);
             if (scenario === 'edge') {
                 expect(result).toMatchObject({kind: 'assembled', readable: true});

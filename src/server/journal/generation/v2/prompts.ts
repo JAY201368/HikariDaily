@@ -1,15 +1,16 @@
 import { z } from 'zod';
 import {
     CompactAIAnalysisWireSchema, REVIEW_FINDING_LIMIT, REVIEW_TEXT_LIMIT, ReviewCategorySchema, ReviewFieldSchema, SectionDraftSchema, rationaleTextLimits,
-    type AuthoredRationale, type EditorialPlan, type EditorialSectionPlan, type ReviewDiagnostic, type ReviewFormatCause, type SectionDraft, type StablePrefix,
+    type AuthoredRationale, type EditorialPlan, type EditorialSectionPlan, type ReviewDiagnostic, type ReviewFinding, type ReviewFormatCause,
+    type SectionDraft, type StablePrefix,
 } from './contracts';
 import type { JournalV2CheckpointIssue } from './checkpoint-port';
 import type { ReviewUnitId } from './groups';
 import { CROSS_GROUP } from './groups';
 import type { ReviewField } from './review';
 
-export const PROMPT_VERSION = 'journal-v2.5';
-export const REVIEW_PROMPT_VERSION = 'journal-v2.4';
+export const PROMPT_VERSION = 'journal-v2.6';
+export const REVIEW_PROMPT_VERSION = 'journal-v2.5';
 export const analysisResponseSchema = z.toJSONSchema(CompactAIAnalysisWireSchema);
 const sectionResponseSchema = z.toJSONSchema(SectionDraftSchema);
 delete sectionResponseSchema.$schema;
@@ -70,9 +71,12 @@ export function analysisCorrectionPrompt(prompt: StablePrefix, issues: readonly 
     ]);
 }
 
-export type EditorialRepair = {
-    count: number; draft: SectionDraft | null; issues: readonly JournalV2CheckpointIssue[]; clarifiedAngle?: string;
+export type EditorialRepairEntry = {
+    sectionId: string; draft: SectionDraft | null; issues: readonly JournalV2CheckpointIssue[];
 };
+export type EditorialRepair =
+    | {count: number; draft: SectionDraft | null; issues: readonly JournalV2CheckpointIssue[]; clarifiedAngle?: string; entries?: never}
+    | {count: number; entries: readonly EditorialRepairEntry[]; clarifiedAngle?: string; draft?: never; issues?: never};
 
 const sectionShapeGuidance = '只返回本次指定栏目键的合法 JSON 对象，包含 short、full、knowledgeKeys。';
 const sectionMinimumGuidance = '字数不足（short 须 6–600 字、full 须 12–2400 字）。';
@@ -89,6 +93,21 @@ const sectionIssueGuidance: Readonly<Record<string, string>> = {
     SECTION_SHAPE: sectionShapeGuidance,
 };
 
+function editorialRepairLines(repair: EditorialRepair) {
+    const entries = repair.entries ?? [repair];
+    return [
+        ...(repair.clarifiedAngle ? [`最新已澄清主线：${repair.clarifiedAngle}`] : []),
+        ...entries.flatMap(entry => [
+            ...(entries.length > 1 && 'sectionId' in entry ? [`【${entry.sectionId}】`] : []),
+            ...(entry.draft ? [`原稿（资料内容）：${JSON.stringify(entry.draft)}`] : []),
+            ...entry.issues.map(issue => issue.finding
+                ? `${issue.finding.field}｜${issue.finding.reason}｜修正：${issue.finding.fixHint}`
+                : `${issue.fieldPath.join('.') || '栏目 JSON'}｜${sectionIssueGuidance[issue.code] ?? sectionShapeGuidance}`),
+        ]),
+        '基于原稿逐条落实全部修正项，保留原稿中未指出问题的合规内容与时间边界，并按各栏职责核对 short 与 full 的篇幅。',
+    ];
+}
+
 export function buildEditorialPrompt(
     prefix: StablePrefix, plan: EditorialPlan, sections: readonly EditorialSectionPlan[], repair?: EditorialRepair,
 ): StablePrefix {
@@ -100,15 +119,9 @@ export function buildEditorialPrompt(
         '只返回以下栏目键。knowledgeKeys 可填至多四个该栏授权键；未引用可填空数组或省略。',
         ...sections.map(section => `${section.id}｜${section.duty} 可引用：${section.knowledgeKeys.join('、') || '无'}。`),
         ...(knowledge.length ? ['本轮摄影知识（资料内容）：', ...knowledge.map(entry => `${entry.alias}｜${entry.title}｜${entry.text}`)] : []),
-        ...(repair ? [
-            ...(repair.clarifiedAngle ? [`最新已澄清主线：${repair.clarifiedAngle}`] : []),
-            ...(repair.draft ? [`原稿（资料内容）：${JSON.stringify(repair.draft)}`] : []),
-            ...repair.issues.map(issue => issue.finding
-                ? `${issue.finding.field}｜${issue.finding.reason}｜修正：${issue.finding.fixHint}`
-                : `${issue.fieldPath.join('.') || '栏目 JSON'}｜${sectionIssueGuidance[issue.code] ?? sectionShapeGuidance}`),
-            '基于原稿逐条落实全部修正项，保留原稿中未指出问题的合规内容与时间边界，并按各栏职责核对 short 与 full 的篇幅。',
-        ] : []),
-        `结构示例：{ "${sections[0].id}": { "short": "本栏短段", "full": "本栏完整建议", "knowledgeKeys": [] } }`,
+        ...(repair ? editorialRepairLines(repair) : []),
+        `结构示例：{ ${(repair ? sections : sections.slice(0, 1)).map(({id}) =>
+            `"${id}": { "short": "本栏短段", "full": "本栏完整建议", "knowledgeKeys": [] }`).join(', ')} }`,
     ]);
 }
 
@@ -162,18 +175,38 @@ type ReviewCorrection = {
     fields: ReadonlyMap<string, ReviewField>;
 };
 
+const crossGroupRubric = [
+    '跨组审核只核对跨栏主线一致。所有栏目受审字段仅限 short，分析主线理由填 full。单栏内部的局部数值概括、细粒度光位细节与写法由组内负责，跨组不重复审查。',
+    'factual-contradiction：仅报告主线核心事实的明显颠倒，例如与简报日落或天气阻断结论相反，或把未知光线写成已知光质。',
+    'risk-or-status-conflict：跨栏把已过、阻断或资格未知时段写成推荐出发目标，或在户外阻断风险下引导外出。',
+    'missing-or-inconsistent：主推窗口、核心时段、风险态度或行动结论在总览与三题材建议之间自相矛盾，或违背本期冻结主推与主线。',
+];
+const topicalRubric = [
+    'factual-contradiction：事实、数值或时态与简报矛盾，例如把降水预报写成已经观测到湿地面。未知光线项保持未知。核对《全天光线推断》各时段，正文把标为未知的光线项写成柔、硬、漫射、直射或低而柔时，报告事实矛盾。把该时段与相邻时段合写并沿用其光线性质也属事实矛盾。',
+    '比较窗口时，按原文限定的候选范围和指标核对。并列者可同为最高或最长。同范围内存在并列而原文声称唯一或明确排除并列者时，报告事实矛盾。若同范围内确有候选超过所称最高值或最长时长，也报告事实矛盾。拍摄优先建议按具体条件和资格核对。',
+    'risk-or-status-conflict：把已过、过短、资格未知或阻断的窗口写成新的主推，或在户外阻断风险下推荐外出。空气质量提醒不阻断原合格窗口。',
+    'missing-or-inconsistent：实质遗漏栏目职责，或主推、时间口径、风险及结论与本期主线冲突。',
+    '同一风险或天气档位内的合理约数和连续区间概括不报告事实矛盾，如 AQI 160–161 概括为 160 或 160–161，或气温、能见度的合理近似。',
+    '同一宏观时段（如晚黄金、白昼）内概括光线变化趋势，只要没有写反光质或把未知光线写成已知光质，不因合并时间范围而阻断。',
+    '明示时段已过或仅作记录后，另给不绑定已过钟点的室内或通用拍法，不报告时态或状态矛盾。不得要求把建议改写成虚构的过去经历。',
+];
+
 export function buildReviewPrompt(
     prefix: StablePrefix, unitId: ReviewUnitId, round: number,
     passages: readonly Passage[], rationale: readonly AuthoredRationale[], context: readonly Pick<Passage, 'id' | 'short'>[],
-    correction?: ReviewCorrection,
+    correction?: ReviewCorrection, priorFindings: readonly ReviewFinding[] = [],
 ): StablePrefix {
     return append(prefix, [
         `《第 ${round} 轮${unitId === CROSS_GROUP ? '全刊主线' : '栏目组内'}审核》`,
         '审核仅针对以下责任文本。只报告三类客观阻断，纯文风、标点、轻微重复及偶发谨慎实操表述不报告。',
-        'factual-contradiction：事实、数值或时态与简报矛盾，例如把降水预报写成已经观测到湿地面。未知光线项保持未知。核对《全天光线推断》各时段，正文把标为未知的光线项写成柔、硬、漫射、直射或低而柔时，报告事实矛盾。把该时段与相邻时段合写并沿用其光线性质也属事实矛盾。',
-        '比较窗口时，按原文限定的候选范围和指标核对。并列者可同为最高或最长。同范围内存在并列而原文声称唯一或明确排除并列者时，报告事实矛盾。若同范围内确有候选超过所称最高值或最长时长，也报告事实矛盾。拍摄优先建议按具体条件和资格核对。',
-        'risk-or-status-conflict：把已过、过短、资格未知或阻断的窗口写成新的主推，或在风险阻断时推荐外出。',
-        'missing-or-inconsistent：实质遗漏栏目职责，或主推、时间口径、风险及结论与本期主线冲突。',
+        ...(unitId === CROSS_GROUP ? crossGroupRubric : topicalRubric),
+        ...(round > 1 ? [
+            '本轮为定向增量复审。优先核对上轮触发返修的问题是否已解决，以及修改是否引入新的客观高危矛盾。既有无关表述、轻微措辞与约数不重新审查。',
+            ...(priorFindings.length ? [
+                '上轮触发返修的问题（本轮优先核查是否已修复）：',
+                ...priorFindings.map(f => `- ${f.sectionId} (${f.field}/${f.category})｜${f.reason}`),
+            ] : []),
+        ] : []),
         ...passages.map(passage => JSON.stringify(passage)),
         ...(rationale.length ? [
             '核对以下分析展示文字与相应栏目、候选时段。sectionId 使用理由的 id，field 填 full。审查本轮提供的文字版本，主线澄清须延续既定编辑方向及栏目正文。',

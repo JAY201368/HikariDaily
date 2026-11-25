@@ -8,7 +8,7 @@ import { journalComputationInputs } from '../../src/server/journal/generation/pe
 import { assessPublishedContent, projectModelsAt, projectionEvent, verifyPublishedOriginal } from '../../src/server/journal/reader/applicability';
 import corpus from '../../src/content/knowledge/original-fieldcraft.v1.json';
 import { knowledgeImportSchema } from '../../src/domain/workspace/knowledge';
-import { generationAudit, LEGACY_JOURNAL_PROMPT_VERSION, type KnowledgeSelection } from '../../src/server/journal/generation/contracts';
+import { generationAudit, LEGACY_JOURNAL_PROMPT_VERSION, LEGACY_V25_JOURNAL_PROMPT_VERSION, type KnowledgeSelection } from '../../src/server/journal/generation/contracts';
 import { rangeText } from '../../src/content/journal';
 import { digest } from '../../src/server/journal/store/contracts';
 
@@ -108,25 +108,30 @@ describe('V2 edition applicability', () => {
         expect(assessPublishedContent(tampered, original.analysis.models, inputs, [], tamperedVerification)).toEqual(result);
     });
 
-    it('reads a v2.4 edition with its original audited manual fallback after the writing update', async () => {
+    it.each([LEGACY_JOURNAL_PROMPT_VERSION, LEGACY_V25_JOURNAL_PROMPT_VERSION])('reads %s with its audited two-repair manual fallback', async promptVersion => {
         const legacyModel = syntheticModel(request => {
             if (!request.allowedWriteKeys.some(key => key === 'portrait:timing')) return;
             const draft = editorialReply(request);
             draft['portrait:timing'].short = '';
             return draft;
         });
-        const legacy = {...await fixtureEdition(input, legacyModel.model), inputs: {...inputs, promptVersion: LEGACY_JOURNAL_PROMPT_VERSION}};
-        legacy.analysis.promptVersion = LEGACY_JOURNAL_PROMPT_VERSION;
+        const legacy = {...await fixtureEdition(input, legacyModel.model), inputs: {...inputs, promptVersion}};
+        legacy.analysis.promptVersion = promptVersion;
         const portrait = legacy.body.genres.find(g => g.genre === 'portrait')!;
         const fallback = portrait.manual.timing;
         const main = legacy.body.timeline.windows.find(w => w.genre === 'portrait' && w.selection === 'main');
         const title = portrait.goals.flatMap(g => g.opportunities).find(o => o.id === main?.opportunityId)?.title;
         const originalCopy = main ? `${rangeText(main.remainingRange!)}拍${title}。` : '人像当前没有符合资格的主推时段。';
-        expect(fallback.full).not.toBe(`${originalCopy} ${originalCopy}`);
-        fallback.short = originalCopy;
-        fallback.full = `${originalCopy} ${originalCopy}`;
-        legacy.analysis.v2Audit.sections[fallback.id].contentDigest = digest({short: fallback.short, full: fallback.full, knowledgeKeys: []});
-        expect(generationAudit(legacy.analysis).promptVersion).toBe(LEGACY_JOURNAL_PROMPT_VERSION);
+        if (promptVersion === LEGACY_JOURNAL_PROMPT_VERSION) {
+            expect(fallback.full).not.toBe(`${originalCopy} ${originalCopy}`);
+            fallback.short = originalCopy;
+            fallback.full = `${originalCopy} ${originalCopy}`;
+        }
+        const audit = legacy.analysis.v2Audit.sections[fallback.id];
+        expect(audit).toMatchObject({state: 'FALLBACK_READY', repairCount: 3});
+        audit.repairCount = 2;
+        audit.contentDigest = digest({short: fallback.short, full: fallback.full, knowledgeKeys: []});
+        expect(generationAudit(legacy.analysis).promptVersion).toBe(promptVersion);
 
         const verified = verifyPublishedOriginal(legacy);
         expect(verified).toMatchObject({originalIssues: []});
