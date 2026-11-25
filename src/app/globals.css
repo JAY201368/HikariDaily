@@ -917,7 +917,9 @@ dialog#detail:has(.detail-shell){
 }
 .detail-main :is(.detail-evidence,.detail-tech,.timeline-past-group)[open]{padding-bottom:10px}
 .detail-main :is(.detail-evidence,.detail-tech,.timeline-past-group)[open]>summary{border-bottom:1px solid #99866144;margin-bottom:8px}
-.detail-main .detail-tech pre{padding:10px;background:#8a7d6512}
+.detail-tech-facts>div{display:grid;grid-template-columns:10em minmax(0,1fr);gap:8px;padding:3px 0;border-bottom:1px solid #99866144}
+.detail-main .detail-tech-facts dd{margin:0;overflow-wrap:anywhere}
+.detail-main .detail-tech .detail-data-table td{overflow-wrap:anywhere}
 .detail-main .state-pill{
  display:inline-block;width:fit-content;padding:2px 6px;border:1px solid var(--state-rule,#8a7d6580);
  background:var(--state-fill,#8a7d6512);color:var(--state-ink,#686355);font:600 11px/1.4 var(--sans);white-space:nowrap;

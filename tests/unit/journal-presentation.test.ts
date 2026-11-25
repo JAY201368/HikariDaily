@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { sharedJournalFixture } from '../fixtures/shared-journal';
 import { bookHtml, detailHtml, newspaperHtml, pageHtml } from '../../src/components/prototype-frontend/adapter';
 import fieldcraft from '../../src/content/knowledge/original-fieldcraft.v1.json';
-import { journalBookHtml, journalIdentity, journalStatus } from '../../src/components/prototype-frontend/journal-view';
+import {
+    journalAdviceHtml, journalBookHtml, journalIdentity, journalLightHtml, journalSourcesHtml, journalStatus,
+    journalSunsetHtml, journalTimelineDetailHtml, journalWindowHtml,
+} from '../../src/components/prototype-frontend/journal-view';
 describe('shared journal presentation', () => {
     it.each([
         { now: '2026-11-17T08:00:00+08:00', edition: 1, slot: 'morning', label: '晨刊', time: '08:00' },
@@ -284,6 +287,53 @@ describe('shared journal presentation', () => {
         expect(html.split('<details class="detail-tech"><summary>模型方法与技术记录</summary>')[1])
             .toContain(model.methodVersion);
     });
+    it('renders Chinese technical summaries and keeps JSON out of every reading surface', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const read = journal!, briefing = data!, observer = read.observer!, sunset = read.modelDetails!.sunset;
+        const temperature = observer.series.find(series => series.field === 'temperature')!;
+        const peer = { ...temperature, id: 'peer-temperature', sourceId: 'peer-source' };
+        observer.series.push(peer);
+        temperature.nativeStepSeconds = null;
+        temperature.outputStepSeconds = 600;
+        temperature.samples[0].state = 'stale';
+        Object.assign(temperature.samples[1], { state: 'missing', value: null });
+        const comparison = {
+            id: 'temperature-divergence', evidenceIds: [temperature.id, peer.id] as [string, string],
+            field: 'temperature', pointId: observer.pointId, validTime: temperature.samples[0].validTime,
+            validRange: null, difference: 6, diverged: true, threshold: 4, independent: true, commonUpstream: [],
+        };
+        observer.comparisons = [comparison,
+            { ...comparison, id: 'second-divergence', difference: 4, validTime: temperature.samples[1].validTime },
+            { ...comparison, id: 'unknown-threshold', difference: 3, diverged: null, threshold: null },
+        ];
+        const sources = journalSourcesHtml(read, briefing, { facts: '', providers: '', anomalies: '', credits: '' });
+        const sunsetDetail = journalSunsetHtml(read, briefing.solar);
+        const surfaces = {
+            sunset: sunsetDetail, sources, light: journalLightHtml(read, briefing),
+            advice: journalAdviceHtml(read, 'landscape'), timeline: journalTimelineDetailHtml(read),
+            window: journalWindowHtml(read, read.body!.timeline.windows[0].id), page: pageHtml(briefing, 8, null, read),
+        };
+        for (const [name, html] of Object.entries(surfaces)) {
+            expect(html, name).not.toMatch(/<pre\b|(?:&quot;|")(?:directionalReadings|pointId|temporalSemantics)(?:&quot;|")\s*:|\{\s*(?:&quot;|")[\w-]+(?:&quot;|")\s*:/iu);
+        }
+
+        expect(sunsetDetail).toContain('<dt>观测点坐标</dt><dd>北纬 31.23° · 东经 121.47°</dd>');
+        expect(sunsetDetail).toContain(`<dt>时间采样</dt><dd>${sunset.sequence.length} 帧 · 每 ${sunset.parameters.geometryStepMinutes} 分钟</dd>`);
+        expect(sunsetDetail).toContain('<dt>着色强度分级阈值</dt>');
+        for (const {id, url, use} of sunset.references) {
+            expect(sunsetDetail).toContain(`href="${url}"`);
+            expect(sunsetDetail).toContain(`>${id}</a> · ${use}`);
+        }
+        expect(sources).toContain('aria-label="观测点预报序列"');
+        expect(sources).toContain('<th scope="row">气温</th>');
+        expect(sources).toContain('<th scope="row">位势高度（850 hPa）</th>');
+        expect(sources).toContain('<td>前一小时平均</td>');
+        expect(sources).toContain('<td>未知 / 10 分钟</td><td>时刻值</td><td>有效 22 · 旧值 1 · 缺失 1</td>');
+        expect(sources).toContain('气温 · synthetic-gfs 与 peer-source：显著分歧 2 次 · 最大差值 6 °C（00:00）');
+        expect(sources).toContain('分歧阈值未设定 1 次 · 最大差值 3 °C');
+    });
+
     it('escapes authored text and limits source links to HTTP(S)', async () => {
         const f = sharedJournalFixture();
         const { data, journal } = await f.service(f.location.id);

@@ -10,13 +10,14 @@ import {
 import { diagramHtml, escapeHtml as e, genreNames, genres, notes, range, solarHtml, stamp, time } from './adapter';
 import { filmIllustrationHtml, filmLabel } from './film-illustration';
 import {
-    currentWeatherGridHtml, journalSkyTimelineHtml, lightMiniTableHtml, lightRadiationChartSvg, lightStageTableHtml, opportunityTracksHtml,
-    sunsetCompassSvg, sunsetElevationHtml, sunsetHeatmapHtml, timelineLegendHtml, windowStatusNames,
+    currentWeatherGridHtml, detailTable, journalSkyTimelineHtml, lightMiniTableHtml, lightRadiationChartSvg, lightStageTableHtml, opportunityTracksHtml,
+    sunsetCompassSvg, sunsetDirectionalScoresHtml, sunsetElevationHtml, sunsetHeatmapHtml, timelineLegendHtml, windowStatusNames,
 } from './journal-graphics';
 import { fieldKeys, fieldNames, hourMetric } from './sources-view';
 type Body = NonNullable<SharedJournalRead['body']>;
 type Copy = Body['headline'];
 type Window = Body['timeline']['windows'][number];
+type Observer = NonNullable<SharedJournalRead['observer']>;
 const paragraph = (value: string, className = '') => `<p${className ? ` class="${className}"` : ''}>${e(value)}</p>`;
 const heading = (value: string) => `<h3>${e(value)}</h3>`;
 const manualNames = { timing: '时机', light: '用光', composition: '取景', operation: '操作', film: '胶片', alternative: '备选' };
@@ -48,6 +49,8 @@ const prose = (text: string) => paragraph(cleanReaderProse(text));
 const disclosure = (className: string, label: string, content: string) =>
     content ? `<details class="${className}"><summary>${label}</summary>${content}</details>` : '';
 const technicalHtml = (label: string, content: string) => disclosure('detail-tech', label, content);
+const definitionRows = (rows: readonly (readonly [string, string])[]) =>
+    rows.map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`).join('');
 
 function evidenceHtml(items: Parameters<typeof mergeTimedNotes>[0], untimed: readonly string[] = []) {
     const grouped = mergeTimedNotes(items);
@@ -375,6 +378,26 @@ export function journalLightHtml(journal: SharedJournalRead, briefing?: Briefing
     ]);
 }
 
+function sunsetTechnicalHtml(model: NonNullable<SharedJournalRead['modelDetails']>['sunset'], observer: SharedJournalRead['observer']) {
+    const parameters = model.parameters;
+    const point = observer?.series.find(series => series.pointId === model.input.pointId)?.grid.requested;
+    const rows: [string, string][] = [
+        ['天气证据记录', model.input.evidenceId],
+        ['时间采样', `${model.sequence.length} 帧 · 每 ${parameters.geometryStepMinutes} 分钟`],
+        ['空间采样', `半径 ${parameters.samplingRadiiKm.join('、')} 公里 · 方位间隔 ${parameters.azimuthStepDegrees}°`],
+        ['等压面', `${parameters.pressureLevelsHpa.join('、')} hPa`],
+        ['着色强度分级阈值', parameters.levelThresholds.map((threshold, i) => `${i + 2} 级 ≥ ${threshold}`).join(' · ')],
+    ];
+    if (point) rows.unshift(['观测点坐标', `${point.latitude < 0 ? '南纬' : '北纬'} ${Math.abs(point.latitude)}° · ${point.longitude < 0 ? '西经' : '东经'} ${Math.abs(point.longitude)}°`]);
+    return technicalHtml('模型方法与技术记录', `
+${paragraph(`${model.modelVersion} · ${model.methodVersion} · ${model.parameterVersion}`)}
+${paragraph(`计算时间 ${stamp(model.assessedAt)}`)}
+<dl class="detail-tech-facts">${definitionRows(rows)}</dl>
+${notes(humanizeDiagnostics(model.approximations.map(a => a.description)))}
+${model.references.map(ref => `<p>${safeLink(ref.url, ref.id)} · ${e(ref.use)}</p>`).join('')}
+${technicalHtml('逐帧方位分值', sunsetDirectionalScoresHtml(model.sequence))}`);
+}
+
 export function journalSunsetHtml(journal: SharedJournalRead, solar: Pick<Briefing['solar'], 'sunset'> = { sunset: null }, sunsetAzimuth: number | null = null) {
     const body = journal.body!, s = body.sunset, model = journal.modelDetails?.sunset;
     const waiting = { worthwhile: '值得等待', nearby: '适合就近观察', none: '暂无等待价值', unknown: '等待价值未知', blocked: '天气风险阻断' };
@@ -390,18 +413,7 @@ ${paragraph(`全段 ${level(w.level)}${w.remainingLevel !== null && w.remainingL
         ...s.windows.map(w => ({ range: w.range, notes: w.blockers })),
         ...(model?.sequence.map(f => ({ range: f.range, notes: [...f.reasons, ...f.blockers, ...f.unknowns] })) ?? []),
     ];
-    const technical = model ? technicalHtml('模型方法与技术记录', `
-${paragraph(`${model.modelVersion} · ${model.methodVersion} · ${model.parameterVersion}`)}
-${paragraph(`计算时间 ${stamp(model.assessedAt)}`)}
-${notes(humanizeDiagnostics(model.approximations.map(a => a.description)))}
-${model.references.map(ref => `<p>${safeLink(ref.url, ref.id)} · ${e(ref.use)}</p>`).join('')}
-<pre>${e(JSON.stringify({
-    input: model.input, parameters: model.parameters,
-    directionalReadings: model.sequence.map(frame => ({
-        range: frame.range, coverageFraction: frame.coverageFraction,
-        directions: frame.directions.map(({ azimuthRange, score, coverageFraction }) => ({ azimuthRange, score, coverageFraction })),
-    })),
-}, null, 2))}</pre>`) : '';
+    const technical = model ? sunsetTechnicalHtml(model, journal.observer) : '';
     const kpis = [
         ['评价时段', s.evaluationRanges.map(range).join('、') || '未知'],
         ['资料覆盖', `${Math.round(s.overall.coverageFraction * 100)}%`],
@@ -427,6 +439,70 @@ ${s.peak ? `<p class="sunset-sector-key">峰值仰角 ${e(s.peak.elevationRange.
 
 type SourcesSections = { facts: string; providers: string; anomalies: string; credits: string };
 
+const evidenceFieldNames: Record<string, string> = {
+    ...fieldNames, humidity: '相对湿度', precipitation: '降水量', windGust: '最大阵风',
+    aerosolOpticalDepth550: '气溶胶光学厚度（550 纳米）', cloudCoverPressure: '云量', geopotentialHeight: '位势高度',
+    shortwaveRadiation: '总短波辐射', directRadiationHorizontal: '水平直射辐射', diffuseRadiation: '散射辐射',
+    directNormalIrradiance: '法向直射辐照度',
+};
+const evidenceFieldName = (field: string, pressureHpa: number | null = null) => {
+    const label = Object.hasOwn(evidenceFieldNames, field) ? evidenceFieldNames[field] : `指标 ${field}`;
+    return pressureHpa === null ? label : `${label}（${pressureHpa} hPa）`;
+};
+const evidenceTiming: Record<Observer['series'][number]['temporalSemantics'], string> = {
+    instant: '时刻值', 'preceding-hour-mean': '前一小时平均', 'preceding-hour-sum': '前一小时累计',
+    'preceding-hour-maximum': '前一小时最大值', 'preceding-hour-probability': '前一小时概率',
+    'following-hour-sum': '后一小时累计', 'interval-mean': '区间平均', 'interval-sum': '区间累计',
+};
+const cadence = (seconds: number | null) => seconds === null ? '未知' :
+    seconds % 3600 === 0 ? `${seconds / 3600} 小时` : seconds % 60 === 0 ? `${seconds / 60} 分钟` : `${seconds} 秒`;
+
+function observerComparisonsHtml(observer: Observer) {
+    const seriesById = new Map(observer.series.map(series => [series.id, series]));
+    type Comparison = Observer['comparisons'][number];
+    const groups = new Map<string, { peak: Comparison; count: number }>();
+    for (const comparison of observer.comparisons) {
+        if (comparison.diverged === false) continue;
+        const key = [...comparison.evidenceIds, comparison.diverged].join('\u0000');
+        const group = groups.get(key);
+        if (!group) groups.set(key, { peak: comparison, count: 1 });
+        else {
+            group.count++;
+            if (comparison.difference > group.peak.difference) group.peak = comparison;
+        }
+    }
+    const comparisons = [...groups.values()].map(({ peak, count }) => {
+        const [left, right] = peak.evidenceIds.map(id => seriesById.get(id));
+        const field = evidenceFieldName(peak.field, left?.pressureHpa);
+        const sources = [left?.sourceId, right?.sourceId].map((source, i) => source ?? peak.evidenceIds[i]).join(' 与 ');
+        const when = peak.validRange ? range(peak.validRange) : time(peak.validTime);
+        const amount = Number(peak.difference.toPrecision(4));
+        const unit = left?.unit && left.unit !== '1' ? ` ${left.unit}` : '';
+        const status = peak.diverged ? '显著分歧' : '分歧阈值未设定';
+        const lineage = peak.independent ? '' : ` · 共同上游 ${peak.commonUpstream.join('、')}`;
+        return `${field} · ${sources}：${status} ${count} 次 · 最大差值 ${amount}${unit}（${when}）${lineage}`;
+    });
+    return comparisons.length ? '<h4>来源比较</h4>' + notes(comparisons) : '';
+}
+
+function observerEvidenceHtml(observer: Observer) {
+    const rows = observer.series.map(series => {
+        const counts = { ok: 0, stale: 0, missing: 0 };
+        for (const sample of series.samples) counts[sample.state]++;
+        const source = `${series.provider} · ${series.model}（${series.sourceId}）`;
+        const run = series.issuedAt ? `起报 ${stamp(series.issuedAt)}` : series.runIdentity === 'latest-composite' ? '最新组合预报' : '起报未提供';
+        const steps = `${cadence(series.nativeStepSeconds)} / ${cadence(series.outputStepSeconds)}`;
+        const samples = `有效 ${counts.ok} · 旧值 ${counts.stale} · 缺失 ${counts.missing}`;
+        return `<tr><th scope="row">${e(evidenceFieldName(series.field, series.pressureHpa))}</th>
+<td>${safeLink(series.attributionUrl, source)}<br>${e(run)}</td><td>${e(steps)}</td><td>${evidenceTiming[series.temporalSemantics]}</td><td>${samples}</td></tr>`;
+    }).join('');
+    const failed = observer.failures.map(failure =>
+        `${failure.sourceId}${failure.field ? ` · ${evidenceFieldName(failure.field)}` : ''} · ${range(failure.range)}：${humanizeDiagnostics([failure.message])[0] ?? '获取失败'}`);
+    const series = rows ? detailTable('观测点预报序列', ['指标', '来源与起报', '步长（原生 / 输出）', '时间口径', '样本数'], rows)
+        : paragraph('观测点暂无预报序列。', 'note');
+    return series + observerComparisonsHtml(observer) + (failed.length ? '<h4>获取失败</h4>' + notes(failed) : '');
+}
+
 export function journalSourcesHtml(journal: SharedJournalRead, briefing: Briefing, sections: SourcesSections) {
     const body = journal.body;
     const diagnostics = humanizeDiagnostics([...journal.invalidationReasons, ...(body?.unknowns ?? []), ...briefing.warnings]);
@@ -436,8 +512,8 @@ export function journalSourcesHtml(journal: SharedJournalRead, briefing: Briefin
     ])];
     const technical = notes(diagnostics.filter(isTechnicalDiagnostic)) +
         (sourceModels.length ? '<h4>来源所用模型</h4>' + notes(sourceModels) : '') +
-        (journal.observer ? `<pre>${e(JSON.stringify(journal.observer, null, 2))}</pre>` : '');
-    const rows = [
+        (journal.observer ? observerEvidenceHtml(journal.observer) : '');
+    const rows: [string, string][] = [
         ['当前期次', journal.edition ? `${editionSlotScheduleLabel(journal.edition.slot)} · 第 ${journal.edition.edition} 期` : '天气与摄影基础版'],
         ['内容生成', stamp(journal.contentGeneratedAt)],
         ['天气检查', stamp(journal.weatherCheckedAt)],
@@ -450,7 +526,7 @@ export function journalSourcesHtml(journal: SharedJournalRead, briefing: Briefin
     });
     return `<article class="sources-sheet journal-sources">${detailShellHtml('数据与出处', journalIdentity(journal), [
         { id: 'edition', label: '期次与时间', content: '<p class="sources-kicker">共享日刊 · 原始证据</p>' +
-            `<dl class="sources-facts detail-edition-grid journal-source-context">${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${e(value)}</dd></div>`).join('')}${sections.facts}</dl>` },
+            `<dl class="sources-facts detail-edition-grid journal-source-context">${definitionRows(rows)}${sections.facts}</dl>` },
         { id: 'providers', label: '来源状态', content: '<button type="button" class="paper-action" data-source-table>查看逐小时数据与指标依据 ↗</button>' + sections.providers },
         { id: 'gaps', label: '缺失与分歧', content: (gaps.length ? `<ul class="source-gap-list">${gaps.join('')}</ul>` : '') + sections.anomalies },
         { id: 'knowledge', label: '参考知识', content: (body ? knowledgeHtml(body) : '') + sections.credits },

@@ -478,9 +478,8 @@ test('explicit synthetic sunset direction and ongoing wait use the public model 
   await expect(dialog.locator('[data-heatmap-readout]')).toHaveText(readout);
   await expect(inspected).toHaveAccessibleName(readout);
   await expect(inspected).toHaveAttribute('title', readout);
-  const technical = dialog.locator('[data-detail-section="technical"] details');
+  const technical = dialog.locator('[data-detail-section="technical"] > details');
   await expect(technical).toHaveJSProperty('open', false);
-  await expect(technical.locator('pre')).toContainText('"score": 0.42');
   const unknown = heatmap.locator('button.hm-tone-unknown').first();
   await unknown.hover();
   await expect(dialog.locator('[data-heatmap-readout]')).toContainText('着色强度 未知');
@@ -489,6 +488,15 @@ test('explicit synthetic sunset direction and ongoing wait use the public model 
   await expect(dialog.locator('[data-toc-target="heatmap"]')).toHaveAttribute('aria-current', 'location');
   await expect(dialog.locator('[data-heatmap-readout]')).toBeInViewport();
   await captureDetail(page, 'sunset-heatmap');
+  await technical.locator(':scope > summary').click();
+  await expect(technical).toContainText('着色强度分级阈值');
+  const scoresRecord = technical.locator('details').filter({ hasText: '逐帧方位分值' });
+  await expect(scoresRecord).toHaveJSProperty('open', false);
+  await scoresRecord.locator('summary').click();
+  const scoreTable = scoresRecord.getByRole('table', { name: '逐帧方位分值' });
+  await expect(scoreTable).toBeVisible();
+  await expect(scoreTable.getByRole('cell', { name: '0.42', exact: true })).toBeVisible();
+  await expect(dialog.locator('pre')).toHaveCount(0);
 });
 
 test('T03 consolidates 25 unknown sunset frames on the reading sheet', async ({ page }) => {
@@ -650,4 +658,11 @@ test('T03 sources keeps the issue row and nested source record focus', async ({ 
   await page.keyboard.press('Escape');
   await expect(row).toBeFocused();
   expect(await dialog.evaluate(node => node.scrollTop)).toBe(top);
+  const technical = dialog.locator('[data-detail-section="technical"] > details');
+  await expect(technical).toHaveJSProperty('open', false);
+  await technical.locator('summary').click();
+  const series = technical.getByRole('table', { name: '观测点预报序列' });
+  await expect(series).toBeVisible();
+  await expect(series.getByRole('row', { name: /总短波辐射.*前一小时平均.*有效 24/ })).toBeVisible();
+  await expect(dialog.locator('pre')).toHaveCount(0);
 });
