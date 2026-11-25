@@ -4,8 +4,8 @@ import type { Briefing, Genre } from '../../domain/types';
 import type { SharedJournalRead } from '../../shared/journal-read';
 import { editionSlotLabel, editionSlotScheduleLabel, scheduledEditionSlot } from '../../shared/journal-schedule';
 import {
-    cleanReaderProse, genreDisplayState, humanizeDiagnostics, isTechnicalDiagnostic, isTelemetryDiagnostic,
-    mergeTimedNotes, qualificationBadge,
+    cleanReaderProse, diagnosticSentences, genreDisplayState, humanizeDiagnostics, isTechnicalDiagnostic, isTelemetryDiagnostic,
+    qualificationBadge, summarizeTelemetryNotes,
 } from './journal-format';
 import { diagramHtml, escapeHtml as e, genreNames, genres, notes, range, solarHtml, stamp, time } from './adapter';
 import { filmIllustrationHtml, filmLabel } from './film-illustration';
@@ -52,18 +52,15 @@ const technicalHtml = (label: string, content: string) => disclosure('detail-tec
 const definitionRows = (rows: readonly (readonly [string, string])[]) =>
     rows.map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`).join('');
 
-function evidenceHtml(items: Parameters<typeof mergeTimedNotes>[0], untimed: readonly string[] = []) {
-    const grouped = mergeTimedNotes(items);
-    const sentences = humanizeDiagnostics([...grouped.map(note => note.text), ...untimed]);
-    const technical = new Set(sentences.filter(isTechnicalDiagnostic));
-    const ranges = new Map(grouped.map(note => [note.text, note.ranges]));
-    const list = (items: string[]) => items.length ? `<ul>${items.map(text => {
-        const times = ranges.get(text);
-        return `<li>${e(text)}${times ? `<small class="detail-evidence-range">适用时段：${e(times.join('、'))}</small>` : ''}</li>`;
-    }).join('')}</ul>` : '';
+function evidenceHtml(items: Parameters<typeof summarizeTelemetryNotes>[0], untimed: readonly string[] = []) {
+    const { qualitative, telemetry, technical } = summarizeTelemetryNotes(items, untimed);
+    const times = (ranges: string[]) => ranges.length ? `<small class="detail-evidence-range">适用时段：${e(ranges.join('、'))}</small>` : '';
+    const list = (items: typeof qualitative) => items.length ?
+        `<ul>${items.map(({ text, ranges }) => `<li>${e(text)}${times(ranges)}</li>`).join('')}</ul>` : '';
+    const measurements = telemetry.length ? `<dl class="detail-telemetry-summary">${telemetry.map(({ label, value, ranges }) =>
+        `<div><dt>${e(label)}</dt><dd><strong>${e(value)}</strong>${times(ranges)}</dd></div>`).join('')}</dl>` : '';
     return disclosure('detail-evidence', '判断依据与气象说明',
-        list(sentences.filter(text => !technical.has(text))) +
-        technicalHtml('诊断记录', list([...technical])));
+        list(qualitative) + measurements + technicalHtml('诊断记录', list(technical)));
 }
 
 type TocItem = { id: string; label: string };
@@ -254,8 +251,8 @@ function statePill(label: string, tone = 'muted') {
     return `<span class="state-pill" data-state-tone="${tone}">${e(label)}</span>`;
 }
 
-function windowStatusPill(window: Window) {
-    return statePill(window.status === 'ongoing' ? `进行中 · 剩 ${Math.round(window.remainingMinutes)} 分` : windowStatusNames[window.status],
+function windowStatusPill(window: Window, remainingMinutes = window.remainingMinutes) {
+    return statePill(window.status === 'ongoing' ? `进行中 · 剩 ${Math.round(remainingMinutes)} 分` : windowStatusNames[window.status],
         window.status === 'ongoing' ? 'good' : window.status === 'future' ? 'future' : 'muted');
 }
 
@@ -264,24 +261,93 @@ function windowOpen(window: Window, label: string, className: string) {
     return `<button type="button" class="${className}" data-detail="window-${id}" data-window-id="${id}" aria-label="${e(`${label}，${genreNames[window.genre]} ${range(window.range)}`)}">${e(label)}</button>`;
 }
 
-function scheduleTable(body: Body, windows: Window[], label: string) {
+const chronological = (a: Window, b: Window) => Date.parse(a.range.start) - Date.parse(b.range.start);
+const reasonNumber = /[+-]?\d+(?:\.\d+)?/gu;
+
+function scheduleReasonReader(body: Body) {
     const decisions = new Map(body.fusion.windowDecisions?.map(decision => [decision.windowId, decision.reason]));
     const byId = new Map(opportunities(body).map(opportunity => [opportunity.id, opportunity]));
-    const ordered = [...windows].sort((a, b) => Number(b.status === 'ongoing') - Number(a.status === 'ongoing') ||
-        Date.parse(a.range.start) - Date.parse(b.range.start));
-    const rows = ordered.map(window => {
-        const badge = qualificationBadge(window.qualification) ?? (window.short ? '短时机会' : null);
+    return (window: Window) => {
         const opportunity = byId.get(window.opportunityId);
         const candidates = humanizeDiagnostics([
             ...window.blockers, decisions.get(window.id) ?? '', ...window.reasons, ...(opportunity?.reasons ?? []),
-        ].flatMap(text => text.match(/[^。！？]+[。！？]?/gu) ?? [])).filter(reason => !isTechnicalDiagnostic(reason));
+        ].flatMap(diagnosticSentences)).filter(reason => !isTechnicalDiagnostic(reason));
         const action = window.qualification === 'eligible' ? opportunity?.action.trim().match(/^[^。！？]+[。！？]?/u)?.[0] : undefined;
-        const reason = candidates.find(text => !isTelemetryDiagnostic(text)) ?? action ?? candidates[0] ?? '—';
+        return candidates.find(text => !isTelemetryDiagnostic(text)) ?? action ?? candidates[0] ?? '—';
+    };
+}
+
+type ScheduleGroup = {
+    title: string;
+    badge: string | null;
+    reason: string;
+    range: Window['range'];
+    windows: Window[];
+    numbers: { min: number; max: number }[];
+};
+
+const windowGroupId = (windows: Window[]) => windows.map(window => window.id).join(',');
+
+function groupScheduleWindows(body: Body, windows: Window[]): ScheduleGroup[] {
+    const reasonFor = scheduleReasonReader(body);
+    const ordered = [...windows].sort((a, b) => Number(b.status === 'ongoing') - Number(a.status === 'ongoing') || chronological(a, b));
+    const groups: ScheduleGroup[] = [];
+    const open = new Map<string, ScheduleGroup>();
+    for (const window of ordered) {
+        const title = windowName(body, window);
+        const badge = qualificationBadge(window.qualification) ?? (window.short ? '短时机会' : null);
+        const reason = reasonFor(window);
+        const key = JSON.stringify([window.genre, title, window.status, window.qualification, badge ?? '', reason.replace(reasonNumber, '#')]);
+        const values = (reason.match(reasonNumber) ?? []).map(Number);
+        const previous = open.get(key);
+        if (previous && Date.parse(window.range.start) === Date.parse(previous.range.end)) {
+            previous.range.end = window.range.end;
+            previous.windows.push(window);
+            values.forEach((value, i) => {
+                const slot = previous.numbers[i];
+                slot.min = Math.min(slot.min, value);
+                slot.max = Math.max(slot.max, value);
+            });
+        } else {
+            const group = { title, badge, reason, range: { ...window.range }, windows: [window], numbers: values.map(value => ({ min: value, max: value })) };
+            groups.push(group);
+            open.set(key, group);
+        }
+    }
+    return groups;
+}
+
+function mergedReason(group: ScheduleGroup) {
+    let index = 0;
+    return group.reason.replace(reasonNumber, original => {
+        const { min, max } = group.numbers[index++];
+        return min === max ? original : `${min}–${max}`;
+    });
+}
+
+function mergedRemainingRange(first: Window, full: Window['range']) {
+    return first.status === 'ongoing' && first.remainingRange ? { start: first.remainingRange.start, end: full.end } : null;
+}
+
+function mergedStatusPill(first: Window, full: Window['range']) {
+    const remaining = mergedRemainingRange(first, full);
+    return remaining ? windowStatusPill(first, (Date.parse(remaining.end) - Date.parse(remaining.start)) / 60_000) : windowStatusPill(first);
+}
+
+function scheduleTable(groups: ScheduleGroup[], label: string) {
+    const rows = groups.map(group => {
+        const { title, badge, windows } = group;
+        const window = windows[0];
+        const merged = windows.length > 1;
+        const timeLabel = range(group.range);
+        const action = merged ?
+            `<button type="button" class="table-open-btn" data-detail="windows-${e(windowGroupId(windows))}" aria-label="${e(`详情，${genreNames[window.genre]} ${title} ${timeLabel}`)}">详情</button>` :
+            windowOpen(window, '详情', 'table-open-btn');
         return `<tr data-window-genre="${window.genre}">
-<th scope="row"><time>${e(range(window.range))}</time></th>
-<td><span class="schedule-genre" data-genre="${window.genre}">${genreNames[window.genre]}</span><strong>${e(opportunity?.title ?? '拍摄时段')}</strong>
+<th scope="row"><time>${e(timeLabel)}</time>${merged ? `<small class="schedule-merge-note">含 ${windows.length} 个连续子段</small>` : ''}</th>
+<td><span class="schedule-genre" data-genre="${window.genre}">${genreNames[window.genre]}</span><strong>${e(title)}</strong>
 ${badge ? statePill(badge, window.qualification === 'blocked' ? 'risk' : window.qualification === 'unknown' ? 'muted' : 'warn') : ''}</td>
-<td>${windowStatusPill(window)}</td><td class="schedule-reason">${e(reason)}</td><td>${windowOpen(window, '详情', 'table-open-btn')}</td>
+<td>${merged ? mergedStatusPill(window, group.range) : windowStatusPill(window)}</td><td class="schedule-reason">${e(mergedReason(group))}</td><td>${action}</td>
 </tr>`;
     }).join('');
     return `<div class="window-schedule"><table class="window-schedule-table" aria-label="${e(label)}">
@@ -290,33 +356,87 @@ ${badge ? statePill(badge, window.qualification === 'blocked' ? 'risk' : window.
 }
 
 function scheduleGroups(body: Body, windows: Window[]) {
-    const active = windows.filter(window => window.status !== 'past');
-    const past = windows.filter(window => window.status === 'past');
+    const grouped = groupScheduleWindows(body, windows);
+    const active = grouped.filter(group => group.windows[0].status !== 'past');
+    const past = grouped.filter(group => group.windows[0].status === 'past');
+    const pastCount = past.reduce((count, group) => count + group.windows.length, 0);
+    const summary = `今日已结束 · 共 ${past.length} 段${past.length < pastCount ? `（合并自 ${pastCount} 个子段）` : ''}`;
     return {
-        active: active.length ? scheduleTable(body, active, '进行中与未开始') :
+        grouped,
+        active: active.length ? scheduleTable(active, '进行中与未开始') :
             paragraph(past.length ? '今日可拍时段均已结束。' : '当天缺少可评价的拍摄时段。', 'note'),
-        past: past.length ? `<details class="timeline-past-group"${active.length ? '' : ' open'}><summary>今日已结束 · 共 ${past.length} 段</summary>${scheduleTable(body, past, '今日已结束')}</details>` : '',
+        past: past.length ? `<details class="timeline-past-group"${active.length ? '' : ' open'}><summary>${summary}</summary>${scheduleTable(past, '今日已结束')}</details>` : '',
     };
 }
 
-export function journalWindowHtml(journal: SharedJournalRead, id: string) {
-    const body = journal.body!;
-    const window = body.timeline.windows.find(w => w.id === id);
-    if (!window) return journalTimelineDetailHtml(journal, '该时段已更新', paragraph('新一期已重新安排拍摄时段。'));
-    const opportunity = opportunities(body).find(o => o.id === window.opportunityId);
+function windowPills(window: Window, status = windowStatusPill(window)) {
     const badge = qualificationBadge(window.qualification);
-    const status = `<div class="detail-status">${windowStatusPill(window)}${badge ? statePill(badge, window.qualification === 'blocked' ? 'risk' : 'muted') : ''}${window.short ? statePill('短时机会', 'warn') : ''}</div>`;
-    const coverage = notes(window.weatherCoverage.map(row => `${row.evidenceId} · ${row.validRange ? range(row.validRange) : time(row.validTime)} · 原生 ${row.nativeStepSeconds === null ? '未知' : `${row.nativeStepSeconds / 60} 分钟`} · 输出 ${row.outputStepSeconds === null ? '未知' : `${row.outputStepSeconds / 60} 分钟`}`));
-    return detailShellHtml(`${windowName(body, window)} · ${range(window.range)}`, journalIdentity(journal), [
-        { id: 'overview', label: '拍摄安排', content: status +
-            (window.status === 'ongoing' && window.remainingRange ? paragraph(`余下时段 ${range(window.remainingRange)}`) : '') +
-            (window.qualification === 'blocked' ? paragraph('改从室内取景，用窗框收拢主体和背景。') : opportunity ? paragraph(opportunity.action) : '') },
-        { id: 'solar', label: '天文时段', content: notes(window.astronomicalRanges.map(r => `${r.phase === 'golden' ? '黄金' : '蓝调'} ${range(r.range)}`)) },
-        { id: 'evidence', label: '判断依据', content: evidenceHtml(windowEvidence(body, [window])) },
-        { id: 'technical', label: '技术记录', content: technicalHtml('预报时段与粒度',
-            (coverage || paragraph('暂无预报粒度记录。')) + '<h4>证据标识</h4>' + (notes(window.evidenceIds) || paragraph('暂无证据标识。')) +
-            notes(humanizeDiagnostics(opportunity?.approximations ?? []))) },
+    return status + (badge ? statePill(badge, window.qualification === 'blocked' ? 'risk' : 'muted') : '') +
+        (window.short ? statePill('短时机会', 'warn') : '');
+}
+
+function windowTechnicalHtml(journal: SharedJournalRead, windows: Window[], approximations: string[]) {
+    const seriesById = new Map(journal.observer?.series.map(series => [series.id, series]));
+    const coverage = windows.flatMap(window => window.weatherCoverage.map(row => {
+        const series = seriesById.get(row.evidenceId);
+        const label = series ? `${evidenceFieldName(series.field, series.pressureHpa)} · ${series.sourceId}` : row.evidenceId;
+        return `${label} · ${row.validRange ? range(row.validRange) : time(row.validTime)} · 原生 ${cadence(row.nativeStepSeconds)} · 输出 ${cadence(row.outputStepSeconds)}`;
+    }));
+    const evidence = windows.flatMap(window => window.evidenceIds.map(id => {
+        const series = seriesById.get(id);
+        return series ? `${series.sourceId} · ${evidenceFieldName(series.field, series.pressureHpa)}` : id;
+    }));
+    return technicalHtml('预报时段与粒度',
+        (notes([...new Set(coverage)]) || paragraph('暂无预报粒度记录。')) +
+        '<h4>涉及序列</h4>' + (notes([...new Set(evidence)]) || paragraph('暂无涉及序列。')) +
+        notes(humanizeDiagnostics(approximations)));
+}
+
+function windowDetailHtml(journal: SharedJournalRead, windows: Window[], full: Window['range']) {
+    const body = journal.body!, first = windows[0], merged = windows.length > 1;
+    const opportunitiesInWindow = opportunities(body).filter(o => windows.some(w => w.opportunityId === o.id));
+    const remaining = merged ? mergedRemainingRange(first, full) : first.status === 'ongoing' ? first.remainingRange : null;
+    const actions = first.qualification === 'blocked' ? ['改从室内取景，用窗框收拢主体和背景。'] :
+        [...new Set(opportunitiesInWindow.map(o => o.action))];
+    const reasonFor = merged ? scheduleReasonReader(body) : null;
+    const segments = reasonFor ? detailTable('包含子时段', ['时段', '状态', '取舍说明'], windows.map(w =>
+        `<tr><th scope="row"><time>${e(range(w.range))}</time></th><td><div class="detail-status">${windowPills(w)}</div></td><td>${e(reasonFor(w))}</td></tr>`).join('')) : '';
+    const solar = new Set(windows.flatMap(w => w.astronomicalRanges.map(r => `${r.phase === 'golden' ? '黄金' : '蓝调'} ${range(r.range)}`)));
+    return detailShellHtml(`${windowName(body, first)} · ${range(full)}`, journalIdentity(journal), [
+        { id: 'overview', label: '拍摄安排', content: `<div class="detail-status">${windowPills(first, merged ? mergedStatusPill(first, full) : undefined)}</div>` +
+            (merged ? paragraph(`共合并 ${windows.length} 个连续子时段`) : '') +
+            (remaining ? paragraph(`余下时段 ${range(remaining)}`) : '') + actions.map(action => paragraph(action)).join('') },
+        { id: 'segments', label: '包含子时段', content: segments },
+        { id: 'solar', label: '天文时段', content: notes([...solar]) },
+        { id: 'evidence', label: '判断依据', content: evidenceHtml(windowEvidence(body, windows)) },
+        { id: 'technical', label: '技术记录', content: windowTechnicalHtml(journal, windows, opportunitiesInWindow.flatMap(o => o.approximations)) },
     ]);
+}
+
+function updatedWindowHtml(journal: SharedJournalRead) {
+    return journalTimelineDetailHtml(journal, '该时段已更新', paragraph('新一期已重新安排拍摄时段。'));
+}
+
+export function journalWindowHtml(journal: SharedJournalRead, id: string) {
+    const window = journal.body!.timeline.windows.find(w => w.id === id);
+    return window ? windowDetailHtml(journal, [window], window.range) : updatedWindowHtml(journal);
+}
+
+export function journalWindowGroupHtml(journal: SharedJournalRead, ids: string[]) {
+    const wanted = new Set(ids);
+    const windows = journal.body!.timeline.windows.filter(w => wanted.has(w.id)).sort(chronological);
+    if (!windows.length) return updatedWindowHtml(journal);
+    if (windows.length === 1) return journalWindowHtml(journal, windows[0].id);
+    return windowDetailHtml(journal, windows, { start: windows[0].range.start, end: windows.at(-1)!.range.end });
+}
+
+export function journalStaticWindowsHtml(journal: SharedJournalRead) {
+    const body = journal.body!;
+    const singles = body.timeline.windows.map(window =>
+        `<section id="static-window-${e(window.id)}">${windowDetailHtml(journal, [window], window.range)}</section>`);
+    const groups = groupScheduleWindows(body, body.timeline.windows).filter(group => group.windows.length > 1).map(group =>
+        `<section id="static-windows-${e(windowGroupId(group.windows))}">${windowDetailHtml(journal, group.windows, group.range)}</section>`);
+    return [...singles, ...groups].join('');
 }
 
 export function journalTimelineDetailHtml(journal: SharedJournalRead, title = '全天拍摄时段', notice = '') {
@@ -324,7 +444,7 @@ export function journalTimelineDetailHtml(journal: SharedJournalRead, title = '�
     const groups = scheduleGroups(body, windows);
     const filters = `<div class="timeline-filters" role="group" aria-label="按题材筛选时段">
 ${(['all', ...genres] as const).map(genre => {
-        const count = genre === 'all' ? windows.length : windows.filter(window => window.genre === genre).length;
+        const count = genre === 'all' ? groups.grouped.length : groups.grouped.filter(group => group.windows[0].genre === genre).length;
         return `<button type="button" data-timeline-genre="${genre}" aria-pressed="${genre === 'all'}">${genre === 'all' ? '全部' : genreNames[genre]} <small>(${count})</small></button>`;
     }).join('')}</div>`;
     return detailShellHtml(title, journalIdentity(journal), [
@@ -343,7 +463,7 @@ export function journalAdviceHtml(journal: SharedJournalRead, genre: Genre) {
     const goals = item.goals.map(goal => {
         const goalWindows = goal.windowIds.flatMap(id => byId.get(id) ?? []);
         const active = goalWindows.filter(w => w.status !== 'past');
-        const pastCount = goalWindows.length - active.length;
+        const pastCount = active.length ? 0 : groupScheduleWindows(body, goalWindows).length;
         const times = active.length ? `<div class="detail-goal-times">${active.map(w => windowOpen(w, range(w.range), 'window-time-chip')).join('')}</div>`
             : pastCount ? paragraph(`今日 ${pastCount} 段相关时段均已结束，可在上方「相关时段」展开查看。`, 'note') : '';
         return `<section class="detail-goal"><h4>${e(goal.opportunities[0]?.title ?? '拍摄目标')}</h4>${prose(goal.copy.full)}${times}</section>`;
@@ -507,12 +627,25 @@ function observerEvidenceHtml(observer: Observer) {
 export function journalSourcesHtml(journal: SharedJournalRead, briefing: Briefing, sections: SourcesSections) {
     const body = journal.body;
     const diagnostics = humanizeDiagnostics([...journal.invalidationReasons, ...(body?.unknowns ?? []), ...briefing.warnings]);
-    const sourceModels = [...new Set([
-        ...(body?.sources.map(source => `${source.id} · ${source.provider} · ${source.model}`) ?? []),
-        ...briefing.sources.map(source => `${source.id} · ${source.provider} · ${source.model ?? '未提供'}`),
-    ])];
+    const rawId = /^evidence:[\da-f]{64}$/iu;
+    const modelKey = (source: Pick<Briefing['sources'][number], 'provider' | 'model'>) => `${source.provider}\u0000${source.model ?? ''}`;
+    const recordKey = (source: Pick<Briefing['sources'][number], 'id' | 'provider' | 'model'>) => `${source.id}\u0000${modelKey(source)}`;
+    const projectedRecords = new Set(briefing.sources.map(recordKey));
+    const candidates = [...(body?.sources ?? []).map(source => {
+        const qualified = { ...source, id: `${source.id}:${source.model}` };
+        return projectedRecords.has(recordKey(qualified)) ? qualified : source;
+    }), ...briefing.sources];
+    const readableModels = new Set(candidates.filter(source => !rawId.test(source.id)).map(modelKey));
+    const observerIds = new Map(journal.observer?.series.map(series => [series.id, series.sourceId]));
+    const sourceModels = new Map<string, string>();
+    for (const source of candidates) {
+        if (rawId.test(source.id) && readableModels.has(modelKey(source))) continue;
+        const id = rawId.test(source.id) ? observerIds.get(source.id) ?? '未提供' : source.id;
+        sourceModels.set(recordKey({ ...source, id }),
+            `<tr><th scope="row">${e(id)}</th><td>${e(source.provider)}</td><td>${e(source.model ?? '未提供')}</td></tr>`);
+    }
     const technical = notes(diagnostics.filter(isTechnicalDiagnostic)) +
-        (sourceModels.length ? '<h4>来源所用模型</h4>' + notes(sourceModels) : '') +
+        (sourceModels.size ? '<h4>来源所用模型</h4>' + detailTable('来源所用模型', ['来源标识', '提供方', '模型'], [...sourceModels.values()].join('')) : '') +
         (journal.observer ? observerEvidenceHtml(journal.observer) : '');
     const rows: [string, string][] = [
         ['当前期次', journal.edition ? `${editionSlotScheduleLabel(journal.edition.slot)} · 第 ${journal.edition.edition} 期` : '天气与摄影基础版'],
@@ -571,6 +704,8 @@ export function journalDetailHtml(b: Briefing, journal: SharedJournalRead, kind:
         return null;
     if (kind.startsWith('window-'))
         return journalWindowHtml(journal, kind.slice(7));
+    if (kind.startsWith('windows-'))
+        return journalWindowGroupHtml(journal, kind.slice(8).split(','));
     if (kind === 'timeline')
         return journalTimelineDetailHtml(journal);
     if (kind === 'overview')

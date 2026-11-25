@@ -182,7 +182,8 @@ describe('shared journal presentation', () => {
         const timeline = detail('timeline');
         expect(timeline.match(/data-timeline-genre=/g)).toHaveLength(4);
         expect(timeline.match(/class="window-schedule-table"/g)).toHaveLength(2);
-        expect(timeline.match(/data-window-genre=/g)).toHaveLength(journal!.body!.timeline.windows.length);
+        const ids = [...timeline.matchAll(/data-detail="windows?-([^"]+)"/gu)].flatMap(([, value]) => value.split(','));
+        expect(ids.sort()).toEqual(journal!.body!.timeline.windows.map(w => w.id).sort());
         expect(timeline).toContain('<details class="timeline-past-group">');
         for (const row of journal!.body!.timeline.windows) row.status = 'past';
         expect(detail('timeline')).toContain('<details class="timeline-past-group" open>');
@@ -217,18 +218,89 @@ describe('shared journal presentation', () => {
         expect(reason()).toBe(decision);
         delete body.fusion.windowDecisions;
         expect(reason()).toBe(windowReason);
-        window.reasons = [aod];
+        window.reasons = [aod, 'NEW_EVIDENCE_DIAGNOSTIC'];
         expect(reason()).toBe(opportunityReason);
 
         opportunity.reasons = [radiation];
         opportunity.action = '先沿岸线安排前景。再补拍近处细节。';
         expect(reason()).toBe('先沿岸线安排前景。');
         const evidence = html().split('<details class="detail-evidence"><summary>判断依据与气象说明</summary>')[1].split('</details>')[0];
-        expect(evidence).toContain('气溶胶光学厚度预报为 0.10。');
-        expect(evidence).toContain(radiation);
+        expect(evidence).toContain('<dl class="detail-telemetry-summary">');
+        expect(evidence).toContain('<dt>气溶胶光学厚度（550 nm）</dt><dd><strong>0.10</strong>');
+        expect(evidence).toContain('<dt>总短波辐射</dt><dd><strong>约 500 瓦/平方米</strong>');
+        expect(evidence).not.toContain(radiation);
+        expect(evidence).not.toContain('气溶胶光学厚度预报为 0.10。');
+        expect(evidence).toMatch(/<details class="detail-tech"><summary>诊断记录<\/summary><ul><li>NEW_EVIDENCE_DIAGNOSTIC/u);
 
         window.qualification = 'unknown';
         expect(reason()).toBe('气溶胶光学厚度预报为 0.10。');
+    });
+
+    it('merges touching rows across interleaved opportunities and retains each segment in the detail sheet', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const read = journal!, body = read.body!;
+        const landscape = body.genres.find(genre => genre.genre === 'landscape')!;
+        const [firstOpportunity, anotherOpportunity] = landscape.goals.flatMap(goal => goal.opportunities);
+        firstOpportunity.title = '远景与天际线';
+        anotherOpportunity.title = '低角度光下的地形';
+        const original = body.timeline.windows.find(w => w.genre === 'landscape')!;
+        const temperature = read.observer!.series.find(s => s.field === 'temperature')!;
+        temperature.id = `evidence:${'a'.repeat(64)}`;
+        const instant = (time: string) => `2026-11-17T${time}:00+08:00`;
+        const span = (start: string, end: string) => ({ start: instant(start), end: instant(end) });
+        const segment = (id: string, start: string, end: string, aqi: number, aod = '0.45'): typeof original => ({
+            ...original, id, range: span(start, end), opportunityId: firstOpportunity.id,
+            qualification: 'blocked', status: 'past', remainingRange: null, remainingMinutes: 0, short: false,
+            reasons: [`550纳米整柱AOD为${aod}。`, '云层柔光。'], blockers: [`空气不健康（美国标准 AQI ${aqi}），阵风 12.5 米/秒，户外别久留。`],
+            evidenceIds: [temperature.id], astronomicalRanges: [{ phase: 'golden', range: span('06:22', '07:22') }],
+            weatherCoverage: [{ evidenceId: temperature.id, validRange: span('06:00', '07:00'), validTime: instant('07:00'), nativeStepSeconds: 3600, outputStepSeconds: 3600 }],
+        });
+        const first = segment('far-a', '06:22', '06:51', 160);
+        const middle = segment('far-b', '06:51', '07:00', 161);
+        const interleaved = { ...segment('terrain', '06:51', '07:00', 161), opportunityId: anotherOpportunity.id };
+        const last = segment('far-c', '07:00', '07:22', 165, '0.49');
+        const gap = segment('far-gap', '07:23', '08:00', 165);
+        body.timeline.windows = [first, middle, interleaved, last, gap];
+        delete body.fusion.windowDecisions;
+        const goal = landscape.goals.find(goal => goal.opportunities.includes(firstOpportunity))!;
+        goal.windowIds = [first.id, middle.id, last.id, gap.id];
+        const before = structuredClone(body.timeline.windows);
+        const detail = (kind: string) => detailHtml(data!, kind, 8, null, read);
+        const timeline = detail('timeline');
+        expect(timeline).toContain('今日已结束 · 共 3 段（合并自 5 个子段）');
+        expect(timeline).toContain('风光 <small>(3)</small>');
+        expect(timeline).toContain('<time>06:22–07:22</time><small class="schedule-merge-note">含 3 个连续子段</small>');
+        expect(timeline).toContain('空气不健康（美国标准 AQI 160–165），阵风 12.5 米/秒，户外别久留。');
+        expect(timeline.indexOf('data-detail="windows-far-a,far-b,far-c"')).toBeLessThan(timeline.indexOf('data-detail="window-terrain"'));
+        expect(timeline).toContain('data-detail="window-far-gap"');
+        expect(detail('advice-landscape')).toContain('今日 2 段相关时段均已结束');
+
+        const group = detail('windows-far-c,far-b,far-a');
+        expect(group).toContain('<h2>远景与天际线 · 06:22–07:22</h2>');
+        expect(group).toContain('共合并 3 个连续子时段');
+        expect(group).toContain('改从室内取景');
+        const segments = group.split('aria-label="包含子时段"')[1].split('</table>')[0];
+        expect([...segments.matchAll(/<time>([^<]+)<\/time>/gu)].map(([, value]) => value))
+            .toEqual(['06:22–06:51', '06:51–07:00', '07:00–07:22']);
+        for (const aqi of [160, 161, 165]) expect(segments).toContain(`AQI ${aqi}`);
+        expect(group.split('黄金 06:22–07:22')).toHaveLength(2);
+        expect(group.split('气温 · synthetic-gfs · 06:00–07:00')).toHaveLength(2);
+        expect(group.split('synthetic-gfs · 气温')).toHaveLength(2);
+        expect(group).toContain('<strong>0.10–0.49</strong>');
+        expect(group).not.toContain('气溶胶光学厚度预报为');
+        expect(group).not.toContain(temperature.id);
+        expect(detail('windows-missing,far-a')).toBe(detail('window-far-a'));
+        expect(detail('window-far-a')).not.toContain(temperature.id);
+        expect(detail('windows-missing')).toContain('该时段已更新');
+        expect(body.timeline.windows).toEqual(before);
+
+        body.timeline.windows = [
+            { ...first, status: 'ongoing', remainingRange: span('06:30', '06:51'), remainingMinutes: 21 },
+            { ...middle, status: 'ongoing', remainingRange: middle.range, remainingMinutes: 9 },
+        ];
+        expect(detail('timeline')).toContain('进行中 · 剩 30 分');
+        expect(detail('windows-far-a,far-b')).toContain('余下时段 06:30–07:00');
     });
 
     it('shows only active goal chips and keeps ended windows in the related schedule', async () => {
@@ -344,6 +416,20 @@ describe('shared journal presentation', () => {
         expect(sources).toContain('<td>未知 / 10 分钟</td><td>时刻值</td><td>有效 22 · 旧值 1 · 缺失 1</td>');
         expect(sources).toContain('气温 · synthetic-gfs 与 peer-source：显著分歧 2 次 · 最大差值 6 °C（00:00）');
         expect(sources).toContain('分歧阈值未设定 1 次 · 最大差值 3 °C');
+    });
+
+    it('renders one model row per readable source and suppresses stray evidence hashes', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const source = data!.sources[0];
+        const extra = { ...source, id: `evidence:${'a'.repeat(64)}` };
+        data!.sources.push(source, extra, { ...extra, id: `evidence:${'b'.repeat(64)}`, model: 'unlinked' });
+        const html = journalSourcesHtml(journal!, data!, { facts: '', providers: '', anomalies: '', credits: '' });
+        const models = html.split('aria-label="来源所用模型"')[1].split('</table>')[0];
+        expect(models).toContain('<th scope="col">来源标识</th><th scope="col">提供方</th><th scope="col">模型</th>');
+        expect(models.match(/<th scope="row">synthetic-gfs<\/th>/gu)).toHaveLength(1);
+        expect(models).toContain('<th scope="row">未提供</th><td>synthetic</td><td>unlinked</td>');
+        expect(html).not.toMatch(/evidence:[a-f0-9]{64}/iu);
     });
 
     it('escapes authored text and limits source links to HTTP(S)', async () => {

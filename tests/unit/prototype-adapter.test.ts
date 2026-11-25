@@ -392,6 +392,9 @@ describe('shared sources and static reading', () => {
   expect(staticHtml).toContain(`class="table-open-btn" data-detail="window-${window.id}"`);
   expect(staticHtml).toContain(`href="#static-window-${window.id}"`);
   expect(staticHtml).toContain(`id="static-window-${window.id}"`);
+  const groups = [...new Set([...staticHtml.matchAll(/href="#(static-windows-[^"]+)"/g)].map(([, id]) => id))];
+  expect(groups.length).toBeGreaterThan(0);
+  for (const id of groups) expect(staticHtml).toContain(`id="${id}"`);
   expect(staticHtml).not.toContain('id="detail-sec-');
  });
 });

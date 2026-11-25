@@ -70,7 +70,27 @@ export function isTechnicalDiagnostic(text: string): boolean {
 }
 
 export function isTelemetryDiagnostic(text: string): boolean {
-    return /^(?:天气证据\s*[：:]\s*)?(?:气溶胶光学厚度(?:预报)?|550纳米整柱AOD|对应预报区间总短波辐射|能见度预报)\s*(?:为|约|[：:])?\s*\d/u.test(text);
+    return readTelemetry(text) !== null;
+}
+
+const telemetryMetrics = [
+    { label: '总短波辐射', prefix: '对应预报区间总短波辐射', unit: '瓦/平方米', digits: 0 },
+    { label: '水平直射占比', prefix: '同一预报区间的水平直射占直射与散射之和', unit: '%', digits: 0 },
+    { label: '低层最大云覆盖', prefix: '低层最大云覆盖', unit: '%', digits: 0 },
+    { label: '有效云覆盖', prefix: '有效云覆盖', unit: '%', suffix: '，据云场推断受光倾向', digits: 0 },
+    { label: '能见度预报', prefix: '能见度预报', unit: '公里', digits: 1 },
+    { label: '气溶胶光学厚度（550 nm）', prefix: '(?:气溶胶光学厚度(?:预报)?|550纳米整柱AOD)', unit: '', digits: 2 },
+].map(metric => ({
+    ...metric,
+    pattern: new RegExp(`^(?:天气证据\\s*[：:]\\s*)?${metric.prefix}\\s*(?:约|为|[：:])?\\s*(-?\\d+(?:\\.\\d+)?)\\s*${metric.unit}(?:${metric.suffix ?? ''})?[。.]?$`, 'u'),
+}));
+
+function readTelemetry(text: string) {
+    for (const metric of telemetryMetrics) {
+        const match = metric.pattern.exec(text);
+        if (match) return { metric, value: Number(match[1]) };
+    }
+    return null;
 }
 
 /** Published prose is displayed as authored. Diagnostics are formatted separately. */
@@ -113,15 +133,59 @@ export function mergeRanges(ranges: readonly Range[]): Range[] {
     return merged;
 }
 
-export function mergeTimedNotes(items: readonly { range: Range; notes: readonly string[] }[]): { text: string; ranges: string[] }[] {
+type TimedNotes = { range: Range; notes: readonly string[] };
+const readerRanges = (ranges: Range[]) => mergeRanges(ranges).map(range => rangeText(range).replace('—', '–'));
+export const diagnosticSentences = (text: string) => text.match(/[^。！？]+[。！？]?/gu) ?? [];
+
+function collectNotes(items: readonly { range?: Range; notes: readonly string[] }[]) {
     const groups = new Map<string, { text: string; ranges: Range[] }>();
-    for (const item of items) {
-        for (const text of humanizeDiagnostics(item.notes)) {
+    for (const { range, notes } of items) {
+        for (const text of humanizeDiagnostics(notes)) {
             const key = noteKey(text);
-            const group = groups.get(key);
-            if (group) group.ranges.push(item.range);
-            else groups.set(key, { text, ranges: [item.range] });
+            const group = groups.get(key) ?? { text, ranges: [] };
+            if (range) group.ranges.push(range);
+            groups.set(key, group);
         }
     }
-    return [...groups.values()].map(({ text, ranges }) => ({ text, ranges: mergeRanges(ranges).map(range => rangeText(range).replace('—', '–')) }));
+    return [...groups.values()];
+}
+
+export function mergeTimedNotes(items: readonly TimedNotes[]) {
+    return collectNotes(items).map(({ text, ranges }) => ({ text, ranges: readerRanges(ranges) }));
+}
+
+export function summarizeTelemetryNotes(items: readonly TimedNotes[], untimed: readonly string[] = []) {
+    const qualitative: ReturnType<typeof mergeTimedNotes> = [];
+    const technical: ReturnType<typeof mergeTimedNotes> = [];
+    const values = new Map<typeof telemetryMetrics[number], { min: number; max: number; ranges: Range[] }>();
+    const notes = [...items, { notes: untimed }].map(item => ({
+        ...item, notes: item.notes.flatMap(text => {
+            const sentences = diagnosticSentences(text);
+            return sentences.some(sentence => isTelemetryDiagnostic(sentence.trim())) ? sentences : [text];
+        }),
+    }));
+    for (const { text, ranges } of collectNotes(notes)) {
+        const parsed = readTelemetry(text);
+        if (parsed) {
+            const { metric, value } = parsed;
+            const summary = values.get(metric) ?? { min: value, max: value, ranges: [] };
+            summary.min = Math.min(summary.min, value);
+            summary.max = Math.max(summary.max, value);
+            summary.ranges.push(...ranges);
+            values.set(metric, summary);
+        } else {
+            (isTechnicalDiagnostic(text) ? technical : qualitative).push({ text, ranges: readerRanges(ranges) });
+        }
+    }
+    const telemetry = telemetryMetrics.flatMap(metric => {
+        const summary = values.get(metric);
+        if (!summary) return [];
+        const min = summary.min.toFixed(metric.digits), max = summary.max.toFixed(metric.digits);
+        const percent = metric.unit === '%';
+        const suffix = percent ? '%' : metric.unit ? ` ${metric.unit}` : '';
+        const value = min === max ? `${metric.unit ? '约 ' : ''}${min}${suffix}` :
+            `${min}${percent ? '%' : ''}–${max}${suffix}`;
+        return [{ label: metric.label, value, ranges: readerRanges(summary.ranges) }];
+    });
+    return { qualitative, telemetry, technical };
 }

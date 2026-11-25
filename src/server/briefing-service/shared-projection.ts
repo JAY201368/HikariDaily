@@ -7,19 +7,68 @@ import type { Briefing, Genre, GenreAdvice, Hour, Location, Metric, Source } fro
 import type { ModelArtifact } from '../journal/generation/contracts';
 import type { SharedJournalRead } from '../../shared/journal-read';
 
+type Series = ModelArtifact['evidence']['series'][number];
+
+function timestamp(values: (string | null)[], direction: 1 | -1) {
+  return values.reduce<string | null>((selected, value) =>
+    value !== null && (selected === null || direction * (Date.parse(value) - Date.parse(selected)) > 0) ? value : selected, null);
+}
+
+function observerSources(series: Series[], observer: string) {
+  const groups = new Map<string, Series[]>();
+  const modelsBySource = new Map<string, Set<string>>();
+  for (const row of series) {
+    if (row.pointId !== observer) continue;
+    const key = JSON.stringify([row.sourceId, row.model]);
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
+    const models = modelsBySource.get(row.sourceId) ?? new Set<string>();
+    models.add(row.model);
+    modelsBySource.set(row.sourceId, models);
+  }
+
+  const seriesIdToSourceId = new Map<string, string>();
+  const sources = [...groups.values()].map((group): Source => {
+    const { sourceId, provider, dataset, model, attributionUrl } = group[0];
+    const id = modelsBySource.get(sourceId)!.size === 1 ? sourceId : `${sourceId}:${model}`;
+    for (const row of group) seriesIdToSourceId.set(row.id, id);
+    const resolution = new Set([
+      ...group.map(s => s.grid.nativeResolutionDegrees === null ? '原生网格未知' : `${s.grid.nativeResolutionDegrees}°网格`),
+      ...group.map(s => s.nativeStepSeconds === null ? '原生步长未知' : `原生${s.nativeStepSeconds}秒`),
+      ...group.flatMap(s => s.notes.map(note => note.trim()).filter(Boolean)),
+    ]);
+    const hasValue = group.some(s => s.samples.some(sample => sample.value !== null));
+    const hasStale = group.some(s => s.samples.some(sample => sample.state === 'stale'));
+    return {
+      id, provider, dataset, model, attributionUrl, kind: 'forecast',
+      fetchedAt: timestamp(group.map(s => s.fetchedAt), 1),
+      issuedAt: timestamp(group.map(s => s.issuedAt), 1),
+      validFrom: timestamp(group.map(s => s.samples[0]?.validRange?.start ?? s.samples[0]?.validTime ?? null), -1),
+      validTo: timestamp(group.map(s => {
+        const last = s.samples.at(-1);
+        return last?.validRange?.end ?? (last && s.outputStepSeconds !== null
+          ? new Date(Date.parse(last.validTime) + s.outputStepSeconds * 1000).toISOString() : null);
+      }), 1),
+      nativeResolution: [...resolution].join('；'),
+      status: !hasValue ? 'failed' : hasStale ? 'stale' : 'ok',
+    };
+  });
+  return { sources, seriesIdToSourceId };
+}
+
 /** The legacy view contains only representable facts from this exact read. It
  * performs no upstream fetch, new model assessment, or private generation. */
 export function projectSharedBriefing(location: Location, models: ModelArtifact, view: SharedJournalRead): Briefing {
   const { evidence, solar } = models, body = view.body!, projection = view.projection!;
   const now = Date.parse(view.projectedAt), observer = models.sunset.input.pointId;
-  const sources: Source[] = evidence.series.filter(s => s.pointId === observer).map(s => ({
-    id: s.id, provider: s.provider, dataset: s.dataset, model: s.model, kind: 'forecast', fetchedAt: s.fetchedAt, issuedAt: s.issuedAt,
-    validFrom: s.samples[0]?.validRange?.start ?? s.samples[0]?.validTime ?? null,
-    validTo: s.samples.at(-1)?.validRange?.end ?? (s.samples.length && s.outputStepSeconds ? new Date(Date.parse(s.samples.at(-1)!.validTime) + s.outputStepSeconds * 1000).toISOString() : null),
-    nativeResolution: [s.grid.nativeResolutionDegrees === null ? '原生网格未知' : `${s.grid.nativeResolutionDegrees}°网格`, s.nativeStepSeconds === null ? '原生步长未知' : `原生${s.nativeStepSeconds}秒`, s.temporalSemantics, ...s.notes].join('；'),
-    attributionUrl: s.attributionUrl,
-    status: s.samples.some(v => v.state === 'stale') ? 'stale' : s.samples.some(v => v.value !== null) ? 'ok' : 'failed',
-  }));
+  const { sources, seriesIdToSourceId } = observerSources(evidence.series, observer);
+  const seriesById = new Map(evidence.series.map(s => [s.id, s]));
+  const sourceIdFor = (s: Series) => seriesIdToSourceId.get(s.id) ?? s.sourceId;
+  const sourceIdsFor = (ids: string[]) => [...new Set(ids.flatMap(id => {
+    const series = seriesById.get(id);
+    return series ? [sourceIdFor(series)] : [];
+  }))];
   const metric = (field: string, unit: string, start: string, end: string): Metric<number> | null => {
     const a = Date.parse(start), b = Date.parse(end);
     const supported = readingsAt(evidence, observer, a).filter(({ series, sample }) => {
@@ -35,12 +84,18 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
     const { series, sample } = chosen;
     const diverged = evidence.comparisons.filter(c => c.diverged && c.evidenceIds.includes(series.id) &&
       (c.validRange ? Date.parse(c.validRange.start) === a && Date.parse(c.validRange.end) === b : Date.parse(c.validTime) === Date.parse(sample.validTime)));
-    return { value: sample.value!, state: sample.state === 'stale' ? 'stale' : diverged.length ? 'conflict' : 'ok', sourceIds: [series.id],
+    const seen = new Set<string>();
+    return { value: sample.value!, state: sample.state === 'stale' ? 'stale' : diverged.length ? 'conflict' : 'ok', sourceIds: [sourceIdFor(series)],
       notes: [...series.notes, `${series.temporalSemantics}；${coverageLabel(series, sample)}`],
       ...(diverged.length ? { alternatives: diverged.flatMap(c => {
-        const other = evidence.series.find(s => s.id === c.evidenceIds.find(id => id !== series.id));
+        const other = seriesById.get(c.evidenceIds[0] === series.id ? c.evidenceIds[1] : c.evidenceIds[0]);
         const value = other?.samples.find(s => s.validTime === sample.validTime)?.value;
-        return other && value !== null && value !== undefined ? [{ sourceId: other.id, value }] : [];
+        if (!other || value === null || value === undefined) return [];
+        const sourceId = sourceIdFor(other);
+        const key = JSON.stringify([sourceId, value]);
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [{ sourceId, value }];
       }) } : {}),
     };
   };
@@ -63,7 +118,7 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
         character: direct === 'direct' || direct === 'diffuse' ? direct : direct === 'mixed' ? 'variable' : 'unknown',
         altitude: component?.altitude ?? null, azimuth: component?.azimuth ?? null,
         description: component?.reasons.join('') || '该时段光线资料缺项。', reasons: component?.reasons ?? [],
-        limitations: component?.unknowns ?? [], sourceIds: (component?.evidenceIds ?? []).filter(id => evidence.series.some(s => s.id === id)),
+        limitations: component?.unknowns ?? [], sourceIds: sourceIdsFor(component?.evidenceIds ?? []),
       }, risks: projection.risks.filter(r => Date.parse(r.start) < Date.parse(h.end) && Date.parse(r.end) > Date.parse(h.start)),
     };
   });
@@ -73,7 +128,7 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
     const projectWindow = (w: typeof windows[number]) => ({ ...(w.status !== 'past' && w.remainingRange ? w.remainingRange : w.range),
       status: w.status === 'ongoing' ? 'current' as const : w.status, reasons: w.reasons,
       reasonCodes: [w.id, w.opportunityId, w.qualification, w.selection], limitations: w.blockers,
-      sourceIds: w.evidenceIds.filter(id => evidence.series.some(s => s.id === id)),
+      sourceIds: sourceIdsFor(w.evidenceIds),
     });
     const allWindows = windows.map(projectWindow);
     const recommendedWindows = projection.mainWindowIds.flatMap(id => windows.filter(w => w.id === id && w.status !== 'past' && w.qualification === 'eligible' && !w.short).map(projectWindow)).slice(0, 3);

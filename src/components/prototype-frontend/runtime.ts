@@ -24,6 +24,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   let compact = compactQuery.matches, staticMode = initialStatic??reducedQuery.matches, hour = initialHour, genre = initialGenre;
   let widePaperFlow=false, spreadIndex=0;
   let opener: HTMLElement | null = null, activeDetail = '', framePending = false, paperHeight = 760, progress = 0;
+  let detailHistory: DetailHistoryEntry[] = [];
   let paperStart={x:0,y:0,scale:1};
   let paperReadingFraction:number|null=0;
   let resizeAnchor:{p:number;reading:number|null}|null=null;
@@ -569,9 +570,11 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     $('#detail-body').innerHTML=html;
     $('#detail .dialog-top span').textContent=`逐光 · ${label}`;
     const heading=$('#detail-body h2');heading.id='detail-title';heading.setAttribute('tabindex','-1');
+    syncDetailBackButton();
     $<HTMLDialogElement>('#detail').scrollTop=0;heading.focus({preventScroll:true});
   }
   function restoreSource(saved:SourcePosition|null){
+    syncDetailBackButton();
     if(!saved)return;
     $('#detail-body').innerHTML=saved.html;
     $('#detail .dialog-top span').textContent=saved.label;
@@ -588,7 +591,27 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   }
   const detailDialog = $<HTMLDialogElement>('#detail');
   const detailBody = $('#detail-body');
+  const detailBack = $<HTMLButtonElement>('#detail-back');
   let tocJump: { section: HTMLElement; top: number; reached: boolean } | null = null;
+
+  function syncDetailBackButton() {
+    delete detailBack.dataset.detailBack;
+    delete detailBack.dataset.sourceBack;
+    const previous = detailHistory.at(-1);
+    if (activeDetail === 'sources' && sourceView.kind === 'table') {
+      detailBack.textContent = '← 返回来源说明';
+      detailBack.dataset.sourceBack = 'overview';
+    } else if (activeDetail === 'sources' && sourceView.kind === 'metric') {
+      detailBack.textContent = '← 返回数据表';
+      detailBack.dataset.sourceBack = 'table';
+    } else if (previous) {
+      detailBack.textContent = `← 返回${previous.label}`;
+      detailBack.dataset.detailBack = 'true';
+    } else {
+      detailBack.textContent = '';
+    }
+    detailBack.hidden = !detailBack.textContent;
+  }
 
   function markDetailSection(id: string) {
     for (const link of $$<HTMLButtonElement>('[data-toc-target]', detailBody)) {
@@ -673,7 +696,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
 
   function sourceAction(target:Element){
     const button=target.closest<HTMLElement>('[data-source-table],[data-source-jump],[data-source-group],[data-source-filter],[data-source-locate],[data-source-cell],[data-source-back]');
-    if(!button||!$<HTMLDialogElement>('#detail').open||!$('#detail-body').contains(button))return false;
+    if(!button||!detailDialog.open||!detailDialog.contains(button))return false;
     if(button.hasAttribute('data-source-table')||button.hasAttribute('data-source-jump')){
       sourceOverview=sourcePosition(button);sourceGroup='weather';sourceFilter=false;
       const key=button.dataset.sourceJump as FieldKey|undefined;
@@ -701,12 +724,12 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   function renderDetail(kind:string){
     closeSourceRecord(false);
     closeHourDetail(false);
-    const labels:Record<string,string>={overview:'天气概览',timeline:'拍摄时段',sources:'数据与出处',sunset:'晚霞判断',hours:'24 小时明细',wind:'风温湿说明',direction:'太阳位置说明',light:'光线说明',weather:'天色与空气说明','advice-landscape':'风光建议','advice-portrait':'人像建议','advice-street':'街拍建议'};
-    $('#detail .dialog-top span').textContent=`逐光 · ${labels[kind]??'详情'}`;
+    $('#detail .dialog-top span').textContent=`逐光 · ${detailShortLabel(kind, '详情')}`;
     const content=el('div','dialog-content');
     // detailHtml escapes all data; it contains no user-authored markup.
     content.innerHTML=detailHtml(briefing,kind,hour,advice,journal);
-    const heading=content.querySelector('h2'); if(heading)heading.id='detail-title';
+    const heading=content.querySelector('h2');
+    if(heading){heading.id='detail-title';heading.tabIndex=-1;}
     if(['wind','direction','light','weather'].includes(kind)){
       content.classList.add('device-detail');
       const copy=cloneInert($(`[data-device="${kind}"]`));copy.removeAttribute('data-device');
@@ -716,16 +739,37 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     }
     $('#detail-body').replaceChildren(content);
   }
-  function openDetail(kind:string,button:HTMLElement){
-    const dialog=$<HTMLDialogElement>('#detail');
-    // An in-dialog source link replaces only the content. Retain the connected
-    // instrument opener so Escape returns to the instrument after this switch.
-    if(!dialog.open){opener=button;button.focus({preventScroll:true});}
+  function openDetail(kind:string,button:HTMLElement,options?:{pushHistory?:boolean}){
+    if(!detailDialog.open){
+      detailHistory=[];
+      opener=button;
+      button.focus({preventScroll:true});
+    }else if(options?.pushHistory!==false&&activeDetail&&activeDetail!==kind&&detailDialog.contains(button)){
+      detailHistory.push({
+        kind:activeDetail,label:detailShortLabel(activeDetail),scroll:detailDialog.scrollTop,
+        expanded:expandedDetails(detailDialog),
+        timelineGenre:detailBody.querySelector<HTMLButtonElement>('[data-timeline-genre][aria-pressed=true]')?.dataset.timelineGenre,
+        focusSelector:targetSelector(button),
+      });
+    }
     sourceOverview=null;sourceTable=null;sourcePositions.clear();sourceGroup='weather';sourceFilter=false;sourceView={kind:'overview'};
     activeDetail=kind;renderDetail(kind);
-    if(!dialog.open){lockModalPage(detailHolder);dialog.showModal();}
-    dialog.scrollTop=0;$('#close-detail').focus();
+    syncDetailBackButton();
+    if(!detailDialog.open){lockModalPage(detailHolder);detailDialog.showModal();}
+    detailDialog.scrollTop=0;$('#close-detail').focus({preventScroll:true});
   }
+  on(detailBack,'click',()=>{
+    if(!detailBack.hasAttribute('data-detail-back'))return;
+    const entry=detailHistory.pop();
+    if(!entry)return;
+    openDetail(entry.kind,detailBack,{pushHistory:false});
+    if(entry.timelineGenre&&detailBody.querySelector('[data-timeline-genre]'))filterTimeline(entry.timelineGenre);
+    restoreExpanded(detailDialog,entry.expanded);
+    detailDialog.scrollTop=entry.scroll;
+    syncDetailToc();
+    const target=entry.focusSelector?detailDialog.querySelector<HTMLElement>(entry.focusSelector):null;
+    (target??detailBody.querySelector<HTMLElement>('#detail-title')??$<HTMLButtonElement>('#close-detail')).focus({preventScroll:true});
+  });
   on($('#close-detail'),'click',()=>$<HTMLDialogElement>('#detail').close());
   on($<HTMLDialogElement>('#detail'),'keydown',event=>{
     if(event.key!=='Tab')return;
@@ -743,6 +787,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     closeHourDetail(false);
     closeSourceRecord(false);
     activeDetail='';
+    detailHistory=[];
+    syncDetailBackButton();
     const needsReturn=document.activeElement===document.body||$<HTMLDialogElement>('#detail').contains(document.activeElement);
     if(needsReturn&&opener?.isConnected&&!opener.closest('[inert]'))opener.focus({preventScroll:true});
   });
@@ -789,6 +835,10 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(!node)return null;
     if(node.id)return `#${CSS.escape(node.id)}`;
     if(node.matches('.journal-page-link'))return `#spreads > .journal-spread .journal-page-link[data-detail="${CSS.escape(node.dataset.detail!)}"]`;
+    if(node.dataset.detail&&node.matches('.window-time-chip,.table-open-btn')){
+      const scope=node.matches('.window-time-chip')?'.window-time-chip':'.table-open-btn';
+      return `#detail ${scope}[data-detail="${CSS.escape(node.dataset.detail)}"]`;
+    }
     const spread=node.closest<HTMLElement>('.spread');
     const side=node.closest<HTMLElement>('[data-page-side]')?.dataset.pageSide;
     const parent=spread?`#spreads > .spread[data-genre="${spread.dataset.genre}"][data-genre-page="${spread.dataset.genrePage??'0'}"]${side?` [data-page-side="${side}"]`:''}`:node.closest('#newspaper')?'#newspaper':node.closest('#detail')?'#detail':node.closest('#instruments')?'#instruments':'';
@@ -809,13 +859,15 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const detail=saved.detail;if(!detail)return;
     const target=(detail.opener?document.querySelector<HTMLElement>(detail.opener):null)??printedSpreads()[spreadIndex].querySelector<HTMLElement>(`[data-detail="${CSS.escape(detail.kind)}"]`);
     openDetail(detail.kind,target??newspaper);
+    detailHistory=[...(detail.history??[])];
+    syncDetailBackButton();
     if(detail.kind==='sources'&&detail.sourceView&&detail.sourceView.kind!=='overview'){
       sourceOverview=rebuildSourcePosition(detail.sourceOverview, '[data-source-table],[data-source-jump]');
       sourceGroup=detail.sourceGroup??'weather';sourceFilter=detail.sourceFilter??false;renderSourceTable();
       if(detail.sourceView?.kind==='metric'&&detail.sourceView.field!==undefined&&detail.sourceView.hour!==undefined){
         sourceTable=rebuildSourcePosition(detail.sourceTable, '[data-source-cell]');
         sourceView=detail.sourceView;
-        showSource(sourceMetricHtml(briefing,detail.sourceView.hour,detail.sourceView.field),'指标依据');
+        showSource(sourceMetricHtml(briefing,detail.sourceView.hour,detail.sourceView.field),detail.sourceView.field==='light'?'光线依据':'指标依据');
       }
     }
     const dialog=$<HTMLDialogElement>('#detail');
@@ -845,6 +897,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       return {activeObject:activePeer(),genre,spread:spreadIndex,manualAnchor:firstCopy?{id:firstCopy.dataset.copyId!,offset:Number(firstCopy.dataset.copyOffset??0)}:null,
         scroll:scrollY,progress,reading:paperReadingFraction,paperAnchor:readingAnchor(newspaper,'[data-reading-anchor]'),
         detail:dialog.open?{kind:activeDetail,scroll:dialog.scrollTop,opener:targetSelector(opener),anchor:readingAnchor(dialog,'[data-copy-id]'),expanded:expandedDetails(dialog),
+          history:[...detailHistory],
           timelineGenre:dialog.querySelector<HTMLButtonElement>('[data-timeline-genre][aria-pressed=true]')?.dataset.timelineGenre,
           childScroll:hourDialog.open?hourDialog.scrollTop:sourceDialog.scrollTop,tableLeft:region?.scrollLeft,tableTop:region?.scrollTop,sourceView,sourceGroup,sourceFilter,
           sourceOverview:sourceReturn(sourceOverview),sourceTable:sourceReturn(sourceTable),
@@ -875,6 +928,11 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     destroy(){destroyed=true;cancelTurn();unbindPaper();unregister.forEach(fn=>fn());forgetPeer('handbook');forgetPeer('subscription');closeSourceRecord(false);closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);[...reader.getAnimations({subtree:true}),...book.getAnimations(),...slip.getAnimations()].forEach(a=>a.cancel());reader.close();unlockModalPage(holder);reader.remove();const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();unlockModalPage(detailHolder);pocketPaper.remove();document.body.classList.remove('compact','flow-paper','peer-objects','bag-footer-visible');document.body.classList.add('static');}
   };
 }
+function detailShortLabel(kind:string,fallback='上一页') {
+  const labels:Record<string,string>={overview:'天气概览',timeline:'拍摄时段',sources:'数据与出处',sunset:'晚霞判断',hours:'24 小时明细',wind:'风温湿说明',direction:'太阳位置说明',light:'光线说明',weather:'天色与空气说明','advice-landscape':'风光建议','advice-portrait':'人像建议','advice-street':'街拍建议'};
+  return kind.startsWith('window-')||kind.startsWith('windows-')?'时段详情':labels[kind]??fallback;
+}
+type DetailHistoryEntry={kind:string;label:string;scroll:number;expanded:number[];timelineGenre?:string;focusSelector:string|null};
 type SourceReturn={top:number;left:number;selector:string;expanded:number[]};
 type ReadingAnchor={key:string;offset:number};
 export type ObjectSnapshot={
@@ -882,6 +940,6 @@ export type ObjectSnapshot={
   returnScroll:number;returnTarget:string|null;handbookScroll:number;subscriptionScroll:number;
   spread?:number;manualAnchor?:{id:string;offset:number}|null;scroll?:number;progress?:number;reading?:number|null;paperAnchor?:ReadingAnchor|null;
   detail?:{kind:string;scroll:number;opener:string|null;anchor:ReadingAnchor|null;expanded:number[];
-    timelineGenre?:string;childScroll?:number;tableLeft?:number;tableTop?:number;sourceView?:{kind:'overview'|'table'|'metric';field?:FieldKey|'light';hour?:number};sourceGroup?:SourceGroup;sourceFilter?:boolean;
+    history?:DetailHistoryEntry[];timelineGenre?:string;childScroll?:number;tableLeft?:number;tableTop?:number;sourceView?:{kind:'overview'|'table'|'metric';field?:FieldKey|'light';hour?:number};sourceGroup?:SourceGroup;sourceFilter?:boolean;
     sourceOverview?:SourceReturn;sourceTable?:SourceReturn;hour?:number|null;sourceId?:string|null}|null;
 };

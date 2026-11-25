@@ -38,4 +38,18 @@ describe('source evidence preservation',()=>{
   const b=syntheticBriefing(),h=b.hours[0];h.light.reasons=['完整光线依据'];h.light.limitations=['完整限制'];h.risks=[{code:'strong-wind',message:'完整风险',start:h.start,end:h.end,sourceIds:['risk-source']}];
   const html=sourceMetricHtml(b,0,'light');for(const text of ['完整光线依据','完整限制','完整风险','risk-source','00:00–01:00'])expect(html).toContain(text);
  });
+ it('uses one interactive toolbar and a concise time-column risk badge',()=>{
+  const b=syntheticBriefing(),h=b.hours[0];
+  h.risks=[{code:'strong-wind',message:'大风',start:h.start,end:h.end,sourceIds:[]}];
+  const html=sourceTableHtml(b,'light',true);
+  expect(html).toMatch(/<div class="source-toolbar">\s*<nav class="source-groups"[^>]*>.*<\/nav>\s*<div class="source-tools">/u);
+  expect(html).toContain('data-source-group="light" aria-pressed="true"');
+  expect(html).toContain('class="source-filter-toggle" data-source-filter aria-pressed="true">仅看异常小时');
+  expect(html).toContain('class="source-locate-btn" data-source-locate');
+  expect(html).toContain('<small class="source-risk-badge">⚠ 风险</small>');
+  expect(html).toMatch(/<caption>太阳与光线 · \d+ \/ 24 个小时<\/caption>/u);
+  expect(html).not.toMatch(/data-source-back|当前展示|左右滑动|查看光线依据/u);
+  expect(sourceMetricHtml(b,0,'light')).not.toContain('data-source-back');
+  expect(sourceTableHtml(b,'light',false,-1,false)).not.toContain('source-toolbar');
+ });
 });

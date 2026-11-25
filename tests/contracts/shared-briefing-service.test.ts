@@ -22,6 +22,10 @@ describe('shared journal public reading service', () => {
     expect(journal.projection?.windows).toEqual(f.body.timeline.windows);
     expect(journal.observer?.series.every(s => s.pointId === f.models.sunset.input.pointId)).toBe(true);
     expect(journal.observer?.series).toEqual(f.models.evidence.series.filter(s => s.pointId === f.models.sunset.input.pointId));
+    expect(result.data?.sources.map(source => source.id)).toEqual(['synthetic-gfs', 'synthetic-cams']);
+    expect(result.data?.hours[8].weather.temperature.sourceIds).toEqual(['synthetic-gfs']);
+    expect(result.data?.hours[8].light.sourceIds).toEqual(expect.arrayContaining(['synthetic-gfs', 'synthetic-cams']));
+    expect(result.data?.hours[8].light.sourceIds).toHaveLength(2);
     expect(result.data?.generatedAt).toBe(journal.projectedAt);
     expect(result.data?.summary.headline).toBe(journal.body?.headline.short);
     expect(result.data?.sunsetOpportunity).toMatchObject({ status: 'unknown', level: null, confidence: null });
@@ -116,6 +120,63 @@ describe('shared journal public reading service', () => {
     const data = projectSharedBriefing(f.location, models, result.journal!);
     expect(data.hours.slice(0, 3).every(h => h.weather.precipitation.value === null)).toBe(true);
     expect(data.hours.every(h => h.weather.temperature.value === null)).toBe(true);
+  });
+  it('aggregates observer provenance and maps metrics, comparison values, light and windows to canonical sources', async () => {
+    const result = await f.service(f.location.id), models = structuredClone(f.models), journal = structuredClone(result.journal!);
+    const { series, comparisons } = models.evidence;
+    const temperature = series.find(s => s.field === 'temperature')!;
+    const secondary = structuredClone(temperature);
+    Object.assign(secondary, {
+      id: `evidence:${'a'.repeat(64)}`, model: 'second', dataset: 'second dataset', provider: 'second provider',
+      fetchedAt: '2026-11-17T09:00:00+08:00', issuedAt: '2026-11-17T02:00:00+08:00', runIdentity: 'exact-run',
+      notes: ['secondary note'], samples: temperature.samples.map(sample => ({ ...sample, value: 15 })),
+    });
+    // Primary's id sorts first for metric selection.
+    temperature.id = 'canonical-temperature';
+    const duplicate = structuredClone(secondary);
+    Object.assign(duplicate, {
+      id: `evidence:${'b'.repeat(64)}`, fetchedAt: '2026-11-17T02:00:00Z', issuedAt: '2026-11-16T20:00:00Z',
+      provider: 'later series provider', nativeStepSeconds: 1800, grid: { ...secondary.grid, nativeResolutionDegrees: null },
+      notes: ['secondary note', 'extra note', ' '],
+    });
+    Object.assign(duplicate.samples[2], { state: 'stale' });
+    duplicate.samples.unshift({
+      ...duplicate.samples[0], validTime: '2026-11-16T14:00:00Z',
+      validRange: { start: '2026-11-16T13:00:00Z', end: '2026-11-16T14:00:00Z' },
+    });
+    duplicate.samples.push({ ...duplicate.samples.at(-1)!, validTime: '2026-11-17T18:00:00Z' });
+    series.push(secondary, duplicate,
+      { ...secondary, id: 'away', pointId: 'away', model: 'away' },
+      { ...secondary, id: 'failed', sourceId: 'failed', samples: secondary.samples.map(s => ({ ...s, value: null, state: 'missing' })) },
+      { ...secondary, id: 'empty', sourceId: 'empty', issuedAt: null, samples: [] });
+    for (const other of [secondary, duplicate]) comparisons.push({
+      id: other.id, evidenceIds: [temperature.id, other.id], field: 'temperature', pointId: temperature.pointId,
+      validTime: temperature.samples[0].validTime, validRange: null, difference: 7, threshold: 3,
+      independent: true, commonUpstream: [], diverged: true,
+    });
+    const window = journal.projection!.windows[0];
+    window.evidenceIds = [temperature.id, secondary.id, duplicate.id];
+    const hourMidpoint = Date.parse(result.data!.hours[8].start) + 30 * 60_000;
+    const light = journal.body!.lightSequence.find(c => Date.parse(c.range.start) <= hourMidpoint && Date.parse(c.range.end) > hourMidpoint)!;
+    light.evidenceIds = [secondary.id, temperature.id, duplicate.id];
+
+    const data = projectSharedBriefing(f.location, models, journal);
+    expect(data.sources.map(source => source.id)).toEqual(['synthetic-gfs:synthetic', 'synthetic-cams', 'synthetic-gfs:second', 'failed', 'empty']);
+    expect(data.sources[2]).toMatchObject({
+      provider: 'second provider', dataset: 'second dataset', model: 'second', kind: 'forecast', status: 'stale',
+      fetchedAt: duplicate.fetchedAt, issuedAt: duplicate.issuedAt, validFrom: duplicate.samples[0].validRange!.start,
+      validTo: '2026-11-17T19:00:00.000Z', nativeResolution: '0.25°网格；原生网格未知；原生3600秒；原生1800秒；secondary note；extra note',
+    });
+    expect(data.sources[3].status).toBe('failed');
+    expect(data.sources[4]).toMatchObject({ status: 'failed', issuedAt: null, validFrom: null, validTo: null });
+    expect(data.hours[0].weather.temperature).toMatchObject({
+      value: 22, sourceIds: ['synthetic-gfs:synthetic'], state: 'conflict',
+      alternatives: [{ sourceId: 'synthetic-gfs:second', value: 15 }],
+    });
+    expect(data.hours[8].light.sourceIds).toEqual(['synthetic-gfs:second', 'synthetic-gfs:synthetic']);
+    expect(data.advice[window.genre].allWindows.find(w => w.reasonCodes[0] === window.id)?.sourceIds)
+      .toEqual(['synthetic-gfs:synthetic', 'synthetic-gfs:second']);
+    expect(journal.observer?.series).toEqual(result.journal?.observer?.series);
   });
   it('preserves unknown film attributes and old explicit catalogue values', async () => {
     const result = await f.service(f.location.id), film = result.data!.advice.landscape.film;

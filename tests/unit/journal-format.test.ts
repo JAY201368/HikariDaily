@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
     cleanReaderProse, contrastLabel, deduplicateTextList, genreDisplayState, humanizeDiagnostic,
-    humanizeDiagnostics, isTechnicalDiagnostic, lightCharacterLabel, mergeTimedNotes, qualificationBadge, transparencyLabel,
+    humanizeDiagnostics, isTechnicalDiagnostic, isTelemetryDiagnostic, lightCharacterLabel, mergeTimedNotes, qualificationBadge,
+    summarizeTelemetryNotes, transparencyLabel,
 } from '../../src/components/prototype-frontend/journal-format';
 import type { SharedJournalRead } from '../../src/shared/journal-read';
 
@@ -51,6 +52,38 @@ describe('journal reader formatting', () => {
             .toEqual(['阳光直射', '云层柔光', '云隙混合光', '晨昏暮光', '光线未知']);
         expect((['strong', 'moderate', 'soft', null] as const).map(contrastLabel)).toEqual(['反差强', '反差适中', '光线柔和', '反差未知']);
         expect((['clear', 'mixed', 'hazy', null] as const).map(transparencyLabel)).toEqual(['大气通透', '大气微朦', '大气偏浑', '通透度未知']);
+    });
+
+    it('summarizes all six types of numeric telemetry and keeps qualitative and diagnostic notes separate', () => {
+        const first = [
+            '550纳米整柱AOD为0.45。', '能见度预报约24.1公里。', '对应预报区间总短波辐射约0瓦/平方米。',
+            '同一预报区间的水平直射占直射与散射之和约20%。', '低层最大云覆盖约0%。',
+            '有效云覆盖约0%，据云场推断受光倾向。',
+        ];
+        const second = [
+            '气溶胶光学厚度预报为 0.49。', '能见度预报约24.1公里。', '对应预报区间总短波辐射约520瓦/平方米。',
+            '同一预报区间的水平直射占直射与散射之和约100%。', '低层最大云覆盖约0%。',
+            '有效云覆盖约45%，据云场推断受光倾向。',
+        ];
+        const qualitative = '云层柔光。', technical = '天气证据：NEW_EVIDENCE_REASON';
+        expect([...first, ...second].every(isTelemetryDiagnostic)).toBe(true);
+        expect(isTelemetryDiagnostic('能见度预报缺失。')).toBe(false);
+        expect(isTelemetryDiagnostic('白昼区间总短波辐射为0，受光分项缺少一致证据。')).toBe(false);
+        const notes = summarizeTelemetryNotes([
+            { range: { ...range('12:00', '23:00'), end: '2026-11-18T00:00:00+08:00' }, notes: [...second, qualitative, technical] },
+            { range: range('00:00', '12:00'), notes: [qualitative + first.join('')] },
+            { range: range('12:30', '13:00'), notes: ['低层最大云覆盖约0%。'] },
+        ]);
+        expect(notes.qualitative).toEqual([{ text: qualitative, ranges: ['00:00–次日00:00'] }]);
+        expect(notes.technical).toEqual([{ text: technical, ranges: ['12:00–次日00:00'] }]);
+        expect(notes.telemetry).toEqual([
+            ['总短波辐射', '0–520 瓦/平方米'], ['水平直射占比', '20%–100%'], ['低层最大云覆盖', '约 0%'],
+            ['有效云覆盖', '0%–45%'], ['能见度预报', '约 24.1 公里'], ['气溶胶光学厚度（550 nm）', '0.45–0.49'],
+        ].map(([label, value]) => ({ label, value, ranges: ['00:00–次日00:00'] })));
+        expect(summarizeTelemetryNotes([
+            { range: range('06:00', '07:00'), notes: ['低层最大云覆盖约100%。'] },
+            { range: range('08:00', '09:00'), notes: ['低层最大云覆盖约100%。'] },
+        ]).telemetry).toEqual([{ label: '低层最大云覆盖', value: '约 100%', ranges: ['06:00–07:00', '08:00–09:00'] }]);
     });
 
     it.each([
