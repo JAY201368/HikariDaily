@@ -86,7 +86,7 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
    <div className="dialog-top"><span>逐光 · 拍摄地点</span><button aria-label="关闭地点选择" onClick={()=>picker.current?.close()}>×</button></div>
    <LocationPicker onSelect={id=>{controller.selectPlace(id);picker.current?.close();}} />
   </dialog>
-  {state.loading&&<p className="empty-state" role="status">{b?'正在读取更新；以下保留上次完整日刊。':'正在加载所选地点当天简报…'}</p>}
+  {state.loading&&!b&&<p className="empty-state" role="status">正在加载所选地点当天简报…</p>}
   {state.place===null&&<main className="empty-state"><h1 id="location-heading">尚未选择地点</h1><p>请选择中国大陆城市或区域后，阅读当天的 24 小时简报。</p><p>地点搜索使用行政上下文区分同名地点；区县查不到时请选择所属城市。</p><button className="ink-button" onClick={()=>picker.current?.showModal()}>搜索城市或区县 ↗</button></main>}
   {state.visitError&&<p className="empty-state" role="status">{state.visitError}<button type="button" className="text-button" onClick={controller.retry} disabled={state.loading}>重试登记</button></p>}
   {state.result?.error&&<section className="empty-state" role="alert"><h2>简报暂不可用</h2><p>{state.result.error.message}</p><p>错误代码：{state.result.error.code}</p><button type="button" className="text-button" onClick={controller.retry} disabled={state.loading}>重新读取</button><button className="text-button" onClick={()=>controller.selectPlace(null)}>返回地点入口</button></section>}
