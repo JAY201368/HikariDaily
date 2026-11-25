@@ -64,7 +64,7 @@
 - A3. 全部 `journal-*` 单元/存储测试、`pnpm typecheck`、变更文件 ESLint（`--max-warnings=0`）与 `git diff --check` 全通，静态文案零防御性免责声明。
 **Verification:** L3。运行 `vitest`（含隔离数据库测试，如本机 PG 可用）、`pnpm typecheck`、ESLint 与 `git diff --check`。
 
-### [ ] T03 — 老报纸“通栏时间轴 + 左文右图”、外拍手册“杂志专栏 + 真实胶片”与纯数据详情重构
+### [x] T03 — 老报纸“通栏时间轴 + 左文右图”、外拍手册“杂志专栏 + 真实胶片”与纯数据详情重构
 
 **Dependencies:** T02
 **Worker:** codex

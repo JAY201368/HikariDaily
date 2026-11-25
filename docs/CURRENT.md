@@ -4,7 +4,7 @@
 
 ## 当前目标
 
-阶段 06 的生成引擎、发布读取与补印已进入 `4355684`。T03 报纸与手册改版和 T04 上海展示样刊均已接入。三张正式海报已从实景生成；两卡联合桌面复测通过 65/66 项，剩余手册双面翻页的尺寸核验。[阶段任务](workflow/stages/06-editorial-v3-architecture/TASKS.md) · [验收与环境边界](workflow/stages/06-editorial-v3-architecture/ACCEPTANCE.md)
+阶段 06 的生成引擎、发布读取与补印已进入 `4355684`。T03 报纸、手册与 T04 上海展示样刊联合桌面验收通过。完整复测通过 65 项，手册双面翻页另行定向复测通过，覆盖全部 66 项。三张正式海报已从实景生成。T04 全仓 ESLint 零警告验收仍受既有诊断阻塞，涉及已封存的研究脚本。[阶段任务](workflow/stages/06-editorial-v3-architecture/TASKS.md) · [验收与环境边界](workflow/stages/06-editorial-v3-architecture/ACCEPTANCE.md)
 
 计划本沿用[已确认设计](SHOOTING_PLANNER_DESIGN.md)，本机使用与显式账户同步已接入。新增能力入口需兼容本机快照、上传后的账户计划和既有数据。
 

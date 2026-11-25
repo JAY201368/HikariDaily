@@ -1,7 +1,7 @@
 # Current workflow
 
 **Stage:** 06-editorial-v3-architecture
-**Status:** active (T03/T04 desktop rerun: 65 of 66 passed; handbook page-turn geometry pending)
+**Status:** T03 accepted; T04 desktop acceptance passed (65 + 1). The full-repository lint gate remains open.
 **Design:** docs/JOURNAL_PIPELINE_V3_DESIGN.md
 **Requirements:** docs/workflow/stages/06-editorial-v3-architecture/REQUIREMENTS.md
 **Tasks:** docs/workflow/stages/06-editorial-v3-architecture/TASKS.md
