@@ -5,7 +5,7 @@ import type { SharedJournalRead } from '../../shared/journal-read';
 import { editionSlotLabel, editionSlotScheduleLabel, scheduledEditionSlot } from '../../shared/journal-schedule';
 import {
     cleanReaderProse, diagnosticSentences, genreDisplayState, humanizeDiagnostics, isTechnicalDiagnostic, isTelemetryDiagnostic,
-    qualificationBadge, summarizeTelemetryNotes,
+    mergeRanges, qualificationBadge, summarizeTelemetryNotes,
 } from './journal-format';
 import { diagramHtml, escapeHtml as e, genreNames, genres, notes, range, solarHtml, stamp, time } from './adapter';
 import { filmIllustrationHtml, filmLabel } from './film-illustration';
@@ -263,6 +263,7 @@ function windowOpen(window: Window, label: string, className: string) {
 
 const chronological = (a: Window, b: Window) => Date.parse(a.range.start) - Date.parse(b.range.start);
 const reasonNumber = /[+-]?\d+(?:\.\d+)?/gu;
+const reasonTemplate = (reason: string) => JSON.stringify(reason.split(reasonNumber));
 
 function scheduleReasonReader(body: Body) {
     const decisions = new Map(body.fusion.windowDecisions?.map(decision => [decision.windowId, decision.reason]));
@@ -280,10 +281,9 @@ function scheduleReasonReader(body: Body) {
 type ScheduleGroup = {
     title: string;
     badge: string | null;
-    reason: string;
+    reasons: string[];
     range: Window['range'];
     windows: Window[];
-    numbers: { min: number; max: number }[];
 };
 
 const windowGroupId = (windows: Window[]) => windows.map(window => window.id).join(',');
@@ -297,19 +297,14 @@ function groupScheduleWindows(body: Body, windows: Window[]): ScheduleGroup[] {
         const title = windowName(body, window);
         const badge = qualificationBadge(window.qualification) ?? (window.short ? '短时机会' : null);
         const reason = reasonFor(window);
-        const key = JSON.stringify([window.genre, title, window.status, window.qualification, badge ?? '', reason.replace(reasonNumber, '#')]);
-        const values = (reason.match(reasonNumber) ?? []).map(Number);
+        const key = JSON.stringify([window.genre, title, window.status, window.qualification, badge ?? '', reasonTemplate(reason)]);
         const previous = open.get(key);
         if (previous && Date.parse(window.range.start) === Date.parse(previous.range.end)) {
             previous.range.end = window.range.end;
             previous.windows.push(window);
-            values.forEach((value, i) => {
-                const slot = previous.numbers[i];
-                slot.min = Math.min(slot.min, value);
-                slot.max = Math.max(slot.max, value);
-            });
+            previous.reasons.push(reason);
         } else {
-            const group = { title, badge, reason, range: { ...window.range }, windows: [window], numbers: values.map(value => ({ min: value, max: value })) };
+            const group = { title, badge, reasons: [reason], range: { ...window.range }, windows: [window] };
             groups.push(group);
             open.set(key, group);
         }
@@ -317,10 +312,17 @@ function groupScheduleWindows(body: Body, windows: Window[]): ScheduleGroup[] {
     return groups;
 }
 
-function mergedReason(group: ScheduleGroup) {
+function mergedReason(reasons: string[]) {
+    const [first, ...rest] = reasons;
+    if (!rest.length) return first;
+    const template = reasonTemplate(first);
+    if (rest.some(reason => reasonTemplate(reason) !== template)) return '';
+    const values = reasons.map(reason => (reason.match(reasonNumber) ?? []).map(Number));
     let index = 0;
-    return group.reason.replace(reasonNumber, original => {
-        const { min, max } = group.numbers[index++];
+    return first.replace(reasonNumber, original => {
+        const slot = values.map(numbers => numbers[index]);
+        index++;
+        const min = Math.min(...slot), max = Math.max(...slot);
         return min === max ? original : `${min}–${max}`;
     });
 }
@@ -347,7 +349,7 @@ function scheduleTable(groups: ScheduleGroup[], label: string) {
 <th scope="row"><time>${e(timeLabel)}</time>${merged ? `<small class="schedule-merge-note">含 ${windows.length} 个连续子段</small>` : ''}</th>
 <td><span class="schedule-genre" data-genre="${window.genre}">${genreNames[window.genre]}</span><strong>${e(title)}</strong>
 ${badge ? statePill(badge, window.qualification === 'blocked' ? 'risk' : window.qualification === 'unknown' ? 'muted' : 'warn') : ''}</td>
-<td>${merged ? mergedStatusPill(window, group.range) : windowStatusPill(window)}</td><td class="schedule-reason">${e(mergedReason(group))}</td><td>${action}</td>
+<td>${merged ? mergedStatusPill(window, group.range) : windowStatusPill(window)}</td><td class="schedule-reason">${e(mergedReason(group.reasons))}</td><td>${action}</td>
 </tr>`;
     }).join('');
     return `<div class="window-schedule"><table class="window-schedule-table" aria-label="${e(label)}">
@@ -375,21 +377,97 @@ function windowPills(window: Window, status = windowStatusPill(window)) {
         (window.short ? statePill('短时机会', 'warn') : '');
 }
 
+type EvidenceMetric = { field: string; source: string; levels: Set<number> };
+type ForecastCoverage = EvidenceMetric & {
+    intervals: Window['range'][];
+    points: Set<number>;
+    nativeStepSeconds: number | null;
+    outputStepSeconds: number | null;
+};
+
+function forecastMetricLabel({ field, levels }: EvidenceMetric) {
+    if (!levels.size) return field;
+    const sorted = [...levels].sort((a, b) => b - a);
+    const layers = sorted.length <= 2 ? `${sorted.join('、')} hPa` : `${sorted[0]}–${sorted.at(-1)} hPa · ${sorted.length} 层`;
+    return `${field}（${layers}）`;
+}
+
+function forecastCoverageTime({ intervals, points }: ForecastCoverage) {
+    const periods = mergeRanges(intervals).map(range);
+    const instants = [...points].sort((a, b) => a - b);
+    if (instants.length) {
+        const first = time(new Date(instants[0]).toISOString());
+        periods.push(instants.length === 1 ? first :
+            `${first}–${time(new Date(instants.at(-1)!).toISOString())}（${instants.length} 个时点）`);
+    }
+    return periods.join('、');
+}
+
 function windowTechnicalHtml(journal: SharedJournalRead, windows: Window[], approximations: string[]) {
     const seriesById = new Map(journal.observer?.series.map(series => [series.id, series]));
-    const coverage = windows.flatMap(window => window.weatherCoverage.map(row => {
-        const series = seriesById.get(row.evidenceId);
-        const label = series ? `${evidenceFieldName(series.field, series.pressureHpa)} · ${series.sourceId}` : row.evidenceId;
-        return `${label} · ${row.validRange ? range(row.validRange) : time(row.validTime)} · 原生 ${cadence(row.nativeStepSeconds)} · 输出 ${cadence(row.outputStepSeconds)}`;
-    }));
-    const evidence = windows.flatMap(window => window.evidenceIds.map(id => {
+    const metricFor = (id: string) => {
         const series = seriesById.get(id);
-        return series ? `${series.sourceId} · ${evidenceFieldName(series.field, series.pressureHpa)}` : id;
-    }));
-    return technicalHtml('预报时段与粒度',
-        (notes([...new Set(coverage)]) || paragraph('暂无预报粒度记录。')) +
-        '<h4>涉及序列</h4>' + (notes([...new Set(evidence)]) || paragraph('暂无涉及序列。')) +
-        notes(humanizeDiagnostics(approximations)));
+        return {
+            key: JSON.stringify([series?.sourceId ?? null, series?.field ?? id]),
+            field: series ? evidenceFieldName(series.field) : id,
+            source: series?.sourceId ?? '未提供',
+            pressure: series?.pressureHpa ?? null,
+        };
+    };
+    const coverage = new Map<string, ForecastCoverage>();
+    const coveredFields = new Set<string>();
+    for (const { evidenceId, validRange, validTime, nativeStepSeconds, outputStepSeconds } of windows.flatMap(w => w.weatherCoverage)) {
+        const metric = metricFor(evidenceId);
+        const key = JSON.stringify([metric.key, nativeStepSeconds, outputStepSeconds]);
+        const group = coverage.get(key) ?? {
+            field: metric.field, source: metric.source, levels: new Set<number>(),
+            intervals: [], points: new Set<number>(), nativeStepSeconds, outputStepSeconds,
+        };
+        if (metric.pressure !== null) group.levels.add(metric.pressure);
+        if (validRange) group.intervals.push(validRange);
+        else group.points.add(Date.parse(validTime));
+        coverage.set(key, group);
+        coveredFields.add(metric.key);
+    }
+    const other = new Map<string, EvidenceMetric>();
+    for (const id of new Set(windows.flatMap(w => w.evidenceIds))) {
+        const { key, field, source, pressure } = metricFor(id);
+        if (coveredFields.has(key)) continue;
+        const group = other.get(key) ?? { field, source, levels: new Set<number>() };
+        if (pressure !== null) group.levels.add(pressure);
+        other.set(key, group);
+    }
+    const rows = [...coverage.values()].map(group => `
+<tr><th scope="row">${e(forecastMetricLabel(group))}</th><td>${e(group.source)}</td><td>${e(forecastCoverageTime(group))}</td>
+<td>${e(cadence(group.nativeStepSeconds))} / ${e(cadence(group.outputStepSeconds))}</td></tr>`).join('');
+    const table = rows ? detailTable('预报时段与粒度', ['指标', '来源', '覆盖时段', '步长（原生 / 输出）'], rows) :
+        paragraph('暂无预报粒度记录。');
+    const otherSeries = other.size ? '<h4>其他涉及序列</h4>' + notes([...other.values()].map(group =>
+        `${group.source} · ${forecastMetricLabel(group)}`)) : '';
+    return technicalHtml('预报时段与粒度', table + otherSeries + notes(humanizeDiagnostics(approximations)));
+}
+
+function changedSegmentsHtml(windows: Window[], reasons: string[]) {
+    const segments: { window: Window; range: Window['range']; reason: string }[] = [];
+    for (const [index, window] of windows.entries()) {
+        const reason = reasons[index];
+        const previous = segments.at(-1);
+        if (previous && Date.parse(window.range.start) === Date.parse(previous.range.end) &&
+            window.status === previous.window.status && window.qualification === previous.window.qualification &&
+            window.short === previous.window.short && reason === previous.reason) {
+            previous.range.end = window.range.end;
+        } else {
+            segments.push({ window, range: { ...window.range }, reason });
+        }
+    }
+    if (segments.length <= 1) return '';
+    const summary = segments.length < windows.length ?
+        `分段变化明细 · 共 ${segments.length} 段（归并自 ${windows.length} 个子时段）` : `分段明细 · 共 ${segments.length} 段`;
+    const rows = segments.map(({ window, range: segment, reason }) => {
+        const status = segment.end === window.range.end ? undefined : mergedStatusPill(window, segment);
+        return `<tr><th scope="row"><time>${e(range(segment))}</time></th><td><div class="detail-status">${windowPills(window, status)}</div></td><td>${e(reason)}</td></tr>`;
+    }).join('');
+    return disclosure('timeline-past-group', summary, detailTable('包含子时段', ['时段', '状态', '取舍说明'], rows));
 }
 
 function windowDetailHtml(journal: SharedJournalRead, windows: Window[], full: Window['range']) {
@@ -398,15 +476,15 @@ function windowDetailHtml(journal: SharedJournalRead, windows: Window[], full: W
     const remaining = merged ? mergedRemainingRange(first, full) : first.status === 'ongoing' ? first.remainingRange : null;
     const actions = first.qualification === 'blocked' ? ['改从室内取景，用窗框收拢主体和背景。'] :
         [...new Set(opportunitiesInWindow.map(o => o.action))];
-    const reasonFor = merged ? scheduleReasonReader(body) : null;
-    const segments = reasonFor ? detailTable('包含子时段', ['时段', '状态', '取舍说明'], windows.map(w =>
-        `<tr><th scope="row"><time>${e(range(w.range))}</time></th><td><div class="detail-status">${windowPills(w)}</div></td><td>${e(reasonFor(w))}</td></tr>`).join('')) : '';
+    const reasons = merged ? windows.map(scheduleReasonReader(body)) : [];
+    const reason = merged ? mergedReason(reasons) : '';
+    const takeaway = reason && reason !== '—' && !actions.includes(reason) ? paragraph(reason) : '';
     const solar = new Set(windows.flatMap(w => w.astronomicalRanges.map(r => `${r.phase === 'golden' ? '黄金' : '蓝调'} ${range(r.range)}`)));
     return detailShellHtml(`${windowName(body, first)} · ${range(full)}`, journalIdentity(journal), [
         { id: 'overview', label: '拍摄安排', content: `<div class="detail-status">${windowPills(first, merged ? mergedStatusPill(first, full) : undefined)}</div>` +
             (merged ? paragraph(`共合并 ${windows.length} 个连续子时段`) : '') +
-            (remaining ? paragraph(`余下时段 ${range(remaining)}`) : '') + actions.map(action => paragraph(action)).join('') },
-        { id: 'segments', label: '包含子时段', content: segments },
+            (remaining ? paragraph(`余下时段 ${range(remaining)}`) : '') + takeaway + actions.map(action => paragraph(action)).join('') },
+        { id: 'segments', label: '包含子时段', content: merged ? changedSegmentsHtml(windows, reasons) : '' },
         { id: 'solar', label: '天文时段', content: notes([...solar]) },
         { id: 'evidence', label: '判断依据', content: evidenceHtml(windowEvidence(body, windows)) },
         { id: 'technical', label: '技术记录', content: windowTechnicalHtml(journal, windows, opportunitiesInWindow.flatMap(o => o.approximations)) },

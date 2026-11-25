@@ -534,7 +534,17 @@ test('T03 consolidates 25 unknown sunset frames on the reading sheet', async ({ 
 
 test('T03 filters both timeline groups and keeps the selection on issue refresh', async ({ page }) => {
   await page.setViewportSize({ width:1440, height:900 });
-  const result = browserJournal({ now:'2026-11-17T09:05:00Z' });
+  const withPortraitChanges = (now: string, edition: number) => {
+    const result = browserJournal({ now, edition });
+    const { timeline, fusion } = result.journal!.body!;
+    const early = timeline.windows.filter(w => w.genre === 'portrait' && Date.parse(w.range.start) < Date.parse('2026-11-17T07:00:00+08:00'))
+      .sort((a, b) => Date.parse(a.range.start) - Date.parse(b.range.start));
+    const reasons = new Map(early.map((w, i) => [w.id, `人物与背景留出 ${i + 1} 米，给轮廓光留出空间。`]));
+    fusion.windowDecisions = fusion.windowDecisions!.map(decision =>
+      ({ ...decision, reason: reasons.get(decision.windowId) ?? decision.reason }));
+    return result;
+  };
+  const result = withPortraitChanges('2026-11-17T09:05:00Z', 1);
   const route = await openBrowserJournal(page, result);
   const opener = page.locator('#newspaper [data-detail="timeline"]');
   await opener.click();
@@ -556,7 +566,7 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
     button.getAttribute('data-detail')!.replace(/^windows?-/, '').split(',')));
   expect(ids.sort()).toEqual(result.journal!.body!.timeline.windows.filter(w => w.status === 'past' && w.genre === 'portrait').map(w => w.id).sort());
   for (const row of await past.locator('tbody tr:not([hidden])').all()) await expect(row).toHaveAttribute('data-window-genre', 'portrait');
-  await route.update(browserJournal({ now:'2026-11-17T09:06:00Z', edition:2 }));
+  await route.update(withPortraitChanges('2026-11-17T09:06:00Z', 2));
   await expect(page.locator('[data-journal-edition]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');
   await expect(portraits).toHaveAttribute('aria-pressed', 'true');
   await expect(past).toHaveJSProperty('open', true);
@@ -566,13 +576,29 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
   const before = await dialog.evaluate(node => node.scrollTop);
   await entry.press('Enter');
   await expect(dialog.getByRole('heading', { name:'拍摄安排' })).toBeVisible();
-  await expect(dialog.getByRole('table', { name:'包含子时段' })).toBeVisible();
+  await expect(dialog.locator('[data-detail-section="overview"]')).toContainText('人物与背景留出 1–2 米');
+  const segments = dialog.locator('[data-detail-section="segments"] details');
+  const segmentTable = segments.getByRole('table', { name:'包含子时段', includeHidden:true });
+  await expect(segments).toHaveJSProperty('open', false);
+  await expect(segmentTable).toBeHidden();
+  await segments.locator('summary').click();
+  await expect(segmentTable).toBeVisible();
+  await expect(segmentTable.locator('tbody tr')).toHaveCount(2);
   await captureDetail(page, 'grouped-window');
-  await expect(dialog.getByText('预报时段与粒度')).toBeVisible();
+  const technical = dialog.locator('[data-detail-section="technical"] details');
+  const forecast = technical.getByRole('table', { name:'预报时段与粒度', includeHidden:true });
+  await expect(technical).toHaveJSProperty('open', false);
+  await technical.getByText('预报时段与粒度', { exact:true }).click();
+  await expect(forecast).toBeVisible();
+  await expect(forecast.locator('tbody tr')).toHaveCount(14);
+  await expect(forecast.getByRole('row', { name:/云量（850、500 hPa）.*06:00–08:00（3 个时点）/u })).toHaveCount(1);
+  await expect(technical.getByRole('heading', { name:/涉及序列/u })).toHaveCount(0);
+  expect(await dialog.evaluate(node => node.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate(node => node.clientWidth) + 1);
+  await captureDetail(page, 'grouped-window-coverage');
   const back = dialog.locator('.dialog-top #detail-back');
   await expect(back).toHaveText('← 返回拍摄时段');
   await expect(dialog.locator('.dialog-top span')).toHaveText('逐光 · 时段详情');
-  await route.update(browserJournal({ now:'2026-11-17T09:07:00Z', edition:3 }));
+  await route.update(withPortraitChanges('2026-11-17T09:07:00Z', 3));
   await expect(page.locator('[data-journal-edition]')).toHaveAttribute('data-journal-edition','synthetic-edition-3');
   await back.press('Enter');
   await expect(portraits).toHaveAttribute('aria-pressed', 'true');

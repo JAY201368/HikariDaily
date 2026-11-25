@@ -256,51 +256,135 @@ describe('shared journal presentation', () => {
             evidenceIds: [temperature.id], astronomicalRanges: [{ phase: 'golden', range: span('06:22', '07:22') }],
             weatherCoverage: [{ evidenceId: temperature.id, validRange: span('06:00', '07:00'), validTime: instant('07:00'), nativeStepSeconds: 3600, outputStepSeconds: 3600 }],
         });
-        const first = segment('far-a', '06:22', '06:51', 160);
+        const first = segment('far-a', '06:22', '06:32', 160);
+        const repeated = segment('far-repeat', '06:32', '06:51', 160);
         const middle = segment('far-b', '06:51', '07:00', 161);
         const interleaved = { ...segment('terrain', '06:51', '07:00', 161), opportunityId: anotherOpportunity.id };
         const last = segment('far-c', '07:00', '07:22', 165, '0.49');
         const gap = segment('far-gap', '07:23', '08:00', 165);
-        body.timeline.windows = [first, middle, interleaved, last, gap];
+        body.timeline.windows = [first, repeated, middle, interleaved, last, gap];
         delete body.fusion.windowDecisions;
         const goal = landscape.goals.find(goal => goal.opportunities.includes(firstOpportunity))!;
-        goal.windowIds = [first.id, middle.id, last.id, gap.id];
+        goal.windowIds = [first.id, repeated.id, middle.id, last.id, gap.id];
         const before = structuredClone(body.timeline.windows);
         const detail = (kind: string) => detailHtml(data!, kind, 8, null, read);
         const timeline = detail('timeline');
-        expect(timeline).toContain('今日已结束 · 共 3 段（合并自 5 个子段）');
+        expect(timeline).toContain('今日已结束 · 共 3 段（合并自 6 个子段）');
         expect(timeline).toContain('风光 <small>(3)</small>');
-        expect(timeline).toContain('<time>06:22–07:22</time><small class="schedule-merge-note">含 3 个连续子段</small>');
-        expect(timeline).toContain('空气不健康（美国标准 AQI 160–165），阵风 12.5 米/秒，户外别久留。');
-        expect(timeline.indexOf('data-detail="windows-far-a,far-b,far-c"')).toBeLessThan(timeline.indexOf('data-detail="window-terrain"'));
+        expect(timeline).toContain('<time>06:22–07:22</time><small class="schedule-merge-note">含 4 个连续子段</small>');
+        const summary = '空气不健康（美国标准 AQI 160–165），阵风 12.5 米/秒，户外别久留。';
+        expect(timeline).toContain(`<td class="schedule-reason">${summary}</td>`);
+        expect(timeline.indexOf('data-detail="windows-far-a,far-repeat,far-b,far-c"')).toBeLessThan(timeline.indexOf('data-detail="window-terrain"'));
         expect(timeline).toContain('data-detail="window-far-gap"');
         expect(detail('advice-landscape')).toContain('今日 2 段相关时段均已结束');
 
-        const group = detail('windows-far-c,far-b,far-a');
+        const group = detail('windows-far-c,far-b,far-repeat,far-a');
         expect(group).toContain('<h2>远景与天际线 · 06:22–07:22</h2>');
-        expect(group).toContain('共合并 3 个连续子时段');
-        expect(group).toContain('改从室内取景');
+        const overview = group.split('data-detail-section="overview"')[1].split('</section>')[0];
+        expect(overview).toContain('共合并 4 个连续子时段');
+        expect(overview).toContain(`<p>${summary}</p>`);
+        expect(overview).toContain('改从室内取景');
+        expect(group).toContain('<details class="timeline-past-group"><summary>分段变化明细 · 共 3 段（归并自 4 个子时段）</summary>');
         const segments = group.split('aria-label="包含子时段"')[1].split('</table>')[0];
         expect([...segments.matchAll(/<time>([^<]+)<\/time>/gu)].map(([, value]) => value))
             .toEqual(['06:22–06:51', '06:51–07:00', '07:00–07:22']);
         for (const aqi of [160, 161, 165]) expect(segments).toContain(`AQI ${aqi}`);
         expect(group.split('黄金 06:22–07:22')).toHaveLength(2);
-        expect(group.split('气温 · synthetic-gfs · 06:00–07:00')).toHaveLength(2);
-        expect(group.split('synthetic-gfs · 气温')).toHaveLength(2);
+        expect(group.split('<th scope="row">气温</th><td>synthetic-gfs</td><td>06:00–07:00</td>')).toHaveLength(2);
+        expect(group).not.toContain('涉及序列');
         expect(group).toContain('<strong>0.10–0.49</strong>');
         expect(group).not.toContain('气溶胶光学厚度预报为');
         expect(group).not.toContain(temperature.id);
         expect(detail('windows-missing,far-a')).toBe(detail('window-far-a'));
         expect(detail('window-far-a')).not.toContain(temperature.id);
         expect(detail('windows-missing')).toContain('该时段已更新');
+        const identical = detail('windows-far-a,far-repeat');
+        expect(identical).toContain('共合并 2 个连续子时段');
+        expect(identical).toContain(`<p>${first.blockers[0]}</p>`);
+        expect(identical).not.toMatch(/data-toc-target="segments"|data-detail-section="segments"/u);
+        expect(detail('windows-far-c,far-gap')).toContain('分段明细 · 共 2 段');
         expect(body.timeline.windows).toEqual(before);
 
         body.timeline.windows = [
-            { ...first, status: 'ongoing', remainingRange: span('06:30', '06:51'), remainingMinutes: 21 },
+            { ...first, range: span('06:22', '06:51'), status: 'ongoing', remainingRange: span('06:30', '06:51'), remainingMinutes: 21 },
             { ...middle, status: 'ongoing', remainingRange: middle.range, remainingMinutes: 9 },
         ];
         expect(detail('timeline')).toContain('进行中 · 剩 30 分');
         expect(detail('windows-far-a,far-b')).toContain('余下时段 06:30–07:00');
+    });
+
+    it('keeps qualification, running status and short-window changes even when the exact reason matches', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const body = journal!.body!, window = body.timeline.windows[0];
+        const reason = '沿岸取景，让天际线留出空间。';
+        const opportunity = body.genres.flatMap(g => g.goals.flatMap(goal => goal.opportunities)).find(o => o.id === window.opportunityId)!;
+        opportunity.action = reason;
+        delete body.fusion.windowDecisions;
+        const statuses = [
+            { status: 'past', qualification: 'eligible', short: false },
+            { status: 'past', qualification: 'unknown', short: false },
+            { status: 'future', qualification: 'unknown', short: false },
+            { status: 'future', qualification: 'unknown', short: true },
+        ] as const;
+        body.timeline.windows = statuses.map((status, i) => ({
+            ...window, ...status, id: `status-${i}`, blockers: [], reasons: [reason],
+            range: { start: `2026-11-17T0${6 + i}:00:00+08:00`, end: `2026-11-17T${String(7 + i).padStart(2, '0')}:00:00+08:00` },
+        }));
+        const html = detailHtml(data!, 'windows-status-0,status-1,status-2,status-3', 8, null, journal!);
+        expect(html).toContain('<details class="timeline-past-group"><summary>分段明细 · 共 4 段</summary>');
+        const overview = html.split('data-detail-section="overview"')[1].split('</section>')[0];
+        expect(overview.split(`<p>${reason}</p>`)).toHaveLength(2);
+    });
+
+    it('aggregates forecast coverage by source, metric and cadence and lists only other evidence fields', async () => {
+        const f = sharedJournalFixture();
+        const { journal } = await f.service(f.location.id);
+        const read = journal!, body = read.body!;
+        const window = body.timeline.windows[0];
+        const base = read.observer!.series.find(s => s.field === 'cloudCoverPressure')!;
+        const layers = [850, 500, 1000, 700, 600].map(pressureHpa => ({
+            ...base, id: `cloud-${pressureHpa}`, pressureHpa,
+        }));
+        const alternate = { ...layers[0], id: 'cloud-peer', sourceId: 'peer' };
+        const other = [500, 850].map(pressureHpa => ({
+            ...base, id: `height-${pressureHpa}`, field: 'geopotentialHeight', pressureHpa,
+        }));
+        read.observer!.series = [...layers, alternate, ...other];
+        const instant = (time: string) => `2026-11-17T${time}:00+08:00`;
+        const row = (evidenceId: string, end: string, start?: string) => ({
+            evidenceId, validTime: instant(end), validRange: start ? { start: instant(start), end: instant(end) } : null,
+            nativeStepSeconds: 3600, outputStepSeconds: 600,
+        });
+        const rows = layers.flatMap(layer => [
+            row(layer.id, '08:00', '07:00'), row(layer.id, '07:00', '06:00'),
+            row(layer.id, '09:00'), row(layer.id, '08:00'), row(layer.id, '11:00', '10:00'),
+        ]);
+        const unresolvedId = `evidence:${'b'.repeat(64)}`;
+        window.weatherCoverage = [
+            ...rows,
+            { ...row(layers[0].id, '08:00'), validTime: '2026-11-17T00:00:00Z' },
+            { ...row(layers[0].id, '09:00'), nativeStepSeconds: 1800 },
+            row(alternate.id, '09:00'),
+            row(unresolvedId, '08:00'),
+        ];
+        window.evidenceIds = [...layers.map(layer => layer.id), alternate.id, unresolvedId, other[0].id, other[1].id, other[0].id];
+        const opportunity = body.genres.flatMap(g => g.goals.flatMap(goal => goal.opportunities)).find(o => o.id === window.opportunityId)!;
+        opportunity.approximations = ['网格采用最近点采样。', '网格采用最近点采样'];
+        const html = journalWindowHtml(read, window.id);
+        const technical = html.split('<details class="detail-tech"><summary>预报时段与粒度</summary>')[1].split('</details>')[0];
+        const table = technical.split('</table>')[0].replace(/\n/g, '');
+        expect(table).toContain('<th scope="col">指标</th><th scope="col">来源</th><th scope="col">覆盖时段</th><th scope="col">步长（原生 / 输出）</th>');
+        expect([...table.matchAll(/<th scope="row">(.+?)<\/th><td>(.+?)<\/td><td>(.+?)<\/td><td>(.+?)<\/td>/gu)]
+            .map(([, label, source, coverage, cadence]) => [label, source, coverage, cadence])).toEqual([
+            ['云量（1000–500 hPa · 5 层）', base.sourceId, '06:00–08:00、10:00–11:00、08:00–09:00（2 个时点）', '1 小时 / 10 分钟'],
+            ['云量（850 hPa）', base.sourceId, '09:00', '30 分钟 / 10 分钟'],
+            ['云量（850 hPa）', 'peer', '09:00', '1 小时 / 10 分钟'],
+            [unresolvedId, '未提供', '08:00', '1 小时 / 10 分钟'],
+        ]);
+        expect(technical.split('</table>')[1]).toBe(
+            `<h4>其他涉及序列</h4><ul><li>${base.sourceId} · 位势高度（850、500 hPa）</li></ul><ul><li>网格采用最近点采样。</li></ul>`,
+        );
     });
 
     it('shows only active goal chips and keeps ended windows in the related schedule', async () => {
