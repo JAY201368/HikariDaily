@@ -33,11 +33,10 @@ export function Settings({ onDeleted, onDirtyChange }: { onDeleted: () => void; 
   function selectSection(next: Section) { setSection(next); setDeleteView(deleting); setMessage(""); }
   return <section className="account-settings" aria-label="账户设置">
     <nav className="account-tabs" aria-label="设置分类">
-      {([["account", "账户", "01"], ["planner", "拍摄计划", "02"], ["model", "模型", "03"]] as const).map(([id, label, number]) =>
-        <button key={id} type="button" className="account-tab" aria-current={section === id ? "page" : undefined} disabled={deleting && id !== "account"} onClick={() => selectSection(id)}><small>{number}</small><span>{label}</span></button>)}
+      {([["account", "账户"], ["planner", "拍摄计划"], ["model", "模型"]] as const).map(([id, label]) =>
+        <button key={id} type="button" className="account-tab" aria-current={section === id ? "page" : undefined} disabled={deleting && id !== "account"} onClick={() => selectSection(id)}><span>{label}</span></button>)}
     </nav>
     <div className="account-sheet">
-      <div className="account-sheet-heading"><span>HIKARI DAILY / ACCOUNT</span><span>{section === "account" ? "01" : section === "planner" ? "02" : "03"}</span></div>
       {section === "account" && !deleteView && <div className="account-content">
         <p className="account-kicker">YOUR ACCOUNT</p><h2>账户</h2><p className="account-intro">管理你的逐光账户。</p>
         <div className="account-identity"><span className="account-identity-mark" aria-hidden="true">{Array.from(owner?.username?.trim() || owner?.email || "逐")[0]}</span><div><strong>{owner?.username}</strong><span>{owner?.email}</span></div></div>
