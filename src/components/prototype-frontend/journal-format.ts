@@ -176,6 +176,22 @@ type TimedNotes = { range: Range; notes: readonly string[] };
 const readerRanges = (ranges: Range[]) => mergeRanges(ranges).map(range => rangeText(range).replace('—', '–'));
 export const diagnosticSentences = (text: string) => text.match(/[^。！？]+[。！？]?/gu) ?? [];
 
+const riskTemplateKey = (text: string) => noteKey(text).replace(/[+-]?\d+(?:\.\d+)?(?:[–-][+-]?\d+(?:\.\d+)?)?/gu, '#');
+
+const comparisonSentences = (text: string) => diagnosticSentences(text)
+    .flatMap(sentence => sentence.split(/\.(?=\s|$)/u))
+    .map(sentence => noteKey(humanizeDiagnostic(sentence))).filter(Boolean);
+
+export function decisionReasonCoverage(lead: string, riskTexts: readonly string[]) {
+    const leadSentences = new Set(comparisonSentences(lead));
+    const riskSentences = new Set(riskTexts.flatMap(comparisonSentences).map(riskTemplateKey));
+    return (text: string) => {
+        const sentences = comparisonSentences(text);
+        return sentences.length > 0 && sentences.every(sentence =>
+            leadSentences.has(sentence) || riskSentences.has(riskTemplateKey(sentence)));
+    };
+}
+
 function collectNotes(items: readonly { range?: Range; notes: readonly string[] }[]) {
     const groups = new Map<string, { text: string; ranges: Range[] }>();
     for (const { range, notes } of items) {
@@ -228,7 +244,7 @@ export function summarizeTelemetryNotes(items: readonly TimedNotes[], untimed: r
 export function summarizeDecisionReasons(
     items: readonly TimedNotes[],
     untimed: readonly string[] = [],
-    options: { fullRanges?: Range[]; risks?: readonly TimedNotes[] } = {},
+    options: { fullRanges?: Range[]; risks?: readonly TimedNotes[]; lead?: string } = {},
 ) {
     type Entry = { text: string; ranges: Range[] };
     const collect = (input: readonly TimedNotes[], extra: readonly string[] = []) => {
@@ -246,9 +262,9 @@ export function summarizeDecisionReasons(
         return [...groups.values()].map(entry => ({ ...entry, ranges: mergeRanges(entry.ranges) }));
     };
     const risks = collect(options.risks ?? []);
-    const templateKey = (text: string) => noteKey(text).replace(/[+-]?\d+(?:\.\d+)?(?:[–-][+-]?\d+(?:\.\d+)?)?/gu, '#');
-    const riskKeys = new Set(risks.map(({ text }) => templateKey(text)));
-    const reasons = collect(items, untimed).filter(({ text }) => !riskKeys.has(templateKey(text)));
+    const riskKeys = new Set(risks.map(({ text }) => riskTemplateKey(text)));
+    const covered = options.lead === undefined ? undefined : decisionReasonCoverage(options.lead, risks.map(({ text }) => text));
+    const reasons = collect(items, untimed).filter(({ text }) => !riskKeys.has(riskTemplateKey(text)));
     const full = mergeRanges(options.fullRanges ?? []);
     const scoped = (entry: Entry) => {
         const ranges = mergeRanges(entry.ranges);
@@ -271,7 +287,11 @@ export function summarizeDecisionReasons(
                 const matches = group.filter(entry => entry.ranges.some(r => Date.parse(r.start) < Date.parse(range.end) && Date.parse(r.end) > Date.parse(range.start)));
                 return scoped({ text: mergedReason(matches.map(entry => entry.text)), ranges: [range] });
             });
-        }).slice(0, 6);
+        });
     };
-    return { risks: format(risks, true), reasons: format(reasons), telemetry: summarizeTelemetryNotes(items, untimed).telemetry };
+    return {
+        risks: format(risks, true).slice(0, 6),
+        reasons: format(reasons).filter(({ text }) => !covered?.(text)).slice(0, 6),
+        telemetry: summarizeTelemetryNotes(items, untimed).telemetry,
+    };
 }
