@@ -165,9 +165,16 @@ export function createSiteModelGateway(dependencies: ModelDependencies = {}) {
         if (modelOverride !== undefined && (!http || modelOverride !== config.escalationModel || typeof modelOverride !== "string"))
             throw new SiteModelError("SITE_MODEL_INVALID_INPUT");
         const model = modelOverride ?? config.model;
-        const { prompt, text: promptText, schema, schemaJson } = prepared;
+        const { prompt: originalPrompt, text, schema, schemaJson } = prepared;
+        const schemaSuffix = http && config.outputMode !== "json_schema" && schemaJson !== null
+            ? `\n\n请只返回符合以下 JSON Schema 的 JSON 对象。\n${schemaJson}`
+            : "";
+        const prompt = typeof originalPrompt !== "string" && schemaSuffix
+            ? { ...originalPrompt, user: originalPrompt.user + schemaSuffix }
+            : originalPrompt;
+        const promptText = text + schemaSuffix;
         const nativeSchemaJson = !http || config.outputMode === "json_schema" ? schemaJson : null;
-        if (nativeSchemaJson !== null && Buffer.byteLength(promptText) + Buffer.byteLength(nativeSchemaJson) > SITE_MODEL_BUDGET.inputBytes)
+        if (Buffer.byteLength(promptText) + Buffer.byteLength(nativeSchemaJson ?? "") > SITE_MODEL_BUDGET.inputBytes)
             throw new SiteModelError("SITE_MODEL_BUDGET_EXCEEDED");
         const controller = new AbortController();
         const release = trackSiteCall(config.version, controller);

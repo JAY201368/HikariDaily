@@ -18,6 +18,7 @@ import { register } from "../fixtures/workspace/identity";
 import { assertSiteConfigVersion, createSiteModelGateway, createSiteModelService, disableSiteConfig, getSiteConfigView, SITE_MODEL_BUDGET, SiteModelError, updateSiteConfig, type SiteModelOriginal, type SiteModelRequest } from "../../src/server/journal/model";
 import { decryptSiteCredential, loadSiteConfig } from "../../src/server/journal/model/config";
 import type { SiteHttpOutputMode } from "../../src/server/journal/model/config";
+import { unitSchema } from "../../src/server/journal/generation/v3/prompts";
 import { assertToolFreePrompt, CODEX_INSTRUCTIONS, resolveCodexRuntime, toolFreeCatalog } from "../../src/server/journal/model/codex";
 import { MAX_MODEL_RESPONSE_BYTES, MAX_MODEL_SSE_WIRE_BYTES, type PinnedModelTransport } from "../../src/server/workspace/transport";
 import type { CodexAdapter } from "../../src/server/journal/model/codex";
@@ -255,24 +256,31 @@ database("site inference isolated PostgreSQL configuration and dispatch", () => 
             await expect(createSiteModelGateway({ transport: stub })(rawRequest(version))).rejects.toMatchObject({ code: "SITE_MODEL_INVALID_JSON" });
         }
     });
-    it.each(["text", "json_object", "json_schema"] as const)("sends explicit V2 messages verbatim in %s mode", async mode => {
+    it.each(["text", "json_object", "json_schema"] as const)("sends the complete schema for explicit prompts in %s mode", async mode => {
         const { version } = await configure("http", mode);
         const stub = vi.fn<PinnedModelTransport>(replyWith(response));
-        const schema = { type: "object", description: "schema-only-marker".repeat(2000) };
+        const schema = unitSchema("chapter:portrait");
         await createSiteModelGateway({ transport: stub })({ ...v2Request(version), responseSchema: schema });
         const body = stub.mock.calls[0][2];
+        const userMessage = mode === "json_schema" ? v2Prompt.user
+            : `${v2Prompt.user}\n\n请只返回符合以下 JSON Schema 的 JSON 对象。\n${JSON.stringify(schema)}`;
         expect(body).toMatchObject({ stream: false, messages: [
-            { role: "system", content: v2Prompt.system }, { role: "user", content: v2Prompt.user },
+            { role: "system", content: v2Prompt.system }, { role: "user", content: userMessage },
         ] });
         expect(body).not.toHaveProperty("max_tokens");
         expect(body).not.toHaveProperty("reasoning_effort");
         expect(body).not.toHaveProperty("stream_options");
         if (mode === "json_schema") expect(body).toHaveProperty("response_format.json_schema.schema", schema);
-        else {
-            expect(JSON.stringify(body)).not.toContain("schema-only-marker");
-            if (mode === "text") expect(body).not.toHaveProperty("response_format");
-            else expect(body).toHaveProperty("response_format", { type: "json_object" });
-        }
+        else if (mode === "text") expect(body).not.toHaveProperty("response_format");
+        else expect(body).toHaveProperty("response_format", { type: "json_object" });
+    });
+    it("counts the appended schema toward the HTTP input budget before dispatch", async () => {
+        const { version } = await configure("http", "json_object");
+        const stub = vi.fn<PinnedModelTransport>(replyWith(response));
+        const schema = { type: "object", description: "字".repeat(Math.floor(SITE_MODEL_BUDGET.inputBytes / 3)) };
+        await expect(createSiteModelGateway({ transport: stub })({ ...v2Request(version), responseSchema: schema }))
+            .rejects.toMatchObject({ code: "SITE_MODEL_BUDGET_EXCEEDED" });
+        expect(stub).not.toHaveBeenCalled();
     });
     it("joins SSE deltas, preserves final usage and passes explicit HTTP tuning", async () => {
         const { version } = await configure();
