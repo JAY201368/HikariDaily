@@ -120,7 +120,7 @@ export function deviceReadings(hour: Hour, readings: HourReadings, solar?: Solar
           : field.name === "空气" ? { ...field, value: `${r.air.label} · ${field.value}` } : field)],
       meaning: [weatherMeaning, `${r.visibility.detail}${r.air.detail}`],
       notices: [...skyNotices, ...notices(weatherEntries.slice(1))],
-      reference: ["空气质量和能见度是两回事，空气差不等于看不远。"],
+      reference: [],
       trend: { value: r.sky.key === "unknown" ? null : 1, key: r.sky.key, label: r.sky.label },
     },
   };

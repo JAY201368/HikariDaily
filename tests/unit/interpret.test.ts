@@ -25,7 +25,7 @@ describe("plain-language levels", () => {
   it("labels air with the US standard and never derives distance from it", () => {
     expect(airReading(photoMetric(73)).detail).toContain("美国标准 AQI 73");
     const scene = run(at(9));
-    expect(scene.interpretation.hours[9].devices.weather.reference.join("")).toContain("两回事");
+    expect(scene.interpretation.hours[9].devices.weather.reference).toEqual([]);
     expect(airReading(photoMetric(73)).detail).not.toContain("两回事");
     expect(visibilityReading(missing()).detail).toContain("没有能见度预报");
   });
@@ -338,7 +338,7 @@ describe("V08C device explanations", () => {
       { name: "能见度", value: "朦胧 · 4.2 公里" }, { name: "空气", value: "空气中等 · 美国标准 AQI 73" },
       { name: "PM2.5", value: "17.3 μg/m³" }, { name: "PM10", value: "29.8 μg/m³" },
     ]));
-    expect(d.weather.reference).toContain("空气质量和能见度是两回事，空气差不等于看不远。");
+    expect(d.weather.reference).toEqual([]);
   });
   it.each([
     [4, -12, "城市灯光"], [5, -6, "建筑剪影"], [6, 0, "拉长投影"],

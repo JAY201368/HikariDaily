@@ -100,7 +100,7 @@ export function WorkspaceAccountButton() {
     {menuOpen && <div className="account-menu" id="account-menu" aria-label="账户菜单">
       <div className="account-menu-identity"><span className="account-menu-avatar" aria-hidden="true">{mark}</span><div><strong>{owner.username}</strong><span>{owner.email}</span></div></div>
       <button type="button" onClick={() => { setMenuOpen(false); trigger.current?.focus(); openAccount(); }}>账户设置 <span aria-hidden="true">→</span></button>
-      <button type="button" disabled={accountBusy} onClick={() => { setError(""); void runAccountAction(async () => { await authAction("sign-out"); announceWorkspaceChange(); }).then(() => setMenuOpen(false)).catch((err: Error) => setError(err.message)); }}>退出登录 <span aria-hidden="true">↗</span></button>
+      <button type="button" disabled={accountBusy} onClick={() => { setError(""); void runAccountAction(async () => { await authAction("sign-out"); announceWorkspaceChange(); }).then(() => setMenuOpen(false)).catch((err: Error) => setError(err.message)); }}>退出登录</button>
       {error && <p role="alert">{error}</p>}
     </div>}
   </div>;

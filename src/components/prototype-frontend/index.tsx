@@ -76,7 +76,7 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
   <header className="site-header">
    <a className="brand" href="#newspaper" data-nav="paper">逐光<span>HIKARI DAILY</span></a>
    <div className="fixture-label">{b?.localDate??journal?.localDate??'北京时间'}{(state.place===null||b&&fixture(b))&&<b>{b?'人工合成演示':'先选拍摄地点'}</b>}</div>
-   <button className="header-location" ref={locationButton} onClick={()=>picker.current?.showModal()} aria-label="选择拍摄地点">{b?.location.name??journal?.location.name??'选择拍摄地点'} ↗</button>
+   <button className="header-location" ref={locationButton} onClick={()=>picker.current?.showModal()} aria-label="选择拍摄地点">{b?.location.name??journal?.location.name??'选择拍摄地点'} →</button>
    <div className="header-actions">
     {b&&<button id="motion-toggle" type="button" aria-pressed="false">减少动态</button>}
     <WorkspaceAccountButton />
@@ -87,7 +87,7 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
    <LocationPicker onSelect={id=>{controller.selectPlace(id);picker.current?.close();}} />
   </dialog>
   {state.loading&&!b&&<p className="empty-state" role="status">正在加载所选地点当天简报…</p>}
-  {state.place===null&&<main className="empty-state"><h1 id="location-heading">尚未选择地点</h1><p>请选择中国大陆城市或区域后，阅读当天的 24 小时简报。</p><p>地点搜索使用行政上下文区分同名地点；区县查不到时请选择所属城市。</p><button className="ink-button" onClick={()=>picker.current?.showModal()}>搜索城市或区县 ↗</button></main>}
+  {state.place===null&&<main className="empty-state"><h1 id="location-heading">尚未选择地点</h1><p>请选择中国大陆城市或区域后，阅读当天的 24 小时简报。</p><p>地点搜索使用行政上下文区分同名地点；区县查不到时请选择所属城市。</p><button className="ink-button" onClick={()=>picker.current?.showModal()}>搜索城市或区县 →</button></main>}
   {state.visitError&&<p className="empty-state" role="status">{state.visitError}<button type="button" className="text-button" onClick={controller.retry} disabled={state.loading}>重试登记</button></p>}
   {state.result?.error&&<section className="empty-state" role="alert"><h2>简报暂不可用</h2><p>{state.result.error.message}</p><p>错误代码：{state.result.error.code}</p><button type="button" className="text-button" onClick={controller.retry} disabled={state.loading}>重新读取</button><button className="text-button" onClick={()=>controller.selectPlace(null)}>返回地点入口</button></section>}
   {b&&<><p className="sr-only" aria-live="polite">当前题材：{genreNames[state.genre]}。{fixture(b)?'演示数据：人工合成，非真实预报或观测。':''}</p>

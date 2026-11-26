@@ -62,7 +62,7 @@ function sourceInfo(b:Briefing,id:string,heading=true){
 }
 export function anomaliesHtml(b:Briefing){
  const ranges=anomalyRanges(b);
- return ranges.length?`<div class="source-table-scroll"><table class="source-table"><caption>逐项缺失、旧数据与来源分歧</caption><thead><tr><th>指标</th><th>涉及时段</th><th>情况</th><th>操作</th></tr></thead><tbody>${ranges.map(r=>`<tr><th scope="row">${fieldNames[r.key]}</th><td>${span({start:b.hours[r.start].start,end:b.hours[r.end-1].end})}</td><td>${r.end-r.start} 个小时 · ${sourceStates[r.state]}</td><td><button type="button" data-source-jump="${r.key}" data-source-hour="${r.start}">查看对应数据 →</button></td></tr>`).join('')}</tbody></table></div>`:'<p>各项小时指标均有效。</p>';
+ return ranges.length?`<div class="source-table-scroll"><table class="source-table"><caption>逐项缺失、旧数据与来源分歧</caption><thead><tr><th>指标</th><th>涉及时段</th><th>情况</th><th>操作</th></tr></thead><tbody>${ranges.map(r=>`<tr><th scope="row">${fieldNames[r.key]}</th><td>${span({start:b.hours[r.start].start,end:b.hours[r.end-1].end})}</td><td>${r.end-r.start} 个小时 · ${sourceStates[r.state]}</td><td><button type="button" class="table-open-btn" data-source-jump="${r.key}" data-source-hour="${r.start}">查看对应数据 →</button></td></tr>`).join('')}</tbody></table></div>`:'<p>各项小时指标均有效。</p>';
 }
 export function sourceTableHtml(b:Briefing,group:SourceGroup='weather',onlyAnomalies=false,selected=0,interactive=true){
  const g=sourceGroups.find(g=>g.id===group)!;

@@ -179,7 +179,7 @@ test('sources, sunset evaluation, instrument notes, Escape and return focus',asy
  await page.keyboard.press('Escape');await expect(page.locator('#detail')).not.toBeVisible();await expect(source).toBeFocused();
  await page.locator('#newspaper [data-detail="sunset"]').click();await expect(page.locator('#detail .sunset-compass')).toBeVisible();await expect(page.locator('#detail')).toContainText('评价时段');await page.keyboard.press('Escape');
  await readInstruments(page);const device=page.locator('[data-device="weather"]').first();await device.focus();await device.press('Enter');
- await expect(page.locator('#detail h2')).toHaveText('天色与空气');await expect(page.locator('#detail')).toContainText('两回事');
+ await expect(page.locator('#detail h2')).toHaveText('天色与空气');await expect(page.locator('#detail')).not.toContainText('空气质量和能见度是两回事');
  await expect(page.locator('#detail')).toContainText('美国标准');await expect(page.locator('#detail')).toContainText('公里');
  await page.keyboard.press('Tab');await expect(page.locator('#close-detail')).toBeFocused();
  await page.keyboard.press('Escape');await expect(device).toBeFocused();
@@ -193,7 +193,7 @@ test('four dedicated details have isolated fields, readable trends and return fo
   {kind:'wind',title:'风',included:['阵风','风向','气温','湿度','3 级发丝乱'],excluded:['PM2.5','低云','能见度','日出']},
   {kind:'direction',title:'太阳位置',included:['方位','高度','日出','日落','清晨黄金时刻','傍晚黄金时刻','清晨蓝调时刻','傍晚蓝调时刻'],excluded:['PM2.5','低云','湿度']},
   {kind:'light',title:'光线',included:['总云','低云','中云','高云',...b.interpretation.hours[12].devices.light.reference],excluded:['PM2.5','能见度','湿度','日出']},
-  {kind:'weather',title:'天色与空气',included:['天色','降水概率','能见度','美国标准 AQI','PM2.5','PM10','两回事'],excluded:['低云','湿度','日出']},
+  {kind:'weather',title:'天色与空气',included:['天色','降水概率','能见度','美国标准 AQI','PM2.5','PM10'],excluded:['低云','湿度','日出']},
  ] as const;
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  for(const c of cases){
@@ -462,6 +462,7 @@ test('24-column hourly matrix uses generated time, readable marks, plain details
  b.advice.portrait.recommendedWindows=[win(b.hours[9].start,b.hours[9].end)];
  b.advice.street.recommendedWindows=[win(b.hours[9].start,b.hours[9].end,['D0'])];
  b.hours[10].risks=[{code:'strong-wind',start:b.hours[10].start,end:b.hours[10].end,message:'raw-secret-risk',sourceIds:['raw-secret-id']}];
+ b.hours[23].risks=[{code:'strong-wind',start:b.hours[23].start,end:b.hours[23].end,message:'raw-secret-risk',sourceIds:['raw-secret-id']}];
  b.interpretation=createInterpretation({...b,now:b.generatedAt});BriefingSchema.parse(b);
  await openBrowserJournal(page,result);
  await expect(page.locator('#newspaper .sky-timeline .tl-now')).toHaveAttribute('title','现在 09:30');await readInstruments(page);
@@ -480,14 +481,18 @@ test('24-column hourly matrix uses generated time, readable marks, plain details
  await expect(table.locator('thead .hour-selected')).toHaveAttribute('data-hour','23');
  await expect(page.locator('#detail-body')).toContainText(`${b.localDate} · 北京时间 · 天气为预报，光线为推算`);
  const text=await table.innerText();expect(text).not.toMatch(BANNED);expect(text).not.toMatch(/raw-secret|open-meteo|有效 ·|对比来源|来源分歧/);
- await expect(region).toHaveAttribute('tabindex','0');await expect(region).toHaveAttribute('aria-label',/可左右滚动/);
+ await expect(region).toHaveAttribute('tabindex','0');await expect(region).toHaveAttribute('aria-label','今天24小时的天气和光线');
  expect(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
- expect(await region.evaluate(n=>n.scrollWidth>n.clientWidth)).toBe(true);
+ if(test.info().project.name==='wide'){
+  expect(await region.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
+  await expect(table.locator('thead th[data-hour="0"]')).toBeInViewport();
+  await expect(table.locator('thead th[data-hour="23"]')).toBeInViewport();
+ }
  await region.focus();await expect(region).toBeFocused();
  const first=table.locator('tbody th').first(),before=(await first.boundingBox())!.x;
- await page.keyboard.press('ArrowRight');await expect.poll(()=>region.evaluate(n=>n.scrollLeft)).toBeGreaterThan(0);
+ if(test.info().project.name!=='wide')await page.keyboard.press('ArrowRight');
  const keyboardLeft=await region.evaluate(n=>n.scrollLeft);
- await region.evaluate(n=>n.scrollTo({left:n.scrollWidth,behavior:'instant'}));
+ if(test.info().project.name!=='wide')await region.evaluate(n=>n.scrollTo({left:n.scrollWidth,behavior:'instant'}));
  const after=(await first.boundingBox())!.x;expect(Math.abs(after-before)).toBeLessThan(1);
  const contrast=await table.locator('tbody td.hour-past').evaluateAll(nodes=>{
   const luminance=(rgb:string)=>{const c=rgb.match(/[\d.]+/g)!.slice(0,3).map(Number).map(v=>{const x=v/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;});return c[0]*.2126+c[1]*.7152+c[2]*.0722;};

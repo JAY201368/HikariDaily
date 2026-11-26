@@ -74,7 +74,7 @@ export function sourcesHtml(b:Briefing,journal:SharedJournalRead|null=null){
  const row=(label:string,value:string)=>`<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`;
  const sourceTime=(value:string|null)=>value?stamp(value):'未提供';
  const sources=b.sources.map((s,index)=>`<tr class="sources-entry">
-  <th scope="row"><header class="sources-entry-heading"><h4><button type="button" class="source-name" data-source-record="${index}" aria-haspopup="dialog">${e(s.provider)} ↗</button></h4></header>${p(s.dataset,'sources-dataset')}</th>
+  <th scope="row"><header class="sources-entry-heading"><h4><button type="button" class="source-name" data-source-record="${index}" aria-haspopup="dialog">${e(s.provider)} →</button></h4></header>${p(s.dataset,'sources-dataset')}</th>
   <td data-label="类型">${e({forecast:'预报',observation:'观测',astronomical:'天文计算'}[s.kind])}</td>
   <td data-label="状态"><span class="sources-status sources-status-${s.status}">${{ok:'可用',stale:'旧数据',failed:'获取失败',disabled:'已停用'}[s.status]}</span></td>
   <td data-label="数据获取">${s.kind==='astronomical'?'按地点与日期计算':e(sourceTime(s.fetchedAt))}</td>
@@ -119,7 +119,7 @@ const matrixLabels = {sky:'天色',temperature:'气温',rain:'降水',wind:'风�
 type MatrixMetric = keyof typeof matrixLabels;
 type HourReading = Briefing['interpretation']['hours'][number];
 const shortLight: Partial<Record<string,string>> = {blue:'蓝调',golden:'黄金', 'low-sun':'斜射',mixed:'交替',unknown:'不明'};
-const shortAir: Partial<Record<string,string>> = {sensitive:'敏感注意','very-unhealthy':'非常差'};
+const shortAir: Partial<Record<string,string>> = {sensitive:'敏感','very-unhealthy':'极差'};
 function hourCell(r:HourReading,key:MatrixMetric) {
  const reading=r[key],label=reading.label;
  if(key==='temperature')return e(reading.key==='unknown'?'—':label.replace('°C','°'));
@@ -134,7 +134,8 @@ function hourCell(r:HourReading,key:MatrixMetric) {
   const short=key==='light'?shortLight[reading.key]??label:label;
   return `<span class="hours-${key}-cell" title="${e(label)}"><span class="hours-swatch ${palette}" aria-hidden="true"><i class="${tone}-${e(reading.key)}"></i></span>${e(short)}${short!==label?`<span class="sr-only">（${e(label)}）</span>`:''}</span>`;
  }
- return `<span title="${e(label)}">${e(key==='air'?shortAir[reading.key]??label.replace(/^空气/u,''):label)}</span>`;
+ const short=key==='air'?shortAir[reading.key]??label.replace(/^空气/u,''):label;
+ return `<span title="${e(label)}">${e(short)}${short!==label?`<span class="sr-only">（${e(label)}）</span>`:''}</span>`;
 }
 function temperatureBand(b:Briefing,columns:string[]) {
  const temperatures=b.hours.map(h=>h.weather.temperature.value);
@@ -166,7 +167,7 @@ export function hoursHtml(b:Briefing,selectedHour?:number){
   if((key==='visibility'||key==='air')&&constant.includes(key))return '';
   return `<tr data-metric="${key}"><th scope="row">${matrixLabels[key]}</th>${hours.map((r,i)=>`<td class="${columns[i]}">${hourCell(r,key)}</td>`).join('')}</tr>${key==='temperature'?temperatureBand(b,columns):''}`;
  }).join('');
- return `<section class="hours-matrix-sheet"><header class="detail-header"><h2>24 小时天气与光线</h2>${p(`${b.localDate} · 北京时间 · 天气为预报，光线为推算`,'note')}</header>${summary}<p class="hours-instruction"><span>点击整点时刻查看逐时详细说明</span><span>左右滚动浏览 00–23 时</span></p><div class="hours-scroll" tabindex="0" role="region" aria-label="今天24小时的天气和光线，可左右滚动"><table class="hours-matrix"><caption class="sr-only">今天24小时的天气和光线</caption><thead><tr><th scope="col">指标 / 时</th>${headers}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
+ return `<section class="hours-matrix-sheet"><header class="detail-header"><h2>24 小时天气与光线</h2>${p(`${b.localDate} · 北京时间 · 天气为预报，光线为推算`,'note')}</header>${summary}<p class="hours-instruction"><span>点击整点时刻查看逐时详细说明</span><span>00–23 时同屏对照</span></p><div class="hours-scroll" tabindex="0" role="region" aria-label="今天24小时的天气和光线"><table class="hours-matrix"><caption class="sr-only">今天24小时的天气和光线</caption><thead><tr><th scope="col">指标 / 时</th>${headers}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 /** Reuse the full, deduplicated explanation formerly expanded inside each row. */
 export function hourDetailHtml(b:Briefing,index:number){
@@ -225,7 +226,7 @@ export function bookHtml(b: Briefing, advice: AdviceEnhancementResult | null = n
    ? `<ul>${candidates.map(w => `<li>${e(range(w))}</li>`).join('')}</ul>`
    : p('当前没有合格的候选时段。')}${footer(index * 2 + 1)}</section>
 <section class="book-page"><div class="page-running"><span>${e(b.location.name)} / ${label}</span><span>天气与摄影数据版</span></div>
-${diagramHtml(genre)}<button type="button" class="paper-action journal-page-link" data-detail="advice-${genre}">${genreEnhancement(b,genre,advice) ? '查看我的摄影建议' : '查看本题材时段与依据'} ↗</button>
+${diagramHtml(genre)}<button type="button" class="paper-action journal-page-link" data-detail="advice-${genre}">${genreEnhancement(b,genre,advice) ? '查看我的摄影建议' : '查看本题材时段与依据'} →</button>
 ${footer(index * 2 + 2)}</section></article>`;
  }).join('');
 }
@@ -241,9 +242,9 @@ export function newspaperHtml(b: Briefing, _advice?: AdviceEnhancementResult | n
  <div class="masthead"><div class="ear">${e(b.location.name)}</div><div class="mast-title"><h1>逐光日刊</h1><p>THE HIKARI DAILY</p></div><div class="ear right">${e(b.localDate)}</div></div>
  <header class="headline"><h2>${e(b.location.name)}天气与拍摄时段</h2>${risks.length ? `<div class="briefing-risk" role="note">${notes(risks.map(r=>r.text))}</div>` : ''}</header>
  <section><h3 class="column-title">天气与摄影数据版</h3><dl class="almanac"><dt>气温</dt><dd>${e(metric(temperature.min))}–${e(metric(temperature.max))} °C · ${temperature.coveredHours}/${temperature.totalHours} 小时</dd><dt>日出 · 日落</dt><dd>${e(time(b.solar.sunrise))} · ${e(time(b.solar.sunset))}</dd></dl>${notice ? p(notice, 'note') : ''}
- <button type="button" class="paper-action" data-detail="hours">逐小时天气 ↗</button>
- <button type="button" class="paper-action" data-nav="book">外拍手册 ↗</button></section>
- <footer class="paper-footer"><button type="button" class="text-button" data-detail="sources">数据与出处 ↗</button></footer></article>`;
+ <button type="button" class="paper-action" data-detail="hours">逐小时天气 →</button>
+ <button type="button" class="paper-action" data-nav="book">外拍手册 →</button></section>
+ <footer class="paper-footer"><button type="button" class="text-button" data-detail="sources">数据与出处 →</button></footer></article>`;
 }
 export function pageHtml(b:Briefing,hour=16,advice:AdviceEnhancementResult|null=null,journal:SharedJournalRead|null=null){
  const r=b.interpretation.hours[hour],dataNote=visibleDataNote(b);
@@ -252,7 +253,7 @@ export function pageHtml(b:Briefing,hour=16,advice:AdviceEnhancementResult|null=
  const staticSources=journal?sourcesHtml(b,journal)
   .replace(/<button type="button" class="paper-action" data-source-table>(.*?)<\/button>/g,'<a class="paper-action" href="#static-hours">$1</a>')
   .replace(/<button type="button" class="source-name" data-source-record="(\d+)" aria-haspopup="dialog">(.*?)<\/button>/g,'<a class="source-name" href="#static-source-$1">$2</a>')
-  .replace(/<button type="button" data-source-jump="[^"]+" data-source-hour="(\d+)">(.*?)<\/button>/g,'<a href="#hour-$1">$2</a>'):sourcesHtml(b);
+  .replace(/<button type="button"(?: class="[^"]*")? data-source-jump="[^"]+" data-source-hour="(\d+)">(.*?)<\/button>/g,'<a href="#hour-$1">$2</a>'):sourcesHtml(b);
  const html=template.replace(/@@([A-Z_]+)@@/g,(_,key:string)=>replacements[key]??'')+`<noscript><style>#instruments,#bag-front,#handbook,#book-nav,.subscribe-section,.full-advice-reading,.scroll-caption,dialog{display:none!important}.static-reading{width:min(960px,calc(100% - 48px));overflow-wrap:anywhere}.static-reading nav{display:flex;gap:20px;flex-wrap:wrap}.static-reading section{margin-top:28px}.static-reading .detail-toc,.static-reading .timeline-filters,.static-reading .hm-readout{display:none}.static-reading .detail-shell{display:block}.static-reading h2,.static-reading h3{margin:18px 0 10px}</style><section class="empty-state static-reading"><h2>静态阅读说明</h2><nav aria-label="完整日刊目录">${genres.map(g=>`<a href="#static-${journal?.body ? 'chapter' : 'advice'}-${g}">${genreNames[g]}手册</a>`).join('')}<a href="#static-timeline">全部时段</a><a href="#static-sunset">晚霞观察</a><a href="#static-sources">数据与出处</a></nav><p>JavaScript 未启用：以下按顺序保留全部字段与来源；地点搜索和小时切换需要脚本。</p>${journal?.body ? journalStaticEditorialHtml(journal) : ''}<section id="static-overview">${detailHtml(b,'overview',hour,advice,journal)}</section>${genres.map(g=>`<section id="static-advice-${g}">${adviceHtml(b,g,advice,journal)}</section>`).join('')}<section id="static-timeline">${journalWindows?detailHtml(b,'timeline',hour,advice,journal)+journalStaticWindowsHtml(journal!):''}</section>${journalWindows?'':solarHtml(b)}<section id="static-sunset">${detailHtml(b,'sunset',hour,advice,journal)}</section><section id="static-sources">${staticSources}</section><section id="static-hours">${sourcesNoScriptHtml(b)}</section>${b.sources.map((_,index)=>journal?`<section id="static-source-${index}">${sourceRecordHtml(b,index)}</section>`:sourceRecordHtml(b,index)).join('')}</section></noscript>`;
  if(!journal)return html;
  // Native anchors expose the same complete reading sections without JavaScript.

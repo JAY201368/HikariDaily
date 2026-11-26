@@ -214,7 +214,7 @@ describe('V08C separate instrument details',()=>{
   const dayLight=detailHtml(b,'light',12);
   expect(dayLight).toContain('柔光：');expect(dayLight).not.toMatch(/硬光：|忽明忽暗：/);
   for(const field of ['PM2.5','湿度','日出','能见度'])expect(light).not.toContain(field);
-  for(const field of ['天色','降水概率','能见度','空气','PM2.5','PM10','两回事'])expect(weather).toContain(field);
+  for(const field of ['天色','降水概率','能见度','空气','PM2.5','PM10'])expect(weather).toContain(field);
   for(const field of ['湿度','低云','日出'])expect(weather).not.toContain(field);
   expect(detailHtml(b,'unknown',0)).toBe('');
  });
@@ -292,7 +292,7 @@ describe('24-hour matrix and raw source audit',()=>{
   const varying=hoursHtml(b);
   expect(varying).not.toContain('hours-constant-summary');
   expect(varying).toContain('data-metric="visibility"');expect(varying).toContain('data-metric="air"');
-  expect(varying).toContain('title="空气对敏感人群不健康">敏感注意');
+  expect(varying).toContain('title="空气对敏感人群不健康">敏感<span class="sr-only">（空气对敏感人群不健康）</span>');
  });
  it('retains all 24 complete raw hours and solar notes at the end of sources, once in noscript',()=>{
   const b=syntheticBriefing();b.solar.notes=['morningBlue technical note <script>'];

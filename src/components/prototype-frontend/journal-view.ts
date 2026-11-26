@@ -107,7 +107,7 @@ function genreStateHtml(genre: Body['genres'][number], body: Body) {
     return statePill(label, tone);
 }
 
-const timelineAction = '<button type="button" class="paper-action" data-detail="timeline">全部时段与当天记录</button>';
+const timelineAction = '<button type="button" class="paper-action" data-detail="timeline">全部时段与当天记录 →</button>';
 
 function windowLink(body: Body, window: Window) {
     const badge = qualificationBadge(window.qualification);
@@ -214,7 +214,7 @@ function bookGuide(body: Body) {
     return `<nav class="journal-book-guide" data-reading-anchor="genres" aria-label="外拍手册导览"><h3 class="column-title">外拍手册导览</h3>
 ${body.genres.map(item => `<button type="button" class="journal-guide-row" data-nav="book" data-genre-target="${item.genre}"><strong>${genreNames[item.genre]}</strong>${genreStateHtml(item, body)}
 ${body.editorial ? `<span class="journal-guide-summary">${e(body.editorial.frontPage.genreHighlights[item.genre])}</span>` : ''}
-<span class="guide-arrow" aria-hidden="true">↗</span></button>`).join('')}</nav>`;
+<span class="guide-arrow" aria-hidden="true">→</span></button>`).join('')}</nav>`;
 }
 
 export function journalNewspaperHtml(b: Briefing, journal: SharedJournalRead, selectedHour: number) {
@@ -252,7 +252,7 @@ ${bookGuide(body)}
 <h3 class="column-title">今日光线</h3>
 ${lightMiniTableHtml(body, journal.projectedAt)}
 ${currentWeatherGridHtml(b, journal.projectedAt)}
-<button type="button" class="paper-action" data-detail="overview">光线变化与辐射图表 ↗</button>
+<button type="button" class="paper-action" data-detail="overview">光线变化与辐射图表 →</button>
 </section>
 <section class="sun-column" data-reading-anchor="sunset">
 <h3 class="column-title">晚霞观察</h3>
@@ -267,11 +267,11 @@ ${sunset.peak ? `<div><dt class="sunset-sector-key">局部峰值</dt><dd>${e(tim
 </dl></div>
 ${sunset.peak ? sunsetElevationHtml(sunset.peak) : ''}
 <p class="sunset-evaluation">评价时段 <span>${e(sunset.evaluationRanges.map(range).join('、') || '未知')}</span></p>
-<button type="button" class="paper-action" data-detail="sunset">晚霞热力图与模型依据 ↗</button>
+<button type="button" class="paper-action" data-detail="sunset">晚霞热力图与模型依据 →</button>
 </section></div>
 </div>
 <footer class="paper-footer">
-<button type="button" class="paper-action" data-detail="sources">数据与出处</button>${footerSummary ? `<span>${e(footerSummary)}</span>` : ''}</footer>
+<button type="button" class="paper-action" data-detail="sources">数据与出处 →</button>${footerSummary ? `<span>${e(footerSummary)}</span>` : ''}</footer>
 </article>`;
 }
 function statePill(label: string, tone = 'muted') {
@@ -370,8 +370,8 @@ function scheduleTable(groups: ScheduleGroup[], label: string) {
         const merged = windows.length > 1;
         const timeLabel = range(group.range);
         const action = merged ?
-            `<button type="button" class="table-open-btn" data-detail="windows-${e(windowGroupId(windows))}" aria-label="${e(`详情，${genreNames[window.genre]} ${title} ${timeLabel}`)}">详情</button>` :
-            windowOpen(window, '详情', 'table-open-btn');
+            `<button type="button" class="table-open-btn" data-detail="windows-${e(windowGroupId(windows))}" aria-label="${e(`详情，${genreNames[window.genre]} ${title} ${timeLabel}`)}">详情 →</button>` :
+            windowOpen(window, '详情 →', 'table-open-btn');
         return `<tr data-window-genre="${window.genre}">
 <th scope="row"><time>${e(timeLabel)}</time>${merged ? `<small class="schedule-merge-note">含 ${windows.length} 个连续子段</small>` : ''}</th>
 <td><span class="schedule-genre" data-genre="${window.genre}">${genreNames[window.genre]}</span><strong>${e(title)}</strong>
@@ -764,7 +764,7 @@ export function journalSourcesHtml(journal: SharedJournalRead, briefing: Briefin
     return `<article class="sources-sheet journal-sources">${detailShellHtml('数据与出处', journalIdentity(journal), [
         { id: 'edition', label: '期次与时间', content: '<p class="sources-kicker">共享日刊 · 原始证据</p>' +
             `<dl class="sources-facts detail-edition-grid journal-source-context">${definitionRows(rows)}${sections.facts}</dl>` },
-        { id: 'providers', label: '来源状态', content: '<button type="button" class="paper-action" data-source-table>查看逐小时数据与指标依据 ↗</button>' + sections.providers },
+        { id: 'providers', label: '来源状态', content: '<button type="button" class="paper-action" data-source-table>查看逐小时数据与指标依据 →</button>' + sections.providers },
         { id: 'gaps', label: '缺失与分歧', content: (gaps.length ? `<ul class="source-gap-list">${gaps.join('')}</ul>` : '') + sections.anomalies },
         { id: 'knowledge', label: '参考知识', content: (body ? knowledgeHtml(body) : '') + sections.credits },
         { id: 'technical', label: '技术记录', content: technicalHtml('观察点原生序列、时间与来源分歧', technical) },
@@ -797,7 +797,7 @@ export function journalBookHtml(journal: SharedJournalRead) {
 <section class="book-page">
 <div class="page-running"><span>外拍手册 / ${name}</span><span>${identity}</span></div>
 <div class="journal-page-content">${article}</div>
-<button type="button" class="paper-action journal-page-link" data-detail="advice-${genre}">查看本题材气象依据与参考知识 ↗</button>
+<button type="button" class="paper-action journal-page-link" data-detail="advice-${genre}">查看本题材气象依据与参考知识 →</button>
 <div class="page-number"><span>${name} · 外拍专栏</span><span>${index * 2 + 2}</span></div>
 </section>
 </article>`;

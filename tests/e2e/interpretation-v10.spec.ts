@@ -297,7 +297,7 @@ test('T04 desktop matrix and dial retain selection, keyboard scrolling and neste
   await trigger.click();
   const dialog=page.locator('#detail');
   const matrix=dialog.locator('.hours-matrix'), region=dialog.locator('.hours-scroll');
-  await expect(dialog).toHaveCSS('width','1020px');
+  await expect(dialog).toHaveCSS('width','1160px');
   await expect(matrix.locator('thead button time')).toHaveText(Array.from({length:24},(_,i)=>String(i).padStart(2,'0')));
   await expect(matrix.locator('tbody th')).toHaveText(['天色','气温','气温走势','降水','风力','光线']);
   await expect(dialog.locator('.hours-constant-summary')).toContainText('对敏感人群不健康（美国标准）');
@@ -315,10 +315,12 @@ test('T04 desktop matrix and dial retain selection, keyboard scrolling and neste
   expect(alignment).toBeLessThan(1);
   await captureT04(page,'hours-matrix');
   const sticky=matrix.locator('thead th').first(), stickyBefore=(await sticky.boundingBox())!.x;
+  expect(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
+  expect(await region.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
+  await expect(matrix.locator('thead th[data-hour="0"]')).toBeInViewport();
+  await expect(matrix.locator('thead th[data-hour="23"]')).toBeInViewport();
   await region.focus();
   await region.press('ArrowRight');
-  await expect.poll(()=>region.evaluate(node=>node.scrollLeft)).toBeGreaterThan(0);
-  await region.evaluate(node=>node.scrollTo({left:node.scrollWidth,behavior:'instant'}));
   expect((await sticky.boundingBox())!.x).toBeCloseTo(stickyBefore,0);
   const chosen=matrix.locator('[data-hour-detail="20"]');
   await chosen.click();
