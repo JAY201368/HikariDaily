@@ -522,7 +522,7 @@ describe('shared journal presentation', () => {
         expect(identical).toContain('共合并 2 个连续子时段');
         expect(identical).toContain(`<div class="detail-risk-list" role="note">`);
         expect(identical).toContain(first.blockers[0]);
-        expect(identical).toContain('共 1 段（归并自 2 个子时段）');
+        expect(identical).not.toMatch(/data-toc-target="segments"|data-detail-section="segments"/u);
         expect(parseHTML(detail('windows-far-c,far-gap')).document.querySelectorAll('[aria-label="包含子时段"] tbody tr')).toHaveLength(2);
         expect(body.timeline.windows).toEqual(before);
 

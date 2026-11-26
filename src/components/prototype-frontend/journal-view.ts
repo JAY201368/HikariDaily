@@ -444,6 +444,7 @@ function changedSegmentsHtml(windows: Window[], reasons: string[]) {
             segments.push({ window, range: { ...window.range }, reason });
         }
     }
+    if (segments.length <= 1) return '';
     const rows = segments.map(({ window, range: segment, reason }) => {
         const status = segment.end === window.range.end ? undefined : mergedStatusPill(window, segment);
         return `<tr><th scope="row"><time>${e(range(segment))}</time></th><td><div class="detail-status">${windowPills(window, status)}</div></td><td>${e(reason)}</td></tr>`;
@@ -452,7 +453,7 @@ function changedSegmentsHtml(windows: Window[], reasons: string[]) {
 }
 
 function structuredSegmentsHtml(segments: Window['segments']) {
-    if (!segments?.length) return '';
+    if (!segments || segments.length < 2) return '';
     const rows = segments.map(segment => {
         const unknowns = humanizeDiagnostics(segment.unknowns).filter(note =>
             !isTechnicalDiagnostic(note) && !isTelemetryDiagnostic(note) && !isBoilerplateDiagnostic(note));
