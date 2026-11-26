@@ -56,7 +56,8 @@ function decisionReasonListHtml(items: ReturnType<typeof summarizeDecisionReason
 
 function decisionReasonsHtml(items: Parameters<typeof summarizeDecisionReasons>[0], options: Parameters<typeof summarizeDecisionReasons>[2] = {}, showTelemetry = false) {
     const { reasons, risks, telemetry } = summarizeDecisionReasons(items, [], options);
-    const riskList = risks.length ? `<div class="detail-risk-list" role="note"><strong>气象风险提示</strong>${decisionReasonListHtml(risks)}</div>` : '';
+    const riskList = risks.length ? `<div class="detail-risk-list" role="note">${risks.map(({ text, ranges }) =>
+        `<p class="detail-risk-item"><strong>气象风险提示</strong>${ranges.length ? ` · <time>${e(ranges.join('、'))}</time>` : ''} ${e(text)}</p>`).join('')}</div>` : '';
     const measurements = showTelemetry && telemetry.length ? `<dl class="detail-telemetry-summary">${telemetry.map(({ label, value }) =>
         `<div><dt>${e(label)}</dt><dd><strong>${e(value)}</strong></dd></div>`).join('')}</dl>` : '';
     return riskList + decisionReasonListHtml(reasons) + measurements;
