@@ -1,5 +1,6 @@
 vi.mock('server-only', () => ({}));
 import { describe, expect, it, vi } from 'vitest';
+import { parseHTML } from 'linkedom';
 import { sharedJournalFixture } from '../fixtures/shared-journal';
 import {
     journalSkyTimelineHtml, lightMiniTableHtml, lightRadiationChartSvg, lightStageTableHtml, opportunityTracksHtml, packOpportunityBars,
@@ -35,7 +36,8 @@ describe('journal graphics', () => {
         const html = opportunityTracksHtml([last], dayStart, () => '<画面>');
         expect(html).toContain('tl-opp-blocked');
         expect(html).toContain('data-detail="window-last"');
-        expect(html).toContain('&lt;画面&gt;');
+        expect(html).toContain('title="&lt;画面&gt;">&lt;画面&gt;</span>');
+        expect(parseHTML(html).document.querySelector('.tl-opp-topic')?.textContent).toBe('<画面>');
         expect(html).toContain('天气风险阻断');
     });
 
@@ -47,6 +49,43 @@ describe('journal graphics', () => {
             range: { start: data!.hours[start].start, end: data!.hours[end].start } });
         const rows = packOpportunityBars([bar('terrain', 6, 9), bar('skyline', 7, 10), bar('skyline', 12, 14)], Date.parse(data!.hours[0].start));
         expect(rows.map(row => row.map(bar => bar.window.opportunityId))).toEqual([['terrain'], ['skyline', 'skyline']]);
+    });
+
+    it('gives each topic its own lane and stacks only overlapping bars within that lane', async () => {
+        const fixture = sharedJournalFixture();
+        const { data, journal } = await fixture.service(fixture.location.id);
+        const base = journal!.body!.timeline.windows[0];
+        const bar = (id: string, goal: string, start: number, end: number) => ({
+            ...base, id, genre: 'street' as const, opportunityId: goal,
+            range: { start: data!.hours[start].start, end: data!.hours[end].start },
+        });
+        const windows = [
+            bar('blue-second', 'blue-city', 20, 22),
+            bar('shadows-wide', 'street-shadows', 8, 13),
+            bar('blue-first', 'blue-city', 17, 19),
+            bar('shadows-overlap', 'street-shadows', 10, 12),
+        ];
+        const { document } = parseHTML(opportunityTracksHtml(windows, Date.parse(data!.hours[0].start),
+            window => window.opportunityId === 'blue-city' ? '蓝调城市轮廓' : '街头光影'));
+        const group = document.querySelector('.tl-opp-group')!;
+        expect(group.getAttribute('aria-label')).toBe('街拍时段');
+        expect(group.querySelector('.tl-opp-genre')?.textContent).toBe('街拍');
+        const topics = [...group.querySelectorAll('.tl-opp-topic')];
+        expect(topics.map(topic => [topic.getAttribute('data-goal'), topic.textContent])).toEqual([
+            ['street-shadows', '街头光影'],
+            ['blue-city', '蓝调城市轮廓'],
+        ]);
+        expect(topics.map(topic => [...topic.nextElementSibling!.querySelectorAll('.tl-opp-row')].map(row =>
+            [...row.querySelectorAll('.tl-opp-bar')].map(button => button.getAttribute('data-window-id'))))).toEqual([
+            [['shadows-wide'], ['shadows-overlap']],
+            [['blue-first', 'blue-second']],
+        ]);
+        const wide = document.querySelector('#timeline-window-shadows-wide')!;
+        expect(wide.getAttribute('style')).toContain('width:20.8333%');
+        expect(wide.getAttribute('title')).toContain('街拍 · 街头光影 · 08:00–13:00');
+        expect(wide.getAttribute('aria-label')).toBe(wide.getAttribute('title'));
+        expect(document.querySelectorAll('.tl-opp-label')).toHaveLength(0);
+        expect([...group.querySelectorAll('.tl-opp-bar')].map(button => button.innerHTML)).toEqual(['', '', '', '']);
     });
 
     it('merges adjacent daylight with matching readings and groups both nights into a single row', async () => {

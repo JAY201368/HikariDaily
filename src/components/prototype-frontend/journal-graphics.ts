@@ -88,18 +88,35 @@ export function opportunityTracksHtml(windows: readonly BarWindow[], dayStart: n
     if (!presentGenres.length) {
         return '<div class="tl-opportunities tl-grid-aligned"><span class="tl-rail">机会</span><p class="tl-no-opportunities">今日全天暂无户外拍摄窗口</p></div>';
     }
+    const windowTitle = (window: BarWindow) => 'title' in window ? window.title : name!(window);
     return `<div class="tl-opportunities tl-grid-aligned" role="group" aria-label="按题材划分的全天拍摄机会">${presentGenres.map(genre => {
-        const rows = packOpportunityBars(windows.filter(window => window.genre === genre), dayStart);
-        return `<span class="tl-rail">${genreNames[genre]}</span><div class="tl-opp-lane" role="group" aria-label="${genreNames[genre]}时段">${rows.map(row =>
+        const topics = new Map<string, BarWindow[]>();
+        for (const window of windows.filter(window => window.genre === genre)) {
+            const goal = barGoal(window);
+            const items = topics.get(goal);
+            if (items) items.push(window);
+            else topics.set(goal, [window]);
+        }
+        const tracks = Array.from(topics, ([goal, items]) => {
+            const rows = packOpportunityBars(items, dayStart);
+            return {
+                goal, title: windowTitle(items[0]), rows,
+                start: Math.min(...items.map(window => dayPercent(window.range.start, dayStart))),
+                maxWidth: Math.max(...rows.flat().map(bar => bar.width)),
+            };
+        }).sort((a, b) => a.start - b.start || b.maxWidth - a.maxWidth);
+        return `<div class="tl-opp-group tl-opp-${genre}" role="group" aria-label="${genreNames[genre]}时段">
+<span class="tl-rail tl-opp-genre" style="grid-row:1 / span ${tracks.length}">${genreNames[genre]}</span>
+${tracks.map(({ goal, title, rows }) => `<span class="tl-opp-topic" data-goal="${e(goal)}" title="${e(title)}">${e(title)}</span>
+<div class="tl-opp-lane" role="group" aria-label="${e(`${genreNames[genre]} · ${title}`)}">${rows.map(row =>
             `<div class="tl-opp-row">${row.map(({ window, left, width }) => {
                 const slot = 'primaryId' in window ? window : null;
                 const id = e('primaryId' in window ? window.primaryId : window.id);
-                const title = 'title' in window ? window.title : name!(window);
                 const badge = slot?.badge ?? qualificationBadge(window.qualification) ?? (window.short ? '短时机会' : null);
                 const main = slot?.isMain ?? ('selection' in window && window.selection === 'main');
-                const label = e([genreNames[genre], title, range(window.range), main ? '主推' : null, windowStatusNames[window.status], badge].filter(Boolean).join(' · '));
-                return `<button type="button" class="tl-opp-bar tl-opp-${genre} tl-opp-${window.qualification === 'blocked' ? 'blocked' : window.status}" id="timeline-window-${id}" data-detail="${slot ? e(slot.detailKey) : 'window-' + id}" data-window-id="${id}" data-goal="${e(barGoal(window))}"${main ? ' data-main="true"' : ''} style="left:${percent(left)};width:${percent(width)}" title="${label}" aria-label="${label}">${width >= 14 ? `<span class="tl-opp-label" aria-hidden="true">${e(title)}</span>` : ''}</button>`;
-            }).join('')}</div>`).join('')}</div>`;
+                const label = e([genreNames[genre], windowTitle(window), range(window.range), main ? '主推' : null, windowStatusNames[window.status], badge].filter(Boolean).join(' · '));
+                return `<button type="button" class="tl-opp-bar tl-opp-${genre} tl-opp-${window.qualification === 'blocked' ? 'blocked' : window.status}" id="timeline-window-${id}" data-detail="${slot ? e(slot.detailKey) : 'window-' + id}" data-window-id="${id}" data-goal="${e(goal)}"${main ? ' data-main="true"' : ''} style="left:${percent(left)};width:${percent(width)}" title="${label}" aria-label="${label}"></button>`;
+            }).join('')}</div>`).join('')}</div>`).join('')}</div>`;
     }).join('')}</div>`;
 }
 
