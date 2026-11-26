@@ -547,23 +547,43 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
   await expect(past).toHaveJSProperty('open', false);
   await expect(past.locator('summary')).toBeInViewport();
   await captureDetail(page, 'timeline');
+  const single = active.locator('.schedule-slot-chip[data-window-id]').first();
+  await single.press('Enter');
+  await dialog.locator('#detail-back').press('Enter');
+  await expect(single).toBeFocused();
+
   const portraits = dialog.locator('[data-timeline-genre="portrait"]');
   await portraits.press('Enter');
   await expect(portraits).toHaveAttribute('aria-pressed', 'true');
   await expect(active.locator('[data-timeline-filter-empty]')).toBeVisible();
   await past.locator('summary').click();
+  await dialog.locator('[data-toc-target="past"]').click();
+  await expect.poll(() => dialog.evaluate(node => {
+    const bar = node.querySelector('.timeline-filter-bar')!.getBoundingClientRect();
+    const heading = node.querySelector('[data-detail-section="past"] h3')!.getBoundingClientRect();
+    const top = node.getBoundingClientRect().top + node.clientTop + parseFloat(getComputedStyle(node).paddingTop);
+    return Math.abs(bar.top - top) <= 1 && heading.top >= bar.bottom && heading.bottom <= node.getBoundingClientRect().bottom;
+  })).toBe(true);
+  expect(await dialog.locator('.schedule-slots-cell:visible').evaluateAll(cells => cells.every(cell => {
+    const bounds = cell.getBoundingClientRect();
+    return [...cell.querySelectorAll('.schedule-slot-chip')].every(chip => chip.getBoundingClientRect().right <= bounds.right);
+  }))).toBe(true);
   const visibleRows = past.locator('tbody tr:not([hidden])');
-  await expect(visibleRows).toHaveCount(3);
+  await expect(visibleRows.locator('.schedule-slot-chip')).toHaveCount(3);
   await expect(portraits).toContainText('(3)');
-  const ids = await visibleRows.locator('.table-open-btn').evaluateAll(buttons => buttons.flatMap(button =>
+  const ids = await visibleRows.locator('.schedule-slot-chip').evaluateAll(buttons => buttons.flatMap(button =>
     button.getAttribute('data-detail')!.replace(/^windows?-/, '').split(',')));
   expect(ids.sort()).toEqual(result.journal!.body!.timeline.windows.filter(w => w.status === 'past' && w.genre === 'portrait').map(w => w.id).sort());
   for (const row of await past.locator('tbody tr:not([hidden])').all()) await expect(row).toHaveAttribute('data-window-genre', 'portrait');
+  const morning = dialog.locator('[data-timeline-period="morning"]');
+  await morning.click();
+  await expect(morning).toHaveAttribute('aria-pressed', 'true');
   await route.update(withPortraitChanges('2026-11-17T09:06:00Z', 2));
   await expect(page.locator('[data-journal-edition]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');
   await expect(portraits).toHaveAttribute('aria-pressed', 'true');
+  await expect(morning).toHaveAttribute('aria-pressed', 'true');
   await expect(past).toHaveJSProperty('open', true);
-  const entry = visibleRows.locator('.table-open-btn[data-detail^="windows-"]').first();
+  const entry = visibleRows.locator('.schedule-slot-chip[data-detail^="windows-"]').first();
   const openPast = dialog.locator('.timeline-past-group');
   await expect(openPast).toHaveJSProperty('open', true);
   await entry.scrollIntoViewIfNeeded();
@@ -591,6 +611,7 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
   await expect(page.locator('[data-journal-edition]')).toHaveAttribute('data-journal-edition','synthetic-edition-3');
   await back.press('Enter');
   await expect(portraits).toHaveAttribute('aria-pressed', 'true');
+  await expect(morning).toHaveAttribute('aria-pressed', 'true');
   await expect(past).toHaveJSProperty('open', true);
   await expect(dialog.locator('.timeline-past-group')).toHaveJSProperty('open', true);
   await expect(entry).toBeFocused();
@@ -604,7 +625,7 @@ test('detail Back restores the goal chip that opened the window', async ({ page 
   await openBrowserJournal(page);
   const opener = await openChapterEvidence(page,'landscape');
   const dialog = page.locator('#detail');
-  const chip = dialog.locator('.window-time-chip').first();
+  const chip = dialog.locator('.detail-goal-times .window-time-chip').first();
   await chip.press('Enter');
   await expect(dialog.getByRole('heading', { name:'时段概览' })).toBeVisible();
   const back = dialog.locator('.dialog-top #detail-back');

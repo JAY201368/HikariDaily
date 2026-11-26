@@ -1,3 +1,5 @@
+import { parseHTML } from 'linkedom';
+import { applyTimelineFilters } from '../../src/components/prototype-frontend/runtime';
 import { sourceMetricHtml, sourceRecordHtml } from '../../src/components/prototype-frontend/sources-view';
 import { describe, expect, it } from 'vitest';
 import type { GenreAdvice } from '../../src/domain/types';
@@ -390,7 +392,8 @@ describe('shared sources and static reading', () => {
   expect(staticHtml).toContain('href="#hour-0"');
   expect(staticHtml).toContain('href="#static-hours"');
   const window = journal!.body!.timeline.windows[0];
-  expect(staticHtml).toContain(`class="table-open-btn" data-detail="window-${window.id}"`);
+  expect(staticHtml).toContain('.static-reading .timeline-filter-bar');
+  expect(staticHtml).toContain(`class="window-time-chip schedule-slot-chip" data-detail="window-${window.id}"`);
   expect(staticHtml).toContain(`href="#static-window-${window.id}"`);
   expect(staticHtml).toContain(`id="static-window-${window.id}"`);
   const groups = [...new Set([...staticHtml.matchAll(/href="#(static-windows-[^"]+)"/g)].map(([, id]) => id))];
@@ -398,4 +401,64 @@ describe('shared sources and static reading', () => {
   for (const id of groups) expect(staticHtml).toContain(`id="${id}"`);
   expect(staticHtml).not.toContain('id="detail-sec-');
  });
+});
+
+it('filters rendered opportunity rows, genre sections and individual slots by genre × period', () => {
+ const { data, journal } = browserJournal();
+ const body = journal!.body!, original = body.timeline.windows[0];
+ const at = (clock: string) => `${journal!.localDate}T${clock}:00+08:00`;
+ const slot = (id: string, start: string, end: string, genre: typeof original.genre = 'landscape'): typeof original => ({
+  ...original, id, genre, range: {start: at(start), end: at(end)}, qualification: 'eligible',
+  status: 'past', short: false, blockers: [], reasons: ['沿河岸取景。'],
+ });
+ body.timeline.windows = [
+  slot('early', '06:00', '07:00'), slot('long', '08:00', '17:00'),
+  {...slot('risk', '10:00', '11:00'), reasons: ['阵风较强。']},
+  {...slot('short', '12:00', '12:08'), short: true},
+  {...slot('blocked', '13:00', '14:00'), qualification: 'blocked'},
+  {...slot('unknown', '14:00', '15:00'), qualification: 'unknown'},
+  {...slot('portrait', '18:00', '19:00', 'portrait'), status: 'future'},
+ ];
+ data!.solar.sunrise = null;
+ data!.solar.sunset = null;
+ const {document} = parseHTML(`<html><body>${detailHtml(data!, 'timeline', 0, null, journal)}</body></html>`);
+ const root = document.body;
+ const group = (genre: string) => root.querySelector<HTMLElement>(`.schedule-genre-group[data-window-genre="${genre}"]`)!;
+ const chip = (id: string) => root.querySelector<HTMLElement>(`[data-detail="window-${id}"]`)!;
+ const row = (id: string) => chip(id).closest<HTMLTableRowElement>('tr')!;
+ const empty = (section: string) => root.querySelector<HTMLElement>(`[data-detail-section="${section}"] [data-timeline-filter-empty]`)!;
+
+ expect(row('early')).toBe(row('long'));
+ expect(row('early').querySelector('.schedule-reason')?.textContent).toBe('沿河岸取景。');
+ expect(new Set(['early','risk','short','blocked','unknown'].map(row)).size).toBe(5);
+ expect([...group('landscape').querySelectorAll('.state-pill')].map(el => el.textContent)).toEqual(['短时机会','天气风险阻断','气象风险资料不足']);
+ expect(group('landscape').textContent).not.toContain('已结束');
+ expect(chip('portrait').textContent).toContain('未开始');
+ expect(chip('long').dataset.windowPeriods).toBe('morning daytime evening');
+
+ applyTimelineFilters(root, 'landscape');
+ applyTimelineFilters(root, undefined, 'evening');
+ expect(root.querySelector('[data-timeline-genre][aria-pressed=true]')?.getAttribute('data-timeline-genre')).toBe('landscape');
+ expect(chip('early').hidden).toBe(true);
+ expect(chip('long').hidden).toBe(false);
+ expect(row('long').hidden).toBe(false);
+ expect(row('risk').hidden).toBe(true);
+ expect(group('landscape').hidden).toBe(false);
+ expect(group('portrait').hidden).toBe(true);
+ expect(empty('active').hidden).toBe(false);
+ expect(empty('past').hidden).toBe(true);
+
+ applyTimelineFilters(root, 'portrait');
+ expect(root.querySelector('[data-timeline-period][aria-pressed=true]')?.getAttribute('data-timeline-period')).toBe('evening');
+ expect(row('portrait').hidden).toBe(false);
+ expect(group('portrait').hidden).toBe(false);
+ expect(group('landscape').hidden).toBe(true);
+ expect(empty('active').hidden).toBe(true);
+ expect(empty('past').hidden).toBe(false);
+ applyTimelineFilters(root, undefined, 'morning');
+ expect(group('portrait').hidden).toBe(true);
+ expect(empty('active').hidden).toBe(false);
+ applyTimelineFilters(root, 'all', 'all');
+ expect(root.querySelectorAll('[data-opportunity-row][hidden], .schedule-slot-chip[hidden], .schedule-genre-group[hidden]')).toHaveLength(0);
+ expect(empty('active').hidden && empty('past').hidden).toBe(true);
 });

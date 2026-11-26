@@ -59,7 +59,7 @@ function decisionReasonsHtml(items: Parameters<typeof summarizeDecisionReasons>[
 type TocItem = { id: string; label: string };
 type DetailSection = TocItem & { content: string; subItems?: TocItem[] };
 
-function detailShellHtml(title: string, identity: string, sections: DetailSection[]) {
+function detailShellHtml(title: string, identity: string, sections: DetailSection[], stickyHeader = '') {
     const tocLink = ({ id, label }: TocItem, current = false) =>
         `<button type="button" class="detail-toc-link" data-toc-target="${e(id)}"${current ? ' aria-current="location"' : ''}>${e(label)}</button>`;
     const visible = sections.filter(section => section.content);
@@ -67,7 +67,7 @@ function detailShellHtml(title: string, identity: string, sections: DetailSectio
 <div class="detail-shell"><nav class="detail-toc" aria-label="详情目录">
 ${visible.map((section, i) => tocLink(section, i === 0) + (section.subItems ?
         `<div class="detail-toc-sub">${section.subItems.map(item => tocLink(item)).join('')}</div>` : '')).join('')}
-</nav><div class="detail-main">${visible.map(({ id, label, content }) => `<section id="detail-sec-${e(id)}" data-detail-section="${e(id)}">
+</nav><div class="detail-main">${stickyHeader}${visible.map(({ id, label, content }) => `<section id="detail-sec-${e(id)}" data-detail-section="${e(id)}">
 <h3 tabindex="-1">${e(label)}</h3>${content}</section>`).join('')}</div></div>`;
 }
 
@@ -341,7 +341,7 @@ function windowStatusPill(window: Window, remainingMinutes = window.remainingMin
 
 function windowOpen(window: Window, label: string, className: string) {
     const id = e(window.id);
-    const description = className === 'table-open-btn' ? `${genreNames[window.genre]} · ${range(window.range)} · ${label}` : `${genreNames[window.genre]} · ${label}`;
+    const description = `${genreNames[window.genre]} · ${label}`;
     return `<button type="button" class="${className}" data-detail="window-${id}" data-window-id="${id}" aria-label="${e(description)}">${e(label)}</button>`;
 }
 
@@ -419,28 +419,89 @@ function mergedStatusPill(first: Window, full: Window['range']) {
     return remaining ? windowStatusPill(first, (Date.parse(remaining.end) - Date.parse(remaining.start)) / 60_000) : windowStatusPill(first);
 }
 
-function scheduleTable(groups: ScheduleGroup[], label: string) {
-    const rows = groups.map(group => {
-        const { title, badge, windows } = group;
-        const window = windows[0];
-        const merged = windows.length > 1;
-        const timeLabel = range(group.range);
-        const action = merged ?
-            `<button type="button" class="table-open-btn" data-detail="windows-${e(windowGroupId(windows))}" aria-label="${e(`详情，${genreNames[window.genre]} ${title} ${timeLabel}`)}">详情 →</button>` :
-            windowOpen(window, '详情 →', 'table-open-btn');
-        return `<tr data-window-genre="${window.genre}">
-<th scope="row"><time>${e(timeLabel)}</time>${merged ? `<small class="schedule-merge-note">含 ${windows.length} 个连续子段</small>` : ''}</th>
-<td><span class="schedule-genre" data-genre="${window.genre}">${genreNames[window.genre]}</span><strong>${e(title)}</strong>
-${badge ? statePill(badge, window.qualification === 'blocked' ? 'risk' : window.qualification === 'unknown' ? 'muted' : 'warn') : ''}</td>
-<td>${merged ? mergedStatusPill(window, group.range) : windowStatusPill(window)}</td><td class="schedule-reason">${e(mergedReason(group.reasons))}</td><td>${action}</td>
-</tr>`;
-    }).join('');
-    return `<div class="window-schedule"><table class="window-schedule-table" aria-label="${e(label)}">
-<thead><tr>${['时段', '题材 · 机会', '状态', '取舍说明', '操作'].map(name => `<th scope="col">${name}</th>`).join('')}</tr></thead>
-<tbody>${rows}</tbody></table><p class="note" data-timeline-filter-empty role="status" hidden>本组暂无所选题材的时段。</p></div>`;
+export type LightPeriod = 'morning' | 'daytime' | 'evening';
+type SolarTimes = Pick<Briefing['solar'], 'sunrise' | 'sunset'>;
+type PeriodBoundary = { key: LightPeriod; label: string; hint: string; startMs: number; endMs: number };
+
+export function timelineLightPeriods(localDate: string, solar: SolarTimes): PeriodBoundary[] {
+    const localMs = (clock: string) => Date.parse(`${localDate}T${clock}:00+08:00`);
+    const sunrise = Date.parse(solar.sunrise ?? ''), sunset = Date.parse(solar.sunset ?? '');
+    let morningEnd = localMs('09:00'), eveningStart = localMs('16:00');
+    if (Number.isFinite(sunrise) && Number.isFinite(sunset) && sunset > sunrise) {
+        const twoHours = 2 * 60 * 60_000;
+        morningEnd = sunrise + twoHours;
+        eveningStart = sunset - twoHours;
+        if (morningEnd > eveningStart) morningEnd = eveningStart = Math.round((sunrise + sunset) / 2);
+    }
+    const morningLabel = time(new Date(morningEnd).toISOString());
+    const eveningLabel = time(new Date(eveningStart).toISOString());
+    return [
+        { key: 'morning', label: '晨光', hint: `${morningLabel}前`, startMs: localMs('00:00'), endMs: morningEnd },
+        { key: 'daytime', label: '日间', hint: `${morningLabel}–${eveningLabel}`, startMs: morningEnd, endMs: eveningStart },
+        { key: 'evening', label: '暮光', hint: `${eveningLabel}后`, startMs: eveningStart, endMs: localMs('24:00') },
+    ];
 }
 
-function scheduleGroups(body: Body, windows: Window[]) {
+export function overlappingPeriods(windowRange: Window['range'], periods: PeriodBoundary[]): LightPeriod[] {
+    const start = Date.parse(windowRange.start), end = Date.parse(windowRange.end);
+    return periods.filter(p => {
+        if (start === end) return start >= p.startMs && (start < p.endMs || (p.key === 'evening' && start === p.endMs));
+        return p.startMs < p.endMs && start < p.endMs && end > p.startMs;
+    }).map(p => p.key);
+}
+
+function aggregateScheduleGroups(slots: ScheduleGroup[]) {
+    const rows = new Map<string, { title: string; badge: string | null; slots: ScheduleGroup[] }>();
+    for (const slot of slots) {
+        const key = JSON.stringify([slot.windows[0].genre, slot.title, slot.badge ?? '',
+            reasonTemplate(mergedReason(slot.reasons) || slot.reasons[0])]);
+        const row = rows.get(key);
+        if (row) row.slots.push(slot);
+        else rows.set(key, { title: slot.title, badge: slot.badge, slots: [slot] });
+    }
+    return [...rows.values()];
+}
+
+function scheduleChip(slot: ScheduleGroup, periods?: PeriodBoundary[]) {
+    const first = slot.windows[0], count = slot.windows.length;
+    const target = count > 1 ? `data-detail="windows-${e(windowGroupId(slot.windows))}"` :
+        `data-detail="window-${e(first.id)}" data-window-id="${e(first.id)}"`;
+    const remaining = mergedRemainingRange(first, slot.range);
+    const minutes = remaining ? (Date.parse(remaining.end) - Date.parse(remaining.start)) / 60_000 : first.remainingMinutes;
+    const status = first.status === 'ongoing' ? `进行中 · 剩 ${Math.round(minutes)} 分` : first.status === 'future' ? '未开始' : '';
+    const timeLabel = range(slot.range);
+    const description = [genreNames[first.genre], slot.title, timeLabel, status, count > 1 ? `含 ${count} 个连续子段` : ''].filter(Boolean).join(' · ');
+    return `<button type="button" class="window-time-chip schedule-slot-chip" ${target} data-window-periods="${periods ? overlappingPeriods(slot.range, periods).join(' ') : ''}" data-slot-status="${first.status}" aria-label="${e(description)}"><time>${e(timeLabel)}</time>${count > 1 ? `<small class="schedule-slot-meta">${count}段</small>` : ''}${status ? `<span class="${first.status === 'ongoing' ? 'schedule-slot-live' : 'schedule-slot-status'}">${e(status)}</span>` : ''}</button>`;
+}
+
+type ScheduleOptions = { groupByGenre?: boolean; periods?: PeriodBoundary[] };
+
+function opportunityTable(group: ScheduleGroup[], label: string, periods?: PeriodBoundary[]) {
+    const rows = aggregateScheduleGroups(group).map(({ title, badge, slots }) => {
+        const first = slots[0].windows[0];
+        const tone = first.qualification === 'blocked' ? 'risk' : first.qualification === 'unknown' ? 'muted' : 'warn';
+        // An explicitly written range can share a displayed template with a range formed by merging hours.
+        const reason = mergedReason(slots.flatMap(slot => slot.reasons)) ||
+            [...new Set(slots.map(slot => mergedReason(slot.reasons)))].join(' ');
+        return `<tr data-opportunity-row data-window-genre="${first.genre}">
+<th scope="row"><strong>${e(title)}</strong>${badge ? statePill(badge, tone) : ''}</th>
+<td class="schedule-slots-cell"><div class="schedule-slot-list">${slots.map(slot => scheduleChip(slot, periods)).join('')}</div></td>
+<td class="schedule-reason">${e(reason)}</td></tr>`;
+    }).join('');
+    return `<table class="window-schedule-table" aria-label="${e(label)}">
+<thead><tr><th scope="col">机会</th><th scope="col">时段</th><th scope="col">取舍说明</th></tr></thead>
+<tbody>${rows}</tbody></table>`;
+}
+
+function scheduleTable(slots: ScheduleGroup[], label: string, options: ScheduleOptions) {
+    const tables = options.groupByGenre ? genres.map(genre => {
+        const group = slots.filter(slot => slot.windows[0].genre === genre);
+        return group.length ? `<div class="schedule-genre-group" data-window-genre="${genre}"><h4 class="schedule-genre-heading"><span class="schedule-genre" data-genre="${genre}">${genreNames[genre]}</span><small>${group.length} 段</small></h4>${opportunityTable(group, `${label} · ${genreNames[genre]}`, options.periods)}</div>` : '';
+    }).join('') : opportunityTable(slots, label, options.periods);
+    return `<div class="window-schedule">${tables}<p class="note" data-timeline-filter-empty role="status" hidden>本组暂无符合所选题材与光影时段的记录。</p></div>`;
+}
+
+function scheduleGroups(body: Body, windows: Window[], options: ScheduleOptions = {}) {
     const grouped = groupScheduleWindows(body, windows);
     const active = grouped.filter(group => group.windows[0].status !== 'past');
     const past = grouped.filter(group => group.windows[0].status === 'past');
@@ -448,9 +509,9 @@ function scheduleGroups(body: Body, windows: Window[]) {
     const summary = `今日已结束 · 共 ${past.length} 段${past.length < pastCount ? `（合并自 ${pastCount} 个子段）` : ''}`;
     return {
         grouped,
-        active: active.length ? scheduleTable(active, '进行中与未开始') :
+        active: active.length ? scheduleTable(active, '进行中与未开始', options) :
             paragraph(past.length ? '今日可拍时段均已结束。' : '当天缺少可评价的拍摄时段。', 'note'),
-        past: past.length ? `<details class="timeline-past-group"${active.length ? '' : ' open'}><summary>${summary}</summary>${scheduleTable(past, '今日已结束')}</details>` : '',
+        past: past.length ? `<details class="timeline-past-group"${active.length ? '' : ' open'}><summary>${summary}</summary>${scheduleTable(past, '今日已结束', options)}</details>` : '',
     };
 }
 
@@ -551,20 +612,28 @@ export function journalStaticWindowsHtml(journal: SharedJournalRead, briefing?: 
     return [...singles, ...groups].join('');
 }
 
-export function journalTimelineDetailHtml(journal: SharedJournalRead, title = '全天拍摄时段', notice = '') {
+export function journalTimelineDetailHtml(journal: SharedJournalRead, title = '全天拍摄时段', notice = '', solar?: SolarTimes) {
     const body = journal.body!, windows = body.timeline.windows;
-    const groups = scheduleGroups(body, windows);
-    const filters = `<div class="timeline-filters" role="group" aria-label="按题材筛选时段">
+    const events = solar ?? calculateSolarEvents(journal.localDate, journal.location);
+    const periods = timelineLightPeriods(journal.localDate, events);
+    const groups = scheduleGroups(body, windows, { groupByGenre: true, periods });
+    const slots = groups.grouped;
+    const memberships = slots.map(slot => overlappingPeriods(slot.range, periods));
+    const filters = `<div class="timeline-filter-bar"><div class="timeline-filters" role="group" aria-label="按题材筛选时段">
 ${(['all', ...genres] as const).map(genre => {
-        const count = genre === 'all' ? groups.grouped.length : groups.grouped.filter(group => group.windows[0].genre === genre).length;
-        return `<button type="button" data-timeline-genre="${genre}" aria-pressed="${genre === 'all'}">${genre === 'all' ? '全部' : genreNames[genre]} <small>(${count})</small></button>`;
-    }).join('')}</div>`;
+        const count = genre === 'all' ? slots.length : slots.filter(slot => slot.windows[0].genre === genre).length;
+        const label = genre === 'all' ? '全部' : `<span class="schedule-genre" data-genre="${genre}">${genreNames[genre]}</span>`;
+        return `<button type="button" data-timeline-genre="${genre}" aria-pressed="${genre === 'all'}">${label} <small>(${count})</small></button>`;
+    }).join('')}</div><div class="timeline-period-filters" role="group" aria-label="按光影时段筛选">
+<button type="button" data-timeline-period="all" aria-pressed="true">全天 <small>(${slots.length})</small></button>
+${periods.map(({ key, label, hint }) => `<button type="button" data-timeline-period="${key}" aria-pressed="false">${label} <small>${hint} (${memberships.filter(keys => keys.includes(key)).length})</small></button>`).join('')}</div></div>`;
+    const clock = (instant: string | null) => time(Number.isFinite(Date.parse(instant ?? '')) ? instant : null);
     return detailShellHtml(title, journalIdentity(journal), [
-        { id: 'overview', label: '时段概览', content: notice + filters },
+        { id: 'overview', label: '时段概览', content: notice + paragraph(`日出 ${clock(events.sunrise)} · 日落 ${clock(events.sunset)} · 共 ${slots.length} 段拍摄记录`, 'note') },
         { id: 'active', label: '进行中与未开始', content: groups.active },
         { id: 'past', label: '今日已结束', content: groups.past },
         { id: 'evidence', label: '主要判断理由', content: decisionReasonsHtml(windowEvidence(body, windows), { fullRanges: windows.map(window => window.range), risks: windowRiskEvidence(body, windows) }) },
-    ]);
+    ], filters);
 }
 
 export function journalAdviceHtml(journal: SharedJournalRead, genre: Genre) {
@@ -763,7 +832,7 @@ export function journalDetailHtml(b: Briefing, journal: SharedJournalRead, kind:
     if (kind.startsWith('windows-'))
         return journalWindowGroupHtml(journal, kind.slice(8).split(','), b);
     if (kind === 'timeline')
-        return journalTimelineDetailHtml(journal);
+        return journalTimelineDetailHtml(journal, '全天拍摄时段', '', b.solar);
     if (kind === 'overview')
         return journalLightHtml(journal, b);
     if (kind === 'sunset')

@@ -1,11 +1,43 @@
 vi.mock('server-only', () => ({}));
+import { parseHTML } from 'linkedom';
 import { describe, expect, it, vi } from 'vitest';
 import { sharedJournalFixture } from '../fixtures/shared-journal';
 import { bookHtml, detailHtml, newspaperHtml, pageHtml } from '../../src/components/prototype-frontend/adapter';
 import {
     journalAdviceHtml, journalBookHtml, journalIdentity, journalLightHtml, journalSourcesHtml, journalStaticEditorialHtml, journalStatus,
-    journalSunsetHtml, journalTimelineDetailHtml, journalWindowHtml,
+    journalSunsetHtml, journalTimelineDetailHtml, journalWindowHtml, timelineLightPeriods, overlappingPeriods,
 } from '../../src/components/prototype-frontend/journal-view';
+describe('solar light periods in Shanghai time', () => {
+    it.each([
+        ['2026-12-22', '06:51', '17:15', '08:51', '15:15'],
+        ['2026-06-21', '04:45', '19:32', '06:45', '17:32'],
+        ['2026-12-22', '11:20', '14:00', '12:40', '12:40'],
+    ])('bounds %s sunrise %s and sunset %s', (date, rise, set, morning, evening) => {
+        const at = (hhmm: string) => `${date}T${hhmm}:00+08:00`;
+        const periods = timelineLightPeriods(date, { sunrise: at(rise), sunset: at(set) });
+        expect(periods.map(p => [p.startMs, p.endMs, p.hint])).toEqual([
+            [Date.parse(at('00:00')), Date.parse(at(morning)), `${morning}前`],
+            [Date.parse(at(morning)), Date.parse(at(evening)), `${morning}–${evening}`],
+            [Date.parse(at(evening)), Date.parse(at('24:00')), `${evening}后`],
+        ]);
+        if (morning === evening) {
+            expect(overlappingPeriods({start: at(rise), end: at(set)}, periods)).toEqual(['morning', 'evening']);
+        }
+    });
+    it.each([null, 'invalid', '2026-11-17T19:00:00+08:00'])('uses fallback bounds for sunrise %s', sunrise => {
+        const at = (hhmm: string) => `2026-11-17T${hhmm}:00+08:00`;
+        const periods = timelineLightPeriods('2026-11-17', {sunrise, sunset: at('17:15')});
+        expect(periods.map(p => p.hint)).toEqual(['09:00前', '09:00–16:00', '16:00后']);
+        const match = (start: string, end: string) => overlappingPeriods({start: at(start), end: at(end)}, periods);
+        expect(match('08:00', '09:00')).toEqual(['morning']);
+        expect(match('09:00', '10:00')).toEqual(['daytime']);
+        expect(match('08:00', '17:00')).toEqual(['morning', 'daytime', 'evening']);
+        expect(match('09:00', '09:00')).toEqual(['daytime']);
+        expect(match('16:00', '16:00')).toEqual(['evening']);
+        expect(match('24:00', '24:00')).toEqual(['evening']);
+    });
+});
+
 describe('shared journal presentation', () => {
     it.each([
         { now: '2026-11-17T08:00:00+08:00', edition: 1, slot: 'morning', label: '晨刊', time: '08:00' },
@@ -299,7 +331,29 @@ describe('shared journal presentation', () => {
         }
         const timeline = detail('timeline');
         expect(timeline.match(/data-timeline-genre=/g)).toHaveLength(4);
-        expect(timeline.match(/class="window-schedule-table"/g)).toHaveLength(2);
+        const {document} = parseHTML(timeline);
+        const slots = [...document.querySelectorAll('.schedule-slot-chip')];
+        expect(document.querySelector('.detail-main > :first-child')?.className).toBe('timeline-filter-bar');
+        expect(document.querySelector('[data-timeline-genre="all"] small')?.textContent).toBe(`(${slots.length})`);
+        expect(document.querySelector('[data-timeline-period="all"] small')?.textContent).toBe(`(${slots.length})`);
+        for (const genre of ['landscape', 'portrait', 'street']) {
+            const groups = [...document.querySelectorAll(`.schedule-genre-group[data-window-genre="${genre}"]`)];
+            let total = 0;
+            for (const group of groups) {
+                const count = group.querySelectorAll('.schedule-slot-chip').length;
+                expect(group.querySelector('.schedule-genre-heading small')?.textContent).toBe(`${count} 段`);
+                total += count;
+            }
+            expect(document.querySelector(`[data-timeline-genre="${genre}"] small`)?.textContent).toBe(`(${total})`);
+        }
+        for (const key of ['morning', 'daytime', 'evening']) {
+            const count = slots.filter(chip => chip.matches(`[data-window-periods~="${key}"]`)).length;
+            expect(document.querySelector(`[data-timeline-period="${key}"]`)?.textContent).toContain(`(${count})`);
+        }
+        for (const table of document.querySelectorAll('.window-schedule-table')) {
+            expect([...table.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(['机会', '时段', '取舍说明']);
+        }
+        expect(detail('advice-landscape')).not.toContain('schedule-genre-heading');
         const ids = [...timeline.matchAll(/data-detail="windows?-([^"]+)"/gu)].flatMap(([, value]) => value.split(','));
         expect(ids.sort()).toEqual(journal!.body!.timeline.windows.map(w => w.id).sort());
         expect(timeline).toContain('<details class="timeline-past-group">');
@@ -389,8 +443,8 @@ describe('shared journal presentation', () => {
         const detail = (kind: string) => detailHtml(data!, kind, 8, null, read);
         const timeline = detail('timeline');
         expect(timeline).toContain('今日已结束 · 共 3 段（合并自 6 个子段）');
-        expect(timeline).toContain('风光 <small>(3)</small>');
-        expect(timeline).toContain('<time>06:22–07:22</time><small class="schedule-merge-note">含 4 个连续子段</small>');
+        expect(timeline).toContain('风光</span> <small>(3)</small>');
+        expect(timeline).toContain('<time>06:22–07:22</time><small class="schedule-slot-meta">4段</small>');
         const summary = '空气不健康（美国标准 AQI 160–165），阵风 12.5 米/秒，户外别久留。';
         expect(timeline).toContain(`<td class="schedule-reason">${summary}</td>`);
         expect(timeline.indexOf('data-detail="windows-far-a,far-repeat,far-b,far-c"')).toBeLessThan(timeline.indexOf('data-detail="window-terrain"'));

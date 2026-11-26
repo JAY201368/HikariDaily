@@ -9,6 +9,40 @@ import { sourceGroups, sourceRecordHtml, sourceTableHtml, sourceMetricHtml, grou
 import type { AdviceEnhancementResult } from '../../domain/workspace/advice';
 import type { Briefing } from '../../domain/types';
 import { detailHtml, genres, hourDetailHtml, selectedHourCardHtml, time, visibleDataNote } from './adapter';
+function timelineSelection(root: HTMLElement) {
+  return {
+    timelineGenre: root.querySelector<HTMLElement>('[data-timeline-genre][aria-pressed="true"]')?.dataset.timelineGenre,
+    timelinePeriod: root.querySelector<HTMLElement>('[data-timeline-period][aria-pressed="true"]')?.dataset.timelinePeriod,
+  };
+}
+
+export function applyTimelineFilters(root: HTMLElement, genre?: string, period?: string) {
+  const selected = timelineSelection(root);
+  genre ??= selected.timelineGenre ?? 'all';
+  period ??= selected.timelinePeriod ?? 'all';
+  for (const button of root.querySelectorAll<HTMLElement>('[data-timeline-genre]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.timelineGenre === genre));
+  }
+  for (const button of root.querySelectorAll<HTMLElement>('[data-timeline-period]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.timelinePeriod === period));
+  }
+  for (const schedule of root.querySelectorAll('.window-schedule')) {
+    const rows = [...schedule.querySelectorAll<HTMLTableRowElement>('tr[data-opportunity-row]')];
+    for (const row of rows) {
+      const chips = [...row.querySelectorAll<HTMLElement>('[data-window-periods]')];
+      for (const chip of chips) {
+        const periods = (chip.dataset.windowPeriods ?? '').split(/\s+/).filter(Boolean);
+        chip.hidden = period !== 'all' && !periods.includes(period);
+      }
+      row.hidden = (genre !== 'all' && row.dataset.windowGenre !== genre) || !chips.some(chip => !chip.hidden);
+    }
+    for (const group of schedule.querySelectorAll<HTMLElement>('.schedule-genre-group')) {
+      group.hidden = !group.querySelector('tr[data-opportunity-row]:not([hidden])');
+    }
+    schedule.querySelector<HTMLElement>('[data-timeline-filter-empty]')!.hidden = rows.some(row => !row.hidden);
+  }
+}
+
 export function mountPrototype(briefing:Briefing, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null, advice:AdviceEnhancementResult|null=null, journal:SharedJournalRead|null=null) {
   const scope=new AbortController(); let rafId=0, destroyed=false, lastPublishedGenre=initialGenre;
   const $ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T => {const node=root.querySelector<T>(selector);if(!node)throw new Error(`Missing prototype node: ${selector}`);return node;};
@@ -627,6 +661,11 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     }
   }
 
+  function stickyFilterInset() {
+    const bar = detailBody.querySelector<HTMLElement>('.timeline-filter-bar');
+    return bar ? detailDialog.clientTop + parseFloat(getComputedStyle(detailDialog).paddingTop) + bar.offsetHeight : 0;
+  }
+
   function syncDetailToc() {
     if (!detailDialog.open || !detailBody.querySelector('.detail-toc')) return;
     if (tocJump?.section.isConnected) {
@@ -638,20 +677,14 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     }
     tocJump = null;
     const sections = $$<HTMLElement>('[data-detail-section]', detailBody);
-    const boundary = detailDialog.getBoundingClientRect().top + 28;
+    const boundary = detailDialog.getBoundingClientRect().top + stickyFilterInset() + 28;
     const current = sections.findLast(section => section.getBoundingClientRect().top <= boundary) ?? sections[0];
     if (current?.dataset.detailSection) markDetailSection(current.dataset.detailSection);
   }
 
-  function filterTimeline(genre: string) {
-    for (const button of $$<HTMLButtonElement>('[data-timeline-genre]', detailBody)) {
-      button.setAttribute('aria-pressed', String(button.dataset.timelineGenre === genre));
-    }
-    for (const schedule of $$('.window-schedule', detailBody)) {
-      const rows = $$<HTMLTableRowElement>('tbody tr[data-window-genre]', schedule);
-      for (const row of rows) row.hidden = genre !== 'all' && row.dataset.windowGenre !== genre;
-      $('[data-timeline-filter-empty]', schedule).hidden = rows.some(row => !row.hidden);
-    }
+  function filterTimeline(genre?: string, period?: string) {
+    tocJump = null;
+    applyTimelineFilters(detailBody, genre, period);
     syncDetailToc();
   }
 
@@ -673,7 +706,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       const section = detailBody.querySelector<HTMLElement>(`[data-detail-section="${CSS.escape(id)}"]`);
       const heading = section?.querySelector<HTMLElement>('h3, h4');
       if (!section || !heading) return;
-      const top = clamp(detailDialog.scrollTop + section.getBoundingClientRect().top - detailDialog.getBoundingClientRect().top - 14,
+      const top = clamp(detailDialog.scrollTop + section.getBoundingClientRect().top - detailDialog.getBoundingClientRect().top - stickyFilterInset() - 14,
         0, Math.max(0, detailDialog.scrollHeight - detailDialog.clientHeight));
       tocJump = { section, top, reached: Math.abs(detailDialog.scrollTop - top) < 2 };
       heading.focus({ preventScroll: true });
@@ -681,8 +714,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       markDetailSection(id);
       return;
     }
-    const filter = event.target.closest<HTMLButtonElement>('[data-timeline-genre]');
-    if (filter?.dataset.timelineGenre) filterTimeline(filter.dataset.timelineGenre);
+    const filter = event.target.closest<HTMLButtonElement>('[data-timeline-genre], [data-timeline-period]');
+    if (filter) filterTimeline(filter.dataset.timelineGenre, filter.dataset.timelinePeriod);
     inspectHeatmap(event.target);
   });
   on(detailDialog, 'mouseover', event => inspectHeatmap(event.target));
@@ -755,7 +788,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       detailHistory.push({
         kind:activeDetail,label:detailShortLabel(activeDetail),scroll:detailDialog.scrollTop,
         expanded:expandedDetails(detailDialog),
-        timelineGenre:detailBody.querySelector<HTMLButtonElement>('[data-timeline-genre][aria-pressed=true]')?.dataset.timelineGenre,
+        ...timelineSelection(detailBody),
         focusSelector:targetSelector(button),
       });
     }
@@ -770,7 +803,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const entry=detailHistory.pop();
     if(!entry)return;
     openDetail(entry.kind,detailBack,{pushHistory:false});
-    if(entry.timelineGenre&&detailBody.querySelector('[data-timeline-genre]'))filterTimeline(entry.timelineGenre);
+    if (entry.timelineGenre || entry.timelinePeriod) filterTimeline(entry.timelineGenre, entry.timelinePeriod);
     restoreExpanded(detailDialog,entry.expanded);
     detailDialog.scrollTop=entry.scroll;
     syncDetailToc();
@@ -863,7 +896,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     return null;
   }
   function readingAnchor(root:HTMLElement,selector:string){
-    const boundary=root===newspaper?80:root.getBoundingClientRect().top+65;
+    const boundary=root===newspaper?80:root.getBoundingClientRect().top+stickyFilterInset()+65;
     const nodes=$$<HTMLElement>(selector,root);
     const node=nodes.find(n=>n.getBoundingClientRect().bottom>boundary)??nodes.at(-1);
     return node?{key:node.dataset.readingAnchor??node.dataset.detailSection??'',offset:node.getBoundingClientRect().top-boundary}:null;
@@ -885,10 +918,10 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       }
     }
     const dialog=$<HTMLDialogElement>('#detail');
-    if(detail.timelineGenre && detailBody.querySelector('[data-timeline-genre]')) filterTimeline(detail.timelineGenre);
+    if (detail.timelineGenre || detail.timelinePeriod) filterTimeline(detail.timelineGenre, detail.timelinePeriod);
     restoreExpanded(dialog, detail.expanded ?? []);
     dialog.scrollTop=detail.scroll;
-    if(detail.anchor){const node=[...dialog.querySelectorAll<HTMLElement>('[data-detail-section]')].find(n=>n.dataset.detailSection===detail.anchor!.key);if(node)dialog.scrollTop+=node.getBoundingClientRect().top-dialog.getBoundingClientRect().top-65-detail.anchor.offset;}
+    if(detail.anchor){const node=[...dialog.querySelectorAll<HTMLElement>('[data-detail-section]')].find(n=>n.dataset.detailSection===detail.anchor!.key);if(node)dialog.scrollTop+=node.getBoundingClientRect().top-dialog.getBoundingClientRect().top-stickyFilterInset()-65-detail.anchor.offset;}
     const region=dialog.querySelector<HTMLElement>('.hours-scroll,.source-table-scroll');if(region){region.scrollLeft=detail.tableLeft??0;region.scrollTop=detail.tableTop??0;}
     if(detail.hour!==null&&detail.hour!==undefined){const button=dialog.querySelector<HTMLElement>(`[data-hour-detail="${detail.hour}"]`);if(button){openHourDetail(button);hourDialog.scrollTop=detail.childScroll??0;}}
     syncDetailToc();pinSourceHeader();
@@ -912,7 +945,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
         scroll:scrollY,progress,reading:paperReadingFraction,paperAnchor:readingAnchor(newspaper,'[data-reading-anchor]'),
         detail:dialog.open?{kind:activeDetail,scroll:dialog.scrollTop,opener:targetSelector(opener),anchor:readingAnchor(dialog,'[data-detail-section]'),expanded:expandedDetails(dialog),
           history:[...detailHistory],
-          timelineGenre:dialog.querySelector<HTMLButtonElement>('[data-timeline-genre][aria-pressed=true]')?.dataset.timelineGenre,
+          ...timelineSelection(dialog),
           childScroll:hourDialog.open?hourDialog.scrollTop:sourceDialog.scrollTop,tableLeft:region?.scrollLeft,tableTop:region?.scrollTop,sourceView,sourceGroup,sourceFilter,
           sourceOverview:sourceReturn(sourceOverview),sourceTable:sourceReturn(sourceTable),
           hour:hourDialog.open&&hourReturn?Number(hourReturn.button.dataset.hourDetail):null,
@@ -946,7 +979,7 @@ function detailShortLabel(kind:string,fallback='上一页') {
   const labels:Record<string,string>={overview:'天气概览',timeline:'拍摄时段',sources:'数据与出处',sunset:'晚霞判断',hours:'24 小时明细',wind:'风温湿说明',direction:'太阳位置说明',light:'光线说明',weather:'天色与空气说明','advice-landscape':'风光气象依据','advice-portrait':'人像气象依据','advice-street':'街拍气象依据'};
   return kind.startsWith('window-')||kind.startsWith('windows-')?'时段详情':labels[kind]??fallback;
 }
-type DetailHistoryEntry={kind:string;label:string;scroll:number;expanded:number[];timelineGenre?:string;focusSelector:string|null};
+type DetailHistoryEntry={kind:string;label:string;scroll:number;expanded:number[];timelineGenre?:string;timelinePeriod?:string;focusSelector:string|null};
 type SourceReturn={top:number;left:number;selector:string;expanded:number[]};
 type ReadingAnchor={key:string;offset:number};
 export type ObjectSnapshot={
@@ -954,6 +987,6 @@ export type ObjectSnapshot={
   returnScroll:number;returnTarget:string|null;handbookScroll:number;subscriptionScroll:number;
   spread?:number;manualAnchor?:{id:string;offset:number}|null;scroll?:number;progress?:number;reading?:number|null;paperAnchor?:ReadingAnchor|null;
   detail?:{kind:string;scroll:number;opener:string|null;anchor:ReadingAnchor|null;expanded:number[];
-    history?:DetailHistoryEntry[];timelineGenre?:string;childScroll?:number;tableLeft?:number;tableTop?:number;sourceView?:{kind:'overview'|'table'|'metric';field?:FieldKey|'light';hour?:number};sourceGroup?:SourceGroup;sourceFilter?:boolean;
+    history?:DetailHistoryEntry[];timelineGenre?:string;timelinePeriod?:string;childScroll?:number;tableLeft?:number;tableTop?:number;sourceView?:{kind:'overview'|'table'|'metric';field?:FieldKey|'light';hour?:number};sourceGroup?:SourceGroup;sourceFilter?:boolean;
     sourceOverview?:SourceReturn;sourceTable?:SourceReturn;hour?:number|null;sourceId?:string|null}|null;
 };
