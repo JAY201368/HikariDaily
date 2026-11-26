@@ -112,7 +112,7 @@ export function Showcase({ repositoryUrl }: { repositoryUrl?: string } = {}) {
         <a href="#handbook-showcase">手册</a>
         <a href="#planner-showcase">计划本</a>
       </nav>
-      <a className="showcase-enter" href={repositoryUrl ?? '/'}>{repositoryUrl ? '获取源码 ↗' : '打开应用 ↗'}</a>
+      <a className="showcase-enter" href={repositoryUrl ?? '/'}>{repositoryUrl ? '获取源码 ↗' : '打开应用 →'}</a>
     </header>
 
     <main>
@@ -141,7 +141,7 @@ export function Showcase({ repositoryUrl }: { repositoryUrl?: string } = {}) {
           <p>时段、用光、构图与胶片。<br />点击题材或在书页上滚动翻页。</p>
         </div>
         <div className="chapter-surface"><ExhibitFrame kind="handbook" register={register} /></div>
-        <div className="chapter-footnote"><p>本期收录风光、人像、街拍三篇专栏。</p><button onClick={() => post('handbook', { type: 'open-handbook' })}>翻开手册 ↗</button></div>
+        <div className="chapter-footnote"><p>本期收录风光、人像、街拍三篇专栏。</p><button onClick={() => post('handbook', { type: 'open-handbook' })}>翻开手册 →</button></div>
       </section>
 
       <section id="planner-showcase" className="showcase-chapter showcase-planner">
@@ -153,6 +153,6 @@ export function Showcase({ repositoryUrl }: { repositoryUrl?: string } = {}) {
         <div className="chapter-footnote"><p>应用支持本机自动保存与账户同步。</p><span>此处为可编辑示例 · 刷新恢复</span></div>
       </section>
     </main>
-    <footer className="showcase-footer"><div>逐光日刊 <span>HikariDaily</span></div><a href={repositoryUrl ? `${repositoryUrl}#本地运行` : '/'}>{repositoryUrl ? '本地运行逐光 ↗' : '选择地点，打开今天的日报 ↗'}</a><a href="#daily-showcase">回到报纸 ↑</a></footer>
+    <footer className="showcase-footer"><div>逐光日刊 <span>HikariDaily</span></div><a href={repositoryUrl ? `${repositoryUrl}#本地运行` : '/'}>{repositoryUrl ? '本地运行逐光 ↗' : '选择地点，打开今天的日报 →'}</a><a href="#daily-showcase">回到报纸 ↑</a></footer>
   </div>;
 }
