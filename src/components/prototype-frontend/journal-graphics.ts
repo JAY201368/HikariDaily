@@ -4,6 +4,8 @@ import type { SharedJournalRead } from '../../shared/journal-read';
 import { escapeHtml as e, genreNames, genres, range, time } from './adapter';
 import { contrastLabel, lightCharacterLabel, qualificationBadge, transparencyLabel } from './journal-format';
 
+import type { UnifiedWindowSlot } from './journal-windows';
+
 type Body = NonNullable<SharedJournalRead['body']>;
 type Window = Body['timeline']['windows'][number];
 type Range = Window['range'];
@@ -57,7 +59,9 @@ export function journalSkyTimelineHtml(briefing: Briefing, projectedAt: string, 
 }
 
 // Pack by the drawn width so even adjacent short windows have separate hit areas.
-export function packOpportunityBars(windows: readonly Window[], dayStart: number) {
+type BarWindow = Window | UnifiedWindowSlot;
+const barGoal = (item: BarWindow) => 'goal' in item ? item.goal : item.opportunityId;
+export function packOpportunityBars<T extends BarWindow>(windows: readonly T[], dayStart: number) {
     const minWidth = 1.8;
     const bars = windows.map(window => {
         const start = dayPercent(window.range.start, dayStart);
@@ -66,17 +70,20 @@ export function packOpportunityBars(windows: readonly Window[], dayStart: number
     }).sort((a, b) => a.left - b.left || b.width - a.width);
     const rows: (typeof bars)[] = [];
     for (const bar of bars) {
-        const row = rows.find(row => {
+        const available = rows.filter(row => {
             const previous = row.at(-1)!;
             return previous.left + previous.width <= bar.left + 1e-9;
         });
+        const row = available.find(row => barGoal(row.at(-1)!.window) === barGoal(bar.window)) ?? available[0];
         if (row) row.push(bar);
         else rows.push([bar]);
     }
     return rows;
 }
 
-export function opportunityTracksHtml(windows: readonly Window[], dayStart: number, name: (window: Window) => string) {
+export function opportunityTracksHtml(windows: readonly UnifiedWindowSlot[], dayStart: number): string;
+export function opportunityTracksHtml(windows: readonly Window[], dayStart: number, name: (window: Window) => string): string;
+export function opportunityTracksHtml(windows: readonly BarWindow[], dayStart: number, name?: (window: Window) => string) {
     const presentGenres = genres.filter(genre => windows.some(window => window.genre === genre));
     if (!presentGenres.length) {
         return '<div class="tl-opportunities tl-grid-aligned"><span class="tl-rail">机会</span><p class="tl-no-opportunities">今日全天暂无户外拍摄窗口</p></div>';
@@ -85,10 +92,13 @@ export function opportunityTracksHtml(windows: readonly Window[], dayStart: numb
         const rows = packOpportunityBars(windows.filter(window => window.genre === genre), dayStart);
         return `<span class="tl-rail">${genreNames[genre]}</span><div class="tl-opp-lane" role="group" aria-label="${genreNames[genre]}时段">${rows.map(row =>
             `<div class="tl-opp-row">${row.map(({ window, left, width }) => {
-                const id = e(window.id);
-                const badge = qualificationBadge(window.qualification);
-                const label = e([genreNames[genre], name(window), range(window.range), windowStatusNames[window.status], badge].filter(Boolean).join(' · '));
-                return `<button type="button" class="tl-opp-bar tl-opp-${genre} tl-opp-${window.qualification === 'blocked' ? 'blocked' : window.status}" id="timeline-window-${id}" data-detail="window-${id}" data-window-id="${id}" style="left:${percent(left)};width:${percent(width)}" title="${label}" aria-label="${label}"></button>`;
+                const slot = 'primaryId' in window ? window : null;
+                const id = e('primaryId' in window ? window.primaryId : window.id);
+                const title = 'title' in window ? window.title : name!(window);
+                const badge = slot?.badge ?? qualificationBadge(window.qualification) ?? (window.short ? '短时机会' : null);
+                const main = slot?.isMain ?? ('selection' in window && window.selection === 'main');
+                const label = e([genreNames[genre], title, range(window.range), main ? '主推' : null, windowStatusNames[window.status], badge].filter(Boolean).join(' · '));
+                return `<button type="button" class="tl-opp-bar tl-opp-${genre} tl-opp-${window.qualification === 'blocked' ? 'blocked' : window.status}" id="timeline-window-${id}" data-detail="${slot ? e(slot.detailKey) : 'window-' + id}" data-window-id="${id}" data-goal="${e(barGoal(window))}"${main ? ' data-main="true"' : ''} style="left:${percent(left)};width:${percent(width)}" title="${label}" aria-label="${label}">${width >= 14 ? `<span class="tl-opp-label" aria-hidden="true">${e(title)}</span>` : ''}</button>`;
             }).join('')}</div>`).join('')}</div>`;
     }).join('')}</div>`;
 }
@@ -227,7 +237,7 @@ export function sunsetHeatmapHtml(sequence: SunsetModel['sequence'], thresholds:
 export const detailTable = (label: string, headers: string[], rows: string) =>
     `<table class="detail-data-table" aria-label="${label}"><thead><tr>${headers.map(name => `<th scope="col">${name}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
 
-const lightPhases = { day: '白昼', golden: '黄金时段', blue: '蓝调时段', twilight: '晨昏', night: '夜间', unknown: '阶段未知' };
+export const lightPhases = { day: '白昼', golden: '黄金时段', blue: '蓝调时段', twilight: '晨昏', night: '夜间', unknown: '阶段未知' };
 
 export function lightStageTableHtml(body: Body, projectedAt: string) {
     const rows: { range: Range; phase: keyof typeof lightPhases; readings: string[] }[] = [];

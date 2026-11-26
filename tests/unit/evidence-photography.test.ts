@@ -232,6 +232,55 @@ describe("evidence photography goals, light and shared window semantics", () => 
     const marks = createEvidenceInterpretation(b).marks;
     expect(marks.filter((m) => Date.parse(m.range.end) <= Date.parse(b.assessedAt)).every((m) => m.opportunityIds.length === 0)).toBe(true);
   });
+  it("keeps continuous shooting time across level and light changes, splitting distant views only at transparency changes", () => {
+    const day = evidence(0, 24);
+    const now = day.requestedRange.start;
+    const shadows = analyze(day, now, { goals: ["street-shadows"] });
+    expect(shadows.modelVersion).toBe("evidence-photography-v2");
+    expect(shadows.windows).toHaveLength(1);
+    expect(shadows.windows[0]).toMatchObject({ level: 5, short: false });
+    expect(shadows.windows[0].segments!.map(s => s.level)).toEqual([5, 4, 5]);
+
+    day.series.find(s => s.field === "visibility")!.samples.forEach((s, hour) => {
+      s.value = hour >= 10 && hour < 14 ? 25000 : 16000;
+    });
+    day.series.find(s => s.field === "directRadiationHorizontal")!.samples[8].value = 100;
+    const distant = analyze(day, now, { goals: ["distant-layers"] });
+    expect(distant.windows.map(w => [...new Set(w.segments!.map(s => s.transparency))])).toEqual([["mixed"], ["clear"], ["mixed"]]);
+    const morning = distant.windows[0];
+    expect(new Set(morning.segments!.map(s => s.phase))).toEqual(new Set(["blue", "golden", "day"]));
+    expect(new Set(morning.segments!.map(s => s.directDiffuse))).toEqual(new Set(["twilight", "direct", "mixed"]));
+    expect(new Set(morning.segments!.map(s => s.change))).toEqual(new Set(["changing", "steady"]));
+    expect(morning.astronomicalRanges.map(r => r.phase)).toEqual(["blue", "golden"]);
+    expect(distant.windows.every(w => !w.short)).toBe(true);
+    for (const w of distant.windows) {
+      const segments = w.segments!;
+      expect(segments[0].range.start).toBe(w.range.start);
+      expect(segments.at(-1)!.range.end).toBe(w.range.end);
+      expect(segments.slice(1).every((s, i) => s.range.start === segments[i].range.end)).toBe(true);
+    }
+  });
+
+  it("coalesces variable rain rates while preserving interrupted AQI advisories and new blocking combinations", () => {
+    const day = evidence(10, 15);
+    const rain = day.series.find(s => s.field === "precipitation")!;
+    rain.samples.forEach((s, i) => { s.value = [5.5, 7.2, 7.8, 6, 8][i]; });
+    day.series.find(s => s.field === "weatherCode")!.samples[4].value = 95;
+    const air = structuredClone(day.series.find(s => s.field === "visibility")!);
+    Object.assign(air, { id: "synthetic-aqi", field: "referenceAqi", unit: "USAQI" });
+    air.samples.forEach((s, i) => { s.value = [151, 158, 100, 155, 120][i]; });
+    day.series.push(air);
+    const result = analyze(day, day.requestedRange.start, { goals: ["distant-layers"] });
+    expect(result.windows).toHaveLength(2);
+    const [rainy, storm] = result.windows;
+    expect(rainy.qualification).toBe("blocked");
+    expect(rainy.riskIntervals!.map(r => [r.code, r.blocking, r.range.start.slice(11, 16), r.range.end.slice(11, 16)]))
+      .toEqual([["air-quality", false, "10:00", "12:00"], ["heavy-rain", true, "10:00", "14:00"], ["air-quality", false, "13:00", "14:00"]]);
+    expect(rainy.riskIntervals![1].messages).toEqual(rainy.blockers);
+    expect(rainy.riskIntervals![0].messages).toHaveLength(2);
+    expect(storm.riskIntervals!.map(r => r.code)).toEqual(["heavy-rain", "thunderstorm"]);
+  });
+
   it("retains short windows and exact astronomical ranges without promoting them", () => {
     const e = evidence(15, 19), a = analyze(e, `${PHOTO_DATE}T15:00:00+08:00`);
     expect(a.astronomicalRanges).toContainEqual({ phase: "golden", range: photoSolar.eveningGolden });

@@ -22,7 +22,8 @@ export const DEFAULT_EVIDENCE_PHOTOGRAPHY_PARAMETERS: Readonly<EvidencePhotograp
   fogHumidityPercent: 90, clearAod: 0.15, hazyAod: 0.4, cloudChangePercent: 30,
   fractionChange: 0.25, lowSunDegrees: 30, hardSunDegrees: 20, minimumMinutes: 15,
 });
-export const EVIDENCE_PHOTOGRAPHY_MODEL_VERSION = "evidence-photography-v1";
+export const EVIDENCE_PHOTOGRAPHY_MODEL_VERSION = "evidence-photography-v2";
+export type EvidencePhotographyModelVersion = "evidence-photography-v1" | "evidence-photography-v2";
 export const EVIDENCE_PHOTOGRAPHY_SCHEMA_VERSION = "photography-analysis-v1";
 export type LightComponent<T extends string> = {
   state: "assessed" | "unknown"; value: T | null; reasons: string[]; evidenceIds: string[];
@@ -36,7 +37,27 @@ export type EvidenceLight = {
   change: LightComponent<"changing" | "steady">;
   reasons: string[]; evidenceIds: string[]; unknowns: string[]; approximations: string[];
 };
+export type EvidenceWindowSegment = {
+  range: EvidenceRange;
+  level: 1 | 2 | 3 | 4 | 5;
+  phase: EvidenceLight["phase"];
+  directDiffuse: EvidenceLight["directDiffuse"]["value"];
+  contrast: EvidenceLight["contrast"]["value"];
+  transparency: EvidenceLight["transparency"]["value"];
+  change: EvidenceLight["change"]["value"];
+  reasons: string[];
+  unknowns: string[];
+};
+export type EvidenceWindowRiskInterval = {
+  range: EvidenceRange;
+  code: RiskNote["code"];
+  blocking: boolean;
+  messages: string[];
+  sourceIds: string[];
+};
 export type EvidenceWindow = {
+  segments?: EvidenceWindowSegment[];
+  riskIntervals?: EvidenceWindowRiskInterval[];
   id: string; opportunityId: string; genre: Genre; range: EvidenceRange;
   status: "future" | "ongoing" | "past"; remainingRange: EvidenceRange | null; remainingMinutes: number;
   qualification: "eligible" | "blocked" | "unknown";
@@ -59,7 +80,7 @@ export type EvidencePhotographyInput = {
   parameters?: EvidencePhotographyParameters;
 };
 export type EvidencePhotographyAnalysis = {
-  schemaVersion: typeof EVIDENCE_PHOTOGRAPHY_SCHEMA_VERSION; modelVersion: typeof EVIDENCE_PHOTOGRAPHY_MODEL_VERSION;
+  schemaVersion: typeof EVIDENCE_PHOTOGRAPHY_SCHEMA_VERSION; modelVersion: EvidencePhotographyModelVersion;
   parameterVersion: string; inputHash: string; assessedAt: string; assessedRange: EvidenceRange;
   coverage: WeatherEvidence["actualCoverage"]; state: "assessed" | "partial" | "unknown";
   components: EvidenceLight[]; reasons: string[]; evidenceIds: string[]; opportunities: EvidenceOpportunity[]; windows: EvidenceWindow[];

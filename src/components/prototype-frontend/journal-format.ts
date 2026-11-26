@@ -4,6 +4,8 @@ import { rangeText } from '../../content/journal';
 
 export { lightCharacterLabel, contrastLabel, transparencyLabel } from '../../content/journal/wording';
 
+export const genreNames = { landscape: '风光', portrait: '人像', street: '街拍' } as const;
+
 type Body = NonNullable<SharedJournalRead['body']>;
 type Range = Body['timeline']['windows'][number]['range'];
 
@@ -15,6 +17,8 @@ export function compactTimeRange(range: Range) {
 }
 
 const diagnostics = new Map(Object.entries({
+    'weatherCode预报缺失，风险资格未知': '缺少天气现象预报，天气风险未知。',
+    'windSpeed预报缺失，风险资格未知': '缺少风速预报，大风风险未知。',
     COVERAGE_INCOMPLETE: '部分时段预报覆盖不完整',
     CACHE_UNAVAILABLE: '共享天气缓存暂不可用',
     CACHE_INVALID: '缓存预报记录无法读取',
@@ -150,6 +154,24 @@ export function mergeRanges(ranges: readonly Range[]): Range[] {
     return merged;
 }
 
+const reasonNumber = /[+-]?\d+(?:\.\d+)?/gu;
+export const reasonTemplate = (reason: string) => JSON.stringify(reason.split(reasonNumber));
+
+export function mergedReason(reasons: string[]) {
+    const [first, ...rest] = reasons;
+    if (!rest.length) return first ?? '';
+    const template = reasonTemplate(first);
+    if (rest.some(reason => reasonTemplate(reason) !== template)) return '';
+    const values = reasons.map(reason => (reason.match(reasonNumber) ?? []).map(Number));
+    let index = 0;
+    return first.replace(reasonNumber, original => {
+        const numbers = values.map(row => row[index]);
+        index++;
+        const min = Math.min(...numbers), max = Math.max(...numbers);
+        return min === max ? original : `${min}–${max}`;
+    });
+}
+
 type TimedNotes = { range: Range; notes: readonly string[] };
 const readerRanges = (ranges: Range[]) => mergeRanges(ranges).map(range => rangeText(range).replace('—', '–'));
 export const diagnosticSentences = (text: string) => text.match(/[^。！？]+[。！？]?/gu) ?? [];
@@ -227,39 +249,29 @@ export function summarizeDecisionReasons(
     const templateKey = (text: string) => noteKey(text).replace(/[+-]?\d+(?:\.\d+)?(?:[–-][+-]?\d+(?:\.\d+)?)?/gu, '#');
     const riskKeys = new Set(risks.map(({ text }) => templateKey(text)));
     const reasons = collect(items, untimed).filter(({ text }) => !riskKeys.has(templateKey(text)));
-    const scoped = (entries: Entry[]) => entries.map(({ text, ranges: sourceRanges }) => {
-        const ranges = mergeRanges(sourceRanges);
-        return {
-        text,
-        ranges: ranges.length && options.fullRanges?.length &&
-            ranges.every(range => options.fullRanges!.some(full => Date.parse(range.start) <= Date.parse(full.start) && Date.parse(range.end) >= Date.parse(full.end)))
-            ? [] : readerRanges(ranges),
-        };
-    });
-    const merged = (entries: Entry[]) => {
-        const grouped = new Map<string, { template: string; min: number[]; max: number[]; ranges: Range[] }>();
-        for (const entry of entries) {
-            const key = entry.text.replace(/[+-]?\d+(?:\.\d+)?/gu, '#');
-            const values = [...entry.text.matchAll(/[+-]?\d+(?:\.\d+)?/gu)].map(match => Number(match[0]));
-            const current = grouped.get(key);
-            if (!current) grouped.set(key, { template: entry.text, min: [...values], max: [...values], ranges: [...entry.ranges] });
-            else {
-                values.forEach((value, index) => {
-                    current.min[index] = Math.min(current.min[index], value);
-                    current.max[index] = Math.max(current.max[index], value);
-                });
-                current.ranges.push(...entry.ranges);
-            }
-        }
-        return [...grouped.values()].map(group => {
-            let index = 0;
-            const text = group.template.replace(/[+-]?\d+(?:\.\d+)?/gu, () => {
-                const min = group.min[index], max = group.max[index++];
-                return min === max ? String(min) : `${min}–${max}`;
-            });
-            return { text, ranges: mergeRanges(group.ranges) };
-        });
+    const full = mergeRanges(options.fullRanges ?? []);
+    const scoped = (entry: Entry) => {
+        const ranges = mergeRanges(entry.ranges);
+        const coversAll = full.length === ranges.length && full.every((span, index) =>
+            Date.parse(span.start) === Date.parse(ranges[index].start) && Date.parse(span.end) === Date.parse(ranges[index].end));
+        return { text: entry.text, ranges: coversAll ? [] : readerRanges(ranges) };
     };
-    const format = (entries: Entry[]) => scoped(merged(entries)).slice(0, 6);
-    return { risks: format(risks), reasons: format(reasons), telemetry: summarizeTelemetryNotes(items, untimed).telemetry };
+    const format = (entries: Entry[], separateIntervals = false) => {
+        const templates = new Map<string, Entry[]>();
+        for (const entry of entries) {
+            const key = reasonTemplate(entry.text);
+            const group = templates.get(key);
+            if (group) group.push(entry);
+            else templates.set(key, [entry]);
+        }
+        return [...templates.values()].flatMap(group => {
+            const ranges = mergeRanges(group.flatMap(entry => entry.ranges));
+            if (!separateIntervals) return scoped({ text: mergedReason(group.map(entry => entry.text)), ranges });
+            return ranges.map(range => {
+                const matches = group.filter(entry => entry.ranges.some(r => Date.parse(r.start) < Date.parse(range.end) && Date.parse(r.end) > Date.parse(range.start)));
+                return scoped({ text: mergedReason(matches.map(entry => entry.text)), ranges: [range] });
+            });
+        }).slice(0, 6);
+    };
+    return { risks: format(risks, true), reasons: format(reasons), telemetry: summarizeTelemetryNotes(items, untimed).telemetry };
 }

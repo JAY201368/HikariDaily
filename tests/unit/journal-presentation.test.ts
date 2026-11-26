@@ -1,5 +1,6 @@
 vi.mock('server-only', () => ({}));
 import { parseHTML } from 'linkedom';
+import { buildUnifiedWindowSlots } from '../../src/components/prototype-frontend/journal-windows';
 import { describe, expect, it, vi } from 'vitest';
 import { sharedJournalFixture } from '../fixtures/shared-journal';
 import { bookHtml, detailHtml, newspaperHtml, pageHtml } from '../../src/components/prototype-frontend/adapter';
@@ -205,7 +206,7 @@ describe('shared journal presentation', () => {
         const f = sharedJournalFixture();
         const { data, journal } = await f.service(f.location.id);
         const goal = journal!.body!.genres.find(item => item.genre === 'landscape')!.goals[0];
-        goal.opportunities = goal.opportunities.map((opportunity, index) => ({
+        goal.opportunities = [goal.opportunities[0], { ...goal.opportunities[0], id: 'second-opportunity' }].map((opportunity, index) => ({
             ...opportunity, title: '远景与天际线', level: index % 2 ? 5 : 4,
         }));
         const html = detailHtml(data!, 'advice-landscape', 8, null, journal!);
@@ -423,7 +424,7 @@ describe('shared journal presentation', () => {
         const instant = (time: string) => `2026-11-17T${time}:00+08:00`;
         const span = (start: string, end: string) => ({ start: instant(start), end: instant(end) });
         const segment = (id: string, start: string, end: string, aqi: number, aod = '0.45'): typeof original => ({
-            ...original, id, range: span(start, end), opportunityId: firstOpportunity.id,
+            ...original, segments: undefined, riskIntervals: undefined, id, range: span(start, end), opportunityId: firstOpportunity.id,
             qualification: 'blocked', status: 'past', remainingRange: null, remainingMinutes: 0, short: false,
             reasons: [`550纳米整柱AOD为${aod}。`, '云层柔光。'], blockers: [`空气不健康（美国标准 AQI ${aqi}），阵风 12.5 米/秒，户外别久留。`],
             evidenceIds: [temperature.id], astronomicalRanges: [{ phase: 'golden', range: span('06:22', '07:22') }],
@@ -450,6 +451,11 @@ describe('shared journal presentation', () => {
         expect(timeline.indexOf('data-detail="windows-far-a,far-repeat,far-b,far-c"')).toBeLessThan(timeline.indexOf('data-detail="window-terrain"'));
         expect(timeline).toContain('data-detail="window-far-gap"');
         expect(detail('advice-landscape')).toContain('今日 2 段相关时段均已结束');
+
+        const groupKey = 'windows-far-a,far-repeat,far-b,far-c';
+        const bar = parseHTML(newspaperHtml(data!, null, read)).document.querySelector(`.tl-opp-bar[data-detail="${groupKey}"]`);
+        expect(bar?.getAttribute('data-window-id')).toBe('far-a');
+        expect(pageHtml(data!, 8, null, read)).toContain(`id="static-${groupKey}"`);
 
         const group = detail('windows-far-c,far-b,far-repeat,far-a');
         expect(group).toContain('<h2>远景与天际线 · 06:22–07:22</h2>');
@@ -485,6 +491,62 @@ describe('shared journal presentation', () => {
         ];
         expect(detail('timeline')).toContain('进行中 · 剩 30 分');
         expect(detail('windows-far-a,far-b')).toContain('余下时段 06:30–07:00');
+    });
+
+    it.each(['v1', 'v2'] as const)('uses identical %s targets for the paper, handbook, advice, timeline and static links', async version => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const body = journal!.body!;
+        const base = body.timeline.windows.find(window => window.genre === 'landscape')!;
+        const light = base.segments![0];
+        const at = (hour: number) => `2026-11-17T${hour}:00:00+08:00`;
+        body.timeline.windows = (['mixed', 'clear', 'mixed'] as const).map((transparency, i) => {
+            const range = { start: at(12 + i), end: at(13 + i) };
+            return { ...base, id: 'slot-' + i, status: 'future', short: false, remainingMinutes: 60, range, remainingRange: range,
+                reasons: ['沿江岸取景。'], segments: version === 'v2' ? [{ ...light, range, transparency }] : undefined,
+                riskIntervals: version === 'v2' ? [] : undefined };
+        });
+        body.timeline.mainWindowIds = ['slot-1'];
+        body.timeline.waitingWindowIds = ['slot-2'];
+        const slots = buildUnifiedWindowSlots(body);
+        const keys = version === 'v1' ? ['windows-slot-0,slot-1,slot-2'] : ['window-slot-0', 'window-slot-1', 'window-slot-2'];
+        expect(slots.map(s => s.detailKey)).toEqual(keys);
+        expect(slots.filter(s => s.isMain)).toHaveLength(1);
+        const targets = (html: string, selector: string) => [...parseHTML(html).document.querySelectorAll(selector)]
+            .map(node => [node.getAttribute('data-detail'), node.getAttribute('data-window-id')]).sort();
+        const expected = slots.map(s => [s.detailKey, s.primaryId]).sort();
+        const paper = newspaperHtml(data!, null, journal!);
+        const advice = journalAdviceHtml(journal!, 'landscape');
+        for (const [html, selector] of [
+            [paper, '.tl-opp-bar'], [paper, '.journal-guide-windows [data-window-id]'],
+            [journalBookHtml(journal!), '.journal-time-strip button'], [advice, '.detail-goal-times button'],
+            [advice, '.schedule-slot-chip'], [journalTimelineDetailHtml(journal!), '.schedule-slot-chip'],
+        ]) expect(targets(html, selector)).toEqual(expected);
+        body.editorial = null;
+        expect(targets(journalBookHtml(journal!), '.chapter-candidates button')).toEqual(expected);
+        const staticPage = pageHtml(data!, 8, null, journal!);
+        for (const key of keys) {
+            expect(staticPage).toContain(`href="#static-${key}"`);
+            expect(staticPage).toContain(`id="static-${key}"`);
+        }
+    });
+
+    it('prints blocked rain rates as a range and locates AQI advisories inside a longer window', async () => {
+        const f = sharedJournalFixture({ aqiByHour: { 8: 151, 9: 158, 11: 161 } });
+        const { journal } = await f.service(f.location.id);
+        const body = journal!.body!;
+        const slot = buildUnifiedWindowSlots(body).find(s => s.goal === 'distant-layers')!;
+        expect(slot.reason).toContain('能见度充足且大气通透，适合表现远景层次。');
+        expect(slot.reason).toContain('08:00–10:00 空气不健康（美国标准 AQI 151–158）');
+        const detail = parseHTML(journalWindowHtml(journal!, slot.primaryId)).document;
+        const evidence = detail.querySelector('[data-detail-section="evidence"]')!.textContent;
+        expect(evidence).toContain('AQI 151–158），户外别久留。适用时段：08:00–10:00');
+        expect(evidence).toContain('AQI 161），户外别久留。适用时段：11:00–12:00');
+        expect(detail.querySelector('.detail-window-model')!.textContent).toContain('4–5 / 5 · 较高至很高');
+        const window = slot.windows[0];
+        window.qualification = 'blocked';
+        window.blockers = [5.5, 7.2, 7.8].map(rate => `雨势较大（约 ${rate} 毫米/小时），别安排户外拍摄。`);
+        expect(buildUnifiedWindowSlots(body, [window])[0].reason).toBe('雨势较大（约 5.5–7.8 毫米/小时），别安排户外拍摄。');
     });
 
     it('keeps qualification, running status and short-window changes even when the exact reason matches', async () => {
@@ -649,22 +711,15 @@ describe('shared journal presentation', () => {
         expect(html).not.toContain('journal-guide-row');
         expect(html).toContain('翻开风光外拍手册');
         const body = journal!.body!;
-        const titleById = new Map(body.genres.flatMap(genre => genre.goals.flatMap(goal => goal.opportunities.map(opportunity => [opportunity.id, opportunity.title] as const))));
-        const guideGroup = body.genres.flatMap(item => {
-            const candidates = body.timeline.windows.filter(window => window.genre === item.genre && window.qualification === 'eligible' && window.status !== 'past');
-            const selected = candidates.some(window => !window.short) ? candidates.filter(window => !window.short) : candidates;
-            const ordered = selected.sort((a, b) => Date.parse(a.range.start) - Date.parse(b.range.start));
-            let group: typeof ordered = [];
-            for (const window of ordered) {
-                if (group.length && titleById.get(group[0].opportunityId) === titleById.get(window.opportunityId) && group.at(-1)!.range.end === window.range.start) group.push(window);
-                else { if (group.length > 1) return [group]; group = [window]; }
-            }
-            return group.length > 1 ? [group] : [];
-        })[0];
-        if (guideGroup) {
-            const target = `windows-${guideGroup.map(window => window.id).join(',')}`;
-            expect(html).toContain(`data-detail="${target}"`);
-            const staticHtml = pageHtml(data!, 8, null, journal!);
+        const chips = [...parseHTML(html).document.querySelectorAll('.journal-guide-windows [data-window-id]')];
+        const staticHtml = pageHtml(data!, 8, null, journal!);
+        for (const chip of chips) {
+            const id = chip.getAttribute('data-window-id');
+            const target = chip.getAttribute('data-detail');
+            const window = body.timeline.windows.find(w => w.id === id)!;
+            expect(window.qualification).toBe('eligible');
+            expect(window.status).not.toBe('past');
+            expect(target).toBe('window-' + id);
             expect(staticHtml).toContain(`href="#static-${target}"`);
             expect(staticHtml).toContain(`id="static-${target}"`);
         }

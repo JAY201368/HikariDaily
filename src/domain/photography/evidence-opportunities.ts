@@ -15,6 +15,22 @@ export const PHOTOGRAPHY_GOALS: Record<PhotographyGoal, GoalDefinition> = {
   "street-colour": { genre: "street", title: "柔光街头色彩", action: "用招牌、衣服和建筑色块组织街头人物关系。", alternative: "贴近门窗和店面拍生活细节。" },
   "blue-city": { genre: "street", title: "蓝调城市轮廓", action: "把深蓝天空留在建筑之间，稳住相机记录城市轮廓。", alternative: "靠近明亮店面拍人物剪影。" },
 };
+export function goalDirectState(goal: PhotographyGoal, light: EvidenceLight): string {
+  switch (goal) {
+    case "distant-layers": return light.transparency.value ?? "unknown";
+    case "blue-city": return light.phase;
+    case "rain-reflections":
+      return light.phase === "blue" || light.phase === "twilight" || light.directDiffuse.value === "twilight" ? "twilight" : "daylight";
+    default: return light.directDiffuse.value ?? "unknown";
+  }
+}
+
+const distantReasons = {
+  clear: "能见度充足且大气通透，适合表现远景层次。",
+  mixed: "能见度支持远景轮廓，大气微朦。",
+  hazy: "能见度达到远景门槛，大气偏浑。",
+  unknown: "能见度支持远景轮廓。",
+};
 export type GoalMatch = { goal: PhotographyGoal; level: 1 | 2 | 3 | 4 | 5; reasons: string[]; evidenceIds: string[]; approximations: string[] };
 /** Goal-specific predicates: rain/fog/hard light can create opportunities without
  * passing through a generic fair-weather score. Levels are ordinal rule outputs. */
@@ -35,7 +51,7 @@ export function matchPhotographyGoals(light: EvidenceLight, readings: EvidenceRe
   };
   add("distant-layers", !!vis && vis.sample.value! >= p.distantVisibilityM,
     light.transparency.value === "clear" && low && !!get("aerosolOpticalDepth550", "1") ? 5 : light.transparency.value === "clear" ? 4 : 3,
-    ["能见度支持远景轮廓，通透分项决定远近反差。", ...light.transparency.reasons], [vis]);
+    [distantReasons[light.transparency.value ?? "unknown"], ...light.transparency.reasons], [vis]);
   add("low-angle-relief", low && direct, 4, ["太阳位置较低且直射占优，地形明暗与投影拉长。"]);
   add("fog-layers", !!fog, 4, ["天气码预报雾，湿度与低能见度共同支持雾景取向。"], [vis, humidity, code], ["雾景机会采用格点雾预报；垂直雾层厚度和地形遮挡缺少观测。"]);
   add("soft-portrait", daylight && diffuse, 4, ["漫射倾向使面部明暗过渡柔和。"]);

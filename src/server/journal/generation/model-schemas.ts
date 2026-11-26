@@ -8,11 +8,13 @@ const qualification = z.enum(['eligible', 'blocked', 'unknown']);
 const status = z.enum(['future', 'ongoing', 'past']);
 const level = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]);
 const genre = z.enum(['landscape', 'portrait', 'street']);
-const component = <T extends string>(values: [
-    T,
-    ...T[]
-]) => z.strictObject({
-    state: z.enum(['assessed', 'unknown']), value: z.enum(values).nullable(), reasons: texts, evidenceIds: texts
+const phase = z.enum(['night', 'blue', 'golden', 'day', 'twilight', 'unknown']);
+const directDiffuse = z.enum(['direct', 'diffuse', 'mixed', 'twilight']).nullable();
+const contrast = z.enum(['strong', 'soft', 'moderate']).nullable();
+const transparency = z.enum(['clear', 'hazy', 'mixed']).nullable();
+const change = z.enum(['changing', 'steady']).nullable();
+const component = <T extends z.ZodType>(value: T) => z.strictObject({
+    state: z.enum(['assessed', 'unknown']), value, reasons: texts, evidenceIds: texts
 });
 export const EvidenceOpportunitySchema = z.strictObject({
     id: text, genre, goal: z.enum(['distant-layers', 'low-angle-relief', 'fog-layers', 'soft-portrait', 'hard-light-portrait', 'rim-light-portrait', 'street-shadows', 'rain-reflections', 'street-colour', 'blue-city']),
@@ -23,6 +25,8 @@ export const EvidenceWindowSchema = z.strictObject({
     id: text, opportunityId: text, genre, range, status,
     remainingRange: range.nullable(), remainingMinutes: num, qualification, selection: z.enum(['main', 'waiting', 'candidate', 'record']),
     short: z.boolean(), level, reasons: texts, blockers: texts, evidenceIds: texts,
+    segments: z.array(z.strictObject({ range, level, phase, directDiffuse, contrast, transparency, change, reasons: texts, unknowns: texts })).optional(),
+    riskIntervals: z.array(z.strictObject({ range, code: RiskNoteSchema.shape.code, blocking: z.boolean(), messages: texts, sourceIds: texts })).optional(),
     weatherCoverage: z.array(z.strictObject({
         evidenceId: text, validTime: instant, validRange: range.nullable(), nativeStepSeconds: nullable, outputStepSeconds: nullable
     })),
@@ -35,12 +39,11 @@ const genreAnalysis = z.strictObject({
     state: genreState, opportunityIds: texts, mainWindowIds: texts, waitingWindowIds: texts, nextWindowId: text.nullable()
 });
 export const PhotographyAnalysisSchema = z.strictObject({
-    schemaVersion: z.literal('photography-analysis-v1'), modelVersion: z.literal('evidence-photography-v1'), parameterVersion: text,
+    schemaVersion: z.literal('photography-analysis-v1'), modelVersion: z.enum(['evidence-photography-v1', 'evidence-photography-v2']), parameterVersion: text,
     inputHash: text, assessedAt: instant, assessedRange: range, coverage: WeatherEvidenceSchema.shape.actualCoverage,
     state, components: z.array(z.strictObject({
         kind: z.literal('inference'), range, altitude: nullable, azimuth: nullable,
-        phase: z.enum(['night', 'blue', 'golden', 'day', 'twilight', 'unknown']), directDiffuse: component(['direct', 'diffuse', 'mixed', 'twilight']),
-        contrast: component(['strong', 'soft', 'moderate']), transparency: component(['clear', 'hazy', 'mixed']), change: component(['changing', 'steady']),
+        phase, directDiffuse: component(directDiffuse), contrast: component(contrast), transparency: component(transparency), change: component(change),
         reasons: texts, evidenceIds: texts, unknowns: texts, approximations: texts, notes: texts.optional()
     })),
     reasons: texts, evidenceIds: texts, opportunities: z.array(EvidenceOpportunitySchema), windows: z.array(EvidenceWindowSchema),

@@ -4,7 +4,7 @@ import { anomaliesHtml, sourcesNoScriptHtml, sourceRecordHtml } from './sources-
 import type { Briefing, Genre, Hour, Metric, RecommendedWindow } from '../../domain/types';
 import { AIR_UNITS, WEATHER_UNITS } from '../../domain/schemas';
 import { shanghaiIso, windowStatus } from '../../domain/time';
-import { compactTimeRange } from './journal-format';
+import { compactTimeRange, genreNames } from './journal-format';
 import { template } from './template';
 import { filmLabel } from './film-illustration';
 import type { AdviceEnhancementResult, GenreEnhancement } from '../../domain/workspace/advice';
@@ -13,7 +13,7 @@ import type { AdviceEnhancementResult, GenreEnhancement } from '../../domain/wor
 export const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const e = escapeHtml;
 export const genres = ['landscape', 'portrait', 'street'] as const;
-export const genreNames: Record<Genre, string> = { landscape:'风光', portrait:'人像', street:'街拍' };
+export { genreNames };
 const states = {ready:'数据可用',partial:'部分数据可用',stale:'使用允许范围内的旧数据',unavailable:'气象数据不可用'};
 export const metricStates = {ok:'有效',missing:'缺失',stale:'旧数据',conflict:'来源分歧'};
 export const time = (v: string | null) => v ? shanghaiIso(v).slice(11,16) : '—';

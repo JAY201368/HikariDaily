@@ -16,6 +16,7 @@ export function browserJournal(options: {
     date?: string;
     backgroundUpdating?: boolean;
     variedWeather?: boolean;
+    aqiByHour?: Readonly<Record<number, number>>;
 } = {}): BriefingResult {
     const script = `import {sharedJournalFixture} from './tests/fixtures/shared-journal.ts';const f=sharedJournalFixture(${JSON.stringify(options)});console.log(JSON.stringify(await f.service(f.location.id)));`;
     return JSON.parse(execFileSync(process.execPath, ['--conditions=react-server', '--import', 'tsx', '--input-type=module', '-e', script], { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 }));

@@ -39,6 +39,16 @@ describe('journal graphics', () => {
         expect(html).toContain('天气风险阻断');
     });
 
+    it('prefers the last row used by the same goal when several rows are free', async () => {
+        const fixture = sharedJournalFixture();
+        const { data, journal } = await fixture.service(fixture.location.id);
+        const base = journal!.body!.timeline.windows[0];
+        const bar = (goal: string, start: number, end: number) => ({ ...base, opportunityId: goal,
+            range: { start: data!.hours[start].start, end: data!.hours[end].start } });
+        const rows = packOpportunityBars([bar('terrain', 6, 9), bar('skyline', 7, 10), bar('skyline', 12, 14)], Date.parse(data!.hours[0].start));
+        expect(rows.map(row => row.map(bar => bar.window.opportunityId))).toEqual([['terrain'], ['skyline', 'skyline']]);
+    });
+
     it('merges adjacent daylight with matching readings and groups both nights into a single row', async () => {
         const fixture = sharedJournalFixture();
         const { journal } = await fixture.service(fixture.location.id);

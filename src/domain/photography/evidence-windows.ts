@@ -4,7 +4,7 @@ import { shanghaiIso, toEpoch, windowStatus } from "../time";
 import { assessRecommendationEligibility } from "./risks";
 import { chooseReading, hourlyPrecipitationReadings, stableIdentity, uniqueStrings, type EvidenceReading } from "./evidence-sampling";
 import { PHOTOGRAPHY_GOAL_UNITS } from "./evidence-units";
-import type { EvidenceOpportunity, EvidencePhotographyParameters, EvidenceRange, EvidenceWindow } from "./evidence-types";
+import type { EvidenceOpportunity, EvidencePhotographyParameters, EvidenceRange, EvidenceWindow, EvidenceWindowRiskInterval, EvidenceWindowSegment } from "./evidence-types";
 
 function metric(readings: EvidenceReading[], field: string): Metric<number> {
   const unit = PHOTOGRAPHY_GOAL_UNITS[field];
@@ -65,12 +65,50 @@ export function projectEvidenceWindows(windows: EvidenceWindow[], now: string | 
   return projected;
 }
 export type DraftOpportunity = { opportunity: EvidenceOpportunity; window: EvidenceWindow; signature: string };
+const segmentState = (s: EvidenceWindowSegment) =>
+  JSON.stringify([s.level, s.phase, s.directDiffuse, s.contrast, s.transparency, s.change, s.unknowns]);
+
+function appendSegments(target: EvidenceWindowSegment[], incoming: EvidenceWindowSegment[]) {
+  for (const segment of incoming) {
+    const last = target.at(-1);
+    if (last && Date.parse(last.range.end) === Date.parse(segment.range.start) && segmentState(last) === segmentState(segment)) {
+      last.range.end = segment.range.end;
+      last.reasons = uniqueStrings([...last.reasons, ...segment.reasons]);
+    } else target.push(structuredClone(segment));
+  }
+}
+
+function mergeRiskIntervals(intervals: EvidenceWindowRiskInterval[]) {
+  const spans: EvidenceWindowRiskInterval[] = [];
+  const lastByHazard = new Map<string, EvidenceWindowRiskInterval>();
+  for (const interval of intervals.sort((a, b) => Date.parse(a.range.start) - Date.parse(b.range.start) || a.code.localeCompare(b.code))) {
+    const key = JSON.stringify([interval.code, interval.blocking]);
+    const last = lastByHazard.get(key);
+    if (last && Date.parse(interval.range.start) <= Date.parse(last.range.end)) {
+      if (Date.parse(interval.range.end) > Date.parse(last.range.end)) last.range.end = interval.range.end;
+      last.messages = uniqueStrings([...last.messages, ...interval.messages]);
+      last.sourceIds = uniqueStrings([...last.sourceIds, ...interval.sourceIds]);
+    } else {
+      const span = structuredClone(interval);
+      spans.push(span);
+      lastByHazard.set(key, span);
+    }
+  }
+  return spans;
+}
+
 export function mergeEvidenceOpportunities(drafts: DraftOpportunity[], locationId: string) {
   const merged: DraftOpportunity[] = [];
   for (const draft of [...drafts].sort((a, b) => a.opportunity.goal.localeCompare(b.opportunity.goal) || Date.parse(a.window.range.start) - Date.parse(b.window.range.start))) {
     const previous = merged.at(-1);
-    if (previous && previous.signature === draft.signature && previous.opportunity.goal === draft.opportunity.goal && previous.window.range.end === draft.window.range.start) {
-      previous.window.range.end = draft.window.range.end;
+    if (previous && previous.signature === draft.signature && previous.opportunity.goal === draft.opportunity.goal && Date.parse(previous.window.range.end) === Date.parse(draft.window.range.start)) {
+      previous.window.range = { start: previous.window.range.start, end: draft.window.range.end };
+      previous.window.level = Math.max(previous.window.level, draft.window.level) as EvidenceWindow["level"];
+      previous.opportunity.level = Math.max(previous.opportunity.level, draft.opportunity.level) as EvidenceOpportunity["level"];
+      previous.window.blockers = uniqueStrings([...previous.window.blockers, ...draft.window.blockers]);
+      previous.window.astronomicalRanges.push(...draft.window.astronomicalRanges);
+      if (draft.window.segments) appendSegments(previous.window.segments ??= [], draft.window.segments);
+      if (draft.window.riskIntervals) (previous.window.riskIntervals ??= []).push(...draft.window.riskIntervals);
       previous.window.weatherCoverage.push(...draft.window.weatherCoverage);
       previous.window.evidenceIds = uniqueStrings([...previous.window.evidenceIds, ...draft.window.evidenceIds]);
       previous.window.reasons = uniqueStrings([...previous.window.reasons, ...draft.window.reasons]);
@@ -84,6 +122,9 @@ export function mergeEvidenceOpportunities(drafts: DraftOpportunity[], locationI
     const identity = stableIdentity([locationId, opportunity.genre, opportunity.goal, window.range]);
     opportunity.id = `opportunity:${identity}`;
     window.opportunityId = opportunity.id; window.id = `window:${identity}`; opportunity.windowIds = [window.id];
+    const astronomy = new Map(window.astronomicalRanges.map(a => [JSON.stringify([a.phase, a.range.start, a.range.end]), a]));
+    window.astronomicalRanges = [...astronomy.values()].sort((a, b) => Date.parse(a.range.start) - Date.parse(b.range.start));
+    if (window.riskIntervals) window.riskIntervals = mergeRiskIntervals(window.riskIntervals);
     const coverage = new Map(window.weatherCoverage.map((r) => [JSON.stringify(r), r]));
     window.weatherCoverage = [...coverage.values()];
     return { opportunity, window };

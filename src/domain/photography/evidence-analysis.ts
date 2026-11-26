@@ -3,12 +3,15 @@ import { calculateSolarEvents, calculateSolarPosition } from "../solar";
 import { shanghaiIso, toEpoch } from "../time";
 import { photographyTimeSelection } from "./time-projection";
 import { assessEvidenceLight } from "./evidence-light";
-import { matchPhotographyGoals, PHOTOGRAPHY_GOALS } from "./evidence-opportunities";
+import { goalDirectState, matchPhotographyGoals, PHOTOGRAPHY_GOALS } from "./evidence-opportunities";
 import { readingsAt, readingRange, stableIdentity, uniqueStrings } from "./evidence-sampling";
 import { astronomicalRanges, mergeEvidenceOpportunities, projectEvidenceWindows, qualifyEvidenceWindow, weatherCoverage, type DraftOpportunity } from "./evidence-windows";
 import { DEFAULT_EVIDENCE_PHOTOGRAPHY_PARAMETERS, EVIDENCE_PHOTOGRAPHY_MODEL_VERSION,
   EVIDENCE_PHOTOGRAPHY_SCHEMA_VERSION, type EvidencePhotographyInput, type EvidencePhotographyAnalysis,
   type EvidencePhotographyParameters, type PhotographyGoal } from "./evidence-types";
+
+const blockerSignature = (blockers: readonly string[]) =>
+  uniqueStrings(blockers.map(text => text.replace(/[+-]?\d+(?:\.\d+)?/gu, "#")));
 
 export function validateEvidencePhotographyParameters(p: EvidencePhotographyParameters) {
   if (!p || typeof p.parameterVersion !== "string" || !p.parameterVersion.trim() ||
@@ -115,8 +118,12 @@ export function analyzeEvidencePhotography(input: EvidencePhotographyInput): Evi
         windowIds: [], reasons, evidenceIds, unknowns: partUnknowns, approximations: uniqueStrings([...light.approximations, ...match.approximations]) },
       window: { id: "pending", opportunityId: "pending", genre: info.genre, range, status: "future", remainingRange: range, remainingMinutes: (to - from) / 60000,
         qualification: gate.qualification, selection: "candidate", short: false, level, reasons, blockers: gate.blockers,
+        segments: [{ range: { ...range }, level, phase: light.phase, directDiffuse: light.directDiffuse.value, contrast: light.contrast.value,
+          transparency: light.transparency.value, change: light.change.value, reasons: match.reasons, unknowns: partUnknowns }],
+        riskIntervals: gate.risks.map(risk => ({ range: { start: risk.start, end: risk.end }, code: risk.code,
+          blocking: risk.code !== "air-quality", messages: [risk.message], sourceIds: uniqueStrings(risk.sourceIds) })),
         evidenceIds, weatherCoverage: weatherCoverage(readings), astronomicalRanges: astro.filter((a) => Date.parse(a.range.start) < to && Date.parse(a.range.end) > from) },
-      signature: JSON.stringify([match.goal, level, gate.qualification, gate.blockers, light.phase, light.directDiffuse.value, light.transparency.value, light.change.value]) });
+      signature: JSON.stringify([match.goal, gate.qualification, blockerSignature(gate.blockers), goalDirectState(match.goal, light)]) });
     }
   }
   const merged = mergeEvidenceOpportunities(drafts, evidence.target.locationId);
