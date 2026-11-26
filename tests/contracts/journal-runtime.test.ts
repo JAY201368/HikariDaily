@@ -596,7 +596,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const {lease,original} = await interruptedCandidate(s,'pending',true);
         const table = reason === 'candidate-digest' ? 'journal_candidates' : 'journal_generation_analysis';
         const trigger = reason === 'candidate-digest' ? 'journal_candidate_content_immutable' : 'journal_generation_analysis_immutable';
-        const path = reason === 'candidate-digest' ? '{body,headline,short}' : '{trace,0}';
+        const path = reason === 'candidate-digest' ? '{body,editorial,frontPage,headline}' : '{trace,0}';
         const originalDigest = reason === 'candidate-digest' ? original.candidateDigest : original.auditDigest;
         await pool.query(`ALTER TABLE ${table} DISABLE TRIGGER ${trigger}`);
         try { await pool.query(`UPDATE ${table} SET payload=jsonb_set(payload,$1,'\"modified\"') WHERE digest=$2`,[path,originalDigest]); }
@@ -639,8 +639,11 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
     it('T10B A2 rejects a digest-valid candidate without authored analysis', async () => {
         const s = setup();
         const save = s.store.saveCandidate.bind(s.store);
-        vi.spyOn(s.store,'saveCandidate').mockImplementationOnce((lease,body,metadata,audit) =>
-            save(lease,body,metadata,{...audit!,ai:null}));
+        vi.spyOn(s.store,'saveCandidate').mockImplementationOnce((lease,body,metadata,audit) => {
+            const unauthored = {...audit!};
+            delete unauthored.v3Audit;
+            return save(lease,body,metadata,unauthored);
+        });
         const {lease} = await interruptedCandidate(s,'pending',true);
         clock += 60001;
         await restarted(s).generateOne();
@@ -825,9 +828,10 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
 
     it('diagnostics retain the failure code and audit for a superseded in-flight call', async () => {
         let supersede: () => Promise<unknown> = async () => {};
-        const model = syntheticModel(async () => {
+        const receipt = syntheticModel();
+        const model = syntheticModel(async request => {
             await supersede();
-            throw new SiteModelError('SITE_MODEL_CANCELLED');
+            throw new SiteModelError('SITE_MODEL_CANCELLED', undefined, await receipt.model(request));
         });
         const s = setup({ model });
         await s.visit();
@@ -852,7 +856,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
     it('diagnostics retain checkpoint usage when the target changes before candidate save', async () => {
         let supersede: () => Promise<unknown> = async () => {};
         const model = syntheticModel(async request => {
-            if (request.allowedWriteKeys.some(key => key === 'headline')) await supersede();
+            if (request.purpose === 'v3-author' && request.allowedWriteKeys[0] === 'front-page') await supersede();
         });
         const s = setup({ model });
         await s.visit();

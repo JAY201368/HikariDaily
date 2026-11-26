@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { FusionParameters } from '../../../../domain/photography/fusion';
 import { callSiteModel, SiteModelError, type SiteModelExecution, type SiteModelRequest } from '../../model';
 import type { SiteHttpStageParams } from '../../model/profile-settings';
-import { digest } from '../../store/contracts';
+import { digest, JournalStoreError } from '../../store/contracts';
 import type { KnowledgeSelection, ModelArtifact } from '../contracts';
 import { readUniqueModelJson } from '../model-json';
 import { applyChiefResponse, chiefPrompt, ChiefEditorWireSchema } from './chief-editor';
@@ -106,15 +106,22 @@ class Edition {
                 fault = error;
                 execution = error.execution;
             }
-            await this.verify();
-            const retry = await this.change(({progress}) => {
-                settle(progress.usage, execution);
-                if (fault?.retryClass !== 'transport' || progress.technicalRetriesUsed >= limits.technicalRetries) return false;
-                const backoff = [10_000, 30_000, 60_000][progress.technicalRetriesUsed++];
-                const retryAt = Date.parse(execution?.receipt?.retryAfterAt ?? '') || 0;
-                progress.retryNotBeforeAt = new Date(Math.max(Date.parse(progress.retryNotBeforeAt ?? '') || 0, this.now() + backoff, retryAt)).toISOString();
-                return true;
-            });
+            let retry: boolean;
+            try {
+                await this.verify();
+                retry = await this.change(({progress}) => {
+                    settle(progress.usage, execution);
+                    if (fault?.retryClass !== 'transport' || progress.technicalRetriesUsed >= limits.technicalRetries) return false;
+                    const backoff = [10_000, 30_000, 60_000][progress.technicalRetriesUsed++];
+                    const retryAt = Date.parse(execution?.receipt?.retryAfterAt ?? '') || 0;
+                    progress.retryNotBeforeAt = new Date(Math.max(Date.parse(progress.retryNotBeforeAt ?? '') || 0, this.now() + backoff, retryAt)).toISOString();
+                    return true;
+                });
+            } catch (error) {
+                // Retired attempts can still record the provider's cancellation in their audit.
+                if (fault?.code === 'SITE_MODEL_CANCELLED' && error instanceof JournalStoreError && error.code === 'LEASE_LOST') throw fault;
+                throw error;
+            }
             if (retry) continue;
             if (fault?.retryClass === 'transport') throw new Exhausted('JOURNAL_V3_TECHNICAL_RETRIES_EXHAUSTED', {cause: fault});
             if (fault && fault.retryClass !== 'format') throw fault;
