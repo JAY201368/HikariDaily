@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { AUTH_NAVIGATION, ACCOUNT_DELETED } from '../account/navigation';
-import { useWorkspaceAccount } from '../account/account';
+import { emptyPlannerSync, useWorkspaceAccount } from '../account/account';
 import { activePeer, dockLift, forgetPeer, objectMotion, preparePeerDock, rectTransform, registerPeer, requestPeer } from '../prototype-frontend/peer-objects';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
 import type { Briefing, Genre } from '@/domain/types';
@@ -18,9 +18,8 @@ import './shell.css';
 
 type Props = { briefing?: Briefing; hour: number | null; genre: Genre; advice: AdviceEnhancementResult | null };
 export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
-  const { owner, openAccount, registerPlannerSync } = useWorkspaceAccount();
+  const { owner, registerPlannerSync } = useWorkspaceAccount();
   const dialog = useRef<HTMLDialogElement>(null);
-  const syncDialog = useRef<HTMLDialogElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const root = useRef<ShadowRoot | null>(null);
   const runtime = useRef<PlannerRuntime | null>(null);
@@ -90,7 +89,6 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
 
   useEffect(() => {
     let disposed = false;
-    syncDialog.current?.close();
     if (!owner) return;
     void localGet<boolean>('settings', `sync:${owner.id}`).then(enabled => { if (!disposed && enabled) setEnabledOwner(owner.id); });
     return () => { disposed = true; };
@@ -165,34 +163,47 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
     return () => { disposed = true; observer.disconnect(); unregister(); forgetPeer('planner'); document.removeEventListener('click', click); reader.close(); unlockModalPage(lock); };
   }, []);
 
-  const syncChoices = useCallback(async () => {
-    if (!owner) { openAccount(); return; }
-    try {
-      await storage.current?.flush();
-      const guest = await localGet<LocalRecord>('notebooks', 'guest');
-      setGuestCount((guest?.notebook.plans.length ?? 0) + (guest?.notebook.trash.length ?? 0));
-      setSyncMessage('');
-    } catch (error) { setSyncMessage((error as Error).message); }
-    syncDialog.current?.showModal();
-  }, [owner, openAccount]);
-  useEffect(() => registerPlannerSync(() => { void syncChoices(); }), [registerPlannerSync, syncChoices]);
-  async function enableSync(importLocal: boolean) {
-    if (!owner || busy) return;
-    const ownerId = owner.id;
-    setBusy(true); setSyncMessage('');
-    const session = new PlannerStorage(ownerId);
-    try {
-      await storage.current?.flush();
-      await storage.current?.sync();
-      await session.load();
-      if (importLocal) await session.importGuest();
-      await session.flush();
-      if (ownerRef.current !== ownerId) return;
-      await localPut('settings', `sync:${ownerId}`, true);
-      setEnabledOwner(ownerId); setReload(value => value + 1); syncDialog.current?.close();
-    } catch (error) { setSyncMessage((error as Error).message); }
-    finally { session.destroy(); setBusy(false); }
-  }
+  useEffect(() => () => registerPlannerSync(emptyPlannerSync), [registerPlannerSync]);
+
+  useEffect(() => {
+    async function refreshGuestCount() {
+      try {
+        await storage.current?.flush();
+        const guest = await localGet<LocalRecord>('notebooks', 'guest');
+        setGuestCount((guest?.notebook.plans.length ?? 0) + (guest?.notebook.trash.length ?? 0));
+        setSyncMessage('');
+      } catch (error) { setSyncMessage((error as Error).message); }
+    }
+    async function enableSync(importLocal: boolean) {
+      if (!owner || busy) return;
+      const ownerId = owner.id;
+      setBusy(true); setSyncMessage('');
+      const session = new PlannerStorage(ownerId);
+      try {
+        await storage.current?.flush();
+        await storage.current?.sync();
+        await session.load();
+        if (importLocal) await session.importGuest();
+        await session.flush();
+        if (ownerRef.current !== ownerId) return;
+        await localPut('settings', `sync:${ownerId}`, true);
+        setEnabledOwner(ownerId); setReload(value => value + 1);
+      } catch (error) { setSyncMessage((error as Error).message); }
+      finally { session.destroy(); setBusy(false); }
+    }
+    async function disableSync() {
+      if (!scope || busy) return;
+      setBusy(true); setSyncMessage('');
+      try {
+        await storage.current?.flush();
+        if (ownerRef.current !== scope) return;
+        await localPut('settings', `sync:${scope}`, false);
+        setEnabledOwner(null);
+      } catch (error) { setSyncMessage((error as Error).message); }
+      finally { setBusy(false); }
+    }
+    registerPlannerSync({ ready: true, enabled: Boolean(scope), guestCount, busy, message: syncMessage, enableSync, disableSync, refreshGuestCount });
+  }, [owner, scope, guestCount, busy, syncMessage, registerPlannerSync]);
   async function retryOrMerge() {
     try {
       if (!ready) { setReload(value => value + 1); return; }
@@ -247,14 +258,6 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
       <p className={`shooting-storage-status${failed ? ' error' : ''}`} role="status">{visibleMessage}{failed && <button onClick={() => void retryOrMerge()}>{message.includes('另一') ? '保留两份并合并' : '重试'}</button>}</p>
       {remoteChanged && <p className="shooting-storage-status">另一处有更新 <button onClick={() => void storage.current?.flush().then(() => { setRemoteChanged(false); setReload(value => value + 1); }).catch(error => { setFailed(true); setMessage(error.message); })}>载入最新计划</button></p>}
       <div ref={host} className="shooting-reader-host" hidden={!ready} />
-    </dialog>
-    <dialog ref={syncDialog} className="shooting-sync" aria-label="导入与同步">
-      <h2>同步到 {owner?.username}</h2><p>本机共有 {guestCount} 份计划。导入后，本机原稿继续保留，账户副本自动同步。</p>
-      <button disabled={busy} onClick={() => void enableSync(true)}>导入本机计划并开启同步</button>
-      <button disabled={busy} onClick={() => void enableSync(false)}>仅开启账户同步</button>
-      {syncMessage && <p role="alert">{syncMessage}</p>}
-      {scope && <button disabled={busy} onClick={() => void storage.current?.flush().then(async () => { await localPut('settings', `sync:${scope}`, false); setEnabledOwner(null); syncDialog.current?.close(); }).catch(error => setSyncMessage(error.message))}>使用本机计划</button>}
-      <button disabled={busy} onClick={() => syncDialog.current?.close()}>{scope ? '返回账户计划' : '继续本机使用'}</button>
     </dialog>
   </>;
 }

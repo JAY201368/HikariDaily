@@ -10,6 +10,7 @@ test("account folder preserves drafts and protects them on close", async ({ page
     if (route.request().method() === "PUT") { const input = route.request().postDataJSON(); config = { ...config, baseUrl: input.baseUrl, model: input.model, version: 2 }; }
     await route.fulfill({ json: { data: config, error: null } });
   });
+  await page.route("**/api/workspace/model/probe", route => route.fulfill({ json: { data: {}, error: null } }));
   await page.goto("/");
   await page.getByRole("button", { name: "账户菜单" }).click();
   await expect(page.getByText("photo@example.com")).toBeVisible();
@@ -22,6 +23,10 @@ test("account folder preserves drafts and protects them on close", async ({ page
   await dialog.getByLabel("模型名称").fill("edited-model");
   await dialog.getByLabel("API Key（每次更新需重新输入）").fill("secret-test-key");
   await dialog.getByRole("button", { name: /拍摄计划/ }).click();
+  await expect(dialog.getByRole("button", { name: "导入本机计划并开启同步" })).toBeVisible();
+  const dialogBox = await dialog.boundingBox();
+  expect(dialogBox?.height).toBeLessThan(500);
+  await expect(page.locator("dialog.shooting-sync")).toHaveCount(0);
   await dialog.getByRole("button", { name: /模型/ }).click();
   await expect(dialog.getByLabel("模型名称")).toHaveValue("edited-model");
   await page.keyboard.press("Escape");
@@ -30,6 +35,9 @@ test("account folder preserves drafts and protects them on close", async ({ page
   await expect(dialog.getByLabel("模型名称")).toHaveValue("edited-model");
   await dialog.getByRole("button", { name: "保存配置" }).click();
   await expect(dialog.getByText("配置已保存；请检测所需能力")).toBeVisible();
+  await dialog.getByRole("button", { name: "检测三项能力" }).click();
+  await expect(dialog.getByText("能力检测已完成")).toBeVisible();
+  await expect(dialog.getByText("← 返回模型概览")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
   await expect(page.getByRole("button", { name: "账户菜单" })).toBeFocused();
@@ -44,7 +52,7 @@ test("account deletion offers verification and retry on failure", async ({ page 
   await page.getByRole("button", { name: "账户菜单" }).click();
   await page.getByRole("button", { name: "账户设置" }).click();
   await page.getByRole("button", { name: /注销账户/ }).click();
-  await expect(page.getByText("注销将删除登录身份", { exact: false })).toBeVisible();
+  await expect(page.getByText("删除登录身份", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "发送注销验证码" }).click();
   await expect(page.getByText("注销验证码已发送至账户邮箱")).toBeVisible();
   await page.getByLabel("邮箱验证码").fill("123456");
@@ -85,4 +93,23 @@ test("pending deletion opens the retry flow and keeps other settings unavailable
   await expect(page.getByRole("button", { name: "重试完成注销" })).toBeEnabled();
   await expect(page.getByRole("navigation", { name: "设置分类" }).getByRole("button", { name: /拍摄计划/ })).toBeDisabled();
   await expect(page.getByRole("navigation", { name: "设置分类" }).getByRole("button", { name: /模型/ })).toBeDisabled();
+});
+
+
+test("identical identity is shown once and unconfigured model opens inline", async ({ page }) => {
+  const emailOwner = { ...owner, username: owner.email };
+  await page.route("**/api/workspace/auth/session", route => route.fulfill({ json: { data: emailOwner, error: null } }));
+  await page.route("**/api/workspace/model", route => route.fulfill({ json: { data: { ...initialModel, configured: false, baseUrl: null, model: null }, error: null } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "账户菜单" }).click();
+  await expect(page.locator(".account-menu-identity").getByText(owner.email)).toHaveCount(1);
+  await page.getByRole("button", { name: "账户设置" }).click();
+  const dialog = page.getByRole("dialog", { name: "全局账户与模型设置" });
+  await expect(dialog.locator(".account-identity").getByText(owner.email)).toHaveCount(1);
+  await dialog.getByRole("button", { name: "模型", exact: true }).click();
+  await expect(dialog.getByLabel("服务地址")).toBeVisible();
+  await expect(dialog.getByLabel("模型名称")).toBeVisible();
+  await expect(dialog.getByLabel("API Key（每次更新需重新输入）")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
 });

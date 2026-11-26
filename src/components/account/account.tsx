@@ -13,9 +13,11 @@ export function announceWorkspaceChange() {
   try { localStorage.setItem(WORKSPACE_STORAGE, crypto.randomUUID()); } catch { }
 }
 type Account = { id: string; username: string; email: string; deletionStage?: string };
+export type PlannerSync = { ready: boolean; enabled: boolean; guestCount: number; busy: boolean; message: string; enableSync: (importLocal: boolean) => Promise<void>; disableSync: () => Promise<void>; refreshGuestCount: () => Promise<void> };
+export const emptyPlannerSync: PlannerSync = { ready: false, enabled: false, guestCount: 0, busy: false, message: "", enableSync: async () => {}, disableSync: async () => {}, refreshGuestCount: async () => {} };
 type AccountContext = { owner: Account | null; config: ModelConfigView | null; booting: boolean; epoch: number;
   accountBusy: boolean; runAccountAction: (task: () => Promise<unknown>) => Promise<void>; refreshConfig: () => Promise<void>; openAccount: () => void;
-  requestPlannerSync: () => void; registerPlannerSync: (handler: () => void) => () => void; };
+  plannerSync: PlannerSync; registerPlannerSync: (state: PlannerSync) => void; };
 const Context = createContext<AccountContext | null>(null);
 export function useWorkspaceAccount() { const value = useContext(Context); if (!value) throw Error("WorkspaceAccountProvider missing"); return value; }
 /** One authoritative client identity; private readers still fence every resource response. */
@@ -34,7 +36,8 @@ export function WorkspaceAccountProvider({ children }: { children: ReactNode }) 
   const latestConfig = useRef<ModelConfigView | null>(null);
   const ownerRef = useRef<Account | null>(null), generation = useRef(0), request = useRef(0), modelRequest = useRef(0);
   const dialog = useRef<HTMLDialogElement>(null), closeButton = useRef<HTMLButtonElement>(null), returnFocus = useRef<HTMLElement | null>(null), scrollLock = useRef(Symbol("account"));
-  const plannerSyncAction = useRef<(() => void) | null>(null);
+  const [plannerSync, setPlannerSync] = useState<PlannerSync>(emptyPlannerSync);
+  const registerPlannerSync = useCallback((state: PlannerSync) => setPlannerSync(state), []);
   const replaceOwner = useCallback((next: Account | null) => {
     if (ownerRef.current?.id === next?.id && ownerRef.current?.deletionStage === next?.deletionStage) { ownerRef.current = next; setOwner(next); return; }
     generation.current++; modelRequest.current++;
@@ -52,14 +55,6 @@ export function WorkspaceAccountProvider({ children }: { children: ReactNode }) 
     finally { if (token === request.current) setBooting(false); }
   }, [replaceOwner, refreshConfig]);
   const invalidateRequests = useCallback(() => { request.current++; modelRequest.current++; }, []);
-  const registerPlannerSync = useCallback((handler: () => void) => {
-    plannerSyncAction.current = handler;
-    return () => { if (plannerSyncAction.current === handler) plannerSyncAction.current = null; };
-  }, []);
-  const requestPlannerSync = useCallback(() => {
-    if (plannerSyncAction.current) plannerSyncAction.current();
-    else setMessage("拍摄计划本正在载入，请稍后重试");
-  }, []);
   useEffect(() => {
     queueMicrotask(() => void revalidate()); const changed = () => { setConfig(null); void revalidate(); };
     const storage = (event: StorageEvent) => { if (event.key === WORKSPACE_STORAGE || event.key === null) changed(); };
@@ -73,12 +68,12 @@ export function WorkspaceAccountProvider({ children }: { children: ReactNode }) 
   const keepEditing = () => { setConfirmClose(false); requestAnimationFrame(() => closeButton.current?.focus()); };
   function signedOut() { request.current++; replaceOwner(null); announceWorkspaceChange(); }
   function deleted() { signedOut(); setMessage("账户与私人资料已注销"); }
-  return <Context.Provider value={{ owner, config, booting, epoch, refreshConfig, openAccount, accountBusy, runAccountAction, requestPlannerSync, registerPlannerSync }}>{children}
-    <dialog ref={dialog} className="workspace-account-dialog account-app" aria-label="全局账户与模型设置" onCancel={event => { event.preventDefault(); if (confirmClose) keepEditing(); else requestClose(); }} onClose={() => { if (dialog.current?.open) return; setAccountOpen(false); unlockModalPage(scrollLock.current); const target = returnFocus.current?.isConnected ? returnFocus.current : document.querySelector<HTMLElement>(".header-account"); target?.focus({ preventScroll: true }); }}>
+  return <Context.Provider value={{ owner, config, booting, epoch, refreshConfig, openAccount, accountBusy, runAccountAction, plannerSync, registerPlannerSync }}>{children}
+    <dialog ref={dialog} className="workspace-account-dialog account-app" aria-label="全局账户与模型设置" onClick={event => { if (event.target === event.currentTarget) { if (confirmClose) keepEditing(); else requestClose(); } }} onCancel={event => { event.preventDefault(); if (confirmClose) keepEditing(); else requestClose(); }} onClose={() => { if (dialog.current?.open) return; setAccountOpen(false); unlockModalPage(scrollLock.current); const target = returnFocus.current?.isConnected ? returnFocus.current : document.querySelector<HTMLElement>(".header-account"); target?.focus({ preventScroll: true }); }}>
       <div className="workspace-account-heading"><span>逐光 · 账户设置</span><button ref={closeButton} aria-label="关闭账户设置" onClick={requestClose}>×</button></div>
-      {accountOpen && (owner ? <Settings key={`${owner.id}:${epoch}:${formEpoch}`} onDirtyChange={setDirty} onDeleted={deleted} /> : <section className="account-gate"><h1>登录逐光</h1><button onClick={() => { close(); openAccount(); }}>重新连接登录页</button></section>)}
-      {message && <p role="alert">{message}</p>}
-      {confirmClose && <div className="account-confirm-shade"><div className="account-confirm" onKeyDown={event => { if (event.key !== "Tab") return; const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"); if (event.shiftKey && document.activeElement === buttons[0]) { event.preventDefault(); buttons[buttons.length - 1]?.focus(); } else if (!event.shiftKey && document.activeElement === buttons[buttons.length - 1]) { event.preventDefault(); buttons[0]?.focus(); } }} role="alertdialog" aria-modal="true" aria-labelledby="account-confirm-title" aria-describedby="account-confirm-copy"><p className="account-kicker">UNSAVED CHANGES</p><h2 id="account-confirm-title">还有未保存的修改</h2><p id="account-confirm-copy">关闭后，本次模型配置的修改将被放弃。</p><div className="account-actions"><button className="account-primary" autoFocus onClick={keepEditing}>继续编辑</button><button className="account-secondary account-danger" onClick={close}>放弃并关闭</button></div></div></div>}
+      {accountOpen && (owner ? <Settings key={`${owner.id}:${epoch}:${formEpoch}`} onDirtyChange={setDirty} onDeleted={deleted} providerMessage={message} clearProviderMessage={() => setMessage("")} /> : <section className="account-gate"><h1>登录逐光</h1><button onClick={() => { close(); openAccount(); }}>重新连接登录页</button></section>)}
+      {message && !owner && <p role="alert">{message}</p>}
+      {confirmClose && <div className="account-confirm-shade"><div className="account-confirm" onKeyDown={event => { if (event.key !== "Tab") return; const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"); if (event.shiftKey && document.activeElement === buttons[0]) { event.preventDefault(); buttons[buttons.length - 1]?.focus(); } else if (!event.shiftKey && document.activeElement === buttons[buttons.length - 1]) { event.preventDefault(); buttons[0]?.focus(); } }} role="alertdialog" aria-modal="true" aria-labelledby="account-confirm-title" aria-describedby="account-confirm-copy"><h2 id="account-confirm-title">还有未保存的修改</h2><p id="account-confirm-copy">关闭后，本次模型配置的修改将被放弃。</p><div className="account-actions"><button className="account-primary" autoFocus onClick={keepEditing}>继续编辑</button><button className="account-secondary account-danger" onClick={close}>放弃并关闭</button></div></div></div>}
     </dialog>
   </Context.Provider>;
 }
@@ -98,7 +93,7 @@ export function WorkspaceAccountButton() {
   return <div className="account-menu-wrap" ref={menu}>
     <button ref={trigger} className="header-account account-avatar" aria-label="账户菜单" aria-expanded={menuOpen} aria-controls="account-menu" disabled={accountBusy} onClick={() => { setError(""); setMenuOpen(open => !open); }}>{mark}</button>
     {menuOpen && <div className="account-menu" id="account-menu" aria-label="账户菜单">
-      <div className="account-menu-identity"><span className="account-menu-avatar" aria-hidden="true">{mark}</span><div><strong>{owner.username}</strong><span>{owner.email}</span></div></div>
+      <div className="account-menu-identity"><span className="account-menu-avatar" aria-hidden="true">{mark}</span><div><strong>{owner.username?.trim() || owner.email}</strong>{owner.username?.trim() && owner.username.trim() !== owner.email && <span>{owner.email}</span>}</div></div>
       <button type="button" onClick={() => { setMenuOpen(false); trigger.current?.focus(); openAccount(); }}>账户设置 <span aria-hidden="true">→</span></button>
       <button type="button" disabled={accountBusy} onClick={() => { setError(""); void runAccountAction(async () => { await authAction("sign-out"); announceWorkspaceChange(); }).then(() => setMenuOpen(false)).catch((err: Error) => setError(err.message)); }}>退出登录</button>
       {error && <p role="alert">{error}</p>}
