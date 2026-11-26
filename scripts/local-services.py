@@ -149,7 +149,8 @@ def start(run_lock):
         fcntl.flock(run_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         if (STATE / "ready").exists() and homepage_is_ready() and WAKE.is_socket():
-            print(f"服务已运行，{ORIGIN}")
+            subprocess.run([*SERVER_NODE, "scripts/local-journal-model.ts"], check=True)
+            print(f"服务已运行，{ORIGIN}。日刊模型配置已更新。")
             return
         raise RuntimeError(f"服务尚未就绪，请查看 {STATE} 中的日志")
     if port_is_open():

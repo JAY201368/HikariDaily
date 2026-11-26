@@ -9,7 +9,9 @@ Node.js `>=24.3.0 <25`，`.nvmrc` 为 `24.3.0`；pnpm `11.26.0`。依赖精确�
 | 命令 | 用途 |
 | --- | --- |
 | `pnpm install --frozen-lockfile` | 按锁文件安装，不升级依赖 |
-| `make start` / `make stop` | 后台启动或停止本地应用与日刊 worker，默认 `http://localhost:3000` |
+| `make start` / `make stop` | 后台启动或停止本地应用与日刊 worker，默认 `http://localhost:3000`；`start` 使用 `HIKARI_LOCAL_MODEL_PROFILE` 或默认 `default` |
+| `make codex-start` | 使用 `default` Codex 档案启动；档案名可用 `CODEX_PROFILE` 覆盖 |
+| `make ds-start` | 使用 `local-deepseek` DeepSeek 档案启动；档案名可用 `DEEPSEEK_PROFILE` 覆盖 |
 | `pnpm dev` | 开发服务，默认 `http://localhost:3000`，Ctrl-C 停止 |
 | `pnpm typecheck` | 生成 Next 路由类型后执行 strict TypeScript |
 | `pnpm lint` | ESLint；警告也视为失败 |
@@ -25,7 +27,7 @@ Node.js `>=24.3.0 <25`，`.nvmrc` 为 `24.3.0`；pnpm `11.26.0`。依赖精确�
 
 当前仅核对桌面布局；界面定向检查使用 `--project=wide` / `--grep`。现有其他 project 配置保留，不作为当前验收要求，不执行窄屏检查。它通过 `HIKARI_E2E_DIST=1` 与 [独立 tsconfig](../tsconfig.e2e.json) 使用 `.next-e2e/`，不占用普通 `.next/` 服务；不能停止其他会话的进程来释放目录锁。类型生成和构建共享生成文件，避免同时运行。
 
-`make start` 需要 Python 3.10+、已迁移的本机 PostgreSQL 和已保存的站点模型档案。默认启用 `default`，本机日刊使用该档案的 Codex `gpt-6-luna` / `max`。按[站点模型说明](../src/server/journal/model/README.md#trusted-codex-runner)配置原生 CLI 和独立登录目录，也可在私有环境中用 `HIKARI_LOCAL_MODEL_PROFILE` 指定另一份已保存的档案。
+本地启动命令需要 Python 3.10+、已迁移的本机 PostgreSQL 和已保存的站点模型档案。`make start` 默认启用 `default`，也可用 `HIKARI_LOCAL_MODEL_PROFILE` 指定档案；`make codex-start` 和 `make ds-start` 分别默认选择 `default` 与 `local-deepseek`，可用 `CODEX_PROFILE` 和 `DEEPSEEK_PROFILE` 覆盖档案名，例如 `make ds-start DEEPSEEK_PROFILE=deepseek`。Codex 档案使用 Codex `gpt-6-luna` / `max`。按[站点模型说明](../src/server/journal/model/README.md#trusted-codex-runner)配置原生 CLI 和独立登录目录。每次执行启动目标都会应用该目标选择的日刊档案；服务已运行时会保留应用与 worker 进程并切换活动档案。
 
 启动时打印日志目录。此模式只处理本次启动后从网页访问的地点，同一地点重新访问后可沿用已保存的天气、任务和日刊。命令重复执行时复用现有服务。`make stop` 关闭由本工作目录启动的应用及 worker。
 
