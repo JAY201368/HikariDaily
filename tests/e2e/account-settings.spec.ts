@@ -19,6 +19,7 @@ test("account folder preserves drafts and protects them on close", async ({ page
   await dialog.getByRole("button", { name: /模型/ }).click();
   await expect(dialog.getByText("camera-model")).toBeVisible();
   await expect(dialog.locator(".account-model-status").getByRole("button", { name: "修改配置" })).toBeVisible();
+  await expect(dialog.locator(".account-model-status").getByRole("button", { name: "移除配置" })).toBeVisible();
   await expect(dialog.getByText("模型能力")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "检测三项能力" })).toHaveCount(0);
   await dialog.getByRole("button", { name: /修改配置/ }).click();
