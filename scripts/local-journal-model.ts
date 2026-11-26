@@ -7,9 +7,9 @@ try {
     if (!['localhost', '127.0.0.1', '[::1]'].includes(database.hostname))
         throw new Error('The local launcher requires a local database');
     const site = await getSiteConfigView();
-    const name = process.env.HIKARI_LOCAL_MODEL_PROFILE ?? 'local-deepseek';
+    const name = process.env.HIKARI_LOCAL_MODEL_PROFILE ?? 'default';
     const profile = (await listSiteModelProfiles()).find(item => item.name === name);
-    if (!profile?.ready || profile.provider !== 'openai-compatible')
+    if (!profile?.ready)
         throw new SiteModelError('SITE_MODEL_NOT_CONFIGURED');
     const active = await activateSiteModelProfile(profile.name, profile.revision, site.version);
     console.log(`日刊模型：${active.model}（${profile.name}）`);

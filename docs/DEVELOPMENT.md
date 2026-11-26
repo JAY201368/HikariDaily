@@ -25,7 +25,9 @@ Node.js `>=24.3.0 <25`，`.nvmrc` 为 `24.3.0`；pnpm `11.26.0`。依赖精确�
 
 当前仅核对桌面布局；界面定向检查使用 `--project=wide` / `--grep`。现有其他 project 配置保留，不作为当前验收要求，不执行窄屏检查。它通过 `HIKARI_E2E_DIST=1` 与 [独立 tsconfig](../tsconfig.e2e.json) 使用 `.next-e2e/`，不占用普通 `.next/` 服务；不能停止其他会话的进程来释放目录锁。类型生成和构建共享生成文件，避免同时运行。
 
-`make start` 需要 Python 3.10+、已迁移的本机 PostgreSQL，以及现有的站点模型配置 `local-deepseek`。启动时会启用该配置，并打印日志目录。此模式只处理本次启动后从网页访问的地点，排除默认置顶及先前会话遗留的活跃地点；同一地点重新访问后可沿用已保存的天气、任务和日刊。命令重复执行时复用现有服务。`make stop` 关闭由本工作目录的 `make start` 启动的两项服务。
+`make start` 需要 Python 3.10+、已迁移的本机 PostgreSQL 和已保存的站点模型档案。默认启用 `default`，本机日刊使用该档案的 Codex `gpt-6-luna` / `max`。按[站点模型说明](../src/server/journal/model/README.md#trusted-codex-runner)配置原生 CLI 和独立登录目录，也可在私有环境中用 `HIKARI_LOCAL_MODEL_PROFILE` 指定另一份已保存的档案。
+
+启动时打印日志目录。此模式只处理本次启动后从网页访问的地点，同一地点重新访问后可沿用已保存的天气、任务和日刊。命令重复执行时复用现有服务。`make stop` 关闭由本工作目录启动的应用及 worker。
 
 ## 后端图与能力扩展
 
