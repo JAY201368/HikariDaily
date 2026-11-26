@@ -109,11 +109,11 @@
    - 更新 `public/showcase/{journey,handbook,planner}.webp` 静态首屏/无脚本海报图，使其与新版左文右图日报及杂志专栏手册画面严格一致。
    - 检查并收敛 `adapter.ts` 中仅服务旧非共享日刊的冗余报纸/手册排版分支（保留测试或 `storage-unavailable` 所需的最小纯数据安全兜底，确保不再残留旧等宽三栏伪文案或死板六分项手册）。
 3. **全站桌面总验收与生产构建**：
-   - 运行全量单测、桌面 Playwright E2E（覆盖正式主页、外拍手册、详情抽屉、计划本、订阅单与 `/showcase` 展示页）、`pnpm typecheck`、ESLint（`--max-warnings=0`）、`pnpm build`（维持同版本 Next.js `16.4.2`）与 `git diff --check`。
+   - 运行全量单测、桌面 Playwright E2E（覆盖正式主页、外拍手册、详情抽屉、计划本、订阅单与 `/showcase` 展示页）、`pnpm typecheck`、ESLint（`--max-warnings=0`）、Next.js `16.4.6` 的 `pnpm build` 与 `git diff --check`。
    - 产出 `temp/stage06-t04-showcase/` `1440×900` 实景截图供主代理终审。
-**Boundaries:** 不触碰 `prototype/` 离线原型目录、不升级 Next.js `16.4.2`、不新增移动端适配、严守静态文案零防御性免责红线。
+**Boundaries:** 验收覆盖正式站点和桌面展示页，依赖升级限于获授权的 Next.js `16.4.6` 安全更新，静态文案严守零防御性免责红线。
 **Acceptance:**
 - A1. `/showcase` 展示页的日报、折报入包、外拍手册翻页及静态 `.webp` 海报与正式 V3 主页视觉完全一致，演示身份标识清楚，计划本演示互不串味。
-- A2. 全仓单测、桌面 Playwright E2E（`--project=wide`）、`pnpm typecheck`、ESLint（0 warning）、同版本 `pnpm build` 与 `git diff --check` 全部通过。
+- A2. 全仓单测、桌面 Playwright E2E（`--project=wide`）、`pnpm typecheck`、ESLint（0 warning）、`pnpm build` 与 `git diff --check` 全部通过。
 - A3. 主代理完成全套桌面实景截图与静态文案红线终审，确认阶段 06 全部需求 R01–R05 闭环。
 **Verification:** L3（全量单测 + 桌面 E2E + `pnpm build` + 全表面视觉核验）。
