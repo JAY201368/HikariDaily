@@ -1,7 +1,7 @@
 # Current workflow
 
 **Stage:** 06-editorial-v3-architecture
-**Status:** Local PostgreSQL migrated through 031. T03 and T04 passed all 66 desktop checks. T04 is awaiting the full-repository lint gate.
+**Status:** All four tasks accepted. Desktop checks and the lint gate passed. Pending user confirmation to archive stage 06.
 **Design:** docs/JOURNAL_PIPELINE_V3_DESIGN.md
 **Requirements:** docs/workflow/stages/06-editorial-v3-architecture/REQUIREMENTS.md
 **Tasks:** docs/workflow/stages/06-editorial-v3-architecture/TASKS.md

@@ -7,7 +7,7 @@ import { readEvidenceRuntimeConfig, readSourceConfig } from "../../src/server/so
 import { productionEvidencePartitions, weatherRequestUnits } from "../../src/server/providers/weather-evidence/partitions";
 import { evidenceFields, type EvidenceProfile } from "../../src/server/providers/weather-evidence/fields";
 import { weatherEvidenceId } from "../../src/server/cache/evidence-key";
-import type { ClaimResult, WeatherLease, WeatherRuntimeStore } from "../../src/server/cache/weather-runtime";
+import type { ClaimResult, WeatherRuntimeStore } from "../../src/server/cache/weather-runtime";
 import type { WeatherEvidenceRequest } from "../../src/server/source-loader/evidence";
 import { createPhysicalSunsetSamplingPlan } from "../../src/domain/photography/sunset-physics";
 import { parseMet } from "../../src/server/providers/met-norway";

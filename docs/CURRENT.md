@@ -4,7 +4,7 @@
 
 ## 当前目标
 
-阶段 06 的生成引擎、发布读取与补印已进入 `4355684`，T03 报纸、手册与 T04 上海展示样刊已合入本地 `main`。联合桌面复验 66 项通过，三张正式海报已从实景生成。[阶段任务](workflow/stages/06-editorial-v3-architecture/TASKS.md) · [验收与环境边界](workflow/stages/06-editorial-v3-architecture/ACCEPTANCE.md)
+阶段 06 四项任务均已验收，待用户确认归档。联合桌面复验 66 项通过，三张正式海报已从实景生成，`pnpm lint` 零警告。[阶段任务](workflow/stages/06-editorial-v3-architecture/TASKS.md) · [验收与环境边界](workflow/stages/06-editorial-v3-architecture/ACCEPTANCE.md)
 
 计划本沿用[已确认设计](SHOOTING_PLANNER_DESIGN.md)，本机使用与显式账户同步已接入。新增能力入口需兼容本机快照、上传后的账户计划和既有数据。
 
@@ -36,7 +36,6 @@ SSR/API 通过共享 reader 读取 `journal-content-v2` 和同源 Briefing v2。
 
 ## 尚未完成
 
-- T04 全仓 ESLint 仍有 2 个错误和 27 个警告，分布在 14 个既有文件，其中五份研究脚本受内容摘要封存。
 - 新天气字段已有低量真实响应及独立证据加载入口。Railway Hobby 容器与调度适配已实现，实际开通及部署待明确授权。
 - 用户确认定量模型对照采用Eye2Sky连续观测与历史GFS。筛选、标注和历史预报空间输入已验收，校准与独立模型运行及定量报告已完成。中国地域预测表现为待验证项。
 - T09 独立区间的发生/强弱指标优于基线，晚霞面积误差更大，整窗正例物理检出 15/18；历史旧协议 1/8 失败对照已由阶段 03 V2 真实出刊与三例实测替代，详见[阶段 03 交接](workflow/archive/03-journal-streamlined-pipeline/HANDOFF.md)。

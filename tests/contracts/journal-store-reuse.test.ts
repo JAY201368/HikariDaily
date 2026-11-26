@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {readdir,readFile} from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
 import {z} from 'zod';
-import {createJournalStore,digest,type ComputationInputs,type Lease,type RetainGeneration} from '../../src/server/journal/store';
+import {createJournalStore,digest,type ComputationInputs,type RetainGeneration} from '../../src/server/journal/store';
 import {decodeArtifact,encodeArtifact,insertArtifact,materializeEvidence,type EvidenceRecord} from '../../src/server/journal/store/artifacts';
 import {exportJournalBackup,restoreJournalBackup,type JournalBackup} from '../../src/server/journal/store/recovery';
 import {journalComputationInputs} from '../../src/server/journal/generation/persistence';

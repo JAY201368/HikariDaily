@@ -94,7 +94,7 @@
 - A3. 全部相关单测、Playwright 桌面 E2E（`--project=wide`）、`pnpm typecheck`、ESLint（`--max-warnings=0`）、`git diff --check` 及 `temp/stage06-t03-desktop/` 多状态实景截图通过主代理逐图审阅，静态文案零防御性免责声明。
 **Verification:** L3（含桌面 Playwright E2E 与 `1440×900` 多状态实景截图）。
 
-### [ ] T04 — `/showcase` 展示页全站版式统一、旧非日刊回退收敛与全量构建总验收
+### [x] T04 — `/showcase` 展示页全站版式统一、旧非日刊回退收敛与全量构建总验收
 
 **Dependencies:** T03
 **Worker:** codex
@@ -114,6 +114,6 @@
 **Boundaries:** 验收覆盖正式站点和桌面展示页，依赖升级限于获授权的 Next.js `16.4.6` 安全更新，静态文案严守零防御性免责红线。
 **Acceptance:**
 - A1. `/showcase` 展示页的日报、折报入包、外拍手册翻页及静态 `.webp` 海报与正式 V3 主页视觉完全一致，演示身份标识清楚，计划本演示互不串味。
-- A2. 全仓单测、桌面 Playwright E2E（`--project=wide`）、`pnpm typecheck`、ESLint（0 warning）、`pnpm build` 与 `git diff --check` 全部通过。
+- A2. 全仓单测、桌面 Playwright E2E（`--project=wide`）、`pnpm typecheck`、`pnpm lint`（零错误、零警告）、`pnpm build` 与 `git diff --check` 全部通过。五份 T09 封存源码按 [ESLint 配置中的确切路径](../../../../eslint.config.mjs) 排除，逐份核对原封存记录的 SHA-256。
 - A3. 主代理完成全套桌面实景截图与静态文案红线终审，确认阶段 06 全部需求 R01–R05 闭环。
 **Verification:** L3（全量单测 + 桌面 E2E + `pnpm build` + 全表面视觉核验）。
