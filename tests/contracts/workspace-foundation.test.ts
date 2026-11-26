@@ -15,7 +15,7 @@ import { handleModel } from "../../src/server/workspace/model-routes";
 import { assertConfigVersion, deleteModelConfig, getModelConfig, putModelConfig } from "../../src/server/workspace/config";
 import { decryptCredential, encryptCredential } from "../../src/server/workspace/credentials";
 import { createModelRun, type ChatInput } from "../../src/server/workspace/model";
-import { probeModel } from "../../src/server/workspace/probe";
+import { probeModel, verifyCandidateModel } from "../../src/server/workspace/probe";
 import { rateLimit, readJson, requireSameOrigin, route } from "../../src/server/workspace/http";
 import { createModelTransport, modelHttpError, type ModelTransport } from "../../src/server/workspace/transport";
 const testUrl = process.env.HIKARI_TEST_DATABASE_URL;
@@ -83,6 +83,19 @@ describe("workspace HTTP and credential boundaries", () => {
         expect(response.headers.get("cache-control")).toBe("no-store");
         const body = await response.text();
         expect(body).not.toMatch(/secret-key|private body|upstream stack/);
+    });
+    it("verifies candidate challenges, reports failures, and honors cancellation", async () => {
+        const candidate = { endpoint: "https://8.8.8.8/v1", model: "test-model", apiKey: "secret" };
+        const matching: ModelTransport = async (_url, _key, body) => {
+            const request = body as { messages: { content: string }[]; max_tokens: number; stream: boolean };
+            expect(request.max_tokens).toBe(4096); expect(request.stream).toBe(false);
+            return { choices: [{ message: { content: request.messages[0].content.split(": ")[1] } }] };
+        };
+        await expect(verifyCandidateModel(candidate, { transport: matching })).resolves.toBeUndefined();
+        await expect(verifyCandidateModel(candidate, { transport: async () => success })).rejects.toMatchObject({ code: "MODEL_CAPABILITY_FAILED", status: 422 });
+        await expect(verifyCandidateModel(candidate, { transport: async () => { throw modelHttpError(401); } })).rejects.toMatchObject({ code: "MODEL_AUTH_FAILED" });
+        const controller = new AbortController(); controller.abort();
+        await expect(verifyCandidateModel(candidate, { signal: controller.signal, transport: async () => new Promise(() => {}) })).rejects.toMatchObject({ code: "MODEL_CANCELLED", status: 408 });
     });
     it("binds AES GCM to owner/version and supports a rotated key ring", () => {
         const original = process.env.HIKARI_CREDENTIAL_KEYS!;
@@ -160,6 +173,34 @@ database("workspace foundation real PostgreSQL (explicit HIKARI_TEST_DATABASE_UR
         for (let i = 0; i < 11; i++)
             attempts.push(await handleAuth("login", req("/api/workspace/auth/login", "POST", { username: a.username, password: "bad-password-long" }, randomBytes(32).toString("base64url"))));
         expect(attempts.every(response => response.status === 410)).toBe(true);
+    });
+    it("verifies model candidates before inserting or overwriting configuration", async () => {
+        const { account: a, token } = await account();
+        const body = { baseVersion: 0, baseUrl: "https://8.8.8.8/v1", model: "verified", apiKey: "private-test-key" };
+        const matching: ModelTransport = async (_url, _key, payload) => {
+            const request = payload as { messages: { content: string }[] };
+            return { choices: [{ message: { content: request.messages[0].content.split(": ")[1] } }] };
+        };
+        for (const transport of [async () => { throw modelHttpError(401); }, async () => { throw modelHttpError(400); }, async () => success] satisfies ModelTransport[]) {
+            const result = await handleModel("put", req("/api/workspace/model", "PUT", body, token), { transport });
+            expect(result.status).toBe(422);
+            expect(await getModelConfig(a.id)).toMatchObject({ configured: false, version: 0 });
+            expect((await query("SELECT 1 FROM model_configs WHERE owner_id=$1", [a.id])).rowCount).toBe(0);
+        }
+        const saved = await handleModel("put", req("/api/workspace/model", "PUT", body, token), { transport: matching });
+        expect(saved.status).toBe(200);
+        const original = await getModelConfig(a.id);
+        expect(original).toMatchObject({ version: 1, model: "verified", capabilities: { text: "available", image: "untested", tools: "untested" } });
+        const before = (await query("SELECT credential FROM model_configs WHERE owner_id=$1", [a.id])).rows[0];
+        for (const transport of [async () => { throw modelHttpError(401); }, async () => { throw modelHttpError(400); }, async () => success] satisfies ModelTransport[]) {
+            const result = await handleModel("put", req("/api/workspace/model", "PUT", { ...body, baseVersion: 1, model: "replacement" }, token), { transport });
+            expect(result.status).toBe(422);
+            expect(await getModelConfig(a.id)).toEqual(original);
+            expect((await query("SELECT credential FROM model_configs WHERE owner_id=$1", [a.id])).rows[0]).toEqual(before);
+        }
+        const noCall = vi.fn(matching);
+        expect((await handleModel("put", req("/api/workspace/model", "PUT", body, token), { transport: noCall })).status).toBe(409);
+        expect(noCall).not.toHaveBeenCalled();
     });
     it("limits atomically across concurrent clients", async () => {
         const key = `test:${randomUUID()}`;

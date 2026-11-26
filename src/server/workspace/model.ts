@@ -55,6 +55,7 @@ const responseSchema = z.object({
         }) })).min(1).max(4),
     usage: z.object({ prompt_tokens: z.number().int().nonnegative().optional(), completion_tokens: z.number().int().nonnegative().optional(), total_tokens: z.number().int().nonnegative().optional() }).optional(),
 });
+export const modelResponseSchema = responseSchema;
 export type ChatResponse = z.infer<typeof responseSchema>;
 export type ModelResult = {
     response: ChatResponse;

@@ -12,7 +12,7 @@ export function Settings({ onDeleted, onDirtyChange, providerMessage, clearProvi
   const { owner, config, refreshConfig, accountBusy, runAccountAction, plannerSync } = useWorkspaceAccount();
   const [section, setSection] = useState<Section>("account");
   const [deleting, setDeleting] = useState(!!owner?.deletionStage), [deleteOpen, setDeleteOpen] = useState(!!owner?.deletionStage), [codeSent, setCodeSent] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(false), [saving, setSaving] = useState(false);
   const [resendAt, setResendAt] = useState(0), [clock, setClock] = useState(Date.now);
   const resendSeconds = Math.max(0, Math.ceil((resendAt - clock) / 1000));
   useEffect(() => { if (!resendAt) return; const timer = setInterval(() => setClock(Date.now()), 1000); return () => clearInterval(timer); }, [resendAt]);
@@ -23,11 +23,11 @@ export function Settings({ onDeleted, onDirtyChange, providerMessage, clearProvi
   useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
   const life = useRef(true);
   useEffect(() => { life.current = true; return () => { life.current = false; }; }, []);
-  async function action(fn: () => Promise<unknown>, success: string) {
-    setBusy(true); setMessage("");
+  async function action(fn: () => Promise<unknown>, success: string, isSaving = false) {
+    setBusy(true); setSaving(isSaving); setMessage("");
     try { await runAccountAction(fn); await refreshConfig(); if (life.current) setMessage(success); }
     catch (error) { if (life.current) { if ((error as { code?: string }).code === "DELETE_PENDING") { setDeleting(true); setDeleteOpen(true); setSection("account"); sessionStorage.setItem("hikari:deleting-owner", owner!.id); } setMessage((error as Error).message); await refreshConfig(); } }
-    finally { if (life.current) setBusy(false); }
+    finally { if (life.current) { setBusy(false); setSaving(false); } }
   }
   const blocked = busy || accountBusy;
   function selectSection(next: Section) { setSection(next); setMessage(""); clearProviderMessage(); if (next === "planner") void plannerSync.refreshGuestCount(); }
@@ -59,24 +59,22 @@ export function Settings({ onDeleted, onDirtyChange, providerMessage, clearProvi
       </div>}
       {section === "planner" && <div className="account-content"><h2>拍摄计划</h2>
         {!plannerSync.ready ? <p>拍摄计划本正在准备中，请稍候。</p> : <>
-          <div className="account-model-status"><strong>{plannerSync.enabled ? "已开启账户同步" : "当前仅保存于本机"}</strong><p>{plannerSync.enabled ? `本机副本已与账户 ${owner?.username?.trim() || owner?.email} 同步。` : `本机共有 ${plannerSync.guestCount} 份计划。导入后，本机原稿继续保留，账户副本自动同步。`}</p></div>
+          <div className="account-model-status"><div className="account-model-summary"><strong>{plannerSync.enabled ? "已开启账户同步" : "当前仅保存于本机"}</strong><p>{plannerSync.enabled ? `本机副本已与账户 ${owner?.username?.trim() || owner?.email} 同步。` : `本机共有 ${plannerSync.guestCount} 份计划。导入后，本机原稿继续保留，账户副本自动同步。`}</p></div></div>
           <div className="account-actions"><button type="button" className="account-primary" disabled={blocked || plannerSync.busy} onClick={() => void plannerSync.enableSync(true)}>导入本机计划并开启同步</button>{plannerSync.enabled ? <button type="button" className="account-secondary" disabled={blocked || plannerSync.busy} onClick={() => void plannerSync.disableSync()}>切换为仅使用本机计划</button> : <button type="button" className="account-secondary" disabled={blocked || plannerSync.busy} onClick={() => void plannerSync.enableSync(false)}>仅开启账户同步</button>}</div>
           {plannerSync.message && <p className="account-feedback" role="status">{plannerSync.message}</p>}
         </>}
       </div>}
       {section === "model" && <div className="account-content"><h2>共用模型</h2><p className="account-intro">同一配置用于报纸和摄影手册的 AI 摄影建议。</p>
-        <div className="account-model-status">{!config ? <strong>正在读取模型配置…</strong> : config.configured ? <><span>已配置</span><strong>{config.model}</strong><small>{config.baseUrl}</small></> : <strong>当前为规则建议 · 尚未配置模型</strong>}</div>
-        <h3 className="account-capability-title">模型能力</h3><ul className="account-capabilities">{([["text", "文本"], ["image", "图像"], ["tools", "工具"]] as const).map(([id, name]) => { const status = config?.capabilities[id] || "untested"; return <li key={id} data-status={status}><span>{name}</span><strong>{({ available: "可用", unavailable: "检测未通过", untested: "未检测" })[status]}</strong></li>; })}</ul>
-        {config?.configured && <div className="account-actions"><button type="button" className="account-primary" disabled={blocked} onClick={() => void action(async () => { await workspaceApi("model/probe", "POST"); announceWorkspaceChange(); }, "能力检测已完成")}>检测三项能力</button><button type="button" className="account-secondary" disabled={blocked} onClick={() => { setEditing(true); setMessage(""); }}>修改配置</button></div>}
-        {config && (!config.configured || editing || dirty) && <form className="account-form account-inline-panel" onSubmit={e => { e.preventDefault(); void action(async () => { await workspaceApi<ModelConfigView>("model", "PUT", { baseVersion: config.version, baseUrl: url, model, apiKey: key }); setKey(""); urlEdited.current = false; modelEdited.current = false; setEditing(false); announceWorkspaceChange(); }, "配置已保存；请检测所需能力"); }}>
-          <p>生成建议时，相关天气、太阳、摄影规则结果与检索到的摄影知识将发送至你配置的模型服务。</p>
-          <label>服务地址<input type="url" value={url} onChange={e => { urlEdited.current = true; setUrl(e.target.value); }} placeholder="https://api.example.com/v1" required /></label>
+        <div className="account-model-status">{!config ? <strong>正在读取模型配置…</strong> : config.configured ? <><div className="account-model-summary"><span>已配置</span><strong>{config.model}</strong><small>{config.baseUrl}</small></div>{!editing && !dirty && <button type="button" className="account-secondary" disabled={blocked} onClick={() => { setEditing(true); setMessage(""); }}>修改配置</button>}</> : <strong>当前为规则建议 · 尚未配置模型</strong>}</div>
+        {config && (!config.configured || editing || dirty) && <form className="account-form account-inline-panel" onSubmit={e => { e.preventDefault(); void action(async () => { await workspaceApi<ModelConfigView>("model", "PUT", { baseVersion: config.version, baseUrl: url, model, apiKey: key }); setKey(""); urlEdited.current = false; modelEdited.current = false; setEditing(false); announceWorkspaceChange(); }, "配置已验证并保存", true); }}>
+          <p>保存时将发送一次对话测试以确认模型可用；生成建议时，相关天气、太阳、摄影规则结果与检索到的摄影知识将发送至你配置的模型服务。</p>
+          <label>服务地址<input type="url" value={url} onChange={e => { urlEdited.current = true; setUrl(e.target.value); }} placeholder="https://api.example.com/v1/chat/completions" required /></label>
           <label>模型名称<input value={model} onChange={e => { modelEdited.current = true; setModel(e.target.value); }} placeholder="例如 deepseek-chat / gpt-4o-mini" required maxLength={200} /></label>
           <label>API Key（每次更新需重新输入）<input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} placeholder="输入新的 API Key" required maxLength={4096} /></label>
           <div className="account-actions"><button className="account-primary" disabled={blocked}>保存配置</button>{config.configured && <><button type="button" className="account-secondary" disabled={blocked} onClick={() => { setUrl(config.baseUrl || ""); setModel(config.model || ""); setKey(""); urlEdited.current = false; modelEdited.current = false; setEditing(false); setMessage(""); }}>取消</button><button type="button" className="account-secondary account-danger" disabled={blocked} onClick={() => void action(async () => { await workspaceApi("model", "DELETE", { baseVersion: config.version }); setKey(""); setUrl(""); setModel(""); urlEdited.current = false; modelEdited.current = false; announceWorkspaceChange(); setEditing(false); }, "模型配置已移除")}>移除配置</button></>}</div>
         </form>}
       </div>}
-      <p className="account-feedback" role="status" aria-live="polite">{busy ? "正在处理…" : message || providerMessage}</p>
+      <p className="account-feedback" role="status" aria-live="polite">{busy ? saving ? "正在检测并保存…" : "正在处理…" : message || providerMessage}</p>
     </div>
   </section>;
 }

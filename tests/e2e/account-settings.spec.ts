@@ -10,7 +10,6 @@ test("account folder preserves drafts and protects them on close", async ({ page
     if (route.request().method() === "PUT") { const input = route.request().postDataJSON(); config = { ...config, baseUrl: input.baseUrl, model: input.model, version: 2 }; }
     await route.fulfill({ json: { data: config, error: null } });
   });
-  await page.route("**/api/workspace/model/probe", route => route.fulfill({ json: { data: {}, error: null } }));
   await page.goto("/");
   await page.getByRole("button", { name: "账户菜单" }).click();
   await expect(page.getByText("photo@example.com")).toBeVisible();
@@ -19,6 +18,9 @@ test("account folder preserves drafts and protects them on close", async ({ page
   await expect(dialog.getByRole("heading", { name: "账户", exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: /模型/ }).click();
   await expect(dialog.getByText("camera-model")).toBeVisible();
+  await expect(dialog.locator(".account-model-status").getByRole("button", { name: "修改配置" })).toBeVisible();
+  await expect(dialog.getByText("模型能力")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "检测三项能力" })).toHaveCount(0);
   await dialog.getByRole("button", { name: /修改配置/ }).click();
   await dialog.getByLabel("模型名称").fill("edited-model");
   await dialog.getByLabel("API Key（每次更新需重新输入）").fill("secret-test-key");
@@ -34,9 +36,8 @@ test("account folder preserves drafts and protects them on close", async ({ page
   await page.getByRole("button", { name: "继续编辑" }).click();
   await expect(dialog.getByLabel("模型名称")).toHaveValue("edited-model");
   await dialog.getByRole("button", { name: "保存配置" }).click();
-  await expect(dialog.getByText("配置已保存；请检测所需能力")).toBeVisible();
-  await dialog.getByRole("button", { name: "检测三项能力" }).click();
-  await expect(dialog.getByText("能力检测已完成")).toBeVisible();
+  await expect(dialog.getByText("配置已验证并保存")).toBeVisible();
+  await expect(dialog.getByLabel("模型名称")).toHaveCount(0);
   await expect(dialog.getByText("← 返回模型概览")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
@@ -63,16 +64,20 @@ test("account deletion offers verification and retry on failure", async ({ page 
 
 test("model failures are visible and unsaved drafts can be discarded", async ({ page }) => {
   await page.route("**/api/workspace/auth/session", route => route.fulfill({ json: { data: owner, error: null } }));
-  await page.route("**/api/workspace/model", route => route.fulfill({ json: { data: initialModel, error: null } }));
-  await page.route("**/api/workspace/model/probe", route => route.fulfill({ status: 500, json: { data: null, error: { code: "PROBE_FAILED", message: "模型检测失败" } } }));
+  await page.route("**/api/workspace/model", route => route.request().method() === "PUT"
+    ? route.fulfill({ status: 422, json: { data: null, error: { code: "MODEL_AUTH_FAILED", message: "模型凭证无效" } } })
+    : route.fulfill({ json: { data: initialModel, error: null } }));
   await page.goto("/");
   await page.getByRole("button", { name: "账户菜单" }).click();
   await page.getByRole("button", { name: "账户设置" }).click();
   await page.getByRole("button", { name: /模型/ }).click();
-  await page.getByRole("button", { name: "检测三项能力" }).click();
-  await expect(page.getByText("模型检测失败")).toBeVisible();
   await page.getByRole("button", { name: /修改配置/ }).click();
   await page.getByLabel("模型名称").fill("discard-this");
+  await page.getByLabel("API Key（每次更新需重新输入）").fill("bad-key");
+  await page.getByRole("button", { name: "保存配置" }).click();
+  await expect(page.getByText("模型凭证无效")).toBeVisible();
+  await expect(page.getByLabel("模型名称")).toHaveValue("discard-this");
+  await expect(page.getByLabel("API Key（每次更新需重新输入）")).toHaveValue("bad-key");
   await page.getByRole("button", { name: "关闭账户设置" }).click();
   const confirmation = page.getByRole("alertdialog");
   await expect(confirmation.getByRole("button", { name: "继续编辑" })).toBeFocused();

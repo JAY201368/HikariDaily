@@ -14,7 +14,7 @@ export async function getModelConfig(ownerId: string): Promise<ModelConfigView> 
     const row = rows[0];
     return { configured: !!row.endpoint, version: row.model_version, baseUrl: row.endpoint ?? null, model: row.model ?? null, capabilities: row.capabilities ?? untestedCapabilities() };
 }
-export async function putModelConfig(ownerId: string, input: unknown) {
+export async function putModelConfig(ownerId: string, input: unknown, capabilities: ModelCapabilities = untestedCapabilities()) {
     const parsed = modelInputSchema.safeParse(input);
     if (!parsed.success)
         throw invalid();
@@ -26,8 +26,8 @@ export async function putModelConfig(ownerId: string, input: unknown) {
             throw new WorkspaceError("VERSION_CONFLICT", 409, "配置已更新，请重新载入", { currentVersion: account.model_version });
         const version = account.model_version + 1;
         const credential = encryptCredential(ownerId, version, value.apiKey);
-        await client.query(`INSERT INTO model_configs(owner_id,version,endpoint,model,credential) VALUES($1,$2,$3,$4,$5)
-      ON CONFLICT(owner_id) DO UPDATE SET version=$2,endpoint=$3,model=$4,credential=$5,capabilities=$6,updated_at=now()`, [ownerId, version, url.href, value.model, credential, untestedCapabilities()]);
+        await client.query(`INSERT INTO model_configs(owner_id,version,endpoint,model,credential,capabilities) VALUES($1,$2,$3,$4,$5,$6)
+      ON CONFLICT(owner_id) DO UPDATE SET version=$2,endpoint=$3,model=$4,credential=$5,capabilities=$6,updated_at=now()`, [ownerId, version, url.href, value.model, credential, capabilities]);
         await client.query("UPDATE accounts SET model_version=$2 WHERE id=$1", [ownerId, version]);
         return version;
     });
