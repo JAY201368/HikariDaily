@@ -563,9 +563,38 @@ body:not(.static):not(.compact) .spread,body:not(.static):not(.compact) .book-bl
 .source-table--hourly tbody tr[aria-current="time"]>th:first-child{background:#eadcb9;box-shadow:inset 2px 0 #926637}
 .source-table--hourly tbody tr[aria-current="time"]:hover>th:first-child{background:#e4d4ab}
 .source-table--hourly tbody tr.source-selected>th:first-child{box-shadow:inset 3px 0 var(--red)}
-.source-evidence{margin:20px 0;padding-top:12px;border-top:1px solid #99866166}
-.sources-sheet .source-evidence dl,.source-data>section>dl{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,3fr);gap:8px 16px}
-.sources-sheet .source-evidence dd,.source-data>section dd{margin:0}
+.source-data>section>dl{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,3fr);gap:8px 16px}
+.source-data>section dd{margin:0}
+.source-metric-header h2{margin:0 0 4px}
+.source-metric-header .source-metric-meta{margin:0 0 14px;font:13px/1.6 var(--sans);color:var(--muted)}
+.source-metric-header .source-metric-lead{margin:0 0 8px;font:14px/1.75 var(--sans)}
+.source-metric-header .source-metric-solar{margin:0;font:13px/1.65 var(--sans);color:var(--muted)}
+.source-metric-summary{margin:0;font:13px/1.75 var(--sans);display:grid;gap:4px}
+.sources-sheet .source-metric-summary>div{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:12px;align-items:baseline;padding:2px 0;border:0}
+.sources-sheet .source-metric-summary dt{font-weight:400;color:var(--muted)}
+.sources-sheet .source-metric-summary dd{margin:0;min-width:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:8px}
+.source-state-badge{display:inline-block;font:600 11px/1.5 var(--sans);padding:0 6px;border:1px solid currentColor;border-radius:2px;color:#4c6145}
+.source-state-missing,.source-state-stale,.source-state-conflict{color:#893d2b}
+.sources-sheet .source-section{margin-top:22px;padding-top:18px;border-top:1px solid #99866166}
+.sources-sheet .source-section>h3{margin:0 0 12px}
+.sources-sheet .source-section>p{margin:0 0 10px}
+.sources-sheet .source-section>p:last-child{margin-bottom:0}
+.sources-sheet .source-section>ul{margin:0;padding-left:18px;font:13px/1.75 var(--sans)}
+.sources-sheet .source-section>ul li+li{margin-top:6px}
+.sources-sheet .source-section .source-table-scroll{margin:0}
+.sources-sheet .source-section .source-evidence{margin:0;padding-top:0;border-top:0}
+.sources-sheet .source-section .source-evidence+.source-evidence,.sources-sheet .source-section .source-table-scroll+.source-evidence{
+ margin-top:16px;padding-top:14px;border-top:1px dashed #99866155
+}
+.sources-sheet .source-risk-item+.source-risk-item{margin-top:14px;padding-top:14px;border-top:1px dashed #99866155}
+.sources-sheet .source-risk-item h4{font:700 15px/1.5 var(--serif);margin:0 0 4px}
+.sources-sheet .source-risk-item>p{margin:0 0 10px;font:12px/1.6 var(--mono);color:var(--muted)}
+.sources-sheet .source-evidence h4{font:700 15px/1.5 var(--serif);margin:0 0 10px}
+.sources-sheet .source-evidence dl{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:6px 14px;margin:0;font:13px/1.75 var(--sans)}
+.sources-sheet .source-evidence dt{font-weight:400;color:var(--muted)}
+.sources-sheet .source-evidence dd{margin:0;min-width:0}
+.sources-sheet .source-evidence a{display:inline-block;margin-top:10px;font-size:13px;color:var(--red);text-underline-offset:3px}
+.source-record .source-evidence{margin:16px 0;padding-top:14px;border-top:1px solid #99866166}
 .sources-source-details>summary{min-height:44px}
 @media(min-width:769px){
  .sources-list>.sources-entry{display:grid;grid-template-columns:minmax(130px,1fr) minmax(110px,1fr) minmax(240px,2fr) minmax(110px,1fr);gap:12px;align-items:start}

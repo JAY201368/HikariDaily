@@ -2,6 +2,7 @@ import type { Briefing, Hour, Metric } from '../../domain/types';
 import { AIR_UNITS, WEATHER_UNITS } from '../../domain/schemas';
 import { compactTimeRange as span } from './journal-format';
 import { shanghaiIso } from '../../domain/time';
+import { formatLegacyCoverageNote, humanizeSeriesNote } from '../../shared/weather-evidence-notes';
 
 type WeatherKey = keyof Hour['weather'];
 type AirKey = keyof Hour['air'];
@@ -56,9 +57,28 @@ const e=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 const list=(items:readonly string[])=>`<ul>${[...new Set(items)].map(x=>`<li>${e(x)}</li>`).join('')}</ul>`;
 const clock=(v:string)=>shanghaiIso(v).slice(11,16);
 const context=(b:Briefing)=>`<p>${e(b.location.name)} · ${e(b.localDate)} · 北京时间</p>`;
+
+function formatMetricNote(note: string): string {
+ const cleaned = humanizeSeriesNote(note);
+ return cleaned && cleaned !== note.trim() ? cleaned : formatLegacyCoverageNote(note) ?? note;
+}
+
 function sourceInfo(b:Briefing,id:string,heading=true){
  const s=b.sources.find(s=>s.id===id);
- return s?`<section class="source-evidence">${heading?`<h4>${e(s.provider)} · ${e(s.dataset)}</h4>`:''}<dl><dt>来源编号</dt><dd>${e(id)}</dd><dt>模型</dt><dd>${e(s.model??'未提供')}</dd><dt>原生分辨率</dt><dd>${e(s.nativeResolution??'未提供')}</dd><dt>数据获取</dt><dd>${e(sourceTime(s.fetchedAt))}</dd><dt>上游发布</dt><dd>${e(sourceTime(s.issuedAt))}</dd><dt>适用时段</dt><dd>${e(sourceTime(s.validFrom))} — ${e(sourceTime(s.validTo))}</dd></dl><a href="${e(s.attributionUrl)}">来源与署名说明 ↗</a></section>`:`<p>${e(id)} · 来源详情未提供</p>`;
+ if (!s) return `<p>${e(id)} · 来源详情未提供</p>`;
+ const linkTarget = /^https?:\/\//i.test(s.attributionUrl) ? ' target="_blank" rel="noreferrer"' : '';
+ return `<section class="source-evidence">
+  ${heading ? `<h4>${e(s.provider)} · ${e(s.dataset)}</h4>` : ''}
+  <dl>
+    <dt>来源编号</dt><dd>${e(id)}</dd>
+    <dt>模型</dt><dd>${e(s.model ?? '未提供')}</dd>
+    <dt>原生分辨率</dt><dd>${e(s.nativeResolution ?? '未提供')}</dd>
+    <dt>数据获取</dt><dd>${e(sourceTime(s.fetchedAt))}</dd>
+    <dt>上游发布</dt><dd>${e(sourceTime(s.issuedAt))}</dd>
+    <dt>适用时段</dt><dd>${e(sourceTime(s.validFrom))} — ${e(sourceTime(s.validTo))}</dd>
+  </dl>
+  <a href="${e(s.attributionUrl)}"${linkTarget}>来源与署名说明 ↗</a>
+ </section>`;
 }
 export function anomaliesHtml(b:Briefing){
  const ranges=anomalyRanges(b);
@@ -83,11 +103,55 @@ export function sourceTableHtml(b:Briefing,group:SourceGroup='weather',onlyAnoma
 </div>`:'';
  return `<article class="sources-sheet source-data"><h2>24 小时数据表${interactive?'':` · ${g.name}`}</h2>${context(b)}${toolbar}${!rows.length?`<p role="status">${group==='light'?'本组没有未知光线或风险小时。':'本组没有缺失、旧数据或已标记的来源分歧。'}</p>`:''}${table}<section><h3>本组来源与口径</h3>${common}</section></article>`;
 }
-export function sourceMetricHtml(b:Briefing,index:number,key:FieldKey|'light'){
- const h=b.hours[index];
- if(key==='light')return `<article class="sources-sheet"><h2>${span(h)} · 太阳与光线依据</h2>${context(b)}<p>${e(h.light.description)}</p><p>太阳计算参考 ${clock(h.start).slice(0,2)}:30：高度 ${h.light.altitude??'—'}°，方位 ${h.light.azimuth??'—'}°；北0°顺时针。</p><h3>判断依据</h3>${list(h.light.reasons)}<h3>限制</h3>${list(h.light.limitations)}${h.light.sourceIds.map(id=>sourceInfo(b,id)).join('')}<h3>风险及其来源</h3>${h.risks.map(r=>`<section><h4>${e(r.message)}</h4><p>${span(r)}</p>${r.sourceIds.map(id=>sourceInfo(b,id)).join('')}</section>`).join('')||'<p>本小时没有已标记的风险。</p>'}</article>`;
- const m=hourMetric(h,key),value=m.value===null?'— 缺失':`${m.value} ${fieldUnit(key)}`;
- return `<article class="sources-sheet"><h2>${span(h)} · ${fieldNames[key]}</h2>${context(b)}<p>采用值：${e(value)} · ${sourceStates[m.state]}</p><p>时间口径：${fieldTiming(key)}</p><h3>采用来源与时间</h3>${m.sourceIds.map(id=>sourceInfo(b,id)).join('')||'<p>采用来源未提供。</p>'}<h3>来源对比</h3><div class="source-table-scroll"><table class="source-table source-table--plain"><thead><tr><th scope="col">角色</th><th scope="col">来源</th><th scope="col">数值</th></tr></thead><tbody><tr><td>本次采用</td><td>${e(m.sourceIds.join('、')||'未提供')}</td><td>${e(value)}</td></tr>${(m.alternatives??[]).map(a=>`<tr><td>对比来源</td><td>${e(a.sourceId)}</td><td>${e(`${a.value} ${fieldUnit(key)}`)}</td></tr>`).join('')}</tbody></table></div>${[...new Set((m.alternatives??[]).map(a=>a.sourceId))].map(id=>sourceInfo(b,id)).join('')}<h3>完整说明</h3>${m.notes.length?list(m.notes):`<p>${m.state==='missing'?'本次未提供具体原因。':'本次未附加备注。'}</p>`}</article>`;
+export function sourceMetricHtml(b: Briefing, index: number, key: FieldKey | 'light') {
+ const h = b.hours[index];
+ const title = `${span(h)} · ${key === 'light' ? '太阳与光线依据' : fieldNames[key]}`;
+ const meta = `<p class="source-metric-meta">${e(b.location.name)} · ${e(b.localDate)} · 北京时间</p>`;
+ const section = (heading: string, body: string) => `<section class="source-section"><h3>${heading}</h3>${body}</section>`;
+ const sourceDetails = (ids: string[]) => ids.map(id => sourceInfo(b, id)).join('');
+ if (key === 'light') {
+  const { light } = h;
+  const risks = h.risks.map(r => `<section class="source-risk-item"><h4>${e(r.message)}</h4><p>${span(r)}</p>${sourceDetails(r.sourceIds)}</section>`).join('');
+  return `<article class="sources-sheet source-metric">
+   <header class="source-metric-header">
+    <h2>${title}</h2>${meta}
+    <p class="source-metric-lead">${e(light.description)}</p>
+    <p class="source-metric-solar">太阳计算参考 ${clock(h.start).slice(0, 2)}:30：高度 ${light.altitude ?? '—'}°，方位 ${light.azimuth ?? '—'}°；北0°顺时针。</p>
+   </header>
+   ${section('判断依据', list(light.reasons))}
+   ${section('限制', list(light.limitations))}
+   ${light.sourceIds.length ? section('采用来源与时间', sourceDetails(light.sourceIds)) : ''}
+   ${section('风险及其来源', risks || '<p>本小时没有已标记的风险。</p>')}
+  </article>`;
+ }
+
+ const m = hourMetric(h, key);
+ const unit = fieldUnit(key);
+ const value = m.value === null ? '— 缺失' : `${m.value} ${unit}`;
+ const alternatives = m.alternatives ?? [];
+ const altSources = sourceDetails([...new Set(alternatives.map(a => a.sourceId))]);
+ const formattedNotes = m.notes.map(formatMetricNote);
+ const comparison = `<div class="source-table-scroll"><table class="source-table source-table--plain">
+  <thead><tr><th scope="col">角色</th><th scope="col">来源</th><th scope="col">数值</th></tr></thead>
+  <tbody>
+   <tr><td>本次采用</td><td>${e(m.sourceIds.join('、') || '未提供')}</td><td>${e(value)}</td></tr>
+   ${alternatives.map(a => `<tr><td>对比来源</td><td>${e(a.sourceId)}</td><td>${e(`${a.value} ${unit}`)}</td></tr>`).join('')}
+  </tbody>
+ </table></div>`;
+ const notes = formattedNotes.length ? list(formattedNotes)
+  : `<p>${m.state === 'missing' ? '本次未提供具体原因。' : '本次未附加备注。'}</p>`;
+ return `<article class="sources-sheet source-metric">
+  <header class="source-metric-header">
+   <h2>${title}</h2>${meta}
+   <dl class="source-metric-summary">
+    <div><dt>采用值</dt><dd><strong>${e(value)}</strong><span class="source-state-badge source-state-${m.state}">${sourceStates[m.state]}</span></dd></div>
+    <div><dt>时间口径</dt><dd>${fieldTiming(key)}</dd></div>
+   </dl>
+  </header>
+  ${section('采用来源与时间', sourceDetails(m.sourceIds) || '<p>采用来源未提供。</p>')}
+  ${section('来源对比', comparison + altSources)}
+  ${section('完整说明', notes)}
+ </article>`;
 }
 export function sourcesNoScriptHtml(b:Briefing){return `<section class="sources-static"><h2>完整小时数据与依据</h2>${sourceGroups.map(g=>sourceTableHtml(b,g.id,false,-1,false)).join('')}<h3>逐小时完整依据附录</h3>${b.hours.map((h,i)=>`<details id="hour-${i}"><summary>${span(h)} · 完整依据</summary>${fieldKeys.map(k=>`<details><summary>${fieldNames[k]}</summary>${sourceMetricHtml(b,i,k)}</details>`).join('')}${sourceMetricHtml(b,i,'light')}</details>`).join('')}</section>`;}
 

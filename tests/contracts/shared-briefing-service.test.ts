@@ -133,6 +133,12 @@ describe('shared journal public reading service', () => {
     });
     // Primary's id sorts first for metric selection.
     temperature.id = 'canonical-temperature';
+    const coordinateNote = '响应参考坐标按ecmwf_ifs邻近格距校验，距离上限20km；原生格点未核实';
+    temperature.notes = [
+      coordinateNote, ` ${coordinateNote} `, ' ',
+      'IFS HRES 9km原生1小时，提前量90小时后3小时、144小时后6小时；跨步长或未绑定起报时nativeStepSeconds为null',
+      '  custom note  ',
+    ];
     const duplicate = structuredClone(secondary);
     Object.assign(duplicate, {
       id: `evidence:${'b'.repeat(64)}`, fetchedAt: '2026-11-17T02:00:00Z', issuedAt: '2026-11-16T20:00:00Z',
@@ -165,13 +171,19 @@ describe('shared journal public reading service', () => {
     expect(data.sources[2]).toMatchObject({
       provider: 'second provider', dataset: 'second dataset', model: 'second', kind: 'forecast', status: 'stale',
       fetchedAt: duplicate.fetchedAt, issuedAt: duplicate.issuedAt, validFrom: duplicate.samples[0].validRange!.start,
-      validTo: '2026-11-17T19:00:00.000Z', nativeResolution: '0.25°网格；原生网格未知；原生3600秒；原生1800秒；secondary note；extra note',
+      validTo: '2026-11-17T19:00:00.000Z', nativeResolution: '0.25° 网格（部分字段未标注）；原生步长 1 小时 / 30 分钟',
     });
     expect(data.sources[3].status).toBe('failed');
     expect(data.sources[4]).toMatchObject({ status: 'failed', issuedAt: null, validFrom: null, validTo: null });
     expect(data.hours[0].weather.temperature).toMatchObject({
       value: 22, sourceIds: ['synthetic-gfs:synthetic'], state: 'conflict',
       alternatives: [{ sourceId: 'synthetic-gfs:second', value: 15 }],
+      notes: [
+        '按邻近网格匹配地点坐标（校验距离上限 20 km），未核实原始格点编号',
+        'IFS HRES 9km 原生步长随预报提前量变化：90 小时内为 1 小时，90–144 小时为 3 小时，144 小时后为 6 小时',
+        'custom note',
+        '采样口径：瞬时值（覆盖 2026-11-17 00:00–01:00 北京时间）',
+      ],
     });
     expect(data.hours[8].light.sourceIds).toEqual(['synthetic-gfs:second', 'synthetic-gfs:synthetic']);
     expect(data.advice[window.genre].allWindows.find(w => w.reasonCodes[0] === window.id)?.sourceIds)

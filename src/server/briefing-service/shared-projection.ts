@@ -6,12 +6,19 @@ import { createInterpretation, hourSentence } from '../../content/interpret';
 import type { Briefing, Genre, GenreAdvice, Hour, Location, Metric, Source } from '../../domain/types';
 import type { ModelArtifact } from '../journal/generation/contracts';
 import type { SharedJournalRead } from '../../shared/journal-read';
+import { formatCoverageNote, humanizeSeriesNote } from '../../shared/weather-evidence-notes';
 
 type Series = ModelArtifact['evidence']['series'][number];
 
 function timestamp(values: (string | null)[], direction: 1 | -1) {
   return values.reduce<string | null>((selected, value) =>
     value !== null && (selected === null || direction * (Date.parse(value) - Date.parse(selected)) > 0) ? value : selected, null);
+}
+
+function formatStepSeconds(seconds: number): string {
+  if (seconds % 3600 === 0) return `${seconds / 3600} 小时`;
+  if (seconds % 60 === 0) return `${seconds / 60} 分钟`;
+  return `${seconds} 秒`;
 }
 
 function observerSources(series: Series[], observer: string) {
@@ -33,11 +40,16 @@ function observerSources(series: Series[], observer: string) {
     const { sourceId, provider, dataset, model, attributionUrl } = group[0];
     const id = modelsBySource.get(sourceId)!.size === 1 ? sourceId : `${sourceId}:${model}`;
     for (const row of group) seriesIdToSourceId.set(row.id, id);
-    const resolution = new Set([
-      ...group.map(s => s.grid.nativeResolutionDegrees === null ? '原生网格未知' : `${s.grid.nativeResolutionDegrees}°网格`),
-      ...group.map(s => s.nativeStepSeconds === null ? '原生步长未知' : `原生${s.nativeStepSeconds}秒`),
-      ...group.flatMap(s => s.notes.map(note => note.trim()).filter(Boolean)),
-    ]);
+    const degrees = group.map(s => s.grid.nativeResolutionDegrees);
+    const steps = group.map(s => s.nativeStepSeconds);
+    const knownDegrees = [...new Set(degrees.filter(d => d !== null))];
+    const knownSteps = [...new Set(steps.filter(step => step !== null))];
+    const spatial = knownDegrees.length
+      ? `${knownDegrees.map(d => `${d}°`).join(' / ')} 网格${degrees.includes(null) ? '（部分字段未标注）' : ''}`
+      : '空间网格未标注';
+    const temporal = knownSteps.length
+      ? `原生步长 ${knownSteps.map(formatStepSeconds).join(' / ')}${steps.includes(null) ? '（部分字段未固定）' : ''}`
+      : '原生步长未固定';
     const hasValue = group.some(s => s.samples.some(sample => sample.value !== null));
     const hasStale = group.some(s => s.samples.some(sample => sample.state === 'stale'));
     return {
@@ -50,7 +62,7 @@ function observerSources(series: Series[], observer: string) {
         return last?.validRange?.end ?? (last && s.outputStepSeconds !== null
           ? new Date(Date.parse(last.validTime) + s.outputStepSeconds * 1000).toISOString() : null);
       }), 1),
-      nativeResolution: [...resolution].join('；'),
+      nativeResolution: `${spatial}；${temporal}`,
       status: !hasValue ? 'failed' : hasStale ? 'stale' : 'ok',
     };
   });
@@ -82,11 +94,13 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
     const chosen = chooseReading(supported, field, actualUnit);
     if (!chosen) return null;
     const { series, sample } = chosen;
+    const coverage = readingRange(series, sample);
+    const coverageNote = formatCoverageNote(series.temporalSemantics, coverage?.start ?? sample.validTime, coverage?.end);
     const diverged = evidence.comparisons.filter(c => c.diverged && c.evidenceIds.includes(series.id) &&
       (c.validRange ? Date.parse(c.validRange.start) === a && Date.parse(c.validRange.end) === b : Date.parse(c.validTime) === Date.parse(sample.validTime)));
     const seen = new Set<string>();
     return { value: sample.value!, state: sample.state === 'stale' ? 'stale' : diverged.length ? 'conflict' : 'ok', sourceIds: [sourceIdFor(series)],
-      notes: [...series.notes, `${series.temporalSemantics}；${coverageLabel(series, sample)}`],
+      notes: [...new Set([...series.notes.map(humanizeSeriesNote).filter(note => note !== null), coverageNote])],
       ...(diverged.length ? { alternatives: diverged.flatMap(c => {
         const other = seriesById.get(c.evidenceIds[0] === series.id ? c.evidenceIds[1] : c.evidenceIds[0]);
         const value = other?.samples.find(s => s.validTime === sample.validTime)?.value;
@@ -185,8 +199,4 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
       temperatureRange: { min: temperatures.length ? Math.min(...temperatures) : null, max: temperatures.length ? Math.max(...temperatures) : null, coveredHours: temperatures.length, totalHours: 24 } },
     warnings: [...new Set([...evidence.failures.map(f => f.message), ...body.unknowns])],
   });
-}
-function coverageLabel(series: ModelArtifact['evidence']['series'][number], sample: ModelArtifact['evidence']['series'][number]['samples'][number]) {
-  const range = readingRange(series, sample);
-  return range ? `${range.start}—${range.end}` : sample.validTime;
 }
