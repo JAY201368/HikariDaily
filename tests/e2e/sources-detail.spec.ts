@@ -68,7 +68,18 @@ test('source tables, evidence, return state and real mouse entry',async({page},i
  await dialog.locator('[data-source-back="overview"]').click();await expect(dialog.locator('[data-source-jump="temperature"]').first()).toBeFocused();
  await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();await expect(opener).toBeFocused();
  await page.emulateMedia({reducedMotion:'reduce'});
- const footer=page.locator('.site-footer [data-detail="sources"]');await footer.click();await expect(dialog).toBeVisible();
+ await expect(page.locator('body')).toHaveClass(/\bstatic\b/);
+ const footer=page.locator('.site-footer [data-detail="sources"]');
+ if(info.project.use.isMobile){
+  await footer.scrollIntoViewIfNeeded();
+  // Chromium's emulated visual viewport can pan independently at the end of the page.
+  const point=await footer.evaluate(link=>{
+   const rect=link.getBoundingClientRect(),viewport=window.visualViewport!;
+   return {x:rect.left+rect.width/2-viewport.offsetLeft,y:rect.top+rect.height/2-viewport.offsetTop};
+  });
+  await page.mouse.click(point.x,point.y);
+ }else await footer.click();
+ await expect(dialog).toBeVisible();
  await page.keyboard.press('Escape');await expect(footer).toBeFocused();
 });
 

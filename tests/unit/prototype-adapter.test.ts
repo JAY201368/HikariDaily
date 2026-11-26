@@ -370,7 +370,9 @@ describe('source reading sheet',()=>{
   expect(html).not.toContain('上游发布');expect(html).not.toContain('查看来源详情');
   const detail=sourceRecordHtml(b,0);for(const text of ['格网 1°','模型 &lt;script&gt;','预报 · forecast','source-0','来源与署名说明','适用时段'])expect(detail).toContain(text);
   expect(detail).not.toContain('<script>');
-  expect(html.match(/data-source-record="/g)).toHaveLength(4);expect(html.match(/scope="col"/g)).toHaveLength(4);
+  expect(html.match(/data-source-record="/g)).toHaveLength(4);
+  const {document} = parseHTML(html);
+  expect(document.querySelectorAll('.sources-catalog thead th[scope="col"]')).toHaveLength(4);
   expect(html).not.toContain('<script>');
   b.sources=[];expect(detailHtml(b,'sources',0)).toContain('本次简报未提供来源记录。');
  });
