@@ -114,7 +114,7 @@ test('shared edition has two editorial columns, aligned tracks, real sunset and 
   await expect(page.locator('#detail')).toBeVisible();
   await page.keyboard.press('Escape');await expect(guideChip).toBeFocused();
   await page.locator('#newspaper [data-detail="sunset"]').click();
-  await expect(page.locator('#detail-body')).toContainText('主要判断理由');
+  await expect(page.locator('#detail-body')).not.toContainText('主要判断理由');
   await expect(page.locator('#detail-body')).not.toContainText('技术记录');
   await expect(page.locator('#detail-body')).toContainText('方向与时间变化');
 });
@@ -449,6 +449,7 @@ test('explicit synthetic sunset direction and ongoing wait use the public model 
     ...frame, id: index ? `t03-assessed-frame-${index}` : frame.id,
     at: minute(index * 5 + 2), range: { start: minute(index * 5), end: minute((index + 1) * 5) },
     level: ([1,2,3,4,5,4,3,2] as const)[index], score: scores[2][index], coverageFraction: .9,
+    unknowns: ['受光云位置超出高度场空间支持'],
     directions: azimuths.map((azimuthRange, row) => ({
       ...frame.directions[0], azimuthRange, score: scores[row][index],
       coverageFraction: scores[row][index] === null ? 0 : .9,
@@ -488,7 +489,7 @@ test('explicit synthetic sunset direction and ongoing wait use the public model 
   await expect(caption).toHaveText(readout);
   await expect(inspected).toHaveAccessibleName(readout);
   await expect(inspected).toHaveAttribute('title', readout);
-  await expect(dialog.locator('[data-detail-section="evidence"] h3')).toHaveText('主要判断理由');
+  await expect(dialog.locator('[data-toc-target="evidence"], [data-detail-section="evidence"]')).toHaveCount(0);
   await expect(dialog).not.toContainText('技术记录');
   const unknown = heatmap.locator('button.hm-tone-unknown').first();
   await unknown.hover();
@@ -499,7 +500,7 @@ test('explicit synthetic sunset direction and ongoing wait use the public model 
   await expect(caption).toHaveText(readout);
   await expect(caption).toBeInViewport();
   await captureDetail(page, 'sunset-heatmap');
-  await expect(dialog.locator('[data-detail-section="evidence"]')).toBeVisible();
+  await expect(dialog.locator('.detail-main > .detail-data-note:last-child')).toHaveText('数据说明远方受光云层位置超出高空预报覆盖范围。');
   await expect(dialog.locator('pre')).toHaveCount(0);
 });
 
@@ -544,6 +545,10 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
   const opener = page.locator('#newspaper [data-detail="timeline"]');
   await opener.click();
   const dialog = page.locator('#detail');
+  const topRisk = dialog.locator('.detail-main > .timeline-filter-bar:first-child + .detail-risk-list[role="note"]');
+  await expect(topRisk).toBeInViewport();
+  await expect(topRisk.locator('p.detail-risk-item')).toContainText('07:00–09:00 空气不健康（美国标准 AQI 151–158）');
+  await expect(topRisk.locator('ul, li')).toHaveCount(0);
   const bars = await page.locator('#newspaper .tl-opp-bar').evaluateAll(nodes =>
     nodes.map(node => [node.getAttribute('data-detail'), node.getAttribute('data-window-id')]).sort());
   const chips = await dialog.locator('.schedule-slot-chip').evaluateAll(nodes =>
@@ -560,18 +565,23 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
   await dialog.locator('#detail-back').press('Enter');
   await expect(single).toBeFocused();
 
-  const portraits = dialog.locator('[data-timeline-genre="portrait"]');
-  await portraits.press('Enter');
-  await expect(portraits).toHaveAttribute('aria-pressed', 'true');
-  await expect(active.locator('[data-timeline-filter-empty]')).toBeVisible();
+  const pastLink = dialog.locator('[data-toc-target="past"]');
   await past.locator('summary').click();
-  await dialog.locator('[data-toc-target="past"]').click();
+  await pastLink.click();
   await expect.poll(() => dialog.evaluate(node => {
     const bar = node.querySelector('.timeline-filter-bar')!.getBoundingClientRect();
     const heading = node.querySelector('[data-detail-section="past"] h3')!.getBoundingClientRect();
     const top = node.getBoundingClientRect().top + node.clientTop + parseFloat(getComputedStyle(node).paddingTop);
     return Math.abs(bar.top - top) <= 1 && heading.top >= bar.bottom && heading.bottom <= node.getBoundingClientRect().bottom;
   })).toBe(true);
+
+  const portraits = dialog.locator('[data-timeline-genre="portrait"]');
+  await portraits.press('Enter');
+  await expect(portraits).toHaveAttribute('aria-pressed', 'true');
+  await expect(active.locator('[data-timeline-filter-empty]')).toBeVisible();
+  await pastLink.click();
+  await expect(pastLink).toHaveAttribute('aria-current', 'location');
+  await expect(past.getByRole('table').first()).toBeInViewport();
   expect(await dialog.locator('.schedule-slots-cell:visible').evaluateAll(cells => cells.every(cell => {
     const bounds = cell.getBoundingClientRect();
     return [...cell.querySelectorAll('.schedule-slot-chip')].every(chip => chip.getBoundingClientRect().right <= bounds.right);
@@ -623,7 +633,8 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
   const longJournal = longEdition.journal!;
   const longWindows = longJournal.body!.timeline.windows;
   const longWindow = longWindows.find(w => w.id === early.id)!;
-  longWindow.reasons.push('低角度光在人物肩部形成亮边。');
+  const dataGap = '远方受光云层位置超出高空预报覆盖范围';
+  longWindow.segments![0].unknowns.push('受光云位置超出高度场空间支持');
   longWindow.segments = longWindow.segments!.flatMap(segment => {
     const start = Date.parse(segment.range.start), duration = Date.parse(segment.range.end) - start;
     const boundary = (index: number) => new Date(start + Math.round(index * duration / 3)).toISOString();
@@ -639,10 +650,12 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
   await expect(disclosure).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(disclosure).toHaveCSS('border-top-width', '0px');
   await expect(segmentTable).toBeHidden();
-  const reasons = evidence.locator('.detail-reason-plain');
-  await expect(reasons).toHaveText('低角度光在人物肩部形成亮边。');
-  await expect(reasons).toHaveCSS('list-style-type', 'none');
-  await expect(evidence.locator('.detail-risk-list')).toHaveCount(0);
+  await expect(evidence).toHaveCount(0);
+  const dataNote = dialog.locator('.detail-main > .detail-data-note:last-child');
+  await expect(dataNote).toContainText(dataGap);
+  await expect(dataNote).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(dataNote).toHaveCSS('border-top-width', '1px');
+  await expect(segmentTable).not.toContainText(dataGap);
   await captureDetail(page, 'window-disclosure');
   await summary.press('Enter');
   await expect(summary).toBeFocused();
@@ -702,6 +715,7 @@ test('T03 keeps native detail scrolling, a sticky directory and manual sub-ancho
   const dialog = page.locator('#detail');
   const launch = (kind: string) => page.locator(`#newspaper [data-detail="${kind}"]`).click();
   await launch('overview');
+  await expect(dialog.locator('.detail-telemetry-summary, [data-toc-target="evidence"], [data-detail-section="evidence"]')).toHaveCount(0);
   const stages = dialog.locator('[data-detail-section="stages"]');
   const radiation = dialog.locator('[data-detail-section="radiation"]');
   await expect(stages.locator('tr[aria-current="time"]')).toHaveCount(1);
@@ -736,7 +750,7 @@ test('T03 keeps native detail scrolling, a sticky directory and manual sub-ancho
   await openChapterEvidence(page, 'landscape');
   await expect(dialog.locator('[data-toc-target="goals"]')).toHaveCount(1);
   await expect(dialog.locator('.window-schedule-table').first()).toBeInViewport();
-  await expect(dialog.locator('[data-detail-section="evidence"] h3')).toHaveText('主要判断理由');
+  await expect(dialog.locator('[data-toc-target="evidence"], [data-detail-section="evidence"]')).toHaveCount(0);
   await captureDetail(page, 'advice-landscape');
   const scrollHeight = await dialog.evaluate(node => node.scrollHeight);
   if (process.env.HIKARI_T03_CAPTURE) console.info(`T03 landscape detail scrollHeight: ${scrollHeight}px (1440×900, synthetic issue with two knowledge references)`);

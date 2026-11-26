@@ -677,8 +677,18 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     }
     tocJump = null;
     const sections = $$<HTMLElement>('[data-detail-section]', detailBody);
-    const boundary = detailDialog.getBoundingClientRect().top + stickyFilterInset() + 28;
-    const current = sections.findLast(section => section.getBoundingClientRect().top <= boundary) ?? sections[0];
+    const viewport = detailDialog.getBoundingClientRect();
+    const viewportTop = viewport.top + stickyFilterInset();
+    const boundary = viewportTop + 28;
+    const leading = sections.findLast(section => section.getBoundingClientRect().top <= boundary);
+    const { scrollTop, scrollHeight, clientHeight } = detailDialog;
+    // A compact drawer can reach its end before the next heading reaches the reading line.
+    const atEnd = activeDetail !== 'sources' && scrollTop > 0 && scrollHeight - clientHeight - scrollTop < 2;
+    const nextVisible = atEnd && leading && leading.getBoundingClientRect().top < viewportTop ? sections.find(section => {
+      const top = section.getBoundingClientRect().top;
+      return top > boundary && top < viewport.bottom;
+    }) : undefined;
+    const current = nextVisible ?? leading ?? sections[0];
     if (current?.dataset.detailSection) markDetailSection(current.dataset.detailSection);
   }
 

@@ -39,7 +39,7 @@ test('the newspaper guide opens each illustrated chapter and preserves every sec
     await captureStage06(page,`handbook-${genre}-film`);
     const entry=spreads.last().locator('.journal-page-link');
     await entry.press('Enter');
-    await expect(page.locator('#detail .detail-toc-link')).toHaveText(['相关时段','目标模型评估','主要判断理由','参考知识']);
+    await expect(page.locator('#detail .detail-toc-link')).toHaveText(['相关时段','目标模型评估','参考知识']);
     await page.keyboard.press('Escape');
     await expect(entry).toBeFocused();
     await page.keyboard.press('Escape');

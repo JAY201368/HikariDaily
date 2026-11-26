@@ -840,17 +840,17 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 .journal-spread [data-state-tone=warn]{color:#8b531e}
 .journal-spread [data-state-tone=muted]{color:var(--muted)}
 .journal-spread [data-state-tone=risk]{color:var(--red)}
-.detail-evidence-range{display:block;margin-top:2px;color:var(--muted);font:12px/1.5 var(--sans)}
 .detail-risk-list{padding:8px 10px;border-left:3px solid var(--red);background:#943b2d0b;margin:0 0 10px}
-.detail-risk-list>strong{font:700 12px/1.4 var(--sans);color:var(--red)}
 .detail-main .detail-risk-item{margin:0;white-space:normal;font:13px/1.6 var(--serif)}
 .detail-main .detail-risk-item+.detail-risk-item{margin-top:4px}
 .detail-risk-item strong{color:var(--red);font:700 12px/1.4 var(--sans)}
 .detail-risk-item time{font:600 12px/1.5 var(--mono)}
-.detail-main .detail-reason-list{list-style:none;margin:0;padding:0}
-.detail-reason-list li{margin:0;padding:6px 0;font:13px/1.6 var(--serif)}
-.detail-reason-list li:first-child{padding-top:0}
-.detail-reason-list li+li{border-top:1px solid #99866138}
+.detail-data-note{
+ display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:12px;align-items:baseline;
+ border-top:1px solid #99866144;margin-top:14px;padding-top:10px;
+}
+.detail-data-note strong{font:600 12px/1.6 var(--sans);color:#686355}
+.detail-data-note span{font:400 12.5px/1.6 var(--sans);color:var(--muted)}
 .journal-paper .paper-action{
  display:inline-flex;align-items:center;min-height:29px;padding:3px 8px;
  border:1px solid #8a7d6599;background:#f6f0e170;color:#514531;
@@ -959,8 +959,8 @@ dialog#detail:has(.detail-shell){
 .detail-toc-sub .detail-toc-link{font-size:12px;font-weight:400;min-height:28px}
 .detail-main{min-width:0}
 .detail-main>section{padding:12px 0 19px;border-top:1px solid #99866155}
-.detail-main>section:first-child{border-top:0;padding-top:0}
-.detail-main>section:last-child{padding-bottom:0}
+.detail-main>section:first-child,.detail-main>.detail-risk-list+section{border-top:0;padding-top:0}
+.detail-main>section:last-child,.detail-main>section:has(+.detail-data-note){padding-bottom:0}
 .detail-main>section>h3{margin:0 0 9px;font:700 21px/1.45 var(--serif)}
 .detail-main h4{margin:0;font:700 16px/1.5 var(--serif)}
 .detail-main :is(h3,h4):focus-visible{outline:1px dashed var(--red);outline-offset:4px}
@@ -977,11 +977,6 @@ dialog#detail:has(.detail-shell){
 }
 .detail-main .timeline-past-group[open]{padding-bottom:4px}
 .detail-main .timeline-past-group[open]>summary{border-bottom:1px solid #99866144;margin-bottom:8px}
-.detail-telemetry-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;margin:10px 0 0;font:13px/1.6 var(--sans)}
-.detail-telemetry-summary>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;border-top:1px solid #99866133}
-.detail-telemetry-summary dt{font:600 12px/1.6 var(--sans);color:#686355}
-.detail-telemetry-summary dd{margin:0;color:var(--ink);font:400 13px/1.6 var(--sans);font-variant-numeric:tabular-nums}
-.detail-telemetry-summary strong{font-weight:400}
 .detail-main .state-pill{
  display:inline-block;width:fit-content;padding:2px 6px;border:1px solid var(--state-rule,#8a7d6580);
  background:var(--state-fill,#8a7d6512);color:var(--state-ink,#686355);font:600 11px/1.4 var(--sans);white-space:nowrap;
@@ -1138,6 +1133,7 @@ dialog{overflow-x:hidden}
 .journal-guide-windows .window-time-chip:hover{border-left-color:var(--genre-ink,var(--ctrl-border-strong))}
 .timeline-filter-bar{position:sticky;top:0;z-index:2;background-color:var(--paper);background-image:var(--paper-image);border-bottom:1px solid #99866155;box-shadow:0 -24px 0 0 var(--paper)}
 .timeline-filter-bar+section{border-top:0;padding-top:12px}
+.timeline-filter-bar+.detail-risk-list{margin-top:12px}
 .timeline-period-filters{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:9px 0}
 .timeline-period-filters button{min-height:28px;padding:4px 8px;border:1px solid var(--ctrl-border);border-radius:var(--ctrl-radius);background:var(--ctrl-bg);color:var(--ctrl-ink);font:var(--ctrl-font)}
 .timeline-period-filters small{font:11px/1.4 var(--mono)}
