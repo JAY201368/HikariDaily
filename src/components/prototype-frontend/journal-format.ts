@@ -57,6 +57,15 @@ export function humanizeDiagnostic(text: string): string {
 }
 
 const noteKey = (value: string) => value.replace(/[。.]$/u, '');
+const boilerplateDiagnostics = new Set([
+    '太阳事件按地点坐标与北京时间日期计算',
+    '能见度足以辨认远景轮廓，大气通透度影响远近景物的反差',
+    '能见度支持远景轮廓，通透分项决定远近反差',
+]);
+
+export function isBoilerplateDiagnostic(text: string): boolean {
+    return boilerplateDiagnostics.has(text.trim().replace(/[。.]$/u, ''));
+}
 
 export function deduplicateTextList(items: readonly string[]): string[] {
     const unique = new Map<string, string>();
@@ -148,7 +157,7 @@ export const diagnosticSentences = (text: string) => text.match(/[^。！？]+[�
 function collectNotes(items: readonly { range?: Range; notes: readonly string[] }[]) {
     const groups = new Map<string, { text: string; ranges: Range[] }>();
     for (const { range, notes } of items) {
-        for (const text of humanizeDiagnostics(notes)) {
+        for (const text of humanizeDiagnostics(notes.flatMap(diagnosticSentences))) {
             const key = noteKey(text);
             const group = groups.get(key) ?? { text, ranges: [] };
             if (range) group.ranges.push(range);
@@ -166,12 +175,7 @@ export function summarizeTelemetryNotes(items: readonly TimedNotes[], untimed: r
     const qualitative: ReturnType<typeof mergeTimedNotes> = [];
     const technical: ReturnType<typeof mergeTimedNotes> = [];
     const values = new Map<typeof telemetryMetrics[number], { min: number; max: number; ranges: Range[] }>();
-    const notes = [...items, { notes: untimed }].map(item => ({
-        ...item, notes: item.notes.flatMap(text => {
-            const sentences = diagnosticSentences(text);
-            return sentences.some(sentence => isTelemetryDiagnostic(sentence.trim())) ? sentences : [text];
-        }),
-    }));
+    const notes = [...items, { notes: untimed }].map(item => ({ ...item, notes: item.notes.flatMap(diagnosticSentences) }));
     for (const { text, ranges } of collectNotes(notes)) {
         const parsed = readTelemetry(text);
         if (parsed) {
@@ -196,4 +200,66 @@ export function summarizeTelemetryNotes(items: readonly TimedNotes[], untimed: r
         return [{ label: metric.label, value, ranges: readerRanges(summary.ranges) }];
     });
     return { qualitative, telemetry, technical };
+}
+
+/** Reader-facing decisions, with numeric variants and their covered periods combined. */
+export function summarizeDecisionReasons(
+    items: readonly TimedNotes[],
+    untimed: readonly string[] = [],
+    options: { fullRanges?: Range[]; risks?: readonly TimedNotes[] } = {},
+) {
+    type Entry = { text: string; ranges: Range[] };
+    const collect = (input: readonly TimedNotes[], extra: readonly string[] = []) => {
+        const groups = new Map<string, Entry>();
+        for (const { range, notes } of [...input, { notes: extra }]) {
+            for (const raw of notes.flatMap(diagnosticSentences)) {
+                const text = humanizeDiagnostic(raw.trim());
+                if (!text || isBoilerplateDiagnostic(text) || isTechnicalDiagnostic(text) || isTelemetryDiagnostic(text)) continue;
+                const key = noteKey(text);
+                const entry = groups.get(key) ?? { text, ranges: [] };
+                if (range) entry.ranges.push(range);
+                groups.set(key, entry);
+            }
+        }
+        return [...groups.values()].map(entry => ({ ...entry, ranges: mergeRanges(entry.ranges) }));
+    };
+    const risks = collect(options.risks ?? []);
+    const templateKey = (text: string) => noteKey(text).replace(/[+-]?\d+(?:\.\d+)?(?:[–-][+-]?\d+(?:\.\d+)?)?/gu, '#');
+    const riskKeys = new Set(risks.map(({ text }) => templateKey(text)));
+    const reasons = collect(items, untimed).filter(({ text }) => !riskKeys.has(templateKey(text)));
+    const scoped = (entries: Entry[]) => entries.map(({ text, ranges: sourceRanges }) => {
+        const ranges = mergeRanges(sourceRanges);
+        return {
+        text,
+        ranges: ranges.length && options.fullRanges?.length &&
+            ranges.every(range => options.fullRanges!.some(full => Date.parse(range.start) <= Date.parse(full.start) && Date.parse(range.end) >= Date.parse(full.end)))
+            ? [] : readerRanges(ranges),
+        };
+    });
+    const merged = (entries: Entry[]) => {
+        const grouped = new Map<string, { template: string; min: number[]; max: number[]; ranges: Range[] }>();
+        for (const entry of entries) {
+            const key = entry.text.replace(/[+-]?\d+(?:\.\d+)?/gu, '#');
+            const values = [...entry.text.matchAll(/[+-]?\d+(?:\.\d+)?/gu)].map(match => Number(match[0]));
+            const current = grouped.get(key);
+            if (!current) grouped.set(key, { template: entry.text, min: [...values], max: [...values], ranges: [...entry.ranges] });
+            else {
+                values.forEach((value, index) => {
+                    current.min[index] = Math.min(current.min[index], value);
+                    current.max[index] = Math.max(current.max[index], value);
+                });
+                current.ranges.push(...entry.ranges);
+            }
+        }
+        return [...grouped.values()].map(group => {
+            let index = 0;
+            const text = group.template.replace(/[+-]?\d+(?:\.\d+)?/gu, () => {
+                const min = group.min[index], max = group.max[index++];
+                return min === max ? String(min) : `${min}–${max}`;
+            });
+            return { text, ranges: mergeRanges(group.ranges) };
+        });
+    };
+    const format = (entries: Entry[]) => scoped(merged(entries)).slice(0, 6);
+    return { risks: format(risks), reasons: format(reasons), telemetry: summarizeTelemetryNotes(items, untimed).telemetry };
 }

@@ -2,7 +2,6 @@ vi.mock('server-only', () => ({}));
 import { describe, expect, it, vi } from 'vitest';
 import { sharedJournalFixture } from '../fixtures/shared-journal';
 import { bookHtml, detailHtml, newspaperHtml, pageHtml } from '../../src/components/prototype-frontend/adapter';
-import fieldcraft from '../../src/content/knowledge/original-fieldcraft.v1.json';
 import {
     journalAdviceHtml, journalBookHtml, journalIdentity, journalLightHtml, journalSourcesHtml, journalStaticEditorialHtml, journalStatus,
     journalSunsetHtml, journalTimelineDetailHtml, journalWindowHtml,
@@ -134,12 +133,55 @@ describe('shared journal presentation', () => {
             expect(html).toContain(chapter.lead);
             expect(detailHtml(data!, `advice-${genre.genre}`, 8, null, journal!)).not.toContain(chapter.lead);
         }
-        expect(detailHtml(data!, 'sunset', 8, null, journal!)).toContain(journal!.modelDetails!.sunset.methodVersion);
+        expect(detailHtml(data!, 'sunset', 8, null, journal!)).toContain('主要判断理由');
+        expect(detailHtml(data!, 'sunset', 8, null, journal!)).not.toContain('技术记录');
         for (const w of body.timeline.windows)
             expect(detailHtml(data!, 'timeline', 8, null, journal!)).toContain(w.id);
         for (const label of ['内容生成', '天气检查', '当前阅读时间', '原始证据', '署名与使用许可'])
             expect(detailHtml(data!, 'sources', 8, null, journal!)).toContain(label);
         expect(html).not.toMatch(/以现场为准|不保证|仅供参考|实际.*仍需.*判断|别抱太大期望|参考价值打折扣/);
+    });
+    it('shows a single-window takeaway, weather grid and visible reasons immediately', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const window = journal!.body!.timeline.windows[0];
+        window.reasons = ['侧光勾出山脊的层次。'];
+        journal!.body!.fusion.windowDecisions = [{ windowId: window.id, preferred: true, reason: '侧光勾出山脊的层次。' }];
+        const html = detailHtml(data!, `window-${window.id}`, 8, null, journal!);
+        expect(html).toContain('<p class="detail-window-lead">侧光勾出山脊的层次。</p>');
+        expect(html).toContain('<dl class="detail-kpi-grid">');
+        expect(html).toContain('<h3 tabindex="-1">主要判断理由</h3><ul class="detail-reason-list">');
+        expect(html).not.toContain('技术记录');
+        expect(html).not.toContain('detail-tech');
+    });
+    it('deduplicates matched opportunity titles in merged window metadata', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const body = journal!.body!;
+        const opportunities = body.genres.find(item => item.genre === 'landscape')!.goals.flatMap(goal => goal.opportunities);
+        const [first, second] = opportunities;
+        first.title = '低角度轮廓光人像'; first.level = 4;
+        second.title = '低角度轮廓光人像'; second.level = 5;
+        const windows = body.timeline.windows.filter(window => window.genre === 'landscape').slice(0, 2);
+        windows[0].opportunityId = first.id; windows[1].opportunityId = second.id;
+        const html = detailHtml(data!, `windows-${windows.map(window => window.id).join(',')}`, 8, null, journal!);
+        const model = html.match(/<p class="detail-window-model">([^<]*)<\/p>/u)?.[1] ?? '';
+        expect(model.split('低角度轮廓光人像')).toHaveLength(2);
+        expect(model).toContain('4–5 / 5 · 较高至很高');
+    });
+    it('groups repeated genre goal ratings and reports their level range once', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const goal = journal!.body!.genres.find(item => item.genre === 'landscape')!.goals[0];
+        goal.opportunities = goal.opportunities.map((opportunity, index) => ({
+            ...opportunity, title: '远景与天际线', level: index % 2 ? 5 : 4,
+        }));
+        const html = detailHtml(data!, 'advice-landscape', 8, null, journal!);
+        const goals = html.split('data-detail-section="goals"')[1].split('</section>')[0];
+        expect(goals.match(/<h4>远景与天际线/g)).toHaveLength(1);
+        expect(goals).toContain('模型等级 4–5 / 5 · 较高至很高');
+        expect(goals).toContain('detail-goal-times');
+        expect(html).not.toContain('技术记录');
     });
     it('prints diagrams, film examples and one footer entry per genre, preferring supplied film stock', async () => {
         const f = sharedJournalFixture();
@@ -218,17 +260,19 @@ describe('shared journal presentation', () => {
         expect(detail('advice-landscape')).not.toContain(historic);
         for (const html of [detail('advice-landscape'), detail('timeline'), detail('overview')]) {
             expect(html.split(translated)).toHaveLength(2);
-            expect(html).toContain('<details class="detail-evidence"><summary>判断依据与气象说明</summary>');
-            expect(html).toContain('适用时段：');
+            expect(html).toContain('<h3 tabindex="-1">主要判断理由</h3>');
+            expect(html).toContain('<ul class="detail-reason-list">');
+            expect(html).not.toContain('detail-tech');
         }
-        const evidence = detail('advice-landscape').split('<details class="detail-evidence">')[1].split('</details>')[0];
+        const evidence = detail('advice-landscape').split('data-detail-section="evidence"')[1].split('</section>')[0];
         expect(evidence.split('同一条时段取舍。')).toHaveLength(2);
-        expect(detail('overview').split(method)).toHaveLength(2);
-        expect(detail('overview')).toContain('<details class="detail-tech"><summary>光线推断方法与数据说明</summary>');
+        expect(detail('overview')).not.toContain(method);
+        expect(detail('overview')).not.toContain('detail-tech');
         expect(detail('sources')).toContain('日刊采用的计算依据或版本已更新。');
         expect(detail('sources').split('当前阅读时间')).toHaveLength(2);
         expect(detail('sources').split(translated)).toHaveLength(2);
-        expect(detail(`window-${windows[0].id}`)).toContain('<details class="detail-tech"><summary>预报时段与粒度</summary>');
+        expect(detail(`window-${windows[0].id}`)).toContain('detail-kpi-grid');
+        expect(detail(`window-${windows[0].id}`)).not.toContain('detail-tech');
         expect([paper, detail('advice-landscape'), detail('timeline'), detail('overview'), detail('sunset'), detail(`window-${windows[0].id}`)].join(''))
             .not.toMatch(/纸面短段|当前无符合资格的主推窗口|天气条件可用|COVERAGE_INCOMPLETE|物理分项3\.00/);
         Object.assign(windows[0], {status: 'ongoing', qualification: 'unknown', remainingRange: windows[0].range});
@@ -299,13 +343,13 @@ describe('shared journal presentation', () => {
         opportunity.action = '先沿岸线安排前景。再补拍近处细节。';
         expect(reason()).toBe('气溶胶光学厚度预报为 0.10。');
         expect(detailHtml(data!, `window-${window.id}`, 8, null, journal!)).not.toContain(opportunity.action);
-        const evidence = html().split('<details class="detail-evidence"><summary>判断依据与气象说明</summary>')[1].split('</details>')[0];
-        expect(evidence).toContain('<dl class="detail-telemetry-summary">');
-        expect(evidence).toContain('<dt>气溶胶光学厚度（550 nm）</dt><dd><strong>0.10</strong>');
-        expect(evidence).toContain('<dt>总短波辐射</dt><dd><strong>约 500 瓦/平方米</strong>');
+        const evidence = html().split('data-detail-section="evidence"')[1].split('</section>')[0];
+        expect(evidence).toContain('主要判断理由');
+        expect(evidence).not.toContain('<dl class="detail-telemetry-summary">');
         expect(evidence).not.toContain(radiation);
-        expect(evidence).not.toContain('气溶胶光学厚度预报为 0.10。');
-        expect(evidence).toMatch(/<details class="detail-tech"><summary>诊断记录<\/summary><ul><li>NEW_EVIDENCE_DIAGNOSTIC/u);
+        expect(evidence).not.toContain('detail-tech');
+        expect(evidence).not.toContain('NEW_EVIDENCE_DIAGNOSTIC');
+        expect(evidence).not.toContain('detail-tech');
 
         window.qualification = 'unknown';
         expect(reason()).toBe('气溶胶光学厚度预报为 0.10。');
@@ -357,7 +401,7 @@ describe('shared journal presentation', () => {
         expect(group).toContain('<h2>远景与天际线 · 06:22–07:22</h2>');
         const overview = group.split('data-detail-section="overview"')[1].split('</section>')[0];
         expect(overview).toContain('共合并 4 个连续子时段');
-        expect(overview).toContain(`<p>${summary}</p>`);
+        expect(overview).toContain(`<p class="detail-window-lead">${summary}</p>`);
         expect(overview).not.toContain('改从室内取景');
         expect(group).toContain('<details class="timeline-past-group"><summary>分段变化明细 · 共 3 段（归并自 4 个子时段）</summary>');
         const segments = group.split('aria-label="包含子时段"')[1].split('</table>')[0];
@@ -365,9 +409,9 @@ describe('shared journal presentation', () => {
             .toEqual(['06:22–06:51', '06:51–07:00', '07:00–07:22']);
         for (const aqi of [160, 161, 165]) expect(segments).toContain(`AQI ${aqi}`);
         expect(group.split('黄金 06:22–07:22')).toHaveLength(2);
-        expect(group.split('<th scope="row">气温</th><td>synthetic-gfs</td><td>06:00–07:00</td>')).toHaveLength(2);
+        expect(group).toContain('detail-kpi-grid');
         expect(group).not.toContain('涉及序列');
-        expect(group).toContain('<strong>0.10–0.49</strong>');
+        expect(group).not.toContain('0.10–0.49');
         expect(group).not.toContain('气溶胶光学厚度预报为');
         expect(group).not.toContain(temperature.id);
         expect(detail('windows-missing,far-a')).toBe(detail('window-far-a'));
@@ -375,7 +419,8 @@ describe('shared journal presentation', () => {
         expect(detail('windows-missing')).toContain('该时段已更新');
         const identical = detail('windows-far-a,far-repeat');
         expect(identical).toContain('共合并 2 个连续子时段');
-        expect(identical).toContain(`<p>${first.blockers[0]}</p>`);
+        expect(identical).toContain(`<div class="detail-risk-list" role="note">`);
+        expect(identical).toContain(first.blockers[0]);
         expect(identical).not.toMatch(/data-toc-target="segments"|data-detail-section="segments"/u);
         expect(detail('windows-far-c,far-gap')).toContain('分段明细 · 共 2 段');
         expect(body.timeline.windows).toEqual(before);
@@ -409,103 +454,18 @@ describe('shared journal presentation', () => {
         const html = detailHtml(data!, 'windows-status-0,status-1,status-2,status-3', 8, null, journal!);
         expect(html).toContain('<details class="timeline-past-group"><summary>分段明细 · 共 4 段</summary>');
         const overview = html.split('data-detail-section="overview"')[1].split('</section>')[0];
-        expect(overview.split(`<p>${reason}</p>`)).toHaveLength(2);
+        expect(overview.split(`<p class="detail-window-lead">${reason}</p>`)).toHaveLength(2);
     });
 
-    it('aggregates forecast coverage by source, metric and cadence and lists only other evidence fields', async () => {
+    it('omits technical forecast sequences from window details', async () => {
         const f = sharedJournalFixture();
         const { journal } = await f.service(f.location.id);
-        const read = journal!, body = read.body!;
-        const window = body.timeline.windows[0];
-        const base = read.observer!.series.find(s => s.field === 'cloudCoverPressure')!;
-        const layers = [850, 500, 1000, 700, 600].map(pressureHpa => ({
-            ...base, id: `cloud-${pressureHpa}`, pressureHpa,
-        }));
-        const alternate = { ...layers[0], id: 'cloud-peer', sourceId: 'peer' };
-        const other = [500, 850].map(pressureHpa => ({
-            ...base, id: `height-${pressureHpa}`, field: 'geopotentialHeight', pressureHpa,
-        }));
-        read.observer!.series = [...layers, alternate, ...other];
-        const instant = (time: string) => `2026-11-17T${time}:00+08:00`;
-        const row = (evidenceId: string, end: string, start?: string) => ({
-            evidenceId, validTime: instant(end), validRange: start ? { start: instant(start), end: instant(end) } : null,
-            nativeStepSeconds: 3600, outputStepSeconds: 600,
-        });
-        const rows = layers.flatMap(layer => [
-            row(layer.id, '08:00', '07:00'), row(layer.id, '07:00', '06:00'),
-            row(layer.id, '09:00'), row(layer.id, '08:00'), row(layer.id, '11:00', '10:00'),
-        ]);
-        const unresolvedId = `evidence:${'b'.repeat(64)}`;
-        window.weatherCoverage = [
-            ...rows,
-            { ...row(layers[0].id, '08:00'), validTime: '2026-11-17T00:00:00Z' },
-            { ...row(layers[0].id, '09:00'), nativeStepSeconds: 1800 },
-            row(alternate.id, '09:00'),
-            row(unresolvedId, '08:00'),
-        ];
-        window.evidenceIds = [...layers.map(layer => layer.id), alternate.id, unresolvedId, other[0].id, other[1].id, other[0].id];
-        const opportunity = body.genres.flatMap(g => g.goals.flatMap(goal => goal.opportunities)).find(o => o.id === window.opportunityId)!;
-        opportunity.approximations = ['网格采用最近点采样。', '网格采用最近点采样'];
-        const html = journalWindowHtml(read, window.id);
-        const technical = html.split('<details class="detail-tech"><summary>预报时段与粒度</summary>')[1].split('</details>')[0];
-        const table = technical.split('</table>')[0].replace(/\n/g, '');
-        expect(table).toContain('<th scope="col">指标</th><th scope="col">来源</th><th scope="col">覆盖时段</th><th scope="col">步长（原生 / 输出）</th>');
-        expect([...table.matchAll(/<th scope="row">(.+?)<\/th><td>(.+?)<\/td><td>(.+?)<\/td><td>(.+?)<\/td>/gu)]
-            .map(([, label, source, coverage, cadence]) => [label, source, coverage, cadence])).toEqual([
-            ['云量（1000–500 hPa · 5 层）', base.sourceId, '06:00–08:00、10:00–11:00、08:00–09:00（2 个时点）', '1 小时 / 10 分钟'],
-            ['云量（850 hPa）', base.sourceId, '09:00', '30 分钟 / 10 分钟'],
-            ['云量（850 hPa）', 'peer', '09:00', '1 小时 / 10 分钟'],
-            [unresolvedId, '未提供', '08:00', '1 小时 / 10 分钟'],
-        ]);
-        expect(technical.split('</table>')[1]).toBe(
-            `<h4>其他涉及序列</h4><ul><li>${base.sourceId} · 位势高度（850、500 hPa）</li></ul><ul><li>网格采用最近点采样。</li></ul>`,
-        );
-    });
-
-    it('shows only active goal chips and keeps ended windows in the related schedule', async () => {
-        const f = sharedJournalFixture();
-        const { data, journal } = await f.service(f.location.id);
-        const body = journal!.body!;
-        const landscape = body.genres.find(g => g.genre === 'landscape')!;
-        const goal = landscape.goals[0];
-        const window = body.timeline.windows.find(w => goal.windowIds.includes(w.id))!;
-        const past = Array.from({length: 12}, (_, i) => ({...window, id: `goal-past-${i}`, status: 'past' as const}));
-        const ongoing = {...window, id: 'goal-ongoing', status: 'ongoing' as const};
-        const future = {...window, id: 'goal-future', status: 'future' as const};
-        body.timeline.windows = [...past, ongoing, future];
-        goal.windowIds = body.timeline.windows.map(w => w.id);
-        const html = () => detailHtml(data!, 'advice-landscape', 8, null, journal!);
-        const goals = () => html().split('data-detail-section="goals"')[1].split('data-detail-section="manual"')[0];
-        const schedule = html().split('data-detail-section="windows"')[1].split('data-detail-section="goals"')[0];
-
-        expect([...goals().matchAll(/class="window-time-chip" data-detail="window-([^"]+)"/g)].map(([, id]) => id))
-            .toEqual([ongoing.id, future.id]);
-        expect(schedule).toContain('<details class="timeline-past-group"><summary>今日已结束 · 共 12 段</summary>');
-        for (const w of past) expect(schedule).toContain(`class="table-open-btn" data-detail="window-${w.id}"`);
-
-        for (const w of body.timeline.windows) w.status = 'past';
-        expect(goals()).not.toContain('window-time-chip');
-        expect(goals()).toContain('<p class="note">今日 14 段相关时段均已结束，可在上方「相关时段」展开查看。</p>');
-        expect(html()).toContain('<details class="timeline-past-group" open><summary>今日已结束 · 共 14 段</summary>');
-    });
-
-    it('consolidates genre references and leaves each manual anchor and full paragraph intact', async () => {
-        const f = sharedJournalFixture();
-        const { data, journal } = await f.service(f.location.id);
-        const body = journal!.body!;
-        const genre = body.genres.find(item => item.genre === 'landscape')!;
-        const entries = fieldcraft.chunks.slice(0, 2).map(chunk => ({
-            key: chunk.id, entry: { ...chunk, source: fieldcraft.source }, genre: 'landscape',
-            opportunityIds: [], windowIds: [],
-        } as typeof body.knowledge[number]));
-        body.knowledge = [...entries, entries[0]];
-        body.editorial!.chapters[genre.genre]!.knowledgeKeys = entries.map(item => item.key);
-        const html = detailHtml(data!, 'advice-landscape', 8, null, journal!);
-        expect(html).toContain('data-toc-target="knowledge"');
-        expect(html.match(/class="knowledge-number"/g)).toHaveLength(2);
-        expect(html.match(/逐光原创摄影现场方法/g)).toHaveLength(1);
-        expect(html).toContain('CC BY 4.0');
-        expect(html).not.toMatch(/#\/chunks|版本 1/);
+        const html = journalWindowHtml(journal!, journal!.body!.timeline.windows[0].id);
+        expect(html).toContain('detail-kpi-grid');
+        expect(html).toContain('主要判断理由');
+        expect(html).not.toContain('预报时段与粒度');
+        expect(html).not.toContain('技术记录');
+        expect(html).not.toContain('1000–100 hPa');
     });
 
     it('groups adjacent unknown sunset frames and keeps the methods collapsed', async () => {
@@ -523,13 +483,14 @@ describe('shared journal presentation', () => {
         expect(html).toContain('16:45–17:15 · 各方向资料不足');
         expect(html.split('各方向资料不足')).toHaveLength(2);
         expect(html.split('部分光路超出气溶胶网格覆盖范围。')).toHaveLength(2);
-        expect(html.split('<details class="detail-tech"><summary>模型方法与技术记录</summary>')[1])
-            .toContain(model.methodVersion);
+        expect(html).toContain('<h3 tabindex="-1">主要判断理由</h3>');
+        expect(html).not.toContain(model.methodVersion);
+        expect(html).not.toContain('detail-tech');
     });
     it('renders Chinese technical summaries and keeps JSON out of every reading surface', async () => {
         const f = sharedJournalFixture();
         const { data, journal } = await f.service(f.location.id);
-        const read = journal!, briefing = data!, observer = read.observer!, sunset = read.modelDetails!.sunset;
+        const read = journal!, briefing = data!, observer = read.observer!;
         const temperature = observer.series.find(series => series.field === 'temperature')!;
         const peer = { ...temperature, id: 'peer-temperature', sourceId: 'peer-source' };
         observer.series.push(peer);
@@ -557,34 +518,29 @@ describe('shared journal presentation', () => {
             expect(html, name).not.toMatch(/<pre\b|(?:&quot;|")(?:directionalReadings|pointId|temporalSemantics)(?:&quot;|")\s*:|\{\s*(?:&quot;|")[\w-]+(?:&quot;|")\s*:/iu);
         }
 
-        expect(sunsetDetail).toContain('<dt>观测点坐标</dt><dd>北纬 31.23° · 东经 121.47°</dd>');
-        expect(sunsetDetail).toContain(`<dt>时间采样</dt><dd>${sunset.sequence.length} 帧 · 每 ${sunset.parameters.geometryStepMinutes} 分钟</dd>`);
-        expect(sunsetDetail).toContain('<dt>着色强度分级阈值</dt>');
-        for (const {id, url, use} of sunset.references) {
-            expect(sunsetDetail).toContain(`href="${url}"`);
-            expect(sunsetDetail).toContain(`>${id}</a> · ${use}`);
-        }
-        expect(sources).toContain('aria-label="观测点预报序列"');
-        expect(sources).toContain('<th scope="row">气温</th>');
-        expect(sources).toContain('<th scope="row">位势高度（850 hPa）</th>');
-        expect(sources).toContain('<td>前一小时平均</td>');
-        expect(sources).toContain('<td>未知 / 10 分钟</td><td>时刻值</td><td>有效 22 · 旧值 1 · 缺失 1</td>');
+        expect(sunsetDetail).toContain('主要判断理由');
+        expect(sunsetDetail).not.toContain('1000–100 hPa');
+        expect(sunsetDetail).not.toContain('技术记录');
+        expect(sources).toContain('期次与时间');
+        expect(sources).toContain('来源状态');
+        expect(sources).toContain('缺失与分歧');
+        expect(sources).toContain('参考知识');
+        expect(sources).not.toContain('观测点预报序列');
+        expect(sources).not.toContain('1000–100 hPa');
+        expect(sources).not.toContain('技术记录');
         expect(sources).toContain('气温 · synthetic-gfs 与 peer-source：显著分歧 2 次 · 最大差值 6 °C（00:00）');
         expect(sources).toContain('分歧阈值未设定 1 次 · 最大差值 3 °C');
     });
 
-    it('renders one model row per readable source and suppresses stray evidence hashes', async () => {
+    it('keeps the source drawer focused on readable source sections', async () => {
         const f = sharedJournalFixture();
         const { data, journal } = await f.service(f.location.id);
-        const source = data!.sources[0];
-        const extra = { ...source, id: `evidence:${'a'.repeat(64)}` };
-        data!.sources.push(source, extra, { ...extra, id: `evidence:${'b'.repeat(64)}`, model: 'unlinked' });
-        const html = journalSourcesHtml(journal!, data!, { facts: '', providers: '', anomalies: '', credits: '' });
-        const models = html.split('aria-label="来源所用模型"')[1].split('</table>')[0];
-        expect(models).toContain('<th scope="col">来源标识</th><th scope="col">提供方</th><th scope="col">模型</th>');
-        expect(models.match(/<th scope="row">synthetic-gfs<\/th>/gu)).toHaveLength(1);
-        expect(models).toContain('<th scope="row">未提供</th><td>synthetic</td><td>unlinked</td>');
-        expect(html).not.toMatch(/evidence:[a-f0-9]{64}/iu);
+        const html = journalSourcesHtml(journal!, data!, { facts: '', providers: '', anomalies: '<button>查看对应数据 →</button>', credits: '' });
+        for (const label of ['期次与时间', '来源状态', '缺失与分歧', '参考知识', '查看逐小时数据与指标依据 →', '查看对应数据 →']) {
+            expect(html).toContain(label);
+        }
+        expect(html).not.toContain('技术记录');
+        expect(html).not.toContain('观测点预报序列');
     });
 
     it('escapes authored text and limits source links to HTTP(S)', async () => {
@@ -625,6 +581,39 @@ describe('shared journal presentation', () => {
         expect(paper()).toContain('今日暂无符合条件的主推或等待时段。');
         journal!.body!.risks[0].code = 'strong-wind';
         expect(paper()).toContain('今日户外受天气风险限制，转室内或窗边取景。');
+    });
+
+    it('consolidates genre candidates into valid guide rows without a newspaper window strip', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const html = newspaperHtml(data!, null, journal!);
+        expect(html).not.toContain('journal-window-groups');
+        expect(html).toContain('<section class="journal-book-guide"');
+        expect(html).toContain('class="journal-guide-item" data-genre="landscape"');
+        expect(html).toContain('class="journal-guide-windows"');
+        expect(html).toContain('data-nav="book" data-genre-target="landscape"');
+        expect(html).not.toContain('journal-guide-row');
+        expect(html).toContain('翻开风光外拍手册');
+        const body = journal!.body!;
+        const titleById = new Map(body.genres.flatMap(genre => genre.goals.flatMap(goal => goal.opportunities.map(opportunity => [opportunity.id, opportunity.title] as const))));
+        const guideGroup = body.genres.flatMap(item => {
+            const candidates = body.timeline.windows.filter(window => window.genre === item.genre && window.qualification === 'eligible' && window.status !== 'past');
+            const selected = candidates.some(window => !window.short) ? candidates.filter(window => !window.short) : candidates;
+            const ordered = selected.sort((a, b) => Date.parse(a.range.start) - Date.parse(b.range.start));
+            let group: typeof ordered = [];
+            for (const window of ordered) {
+                if (group.length && titleById.get(group[0].opportunityId) === titleById.get(window.opportunityId) && group.at(-1)!.range.end === window.range.start) group.push(window);
+                else { if (group.length > 1) return [group]; group = [window]; }
+            }
+            return group.length > 1 ? [group] : [];
+        })[0];
+        if (guideGroup) {
+            const target = `windows-${guideGroup.map(window => window.id).join(',')}`;
+            expect(html).toContain(`data-detail="${target}"`);
+            const staticHtml = pageHtml(data!, 8, null, journal!);
+            expect(staticHtml).toContain(`href="#static-${target}"`);
+            expect(staticHtml).toContain(`id="static-${target}"`);
+        }
     });
 
     it('keeps a known sunset rating independent from legacy unknown compatibility fields', async () => {

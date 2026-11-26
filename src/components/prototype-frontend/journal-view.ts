@@ -1,19 +1,21 @@
 import { calculateSolarEvents, calculateSolarPosition } from '../../domain/solar';
 import { shanghaiDate } from '../../domain/time';
+import { windLevel } from '../../content/interpret/levels';
 import type { Briefing, Genre } from '../../domain/types';
 import type { GenreColumn } from '../../shared/journal-editorial';
 import type { SharedJournalRead } from '../../shared/journal-read';
 import { editionSlotLabel, editionSlotScheduleLabel, scheduledEditionSlot } from '../../shared/journal-schedule';
 import {
-    diagnosticSentences, genreDisplayState, humanizeDiagnostics, isTechnicalDiagnostic, isTelemetryDiagnostic,
-    mergeRanges, qualificationBadge, summarizeTelemetryNotes,
+    diagnosticSentences, genreDisplayState, humanizeDiagnostics, isBoilerplateDiagnostic, isTechnicalDiagnostic, isTelemetryDiagnostic,
+    qualificationBadge, summarizeDecisionReasons,
 } from './journal-format';
 import { diagramHtml, escapeHtml as e, genreNames, genres, notes, range, solarHtml, stamp, time } from './adapter';
 import { filmIllustrationHtml, filmLabel } from './film-illustration';
 import {
     currentWeatherGridHtml, detailTable, journalSkyTimelineHtml, lightMiniTableHtml, lightRadiationChartSvg, lightStageTableHtml, opportunityTracksHtml,
-    sunsetCompassSvg, sunsetDirectionalScoresHtml, sunsetElevationHtml, sunsetHeatmapHtml, timelineLegendHtml, windowStatusNames,
+    sunsetCompassSvg, sunsetElevationHtml, sunsetHeatmapHtml, timelineLegendHtml, windowStatusNames,
 } from './journal-graphics';
+import { contrastLabel, lightCharacterLabel, transparencyLabel } from './journal-format';
 import { fieldKeys, fieldNames, hourMetric } from './sources-view';
 type Body = NonNullable<SharedJournalRead['body']>;
 
@@ -40,19 +42,18 @@ export function journalStatus(journal: SharedJournalRead) {
 }
 const disclosure = (className: string, label: string, content: string) =>
     content ? `<details class="${className}"><summary>${label}</summary>${content}</details>` : '';
-const technicalHtml = (label: string, content: string) => disclosure('detail-tech', label, content);
 const definitionRows = (rows: readonly (readonly [string, string])[]) =>
     rows.map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`).join('');
 
-function evidenceHtml(items: Parameters<typeof summarizeTelemetryNotes>[0], untimed: readonly string[] = []) {
-    const { qualitative, telemetry, technical } = summarizeTelemetryNotes(items, untimed);
+function decisionReasonsHtml(items: Parameters<typeof summarizeDecisionReasons>[0], options: Parameters<typeof summarizeDecisionReasons>[2] = {}, showTelemetry = false) {
+    const { reasons, risks, telemetry } = summarizeDecisionReasons(items, [], options);
     const times = (ranges: string[]) => ranges.length ? `<small class="detail-evidence-range">适用时段：${e(ranges.join('、'))}</small>` : '';
-    const list = (items: typeof qualitative) => items.length ?
-        `<ul>${items.map(({ text, ranges }) => `<li>${e(text)}${times(ranges)}</li>`).join('')}</ul>` : '';
-    const measurements = telemetry.length ? `<dl class="detail-telemetry-summary">${telemetry.map(({ label, value, ranges }) =>
-        `<div><dt>${e(label)}</dt><dd><strong>${e(value)}</strong>${times(ranges)}</dd></div>`).join('')}</dl>` : '';
-    return disclosure('detail-evidence', '判断依据与气象说明',
-        list(qualitative) + measurements + technicalHtml('诊断记录', list(technical)));
+    const list = (items: typeof reasons, className: string) => items.length ?
+        `<ul class="${className}">${items.map(({ text, ranges }) => `<li>${e(text)}${times(ranges)}</li>`).join('')}</ul>` : '';
+    const riskList = risks.length ? `<div class="detail-risk-list" role="note"><strong>气象风险提示</strong>${list(risks, 'detail-reason-list')}</div>` : '';
+    const measurements = showTelemetry && telemetry.length ? `<dl class="detail-telemetry-summary">${telemetry.map(({ label, value }) =>
+        `<div><dt>${e(label)}</dt><dd><strong>${e(value)}</strong></dd></div>`).join('')}</dl>` : '';
+    return risks.length || reasons.length || measurements ? riskList + list(reasons, 'detail-reason-list') + measurements : '';
 }
 
 type TocItem = { id: string; label: string };
@@ -87,6 +88,18 @@ function windowName(body: Body, window: Window) {
     return opportunities(body).find(item => item.id === window.opportunityId)?.title ?? genreNames[window.genre];
 }
 
+type RatedOpportunity = ReturnType<typeof opportunities>[number];
+function summarizeOpportunityRatings(items: readonly RatedOpportunity[]) {
+    const grouped = new Map<string, (number | null)[]>();
+    for (const opportunity of items) grouped.set(opportunity.title, [...(grouped.get(opportunity.title) ?? []), opportunity.level]);
+    return [...grouped].map(([title, values]) => {
+        const numeric = values.filter((value): value is number => value !== null);
+        const rating = !numeric.length ? '资料不足' : Math.min(...numeric) === Math.max(...numeric) ? level(numeric[0]) :
+            `${Math.min(...numeric)}–${Math.max(...numeric)} / 5 · ${levels[Math.min(...numeric) - 1]}至${levels[Math.max(...numeric) - 1]}`;
+        return { title, rating };
+    });
+}
+
 function windowEvidence(body: Body, windows: Window[]) {
     const byId = new Map(opportunities(body).map(item => [item.id, item]));
     const decisions = new Map(body.fusion.windowDecisions?.map(d => [d.windowId, d.reason]));
@@ -96,10 +109,33 @@ function windowEvidence(body: Body, windows: Window[]) {
         const decision = decisions.get(window.id);
         const judgment = judgments.get(window.opportunityId);
         return { range: window.range, notes: [
-            ...window.reasons, ...window.blockers, ...(opportunity?.reasons ?? []), ...(opportunity?.unknowns ?? []),
+            ...window.reasons, ...(opportunity?.reasons ?? []), ...(opportunity?.unknowns ?? []),
             ...(judgment ? [judgment] : []), ...(decision ? [decision] : []),
         ] };
     });
+}
+
+function isDeterministicRiskNotice(text: string) {
+    // These are fixed notices from the deterministic window/fusion channels, never a classifier for authored prose.
+    return (text.startsWith('空气') && text.includes('AQI')) ||
+        ['风险阻断', '大风', '雷暴', '大雨', '暴雨', '浓雾'].some(label => text.includes(label));
+}
+
+function windowRiskEvidence(body: Body, windows: Window[]) {
+    const decisions = new Map(body.fusion.windowDecisions?.map(decision => [decision.windowId, decision.reason]));
+    return [
+        ...windows.flatMap(window => [
+            ...window.blockers,
+            ...window.reasons.filter(isDeterministicRiskNotice),
+            ...(decisions.get(window.id) && isDeterministicRiskNotice(decisions.get(window.id)!) ? [decisions.get(window.id)!] : []),
+        ].map(text => ({ range: window.range, notes: [text] }))),
+        ...bodyRiskEvidence(body, windows.map(window => window.range)),
+    ];
+}
+
+function bodyRiskEvidence(body: Body, ranges?: readonly Window['range'][]): { range: Window['range']; notes: string[] }[] {
+    return body.risks.filter(risk => !ranges?.length || ranges.some(range => Date.parse(risk.start) < Date.parse(range.end) && Date.parse(risk.end) > Date.parse(range.start)))
+        .map(risk => ({ range: { start: risk.start, end: risk.end }, notes: [risk.message] }));
 }
 
 function genreStateHtml(genre: Body['genres'][number], body: Body) {
@@ -108,23 +144,6 @@ function genreStateHtml(genre: Body['genres'][number], body: Body) {
 }
 
 const timelineAction = '<button type="button" class="paper-action" data-detail="timeline">全部时段与当天记录 →</button>';
-
-function windowLink(body: Body, window: Window) {
-    const badge = qualificationBadge(window.qualification);
-    const tone = window.qualification === 'blocked' ? 'risk'
-        : window.qualification === 'unknown' || window.status === 'past' ? 'muted'
-            : window.short ? 'warn' : 'good';
-    const id = e(window.id);
-    return `<button type="button" class="journal-window" id="paper-window-${id}" data-detail="window-${id}" data-window-id="${id}">
-<span class="journal-window-time">${e(range(window.range))}</span><strong>${e(genreNames[window.genre])} · ${e(windowName(body, window))}</strong>
-<span class="state-pill" data-state-tone="${tone}">${e(windowStatusNames[window.status])}</span>${badge ? `<span class="window-qualification">${e(badge)}</span>` : ''}</button>`;
-}
-
-function windowGroup(body: Body, label: string, ids: string[], empty: string) {
-    const rows = ids.flatMap(id => body.timeline.windows.find(w => w.id === id) ?? []);
-    return `<section><h4>${label}${rows.length > 3 ? ` <small>共 ${rows.length} 段</small>` : ''}</h4>
-${rows.length ? `<div class="journal-window-cards">${rows.slice(0, 3).map(window => windowLink(body, window)).join('')}</div>` : paragraph(empty)}</section>`;
-}
 
 function emptyWindowStatus(body: Body, briefing: Briefing) {
     const windows = body.timeline.windows;
@@ -152,8 +171,7 @@ ${empty ? '' : timelineAction}
 ${journalSkyTimelineHtml(briefing, journal.projectedAt, selectedHour)}
 ${opportunityTracksHtml(windows, Date.parse(briefing.hours[0].start), window => windowName(body, window))}
 ${timelineLegendHtml(windows)}
-${empty ? `<div class="journal-window-empty">${paragraph(emptyWindowStatus(body, briefing))}${timelineAction}</div>` :
-        `<div class="journal-window-groups">${windowGroup(body, '接下来可拍', mainWindowIds, '暂无主推拍摄时段。')}${windowGroup(body, '值得等待', waitingWindowIds, '暂无推荐等待时段。')}</div>`}
+${empty ? `<div class="journal-window-empty">${paragraph(emptyWindowStatus(body, briefing))}${timelineAction}</div>` : ''}
 </section>`;
 }
 
@@ -211,10 +229,48 @@ function dataSummary(journal: SharedJournalRead) {
 }
 
 function bookGuide(body: Body) {
-    return `<nav class="journal-book-guide" data-reading-anchor="genres" aria-label="外拍手册导览"><h3 class="column-title">外拍手册导览</h3>
-${body.genres.map(item => `<button type="button" class="journal-guide-row" data-nav="book" data-genre-target="${item.genre}"><strong>${genreNames[item.genre]}</strong>${genreStateHtml(item, body)}
-${body.editorial ? `<span class="journal-guide-summary">${e(body.editorial.frontPage.genreHighlights[item.genre])}</span>` : ''}
-<span class="guide-arrow" aria-hidden="true">→</span></button>`).join('')}</nav>`;
+    return `<section class="journal-book-guide" data-reading-anchor="genres" aria-label="外拍手册导览"><h3 class="column-title">外拍手册导览</h3>
+${body.genres.map(item => {
+        const windows = guideWindows(body, item.genre);
+        const total = windows.length;
+        const chips = windows.slice(0, 3).map(group => {
+            const ids = windowGroupId(group.windows);
+            const id = group.windows[0].id;
+            const target = group.windows.length > 1 ? `windows-${e(ids)}` : `window-${e(id)}`;
+            return `<button type="button" class="window-time-chip" data-genre="${item.genre}" data-detail="${target}" data-window-id="${e(id)}" aria-label="${e(`${genreNames[item.genre]} · ${range(group.range)} · ${group.title}`)}"><time>${e(range(group.range))}</time><span>${e(group.title)}</span></button>`;
+        }).join('');
+        return `<article class="journal-guide-item" data-genre="${item.genre}"><div class="journal-guide-head"><strong>${genreNames[item.genre]}</strong>${genreStateHtml(item, body)}<button type="button" class="journal-guide-open" data-nav="book" data-genre-target="${item.genre}" aria-label="${e(`翻开${genreNames[item.genre]}外拍手册`)}">翻开手册 →</button></div>
+${body.editorial ? `<p class="journal-guide-summary">${e(body.editorial.frontPage.genreHighlights[item.genre])}</p>` : ''}
+${total ? `<div class="journal-guide-windows" aria-label="${genreNames[item.genre]}候选拍摄时段">${chips}${total > 3 ? '<button type="button" class="window-time-chip window-time-more" data-detail="timeline">其余 ' + (total - 3) + ' 段 →</button>' : ''}</div>` : ''}</article>`;
+    }).join('')}</section>`;
+}
+
+type GuideWindowGroup = { title: string; range: Window['range']; windows: Window[] };
+
+function guideWindows(body: Body, genre: Genre): GuideWindowGroup[] {
+    const main = new Set(body.timeline.mainWindowIds), waiting = new Set(body.timeline.waitingWindowIds);
+    const candidates = body.timeline.windows.filter(w => w.genre === genre && w.status !== 'past' && w.qualification === 'eligible');
+    const eligible = candidates.some(w => !w.short) ? candidates.filter(w => !w.short) : candidates;
+    const seen = new Set<string>();
+    const groups: GuideWindowGroup[] = [];
+    for (const window of eligible.sort(chronological)) {
+        const title = windowName(body, window);
+        const duplicateKey = `${window.range.start}\0${window.range.end}\0${title}`;
+        if (seen.has(duplicateKey)) continue;
+        seen.add(duplicateKey);
+        const previous = groups.at(-1);
+        if (previous && previous.title === title && Date.parse(window.range.start) === Date.parse(previous.range.end)) {
+            previous.range.end = window.range.end;
+            previous.windows.push(window);
+        } else groups.push({ title, range: { ...window.range }, windows: [window] });
+    }
+    return groups.sort((a, b) => {
+        const includes = (group: GuideWindowGroup, ids: Set<string>) => group.windows.some(window => ids.has(window.id));
+        return Number(includes(b, main)) - Number(includes(a, main)) || Number(includes(b, waiting)) - Number(includes(a, waiting)) ||
+            Number(a.windows.every(window => window.short)) - Number(b.windows.every(window => window.short)) ||
+            Number(b.windows.some(window => window.status === 'ongoing')) - Number(a.windows.some(window => window.status === 'ongoing')) ||
+            chronological(a.windows[0], b.windows[0]);
+    });
 }
 
 export function journalNewspaperHtml(b: Briefing, journal: SharedJournalRead, selectedHour: number) {
@@ -300,7 +356,7 @@ function scheduleReasonReader(body: Body) {
         const opportunity = byId.get(window.opportunityId);
         const candidates = humanizeDiagnostics([
             ...window.blockers, decisions.get(window.id) ?? '', ...window.reasons, ...(opportunity?.reasons ?? []),
-        ].flatMap(diagnosticSentences)).filter(reason => !isTechnicalDiagnostic(reason));
+        ].flatMap(diagnosticSentences)).filter(reason => !isTechnicalDiagnostic(reason) && !isBoilerplateDiagnostic(reason));
         return candidates.find(text => !isTelemetryDiagnostic(text)) ?? candidates[0] ?? '—';
     };
 }
@@ -404,76 +460,6 @@ function windowPills(window: Window, status = windowStatusPill(window)) {
         (window.short ? statePill('短时机会', 'warn') : '');
 }
 
-type EvidenceMetric = { field: string; source: string; levels: Set<number> };
-type ForecastCoverage = EvidenceMetric & {
-    intervals: Window['range'][];
-    points: Set<number>;
-    nativeStepSeconds: number | null;
-    outputStepSeconds: number | null;
-};
-
-function forecastMetricLabel({ field, levels }: EvidenceMetric) {
-    if (!levels.size) return field;
-    const sorted = [...levels].sort((a, b) => b - a);
-    const layers = sorted.length <= 2 ? `${sorted.join('、')} hPa` : `${sorted[0]}–${sorted.at(-1)} hPa · ${sorted.length} 层`;
-    return `${field}（${layers}）`;
-}
-
-function forecastCoverageTime({ intervals, points }: ForecastCoverage) {
-    const periods = mergeRanges(intervals).map(range);
-    const instants = [...points].sort((a, b) => a - b);
-    if (instants.length) {
-        const first = time(new Date(instants[0]).toISOString());
-        periods.push(instants.length === 1 ? first :
-            `${first}–${time(new Date(instants.at(-1)!).toISOString())}（${instants.length} 个时点）`);
-    }
-    return periods.join('、');
-}
-
-function windowTechnicalHtml(journal: SharedJournalRead, windows: Window[], approximations: string[]) {
-    const seriesById = new Map(journal.observer?.series.map(series => [series.id, series]));
-    const metricFor = (id: string) => {
-        const series = seriesById.get(id);
-        return {
-            key: JSON.stringify([series?.sourceId ?? null, series?.field ?? id]),
-            field: series ? evidenceFieldName(series.field) : id,
-            source: series?.sourceId ?? '未提供',
-            pressure: series?.pressureHpa ?? null,
-        };
-    };
-    const coverage = new Map<string, ForecastCoverage>();
-    const coveredFields = new Set<string>();
-    for (const { evidenceId, validRange, validTime, nativeStepSeconds, outputStepSeconds } of windows.flatMap(w => w.weatherCoverage)) {
-        const metric = metricFor(evidenceId);
-        const key = JSON.stringify([metric.key, nativeStepSeconds, outputStepSeconds]);
-        const group = coverage.get(key) ?? {
-            field: metric.field, source: metric.source, levels: new Set<number>(),
-            intervals: [], points: new Set<number>(), nativeStepSeconds, outputStepSeconds,
-        };
-        if (metric.pressure !== null) group.levels.add(metric.pressure);
-        if (validRange) group.intervals.push(validRange);
-        else group.points.add(Date.parse(validTime));
-        coverage.set(key, group);
-        coveredFields.add(metric.key);
-    }
-    const other = new Map<string, EvidenceMetric>();
-    for (const id of new Set(windows.flatMap(w => w.evidenceIds))) {
-        const { key, field, source, pressure } = metricFor(id);
-        if (coveredFields.has(key)) continue;
-        const group = other.get(key) ?? { field, source, levels: new Set<number>() };
-        if (pressure !== null) group.levels.add(pressure);
-        other.set(key, group);
-    }
-    const rows = [...coverage.values()].map(group => `
-<tr><th scope="row">${e(forecastMetricLabel(group))}</th><td>${e(group.source)}</td><td>${e(forecastCoverageTime(group))}</td>
-<td>${e(cadence(group.nativeStepSeconds))} / ${e(cadence(group.outputStepSeconds))}</td></tr>`).join('');
-    const table = rows ? detailTable('预报时段与粒度', ['指标', '来源', '覆盖时段', '步长（原生 / 输出）'], rows) :
-        paragraph('暂无预报粒度记录。');
-    const otherSeries = other.size ? '<h4>其他涉及序列</h4>' + notes([...other.values()].map(group =>
-        `${group.source} · ${forecastMetricLabel(group)}`)) : '';
-    return technicalHtml('预报时段与粒度', table + otherSeries + notes(humanizeDiagnostics(approximations)));
-}
-
 function changedSegmentsHtml(windows: Window[], reasons: string[]) {
     const segments: { window: Window; range: Window['range']; reason: string }[] = [];
     for (const [index, window] of windows.entries()) {
@@ -497,22 +483,40 @@ function changedSegmentsHtml(windows: Window[], reasons: string[]) {
     return disclosure('timeline-past-group', summary, detailTable('包含子时段', ['时段', '状态', '取舍说明'], rows));
 }
 
-function windowDetailHtml(journal: SharedJournalRead, windows: Window[], full: Window['range']) {
+function windowDetailHtml(journal: SharedJournalRead, windows: Window[], full: Window['range'], briefing?: Briefing) {
     const body = journal.body!, first = windows[0], merged = windows.length > 1;
-    const opportunitiesInWindow = opportunities(body).filter(o => windows.some(w => w.opportunityId === o.id));
+    const opportunitiesInWindow = opportunities(body).filter(opportunity => windows.some(window => window.opportunityId === opportunity.id));
     const remaining = merged ? mergedRemainingRange(first, full) : first.status === 'ongoing' ? first.remainingRange : null;
-    const reasons = merged ? windows.map(scheduleReasonReader(body)) : [];
-    const reason = merged ? mergedReason(reasons) : '';
-    const takeaway = reason && reason !== '—' ? paragraph(reason) : '';
+    const reasons = windows.map(scheduleReasonReader(body));
+    const reason = merged ? mergedReason(reasons) : (reasons[0] ?? '');
+    const takeaway = reason && reason !== '—' ? `<p class="detail-window-lead">${e(reason)}</p>` : '';
+    const modelRatings = summarizeOpportunityRatings(opportunitiesInWindow);
+    const modelSummary = modelRatings.length ? `<p class="detail-window-model">${e(genreNames[first.genre])} · ${modelRatings.map(({ title, rating }) => `${e(title)} ${e(rating)}`).join('；')}</p>` : '';
     const solar = new Set(windows.flatMap(w => w.astronomicalRanges.map(r => `${r.phase === 'golden' ? '黄金' : '蓝调'} ${range(r.range)}`)));
+    const start = Date.parse(full.start), end = Date.parse(full.end);
+    const overlaps = (value: { start: string; end: string }) => Date.parse(value.start) < end && Date.parse(value.end) > start;
+    const hours = briefing?.hours.filter(overlaps) ?? [];
+    const interpretation = briefing?.interpretation.hours.filter((_, i) => briefing.hours[i] && overlaps(briefing.hours[i])) ?? [];
+    const light = body.lightSequence.filter(component => overlaps(component.range));
+    const values = (key: keyof Briefing['hours'][number]['weather']) => hours.flatMap(hour => hour.weather[key].value === null ? [] : [hour.weather[key].value!]);
+    const summarize = (items: number[], digits = 0) => !items.length ? '未知' : `${Math.min(...items).toFixed(digits)}${Math.min(...items) === Math.max(...items) ? '' : `–${Math.max(...items).toFixed(digits)}`}`;
+    const unique = (items: string[]) => [...new Set(items)].join('、') || '未知';
+    const winds = interpretation.map(hour => hour.wind.label);
+    const gustLevels = hours.flatMap(hour => hour.weather.windGust.value === null ? [] : [windLevel(hour.weather.windGust.value)]).filter(value => value >= 4);
+    const visibility = hours.flatMap(hour => hour.weather.visibility.value === null ? [] : [hour.weather.visibility.value / 1000]);
+    const aqi = hours.flatMap(hour => hour.air.referenceAqi.value === null ? [] : [hour.air.referenceAqi.value]);
+    const kpi = (label: string, value: string) => `<div><dt>${e(label)}</dt><dd><strong>${e(value)}</strong></dd></div>`;
+    const temperatures = values('temperature');
+    const transparency = light.map(item => transparencyLabel(item.transparency.value)).filter(value => value !== '通透度未知');
+    const conditions = `<dl class="detail-kpi-grid">${kpi('光线与反差', `${unique(light.map(item => lightCharacterLabel(item.directDiffuse.value)).filter(value => value !== '光线未知'))} · ${unique(light.map(item => contrastLabel(item.contrast.value)).filter(value => value !== '反差未知'))}${transparency.length ? ` · ${unique(transparency)}` : ''}`)}${kpi('天色与气温', `${unique(interpretation.map(hour => hour.sky.label))} · ${temperatures.length ? `${summarize(temperatures)}°C` : '未知'}`)}${kpi('风力与能见度', `${unique(winds)}${gustLevels.length ? ` · 阵风 ${summarize(gustLevels)} 级` : ''} · ${unique(interpretation.map(hour => hour.visibility.label))}${visibility.length ? ` · ${summarize(visibility, 1)} 公里` : ''}`)}${kpi('降水与空气', `${unique(interpretation.map(hour => hour.rain.label))} · ${unique(interpretation.map(hour => hour.air.label))}${aqi.length ? ` · AQI ${summarize(aqi)}` : ''}`)}</dl>`;
+    const risks = windowRiskEvidence(body, windows);
     return detailShellHtml(`${windowName(body, first)} · ${range(full)}`, journalIdentity(journal), [
-        { id: 'overview', label: '时段状态', content: `<div class="detail-status">${windowPills(first, merged ? mergedStatusPill(first, full) : undefined)}</div>` +
+        { id: 'overview', label: '时段概览', content: `<div class="detail-status">${windowPills(first, merged ? mergedStatusPill(first, full) : undefined)}</div>` +
             (merged ? paragraph(`共合并 ${windows.length} 个连续子时段`) : '') +
-            (remaining ? paragraph(`余下时段 ${range(remaining)}`) : '') + takeaway },
+            (remaining ? paragraph(`余下时段 ${range(remaining)}`) : '') + modelSummary + takeaway },
+        { id: 'conditions', label: '该时段气象与光线', content: conditions + (solar.size ? `<p class="detail-window-solar"><strong>天文交叠：</strong>${e([...solar].join('；'))}</p>` : '') },
         { id: 'segments', label: '包含子时段', content: merged ? changedSegmentsHtml(windows, reasons) : '' },
-        { id: 'solar', label: '天文时段', content: notes([...solar]) },
-        { id: 'evidence', label: '判断依据', content: evidenceHtml(windowEvidence(body, windows)) },
-        { id: 'technical', label: '技术记录', content: windowTechnicalHtml(journal, windows, opportunitiesInWindow.flatMap(o => o.approximations)) },
+        { id: 'evidence', label: '主要判断理由', content: decisionReasonsHtml(windowEvidence(body, windows), { fullRanges: [full], risks }) },
     ]);
 }
 
@@ -520,25 +524,30 @@ function updatedWindowHtml(journal: SharedJournalRead) {
     return journalTimelineDetailHtml(journal, '该时段已更新', paragraph('新一期已重新安排拍摄时段。'));
 }
 
-export function journalWindowHtml(journal: SharedJournalRead, id: string) {
+export function journalWindowHtml(journal: SharedJournalRead, id: string, briefing?: Briefing) {
     const window = journal.body!.timeline.windows.find(w => w.id === id);
-    return window ? windowDetailHtml(journal, [window], window.range) : updatedWindowHtml(journal);
+    return window ? windowDetailHtml(journal, [window], window.range, briefing) : updatedWindowHtml(journal);
 }
 
-export function journalWindowGroupHtml(journal: SharedJournalRead, ids: string[]) {
+export function journalWindowGroupHtml(journal: SharedJournalRead, ids: string[], briefing?: Briefing) {
     const wanted = new Set(ids);
     const windows = journal.body!.timeline.windows.filter(w => wanted.has(w.id)).sort(chronological);
     if (!windows.length) return updatedWindowHtml(journal);
-    if (windows.length === 1) return journalWindowHtml(journal, windows[0].id);
-    return windowDetailHtml(journal, windows, { start: windows[0].range.start, end: windows.at(-1)!.range.end });
+    if (windows.length === 1) return journalWindowHtml(journal, windows[0].id, briefing);
+    return windowDetailHtml(journal, windows, { start: windows[0].range.start, end: windows.at(-1)!.range.end }, briefing);
 }
 
-export function journalStaticWindowsHtml(journal: SharedJournalRead) {
+export function journalStaticWindowsHtml(journal: SharedJournalRead, briefing?: Briefing) {
     const body = journal.body!;
     const singles = body.timeline.windows.map(window =>
-        `<section id="static-window-${e(window.id)}">${windowDetailHtml(journal, [window], window.range)}</section>`);
-    const groups = groupScheduleWindows(body, body.timeline.windows).filter(group => group.windows.length > 1).map(group =>
-        `<section id="static-windows-${e(windowGroupId(group.windows))}">${windowDetailHtml(journal, group.windows, group.range)}</section>`);
+        `<section id="static-window-${e(window.id)}">${windowDetailHtml(journal, [window], window.range, briefing)}</section>`);
+    const grouped = new Map<string, { windows: Window[]; range: Window['range'] }>();
+    for (const group of groupScheduleWindows(body, body.timeline.windows).filter(group => group.windows.length > 1))
+        grouped.set(windowGroupId(group.windows), { windows: group.windows, range: group.range });
+    for (const genre of genres) for (const group of guideWindows(body, genre).filter(group => group.windows.length > 1))
+        grouped.set(windowGroupId(group.windows), { windows: group.windows, range: group.range });
+    const groups = [...grouped].map(([id, group]) =>
+        `<section id="static-windows-${e(id)}">${windowDetailHtml(journal, group.windows, group.range, briefing)}</section>`);
     return [...singles, ...groups].join('');
 }
 
@@ -554,7 +563,7 @@ ${(['all', ...genres] as const).map(genre => {
         { id: 'overview', label: '时段概览', content: notice + filters },
         { id: 'active', label: '进行中与未开始', content: groups.active },
         { id: 'past', label: '今日已结束', content: groups.past },
-        { id: 'evidence', label: '判断依据', content: evidenceHtml(windowEvidence(body, windows)) },
+        { id: 'evidence', label: '主要判断理由', content: decisionReasonsHtml(windowEvidence(body, windows), { fullRanges: windows.map(window => window.range), risks: windowRiskEvidence(body, windows) }) },
     ]);
 }
 
@@ -569,20 +578,17 @@ export function journalAdviceHtml(journal: SharedJournalRead, genre: Genre) {
         const pastCount = active.length ? 0 : groupScheduleWindows(body, goalWindows).length;
         const times = active.length ? `<div class="detail-goal-times">${active.map(w => windowOpen(w, range(w.range), 'window-time-chip')).join('')}</div>`
             : pastCount ? paragraph(`今日 ${pastCount} 段相关时段均已结束，可在上方「相关时段」展开查看。`, 'note') : '';
-        const ratings = goal.opportunities.map(o => `<h4>${e(o.title)} <small>模型等级 ${e(level(o.level))}</small></h4>`).join('');
+        const ratings = summarizeOpportunityRatings(goal.opportunities)
+            .map(({ title, rating }) => `<h4>${e(title)} <small>模型等级 ${e(rating)}</small></h4>`).join('');
         return `<section class="detail-goal">${ratings}${times}</section>`;
     }).join('');
-    const methods = humanizeDiagnostics(item.goals.flatMap(goal => goal.opportunities.flatMap(o => o.approximations)));
-    const model = journal.modelDetails?.photography;
     const references = [...(body.editorial?.chapters[genre]?.knowledgeKeys ?? []),
         ...(body.editorial?.frontPage.knowledgeKeys ?? []).filter(key => body.knowledge.some(k => k.key === key && k.genre === genre))];
-    const technical = (model ? paragraph(`${model.modelVersion} · ${model.parameterVersion} · ${stamp(model.assessedAt)}`) : '') + notes(methods);
     return `<section class="advice-detail" data-advice-genre="${genre}" data-advice-origin="${e(body.mode)}">${detailShellHtml(`${genreNames[genre]} · 本题材气象依据与参考知识`, journalIdentity(journal), [
         { id: 'windows', label: '相关时段', content: genreStateHtml(item, body) + groups.active + groups.past },
         { id: 'goals', label: '目标模型评估', content: goals || paragraph('暂无已评估的拍摄目标。') },
-        { id: 'evidence', label: '气象与光线依据', content: evidenceHtml(windowEvidence(body, windows), item.goals.flatMap(g => g.opportunities.flatMap(o => [...o.reasons, ...o.unknowns]))) || paragraph('暂无本题材的气象与光线依据。') },
+        { id: 'evidence', label: '主要判断理由', content: decisionReasonsHtml(windowEvidence(body, windows), { fullRanges: windows.map(window => window.range), risks: windowRiskEvidence(body, windows) }) || paragraph('暂无本题材的气象与光线依据。') },
         { id: 'knowledge', label: '参考知识', content: knowledgeHtml(body, references) || paragraph('本题材暂无引用条目。') },
-        { id: 'technical', label: '技术记录', content: technicalHtml('推断方法与计算记录', technical) || paragraph('暂无计算记录。') },
     ])}</section>`;
 }
 
@@ -591,35 +597,16 @@ export function journalLightHtml(journal: SharedJournalRead, briefing?: Briefing
     const judgments = body.lightSequence.map(c => ({ range: c.range, notes: [
         ...c.reasons, ...c.contrast.reasons, ...c.transparency.reasons, ...c.change.reasons, ...c.unknowns, ...(c.notes ?? []),
     ] }));
-    const methods = humanizeDiagnostics([...body.lightSequence.flatMap(c => c.approximations), ...(journal.modelDetails?.photography.approximations ?? [])]);
     return detailShellHtml('今天的光线与拍摄要点', journalIdentity(journal), [
         { id: 'stages', label: '全天光线变化', content: lightStageTableHtml(body, journal.projectedAt) },
         { id: 'radiation', label: '辐射与云层走势', content: briefing ? lightRadiationChartSvg(body, journal, briefing) : '' },
         { id: 'solar', label: '天文时刻', content: briefing ? solarHtml(briefing) : '' },
-        { id: 'methods', label: '方法与数据说明', content: evidenceHtml(judgments, journal.modelDetails?.photography.unknowns ?? body.unknowns) +
-            technicalHtml('光线推断方法与数据说明', notes(methods)) },
+        { id: 'evidence', label: '主要判断理由', content: decisionReasonsHtml(judgments, {
+            fullRanges: body.lightSequence.map(component => component.range),
+            risks: bodyRiskEvidence(body, body.lightSequence.map(component => component.range)),
+        }, true) },
         { id: 'knowledge', label: '参考知识', content: knowledgeHtml(body, body.editorial?.frontPage.knowledgeKeys ?? []) },
     ]);
-}
-
-function sunsetTechnicalHtml(model: NonNullable<SharedJournalRead['modelDetails']>['sunset'], observer: SharedJournalRead['observer']) {
-    const parameters = model.parameters;
-    const point = observer?.series.find(series => series.pointId === model.input.pointId)?.grid.requested;
-    const rows: [string, string][] = [
-        ['天气证据记录', model.input.evidenceId],
-        ['时间采样', `${model.sequence.length} 帧 · 每 ${parameters.geometryStepMinutes} 分钟`],
-        ['空间采样', `半径 ${parameters.samplingRadiiKm.join('、')} 公里 · 方位间隔 ${parameters.azimuthStepDegrees}°`],
-        ['等压面', `${parameters.pressureLevelsHpa.join('、')} hPa`],
-        ['着色强度分级阈值', parameters.levelThresholds.map((threshold, i) => `${i + 2} 级 ≥ ${threshold}`).join(' · ')],
-    ];
-    if (point) rows.unshift(['观测点坐标', `${point.latitude < 0 ? '南纬' : '北纬'} ${Math.abs(point.latitude)}° · ${point.longitude < 0 ? '西经' : '东经'} ${Math.abs(point.longitude)}°`]);
-    return technicalHtml('模型方法与技术记录', `
-${paragraph(`${model.modelVersion} · ${model.methodVersion} · ${model.parameterVersion}`)}
-${paragraph(`计算时间 ${stamp(model.assessedAt)}`)}
-<dl class="detail-tech-facts">${definitionRows(rows)}</dl>
-${notes(humanizeDiagnostics(model.approximations.map(a => a.description)))}
-${model.references.map(ref => `<p>${safeLink(ref.url, ref.id)} · ${e(ref.use)}</p>`).join('')}
-${technicalHtml('逐帧方位分值', sunsetDirectionalScoresHtml(model.sequence))}`);
 }
 
 export function journalSunsetHtml(journal: SharedJournalRead, solar: Pick<Briefing['solar'], 'sunset'> = { sunset: null }, sunsetAzimuth: number | null = null) {
@@ -637,7 +624,6 @@ ${paragraph(`全段 ${level(w.level)}${w.remainingLevel !== null && w.remainingL
         ...s.windows.map(w => ({ range: w.range, notes: w.blockers })),
         ...(model?.sequence.map(f => ({ range: f.range, notes: [...f.reasons, ...f.blockers, ...f.unknowns] })) ?? []),
     ];
-    const technical = model ? sunsetTechnicalHtml(model, journal.observer) : '';
     const kpis = [
         ['评价时段', s.evaluationRanges.map(range).join('、') || '未知'],
         ['资料覆盖', `${Math.round(s.overall.coverageFraction * 100)}%`],
@@ -655,8 +641,7 @@ ${s.peak ? `<p class="sunset-sector-key">峰值仰角 ${e(s.peak.elevationRange.
             `<div><dt>${label}</dt><dd><strong>${e(value)}</strong>${extra ? `<small>${e(extra)}</small>` : ''}</dd></div>`).join('')}</dl>` + diagrams },
         { id: 'windows', label: '等待时段', content: windowRows.join('') || paragraph('暂无推荐的晚霞等待时段。', 'note') },
         { id: 'heatmap', label: '方向与时间变化', content: model ? sunsetHeatmapHtml(model.sequence, model.parameters.levelThresholds) : '' },
-        { id: 'evidence', label: '判断依据', content: evidenceHtml(judgments, [...(model?.reasons ?? []), ...(model?.unknowns ?? []), body.fusion.sunset.reason]) },
-        { id: 'technical', label: '技术记录', content: technical },
+        { id: 'evidence', label: '主要判断理由', content: decisionReasonsHtml(judgments, { risks: [...s.windows.flatMap(window => window.blockers.map(text => ({ range: window.range, notes: [text] }))), ...bodyRiskEvidence(body, s.windows.map(window => window.range))] }) },
         { id: 'knowledge', label: '参考知识', content: '' },
     ]);
 }
@@ -673,14 +658,6 @@ const evidenceFieldName = (field: string, pressureHpa: number | null = null) => 
     const label = Object.hasOwn(evidenceFieldNames, field) ? evidenceFieldNames[field] : `指标 ${field}`;
     return pressureHpa === null ? label : `${label}（${pressureHpa} hPa）`;
 };
-const evidenceTiming: Record<Observer['series'][number]['temporalSemantics'], string> = {
-    instant: '时刻值', 'preceding-hour-mean': '前一小时平均', 'preceding-hour-sum': '前一小时累计',
-    'preceding-hour-maximum': '前一小时最大值', 'preceding-hour-probability': '前一小时概率',
-    'following-hour-sum': '后一小时累计', 'interval-mean': '区间平均', 'interval-sum': '区间累计',
-};
-const cadence = (seconds: number | null) => seconds === null ? '未知' :
-    seconds % 3600 === 0 ? `${seconds / 3600} 小时` : seconds % 60 === 0 ? `${seconds / 60} 分钟` : `${seconds} 秒`;
-
 function observerComparisonsHtml(observer: Observer) {
     const seriesById = new Map(observer.series.map(series => [series.id, series]));
     type Comparison = Observer['comparisons'][number];
@@ -709,49 +686,12 @@ function observerComparisonsHtml(observer: Observer) {
     return comparisons.length ? '<h4>来源比较</h4>' + notes(comparisons) : '';
 }
 
-function observerEvidenceHtml(observer: Observer) {
-    const rows = observer.series.map(series => {
-        const counts = { ok: 0, stale: 0, missing: 0 };
-        for (const sample of series.samples) counts[sample.state]++;
-        const source = `${series.provider} · ${series.model}（${series.sourceId}）`;
-        const run = series.issuedAt ? `起报 ${stamp(series.issuedAt)}` : series.runIdentity === 'latest-composite' ? '最新组合预报' : '起报未提供';
-        const steps = `${cadence(series.nativeStepSeconds)} / ${cadence(series.outputStepSeconds)}`;
-        const samples = `有效 ${counts.ok} · 旧值 ${counts.stale} · 缺失 ${counts.missing}`;
-        return `<tr><th scope="row">${e(evidenceFieldName(series.field, series.pressureHpa))}</th>
-<td>${safeLink(series.attributionUrl, source)}<br>${e(run)}</td><td>${e(steps)}</td><td>${evidenceTiming[series.temporalSemantics]}</td><td>${samples}</td></tr>`;
-    }).join('');
-    const failed = observer.failures.map(failure =>
-        `${failure.sourceId}${failure.field ? ` · ${evidenceFieldName(failure.field)}` : ''} · ${range(failure.range)}：${humanizeDiagnostics([failure.message])[0] ?? '获取失败'}`);
-    const series = rows ? detailTable('观测点预报序列', ['指标', '来源与起报', '步长（原生 / 输出）', '时间口径', '样本数'], rows)
-        : paragraph('观测点暂无预报序列。', 'note');
-    return series + observerComparisonsHtml(observer) + (failed.length ? '<h4>获取失败</h4>' + notes(failed) : '');
-}
-
 export function journalSourcesHtml(journal: SharedJournalRead, briefing: Briefing, sections: SourcesSections) {
     const body = journal.body;
     const diagnostics = humanizeDiagnostics([...journal.invalidationReasons, ...(body?.unknowns ?? []), ...briefing.warnings]);
-    const rawId = /^evidence:[\da-f]{64}$/iu;
-    const modelKey = (source: Pick<Briefing['sources'][number], 'provider' | 'model'>) => `${source.provider}\u0000${source.model ?? ''}`;
-    const recordKey = (source: Pick<Briefing['sources'][number], 'id' | 'provider' | 'model'>) => `${source.id}\u0000${modelKey(source)}`;
-    const projectedRecords = new Set(briefing.sources.map(recordKey));
-    const candidates = [...(body?.sources ?? []).map(source => {
-        const qualified = { ...source, id: `${source.id}:${source.model}` };
-        return projectedRecords.has(recordKey(qualified)) ? qualified : source;
-    }), ...briefing.sources];
-    const readableModels = new Set(candidates.filter(source => !rawId.test(source.id)).map(modelKey));
-    const observerIds = new Map(journal.observer?.series.map(series => [series.id, series.sourceId]));
-    const sourceModels = new Map<string, string>();
-    for (const source of candidates) {
-        if (rawId.test(source.id) && readableModels.has(modelKey(source))) continue;
-        const id = rawId.test(source.id) ? observerIds.get(source.id) ?? '未提供' : source.id;
-        sourceModels.set(recordKey({ ...source, id }),
-            `<tr><th scope="row">${e(id)}</th><td>${e(source.provider)}</td><td>${e(source.model ?? '未提供')}</td></tr>`);
-    }
-    const technical = notes(diagnostics.filter(isTechnicalDiagnostic)) +
-        (sourceModels.size ? '<h4>来源所用模型</h4>' + detailTable('来源所用模型', ['来源标识', '提供方', '模型'], [...sourceModels.values()].join('')) : '') +
-        (journal.observer ? observerEvidenceHtml(journal.observer) : '');
     const rows: [string, string][] = [
         ['当前期次', journal.edition ? `${editionSlotScheduleLabel(journal.edition.slot)} · 第 ${journal.edition.edition} 期` : '天气与摄影数据版'],
+        ['日刊状态', journalStatus(journal)],
         ['内容生成', stamp(journal.contentGeneratedAt)],
         ['天气检查', stamp(journal.weatherCheckedAt)],
         ['当前阅读时间', stamp(journal.projectedAt)],
@@ -765,9 +705,8 @@ export function journalSourcesHtml(journal: SharedJournalRead, briefing: Briefin
         { id: 'edition', label: '期次与时间', content: '<p class="sources-kicker">共享日刊 · 原始证据</p>' +
             `<dl class="sources-facts detail-edition-grid journal-source-context">${definitionRows(rows)}${sections.facts}</dl>` },
         { id: 'providers', label: '来源状态', content: '<button type="button" class="paper-action" data-source-table>查看逐小时数据与指标依据 →</button>' + sections.providers },
-        { id: 'gaps', label: '缺失与分歧', content: (gaps.length ? `<ul class="source-gap-list">${gaps.join('')}</ul>` : '') + sections.anomalies },
-        { id: 'knowledge', label: '参考知识', content: (body ? knowledgeHtml(body) : '') + sections.credits },
-        { id: 'technical', label: '技术记录', content: technicalHtml('观察点原生序列、时间与来源分歧', technical) },
+        { id: 'gaps', label: '缺失与分歧', content: (gaps.length ? `<ul class="source-gap-list">${gaps.join('')}</ul>` : '') + (journal.observer ? observerComparisonsHtml(journal.observer) : '') + sections.anomalies },
+        { id: 'knowledge', label: '参考知识', content: (body ? knowledgeHtml(body) : '') + sections.credits || paragraph('本期暂无摄影参考知识。') },
     ])}</article>`;
 }
 function chapterSections(genre: Genre, chapter: GenreColumn) {
@@ -820,9 +759,9 @@ export function journalDetailHtml(b: Briefing, journal: SharedJournalRead, kind:
     if (!journal.body)
         return null;
     if (kind.startsWith('window-'))
-        return journalWindowHtml(journal, kind.slice(7));
+        return journalWindowHtml(journal, kind.slice(7), b);
     if (kind.startsWith('windows-'))
-        return journalWindowGroupHtml(journal, kind.slice(8).split(','));
+        return journalWindowGroupHtml(journal, kind.slice(8).split(','), b);
     if (kind === 'timeline')
         return journalTimelineDetailHtml(journal);
     if (kind === 'overview')

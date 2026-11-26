@@ -227,13 +227,6 @@ export function sunsetHeatmapHtml(sequence: SunsetModel['sequence'], thresholds:
 export const detailTable = (label: string, headers: string[], rows: string) =>
     `<table class="detail-data-table" aria-label="${label}"><thead><tr>${headers.map(name => `<th scope="col">${name}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
 
-export function sunsetDirectionalScoresHtml(sequence: SunsetModel['sequence']) {
-    const rows = sequence.flatMap(frame => frame.directions.flatMap(({ azimuthRange, score, coverageFraction }) =>
-        score === null ? [] : [`<tr><th scope="row"><time>${e(range(frame.range))}</time></th>
-<td>${e(azimuthRange.join('–'))}°</td><td>${e(score)}</td><td>${coverage(coverageFraction)}</td></tr>`])).join('');
-    return rows ? detailTable('逐帧方位分值', ['评价时段', '方位', '着色分值', '覆盖率'], rows) : '';
-}
-
 const lightPhases = { day: '白昼', golden: '黄金时段', blue: '蓝调时段', twilight: '晨昏', night: '夜间', unknown: '阶段未知' };
 
 export function lightStageTableHtml(body: Body, projectedAt: string) {

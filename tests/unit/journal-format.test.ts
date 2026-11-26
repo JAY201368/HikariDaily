@@ -3,7 +3,7 @@ import { rangeText } from '../../src/content/journal';
 import {
     cleanReaderProse, compactTimeRange, contrastLabel, deduplicateTextList, genreDisplayState, humanizeDiagnostic,
     humanizeDiagnostics, isTechnicalDiagnostic, isTelemetryDiagnostic, lightCharacterLabel, mergeTimedNotes, qualificationBadge,
-    summarizeTelemetryNotes, transparencyLabel,
+    summarizeDecisionReasons, summarizeTelemetryNotes, transparencyLabel,
 } from '../../src/components/prototype-frontend/journal-format';
 import type { SharedJournalRead } from '../../src/shared/journal-read';
 
@@ -95,6 +95,25 @@ describe('journal reader formatting', () => {
             { range: range('06:00', '07:00'), notes: ['低层最大云覆盖约100%。'] },
             { range: range('08:00', '09:00'), notes: ['低层最大云覆盖约100%。'] },
         ]).telemetry).toEqual([{ label: '低层最大云覆盖', value: '约 100%', ranges: ['06:00–07:00', '08:00–09:00'] }]);
+    });
+
+    it('splits decisions, merges numeric AQI ranges, removes boilerplate and separates risks', () => {
+        const result = summarizeDecisionReasons([
+            { range: range('08:00', '09:00'), notes: ['空气不健康（美国标准 AQI 151），户外别久留。太阳事件按地点坐标与北京时间日期计算。'] },
+            { range: range('09:00', '10:00'), notes: ['空气不健康（美国标准 AQI 152），户外别久留。能见度足以辨认远景轮廓，大气通透度影响远近景物的反差。云层柔光。'] },
+            { range: range('10:00', '11:00'), notes: ['空气不健康（美国标准 AQI 154），户外别久留。'] },
+            { range: range('11:00', '12:00'), notes: ['空气不健康（美国标准 AQI 157），户外别久留。'] },
+            { range: range('12:00', '13:00'), notes: ['空气不健康（美国标准 AQI 158），户外别久留。'] },
+        ], [], { fullRanges: [range('08:00', '13:00')], risks: [
+            ...[151, 152, 154, 157, 158].map((value, index) => ({
+                range: range(`${String(8 + index).padStart(2, '0')}:00`, `${String(9 + index).padStart(2, '0')}:00`),
+                notes: [`空气不健康（美国标准 AQI ${value}），户外别久留。`],
+            })),
+        ] });
+        expect(result.risks.map(item => item.text)).toEqual(['空气不健康（美国标准 AQI 151–158），户外别久留。']);
+        expect(result.risks[0].ranges).toEqual([]);
+        expect(result.reasons.map(item => item.text)).toEqual(['云层柔光。']);
+        expect(result.reasons[0].ranges).toEqual(['09:00–10:00']);
     });
 
     it.each([

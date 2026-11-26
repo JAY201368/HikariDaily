@@ -844,7 +844,14 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(node.matches('.journal-page-link'))return `#spreads > .journal-spread .journal-page-link[data-detail="${CSS.escape(node.dataset.detail!)}"]`;
     if(node.dataset.detail&&node.closest('#detail')&&node.matches('.window-time-chip,.table-open-btn')){
       const scope=node.matches('.window-time-chip')?'.window-time-chip':'.table-open-btn';
-      return `#detail ${scope}[data-detail="${CSS.escape(node.dataset.detail)}"]`;
+      const section=node.closest<HTMLElement>('[data-detail-section]')?.dataset.detailSection;
+      const boundary=section?`#detail [data-detail-section="${CSS.escape(section)}"] `:'#detail ';
+      return `${boundary}${scope}[data-detail="${CSS.escape(node.dataset.detail)}"]${node.dataset.windowId?`[data-window-id="${CSS.escape(node.dataset.windowId)}"]`:''}`;
+    }
+    if(node.dataset.detail&&node.closest('#newspaper')&&node.matches('.window-time-chip')){
+      const container=node.closest<HTMLElement>('.journal-guide-windows,.journal-time-strip,.journal-candidate-list');
+      const scope=container?.classList.contains('journal-guide-windows')?'.journal-guide-windows':container?.classList.contains('journal-time-strip')?'.journal-time-strip':'.journal-candidate-list';
+      return `#newspaper ${scope} .window-time-chip[data-detail="${CSS.escape(node.dataset.detail)}"]${node.dataset.windowId?`[data-window-id="${CSS.escape(node.dataset.windowId)}"]`:''}`;
     }
     const spread=node.closest<HTMLElement>('.spread');
     const side=node.closest<HTMLElement>('[data-page-side]')?.dataset.pageSide;
