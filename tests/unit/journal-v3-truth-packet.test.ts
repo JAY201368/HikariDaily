@@ -16,13 +16,44 @@ describe('closed-world truth packet', () => {
         expect(packet.text).toContain('光质与反差未知');
         expect(packet.text).toContain('已知通透度');
         expect(packet.text).not.toMatch(/黄金时段|蓝调/u);
-        expect(packet.text).toContain('若路面湿润');
         expect(packet.text).toContain('空气质量提醒保留原有窗口资格');
         expect(packet.windows.map(w => w.id).sort()).toEqual(models.photography.windows.filter(w =>
             w.status !== 'past' && w.qualification === 'eligible' && !w.short).map(w => w.id).sort());
         expect(packet.windows.map(w => w.key)).toEqual(packet.windows.map((_, i) => 'W' + (i + 1)));
         expect(packet.text.split('\n').filter(s => s.startsWith('其余时段边界'))).toHaveLength(1);
         expect(packet.text).toContain('已结束');
+    });
+    it('keeps editorial facts separate from diagnostic fields and adds wet-surface advice only with local rain', () => {
+        const models = frozenCapture('multi-window');
+        const localRain = models.evidence.series.find(s => s.pointId === models.sunset.input.pointId && s.field === 'precipitation')!;
+        models.evidence.series = [localRain];
+        const cutoff = Date.parse(models.photography.assessedAt);
+        const hourEnding = (end: number) => ({start: new Date(end - 3600_000).toISOString(), end: new Date(end).toISOString()});
+        const range = hourEnding(cutoff);
+        localRain.samples = [{validTime: range.end, validRange: range, state:'ok', value:0, reasonCode:null}];
+        const brief = () => {
+            const packet = buildTruthPacket(models, []);
+            const raw = {internalAngle:'今天跟着街边的亮部寻找合适的机位。', goals:packet.goals.map(goal => ({goal,physicalLevel:3,imageLevel:4})),
+                preferredWindowIds:[], sunsetPhysicalLevel:null};
+            return compileDirectorDecision(raw, packet, models, {configVersion:1, evidenceId:models.evidence.id, knowledgeDigest:digest([])}).prefix.user;
+        };
+        models.photography.risks = [{start:'2026-11-17T00:00:00+08:00',end:'2026-11-17T14:00:00+08:00',code:'air-quality',message:'美国标准 AQI 155',sourceIds:[]}];
+        const dry = brief();
+        expect(dry).toContain('14:00 前 空气较差，户外不宜久留');
+        expect(dry).toContain('各题材主推时段');
+        expect(dry).not.toMatch(/倒影|积水|模型等级|窗口资格|分歧|缺项|美国标准|光线推断|天文计算|\bW\d+\b/u);
+        expect(buildTruthPacket(models, []).text).not.toContain('若路面湿润');
+        localRain.samples[0].value = 1;
+        expect(brief()).toContain('若路面湿润或可见反光');
+        localRain.samples[0].state = 'stale';
+        expect(brief()).not.toContain('若路面湿润');
+        localRain.samples[0].state = 'ok';
+        const earlier = hourEnding(cutoff - 7 * 3600_000);
+        localRain.samples = [{...localRain.samples[0], validTime: earlier.end, validRange: earlier}];
+        expect(brief()).not.toContain('若路面湿润');
+        localRain.samples = [{...localRain.samples[0], validTime: range.end, validRange: range}];
+        localRain.pointId = 'distant';
+        expect(brief()).not.toContain('若路面湿润');
     });
     it('names the four fully assessed solar periods with their exact astronomical bounds', () => {
         const models = frozenCapture('multi-window');

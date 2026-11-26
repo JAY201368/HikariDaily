@@ -1,7 +1,10 @@
 import { clock, rangeText } from '../../../../content/journal';
 import { contrastLabel, lightCharacterLabel, transparencyLabel } from '../../../../content/journal/wording';
+import type { FusionResult } from '../../../../domain/photography/fusion';
+import { PHYSICAL_SUNSET_WORDS } from '../../../../content/interpret/sunset-words';
+import { PHOTOGRAPHY_GOALS } from '../../../../domain/photography/evidence-opportunities';
 import type { KnowledgeSelection, ModelArtifact } from '../contracts';
-import { briefBindings, coalesce, isCandidate, riskBrief, sunsetBrief, weatherBrief } from '../fact-projection';
+import { briefBindings, coalesce, editorialRiskLines, editorialWeatherLines, genreLabels, isCandidate, riskBrief, sunsetBrief, weatherBrief } from '../fact-projection';
 import { genres, type UnitId } from './contracts';
 
 const phases = {golden: '黄金时段', blue: '蓝调时段', night: '夜间', day: '白昼', twilight: '晨昏', unknown: '阶段未知'};
@@ -28,7 +31,30 @@ function solarPeriodLines(solar: ModelArtifact['solar'], components: LightCompon
         });
     });
 }
-export function buildTruthPacket(models: ModelArtifact, knowledge: readonly KnowledgeSelection[]) {
+
+const wetWeatherCodes = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99]);
+
+// Inspect only fresh local surface forecasts. A recent preceding interval can
+// matter on a morning edition even when it falls on the previous calendar day.
+function rainInForecast({evidence, photography, sunset}: ModelArtifact) {
+    const recent = Date.parse(photography.assessedAt) - 6 * 3600_000;
+    const end = Date.parse(evidence.requestedRange.end);
+    return evidence.series.some(series => {
+        if (series.pointId !== sunset.input.pointId || series.pressureHpa !== null) return false;
+        const amount = series.field === 'precipitation' && series.unit === 'mm';
+        const weatherCode = series.field === 'weatherCode' && series.unit === 'wmo code';
+        if (!amount && !weatherCode) return false;
+        return series.samples.some(({state, value, validRange, validTime}) => {
+            if (state !== 'ok' || value === null) return false;
+            const wet = amount ? value > 0 : wetWeatherCodes.has(value);
+            const start = Date.parse(validRange?.start ?? validTime);
+            return wet && start < end && (validRange ? Date.parse(validRange.end) > recent : start >= recent);
+        });
+    });
+}
+const wetSurfaceAdvice = '若路面湿润或可见反光，再安排倒影。';
+
+export function buildTruthPacket(models: ModelArtifact, knowledge: readonly KnowledgeSelection[], legacyDiagnostics = false) {
     const {evidence, solar, photography} = models;
     const {candidates, entries, orderedWindows, opportunityById} = briefBindings(models, knowledge);
     const lights = coalesce(photography.components.map(c => {
@@ -59,7 +85,7 @@ export function buildTruthPacket(models: ModelArtifact, knowledge: readonly Know
     const target = evidence.target;
     const text = [
         `北京时间 ${target.localDate}，地点 ${target.latitude}° / ${target.longitude}°，截稿 ${clock(photography.assessedAt)}。`,
-        ...weatherBrief(models), '降水为预报，不能据此确认积水。若路面湿润或可见反光，再安排倒影。',
+        ...weatherBrief(models), ...(legacyDiagnostics ? ['降水为预报，不能据此确认积水。' + wetSurfaceAdvice] : rainInForecast(models) ? [wetSurfaceAdvice] : []),
         `天文计算：日出 ${solar.sunrise ? clock(solar.sunrise) : '无对应事件'}，日落 ${solar.sunset ? clock(solar.sunset) : '无对应事件'}。`,
         ...solarPeriodLines(solar, photography.components),
         '光线推断', ...lights.map(l => `${rangeText(l.range)} ${l.value}`),
@@ -74,3 +100,61 @@ export function buildTruthPacket(models: ModelArtifact, knowledge: readonly Know
     return {text, goals, windows, sources, unitKeys};
 }
 export type TruthPacket = ReturnType<typeof buildTruthPacket>;
+
+// Old frozen director angles can contain verbatim diagnostic labels.
+const diagnosticPhrases = ['模型等级', '窗口资格', '合格等待窗口', '低角度起伏窗口', '来源分歧', '覆盖缺失', '缺项', '美国标准AQI', '不作承诺'];
+
+/** A separate projection of the evidence. Never pass director diagnostics through as copy. */
+export function buildEditorialBrief(models: ModelArtifact, packet: TruthPacket, fusion: FusionResult, angle: string) {
+    const {evidence, solar, sunset, photography} = models;
+    const lighting = coalesce(photography.components.map(c => {
+        const light = knownLight(c) ? [phases[c.phase], lightCharacterLabel(c.directDiffuse.value), contrastLabel(c.contrast.value)]
+            : [neutralPhases[c.phase], '光线未知', '反差未知'];
+        return {range: c.range, value: [...light, transparencyLabel(c.transparency.value)].join('，')};
+    }));
+    const byId = new Map(photography.windows.map(w => [w.id, w]));
+    const windows = new Map(packet.windows.map(w => [w.id, w]));
+    const describe = (ids: string[], includeLight = false) => ids.map(id => {
+        const w = windows.get(id)!;
+        const range = byId.get(id)!.remainingRange!;
+        const light = includeLight && lighting.find(l => Date.parse(l.range.start) <= Date.parse(range.start) &&
+            Date.parse(l.range.end) >= Date.parse(range.end));
+        const subject = w.goal === 'blue-city' ? '城市天际轮廓' : PHOTOGRAPHY_GOALS[w.goal].title;
+        return `${genreLabels[w.genre]} ${w.range}（${light ? subject + '，' + light.value : subject}）`;
+    }).join('；') || '无';
+    const waits = sunset.windows.filter(w => w.status !== 'past' && w.qualification === 'eligible' && w.remainingLevel !== null && w.remainingRange &&
+        (w.waitingValue === 'worthwhile' || w.waitingValue === 'nearby'));
+    const sunsetOutlook = {available: '可以为晚霞留出时间', nearby: '适合就近看看', 'no-opportunity': '无需专程等候',
+        unknown: '天边能否出彩还摸不准，无需专程等候', blocked: '留在室内', past: '今天可等的时段已过'};
+    const strength = fusion.sunset.physicalScore;
+    const sunsetLevel = strength === null ? null : Math.round(strength) as NonNullable<typeof sunset.overall.level>;
+    const boundaries = coalesce(photography.eligibility.map(e => ({range: e.range, value: e.qualification})));
+    const byKey = new Map(packet.windows.map(w => [w.key, w.range]));
+    return [
+        `日期 ${evidence.target.localDate} 仅供背景参考，页眉已有日期与时段。截稿 ${clock(photography.assessedAt)}，全刊使用北京时间。`,
+        ...editorialWeatherLines(models),
+        ...(rainInForecast(models) ? [wetSurfaceAdvice] : []),
+        `日出 ${solar.sunrise ? clock(solar.sunrise) : '无对应事件'}，日落 ${solar.sunset ? clock(solar.sunset) : '无对应事件'}。`,
+        ...solarPeriodLines(solar, photography.components),
+        '各时段可能遇到的光线：', ...lighting.map(l => `${rangeText(l.range)} ${l.value}`),
+        ...editorialRiskLines([...photography.risks, ...sunset.risks]),
+        ...boundaries.filter(b => b.value !== 'eligible').map(b => `${rangeText(b.range)} ${b.value === 'blocked' ? '户外拍摄停下，改在室内拍' : '户外条件还不清楚，不安排外拍'}。`),
+        `各题材主推时段：${describe(fusion.mainWindowIds, true)}。`, `可等的其他拍摄时段：${describe(fusion.waitingWindowIds)}。`,
+        `晚霞：${sunsetOutlook[sunset.selection.state]}。`,
+        ...(sunsetLevel !== null ? [`全天云层着色条件：${PHYSICAL_SUNSET_WORDS[sunsetLevel]}。`] : []),
+        ...waits.map(w => `${rangeText(w.remainingRange!)} ${w.waitingValue === 'worthwhile' ? '值得等晚霞' : '就近看天边'}。`),
+        ...(sunset.peak ? [`天边局部最有看头的时间 ${clock(sunset.peak.at)}，方位 ${sunset.peak.azimuthRange.join('–')}°。`] : []),
+        ...(diagnosticPhrases.some(word => angle.replaceAll(' ', '').includes(word)) ? [] :
+            [`编辑立意（拍摄安排以各题材主推时段为准）：${angle}`]),
+        '案头摄影资料（授权键仅用于 knowledgeKeys）：',
+        ...packet.sources.map(s => {
+            const timing = [...new Set(s.windows.map(key => byKey.get(key)))].join('、') || '通用';
+            // Keep the archived original and its reference intact. These house-copy
+            // edits apply only to our first fieldcraft collection.
+            const text = s.key.startsWith('hikari-original-fieldcraft:1:')
+                ? s.text.replaceAll('获准进入的室内', '室内').replaceAll('可进入的室内', '室内').replaceAll('可进入的商场', '商场')
+                : s.text;
+            return `${s.alias} ${genreLabels[s.genre]}（${timing}）${s.title}｜${text}`;
+        }),
+    ].join('\n');
+}

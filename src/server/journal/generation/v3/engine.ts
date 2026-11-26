@@ -144,8 +144,10 @@ async function direct(edition: Edition, scopeDigest: string) {
         const frozen = row.plan ?? options.base?.plan;
         if (frozen) {
             const result = compile(frozen.decision);
-            if (digest(result.plan) !== digest(frozen)) throw Error('JOURNAL_V3_FROZEN_PLAN_CHANGED');
-            if (!row.plan) await edition.change(s => { s.items.director = {...row, plan: result.plan}; });
+            const verified = frozen.briefVersion ? result.plan : compileDirectorDecision(frozen.decision,
+                buildTruthPacket(options.models, options.knowledge, true), options.models, binding, options.fusionParameters, true).plan;
+            if (digest(verified) !== digest(frozen)) throw Error('JOURNAL_V3_FROZEN_PLAN_CHANGED');
+            if (!row.plan || !frozen.briefVersion) await edition.change(s => { s.items.director = {...row, plan: result.plan}; });
             return result;
         }
         if (row.attempts > limits.directorRepairs) throw new Exhausted('JOURNAL_V3_DIRECTOR_EXHAUSTED');

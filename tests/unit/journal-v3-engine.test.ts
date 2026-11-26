@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { compileDirectorDecision } from '../../src/server/journal/generation/v3/director';
 import { digest } from '../../src/server/journal/store/contracts';
 import { SiteModelError, type SiteModelRequest, type SiteModelResult } from '../../src/server/journal/model';
 import { buildTruthPacket, JOURNAL_V3_PROTOCOL, MemoryV3CheckpointStore, runJournalV3,
@@ -40,12 +41,16 @@ describe('V3 edition', () => {
         const result = await runJournalV3(options);
         expect(calls.map(c => c.purpose)).toEqual(['v3-director','v3-author','v3-author','v3-author','v3-author','v3-chief-editor']);
         expect(calls[1].allowedWriteKeys).toEqual(['front-page']);
-        const prefix = calls[1].prompt!.user.split('写老报纸')[0];
+        const prefix = calls[1].prompt!.user.split('写本刊头版')[0];
         for (const request of calls.slice(1)) {
-            expect(request.prompt!.system).toBe(calls[1].prompt!.system);
             expect(request.prompt!.user.startsWith(prefix)).toBe(true);
             expect(request.stream).toBe(true);
         }
+        for (const request of calls.slice(1, 5)) expect(request.prompt!.system).toBe(calls[1].prompt!.system);
+        expect(calls[5].prompt!.system).toContain('值班总编');
+        expect(calls[5].prompt!.system).not.toBe(calls[1].prompt!.system);
+        for (const [index, name] of ['风光', '人像', '街拍'].entries())
+            expect(calls[index + 2].prompt!.user).toContain(`写本刊「${name}」专栏`);
         expect(result.usage).toEqual({calls:6,unknownUsageCalls:0,inputTokens:120,cachedInputTokens:60,outputTokens:24,providerMs:60});
         expect(result.editorial.pendingGenres).toEqual([]);
         expect((await runJournalV3(options)).editorial).toEqual(result.editorial);
@@ -117,6 +122,22 @@ describe('V3 edition', () => {
         expect(after.editorial.frontPage).toEqual(before.editorial.frontPage);
         expect(after.editorial.pendingGenres).toEqual([]);
         expect(after.plan).toEqual(before.plan);
+    });
+    it('verifies a legacy prefix before reprinting its missing column with the editorial brief', async () => {
+        const {options,calls} = setup();
+        const initial = await runJournalV3(options);
+        initial.editorial.chapters.street = null;
+        initial.editorial.pendingGenres = ['street'];
+        const oldPacket = buildTruthPacket(options.models, options.knowledge, true);
+        const {plan} = compileDirectorDecision(initial.plan.decision, oldPacket, options.models, initial.plan, initial.plan.fusion.parameters, true);
+        const reprint = (prefixDigest: string) => runJournalV3({...options, identity:{...options.identity,jobId:randomUUID()},
+            onlyGenres:['street'], base:{editorial:initial.editorial,plan:{...plan,prefixDigest}}});
+        await expect(reprint('0'.repeat(64))).rejects.toThrow('JOURNAL_V3_FROZEN_PLAN_CHANGED');
+        const result = await reprint(plan.prefixDigest);
+        expect(result.plan).toEqual(initial.plan);
+        expect(result.editorial.frontPage).toEqual(initial.editorial.frontPage);
+        expect(calls.slice(6).map(r => r.purpose)).toEqual(['v3-author','v3-chief-editor']);
+        expect(calls[6].prompt!.user).not.toContain('可选时段（键、题材');
     });
     it.each(['director','authoring','chief-editor'] as const)('recovers after %s with zero duplicate calls',async stage => {
         const {options,calls} = setup();

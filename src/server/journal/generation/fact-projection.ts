@@ -1,4 +1,6 @@
+import { HAZARD_WORDS } from '../../../content/interpret/hazard-words';
 import { clock, rangeText } from '../../../content/journal';
+import { shanghaiDate } from '../../../domain/time';
 import type { EvidenceRange, EvidenceWindow } from '../../../domain/photography/evidence-types';
 import type { EvidenceSeries } from '../../../domain/schemas/evidence';
 import { evidenceReference, referenceKey } from '../../workspace/knowledge';
@@ -84,7 +86,7 @@ export function coalesce<T>(items: readonly {range: EvidenceRange; value: T}[]) 
     return result;
 }
 
-function weatherLine(series: EvidenceSeries[], field: string, range: EvidenceRange) {
+function weatherLine(series: EvidenceSeries[], field: string, range: EvidenceRange, editorial = false) {
     const matching = series.filter(s => s.field === field);
     const start = Date.parse(range.start), end = Date.parse(range.end);
     const forDay = (rows: EvidenceSeries[]) => rows.flatMap(s => s.samples.filter(sample => sample.validRange
@@ -100,9 +102,23 @@ function weatherLine(series: EvidenceSeries[], field: string, range: EvidenceRan
         const fresh = samples.flatMap(s => s.state === 'ok' && s.value !== null ? [s.value] : []);
         const stale = samples.flatMap(s => s.state === 'stale' && s.value !== null ? [s.value] : []);
         const missing = samples.filter(s => s.state === 'missing').length;
+        if (editorial) {
+            const current = fresh.length ? band(fresh, unit) : '未知';
+            const prior = stale.length ? `（较早预报 ${band(stale, unit)}）` : '';
+            return current + prior + (missing && fresh.length ? '（部分时段暂无数值）' : '');
+        }
         return `${fresh.length ? band(fresh, unit) : '未知'}${stale.length ? `（旧值 ${band(stale, unit)}，${stale.length}项）` : ''}${missing ? `（缺${missing}项）` : ''}`;
     });
     return `${fieldLabels[field]} ${bands.join(' / ') || '未知'}`;
+}
+
+export function editorialWeatherLines({evidence, sunset}: ModelArtifact) {
+    const local = evidence.series.filter(s => s.pointId === sunset.input.pointId && s.pressureHpa === null);
+    const weather = ['temperature', 'cloudTotal', 'visibility', 'windSpeed', 'windGust', 'precipitation']
+        .map(field => weatherLine(local, field, evidence.requestedRange, true));
+    const disputed = evidence.comparisons.filter(c => c.pointId === sunset.input.pointId && c.diverged);
+    const names = unique(disputed.map(c => c.field === 'cloudTotal' ? '云量' : c.field === 'referenceAqi' ? '空气质量' : fieldLabels[c.field] ?? '天气情况'));
+    return [`天气预报：${weather.join('；')}。`, ...(names.length ? [`几份预报给出的${names.join('、')}不一。`] : [])];
 }
 
 export function weatherBrief({evidence, sunset}: ModelArtifact) {
@@ -170,14 +186,14 @@ function riskMessage(code: Risk['code'], messages: string[]) {
     return message.trim().replace(/。+$/u, '');
 }
 
-export function riskBrief(risks: Risk[]) {
+function riskSpans(risks: Risk[]) {
     const byCode = new Map<Risk['code'], Risk[]>();
     for (const risk of risks) {
         const group = byCode.get(risk.code);
         if (group) group.push(risk);
         else byCode.set(risk.code, [risk]);
     }
-    const blocking: string[] = [], advisory: string[] = [];
+    const result: {code: Risk['code']; range: EvidenceRange; messages: string[]}[] = [];
     for (const [code, group] of byCode) {
         group.sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || Date.parse(a.end) - Date.parse(b.end));
         const spans: {range: EvidenceRange; messages: string[]}[] = [];
@@ -190,8 +206,23 @@ export function riskBrief(risks: Risk[]) {
                 spans.push({range: {start: risk.start, end: risk.end}, messages: [risk.message]});
             }
         }
-        const target = code === 'air-quality' ? advisory : blocking;
-        target.push(...spans.map(({range, messages}) => `${rangeText(range)} ${riskMessage(code, messages)}`));
+        result.push(...spans.map(span => ({code, ...span})));
+    }
+    return result;
+}
+
+export function editorialRiskLines(risks: Risk[]) {
+    return riskSpans(risks).map(({code, range}) => {
+        const timing = clock(range.start) === '00:00' && shanghaiDate(range.start) === shanghaiDate(range.end)
+            ? `${clock(range.end)} 前` : rangeText(range);
+        return `${timing} ${HAZARD_WORDS[code].label}，${code === 'air-quality' ? '户外不宜久留' : HAZARD_WORDS[code].detail}。`;
+    });
+}
+
+export function riskBrief(risks: Risk[]) {
+    const blocking: string[] = [], advisory: string[] = [];
+    for (const {code, range, messages} of riskSpans(risks)) {
+        (code === 'air-quality' ? advisory : blocking).push(`${rangeText(range)} ${riskMessage(code, messages)}`);
     }
     if (!blocking.length && !advisory.length) return '天气风险｜已取得的预报中未识别风险条目。';
     const outdoors = blocking.length ? `户外阻断风险：${blocking.join('；')}。` : '无户外阻断风险；';

@@ -185,8 +185,10 @@ function editorialNotice(journal: SharedJournalRead) {
 }
 
 function availableWindows(body: Body, genre: Genre) {
+    const main = new Set(body.timeline.mainWindowIds);
     return body.timeline.windows.filter(w => w.genre === genre && w.qualification === 'eligible' && !w.short && w.status !== 'past')
-        .sort((a, b) => Number(b.status === 'ongoing') - Number(a.status === 'ongoing') || chronological(a, b));
+        .sort((a, b) => Number(main.has(b.id)) - Number(main.has(a.id)) ||
+            Number(b.status === 'ongoing') - Number(a.status === 'ongoing') || chronological(a, b));
 }
 
 // A short printed selection links to individual records. The full schedule stays in the drawer.

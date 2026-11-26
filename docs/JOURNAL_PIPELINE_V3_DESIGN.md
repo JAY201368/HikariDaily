@@ -37,11 +37,11 @@
   输出：DirectorDecisionWire（活跃目标 physicalLevel/imageLevel、preferredWindowIds、内部立意锚点 internalAngle、sunsetPhysicalLevel）
   ※ 零公开展示碎理由（彻底移除 goal.reason / windowNotes / sunset.reason 文本生成与审查负担）
   → 纯代码执行 fuseJournalAnalysis（保留 0.8/±0.4 与 0.35/±1.25 权重及风险硬门禁，窗口/机会依据全部使用确定性事实）
-  → 冻结《本期编辑规划 EditorialPlanV3》与字节级一致的【全局共享前缀 StablePrefixV3】
+  → 冻结《本期编辑规划 EditorialPlanV3》与字节级一致的【作者共享前缀 StablePrefixV3】
   → Checkpoint 落库（director 阶段完成）
 
 [阶段 2：4 篇专栏并行流式撰稿（Authoring Pass） · HTTP 默认并发 4 / Codex 串行 1 · ~12–20s]
-  共享字节完全一致的 StablePrefixV3（系统文风 + TruthPacket + 冻结主推/等待窗口与全刊立意）
+  共享字节完全一致的 StablePrefixV3（作者 System + 面向读者的编辑简报，含冻结主推/等待时段与全刊立意）
   ├─ 单元 1（front-page）：老报纸《今日总编手记》（大标题 + 2–4 段连贯手记 + 三题材一句话索引 + knowledgeKeys）
   ├─ 单元 2（chapter:landscape）：外拍手册《风光专栏》（导言 + 2–3 个随天立题小节 + 结构化胶片装填卡 + knowledgeKeys）
   ├─ 单元 3（chapter:portrait）：外拍手册《人像专栏》（同上）
@@ -50,7 +50,7 @@
   → 单篇硬校验未过时仅对该篇做有界格式/硬规修正（每篇最多 2 次）；合格初稿立即 Checkpoint 落库
 
 [阶段 3：单次总编统稿直改（Chief Editor Polish） · 固定 1 次调用 · ~5–12s]
-  输入：StablePrefixV3 + 已通过代码硬校验的本轮全部文稿（全刊净正文仅 ~1800–2500 字）
+  输入：独立审校 System + 同一编辑简报 + 已通过代码硬校验的本轮全部文稿（全刊净正文仅 ~1800–2500 字）
   职责：仅核查 3 类客观硬伤（事实/未知光质违背、风险/已过窗口误推、跨篇主推或时间口径打架）
   输出：{ status: 'pass' | 'revised', revisedFrontPage?: ..., revisedChapters?: { landscape?: ..., ... } }
   → status === 'pass'：全部在审文稿直接标记 VERIFIED
@@ -214,11 +214,11 @@ export const DirectorDecisionWireSchema = z.strictObject({
 
 ### 4.3 阶段 2：4 篇专栏并行撰稿与纯代码硬校验
 
-- **共享稳定前缀（`StablePrefixV3`）**：所有 4 个撰稿调用及阶段 3 总编统稿共用字节级一致的 `system` + `user` 前半段（包含九十年代至千禧初摄影杂志/城市电台文风指引、绝对时间规则、`TruthPacket` 以及冻结后的主推/等待窗口与 `internalAngle`），最大化命中供应商 Prompt Cache。
+- **共享稳定前缀（`StablePrefixV3`）**：四位作者共用纸质摄影日刊的 System 与当期编辑简报。简报将导演诊断卡中的候选、评分、天气差异与风险转成拍摄时段、题材、条件与行动；降水建议只在有相应预报时加入。总编使用同一简报和独立的审校 System，仅在事实、风险资格或跨篇钟点冲突处局部改句。
 - **HTTP 预热并发**：沿用 V2 验证有效的 `warmOverview` 机制——先发 `front-page` 预热共享前缀缓存（收到首个流事件或满 3 秒即并发释放 3 篇题材专栏）。
 - **单篇字数与文体指引**：
-  - `front-page`：大标题 8–36 字；正文 2–3 段合计约 260–420 字，自然串联全天光线走势、今日最值得把握的主推时段与取舍、以及傍晚晚霞观察；`genreHighlights` 为三题材各写一句 15–50 字的点题导览。
-  - `chapter:{landscape,portrait,street}`：`lead` 1–2 句点题；`sections` 按当日实际机会自由拟定 2–3 个贴切小标题（如「清晨江雾里的远近层次」「午后转阴后的街角慢门」「雨势渐密时的廊下备选」），全章合计约 450–700 字（控制在 1–2 个手册物理对开内舒展排完）；`film` 选定与今日光线匹配的通用胶片类型、感光度及一段色彩/颗粒/宽容度运用说明。
+  - `front-page`：标题约 10–30 字；正文 2–3 段合计约 300–400 字，自然串联全天光线走势、今日最值得把握的主推时段与取舍、以及傍晚晚霞观察；`genreHighlights` 为三题材各写一句 20–40 字的点题导览。
+  - `chapter:{landscape,portrait,street}`：`lead` 约 50–120 字，分别从空间层次、人物受光与街头动态切入；`sections` 按当日实际机会自由拟定 2–3 个贴切小标题（如「清晨江雾里的远近层次」「午后转阴后的街角慢门」「雨势渐密时的廊下备选」），全章合计约 500–650 字（控制在 1–2 个手册物理对开内舒展排完）；`film` 选定与今日光线匹配的通用胶片类型、感光度及一段色彩/颗粒/宽容度运用说明。
 - **纯代码零误杀硬校验（`validateUnitHard`）**：
   - 严格禁止任何中文语义正则猜句意！
   - 仅校验：① Zod 严格结构与段落/总字数上下限；② `unsafeProse`（无 HTML、外链、控制字符、提示注入，且正文中不残留内部索引号 `W1`/`K_`）；③ `film.type` 与 `film.sensitivity` 枚举合法；④ `knowledgeKeys` 无重复且严格属于该单元授权范围。

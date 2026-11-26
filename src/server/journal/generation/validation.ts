@@ -25,10 +25,11 @@ export function checkJournal(body: JournalContent, models: ModelArtifact, fusion
         const baseline = createDataOnlyContent(models, fusion, knowledge, body.knowledgeCoverage);
         if (digest({...body, editorial: null, mode: 'data-only'}) !== digest(baseline)) issues.add('immutable-fact-risk-time-envelope');
         if (body.editorial) {
-            const packet = buildTruthPacket(models, knowledge);
+            const legacy = audit?.plan.briefVersion === undefined;
+            const packet = buildTruthPacket(models, knowledge, legacy);
             if (!audit || digest(body.editorial) !== audit.editorialDigest) issues.add('analysis-structure');
             if (audit) {
-                const plan = compileDirectorDecision(audit.plan.decision, packet, models, audit.plan, fusion.parameters).plan;
+                const plan = compileDirectorDecision(audit.plan.decision, packet, models, audit.plan, fusion.parameters, legacy).plan;
                 if (digest(plan) !== digest(audit.plan) || digest(plan.fusion) !== digest(fusion)) issues.add('fusion-boundary');
             }
             for (const id of ['front-page', ...genres] as const) {

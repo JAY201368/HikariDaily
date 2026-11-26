@@ -61,6 +61,21 @@ describe('shared journal presentation', () => {
         expect(html).toContain('09:37–10:00</button>');
         expect([...html.matchAll(/data-window-id="([^"]+)"/g)].map(m => m[1])).toEqual(['valid']);
     });
+    it('prints the fused main window first when earlier candidates fill the three chapter chips', async () => {
+        const f = sharedJournalFixture();
+        const {journal} = await f.service(f.location.id);
+        const body = journal!.body!;
+        const base = body.timeline.windows[0];
+        body.timeline.windows = [13, 14, 16, 17].map(hour => {
+            const range = {start: `2026-11-17T${hour}:00:00+08:00`, end: `2026-11-17T${hour}:15:00+08:00`};
+            return {...base, id: `w-${hour}`, genre: 'landscape', range, remainingRange: range,
+                status: hour === 13 ? 'ongoing' : 'future', short: false, qualification: 'eligible'};
+        });
+        body.timeline.mainWindowIds = ['w-17'];
+        const strip = journalBookHtml(journal!).split('class="journal-time-strip"')[1].split('</div>')[0];
+        expect([...strip.matchAll(/data-window-id="([^"]+)"/g)].map(m => m[1])).toEqual(['w-17', 'w-13', 'w-14']);
+        expect(strip).toContain('17:00–17:15</button>');
+    });
     it('keeps the published head and other columns when one chapter awaits reprint', async () => {
         const f = sharedJournalFixture();
         const {data, journal} = await f.service(f.location.id);
