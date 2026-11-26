@@ -17,7 +17,7 @@ function rewrap(row: LegacyRow): Profile {
     const identity = { id: randomUUID(), name: LEGACY_PROFILE_NAME, revision: 1, model: row.model! };
     const { timeoutMs, runtimeRef, effort, endpoint } = row.settings;
     if (row.provider === "codex-subscription") {
-        const settings = codexSettingsSchema.required().parse({ settingsVersion: 1, timeoutMs, runtimeRef, effort });
+        const settings = codexSettingsSchema.required().parse({ settingsVersion: 1, timeoutMs, runtimeRef, effort, serviceTier: "standard" });
         return { ...identity, provider: row.provider, settings, credential: null };
     }
     if (row.provider !== "openai-compatible" || !row.credential || typeof endpoint !== "string")

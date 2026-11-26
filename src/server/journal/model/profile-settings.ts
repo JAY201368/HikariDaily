@@ -12,6 +12,7 @@ export const profileName = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const model = z.string().trim().min(1).max(200).regex(/^[^\x00-\x1f\x7f]+$/);
 const timeoutMs = z.number().int().min(1000).max(900_000);
 const effort = z.enum(["low", "medium", "high", "xhigh", "max"]);
+const serviceTier = z.enum(["standard", "fast"]);
 const runtimeRef = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const endpoint = z.string().min(1).max(2048);
 const apiKey = z.string().min(1).max(4096).regex(/^[\x21-\x7e]+$/);
@@ -28,7 +29,7 @@ const httpTuning = {
 };
 
 const sharedInput = { model, timeoutMs: timeoutMs.default(SITE_MODEL_BUDGET.timeoutMs) };
-const codexInput = { ...sharedInput, provider: z.literal("codex-subscription"), model: model.default("gpt-6-luna"), effort: effort.default("max"), runtimeRef };
+const codexInput = { ...sharedInput, provider: z.literal("codex-subscription"), model: model.default("gpt-6-luna"), effort: effort.default("max"), serviceTier: serviceTier.default("standard"), runtimeRef };
 const httpInput = { ...sharedInput, ...httpTuning, provider: z.literal("openai-compatible"), maxInFlightPerRun: httpConcurrency.default(4) };
 
 export const siteConfigInputSchema = z.discriminatedUnion("provider", [
@@ -44,7 +45,7 @@ export const profileInputSchema = z.discriminatedUnion("provider", [
         .refine(value => (value.baseUrl === undefined) !== (value.endpoint === undefined)),
 ]);
 
-export const codexSettingsSchema = z.strictObject({ settingsVersion: z.literal(1), timeoutMs, effort, runtimeRef: runtimeRef.optional() });
+export const codexSettingsSchema = z.strictObject({ settingsVersion: z.literal(1), timeoutMs, effort, serviceTier: serviceTier.default("standard"), runtimeRef: runtimeRef.optional() });
 // Migration 028 accepted any positive int32. Keep archived settings readable within the new concurrency limit.
 export const effectiveHttpConcurrency = z.int32().positive().default(1).transform(value => Math.min(value, 8));
 export const httpSettingsSchema = z.strictObject({ ...httpTuning, settingsVersion: z.literal(1), timeoutMs, endpoint, maxInFlightPerRun: effectiveHttpConcurrency });
@@ -89,7 +90,7 @@ export function mentionsKey(value: string, key: string | undefined) {
 }
 export function maskedSettings(profile: Profile) {
     const { timeoutMs } = profile.settings;
-    if (profile.provider === "codex-subscription") return { timeoutMs, effort: profile.settings.effort };
+    if (profile.provider === "codex-subscription") return { timeoutMs, effort: profile.settings.effort, serviceTier: profile.settings.serviceTier };
     const { outputMode, maxInFlightPerRun, stageParams, escalationModel } = profile.settings;
     return { timeoutMs, outputMode, maxInFlightPerRun, stageParams, escalationModel };
 }

@@ -262,7 +262,7 @@ export function createSiteModelGateway(dependencies: ModelDependencies = {}) {
             checkDeadline();
             if (config.provider === "codex-subscription") {
                 const result = await (dependencies.codex ?? codexSubscription)({
-                    model: config.model, effort: config.effort, runtimeRef: config.runtimeRef, prompt: promptText, schema,
+                    model: config.model, effort: config.effort, serviceTier: config.serviceTier, runtimeRef: config.runtimeRef, prompt: promptText, schema,
                     signal: controller.signal, deadline, authorize,
                     observe: event => {
                         if (event.type === "lock_acquired") lockWaitMs = event.waitMs;

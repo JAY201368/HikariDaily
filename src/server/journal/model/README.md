@@ -44,8 +44,10 @@ HTTP and Codex profile input examples
 ```
 
 ```json
-{"baseRevision":0,"provider":"codex-subscription","runtimeRef":"default","model":"gpt-6-luna","effort":"max"}
+{"baseRevision":0,"provider":"codex-subscription","runtimeRef":"default","model":"gpt-6-luna","effort":"max","serviceTier":"fast"}
 ```
+
+Codex `serviceTier` is `standard` or `fast`, separately from reasoning `effort`; older saved profiles default to `standard`. Fast mode is supported for GPT-6 Luna and uses more of the ChatGPT plan allowance.
 
 For a new profile, use `baseRevision: 0`. For an edit, submit the current revision and the full provider settings. An HTTP edit can omit its Key when reusing the same HTTPS origin. Use `baseVersion` as well when editing the active profile. A conflict reports the current activity version. Fetch both status and the list before retrying an edit, activation or removal.
 

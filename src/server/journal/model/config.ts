@@ -22,7 +22,7 @@ type SiteRow = Selection & {
 };
 type HttpOptions = Omit<HttpSettings, "settingsVersion" | "timeoutMs">;
 export type ActiveSiteConfig = { version: number; profileId: string; profileRevision: number; model: string; timeoutMs: number } & (
-    { provider: "codex-subscription"; effort: string; runtimeRef: string; maxInFlightPerRun: 1 } |
+    { provider: "codex-subscription"; effort: string; serviceTier: "standard" | "fast"; runtimeRef: string; maxInFlightPerRun: 1 } |
     ({ provider: "openai-compatible"; credential: Credential } & HttpOptions)
 );
 type ProfileView = Pick<Profile, "name" | "provider" | "model" | "revision"> & { active: boolean; ready: boolean };
@@ -32,6 +32,7 @@ function statusView(row: SiteRow | undefined) {
         configured: !!row?.provider, enabled: row?.enabled ?? false, version: row?.version ?? 0,
         provider: row?.provider ?? null, model: row?.model ?? null,
         effort: row?.provider === "codex-subscription" ? row.settings.effort as string ?? null : null,
+        serviceTier: row?.provider === "codex-subscription" ? row.settings.serviceTier as string ?? "standard" : null,
         timeoutMs: row?.settings.timeoutMs as number ?? SITE_MODEL_BUDGET.timeoutMs,
         outputMode: row?.provider === "openai-compatible" ? row.settings.outputMode as SiteHttpOutputMode ?? null : null,
         maxInFlightPerRun: effectiveHttpConcurrency.safeParse(row?.settings.maxInFlightPerRun).data ?? 1,
@@ -77,7 +78,7 @@ export async function loadSiteConfig(version?: number): Promise<ActiveSiteConfig
         model: profile.model, timeoutMs: profile.settings.timeoutMs,
     };
     if (profile.provider === "codex-subscription" && profile.settings.runtimeRef) {
-        return { ...shared, provider: profile.provider, effort: profile.settings.effort, runtimeRef: profile.settings.runtimeRef, maxInFlightPerRun: 1 };
+        return { ...shared, provider: profile.provider, effort: profile.settings.effort, serviceTier: profile.settings.serviceTier, runtimeRef: profile.settings.runtimeRef, maxInFlightPerRun: 1 };
     }
     if (profile.provider === "openai-compatible" && profile.credential) {
         const { endpoint, outputMode, maxInFlightPerRun, stageParams, escalationModel } = profile.settings;
@@ -146,13 +147,13 @@ async function readStatus(client: PoolClient) {
 }
 
 type ProfileInput =
-    | { model: string; timeoutMs: number; provider: "codex-subscription"; runtimeRef: string; effort: "low" | "medium" | "high" | "xhigh" | "max" }
+    | { model: string; timeoutMs: number; provider: "codex-subscription"; runtimeRef: string; effort: "low" | "medium" | "high" | "xhigh" | "max"; serviceTier: "standard" | "fast" }
     | ({ model: string; timeoutMs: number; provider: "openai-compatible"; apiKey?: string } & HttpOptions);
 function makeProfile(name: string, row: ProfileRow | undefined, input: ProfileInput): Profile {
     const { model, timeoutMs } = input;
     const shared = { name, id: row?.id ?? randomUUID(), revision: nextVersion(row?.revision ?? 0), model };
     if (input.provider === "codex-subscription") {
-        return { ...shared, provider: input.provider, settings: { settingsVersion: 1, timeoutMs, effort: input.effort, runtimeRef: input.runtimeRef }, credential: null };
+        return { ...shared, provider: input.provider, settings: { settingsVersion: 1, timeoutMs, effort: input.effort, serviceTier: input.serviceTier, runtimeRef: input.runtimeRef }, credential: null };
     }
     let key = input.apiKey;
     // An omitted key may stay with the same HTTPS origin across revisions.

@@ -21,7 +21,7 @@ const runtimeSchema = z.object({
 export type CodexRuntime = z.infer<typeof runtimeSchema>;
 export type TokenUsage = { inputTokens: number | null; cachedInputTokens: number | null; outputTokens: number | null; totalTokens: number | null };
 export type ProviderResult = { text: string; observed: { model: string | null; effort: string | null }; runtimeVersion: string | null; usage: TokenUsage; isolation?: { policyVersion: string; catalogSha256: string; toolCount: number } };
-export type CodexCall = { model: string; effort: string; runtimeRef: string; prompt: string; schema: Record<string, unknown>; signal: AbortSignal; deadline?: number; authorize: (dispatch: () => void) => Promise<void>; observe?: (event: CodexObservation) => void };
+export type CodexCall = { model: string; effort: string; serviceTier?: "standard" | "fast"; runtimeRef: string; prompt: string; schema: Record<string, unknown>; signal: AbortSignal; deadline?: number; authorize: (dispatch: () => void) => Promise<void>; observe?: (event: CodexObservation) => void };
 export type CodexAdapter = (call: CodexCall) => Promise<ProviderResult>;
 export function resolveCodexRuntime(ref: string): CodexRuntime {
     try { return runtimeSchema.parse(JSON.parse(process.env.HIKARI_CODEX_RUNTIMES ?? "{}")[ref]); }
@@ -40,6 +40,7 @@ export function assertToolFreePrompt(value: unknown) {
 }
 const FIXED_CONFIG = {
     model_provider: "openai", cli_auth_credentials_store: "file", project_doc_max_bytes: 0,
+    "features.fast_mode": true,
     "skills.bundled.enabled": false, "skills.include_instructions": false,
     "features.shell_tool": false, "features.apps": false, "features.plugins": false, "features.remote_plugin": false,
     "features.memories": false, "features.multi_agent": false, "features.multi_agent_v2": false, "features.view_image": false,
@@ -125,7 +126,8 @@ export const codexSubscription: CodexAdapter = async call => {
     try {
         const timeoutMs = Math.min(900000, (call.deadline ?? Date.now() + 180000) - Date.now());
         if (timeoutMs <= 0) throw new SiteModelError("SITE_MODEL_TIMEOUT");
-        const result = await supervise({ runtime: resolveCodexRuntime(call.runtimeRef), runtimeVersion: CODEX_RUNTIME_VERSION, timeoutMs, instructions: CODEX_INSTRUCTIONS, catalogEdits: CATALOG_EDITS, config: FIXED_CONFIG, model: call.model, effort: call.effort, prompt: call.prompt, schema: call.schema }, call.signal, call.authorize, call.observe);
+        const config = { ...FIXED_CONFIG, ...(call.serviceTier === "fast" ? { service_tier: "fast" } : {}) };
+        const result = await supervise({ runtime: resolveCodexRuntime(call.runtimeRef), runtimeVersion: CODEX_RUNTIME_VERSION, timeoutMs, instructions: CODEX_INSTRUCTIONS, catalogEdits: CATALOG_EDITS, config, model: call.model, effort: call.effort, prompt: call.prompt, schema: call.schema }, call.signal, call.authorize, call.observe);
         return providerResultSchema.parse(result);
     } catch (error) {
         if (error instanceof SiteModelError) throw error;
