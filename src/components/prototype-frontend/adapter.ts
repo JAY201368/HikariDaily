@@ -244,7 +244,7 @@ export function newspaperHtml(b: Briefing, _advice?: AdviceEnhancementResult | n
  <section><h3 class="column-title">天气与摄影数据版</h3><dl class="almanac"><dt>气温</dt><dd>${e(metric(temperature.min))}–${e(metric(temperature.max))} °C · ${temperature.coveredHours}/${temperature.totalHours} 小时</dd><dt>日出 · 日落</dt><dd>${e(time(b.solar.sunrise))} · ${e(time(b.solar.sunset))}</dd></dl>${notice ? p(notice, 'note') : ''}
  <button type="button" class="paper-action" data-detail="hours">逐小时天气 →</button>
  <button type="button" class="paper-action" data-nav="book">外拍手册 →</button></section>
- <footer class="paper-footer"><button type="button" class="text-button" data-detail="sources">数据与出处 →</button></footer></article>`;
+ </article>`;
 }
 export function pageHtml(b:Briefing,hour=16,advice:AdviceEnhancementResult|null=null,journal:SharedJournalRead|null=null){
  const r=b.interpretation.hours[hour],dataNote=visibleDataNote(b);

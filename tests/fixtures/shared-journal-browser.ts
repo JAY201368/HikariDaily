@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { BriefingResult } from '../../src/server/briefing-service';
 import type { JournalEditionSlot } from '../../src/shared/journal-schedule';
 /** Explicit synthetic service output. The subprocess imports server-only schemas
@@ -45,6 +45,27 @@ export async function openBrowserJournal(page: Page, initial = browserJournal(),
 export function browserJournalHtml(result: BriefingResult): string {
     const script = `import {readFileSync} from 'node:fs';import {pageHtml} from './src/components/prototype-frontend/adapter.ts';const result=JSON.parse(readFileSync(0,'utf8'));console.log(pageHtml(result.data,8,null,result.journal));`;
     return execFileSync(process.execPath, ['--conditions=react-server', '--import', 'tsx', '--input-type=module', '-e', script], { input: JSON.stringify(result), encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
+}
+
+export async function readInstruments(page: Page) {
+    const bag = page.locator('#instruments');
+    await expect(page.locator('.dial-marks > line')).toHaveCount(24);
+    if (await page.locator('body').evaluate(body => body.classList.contains('static'))) {
+        await bag.scrollIntoViewIfNeeded();
+    } else {
+        await page.locator('#journey').evaluate((journey: HTMLElement) => {
+            scrollTo({ top: journey.offsetTop + Number(journey.dataset.readingDistance) * .46, behavior: 'instant' });
+        });
+    }
+    await expect(bag).toHaveAttribute('aria-hidden', 'false');
+}
+
+export async function openBagSources(page: Page) {
+    await expect(page.locator('#newspaper [data-detail="sources"]')).toHaveCount(0);
+    await readInstruments(page);
+    const opener = page.locator('.site-footer [data-detail="sources"]');
+    await opener.click();
+    return opener;
 }
 
 export async function openChapterEvidence(page: Page, genre: 'landscape' | 'portrait' | 'street') {

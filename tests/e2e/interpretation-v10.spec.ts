@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
-import { browserJournal, captureStage06, openBrowserJournal, openChapterEvidence } from '../fixtures/shared-journal-browser';
+import { browserJournal, captureStage06, openBagSources, openBrowserJournal, openChapterEvidence } from '../fixtures/shared-journal-browser';
 
 async function captureNewspaper(page: Page, state: string) {
   await captureStage06(page, `newspaper-${state}`);
@@ -9,10 +9,12 @@ async function captureNewspaper(page: Page, state: string) {
   const directory = 'temp/stage05-t02-desktop';
   await mkdir(directory, { recursive: true });
   const footer = page.locator('#newspaper .paper-footer');
-  if (await footer.evaluate(node => node.getBoundingClientRect().bottom > innerHeight - 25)) {
-    await footer.evaluate(node => scrollBy({ top: node.getBoundingClientRect().bottom - innerHeight + 35, behavior: 'instant' }));
+  if (await footer.count()) {
+    if (await footer.evaluate(node => node.getBoundingClientRect().bottom > innerHeight - 25)) {
+      await footer.evaluate(node => scrollBy({ top: node.getBoundingClientRect().bottom - innerHeight + 35, behavior: 'instant' }));
+    }
+    await expect(footer).toBeInViewport();
   }
-  await expect(footer).toBeInViewport();
   await expect(page.locator('#newspaper .sky-timeline')).toBeInViewport();
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await page.screenshot({
@@ -405,7 +407,7 @@ test('no-script exports complete shared text, time records and sources',async({b
 
 test('source table and nested hourly detail retain their identity across an edition',async({page})=>{
   const route=await openBrowserJournal(page);
-  await page.locator('#newspaper [data-detail="sources"]').click();
+  const source = await openBagSources(page);
   const dialog = page.locator('#detail');
   const forward = dialog.locator('[data-source-table]');
   await dialog.locator('[data-toc-target="providers"]').click();
@@ -423,7 +425,9 @@ test('source table and nested hourly detail retain their identity across an edit
   await dialog.locator('[data-source-back="overview"]').click();
   await expect(forward).toBeFocused();
   expect(Math.abs(await dialog.evaluate(node => node.scrollTop) - overviewTop)).toBeLessThan(2);
-  await page.keyboard.press('Escape');await expect(page.locator('#newspaper [data-detail="sources"]')).toBeFocused();
+  await page.keyboard.press('Escape');await expect(source).toBeFocused();
+  await page.locator('.site-header .brand').click();
+  await expect(page.locator('#newspaper')).toBeInViewport();
   await page.locator('#newspaper .sky-timeline').click();await page.locator('#detail [data-hour-detail="8"]').click();
   await route.update(browserJournal({edition:3,now:'2026-11-17T00:04:00Z'}));
   await expect(page.locator('#hour-detail')).toBeVisible();await expect(page.locator('#hour-detail-title')).toContainText('08:00');
@@ -700,6 +704,7 @@ test('T03 keeps native detail scrolling, a sticky directory and manual sub-ancho
     key:chunk.id, entry:{ ...chunk, source:fieldcraft.source } as typeof body.knowledge[number]['entry'],
     genre:'landscape', opportunityIds:[], windowIds:[],
   }));
+  body.editorial!.frontPage.knowledgeKeys = [body.knowledge[0].key];
   body.editorial!.chapters.landscape!.knowledgeKeys = body.knowledge.map(item => item.key);
   const radiationSeries = result.journal!.observer!.series.find(series => series.field === 'shortwaveRadiation')!;
   const dayStart = Date.parse(result.data!.hours[0].start);
@@ -716,6 +721,8 @@ test('T03 keeps native detail scrolling, a sticky directory and manual sub-ancho
   const launch = (kind: string) => page.locator(`#newspaper [data-detail="${kind}"]`).click();
   await launch('overview');
   await expect(dialog.locator('.detail-telemetry-summary, [data-toc-target="evidence"], [data-detail-section="evidence"]')).toHaveCount(0);
+  await expect(dialog.locator('[data-toc-target="knowledge"]')).toHaveText('参考知识');
+  await expect(dialog.locator('[data-detail-section="knowledge"] .knowledge-list > li')).toHaveCount(1);
   const stages = dialog.locator('[data-detail-section="stages"]');
   const radiation = dialog.locator('[data-detail-section="radiation"]');
   await expect(stages.locator('tr[aria-current="time"]')).toHaveCount(1);
@@ -770,7 +777,7 @@ test('T03 sources keeps the issue row and nested source record focus', async ({ 
   await page.setViewportSize({ width:1440, height:900 });
   const result = browserJournal();
   await openBrowserJournal(page, result);
-  await page.locator('#newspaper [data-detail="sources"]').click();
+  await openBagSources(page);
   const dialog = page.locator('#detail');
   await expect(dialog.locator('[data-detail-section="edition"]')).toContainText('晨刊（08:00） · 第 1 期');
   await expect(dialog.locator('.sources-catalog thead th')).toHaveCount(4);
@@ -784,7 +791,10 @@ test('T03 sources keeps the issue row and nested source record focus', async ({ 
   await page.keyboard.press('Escape');
   await expect(row).toBeFocused();
   expect(await dialog.evaluate(node => node.scrollTop)).toBe(top);
-  for (const section of ['edition','providers','gaps','knowledge']) await expect(dialog.locator(`[data-detail-section="${section}"]`)).toHaveCount(1);
+  for (const section of ['edition','providers','gaps']) await expect(dialog.locator(`[data-detail-section="${section}"]`)).toHaveCount(1);
+  await expect(dialog.locator('[data-detail-section="knowledge"], [data-toc-target="knowledge"]')).toHaveCount(0);
+  await expect(dialog).not.toContainText('参考知识');
+  await expect(dialog.locator('[data-detail-section="providers"] .sources-credits')).toContainText('CC BY 4.0');
   await expect(dialog).not.toContainText('观测点预报序列');
   await expect(dialog).not.toContainText('1000–100 hPa');
   await expect(dialog).not.toContainText('技术记录');

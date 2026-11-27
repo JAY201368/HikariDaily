@@ -817,7 +817,8 @@ describe('shared journal presentation', () => {
         expect(sources).toContain('期次与时间');
         expect(sources).toContain('来源状态');
         expect(sources).toContain('缺失与分歧');
-        expect(sources).toContain('参考知识');
+        expect(sources).not.toContain('参考知识');
+        expect(sources).not.toContain('knowledge-list');
         expect(sources).not.toContain('观测点预报序列');
         expect(sources).not.toContain('1000–100 hPa');
         expect(sources).not.toContain('技术记录');
@@ -828,10 +829,17 @@ describe('shared journal presentation', () => {
     it('keeps the source drawer focused on readable source sections', async () => {
         const f = sharedJournalFixture();
         const { data, journal } = await f.service(f.location.id);
-        const html = journalSourcesHtml(journal!, data!, { facts: '', providers: '', anomalies: '<button>查看对应数据 →</button>', credits: '' });
-        for (const label of ['期次与时间', '来源状态', '缺失与分歧', '参考知识', '查看逐小时数据与指标依据 →', '查看对应数据 →']) {
+        const html = journalSourcesHtml(journal!, data!, {
+            facts: '', providers: '', anomalies: '<button>查看对应数据 →</button>',
+            credits: '<section class="sources-reference sources-credits"><h3>署名与使用许可</h3></section>',
+        });
+        for (const label of ['期次与时间', '来源状态', '缺失与分歧', '查看逐小时数据与指标依据 →', '查看对应数据 →']) {
             expect(html).toContain(label);
         }
+        const document = parseHTML(html).document;
+        expect(document.querySelector('[data-detail-section="providers"] .sources-credits')?.textContent).toBe('署名与使用许可');
+        expect(document.querySelector('[data-toc-target="knowledge"], [data-detail-section="knowledge"], .knowledge-list')).toBeNull();
+        expect(html).not.toContain('参考知识');
         expect(html).not.toContain('技术记录');
         expect(html).not.toContain('观测点预报序列');
     });
@@ -848,8 +856,10 @@ describe('shared journal presentation', () => {
         const f = sharedJournalFixture();
         const { data, journal } = await f.service(f.location.id);
         journal!.body!.unknowns = [];
-        const footer = () => newspaperHtml(data!, null, journal!).split('<footer class="paper-footer">')[1].split('</footer>')[0];
-        expect(footer()).not.toContain('<span>');
+        const paper = () => newspaperHtml(data!, null, journal!);
+        const empty = paper();
+        expect(empty).not.toContain('<footer class="paper-footer">');
+        expect(empty).not.toContain('data-detail="sources"');
         data!.hours[8].weather.cloudTotal.state = 'conflict';
         data!.hours[9].weather.cloudTotal.state = 'conflict';
         journal!.body!.unknowns = [
@@ -857,7 +867,9 @@ describe('shared journal presentation', () => {
             '缺少同源同区间的水平直射与散射辐射配对。',
             '天气证据：COVERAGE_INCOMPLETE',
         ];
-        expect(footer()).toContain('总云量多源分歧；直射与散射辐射未配对等 3 项');
+        const withDiagnostics = paper();
+        expect(withDiagnostics).toContain('<footer class="paper-footer"><span>总云量多源分歧；直射与散射辐射未配对等 3 项</span></footer>');
+        expect(withDiagnostics).not.toContain('data-detail="sources"');
     });
 
     it('collapses empty selections, distinguishing elapsed light and outdoor risk', async () => {

@@ -308,8 +308,7 @@ ${sunset.peak ? sunsetElevationHtml(sunset.peak) : ''}
 <button type="button" class="paper-action" data-detail="sunset">晚霞热力图与模型依据 →</button>
 </section></div>
 </div>
-<footer class="paper-footer">
-<button type="button" class="paper-action" data-detail="sources">数据与出处 →</button>${footerSummary ? `<span>${e(footerSummary)}</span>` : ''}</footer>
+${footerSummary ? `<footer class="paper-footer"><span>${e(footerSummary)}</span></footer>` : ''}
 </article>`;
 }
 function statePill(label: string, tone = 'muted') {
@@ -718,9 +717,8 @@ export function journalSourcesHtml(journal: SharedJournalRead, briefing: Briefin
     return `<article class="sources-sheet journal-sources">${detailShellHtml('数据与出处', journalIdentity(journal), [
         { id: 'edition', label: '期次与时间', content: '<p class="sources-kicker">共享日刊 · 原始证据</p>' +
             `<dl class="sources-facts detail-edition-grid journal-source-context">${definitionRows(rows)}${sections.facts}</dl>` },
-        { id: 'providers', label: '来源状态', content: '<button type="button" class="paper-action" data-source-table>查看逐小时数据与指标依据 →</button>' + sections.providers },
+        { id: 'providers', label: '来源状态', content: '<button type="button" class="paper-action" data-source-table>查看逐小时数据与指标依据 →</button>' + sections.providers + sections.credits },
         { id: 'gaps', label: '缺失与分歧', content: (gaps.length ? `<ul class="source-gap-list">${gaps.join('')}</ul>` : '') + (journal.observer ? observerComparisonsHtml(journal.observer) : '') + sections.anomalies },
-        { id: 'knowledge', label: '参考知识', content: (body ? knowledgeHtml(body) : '') + sections.credits || paragraph('本期暂无摄影参考知识。') },
     ])}</article>`;
 }
 function chapterSections(genre: Genre, chapter: GenreColumn) {

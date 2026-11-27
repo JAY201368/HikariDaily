@@ -54,6 +54,8 @@ describe('V02 formal briefing to original prototype presentation',()=>{
   expect(html).toContain(`<h2>${b.location.name}天气与拍摄时段</h2>`);expect(html).not.toContain(b.interpretation.headline);expect(html).not.toContain(b.summary.headline);
   expect(html).toContain('data-detail="hours"');expect(html).not.toContain('class="news-grid"');
   expect(html).not.toContain('data-detail="overview"');
+  expect(html).not.toContain('data-detail="sources"');
+  expect(html).not.toContain('<footer class="paper-footer">');
   expect(detailHtml(b,'overview',0)).toContain(b.interpretation.headline);expect(detailHtml(b,'overview',0)).not.toContain(b.summary.headline);
   expect(pageHtml(b).split('<noscript>')[1]).toContain(b.interpretation.headline);
  });
@@ -385,8 +387,10 @@ describe('shared sources and static reading', () => {
   b.hours[0].weather.temperature.value = null;
   b.hours[0].weather.temperature.state = 'missing';
   const sources = detailHtml(b,'sources',8,null,journal);
-  for (const value of ['class="detail-shell"', '当前期次', '署名与使用许可', 'data-source-table', 'data-source-record="0"', 'data-source-jump="temperature"'])
+  for (const value of ['class="detail-shell"', '当前期次', '署名与使用许可', 'CC BY 4.0', 'data-source-table', 'data-source-record="0"', 'data-source-jump="temperature"'])
    expect(sources).toContain(value);
+  expect(sources).not.toContain('参考知识');
+  expect(sources).not.toContain('knowledge-list');
   const staticHtml = pageHtml(b,8,null,journal).split('<noscript>')[1];
   expect(staticHtml).toContain('.static-reading .detail-shell{display:block}');
   expect(staticHtml).toContain('href="#static-source-0"');

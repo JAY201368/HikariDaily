@@ -948,7 +948,7 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 .sunset-elevation-labels{display:flex;justify-content:space-between;color:var(--muted);font:10px/1.4 var(--sans)}
 .journal-atlas .sunset-evaluation{font:11px/1.4 var(--sans);margin:6px 0 10px;color:var(--muted)}
 .sunset-evaluation span{font-family:var(--mono);color:#514531}
-.journal-paper .paper-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;font:11px/1.6 var(--sans)}
+.journal-paper .paper-footer{display:flex;align-items:center;justify-content:flex-end;gap:14px;font:11px/1.6 var(--sans)}
 .journal-paper .paper-footer>span{text-align:right}
 .journal-page-content{display:flow-root}
 body.peer-objects .peer-reader .book-page:has(>.journal-page-content){overflow:clip}

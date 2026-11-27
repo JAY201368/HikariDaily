@@ -898,7 +898,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     }
     const spread=node.closest<HTMLElement>('.spread');
     const side=node.closest<HTMLElement>('[data-page-side]')?.dataset.pageSide;
-    const parent=spread?`#spreads > .spread[data-genre="${spread.dataset.genre}"][data-genre-page="${spread.dataset.genrePage??'0'}"]${side?` [data-page-side="${side}"]`:''}`:node.closest('#newspaper')?'#newspaper':node.closest('#detail')?'#detail':node.closest('#instruments')?'#instruments':'';
+    const parent=spread?`#spreads > .spread[data-genre="${spread.dataset.genre}"][data-genre-page="${spread.dataset.genrePage??'0'}"]${side?` [data-page-side="${side}"]`:''}`:node.closest('#newspaper')?'#newspaper':node.closest('#detail')?'#detail':node.closest('#instruments')?'#instruments':node.closest('.site-footer')?'.site-footer':'';
     for(const key of ['detail','device','hourDetail','sourceRecord','genre','peer','genreTarget','nav']) {
       const value=node.dataset[key];
       if(value!==undefined){const attribute=key.replace(/[A-Z]/g,c=>`-${c.toLowerCase()}`);return `${parent} [data-${attribute}="${CSS.escape(value)}"]`;}

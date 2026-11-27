@@ -6,7 +6,7 @@ import { BriefingSchema } from '../../src/domain/schemas';
 import { BriefingEnvelopeSchema } from '../../src/shared/journal-read';
 import type { Location } from '../../src/domain/types';
 import { selectedHourCardHtml, time } from '../../src/components/prototype-frontend/adapter';
-import { browserJournal, browserJournalHtml, openBrowserJournal } from '../fixtures/shared-journal-browser';
+import { browserJournal, browserJournalHtml, openBagSources, openBrowserJournal, readInstruments } from '../fixtures/shared-journal-browser';
 const shots='/tmp/hikari-t10-review';
 const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字/;
 async function open(page:Page,genre='landscape',result=browserJournal()){
@@ -42,15 +42,6 @@ async function scene(page:Page,p:number){
 
 }
 async function screenshot(page:Page,name:string){await mkdir(shots,{recursive:true});const path=`${shots}/${test.info().project.name}-${name}.png`;if(!existsSync(path))await page.screenshot({path});}
-async function readInstruments(page:Page){
- const bag=page.locator('#instruments');
- await expect(page.locator('.dial-marks > line')).toHaveCount(24);
- if(await page.locator('body').evaluate(body=>body.classList.contains('static')))await bag.scrollIntoViewIfNeeded();
- else await page.locator('#journey').evaluate((journey:HTMLElement)=>{
-  scrollTo({top:journey.offsetTop+Number(journey.dataset.readingDistance)*.46,behavior:'instant'});
- });
- await expect(bag).toHaveAttribute('aria-hidden','false');
-}
 
 test('direct prototype structure, authored assets and readable newspaper',async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
@@ -173,10 +164,11 @@ test('four screens and spoken reading follow every selected hour without LCD cli
 });
 
 test('sources, sunset evaluation, instrument notes, Escape and return focus',async({page})=>{
- await open(page,'landscape',browserJournal({variedWeather:true}));const source=page.locator('#newspaper [data-detail="sources"]');await source.click();
+ await open(page,'landscape',browserJournal({variedWeather:true}));const source=await openBagSources(page);
  await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail .sources-credits')).toContainText('CC BY 4.0');
  await expect(page.locator('#detail [data-source-table]')).toHaveCount(1);
  await page.keyboard.press('Escape');await expect(page.locator('#detail')).not.toBeVisible();await expect(source).toBeFocused();
+ await readPaper(page);
  await page.locator('#newspaper [data-detail="sunset"]').click();await expect(page.locator('#detail .sunset-compass')).toBeVisible();await expect(page.locator('#detail')).toContainText('评价时段');await page.keyboard.press('Escape');
  await readInstruments(page);const device=page.locator('[data-device="weather"]').first();await device.focus();await device.press('Enter');
  await expect(page.locator('#detail h2')).toHaveText('天色与空气');await expect(page.locator('#detail')).not.toContainText('空气质量和能见度是两回事');
@@ -220,9 +212,7 @@ test('four dedicated details have isolated fields, readable trends and return fo
   await screenshot(page,`v08c-${c.kind}-readings`);
   await page.locator('.device-day').scrollIntoViewIfNeeded();await screenshot(page,`v08c-${c.kind}-trend`);
   await page.keyboard.press('Escape');await expect(device).toBeFocused();
-  // Device details no longer have an inline source link; use the current paper entry.
-  await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
-  const source=page.locator('#newspaper [data-detail="sources"]');await source.click();
+  const source=await openBagSources(page);
   await expect(page.locator('#detail h2')).toHaveText('数据与出处');
   await expect(page.locator('#detail .sources-credits')).toContainText('署名与使用许可');
   await expect(page.locator('#close-detail')).toBeFocused();
@@ -295,7 +285,7 @@ test('missing/conflicting/stale/unavailable payload preserves semantics and sola
   await expect(page.locator('#newspaper .masthead .right')).toContainText(time(b.solar.sunrise));
   await expect(page.locator('#newspaper script')).toHaveCount(0);
   await readInstruments(page);await expect(page.locator('#state-note')).toBeVisible();await expect(page.locator('#state-note')).toHaveText(b.interpretation.dataNote!);await page.locator('#hour-dial').focus();await page.locator('#hour-dial').press('Home');await expect(page.locator('.sun-dial').first()).toHaveClass(/sun-unknown/);
-  await readPaper(page);await page.locator('#newspaper [data-detail="sources"]').click();
+  await openBagSources(page);
   await page.locator('#detail [data-source-jump="temperature"]').first().click();
   await page.locator('[data-source-cell="temperature"][data-source-hour="0"]').click();
   if(state!=='unavailable'){await expect(page.locator('#detail')).toContainText('来源分歧');await expect(page.locator('#detail')).toContainText('对比来源');}
