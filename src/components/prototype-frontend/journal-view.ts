@@ -265,11 +265,13 @@ function footerUnknownSummary(body: Body, briefing: Briefing) {
 }
 
 function editorialNotice(journal: SharedJournalRead) {
-    if (journal.editorialDisabled) return '站点尚未启用 AI 撰稿，本期提供天气与摄影数据版。';
-    if (scheduledEditionSlot(journal.projectedAt) === null) return '晨刊出刊时段从北京时间 08:00 开始。';
-    if (journal.status === 'preparing') return journal.latest ? '本期总编手记与外拍专栏正在准备。' : '当地天气与首期日刊正在准备。';
-    if (journal.status === 'updating') return '本期日刊正在更新。';
-    return '本期尚无已发布的总编手记与外拍专栏。';
+    if (journal.editorialDisabled) return '本站编辑部今日暂歇笔墨（站点尚未启用 AI 撰稿），本期以天气与摄影数据版为您播报光影与气象实况。';
+    if (scheduledEditionSlot(journal.projectedAt) === null) return '夜色还未退场，总编与编辑部也在等第一杯早茶落肚。晨刊将于北京时间 08:00 准时付印；在这之前，今日光线、气象图谱与候选拍摄时段已经提前就位，早起赶光的您不妨先按图索骥。';
+    if (journal.status === 'preparing') return journal.latest
+        ? '编辑部正伏案赶稿，本期总编手记与外拍专栏正在准备中，墨迹稍干便为您呈上；此刻光线图谱与候选时段已先一步就位。'
+        : '当地天气与首期日刊正在准备中，编辑部已架好机器，还请稍坐片刻。';
+    if (journal.status === 'updating') return '最新一轮气象电报已送达案头，本期日刊正在更新修订，请稍候片刻。';
+    return '案头暂未收到本期已发布的总编手记与外拍专栏，今日光线、天气与候选拍摄时段均已整理在侧，请先查阅。';
 }
 
 function candidateSummary(body: Body, item: Body['genres'][number], slots: UnifiedWindowSlot[], chips = false) {
@@ -284,11 +286,8 @@ function candidateSummary(body: Body, item: Body['genres'][number], slots: Unifi
     return `<dl class="journal-candidate-list">${selected.map(w => `<div><dt>${windowOpen(w, range(w.remainingRange ?? w.range), 'window-time-chip')}</dt><dd>${e(w.title)} · ${e(windowStatusNames[w.status])}</dd></div>`).join('')}</dl>`;
 }
 
-function dataSummary(journal: SharedJournalRead, slots: UnifiedWindowSlot[]) {
-    const body = journal.body!;
-    return `<section class="journal-candidates"><h3 class="column-title">今日候选拍摄时段</h3>${body.genres.map(item =>
-        `<section><h4>${genreNames[item.genre]}</h4>${candidateSummary(body, item, slots)}</section>`).join('')}</section>
-<aside class="editorial-notice"><strong>编辑部</strong>${paragraph(editorialNotice(journal))}</aside>`;
+function dispatchPlaceholder(journal: SharedJournalRead) {
+    return `<section class="journal-dispatch journal-dispatch-placeholder" data-reading-anchor="dispatch"><h3 class="column-title">今日总编手记</h3><aside class="editorial-notice"><strong>编辑部留言</strong>${paragraph(editorialNotice(journal))}</aside></section>`;
 }
 
 function bookGuide(body: Body, slots: UnifiedWindowSlot[]) {
@@ -340,8 +339,8 @@ export function journalNewspaperHtml(b: Briefing, journal: SharedJournalRead, se
 <h2>${e(body.editorial?.frontPage.headline ?? `${b.location.name}天气与拍摄时段`)}</h2>${risks.length ? `<div class="briefing-risk" role="note">${notes(risks.map(r => r.text))}</div>` : ''}</header>
 ${journalTimelineHtml(b, journal, selectedHour, slots)}
 <div class="journal-editorial-grid">
-<div class="journal-editorial-main">
-${body.editorial ? `<section class="journal-dispatch" data-reading-anchor="dispatch"><h3 class="column-title">今日总编手记</h3>${body.editorial.frontPage.paragraphs.map(p => paragraph(p)).join('')}</section>` : dataSummary(journal, slots)}
+<div class="journal-editorial-main${body.editorial ? '' : ' journal-editorial-main-placeholder'}">
+${body.editorial ? `<section class="journal-dispatch" data-reading-anchor="dispatch"><h3 class="column-title">今日总编手记</h3>${body.editorial.frontPage.paragraphs.map(p => paragraph(p)).join('')}</section>` : dispatchPlaceholder(journal)}
 ${bookGuide(body, slots)}
 </div>
 <div class="journal-atlas"><section data-reading-anchor="light">
@@ -818,7 +817,7 @@ export function journalStaticEditorialHtml(journal: SharedJournalRead) {
     const body = journal.body!, front = body.editorial?.frontPage;
     const slots = buildUnifiedWindowSlots(body);
     const dispatch = front ? `<h2>${e(front.headline)}</h2>${heading('今日总编手记')}${front.paragraphs.map(p => paragraph(p)).join('')}
-<dl>${genres.map(genre => `<div><dt><a href="#static-chapter-${genre}">${genreNames[genre]}</a></dt><dd>${e(front.genreHighlights[genre])}</dd></div>`).join('')}</dl>` : dataSummary(journal, slots);
+<dl>${genres.map(genre => `<div><dt><a href="#static-chapter-${genre}">${genreNames[genre]}</a></dt><dd>${e(front.genreHighlights[genre])}</dd></div>`).join('')}</dl>` : dispatchPlaceholder(journal);
     return `<section id="static-dispatch">${dispatch}</section>` +
         genres.map(genre => {
             const chapter = body.editorial?.chapters[genre];

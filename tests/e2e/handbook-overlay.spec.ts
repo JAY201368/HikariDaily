@@ -60,7 +60,11 @@ for (const mode of ['disabled','pre-morning','preparing','pending'] as const) {
     await openBrowserJournal(page,result);
     const guide=page.locator('#newspaper [data-genre-target="portrait"]');
     await guide.scrollIntoViewIfNeeded();
-    if(mode!=='pending') await expect(page.locator('#newspaper .journal-candidates')).toBeVisible();
+    if(mode!=='pending') {
+      await expect(page.locator('#newspaper .journal-dispatch .column-title')).toHaveText('今日总编手记');
+      await expect(page.locator('#newspaper .journal-dispatch .editorial-notice')).toBeVisible();
+      await expect(page.locator('#newspaper .journal-candidates')).toHaveCount(0);
+    }
     await captureStage06(page,`newspaper-${mode}`);
     await guide.click();
     await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');

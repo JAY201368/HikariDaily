@@ -851,7 +851,7 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 .journal-atlas section+section{display:block;margin-top:18px}
 .journal-book-guide{display:block;margin-top:12px}
 .journal-paper .column-title{margin:0 0 7px;font:700 19px/1.5 var(--serif);border-bottom:3px double #85775d;padding-bottom:4px}
-.journal-dispatch p{margin:0 0 7px;font:15px/1.85 var(--serif);text-indent:2em;overflow-wrap:anywhere}
+.journal-dispatch>p{margin:0 0 7px;font:15px/1.85 var(--serif);text-indent:2em;overflow-wrap:anywhere}
 .journal-guide-item{padding:6px 0;border-bottom:1px solid var(--paper-rule)}
 .journal-guide-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .journal-guide-head strong{font:700 16px/1.3 var(--serif)}
@@ -871,9 +871,18 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 .journal-candidate-list{margin:4px 0}
 .journal-candidate-list>div{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:8px;margin:3px 0}
 .journal-candidate-list dd,.journal-window-note{font:12px/1.6 var(--sans);margin:0}
+.journal-editorial-main-placeholder{display:flex;flex-direction:column}
+.journal-editorial-main-placeholder .journal-dispatch-placeholder .editorial-notice{margin:16px 0 0;padding:16px 18px}
+.journal-editorial-main-placeholder .journal-dispatch-placeholder .editorial-notice strong{letter-spacing:.08em}
+.journal-editorial-main-placeholder .journal-dispatch-placeholder .editorial-notice p{margin:8px 0 0;font:15px/1.9 var(--serif)}
+.journal-editorial-main-placeholder .journal-book-guide{flex:1 1 auto;display:flex;flex-direction:column;margin-top:24px}
+.journal-editorial-main-placeholder .journal-guide-item{flex:1 1 0;display:flex;flex-direction:column;justify-content:center;padding:12px 0}
+.journal-editorial-main-placeholder .journal-guide-item:last-child{border-bottom:0}
+.journal-editorial-main-placeholder .journal-guide-windows{margin-top:9px;gap:7px 6px}
+.journal-dispatch-placeholder .editorial-notice{margin:10px 0 8px}
 .editorial-notice{margin:16px 0 8px;padding:9px 12px;background:#967c4e0d;border-block:1px solid #978767;color:#554b3b}
 .editorial-notice strong{font:700 15px var(--serif);color:var(--red)}
-.editorial-notice p{margin:5px 0;font:14px/1.7 var(--serif)}
+.editorial-notice p{margin:5px 0;font:14px/1.7 var(--serif);text-indent:0}
 .journal-paper .state-pill{
  display:inline-block;width:fit-content;padding:1px 6px;border:1px solid var(--state-rule,#8a7d6580);
  background:var(--state-fill,#8a7d6512);color:var(--state-ink,#686355);font:11px/1.45 var(--sans);white-space:nowrap

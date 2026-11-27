@@ -66,7 +66,10 @@ describe('shared journal presentation', () => {
         const { data, journal } = await f.service(f.location.id);
         const paper = newspaperHtml(data!, null, journal!);
         expect(paper).toContain(`<span>${journal!.localDate} · 天气与摄影数据版</span>`);
-        expect(paper).toContain('晨刊出刊时段从北京时间 08:00 开始');
+        expect(paper).toContain('今日总编手记');
+        expect(paper).not.toContain('今日候选拍摄时段');
+        expect(paper).toContain('编辑部留言');
+        expect(paper).toContain('北京时间 08:00');
         expect(detailHtml(data!, 'sources', 2, null, journal!)).toContain('<dt>当前期次</dt><dd>天气与摄影数据版</dd>');
     });
     it('distinguishes disabled editorial from a legacy snapshot without a configuration signal', async () => {
@@ -76,9 +79,10 @@ describe('shared journal presentation', () => {
         expect(newspaperHtml(data!, null, journal!)).toContain('站点尚未启用 AI 撰稿');
         delete journal!.editorialDisabled;
         const staticHtml = journalStaticEditorialHtml(journal!);
-        expect(staticHtml).toContain('本期尚无已发布的总编手记与外拍专栏');
+        expect(staticHtml).toContain('本期已发布的总编手记与外拍专栏');
         expect(staticHtml).not.toContain('尚未启用 AI');
-        expect(staticHtml).toContain('今日候选拍摄时段');
+        expect(staticHtml).toContain('今日总编手记');
+        expect(staticHtml).not.toContain('今日候选拍摄时段');
         for (const item of journal!.body!.genres) expect(staticHtml).toContain(`id="static-chapter-${item.genre}"`);
     });
     it('keeps short, past, blocked and unknown windows out of candidate summaries and prints the remaining time', async () => {
