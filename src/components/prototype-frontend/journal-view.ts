@@ -14,7 +14,7 @@ import { diagramHtml, escapeHtml as e, genreNames, genres, notes, range, solarHt
 import { filmIllustrationHtml, filmLabel } from './film-illustration';
 import {
     currentWeatherGridHtml, detailTable, journalSkyTimelineHtml, lightMiniTableHtml, lightPhases, lightRadiationChartSvg, lightStageTableHtml, opportunityTracksHtml,
-    sunsetCompassSvg, sunsetElevationHtml, sunsetHeatmapHtml, timelineLegendHtml, windowStatusNames,
+    roundSunsetBearing, sunsetCompassSvg, sunsetElevationHtml, sunsetHeatmapHtml, timelineLegendHtml, windowStatusNames,
 } from './journal-graphics';
 import { contrastLabel, lightCharacterLabel, transparencyLabel } from './journal-format';
 import { fieldKeys, fieldNames, hourMetric } from './sources-view';
@@ -356,8 +356,8 @@ ${sunset.overall.level === null ? '<strong class="opportunity opportunity-muted 
 ${sunsetSummaryHtml(sunset, body.risks)}
 <div class="sunset-diagram">${sunsetCompassSvg(sunset, b.solar, azimuth)}
 <dl class="sunset-facts">
-<div><dt class="sunset-ray-key">日落方位</dt><dd>${azimuth === null ? '未知' : `${Math.round(azimuth) % 360}°`}</dd></div>
-${sunset.peak ? `<div><dt class="sunset-sector-key">局部峰值</dt><dd>${e(time(sunset.peak.at))} · ${sunset.peak.level}/5 · ${e(sunset.peak.azimuthRange.join('–'))}°<br>仰角 ${e(sunset.peak.elevationRange.join('–'))}°</dd></div>` :
+<div><dt class="sunset-ray-key">日落方位</dt><dd>${azimuth === null ? '未知' : `${roundSunsetBearing(azimuth)}°`}</dd></div>
+${sunset.peak ? `<div><dt class="sunset-sector-key">局部峰值</dt><dd>${e(time(sunset.peak.at))} · ${sunset.peak.level}/5 · ${e(sunset.peak.azimuthRange.join('–'))}°</dd></div>` :
         '<div><dt>局部峰值方向</dt><dd>未知</dd></div>'}
 </dl></div>
 ${sunset.peak ? sunsetElevationHtml(sunset.peak) : ''}
@@ -704,8 +704,8 @@ ${paragraph(`全段 ${level(w.level)}${w.remainingLevel !== null && w.remainingL
             `方位 ${s.peak.azimuthRange.join('–')}° · 仰角 ${s.peak.elevationRange.join('–')}°` : '无已知峰值方向'],
     ];
     const diagrams = `<figure class="detail-sunset-diagram">${sunsetCompassSvg(s, solar, sunsetAzimuth)}<figcaption>
-<p><strong class="sunset-ray-key">日落方位</strong> · ${sunsetAzimuth === null ? '未知' : `${time(solar.sunset)} · ${Math.round(sunsetAzimuth) % 360}°`}</p>
-${s.peak ? `<p class="sunset-sector-key">峰值仰角 ${e(s.peak.elevationRange.join('–'))}°</p>${sunsetElevationHtml(s.peak)}` : '<p>峰值仰角未知</p>'}
+<p><strong class="sunset-ray-key">日落方位</strong> · ${sunsetAzimuth === null ? '未知' : `${time(solar.sunset)} · ${roundSunsetBearing(sunsetAzimuth)}°`}</p>
+${s.peak ? sunsetElevationHtml(s.peak) : '<p>峰值仰角未知</p>'}
 </figcaption></figure>`;
     return detailShellHtml('晚霞观察', journalIdentity(journal), [
         { id: 'summary', label: '结论与关键指标', content: `<dl class="detail-kpi-grid">${kpis.map(([label, value, extra]) =>

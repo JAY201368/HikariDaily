@@ -940,8 +940,9 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 .sunset-summary{font:11.5px/1.5 var(--sans);color:#514531;margin:5px 0 3px}
 .sunset-summary strong{font-weight:700;color:#7d4c21}
 .sunset-summary-risk{color:var(--red)}
-.sunset-diagram{display:grid;grid-template-columns:148px minmax(0,1fr);align-items:center;gap:4px;margin:1px 0}
+.sunset-diagram{display:grid;grid-template-columns:164px minmax(0,1fr);align-items:center;gap:6px;margin:1px 0}
 .sunset-compass{display:block;color:#64553e}
+.sunset-diagram .sunset-compass{width:100%;height:auto}
 .compass-ring{fill:#f6f0e170;stroke:currentColor}
 .compass-inner{fill:none;stroke:#8a7d6562;stroke-width:.65}
 .compass-ticks,.compass-center{fill:currentColor;stroke:currentColor}
@@ -949,7 +950,9 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 .compass-marker{fill:#9e6b2b}
 .compass-sector{fill:#ba765c66;stroke:#a25c3d;stroke-width:.8}
 .compass-labels{fill:currentColor;font:700 11px var(--sans)}
+.compass-deg,.compass-sunset-label{font:700 10px var(--mono);font-variant-numeric:tabular-nums}
 .compass-north{fill:#943b2d}
+.compass-sunset-label{fill:#9e6b2b;paint-order:stroke;stroke:#efe5d1;stroke-width:3.2;stroke-linejoin:round}
 .sunset-facts{font:12px/1.5 var(--sans);color:#514531}
 .sunset-facts>div+div{margin-top:7px}
 .sunset-facts dt{font-weight:700}
@@ -957,10 +960,22 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 .sunset-ray-key::before,.sunset-sector-key::before{content:'';display:inline-block;width:9px;margin-right:4px;vertical-align:middle}
 .sunset-ray-key::before{border-top:2px dashed #9e6b2b}
 .sunset-sector-key::before{height:6px;background:#ba765c66;border:1px solid #a25c3d}
-.sunset-elevation{max-width:220px;margin:3px 0 2px}
-.sunset-elevation-rail{display:block;position:relative;height:7px;border:1px solid var(--paper-rule);background:#f6f0e170}
-.sunset-elevation-rail i{position:absolute;inset-block:0;background:#aa6848}
-.sunset-elevation-labels{display:flex;justify-content:space-between;color:var(--muted);font:10px/1.4 var(--sans)}
+.sunset-elevation{display:flex;align-items:center;gap:10px;padding-top:6px;margin:4px 0 6px;border-top:1px solid #99866133}
+.sunset-elevation-svg{display:block;flex:none;color:#64553e}
+.elevation-dome{fill:#f6f0e170;stroke:currentColor}
+.elevation-inner,.elevation-guide,.elevation-ticks,.elevation-horizon{fill:none}
+.elevation-inner{stroke:#8a7d6558;stroke-width:.7}
+.elevation-guide{stroke:#8a7d6552;stroke-width:.7;stroke-dasharray:2 2}
+.elevation-ticks{stroke:currentColor;stroke-width:.8}
+.elevation-horizon{stroke:#8a7d6562;stroke-width:.8}
+.elevation-sector{fill:#ba765c66;stroke:#a25c3d;stroke-width:.9}
+.elevation-observer,.elevation-labels{fill:currentColor}
+.elevation-labels{font:700 10px var(--sans)}
+.elevation-reference{fill:var(--muted);font:400 10px var(--mono)}
+.sunset-elevation-meta{display:grid;gap:2px;color:#514531;font:12px/1.4 var(--sans)}
+.sunset-elevation-title{font-weight:700}
+.sunset-elevation-range{font:700 15px/1.3 var(--mono);font-variant-numeric:tabular-nums}
+.sunset-elevation-zone{color:var(--muted);font-size:11px}
 .journal-atlas .sunset-evaluation{font:11px/1.4 var(--sans);margin:6px 0 10px;color:var(--muted)}
 .sunset-evaluation span{font-family:var(--mono);color:#514531}
 .journal-paper .paper-footer{display:flex;align-items:center;justify-content:flex-end;gap:14px;font:11px/1.6 var(--sans)}
@@ -1068,9 +1083,10 @@ dialog#detail:has(.detail-shell){
 .detail-segments-disclosure>summary:focus-visible{outline:1px dashed currentColor;outline-offset:3px}
 .detail-segments-disclosure[open]>summary{border-bottom:1px solid #99866144;margin-bottom:6px}
 .detail-sunset-diagram{display:flex;align-items:center;gap:20px;margin:14px 0 0}
-.detail-sunset-diagram .sunset-compass{width:124px;height:124px;flex:none}
+.detail-sunset-diagram .sunset-compass{width:156px;height:auto;flex:none}
 .dialog-content .detail-sunset-diagram p{margin:4px 0;font:13px/1.6 var(--sans)}
-.detail-sunset-diagram figcaption{min-width:210px}
+.detail-sunset-diagram figcaption{min-width:0}
+.detail-sunset-diagram .sunset-elevation{margin-bottom:0}
 .sunset-wait{border:0;padding:8px 0;background:transparent}
 .sunset-wait:first-child{padding-top:0}
 .sunset-wait+.sunset-wait{margin-top:0;border-top:1px solid #99866138}

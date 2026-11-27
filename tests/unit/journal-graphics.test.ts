@@ -7,6 +7,11 @@ import {
     selectedHourMarker, sunsetCompassSvg, sunsetElevationHtml, sunsetHeatmapHtml,
 } from '../../src/components/prototype-frontend/journal-graphics';
 
+const sunsetPeak = {
+    score: .7, azimuthRange: [350, 10] as [number, number], elevationRange: [5, 20] as [number, number],
+    pressureHpa: 500, frameId: 'test', at: '2026-11-17T16:51:00+08:00', level: 4 as const, frameScore: .6,
+};
+
 describe('journal graphics', () => {
     it('positions real solar intervals, the reading clock and the selected hour on the same day', async () => {
         const fixture = sharedJournalFixture();
@@ -98,21 +103,83 @@ describe('journal graphics', () => {
         expect(html).toContain('夜间 00:00–05:58、17:22–00:00（次日）');
     });
 
-    it('draws the setting sun, a north-crossing peak sector and its elevation extent', async () => {
+    it('labels the cardinal bearings and omits unknown sunset graphics', async () => {
+        const fixture = sharedJournalFixture();
+        const { data, journal } = await fixture.service(fixture.location.id);
+        const { document } = parseHTML(sunsetCompassSvg({ ...journal!.body!.sunset, peak: null }, data!.solar, null));
+        const compass = document.querySelector('.sunset-compass')!;
+        expect(compass.getAttribute('role')).toBe('img');
+        expect(compass.getAttribute('aria-label')).toContain('日落方位未知。局部峰值方向未知');
+        const cardinals = [...compass.querySelectorAll('.compass-labels text')].map(label => label.textContent);
+        expect(cardinals).toEqual(['北 0°', '东', '90°', '南 180°', '西', '270°']);
+        expect(cardinals.join(' ')).not.toMatch(/[NESW]/);
+        expect(compass.querySelector('.compass-sector, .compass-sunset, .compass-marker, .compass-sunset-label')).toBeNull();
+    });
+
+    it('moves the rounded sunset bearing inward near a cardinal and away from the peak sector', async () => {
         const fixture = sharedJournalFixture();
         const { data, journal } = await fixture.service(fixture.location.id);
         const sunset = journal!.body!.sunset;
-        expect(sunsetCompassSvg(sunset, data!.solar, null)).not.toContain('compass-sector');
-        const peak = {
-            score: .7, azimuthRange: [350, 10] as [number, number], elevationRange: [5, 20] as [number, number],
-            pressureHpa: 500, frameId: 'test', at: data!.solar.sunset!, level: 4 as const, frameScore: .6,
+        const render = (azimuth: number, peak: typeof sunset.peak = sunsetPeak) =>
+            parseHTML(sunsetCompassSvg({ ...sunset, peak }, data!.solar, azimuth)).document.querySelector('.sunset-compass')!;
+        const labelPosition = (label: Element) => {
+            const x = Number(label.getAttribute('x'));
+            const y = Number(label.getAttribute('y'));
+            return { x, y, radius: Math.hypot(x - 86, y - 82) };
         };
-        const html = sunsetCompassSvg({ ...sunset, peak }, data!.solar, 270);
-        expect(html).toContain('role="img"');
-        expect(html).toContain('M 74 74 L 21.00 74.00');
-        expect(html).toContain('A 48 48 0 0 1');
-        expect(html).toContain('局部峰值方位 350–10°，仰角 5–20°');
-        expect(sunsetElevationHtml(peak)).toContain('left:5.5556%;width:16.6667%');
+
+        const outside = render(246.1);
+        const outsideLabel = outside.querySelector('.compass-sunset-label')!;
+        expect(outsideLabel.textContent).toBe('246°');
+        expect(labelPosition(outsideLabel).radius).toBeGreaterThan(49);
+        expect(labelPosition(outsideLabel).y).toBeGreaterThan(90);
+        expect(outside.querySelector('.compass-sunset title')?.textContent).toBe('日落 246°');
+        expect(outside.getAttribute('aria-label')).toContain('方位 246°');
+
+        const inside = render(270);
+        const insideLabel = inside.querySelector('.compass-sunset-label')!;
+        expect(insideLabel.textContent).toBe('270°');
+        expect(labelPosition(insideLabel)).toMatchObject({ x: 58, y: 92 });
+        expect(labelPosition(insideLabel).radius).toBeLessThan(49);
+        expect(inside.querySelector('.compass-sunset')?.getAttribute('d')).toBe('M 86 82 L 33.00 82.00');
+        expect(inside.querySelector('.compass-sector')?.getAttribute('d')).toContain('A 48 48 0 0 1');
+        expect(inside.getAttribute('aria-label')).toContain('局部峰值方位 350–10°，仰角 5–20°');
+        expect(labelPosition(render(270, null).querySelector('.compass-sunset-label')!).y).toBe(72);
+        expect(labelPosition(render(247).querySelector('.compass-sunset-label')!).radius).toBeLessThan(49);
+        const southLabel = labelPosition(render(180).querySelector('.compass-sunset-label')!);
+        expect(Math.abs(southLabel.x - 86)).toBeGreaterThan(14);
+        expect(southLabel.radius).toBeLessThan(49);
+        expect(render(-0.6).querySelector('.compass-sunset-label')?.textContent).toBe('359°');
+        expect(render(359.8).querySelector('.compass-sunset-label')?.textContent).toBe('0°');
+        expect(render(270, { ...sunsetPeak, azimuthRange: [0, 360] }).querySelector('circle.compass-sector')).not.toBeNull();
+    });
+
+    it('draws the elevation quadrant and its labeled peak range', () => {
+        const { document } = parseHTML(sunsetElevationHtml(sunsetPeak));
+        const elevation = document.querySelector('.sunset-elevation')!;
+        const diagram = elevation.querySelector('.sunset-elevation-svg')!;
+        expect(elevation.getAttribute('role')).toBe('img');
+        expect(elevation.getAttribute('aria-label')).toContain('局部峰值仰角 5–20°');
+        expect([...diagram.querySelectorAll('text')].map(label => label.textContent)).toEqual(['90° 天顶', '45°', '0° 地平线']);
+        expect(diagram.querySelector('.elevation-sector')?.getAttribute('d'))
+            .toBe('M 20 68 L 64.17 51.93 A 47 47 0 0 1 66.82 63.90 Z');
+        expect(elevation.querySelector('.sunset-elevation-title')?.textContent).toBe('峰值仰角');
+        expect(elevation.querySelector('.sunset-elevation-range')?.textContent).toBe('5–20°');
+        expect(elevation.querySelector('.sunset-elevation-zone')?.textContent).toBe('中低空 · 地平线上方');
+    });
+
+    it('describes the peak sky zone and keeps extreme or zero-width ranges on the quadrant', () => {
+        const render = (elevationRange: [number, number]) =>
+            parseHTML(sunsetElevationHtml({ ...sunsetPeak, elevationRange })).document;
+        expect(render([50, 90]).querySelector('.sunset-elevation-zone')?.textContent).toBe('高空 · 接近天顶');
+        expect(render([50, 90]).querySelector('.sunset-elevation-range')?.textContent).toBe('50–90°');
+        expect(render([0, 15]).querySelector('.sunset-elevation-zone')?.textContent).toBe('低空 · 贴近地平线');
+        expect(render([20, 60]).querySelector('.sunset-elevation-zone')?.textContent).toBe('中空 · 平视偏上');
+        const fullSky = render([95, -5]);
+        expect(fullSky.querySelector('.sunset-elevation-zone')?.textContent).toBe('跨多高度层');
+        expect(fullSky.querySelector('.elevation-sector')?.getAttribute('d'))
+            .toBe('M 20 68 L 20.00 21.00 A 47 47 0 0 1 67.00 68.00 Z');
+        expect(render([90, 90]).querySelector('.elevation-sector')?.getAttribute('d')).toBe('M 20 68 L 20.00 21.00');
     });
     it('consolidates unknown sunset frames, coverage and qualification in one notice', async () => {
         const fixture = sharedJournalFixture();

@@ -166,42 +166,122 @@ export function currentWeatherGridHtml(briefing: Briefing, projectedAt: string) 
 </section>`;
 }
 
-const compassCenter = 74;
+const compassX = 86;
+const compassY = 82;
 const compassPoint = (degrees: number, radius: number) => {
     const angle = degrees * Math.PI / 180;
-    return [compassCenter + Math.sin(angle) * radius, compassCenter - Math.cos(angle) * radius].map(v => v.toFixed(2)).join(' ');
+    return { x: compassX + Math.sin(angle) * radius, y: compassY - Math.cos(angle) * radius };
 };
+const pathPoint = ({ x, y }: { x: number; y: number }) => `${x.toFixed(2)} ${y.toFixed(2)}`;
+const wrapBearing = (degrees: number) => ((degrees % 360) + 360) % 360;
+export const roundSunsetBearing = (azimuth: number) => wrapBearing(Math.round(azimuth));
+const angularDistance = (a: number, b: number) => Math.abs(wrapBearing(a - b + 180) - 180);
+
+function sunsetLabelPoint(azimuth: number, bearing: number, sectorMidpoint: number | null) {
+    const fromCardinal = bearing - Math.round(bearing / 90) * 90;
+    if (Math.abs(fromCardinal) >= 24) {
+        const { x, y } = compassPoint(bearing + Math.sign(fromCardinal) * 4, 72);
+        return { x: Math.max(18, Math.min(154, x)), y: Math.max(14, Math.min(150, y)) };
+    }
+
+    const clockwise = azimuth + 90;
+    const counterclockwise = azimuth - 90;
+    const offsetBearing = sectorMidpoint !== null &&
+        angularDistance(counterclockwise, sectorMidpoint) > angularDistance(clockwise, sectorMidpoint)
+        ? counterclockwise : clockwise;
+    const ray = compassPoint(azimuth, 28);
+    // Leave room for the horizontal label and its halo across the ray's perpendicular.
+    const angle = azimuth * Math.PI / 180;
+    const halfWidth = `${bearing}°`.length * 3.1;
+    const clearance = halfWidth * Math.abs(Math.cos(angle)) + 6 * Math.abs(Math.sin(angle)) + 2.5;
+    const offset = compassPoint(offsetBearing, Math.max(10, clearance));
+    return { x: ray.x + offset.x - compassX, y: ray.y + offset.y - compassY };
+}
 
 export function sunsetCompassSvg(sunset: Body['sunset'], solar: Pick<Solar, 'sunset'>, azimuth: number | null) {
     const peak = sunset.peak;
-    const bearing = azimuth === null ? null : Math.round(azimuth) % 360;
+    const bearing = azimuth === null ? null : roundSunsetBearing(azimuth);
     const description = [
         bearing === null ? '日落方位未知' : `日落 ${time(solar.sunset)}，方位 ${bearing}°`,
         peak ? `局部峰值方位 ${peak.azimuthRange.join('–')}°，仰角 ${peak.elevationRange.join('–')}°` : '局部峰值方向未知',
     ].join('。');
     let sector = '';
+    let sectorMidpoint: number | null = null;
     if (peak) {
         const [start, end] = peak.azimuthRange;
         const sweep = end < start ? end - start + 360 : end - start;
-        sector = sweep === 360 ? '<circle class="compass-sector" cx="74" cy="74" r="48"/>' :
-            `<path class="compass-sector" d="M 74 74 L ${compassPoint(start, 48)} A 48 48 0 ${sweep > 180 ? 1 : 0} 1 ${compassPoint(end, 48)} Z"/>`;
+        sectorMidpoint = start + sweep / 2;
+        sector = sweep === 360 ? `<circle class="compass-sector" cx="${compassX}" cy="${compassY}" r="48"/>` :
+            `<path class="compass-sector" d="M ${compassX} ${compassY} L ${pathPoint(compassPoint(start, 48))} A 48 48 0 ${sweep > 180 ? 1 : 0} 1 ${pathPoint(compassPoint(end, 48))} Z"/>`;
     }
-    return `<svg class="sunset-compass" viewBox="0 0 148 148" width="148" height="148" role="img" aria-label="${e(description)}">
-<circle class="compass-ring" cx="74" cy="74" r="49"/><circle class="compass-inner" cx="74" cy="74" r="33"/>
-<path class="compass-inner" d="M 25 74 H 123 M 74 25 V 123"/>
+    let sunsetMarker = '';
+    if (azimuth !== null && bearing !== null) {
+        const label = sunsetLabelPoint(azimuth, bearing, sectorMidpoint);
+        sunsetMarker = `<path class="compass-sunset" d="M ${compassX} ${compassY} L ${pathPoint(compassPoint(azimuth, 53))}"><title>日落 ${bearing}°</title></path>
+<path class="compass-marker" d="M ${compassX} ${compassY - 55} l 3 4 -3 4 -3 -4 Z" transform="rotate(${azimuth.toFixed(2)} ${compassX} ${compassY})"/>
+<text class="compass-sunset-label" x="${label.x.toFixed(2)}" y="${label.y.toFixed(2)}" text-anchor="middle" dominant-baseline="central">${bearing}°</text>`;
+    }
+    return `<svg class="sunset-compass" viewBox="0 0 172 164" width="172" height="164" role="img" aria-label="${e(description)}">
+<circle class="compass-ring" cx="${compassX}" cy="${compassY}" r="49"/><circle class="compass-inner" cx="${compassX}" cy="${compassY}" r="32"/>
+<path class="compass-inner" d="M 37 82 H 135 M 86 33 V 131"/>
 ${sector}
-<path class="compass-ticks" d="${Array.from({ length: 8 }, (_, i) => `M ${compassPoint(i * 45, 49)} L ${compassPoint(i * 45, i % 2 ? 45 : 42)}`).join(' ')}"/>
-${azimuth === null ? '' : `<path class="compass-sunset" d="M 74 74 L ${compassPoint(azimuth, 53)}"><title>日落 ${bearing}°</title></path><path class="compass-marker" d="M 74 17 l 3 4 -3 4 -3 -4 Z" transform="rotate(${azimuth.toFixed(2)} 74 74)"/>`}
-<circle class="compass-center" cx="74" cy="74" r="2"/>
-<g class="compass-labels" text-anchor="middle"><text class="compass-north" x="74" y="13">北 N</text><text x="137" y="78">E</text><text x="74" y="142">南 S</text><text x="11" y="78">W</text><text x="137" y="92">东</text><text x="11" y="92">西</text></g>
+<path class="compass-ticks" d="${Array.from({ length: 8 }, (_, i) => `M ${pathPoint(compassPoint(i * 45, 49))} L ${pathPoint(compassPoint(i * 45, i % 2 ? 45 : 42))}`).join(' ')}"/>
+${sunsetMarker}
+<circle class="compass-center" cx="${compassX}" cy="${compassY}" r="2"/>
+<g class="compass-labels" text-anchor="middle">
+<text class="compass-north" x="86" y="20">北 <tspan class="compass-deg">0°</tspan></text>
+<text x="154" y="78">东</text><text class="compass-deg" x="154" y="90">90°</text>
+<text x="86" y="151">南 <tspan class="compass-deg">180°</tspan></text>
+<text x="18" y="78">西</text><text class="compass-deg" x="18" y="90">270°</text>
+</g>
 </svg>`;
+}
+
+const elevationX = 20;
+const elevationY = 68;
+const elevationPoint = (degrees: number, radius: number) => {
+    const angle = degrees * Math.PI / 180;
+    return pathPoint({ x: elevationX + Math.cos(angle) * radius, y: elevationY - Math.sin(angle) * radius });
+};
+
+function elevationZoneLabel(low: number, high: number) {
+    if (high <= 15) return '低空 · 贴近地平线';
+    if (low >= 45) return '高空 · 接近天顶';
+    if (high <= 30) return '中低空 · 地平线上方';
+    if (low >= 20 && high <= 60) return '中空 · 平视偏上';
+    return '跨多高度层';
 }
 
 export function sunsetElevationHtml(peak: NonNullable<Body['sunset']['peak']>) {
     const [start, end] = peak.elevationRange;
-    return `<div class="sunset-elevation" role="img" aria-label="局部峰值仰角 ${start}–${end}°，标尺从地平线到天顶">
-<span class="sunset-elevation-rail"><i style="left:${percent(start / 90 * 100)};width:${percent((end - start) / 90 * 100)}"></i></span>
-<span class="sunset-elevation-labels"><span>0° 地平线</span><span>90° 天顶</span></span>
+    const low = Math.max(0, Math.min(start, end, 90));
+    const high = Math.min(90, Math.max(start, end, 0));
+    const origin = `${elevationX} ${elevationY}`;
+    // The arc travels clockwise from the higher elevation down to the lower one.
+    const sector = high > low
+        ? `M ${origin} L ${elevationPoint(high, 47)} A 47 47 0 0 1 ${elevationPoint(low, 47)} Z`
+        : `M ${origin} L ${elevationPoint(low, 47)}`;
+    const guides = [30, 60].map(degrees => `M ${origin} L ${elevationPoint(degrees, 48)}`).join(' ');
+    const ticks = [30, 45, 60].map(degrees => `M ${elevationPoint(degrees, 44)} L ${elevationPoint(degrees, 48)}`).join(' ');
+    return `<div class="sunset-elevation" role="img" aria-label="局部峰值仰角 ${start}–${end}°，从 0° 地平线到 90° 天顶">
+<svg class="sunset-elevation-svg" viewBox="0 0 132 84" width="132" height="84" aria-hidden="true">
+<path class="elevation-dome" d="M ${origin} L 20 20 A 48 48 0 0 1 68 68 Z"/>
+<path class="elevation-inner" d="M 20 38 A 30 30 0 0 1 50 68"/>
+<path class="elevation-guide" d="${guides}"/>
+<path class="elevation-sector" d="${sector}"/>
+<path class="elevation-ticks" d="${ticks}"/>
+<path class="elevation-horizon" d="M 12 68 H 74"/>
+<circle class="elevation-observer" cx="${elevationX}" cy="${elevationY}" r="2.2"/>
+<g class="elevation-labels">
+<text x="12" y="12">90° 天顶</text>
+<text class="elevation-reference" x="61" y="28">45°</text>
+<text x="76" y="71">0° 地平线</text>
+</g></svg>
+<div class="sunset-elevation-meta" aria-hidden="true">
+<span class="sunset-elevation-title sunset-sector-key">峰值仰角</span>
+<strong class="sunset-elevation-range">${start}–${end}°</strong>
+<span class="sunset-elevation-zone">${elevationZoneLabel(low, high)}</span>
+</div>
 </div>`;
 }
 
