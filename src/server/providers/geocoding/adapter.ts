@@ -7,3 +7,6 @@ export { normalizeLocation } from "./normalization";
 export { createLocationUpstream } from "./upstream";
 export { createLocationProvider } from "./provider";
 export type { LocationCacheEntry, LocationLoader } from "./types";
+export { createCachedLocationLoader, createMemoryLocationStore } from "./cache";
+export type { LocationCacheStore } from "./cache";
+export type { GeocodingDiagnosticEvent } from "./diagnostics";
