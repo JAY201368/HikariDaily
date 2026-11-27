@@ -34,10 +34,11 @@ export function traceAtmosphericPath(origin: Vec3, ray: Vec3, lengthM: number, c
     for (let i = 0; i < 3; i++) rTau[i] += p.rayleighSeaLevel550PerM * (550 / WAVELENGTHS_NM[i]) ** 4 * Math.exp(-h / p.rayleighScaleHeightM) * step;
     if (h < p.aerosolTopM) {
       requiredM += step;
-      const column = ctx.at(coordinates(v));
+      const { column, cloudReason } = ctx.locateAt(coordinates(v));
       if (!column) {
         aerosolKnown = false; if (h < p.cloudTopM) cloudKnown = false;
-        unknowns.add("部分光路超出真实空间采样支持。");
+        unknowns.add(cloudReason === "vertex-distance-exceeded"
+          ? "部分光路所经空间网格间距超出插值上限。" : "部分光路超出真实空间采样支持。");
       } else {
         column.supportIds.forEach((id) => support.add(id));
         let segmentKnown = true;

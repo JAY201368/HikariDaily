@@ -887,6 +887,9 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             loadChange: evidence => {
                 const direct = evidence.series.find(series => series.field === 'directRadiationHorizontal')!;
                 for (const index of [10, 11, 12, 13]) direct.samples[index].value = 80;
+                // Give the landscape window a distinct 09:00–10:00 fog interval.
+                for (const [field, value] of [['weatherCode', 45], ['visibility', 2500], ['humidity', 98]] as const)
+                    evidence.series.find(series => series.field === field)!.samples[9].value = value;
                 // A synthetic, verified grid gives the real physical model a sunset window.
                 const atmosphere = evidence.series.filter(series => series.pressureHpa || series.field === 'aerosolOpticalDepth550');
                 for (const series of atmosphere) {

@@ -48,18 +48,23 @@ buildings and subgrid terrain are omitted (A01).
 Cloud/HGT must share source/provider/dataset/model/run, pressure, actual grid,
 point, temporal semantics, valid time and original interval. A model/run family
 is selected once for each frame and never patched with another run at a missing
-point. Latest-composite provenance remains explicitly composite; an unavailable run identity remains unknown (A12). Cloud and aerosol fields each interpolate within their own actual native
-grid triangles. Unknown native cells retain their reported reference grid and
-`nativeCellStatus`. No outside-hull extrapolation occurs; all triangle vertices
-must be within `maximumInterpolationKm`. Linear barycentric interpolation in a
-gnomonic projection preserves great-circle triangle edges. A conservative
-nearest-eight search may reject an unusual sparse plan (A11).
+point. Latest-composite provenance remains explicitly composite, and an
+unavailable run identity remains unknown (A12). Cloud and aerosol fields
+interpolate within their respective native-grid convex hulls. Unknown native
+cells retain their reported reference grid and `nativeCellStatus`.
+Each field builds a deterministic 2D Delaunay triangulation
+in gnomonic coordinates, preserving great-circle triangle edges. Linear
+barycentric interpolation uses contributing vertices within
+`maximumInterpolationKm` in the projected plane. The 650 km default accommodates
+the 30° spacing on the 1,100 km outer ring and GFS/CAMS coordinate snapping.
+Queries outside the hull, vertices beyond the distance limit, and missing layer
+heights are reported separately (A03, A11).
 
 Instantaneous weather is held only over its declared output step, cut at the next
 sample; interval statistics retain their full original interval/value. Geometry
 uses midpoint quadrature at most five minutes wide by default and splits at
 every input weather support boundary. This is finer geometry, not finer weather.
-The entire configured -45/+45-minute window is evaluated, including missing
+The entire configured -65/+50-minute window is evaluated, including missing
 weather portions outside the request. Adjacent-day twilight cycles and all
 `SolarEvents.occurrences` are preserved. Source freshness and significant
 comparisons affect the exact physical component; old/conflicting values are
@@ -140,4 +145,9 @@ An exact solid-Earth shadow terminates an unilluminated path before optical inte
 
 The complete parameter object defines the expected pressure layers. An input plan with fewer layers leaves the missing required layers unknown; it cannot silently expand the remaining cells into complete coverage. To evaluate a different explicit layer discretization, callers must supply a complete versioned parameter object with that layer set.
 
-For T09, defaults are engineering SunCalc -45/+45-minute evaluation bounds. The frozen observation window uses Astral -60/+45 minutes with its own observer height. T09 must freeze wider before/after parameters as needed and compare the same actual supported interval. `evaluationRanges` and every frame retain exact returned bounds; missing weather within them remains unknown. Do not compare a complete observation label to only the default -45-minute portion.
+The default evaluation window spans -65/+50 minutes relative to SunCalc sunset.
+The frozen observation window uses Astral -60/+45 minutes with
+its own observer height. Evaluation compares the same actual supported interval
+and records any changes to the before/after parameters. `evaluationRanges` and
+every frame retain the exact returned bounds. Missing weather within those
+bounds remains unknown.

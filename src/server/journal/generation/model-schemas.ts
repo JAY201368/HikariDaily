@@ -108,7 +108,7 @@ export const PhysicalParametersSchema = z.strictObject({
     opportunityCellScore: num, persistenceReferenceMinutes: num, minimumWindowMinutes: num, levelThresholds: z.tuple([num, num, num, num]),
 });
 export const PhysicalSunsetSchema = z.strictObject({
-    schemaVersion: z.literal('physical-sunset-v1'), modelVersion: z.literal('spherical-single-scattering-v1'), methodVersion: z.literal('sunset-physics-methods-v1'),
+    schemaVersion: z.literal('physical-sunset-v1'), modelVersion: z.literal('spherical-single-scattering-v1'), methodVersion: z.enum(['sunset-physics-methods-v1', 'sunset-physics-methods-v2']),
     parameterVersion: text, parameters: PhysicalParametersSchema,
     input: z.strictObject({
         evidenceId: text, evidenceSchemaVersion: text, samplingPlanId: text, samplingPlanVersion: text, pointId: text, evidenceHash: text, solarHash: text, parameterHash: text, hash: text

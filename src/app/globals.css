@@ -925,6 +925,9 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 
 .journal-paper .opportunity{padding:2px 8px;font:700 12px/1.45 var(--sans)}
 .journal-paper .opportunity-assessed{--state-ink:#7d4c21;--state-rule:#ad794c;--state-fill:#d8aa562e}
+.sunset-summary{font:11.5px/1.5 var(--sans);color:#514531;margin:5px 0 3px}
+.sunset-summary strong{font-weight:700;color:#7d4c21}
+.sunset-summary-risk{color:var(--red)}
 .sunset-diagram{display:grid;grid-template-columns:148px minmax(0,1fr);align-items:center;gap:4px;margin:1px 0}
 .sunset-compass{display:block;color:#64553e}
 .compass-ring{fill:#f6f0e170;stroke:currentColor}

@@ -922,4 +922,97 @@ describe('shared journal presentation', () => {
         expect(pageHtml(data!, 8, null, journal!)).toContain('4 / 5 · 较高');
         expect(detailHtml(data!, 'sunset', 8, null, journal!)).toContain('4 / 5 · 较高');
     });
+
+    it('shows absolute waiting times and ordered, deduplicated sunset directions on the newspaper', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const sunset = journal!.body!.sunset;
+        type Window = typeof sunset.windows[number];
+        const at = (clock: string) => `2026-11-17T${clock}:00+08:00`;
+        const sector = (a: number, b: number) => ({ azimuthRange: [a, b] as [number, number], elevationRange: [10, 25] as [number, number] });
+        const extent = { solidAngleSr: 0.5, skyFraction: 0.08, sectors: [sector(240, 270)] };
+        const nearby: Window = { id: 'nearby', range: { start: at('16:45'), end: at('16:50') }, frameIds: [], level: 2,
+            qualification: 'eligible', blockers: [], status: 'future', remainingRange: null, remainingMinutes: 5,
+            waitingValue: 'nearby', extent, remainingExtent: { ...extent, sectors: [] }, remainingLevel: 2 };
+        const first: Window = { ...nearby, id: 'first', range: { start: at('17:00'), end: at('17:20') }, level: 4,
+            status: 'ongoing', remainingRange: { start: at('17:05'), end: at('17:20') }, remainingMinutes: 15, waitingValue: 'worthwhile',
+            remainingLevel: 4, remainingExtent: { ...extent, sectors: [sector(240, 270), sector(270, 300), sector(300, 330), sector(330, 360), sector(30, 60)] } };
+        const later: Window = { ...first, id: 'later', status: 'future', range: { start: at('17:25'), end: at('17:45') }, remainingRange: null };
+        sunset.windows = [later, nearby, first];
+        sunset.selection.state = 'available';
+        sunset.selection.windowIds = ['later', 'nearby', 'first'];
+        sunset.overall.level = 4;
+        const summary = () => parseHTML(newspaperHtml(data!, null, journal!)).document.querySelector('.sun-column .sunset-summary')!;
+        const waiting = summary();
+        expect(waiting.querySelector('strong')?.textContent).toBe('17:05–17:20 值得等待');
+        expect(waiting.textContent).toBe('17:05–17:20 值得等待 · 留意西侧等多方向天空（共 3 段）。');
+        sunset.peak = { frameId: 'peak', at: at('17:10'), score: 0.2, level: 4, frameScore: 0.1,
+            azimuthRange: [30, 60], elevationRange: [10, 25], pressureHpa: 500 };
+        expect(summary().textContent).toBe('17:05–17:20 值得等待 · 留意东北侧等多方向天空（共 3 段）。');
+        sunset.peak = null;
+        expect(waiting.previousElementSibling?.outerHTML).toBe('<strong class="opportunity opportunity-assessed state-pill">4 / 5 · 较高</strong>');
+        expect(sunset.windows.map(w => w.id)).toEqual(['later', 'nearby', 'first']);
+        sunset.selection.state = 'nearby';
+        sunset.selection.windowIds = ['nearby'];
+        expect(summary().textContent).toBe('16:45–16:50 可就近留意 · 西侧有局部云色。');
+        sunset.windows = [nearby];
+        sunset.selection.windowIds = [];
+        expect(summary().textContent).toBe('16:45–16:50 可就近留意 · 西侧有局部云色。');
+    });
+
+    it('renders sunset coverage, peak and risk states with direct copy on the newspaper', async () => {
+        const f = sharedJournalFixture();
+        const { data, journal } = await f.service(f.location.id);
+        const body = journal!.body!, sunset = body.sunset;
+        const evening = { start: '2026-11-17T16:40:00+08:00', end: '2026-11-17T17:40:00+08:00' };
+        const peak = { frameId: 'local-peak', at: '2026-11-17T09:12:00Z', score: 0.2, level: 4 as const, frameScore: null,
+            azimuthRange: [300, 330] as [number, number], elevationRange: [10, 25] as [number, number], pressureHpa: 500 };
+        sunset.evaluationRanges = [evening];
+        sunset.windows = [];
+        body.risks = [
+            { ...evening, code: 'air-quality', message: '空气质量提示。', sourceIds: [] },
+            { ...evening, end: evening.start, start: '2026-11-17T16:00:00+08:00', code: 'strong-wind', message: '大风预报。', sourceIds: [] },
+            { ...evening, code: 'heavy-rain', message: ' ！ ', sourceIds: [] },
+            { ...evening, code: 'thunderstorm', message: ' 雷暴预报，暂停户外拍摄！！ ', sourceIds: [] },
+        ];
+        type Scenario = [typeof sunset.selection.state, typeof sunset.overall.level, number, boolean, string];
+        const cases: Scenario[] = [
+            ['blocked', 4, 1, true, '雷暴预报，暂停户外拍摄。'],
+            ['no-opportunity', 1, 1, false, '整体可着色条件很少，无需专程等候。'],
+            ['no-opportunity', null, 0, false, '可着色云层或光路条件较少，无需专程等候。'],
+            ['past', 3, 1, true, '今日评价时段已过 · 整体霞色中等、有可拍云层。'],
+            ['past', null, 0.425, true, '今日评价时段已过 · 天空覆盖 43%，17:12 西北侧曾有局部 4/5 信号。'],
+            ['past', null, 0.42, false, '今日评价时段已过 · 天空覆盖 42%，未达整窗定级门槛。'],
+            ['past', null, 0, false, '今日评价时段已过，缺少高空云场与光路资料。'],
+            ['unknown', 3, 1, false, '整体霞色中等、有可拍云层；部分时段气象风险资料不足。'],
+            ['unknown', null, 0.425, true, '天空光路覆盖 43%，整体未达定级门槛；17:12 西北侧有局部 4/5 信号。'],
+            ['unknown', null, 0.42, false, '天空光路覆盖 42%，整体未达定级门槛，暂未形成等待时段。'],
+            ['unknown', null, 0, false, '缺少高空云场与光路资料，暂未形成等待时段。'],
+        ];
+        const card = () => parseHTML(newspaperHtml(data!, null, journal!)).document.querySelector('.sun-column')!;
+        for (const [state, level, coverageFraction, hasPeak, message] of cases) {
+            sunset.selection.state = state;
+            Object.assign(sunset.overall, { level, coverageFraction });
+            sunset.peak = hasPeak ? peak : null;
+            const rendered = card(), summary = rendered.querySelector('.sunset-summary')!;
+            expect(summary.textContent).toBe(message);
+            expect(summary.classList.contains('sunset-summary-risk')).toBe(state === 'blocked');
+            if (level === null) expect(summary.previousElementSibling?.outerHTML)
+                .toBe('<strong class="opportunity opportunity-muted state-pill" data-state-tone="muted">资料不足</strong>');
+            if (hasPeak) expect(rendered.querySelector('.sunset-facts')?.textContent).toContain('17:12 · 4/5 · 300–330°');
+            expect(rendered.querySelector('.sunset-elevation') !== null).toBe(hasPeak);
+            expect(rendered.querySelector('.sunset-compass')).not.toBeNull();
+            expect(rendered.querySelector('.sunset-evaluation')?.textContent).toContain('16:40–17:40');
+            expect(rendered.querySelector('button[data-detail="sunset"]')).not.toBeNull();
+            expect(rendered.textContent).not.toMatch(/以现场为准|实际效果仍|到现场再判断|不保证|仅供参考|别抱太大期望|参考价值打折|现在|刚刚|还剩/);
+        }
+        sunset.selection.state = 'blocked';
+        const extent = { skyFraction: 0, solidAngleSr: 0, sectors: [] };
+        sunset.windows = [{ id: 'blocked', range: evening, frameIds: [], level: 2, qualification: 'blocked', blockers: [' ', ' 暴雨阻断！ '],
+            status: 'future', remainingRange: evening, remainingMinutes: 60, waitingValue: 'blocked', extent, remainingLevel: 2, remainingExtent: extent }];
+        expect(card().querySelector('.sunset-summary')?.textContent).toBe('暴雨阻断。');
+        sunset.windows = [];
+        body.risks = body.risks.slice(0, 2);
+        expect(card().querySelector('.sunset-summary')?.textContent).toBe('评价时段存在户外天气风险，暂不安排外出守候。');
+    });
 });

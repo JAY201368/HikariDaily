@@ -6,13 +6,13 @@ export const PHYSICAL_SUNSET_PARAMETER_VALIDATION_VERSION = "physical-sunset-par
  * Physical constants and unobserved strength3/4 thresholds retain their recorded
  * engineering values; per-parameter status is in the calibration reference. */
 export const DEFAULT_PHYSICAL_SUNSET_PARAMETERS: Readonly<PhysicalSunsetParameters> = Object.freeze({
-  parameterVersion: "physical-sunset-parameters-t09-v3", calibration: "calibrated",
+  parameterVersion: "physical-sunset-parameters-t09-v4", calibration: "calibrated",
   calibrationReference: "research/interpretation/evaluation/parameter-freeze.json",
   earthRadiusM: 6371000, observerElevationM: null,
   pressureLevelsHpa: Object.freeze([1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100]) as unknown as number[],
   samplingRadiiKm: Object.freeze([75, 200, 450, 750, 1100]) as unknown as number[],
   azimuthStepDegrees: 30, elevationEdgesDegrees: Object.freeze([0, 10, 25, 50, 90]) as unknown as number[],
-  maximumInterpolationKm: 350, geometryStepMinutes: 5, beforeSunsetMinutes: 65, afterSunsetMinutes: 50,
+  maximumInterpolationKm: 650, geometryStepMinutes: 5, beforeSunsetMinutes: 65, afterSunsetMinutes: 50,
   pathStepM: 10000, verticalStepM: 250, atmosphereTopM: 80000, cloudTopM: 18000, aerosolTopM: 20000,
   rayleighScaleHeightM: 8000, rayleighSeaLevel550PerM: 0.000012,
   aerosolScaleHeightM: 2000, angstromExponent: 1.3,
@@ -44,7 +44,7 @@ export function validatePhysicalSunsetParameters(p: PhysicalSunsetParameters) {
     p.samplingRadiiKm.length * 360 / p.azimuthStepDegrees + 1 > 256 || p.elevationEdgesDegrees.length > 10 ||
     p.geometryStepMinutes < 1 || p.geometryStepMinutes > 15 || p.beforeSunsetMinutes > 120 || p.afterSunsetMinutes > 120 ||
     p.pathStepM < 100 || p.pathStepM > 25000 || p.verticalStepM < 10 || p.verticalStepM > 500 ||
-    p.earthRadiusM < 6300000 || p.earthRadiusM > 6400000 || p.maximumInterpolationKm > 500 ||
+    p.earthRadiusM < 6300000 || p.earthRadiusM > 6400000 || p.maximumInterpolationKm > 1000 ||
     !(p.cloudTopM > 9000 && p.cloudTopM <= p.aerosolTopM && p.aerosolTopM < p.atmosphereTopM && p.atmosphereTopM <= 120000) ||
     p.rayleighScaleHeightM > 15000 || p.aerosolScaleHeightM > 10000 || p.angstromExponent > 4 ||
     p.cloudSingleScatteringAlbedo > 1 || p.minimumCoverage > 1 || p.brightnessReference > 1 || p.opportunityCellScore > 1 ||

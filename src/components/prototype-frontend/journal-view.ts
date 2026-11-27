@@ -1,6 +1,7 @@
 import { calculateSolarEvents, calculateSolarPosition } from '../../domain/solar';
 import { shanghaiDate } from '../../domain/time';
 import { windLevel } from '../../content/interpret/levels';
+import { PHYSICAL_SUNSET_WORDS } from '../../content/interpret/sunset-words';
 import type { Briefing, Genre } from '../../domain/types';
 import type { GenreColumn } from '../../shared/journal-editorial';
 import type { SharedJournalRead } from '../../shared/journal-read';
@@ -118,6 +119,63 @@ function summarizeOpportunityRatings(items: readonly RatedOpportunity[]) {
 }
 
 const rangesOverlap = (a: TimeRange, b: TimeRange) => Date.parse(a.start) < Date.parse(b.end) && Date.parse(a.end) > Date.parse(b.start);
+
+const compassNames = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'] as const;
+const sectorDirection = ({ azimuthRange: [a, b] }: { azimuthRange: [number, number] }) =>
+    compassNames[Math.round((a + b) / 2 / 45) % 8];
+
+function directionLabel(sectors: readonly { azimuthRange: [number, number] }[], peak?: { azimuthRange: [number, number] } | null) {
+    const unique = [...new Set(sectors.map(sectorDirection))];
+    if (!unique.length) return '';
+    const primary = peak ? sectorDirection(peak) : null;
+    const ordered = primary && unique.includes(primary) ? [primary, ...unique.filter(dir => dir !== primary)] : unique;
+    return ordered.length <= 3 ? `${ordered.join('、')}侧` : `${ordered[0]}侧等多方向`;
+}
+
+function sunsetSummaryHtml(sunset: Body['sunset'], risks: Body['risks']) {
+    const { evaluationRanges, overall, peak, selection, windows } = sunset;
+    const summary = (text: string) => paragraph(text, 'sunset-summary');
+    if (selection.state === 'blocked') {
+        const messages = risks.filter(r => r.code !== 'air-quality' && evaluationRanges.some(interval => rangesOverlap(r, interval)))
+            .map(r => r.message);
+        const text = [...windows.flatMap(w => w.blockers), ...messages]
+            .map(value => value.trim().replace(/[。！？；，：.!?;,:]+$/u, '').trimEnd()).find(Boolean)
+            ?? '评价时段存在户外天气风险，暂不安排外出守候';
+        return paragraph(`${text}。`, 'sunset-summary sunset-summary-risk');
+    }
+    if (selection.state === 'available' || selection.state === 'nearby') {
+        const actionable = windows.filter(w => w.waitingValue === 'worthwhile' || w.waitingValue === 'nearby');
+        const selected = actionable.filter(w => selection.windowIds.includes(w.id));
+        const ordered = (selected.length ? selected : actionable).sort((a, b) =>
+            Number(b.waitingValue === 'worthwhile') - Number(a.waitingValue === 'worthwhile') || chronological(a, b));
+        const primary = ordered[0];
+        if (primary) {
+            const span = range(primary.remainingRange ?? primary.range);
+            const dir = directionLabel(primary.remainingExtent.sectors.length ? primary.remainingExtent.sectors : primary.extent.sectors, peak);
+            const worthwhile = primary.waitingValue === 'worthwhile';
+            const verb = worthwhile ? '值得等待' : '可就近留意';
+            const tail = dir ? (worthwhile ? ` · 留意${dir}天空` : ` · ${dir}有局部云色`) : '';
+            const extra = ordered.length > 1 ? `（共 ${ordered.length} 段）` : '';
+            return `<p class="sunset-summary"><strong>${e(span)} ${e(verb)}</strong>${e(tail)}${e(extra)}。</p>`;
+        }
+    }
+    const overallLabel = overall.level === null ? null : `整体${PHYSICAL_SUNSET_WORDS[overall.level]}`;
+    if (selection.state === 'no-opportunity') {
+        return summary(`${overallLabel ?? '可着色云层或光路条件较少'}，无需专程等候。`);
+    }
+    const coverage = Math.round(overall.coverageFraction * 100);
+    const peakLabel = peak ? `${time(peak.at)} ${directionLabel([peak])}` : '';
+    if (selection.state === 'past') {
+        if (overallLabel) return summary(`今日评价时段已过 · ${overallLabel}。`);
+        if (coverage <= 0) return summary('今日评价时段已过，缺少高空云场与光路资料。');
+        const detail = peak ? `${peakLabel}曾有局部 ${peak.level}/5 信号` : '未达整窗定级门槛';
+        return summary(`今日评价时段已过 · 天空覆盖 ${coverage}%，${detail}。`);
+    }
+    if (overallLabel) return summary(`${overallLabel}；部分时段气象风险资料不足。`);
+    if (coverage <= 0) return summary('缺少高空云场与光路资料，暂未形成等待时段。');
+    const detail = peak ? `；${peakLabel}有局部 ${peak.level}/5 信号` : '，暂未形成等待时段';
+    return summary(`天空光路覆盖 ${coverage}%，整体未达定级门槛${detail}。`);
+}
 const isNightOnly = (light: Body['lightSequence']) => light.length > 0 && light.every(component => component.phase === 'night');
 
 function opportunityDataNotes(body: Body, items: RatedOpportunity[], windows: Window[]) {
@@ -296,11 +354,11 @@ ${currentWeatherGridHtml(b, journal.projectedAt)}
 <h3 class="column-title">晚霞观察</h3>
 ${sunset.overall.level === null ? '<strong class="opportunity opportunity-muted state-pill" data-state-tone="muted">资料不足</strong>' :
         `<strong class="opportunity opportunity-assessed state-pill">${e(level(sunset.overall.level))}</strong>`}
-
+${sunsetSummaryHtml(sunset, body.risks)}
 <div class="sunset-diagram">${sunsetCompassSvg(sunset, b.solar, azimuth)}
 <dl class="sunset-facts">
 <div><dt class="sunset-ray-key">日落方位</dt><dd>${azimuth === null ? '未知' : `${Math.round(azimuth) % 360}°`}</dd></div>
-${sunset.peak ? `<div><dt class="sunset-sector-key">局部峰值</dt><dd>${e(time(sunset.peak.at))} · ${e(sunset.peak.azimuthRange.join('–'))}°<br>仰角 ${e(sunset.peak.elevationRange.join('–'))}°</dd></div>` :
+${sunset.peak ? `<div><dt class="sunset-sector-key">局部峰值</dt><dd>${e(time(sunset.peak.at))} · ${sunset.peak.level}/5 · ${e(sunset.peak.azimuthRange.join('–'))}°<br>仰角 ${e(sunset.peak.elevationRange.join('–'))}°</dd></div>` :
         '<div><dt>局部峰值方向</dt><dd>未知</dd></div>'}
 </dl></div>
 ${sunset.peak ? sunsetElevationHtml(sunset.peak) : ''}

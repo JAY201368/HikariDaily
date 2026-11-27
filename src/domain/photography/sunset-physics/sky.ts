@@ -22,10 +22,19 @@ function assessLayer(ctx: FieldContext, observer: Coordinates, elevationM: numbe
     if (intersection === null || intersection <= 0) { result.unknowns.push("受光云没有有效视线交点。"); return result; }
     distance = intersection;
     const receiver = coordinates(add(origin, scale(ray, distance)));
-    column = ctx.at(receiver);
+    const located = ctx.locateAt(receiver);
+    column = located.column;
     result.receiver = receiver;
-    if (!column || column.layers[index].heightM === null) { result.unknowns.push("受光云位置超出高度场空间支持。"); return result; }
-    const nextHeight = column.layers[index].heightM!;
+    if (!column) {
+      result.unknowns.push(located.cloudReason === "vertex-distance-exceeded"
+        ? "受光云位置所在高空网格间距超出插值上限。" : "受光云位置超出高度场空间支持。");
+      return result;
+    }
+    const { heightM: nextHeight, unknowns } = column.layers[index];
+    if (nextHeight === null) {
+      result.unknowns.push(...unknowns, "受光云位置缺少该压力层位势高度。");
+      return result;
+    }
     if (Math.abs(nextHeight - height) <= 1) break;
     height = nextHeight;
     if (iteration === 5) { result.unknowns.push("变化高度场的云层视线交点未收敛。"); return result; }

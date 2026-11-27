@@ -38,33 +38,104 @@ export function destination(c: Coordinates, bearing: number, distanceKm: number,
 }
 
 export type Stencil = { index: number; weight: number }[];
-/** Gnomonic coordinates preserve great-circle triangle edges. Interpolation is
- * allowed only INSIDE a triangle of real requested points, never beyond its hull.
- * A bounded nearest-neighbour search is conservative on unusual sparse plans. */
-export function createSpatialInterpolator(points: Coordinates[], center: Coordinates, maximumKm: number, radiusM: number) {
+export type SpatialLookupReason = "ok" | "antipode" | "insufficient-points" | "outside-hull" | "vertex-distance-exceeded";
+export type SpatialLookupResult = { stencil: Stencil | null; reason: SpatialLookupReason };
+
+type Point2 = { x: number; y: number };
+type Vertex = Point2 & { index: number };
+type Triangle = [number, number, number];
+const distanceSquared = ({ x, y }: Point2, qx: number, qy: number) => (x - qx) ** 2 + (y - qy) ** 2;
+const orientation = (a: Point2, b: Point2, c: Point2) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+
+function inCircumcircle(a: Point2, b: Point2, c: Point2, p: Point2) {
+  const ax = a.x - p.x, ay = a.y - p.y;
+  const bx = b.x - p.x, by = b.y - p.y;
+  const cx = c.x - p.x, cy = c.y - p.y;
+  const det = (ax * ax + ay * ay) * (bx * cy - cx * by)
+    - (bx * bx + by * by) * (ax * cy - cx * ay)
+    + (cx * cx + cy * cy) * (ax * by - bx * ay);
+  // Leave co-circular triangles in place so insertion order resolves ties.
+  return det > 1e-12;
+}
+
+function delaunay(verts: Vertex[]) {
+  if (verts.length < 3) return [];
+  const xs = verts.map((v) => v.x), ys = verts.map((v) => v.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2;
+  const width = Math.max(maxX - minX, maxY - minY, 1);
+  const points = verts.map(({ x, y }) => ({ x: (x - midX) / width, y: (y - midY) / width }));
+  const count = points.length;
+  points.push({ x: -20, y: -20 }, { x: 40, y: -20 }, { x: -20, y: 40 });
+  let triangles: Triangle[] = [[count, count + 1, count + 2]];
+  for (let i = 0; i < count; i++) {
+    const boundary = new Map<string, [number, number]>();
+    triangles = triangles.filter(([a, b, c]) => {
+      if (!inCircumcircle(points[a], points[b], points[c], points[i])) return true;
+      // Edges shared by two removed triangles are inside the cavity.
+      for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+        const key = `${Math.min(u, v)}/${Math.max(u, v)}`;
+        if (!boundary.delete(key)) boundary.set(key, [u, v]);
+      }
+      return false;
+    });
+    for (const [u, v] of boundary.values()) {
+      const turn = orientation(points[u], points[v], points[i]);
+      if (turn > 0) triangles.push([u, v, i]);
+      if (turn < 0) triangles.push([v, u, i]);
+    }
+  }
+  return triangles.filter((t) => t.every((i) => i < count)).flatMap(([i, j, k]) => {
+    const [a, b, c] = [verts[i], verts[j], verts[k]];
+    const den = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+    if (Math.abs(den) < 0.01) return [];
+    return [{ a, b, c, den,
+      minX: Math.min(a.x, b.x, c.x) - 1e-3, maxX: Math.max(a.x, b.x, c.x) + 1e-3,
+      minY: Math.min(a.y, b.y, c.y) - 1e-3, maxY: Math.max(a.y, b.y, c.y) + 1e-3 }];
+  });
+}
+
+/** Gnomonic coordinates preserve great-circle triangle edges. Build the mesh
+ * once so each lookup can find its containing triangle without extrapolation. */
+export function createSpatialLocator(points: Coordinates[], center: Coordinates, maximumKm: number, radiusM: number): (c: Coordinates) => SpatialLookupResult {
   const a = axes(center);
   const project = (c: Coordinates): [number, number] | null => {
     const v = axes(c).up, z = dot(v, a.up);
     return z <= 0 ? null : [radiusM * dot(v, a.east) / z, radiusM * dot(v, a.north) / z];
   };
-  const projected = points.map(project);
-  return (c: Coordinates): Stencil | null => {
-    const q = project(c); if (!q) return null;
-    const near = projected.flatMap((pt, index) => pt ? [{ index, pt, d2: (pt[0] - q[0]) ** 2 + (pt[1] - q[1]) ** 2 }] : [])
-      .filter((v) => v.d2 <= (maximumKm * 1000) ** 2).sort((x, y) => x.d2 - y.d2 || x.index - y.index).slice(0, 8);
-    if (near[0]?.d2 < 0.01) return [{ index: near[0].index, weight: 1 }];
-    for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) for (let k = j + 1; k < near.length; k++) {
-      const [x, y, z] = [near[i], near[j], near[k]], [ax, ay] = x.pt, [bx, by] = y.pt, [cx, cy] = z.pt;
-      const denominator = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-      if (Math.abs(denominator) < 0.01) continue;
-      const wa = ((by - cy) * (q[0] - cx) + (cx - bx) * (q[1] - cy)) / denominator;
-      const wb = ((cy - ay) * (q[0] - cx) + (ax - cx) * (q[1] - cy)) / denominator, wc = 1 - wa - wb;
-      if (Math.min(wa, wb, wc) >= -1e-9) {
-        const parts = [{ index: x.index, weight: Math.max(0, wa) }, { index: y.index, weight: Math.max(0, wb) }, { index: z.index, weight: Math.max(0, wc) }].filter((v) => v.weight > 1e-9);
-        const sum = parts.reduce((s, v) => s + v.weight, 0);
-        return parts.map((v) => ({ ...v, weight: v.weight / sum }));
-      }
+  const verts: Vertex[] = [];
+  points.map(project).forEach((point, index) => {
+    if (!point) return;
+    const [x, y] = point;
+    if (!verts.some((v) => distanceSquared(v, x, y) < 0.01)) verts.push({ index, x, y });
+  });
+  const triangles = delaunay(verts);
+  const maxD2 = (maximumKm * 1000) ** 2;
+  return (c) => {
+    const q = project(c);
+    if (!q) return { stencil: null, reason: "antipode" };
+    const [x, y] = q;
+    const exact = verts.find((v) => distanceSquared(v, x, y) < 0.01);
+    if (exact) return { stencil: [{ index: exact.index, weight: 1 }], reason: "ok" };
+    if (verts.length < 3) return { stencil: null, reason: "insufficient-points" };
+    for (const { a, b, c, den, minX, maxX, minY, maxY } of triangles) {
+      if (x < minX || x > maxX || y < minY || y > maxY) continue;
+      const wa = ((b.y - c.y) * (x - c.x) + (c.x - b.x) * (y - c.y)) / den;
+      const wb = ((c.y - a.y) * (x - c.x) + (a.x - c.x) * (y - c.y)) / den;
+      const wc = 1 - wa - wb;
+      if (Math.min(wa, wb, wc) < -1e-9) continue;
+      const parts = [{ vertex: a, weight: wa }, { vertex: b, weight: wb }, { vertex: c, weight: wc }]
+        .filter(({ weight }) => weight > 1e-9);
+      if (!parts.every(({ vertex }) => distanceSquared(vertex, x, y) <= maxD2))
+        return { stencil: null, reason: "vertex-distance-exceeded" };
+      const sum = parts.reduce((total, { weight }) => total + weight, 0);
+      return { stencil: parts.map(({ vertex, weight }) => ({ index: vertex.index, weight: weight / sum })), reason: "ok" };
     }
-    return null;
+    return { stencil: null, reason: "outside-hull" };
   };
+}
+
+export function createSpatialInterpolator(points: Coordinates[], center: Coordinates, maximumKm: number, radiusM: number): (c: Coordinates) => Stencil | null {
+  const locate = createSpatialLocator(points, center, maximumKm, radiusM);
+  return (c) => locate(c).stencil;
 }

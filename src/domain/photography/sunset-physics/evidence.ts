@@ -1,6 +1,6 @@
 import type { EvidenceSeries, WeatherEvidence } from "../../schemas/evidence";
 import { readingRange, readingsAt, stableIdentity, uniqueStrings, type EvidenceReading } from "../evidence-sampling";
-import { geometricHeight, createSpatialInterpolator, type Stencil } from "./geometry";
+import { geometricHeight, createSpatialLocator, type SpatialLookupReason, type Stencil } from "./geometry";
 import type { Coordinates, PhysicalColumnSupport, PhysicalSunsetParameters, PhysicalWeatherSupport } from "./types";
 
 const rangeIdentity = (range: EvidenceReading["sample"]["validRange"]) => range ? [Date.parse(range.start), Date.parse(range.end)] : null;
@@ -101,8 +101,8 @@ export function createFieldContext(e: WeatherEvidence, epoch: number, observer: 
     const reading = pointReadings[i].find((r) => family(r.series) === selected && r.series.field === field);
     return reading?.series.grid.nativeCell ?? reading?.series.grid.responseReference ?? points[i];
   };
-  const locateCloud = createSpatialInterpolator(points.map((_, i) => actualCoordinates(i, cloudFamily, "geopotentialHeight")), observer, p.maximumInterpolationKm, p.earthRadiusM);
-  const locateAerosol = createSpatialInterpolator(points.map((_, i) => actualCoordinates(i, aerosolFamily, "aerosolOpticalDepth550")), observer, p.maximumInterpolationKm, p.earthRadiusM);
+  const locateCloud = createSpatialLocator(points.map((_, i) => actualCoordinates(i, cloudFamily, "geopotentialHeight")), observer, p.maximumInterpolationKm, p.earthRadiusM);
+  const locateAerosol = createSpatialLocator(points.map((_, i) => actualCoordinates(i, aerosolFamily, "aerosolOpticalDepth550")), observer, p.maximumInterpolationKm, p.earthRadiusM);
   const blend = (stencil: Stencil): Column => {
     const selected = stencil.map(({ index, weight }) => ({ column: columns[index], weight }));
     const sum = (get: (column: Column) => number | null) => selected.every(({ column }) => get(column) !== null)
@@ -118,14 +118,19 @@ export function createFieldContext(e: WeatherEvidence, epoch: number, observer: 
       }),
       unknowns: uniqueStrings([...selected.flatMap(({ column }) => column.unknowns), ...(aerosolAligned ? [] : ["空间气溶胶顶点的原始有效区间不一致。"])]) };
   };
-  return { levels, columns, points, cloudFamily, aerosolFamily, at: (c: Coordinates): Column | null => {
-    const cloudStencil = locateCloud(c); if (!cloudStencil) return null;
-    const cloud = blend(cloudStencil), aerosolStencil = locateAerosol(c), aerosol = aerosolStencil ? blend(aerosolStencil) : null;
-    return { ...cloud, aerosol: aerosol?.aerosol ?? null,
+  const locateAt = (c: Coordinates): { column: Column | null; cloudReason: SpatialLookupReason } => {
+    const { stencil, reason: cloudReason } = locateCloud(c);
+    if (!stencil) return { column: null, cloudReason };
+    const cloud = blend(stencil), aerosolLookup = locateAerosol(c);
+    const aerosol = aerosolLookup.stencil ? blend(aerosolLookup.stencil) : null;
+    const aerosolUnknowns = aerosol?.unknowns ?? [aerosolLookup.reason === "vertex-distance-exceeded"
+      ? "气溶胶光路所经网格间距超出插值上限。" : "气溶胶光路超出其真实网格支持。"];
+    return { cloudReason, column: { ...cloud, aerosol: aerosol?.aerosol ?? null,
       aerosolSupportKey: aerosol?.aerosolSupportKey ?? null,
       supportIds: uniqueStrings([...cloud.supportIds, ...(aerosol?.supportIds ?? [])]),
-      unknowns: uniqueStrings([...cloud.unknowns, ...(aerosol?.unknowns ?? ["气溶胶光路超出其真实网格支持。"])]) };
-  } };
+      unknowns: uniqueStrings([...cloud.unknowns, ...aerosolUnknowns]) } };
+  };
+  return { levels, columns, points, cloudFamily, aerosolFamily, locateAt, at: (c: Coordinates) => locateAt(c).column };
 }
 
 /** Pressure samples describe cells bounded by neighbouring height midpoints.

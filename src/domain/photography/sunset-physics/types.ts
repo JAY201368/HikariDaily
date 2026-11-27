@@ -5,7 +5,7 @@ import type { qualifyEvidenceWindow } from "../evidence-windows";
 
 export const PHYSICAL_SUNSET_SCHEMA_VERSION = "physical-sunset-v1" as const;
 export const PHYSICAL_SUNSET_MODEL_VERSION = "spherical-single-scattering-v1" as const;
-export const PHYSICAL_SUNSET_METHOD_VERSION = "sunset-physics-methods-v1" as const;
+export const PHYSICAL_SUNSET_METHOD_VERSION = "sunset-physics-methods-v2" as const;
 export type SunsetLevel = 1 | 2 | 3 | 4 | 5;
 export type Spectrum = [number, number, number]; // 450, 550, 650 nm
 export type Coordinates = { latitude: number; longitude: number };
@@ -131,7 +131,7 @@ export type PhysicalSunsetWindow = {
 export type PhysicalSunsetAssessment = {
   schemaVersion: typeof PHYSICAL_SUNSET_SCHEMA_VERSION;
   modelVersion: typeof PHYSICAL_SUNSET_MODEL_VERSION;
-  methodVersion: typeof PHYSICAL_SUNSET_METHOD_VERSION;
+  methodVersion: "sunset-physics-methods-v1" | typeof PHYSICAL_SUNSET_METHOD_VERSION;
   parameterVersion: string; parameters: PhysicalSunsetParameters;
   input: { evidenceId: string; evidenceSchemaVersion: string; samplingPlanId: string; samplingPlanVersion: string;
     pointId: string; evidenceHash: string; solarHash: string; parameterHash: string; hash: string };

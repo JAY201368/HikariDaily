@@ -7,8 +7,10 @@ import { shanghaiIso } from "../../src/domain/time";
 import { evidenceCoverage } from "../../src/domain/normalization/evidence";
 import type { EvidenceSeries, WeatherEvidence } from "../../src/domain/schemas/evidence";
 import { createFieldContext, createRegistry, cloudExtinction, layerBounds } from "../../src/domain/photography/sunset-physics/evidence";
-import { direction, geometricHeight, position, sphereExit, createSpatialInterpolator } from "../../src/domain/photography/sunset-physics/geometry";
+import { createSpatialInterpolator, createSpatialLocator, destination, direction, geometricHeight, position, sphereExit } from "../../src/domain/photography/sunset-physics/geometry";
 import { traceAtmosphericPath } from "../../src/domain/photography/sunset-physics/optics";
+import { assessSky } from "../../src/domain/photography/sunset-physics/sky";
+import { PhysicalSunsetSchema } from "../../src/server/journal/generation/model-schemas";
 
 const defaults = DEFAULT_PHYSICAL_SUNSET_PARAMETERS;
 const target = { locationId: "geonames:1", localDate: "2022-04-03", latitude: 53.14, longitude: 8.22 };
@@ -22,14 +24,17 @@ const fast: PhysicalSunsetParameters = { ...structuredClone(defaults), parameter
 
 /** Entirely synthetic regular spatial field. Real provider metadata/GRIB and
  * quantitative evaluation remain T02/T03/T09 evidence, not these regressions. */
-function fixture(parameters = fast, fullDay = false): WeatherEvidence {
-  const points = [];
-  // ~220 x 200 km grid, including an exact observer. Covers both optical paths.
-  for (let lat = -12; lat <= 12; lat += 2) for (let lon = -21; lon <= 21; lon += 3)
-    points.push({ id: lat === 0 && lon === 0 ? "observer" : `p${lat}/${lon}`, latitude: target.latitude + lat, longitude: target.longitude + lon });
-  const dayStart = Date.parse(`${target.localDate}T00:00:00+08:00`);
-  const start = fullDay ? dayStart : Math.floor((sunset - 3600000) / 3600000) * 3600000;
-  const end = fullDay ? dayStart + 86400000 : Math.ceil((sunset + 3600000) / 3600000) * 3600000;
+function fixture(parameters = fast, fullDay = false, site = target, plan?: WeatherEvidence["samplingPlan"]): WeatherEvidence {
+  const points = plan?.points ?? [];
+  if (!plan) {
+    // ~220 x 200 km grid, including an exact observer. Covers both optical paths.
+    for (let lat = -12; lat <= 12; lat += 2) for (let lon = -21; lon <= 21; lon += 3)
+      points.push({ id: lat === 0 && lon === 0 ? "observer" : `p${lat}/${lon}`, latitude: site.latitude + lat, longitude: site.longitude + lon });
+  }
+  const siteSunset = Date.parse(calculateSolarEvents(site.localDate, site).sunset!);
+  const dayStart = Date.parse(`${site.localDate}T00:00:00+08:00`);
+  const start = fullDay ? dayStart : Math.floor((siteSunset - Math.max(60, parameters.beforeSunsetMinutes) * 60000) / 3600000) * 3600000;
+  const end = fullDay ? dayStart + 86400000 : Math.ceil((siteSunset + Math.max(60, parameters.afterSunsetMinutes) * 60000) / 3600000) * 3600000;
   const heights = new Map(defaults.pressureLevelsHpa.map((pressure, i) => [pressure, [100, 750, 1500, 3000, 4200, 5500, 7200, 9200, 10400, 12000, 14000, 16200][i]]));
   const series: EvidenceSeries[] = [];
   for (const point of points) {
@@ -56,8 +61,8 @@ function fixture(parameters = fast, fullDay = false): WeatherEvidence {
     }
   }
   const requestedRange = { start: shanghaiIso(start), end: shanghaiIso(end) };
-  return { schemaVersion: "weather-evidence-v1", id: "synthetic-spatial-physics-v1", target, requestedRange,
-    samplingPlan: { id: "synthetic-regular-grid", version: "1", points, pressureLevelsHpa: parameters.pressureLevelsHpa },
+  return { schemaVersion: "weather-evidence-v1", id: "synthetic-spatial-physics-v1", target: site, requestedRange,
+    samplingPlan: plan ?? { id: "synthetic-regular-grid", version: "1", points, pressureLevelsHpa: parameters.pressureLevelsHpa },
     series, actualCoverage: evidenceCoverage(series, requestedRange), comparisons: [], failures: [] };
 }
 function set(e: WeatherEvidence, field: string, value: number | null, pressure?: number) {
@@ -75,10 +80,128 @@ describe("physical sunset optics, geometry and input support", () => {
     expect(plan.points).toHaveLength(61); expect(plan.pressureLevelsHpa).toHaveLength(12);
     expect(plan.points[0]).toMatchObject({ id: "observer", latitude: target.latitude, longitude: target.longitude });
     expect(createPhysicalSunsetSamplingPlan({ target })).toEqual(plan);
+    expect(defaults).toMatchObject({ maximumInterpolationKm: 650, parameterVersion: "physical-sunset-parameters-t09-v4" });
+    for (const maximumInterpolationKm of [350, 500, 650, 1000])
+      expect(() => validatePhysicalSunsetParameters({ ...defaults, maximumInterpolationKm })).not.toThrow();
     expect([0, 0.001, 0.004, 0.16, 0.28].map((s) => physicalSunsetLevel(s, defaults))).toEqual([1, 2, 3, 4, 5]);
     for (const patch of [{ minimumCoverage: NaN }, { cloudSingleScatteringAlbedo: 2 }, { levelThresholds: [0.2, 0.1, 0.4, 0.5] },
-      { observerElevationM: Infinity }, { calibration: "calibrated", calibrationReference: null }, { maximumInterpolationKm: 0 }])
+      { observerElevationM: Infinity }, { calibration: "calibrated", calibrationReference: null }, { maximumInterpolationKm: 0 }, { maximumInterpolationKm: 1001 }])
       expect(() => validatePhysicalSunsetParameters({ ...structuredClone(defaults), ...patch } as PhysicalSunsetParameters)).toThrow(/晚霞参数/);
+  });
+  it("decodes both new method records and archived v1 records with the old distance cap", () => {
+    const evidence = fixture();
+    evidence.series = [];
+    evidence.actualCoverage = [];
+    const assessment = assess(evidence);
+    expect(PhysicalSunsetSchema.parse(assessment).methodVersion).toBe("sunset-physics-methods-v2");
+    const archived = { ...assessment, methodVersion: "sunset-physics-methods-v1", parameterVersion: "physical-sunset-parameters-t09-v3",
+      parameters: { ...assessment.parameters, parameterVersion: "physical-sunset-parameters-t09-v3", maximumInterpolationKm: 350 } };
+    expect(PhysicalSunsetSchema.parse(archived)).toEqual(archived);
+  });
+  it("covers the production 61-point hull across all rings, edges and bearings", () => {
+    const { points } = createPhysicalSunsetSamplingPlan({ target });
+    const { maximumInterpolationKm, earthRadiusM } = defaults;
+    const locate = createSpatialLocator(points, target, maximumInterpolationKm, earthRadiusM);
+    const interpolate = createSpatialInterpolator(points, target, maximumInterpolationKm, earthRadiusM);
+    // The exact outer edge midpoint is on the projected chord between two samples.
+    const edgeMidpoint = Math.atan(Math.tan(1100 * 1000 / earthRadiusM) * Math.cos(Math.PI / 12)) * earthRadiusM / 1000;
+    for (let az = 0; az < 360; az += 15) {
+      const outerEdge = az % 30 === 0 ? 1100 : edgeMidpoint;
+      for (const km of [0, 25, 75, 80, 150, 200, 225, 250, 450, 750, 900, 1025, 1050, outerEdge]) {
+        const query = destination(target, az, km, earthRadiusM);
+        const result = locate(query), label = `${km} km at ${az}°`;
+        expect(result.reason, label).toBe("ok");
+        expect(result.stencil, label).toEqual(interpolate(query));
+        expect(result.stencil!.every(({ weight }) => weight > 0), label).toBe(true);
+        expect(result.stencil!.reduce((sum, { weight }) => sum + weight, 0), label).toBeCloseTo(1, 12);
+      }
+      expect(locate(destination(target, az, 1150, earthRadiusM))).toEqual({ stencil: null, reason: "outside-hull" });
+    }
+  });
+  it("covers a co-circular 2° by 3° rectangle without interpolation gaps", () => {
+    const center = { latitude: 0, longitude: 0 };
+    const points = [-1, 1].flatMap(latitude => [-1.5, 1.5].map(longitude => ({ latitude, longitude })));
+    const locate = createSpatialLocator(points, center, 650, defaults.earthRadiusM);
+    for (let i = -9; i <= 9; i++) for (let j = -14; j <= 14; j++) {
+      const result = locate({ latitude: i / 10, longitude: j / 10 });
+      expect(result.reason, `${i}/${j}`).toBe("ok");
+      expect(result.stencil!.reduce((sum, { weight }) => sum + weight, 0)).toBeCloseTo(1, 12);
+    }
+    expect(locate({ latitude: 1.1, longitude: 0 }).reason).toBe("outside-hull");
+  });
+  it("resolves coincident samples by original index and diagnoses degenerate or unsupported lookups", () => {
+    const center = { latitude: 0, longitude: 0 }, radius = defaults.earthRadiusM;
+    const duplicate = destination(center, 0, 0.00005, radius);
+    const east = destination(center, 90, 50, radius), north = destination(center, 0, 150, radius);
+    const sparse = createSpatialLocator([center, duplicate, east], center, 30, radius);
+    expect(sparse(duplicate)).toEqual({ stencil: [{ index: 0, weight: 1 }], reason: "ok" });
+    expect(sparse(north).reason).toBe("insufficient-points");
+    expect(sparse({ latitude: 0, longitude: 180 }).reason).toBe("antipode");
+    const locate = createSpatialLocator([center, east, north], center, 30, radius);
+    const edge = locate(destination(center, 90, 25, radius));
+    expect(edge.reason).toBe("ok");
+    expect(edge.stencil!.map(({ index }) => index).sort()).toEqual([0, 1]);
+    expect(locate(destination(center, 45, 20, radius))).toEqual({ stencil: null, reason: "vertex-distance-exceeded" });
+    expect(locate(destination(center, 270, 20, radius))).toEqual({ stencil: null, reason: "outside-hull" });
+  });
+  it("assesses multi-layer clouds with separately snapped production GFS and CAMS grids", () => {
+    const site = { ...target, latitude: 31.23, longitude: 121.47 };
+    const plan = createPhysicalSunsetSamplingPlan({ target: site });
+    const evidence = fixture(defaults, false, site, plan);
+    const points = new Map(plan.points.map(point => [point.id, point]));
+    for (const s of evidence.series) {
+      const point = points.get(s.pointId)!;
+      const step = s.field === "aerosolOpticalDepth550" ? 0.4 : 0.25;
+      const snap = (value: number) => Math.round(value / step) * step;
+      s.grid = { ...s.grid, nativeCell: null, nativeCellStatus: "unavailable",
+        responseReference: { latitude: snap(point.latitude), longitude: snap(point.longitude) }, nativeResolutionDegrees: step };
+      if (s.field === "cloudCoverPressure" && [400, 500, 600].includes(s.pressureHpa!)) {
+        // Keep a sunward edge to the cloud bank and exercise all three layers.
+        const fraction = point.longitude <= site.longitude + 0.3 ? 35 : 0;
+        for (const sample of s.samples) sample.value = fraction;
+      }
+    }
+    const siteSolar = calculateSolarEvents(site.localDate, site);
+    const result = assessPhysicalSunset({ evidence, solar: siteSolar, now: Date.parse(siteSolar.sunset!) - 3600000, pointId: "observer" });
+    expect(result.overall.coverageFraction).toBeGreaterThanOrEqual(0.99);
+    expect(result.overall.level).not.toBeNull();
+    expect(result.windows.length).toBeGreaterThan(0);
+    const allLayers = layers(result);
+    for (const pressure of [400, 500, 600])
+      expect(allLayers.some(l => l.pressureHpa === pressure && l.cloudFraction! > 0 && l.state === "assessed")).toBe(true);
+    expect([...new Set([...result.unknowns, ...allLayers.flatMap(l => l.unknowns)])].filter(note =>
+      /未收敛|空间支持|采样支持|真实网格支持|插值上限/.test(note))).toEqual([]);
+  }, 30_000);
+  it("distinguishes receiver and ray gaps from missing heights within the hull", () => {
+    const points = [{ id: "observer", latitude: target.latitude, longitude: target.longitude },
+      ...[0, 90].map(az => ({ id: `p${az}`, ...destination(target, az, 150, fast.earthRadiusM) }))];
+    const p = { ...fast, maximumInterpolationKm: 30 };
+    const plan = { id: "sparse-triangle", version: "1", points, pressureLevelsHpa: p.pressureLevelsHpa };
+    const evidence = fixture(p, false, target, plan);
+    const ctx = createFieldContext(evidence, sunset, target, p, createRegistry());
+    const rayAt = (bearing: number, field: typeof ctx) => {
+      const q = destination(target, bearing, 20, p.earthRadiusM);
+      return traceAtmosphericPath(position(q, 5500, p.earthRadiusM), direction(q, 0, 90), 1000, field, p, 500);
+    };
+    expect(rayAt(45, ctx).unknowns).toEqual(["部分光路所经空间网格间距超出插值上限。"]);
+    expect(rayAt(315, ctx).unknowns).toEqual(["部分光路超出真实空间采样支持。"]);
+    const skies = assessSky(ctx, target, 0, sunset, p);
+    const unknowns = (azIndex: number) => skies[azIndex].cells[0].layers.find(l => l.pressureHpa === 500)!.unknowns;
+    expect(unknowns(0)).toEqual(["受光云位置所在高空网格间距超出插值上限。"]);
+    expect(unknowns(3)).toEqual(["受光云位置超出高度场空间支持。"]);
+
+    const wide = { ...p, maximumInterpolationKm: 300 };
+    evidence.series = evidence.series.filter(s => s.field !== "geopotentialHeight" || s.pressureHpa !== 500 || s.pointId === "observer");
+    const missing = createFieldContext(evidence, sunset, target, wide, createRegistry());
+    expect(assessSky(missing, target, 0, sunset, wide)[0].cells[0].layers.find(l => l.pressureHpa === 500)!.unknowns)
+      .toEqual(expect.arrayContaining(["参数要求的压力层缺少位势高度。", "受光云位置缺少该压力层位势高度。"]));
+
+    for (const s of evidence.series.filter(s => s.field === "aerosolOpticalDepth550")) {
+      if (s.pointId === "observer") s.grid.nativeCell = destination(target, 225, 50, p.earthRadiusM);
+    }
+    const aerosol = createFieldContext(evidence, sunset, target, p, createRegistry()).locateAt(target);
+    expect(aerosol.cloudReason).toBe("ok");
+    expect(aerosol.column?.unknowns).toContain("气溶胶光路所经网格间距超出插值上限。");
   });
   it("uses spherical rays, a geometric horizon and MSL geopotential conversion", () => {
     const height = geometricHeight(12000, defaults.earthRadiusM);
@@ -117,6 +240,7 @@ describe("physical sunset optics, geometry and input support", () => {
       s.grid.nativeCell = { latitude: s.grid.nativeCell!.latitude, longitude: s.grid.nativeCell!.longitude + 90 };
     const native = createFieldContext(displaced, sunset, target, fast, createRegistry()).at(target)!;
     expect(native.aerosol).toBeNull();
+    expect(native.unknowns).toContain("气溶胶光路超出其真实网格支持。");
     expect(native.layers.find((l) => l.pressureHpa === 500)!.fraction).toBe(0.4);
   });
   it("keeps cloud-height source/run/time/grid pairing strict and handles below-ground levels", () => {
