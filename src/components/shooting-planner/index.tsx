@@ -125,7 +125,7 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
       }
       root.current?.getElementById('book-scene')?.classList.remove('cover-in-motion');
       reader.dataset.phase = 'reading';
-      root.current?.querySelector<HTMLElement>('.search-field input')?.focus({ preventScroll: true });
+      root.current?.querySelector<HTMLElement>(window.matchMedia('(max-width: 767px)').matches ? '.index-heading-row h2' : '.search-field input')?.focus({ preventScroll: true });
       if (pendingReference.current && runtime.current) { runtime.current.receiveReference(pendingReference.current); pendingReference.current = null; }
     }
     async function close(immediate: boolean) {
@@ -242,8 +242,9 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
     return () => document.removeEventListener('click', collect);
   });
   const visibleMessage = !owner && message === '本机计划 · 自动保存到此浏览器' ? '未登录，计划保存到本地' : message;
+  useLayoutEffect(() => { runtime.current?.setStatus(visibleMessage); }, [ready, visibleMessage]);
   function closeOnGlassClick(event: ReactMouseEvent<HTMLDialogElement>) {
-    if (root.current?.querySelector('dialog[open]')) return;
+    if (window.matchMedia('(max-width: 767px)').matches || root.current?.querySelector('dialog[open]')) return;
     const path = event.nativeEvent.composedPath();
     const scene = root.current?.querySelector('.book-scene');
     const statuses = event.currentTarget.querySelectorAll('.shooting-storage-status');
@@ -255,6 +256,7 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
       <button className="text-button" data-peer="planner">打开拍摄计划本 ↗</button>
     </div>}
     <dialog ref={dialog} className="shooting-reader" aria-label="拍摄计划本" onClick={closeOnGlassClick} onCancel={event => { event.preventDefault(); requestPeer(null); }}>
+      {!ready && <button className="shooting-loading-close" onClick={() => requestPeer(null)}>收回包中 ×</button>}
       <p className={`shooting-storage-status${failed ? ' error' : ''}`} role="status">{visibleMessage}{failed && <button onClick={() => void retryOrMerge()}>{message.includes('另一') ? '保留两份并合并' : '重试'}</button>}</p>
       {remoteChanged && <p className="shooting-storage-status">另一处有更新 <button onClick={() => void storage.current?.flush().then(() => { setRemoteChanged(false); setReload(value => value + 1); }).catch(error => { setFailed(true); setMessage(error.message); })}>载入最新计划</button></p>}
       <div ref={host} className="shooting-reader-host" hidden={!ready} />

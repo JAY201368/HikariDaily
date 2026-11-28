@@ -18,3 +18,19 @@
   .mobile-portrait .planner-pull strong {margin:4px 0 0;font:700 14px/1.25 var(--serif);letter-spacing:0;white-space:nowrap}
   .mobile-portrait .planner-pull br {display:none}
 }
+
+.shooting-loading-close { display:none; }
+@media (max-width:767px) {
+  .shooting-loading-close { display:block; align-self:flex-end; min-height:44px; padding:0 16px; }
+  .shooting-reader {
+    height:100dvh; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    background:#e6e3d9; color:#494d40;
+  }
+  .shooting-reader[open] { display:flex; flex-direction:column; }
+  .shooting-reader-host { flex:1; min-height:0; }
+  .shooting-reader::backdrop { background:#e6e3d9; }
+  .shooting-storage-status { color:#565b4c; }
+  .shooting-storage-status.error { color:#954f39; }
+  .shooting-storage-status:not(.error):not(:has(button)):has(~ .shooting-reader-host:not([hidden])) { display:none; }
+  .shooting-storage-status button { min-height:44px; }
+}

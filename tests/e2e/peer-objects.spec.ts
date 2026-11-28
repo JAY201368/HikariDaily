@@ -41,7 +41,9 @@ test('paper completes two hinges before entering the real bag, then reverses',as
    },progress);
    await expect(page.locator('#stage')).toHaveAttribute('data-progress',reached);
  };
- await at(.15);
+ // The long-paper overview precedes its first hinge. Sample the gap between the two folds.
+ const hasOverview=await page.locator('body').evaluate(body=>body.classList.contains('flow-paper'));
+ await at(hasOverview ? .20 : .15);
  expect(await page.locator('#folding .fold-panel.right').first().evaluate(n=>getComputedStyle(n).transform)).toContain('-1');
  expect(await page.locator('#folding .fold-row.lower').evaluate(n=>getComputedStyle(n).transform)).toBe('matrix(1, 0, 0, 1, 0, 0)');
  await at(.28);await expect(page.locator('#paper-object')).toHaveAttribute('data-aligned','false');

@@ -12,3 +12,17 @@ html:has(.showcase-demo) { scrollbar-width: none; }
 .showcase-demo .shooting-reader-host:not([data-ready="true"]) { visibility: hidden; }
 
 .showcase-sample-label { position: absolute; inset: 10px auto auto 18px; z-index: 2; color: #675c4a; font: 11px/1.6 var(--sans); letter-spacing: .08em; }
+
+.demo-sample-bar { display:none; }
+@media (max-width:767px) {
+  .standalone-demo .demo-sample-bar { display:flex; flex:none; align-items:center; justify-content:space-between; gap:8px; height:calc(44px + env(safe-area-inset-top)); padding:env(safe-area-inset-top) 14px 0;
+    background:#eee8da; color:#504a3c; border-bottom:1px solid #bdb39f; font:12px/1.5 var(--sans); }
+  .demo-sample-bar a { display:inline-flex; align-items:center; min-height:44px; color:inherit; }
+  .standalone-demo .showcase-sample-label { display:none; }
+  .demo-planner-inline { height:calc(100dvh - 44px - env(safe-area-inset-top)); min-height:0; padding:0 0 env(safe-area-inset-bottom); }
+  .demo-planner-inline .shooting-reader-host { height:100%; }
+  .shooting-reader-host[data-ready=true] + .demo-planner-status { display:none; }
+  body.standalone-demo.mobile-portrait { --handbook-page-height:min(630px,calc(var(--handbook-viewport-height,100svh) - 236px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
+}
+
+@media (max-width:767px) { body.standalone-demo.mobile-portrait #mobile-paper-home { padding-top:14px; } }

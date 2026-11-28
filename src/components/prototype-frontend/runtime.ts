@@ -62,7 +62,6 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
   const compactQuery = matchMedia('(max-width:1099px), (max-height:819px)');
   const mobilePortraitQuery = matchMedia('(max-width: 767px)');
-  const portraitEnabled = !document.body.classList.contains('showcase-demo');
   let mobilePortrait = false;
   const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)');
   let compact = compactQuery.matches, staticMode = initialStatic??reducedQuery.matches, hour = initialHour, genre = initialGenre;
@@ -302,7 +301,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(destroyed)return;
     const anchor=resizeAnchor;resizeAnchor=null;
     endDialGesture();cancelTurn();
-    mobilePortrait = portraitEnabled && mobilePortraitQuery.matches;
+    mobilePortrait = mobilePortraitQuery.matches;
     compact = compactQuery.matches && !mobilePortrait;
     document.body.classList.toggle('mobile-portrait', mobilePortrait);
     document.body.classList.toggle('static',staticMode);

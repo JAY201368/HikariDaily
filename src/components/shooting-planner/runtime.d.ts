@@ -4,6 +4,7 @@ export type PlannerRuntimeStorage = Pick<PlannerStorage, 'save' | 'flush' | 'dra
 export type PlannerRuntime = {
   withCapabilities<T>(work: () => Promise<T>): Promise<T>;
   prepareNavigation(): Promise<void>;
+  setStatus(message: string): void;
   showIndex(): void;
   refresh(): void;
   replace(notebook: Notebook): void;

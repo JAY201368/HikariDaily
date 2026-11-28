@@ -53,7 +53,7 @@ import { ShowcaseDemo } from '@/components/showcase/demo';
 import '@/app/globals.css';
 const requested = new URLSearchParams(location.search).get('view');
 const view = requested === 'handbook' || requested === 'planner' ? requested : 'journey';
-createRoot(document.getElementById('root')!).render(<ShowcaseDemo view={view} />);
+createRoot(document.getElementById('root')!).render(<ShowcaseDemo view={view} showcaseHref={${JSON.stringify(base)}} />);
 `);
 
 const server = await createServer({ ...config, server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom' });

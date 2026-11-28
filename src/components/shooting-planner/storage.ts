@@ -59,7 +59,7 @@ async function writeRecord(key: string, value: LocalRecord, expectedClock: numbe
     };
     });
     tx.oncomplete = () => { db.close(); resolve(); };
-    tx.onabort = () => { db.close(); reject(new Error(conflict ? '另一窗口已修改本机计划，请合并保存' : '本机保存失败，请检查存储空间后重试')); };
+    tx.onabort = () => { db.close(); reject(new Error(conflict ? '另一处已修改本机计划，请合并保存' : '本机保存失败，请检查存储空间后重试')); };
   });
 }
 class SyncError extends Error { constructor(message: string, readonly code: string) { super(message); } }
@@ -244,7 +244,7 @@ export class PlannerStorage {
                 return;
               }
               if (input.baseVersion.storage !== 'local' || current.clock !== input.baseVersion.clock || this.clock !== current.clock)
-                throw new PlannerOperationError('LOCAL_VERSION_CONFLICT', '另一窗口已修改本机计划，请合并保存', { currentVersion: { storage: 'local', clock: current.clock } });
+                throw new PlannerOperationError('LOCAL_VERSION_CONFLICT', '另一处已修改本机计划，请合并保存', { currentVersion: { storage: 'local', clock: current.clock } });
               const next = applyOperation(current.notebook, input, Date.now()).notebook;
               const record: LocalRecord = { ...current, notebook: next, clock: current.clock + 1, pending: true, editId: crypto.randomUUID() };
               const result = operationResult(input, next, { storage: 'local', clock: record.clock }, this.owner ? 'pending' : 'local-only');
