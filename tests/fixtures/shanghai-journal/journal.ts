@@ -1,5 +1,5 @@
-import { BriefingSchema } from '../../domain/schemas';
-import { SharedJournalReadSchema } from '../../shared/journal-read';
+import { BriefingSchema } from '@/domain/schemas';
+import { SharedJournalReadSchema } from '@/shared/journal-read';
 import briefing from './briefing.json';
 import editorial from './editorial.json';
 import snapshot from './journal-facts.json';
@@ -8,8 +8,8 @@ import snapshot from './journal-facts.json';
 // hourly example with the production photography and journal projections.
 const {body, eligibility, ...metadata} = snapshot;
 const {target, asOf, evidenceId, timeline, risks, unknowns, sunset} = body;
-export const showcaseBriefing = BriefingSchema.parse(briefing);
-export const showcaseJournal = SharedJournalReadSchema.parse({
+export const shanghaiBriefing = BriefingSchema.parse(briefing);
+export const shanghaiJournal = SharedJournalReadSchema.parse({
     ...metadata,
     body: {...body, editorial},
     projection: {

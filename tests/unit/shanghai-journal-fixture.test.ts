@@ -1,11 +1,11 @@
 import { expect, it, vi } from 'vitest';
-import { showcaseBriefing as briefing, showcaseJournal as journal } from '../../src/content/showcase/journal';
+import { shanghaiBriefing as briefing, shanghaiJournal as journal } from '../fixtures/shanghai-journal/journal';
 import { BriefingEnvelopeSchema } from '../../src/shared/journal-read';
 import { validateUnitHard } from '../../src/server/journal/generation/v3/validate';
 import { genres, pageHtml } from '../../src/components/prototype-frontend/adapter';
 vi.mock('server-only', () => ({}));
 
-it('binds every Shanghai exhibit to one explicitly synthetic, published V3 snapshot', () => {
+it('renders every genre from a single synthetic, published Shanghai V3 snapshot', () => {
   expect(BriefingEnvelopeSchema.safeParse({data: briefing, journal, error: null}).success).toBe(true);
   expect(journal.status).toBe('published');
   expect(journal.location.name).toBe('上海');

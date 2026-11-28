@@ -1,13 +1,49 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { riversideNotebook, samplePhotoId } from '../fixtures/riverside-notebook';
 import { openBrowserJournal, readInstruments } from '../fixtures/shared-journal-browser';
 
-const sample = '/showcase/demo?view=planner';
 const planner = (page: Page) => page.locator('.shooting-reader-host');
 const paper = (page: Page) => planner(page).locator('#spread');
 
+async function openBagPlanner(page: Page) {
+  await readInstruments(page);
+  await page.locator('.planner-pull').click();
+  await expect(page.locator('.shooting-reader')).toHaveAttribute('data-phase','reading');
+  await expect(paper(page).locator('[data-action=new]')).toBeVisible();
+}
+async function openSampleDirectory(page: Page) {
+  await page.route('**/__test-planner-storage', route => route.fulfill({ contentType: 'text/html', body: '' }), {times:1});
+  await page.goto('/__test-planner-storage');
+  await page.evaluate(async ({notebook,assetId}) => {
+    const photo = await fetch('/textures/riverside-film.webp').then(response => {
+      if (!response.ok) throw new Error('Unable to load the sample photo');
+      return response.blob();
+    });
+    await new Promise<void>((resolve,reject) => {
+      const request = indexedDB.open('hikari-shooting-planner', 2);
+      request.onupgradeneeded = () => {
+        for (const store of ['notebooks','assets','settings','operations']) {
+          if (!request.result.objectStoreNames.contains(store)) request.result.createObjectStore(store);
+        }
+      };
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction(['notebooks','assets','settings'],'readwrite');
+        tx.objectStore('notebooks').put({notebook,revision:0,operationId:null,clock:1,pending:false,editId:'sample'},'guest');
+        tx.objectStore('assets').put(photo,`guest:${assetId}`);
+        tx.objectStore('settings').delete('view:guest');
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    });
+  }, {notebook:riversideNotebook,assetId:samplePhotoId});
+  await openBrowserJournal(page);
+  await openBagPlanner(page);
+}
 async function openSample(page: Page) {
-  await page.goto(sample);
+  await openSampleDirectory(page);
   await paper(page).locator('[data-open]').click();
   await expect(planner(page).locator('.turning-leaf')).toHaveCount(0);
 }
@@ -99,11 +135,10 @@ test('continuous writing preserves the control through IME, paste and keyboard r
 
 test('planner opens from the bag, creates and finds a plan and returns focus to the pull', async ({page}) => {
   test.skip(test.info().project.name === 'wide');
-  await page.goto('/showcase/demo?view=journey#instruments');
   const pull = page.locator('.planner-pull');
-  await pull.click();
+  await openBrowserJournal(page);
+  await openBagPlanner(page);
   const book = planner(page);
-  await expect(page.locator('.shooting-reader')).toHaveAttribute('data-phase','reading');
   const heading = paper(page).getByRole('heading',{name:'目录'});
   await expect(heading).toBeFocused();
   await expect(heading).toHaveCSS('outline-style','none');
@@ -199,42 +234,10 @@ test('photo gestures discard interrupted strokes and crops, and map zoomed posit
   expect(ink).toBe(true);
 });
 
-test('portrait boards open native samples with isolated navigation', async ({page}) => {
-  test.skip(test.info().project.name === 'wide');
-  for (const width of [360,390]) {
-    await page.setViewportSize({width,height:width===360?640:844});
-    const demos: string[] = [];
-    page.on('request', request => { if(request.resourceType()==='document' && request.url().includes('demo?')) demos.push(request.url()); });
-    await page.goto('/showcase');
-    await fits(page);
-    await expect(page.locator('.showcase-header')).toHaveCSS('position','relative');
-    await expect(page.locator('iframe')).toHaveCount(0);
-    await expect(page.locator('.portrait-board:visible')).toHaveCount(4);
-    expect(demos).toHaveLength(0);
-    for (const [kind,view] of [['journey','journey'],['bag','journey#instruments'],['handbook','handbook'],['planner','planner']]) {
-      await page.locator(`.portrait-${kind} a`).click();
-      await expect(page).toHaveURL(new RegExp(`view=${view}$`));
-      const bar = page.locator(kind==='handbook' ? '#peer-reader .demo-sample-bar' : '.demo-sample-bar').first();
-      await expect(bar).toContainText('人工合成样刊');
-      if (kind==='journey') {
-        await expect(page.locator('#mobile-paper-home #newspaper')).toBeVisible();
-        const footer = page.locator('.site-footer');
-        await expect(footer).toBeVisible();
-        expect(await footer.evaluate(n=>Math.abs(document.documentElement.scrollHeight - n.getBoundingClientRect().bottom - scrollY))).toBeLessThanOrEqual(24);
-      }
-      if (kind==='bag') await expect(page.locator('.bag-mobile-canvas')).toBeInViewport();
-      if (kind==='handbook') await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
-      if (kind==='planner') await expect(paper(page).locator('.page')).toHaveCount(1);
-      await fits(page);
-      await bar.locator('a').click();
-    }
-  }
-});
-
 test('long directory entries flow across leaves and the native search input survives filtering', async ({page}) => {
   test.skip(test.info().project.name !== 'narrow');
   await page.setViewportSize({width:360,height:640});
-  await page.goto(sample);
+  await openSampleDirectory(page);
   const book = planner(page);
   const longTitle = '江岸步行与建筑摄影'.repeat(28);
   await paper(page).locator('[data-manage-plan]').click();
@@ -280,27 +283,12 @@ test('planner leaf turns around its left edge and reduced motion replaces the pa
   }
 });
 
-test('tablet exhibition fits its viewport and phone posters are available without JavaScript', async ({browser,baseURL}) => {
-  test.skip(test.info().project.name !== 'narrow');
-  const context = await browser.newContext({baseURL,javaScriptEnabled:false,viewport:{width:768,height:900}});
-  try {
-    const page = await context.newPage();
-    await page.goto('/showcase');
-    await fits(page);
-    await page.setViewportSize({width:360,height:640});
-    await fits(page);
-    await expect(page.locator('.portrait-board [role=img]:visible')).toHaveCount(4);
-  } finally { await context.close(); }
-});
-
-test('the application saves mobile edits and uploads locally while the showcase retains its separate sample', async ({page}) => {
+test('the application saves mobile edits and uploads locally across a navigation', async ({page}) => {
   test.skip(test.info().project.name !== 'narrow');
   await openBrowserJournal(page);
   const book = planner(page);
   const openBagBook = async () => {
-    await readInstruments(page);
-    await page.locator('.planner-pull').click();
-    await expect(page.locator('.shooting-reader')).toHaveAttribute('data-phase','reading');
+    await openBagPlanner(page);
     await expect(paper(page).locator('[data-plan-search]')).not.toBeFocused();
   };
   await openBagBook();
@@ -319,9 +307,6 @@ test('the application saves mobile edits and uploads locally while the showcase 
   await expect(book.locator('#mobile-save-status')).toContainText('已保存到本机');
   await book.locator('#mobile-close').click();
   await expect(page.locator('.planner-pull')).toBeFocused();
-  await page.goto(sample);
-  await expect(paper(page).locator('[data-open]')).toHaveCount(1);
-  await expect(paper(page).locator('[data-open]')).toContainText('江边的午后');
   await page.goto('/');
   await openBagBook();
   await paper(page).locator('[data-open]').filter({hasText:'我的桥边计划'}).click();

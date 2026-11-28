@@ -47,13 +47,13 @@ pnpm exec vitest run tests/contracts/briefing-graph.test.ts tests/contracts/brie
 
 ## 显式人工数据检查
 
-阶段 06 的桌面用例直接载入固定的共享期刊样例，地点搜索与天气读取使用测试响应。在仓库根目录运行两卡的联合验收命令：
+共享日刊的桌面用例载入固定期刊样例，地点搜索与天气读取使用测试响应。
 
 ```sh
-HIKARI_STAGE06_CAPTURE=1 pnpm exec playwright test --project=wide --workers=2
+HIKARI_STAGE06_CAPTURE=1 pnpm exec playwright test tests/e2e/interpretation-v10.spec.ts tests/e2e/handbook-overlay.spec.ts --project=wide --workers=2
 ```
 
-该命令使用 1440×900 的桌面浏览器，将报纸、手册和抽屉实景保存到 `temp/stage06-t03-desktop/`，将展示页实景保存到 `temp/stage06-t04-showcase/`。展示页用例会用同一次运行中的场景截图更新 `public/showcase/{journey,handbook,planner}.webp`。仅需执行交互断言时省略 `HIKARI_STAGE06_CAPTURE`。
+该命令使用 1440×900 的桌面浏览器，将报纸、手册和抽屉实景保存到 `temp/stage06-t03-desktop/`。仅执行交互断言时省略 `HIKARI_STAGE06_CAPTURE`。
 
 普通命令不会自动启用人工天气。需要确定性浏览器样例时：
 
@@ -87,11 +87,9 @@ Open-Meteo免费托管API无需密钥，但仅限非商业用途，当前条款�
 
 原型单独离线运行的方法见 [prototype/README](../prototype/README.md)。微信订阅与发送仍未接通；账户与模型配置服务当前 AI 摄影建议。
 
-## 产品展示
+## 公开演示与 README 素材
 
-运行开发服务后访问 `/showcase`。页面的独立展示视图位于 `/showcase/demo`，共用正式物件 runtime 与计划本编辑器，使用 `src/content/showcase/` 的固定人工样例。展示过程读取本地素材，计划编辑与上传图片保留在页面内存中，刷新后恢复。README 与页面载入图位于 `public/showcase/`。更新界面后需要同步使用当前演示视图采集的画面。
-
-公开演示站通过应用的 `/showcase` 路由提供交互展示。[线上交互展示](https://hikari.jay2312.top/showcase)
+在线体验使用 [Public Demo](https://hikari.jay2312.top/) 的正式首页。旧 `/showcase` 路径永久跳转到首页。README 实机素材位于 `docs/images/readme/`，人工样例与本机计划种子位于 `tests/fixtures/`。
 
 ## 账户、模型与公共摄影知识
 

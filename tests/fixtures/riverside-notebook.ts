@@ -3,12 +3,12 @@ import type { Notebook } from '@/domain/planner';
 const timestamp = Date.parse('2026-11-16T12:00:00+08:00');
 export const samplePhotoId = '0'.repeat(64);
 
-/** Authored demonstration content, kept separate from visitors' saved plans. */
-export const showcaseNotebook: Notebook = {
+/** Authored notebook for tests of the guest planner. */
+export const riversideNotebook: Notebook = {
   version: 1,
   trash: [],
   plans: [{
-    id: 'showcase-riverside',
+    id: 'sample-riverside',
     title: '江边的午后',
     status: 'planned',
     date: '2026-11-16',
