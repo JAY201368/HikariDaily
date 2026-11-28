@@ -138,7 +138,7 @@ T15真实回执确认通用修订数组能通过结构检查同时夹带健康�
 
 T01报告须覆盖以下内容，主代理将接受的具体值写入本页和相关卡。未解决的依赖保留等待状态。
 
-- 新schema版本及兼容策略，天气证据、模型分项、机会/窗口、AI判断/融合、期刊和能力错误的字段与稳定身份。现有Briefing、SSR、API、showcase和旧存储的读取路径。
+- 新schema版本及兼容策略，天气证据、模型分项、机会/窗口、AI判断/融合、期刊和能力错误的字段与稳定身份。现有Briefing、SSR、API和旧存储的读取路径。
 - 新气象字段的真实来源、原生/派生方法与覆盖。前台6秒聚合等现有预算与后台增强加载预算分别落实。
 - 期刊任务状态迁移、唯一键、租约/重试、原子发布条件、配置/知识撤销及恢复/备份处理，目标Serverless触发机制、鉴权和运行时限制。
 - 公共模型提供方与确切调用/时长/输入/用量预算，实际授权范围。公共配置载入/更新/撤销入口。
@@ -152,7 +152,7 @@ T01报告须覆盖以下内容，主代理将接受的具体值写入本页和�
 
 #### 天气证据与旧调用方
 
-T02已新增`src/domain/schemas/evidence.ts`、类型导出和`loadWeatherEvidence`入口，保留Briefing schemaVersion="2"供现有SSR/API/客户端/showcase使用。增强证据版本为`weather-evidence-v1`，旧缓存独立读取，增强记录使用新的schema与键前缀。
+T02已新增`src/domain/schemas/evidence.ts`、类型导出和`loadWeatherEvidence`入口，保留Briefing schemaVersion="2"供现有SSR/API和客户端使用。增强证据版本为`weather-evidence-v1`，旧缓存独立读取，增强记录使用新的schema与键前缀。
 
 | 对象 | 冻结的字段与语义 |
 | --- | --- |
@@ -463,7 +463,7 @@ T09在validator-v6恢复校准时，后六例均出现SITE_MODEL_UNAVAILABLE，C
 
 正常SSR与GET /api/briefing统一调用共享日刊读取适配器。API保留data/error，新增可选journal，版本shared-journal-read-v1。journal公开同一reader快照的正文、时间/风险投影、当前有效期元数据、已记录期元数据、投影时间、真实天气检查和正文生成时间、状态及具体失效原因。只有有效edition关联正文，recordedEdition始终仅为元数据。完整空间模型、生成审计、内部唤醒/刷新标识及凭据不进入公开返回。
 
-reader内部返回同一已完成适用性、来源过期及权威检查的ModelArtifact。读取适配器以它构造Briefing v2兼容data，观察点字段仅使用真实可表达的时刻/区间统计，缺项保持missing，太阳来自同一计算。不得另跑旧天气图拼接共享期次，也不得为满足旧schema编造数值。公开journal如需观察点证据与太阳数据，采用严格schema的紧凑投影。旧createBriefingService工厂保留为明确legacy/fixture入口，showcase样例显式识别。
+reader内部返回同一已完成适用性、来源过期及权威检查的ModelArtifact。读取适配器以它构造Briefing v2兼容data，观察点字段仅使用真实可表达的时刻/区间统计，缺项保持missing，太阳来自同一计算。不得另跑旧天气图拼接共享期次，也不得为满足旧schema编造数值。公开journal如需观察点证据与太阳数据，采用严格schema的紧凑投影。旧createBriefingService工厂保留为明确legacy/fixture入口，人工样例由测试显式注入。
 
 正常主页删除loadHomeAdvice及客户端自动私有增强。账户、设置与计划继续独立挂载，显式账户建议API保持既有授权和隔离。首次document导航由HomePage识别真实导航请求（Sec-Fetch-Mode=navigate或Sec-Fetch-Dest=document，排除purpose/sec-purpose/next-router-prefetch及RSC预取），调用既有registerJournalVisit和wake后共享read。SSR用独立initialVisitRegistered prop将本次成功登记交客户端，水合跳过重复POST；未登记成功的客户端首次进入或切地点调用POST /api/journal/visit一次。API GET轮询、聚焦、预取和跨日刷新不续活跃期；首访登记后读取准备态。无脚本用户通过原生重新读取日刊链接取得后台已完成内容。准备期有界短轮询，其他状态按分钟及窗口边界刷新，后台隐藏页面暂停轮询。代次、取消与地点/日期校验阻止迟到结果覆盖，跨日清空旧日正文再取得新日快照。
 
