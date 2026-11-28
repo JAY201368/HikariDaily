@@ -5,8 +5,9 @@ import { objectMotion } from '../prototype-frontend/peer-objects';
 export async function turnPlannerCover(cover: HTMLElement, book: HTMLElement, opening: boolean, immediate: boolean) {
   const back = cover.querySelector<HTMLElement>('.cover-back-face')!;
   const leftPage = book.querySelector<HTMLElement>('.spread > .page.left');
-  back.replaceChildren(...(leftPage ? [leftPage.cloneNode(true)] : []));
-  book.style.clipPath = 'inset(-20px -100px -40px 50%)';
+  const single = book.closest('.mobile-single');
+  back.replaceChildren(...(!single && leftPage ? [leftPage.cloneNode(true)] : []));
+  book.style.clipPath = single ? '' : 'inset(-20px -100px -40px 50%)';
   cover.hidden = false;
   const closed = 'rotateY(0deg)';
   const open = 'perspective(1800px) rotateY(-180deg)';

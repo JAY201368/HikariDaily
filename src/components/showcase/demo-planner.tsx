@@ -31,7 +31,7 @@ export function DemoPlanner({ inline = false }: { inline?: boolean }) {
       if (abort.signal.aborted) return;
       controller = mountPlanner(root, {
         notebook: session.notebook, storage: session.storage, draft: null, view: {},
-        onClose: () => requestPeer(null), onStatus: setStatus,
+        onClose: () => inline ? location.assign(new URL('?view=journey#instruments', location.href)) : requestPeer(null), onStatus: setStatus,
         reducedMotion: () => document.body.dataset.showcaseMotion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches,
       });
       node.dataset.ready = 'true';
@@ -64,7 +64,7 @@ export function DemoPlanner({ inline = false }: { inline?: boolean }) {
       await turnPlannerCover(cover, book, true, immediate);
       root.getElementById('book-scene')?.classList.remove('cover-in-motion');
       reader.dataset.phase = 'reading';
-      root.querySelector<HTMLInputElement>('.search-field input')?.focus({ preventScroll: true });
+      root.querySelector<HTMLInputElement>(window.matchMedia('(max-width: 767px)').matches ? '.index-heading-row h2' : '.search-field input')?.focus({ preventScroll: true });
     }
     async function close(immediate: boolean) {
       if (inline) return;
@@ -94,13 +94,14 @@ export function DemoPlanner({ inline = false }: { inline?: boolean }) {
     };
   }, [inline]);
 
+  useEffect(() => { const label = host.current?.shadowRoot?.getElementById('mobile-save-status'); if (label) label.textContent = status; }, [status]);
   const contents = <><div ref={host} className="shooting-reader-host" /><p className="demo-planner-status" role="status">{status}</p></>;
   if (inline) return <section className="demo-planner-inline" aria-label="拍摄计划本交互样例">{contents}</section>;
   return <dialog ref={dialog} className="shooting-reader" aria-label="拍摄计划本交互样例"
     onCancel={event => { event.preventDefault(); requestPeer(null); }}
     onClick={event => {
       const root = host.current?.shadowRoot;
-      if (root?.querySelector('dialog[open]')) return;
+      if (window.matchMedia('(max-width: 767px)').matches || root?.querySelector('dialog[open]')) return;
       const scene = root?.querySelector('.book-scene');
       if (scene && event.nativeEvent.composedPath().includes(scene)) return;
       if ((event.target as Element).closest('.demo-planner-status')) return;

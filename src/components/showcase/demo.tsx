@@ -13,17 +13,26 @@ export type DemoView = 'journey' | 'handbook' | 'planner';
 
 const issueHour = shanghaiHourOf(showcaseJournal.projectedAt);
 
-export function ShowcaseDemo({ view }: { view: DemoView }) {
+export function ShowcaseDemo({ view, showcaseHref = '/showcase' }: { view: DemoView; showcaseHref?: string }) {
+  const bar = useRef<HTMLElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const html = useMemo(() => view === 'planner' ? '' : pageHtml(showcaseBriefing, issueHour, null, showcaseJournal), [view]);
   useEffect(() => {
     document.body.classList.add('showcase-demo');
     document.body.dataset.showcaseView = view;
+    document.body.classList.toggle('standalone-demo', window.parent === window);
     const abort = new AbortController();
     let runtime: ReturnType<typeof mountPrototype> | undefined;
     if (view !== 'planner') {
       host.current!.innerHTML = html;
       runtime = mountPrototype(showcaseBriefing, issueHour, 0, () => {}, () => {}, null, null, showcaseJournal);
+      if (runtime.isStatic()) document.getElementById('stage')!.dataset.progress = '0';
+    }
+    if (window.parent === window) {
+      const reader = document.getElementById('peer-reader');
+      if (reader && bar.current) reader.prepend(bar.current.cloneNode(true));
+      if (location.hash === '#instruments' && matchMedia('(max-width: 767px)').matches)
+        document.getElementById('instruments')?.scrollIntoView({ block: 'start' });
     }
     const send = (message: object) => { if (window.parent !== window) window.parent.postMessage({ channel: 'hikari-showcase', ...message }, location.origin); };
     let progress = 0;
@@ -32,7 +41,10 @@ export function ShowcaseDemo({ view }: { view: DemoView }) {
       if (!runtime || document.querySelector('dialog[open]')) return;
       const journey = document.getElementById('journey')!;
       if (runtime.isStatic()) {
-        document.getElementById(progress < .22 ? 'newspaper' : 'instruments')?.scrollIntoView({ block: 'start' });
+        const section = document.getElementById(progress < .22 ? 'newspaper' : 'instruments')!;
+        // Scroll this frame only. scrollIntoView would also pull its parent back to the journey.
+        window.scrollTo({ top: scrollY + section.getBoundingClientRect().top, behavior: 'instant' });
+        document.getElementById('stage')!.dataset.progress = String(progress);
       } else {
         const bagTop = journey.offsetTop + Number(journey.dataset.readingDistance) * .46;
         window.scrollTo({ top: bagTop * progress / .46, behavior: 'instant' });
@@ -75,12 +87,13 @@ export function ShowcaseDemo({ view }: { view: DemoView }) {
     if (view === 'planner') window.addEventListener('hikari:showcase-planner-ready', reportReady, { signal: abort.signal });
     reportReady();
     return () => {
-      abort.abort(); reading?.disconnect(); runtime?.destroy(); document.body.classList.remove('showcase-demo'); delete document.body.dataset.showcaseView; delete document.body.dataset.showcaseMotion;
+      abort.abort(); reading?.disconnect(); runtime?.destroy(); document.body.classList.remove('showcase-demo', 'standalone-demo'); delete document.body.dataset.showcaseView; delete document.body.dataset.showcaseMotion;
     };
   }, [html, view]);
 
-  if (view === 'planner') return <DemoPlanner inline />;
-  return <>
+  const sampleBar = <header ref={bar} className="demo-sample-bar"><a href={showcaseHref}>← 返回展示页</a><span>上海 · 人工合成样刊</span></header>;
+  if (view === 'planner') return <>{sampleBar}<DemoPlanner inline /></>;
+  return <>{sampleBar}
     <button id="motion-toggle" className="sr-only" type="button" aria-pressed="false">减少动态</button>
     <div className="showcase-sample-label">上海 · 人工合成样刊</div>
     <div ref={host} data-frontend="prototype" dangerouslySetInnerHTML={{ __html: html }} />

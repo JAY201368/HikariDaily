@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
-function harness() {
+function harness(mobile = false) {
   const source = readFileSync('src/components/shooting-planner/runtime.js', 'utf8');
   const nodes = new Map();
   const listeners = new Map<string, ((event: unknown) => void)[]>();
   const height = (value: string) => Math.max(1, value.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 20)), 0)) * 20;
-  const node = () => ({ textContent: '', value: '', style: {}, dataset: {}, classList: { toggle() {}, remove() {} },
-    addEventListener() {}, querySelectorAll: () => [], contains: () => true,
+  const node = () => ({
+    handlers: new Map<string, (event: unknown) => void>(), textContent: '', value: '', style: {}, dataset: {}, classList: { toggle() {}, remove() {} },
+    addEventListener(type: string, handler: (event: unknown) => void) { this.handlers.set(type, handler); }, querySelectorAll: () => [], contains: () => true,
     get scrollHeight() { return height(this.value); },
   });
   const root = { activeElement: null, host: node(),
@@ -17,7 +18,7 @@ function harness() {
     addEventListener(type: string, callback: (event: unknown) => void) { listeners.set(type, [...listeners.get(type) || [], callback]); },
   };
   const context = vm.createContext({ root, AbortController, setTimeout() {}, clearTimeout() {},
-    document: { createElement: node }, window: { crypto, addEventListener() {} },
+    document: { createElement: node }, window: { crypto, addEventListener() {}, ...(mobile ? { matchMedia: () => ({ matches: true }) } : {}) },
     options: { notebook: { version: 1, plans: [], trash: [] }, storage: { save() {} } }, renders: [],
   });
   const start = source.replace(/^import[^\n]+\n/, '').replace('export function', 'function');
@@ -28,7 +29,9 @@ function harness() {
       const values = [...markup.matchAll(/<textarea[^>]*>([\\s\\S]*?)<\\/textarea>/g)].map(match => match[1]);
       return (markup.includes('weather-slip') ? 330 : 100) + values.reduce((sum, value) => sum + value.length * 2, 0);
     };
-    return { uploadPhotos, blankPlan, splitText, textSegments, makePlanPages, indexPages, state, toggleBreak, shiftBreaks,
+    return { pagesPerSpread, startPointer, movePointer, finishStroke,
+      beginStrokeTest(tool) { annotation = {tool, items: [], crop: null, undo: [], redo: [], rotation: 0}; return annotation; },
+      uploadPhotos, blankPlan, splitText, textSegments, makePlanPages, indexPages, state, toggleBreak, shiftBreaks,
       updateInlineField, store, history: () => writingHistory, composition: () => inlineComposition,
       setSelection(value) { logicalSelection = value; }, replaceLogicalSelection };
   }
@@ -37,6 +40,42 @@ function harness() {
 }
 
 describe('planner paper flow', () => {
+  it('starts on the mobile directory and keeps narrow continuations and manual breaks lossless', () => {
+    const { api, root } = harness(true);
+    const plan = api.blankPlan('江边');
+    expect(api.pagesPerSpread()).toBe(1);
+    expect(api.indexPages([plan])).toHaveLength(1);
+    expect(api.indexPages([plan])[0]).toContain('江边');
+    expect(api.indexPages([plan])[0]).not.toContain('index-title');
+    plan.notes = '甲乙🙂\n'.repeat(140);
+    const key = `plan/${plan.id}/notes`;
+    plan.breaks[key] = [65];
+    // A narrow line fits eight characters in this measuring surface.
+    Object.defineProperty(root.getElementById('measure-page'), 'scrollHeight', { get() { return Math.ceil(this.value.length / 8) * 28; } });
+    const parts = api.makePlanPages(plan).filter((page: {id:string}) => page.id.startsWith('notes-'))
+      .map((page: {content:string}) => page.content.match(/<textarea[^>]*>\n([\s\S]*?)<\/textarea>/)![1]);
+    expect(parts.join('')).toBe(plan.notes);
+    expect(parts[0]).toHaveLength(65);
+    expect(parts.length).toBeGreaterThan(4);
+  });
+  it.each(['pen','crop'])('discards a cancelled %s without recording history or a draft', tool => {
+    const { api, nodes, root } = harness(true);
+    const annotation = api.beginStrokeTest(tool);
+    const canvas = nodes.get('annotation-canvas');
+    canvas.closest = () => null;
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
+    const image = root.getElementById('annotation-image');
+    // Supply original-image dimensions and a drawing context for the preview.
+    image.naturalWidth = 100; image.naturalHeight = 100;
+    canvas.getContext = () => new Proxy({}, { get: () => () => {}, set: () => true });
+    const down = { target: canvas, button: 0, isPrimary: true, pointerId: 12, clientX: 10, clientY: 20 };
+    api.startPointer(down); api.movePointer({ ...down, clientX: 45, clientY: 65 });
+    expect(annotation.stroke.points.length).toBeGreaterThan(1);
+    nodes.get('annotation-stage').handlers.get('pointercancel')(down);
+    api.finishStroke(down);
+    expect(annotation.stroke).toBeNull(); expect(annotation.items).toEqual([]);
+    expect(annotation.crop).toBeNull(); expect(annotation.undo).toEqual([]);
+  });
   it('keeps delayed uploads attached to the original plan without moving the current page', async () => {
     const { api, storage } = harness();
     const first = api.blankPlan(), second = api.blankPlan();
