@@ -477,6 +477,8 @@ journal.modelDetails采用严格紧凑schema，从同一内部models投影摄影
 
 客户端地点登记分别记录pending/succeeded/failed，10秒超时与非2xx/网络失败保留可重试状态。普通轮询和聚焦只读取，用户明确点击重试时才重试本次失败登记；成功后不重复登记。日刊GET读取30秒超时，忽略取消的迟到传输也通过竞态结束等待，代次与地点/日期校验继续阻止污染。
 
+共享日刊读取短时失败时，保留同地点、同一北京时间日期的上一份可读快照，顶栏显示更新失败、快照时间与重新读取入口。可见页面在首次失败5秒后重试一次，持续失败时回到分钟刷新。有效的整体天气不可用响应仍原子更新快照，保留该次响应提供的天文数据。
+
 journal.backgroundUpdating独立于正文status，表示当前reader已观察到活跃后台任务或本次去重刷新请求。有效旧正文可保持published并同时backgroundUpdating=true，供页面保留期次/两时间并提示后台检查或更新。无任务的published为false，首次未登记准备和TARGET_CHANGED读取为true，存储不可用为false；不公开任务内部身份。
 
 

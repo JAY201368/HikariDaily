@@ -15,14 +15,16 @@ export const PREPARATION_REFRESH_MS = 5000;
 export const MAX_PREPARATION_POLLS = 12;
 export const VISIT_TIMEOUT_MS = 10000;
 export const READ_TIMEOUT_MS = 30000;
+export const READ_RETRY_MS = 5000;
 export const WORKSPACE_INVALIDATION_KEY = 'hikari:workspace:invalidate';
 const placeId = z.string().regex(/^geonames:[1-9]\d*$/);
 const memorySchema = z.strictObject({ place: placeId.nullable(), genre: GenreSchema });
 const searchEnvelope = z.strictObject({ data: z.array(LocationSchema).max(10), error: z.null() });
 const errorCodes = ['INVALID_LOCATION', 'LOCATION_NOT_FOUND', 'LOCATION_UNAVAILABLE', 'WEATHER_UNAVAILABLE', 'BRIEFING_UNAVAILABLE', 'SHARED_STORAGE_UNAVAILABLE'];
-const failed = (): BriefingResult => ({ status: 503, data: null, error: { code: 'BRIEFING_UNAVAILABLE', message: '简报暂时不可用，请检查网络后重试。' } });
+const failed = (): BriefingResult => ({ status: 503, data: null, error: { code: 'BRIEFING_UNAVAILABLE', message: '暂时无法读取简报，请重试。' } });
+const retryableReadErrors = new Set(['BRIEFING_UNAVAILABLE', 'LOCATION_UNAVAILABLE', 'SHARED_STORAGE_UNAVAILABLE']);
 export type Selection = { place: string | null; genre: Genre };
-export type ClientState = Selection & { result: BriefingResult | null; loading: boolean; selectedHour: number | null; visitError: string | null;
+export type ClientState = Selection & { result: BriefingResult | null; loading: boolean; refreshFailed: boolean; selectedHour: number | null; visitError: string | null;
   // Kept for explicit legacy display consumers. Public reading never installs
   // account narrative or calls its generation endpoint.
   advice: AdviceEnhancementResult | null; adviceContext: AdviceContext | null; adviceLoading: boolean; adviceError: string | null };
@@ -71,13 +73,14 @@ export class BriefingController {
   private cancelReadTimeout: (() => void) | null = null;
   private generation = 0;
   private checkedAt: number | null;
+  private readFailures = 0;
   private preparationPolls = 0;
   private lastVisit: { place: string; promise: Promise<boolean>; status: 'pending' | 'succeeded' | 'failed' } | null = null;
   constructor(initial: Selection & { result: BriefingResult | null; visitRegistered?: boolean; workspace?: { context: AdviceContext | null; advice: AdviceEnhancementResult | null } }) {
     const supplied = initial.workspace?.advice;
     const advice = !initial.result?.journal && supplied && initial.result?.data && canonicalSnapshot(supplied.baseBriefing) === canonicalSnapshot(initial.result.data)
       ? { ...supplied, baseBriefing: initial.result.data } : null;
-    this.state = { place: initial.place, genre: initial.genre, result: initial.result, loading: false, selectedHour: null, visitError: null,
+    this.state = { place: initial.place, genre: initial.genre, result: initial.result, loading: false, refreshFailed: false, selectedHour: null, visitError: null,
       advice, adviceContext: advice ? initial.workspace?.context ?? null : null, adviceLoading: false, adviceError: null };
     if (initial.visitRegistered && initial.place) this.lastVisit = { place: initial.place, promise: Promise.resolve(true), status: 'succeeded' };
     this.checkedAt = initial.result?.journal ? Date.parse(initial.result.journal.projectedAt) : initial.result?.data ? Date.parse(initial.result.data.generatedAt) : null;
@@ -122,7 +125,8 @@ export class BriefingController {
     if (place !== this.state.place) this.lastVisit = null;
     this.cancelTimer?.(); this.cancelTimer = null;
     this.request?.abort(); this.generation++; this.request = null; this.cancelReadTimeout?.(); this.cancelReadTimeout = null; this.preparationPolls = 0;
-    this.update({ place, result: null, selectedHour: null, loading: false, visitError: null, advice: null, adviceLoading: false, adviceError: null });
+    this.readFailures = 0;
+    this.update({ place, result: null, selectedHour: null, loading: false, refreshFailed: false, visitError: null, advice: null, adviceLoading: false, adviceError: null });
     if (place !== null) void this.enterPlace(place); else this.schedule();
   }
   private async enterPlace(place: string, retryRegistration = false) {
@@ -162,6 +166,7 @@ export class BriefingController {
   retryAdvice = () => { this.retry(); };
   private shared() { return !!this.runtime?.sharedJournal || !!this.state.result?.journal; }
   private interval() {
+    if (this.readFailures) return this.readFailures === 1 ? READ_RETRY_MS : SHARED_REFRESH_MS;
     const status = this.state.result?.journal?.status;
     return this.shared() ? (status === 'preparing' || status === 'updating') && this.preparationPolls < MAX_PREPARATION_POLLS ? PREPARATION_REFRESH_MS : SHARED_REFRESH_MS : REFRESH_MS;
   }
@@ -178,7 +183,8 @@ export class BriefingController {
     const now = runtime.now();
     const date = this.state.result?.journal?.localDate ?? this.state.result?.data?.localDate;
     const wrongDay = this.checkedAt !== null && shanghaiDate(this.checkedAt) !== shanghaiDate(now) || date !== undefined && date !== shanghaiDate(now);
-    if (wrongDay || this.nextBoundary !== null && now >= this.nextBoundary || this.checkedAt !== null && now - this.checkedAt >= this.interval()) void this.load();
+    const due = this.nextBoundary !== null && now >= this.nextBoundary || this.checkedAt !== null && now - this.checkedAt >= this.interval();
+    if (wrongDay || !this.request && due) void this.load();
     else this.schedule();
   }
   private schedule() {
@@ -186,7 +192,7 @@ export class BriefingController {
     const runtime = this.runtime;
     if (!runtime?.visible() || this.state.place === null) return;
     const now = runtime.now(), midnight = shanghaiDayBounds(shanghaiDate(now)).end;
-    this.nextBoundary = Math.min(midnight, ...this.boundaries(now));
+    this.nextBoundary = this.readFailures ? midnight : Math.min(midnight, ...this.boundaries(now));
     const due = this.request ? midnight : Math.min(this.nextBoundary, (this.checkedAt ?? now) + this.interval());
     this.cancelTimer = runtime.timer(() => this.check(), Math.max(1, due - now));
   }
@@ -196,12 +202,15 @@ export class BriefingController {
     this.request?.abort(); this.cancelReadTimeout?.(); this.cancelReadTimeout = null;
     const request = new AbortController(), generation = ++this.generation;
     this.request = request;
-    const targetDay = shanghaiDate(runtime.now());
+    const now = runtime.now();
+    const targetDay = shanghaiDate(now);
     const checkedDate = this.checkedAt === null ? null : shanghaiDate(this.checkedAt);
-    this.checkedAt = runtime.now();
+    this.checkedAt = now;
     const currentDate = this.state.result?.journal?.localDate ?? this.state.result?.data?.localDate;
     const sameDay = currentDate === targetDay || currentDate === undefined && checkedDate === targetDay;
-    this.update({ loading: true, result: sameDay ? this.state.result : null, selectedHour: sameDay ? this.state.selectedHour : null, advice: null, adviceContext: null });
+    if (!sameDay) this.readFailures = 0;
+    this.update({ loading: true, result: sameDay ? this.state.result : null, selectedHour: sameDay ? this.state.selectedHour : null,
+      refreshFailed: sameDay && this.state.refreshFailed, advice: null, adviceContext: null });
     this.schedule();
     let timedOut = false;
     let cancelTimeout = () => {};
@@ -214,15 +223,23 @@ export class BriefingController {
     if (generation !== this.generation || request.signal.aborted && !timedOut || this.runtime !== runtime) return;
     this.request = null;
     if (shanghaiDate(runtime.now()) !== targetDay) {
-      this.update({ result: null, selectedHour: null, loading: false });
+      this.update({ result: null, selectedHour: null, loading: false, refreshFailed: false });
       if (runtime.visible()) void this.load();
       return;
     }
     if (result.data && result.data.localDate !== targetDay || result.journal && result.journal.localDate !== targetDay) result = failed();
-    if (result.journal?.status === 'preparing' || result.journal?.status === 'updating') this.preparationPolls++;
-    else this.preparationPolls = 0;
+    const readFailed = this.shared() && result.status === 503 && !result.data && !!result.error && retryableReadErrors.has(result.error.code);
+    this.readFailures = readFailed ? this.readFailures + 1 : 0;
+    if (!readFailed) {
+      if (result.journal?.status === 'preparing' || result.journal?.status === 'updating') this.preparationPolls++;
+      else this.preparationPolls = 0;
+    }
     this.checkedAt = runtime.now();
-    this.update({ result, loading: false });
+    const previous = this.state.result;
+    const previousData = previous?.data;
+    const refreshFailed = readFailed && previous?.status === 200 && previousData?.location.id === place
+      && previousData.localDate === targetDay && previousData.state !== 'unavailable';
+    this.update({ result: refreshFailed ? previous : result, loading: false, refreshFailed });
     this.schedule();
   }
 }
