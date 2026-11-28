@@ -5,6 +5,7 @@ import { mountPlanner } from '../shooting-planner/runtime';
 import { plannerHtml } from '../shooting-planner/template';
 import { turnPlannerCover } from '../shooting-planner/cover-motion';
 import { dockLift, forgetPeer, objectMotion, preparePeerDock, rectTransform, registerPeer, requestPeer } from '../prototype-frontend/peer-objects';
+import { trackFocusModality } from '../shared/focus-modality';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
 import { createDemoStorage } from './demo-storage';
 import '../shooting-planner/shell.css';
@@ -30,7 +31,7 @@ export function DemoPlanner({ inline = false }: { inline?: boolean }) {
     link.onload = () => {
       if (abort.signal.aborted) return;
       controller = mountPlanner(root, {
-        notebook: session.notebook, storage: session.storage, draft: null, view: {},
+        trackFocusModality, notebook: session.notebook, storage: session.storage, draft: null, view: {},
         onClose: () => inline ? location.assign(new URL('?view=journey#instruments', location.href)) : requestPeer(null), onStatus: setStatus,
         reducedMotion: () => document.body.dataset.showcaseMotion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches,
       });

@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactM
 import { AUTH_NAVIGATION, ACCOUNT_DELETED } from '../account/navigation';
 import { emptyPlannerSync, useWorkspaceAccount } from '../account/account';
 import { activePeer, dockLift, forgetPeer, objectMotion, preparePeerDock, rectTransform, registerPeer, requestPeer } from '../prototype-frontend/peer-objects';
+import { trackFocusModality } from '../shared/focus-modality';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
 import type { Briefing, Genre } from '@/domain/types';
 import type { AdviceEnhancementResult } from '@/domain/workspace/advice';
@@ -73,7 +74,7 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
       try {
         const [notebook, draft, view] = await Promise.all([session.load(), session.draft(), session.view(), loaded]);
         if (disposed) return;
-        const controller = mountPlanner(root.current!, { notebook, draft, view, storage: session, onClose: () => requestPeer(null), onStatus: session.onStatus });
+        const controller = mountPlanner(root.current!, { trackFocusModality, notebook, draft, view, storage: session, onClose: () => requestPeer(null), onStatus: session.onStatus });
         runtime.current = controller;
         unregisterCapabilities = registerPlannerCapabilities(session, controller);
         setReady(true);

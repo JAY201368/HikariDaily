@@ -1238,13 +1238,16 @@ dialog{overflow-x:hidden}
   .detail-main,.source-table-scroll,.hours-scroll {min-width:0}
 }
 
+html[data-input-modality="pointer"] :is(button,a,summary,[tabindex],.hours-scroll,.source-table-scroll,.hm-cell,.hour-dial):not(input,textarea,select):focus-visible {outline:none!important}
+
 @media screen and (max-width:767px) {
   .site-header.daily-header {
+    position:relative;inset:auto;z-index:20;
     display:flex;align-items:center;gap:8px;height:calc(54px + env(safe-area-inset-top,0px));
     padding:env(safe-area-inset-top,0px) 12px 0;
   }
   .daily-header .brand {flex:none;font-size:22px}
-  .empty-state {margin:76px auto 40px;width:calc(100% - 24px);padding:20px 16px}
+  .empty-state {margin:20px auto 40px;width:calc(100% - 24px);padding:20px 16px}
   .daily-header .brand span,.daily-header .fixture-label {display:none}
   .daily-header .header-location {
     flex:1 1 auto;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;
@@ -1253,7 +1256,7 @@ dialog{overflow-x:hidden}
   .daily-header .header-actions {flex:none;gap:6px}
   .daily-header #motion-toggle {min-height:44px;padding:0 8px;border-left:0;font-size:11px;white-space:nowrap}
   .daily-header + .header-refresh-bar {
-    display:flex;align-items:center;justify-content:space-between;gap:8px;margin:calc(54px + env(safe-area-inset-top,0px)) 12px 0;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 12px 0;
     padding-inline:8px;border-block:1px solid #ad9272;background:var(--paper-image);
   }
   .header-refresh-bar .header-refresh {flex:none}
@@ -1262,13 +1265,13 @@ dialog{overflow-x:hidden}
   html:has(body.mobile-portrait) {scroll-padding-top:0}
   body.mobile-portrait #mobile-paper-home {
     position:static;width:100%;max-width:none;margin:auto;min-height:0;
-    padding:calc(66px + env(safe-area-inset-top,0px)) 12px 0;
+    padding:12px 12px 0;
   }
   body.mobile-portrait #newspaper {
     display:block;position:relative;width:100%;height:auto;min-height:0;padding:18px 16px;
-    scroll-margin-top:calc(66px + env(safe-area-inset-top,0px));
+    scroll-margin-top:calc(12px + env(safe-area-inset-top,0px));
   }
-  #newspaper [data-reading-anchor] {scroll-margin-top:calc(66px + env(safe-area-inset-top,0px))}
+  #newspaper [data-reading-anchor] {scroll-margin-top:calc(12px + env(safe-area-inset-top,0px))}
   .mobile-portrait .masthead {display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
   .mobile-portrait .mast-title {grid-column:1/-1;grid-row:1;text-align:center}
   .mobile-portrait .mast-title h1 {font-size:44px;line-height:1.1}
@@ -1304,8 +1307,17 @@ dialog{overflow-x:hidden}
   .mobile-portrait .sky-timeline .tl-sky i {position:absolute;inset-block:0}
   .mobile-portrait .tl-opp-genre {margin-top:7px;border:0;border-bottom:1px solid var(--genre-ink)}
   .mobile-portrait .tl-opp-topic {padding:4px 0;text-align:left;white-space:normal;font:600 13px/1.45 var(--serif)}
-  .tl-opp-mobile-chips,.mobile-portrait .mobile-paper-links {display:flex;flex-wrap:wrap;gap:4px 8px}
-  .tl-opp-mobile-chips button {min-height:44px;padding:4px 9px;color:var(--genre-ink);border:1px solid var(--paper-rule);font:12px var(--mono);background:#f7efde}
+  .mobile-portrait .mobile-paper-links {display:flex;flex-wrap:wrap;gap:4px 8px}
+  .mobile-portrait .tl-opp-row {min-height:38px}
+  .mobile-portrait .journal-paper .tl-opp-bar {top:2px;bottom:auto;height:16px;overflow:visible}
+  .mobile-portrait .tl-opp-bar::after {
+    content:'';position:absolute;inset:-8px var(--hit-right) 0 var(--hit-left);
+  }
+  .mobile-portrait .tl-opp-bar::before {
+    content:'';position:absolute;inset:100% var(--coord-hit-right) -20px var(--coord-hit-left);
+  }
+  .mobile-portrait .tl-opp-coords {position:absolute;inset:20px 0 auto;pointer-events:none}
+  .mobile-portrait .tl-opp-coords span {position:absolute;white-space:nowrap;font:10px/1.3 var(--mono);color:#5b5241}
   .tl-opp-bar[data-continues-before=true] {border-left:3px double currentColor}
   .tl-opp-bar[data-continues-after=true] {border-right:3px double currentColor}
   .mobile-portrait .journal-paper .tl-legend {margin:10px 0 0}
@@ -1356,7 +1368,7 @@ dialog{overflow-x:hidden}
   }
   body.mobile-portrait #paper-object,body.mobile-portrait #scroll-caption,.mobile-portrait #instruments:after {display:none}
   body.peer-objects.mobile-portrait #instruments {
-    width:min(366px,calc(100% - 24px));margin:24px auto;scroll-margin-top:calc(64px + env(safe-area-inset-top,0px));
+    width:min(366px,calc(100% - 24px));margin:24px auto;scroll-margin-top:calc(12px + env(safe-area-inset-top,0px));
   }
   .bag-mobile-canvas {position:relative;isolation:isolate;width:100%;aspect-ratio:1359/1157}
   .mobile-portrait .bag-mobile-canvas .bag-art {display:block;inset:0;width:100%;height:100%;background-size:100% 100%;transform:none}
@@ -1365,6 +1377,11 @@ dialog{overflow-x:hidden}
   .mobile-portrait .devices .weather-card {left:42%;top:12%;width:20%;height:34%}
   .mobile-portrait .devices .direction-device {left:33%;top:27%;width:18%;height:28%;z-index:25}
   .mobile-portrait .devices .light-device {left:50%;top:29%;width:18%;height:27%;z-index:25}
+  body.peer-objects.mobile-portrait .handbook.peer-docked,
+  body.peer-objects.mobile-portrait .subscription.peer-docked {overflow:hidden}
+  body.peer-objects.mobile-portrait .handbook.peer-docked .book-block {height:100%}
+  body.peer-objects.mobile-portrait .handbook.peer-docked .spreads {height:100%!important;overflow:hidden}
+  body.peer-objects.mobile-portrait .handbook.peer-docked .spread {position:absolute;inset:0}
   body.peer-objects.mobile-portrait .handbook.peer-docked {
     left:61%!important;top:22%!important;transform:scale(.20) rotate(3deg);
     width:460px!important;height:610px!important;
@@ -1400,16 +1417,20 @@ dialog{overflow-x:hidden}
   .mobile-readout-cell:nth-child(n+3) {border-top:1px solid #9e9077}
   .mobile-readout-cell>span {font:13px var(--sans);color:#544a36}
   .mobile-readout-cell strong {font:700 17px/1.4 var(--serif)}
+  /* Keep the dial stationary when a new hour wraps the altitude or light reading. */
+  .mobile-readout-cell[data-mobile-device=direction] strong {min-height:2lh}
   .mobile-readout-cell small {font:12px/1.5 var(--sans)}
-  .mobile-readout-cell[data-mobile-device=light] small {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .mobile-readout-cell[data-mobile-device=light] small {min-height:2lh;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
   .readout-compass {width:18px;height:18px;border:1px solid #83735b;border-radius:50%;display:grid;place-items:center}
   .readout-compass:not(.sun-unknown):after {content:'';width:5px;height:14px;background:linear-gradient(var(--red) 50%,#655640 50%);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);transform:rotate(var(--sun-angle))}
   body.peer-objects.mobile-portrait .pocket-watch {position:relative;inset:auto;width:100%;margin:24px auto 0;translate:none;transform:none!important;--watch-ui:1;pointer-events:auto}
   .mobile-portrait .pocket-watch .scene-title,.mobile-portrait #watch-help {display:none}
   .mobile-portrait .mobile-dial-title {display:block;text-align:center;margin-bottom:12px;font:14px/1.6 var(--sans)}
   .mobile-dial-title b {font:700 18px var(--mono);color:var(--red)}
-  .mobile-portrait .watch-case {width:clamp(196px,54.36vw,212px);height:auto;aspect-ratio:1;margin:auto;padding:8px}
-  .mobile-portrait .hour-dial {touch-action:pan-y}
+  .mobile-portrait .watch-case {--watch-size:clamp(196px,54.36vw,212px);width:var(--watch-size);height:var(--watch-size);aspect-ratio:1;margin:auto;padding:8px}
+  .mobile-portrait .hour-dial {width:100%;height:100%;aspect-ratio:1;touch-action:pan-y}
+  .mobile-portrait .hour-dial.dragging {touch-action:none}
+  .mobile-portrait .dial-marks {display:block;width:100%;height:100%}
   .mobile-portrait .watch-maker {font-size:7px}
   .mobile-portrait .watch-time {font-size:16px}
   .mobile-portrait .watch-actions {justify-content:center;gap:8px;margin:18px auto 0}

@@ -4,6 +4,7 @@ import { selectedHourMarker } from './journal-graphics';
 import type { SharedJournalRead } from '../../shared/journal-read';
 import { activePeer, dockLift, forgetPeer, objectMotion, rectTransform, registerPeer, requestPeer, type PeerObject } from './peer-objects';
 import { bindPaperGestures } from '../shared/paper-wheel';
+import { trackFocusModality } from '../shared/focus-modality';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
 import { sourceGroups, sourceRecordHtml, sourceTableHtml, sourceMetricHtml, groupFor, fieldKeys, type FieldKey, type SourceGroup } from './sources-view';
 // Native actions directly transplanted from prototype/app.js. Fixture rendering is replaced by adapter.ts.
@@ -51,6 +52,7 @@ export function applyTimelineFilters(root: HTMLElement, genre?: string, period?:
 }
 
 export function mountPrototype(briefing:Briefing, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null, advice:AdviceEnhancementResult|null=null, journal:SharedJournalRead|null=null) {
+  trackFocusModality();
   const scope=new AbortController(); let rafId=0, destroyed=false, lastPublishedGenre=initialGenre;
   const $ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T => {const node=root.querySelector<T>(selector);if(!node)throw new Error(`Missing prototype node: ${selector}`);return node;};
   const $$ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T[] => [...root.querySelectorAll<T>(selector)];
@@ -200,41 +202,73 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   }
   const dial = $('#hour-dial');
   let dialPointer: number | null = null;
-  function selectDialPoint(event:PointerEvent) {
-    // Rendered local coordinates, never unscaled scene offsets (also handles resize).
+  let dialTouchId: number | null = null;
+  function dialCoords(clientX: number, clientY: number) {
     const rect = dial.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width - .5;
-    const y = (event.clientY - rect.top) / rect.height - .5;
-    if (Math.hypot(x,y) < .09) return; // A press on the pivot has no defined angle.
-    setHour(Math.atan2(x,-y) * 12 / Math.PI);
+    return { x: (clientX - rect.left) / rect.width - .5, y: (clientY - rect.top) / rect.height - .5 };
   }
-  function endDialGesture(event?:PointerEvent) {
-    if (dialPointer === null || (event && event.pointerId !== dialPointer)) return;
-    const id = dialPointer; dialPointer = null;
+  function isDialGrabPoint(clientX: number, clientY: number) {
+    const { x, y } = dialCoords(clientX, clientY);
+    const radius = Math.hypot(x, y);
+    if (radius >= .22) return true;
+    const theta = hour * Math.PI / 12, ux = Math.sin(theta), uy = -Math.cos(theta);
+    const along = x * ux + y * uy, across = Math.abs(y * ux - x * uy);
+    return radius >= .10 && along >= .06 && along <= .42 && across <= .14;
+  }
+  function selectDialCoords(clientX: number, clientY: number) {
+    const { x, y } = dialCoords(clientX, clientY);
+    if (Math.hypot(x, y) < .08) return;
+    const next = (Math.round(Math.atan2(x, -y) * 12 / Math.PI) + 24) % 24;
+    if (next !== hour) setHour(next);
+  }
+  function endDialGesture() {
+    const id = dialPointer;
+    dialPointer = null;
+    dialTouchId = null;
     dial.classList.remove('dragging');
-    if (dial.hasPointerCapture(id)) dial.releasePointerCapture(id);
+    if (id !== null && dial.hasPointerCapture(id)) dial.releasePointerCapture(id);
   }
-  function dialRadius(point: {clientX:number; clientY:number}) {
-    const rect = dial.getBoundingClientRect();
-    return Math.hypot((point.clientX-rect.left)/rect.width-.5, (point.clientY-rect.top)/rect.height-.5);
-  }
-  on(dial,'touchstart',event=>{
+  on(dial,'touchstart', event => {
     if (!mobilePortrait) return;
     if (event.touches.length > 1) { endDialGesture(); return; }
-    if (dialRadius(event.touches[0]) >= .24) event.preventDefault();
-  },{passive:false});
+    const touch = event.touches[0];
+    if (!isDialGrabPoint(touch.clientX, touch.clientY)) return;
+    // Native touch takes ownership from the preceding compatibility pointerdown.
+    endDialGesture();
+    dialTouchId = touch.identifier;
+    event.preventDefault();
+    dial.focus({preventScroll:true});
+    dial.classList.add('dragging');
+    selectDialCoords(touch.clientX, touch.clientY);
+  }, {passive:false});
+  on(dial,'touchmove', event => {
+    if (dialTouchId === null) return;
+    const touch = [...event.touches].find(t => t.identifier === dialTouchId);
+    if (!touch) return;
+    event.preventDefault();
+    selectDialCoords(touch.clientX, touch.clientY);
+  }, {passive:false});
+  for (const type of ['touchend','touchcancel'] as const) on(dial,type,event => {
+    if (dialTouchId !== null && ![...event.touches].some(t => t.identifier === dialTouchId)) endDialGesture();
+  });
   on(document,'pointerdown',event=>{
     if (mobilePortrait && event.pointerType === 'touch' && !event.isPrimary) endDialGesture();
   },{capture:true});
   on(dial,'pointerdown', event => {
     if (!event.isPrimary || event.button !== 0 || dialPointer !== null) return;
-    if (mobilePortrait && event.pointerType === 'touch' && dialRadius(event) < .24) return;
-    dialPointer = event.pointerId; dial.setPointerCapture(dialPointer);
+    if (mobilePortrait && event.pointerType === 'touch' &&
+        (dialTouchId !== null || !isDialGrabPoint(event.clientX, event.clientY))) return;
+    dialPointer = event.pointerId;
+    dial.setPointerCapture(dialPointer);
     dial.focus({preventScroll:true}); dial.classList.add('dragging');
-    selectDialPoint(event); event.preventDefault();
+    selectDialCoords(event.clientX, event.clientY); event.preventDefault();
   });
-  on(dial,'pointermove', event => { if (event.pointerId === dialPointer) selectDialPoint(event); });
-  (['pointerup','pointercancel','lostpointercapture'] as const).forEach(type => on(dial,type,endDialGesture));
+  on(dial,'pointermove', event => {
+    if (event.pointerId === dialPointer) selectDialCoords(event.clientX, event.clientY);
+  });
+  for (const type of ['pointerup','pointercancel','lostpointercapture'] as const) on(dial,type,event => {
+    if (event.pointerId === dialPointer) endDialGesture();
+  });
   on(window,'blur', () => endDialGesture());
   on(dial,'keydown', event => {
     const change = ({ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1} as Record<string,number>)[event.key];
@@ -1110,7 +1144,6 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   function targetSelector(node:HTMLElement|null):string|null {
     if(!node)return null;
     if(node.id)return `#${CSS.escape(node.id)}`;
-    if(node.closest('.tl-opp-mobile-chips')) return `#newspaper .tl-opp-mobile-chips [data-window-id="${CSS.escape(node.dataset.windowId!)}"]`;
     if(node.matches('.journal-page-link'))return `#spreads > .journal-spread .journal-page-link[data-detail="${CSS.escape(node.dataset.detail!)}"]`;
     if(node.dataset.detail&&node.closest('#detail')&&node.matches('.window-time-chip,.table-open-btn')){
       const scope=node.matches('.window-time-chip')?'.window-time-chip':'.table-open-btn';
