@@ -6,6 +6,7 @@ import { createLocationProvider } from '../../providers/geocoding/provider';
 import { createLocationUpstream } from '../../providers/geocoding/upstream';
 import type { GenerationStore } from '../generation/store';
 import { shanghaiDay } from '../store/contracts';
+import { PUBLIC_DEMO_AI_PLACES, publicDemoEnabled } from '../../public-demo';
 
 // Background processes have no Next Data Cache context. The normal fixed
 // provider still validates normalization and the actual fetched-at age.
@@ -23,6 +24,7 @@ export const PROVINCIAL_CAPITALS = Object.freeze([
 const placeId = z.string().regex(/^geonames:[1-9]\d{0,15}$/);
 
 export function pinnedPlaceIds(value = process.env.HIKARI_JOURNAL_PINNED_PLACE_IDS): string[] {
+  if (publicDemoEnabled()) return [...PUBLIC_DEMO_AI_PLACES];
   const ids = value === undefined
     ? PROVINCIAL_CAPITALS.map(([, id]) => `geonames:${id}`)
     : z.array(placeId).max(100).parse(JSON.parse(value));

@@ -6,6 +6,7 @@ import { WorkspaceError } from '../../workspace/errors';
 import { createGenerationStore } from '../generation/store';
 import { registerJournalVisit } from '../places';
 import { wakeJournalWorker } from './wake';
+import { publicDemoEnabled } from '../../public-demo';
 const visitSchema = z.strictObject({ placeId: z.string().regex(/^geonames:[1-9]\d{0,15}$/) });
 const hash = (text: string) => createHash('sha256').update(text).digest();
 export function validTickAuthorization(
@@ -36,7 +37,7 @@ export function createJournalHttp(
             }),
         visit: (request: Request) =>
             route(async () => {
-                requireSameOrigin(request);
+                requireSameOrigin(request, publicDemoEnabled());
                 // Speculation/prefetch/polling is never a real visit, even if a caller
                 // mistakenly reuses this dedicated mutation route.
                 if (

@@ -2,14 +2,21 @@ import "server-only";
 import { tokenHash, requireAccount } from "./auth";
 import { query } from "./db";
 import { invalid, unavailable, WorkspaceError } from "./errors";
-export function requireSameOrigin(request: Request) {
+export function requireSameOrigin(request: Request, loopbackTunnel = false) {
     let expected = process.env.HIKARI_APP_ORIGIN;
     if (!expected && process.env.NODE_ENV !== "production")
         expected = "http://localhost:3000";
     if (!expected)
         throw unavailable();
     try {
-        if (new URL(expected).origin !== expected || request.headers.get("origin") !== expected || new URL(request.url).origin !== expected)
+        const publicUrl = new URL(expected);
+        // Next constructs request.url from its listener behind a loopback Tunnel.
+        // The tunnel preserves the public Host and sets the external scheme.
+        const targetMatches = loopbackTunnel
+            ? publicUrl.protocol === "https:" && request.headers.get("host") === publicUrl.host &&
+                request.headers.get("x-forwarded-proto") === "https"
+            : new URL(request.url).origin === expected;
+        if (publicUrl.origin !== expected || request.headers.get("origin") !== expected || !targetMatches)
             throw invalid();
     }
     catch {

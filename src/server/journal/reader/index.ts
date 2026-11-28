@@ -29,6 +29,7 @@ import {
     type CurrentTarget,
 } from '../store/runtime';
 import { assessPublishedContent, projectModelsAt, projectionEvent, verifyPublishedOriginal, type VerifiedPublishedOriginal } from './applicability';
+import { isWeatherOnlyPlace } from '../../public-demo';
 export function emptyJournalModels(
     target: SourceTarget,
     now: string,
@@ -121,6 +122,7 @@ export function createJournalReader(
         snapshotRetry = true,
     ) {
         const key = DayKeySchema.parse(keyInput);
+        const weatherOnly = isWeatherOnlyPlace(key.placeId);
         const now = store.instant().toISOString();
         const currentSlot = scheduledEditionSlot(now);
         const state = await store.read(key);
@@ -269,7 +271,7 @@ export function createJournalReader(
         let body = createDataOnlyContent(models, fusion, [], 'empty');
         let result: ReturnType<typeof assessPublishedContent> | null = null;
         let auditId: string | null = null;
-        const config = (
+        const config = weatherOnly ? undefined : (
             await store
                 .pool()
                 .query("SELECT version,enabled FROM site_inference_configs WHERE id='site'")
@@ -385,6 +387,7 @@ export function createJournalReader(
         if (weatherRefresh) await options.wake?.();
         // Work registration is a DB-only idempotent side effect. It never renews a visit.
         if (
+            !weatherOnly &&
             currentSlot !== null &&
             expected &&
             inputs &&
@@ -510,10 +513,17 @@ export function createJournalReader(
                 } else throw error;
             }
         const pendingWork = state.jobs.some((job) =>
-            (currentSlot !== null || job.kind === 'check') &&
+            ((!weatherOnly && currentSlot !== null) || job.kind === 'check') &&
             ['queued', 'leased', 'retry_wait', 'generating', 'validating', 'ready'].includes(job.status),
         );
-        const recordedEdition = state.edition && state.edition.localDate === key.localDate ? {
+        let status: 'published' | 'preparing' | 'updating' | 'data-only' = 'data-only';
+        if (result?.applicable) status = 'published';
+        else if (weatherOnly) {
+            if (!latest) status = 'preparing';
+            else if (pendingWork || weatherRefresh) status = 'updating';
+        } else if (!legacy && (currentSlot === null || config?.enabled) && (pendingWork || refreshEventId))
+            status = 'preparing';
+        const recordedEdition = !weatherOnly && state.edition && state.edition.localDate === key.localDate ? {
             id: state.edition.id,
             edition: state.edition.edition,
             slot: editionSlotFromInstant(state.edition.payload.body.asOf),
@@ -524,13 +534,9 @@ export function createJournalReader(
             // Internal adapters derive legacy observations from this same checked snapshot.
             // Public serialization selects observer fields and excludes the spatial grid.
             models,
-            editorialDisabled: !config?.enabled,
+            editorialDisabled: !weatherOnly && !config?.enabled,
             backgroundUpdating: pendingWork || !!refreshEventId || !!weatherRefresh,
-            status: result?.applicable
-                ? ('published' as const)
-                : !legacy && (currentSlot === null || config?.enabled) && (pendingWork || refreshEventId)
-                  ? ('preparing' as const)
-                  : ('data-only' as const),
+            status,
             body,
             edition: result?.applicable && state.edition && recordedEdition
                 ? { ...recordedEdition, digest: state.edition.digest, evidenceId: state.edition.evidenceId }
@@ -552,7 +558,8 @@ export function createJournalReader(
             auditId,
             invalidationReasons:
                 result?.reasons ??
-                (legacy ? ['legacy-content-schema'] : expired ? ['source-expired'] : currentSlot !== null && !authority ? ['authority-changed'] : []),
+                (!weatherOnly && legacy ? ['legacy-content-schema'] : expired ? ['source-expired'] :
+                    !weatherOnly && currentSlot !== null && !authority ? ['authority-changed'] : []),
             versions:
                 inputs && config
                     ? generationVersions(

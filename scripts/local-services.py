@@ -79,7 +79,7 @@ def stop_children(children):
         child.wait()
 
 
-def supervise():
+def supervise(public_demo=False):
     stopping = False
 
     def request_shutdown(_signal, _frame):
@@ -88,14 +88,19 @@ def supervise():
 
     signal.signal(signal.SIGTERM, request_shutdown)
     signal.signal(signal.SIGINT, request_shutdown)
-    env = {
-        **os.environ,
-        "HIKARI_APP_ORIGIN": ORIGIN,
-        "HIKARI_JOURNAL_SOCKET": str(WAKE),
-        "HIKARI_LOCAL_JOURNAL_VISITS_SINCE": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
-    }
+    env = {**os.environ, "HIKARI_JOURNAL_SOCKET": str(WAKE)}
+    if public_demo:
+        env.update(HIKARI_PUBLIC_DEMO="1", NODE_ENV="production")
+        env.pop("HIKARI_LOCAL_JOURNAL_VISITS_SINCE", None)
+        web_command = ["start", "--hostname", "127.0.0.1", "--port", "3310"]
+    else:
+        env.update(
+            HIKARI_APP_ORIGIN=ORIGIN,
+            HIKARI_LOCAL_JOURNAL_VISITS_SINCE=datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+        )
+        web_command = ["dev", "--hostname", HOST, "--port", str(PORT)]
     commands = {
-        "web": ["node", "node_modules/next/dist/bin/next", "dev", "--hostname", HOST, "--port", str(PORT)],
+        "web": ["node", "node_modules/next/dist/bin/next", *web_command],
         "worker": [*SERVER_NODE, "scripts/journal-worker.ts"],
     }
 
@@ -129,14 +134,14 @@ def supervise():
                     retry_web = False
                 try:
                     connection, _ = listener.accept()
-                except TimeoutError:
+                except socket.timeout:
                     continue
                 with connection:
                     connection.settimeout(0.5)
                     try:
                         if connection.recv(16) == b"stop":
                             break
-                    except TimeoutError:
+                    except socket.timeout:
                         pass
     finally:
         stop_children(children)
@@ -211,6 +216,10 @@ if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["supervise"]:
             supervise()
+        elif sys.argv[1:] == ["serve-public-demo"]:
+            with (STATE / "run.lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                supervise(public_demo=True)
         else:
             with (STATE / "operation.lock").open("a") as operation, (STATE / "run.lock").open("a") as run_lock:
                 fcntl.flock(operation, fcntl.LOCK_EX)

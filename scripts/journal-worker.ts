@@ -6,6 +6,7 @@ import { createJournalScheduler } from '../src/server/journal/scheduler';
 import { diagnosticCode } from '../src/server/journal/store/diagnostics';
 import { journalSocketPath } from '../src/server/journal/runtime/wake';
 import { closeDatabase } from '../src/server/workspace/db';
+import { publicDemoEnabled } from '../src/server/public-demo';
 const visitCutoff = process.env.HIKARI_LOCAL_JOURNAL_VISITS_SINCE;
 const visitedSince = visitCutoff === undefined ? undefined : new Date(visitCutoff);
 if (visitedSince && !Number.isFinite(visitedSince.getTime()))
@@ -67,7 +68,9 @@ function wake() {
                 .query(
                     "UPDATE journal_runtime_control SET acknowledged_at=wake_requested_at WHERE id='worker'",
                 );
-            while (!stop.signal.aborted && (await scheduler.checkOne(stop.signal))) {}
+            while (!stop.signal.aborted && (await scheduler.checkOne(stop.signal))) {
+                if (publicDemoEnabled()) generate();
+            }
         } while (checkPending && !stop.signal.aborted);
     })()
         .catch((error) => report('journal-check-drain-failed', error))
@@ -94,9 +97,9 @@ await new Promise<void>((resolve, reject) => {
 });
 await chmod(path, 0o600);
 // Checks remain independent throughout a 15-minute call or a six-hour drain.
-// Idle workers do no DB polling; the short cron service supplies the next wake.
+// The single-host demo also wakes when idle. Railway uses its separate cron.
 const hourly = setInterval(() => {
-    if (checking || generating) wake();
+    if (publicDemoEnabled() || checking || generating) wake();
 }, 60000);
 wake();
 for (const signal of ['SIGTERM', 'SIGINT'] as const)

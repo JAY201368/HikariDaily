@@ -38,9 +38,9 @@ export function journalIdentity(journal: SharedJournalRead) {
 }
 export function journalStatus(journal: SharedJournalRead) {
     const status = journal.status === 'preparing'
-        ? (scheduledEditionSlot(journal.projectedAt) === null ? '正在准备当地天气数据。'
+        ? (journal.weatherOnly || scheduledEditionSlot(journal.projectedAt) === null ? '正在准备当地天气数据。'
             : journal.latest ? '当地天气已就绪，首期日刊正在准备。' : '正在准备当地天气与首期日刊。')
-        : journal.status === 'updating' ? '日刊正在更新，当前阅读天气与摄影数据版。'
+        : journal.status === 'updating' ? (journal.weatherOnly ? '正在更新当地天气数据。' : '日刊正在更新，当前阅读天气与摄影数据版。')
             : journal.status === 'storage-unavailable' ? '共享日刊存储暂不可用。'
                 : journal.edition ? editionSlotLabel(journal.edition.slot) : '天气与摄影数据版';
     return `${status}${journal.backgroundUpdating ? ' · 后台正在检查或更新' : ''}`;
@@ -265,6 +265,7 @@ function footerUnknownSummary(body: Body, briefing: Briefing) {
 }
 
 function editorialNotice(journal: SharedJournalRead) {
+    if (journal.weatherOnly) return journal.latest ? '本期为天气与摄影数据版。' : '正在准备当地天气数据。';
     if (journal.editorialDisabled) return '本站编辑部今日暂歇笔墨（站点尚未启用 AI 撰稿），本期以天气与摄影数据版为您播报光影与气象实况。';
     if (scheduledEditionSlot(journal.projectedAt) === null) return '夜色还未退场，总编与编辑部也在等第一杯早茶落肚。晨刊将于北京时间 08:00 准时付印；在这之前，今日光线、气象图谱与候选拍摄时段已经提前就位，早起赶光的您不妨先按图索骥。';
     if (journal.status === 'preparing') return journal.latest

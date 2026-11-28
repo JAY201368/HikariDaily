@@ -63,6 +63,7 @@ import { createJournalReader, targetSnapshot } from '../reader';
 import { assessPublishedContent, projectModelsAt, projectionEvent } from '../reader/applicability';
 import { prepareDataOnlyCheck } from '../runtime/preparation';
 import { synchronizePinnedPlaces } from '../places';
+import { isWeatherOnlyPlace } from '../../public-demo';
 import {
     assertActivePublication,
     nextQueuedPlace,
@@ -222,7 +223,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             input.signal = controller.signal;
             const { enabled } = await config();
             const slot = scheduledEditionSlot(input.now);
-            if (!enabled || slot === null || place.check_hour === PRE_MORNING_CHECK_HOUR) {
+            if (!enabled || isWeatherOnlyPlace(lease.placeId) || slot === null || place.check_hour === PRE_MORNING_CHECK_HOUR) {
                 await store.completeCheck(lease, prepareDataOnlyCheck(input));
                 if (!enabled) controllers.get(lease.placeId)?.controller.abort();
                 return true;

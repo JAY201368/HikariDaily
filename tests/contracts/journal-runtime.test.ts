@@ -32,6 +32,7 @@ import {
     registerJournalVisit,
     synchronizePinnedPlaces,
     PROVINCIAL_CAPITALS,
+    pinnedPlaceIds,
 } from '../../src/server/journal/places';
 import {
     generationFixture,
@@ -108,6 +109,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
     });
     function setup(
         options: {
+            id?: string;
             model?: ReturnType<typeof syntheticModel>;
             loadChange?: (e: ReturnType<typeof generationFixture>['evidence']) => void;
             knowledge?: typeof syntheticKnowledge;
@@ -119,7 +121,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         } = {},
     ) {
         const errors: unknown[] = [];
-        const id = `geonames:${++next}`;
+        const id = options.id ?? `geonames:${++next}`;
         const model = options.model ?? syntheticModel();
         const store = createGenerationStore({ pool, now });
         let loads = 0;
@@ -193,6 +195,38 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
     async function drainChecks(s: ReturnType<typeof setup>) {
         while (await s.scheduler.checkOne()) {}
     }
+
+    it('keeps public-demo weather outside the six-city AI list, including existing queued work', async () => {
+        const queued = setup();
+        await queued.visit();
+        await drainChecks(queued);
+        expect(await nextQueuedPlace(queued.store)).toBe(queued.id);
+
+        vi.stubEnv('HIKARI_PUBLIC_DEMO', '1');
+        try {
+            expect(pinnedPlaceIds('[]')).toEqual([
+                'geonames:1816670', 'geonames:1796236', 'geonames:1809858',
+                'geonames:1795565', 'geonames:1799962', 'geonames:1800163',
+            ]);
+            expect(await nextQueuedPlace(queued.store)).toBeNull();
+            const outside = setup();
+            const allowed = setup({ id: 'geonames:1795565' });
+            await outside.visit();
+            await allowed.visit();
+            await drainChecks(outside);
+            expect(await workCounts(outside.id)).toEqual({ weather: 1, ai: 0, refresh: 0 });
+            const reader = createJournalReader(outside.store);
+            for (const key of [outside.key, queued.key])
+                expect(await reader.read(key)).toMatchObject({
+                    status: 'data-only', backgroundUpdating: false,
+                    body: { mode: 'data-only' }, recordedEdition: null, refreshEventId: null,
+                    latest: { checkSequence: expect.any(Number) },
+                });
+            expect(await nextQueuedPlace(outside.store)).toBe(allowed.id);
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
 
     it('scopes local worker checks, generation and retries to visits in this session', async () => {
         const previous = setup();

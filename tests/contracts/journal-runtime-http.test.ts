@@ -58,6 +58,28 @@ describe('journal bounded authenticated runtime entries', () => {
         expect(visit).toHaveBeenCalledTimes(1);
         vi.unstubAllEnvs();
     });
+    it('binds public-demo visits to the HTTPS tunnel host and browser origin', async () => {
+        vi.stubEnv('HIKARI_PUBLIC_DEMO', '1');
+        vi.stubEnv('HIKARI_APP_ORIGIN', 'https://demo.example');
+        const visit = vi.fn(async () => ({
+            place: { placeId: 'geonames:1668341', activeUntil: '2026-11-20T00:00:00Z' },
+            check: { created: true },
+        }));
+        const http = createJournalHttp({ wake: async () => true, visit: visit as never });
+        const submit = (extra = {}) => request({ placeId: 'geonames:1668341' }, '', {
+            host: 'demo.example', 'x-forwarded-proto': 'https', origin: 'https://demo.example', ...extra,
+        });
+        try {
+            expect((await http.visit(submit({ origin: 'https://other.example' }))).status).toBe(403);
+            expect((await http.visit(submit({ host: 'other.example', 'x-forwarded-host': 'demo.example' }))).status).toBe(403);
+            expect((await http.visit(submit({ 'x-forwarded-proto': 'http' }))).status).toBe(403);
+            expect(visit).not.toHaveBeenCalled();
+            expect((await http.visit(submit())).status).toBe(202);
+            expect(visit).toHaveBeenCalledOnce();
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
 });
 describe('Taipei normal location provider compatibility', () => {
     it('resolves the verified fixed GeoNames record and three aliases without widening the regional boundary', async () => {

@@ -3,6 +3,7 @@ import { getBriefing, briefingFailure } from "../server/briefing-service";
 import { headers } from "next/headers";
 import { registerBriefingNavigation } from "../server/briefing-service/navigation";
 import { BriefingClient } from "../components/prototype-frontend";
+import { publicDemoEnabled } from "../server/public-demo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,7 +17,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
   const result = params.place === undefined ? null : typeof params.place !== "string"
     ? briefingFailure("INVALID_LOCATION") : await getBriefing(params.place);
   return <>
-    <BriefingClient initialPlace={params.place === undefined ? null : typeof params.place === "string" ? params.place : ""} initialGenre={genre.success ? genre.data : "landscape"} initialResult={result} initialVisitRegistered={initialVisitRegistered} />
+    <BriefingClient initialPlace={params.place === undefined ? null : typeof params.place === "string" ? params.place : ""} initialGenre={genre.success ? genre.data : "landscape"} initialResult={result} initialVisitRegistered={initialVisitRegistered} localPlannerOnly={publicDemoEnabled()} />
     {typeof params.place === "string" && result?.journal && <noscript><p className="empty-state"><a href={`/?${new URLSearchParams({ place: params.place, genre: genre.success ? genre.data : "landscape" })}`}>重新读取日刊</a></p></noscript>}
   </>;
 }

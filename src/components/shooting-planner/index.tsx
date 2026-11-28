@@ -16,8 +16,8 @@ import { plannerHtml } from './template';
 import { turnPlannerCover } from './cover-motion';
 import './shell.css';
 
-type Props = { briefing?: Briefing; hour: number | null; genre: Genre; advice: AdviceEnhancementResult | null };
-export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
+type Props = { briefing?: Briefing; hour: number | null; genre: Genre; advice: AdviceEnhancementResult | null; localOnly?: boolean };
+export function ShootingPlanner({ briefing, hour, genre, advice, localOnly = false }: Props) {
   const { owner, registerPlannerSync } = useWorkspaceAccount();
   const dialog = useRef<HTMLDialogElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -241,7 +241,7 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
     document.addEventListener('click', collect);
     return () => document.removeEventListener('click', collect);
   });
-  const visibleMessage = !owner && message === '本机计划 · 自动保存到此浏览器' ? '未登录，计划保存到本地' : message;
+  const visibleMessage = !localOnly && !owner && message === '本机计划 · 自动保存到此浏览器' ? '未登录，计划保存到本地' : message;
   function closeOnGlassClick(event: ReactMouseEvent<HTMLDialogElement>) {
     if (root.current?.querySelector('dialog[open]')) return;
     const path = event.nativeEvent.composedPath();

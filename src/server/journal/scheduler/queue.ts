@@ -5,6 +5,7 @@ import type { GenerationStore } from '../generation/store';
 import { LEASED_STATES } from '../jobs/policy';
 import { shanghaiDay, type Lease } from '../store/contracts';
 import { JournalTargetChangedError } from '../store/diagnostics';
+import { PUBLIC_DEMO_AI_PLACES, publicDemoEnabled } from '../../public-demo';
 // Authentication-wide slot, deliberately independent of HTTP workers/instances.
 const GENERATION_LOCK = 74190110;
 export async function withGenerationSlot<T>(
@@ -60,6 +61,7 @@ export async function nextQueuedPlace(store: GenerationStore, visitedSince?: Dat
         await store.pool().query(
             `SELECT q.place_id FROM journal_runtime_queue q JOIN journal_places p ON p.id=q.place_id
       WHERE ($3::timestamptz IS NULL OR (p.last_visited_at>=$3 AND p.active_until>$1))
+      AND ($4::text[] IS NULL OR q.place_id=ANY($4::text[]))
       AND (EXISTS(
         SELECT 1 FROM journal_jobs j
         JOIN journal_days d ON d.place_id=j.place_id AND d.local_date=j.local_date
@@ -71,7 +73,7 @@ export async function nextQueuedPlace(store: GenerationStore, visitedSince?: Dat
         WHERE r.place_id=q.place_id AND ${CURRENT_REFRESH_ELIGIBILITY_SQL}
       ))
       ORDER BY q.last_turn,q.first_waiting_at,q.place_id LIMIT 1`,
-            [now, shanghaiDay(now), visitedSince ?? null],
+            [now, shanghaiDay(now), visitedSince ?? null, publicDemoEnabled() ? PUBLIC_DEMO_AI_PLACES : null],
         )
     ).rows[0];
     return row?.place_id ?? null;
@@ -132,8 +134,9 @@ export async function nextRetryAt(store: GenerationStore, visitedSince?: Date): 
       LEFT JOIN journal_runtime_queue q ON q.place_id=j.place_id
       WHERE (j.status='retry_wait' OR (j.status=ANY($4::text[]) AND j.lease_expires_at IS NOT NULL))
         AND ${CURRENT_JOB_ELIGIBILITY_SQL}
+        AND (j.kind='check' OR $5::text[] IS NULL OR j.place_id=ANY($5::text[]))
         AND ($3::timestamptz IS NULL OR (p.last_visited_at>=$3 AND p.active_until>$1))`,
-            [now, shanghaiDay(now), visitedSince ?? null, LEASED_STATES],
+            [now, shanghaiDay(now), visitedSince ?? null, LEASED_STATES, publicDemoEnabled() ? PUBLIC_DEMO_AI_PLACES : null],
         )
     ).rows[0];
     return row?.due ? new Date(row.due) : null;

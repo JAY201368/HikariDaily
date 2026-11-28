@@ -12,6 +12,7 @@ import { databaseUnavailable } from '../journal/store';
 import { projectSharedBriefing } from './shared-projection';
 import { briefingFailure } from './result';
 import type { BriefingDependencies, BriefingResult } from './contracts';
+import { isWeatherOnlyPlace } from '../public-demo';
 
 export type SharedBriefingDependencies = Pick<BriefingDependencies, 'clock' | 'resolveLocation'> & { reader: Pick<JournalReader, 'read'> };
 /** Public reads never execute the old weather graph or an account model. */
@@ -50,6 +51,7 @@ export function createSharedBriefingService(deps: SharedBriefingDependencies) {
           schemaVersion: 'shared-journal-read-v1', status: read.status === 'place-not-registered' ? 'preparing' : read.status,
           backgroundUpdating: read.status === 'place-not-registered' || ('backgroundUpdating' in read && read.backgroundUpdating),
           ...('editorialDisabled' in read && read.editorialDisabled ? { editorialDisabled: true } : {}),
+          ...(isWeatherOnlyPlace(id) ? { weatherOnly: true } : {}),
           location: viewLocation, localDate, projectedAt: now, body, projection, modelDetails: projectModelDetails(models),
           edition: read.edition, recordedEdition: 'recordedEdition' in read ? read.recordedEdition : null,
           latest: 'latest' in read ? read.latest : null,
