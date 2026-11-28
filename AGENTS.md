@@ -47,7 +47,7 @@
 
 ## Layout scope
 
-- Desktop layout is the current design and acceptance target. Do not perform narrow-screen/mobile layout checks or add mobile adaptation requirements unless the user explicitly restores that scope (2026-11-13).
+- Desktop (`>= 1024px`, benchmark `1440×900`) and mobile portrait (`< 768px`, primary `360–430px`, plus `768–1023px` tablet transition) are both active design and acceptance targets (mobile scope explicitly restored and agreed on 2026-11-28). Follow [docs/MOBILE_DESIGN.md](docs/MOBILE_DESIGN.md) for mobile carriers, breakpoints, interactions, and phased rollout while preserving zero regression on desktop.
 
 ## Proportionate verification
 
