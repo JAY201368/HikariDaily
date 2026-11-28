@@ -39,8 +39,9 @@ Node.js `>=24.3.0 <25`，`.nvmrc` 为 `24.3.0`；pnpm `11.26.0`。依赖精确�
 | --- | --- |
 | `make public-start` | 加载已安装的应用和隧道 LaunchAgent |
 | `make public-stop` | 先卸载隧道，再卸载应用及其 worker，公网演示站随即下线 |
+| `make public-restart` | 停止成功后重新启动公网演示站 |
 
-两条命令可重复执行。停止持续到手动启动或下次登录，LaunchAgent 配置仍保留登录时自动加载。应用与隧道日志位于 `~/.config/hikari-public-demo/`。本地开发服务由上节的 `make start` 和 `make stop` 管理，使用端口 `3000`。
+启动和停止命令可重复执行。停止持续到手动启动或下次登录，LaunchAgent 配置仍保留登录时自动加载。应用与隧道日志位于 `~/.config/hikari-public-demo/`。本地开发服务由上节的 `make start` 和 `make stop` 管理，使用端口 `3000`。
 
 ## 后端图与能力扩展
 

@@ -1,4 +1,4 @@
-.PHONY: start codex-start ds-start stop public-start public-stop
+.PHONY: start codex-start ds-start stop public-start public-stop public-restart
 
 CODEX_PROFILE ?= default
 DEEPSEEK_PROFILE ?= local-deepseek
@@ -43,3 +43,6 @@ public-stop:
 			done; \
 		fi; \
 	done
+
+public-restart: public-stop
+	@$(MAKE) public-start
