@@ -230,12 +230,19 @@ test('genre buttons, URL, history, memory and mobile native horizontal reader',a
  await expect(page.locator('#spreads > .spread[data-genre="2"]').first()).toContainText(result.journal!.body!.editorial!.chapters.street!.lead);await screenshot(page,'street-book');
  await page.goBack();await expect(page).toHaveURL(/genre=portrait/);await expect(page.locator('#book-nav button[data-genre="1"]')).toHaveAttribute('aria-current','');await expect(page.locator('#turn-leaf')).toBeHidden();
  if(test.info().project.name!=='wide'){
+  // Chapters can span several printed spreads. Swipe across the actual chapter boundary.
+  const streetStart = await page.locator('#spreads > .spread').evaluateAll(pages => pages.findIndex(n => n.getAttribute('data-genre') === '2'));
+  const spreads = page.locator('#spreads');
+  await spreads.evaluate((n, index) => n.scrollTo({left:n.clientWidth * (index - 1),behavior:'instant'}), streetStart);
+  await expect(spreads.locator(':scope > .spread').nth(streetStart-1)).toHaveAttribute('aria-hidden','false');
+  await expect(page.locator('#turn-leaf')).toBeHidden();
   if(test.info().project.name==='narrow'){
+   await spreads.evaluate(n => n.scrollIntoView({block:'start',behavior:'instant'}));
    const session=await page.context().newCDPSession(page);
    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:330,y:380}]});
    for(const x of [290,230,170,110,50])await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:380}]});
    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await session.detach();
-  }else await page.locator('#spreads').evaluate(n=>n.scrollTo({left:n.clientWidth*2,behavior:'instant'}));
+  }else await spreads.evaluate((n,index)=>n.scrollTo({left:n.clientWidth*index,behavior:'instant'}),streetStart);
   await expect(page).toHaveURL(/genre=street/);await expect(page.locator('#book-nav')).toBeVisible();
   expect(await page.locator('#spreads').evaluate(n=>getComputedStyle(n).scrollSnapType)).toContain('x');
  }
@@ -299,7 +306,10 @@ test('missing/conflicting/stale/unavailable payload preserves semantics and sola
 
 test('native reversible fold ends in the bag and scrolling never extracts a peer',async({page})=>{
  await open(page);if(test.info().project.name==='reduced-motion')await page.locator('#motion-toggle').click();await readInstruments(page);
- for(const p of [.12,.23,.32,.39,.32,.23,.12]){await scene(page,p);await expect(page.locator('#handbook')).toHaveAttribute('data-phase','docked');await expect(page.locator('#peer-reader')).not.toBeVisible();await expect(page.locator('#subscription')).toHaveAttribute('data-phase','docked');}
+ for(const p of [.12,.23,.32,.39,.32,.23,.12]){
+  if (test.info().project.name==='wide') await scene(page,p);
+  else await page.evaluate(fraction=>scrollTo({top:document.documentElement.scrollHeight*fraction,behavior:'instant'}),p);
+  await expect(page.locator('#handbook')).toHaveAttribute('data-phase','docked');await expect(page.locator('#peer-reader')).not.toBeVisible();await expect(page.locator('#subscription')).toHaveAttribute('data-phase','docked');}
  await openBagObject(page,'handbook');await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
  await page.keyboard.press('Escape');await expect(page.locator('#handbook')).toHaveAttribute('data-phase','docked');
  await openBagObject(page,'subscription');await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');await expect(page.locator('#place')).toBeEditable();
@@ -310,6 +320,15 @@ test('the visible newspaper hands off in place and both hinges reverse continuou
  await open(page);
  if(test.info().project.name==='reduced-motion')await page.locator('#motion-toggle').click();
  const compact=test.info().project.name!=='wide';
+ if (compact) {
+  await page.locator('[data-mobile-open-bag]').click();
+  await expect(page.locator('.bag-mobile-canvas')).toBeInViewport();
+  await expect(page.locator('#folding .fold-panel')).toHaveCount(0);
+  await expect(page.locator('#newspaper')).not.toHaveAttribute('inert','');
+  await page.locator('.mobile-folded-paper').click();
+  await expect(page.locator('.mast-title')).toBeInViewport();
+  return;
+ }
  const flow=await page.locator('body').evaluate(n=>n.classList.contains('flow-paper'));
  const handoff=await page.locator('#journey').evaluate((n,fromFlow)=>(n as HTMLElement).offsetTop+(fromFlow?0:Number((n as HTMLElement).dataset.readingDistance)*.035),compact||flow);
  async function at(y:number){await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),y);await page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));}
@@ -592,14 +611,15 @@ test('physical handbook keeps its shell and correct double-sided leaf at print s
   if(test.info().project.name==='reduced-motion'){await button.click();return;}
   // The real click starts the animation synchronously. Pause in the first
   // mutation callback so slow machines inspect the same intermediate frame.
-  await leaf.evaluate(node=>{
+  const sampleTime=test.info().project.name==='wide'?210:170;
+  await leaf.evaluate((node,sampleTime)=>{
    const observer=new MutationObserver(()=>{
     const animation=node.getAnimations()[0];
     if(!animation)return;
-    observer.disconnect();animation.pause();animation.currentTime=210;
+    observer.disconnect();animation.pause();animation.currentTime=sampleTime;
    });
    observer.observe(node,{attributes:true,attributeFilter:['style']});
-  });
+  },sampleTime);
   await button.click();
   await expect(leaf).toBeVisible();
   await expect.poll(()=>leaf.evaluate(node=>node.getAnimations()[0]?.playState)).toBe('paused');
@@ -630,4 +650,137 @@ test('physical handbook keeps its shell and correct double-sided leaf at print s
  const genre=await next.getAttribute('data-genre');
  await expect(reader.locator(`#book-nav [data-genre="${genre}"]`)).toHaveAttribute('aria-current','');
  await turn(false);await expect(first).toHaveAttribute('aria-hidden','false');
+});
+
+for (const [width, height] of [[360,640], [375,667], [390,844], [430,932]]) {
+ test(`portrait paper, instruments and readers at ${width}×${height}`, async ({page}, info) => {
+  test.skip(info.project.name !== 'narrow', 'Portrait touch viewport matrix');
+  await page.setViewportSize({width,height});
+  const result = browserJournal();
+  const sun = result.journal!.body!.sunset;
+  const frame = result.journal!.modelDetails!.sunset.sequence[0];
+  sun.peak = {score:.7,azimuthRange:[250,280],elevationRange:[5,20],pressureHpa:500,frameId:frame.id,at:frame.at,level:4,frameScore:.6};
+  await page.route('**/api/workspace/auth/session', route => route.fulfill({json:{data:{id:'mobile-photo',username:'摄影师',email:'photo@example.com'},error:null}}));
+  await page.route('**/api/workspace/model', route => route.fulfill({json:{data:{configured:false,version:0},error:null}}));
+  await open(page,'landscape',result);
+  await expect(page.locator('body')).toHaveClass(/mobile-portrait/);
+  const fits = () => page.evaluate(() => [document.documentElement,document.body].every(n => n.scrollWidth <= innerWidth));
+  expect(await fits()).toBe(true);
+  const toolbar = page.locator('.site-header');
+  expect((await toolbar.boundingBox())!.height).toBe(54);
+  for (const selector of ['.brand','.header-location','#motion-toggle','.header-account']) {
+    const box = (await toolbar.locator(selector).boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(54);
+  }
+  const paper = page.locator('#newspaper');
+  const bars = await paper.locator('.tl-opp-bar').count();
+  for (const key of ['morning','daytime','evening']) {
+    const tab=paper.locator(`[data-paper-period="${key}"]`);
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-pressed','true');
+    const visibleBars=paper.locator('.tl-opp-bar:visible');
+    const chips=paper.locator('.tl-opp-mobile-chips button');
+    expect(await chips.count()).toBe(await visibleBars.count());
+    await expect(paper.locator('.tl-opp-bar')).toHaveCount(bars);
+    if (!await chips.count()) { await expect(paper.locator('.tl-period-empty')).toBeVisible(); continue; }
+    const chip=chips.first();
+    expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(paper.locator(`.tl-opp-bar[data-window-id="${await chip.getAttribute('data-window-id')}"]`)).toHaveAttribute('data-detail',(await chip.getAttribute('data-detail'))!);
+    await chip.click(); await expect(page.locator('#detail')).toBeVisible();
+    await page.locator('#close-detail').click();
+    await expect(chip).toBeFocused();
+  }
+  const order = await paper.locator('.journal-dispatch,.journal-atlas>section,.journal-book-guide').evaluateAll(nodes =>
+    nodes.sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).map(n=>n.querySelector('h3')!.textContent));
+  expect(order).toEqual(['今日总编手记','今日光线','晚霞观察','外拍手册导览']);
+  const compass = (await paper.locator('.sunset-compass').boundingBox())!;
+  const elevation = (await paper.locator('.sunset-elevation').boundingBox())!;
+  expect(compass.x + compass.width).toBeLessThanOrEqual(elevation.x);
+  expect(elevation.x + elevation.width).toBeLessThan(width);
+  expect(compass.y + compass.height).toBeCloseTo(elevation.y + elevation.height,0);
+  await paper.locator('[data-mobile-open-bag]').click();
+  const canvas=page.locator('.bag-mobile-canvas');
+  await expect(canvas).toBeInViewport({ratio:.95});
+  await expect(page.locator('#folding')).toBeEmpty();
+  const pulls=await canvas.locator('.planner-pull,.handbook-pull,.subscription-pull').evaluateAll(nodes=>nodes.map(n=>{
+    const r=n.getBoundingClientRect();
+    return {width:r.width,height:r.height,left:r.left,right:r.right,top:r.top,bottom:r.bottom,
+      hit:n.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))};
+  }));
+  expect(pulls).toHaveLength(3);
+  pulls.forEach((a,i)=>{
+    expect(a.hit).toBe(true);expect(Math.min(a.width,a.height)).toBeGreaterThanOrEqual(44);
+    expect(a.left).toBeGreaterThanOrEqual(0);expect(a.right).toBeLessThanOrEqual(width);
+    for (const b of pulls.slice(i+1)) expect(Math.max(a.left-b.right,b.left-a.right,a.top-b.bottom,b.top-a.bottom)).toBeGreaterThanOrEqual(8);
+  });
+  const cells=page.locator('.bag-mobile-readouts button');
+  const boxes=await cells.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+  expect(boxes).toHaveLength(4);expect(boxes[0].y).toBe(boxes[1].y);expect(boxes[0].x).toBe(boxes[2].x);expect(boxes[2].y).toBeGreaterThan(boxes[0].y);
+  await cells.first().click();await expect(page.locator('#detail h2')).toHaveText('风');
+  await page.locator('#close-detail').click();await expect(cells.first()).toBeFocused();
+  const dial=page.locator('#hour-dial');
+  await dial.press('End');
+  await expect(cells.first().locator('strong')).toHaveText(result.data!.interpretation.hours[23].wind.label);
+  await dial.evaluate(n=>n.scrollIntoView({block:'center',behavior:'instant'}));
+  const gesture = await page.context().newCDPSession(page);
+  const dialBox=(await dial.boundingBox())!, x=dialBox.x+dialBox.width/2,y=dialBox.y+dialBox.height/2;
+  const before=await page.evaluate(()=>scrollY);
+  await gesture.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  for (const delta of [10,30,55,80]) await gesture.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+delta}]});
+  await gesture.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await expect.poll(()=>page.evaluate(()=>scrollY)).toBeLessThan(before-10);
+  await expect(dial).toHaveAttribute('aria-valuenow','23');
+  await dial.evaluate(n=>n.scrollIntoView({block:'center',behavior:'instant'}));
+  const ring=(await dial.boundingBox())!;
+  await gesture.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:ring.x+.85*ring.width,y:ring.y+.5*ring.height}]});
+  await gesture.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:ring.x+.5*ring.width,y:ring.y+.85*ring.height}]});
+  await gesture.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await gesture.detach();
+  await expect(dial).toHaveAttribute('aria-valuenow','12');
+  await page.locator('.hour-details').click();
+  const region=page.locator('.hours-scroll');
+  expect(await region.evaluate(n=>n.scrollLeft)).toBeGreaterThan(400);
+  await page.locator('[data-jump-hour="00"]').click();await expect.poll(()=>region.evaluate(n=>n.scrollLeft)).toBeLessThan(3);
+  await page.locator('[data-jump-hour="selected"]').click();await expect.poll(()=>region.evaluate(n=>n.scrollLeft)).toBeGreaterThan(400);
+  await page.locator('#close-detail').click();
+  await page.locator('#now-hour').click();await expect(dial).toHaveAttribute('aria-valuenow','8');
+  await page.locator('.subscription-pull').click();
+  await expect(page.locator('.mobile-peer-top h2')).toBeFocused();
+  await page.locator('.mobile-peer-top button').click();await expect(page.locator('.subscription-pull')).toBeFocused();
+  await page.locator('.mobile-folded-paper').click();
+  await expect(paper.locator('.mast-title')).toBeInViewport();
+  await paper.locator('[data-detail="timeline"]').click();
+  const toggle=page.locator('#detail .detail-toc-toggle');
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await toggle.click();await page.locator('#detail .detail-toc-link').last().click();
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await page.locator('#close-detail').click();
+  await toolbar.getByRole('button',{name:'账户菜单'}).click();
+  await page.getByRole('button',{name:'账户设置'}).click();
+  const account=page.locator('.workspace-account-dialog');
+  await expect(account.locator('.account-entry').first()).toHaveCSS('flex-direction','column');
+  await account.getByRole('button',{name:'模型',exact:true}).click();
+  await expect(account.locator('input').first()).toHaveCSS('font-size','16px');
+  expect(await fits()).toBe(true);
+ });
+}
+
+test('portrait projection restores the day and fits tablet and desktop widths', async ({page}, info)=>{
+ test.skip(info.project.name !== 'narrow','Exercise live breakpoint changes once');
+ await open(page);
+ const paper=page.locator('#newspaper');
+ await paper.locator('[data-paper-period="evening"]').click();
+ for (const width of [768,900,1023,1024,1440]) {
+  await page.setViewportSize({width,height:900});
+  await expect(page.locator('body')).not.toHaveClass(/mobile-portrait/);
+  await expect(paper.locator('.tl-opp-mobile-chips')).toHaveCount(0);
+  await expect(paper.locator('.tl-opp-bar[hidden]')).toHaveCount(0);
+  await expect(paper.locator('.tl-ticks span')).toHaveText(['00','06','12','18','24']);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await expect(paper.locator('.tl-period-bar')).toBeHidden();
+ }
+ await page.setViewportSize({width:390,height:844});
+ await expect(page.locator('body')).toHaveClass(/mobile-portrait/);
+ await expect(paper.locator('[data-paper-period="evening"]')).toHaveAttribute('aria-pressed','true');
 });

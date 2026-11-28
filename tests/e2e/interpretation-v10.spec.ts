@@ -126,6 +126,7 @@ test('edition refresh retains detail, reading anchor, hour and handbook page', a
   const full=await openChapterEvidence(page,'portrait');
   await expect(page.locator('#detail')).toBeVisible();
   await expect(page.locator('#detail-body .detail-header .note')).toContainText('晨刊');
+  if (page.viewportSize()!.width<768) await page.locator('#detail .detail-toc-toggle').click();
   await page.locator('#detail-body [data-toc-target="goals"]').click();
   const top=await page.locator('#detail').evaluate(n=>n.scrollTop);
   const updated=browserJournal({edition:2,now:'2026-11-17T06:00:00Z'});
@@ -410,6 +411,7 @@ test('source table and nested hourly detail retain their identity across an edit
   const source = await openBagSources(page);
   const dialog = page.locator('#detail');
   const forward = dialog.locator('[data-source-table]');
+  if (page.viewportSize()!.width<768) await dialog.locator('.detail-toc-toggle').click();
   await dialog.locator('[data-toc-target="providers"]').click();
   await forward.scrollIntoViewIfNeeded();
   await expect.poll(() => dialog.evaluate(node => node.scrollTop)).toBeGreaterThan(100);

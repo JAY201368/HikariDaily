@@ -54,6 +54,11 @@ function PrototypeSheet({briefing,journal,controller,hour,genre,advice,readingCo
  useEffect(()=>{actions.current?.selectGenre(genres.indexOf(genre));},[genre]);
  return <div ref={host} data-frontend="prototype" data-journal-edition={journal?.edition?.id} data-journal-status={journal?.status} data-journal-projected-at={journal?.projectedAt} dangerouslySetInnerHTML={{__html:initialHtml}} />;
 }
+function subscribePortrait(notify: () => void) {
+ const query = matchMedia('(max-width: 767px)');
+ query.addEventListener('change', notify);
+ return () => query.removeEventListener('change', notify);
+}
 function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspace,initialVisitRegistered=false,localPlannerOnly=false}:{initialPlace:string|null;initialGenre:Genre;initialResult:BriefingResult|null;initialVisitRegistered?:boolean;localPlannerOnly?:boolean;initialWorkspace?:{context:AdviceContext|null;advice:AdviceEnhancementResult|null}}) {
  const [controller]=useState(()=>new BriefingController({place:initialPlace,genre:initialGenre,result:initialResult,workspace:initialWorkspace,visitRegistered:initialVisitRegistered}));
  const state=useSyncExternalStore(controller.subscribe,controller.getSnapshot,controller.getSnapshot);
@@ -71,22 +76,25 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
   document.addEventListener('visibilitychange',visible);window.addEventListener('popstate',navigate);window.addEventListener('focus',controller.focusChanged);window.addEventListener('storage',storage);window.addEventListener(WORKSPACE_EVENT,controller.workspaceChanged);
   return()=>{document.removeEventListener('visibilitychange',visible);window.removeEventListener('popstate',navigate);window.removeEventListener('focus',controller.focusChanged);window.removeEventListener('storage',storage);window.removeEventListener(WORKSPACE_EVENT,controller.workspaceChanged);stop();};
  },[controller]);
+ const mobile = useSyncExternalStore(subscribePortrait, () => matchMedia('(max-width: 767px)').matches, () => false);
+ const refreshNotice = state.refreshFailed&&b&&<div className="header-refresh-bar">
+     <span className="briefing-notice" role="status">简报更新失败 · 显示北京时间 <time dateTime={b.generatedAt}>{shanghaiIso(b.generatedAt).slice(11,19)}</time> 的简报</span>
+     <button type="button" className="text-button header-refresh" onClick={controller.retry} disabled={state.loading}>重新读取</button>
+    </div>;
  return <>
   <a className="skip" href={b?'#newspaper':'#location-heading'}>跳到日报内容</a>
-  <header className="site-header">
+  <header className="site-header daily-header">
    <a className="brand" href="#newspaper" data-nav="paper">逐光<span>HIKARI DAILY</span></a>
    <div className="fixture-label">{b?.localDate??journal?.localDate??'北京时间'}{(state.place===null||b&&fixture(b))&&<b>{b?'人工合成演示':'先选拍摄地点'}</b>}</div>
    <button className="header-location" ref={locationButton} onClick={()=>picker.current?.showModal()} aria-label="选择拍摄地点">{b?.location.name??journal?.location.name??'选择拍摄地点'} →</button>
    <div className="header-actions">
-    {state.refreshFailed&&b&&<>
-     <span className="briefing-notice" role="status">简报更新失败 · 显示北京时间 <time dateTime={b.generatedAt}>{shanghaiIso(b.generatedAt).slice(11,19)}</time> 的简报</span>
-     <button type="button" className="text-button header-refresh" onClick={controller.retry} disabled={state.loading}>重新读取</button>
-    </>}
+    {!mobile && refreshNotice}
     {b&&<button id="motion-toggle" type="button" aria-pressed="false">减少动态</button>}
     {!localPlannerOnly&&<WorkspaceAccountButton />}
    </div>
   </header>
-  <dialog ref={picker} aria-labelledby="location-picker-heading" onClose={()=>locationButton.current?.focus({preventScroll:true})}>
+  {mobile && refreshNotice}
+  <dialog className="location-dialog" ref={picker} aria-labelledby="location-picker-heading" onClose={()=>locationButton.current?.focus({preventScroll:true})}>
    <div className="dialog-top"><span>逐光 · 拍摄地点</span><button aria-label="关闭地点选择" onClick={()=>picker.current?.close()}>×</button></div>
    <LocationPicker onSelect={id=>{controller.selectPlace(id);picker.current?.close();}} />
   </dialog>

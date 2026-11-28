@@ -22,7 +22,12 @@ test("account folder preserves drafts and protects them on close", async ({ page
   await expect(dialog.locator(".account-model-status").getByRole("button", { name: "移除配置" })).toBeVisible();
   await expect(dialog.getByText("模型能力")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "检测三项能力" })).toHaveCount(0);
+  if (page.viewportSize()!.width < 768) await expect(dialog.locator(".account-model-status")).toHaveCSS("flex-direction", "column");
   await dialog.getByRole("button", { name: /修改配置/ }).click();
+  if (page.viewportSize()!.width < 768) {
+    await expect(dialog.getByLabel("模型名称")).toHaveCSS("font-size", "16px");
+    await expect(dialog.locator(".workspace-account-heading")).toHaveCSS("position", "sticky");
+  }
   await dialog.getByLabel("模型名称").fill("edited-model");
   await dialog.getByLabel("API Key（每次更新需重新输入）").fill("secret-test-key");
   await dialog.getByRole("button", { name: /拍摄计划/ }).click();

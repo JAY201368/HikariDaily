@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { browserJournal, openBrowserJournal } from '../fixtures/shared-journal-browser';
+import { browserJournal, openBrowserJournal, readInstruments } from '../fixtures/shared-journal-browser';
 /** Install before an action: pause its real animation in the phase mutation's
  * microtask, after synchronous animation creation, before another frame runs. */
 async function stopAtPhase(page:Page,hostSelector:string,phase:string,targetSelector:string){
@@ -22,12 +22,15 @@ async function stopAtPhase(page:Page,hostSelector:string,phase:string,targetSele
  };
 }
 
-async function bag(page:Page){
- await page.evaluate(()=>{const journey=document.querySelector<HTMLElement>('#journey')!;scrollTo(0,journey.offsetTop+Number(journey.dataset.readingDistance)*.46);});
- await expect(page.locator('#instruments')).toHaveAttribute('aria-hidden','false');
-}
 test('paper completes two hinges before entering the real bag, then reverses',async({page})=>{
  await openBrowserJournal(page);await expect(page.locator('#newspaper')).toBeVisible();
+ if (test.info().project.name !== 'wide') {
+   await page.locator('[data-mobile-open-bag]').click();
+   await expect(page.locator('.bag-mobile-canvas')).toBeInViewport();
+   await expect(page.locator('.mobile-folded-paper')).toBeVisible();
+   await expect(page.locator('#folding')).toBeEmpty();
+   return;
+ }
  const at=async(progress:number)=>{
    const reached=await page.evaluate(progress=>{
      const journey=document.querySelector<HTMLElement>('#journey')!;
@@ -48,10 +51,18 @@ test('paper completes two hinges before entering the real bag, then reverses',as
  await page.evaluate(()=>scrollTo(0,0));await expect(page.locator('#newspaper')).toBeVisible();
 });
 test('handbook extraction and a real leaf preserve object and keyboard return',async({page})=>{
- await openBrowserJournal(page);await bag(page);
+ await openBrowserJournal(page);await readInstruments(page);
+ if (test.info().project.name==='reduced-motion') {
+   await page.locator('.handbook-pull').press('Enter');
+   await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
+   await expect(page.locator('#turn-leaf')).toBeHidden();
+   await page.keyboard.press('Escape');
+   await expect(page.locator('.handbook-pull')).toBeFocused();
+   return;
+ }
  const lift=await stopAtPhase(page,'#peer-reader','extracting','#handbook');
  await page.locator('.handbook-pull').focus();await page.keyboard.press('Enter');await lift.wait();
- expect(await page.locator('#handbook').evaluate(n=>n.parentElement?.id)).toBe('instruments');
+ expect(await page.locator('#handbook').evaluate(n=>n.closest('#instruments')?.id)).toBe('instruments');
  await lift.seek(219);await lift.release('finish');
  await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
  await page.locator('#book-nav #next-page').click();await expect(page.locator('#turn-leaf')).toBeVisible();
@@ -59,7 +70,7 @@ test('handbook extraction and a real leaf preserve object and keyboard return',a
  await expect(page.locator('#turn-leaf')).toBeHidden();await page.keyboard.press('Escape');await expect(page.locator('.handbook-pull')).toBeFocused();
 });
 test('subscription draft and chosen hour survive replacement while planner stays mounted',async({page})=>{
- const route=await openBrowserJournal(page);await bag(page);
+ const route=await openBrowserJournal(page);await readInstruments(page);
  await page.locator('#hour-dial').focus();await page.keyboard.press('End');await expect(page.locator('#hour-dial')).toHaveAttribute('aria-valuenow','23');
  await page.locator('.subscription-pull').click();await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
  await page.locator('#place').fill('纸单草稿');await page.locator('#subscription input[value="14:00"]').check();await page.locator('#subscription button[type="submit"]').click();
