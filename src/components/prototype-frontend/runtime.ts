@@ -9,7 +9,7 @@ import { sourceGroups, sourceRecordHtml, sourceTableHtml, sourceMetricHtml, grou
 // Native actions directly transplanted from prototype/app.js. Fixture rendering is replaced by adapter.ts.
 import type { AdviceEnhancementResult } from '../../domain/workspace/advice';
 import type { Briefing } from '../../domain/types';
-import { detailHtml, genres, hourDetailHtml, selectedHourCardHtml, time, visibleDataNote } from './adapter';
+import { detailHtml, genreNames, genres, hourDetailHtml, selectedHourCardHtml, time, visibleDataNote } from './adapter';
 
 const desktopFoldStart = .035;
 const desktopBagReady = .39;
@@ -134,25 +134,50 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     node.setAttribute('aria-hidden', String(!yes));
   }
   function text(selector:string, value:string) { $$(selector).forEach(n => { n.textContent = value; }); }
-  // Keep the existing two-face spreads. Re-measure only when the printed
-  // face width changes, including a return from portrait to desktop.
   const authoredSpreads = [...spreads.children];
-  let measuredWidth = -1;
+  let measuredWidth = -1, measuredPortrait = false;
+  type ManualPosition = { genre: number; ratio: number; copy: { id: string; offset: number } | null };
+  let retainedPosition: ManualPosition | null = null;
+  function manualPosition(): ManualPosition {
+    if (retainedPosition) return retainedPosition;
+    const pages = printedSpreads();
+    const page = pages[spreadIndex];
+    const chapter = pages.filter(p => p.dataset.genre === page.dataset.genre);
+    const copy = page.querySelector<HTMLElement>('[data-copy-id]');
+    return { genre: Number(page.dataset.genre), ratio: chapter.indexOf(page) / Math.max(1, chapter.length - 1),
+      copy: copy ? { id: copy.dataset.copyId!, offset: Number(copy.dataset.copyOffset ?? 0) } : null };
+  }
+  function indexAt(position: ManualPosition) {
+    const pages = printedSpreads();
+    const chapter = pages.filter(page => Number(page.dataset.genre) === position.genre);
+    const copy = position.copy;
+    const match = copy && chapter.findLast(page => [...page.querySelectorAll<HTMLElement>('[data-copy-id]')]
+      .some(node => node.dataset.copyId === copy.id && Number(node.dataset.copyOffset ?? 0) <= copy.offset));
+    return pages.indexOf(match || chapter[Math.round(position.ratio * (chapter.length - 1))]);
+  }
   function measurePrintedFaces() {
-    const width = portraitEnabled && mobilePortraitQuery.matches ? innerWidth : 0;
-    if (width === measuredWidth) return;
+    // Layout viewport units exclude transient overflow from the docked book and
+    // 100svh reserves space for expanded browser chrome throughout this layout.
+    const viewport = document.documentElement;
+    const width = mobilePortrait ? viewport.clientWidth : 0;
+    const portrait = mobilePortrait && viewport.clientHeight > width;
+    if (width === measuredWidth && portrait === measuredPortrait) return;
+    const position = manualPosition();
     measuredWidth = width;
-    const previous = printedSpreads()[spreadIndex];
-    const withinGenre = Number(previous?.dataset.genrePage ?? 0);
+    measuredPortrait = portrait;
+    if (mobilePortrait) {
+      const ruler = el('div');
+      ruler.style.cssText = 'position:fixed;visibility:hidden;height:100svh;pointer-events:none';
+      document.body.append(ruler);
+      document.body.style.setProperty('--handbook-viewport-height', `${ruler.offsetHeight}px`);
+      ruler.remove();
+    }
     spreads.replaceChildren(...authoredSpreads);
-    paginateJournalHandbook(spreads);
-    const printed = printedSpreads();
-    const chapter = printed.filter(page => Number(page.dataset.genre) === genre);
-    const target = chapter[Math.min(withinGenre, chapter.length - 1)];
-    if (target) spreadIndex = printed.indexOf(target);
+    paginateJournalHandbook(spreads, { pagesPerSpread: mobilePortrait ? 1 : 2 });
+    spreadIndex = indexAt(position);
+    retainedPosition = position;
   }
   function renderHours() {
-    measurePrintedFaces();
     const svg = $('.dial-marks'), ns = 'http://www.w3.org/2000/svg';
     for (let h = 0; h < 24; h++) {
       const angle = h * Math.PI / 12, major = h % 6 === 0;
@@ -283,6 +308,14 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     document.body.classList.toggle('static',staticMode);
     document.body.classList.toggle('compact',compact);
     document.body.classList.add('peer-objects');
+    const previous = $<HTMLButtonElement>('#prev-page'), next = $<HTMLButtonElement>('#next-page');
+    const counter = $('.book-page-counter',bookNav);
+    if (mobilePortrait && counter.nextElementSibling !== next) counter.after(next);
+    if (!mobilePortrait && bookNav.lastElementChild !== next) bookNav.append(next);
+    previous.textContent = mobilePortrait ? '← 上一页' : '←';
+    previous.setAttribute('aria-label', mobilePortrait ? '上一页' : '上一对开');
+    next.textContent = mobilePortrait ? '下一页 →' : '→';
+    next.setAttribute('aria-label', mobilePortrait ? '下一页' : '下一对开');
     measurePrintedFaces();
     mobileHome.style.minHeight='';newspaper.style.position='';newspaper.style.top='';
     $('#motion-toggle').setAttribute('aria-pressed',String(staticMode));
@@ -459,19 +492,25 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   function printedSpreads(){return $$<HTMLElement>(':scope > .spread',spreads);}
   function genreButtons(){
     $$('button[data-genre]').forEach(n=>n.toggleAttribute('aria-current',Number(n.dataset.genre)===genre));
+    const total=printedSpreads().length;
+    const counter=$('.book-page-counter',bookNav), count=`${spreadIndex + 1} / ${total}`;
+    if (counter.textContent !== count) counter.textContent=count;
+    if (currentObject === 'handbook') $('h2',peerTop).textContent = `外拍手册 · ${genreNames[genres[genre]]}`;
     $<HTMLButtonElement>('#prev-page').disabled=spreadIndex===0;
-    $<HTMLButtonElement>('#next-page').disabled=spreadIndex===printedSpreads().length-1;
+    $<HTMLButtonElement>('#next-page').disabled=spreadIndex===total-1;
   }
   function goProgress(p:number){scrollTo({top:journey.offsetTop+readingDistance*p,behavior:'instant'});renderScene();}
   let turnAnimation:Animation|null=null,turnToken=0;
   function cancelTurn(){turnToken++;turnAnimation?.cancel();turnAnimation=null;leaf.style.display='none';}
   function goSpread(index:number,publish=true){
+    retainedPosition=null;
     const previous=spreadIndex;
     spreadIndex=clamp(index,0,printedSpreads().length-1);
     genre=Number(printedSpreads()[spreadIndex].dataset.genre);
     if(publish&&genre!==lastPublishedGenre)onGenre(genre);
     lastPublishedGenre=genre;
-    const animate=reader.open&&currentObject==='handbook'&&reader.dataset.phase==='reading'&&Math.abs(previous-spreadIndex)===1&&!staticMode;
+    const animate=reader.open&&currentObject==='handbook'&&reader.dataset.phase==='reading'&&!staticMode&&
+      (mobilePortrait ? publish && previous!==spreadIndex && !reducedQuery.matches : Math.abs(previous-spreadIndex)===1);
     cancelTurn();layoutReader(animate&&(compact||mobilePortrait)&&spreadIndex<previous?previous:spreadIndex);genreButtons();
     if(animate)void turnPage(previous,spreadIndex);
   }
@@ -485,8 +524,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(compact||mobilePortrait){
       // The single-column reader keeps the same left-hand book spine.
       $('.leaf-front').replaceChildren(cloneInert(forward?source:pages[next]));$('.leaf-back').replaceChildren(cloneInert(forward?pages[next]:source));
-      leaf.style.cssText=`display:block;left:0;top:0;width:${spreads.clientWidth}px;height:1220px;transform-origin:0 50%;`;
-      turnAnimation=leaf.animate([{transform:`rotateY(${forward?0:-180}deg)`},{transform:`rotateY(${forward?-180:0}deg)`}],{duration:420,easing:'ease-in-out'});
+      leaf.style.cssText=`display:block;left:0;top:0;width:${spreads.clientWidth}px;height:${mobilePortrait ? spreads.clientHeight : 1220}px;transform-origin:0 50%;`;
+      turnAnimation=leaf.animate([{transform:`rotateY(${forward?0:-180}deg)`},{transform:`rotateY(${forward?-180:0}deg)`}],{duration:mobilePortrait ? 320 : 420,easing:'ease-in-out'});
     }else{
       // Forward: the old right page becomes the next left page. Reverse reuses
       // exactly those two printed faces, viewed from the opposite side.
@@ -518,9 +557,9 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   reader.id='peer-reader';reader.setAttribute('aria-label','随身物件阅读层');
   const toolbar=el('div','peer-toolbar');
   toolbar.innerHTML='<span>HIKARI / 随身物件</span><button type="button" data-peer="handbook">手册</button><button type="button" data-peer="subscription">订阅单</button><button type="button" data-peer="planner">计划本</button><button type="button" data-close-peer aria-label="收回物件">收回包中 ×</button>';
-  const surface=el('div','peer-surface');const slipTop=el('div','mobile-peer-top');
-  slipTop.innerHTML='<h2 tabindex="-1">订阅单</h2><button type="button" data-close-peer>收回包中 ×</button>';
-  reader.append(toolbar,slipTop,surface);journey.after(reader);
+  const surface=el('div','peer-surface');const peerTop=el('div','mobile-peer-top');
+  peerTop.innerHTML='<h2 tabindex="-1">订阅单</h2><button type="button" data-close-peer>收回包中 ×</button>';
+  reader.append(toolbar,peerTop,surface);journey.after(reader);
   const bookTrigger=el('button','peer-pull handbook-pull');
   bookTrigger.dataset.peer='handbook';bookTrigger.setAttribute('aria-label','从背包取出摄影手册');
   const slipTrigger=el('button','peer-pull subscription-pull');
@@ -535,7 +574,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     book.classList.add('peer-docked');slip.classList.add('peer-docked');
     book.removeAttribute('style');slip.removeAttribute('style');cover.removeAttribute('style');
     book.style.setProperty('--book-open','0');book.dataset.open='0';
-    spreads.style.clipPath='inset(0 0 0 50%)';cover.style.display='block';
+    spreads.style.clipPath=mobilePortrait?'none':'inset(0 0 0 50%)';cover.style.display='block';
     activate(book,false);activate(slip,false);bookNav.style.visibility='hidden';
     bookTrigger.hidden=false;slipTrigger.hidden=false;
     book.dataset.phase=slip.dataset.phase='docked';
@@ -543,9 +582,11 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   function layoutReader(visibleGenre=spreadIndex){
     if(!reader.open)return;
     if(currentObject==='handbook'){
-      printedSpreads().forEach((n,i)=>{n.style.display=compact||mobilePortrait||i===visibleGenre?'grid':'none';n.style.clipPath='none';activate(n,i===visibleGenre);});
+      const navHost = mobilePortrait ? reader : surface;
+      if (bookNav.parentElement !== navHost) navHost.append(bookNav);
+      printedSpreads().forEach((n,i)=>{n.style.display=mobilePortrait?'block':compact||i===visibleGenre?'grid':'none';n.style.clipPath='none';activate(n,i===visibleGenre);});
       spreads.style.removeProperty('width');spreads.style.removeProperty('display');spreads.style.clipPath='none';
-      leaf.style.display='none';bookNav.style.visibility='visible';if(compact||mobilePortrait)spreads.scrollLeft=visibleGenre*spreads.clientWidth;
+      leaf.style.display='none';bookNav.style.visibility='visible';if(compact)spreads.scrollLeft=visibleGenre*spreads.clientWidth;
       book.dataset.open='1';book.style.setProperty('--book-open','1');cover.style.transform='rotateY(-180deg)';
       cover.style.zIndex='0';genreButtons();
     }
@@ -558,7 +599,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     returnFocus=trigger;
     if(trigger?.dataset.nav)returnTarget=`${trigger.closest('#newspaper')?'#newspaper':'.site-header'} [data-nav="${trigger.dataset.nav}"]${trigger.dataset.genreTarget ? `[data-genre-target="${trigger.dataset.genreTarget}"]` : ''}`;
     else returnTarget=value==='handbook'?'.handbook-pull':'.subscription-pull';
-    currentObject=value;phase('extracting');lockModalPage(holder);
+    currentObject=value;if(value==='subscription')$('h2',peerTop).textContent='订阅单';phase('extracting');lockModalPage(holder);
     const lift=dockLift(node);
     await objectMotion(node,[{transform:lift.pose},{transform:lift.raised}],220,immediate||activePeer()!==value);
     if(destroyed)return;
@@ -568,7 +609,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     reader.dataset.object=value;reader.showModal();activate(node,true);
     (value==='handbook'?bookTrigger:slipTrigger).hidden=true;
     surface.scrollTop=0;layoutReader();
-    if(value==='handbook'){if(!compact&&!mobilePortrait)$('.cover-back').replaceChildren(cloneInert(printedSpreads()[spreadIndex].children[0]));cover.style.zIndex='8';cover.style.transform='rotateY(0deg)';book.style.setProperty('--book-open','0');spreads.style.clipPath='inset(0 0 0 50%)';}
+    if(value==='handbook'){if(!compact)$('.cover-back').replaceChildren(cloneInert(printedSpreads()[spreadIndex].children[0]));cover.style.zIndex='8';cover.style.transform='rotateY(0deg)';book.style.setProperty('--book-open','0');spreads.style.clipPath=mobilePortrait?'none':'inset(0 0 0 50%)';}
     const to=node.getBoundingClientRect();
     phase('travelling');surface.inert=true;
     await objectMotion(node,[{transform:rectTransform(raised,to)},{transform:'none'}],260,immediate||activePeer()!==value);
@@ -582,7 +623,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     layoutReader();phase('reading');surface.inert=false;
     surface.scrollTop=value==='handbook'?handbookScroll:subscriptionScroll;
     if(immediate)restoreDetailContext();
-    if(!immediate)(value==='handbook'?bookNav.querySelector<HTMLElement>('[aria-current]'):mobilePortrait?$('h2',slipTop):$<HTMLElement>('#place',slip))?.focus({preventScroll:true});
+    if(!immediate)(value==='handbook'?bookNav.querySelector<HTMLElement>('[aria-current]'):mobilePortrait?$('h2',peerTop):$<HTMLElement>('#place',slip))?.focus({preventScroll:true});
   }
   async function closeObject(immediate:boolean){
     if(destroyed||!currentObject)return;
@@ -590,15 +631,15 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if(value==='handbook')handbookScroll=surface.scrollTop;else subscriptionScroll=surface.scrollTop;
     cancelTurn();surface.inert=true;phase('opening');
     if(value==='handbook'){
-      if(!compact&&!mobilePortrait){
+      if(!compact){
         // Carry the current printed left page on the cover's inward face.
         // Clip its stationary copy before the first closing frame is painted.
         $('.cover-back').replaceChildren(cloneInert(printedSpreads()[spreadIndex].children[0]));
-        spreads.style.clipPath='inset(0 0 0 50%)';
+        spreads.style.clipPath=mobilePortrait?'none':'inset(0 0 0 50%)';
       }
       cover.style.zIndex='8';bookNav.style.visibility='hidden';
       await Promise.all([objectMotion(cover,[{transform:'rotateY(-180deg)'},{transform:'rotateY(0deg)'}],240,immediate),...['.shell-left','.paper-stack-left'].map(selector=>objectMotion($(selector,book),[{transform:'rotateY(0deg)'},{transform:'rotateY(180deg)'}],240,immediate))]);
-      if(destroyed)return;cover.style.zIndex='8';cover.style.transform='rotateY(0deg)';book.style.setProperty('--book-open','0');spreads.style.clipPath='inset(0 0 0 50%)';bookNav.style.visibility='hidden';
+      if(destroyed)return;cover.style.zIndex='8';cover.style.transform='rotateY(0deg)';book.style.setProperty('--book-open','0');spreads.style.clipPath=mobilePortrait?'none':'inset(0 0 0 50%)';bookNav.style.visibility='hidden';
     }else await objectMotion(node,[{transform:'none'},{transform:'perspective(1200px) rotateX(-15deg)'}],180,immediate);
     const from=node.getBoundingClientRect();
     // Measure both real bag positions, with the source behind the same leather lip.
@@ -627,14 +668,14 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   on(window,'hikari:peer-dock' as 'scroll',()=>{if(mobilePortrait)bag.scrollIntoView({block:'start',behavior:'instant'});else if(staticMode)bag.scrollIntoView({block:'center',behavior:'instant'});else goProgress(compact?.43:.46);});
   const unbindPaper=bindPaperGestures(spreads,delta=>{if(!reader.open||currentObject!=='handbook'||reader.dataset.phase!=='reading'||turnAnimation||spreadIndex+delta<0||spreadIndex+delta>=printedSpreads().length)return false;goSpread(spreadIndex+delta);return true;});
   on(document,'keydown',event=>{if(event.key==='Escape'&&currentObject&&!reader.open){event.preventDefault();requestPeer(null);}});
-  on(slipTop, 'click', event => {
+  on(peerTop, 'click', event => {
     if (event.target instanceof Element && event.target.closest('[data-close-peer]')) requestPeer(null);
   });
   on(reader,'cancel',event=>{event.preventDefault();requestPeer(null);});
   on(reader,'click',event=>{
     if(!currentObject||reader.dataset.phase!=='reading')return;
     const target=event.target;
-    const content=currentObject==='handbook'?'.handbook,.book-nav':'.subscription';
+    const content=currentObject==='handbook'?'.handbook,.book-nav,.mobile-peer-top':'.subscription,.mobile-peer-top';
     if(target instanceof Element&&!target.closest(content))requestPeer(null);
   });
   on(toolbar,'click',event=>{const target=(event.target as Element).closest<HTMLElement>('[data-peer],[data-close-peer]');if(target)requestPeer(target.dataset.peer as PeerObject??null,target);});
@@ -1038,7 +1079,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     else if(gn)goGenre(Number(gn.dataset.genre));
   });
   on($('#prev-page'),'click',()=>goSpread(spreadIndex-1));on($('#next-page'),'click',()=>goSpread(spreadIndex+1));
-  on(spreads,'scroll',()=>{if(turnAnimation||!(compact||mobilePortrait)||!reader.open||currentObject!=='handbook'||!spreads.clientWidth)return;const selected=clamp(Math.round(spreads.scrollLeft/spreads.clientWidth),0,printedSpreads().length-1);if(selected!==spreadIndex)goSpread(selected);},{passive:true});
+  on(spreads,'scroll',()=>{if(turnAnimation||!compact||!reader.open||currentObject!=='handbook'||!spreads.clientWidth)return;const selected=clamp(Math.round(spreads.scrollLeft/spreads.clientWidth),0,printedSpreads().length-1);if(selected!==spreadIndex)goSpread(selected);},{passive:true});
   on($('#motion-toggle'),'click',()=>{staticMode=!staticMode;setupMode();});
   on(mobilePortraitQuery,'change',scheduleResize);
   on(compactQuery,'change',scheduleResize);
@@ -1049,7 +1090,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   function scheduleResize(){
     // Keyboard and browser chrome height changes leave the natural portrait
     // layout intact, including an extraction, a dial drag or an open TOC.
-    if (mobilePortrait && mobilePortraitQuery.matches && innerWidth === measuredWidth) {syncDialogLayout();return;}
+    if (mobilePortrait && mobilePortraitQuery.matches && document.documentElement.clientWidth === measuredWidth && (document.documentElement.clientHeight > measuredWidth) === measuredPortrait) {syncDialogLayout();return;}
     resizeAnchor??={p:progress,reading:paperReadingFraction};clearTimeout(resizeTimer);resizeTimer=setTimeout(setupMode,100);}
   on(window,'resize',scheduleResize);
 
@@ -1136,9 +1177,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     snapshot():ObjectSnapshot{
       const dialog=$<HTMLDialogElement>('#detail');
       const region=dialog.querySelector<HTMLElement>('.hours-scroll,.source-table-scroll');
-      const page=printedSpreads()[spreadIndex];
-      const firstCopy=page.querySelector<HTMLElement>('[data-copy-id]');
-      return {activeObject:activePeer(),genre,spread:spreadIndex,manualAnchor:firstCopy?{id:firstCopy.dataset.copyId!,offset:Number(firstCopy.dataset.copyOffset??0)}:null,
+      const position=manualPosition();
+      return {activeObject:activePeer(),genre,spread:spreadIndex,manualAnchor:position.copy,withinGenreRatio:position.ratio,
         scroll:scrollY,paperPeriod:newspaper.querySelector<HTMLElement>('[data-paper-period][aria-pressed="true"]')?.dataset.paperPeriod,progress,reading:paperReadingFraction,paperAnchor:readingAnchor(newspaper,'[data-reading-anchor]'),
         detail:dialog.open?{kind:activeDetail,scroll:dialog.scrollTop,opener:targetSelector(opener),anchor:readingAnchor(dialog,'[data-detail-section]'),expanded:expandedDetails(dialog),
           history:[...detailHistory],
@@ -1152,8 +1192,11 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     restore(saved:ObjectSnapshot){
       if(mobilePortrait && saved.paperPeriod)timeline?.selectPeriod(saved.paperPeriod,hour);
       genre=saved.genre;goGenre(genre,false);
-      if(saved.manualAnchor){const candidates=printedSpreads().flatMap((page,index)=>[...page.querySelectorAll<HTMLElement>('[data-copy-id]')].filter(n=>n.dataset.copyId===saved.manualAnchor!.id&&Number(n.dataset.copyOffset??0)<=saved.manualAnchor!.offset).map(()=>index));if(candidates.length)goSpread(candidates.at(-1)!,false);}
-      else if(saved.spread!==undefined)goSpread(saved.spread,false);
+      if(saved.manualAnchor || saved.withinGenreRatio !== undefined){
+        const position={genre:saved.genre,copy:saved.manualAnchor ?? null,ratio:saved.withinGenreRatio ?? 0};
+        goSpread(indexAt(position),false);
+        retainedPosition=position;
+      }else if(saved.spread!==undefined)goSpread(saved.spread,false);
       if(saved.activeObject==='handbook'&&saved.detail?.opener){
         const entry=document.querySelector(saved.detail.opener);
         const page=entry?.matches('.journal-page-link')?entry.closest<HTMLElement>('.journal-spread'):null;
@@ -1170,7 +1213,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       if(saved.activeObject==='handbook'||saved.activeObject==='subscription')requestPeer(saved.activeObject,saved.returnTarget?document.querySelector<HTMLElement>(saved.returnTarget):null,true);
       else restoreDetailContext();
     },
-    destroy(){destroyed=true;headingObserver.disconnect();cancelTurn();unbindPaper();unregister.forEach(fn=>fn());forgetPeer('handbook');forgetPeer('subscription');closeSourceRecord(false);closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);[...reader.getAnimations({subtree:true}),...book.getAnimations(),...slip.getAnimations()].forEach(a=>a.cancel());reader.close();unlockModalPage(holder);reader.remove();const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();unlockModalPage(detailHolder);pocketPaper.remove();document.body.classList.remove('mobile-portrait','compact','flow-paper','peer-objects','bag-footer-visible');document.body.classList.add('static');}
+    destroy(){destroyed=true;headingObserver.disconnect();cancelTurn();unbindPaper();unregister.forEach(fn=>fn());forgetPeer('handbook');forgetPeer('subscription');closeSourceRecord(false);closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);[...reader.getAnimations({subtree:true}),...book.getAnimations(),...slip.getAnimations()].forEach(a=>a.cancel());reader.close();unlockModalPage(holder);reader.remove();const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();unlockModalPage(detailHolder);pocketPaper.remove();document.body.style.removeProperty('--handbook-viewport-height');document.body.classList.remove('mobile-portrait','compact','flow-paper','peer-objects','bag-footer-visible');document.body.classList.add('static');}
   };
 }
 function detailShortLabel(kind:string,fallback='上一页') {
@@ -1183,7 +1226,7 @@ type ReadingAnchor={key:string;offset:number};
 export type ObjectSnapshot={
   activeObject:PeerObject|null;genre:number;place:string;slot:string;preview:boolean;previewText:string;status:string;
   returnScroll:number;returnTarget:string|null;handbookScroll:number;subscriptionScroll:number;
-  paperPeriod?:string;spread?:number;manualAnchor?:{id:string;offset:number}|null;scroll?:number;progress?:number;reading?:number|null;paperAnchor?:ReadingAnchor|null;
+  paperPeriod?:string;spread?:number;withinGenreRatio?:number;manualAnchor?:{id:string;offset:number}|null;scroll?:number;progress?:number;reading?:number|null;paperAnchor?:ReadingAnchor|null;
   detail?:{kind:string;scroll:number;opener:string|null;anchor:ReadingAnchor|null;expanded:number[];
     history?:DetailHistoryEntry[];timelineGenre?:string;timelinePeriod?:string;childScroll?:number;tableLeft?:number;tableTop?:number;sourceView?:{kind:'overview'|'table'|'metric';field?:FieldKey|'light';hour?:number};sourceGroup?:SourceGroup;sourceFilter?:boolean;
     sourceOverview?:SourceReturn;sourceTable?:SourceReturn;hour?:number|null;sourceId?:string|null}|null;

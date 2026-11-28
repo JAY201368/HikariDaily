@@ -798,7 +798,7 @@ export function journalBookHtml(journal: SharedJournalRead) {
         const name = genreNames[genre], chapter = body.editorial?.chapters[genre];
         const film = chapter && {...chapter.film, reason: chapter.film.note, caveat: ''};
         const visual = `<div class="journal-manual-visual">${diagramHtml(genre)}</div>`;
-        const opening = chapter ? candidateSummary(body, item, slots, true) + paragraph(chapter.lead, 'chapter-lead') + visual
+        const opening = chapter ? candidateSummary(body, item, slots, true) + `<p class="chapter-lead" data-copy-id="${genre}:lead">${e(chapter.lead)}</p>` + visual
             : visual + `<section class="chapter-candidates">${heading('候选拍摄时段')}${candidateSummary(body, item, slots)}</section>`;
         const article = chapter && film ? chapterSections(genre, chapter) +
             `<section class="journal-film-card" data-copy-id="${genre}:film">${heading('胶片装填')}<div class="journal-film-row">${filmIllustrationHtml(film)}<div><strong>${e(filmLabel(film))}</strong>${paragraph(film.note)}</div></div></section>`

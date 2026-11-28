@@ -727,8 +727,8 @@ body.peer-objects .peer-reader .turn-leaf .spread[aria-hidden=true]{display:grid
  body.peer-objects .peer-reader .turn-leaf .spread{grid-template-rows:610px 610px}
 }
 @media(max-width:1099px),(max-height:819px){
- body.peer-objects:is(.compact,.mobile-portrait) .peer-reader .spreads{display:flex!important;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory}
- body.peer-objects:is(.compact,.mobile-portrait) .peer-reader .spreads>.spread,body.peer-objects:is(.compact,.mobile-portrait) .peer-reader .spreads>.spread[aria-hidden=true]{display:grid!important;position:relative;inset:auto;flex:0 0 100%;width:100%;scroll-snap-align:start}
+ body.peer-objects.compact .peer-reader .spreads{display:flex!important;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory}
+ body.peer-objects.compact .peer-reader .spreads>.spread,body.peer-objects.compact .peer-reader .spreads>.spread[aria-hidden=true]{display:grid!important;position:relative;inset:auto;flex:0 0 100%;width:100%;scroll-snap-align:start}
 }
 body.peer-objects .peer-reader .book-page{overflow:visible}
 body.peer-objects .full-advice-reading{display:none}
@@ -1347,8 +1347,6 @@ dialog{overflow-x:hidden}
 
 @media screen and (max-width:767px) {
   /* Use the existing stacked handbook faces at their actual printed width. */
-  body:not(.showcase-demo) .journal-measure {width:calc(100vw - 36px)}
-  body:not(.showcase-demo) .journal-measure>.book-page {height:610px;padding:24px 23px 35px}
   .mobile-portrait .peer-reader[data-phase=reading] :is(.book-cover,.book-shell,.paper-stack) {pointer-events:none}
   .mini-light .lt-golden {background:var(--golden)}
   .mini-light .lt-blue {background:var(--blue)}
@@ -1504,4 +1502,89 @@ dialog{overflow-x:hidden}
 
 @media (max-width:767px) {
   .mobile-portrait .devices .light-lcd>span {line-height:3px}
+}
+
+.book-page-counter {display:none}
+@media screen and (max-width:767px) {
+  body.mobile-portrait {
+    --handbook-page-width:min(480px, calc(100vw - 44px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
+    --handbook-page-height:min(630px, calc(var(--handbook-viewport-height,100svh) - 192px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));
+  }
+  .mobile-portrait #peer-reader[data-object=handbook] {
+    inset:0;width:100vw;height:100dvh;margin:0;max-height:none;overflow:hidden;
+    background:radial-gradient(ellipse at 48% 42%,#403a30,#25221e 80%);color:#f5ecd7;
+  }
+  .mobile-portrait #peer-reader[data-object=handbook][open] {display:flex;flex-direction:column}
+  .mobile-portrait #peer-reader[data-object=handbook] .mobile-peer-top {
+    flex:none;display:flex;align-items:center;justify-content:space-between;
+    padding:calc(4px + env(safe-area-inset-top,0px)) 18px 4px;border-bottom:1px solid #bcac8c45;
+  }
+  .mobile-portrait #peer-reader .mobile-peer-top button {min-width:44px}
+  .mobile-portrait #peer-reader[data-object=handbook] .peer-surface {
+    flex:1;min-height:0;height:auto;display:flex;align-items:center;justify-content:center;
+    overflow:hidden;padding:8px 12px;
+  }
+  .mobile-portrait #peer-reader[data-object=handbook] .handbook {
+    flex:none;width:var(--handbook-page-width)!important;height:var(--handbook-page-height)!important;
+    min-height:0;margin:0!important;perspective:1500px;perspective-origin:left center;
+  }
+  .mobile-portrait #peer-reader .book-block,.mobile-portrait #peer-reader .book-cover {
+    width:var(--handbook-page-width);height:var(--handbook-page-height);
+  }
+  .mobile-portrait #peer-reader .cover-back {padding:0;border:0}
+  .mobile-portrait #peer-reader[data-phase=reading] .book-cover {visibility:hidden}
+  .mobile-portrait #peer-reader .book-shell .shell-right {
+    inset:-6px -8px -9px -9px;width:auto;border-radius:4px 10px 10px 4px;
+    background:repeating-linear-gradient(0deg,#b6c9c712 0 1px,transparent 1px 3px),
+      repeating-linear-gradient(91deg,#172e3b88 0 1px,transparent 1px 3px),#294858;
+    box-shadow:inset 0 0 0 1px #76909b66,2px 9px 16px #100e0b66;
+  }
+  .mobile-portrait #peer-reader .book-shell .binding {left:-9px;top:-5px;bottom:-8px;width:9px}
+  .mobile-portrait #peer-reader .paper-stack-left {right:0;transform:none}
+  .mobile-portrait #peer-reader .paper-stack {
+    border:0;border-radius:1px 6px 6px 1px;box-shadow:1px 1px #e6d9bd,2px 2px #c9ba9c,3px 3px #b4a58a;
+  }
+  .mobile-portrait #peer-reader .book-block:after {right:-3px;width:3px;bottom:-2px}
+  .mobile-portrait #peer-reader #spreads {
+    position:relative!important;left:0;width:var(--handbook-page-width)!important;height:var(--handbook-page-height)!important;
+    display:block!important;overflow:visible;border:0;scroll-snap-type:none;touch-action:pan-y pinch-zoom;
+  }
+  .mobile-portrait #peer-reader .spread {
+    position:absolute;inset:0;width:100%;height:100%;min-height:0;
+    display:block;border:0;border-radius:2px 6px 6px 2px;box-shadow:none;
+  }
+  .mobile-portrait #peer-reader #spreads>.spread[aria-hidden=false],
+  .mobile-portrait #peer-reader .turn-leaf .spread {display:block!important}
+  .mobile-portrait #peer-reader :is(.leaf-front,.leaf-back) {border:0}
+  .mobile-portrait .journal-measure {width:var(--handbook-page-width)}
+  .mobile-portrait :is(#peer-reader[data-object=handbook],.journal-measure) .book-page {
+    width:var(--handbook-page-width);height:var(--handbook-page-height);min-height:0;
+    padding:16px 18px 40px;overflow:hidden;border:0;border-radius:2px 6px 6px 2px;
+    color:var(--ink);font:15px/1.75 var(--serif);
+    background-image:linear-gradient(90deg,#4e392e28,transparent 9%),var(--paper-image);
+  }
+  .mobile-portrait :is(#peer-reader,.journal-measure) .genre-heading:has(+.journal-page-content) {margin:12px 0 4px}
+  .mobile-portrait :is(#peer-reader,.journal-measure) .genre-heading:has(+.journal-page-content) h2 {margin:0;font-size:22px}
+  .mobile-portrait :is(#peer-reader,.journal-measure) :is(.journal-manual-part,.chapter-candidates) h3 {font-size:16px}
+  .mobile-portrait :is(#peer-reader,.journal-measure) .journal-manual-visual .diagram svg {height:clamp(80px,calc(var(--handbook-page-height) * .21),126px)}
+  .mobile-portrait .journal-film-flow .journal-film-row {display:flow-root}
+  .mobile-portrait .journal-film-flow .film-cans {float:left;margin:0 10px 4px 0}
+  .mobile-portrait :is(#peer-reader,.journal-measure) .book-page>.page-number {left:18px;right:18px;bottom:10px}
+  .mobile-portrait :is(#peer-reader,.journal-measure) .book-page>.journal-page-link {
+    left:18px;right:18px;bottom:36px;min-height:44px;margin:0;padding:6px 0;
+  }
+  .mobile-portrait #peer-reader[data-object=handbook] #book-nav {
+    display:grid;flex:none;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-areas:"prev count next" "landscape portrait street";align-items:center;gap:0;
+    padding:4px 16px calc(5px + env(safe-area-inset-bottom,0px));margin:0!important;
+    border-top:1px solid #bcac8c45!important;
+  }
+  .mobile-portrait #book-nav #prev-page {grid-area:prev}
+  .mobile-portrait #book-nav #next-page {grid-area:next}
+  .mobile-portrait #book-nav .book-page-counter {display:block;grid-area:count;text-align:center;font:13px var(--mono);font-variant-numeric:tabular-nums}
+  .mobile-portrait #book-nav [data-genre="0"] {grid-area:landscape}
+  .mobile-portrait #book-nav [data-genre="1"] {grid-area:portrait}
+  .mobile-portrait #book-nav [data-genre="2"] {grid-area:street}
+  .mobile-portrait #peer-reader #book-nav button {height:44px;font-size:14px}
+  .mobile-portrait #peer-reader #book-nav button:disabled {opacity:.55}
 }

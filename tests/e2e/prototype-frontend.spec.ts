@@ -222,7 +222,7 @@ test('four dedicated details have isolated fields, readable trends and return fo
  expect(errors).toEqual([]);
 });
 
-test('genre buttons, URL, history, memory and mobile native horizontal reader',async({page})=>{
+test('genre buttons, URL, history, memory and mobile single-page reader',async({page})=>{
  const result=browserJournal();await open(page,'portrait',result);await expect(page).toHaveURL(/genre=portrait/);
  await expect(page.locator('#book-nav button[data-genre="1"]')).toHaveAttribute('aria-current','');
  const historyLength=await page.evaluate(()=>history.length);
@@ -233,18 +233,24 @@ test('genre buttons, URL, history, memory and mobile native horizontal reader',a
   // Chapters can span several printed spreads. Swipe across the actual chapter boundary.
   const streetStart = await page.locator('#spreads > .spread').evaluateAll(pages => pages.findIndex(n => n.getAttribute('data-genre') === '2'));
   const spreads = page.locator('#spreads');
-  await spreads.evaluate((n, index) => n.scrollTo({left:n.clientWidth * (index - 1),behavior:'instant'}), streetStart);
-  await expect(spreads.locator(':scope > .spread').nth(streetStart-1)).toHaveAttribute('aria-hidden','false');
-  await expect(page.locator('#turn-leaf')).toBeHidden();
+  while (await spreads.locator(':scope > .spread[aria-hidden=false]').getAttribute('data-genre-page') !==
+    await spreads.locator(':scope > .spread').nth(streetStart-1).getAttribute('data-genre-page')) {
+   await page.getByRole('button',{name:'下一页',exact:true}).click();
+   await expect(page.locator('#turn-leaf')).toBeHidden();
+  }
   if(test.info().project.name==='narrow'){
-   await spreads.evaluate(n => n.scrollIntoView({block:'start',behavior:'instant'}));
    const session=await page.context().newCDPSession(page);
-   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:330,y:380}]});
-   for(const x of [290,230,170,110,50])await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:380}]});
+   const rect=(await spreads.boundingBox())!;
+   const y=rect.y+rect.height/2;
+   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:rect.x+rect.width*.76,y}]});
+   for(const portion of [.65,.55,.45,.34,.24])await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:rect.x+rect.width*portion,y}]});
    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await session.detach();
-  }else await spreads.evaluate((n,index)=>n.scrollTo({left:n.clientWidth*index,behavior:'instant'}),streetStart);
+  }else {
+   await page.getByRole('button',{name:'下一页',exact:true}).click();
+   await expect(page.locator('#turn-leaf')).toBeHidden();
+  }
   await expect(page).toHaveURL(/genre=street/);await expect(page.locator('#book-nav')).toBeVisible();
-  expect(await page.locator('#spreads').evaluate(n=>getComputedStyle(n).scrollSnapType)).toContain('x');
+  await expect(spreads).toHaveCSS('scroll-snap-type','none');
  }
  await page.goto('/');await expect(page).toHaveURL(new RegExp(encodeURIComponent(result.journal!.location.id)));await expect(page).toHaveURL(/genre=(portrait|street)/);
 });
@@ -607,8 +613,8 @@ test('physical handbook keeps its shell and correct double-sided leaf at print s
  const first=spreads.nth(0),next=spreads.nth(1);
  const leaf=reader.locator('#turn-leaf');
  async function turn(forward:boolean){
-  const button=reader.getByRole('button',{name:forward?'下一对开':'上一对开',exact:true});
-  if(test.info().project.name==='reduced-motion'){await button.click();return;}
+  const button=reader.getByRole('button',{name:(forward?'下一':'上一')+(test.info().project.name==='wide'?'对开':'页'),exact:true});
+  if(test.info().project.name==='reduced-motion'){await button.click();await expect(leaf).toBeHidden();return;}
   // The real click starts the animation synchronously. Pause in the first
   // mutation callback so slow machines inspect the same intermediate frame.
   const sampleTime=test.info().project.name==='wide'?210:170;
@@ -638,6 +644,8 @@ test('physical handbook keeps its shell and correct double-sided leaf at print s
    expect(await front.textContent()).toBe(await originalFront.textContent());
    expect(await back.textContent()).toBe(await originalBack.textContent());
   }else{
+   expect(await leaf.evaluate(n=>[n.clientWidth,n.clientHeight])).toEqual(await reader.locator('#spreads').evaluate(n=>[n.clientWidth,n.clientHeight]));
+   expect(await leaf.locator('.leaf-front > .spread > .book-page').count()).toBe(1);
    expect(await leaf.locator('.leaf-front > .spread').textContent()).toBe(await first.textContent());
    expect(await leaf.locator('.leaf-back > .spread').textContent()).toBe(await next.textContent());
    expect(await leaf.evaluate(n=>getComputedStyle(n).transformOrigin)).toMatch(/^0px /);
