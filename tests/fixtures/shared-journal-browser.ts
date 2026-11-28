@@ -50,7 +50,7 @@ export function browserJournalHtml(result: BriefingResult): string {
 export async function readInstruments(page: Page) {
     const bag = page.locator('#instruments');
     await expect(page.locator('.dial-marks > line')).toHaveCount(24);
-    if (await page.locator('body').evaluate(body => body.classList.contains('static'))) {
+    if (await page.locator('body').evaluate(body => body.matches('.static,.mobile-portrait'))) {
         await bag.scrollIntoViewIfNeeded();
     } else {
         await page.locator('#journey').evaluate((journey: HTMLElement) => {

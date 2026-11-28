@@ -8,3 +8,13 @@
 .shooting-storage-status { margin:8px auto 0; text-align:center; font:11px/1.6 var(--sans); color:#f5ecd7; }
 .shooting-storage-status.error { color:#f0b7a1; }
 .shooting-reader-host { width:100%; }
+
+@media (max-width:767px) {
+  .mobile-portrait .planner-pull {
+    left:22.5%; top:39%; width:23.5%; height:25%; min-height:54px;
+    padding:7px 2px 7px 4px; transform:rotate(-3deg); display:flex; flex-direction:column;
+    align-items:flex-start; justify-content:flex-start;
+  }
+  .mobile-portrait .planner-pull strong {margin:4px 0 0;font:700 14px/1.25 var(--serif);letter-spacing:0;white-space:nowrap}
+  .mobile-portrait .planner-pull br {display:none}
+}

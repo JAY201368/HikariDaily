@@ -62,6 +62,24 @@ export function WorkspaceAccountProvider({ children }: { children: ReactNode }) 
     return () => { invalidateRequests(); window.removeEventListener("focus", revalidate); window.removeEventListener("storage", storage); window.removeEventListener(WORKSPACE_EVENT, changed); };
   }, [revalidate, invalidateRequests]);
   useEffect(() => { const holder = scrollLock.current; return () => unlockModalPage(holder); }, []);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const sheet = dialog.current;
+    if (!confirmClose || !sheet || !viewport) return;
+    const fit = () => {
+      sheet.style.setProperty("--visible-height", viewport.height + "px");
+      sheet.style.setProperty("--visible-top", viewport.offsetTop + "px");
+    };
+    fit();
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+      sheet.style.removeProperty("--visible-height");
+      sheet.style.removeProperty("--visible-top");
+    };
+  }, [confirmClose]);
   const openAccount = useCallback(() => { returnFocus.current = document.activeElement as HTMLElement; setMessage(""); if (!ownerRef.current) { void runAccountAction(() => authAction("sign-in/social")).catch(error => { setMessage(error.message); setAccountOpen(true); dialog.current?.showModal(); lockModalPage(scrollLock.current); }); return; } if (dialog.current?.open) return; returnFocus.current = document.activeElement as HTMLElement; setFormEpoch(n => n + 1); setAccountOpen(true); dialog.current?.showModal(); lockModalPage(scrollLock.current); }, [runAccountAction]);
   const close = () => { setDirty(false); setConfirmClose(false); unlockModalPage(scrollLock.current); setAccountOpen(false); dialog.current?.close(); };
   const requestClose = () => { if (dirty) setConfirmClose(true); else close(); };

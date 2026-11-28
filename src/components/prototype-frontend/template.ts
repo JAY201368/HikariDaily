@@ -18,7 +18,14 @@ export const template = `<main>
           </div>
           <div class="bag-art bag-mid" aria-hidden="true"></div>
           <button class="planner-pull" type="button" data-peer="planner" aria-label="从背包取出拍摄计划本"><span>逐光</span><strong>拍摄<br>计划本</strong></button>
+          <div class="bag-mobile-readouts" aria-label="随身仪表读数">
+            <button type="button" class="mobile-readout-cell" data-mobile-device="wind"><span>风温湿</span><strong data-value="wind-label"></strong><small data-value="wind-short"></small></button>
+            <button type="button" class="mobile-readout-cell" data-mobile-device="direction"><span>太阳位置</span><strong data-value="sun-label"></strong><i class="readout-compass" aria-hidden="true"></i></button>
+            <button type="button" class="mobile-readout-cell" data-mobile-device="light"><span>光线</span><strong data-value="light-label"></strong><small data-value="light-short"></small></button>
+            <button type="button" class="mobile-readout-cell" data-mobile-device="weather"><span>天色与空气</span><strong><b data-value="sky-label"></b> · <b data-value="rain-label"></b></strong><small><span data-value="visibility-label"></span> · <span data-value="air-label"></span></small></button>
+          </div>
           <div class="pocket-watch">
+              <p class="mobile-dial-title">所选 <b class="selected-time">@@HOUR@@</b> · 北京时间</p>
               <header class="scene-title"><p><b class="selected-time">@@HOUR@@</b> · 这一小时的天气和光线<br><span>点击仪器查看示数及解析</span></p></header>
               <div class="watch-case">
                 <div id="hour-dial" class="hour-dial" role="slider" tabindex="0" aria-label="拨针选择小时，北京时间" aria-describedby="watch-help" aria-valuemin="0" aria-valuemax="23" aria-valuenow="@@HOUR_INDEX@@" aria-valuetext="@@HOUR_READING@@">
@@ -28,7 +35,7 @@ export const template = `<main>
                   <span class="watch-time selected-time" aria-hidden="true">@@HOUR@@</span>
                 </div>
               </div>
-              <div class="watch-actions"><button id="prev-hour" type="button" aria-label="上一小时">−1 时</button><span id="watch-help">拨针选时 · 24h</span><button id="next-hour" type="button" aria-label="下一小时">+1 时</button></div>
+              <div class="watch-actions"><button id="prev-hour" type="button" aria-label="上一小时">−1 时</button><span id="watch-help">拨针选时 · 24h</span><button type="button" id="now-hour">回到当前</button><button id="next-hour" type="button" aria-label="下一小时">+1 时</button></div>
               <button type="button" class="text-button hour-details" data-detail="hours">24 小时明细 →</button>
               <div class="bag-controls">
                 <div class="reading-index" aria-live="polite">@@SENTENCES@@</div>

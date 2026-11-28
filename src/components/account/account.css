@@ -32,3 +32,25 @@
 .account-gate{padding:20px 0}.account-return{max-width:640px;margin:12vh auto;padding:24px;background:var(--paper-image,#f5efdf);box-shadow:0 14px 45px #40311d25}
 .account-menu-wrap{position:relative}.site-header .header-actions .header-account.account-avatar{display:grid;place-items:center;width:36px;height:36px;min-height:36px;max-width:none;padding:0;overflow:visible;border:1px solid #6c7869;border-radius:50%;background:#5d675a;color:#fff8e9;font:16px/1 var(--serif)}.site-header .header-account.account-avatar:hover,.site-header .header-account.account-avatar[aria-expanded=true]{background:#46584c;box-shadow:0 0 0 3px #777f682e}
 .account-menu{position:absolute;top:calc(100% + 13px);right:0;width:260px;padding:16px 18px 10px;background:var(--paper-image,#f5efdf);border:1px solid #c0b49d;box-shadow:0 12px 30px #3d302b2b;color:#302f2a;font-family:var(--serif)}.account-menu-identity{display:flex;align-items:center;gap:12px;padding:2px 0 14px;border-bottom:1px solid #c6bba6}.account-menu-avatar{width:39px;height:39px;font-size:16px}.account-menu-identity strong{font-size:14px}.account-menu>button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:43px;padding:10px 4px;text-align:left;color:#424b40;font-size:13px}.account-menu>button:hover{background:#a7987024}.account-menu>p{color:#98483c;font-size:12px;overflow-wrap:anywhere}
+
+@media (max-width:767px) {
+  .daily-header .header-actions .header-account {min-height:44px;font:600 12px var(--sans);white-space:nowrap}
+  .daily-header .header-actions .header-account.account-avatar {
+    width:44px;height:44px;min-height:44px;border:5px solid transparent;
+    background-clip:padding-box;box-shadow:none;
+  }
+  .account-menu {top:100%;width:min(260px,calc(100vw - 24px))}
+  .account-menu>button,.account-app :is(.account-tab,.account-primary,.account-secondary) {min-height:44px}
+  .workspace-account-dialog.account-app {width:calc(100vw - 16px);max-width:none;height:fit-content;max-height:calc(100dvh - 16px);padding:0;overflow-y:auto}
+  .workspace-account-heading {
+    position:sticky;top:0;z-index:2;min-height:52px;padding:env(safe-area-inset-top,0px) 16px 0;
+    background:var(--paper-image);
+  }
+  .workspace-account-heading button {min-width:44px;min-height:44px}
+  .workspace-account-dialog .account-tabs {margin:8px 16px 0}
+  .workspace-account-dialog :is(.account-content,.account-gate) {padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px))}
+  .account-app .account-form input {font-size:16px}
+  .account-entry,.account-model-status {flex-direction:column;align-items:stretch;gap:12px}
+  .account-confirm-shade {top:var(--visible-top,0px);bottom:auto;height:var(--visible-height,100dvh);padding:16px;overflow-y:auto}
+  .account-confirm {max-height:100%;overflow:auto;padding:20px}
+}

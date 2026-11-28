@@ -37,13 +37,13 @@ export function journalSkyTimelineHtml(briefing: Briefing, projectedAt: string, 
         const start = dayPercent(segment.start, dayStart);
         const end = dayPercent(segment.end, dayStart);
         const caption = `${label} ${range(segment)}`;
-        return [{ caption, html: `<span class="tl-solar-callout tl-solar-${side} lt-${color}" style="--sun-mark:${percent((start + end) / 2)}" title="${e(caption)}"><span>${e(label)} <time>${e(range(segment))}</time></span></span>` }];
+        return [{ caption, html: `<span class="tl-solar-callout tl-solar-${side} lt-${color}" data-start-pct="${start}" data-end-pct="${end}" style="--sun-mark:${percent((start + end) / 2)}" title="${e(caption)}"><span>${e(label)} <time>${e(range(segment))}</time></span></span>` }];
     });
     const light = solarRanges.flatMap(([key, label, color]) =>
         (solar.occurrences?.[key] ?? (solar[key] ? [solar[key]] : [])).map(segment => {
             const start = dayPercent(segment.start, dayStart);
             const end = dayPercent(segment.end, dayStart);
-            return `<i class="lt-${color}" style="left:${percent(start)};width:${percent(end - start)}" title="${e(`${label} ${range(segment)}`)}"></i>`;
+            return `<i class="lt-${color}" data-start-pct="${start}" data-end-pct="${end}" style="left:${percent(start)};width:${percent(end - start)}" title="${e(`${label} ${range(segment)}`)}"></i>`;
         })).join('');
     const sky = interpretation.hours.map((reading, index) => {
         const risk = briefing.hours[index].risks.some(note => note.code !== 'air-quality');
@@ -53,7 +53,7 @@ export function journalSkyTimelineHtml(briefing: Briefing, projectedAt: string, 
     return `<button type="button" class="sky-timeline tl-grid-aligned" data-detail="hours" aria-label="${e(aria)}" aria-description="${marker.label}">
 <span class="tl-solar-strip" aria-hidden="true">${solarLabels.map(item => item.html).join('')}</span>
 <span class="tl-rail" aria-hidden="true">光线</span><span class="tl-light" aria-hidden="true">${light}</span>
-<span class="tl-rail" aria-hidden="true">天色</span><span class="tl-sky" aria-hidden="true">${sky}<b class="tl-now" style="left:${percent(now)}" title="现在 ${e(time(projectedAt))}"></b><b class="tl-selected" data-timeline-selected data-selected-hour="${marker.label}" title="${marker.label}" style="left:${marker.left}"></b></span>
+<span class="tl-rail" aria-hidden="true">天色</span><span class="tl-sky" aria-hidden="true">${sky}<b class="tl-now" style="left:${percent(now)}" data-now-pct="${now}" title="现在 ${e(time(projectedAt))}"></b><b class="tl-selected" data-timeline-selected data-selected-hour="${marker.label}" title="${marker.label}" style="left:${marker.left}"></b></span>
 <span class="tl-ticks" aria-hidden="true">${[0, 6, 12, 18, 24].map(hour => `<span style="left:${hour / 24 * 100}%">${String(hour).padStart(2, '0')}</span>`).join('')}</span>
 </button>`;
 }
@@ -115,7 +115,7 @@ ${tracks.map(({ goal, title, rows }) => `<span class="tl-opp-topic" data-goal="$
                 const badge = slot?.badge ?? qualificationBadge(window.qualification) ?? (window.short ? '短时机会' : null);
                 const main = slot?.isMain ?? ('selection' in window && window.selection === 'main');
                 const label = e([genreNames[genre], windowTitle(window), range(window.range), main ? '主推' : null, windowStatusNames[window.status], badge].filter(Boolean).join(' · '));
-                return `<button type="button" class="tl-opp-bar tl-opp-${genre} tl-opp-${window.qualification === 'blocked' ? 'blocked' : window.status}" id="timeline-window-${id}" data-detail="${slot ? e(slot.detailKey) : 'window-' + id}" data-window-id="${id}" data-goal="${e(goal)}"${main ? ' data-main="true"' : ''} style="left:${percent(left)};width:${percent(width)}" title="${label}" aria-label="${label}"></button>`;
+                return `<button type="button" class="tl-opp-bar tl-opp-${genre} tl-opp-${window.qualification === 'blocked' ? 'blocked' : window.status}" id="timeline-window-${id}" data-start-pct="${dayPercent(window.range.start, dayStart)}" data-end-pct="${dayPercent(window.range.end, dayStart)}" data-clock="${e(range(window.range))}" data-detail="${slot ? e(slot.detailKey) : 'window-' + id}" data-window-id="${id}" data-goal="${e(goal)}"${main ? ' data-main="true"' : ''} style="left:${percent(left)};width:${percent(width)}" title="${label}" aria-label="${label}"></button>`;
             }).join('')}</div>`).join('')}</div>`).join('')}</div>`;
     }).join('')}</div>`;
 }
@@ -328,7 +328,7 @@ export function sunsetHeatmapHtml(sequence: SunsetModel['sequence'], thresholds:
 <tbody>${rows.join('') || `<tr><th scope="row">方位未知</th><td colspan="${frames.length}">暂无方向分项</td></tr>`}</tbody>
 </table></div>
 <ul class="hm-legend" aria-label="着色强度图例">${[...heatmapLevels, '未知'].map((label, i) => `<li><i class="hm-tone-${i === 5 ? 'unknown' : i + 1}" aria-hidden="true"></i>${label}</li>`).join('')}</ul>
-<p class="hm-readout" data-heatmap-readout aria-live="polite">悬停或聚焦任意方格查看对应时刻与方位的着色强度和覆盖率。</p>`;
+<p class="hm-readout" data-heatmap-readout aria-live="polite">点击、悬停或聚焦任意方格查看对应时刻与方位的着色强度和覆盖率。</p>`;
 }
 
 export const detailTable = (label: string, headers: string[], rows: string) =>
@@ -406,7 +406,7 @@ export function lightRadiationChartSvg(body: Body, journal: SharedJournalRead, b
     }).join('');
     const ticks = [0, 6, 12, 18, 24].map(hour => {
         const at = x(dayStart + hour * DAY_MS / 24);
-        return `<path class="light-chart-grid" d="M ${at} 24 V 132"/><text x="${at}" y="150" text-anchor="middle">${String(hour).padStart(2, '0')}</text>`;
+        return `<path class="light-chart-grid" d="M ${at} 24 V 132"/><text data-day-x="${at}" x="${at}" y="150" text-anchor="middle">${String(hour).padStart(2, '0')}</text>`;
     });
     const segments: { range: Range; phase: keyof typeof lightPhases; change: Body['lightSequence'][number]['change']['value'] }[] = [];
     for (const item of body.lightSequence) {

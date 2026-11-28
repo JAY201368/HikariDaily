@@ -232,15 +232,22 @@ export function journalTimelineHtml(briefing: Briefing, journal: SharedJournalRe
     const body = journal.body!;
     const { windows, mainWindowIds, waitingWindowIds } = body.timeline;
     const empty = !mainWindowIds.length && !waitingWindowIds.length;
-    return `<section class="journal-timeline" data-reading-anchor="timeline" aria-label="全天拍摄时间轴">
+    const periods = timelineLightPeriods(briefing.localDate, briefing.solar);
+    const percentOfDay = (ms: number) => (ms - periods[0].startMs) / 86_400_000 * 100;
+    const bounds = periods.map(p => [p.key, percentOfDay(p.startMs), percentOfDay(p.endMs)]);
+    return `<section class="journal-timeline" data-period-bounds="${e(JSON.stringify(bounds))}" data-reading-anchor="timeline" aria-label="全天拍摄时间轴">
 <div class="journal-timeline-heading">
 <h3>一天的天气与拍摄时段</h3>
 <span>现在 ${e(time(journal.projectedAt))} · 北京时间</span>
 ${empty ? '' : timelineAction}
 </div>
+<div class="tl-period-bar"><div class="tl-overview-mini" aria-hidden="true"></div>
+<div class="tl-period-tabs" role="group" aria-label="分时阅读">${periods.map(p => `<button type="button" data-paper-period="${p.key}" aria-pressed="false">${p.label}<small>${p.hint}</small></button>`).join('')}</div></div>
 ${journalSkyTimelineHtml(briefing, journal.projectedAt, selectedHour)}
 ${opportunityTracksHtml(slots, Date.parse(briefing.hours[0].start))}
+<p class="tl-period-empty" hidden>该时段暂无拍摄机会</p>
 ${timelineLegendHtml(windows)}
+<div class="mobile-paper-links"><button type="button" data-paper-anchor="light">今日光线 ↓</button><button type="button" data-paper-anchor="sunset">晚霞观察 ↓</button></div>
 ${empty ? `<div class="journal-window-empty">${paragraph(emptyWindowStatus(body, briefing))}${timelineAction}</div>` : ''}
 </section>`;
 }

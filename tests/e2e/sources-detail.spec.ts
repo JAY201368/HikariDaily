@@ -31,7 +31,7 @@ test('source tables, evidence, return state and real mouse entry',async({page},i
  await expect(toolbar.locator('.source-tools [data-source-filter]')).toHaveText('仅看异常小时');
  await expect(toolbar.locator('[data-source-group="weather"]')).toHaveCSS('border-bottom-color','rgb(148, 59, 45)');
  await expect(dialog.locator('[data-source-row="0"] .source-risk-badge')).toHaveText('⚠ 风险');
- await expect(dialog.locator('.dialog-top')).toHaveCSS('position','static');
+ await expect(dialog.locator('.dialog-top')).toHaveCSS('position',info.project.name==='wide'?'static':'sticky');
  if(info.project.name==='wide'){
   const groups=await toolbar.locator('.source-groups').boundingBox(),tools=await toolbar.locator('.source-tools').boundingBox();
   expect(groups!.x+groups!.width).toBeLessThan(tools!.x);
@@ -58,7 +58,7 @@ test('source tables, evidence, return state and real mouse entry',async({page},i
  await mkdir('/tmp/hikari-sources-tables',{recursive:true});
  await page.screenshot({path:`/tmp/hikari-sources-tables/${info.project.name}-table.png`});
  await dialog.evaluate(n=>{n.scrollTop+=650;});
- await expect.poll(async()=>{const head=await dialog.locator('thead th').first().boundingBox(),box=await dialog.boundingBox();return Math.abs(head!.y-box!.y);}).toBeLessThan(2);
+ await expect.poll(async()=>{const head=await dialog.locator('thead th').first().boundingBox(),box=await dialog.boundingBox();const inset=info.project.name==='wide'?0:(await dialog.locator('.dialog-top').boundingBox())!.height;return Math.abs(head!.y-box!.y-inset);}).toBeLessThan(2);
  await dialog.locator('[data-source-group="light"]').click();
  await dialog.locator('[data-source-cell="light"]').first().click();
  await expect(dialog).toContainText('风险及其来源');
@@ -90,8 +90,8 @@ test('source-name popup keeps metadata readable and returns to its row',async({p
  const parent=page.locator('#detail'),popup=page.locator('#source-record');
  const header=parent.locator('.dialog-top'),before=(await header.boundingBox())!.y;
  await parent.evaluate(n=>{n.scrollTop=160;});
- expect(Math.abs((await header.boundingBox())!.y-(before-160))).toBeLessThan(1);
- await expect(header).toHaveCSS('position','static');
+ expect(Math.abs((await header.boundingBox())!.y-(before-(info.project.name==='wide'?160:0)))).toBeLessThan(1);
+ await expect(header).toHaveCSS('position',info.project.name==='wide'?'static':'sticky');
 
  await expect(parent.locator('.sources-catalog thead th')).toHaveCount(4);
  await expect(parent.locator('.sources-catalog')).not.toContainText('上游发布');
@@ -109,8 +109,8 @@ test('source-name popup keeps metadata readable and returns to its row',async({p
   if(i===0){
    const heading=popup.locator('.dialog-top'),start=(await heading.boundingBox())!.y;
    const amount=await popup.evaluate(n=>{n.scrollTop=100;return n.scrollTop;});
-   expect(amount).toBeGreaterThan(0);expect(Math.abs((await heading.boundingBox())!.y-(start-amount))).toBeLessThan(1);
-   await expect(heading).toHaveCSS('position','static');await popup.evaluate(n=>{n.scrollTop=0;});
+   expect(amount).toBeGreaterThan(0);expect(Math.abs((await heading.boundingBox())!.y-(start-(info.project.name==='wide'?amount:0)))).toBeLessThan(1);
+   await expect(heading).toHaveCSS('position',info.project.name==='wide'?'static':'sticky');await popup.evaluate(n=>{n.scrollTop=0;});
   }
 
   await page.keyboard.press('Tab');await expect(popup.getByRole('link')).toBeFocused();
