@@ -57,8 +57,8 @@ html:has(.showcase) { scroll-padding-top: 64px; }
 .portrait-board, #bag-showcase { display:none; }
 @media (max-width:1023px) { .showcase { min-width:0; } }
 @media (max-width:767px) {
-  html:has(.showcase) { scroll-padding-top:96px; }
-  .showcase-header { height:auto; padding:0 16px; display:grid; grid-template-columns:1fr auto; gap:0; background:#eee9dc; }
+  html:has(.showcase) { scroll-padding-top:12px; }
+  .showcase-header { position:relative; top:auto; height:auto; padding:0 16px; display:grid; grid-template-columns:1fr auto; gap:0; background:#eee9dc; }
   .showcase-wordmark, .showcase-enter { display:flex; align-items:center; min-height:48px; }
   .showcase-wordmark { font-size:21px; }
   .showcase-wordmark span { font-size:8px; margin-left:10px; }

@@ -2,6 +2,90 @@
 // geometry on the nodes so leaving portrait also restores packed short bars.
 type Period = {key: string; start: number; end: number};
 
+/** Lay out the printed coordinates in row pixels, using the actual glyph widths.
+ * The upper hit areas stop at the midpoint of gaps between neighbouring bars.
+ * The lower hit areas follow the labels when they need to move away from an edge. */
+function drawCoordinates(row: HTMLElement, bars: HTMLElement[]) {
+  const width = row.clientWidth;
+  const coords = document.createElement('div');
+  coords.className = 'tl-opp-coords';
+  coords.setAttribute('aria-hidden', 'true');
+  row.append(coords);
+  const tracks = bars.map(bar => {
+    const [start, end] = bar.dataset.clock!.split('–');
+    const left = parseFloat(bar.style.left) * width / 100;
+    const right = left + parseFloat(bar.style.width) * width / 100;
+    return { bar, start, end, left, right, labelLeft: Infinity, labelRight: -Infinity };
+  });
+  const marks: {node: HTMLElement; owner: number; anchor: number; align: number; width: number; left: number}[] = [];
+  function mark(owner: number, time: string, anchor: number, align: number) {
+    const node = document.createElement('span');
+    node.textContent = time;
+    coords.append(node);
+    marks.push({ node, owner, anchor, align, width: 0, left: 0 });
+  }
+  for (const [i, track] of tracks.entries()) {
+    const {bar, start, end, left, right} = track;
+    const previous = tracks[i - 1], next = tracks[i + 1];
+    const sharedStart = previous && previous.bar.dataset.endPct === bar.dataset.startPct;
+    const sharedEnd = next && next.bar.dataset.startPct === bar.dataset.endPct;
+    const center = (left + right) / 2;
+    if (right - left >= .28 * width || sharedStart || sharedEnd) {
+      if (!sharedStart) mark(i, start, left, 0);
+      mark(i, end, right, sharedEnd ? .5 : 1);
+    } else {
+      const align = center < .22 * width ? 0 : center > .78 * width ? 1 : .5;
+      mark(i, bar.dataset.clock!, align === 0 ? left : align === 1 ? right : center, align);
+    }
+  }
+  const gap = 3;
+  for (const m of marks) m.width = Math.ceil(m.node.getBoundingClientRect().width);
+  // Preserve the outer limits if a densely packed row cannot fit every inner tick.
+  let needed = marks.reduce((sum, m) => sum + m.width + gap, -gap);
+  while (needed > width && marks.length > 2) {
+    let closest = 1;
+    for (let i = 2; i < marks.length - 1; i++) {
+      if (marks[i].anchor - marks[i-1].anchor < marks[closest].anchor - marks[closest-1].anchor) closest = i;
+    }
+    const [removed] = marks.splice(closest, 1);
+    removed.node.remove();
+    needed -= removed.width + gap;
+  }
+  let cursor = 0;
+  for (const m of marks) {
+    m.left = Math.max(cursor, m.anchor - m.width * m.align);
+    cursor = m.left + m.width + gap;
+  }
+  cursor = width;
+  for (const m of [...marks].reverse()) {
+    m.left = Math.min(m.left, cursor - m.width);
+    m.node.style.left = m.left + 'px';
+    cursor = m.left - gap;
+    const track = tracks[m.owner];
+    track.labelLeft = Math.min(track.labelLeft, m.left);
+    track.labelRight = Math.max(track.labelRight, m.left + m.width);
+  }
+  for (const [i, track] of tracks.entries()) {
+    const {bar, left, right, labelLeft, labelRight} = track;
+    const center = (left + right) / 2;
+    const previous = tracks[i - 1], next = tracks[i + 1];
+    const limitLeft = previous ? (previous.right + left) / 2 : 0;
+    const limitRight = next ? (right + next.left) / 2 : width;
+    const hitWidth = Math.min(limitRight - limitLeft, Math.max(44, right - left));
+    const hitLeft = Math.max(limitLeft, Math.min(center - hitWidth / 2, limitRight - hitWidth));
+    const hitRight = hitLeft + hitWidth;
+    const coordLeft = Math.max(previous?.labelRight ?? 0, Math.min(hitLeft, labelLeft));
+    const coordRight = Math.min(next?.labelLeft ?? width, Math.max(hitRight, labelRight));
+    // Absolute children are positioned from the button's padding edge.
+    const ink = getComputedStyle(bar);
+    const origin = left + parseFloat(ink.borderLeftWidth), end = right - parseFloat(ink.borderRightWidth);
+    bar.style.setProperty('--hit-left', (hitLeft - origin) + 'px');
+    bar.style.setProperty('--hit-right', (end - hitRight) + 'px');
+    bar.style.setProperty('--coord-hit-left', (coordLeft - origin) + 'px');
+    bar.style.setProperty('--coord-hit-right', (end - coordRight) + 'px');
+  }
+}
+
 export function mobileTimeline(root: HTMLElement) {
   const tuples: [string, number, number][] = JSON.parse(root.dataset.periodBounds!);
   const bounds: Period[] = tuples.map(([key, start, end]) => ({key, start, end}));
@@ -63,27 +147,19 @@ export function mobileTimeline(root: HTMLElement) {
         node.dataset.continuesAfter = String(end > period.end);
       }
     }
-    all('.tl-opp-mobile-chips').forEach(n => n.remove());
-    for (const lane of all('.tl-opp-lane')) {
-      const bars = all('.tl-opp-bar:not([hidden])', lane);
-      lane.hidden = !bars.length;
-      (lane.previousElementSibling as HTMLElement).hidden = lane.hidden;
-      for (const row of all('.tl-opp-row', lane)) row.hidden = !row.querySelector('.tl-opp-bar:not([hidden])');
-      if (!bars.length) continue;
-      const chips = document.createElement('div');
-      chips.className = 'tl-opp-mobile-chips';
-      for (const bar of bars) {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.dataset.detail = bar.dataset.detail;
-        chip.dataset.windowId = bar.dataset.windowId;
-        chip.textContent = bar.dataset.clock!;
-        chip.setAttribute('aria-label', bar.title);
-        chips.append(chip);
+    all('.tl-opp-coords').forEach(n => n.remove());
+    for (const group of all('.tl-opp-group')) {
+      group.hidden = !group.querySelector('.tl-opp-bar:not([hidden])');
+      for (const lane of all('.tl-opp-lane', group)) {
+        lane.hidden = !lane.querySelector('.tl-opp-bar:not([hidden])');
+        (lane.previousElementSibling as HTMLElement).hidden = lane.hidden;
+        for (const row of all('.tl-opp-row', lane)) {
+          const bars = all('.tl-opp-bar:not([hidden])', row);
+          row.hidden = !bars.length;
+          if (bars.length) drawCoordinates(row, bars);
+        }
       }
-      lane.append(chips);
     }
-    for (const group of all('.tl-opp-group')) group.hidden = !group.querySelector('.tl-opp-lane:not([hidden])');
     root.querySelector<HTMLElement>('.tl-period-empty')!.hidden = !!root.querySelector('.tl-opp-bar:not([hidden])');
     ticks.replaceChildren(...[0, .5, 1].map(f => {
       const tick = document.createElement('span');
@@ -103,7 +179,7 @@ export function mobileTimeline(root: HTMLElement) {
       delete node.dataset.continuesBefore;
       delete node.dataset.continuesAfter;
     }
-    all('.tl-opp-mobile-chips').forEach(n => n.remove());
+    all('.tl-opp-coords').forEach(n => n.remove());
     all('[hidden]').forEach(n => { n.hidden = false; });
     root.querySelector<HTMLElement>('.tl-period-empty')!.hidden = true;
     root.querySelector<HTMLElement>('.tl-now')!.style.left = now.toFixed(4) + '%';

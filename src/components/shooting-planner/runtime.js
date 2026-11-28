@@ -1684,6 +1684,7 @@ export function mountPlanner(root, options) {
     if (!currentPlan() || !byId('section-tabs').querySelector('[data-section="参考"][aria-current="true"]')) return;
     event.preventDefault(); void uploadPhotos([...event.dataTransfer.files]);
   });
+  options.trackFocusModality?.(document.body, lifecycle.signal);
   const unbindPaper = bindPaperGestures(byId('spread'), delta => { if (mobileEditor || document.querySelector('dialog[open]')) return false; const button = byId(delta > 0 ? 'next-page' : 'previous-page'); if (button.disabled) return false; button.click(); return true; });
   function resizePlanner() {
     if (destroyed) return;

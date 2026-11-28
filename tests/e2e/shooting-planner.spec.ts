@@ -104,7 +104,14 @@ test('planner opens from the bag, creates and finds a plan and returns focus to 
   await pull.click();
   const book = planner(page);
   await expect(page.locator('.shooting-reader')).toHaveAttribute('data-phase','reading');
-  await expect(paper(page).getByRole('heading',{name:'目录'})).toBeFocused();
+  const heading = paper(page).getByRole('heading',{name:'目录'});
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveCSS('outline-style','none');
+  await expect(book.locator('.planner-app')).toHaveAttribute('data-input-modality','pointer');
+  await page.keyboard.press('Tab');
+  await expect(book.locator('.planner-app')).toHaveAttribute('data-input-modality','keyboard');
+  await expect(book.locator(':focus').last()).toHaveCSS('outline-style','solid');
+  await page.keyboard.press('Shift+Tab');
   await expect(paper(page).locator('[data-plan-search]')).not.toBeFocused();
   await fits(page);
   await paper(page).locator('[data-action=new]').click();
@@ -141,6 +148,7 @@ test('planner opens from the bag, creates and finds a plan and returns focus to 
   await expect(paper(page).locator('[data-field=text]')).toHaveClass(/search-match/);
   await book.locator('#mobile-close').click();
   await expect(pull).toBeFocused();
+  await expect(pull).toHaveCSS('outline-style','none');
 });
 
 test('photo gestures discard interrupted strokes and crops, and map zoomed positions into the saved image', async ({page}) => {
@@ -199,6 +207,7 @@ test('portrait boards open native samples with isolated navigation', async ({pag
     page.on('request', request => { if(request.resourceType()==='document' && request.url().includes('demo?')) demos.push(request.url()); });
     await page.goto('/showcase');
     await fits(page);
+    await expect(page.locator('.showcase-header')).toHaveCSS('position','relative');
     await expect(page.locator('iframe')).toHaveCount(0);
     await expect(page.locator('.portrait-board:visible')).toHaveCount(4);
     expect(demos).toHaveLength(0);
@@ -207,7 +216,12 @@ test('portrait boards open native samples with isolated navigation', async ({pag
       await expect(page).toHaveURL(new RegExp(`view=${view}$`));
       const bar = page.locator(kind==='handbook' ? '#peer-reader .demo-sample-bar' : '.demo-sample-bar').first();
       await expect(bar).toContainText('人工合成样刊');
-      if (kind==='journey') await expect(page.locator('#mobile-paper-home #newspaper')).toBeVisible();
+      if (kind==='journey') {
+        await expect(page.locator('#mobile-paper-home #newspaper')).toBeVisible();
+        const footer = page.locator('.site-footer');
+        await expect(footer).toBeVisible();
+        expect(await footer.evaluate(n=>Math.abs(document.documentElement.scrollHeight - n.getBoundingClientRect().bottom - scrollY))).toBeLessThanOrEqual(24);
+      }
       if (kind==='bag') await expect(page.locator('.bag-mobile-canvas')).toBeInViewport();
       if (kind==='handbook') await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
       if (kind==='planner') await expect(paper(page).locator('.page')).toHaveCount(1);

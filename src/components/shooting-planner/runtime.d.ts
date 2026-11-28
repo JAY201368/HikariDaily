@@ -13,6 +13,7 @@ export type PlannerRuntime = {
   destroy(): void;
 };
 export function mountPlanner(root: ShadowRoot, options: {
+  trackFocusModality?(mirror: HTMLElement, signal: AbortSignal): void;
   notebook: Notebook; storage: PlannerRuntimeStorage; draft: unknown; view: unknown;
   onClose(): void; onStatus?(message: string, error?: boolean): void;
   reducedMotion?(): boolean;

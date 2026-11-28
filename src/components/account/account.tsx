@@ -1,4 +1,5 @@
 "use client";
+import { trackFocusModality } from '../shared/focus-modality';
 import { lockModalPage, unlockModalPage } from "../shared/modal-lock";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { ModelConfigView } from "@/domain/workspace/model";
@@ -22,6 +23,7 @@ const Context = createContext<AccountContext | null>(null);
 export function useWorkspaceAccount() { const value = useContext(Context); if (!value) throw Error("WorkspaceAccountProvider missing"); return value; }
 /** One authoritative client identity; private readers still fence every resource response. */
 export function WorkspaceAccountProvider({ children, disabled = false }: { children: ReactNode; disabled?: boolean }) {
+  useEffect(() => { trackFocusModality(); }, []);
   const [formEpoch, setFormEpoch] = useState(0);
   const [dirty, setDirty] = useState(false), [confirmClose, setConfirmClose] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false), [accountBusy, setAccountBusy] = useState(false);

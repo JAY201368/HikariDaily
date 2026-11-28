@@ -660,11 +660,37 @@ test('physical handbook keeps its shell and correct double-sided leaf at print s
  await turn(false);await expect(first).toHaveAttribute('aria-hidden','false');
 });
 
+function portraitJournal() {
+  const result = browserJournal();
+  const journal = result.journal!, timeline = journal.body!.timeline;
+  const instant = (clock: string) => journal.localDate + 'T' + clock + ':00.000+08:00';
+  result.data!.solar.sunrise = instant('06:50');
+  result.data!.solar.occurrences!.sunrise = [instant('06:50')];
+  const original = timeline.windows.find(w => w.genre === 'landscape' && w.status === 'ongoing')!;
+  const adjacent = {...original, id: 'synthetic-adjacent', range: {start:instant('06:25'),end:instant('08:00')},
+    remainingRange:null, remainingMinutes:0, selection:'record' as const, status:'past' as const};
+  original.range = {start: instant('08:00'), end: instant('12:00')};
+  original.remainingRange = original.range;
+  original.remainingMinutes = 240;
+  timeline.windows.push(adjacent);
+  const short = timeline.windows.find(w => w.genre === 'street' && w.status === 'past')!;
+  short.range = {start:instant('06:25'), end:instant('06:35')};
+  for (const w of [short, adjacent, original]) w.segments = [{...w.segments![0], range:w.range}];
+  journal.projection!.windows = timeline.windows;
+  return result;
+}
+
+async function captureIos(page: Page, name: string) {
+  if (page.viewportSize()?.width === 390) await page.screenshot({
+    path: '/tmp/hikari-ios-fix-' + name + '.png', style: 'nextjs-portal {visibility:hidden!important}',
+  });
+}
+
 for (const [width, height] of [[360,640], [375,667], [390,844], [430,932]]) {
  test(`portrait paper, instruments and readers at ${width}×${height}`, async ({page}, info) => {
   test.skip(info.project.name !== 'narrow', 'Portrait touch viewport matrix');
   await page.setViewportSize({width,height});
-  const result = browserJournal();
+  const result = portraitJournal();
   const sun = result.journal!.body!.sunset;
   const frame = result.journal!.modelDetails!.sunset.sequence[0];
   sun.peak = {score:.7,azimuthRange:[250,280],elevationRange:[5,20],pressureHpa:500,frameId:frame.id,at:frame.at,level:4,frameScore:.6};
@@ -675,6 +701,7 @@ for (const [width, height] of [[360,640], [375,667], [390,844], [430,932]]) {
   const fits = () => page.evaluate(() => [document.documentElement,document.body].every(n => n.scrollWidth <= innerWidth));
   expect(await fits()).toBe(true);
   const toolbar = page.locator('.site-header');
+  await expect(toolbar).toHaveCSS('position','relative');
   expect((await toolbar.boundingBox())!.height).toBe(54);
   for (const selector of ['.brand','.header-location','#motion-toggle','.header-account']) {
     const box = (await toolbar.locator(selector).boundingBox())!;
@@ -688,16 +715,53 @@ for (const [width, height] of [[360,640], [375,667], [390,844], [430,932]]) {
     await tab.click();
     await expect(tab).toHaveAttribute('aria-pressed','true');
     const visibleBars=paper.locator('.tl-opp-bar:visible');
-    const chips=paper.locator('.tl-opp-mobile-chips button');
-    expect(await chips.count()).toBe(await visibleBars.count());
+    await expect(paper.locator('.tl-opp-mobile-chips')).toHaveCount(0);
     await expect(paper.locator('.tl-opp-bar')).toHaveCount(bars);
-    if (!await chips.count()) { await expect(paper.locator('.tl-period-empty')).toBeVisible(); continue; }
-    const chip=chips.first();
-    expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await expect(paper.locator(`.tl-opp-bar[data-window-id="${await chip.getAttribute('data-window-id')}"]`)).toHaveAttribute('data-detail',(await chip.getAttribute('data-detail'))!);
-    await chip.click(); await expect(page.locator('#detail')).toBeVisible();
-    await page.locator('#close-detail').click();
-    await expect(chip).toBeFocused();
+    if (!await visibleBars.count()) { await expect(paper.locator('.tl-period-empty')).toBeVisible(); continue; }
+    for (const row of await paper.locator('.tl-opp-row:visible').all()) {
+      const marks = row.locator('.tl-opp-coords[aria-hidden=true] span');
+      expect(await marks.count()).toBeGreaterThan(0);
+      const rowBars = row.locator('.tl-opp-bar:visible');
+      if (await rowBars.count() === 1) {
+        const bar = rowBars.first(), clock = (await bar.getAttribute('data-clock'))!;
+        const span = await bar.evaluate(n=>parseFloat(n.style.width));
+        await expect(marks).toHaveText(span >= 28 ? clock.split('–') : [clock]);
+      }
+      const bounds = (await row.boundingBox())!;
+      let right = bounds.x;
+      for (const mark of await marks.all()) {
+        const box = (await mark.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(right - .1);
+        expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + .1);
+        right = box.x + box.width;
+      }
+    }
+    const targets = key === 'morning' ? ['06:25–08:00','08:00–12:00','06:25–06:35'] : [await visibleBars.first().getAttribute('data-clock')];
+    if (key === 'morning') {
+      const seam = paper.locator('.tl-opp-row').filter({has:page.locator('[data-clock="06:25–08:00"]')});
+      await expect(seam.locator('.tl-opp-bar:visible')).toHaveCount(2);
+      await expect(seam.locator('.tl-opp-coords span')).toHaveText(['06:25','08:00','12:00']);
+      await expect(paper.locator('.tl-opp-coords span').filter({hasText:'06:25–06:35'})).toHaveCount(1);
+      await paper.locator('.journal-timeline').evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}));
+      await captureIos(page,'timeline');
+    }
+    for (const clock of targets) {
+      const bar = paper.locator(`.tl-opp-bar:visible[data-clock="${clock}"]`).first();
+      await bar.tap();
+      await expect(page.locator('#detail')).toBeVisible();
+      await page.locator('#close-detail').tap();
+      await expect(bar).toBeFocused();
+      await expect(bar).toHaveCSS('outline-style','none');
+      if (clock === '06:25–06:35') {
+        expect(await bar.evaluate(n=>Math.round(parseFloat(getComputedStyle(n,'::after').width)))).toBeGreaterThanOrEqual(44);
+        const label = paper.locator('.tl-opp-coords span').filter({hasText:clock});
+        const box = (await label.boundingBox())!;
+        await page.touchscreen.tap(box.x + 3, box.y + box.height / 2);
+        await expect(page.locator('#detail')).toBeVisible();
+        await page.locator('#close-detail').tap();
+        await expect(bar).toBeFocused();
+      }
+    }
   }
   const order = await paper.locator('.journal-dispatch,.journal-atlas>section,.journal-book-guide').evaluateAll(nodes =>
     nodes.sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).map(n=>n.querySelector('h3')!.textContent));
@@ -710,6 +774,11 @@ for (const [width, height] of [[360,640], [375,667], [390,844], [430,932]]) {
   await paper.locator('[data-mobile-open-bag]').click();
   const canvas=page.locator('.bag-mobile-canvas');
   await expect(canvas).toBeInViewport({ratio:.95});
+  expect(await toolbar.evaluate(n=>n.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
+  expect(await page.locator('#spreads > .journal-spread').count()).toBeGreaterThanOrEqual(9);
+  const footer = page.locator('.site-footer');
+  await expect(footer).toBeVisible();
+  expect(await footer.evaluate(n=>Math.abs(document.documentElement.scrollHeight - scrollY - n.getBoundingClientRect().bottom))).toBeLessThanOrEqual(24);
   await expect(page.locator('#folding')).toBeEmpty();
   const pulls=await canvas.locator('.planner-pull,.handbook-pull,.subscription-pull').evaluateAll(nodes=>nodes.map(n=>{
     const r=n.getBoundingClientRect();
@@ -727,7 +796,25 @@ for (const [width, height] of [[360,640], [375,667], [390,844], [430,932]]) {
   expect(boxes).toHaveLength(4);expect(boxes[0].y).toBe(boxes[1].y);expect(boxes[0].x).toBe(boxes[2].x);expect(boxes[2].y).toBeGreaterThan(boxes[0].y);
   await cells.first().click();await expect(page.locator('#detail h2')).toHaveText('风');
   await page.locator('#close-detail').click();await expect(cells.first()).toBeFocused();
+  const sunCell = cells.filter({hasText:'太阳位置'}), close = page.locator('#close-detail');
+  await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+  await captureIos(page,'watch-footer');
+  await sunCell.tap();
+  await expect(close).toBeFocused();
+  await expect(close).toHaveCSS('outline-style','none');
+  await captureIos(page,'detail-open');
+  await close.tap();
+  await expect(sunCell).toBeFocused();
+  await expect(sunCell).toHaveCSS('outline-style','none');
+  await captureIos(page,'readout-closed');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('html')).toHaveAttribute('data-input-modality','keyboard');
+  await expect(page.locator(':focus')).toHaveCSS('outline-style','solid');
   const dial=page.locator('#hour-dial');
+  for (const surface of [dial,page.locator('.watch-case')]) {
+    const box = (await surface.boundingBox())!;
+    expect(Math.abs(box.width-box.height)).toBeLessThanOrEqual(1);
+  }
   await dial.press('End');
   await expect(cells.first().locator('strong')).toHaveText(result.data!.interpretation.hours[23].wind.label);
   await dial.evaluate(n=>n.scrollIntoView({block:'center',behavior:'instant'}));
@@ -736,16 +823,31 @@ for (const [width, height] of [[360,640], [375,667], [390,844], [430,932]]) {
   const before=await page.evaluate(()=>scrollY);
   await gesture.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
   for (const delta of [10,30,55,80]) await gesture.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+delta}]});
-  await gesture.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await expect.poll(()=>page.evaluate(()=>scrollY)).toBeLessThan(before-10);
+  // Subscribe while the finger is still down, after native scrolling has begun.
+  const scrolled = page.evaluate(()=>new Promise<void>(resolve=>document.addEventListener('scrollend',()=>resolve(),{once:true})));
+  await gesture.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await scrolled;
   await expect(dial).toHaveAttribute('aria-valuenow','23');
   await dial.evaluate(n=>n.scrollIntoView({block:'center',behavior:'instant'}));
   const ring=(await dial.boundingBox())!;
-  await gesture.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:ring.x+.85*ring.width,y:ring.y+.5*ring.height}]});
-  await gesture.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:ring.x+.5*ring.width,y:ring.y+.85*ring.height}]});
-  await gesture.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  const arc = async (radius: number, hours: number[]) => {
+    const top = await page.evaluate(()=>scrollY);
+    for (const [index,h] of hours.entries()) {
+      const theta = h * Math.PI / 12;
+      const x = ring.x + ring.width * (.5 + radius * Math.sin(theta));
+      const y = ring.y + ring.height * (.5 - radius * Math.cos(theta));
+      await gesture.send('Input.dispatchTouchEvent',{type:index ? 'touchMove' : 'touchStart',touchPoints:[{x,y}]});
+      await expect(dial).toHaveAttribute('aria-valuenow',String(h));
+      await expect(dial).toHaveClass(/dragging/);
+    }
+    await gesture.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await expect(dial).not.toHaveClass(/dragging/);
+    expect(await page.evaluate(()=>scrollY)).toBe(top);
+  };
+  await arc(.35,[6,8,10,12,14,16,18]);
+  await arc(.17,[18,16,14,12,10,8,6,8,10,12]);
   await gesture.detach();
-  await expect(dial).toHaveAttribute('aria-valuenow','12');
   await page.locator('.hour-details').click();
   const region=page.locator('.hours-scroll');
   expect(await region.evaluate(n=>n.scrollLeft)).toBeGreaterThan(400);
@@ -782,7 +884,8 @@ test('portrait projection restores the day and fits tablet and desktop widths', 
  for (const width of [768,900,1023,1024,1440]) {
   await page.setViewportSize({width,height:900});
   await expect(page.locator('body')).not.toHaveClass(/mobile-portrait/);
-  await expect(paper.locator('.tl-opp-mobile-chips')).toHaveCount(0);
+  await expect(page.locator('.site-header.daily-header')).toHaveCSS('position','fixed');
+  await expect(paper.locator('.tl-opp-coords')).toHaveCount(0);
   await expect(paper.locator('.tl-opp-bar[hidden]')).toHaveCount(0);
   await expect(paper.locator('.tl-ticks span')).toHaveText(['00','06','12','18','24']);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
