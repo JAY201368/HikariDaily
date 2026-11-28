@@ -1,10 +1,10 @@
 # GitHub 发布产物范围
 
-本仓库包含 2026-11-16 的可用原型源码快照、图文 README 与交互展示。公开演示由独立站点提供，其交互展示页使用明确标注的固定天气和计划样例。完整应用的天气获取、账户与同步功能按开发文档配置后运行。[公开演示](https://hikari.jay2312.top/)
+本仓库基于 2026-11-16 的公开源码快照持续维护。README 记录新版 [Public Demo](https://hikari.jay2312.top/) 的交互与出刊流程，正式在线体验使用其应用首页。
 
 ## 纳入
 
-- `README.md`、`public/showcase/`、`src/app/showcase/`、`src/components/showcase/`、`src/content/showcase/` 承载项目介绍与应用内展示。
+- `README.md` 与 `docs/images/readme/` 承载项目介绍、实机画面与动图。
 - 正式网页：`src/`、`public/`、`scripts/` 及依赖锁文件和构建配置。
 - 独立离线视觉原型：`prototype/` 中的页面、脚本、运行所需素材和素材出处。
 - 当前产品与开发文档：`requirement.md`、`spec.md`、`docs/`、已有说明文件和仓库协作规则。

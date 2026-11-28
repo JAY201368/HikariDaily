@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   // Keep repository-owned agent instructions unchanged during local development.
   agentRules: false,
   poweredByHeader: false,
+  async redirects() {
+    return [{ source: "/showcase/:path*", destination: "/", permanent: true }];
+  },
   ...(e2eDist ? {
     distDir: ".next-e2e",
     typescript: { tsconfigPath: "tsconfig.e2e.json" },
