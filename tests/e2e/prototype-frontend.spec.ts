@@ -433,7 +433,7 @@ test('no-script reading keeps the hourly sources reachable from the printed edit
  }finally{await context.close();}
 });
 
-test('a late place response and queued rendering cannot restore the previous selection',async({page})=>{
+test('late place responses are ignored and failed refreshes preserve the open handbook',async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  const initial=browserJournal();const location=initial.journal!.location;
  const second=await routeLocations(page,location);
@@ -453,11 +453,29 @@ test('a late place response and queued rendering cannot restore the previous sel
  await select('上海');await expect(page.locator('#newspaper')).toContainText(location.name);release();
  await expect(page.locator('section[role="alert"]')).toHaveCount(0);
  await openBagObject(page,'handbook');
- await page.route('**/api/briefing?*',route=>route.fulfill({contentType:'application/json',body:'{malformed'}));
+ let refreshFailed=true;
+ await page.route('**/api/briefing?*',route=>refreshFailed ? route.fulfill({status:502,contentType:'text/html',body:'<html>Bad gateway</html>'}) : route.fallback());
  await page.clock.setFixedTime(new Date(Date.parse(initial.journal!.projectedAt)+61_000));
  await page.evaluate(()=>{dispatchEvent(new Event('scroll'));dispatchEvent(new Event('focus'));});
- await expect(page.locator('section[role="alert"]')).toContainText('BRIEFING_UNAVAILABLE');
- await expect(page.locator('#newspaper')).toHaveCount(0);
+ const notice=page.getByRole('status').filter({hasText:'简报更新失败'});
+ await expect(notice).toBeVisible();
+ await expect(notice.locator('time')).toHaveAttribute('datetime',initial.data!.generatedAt);
+ await expect(page.locator('#newspaper')).toContainText(location.name);
+ await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
+ refreshFailed=false;
+ await page.clock.setFixedTime(new Date(Date.parse(initial.journal!.projectedAt)+66_000));
+ await page.evaluate(()=>dispatchEvent(new Event('focus')));
+ await expect(notice).toHaveCount(0);
+ await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
+ await page.keyboard.press('Escape');
+ await expect(page.locator('#peer-reader')).toBeHidden();
+ refreshFailed=true;
+ await page.clock.setFixedTime(new Date(Date.parse(initial.journal!.projectedAt)+127_000));
+ await page.evaluate(()=>dispatchEvent(new Event('focus')));
+ await expect(notice).toBeVisible();
+ refreshFailed=false;
+ await page.getByRole('button',{name:'重新读取',exact:true}).click();
+ await expect(notice).toHaveCount(0);
  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
  expect(errors).toEqual([]);
 });

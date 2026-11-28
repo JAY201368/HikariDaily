@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-import { BriefingController, fetchBriefing, MAX_PREPARATION_POLLS, PREPARATION_REFRESH_MS, SHARED_REFRESH_MS, VISIT_TIMEOUT_MS, READ_TIMEOUT_MS, type ClientRuntime } from '../../src/components/briefing-client/controller';
+import { BriefingController, fetchBriefing, MAX_PREPARATION_POLLS, PREPARATION_REFRESH_MS, SHARED_REFRESH_MS, VISIT_TIMEOUT_MS, READ_TIMEOUT_MS, READ_RETRY_MS, type ClientRuntime } from '../../src/components/briefing-client/controller';
 import { sharedJournalFixture } from '../fixtures/shared-journal';
 import type { BriefingResult } from '../../src/server/briefing-service';
 
@@ -68,16 +68,50 @@ describe('shared reading controller', () => {
   });
   it('ends a stalled read at 30 seconds, preserves selection and recovers without renewing a successful visit', async () => {
     const h = harness(); h.controller.start(h.runtime); await settle(); h.controller.selectHour(17); h.controller.selectGenre('portrait');
+    const previous = h.controller.getSnapshot().result;
     const pending = deferred<Response>(); h.fetcher.mockReturnValueOnce(pending.promise); h.controller.retry();
     const signal = h.fetcher.mock.calls.at(-1)![1].signal!;
     await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS - 1); expect(h.controller.getSnapshot().loading).toBe(true);
     await vi.advanceTimersByTimeAsync(1); expect(signal.aborted).toBe(true);
-    expect(h.controller.getSnapshot()).toMatchObject({ loading: false, selectedHour: 17, genre: 'portrait', result: { status: 503, data: null, error: { code: 'BRIEFING_UNAVAILABLE' } } });
+    expect(h.controller.getSnapshot()).toMatchObject({ loading: false, refreshFailed: true, selectedHour: 17, genre: 'portrait' });
+    expect(h.controller.getSnapshot().result).toBe(previous);
     const newer = await sharedJournalFixture({ edition: 2 }).service(base.location.id);
     h.fetcher.mockResolvedValueOnce(response(newer)); h.controller.retry(); await settle();
     pending.resolve(response(initial)); await settle();
-    expect(h.controller.getSnapshot()).toMatchObject({ loading: false, selectedHour: 17, genre: 'portrait', result: { journal: { edition: { edition: 2 } } } });
+    expect(h.controller.getSnapshot()).toMatchObject({ loading: false, refreshFailed: false, selectedHour: 17, genre: 'portrait', result: { journal: { edition: { edition: 2 } } } });
     expect(h.fetcher.mock.calls.filter(c => c[0] === '/api/journal/visit')).toHaveLength(1); h.controller.stop(); expect(vi.getTimerCount()).toBe(0);
+  });
+  it('keeps the visible edition through a gateway error and an offline retry, then recovers on the minute clock', async () => {
+    const h = harness(); h.controller.start(h.runtime); await settle();
+    const previous = h.controller.getSnapshot().result;
+    h.fetcher.mockResolvedValueOnce(new Response('<html>Bad gateway</html>', { status: 502 }))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await vi.advanceTimersByTimeAsync(SHARED_REFRESH_MS);
+    expect(h.controller.getSnapshot().result).toBe(previous);
+    expect(h.controller.getSnapshot().refreshFailed).toBe(true);
+    await vi.advanceTimersByTimeAsync(READ_RETRY_MS - 1);
+    expect(h.fetcher).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(h.fetcher).toHaveBeenCalledTimes(4);
+    expect(h.controller.getSnapshot().result).toBe(previous);
+    expect(h.controller.getSnapshot().refreshFailed).toBe(true);
+    await vi.advanceTimersByTimeAsync(SHARED_REFRESH_MS - 1);
+    expect(h.fetcher).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(h.fetcher).toHaveBeenCalledTimes(5);
+    expect(h.controller.getSnapshot()).toMatchObject({ refreshFailed: false, result: { error: null } });
+    h.controller.stop();
+  });
+  it('installs an authoritative weather outage, including the astronomy data, after a transient failure', async () => {
+    const h = harness(); h.controller.start(h.runtime); await settle();
+    const unavailable = await sharedJournalFixture({ status: 'data-only', missing: true }).service(base.location.id);
+    h.fetcher.mockResolvedValueOnce(response({ status: 503, data: null, error: { code: 'LOCATION_UNAVAILABLE', message: '地点服务暂不可用' } }))
+      .mockResolvedValueOnce(response(unavailable));
+    await vi.advanceTimersByTimeAsync(SHARED_REFRESH_MS);
+    expect(h.controller.getSnapshot().refreshFailed).toBe(true);
+    await vi.advanceTimersByTimeAsync(READ_RETRY_MS);
+    expect(h.controller.getSnapshot()).toMatchObject({ refreshFailed: false, result: { status: 503, data: { solar: unavailable.data!.solar }, error: { code: 'WEATHER_UNAVAILABLE' } } });
+    h.controller.stop();
   });
   it('commits compatible weather and the entire new edition atomically, preserving selections', async () => {
     const h = harness(); h.controller.start(h.runtime); await settle(); h.controller.selectHour(17); h.controller.selectGenre('portrait');
@@ -119,6 +153,7 @@ describe('shared reading controller', () => {
     const pending = deferred<Response>(); h.fetcher.mockReturnValueOnce(pending.promise);
     await vi.advanceTimersByTimeAsync(PREPARATION_REFRESH_MS); const call = h.fetcher.mock.calls.at(-1)!;
     await vi.advanceTimersByTimeAsync(PREPARATION_REFRESH_MS * 3);
+    h.controller.visibilityChanged(); h.controller.focusChanged();
     expect(call[1].signal?.aborted).toBe(false); expect(h.fetcher).toHaveBeenCalledTimes(3);
     pending.resolve(response(preparing)); await settle(); expect(h.controller.getSnapshot().loading).toBe(false); h.controller.stop();
   });
@@ -134,9 +169,11 @@ describe('shared reading controller', () => {
     const now = '2026-11-17T23:59:59.900+08:00';
     const result = await sharedJournalFixture({ now }).service(base.location.id);
     const h = harness(result); h.controller.start(h.runtime); await settle(); h.controller.selectHour(23);
+    h.fetcher.mockRejectedValueOnce(new TypeError('Failed to fetch')); h.controller.retry(); await settle();
+    expect(h.controller.getSnapshot().refreshFailed).toBe(true);
     const next = deferred<Response>(); h.fetcher.mockReturnValueOnce(next.promise);
     await vi.advanceTimersByTimeAsync(100);
-    expect(h.controller.getSnapshot()).toMatchObject({ result: null, selectedHour: null, loading: true });
+    expect(h.controller.getSnapshot()).toMatchObject({ result: null, selectedHour: null, loading: true, refreshFailed: false });
     next.resolve(response(result)); await settle();
     expect(h.controller.getSnapshot().result).toMatchObject({ data: null, error: { code: 'BRIEFING_UNAVAILABLE' } });
     expect(h.fetcher.mock.calls.filter(c => c[0] === '/api/journal/visit')).toHaveLength(1); h.controller.stop();

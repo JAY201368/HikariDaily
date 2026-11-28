@@ -78,6 +78,10 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
    <div className="fixture-label">{b?.localDate??journal?.localDate??'北京时间'}{(state.place===null||b&&fixture(b))&&<b>{b?'人工合成演示':'先选拍摄地点'}</b>}</div>
    <button className="header-location" ref={locationButton} onClick={()=>picker.current?.showModal()} aria-label="选择拍摄地点">{b?.location.name??journal?.location.name??'选择拍摄地点'} →</button>
    <div className="header-actions">
+    {state.refreshFailed&&b&&<>
+     <span className="briefing-notice" role="status">简报更新失败 · 显示北京时间 <time dateTime={b.generatedAt}>{shanghaiIso(b.generatedAt).slice(11,19)}</time> 的简报</span>
+     <button type="button" className="text-button header-refresh" onClick={controller.retry} disabled={state.loading}>重新读取</button>
+    </>}
     {b&&<button id="motion-toggle" type="button" aria-pressed="false">减少动态</button>}
     {!localPlannerOnly&&<WorkspaceAccountButton />}
    </div>
