@@ -22,6 +22,11 @@ export function paperGestureProtected(target: EventTarget | null, boundary: HTML
   }
   return false;
 }
+export function classifyPaperTouchSwipe(startX: number, dx: number, dy: number, viewportWidth: number, edgeGuardPx = 24) {
+  if (startX < edgeGuardPx || startX > viewportWidth - edgeGuardPx) return 0;
+  return Math.abs(dx) >= 56 && Math.abs(dx) >= Math.abs(dy) * 1.4 ? Math.sign(dx) : 0;
+}
+
 /** Native non-passive listener belongs to this paper window, never the document. */
 export function bindPaperGestures(node: HTMLElement, move: (delta: number) => boolean, contain = false) {
   const wheel = new PaperWheelGesture(); let composing = false, dragging = false;
@@ -43,10 +48,18 @@ export function bindPaperGestures(node: HTMLElement, move: (delta: number) => bo
   };
   const start = (event: TouchEvent) => { const p=event.touches.length===1?event.touches[0]:null; touch = p ? {x:p.clientX,y:p.clientY,protected:blocked(event)} : null; };
   const touchMove=(event:TouchEvent)=>{if(event.touches.length!==1)touch=null;};
-  const end = (event: TouchEvent) => { const p=event.changedTouches[0], t=touch; touch=null; if (!p || !t || t.protected || blocked(event)) return; const dx=t.x-p.clientX,dy=t.y-p.clientY; if(Math.max(Math.abs(dx),Math.abs(dy))>60)move(Math.sign(Math.abs(dx)>Math.abs(dy)?dx:dy)); };
+  const cancel = () => { touch = null; };
+  const end = (event: TouchEvent) => {
+    const p = event.changedTouches[0], start = touch;
+    cancel();
+    if (!p || !start || start.protected || blocked(event)) return;
+    const direction = classifyPaperTouchSwipe(start.x, start.x - p.clientX, start.y - p.clientY, window.innerWidth);
+    if (direction) move(direction);
+  };
+  node.addEventListener('touchcancel', cancel);
   node.addEventListener('wheel',onWheel,{passive:false}); node.addEventListener('keydown',key);
   node.addEventListener('compositionstart',compositionStart); node.addEventListener('compositionend',compositionEnd);
   node.addEventListener('pointerdown',pointerDown); window.addEventListener('pointerup',pointerUp); window.addEventListener('pointercancel',pointerUp);
   node.addEventListener('touchstart',start,{passive:true});node.addEventListener('touchend',end,{passive:true});node.addEventListener('touchmove',touchMove,{passive:true});
-  return () => {node.removeEventListener('wheel',onWheel);node.removeEventListener('keydown',key);node.removeEventListener('compositionstart',compositionStart);node.removeEventListener('compositionend',compositionEnd);node.removeEventListener('pointerdown',pointerDown);window.removeEventListener('pointerup',pointerUp);window.removeEventListener('pointercancel',pointerUp);node.removeEventListener('touchstart',start);node.removeEventListener('touchend',end);node.removeEventListener('touchmove',touchMove);};
+  return () => {node.removeEventListener('touchcancel',cancel);node.removeEventListener('wheel',onWheel);node.removeEventListener('keydown',key);node.removeEventListener('compositionstart',compositionStart);node.removeEventListener('compositionend',compositionEnd);node.removeEventListener('pointerdown',pointerDown);window.removeEventListener('pointerup',pointerUp);window.removeEventListener('pointercancel',pointerUp);node.removeEventListener('touchstart',start);node.removeEventListener('touchend',end);node.removeEventListener('touchmove',touchMove);};
 }
