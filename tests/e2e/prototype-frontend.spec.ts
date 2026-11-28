@@ -310,7 +310,8 @@ test('the visible newspaper hands off in place and both hinges reverse continuou
  await open(page);
  if(test.info().project.name==='reduced-motion')await page.locator('#motion-toggle').click();
  const compact=test.info().project.name!=='wide';
- const handoff=await page.locator('#journey').evaluate((n,compact)=>(n as HTMLElement).offsetTop+(compact||document.body.classList.contains('flow-paper')?0:Number((n as HTMLElement).dataset.readingDistance)*.035),compact);
+ const flow=await page.locator('body').evaluate(n=>n.classList.contains('flow-paper'));
+ const handoff=await page.locator('#journey').evaluate((n,fromFlow)=>(n as HTMLElement).offsetTop+(fromFlow?0:Number((n as HTMLElement).dataset.readingDistance)*.035),compact||flow);
  async function at(y:number){await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),y);await page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));}
  await at(handoff-1);await expect(page.locator('#newspaper')).not.toHaveAttribute('inert','');
  const before=(await page.locator('#newspaper').boundingBox())!;
@@ -318,7 +319,7 @@ test('the visible newspaper hands off in place and both hinges reverse continuou
  const after=(await page.locator('#folding .newspaper').first().boundingBox())!;
  for(const key of ['x','y','width','height'] as const)expect(Math.abs(after[key]-before[key]),key).toBeLessThan(3);
  await screenshot(page,'handoff');
- const first=compact?.08:.09,pause=compact?.135:.158,second=compact?.18:.22;
+ const first=compact?.08:flow?.14:.09,pause=compact?.135:flow?.20:.158,second=compact?.18:flow?.25:.22;
  await scene(page,first);
  const firstPose=await page.locator('#paper-object').getAttribute('style');
  // A late window.load rebuilds the panels while their source is already hidden.
@@ -332,17 +333,18 @@ test('the visible newspaper hands off in place and both hinges reverse continuou
  const secondAngle=await page.locator('.fold-row.lower').evaluate(n=>parseFloat(n.style.transform.slice(8)));expect(secondAngle).toBeGreaterThan(0);expect(secondAngle).toBeLessThan(180);
  await scene(page,first);expect(await page.locator('#paper-object').getAttribute('style')).toBe(firstPose);
  await at(handoff-1);const reverse=(await page.locator('#newspaper').boundingBox())!;for(const key of ['x','y','width','height'] as const)expect(Math.abs(reverse[key]-before[key])).toBeLessThan(1);
- await scene(page,.09);await page.setViewportSize(compact?{width:390,height:900}:{width:1440,height:860});
- await page.waitForTimeout(180);await expect.poll(async()=>Number(await page.locator('#stage').getAttribute('data-progress'))).toBeCloseTo(.09,2);await expect(page.locator('#folding')).toBeVisible();
+ await scene(page,first);await page.setViewportSize(compact?{width:390,height:900}:{width:1440,height:860});
+ await page.waitForTimeout(180);await expect.poll(async()=>Number(await page.locator('#stage').getAttribute('data-progress'))).toBeCloseTo(first,2);await expect(page.locator('#folding')).toBeVisible();
 });
 
-test('risk stays visible above the full-width timeline and a long editorial hands off in place',async({page})=>{
+test('a long editorial scrolls directly into the full-sheet overview before folding',async({page})=>{
+ test.skip(test.info().project.name!=='wide','Desktop newspaper overview');
  const result=browserJournal();
  const front=result.journal!.body!.editorial!.frontPage;
  for (let i=0;i<3;i++) front.paragraphs[i]='清晨先沿江岸看天际线，等亮处移到桥面再开始取景。'.repeat(7);
  const b=result.data!;
  b.interpretation.risks=[{code:'heavy-rain',status:'future',text:'20–21 时雨势较大（最大 6.2 毫米/小时）',start:b.hours[20].start,end:b.hours[21].end}];
- await open(page,'landscape',result);
+ const route=await open(page,'landscape',result);
  const paper=page.locator('#newspaper');
  await expect(paper.locator('.headline h2')).toHaveText(front.headline);
  await expect(paper.locator('.briefing-risk')).toContainText('6.2 毫米');
@@ -351,10 +353,50 @@ test('risk stays visible above the full-width timeline and a long editorial hand
  await expect(page.locator('body')).toHaveClass(/flow-paper/);
  const handoff=await page.locator('#journey').evaluate(n=>(n as HTMLElement).offsetTop);
  async function at(y:number){await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),y);await page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));}
- await at(handoff-1);const before=(await paper.boundingBox())!;
- await at(handoff+1);await expect(page.locator('#folding')).toBeVisible();const after=(await page.locator('#folding .newspaper').first().boundingBox())!;
- for(const key of ['x','y','width','height'] as const)expect(Math.abs(after[key]-before[key]),key).toBeLessThan(3);
- await at(handoff-1);await expect(paper).not.toHaveAttribute('inert','');
+ await at(handoff-25);const reading=(await paper.boundingBox())!;
+ await at(handoff);const before=(await paper.boundingBox())!;
+ expect(reading.y-before.y).toBeCloseTo(25,0);
+ const {height,width}=page.viewportSize()!;
+ expect(before.y+before.height).toBeCloseTo(height-64,0);
+
+ const sheet=page.locator('#folding');
+ await page.mouse.move(60,height/2);
+ await page.mouse.wheel(0,24);
+ await expect(sheet).toBeVisible();
+ await expect.poll(async()=>(await sheet.boundingBox())!.width).toBeLessThan(before.width-10);
+ const firstHinge=page.locator('.fold-panel.right').first();
+ const secondHinge=page.locator('.fold-row.lower');
+ const expectFlat=async()=>{
+  await expect(firstHinge).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
+  await expect(secondHinge).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
+ };
+ await expectFlat();
+ await scene(page,.04);const shrinking=(await sheet.boundingBox())!;
+ await expectFlat();
+ await scene(page,.09);const overview=(await sheet.boundingBox())!;
+ await expectFlat();
+ expect(overview.width).toBeLessThan(shrinking.width);
+ expect(Math.abs(overview.height-before.height*overview.width/before.width)).toBeLessThan(1);
+ expect(overview.x+overview.width/2).toBeCloseTo(width/2,0);
+ expect(overview.y).toBeGreaterThan((await page.locator('.site-header').boundingBox())!.height);
+ expect(overview.y+overview.height).toBeLessThan((await page.locator('#scroll-caption').boundingBox())!.y);
+ await scene(page,.097);expect(await sheet.boundingBox()).toEqual(overview);
+ await scene(page,.14);await expect(firstHinge).not.toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
+ await expect(secondHinge).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
+ await scene(page,.09);expect(await sheet.boundingBox()).toEqual(overview);await expectFlat();
+ await scene(page,.04);expect(await sheet.boundingBox()).toEqual(shrinking);
+ await at(handoff);await expect(paper).not.toHaveAttribute('inert','');expect(await paper.boundingBox()).toEqual(before);
+
+ await scene(page,.04);
+ await route.update(browserJournal({edition:2,now:'2026-11-17T09:00:00+08:00'}));
+ await expect(paper).toHaveAttribute('data-edition','synthetic-edition-2');
+ await expect.poll(async()=>Number(await page.locator('#stage').getAttribute('data-progress'))).toBeCloseTo(.04,3);
+ await expectFlat();
+
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await expect(page.locator('body')).toHaveClass(/static/);
+ await expect(sheet).toBeHidden();
+ await expect(paper).not.toHaveAttribute('inert','');
 });
 
 test('manual stays anchored through local paper wheel and both printed turns',async({page})=>{
