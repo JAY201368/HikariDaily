@@ -13,7 +13,7 @@ export type DemoView = 'journey' | 'handbook' | 'planner';
 
 const issueHour = shanghaiHourOf(showcaseJournal.projectedAt);
 
-export function ShowcaseDemo({ view, showcaseHref = '/showcase' }: { view: DemoView; showcaseHref?: string }) {
+export function ShowcaseDemo({ view }: { view: DemoView }) {
   const bar = useRef<HTMLElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const html = useMemo(() => view === 'planner' ? '' : pageHtml(showcaseBriefing, issueHour, null, showcaseJournal), [view]);
@@ -91,7 +91,7 @@ export function ShowcaseDemo({ view, showcaseHref = '/showcase' }: { view: DemoV
     };
   }, [html, view]);
 
-  const sampleBar = <header ref={bar} className="demo-sample-bar"><a href={showcaseHref}>← 返回展示页</a><span>上海 · 人工合成样刊</span></header>;
+  const sampleBar = <header ref={bar} className="demo-sample-bar"><a href="/showcase">← 返回展示页</a><span>上海 · 人工合成样刊</span></header>;
   if (view === 'planner') return <>{sampleBar}<DemoPlanner inline /></>;
   return <>{sampleBar}
     <button id="motion-toggle" className="sr-only" type="button" aria-pressed="false">减少动态</button>
