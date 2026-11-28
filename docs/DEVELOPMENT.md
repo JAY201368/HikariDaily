@@ -31,6 +31,17 @@ Node.js `>=24.3.0 <25`，`.nvmrc` 为 `24.3.0`；pnpm `11.26.0`。依赖精确�
 
 启动时打印日志目录。此模式只处理本次启动后从网页访问的地点，同一地点重新访问后可沿用已保存的天气、任务和日刊。命令重复执行时复用现有服务。`make stop` 关闭由本工作目录启动的应用及 worker。
 
+## 公网演示站启停
+
+[hikari.jay2312.top](https://hikari.jay2312.top/) 通过本机 Cloudflare Tunnel 转发至 `127.0.0.1:3310`。应用与日刊 worker 从 `~/.local/share/hikari-public-demo` 运行，由当前 macOS 用户的 LaunchAgent 管理。
+
+| 命令 | 用途 |
+| --- | --- |
+| `make public-start` | 加载已安装的应用和隧道 LaunchAgent |
+| `make public-stop` | 先卸载隧道，再卸载应用及其 worker，公网演示站随即下线 |
+
+两条命令可重复执行。停止持续到手动启动或下次登录，LaunchAgent 配置仍保留登录时自动加载。应用与隧道日志位于 `~/.config/hikari-public-demo/`。本地开发服务由上节的 `make start` 和 `make stop` 管理，使用端口 `3000`。
+
 ## 后端图与能力扩展
 
 后端使用精确依赖 `@langchain/langgraph@1.5.3`、`@langchain/core@1.3.0`。现有 SSR/API 经 `createBriefingService` 调用真实主图，`loadSources` 经 `createSourceLoader` 调用真实取数图，`/api/locations` 经 `createLocationSearchService` 调用地点搜索图；无需额外启动图服务、配置模型密钥或启用 LangSmith。
