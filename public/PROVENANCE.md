@@ -28,6 +28,6 @@
 
 ## 产品展示素材
 
-`showcase/` 中的 WebP 截图和 `folding.gif` 于2026-11-16从本仓库 `/showcase/demo` 的实际桌面界面采集，沿用上述物件、纹理、江岸照片及正式胶片插图的来源记录。截图经过尺寸与格式压缩。
+`showcase/` 中的桌面截图、手机竖屏截图和 `folding.webp` 于 2026-11-29 从本仓库 `/showcase/demo` 的实际浏览器界面采集。折报动图使用正式滚动进度逐帧记录，手机画面使用 390px 原生布局。媒体经尺寸及格式压缩，沿用上述物件、纹理、江岸照片及正式胶片插图的来源记录。
 
-天气画面使用 `src/content/showcase/briefing.json` 固定人工样例，由正式简报服务结合显式合成来源生成，日期为2026-11-16。`src/content/showcase/notebook.ts` 保存原创示例计划文字，参考图沿用 `textures/riverside-film.webp`。展示页直接复用正式界面的报纸、仪表、手册与计划本编辑器，演示编辑仅保留在页面会话中。
+天气画面使用 `src/content/showcase/` 中 2026-11-16 的上海固定人工合成样刊。该样刊由人工天气、正式摄影计算投影和固定编辑正文组成。`src/content/showcase/notebook.ts` 保存原创示例计划文字，参考图沿用 `textures/riverside-film.webp`。展示页直接复用正式界面的报纸、仪表、手册与计划本编辑器，演示编辑保留在页面会话中。

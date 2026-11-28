@@ -87,6 +87,16 @@ test('the exhibition folds the newspaper and opens the same illustrated chapters
   await expect(handbook.locator('#turn-leaf')).toBeHidden();
   await expect(handbook.locator('#spreads .spread[aria-hidden="false"] .chapter-lead')).toHaveText(editorial.chapters.portrait!.lead);
   await screenshot(page,'exhibition-handbook');
+
+  const navigation = page.getByRole('navigation', {name:'展示章节'});
+  await navigation.getByRole('link', {name:'日报', exact:true}).click();
+  await page.getByRole('button', {name:'减少动态'}).click();
+  await expect(journey.locator('body')).toHaveClass(/\bstatic\b/);
+  await navigation.getByRole('link', {name:'出刊'}).click();
+  await expect(page.getByRole('heading', {name:'日刊如何出刊'})).toBeInViewport();
+  await navigation.getByRole('link', {name:'背包', exact:true}).click();
+  await expect(page.locator('.exhibit-journey')).toBeInViewport({ratio:0.95});
+  await expect(journey.locator('#instruments')).toHaveAttribute('aria-hidden','false');
 });
 
 test('the no-script exhibition keeps all three poster surfaces', async ({browser, baseURL}) => {
