@@ -121,6 +121,16 @@ describe('shared journal public reading service', () => {
     expect(data.hours.slice(0, 3).every(h => h.weather.precipitation.value === null)).toBe(true);
     expect(data.hours.every(h => h.weather.temperature.value === null)).toBe(true);
   });
+  it('projects wind direction in degrees and represents due north as zero', async () => {
+    const result = await f.service(f.location.id), models = structuredClone(f.models);
+    const wind = models.evidence.series.find(s => s.field === 'windSpeed' && s.pointId === models.sunset.input.pointId)!;
+    models.evidence.series.push({
+      ...wind, id: 'wind-bearing', field: 'windFrom', unit: '°', rawUnit: '°',
+      samples: wind.samples.map((sample, index) => ({ ...sample, value: index === 0 ? 360 : 270 })),
+    });
+    const data = projectSharedBriefing(f.location, models, result.journal!);
+    expect(data.hours.map(hour => hour.weather.windFrom.value)).toEqual([0, ...Array(23).fill(270)]);
+  });
   it('aggregates observer provenance and maps metrics, comparison values, light and windows to canonical sources', async () => {
     const result = await f.service(f.location.id), models = structuredClone(f.models), journal = structuredClone(result.journal!);
     const { series, comparisons } = models.evidence;

@@ -9,6 +9,8 @@ import type { SharedJournalRead } from '../../shared/journal-read';
 import { formatCoverageNote, humanizeSeriesNote } from '../../shared/weather-evidence-notes';
 
 type Series = ModelArtifact['evidence']['series'][number];
+const evidenceUnits: Readonly<Record<string, string>> = { weatherCode: 'wmo code', referenceAqi: 'USAQI', windFrom: '°' };
+const metricValue = (field: string, value: number) => field === 'windFrom' && value === 360 ? 0 : value;
 
 function timestamp(values: (string | null)[], direction: 1 | -1) {
   return values.reduce<string | null>((selected, value) =>
@@ -90,8 +92,7 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
       // Longer statistics cannot become one-hour weather cells.
       return series.temporalSemantics === 'instant' || Date.parse(coverage.start) === a && Date.parse(coverage.end) === b;
     });
-    const actualUnit = field === 'weatherCode' ? 'wmo code' : field === 'referenceAqi' ? 'USAQI' : unit;
-    const chosen = chooseReading(supported, field, actualUnit);
+    const chosen = chooseReading(supported, field, evidenceUnits[field] ?? unit);
     if (!chosen) return null;
     const { series, sample } = chosen;
     const coverage = readingRange(series, sample);
@@ -99,7 +100,7 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
     const diverged = evidence.comparisons.filter(c => c.diverged && c.evidenceIds.includes(series.id) &&
       (c.validRange ? Date.parse(c.validRange.start) === a && Date.parse(c.validRange.end) === b : Date.parse(c.validTime) === Date.parse(sample.validTime)));
     const seen = new Set<string>();
-    return { value: sample.value!, state: sample.state === 'stale' ? 'stale' : diverged.length ? 'conflict' : 'ok', sourceIds: [sourceIdFor(series)],
+    return { value: metricValue(field, sample.value!), state: sample.state === 'stale' ? 'stale' : diverged.length ? 'conflict' : 'ok', sourceIds: [sourceIdFor(series)],
       notes: [...new Set([...series.notes.map(humanizeSeriesNote).filter(note => note !== null), coverageNote])],
       ...(diverged.length ? { alternatives: diverged.flatMap(c => {
         const other = seriesById.get(c.evidenceIds[0] === series.id ? c.evidenceIds[1] : c.evidenceIds[0]);
@@ -109,7 +110,7 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
         const key = JSON.stringify([sourceId, value]);
         if (seen.has(key)) return [];
         seen.add(key);
-        return [{ sourceId, value }];
+        return [{ sourceId, value: metricValue(field, value) }];
       }) } : {}),
     };
   };
