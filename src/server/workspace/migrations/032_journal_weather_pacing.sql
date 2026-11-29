@@ -1,0 +1,1 @@
+ALTER TABLE journal_runtime_control ADD COLUMN next_weather_check_at timestamptz;

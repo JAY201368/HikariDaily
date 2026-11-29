@@ -102,6 +102,7 @@ export type SchedulerDependencies = GenerationDependencies & {
     prepare?: typeof prepareJournalCheck;
     execute?: typeof executeLeasedJournalGeneration;
     synchronizePins?: boolean;
+    paceWeatherChecks?: boolean;
     visitedSince?: Date;
     pinSynchronizer?: typeof synchronizePinnedPlaces;
 };
@@ -171,6 +172,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             leaseMs: 60000,
             currentActiveOnly: true,
             visitedSince: dependencies.visitedSince,
+            paceWeatherChecks: dependencies.paceWeatherChecks,
         });
         if (!lease) return false;
         const controller = new AbortController();

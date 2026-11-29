@@ -120,20 +120,24 @@ export async function assertActivePublication(
 
 /** No timer for disabled, inactive, stale or authentication-blocked model work.
  * Current check retries remain eligible independently of model configuration. */
-export async function nextRetryAt(store: GenerationStore, visitedSince?: Date): Promise<Date | null> {
+export async function nextRetryAt(store: GenerationStore, visitedSince?: Date, paceWeatherChecks = false): Promise<Date | null> {
     const now = store.instant();
     const row = (
         await store.pool().query(
-            `SELECT MIN(CASE WHEN j.status='retry_wait' THEN j.available_at ELSE j.lease_expires_at END) AS due
+            `SELECT MIN(GREATEST(
+        CASE WHEN j.status IN ('queued','retry_wait') THEN j.available_at ELSE j.lease_expires_at END,
+        CASE WHEN $5::boolean AND j.kind='check' THEN control.next_weather_check_at END
+      )) AS due
       FROM journal_jobs j
       JOIN journal_places p ON p.id=j.place_id
       JOIN journal_days d ON d.place_id=j.place_id AND d.local_date=j.local_date
       LEFT JOIN journal_checks c ON c.id=j.check_id
       LEFT JOIN journal_runtime_queue q ON q.place_id=j.place_id
-      WHERE (j.status='retry_wait' OR (j.status=ANY($4::text[]) AND j.lease_expires_at IS NOT NULL))
+      LEFT JOIN journal_runtime_control control ON control.id='worker'
+      WHERE (j.status='retry_wait' OR ($5::boolean AND j.kind='check' AND j.status='queued') OR (j.status=ANY($4::text[]) AND j.lease_expires_at IS NOT NULL))
         AND ${CURRENT_JOB_ELIGIBILITY_SQL}
         AND ($3::timestamptz IS NULL OR (p.last_visited_at>=$3 AND p.active_until>$1))`,
-            [now, shanghaiDay(now), visitedSince ?? null, LEASED_STATES],
+            [now, shanghaiDay(now), visitedSince ?? null, LEASED_STATES, paceWeatherChecks],
         )
     ).rows[0];
     return row?.due ? new Date(row.due) : null;

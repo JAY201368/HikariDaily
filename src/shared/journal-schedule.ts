@@ -42,6 +42,14 @@ export function slotStartMs(instant: Instant): number {
     return shanghaiDate(instant).setUTCHours(visitCheckHour(instant), 0, 0, 0) - SHANGHAI_OFFSET_MS;
 }
 
+export function nextEditionSlotStartMs(instant: Instant): number {
+    const local = shanghaiDate(instant);
+    const slot = scheduledEditionSlot(instant);
+    if (slot === 'afternoon') local.setUTCDate(local.getUTCDate() + 1);
+    const next = slot === 'morning' ? JOURNAL_EDITION_SLOTS.afternoon : JOURNAL_EDITION_SLOTS.morning;
+    return local.setUTCHours(next.checkHour, 0, 0, 0) - SHANGHAI_OFFSET_MS;
+}
+
 export function editionSlotLabel(slot: JournalEditionSlot): '晨刊' | '午刊' {
     return JOURNAL_EDITION_SLOTS[slot].label;
 }
