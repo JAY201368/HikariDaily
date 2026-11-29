@@ -47,6 +47,7 @@ type CompletedCheck<P> = {
   weather: WeatherEvidence;
 };
 const IN_FLIGHT_STATES: JobStatus[] = ['generating','validating','ready'];
+const WEATHER_CHECK_SPACING_MS = 60_000;
 const recoverySourcesSQL = `FROM journal_candidates c
   JOIN journal_attempts a USING(job_id,fence)
   WHERE c.job_id=$1 AND c.fence<$2 AND c.validation IN ('pending','passed')
@@ -271,8 +272,8 @@ export class JournalStore<B,A,P,G=unknown> {
     }
   }
   /** SKIP LOCKED skips whole locked days; work on another place/date can continue. */
-  async claim(options: { kind?: 'check' | 'generate'; leaseMs: number; placeId?: string; currentActiveOnly?: boolean; visitedSince?: Date }): Promise<Lease | null> {
-    z.strictObject({kind:z.enum(['check','generate']).optional(),leaseMs:z.number().int().positive(),placeId:z.string().optional(),currentActiveOnly:z.boolean().optional(),visitedSince:z.date().optional()}).parse(options);
+  async claim(options: { kind?: 'check' | 'generate'; leaseMs: number; placeId?: string; currentActiveOnly?: boolean; visitedSince?: Date; paceWeatherChecks?: boolean }): Promise<Lease | null> {
+    z.strictObject({kind:z.enum(['check','generate']).optional(),leaseMs:z.number().int().positive(),placeId:z.string().optional(),currentActiveOnly:z.boolean().optional(),visitedSince:z.date().optional(),paceWeatherChecks:z.boolean().optional()}).parse(options);
     let cleaned = false;
     const result = await this.transaction(async client => {
       const now = this.instant();
@@ -314,6 +315,14 @@ export class JournalStore<B,A,P,G=unknown> {
             await client.query("UPDATE journal_jobs SET status='retry_wait',available_at=$2,lease_token=NULL,lease_expires_at=NULL,failure=$3,updated_at=$4 WHERE id=$1",[job.id,retry,JSON.stringify({code:'lease-expired'}),now]);
             continue;
           }
+        }
+        if (job.kind === 'check' && options.paceWeatherChecks) {
+          const started = this.instant();
+          const next = new Date(started.getTime() + WEATHER_CHECK_SPACING_MS);
+          const permit = await client.query(`INSERT INTO journal_runtime_control(id,wake_requested_at,acknowledged_at,next_weather_check_at)
+            VALUES('worker',$1,$1,$2) ON CONFLICT(id) DO UPDATE SET next_weather_check_at=EXCLUDED.next_weather_check_at
+            WHERE journal_runtime_control.next_weather_check_at IS NULL OR journal_runtime_control.next_weather_check_at<=$1`,[started,next]);
+          if (!permit.rowCount) return null;
         }
         const token = randomUUID(), expires = new Date(now.getTime()+options.leaseMs), attempt = job.attempt+1;
         const row = (await client.query<JobRow>(`UPDATE journal_jobs SET status='leased',attempt=$2,fence=nextval('journal_fence_seq'),lease_token=$3,lease_expires_at=$4,updated_at=$5 WHERE id=$1 RETURNING *`,[job.id,attempt,token,expires,now])).rows[0];

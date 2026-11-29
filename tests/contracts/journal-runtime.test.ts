@@ -20,6 +20,7 @@ import {
     prepareJournalCheck,
 } from '../../src/server/journal/generation/store';
 import { createJournalScheduler } from '../../src/server/journal/scheduler';
+import { nextEditionSlotStartMs } from '../../src/shared/journal-schedule';
 import { createJournalReader, targetSnapshot } from '../../src/server/journal/reader';
 import {
     queueMetrics,
@@ -98,6 +99,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
     beforeEach(async () => {
         clock = Date.parse('2026-11-17T00:00:00Z');
         await pool.query("UPDATE journal_places SET pinned=false,active_until='epoch'");
+        await pool.query('UPDATE journal_runtime_control SET next_weather_check_at=NULL');
         await pool.query(
             "UPDATE site_inference_configs SET version=1,enabled=true WHERE id='site'",
         );
@@ -118,6 +120,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             sunsetParameters?: ReturnType<typeof generationFixture>['sunsetParameters'];
             visitedSince?: Date;
             clock?: () => number;
+            paceWeatherChecks?: boolean;
         } = {},
     ) {
         const errors: unknown[] = [];
@@ -130,6 +133,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             store,
             synchronizePins: false,
             visitedSince: options.visitedSince,
+            paceWeatherChecks: options.paceWeatherChecks,
             clock: options.clock,
             parameters,
             onError: (error) => errors.push(error),
@@ -226,6 +230,32 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         } finally {
             vi.unstubAllEnvs();
         }
+    });
+
+    it('paces queued weather checks across worker instances and edition boundaries', async () => {
+        const first = setup({ paceWeatherChecks: true });
+        const second = setup({ paceWeatherChecks: true });
+        await first.visit();
+        await second.visit();
+        expect(await nextRetryAt(first.store, undefined, true)).toEqual(now());
+        expect((await Promise.all([first.scheduler.checkOne(), second.scheduler.checkOne()])).sort())
+            .toEqual([false, true]);
+        expect(first.loads + second.loads).toBe(1);
+        expect(await nextRetryAt(second.store, undefined, true)).toEqual(new Date(clock + 60_000));
+        clock += 59_999;
+        expect(await first.scheduler.checkOne()).toBe(false);
+        clock++;
+        expect(await second.scheduler.checkOne()).toBe(true);
+        expect(first.loads + second.loads).toBe(2);
+        expect(await nextRetryAt(first.store, undefined, true)).toBeNull();
+
+        at('14:00');
+        expect(await first.scheduler.tick()).toMatchObject({ checksCreated: 2 });
+        expect(await first.scheduler.checkOne()).toBe(true);
+        expect(await second.scheduler.checkOne()).toBe(false);
+        expect(await nextRetryAt(second.store, undefined, true)).toEqual(new Date(clock + 60_000));
+        expect(nextEditionSlotStartMs(now())).toBe(Date.parse('2026-11-18T08:00:00+08:00'));
+        expect(nextEditionSlotStartMs(clock - 1)).toBe(clock);
     });
 
     it('scopes local worker checks, generation and retries to visits in this session', async () => {

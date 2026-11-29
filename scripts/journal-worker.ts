@@ -7,6 +7,7 @@ import { diagnosticCode } from '../src/server/journal/store/diagnostics';
 import { journalSocketPath } from '../src/server/journal/runtime/wake';
 import { closeDatabase } from '../src/server/workspace/db';
 import { publicDemoEnabled } from '../src/server/public-demo';
+import { nextEditionSlotStartMs } from '../src/shared/journal-schedule';
 const visitCutoff = process.env.HIKARI_LOCAL_JOURNAL_VISITS_SINCE;
 const visitedSince = visitCutoff === undefined ? undefined : new Date(visitCutoff);
 if (visitedSince && !Number.isFinite(visitedSince.getTime()))
@@ -14,6 +15,7 @@ if (visitedSince && !Number.isFinite(visitedSince.getTime()))
 const scheduler = createJournalScheduler({
     visitedSince,
     synchronizePins: visitedSince === undefined,
+    paceWeatherChecks: true,
     onError: (error, lease) =>
         console.error(JSON.stringify({
             event: 'journal-worker-error',
@@ -26,16 +28,22 @@ let checkPending = false;
 let checking: Promise<void> | null = null;
 let generating: Promise<void> | null = null;
 let timer: NodeJS.Timeout | null = null;
+let timerVersion = 0;
+let lastTickStartedAt = Date.now();
 const report = (event: string, error: unknown) =>
     console.error(JSON.stringify({ event, code: diagnosticCode(error) }));
 async function scheduleRetry() {
     if (stop.signal.aborted) return;
+    const version = ++timerVersion;
     try {
-        const due = await nextRetryAt(scheduler.store, visitedSince);
+        const due = await nextRetryAt(scheduler.store, visitedSince, true);
+        if (stop.signal.aborted || version !== timerVersion) return;
+        const localSlot = publicDemoEnabled() ? nextEditionSlotStartMs(lastTickStartedAt) : Infinity;
+        const wakeAt = Math.min(due?.getTime() ?? Infinity, localSlot);
         if (timer) clearTimeout(timer);
         timer = null;
-        if (due) {
-            const delay = Math.min(2_147_483_647, Math.max(1000, due.getTime() - Date.now()));
+        if (Number.isFinite(wakeAt)) {
+            const delay = Math.min(2_147_483_647, Math.max(1000, wakeAt - Date.now()));
             timer = setTimeout(wake, delay);
         }
     } catch (error) {
@@ -62,6 +70,7 @@ function wake() {
     checking = (async () => {
         do {
             checkPending = false;
+            lastTickStartedAt = Date.now();
             await scheduler.tick();
             await scheduler.store
                 .pool()
@@ -97,9 +106,9 @@ await new Promise<void>((resolve, reject) => {
 });
 await chmod(path, 0o600);
 // Checks remain independent throughout a 15-minute call or a six-hour drain.
-// The single-host demo also wakes when idle. Railway uses its separate cron.
+// Idle workers wait for the short cron or the public demo's own edition timer.
 const hourly = setInterval(() => {
-    if (publicDemoEnabled() || checking || generating) wake();
+    if (checking || generating) wake();
 }, 60000);
 wake();
 for (const signal of ['SIGTERM', 'SIGINT'] as const)
