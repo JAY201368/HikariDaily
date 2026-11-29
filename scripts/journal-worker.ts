@@ -106,9 +106,9 @@ await new Promise<void>((resolve, reject) => {
 });
 await chmod(path, 0o600);
 // Checks remain independent throughout a 15-minute call or a six-hour drain.
-// Idle workers wait for the short cron or the public demo's own edition timer.
+// The demo's periodic wake also recovers from transient timer-query failures.
 const hourly = setInterval(() => {
-    if (checking || generating) wake();
+    if (publicDemoEnabled() || checking || generating) wake();
 }, 60000);
 wake();
 for (const signal of ['SIGTERM', 'SIGINT'] as const)
