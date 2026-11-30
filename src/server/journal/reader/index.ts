@@ -29,6 +29,22 @@ import {
     type CurrentTarget,
 } from '../store/runtime';
 import { assessPublishedContent, projectModelsAt, projectionEvent, verifyPublishedOriginal, type VerifiedPublishedOriginal } from './applicability';
+
+const RETRYABLE_WEATHER_FAILURES = new Set([
+    'ABORTED', 'CACHE_INVALID', 'CACHE_UNAVAILABLE', 'COVERAGE_INCOMPLETE', 'DEADLINE_EXCEEDED',
+    'HTTP_ERROR', 'INVALID_JSON', 'INVALID_RESPONSE', 'LEASE_LOST', 'METADATA_NOT_READY',
+    'NETWORK_ERROR', 'NO_VALID_SAMPLES', 'NOT_MODIFIED_WITHOUT_DATA', 'PERSISTENCE_FAILED',
+    'RETRY_AFTER', 'TIMEOUT',
+]);
+
+function hasRetryableUnavailableWeather(evidence: WeatherEvidence, observerPointId: string): boolean {
+    const hasObserverData = evidence.series.some(
+        (series) => series.pointId === observerPointId &&
+            series.samples.some((sample) => sample.value !== null && sample.state !== 'missing'),
+    );
+    return !hasObserverData && evidence.failures.some((failure) => RETRYABLE_WEATHER_FAILURES.has(failure.code));
+}
+
 export function emptyJournalModels(
     target: SourceTarget,
     now: string,
@@ -357,26 +373,29 @@ export function createJournalReader(
         const currentGenerationExists = state.jobs.some(job => job.kind === 'generate');
         const legacyNeedsRefresh = legacy && (state.generation.versions?.prompt !== JOURNAL_PROMPT_VERSION || !currentGenerationExists);
         let refreshEventId: string | null = null;
+        const retryUnavailableWeather = hasRetryableUnavailableWeather(
+            models.evidence,
+            models.sunset.input.pointId,
+        );
         const weatherRefresh =
             expected &&
             active &&
             shanghaiDay(new Date(now)) === key.localDate &&
             context.registerRefresh !== false &&
-            (expired || (currentSlot !== null && !inputs && config?.enabled))
+            (expired || retryUnavailableWeather || (currentSlot !== null && !inputs && config?.enabled))
                 ? await store.requestWeatherRecheck(
                       key,
                       { evidenceId: expected.evidenceId, checkSequence: expected.checkSequence },
-                      digest({
-                          kind: expired ? 'source-expired' : 'configuration-enabled',
-                          sources: expired
-                              ? models.evidence.series
-                                    .filter((s) =>
-                                        s.samples.some((v) => v.reasonCode === 'CACHE_EXPIRED'),
-                                    )
-                                    .map((s) => [s.id, s.fetchedAt])
-                              : [],
-                          config: config?.version ?? 0,
-                      }),
+                      digest(expired
+                          ? {
+                              kind: 'source-expired',
+                              sources: models.evidence.series
+                                  .filter((s) => s.samples.some((v) => v.reasonCode === 'CACHE_EXPIRED'))
+                                  .map((s) => [s.id, s.fetchedAt]),
+                          }
+                          : retryUnavailableWeather
+                              ? { kind: 'weather-unavailable', slot: currentSlot ?? 'pre-morning' }
+                              : { kind: 'configuration-enabled', config: config?.version ?? 0 }),
                   ).catch((error: unknown) => {
                       if ((error as {code?: string}).code !== 'TARGET_CHANGED') throw error;
                       return null;

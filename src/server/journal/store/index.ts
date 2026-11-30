@@ -217,7 +217,7 @@ export class JournalStore<B,A,P,G=unknown> {
       if(!(await client.query('SELECT 1 FROM journal_places WHERE id=$1 AND(pinned OR active_until>$2) FOR SHARE',[key.placeId,now])).rowCount)fail('TARGET_CHANGED');
       const current=(await client.query('SELECT j.id,j.status,c.sequence,c.check_revision,c.recheck_reason FROM journal_checks c JOIN journal_jobs j ON j.check_id=c.id WHERE c.place_id=$1 AND c.local_date=$2 AND c.sequence=$3',[key.placeId,key.localDate,day.check_sequence])).rows[0];
       if(current && Number(current.check_revision)>0 && current.recheck_reason===event)return {jobId:current.id as string,sequence:Number(current.sequence),created:false};
-      if(current && current.status!=='completed' && current.status!=='superseded')return {jobId:current.id as string,sequence:Number(current.sequence),created:false};
+      if(current && current.status!=='completed' && current.status!=='superseded' && current.status!=='failed')return {jobId:current.id as string,sequence:Number(current.sequence),created:false};
       const identity=digest({key,expected,event});
       const old=(await client.query('SELECT j.id,c.sequence FROM journal_checks c JOIN journal_jobs j ON j.check_id=c.id WHERE c.place_id=$1 AND c.local_date=$2 AND c.recheck_event=$3',[key.placeId,key.localDate,identity])).rows[0];
       if(old)return {jobId:old.id as string,sequence:Number(old.sequence),created:false};
