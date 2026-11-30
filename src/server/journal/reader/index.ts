@@ -2,12 +2,13 @@ import 'server-only';
 import type { WeatherEvidence } from '../../../domain/schemas/evidence';
 import type { SourceTarget } from '../../../domain/normalization';
 import { calculateSolarEvents } from '../../../domain/solar';
+import { expireJournalWeather } from "./weather-age";
 import { weatherEvidenceId } from '../../cache/evidence-key';
 import { fuseJournalAnalysis } from '../../../domain/photography/fusion';
 import { createDataOnlyContent } from '../../../content/journal';
 import { assertSiteConfigVersion } from '../model/config';
 import { assertKnowledgeActive } from '../../workspace/knowledge';
-import { editionSlotFromInstant, JOURNAL_WEATHER_MAX_AGE_MS, scheduledEditionSlot } from '../../../shared/journal-schedule';
+import { editionSlotFromInstant, scheduledEditionSlot } from '../../../shared/journal-schedule';
 import type { GenerationStore } from '../generation/store';
 import {
     generationVersions,
@@ -214,42 +215,9 @@ export function createJournalReader(
                     pointId: models.sunset.input.pointId,
                 });
         }
-        const expired = models.evidence.series.some(
-            (s) =>
-                Date.parse(now) < Date.parse(s.fetchedAt) ||
-                Date.parse(now) - Date.parse(s.fetchedAt) > JOURNAL_WEATHER_MAX_AGE_MS,
-        );
-        if (expired) {
-            const evidence = structuredClone(models.evidence);
-            const expiredIds = new Set<string>();
-            for (const series of evidence.series)
-                if (
-                    Date.parse(now) < Date.parse(series.fetchedAt) ||
-                    Date.parse(now) - Date.parse(series.fetchedAt) > JOURNAL_WEATHER_MAX_AGE_MS
-                ) {
-                    expiredIds.add(series.id);
-                    series.samples = series.samples.map((sample) => ({
-                        ...sample,
-                        value: null,
-                        state: 'missing',
-                        reasonCode: 'CACHE_EXPIRED',
-                    }));
-                    evidence.failures.push({
-                        sourceId: series.sourceId,
-                        field: series.field,
-                        pointId: series.pointId,
-                        range: evidence.requestedRange,
-                        code: 'CACHE_EXPIRED',
-                        message: `${series.provider}的${series.field}来源已超过可用时限。`,
-                    });
-                }
-            evidence.actualCoverage = evidence.actualCoverage.filter(
-                (c) => !expiredIds.has(c.evidenceId),
-            );
-            evidence.comparisons = evidence.comparisons.filter(
-                (comparison) => !comparison.evidenceIds.some((id) => expiredIds.has(id)),
-            );
-            evidence.id = weatherEvidenceId(evidence);
+        const evidence = expireJournalWeather(models.evidence,Date.parse(now));
+        const expired = evidence !== null;
+        if (evidence) {
             // Pure deterministic recomputation on explicit missing inputs; fresh
             // sources and their real clocks survive. No upstream or model I/O.
             models = prepareJournalModels({

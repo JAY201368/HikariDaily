@@ -13,7 +13,12 @@ export function unavailable(source: Source, version: string, target: SourceTarge
   return { kind: "unavailable", code, http, snapshot: createSnapshot({ ...source, status: disabled ? "disabled" : "failed" }, version, target, code) };
 }
 export const targetSchema = SourceTargetSchema;
-export function coordinate(value: number) { return String(Math.trunc(value * 10_000) / 10_000); }
+export function coordinate(value: number) {
+  if (Math.abs(value) < 0.0001) return "0";
+  // Decimal coordinates such as 2.9999 can multiply to just below the integer boundary.
+  const [whole, fraction = ""] = String(value).split(".");
+  return String(Number(`${whole}.${fraction.slice(0,4)}`));
+}
 export function validNumber(name: string, value: unknown, sourceId: string, notes: string[] = []): Metric<number> {
   let schema: z.ZodType = z.number();
   if (name === "weatherCode") schema = WeatherCodeSchema;

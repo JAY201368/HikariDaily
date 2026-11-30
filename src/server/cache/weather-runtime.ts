@@ -27,7 +27,7 @@ export function quotaWindows(now: number, units: number, kind: "weather" | "meta
     .map(([p, start, end]) => [p, { start: new Date(start).toISOString(), end, units: kind === "metadata" && (p === "day" || p === "month") ? 0 : units }])) as Windows;
 }
 const periods = ["minute", "hour", "day", "month"] as const;
-async function transact<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
+export async function transact<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   try { await client.query("BEGIN"); const value = await work(client); await client.query("COMMIT"); return value; }
   catch (error) { await client.query("ROLLBACK"); throw error; }

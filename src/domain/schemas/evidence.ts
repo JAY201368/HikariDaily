@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CoordinatesSchema, InstantSchema, SourceTargetSchema, TextSchema, TimeRangeSchema } from "./primitives";
+import { CoordinatesSchema, InstantSchema, MetCaptureSchema, SourceTargetSchema, TextSchema, TimeRangeSchema } from "./primitives";
 
 export const WEATHER_EVIDENCE_VERSION = "weather-evidence-v1" as const;
 export const EvidenceRunSchema = z.discriminatedUnion("kind", [
@@ -16,7 +16,7 @@ export const SamplingPlanSchema = z.strictObject({
   if (new Set(plan.pressureLevelsHpa).size !== plan.pressureLevelsHpa.length) ctx.addIssue({ code: "custom", message: "压力层不得重复" });
 });
 export const EvidenceSampleSchema = z.strictObject({
-  validTime: InstantSchema, validRange: TimeRangeSchema.nullable(), value: z.number().finite().nullable(),
+  metCapture: MetCaptureSchema.optional(), validTime: InstantSchema, validRange: TimeRangeSchema.nullable(), value: z.number().finite().nullable(),
   state: z.enum(["ok", "missing", "stale"]), reasonCode: TextSchema.nullable(),
 }).refine((s) => (s.value === null) === (s.state === "missing"), "缺失必须为null，有效值必须有状态");
 export const EvidenceSeriesSchema = z.strictObject({
@@ -32,12 +32,14 @@ export const EvidenceSeriesSchema = z.strictObject({
   issuedAt: InstantSchema.nullable(), runIdentity: z.enum(["exact-run", "latest-composite", "unavailable"]),
   fetchedAt: InstantSchema, checkedAt: InstantSchema,
   nativeStepSeconds: z.number().positive().nullable(), outputStepSeconds: z.number().positive().nullable(),
-  temporalSemantics: z.enum(["instant", "preceding-hour-mean", "preceding-hour-sum", "preceding-hour-maximum", "preceding-hour-probability", "following-hour-sum", "interval-mean", "interval-sum"]),
+  temporalSemantics: z.enum(["instant", "preceding-hour-mean", "preceding-hour-sum", "preceding-hour-maximum", "preceding-hour-probability", "following-hour-sum", "following-hour-category", "interval-mean", "interval-sum"]),
   derivation: z.strictObject({ status: z.enum(["native", "derived", "unresolved"]), method: TextSchema.nullable(), inputFields: z.array(TextSchema), references: z.array(z.url()) }),
   attributionUrl: z.url(), notes: z.array(TextSchema), samples: z.array(EvidenceSampleSchema).max(4096),
 }).superRefine((s, ctx) => {
   if ((s.runIdentity === "exact-run") !== (s.issuedAt !== null)) ctx.addIssue({ code: "custom", message: "只有绑定明确起报的序列才可设置issuedAt" });
   s.samples.forEach((sample, i) => {
+    if (sample.metCapture && s.sourceId !== "met-norway")
+      ctx.addIssue({ code: "custom", message: "MET 留存时钟必须属于 MET 来源", path: ["samples", i, "metCapture"] });
     if (i && Date.parse(sample.validTime) <= Date.parse(s.samples[i - 1].validTime)) ctx.addIssue({ code: "custom", message: "证据时间必须严格递增", path: ["samples", i] });
     if (s.temporalSemantics.startsWith("preceding-hour") && (!sample.validRange ||
       Date.parse(sample.validRange.end) !== Date.parse(sample.validTime) || Date.parse(sample.validRange.start) !== Date.parse(sample.validTime) - 3_600_000))

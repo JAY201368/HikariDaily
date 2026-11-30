@@ -16,6 +16,12 @@ export const CoordinatesSchema = z.object({
   longitude: z.number().min(-180).max(180),
 });
 
+export const MetCaptureSchema = z.strictObject({
+  fetchedAt: InstantSchema, validatedAt: InstantSchema, providerUpdatedAt: InstantSchema.nullable(),
+  responseReference: CoordinatesSchema.nullable(),
+});
+export type MetCapture = z.infer<typeof MetCaptureSchema>;
+
 export const TimeRangeSchema = z.strictObject({
   start: InstantSchema,
   end: InstantSchema,

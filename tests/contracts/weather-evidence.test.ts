@@ -329,6 +329,12 @@ describe("enhanced weather evidence (synthetic regression, not live coverage)", 
     expect(metFetcher).toHaveBeenCalledOnce();
     expect(result.series.find((s) => s.sourceId === "met-norway")!).toMatchObject({ issuedAt: null, runIdentity: "unavailable", upstreamLineage: ["ecmwf-ifs"] });
     expect(result.comparisons.some((c) => c.commonUpstream.includes("ecmwf-ifs") && !c.independent)).toBe(true);
+    const exact = await createWeatherEvidenceLoader({ config: metConfig, fetcher: fetcher(), metFetcher,
+      hourlyStore: { get: async () => null, set: async () => undefined }, clock: () => FETCHED_AT })(
+      {...request, run: {kind:"exact-run", issuedAt:"2026-10-23T00:00:00Z"}});
+    expect(metFetcher).toHaveBeenCalledOnce();
+    expect(exact.series.some(s => s.sourceId === "met-norway")).toBe(false);
+    expect(exact.failures.some(f => f.sourceId === "met-norway")).toBe(false);
   });
   it("bounds forecast dates without inventing coverage or making doomed outside-range requests", async () => {
     const future = { ...request, target: { ...request.target, localDate: "2026-11-15" }, range: { start: "2026-11-15T00:00:00+08:00", end: "2026-11-16T00:00:00+08:00" } };

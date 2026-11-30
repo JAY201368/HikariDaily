@@ -73,7 +73,7 @@ function sourceInfo(b:Briefing,id:string,heading=true){
     <dt>来源编号</dt><dd>${e(id)}</dd>
     <dt>模型</dt><dd>${e(s.model ?? '未提供')}</dd>
     <dt>原生分辨率</dt><dd>${e(s.nativeResolution ?? '未提供')}</dd>
-    <dt>数据获取</dt><dd>${e(sourceTime(s.fetchedAt))}</dd>
+    <dt>${s.id === 'met-norway' ? '最近预报下载' : '数据获取'}</dt><dd>${e(sourceTime(s.fetchedAt))}</dd>
     <dt>上游发布</dt><dd>${e(sourceTime(s.issuedAt))}</dd>
     <dt>适用时段</dt><dd>${e(sourceTime(s.validFrom))} — ${e(sourceTime(s.validTo))}</dd>
   </dl>

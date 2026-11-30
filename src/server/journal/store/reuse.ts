@@ -28,24 +28,40 @@ export type ReuseContext = z.infer<typeof ReuseContextSchema>;
 export { WeatherValidationSchema };
 export type { WeatherValidation };
 
+function restoreSeriesClocks(weather: WeatherEvidence, verification: WeatherValidation, requireMatch: boolean) {
+  const clocks = new Map(verification.observedSeriesClocks.map(c => [c.seriesId,c]));
+  if (clocks.size !== verification.observedSeriesClocks.length || clocks.size !== weather.series.length ||
+      new Set(weather.series.map(s => s.id)).size !== weather.series.length) fail('INVALID_PUBLIC_PAYLOAD');
+  return weather.series.map(series => {
+    const clock = clocks.get(series.id);
+    if (!clock || requireMatch && (clock.fetchedAt !== series.fetchedAt || clock.checkedAt !== series.checkedAt)) return fail('INVALID_PUBLIC_PAYLOAD');
+    const entries = clock.metSamples ?? [];
+    const samplesByTime = new Map(entries.map(entry => [Date.parse(entry.validTime),entry]));
+    if (entries.length && Date.parse(clock.fetchedAt) > Date.parse(clock.checkedAt)) fail('INVALID_PUBLIC_PAYLOAD');
+    if (entries.length !== samplesByTime.size || entries.length !== series.samples.filter(s => s.metCapture).length) fail('INVALID_PUBLIC_PAYLOAD');
+    const samples = series.samples.map(sample => {
+      if (!sample.metCapture) return sample;
+      const entry = samplesByTime.get(Date.parse(sample.validTime));
+      if (!entry || Date.parse(entry.fetchedAt) > Date.parse(entry.validatedAt) || Date.parse(entry.validatedAt) > Date.parse(clock.checkedAt) ||
+          Date.parse(clock.checkedAt) > Date.parse(verification.checkedAt) || Date.parse(entry.fetchedAt) > Date.parse(clock.fetchedAt) ||
+          requireMatch && (entry.fetchedAt !== sample.metCapture.fetchedAt || entry.validatedAt !== sample.metCapture.validatedAt)) return fail('INVALID_PUBLIC_PAYLOAD');
+      return {...sample,metCapture:{...sample.metCapture,fetchedAt:entry.fetchedAt,validatedAt:entry.validatedAt}};
+    });
+    return {...series,samples,fetchedAt:clock.fetchedAt,checkedAt:clock.checkedAt};
+  });
+}
 /** Rebuild the normalized current fetch result without changing original model artifacts. */
 export function reconstructVerifiedWeather(original: WeatherEvidence, verificationInput: WeatherValidation): WeatherEvidence {
   const verification = parsePublic(WeatherValidationSchema,verificationInput), weather = parsePublic(WeatherEvidenceSchema,original);
-  if (weatherEvidenceId(weather) !== verification.weatherContentIdentity) fail('INVALID_PUBLIC_PAYLOAD');
-  const clocks = new Map(verification.observedSeriesClocks.map(c=>[c.seriesId,c]));
-  if (clocks.size !== verification.observedSeriesClocks.length || clocks.size !== weather.series.length || new Set(weather.series.map(s=>s.id)).size !== weather.series.length) fail('INVALID_PUBLIC_PAYLOAD');
-  return {...weather,id:verification.weatherContentIdentity,series:weather.series.map(series=>{
-    const clock = clocks.get(series.id); if (!clock) return fail('INVALID_PUBLIC_PAYLOAD');
-    return {...series,fetchedAt:clock.fetchedAt,checkedAt:clock.checkedAt};
-  })};
+  const restored = {...weather,id:verification.weatherContentIdentity,series:restoreSeriesClocks(weather,verification,false)};
+  if (weatherEvidenceId(restored) !== verification.weatherContentIdentity) fail('INVALID_PUBLIC_PAYLOAD');
+  return restored;
 }
 export function validateReuseContext(weather: WeatherEvidence, input: ReuseContext): ReuseContext {
-  // Weather has already passed WeatherEvidenceSchema at the store boundary.
-  const context = parsePublic(ReuseContextSchema,input), identity = weatherEvidenceId(weather);
+  const context = parsePublic(ReuseContextSchema,input);
+  const series = restoreSeriesClocks(weather,context.verification,true);
+  const identity = weatherEvidenceId({...weather,series});
   if (context.computationInputs.weatherContentIdentity !== identity || context.verification.weatherContentIdentity !== identity || !weather.samplingPlan.points.some(p=>p.id===context.computationInputs.observerPointId)) fail('INVALID_PUBLIC_PAYLOAD');
-  const clocks=new Map(context.verification.observedSeriesClocks.map(c=>[c.seriesId,c]));
-  if (clocks.size !== context.verification.observedSeriesClocks.length || clocks.size !== weather.series.length || new Set(weather.series.map(s=>s.id)).size !== weather.series.length ||
-    weather.series.some(s=>{const c=clocks.get(s.id);return !c || c.fetchedAt !== s.fetchedAt || c.checkedAt !== s.checkedAt;})) fail('INVALID_PUBLIC_PAYLOAD');
   return context;
 }
 /** Bind the receipt to its immutable evidence and independent hourly projection. */

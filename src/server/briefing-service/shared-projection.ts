@@ -1,15 +1,15 @@
 import 'server-only';
 import { BriefingSchema, GenreSchema, RULES_VERSION, SCHEMA_VERSION, WEATHER_UNITS, AIR_UNITS, WeatherSchema, AirSchema } from '../../domain/schemas';
+import { coreWeatherFields, observerEvidenceUnits, uncapturedMetPast } from '../../domain/normalization/evidence';
 import { emptyHours } from '../../domain/normalization';
 import { chooseReading, readingRange, readingsAt } from '../../domain/photography/evidence-sampling';
 import { createInterpretation, hourSentence } from '../../content/interpret';
 import type { Briefing, Genre, GenreAdvice, Hour, Location, Metric, Source } from '../../domain/types';
 import type { ModelArtifact } from '../journal/generation/contracts';
 import type { SharedJournalRead } from '../../shared/journal-read';
-import { formatCoverageNote, humanizeSeriesNote } from '../../shared/weather-evidence-notes';
+import { formatCoverageNote, formatMetCapture, humanizeSeriesNote } from '../../shared/weather-evidence-notes';
 
 type Series = ModelArtifact['evidence']['series'][number];
-const evidenceUnits: Readonly<Record<string, string>> = { weatherCode: 'wmo code', referenceAqi: 'USAQI', windFrom: '°' };
 const metricValue = (field: string, value: number) => field === 'windFrom' && value === 360 ? 0 : value;
 
 function timestamp(values: (string | null)[], direction: 1 | -1) {
@@ -52,14 +52,19 @@ function observerSources(series: Series[], observer: string) {
     const temporal = knownSteps.length
       ? `原生步长 ${knownSteps.map(formatStepSeconds).join(' / ')}${steps.includes(null) ? '（部分字段未固定）' : ''}`
       : '原生步长未固定';
+    const captured = group.filter(s => s.sourceId === 'met-norway').flatMap(s => s.samples.flatMap(sample => {
+      const range = sample.metCapture && sample.value !== null && readingRange(s, sample);
+      return range ? [range] : [];
+    }));
+    const retained = group.some(s => s.samples.some(sample => sample.metCapture));
     const hasValue = group.some(s => s.samples.some(sample => sample.value !== null));
     const hasStale = group.some(s => s.samples.some(sample => sample.state === 'stale'));
     return {
       id, provider, dataset, model, attributionUrl, kind: 'forecast',
       fetchedAt: timestamp(group.map(s => s.fetchedAt), 1),
       issuedAt: timestamp(group.map(s => s.issuedAt), 1),
-      validFrom: timestamp(group.map(s => s.samples[0]?.validRange?.start ?? s.samples[0]?.validTime ?? null), -1),
-      validTo: timestamp(group.map(s => {
+      validFrom: retained ? timestamp(captured.map(r => r.start), -1) : timestamp(group.map(s => s.samples[0]?.validRange?.start ?? s.samples[0]?.validTime ?? null), -1),
+      validTo: retained ? timestamp(captured.map(r => r.end), 1) : timestamp(group.map(s => {
         const last = s.samples.at(-1);
         return last?.validRange?.end ?? (last && s.outputStepSeconds !== null
           ? new Date(Date.parse(last.validTime) + s.outputStepSeconds * 1000).toISOString() : null);
@@ -83,7 +88,7 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
     const series = seriesById.get(id);
     return series ? [sourceIdFor(series)] : [];
   }))];
-  const metric = (field: string, unit: string, start: string, end: string): Metric<number> | null => {
+  const metric = (field: keyof typeof observerEvidenceUnits, start: string, end: string): Metric<number> | null => {
     const a = Date.parse(start), b = Date.parse(end);
     const supported = readingsAt(evidence, observer, a).filter(({ series, sample }) => {
       const coverage = readingRange(series, sample);
@@ -92,7 +97,7 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
       // Longer statistics cannot become one-hour weather cells.
       return series.temporalSemantics === 'instant' || Date.parse(coverage.start) === a && Date.parse(coverage.end) === b;
     });
-    const chosen = chooseReading(supported, field, evidenceUnits[field] ?? unit);
+    const chosen = chooseReading(supported, field, observerEvidenceUnits[field]);
     if (!chosen) return null;
     const { series, sample } = chosen;
     const coverage = readingRange(series, sample);
@@ -100,11 +105,19 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
     const diverged = evidence.comparisons.filter(c => c.diverged && c.evidenceIds.includes(series.id) &&
       (c.validRange ? Date.parse(c.validRange.start) === a && Date.parse(c.validRange.end) === b : Date.parse(c.validTime) === Date.parse(sample.validTime)));
     const seen = new Set<string>();
+    const metNotes = supported.filter(r => r.series.field === field && r.sample.metCapture)
+      .map(r => formatMetCapture(r.sample.metCapture!.fetchedAt,b <= now));
+    if (!metNotes.length && evidence.failures.some(f => uncapturedMetPast(f) && f.field === field && Date.parse(f.range.start) <= a && b <= Date.parse(f.range.end)))
+      metNotes.push('该小时未留存 MET 预报');
     return { value: metricValue(field, sample.value!), state: sample.state === 'stale' ? 'stale' : diverged.length ? 'conflict' : 'ok', sourceIds: [sourceIdFor(series)],
-      notes: [...new Set([...series.notes.map(humanizeSeriesNote).filter(note => note !== null), coverageNote])],
+      notes: [...new Set([...series.notes.map(humanizeSeriesNote).filter(note => note !== null), coverageNote, ...metNotes])],
       ...(diverged.length ? { alternatives: diverged.flatMap(c => {
         const other = seriesById.get(c.evidenceIds[0] === series.id ? c.evidenceIds[1] : c.evidenceIds[0]);
-        const value = other?.samples.find(s => s.validTime === sample.validTime)?.value;
+        const value = other?.samples.find(s => {
+          if (!c.validRange) return Date.parse(s.validTime) === Date.parse(sample.validTime);
+          const interval = readingRange(other,s);
+          return interval && Date.parse(interval.start) === Date.parse(c.validRange.start) && Date.parse(interval.end) === Date.parse(c.validRange.end);
+        })?.value;
         if (!other || value === null || value === undefined) return [];
         const sourceId = sourceIdFor(other);
         const key = JSON.stringify([sourceId, value]);
@@ -115,13 +128,13 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
     };
   };
   const hours: Hour[] = emptyHours(view.localDate, '该小时没有可表达的来源字段').map(h => {
-    for (const [key, unit] of Object.entries(WEATHER_UNITS)) {
-      const value = metric(key, unit, h.start, h.end);
+    for (const key of Object.keys(WEATHER_UNITS) as (keyof typeof WEATHER_UNITS)[]) {
+      const value = metric(key, h.start, h.end);
       if (value && WeatherSchema.shape[key as keyof typeof WeatherSchema.shape].safeParse(value).success)
         (h.weather as Record<string, Metric<number>>)[key] = value;
     }
-    for (const [key, unit] of Object.entries(AIR_UNITS)) {
-      const value = metric(key, unit, h.start, h.end);
+    for (const key of Object.keys(AIR_UNITS) as (keyof typeof AIR_UNITS)[]) {
+      const value = metric(key, h.start, h.end);
       if (value && AirSchema.shape[key as keyof typeof AirSchema.shape].safeParse(value).success)
         (h.air as Record<string, Metric<number>>)[key] = value;
     }
@@ -194,7 +207,9 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
   const metrics = hours.flatMap(h => [...Object.values(h.weather), ...Object.values(h.air)]);
   const temperatures = hours.flatMap(h => h.weather.temperature.value === null ? [] : [h.weather.temperature.value]);
   return BriefingSchema.parse({ schemaVersion: SCHEMA_VERSION, rulesVersion: RULES_VERSION, generatedAt: view.projectedAt, localDate: view.localDate, location,
-    state: !metrics.some(m => m.value !== null) ? 'unavailable' : metrics.some(m => m.state === 'stale') ? 'stale' : metrics.some(m => m.value === null) || evidence.failures.length ? 'partial' : 'ready',
+    state: !metrics.some(m => m.value !== null) ? 'unavailable' : hours.some(h => Date.parse(h.end) > now && [...Object.values(h.weather),...Object.values(h.air)].some(m => m.state === 'stale')) ? 'stale' :
+      hours.some(h => coreWeatherFields.some(field => h.weather[field].value === null) || Object.values(h.air).some(m => m.value === null)) ||
+      evidence.failures.some(f => !uncapturedMetPast(f)) ? 'partial' : 'ready',
     sources, hours, solar, advice, sunsetOpportunity, interpretation,
     summary: { headline: headline, changes: [], opportunities: Object.values(body.editorial?.frontPage.genreHighlights ?? {}), limitations: body.unknowns,
       temperatureRange: { min: temperatures.length ? Math.min(...temperatures) : null, max: temperatures.length ? Math.max(...temperatures) : null, coveredHours: temperatures.length, totalHours: 24 } },

@@ -18,7 +18,7 @@ export const CapabilityErrorSchema = z.strictObject({
 });
 export type CapabilityError = z.infer<typeof CapabilityErrorSchema>;
 export const WeatherAvailabilitySchema = z.strictObject({
-  status: z.enum(['available', 'partial', 'unavailable']), requestedRange: TimeRangeSchema,
+  status: z.enum(['available', 'stale', 'partial', 'unavailable']), requestedRange: TimeRangeSchema,
   actualCoverage: WeatherEvidenceSchema.shape.actualCoverage, failures: WeatherEvidenceSchema.shape.failures,
 });
 export const WeatherCapabilityDataSchema = z.strictObject({

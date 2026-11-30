@@ -10,7 +10,7 @@ assembly shared by scheduling and capability services. `location` is a resolved
 `SourceTarget`. It imports `createPhysicalSunsetSamplingPlan` and its current versioned
 defaults, uses `observer`, `latest-composite`, and the fixed production policy.
 Its result is `{evidence,checkedAt,availability,validation}`. Availability contains
-`status: available | partial | unavailable`, `requestedRange`, `actualCoverage`, and
+`status: available | stale | partial | unavailable`, `requestedRange`, `actualCoverage`, and
 `failures`; it derives from actual series coverage and source failures.
 
 ## Partitions and provenance
@@ -22,9 +22,9 @@ Its result is `{evidence,checkedAt,availability,validation}`. Availability conta
 | cams-spatial | All points, AOD550 | cams_global |
 | cams-observer | Observer, three pollution/AQI fields | cams_global |
 | ecmwf-observer | Observer, nine fields | ecmwf_ifs |
-| met-observer | Observer, actual MET fields/coverage | HTTP source-cache policy |
+| met-observer | Observer, actual MET fields/coverage | Coordinate-keyed MET HTTP validators and retained forecast days |
 
-Partitions carry their fields, points, levels, policy, adapter, target/range, and
+Open-Meteo partitions carry their fields, points, levels, policy, adapter, target/range, and
 account tier in independent cache identities. No HTTP input selects these internals.
 Metadata uses fixed `/data/<model>/static/meta.json` endpoints and stores initialization,
 modification, availability, and update interval. These are cache hints: series remain
@@ -95,8 +95,7 @@ has offline coverage only. Enabling/buying a customer service is an operator act
 `WeatherValidationSchema` is a strict server schema. It contains `checkedAt`, overall
 `method`, independently recomputed `weatherContentIdentity`, `sourceValidations`,
 `metadataValidations`, and `observedSeriesClocks`. Weather identity excludes only top-level
-`id` and series `fetchedAt/checkedAt`; values, failures, grids, ranges and all other content
-participate. Each series clock is bound to its stable ID for reconstruction.
+`id` and series fetch/check clocks and MET per-sample fetch/validation clocks. Values, failures, grids, ranges and MET provider update times participate. Receipts bind MET sample clocks to their series ID and valid time for reconstruction.
 
 Source records include partition/source, actual check method/time, consumed metadata
 identity/expiry, actual fetched time, coverage cutoff, stable error/retry and this-call
