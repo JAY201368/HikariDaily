@@ -96,6 +96,11 @@ export const SolarEventsSchema = z.strictObject({
   sunrise: InstantSchema.nullable(), sunset: InstantSchema.nullable(),
   morningBlue: TimeRangeSchema.nullable(), morningGolden: TimeRangeSchema.nullable(),
   eveningGolden: TimeRangeSchema.nullable(), eveningBlue: TimeRangeSchema.nullable(),
+  occurrences: z.strictObject({
+    sunrise: z.array(InstantSchema), sunset: z.array(InstantSchema),
+    morningBlue: z.array(TimeRangeSchema), morningGolden: z.array(TimeRangeSchema),
+    eveningGolden: z.array(TimeRangeSchema), eveningBlue: z.array(TimeRangeSchema),
+  }).optional(),
   notes: NotesSchema,
 });
 export const SummarySchema = z.strictObject({
@@ -118,8 +123,8 @@ export const GenreAdviceSchema = z.strictObject({
   timing: TextSchema, light: TextSchema, opportunities: NotesSchema, limitations: NotesSchema,
   alternatives: NotesSchema,
   film: z.strictObject({
-    type: z.enum(["彩色负片", "黑白负片", "彩色反转片"]),
-    sensitivity: z.enum(["低感", "中感", "较高感"]), reason: TextSchema, caveat: TextSchema,
+    type: z.enum(["彩色负片", "黑白负片", "彩色反转片"]).nullable(),
+    sensitivity: z.enum(["低感", "中感", "较高感"]).nullable(), reason: TextSchema, caveat: TextSchema,
   }),
 });
 export const OpportunitySchema = z.strictObject({
@@ -192,12 +197,19 @@ export const BriefingSchema = z.strictObject({
       ctx.addIssue({ code: "custom", message: "题材键与建议题材不一致", path: ["advice", genre, "genre"] });
     }
   }
-  for (const [key, event] of Object.entries(briefing.solar)) {
-    if (key === "notes" || event === null) continue;
-    const instants = typeof event === "string" ? [event] : "start" in event ? [event.start, event.end] : [];
-    if (instants.some((instant) => InstantSchema.safeParse(instant).success && shanghaiDate(instant) !== briefing.localDate)) {
-      ctx.addIssue({ code: "custom", message: "太阳事件必须属于目标北京时间日期", path: ["solar", key] });
+  const dayStart = Date.parse(`${briefing.localDate}T00:00:00+08:00`);
+  const dayEnd = dayStart + 24 * HOUR_MS;
+  const belongs = (event: string | { start: string; end: string }) => typeof event === "string"
+    ? !InstantSchema.safeParse(event).success || shanghaiDate(event) === briefing.localDate
+    : Date.parse(event.start) < dayEnd && Date.parse(event.end) > dayStart;
+  for (const key of ["sunrise", "sunset", "morningBlue", "morningGolden", "eveningGolden", "eveningBlue"] as const) {
+    const event = briefing.solar[key];
+    if (event !== null && !belongs(event)) {
+      ctx.addIssue({ code: "custom", message: "太阳事件必须属于目标北京时间日期，天文范围必须与该日相交", path: ["solar", key] });
     }
+    briefing.solar.occurrences?.[key].forEach((occurrence, index) => {
+      if (!belongs(occurrence)) ctx.addIssue({ code: "custom", message: "太阳事件必须属于目标北京时间日期，天文范围必须与该日相交", path: ["solar", "occurrences", key, index] });
+    });
   }
   const metrics = briefing.hours.flatMap((hour) => [...Object.values(hour.weather), ...Object.values(hour.air)]);
   const hasValues = metrics.some((metric) => metric.value !== null);
@@ -210,3 +222,5 @@ export const BriefingSchema = z.strictObject({
     ctx.addIssue({ code: "custom", message: "来源失败或禁用时不能宣称 ready", path: ["state"] });
   }
 });
+
+export * from "./evidence";

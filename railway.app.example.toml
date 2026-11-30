@@ -1,0 +1,11 @@
+# Copy to railway.toml only for the explicitly authorized application service.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+[deploy]
+numReplicas = 1
+healthcheckPath = "/"
+healthcheckTimeout = 120
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
+# Attach one persistent volume at /data; enable Serverless in service settings.

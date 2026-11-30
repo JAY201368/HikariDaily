@@ -1,0 +1,353 @@
+{
+  "description": "Read-only single-cell excerpts of T03 captured NOAA GFS 2022 GRIB. Values and units preserved. CAS SHA256 verified before extraction. Research sampling every 3h does not establish native/output cadence; both remain unknown.",
+  "examples": [
+    {
+      "researchManifest": "research/interpretation/forecasts/gfs-2022040206-f009.json.gz",
+      "index": {
+        "endOffset": 433086680,
+        "indexLine": "596:432780105:d=2022040206:APCP:surface:6-9 hour acc fcst:",
+        "level": "surface",
+        "offset": 432780105,
+        "parameter": "APCP",
+        "record": 596,
+        "reference": "d=2022040206",
+        "stepDescription": "6-9 hour acc fcst"
+      },
+      "source": {
+        "url": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20220402/06/atmos/gfs.t06z.pgrb2.0p25.f009",
+        "retrievedAt": "2026-11-16T14:22:34.213954Z",
+        "lastModified": "Sat, 02 Apr 2022 09:39:20 GMT",
+        "sha256": "2d04c81b7164d0eae541b29255b18a90265177e30467ca01ce2414fb553fabb3"
+      },
+      "extractedInputSha256": "48bd778bebf2daca94197e72640437e8c4d9b40023cb61e813cfcafb3d700fc2",
+      "decoded": {
+        "grib": {
+          "Ni": 1440,
+          "Nj": 721,
+          "dataDate": 20220402,
+          "dataTime": 600,
+          "edition": 2,
+          "endStep": 9,
+          "iDirectionIncrementInDegrees": 0.25,
+          "jDirectionIncrementInDegrees": 0.25,
+          "level": 0,
+          "missingValue": 9999,
+          "name": "Total Precipitation",
+          "shortName": "tp",
+          "startStep": 6,
+          "stepRange": "6-9",
+          "stepType": "accum",
+          "typeOfLevel": "surface",
+          "units": "kg m**-2",
+          "validityDate": 20220402,
+          "validityTime": 1500
+        },
+        "leadHours": 9,
+        "runTime": "2022-04-02T06:00:00Z",
+        "spatialAdapter": "native regular_ll grid crop; no interpolation; WGS84 lat/lon; longitude normalized to [-180,180)",
+        "spatialCellCount": 2257,
+        "unitAdapter": "Original GRIB units preserved; no guessed cloud fractions, radiation, visibility or precipitation conversion",
+        "validRange": [
+          "2022-04-02T12:00:00Z",
+          "2022-04-02T15:00:00Z"
+        ],
+        "validTime": "2022-04-02T15:00:00Z"
+      },
+      "coordinate": [
+        53.25,
+        7.5
+      ],
+      "value": 0.125
+    },
+    {
+      "researchManifest": "research/interpretation/forecasts/gfs-2022040206-f009.json.gz",
+      "index": {
+        "endOffset": 433483418,
+        "indexLine": "597:433086681:d=2022040206:APCP:surface:0-9 hour acc fcst:",
+        "level": "surface",
+        "offset": 433086681,
+        "parameter": "APCP",
+        "record": 597,
+        "reference": "d=2022040206",
+        "stepDescription": "0-9 hour acc fcst"
+      },
+      "source": {
+        "url": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20220402/06/atmos/gfs.t06z.pgrb2.0p25.f009",
+        "retrievedAt": "2026-11-16T14:22:36.246438Z",
+        "lastModified": "Sat, 02 Apr 2022 09:39:20 GMT",
+        "sha256": "163ac3272d2704b0a4052bf6ab8e3e3987eeaeb6be88c4fe8c43238e3ba00c21"
+      },
+      "extractedInputSha256": "1834e72f4b938cdf9be008207c00386378a7b83fd05132f2a2c251135c994221",
+      "decoded": {
+        "grib": {
+          "Ni": 1440,
+          "Nj": 721,
+          "dataDate": 20220402,
+          "dataTime": 600,
+          "edition": 2,
+          "endStep": 9,
+          "iDirectionIncrementInDegrees": 0.25,
+          "jDirectionIncrementInDegrees": 0.25,
+          "level": 0,
+          "missingValue": 9999,
+          "name": "Total Precipitation",
+          "shortName": "tp",
+          "startStep": 0,
+          "stepRange": "0-9",
+          "stepType": "accum",
+          "typeOfLevel": "surface",
+          "units": "kg m**-2",
+          "validityDate": 20220402,
+          "validityTime": 1500
+        },
+        "leadHours": 9,
+        "runTime": "2022-04-02T06:00:00Z",
+        "spatialAdapter": "native regular_ll grid crop; no interpolation; WGS84 lat/lon; longitude normalized to [-180,180)",
+        "spatialCellCount": 2257,
+        "unitAdapter": "Original GRIB units preserved; no guessed cloud fractions, radiation, visibility or precipitation conversion",
+        "validRange": [
+          "2022-04-02T06:00:00Z",
+          "2022-04-02T15:00:00Z"
+        ],
+        "validTime": "2022-04-02T15:00:00Z"
+      },
+      "coordinate": [
+        53.25,
+        7.5
+      ],
+      "value": 0.9375
+    },
+    {
+      "researchManifest": "research/interpretation/forecasts/gfs-2022040206-f009.json.gz",
+      "index": {
+        "endOffset": 468818034,
+        "indexLine": "653:467987401:d=2022040206:DSWRF:surface:6-9 hour ave fcst:",
+        "level": "surface",
+        "offset": 467987401,
+        "parameter": "DSWRF",
+        "record": 653,
+        "reference": "d=2022040206",
+        "stepDescription": "6-9 hour ave fcst"
+      },
+      "source": {
+        "url": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20220402/06/atmos/gfs.t06z.pgrb2.0p25.f009",
+        "retrievedAt": "2026-11-16T14:22:41.251059Z",
+        "lastModified": "Sat, 02 Apr 2022 09:39:20 GMT",
+        "sha256": "8798097e5689eb0d61677a8f20c434d9f238033e1d23199f3f2096a7c68dfd2f"
+      },
+      "extractedInputSha256": "b830966367a2a720736a72da37a4bd22893824e7696b0716c529256abd80557d",
+      "decoded": {
+        "grib": {
+          "Ni": 1440,
+          "Nj": 721,
+          "dataDate": 20220402,
+          "dataTime": 600,
+          "edition": 2,
+          "endStep": 9,
+          "iDirectionIncrementInDegrees": 0.25,
+          "jDirectionIncrementInDegrees": 0.25,
+          "level": 0,
+          "missingValue": 9999,
+          "name": "Surface downward short-wave radiation flux",
+          "shortName": "sdswrf",
+          "startStep": 6,
+          "stepRange": "6-9",
+          "stepType": "avg",
+          "typeOfLevel": "surface",
+          "units": "W m**-2",
+          "validityDate": 20220402,
+          "validityTime": 1500
+        },
+        "leadHours": 9,
+        "runTime": "2022-04-02T06:00:00Z",
+        "spatialAdapter": "native regular_ll grid crop; no interpolation; WGS84 lat/lon; longitude normalized to [-180,180)",
+        "spatialCellCount": 2257,
+        "unitAdapter": "Original GRIB units preserved; no guessed cloud fractions, radiation, visibility or precipitation conversion",
+        "validRange": [
+          "2022-04-02T12:00:00Z",
+          "2022-04-02T15:00:00Z"
+        ],
+        "validTime": "2022-04-02T15:00:00Z"
+      },
+      "coordinate": [
+        53.25,
+        7.5
+      ],
+      "value": 498.18
+    },
+    {
+      "researchManifest": "research/interpretation/forecasts/gfs-2022040206-f012.json.gz",
+      "index": {
+        "endOffset": 435485400,
+        "indexLine": "596:435129009:d=2022040206:APCP:surface:6-12 hour acc fcst:",
+        "level": "surface",
+        "offset": 435129009,
+        "parameter": "APCP",
+        "record": 596,
+        "reference": "d=2022040206",
+        "stepDescription": "6-12 hour acc fcst"
+      },
+      "source": {
+        "url": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20220402/06/atmos/gfs.t06z.pgrb2.0p25.f012",
+        "retrievedAt": "2026-11-16T14:23:15.549519Z",
+        "lastModified": "Sat, 02 Apr 2022 09:39:53 GMT",
+        "sha256": "37fd9b36761dd206290b1eb020438a01de90781cfd992a117e1d1e688a073c0f"
+      },
+      "extractedInputSha256": "d0caaca71b7f0f45f4d70866df35266b049b4a83f0f3ca4f1be8ebe9d0ab40d2",
+      "decoded": {
+        "grib": {
+          "Ni": 1440,
+          "Nj": 721,
+          "dataDate": 20220402,
+          "dataTime": 600,
+          "edition": 2,
+          "endStep": 12,
+          "iDirectionIncrementInDegrees": 0.25,
+          "jDirectionIncrementInDegrees": 0.25,
+          "level": 0,
+          "missingValue": 9999,
+          "name": "Total Precipitation",
+          "shortName": "tp",
+          "startStep": 6,
+          "stepRange": "6-12",
+          "stepType": "accum",
+          "typeOfLevel": "surface",
+          "units": "kg m**-2",
+          "validityDate": 20220402,
+          "validityTime": 1800
+        },
+        "leadHours": 12,
+        "runTime": "2022-04-02T06:00:00Z",
+        "spatialAdapter": "native regular_ll grid crop; no interpolation; WGS84 lat/lon; longitude normalized to [-180,180)",
+        "spatialCellCount": 2257,
+        "unitAdapter": "Original GRIB units preserved; no guessed cloud fractions, radiation, visibility or precipitation conversion",
+        "validRange": [
+          "2022-04-02T12:00:00Z",
+          "2022-04-02T18:00:00Z"
+        ],
+        "validTime": "2022-04-02T18:00:00Z"
+      },
+      "coordinate": [
+        53.25,
+        7.5
+      ],
+      "value": 0.125
+    },
+    {
+      "researchManifest": "research/interpretation/forecasts/gfs-2022040206-f012.json.gz",
+      "index": {
+        "endOffset": 435908260,
+        "indexLine": "597:435485401:d=2022040206:APCP:surface:0-12 hour acc fcst:",
+        "level": "surface",
+        "offset": 435485401,
+        "parameter": "APCP",
+        "record": 597,
+        "reference": "d=2022040206",
+        "stepDescription": "0-12 hour acc fcst"
+      },
+      "source": {
+        "url": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20220402/06/atmos/gfs.t06z.pgrb2.0p25.f012",
+        "retrievedAt": "2026-11-16T14:23:13.491752Z",
+        "lastModified": "Sat, 02 Apr 2022 09:39:53 GMT",
+        "sha256": "436beecfc84e0035e08741b6361f4d6b4d71a7a9e7b16261ffd887442231c5d6"
+      },
+      "extractedInputSha256": "2952bb33ae3a198a8f0fa7b46ce11abe51fe789ae559f87afee10f7f694f067c",
+      "decoded": {
+        "grib": {
+          "Ni": 1440,
+          "Nj": 721,
+          "dataDate": 20220402,
+          "dataTime": 600,
+          "edition": 2,
+          "endStep": 12,
+          "iDirectionIncrementInDegrees": 0.25,
+          "jDirectionIncrementInDegrees": 0.25,
+          "level": 0,
+          "missingValue": 9999,
+          "name": "Total Precipitation",
+          "shortName": "tp",
+          "startStep": 0,
+          "stepRange": "0-12",
+          "stepType": "accum",
+          "typeOfLevel": "surface",
+          "units": "kg m**-2",
+          "validityDate": 20220402,
+          "validityTime": 1800
+        },
+        "leadHours": 12,
+        "runTime": "2022-04-02T06:00:00Z",
+        "spatialAdapter": "native regular_ll grid crop; no interpolation; WGS84 lat/lon; longitude normalized to [-180,180)",
+        "spatialCellCount": 2257,
+        "unitAdapter": "Original GRIB units preserved; no guessed cloud fractions, radiation, visibility or precipitation conversion",
+        "validRange": [
+          "2022-04-02T06:00:00Z",
+          "2022-04-02T18:00:00Z"
+        ],
+        "validTime": "2022-04-02T18:00:00Z"
+      },
+      "coordinate": [
+        53.25,
+        7.5
+      ],
+      "value": 0.9375
+    },
+    {
+      "researchManifest": "research/interpretation/forecasts/gfs-2022040206-f012.json.gz",
+      "index": {
+        "endOffset": 472290452,
+        "indexLine": "653:471318308:d=2022040206:DSWRF:surface:6-12 hour ave fcst:",
+        "level": "surface",
+        "offset": 471318308,
+        "parameter": "DSWRF",
+        "record": 653,
+        "reference": "d=2022040206",
+        "stepDescription": "6-12 hour ave fcst"
+      },
+      "source": {
+        "url": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20220402/06/atmos/gfs.t06z.pgrb2.0p25.f012",
+        "retrievedAt": "2026-11-16T14:23:19.963677Z",
+        "lastModified": "Sat, 02 Apr 2022 09:39:53 GMT",
+        "sha256": "e1eb2f95944a8cda9dbcd069210f893dbdb70086e4c8c11d9674653c8c89944e"
+      },
+      "extractedInputSha256": "08c27807e3f045bb6541c064847da6c1060df5266f72efcb2fecc3f8e770bf84",
+      "decoded": {
+        "grib": {
+          "Ni": 1440,
+          "Nj": 721,
+          "dataDate": 20220402,
+          "dataTime": 600,
+          "edition": 2,
+          "endStep": 12,
+          "iDirectionIncrementInDegrees": 0.25,
+          "jDirectionIncrementInDegrees": 0.25,
+          "level": 0,
+          "missingValue": 9999,
+          "name": "Surface downward short-wave radiation flux",
+          "shortName": "sdswrf",
+          "startStep": 6,
+          "stepRange": "6-12",
+          "stepType": "avg",
+          "typeOfLevel": "surface",
+          "units": "W m**-2",
+          "validityDate": 20220402,
+          "validityTime": 1800
+        },
+        "leadHours": 12,
+        "runTime": "2022-04-02T06:00:00Z",
+        "spatialAdapter": "native regular_ll grid crop; no interpolation; WGS84 lat/lon; longitude normalized to [-180,180)",
+        "spatialCellCount": 2257,
+        "unitAdapter": "Original GRIB units preserved; no guessed cloud fractions, radiation, visibility or precipitation conversion",
+        "validRange": [
+          "2022-04-02T12:00:00Z",
+          "2022-04-02T18:00:00Z"
+        ],
+        "validTime": "2022-04-02T18:00:00Z"
+      },
+      "coordinate": [
+        53.25,
+        7.5
+      ],
+      "value": 339.392
+    }
+  ]
+}

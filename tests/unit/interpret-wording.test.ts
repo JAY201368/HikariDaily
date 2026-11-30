@@ -155,7 +155,7 @@ describe("T17 distance, glossary and print budgets", () => {
       for (const hour of view.hours) {
         expect(hour.air.detail).not.toContain("两回事");
         expect(hour.devices.weather.meaning.join()).not.toContain("两回事");
-        expect(hour.devices.weather.reference.filter(text => text.includes("两回事"))).toHaveLength(1);
+        expect(hour.devices.weather.reference.filter(text => text.includes("两回事"))).toHaveLength(0);
       }
     }
   });

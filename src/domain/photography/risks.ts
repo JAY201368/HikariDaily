@@ -1,7 +1,7 @@
 import { HAZARD_WORDS } from "../../content/interpret/hazard-words";
 import type { NormalizedHour, SourceRiskInput } from "../normalization";
 import type { RiskNote } from "../types";
-import { present, unique } from "./shared";
+import { freezingRain, present, unique } from "./shared";
 
 const round1 = (value: number) => String(Math.round(value * 10) / 10).replace(/\.0$/, "");
 
@@ -47,3 +47,18 @@ export function assessHourRisks(hour: NormalizedHour): RiskNote[] {
   });
 }
 export const excludesOutdoor = (risks: RiskNote[]) => risks.some((risk) => risk.code !== "air-quality");
+
+/** One qualification gate for legacy windows and evidence opportunities. Check every
+ * usable source before merging, including the stricter main-recommendation limits. */
+export function assessRecommendationEligibility(hour: NormalizedHour) {
+  const risks = assessHourRisks(hour);
+  const sources = hour.riskInputs.filter(({ source }) => source.status === "ok" || source.status === "stale");
+  const blockers = unique([
+    ...risks.filter((risk) => risk.code !== "air-quality").map((risk) => risk.message),
+    ...[hour.weather, ...sources.map(({ weather }) => weather)].flatMap((weather) => [
+      ...(freezingRain(weather.weatherCode) ? ["预报有冻雨，停止常规户外主推荐。"] : []),
+      ...(present(weather.windGust) && weather.windGust.value > 10.7 ? ["预报阵风超过10.7米/秒，停止主推荐。"] : []),
+    ]),
+  ]);
+  return { eligible: blockers.length === 0, excluded: excludesOutdoor(risks), risks, blockers };
+}

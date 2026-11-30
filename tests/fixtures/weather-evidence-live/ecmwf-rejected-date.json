@@ -1,0 +1,15 @@
+{
+  "capturedAt": "2026-11-16T13:49:49.958Z",
+  "durationMs": 8729,
+  "requestUrl": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=28.68&longitude=115.86&hourly=temperature_2m%2Crelative_humidity_2m%2Cprecipitation%2Cwind_speed_10m%2Ccloud_cover%2Ccloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high%2Cvisibility&timezone=Asia%2FShanghai&timeformat=unixtime&cell_selection=nearest&start_date=2026-11-16&end_date=2026-11-16&models=ecmwf_ifs&wind_speed_unit=ms&run=2026-11-16T00%3A00&forecast_days=2",
+  "status": 400,
+  "headers": {
+    "contentType": "application/json; charset=utf-8",
+    "lastModified": null,
+    "etag": null
+  },
+  "body": {
+    "reason": "Parameter 'start_date' must not be set",
+    "error": true
+  }
+}

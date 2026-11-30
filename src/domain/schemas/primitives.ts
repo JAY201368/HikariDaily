@@ -16,10 +16,22 @@ export const CoordinatesSchema = z.object({
   longitude: z.number().min(-180).max(180),
 });
 
+export const MetCaptureSchema = z.strictObject({
+  fetchedAt: InstantSchema, validatedAt: InstantSchema, providerUpdatedAt: InstantSchema.nullable(),
+  responseReference: CoordinatesSchema.nullable(),
+});
+export type MetCapture = z.infer<typeof MetCaptureSchema>;
+
 export const TimeRangeSchema = z.strictObject({
   start: InstantSchema,
   end: InstantSchema,
 }).refine(({ start, end }) => Date.parse(start) < Date.parse(end), {
   message: "时间区间必须满足 start < end",
   path: ["end"],
+});
+
+/** Resolved server target shared by hourly and enhanced evidence contracts. */
+export const SourceTargetSchema = z.strictObject({
+  locationId: z.string().regex(/^(?:geonames:[1-9]\d*|coords:[a-f0-9]{64})$/),
+  localDate: LocalDateSchema, ...CoordinatesSchema.shape,
 });

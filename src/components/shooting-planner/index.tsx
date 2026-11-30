@@ -1,24 +1,26 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { AUTH_NAVIGATION, ACCOUNT_DELETED } from '../account/navigation';
-import { useWorkspaceAccount } from '../account/account';
+import { emptyPlannerSync, useWorkspaceAccount } from '../account/account';
 import { activePeer, dockLift, forgetPeer, objectMotion, preparePeerDock, rectTransform, registerPeer, requestPeer } from '../prototype-frontend/peer-objects';
+import { trackFocusModality } from '../shared/focus-modality';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
 import type { Briefing, Genre } from '@/domain/types';
 import type { AdviceEnhancementResult } from '@/domain/workspace/advice';
 import type { Reference } from '@/domain/planner';
 import { shanghaiIso } from '@/domain/time';
 import { PlannerStorage, localGet, localPut, type LocalRecord } from './storage';
+import { registerPlannerCapabilities } from './capabilities';
 import { mountPlanner, type PlannerRuntime } from './runtime.js';
 import { plannerHtml } from './template';
+import { turnPlannerCover } from './cover-motion';
 import './shell.css';
 
 type Props = { briefing?: Briefing; hour: number | null; genre: Genre; advice: AdviceEnhancementResult | null };
 export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
-  const { owner, openAccount, registerPlannerSync } = useWorkspaceAccount();
+  const { owner, registerPlannerSync } = useWorkspaceAccount();
   const dialog = useRef<HTMLDialogElement>(null);
-  const syncDialog = useRef<HTMLDialogElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const root = useRef<ShadowRoot | null>(null);
   const runtime = useRef<PlannerRuntime | null>(null);
@@ -48,6 +50,7 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
   useLayoutEffect(() => {
     let disposed = false;
     let loadFailed = false;
+    let unregisterCapabilities = () => {};
     runtime.current?.destroy(); runtime.current = null;
     storage.current?.destroy(); storage.current = null;
     if (!host.current) return;
@@ -71,22 +74,22 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
       try {
         const [notebook, draft, view] = await Promise.all([session.load(), session.draft(), session.view(), loaded]);
         if (disposed) return;
-        const controller = mountPlanner(root.current!, { notebook, draft, view, storage: session, onClose: () => requestPeer(null), onStatus: session.onStatus });
+        const controller = mountPlanner(root.current!, { trackFocusModality, notebook, draft, view, storage: session, onClose: () => requestPeer(null), onStatus: session.onStatus });
         runtime.current = controller;
+        unregisterCapabilities = registerPlannerCapabilities(session, controller);
         setReady(true);
         if (!loadFailed) session.onStatus(scope ? '账户计划 · 已载入本机副本' : '本机计划 · 自动保存到此浏览器');
         if (pendingReference.current) { controller.receiveReference(pendingReference.current); pendingReference.current = null; }
         void session.sync();
       } catch (error) { session.onStatus((error as Error).message, true); }
     })();
-    return () => { disposed = true; window.removeEventListener('online', online); window.removeEventListener('focus', focus); window.clearInterval(refreshTimer); runtime.current?.destroy(); runtime.current = null; session.destroy(); };
-  }, [scope, reload]);
+    return () => { disposed = true; unregisterCapabilities(); window.removeEventListener('online', online); window.removeEventListener('focus', focus); window.clearInterval(refreshTimer); runtime.current?.destroy(); runtime.current = null; session.destroy(); };
+  }, [scope, reload, owner?.id]);
 
   useLayoutEffect(() => { if (ready) runtime.current?.refresh(); }, [ready]);
 
   useEffect(() => {
     let disposed = false;
-    syncDialog.current?.close();
     if (!owner) return;
     void localGet<boolean>('settings', `sync:${owner.id}`).then(enabled => { if (!disposed && enabled) setEnabledOwner(owner.id); });
     return () => { disposed = true; };
@@ -111,28 +114,26 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
         trigger.style.transform = lift.raised; raised = trigger.getBoundingClientRect(); trigger.style.visibility = 'hidden';
       }
       if (disposed) return;
+      root.current?.getElementById('book-scene')?.classList.add('cover-in-motion');
       if (!reader.open) reader.showModal();
       runtime.current?.showIndex();
       const jacket = cover(), paper = book();
       if (jacket && paper) {
         jacket.hidden = false; paper.style.opacity = '0';
         if (raised) await objectMotion(jacket, [{ transform: rectTransform(raised, jacket.getBoundingClientRect()) }, { transform: 'none' }], 260, immediate);
-        paper.style.opacity = ''; paper.style.clipPath = 'inset(0 0 0 50%)';
-        await Promise.all([
-          objectMotion(jacket, [{ transform: 'rotateY(0deg)' }, { transform: 'perspective(1800px) rotateY(-180deg)' }], 280, immediate),
-          objectMotion(paper, [{ clipPath: 'inset(0 0 0 50%)' }, { clipPath: 'inset(0)' }], 280, immediate),
-        ]);
-        jacket.hidden = true; paper.style.clipPath = '';
+        paper.style.opacity = '';
+        await turnPlannerCover(jacket, paper, true, immediate);
       }
+      root.current?.getElementById('book-scene')?.classList.remove('cover-in-motion');
       reader.dataset.phase = 'reading';
-      root.current?.querySelector<HTMLElement>('.search-field input')?.focus({ preventScroll: true });
+      root.current?.querySelector<HTMLElement>(window.matchMedia('(max-width: 767px)').matches ? '.index-heading-row h2' : '.search-field input')?.focus({ preventScroll: true });
       if (pendingReference.current && runtime.current) { runtime.current.receiveReference(pendingReference.current); pendingReference.current = null; }
     }
     async function close(immediate: boolean) {
       const jacket = cover(), paper = book();
+      root.current?.getElementById('book-scene')?.classList.add('cover-in-motion');
       if (jacket && paper && reader.open) {
-        jacket.hidden = false;
-        await objectMotion(jacket, [{ transform: 'perspective(1800px) rotateY(-180deg)' }, { transform: 'none' }], 240, immediate);
+        await turnPlannerCover(jacket, paper, false, immediate);
         paper.style.opacity = '0';
         const target = document.querySelector<HTMLElement>('.planner-pull');
         if (target) {
@@ -143,9 +144,9 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
           await objectMotion(target, [{ transform: lift.raised }, { transform: lift.pose }], 220, immediate);
           target.style.transform = '';
         }
-        jacket.hidden = true; paper.style.opacity = '';
+        jacket.hidden = true; paper.style.opacity = ''; paper.style.clipPath = '';
       }
-      reader.close(); unlockModalPage(lock);
+      reader.close(); root.current?.getElementById('book-scene')?.classList.remove('cover-in-motion'); unlockModalPage(lock);
       if (trigger?.isConnected) { trigger.style.transform = ''; trigger.style.visibility = ''; trigger.focus({ preventScroll: true }); }
       else document.querySelector<HTMLButtonElement>('.planner-pull')?.focus({ preventScroll: true });
     }
@@ -163,34 +164,47 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
     return () => { disposed = true; observer.disconnect(); unregister(); forgetPeer('planner'); document.removeEventListener('click', click); reader.close(); unlockModalPage(lock); };
   }, []);
 
-  const syncChoices = useCallback(async () => {
-    if (!owner) { openAccount(); return; }
-    try {
-      await storage.current?.flush();
-      const guest = await localGet<LocalRecord>('notebooks', 'guest');
-      setGuestCount((guest?.notebook.plans.length ?? 0) + (guest?.notebook.trash.length ?? 0));
-      setSyncMessage('');
-    } catch (error) { setSyncMessage((error as Error).message); }
-    syncDialog.current?.showModal();
-  }, [owner, openAccount]);
-  useEffect(() => registerPlannerSync(() => { void syncChoices(); }), [registerPlannerSync, syncChoices]);
-  async function enableSync(importLocal: boolean) {
-    if (!owner || busy) return;
-    const ownerId = owner.id;
-    setBusy(true); setSyncMessage('');
-    const session = new PlannerStorage(ownerId);
-    try {
-      await storage.current?.flush();
-      await storage.current?.sync();
-      await session.load();
-      if (importLocal) await session.importGuest();
-      await session.flush();
-      if (ownerRef.current !== ownerId) return;
-      await localPut('settings', `sync:${ownerId}`, true);
-      setEnabledOwner(ownerId); setReload(value => value + 1); syncDialog.current?.close();
-    } catch (error) { setSyncMessage((error as Error).message); }
-    finally { session.destroy(); setBusy(false); }
-  }
+  useEffect(() => () => registerPlannerSync(emptyPlannerSync), [registerPlannerSync]);
+
+  useEffect(() => {
+    async function refreshGuestCount() {
+      try {
+        await storage.current?.flush();
+        const guest = await localGet<LocalRecord>('notebooks', 'guest');
+        setGuestCount((guest?.notebook.plans.length ?? 0) + (guest?.notebook.trash.length ?? 0));
+        setSyncMessage('');
+      } catch (error) { setSyncMessage((error as Error).message); }
+    }
+    async function enableSync(importLocal: boolean) {
+      if (!owner || busy) return;
+      const ownerId = owner.id;
+      setBusy(true); setSyncMessage('');
+      const session = new PlannerStorage(ownerId);
+      try {
+        await storage.current?.flush();
+        await storage.current?.sync();
+        await session.load();
+        if (importLocal) await session.importGuest();
+        await session.flush();
+        if (ownerRef.current !== ownerId) return;
+        await localPut('settings', `sync:${ownerId}`, true);
+        setEnabledOwner(ownerId); setReload(value => value + 1);
+      } catch (error) { setSyncMessage((error as Error).message); }
+      finally { session.destroy(); setBusy(false); }
+    }
+    async function disableSync() {
+      if (!scope || busy) return;
+      setBusy(true); setSyncMessage('');
+      try {
+        await storage.current?.flush();
+        if (ownerRef.current !== scope) return;
+        await localPut('settings', `sync:${scope}`, false);
+        setEnabledOwner(null);
+      } catch (error) { setSyncMessage((error as Error).message); }
+      finally { setBusy(false); }
+    }
+    registerPlannerSync({ ready: true, enabled: Boolean(scope), guestCount, busy, message: syncMessage, enableSync, disableSync, refreshGuestCount });
+  }, [owner, scope, guestCount, busy, syncMessage, registerPlannerSync]);
   async function retryOrMerge() {
     try {
       if (!ready) { setReload(value => value + 1); return; }
@@ -229,8 +243,9 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
     return () => document.removeEventListener('click', collect);
   });
   const visibleMessage = !owner && message === '本机计划 · 自动保存到此浏览器' ? '未登录，计划保存到本地' : message;
+  useLayoutEffect(() => { runtime.current?.setStatus(visibleMessage); }, [ready, visibleMessage]);
   function closeOnGlassClick(event: ReactMouseEvent<HTMLDialogElement>) {
-    if (root.current?.querySelector('dialog[open]')) return;
+    if (window.matchMedia('(max-width: 767px)').matches || root.current?.querySelector('dialog[open]')) return;
     const path = event.nativeEvent.composedPath();
     const scene = root.current?.querySelector('.book-scene');
     const statuses = event.currentTarget.querySelectorAll('.shooting-storage-status');
@@ -242,17 +257,10 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
       <button className="text-button" data-peer="planner">打开拍摄计划本 ↗</button>
     </div>}
     <dialog ref={dialog} className="shooting-reader" aria-label="拍摄计划本" onClick={closeOnGlassClick} onCancel={event => { event.preventDefault(); requestPeer(null); }}>
+      {!ready && <button className="shooting-loading-close" onClick={() => requestPeer(null)}>收回包中 ×</button>}
       <p className={`shooting-storage-status${failed ? ' error' : ''}`} role="status">{visibleMessage}{failed && <button onClick={() => void retryOrMerge()}>{message.includes('另一') ? '保留两份并合并' : '重试'}</button>}</p>
       {remoteChanged && <p className="shooting-storage-status">另一处有更新 <button onClick={() => void storage.current?.flush().then(() => { setRemoteChanged(false); setReload(value => value + 1); }).catch(error => { setFailed(true); setMessage(error.message); })}>载入最新计划</button></p>}
       <div ref={host} className="shooting-reader-host" hidden={!ready} />
-    </dialog>
-    <dialog ref={syncDialog} className="shooting-sync" aria-label="导入与同步">
-      <h2>同步到 {owner?.username}</h2><p>本机共有 {guestCount} 份计划。导入后，本机原稿继续保留，账户副本自动同步。</p>
-      <button disabled={busy} onClick={() => void enableSync(true)}>导入本机计划并开启同步</button>
-      <button disabled={busy} onClick={() => void enableSync(false)}>仅开启账户同步</button>
-      {syncMessage && <p role="alert">{syncMessage}</p>}
-      {scope && <button disabled={busy} onClick={() => void storage.current?.flush().then(async () => { await localPut('settings', `sync:${scope}`, false); setEnabledOwner(null); syncDialog.current?.close(); }).catch(error => setSyncMessage(error.message))}>使用本机计划</button>}
-      <button disabled={busy} onClick={() => syncDialog.current?.close()}>{scope ? '返回账户计划' : '继续本机使用'}</button>
     </dialog>
   </>;
 }

@@ -17,3 +17,5 @@ export type SolarEvents = z.infer<typeof schemas.SolarEventsSchema>;
 export type Summary = z.infer<typeof schemas.SummarySchema>;
 export type RecommendedWindow = z.infer<typeof schemas.RecommendedWindowSchema>;
 export type GenreAdvice = z.infer<typeof schemas.GenreAdviceSchema>;
+
+export type { EvidenceRun, SamplingPlan, EvidenceSeries, EvidenceSample, EvidenceFailure, WeatherEvidence } from "../schemas/evidence";

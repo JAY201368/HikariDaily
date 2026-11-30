@@ -3,6 +3,7 @@ import { bindPaperGestures } from "../shared/paper-wheel";
 export function mountPlanner(root, options) {
   const lifecycle = new AbortController();
   let destroyed = false;
+  const capabilityWaiters = new Set();
   const document = {
     getElementById: id => root.getElementById(id),
     querySelector: selector => root.querySelector(selector),
@@ -19,7 +20,17 @@ export function mountPlanner(root, options) {
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
   const uid = () => window.crypto?.randomUUID?.() || `item-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const clone = (value) => JSON.parse(JSON.stringify(value));
-  const plansPerIndexPage = 4;
+  const mobileQuery = window.matchMedia?.('(max-width: 767px)');
+  const isMobile = () => mobileQuery?.matches === true;
+  const pagesPerSpread = () => isMobile() ? 1 : 2;
+  const spreadFor = page => Math.floor(page / pagesPerSpread());
+  let lastMobile = isMobile();
+  let mobileEditor = null;
+  let mobilePageHeight = 420;
+  let measuredWidth = 0, measuredHeight = 0;
+  function pageBudget(desktop, reserve = 0) {
+    return isMobile() ? Math.max(44, mobilePageHeight - reserve) : desktop;
+  }
   let toastTimer;
   let annotation;
   let pendingConfirm;
@@ -34,6 +45,7 @@ export function mountPlanner(root, options) {
   let writingHistory = [];
   let writingFuture = [];
   const uploadErrors = new Set();
+  const pendingUploads = new Set();
   let directorySpread = 0;
   const readingPositions = new Map(Object.entries(options.view || {}));
   let viewTimer;
@@ -134,7 +146,13 @@ export function mountPlanner(root, options) {
     return `<article class="page ${side}" data-page-id="${escapeHtml(pageId)}" aria-label="${escapeHtml(label)}"><div class="page-body">${content}</div>${endAction}<div class="page-number"><span>${escapeHtml(label)}</span><span>${escapeHtml(number)}</span></div></article>`;
   }
 
-  function indexPages(plans) {
+  function indexPages(plans, sheets) {
+    if (isMobile()) {
+      const number = state.spread + 1;
+      const entries = sheets ?? mobileDirectorySheets(plans, mobilePageHeight);
+      const content = directoryContent(plans.length, entries[state.spread], number);
+      return [page(content, 'left', number, state.trash ? '回收夹' : '目录', '', `index-${number}`)];
+    }
     return [0, 1].map((offset) => {
       const physicalIndex = state.spread * 2 + offset;
       const side = offset === 0 ? 'left' : 'right';
@@ -142,34 +160,72 @@ export function mountPlanner(root, options) {
         const title = `<div class="page-header"><span>HIKARI DAILY</span><span>PHOTOGRAPHY</span></div><h1 class="index-title">拍摄计划本</h1><div class="index-rule"></div><figure class="index-photo"><img src="/textures/riverside-film.webp" alt="江岸光影"><figcaption>江岸光影 · 扉页</figcaption></figure>`;
         return page(title, side, 'I', '拍摄计划本', '', 'index-title');
       }
-      const firstEntry = (physicalIndex - 1) * plansPerIndexPage;
+      const firstEntry = (physicalIndex - 1) * 4;
       if (firstEntry >= plans.length && physicalIndex > 1) {
         return `<article class="page ${side}" data-page-id="index-blank" aria-label="空白页"><div class="page-body"></div></article>`;
       }
-      const content = indexPageContent(plans, firstEntry, physicalIndex);
+      const rows = plans.slice(firstEntry, firstEntry + 4).map((plan, i) => directoryEntry(plan, firstEntry + i + 1).markup());
+      const content = directoryContent(plans.length, rows.join(''), physicalIndex);
       return page(content, side, String(physicalIndex).padStart(2, '0'), state.trash ? '回收夹' : '目录', '', `index-${physicalIndex}`);
     });
   }
 
-  function indexPageContent(plans, firstEntry, pageNumber) {
-    const entries = plans.slice(firstEntry, firstEntry + plansPerIndexPage);
-    const list = entries.map((plan, index) => {
-      const date = dateParts(plan.date);
-      const queryText = searchableText(plan);
-      const position = queryText.toLocaleLowerCase().indexOf(state.query.toLocaleLowerCase());
-      const snippet = state.query && position >= 0 ? queryText.slice(Math.max(0, position - 10), position + 35).replace(/\n/g, ' · ') : '';
-      const deleteButton = state.trash
-        ? `<button class="plan-delete" data-purge-plan="${escapeHtml(plan.id)}" aria-label="永久删除计划 ${escapeHtml(plan.title)}">永久删除</button>`
-        : `<button class="plan-delete" data-manage-plan="${escapeHtml(plan.id)}" aria-label="管理计划 ${escapeHtml(plan.title)}">管理</button>`;
-      let count = pageCounts.get(plan.id);
-      if (!count || count.updatedAt !== plan.updatedAt) { count = { updatedAt: plan.updatedAt, pages: makePlanPages(plan).length }; pageCounts.set(plan.id, count); }
-      const status = { draft: '草稿', planned: '待拍', done: '已拍' }[plan.status || 'draft'];
-      return `<div class="plan-row"><button class="plan-entry" data-${state.trash ? 'restore' : 'open'}="${escapeHtml(plan.id)}"><span class="plan-date">${escapeHtml(date.day)}<small>${escapeHtml(date.month)}</small></span><span><strong>${highlight(plan.title || '未命名拍摄计划')}</strong><span class="plan-meta">${escapeHtml(plan.location || '地点待定')} · ${escapeHtml(plan.genre)} · ${count.pages}页 · ${status}</span>${snippet ? `<span class="search-snippet">${highlight(snippet)}</span>` : ''}</span><span class="page-ref">${state.trash ? '恢复' : String(firstEntry + index + 1).padStart(2, '0')}</span></button>${deleteButton}</div>`;
-    }).join('');
+  function directoryEntry(plan, ordinal) {
+    const date = dateParts(plan.date);
+    const queryText = searchableText(plan);
+    const position = queryText.toLocaleLowerCase().indexOf(state.query.toLocaleLowerCase());
+    const snippet = state.query && position >= 0 ? queryText.slice(Math.max(0, position - 10), position + 35).replace(/\n/g, ' · ') : '';
+    const deleteButton = state.trash
+      ? `<button class="plan-delete" data-purge-plan="${escapeHtml(plan.id)}" aria-label="永久删除计划 ${escapeHtml(plan.title)}">永久删除</button>`
+      : `<button class="plan-delete" data-manage-plan="${escapeHtml(plan.id)}" aria-label="管理计划 ${escapeHtml(plan.title)}">管理</button>`;
+    let count = pageCounts.get(plan.id);
+    if (!count || count.updatedAt !== plan.updatedAt) { count = { updatedAt: plan.updatedAt, pages: makePlanPages(plan).length }; pageCounts.set(plan.id, count); }
+    const status = { draft: '草稿', planned: '待拍', done: '已拍' }[plan.status || 'draft'];
+    const title = plan.title || '未命名拍摄计划';
+    const meta = `${plan.location || '地点待定'} · ${plan.genre} · ${count.pages}页 · ${status}`;
+    const text = title + meta + snippet;
+    function markup(start = 0, end = text.length) {
+      const slice = (value, offset) => value.slice(Math.max(0, start - offset), Math.max(0, end - offset));
+      return `<div class="plan-row"><button class="plan-entry" data-${state.trash ? 'restore' : 'open'}="${escapeHtml(plan.id)}"><span class="plan-date">${escapeHtml(date.day)}<small>${escapeHtml(date.month)}</small></span><span><strong>${highlight(slice(title, 0))}</strong><span class="plan-meta">${escapeHtml(slice(meta, title.length))}</span>${snippet ? `<span class="search-snippet">${highlight(slice(snippet, title.length + meta.length))}</span>` : ''}</span><span class="page-ref">${state.trash ? '恢复' : String(ordinal).padStart(2, '0')}</span></button>${deleteButton}</div>`;
+    }
+    return { text, markup };
+  }
+
+  function mobileDirectorySheets(plans, height) {
+    const sheets = [];
+    let rows = '';
+    const fits = list => measureMarkup(directoryContent(plans.length, list, 1)) <= height;
+    for (const [index, plan] of plans.entries()) {
+      const entry = directoryEntry(plan, index + 1);
+      const row = entry.markup();
+      if (fits(rows + row)) { rows += row; continue; }
+      if (rows) {
+        sheets.push(rows);
+        if (fits(row)) { rows = row; continue; }
+      }
+      // A long name or location can occupy several leaves. Each fragment opens the same plan.
+      let start = 0;
+      while (start < entry.text.length) {
+        let low = start + 1, high = entry.text.length;
+        while (low < high) {
+          const mid = Math.ceil((low + high) / 2);
+          if (fits(entry.markup(start, mid))) low = mid;
+          else high = mid - 1;
+        }
+        const end = start + safeTextCut(entry.text.slice(start), low - start);
+        rows = entry.markup(start, end);
+        start = end;
+        if (end < entry.text.length) { sheets.push(rows); rows = ''; }
+      }
+    }
+    return [...sheets, rows];
+  }
+
+  function directoryContent(count, list, pageNumber) {
     const trashAction = state.trash
       ? '返回全部计划'
       : '<svg aria-hidden="true" viewBox="0 0 18 18"><path d="M2.25 5.25h4.4l1.45 1.5h7.65v6.5a1.5 1.5 0 0 1-1.5 1.5h-10.5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M5.75 9.25h6.5m-6.5 2.25h4.5"/></svg>回收夹';
-    return `<div class="index-heading-row"><h2>${state.trash ? '回收夹' : '目录'}</h2><button class="small-link" data-action="trash">${trashAction}</button></div><label class="search-field"><input id="plan-search-${pageNumber}" data-plan-search type="search" aria-label="搜索计划、文字与批注" placeholder="搜索计划、文字与批注" value="${escapeHtml(state.query)}"><span aria-hidden="true">⌕</span></label><div class="plan-list">${list || '<div class="empty-page"><h3>这里还没有计划</h3></div>'}</div>${state.trash ? '' : '<button class="new-plan-button" data-action="new">＋ 新建一份拍摄计划</button>'}<div class="index-bottom"><span>${plans.length} 份${state.trash ? '已删除' : '拍摄'}计划</span><span>${state.query ? '检索标题、正文与文字批注' : '按拍摄日期整理'}</span></div>`;
+    return `<div class="index-heading-row"><h2 tabindex="-1">${state.trash ? '回收夹' : '目录'}</h2><button class="small-link" data-action="trash">${trashAction}</button></div><label class="search-field"><input id="plan-search-${pageNumber}" data-plan-search type="search" aria-label="搜索计划、文字与批注" placeholder="搜索计划、文字与批注" value="${escapeHtml(state.query)}"><span aria-hidden="true">⌕</span></label><div class="plan-list">${list || '<div class="empty-page"><h3>这里还没有计划</h3></div>'}</div>${state.trash ? '' : '<button class="new-plan-button" data-action="new">＋ 新建一份拍摄计划</button>'}<div class="index-bottom"><span>${count} 份${state.trash ? '已删除' : '拍摄'}计划</span><span>${state.query ? '检索标题、正文与文字批注' : '按拍摄日期整理'}</span></div>`;
   }
 
   function safeTextCut(text, index) {
@@ -220,7 +276,8 @@ export function mountPlanner(root, options) {
     const text = options.text ?? String(value || '');
     const start = options.start || 0;
     const key = `${scope}/${targetId}/${fieldName}`;
-    const attributes = `class="inline-field ${options.className || ''}" data-inline="${scope}" data-inline-key="${escapeHtml(key)}" data-target="${escapeHtml(targetId)}" data-field="${fieldName}" data-start="${start}" data-end="${start + text.length}" aria-label="${escapeHtml(options.label || options.placeholder || fieldName)}" placeholder="${escapeHtml(options.placeholder || '')}"`;
+    const readOnly = isMobile() && !['date', 'time'].includes(options.type) ? 'readonly' : '';
+    const attributes = `${readOnly} class="inline-field ${options.className || ''}" data-inline="${scope}" data-inline-key="${escapeHtml(key)}" data-target="${escapeHtml(targetId)}" data-field="${fieldName}" data-start="${start}" data-end="${start + text.length}" aria-label="${escapeHtml(options.label || options.placeholder || fieldName)}" placeholder="${escapeHtml(options.placeholder || '')}"`;
     if (options.multiline) return `<textarea ${attributes} rows="1" spellcheck="false">\n${escapeHtml(text)}</textarea>`;
     return `<input ${attributes} type="${options.type || 'text'}" value="${escapeHtml(text)}">`;
   }
@@ -264,6 +321,7 @@ export function mountPlanner(root, options) {
     if (!anchor || anchor.planId !== state.planId) return;
     const input = matchingInlineField(byId('spread'), anchor);
     if (!input) return;
+    if (isMobile()) { byId('book').focus({ preventScroll: true }); return; }
     input.focus({ preventScroll: true });
     const offset = Number(input.dataset.start);
     try { input.setSelectionRange(Math.max(0, anchor.start - offset), anchor.end - offset, anchor.direction); } catch { /* Date and time fields use the browser's own selection. */ }
@@ -309,6 +367,7 @@ export function mountPlanner(root, options) {
       measure.id = 'measure-layout';
       measure.className = 'page-body layout-measure';
       measure.setAttribute('aria-hidden', 'true');
+      measure.inert = true;
       document.body.append(measure);
     }
     measure.innerHTML = markup;
@@ -340,7 +399,7 @@ export function mountPlanner(root, options) {
 
   function makeSchedulePages(plan, date) {
     const pages = [];
-    const height = 538;
+    const height = pageBudget(538);
     let body = '';
     const header = () => pages.length ? '' : `<div class="page-header"><span>SHOOTING NOTES</span><span>${escapeHtml(date.month)} · ${escapeHtml(date.day)}</span></div><h2 class="section-heading">拍摄安排</h2>`;
     const flush = () => {
@@ -431,10 +490,10 @@ export function mountPlanner(root, options) {
       </div>
       <div class="weather-slip"><small>天气引用</small><p>${plan.references?.length ? `已收录 ${plan.references.length} 份资料，见笔记页` : plan.date && plan.date > new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date()) ? '暂无该日预报' : '尚未收录天气与拍摄建议'}</p></div>`;
     const intentBreaks = plan.breaks?.[`plan/${plan.id}/intent`] || [];
-    const firstIntent = splitMarkupText(plan.intent.slice(0, intentBreaks[0] ?? plan.intent.length), (text) => intro({ text, start: 0 }), 558, 1)[0] || '';
+    const firstIntent = splitMarkupText(plan.intent.slice(0, intentBreaks[0] ?? plan.intent.length), (text) => intro({ text, start: 0 }), pageBudget(558) + (isMobile() ? 44 : 0), 1)[0] || '';
     pages.push({ id: 'overview', section: '概况', title: plan.title || '拍摄计划', content: intro({ text: firstIntent, start: 0 }) });
     const remainingIntent = plan.intent.slice(firstIntent.length);
-    const continuations = remainingIntent || intentBreaks.includes(plan.intent.length) ? textSegments(remainingIntent, 538, 538, intentBreaks.filter(offset => offset > firstIntent.length).map(offset => offset - firstIntent.length)).map((segment) => ({ ...segment, start: segment.start + firstIntent.length })) : [];
+    const continuations = remainingIntent || intentBreaks.includes(plan.intent.length) ? textSegments(remainingIntent, pageBudget(538), pageBudget(538), intentBreaks.filter(offset => offset > firstIntent.length).map(offset => offset - firstIntent.length)).map((segment) => ({ ...segment, start: segment.start + firstIntent.length })) : [];
     continuations.forEach((segment, index) => pages.push({
       id: `intent-${index}`, section: '概况', title: '拍摄想法',
       content: planField('intent', { ...segment, multiline: true, placeholder: '接着写下拍摄想法……', className: 'text-lines' }),
@@ -443,7 +502,7 @@ export function mountPlanner(root, options) {
 
     for (const photo of plan.photos) {
       const annotationMatch = photoAnnotationMatch(photo);
-      const captions = textSegments(photo.caption, annotationMatch ? 57 : 86, 500, plan.breaks?.[`photos/${photo.id}/caption`] || []);
+      const captions = textSegments(photo.caption, isMobile() ? 56 : annotationMatch ? 57 : 86, pageBudget(500, 56), plan.breaks?.[`photos/${photo.id}/caption`] || []);
       const photoField = (name, options) => inlineField('photos', photo.id, name, photo[name], options);
       const matchHint = annotationMatch ? `<p class="annotation-search-hit">文字批注 · ${highlight(annotationMatchSnippet(annotationMatch))}</p>` : '';
       pages.push({
@@ -469,20 +528,20 @@ export function mountPlanner(root, options) {
     if (!plan.photos.length) pages.push({ id: 'empty-reference', section: '参考', title: '参考资料', content: '<div class="page-header"><span>VISUAL REFERENCES</span><span>参考资料</span></div><div class="empty-page"><h3>暂无参考照片</h3><button data-action="upload">＋ 添加参考照片</button></div>' });
     if (uploadErrors.has(plan.id)) pages.push({ id: 'upload-error', section: '参考', title: '图片上传失败', content: '<h2 class="continuation-title">参考资料</h2><div class="status-slip"><p>有图片未能读取，请重新选择失败的文件。</p><button data-action="retry-upload">重新选择图片</button></div><div class="empty-page"><h3>图片等待重新读取</h3></div>' });
     if (plan.photos.length && !uploadErrors.has(plan.id)) pages.at(-1).endAction = '<button class="page-end-action" data-action="upload">＋ 贴入参考图片</button>';
-    textSegments(plan.notes, 455, 538, plan.breaks?.[`plan/${plan.id}/notes`] || []).forEach((segment, index) => pages.push({
+    textSegments(plan.notes, pageBudget(455, 40), pageBudget(538), plan.breaks?.[`plan/${plan.id}/notes`] || []).forEach((segment, index) => pages.push({
       id: `notes-${index}`, section: '笔记', title: '拍摄备注',
         content: `${index === 0 ? '<div class="page-header"><span>FIELD NOTES</span><span>拍摄备注</span></div>' : ''}
         ${planField('notes', { ...segment, multiline: true, placeholder: '写下拍摄备注……', className: 'text-lines note-field' })}`,
     }));
     for (const reference of plan.references || []) {
       const body = `${reference.location} · ${reference.localDate}\n收录于 ${referenceTime(reference.generatedAt)} 北京时间\n\n${reference.body}\n\n${reference.sources.map(source => `${source.name} · ${source.kind} · ${source.status} · ${referenceTime(source.fetchedAt)}`).join('\n')}`;
-      textSegments(body, 405, 538).forEach((segment, index) => pages.push({
+      textSegments(body, pageBudget(405, 126), pageBudget(538)).forEach((segment, index) => pages.push({
         id: `${reference.id}-${index}`, section: '笔记', title: reference.label,
         content: `${index === 0 ? `<h2 class="continuation-title">${escapeHtml(reference.label)}</h2>` : ''}<div class="text-lines">${highlight(segment.text)}</div>${index === 0 && latestReference?.placeId === reference.placeId && latestReference?.localDate === reference.localDate && JSON.stringify(latestReference.body) !== JSON.stringify(reference.body) ? `<button class="small-link" data-update-reference="${escapeHtml(reference.id)}">天气与建议已更新 · 更新这份引用</button>` : ''}`,
       }));
     }
     for (const extra of plan.extraPages) {
-      textSegments(extra.text, 455, 500, plan.breaks?.[`extraPages/${extra.id}/text`] || []).forEach((segment, index) => pages.push({
+      textSegments(extra.text, pageBudget(455, 126), pageBudget(500, 66), plan.breaks?.[`extraPages/${extra.id}/text`] || []).forEach((segment, index) => pages.push({
         id: `${extra.id}-${index}`, section: '笔记', title: extra.title || '拍摄资料',
         content: `<div class="page-header"><span>${index === 0 ? 'INSERTED PAGE' : ''}</span>
           <button class="page-delete" data-remove-extra="${escapeHtml(extra.id)}">删除资料页</button></div>
@@ -494,11 +553,18 @@ export function mountPlanner(root, options) {
   }
 
   function render(anchor = captureInlineSelection()) {
-    if (inlineComposition) return;
+    if (inlineComposition || mobileEditor) return;
     pageTurnAnimation?.cancel();
     pageTurnAnimation = null;
-    byId('book').querySelector('.turning-leaf')?.remove();
+    byId('book').querySelectorAll('.turning-leaf, .turning-base').forEach(node => node.remove());
     const plan = currentPlan();
+    document.body?.classList.toggle('mobile-single', isMobile());
+    byId('book-scene').classList.toggle('inside-plan', Boolean(plan));
+    byId('directory-title').hidden = Boolean(plan);
+    byId('mobile-save-status').hidden = !plan;
+    byId('back-button').textContent = isMobile() ? '← 目录' : '← 回到目录';
+    byId('previous-page').setAttribute('aria-label', isMobile() ? '上一页' : '上一对页');
+    byId('next-page').setAttribute('aria-label', isMobile() ? '下一页' : '下一对页');
     byId('book').hidden = state.closed;
     byId('cover').hidden = !state.closed;
     byId('back-button').hidden = !plan || state.closed;
@@ -506,14 +572,35 @@ export function mountPlanner(root, options) {
     byId('thumb-toggle').hidden = !plan || state.closed;
     byId('previous-page').hidden = state.closed;
     byId('next-page').hidden = state.closed;
+    let directoryHeight;
+    if (isMobile()) {
+      // Same reserved leaf and writing area used by the visible page and both measuring nodes.
+      measuredWidth = byId('book-viewport').clientWidth;
+      measuredHeight = byId('book-viewport').clientHeight;
+      directoryHeight = (byId('book').clientHeight || 510) - 88;
+      mobilePageHeight = directoryHeight - (plan ? 0 : 43);
+    }
     if (!plan) {
       const plans = matchingPlans();
-      const directoryPages = Math.max(1, Math.ceil(plans.length / plansPerIndexPage));
-      state.spread = Math.max(0, Math.min(state.spread, Math.floor(directoryPages / 2)));
-      const firstDirectoryPage = Math.max(1, state.spread * 2);
-      const lastDirectoryPage = Math.min(directoryPages, state.spread * 2 + 1);
+      const sheets = isMobile() ? mobileDirectorySheets(plans, directoryHeight) : null;
+      const directoryPages = sheets ? sheets.length : Math.max(1, Math.ceil(plans.length / 4));
+      state.spread = Math.max(0, Math.min(state.spread, (isMobile() ? directoryPages - 1 : Math.floor(directoryPages / 2))));
+      const firstDirectoryPage = isMobile() ? state.spread + 1 : Math.max(1, state.spread * 2);
+      const lastDirectoryPage = isMobile() ? firstDirectoryPage : Math.min(directoryPages, state.spread * 2 + 1);
       const visiblePages = firstDirectoryPage === lastDirectoryPage ? String(firstDirectoryPage) : `${firstDirectoryPage} – ${lastDirectoryPage}`;
-      byId('spread').innerHTML = indexPages(plans).join('');
+      const markup = indexPages(plans, sheets).join('');
+      const spread = byId('spread');
+      const search = document.activeElement;
+      if (isMobile() && spread.childElementCount === 1 && search?.matches('[data-plan-search]') && spread.contains(search)) {
+        // Preserve the native search control and its composition/selection while filtering.
+        const next = document.createElement('template');
+        next.innerHTML = markup;
+        for (const selector of ['.plan-list', '.index-bottom', '.page-number']) {
+          spread.querySelector(selector).replaceWith(next.content.querySelector(selector));
+        }
+        spread.firstElementChild.dataset.pageId = next.content.firstElementChild.dataset.pageId;
+        search.id = next.content.querySelector('[data-plan-search]').id;
+      } else spread.innerHTML = markup;
       byId('section-tabs').innerHTML = '';
       byId('page-counter').textContent = state.closed ? '封面' : `${state.trash ? '回收夹' : '目录'} ${visiblePages} / ${directoryPages}`;
       byId('previous-page').disabled = state.spread === 0;
@@ -527,23 +614,23 @@ export function mountPlanner(root, options) {
           return Boolean(matchingInlineField(template.content, anchor));
         };
         const preferred = pages.findIndex((item) => item.id === anchor.pageId);
-        const target = preferred >= 0 && containsAnchor(pages[preferred]) ? preferred : pages.findIndex(containsAnchor);
-        if (target >= 0) state.spread = Math.floor(target / 2);
+        const target = preferred >= 0 && (!anchor.key || containsAnchor(pages[preferred])) ? preferred : pages.findIndex(containsAnchor);
+        if (target >= 0) state.spread = spreadFor(target);
       }
-      state.spread = Math.max(0, Math.min(state.spread, Math.ceil(pages.length / 2) - 1));
-      const first = state.spread * 2;
-      byId('spread').innerHTML = [0, 1].map((offset) => {
+      state.spread = Math.max(0, Math.min(state.spread, Math.ceil(pages.length / pagesPerSpread()) - 1));
+      const first = state.spread * pagesPerSpread();
+      byId('spread').innerHTML = (isMobile() ? [0] : [0, 1]).map((offset) => {
         const item = pages[first + offset];
         const isLastPage = first + offset === pages.length - 1;
         const endAction = isLastPage ? '<button class="page-end-action" data-action="add-page">＋ 加一页</button>' : item?.endAction;
         return page(item?.content || '<div class="blank-spread"><p>这一页留给下一次灵感。</p></div>', offset === 0 ? 'left' : 'right', String(first + offset + 1).padStart(2, '0'), item?.title || plan.title, endAction, item?.id || 'blank');
       }).join('');
-      byId('page-counter').textContent = `${first + 1} – ${Math.min(first + 2, pages.length)} / ${pages.length}`;
+      byId('page-counter').textContent = isMobile() ? `${first + 1} / ${pages.length}` : `${first + 1} – ${Math.min(first + 2, pages.length)} / ${pages.length}`;
       byId('previous-page').disabled = state.spread === 0;
-      byId('next-page').disabled = first + 2 >= pages.length;
+      byId('next-page').disabled = first + pagesPerSpread() >= pages.length;
       const sections = ['概况', '安排', '参考', '笔记'];
-      byId('section-tabs').innerHTML = sections.map((section) => `<button data-section="${section}" aria-current="${pages[first]?.section === section || pages[first + 1]?.section === section}">${section}</button>`).join('');
-      byId('thumbnail-strip').innerHTML = pages.map((item, index) => `<button class="thumbnail ${Math.floor(index / 2) === state.spread ? 'current' : ''}" data-page="${index}" aria-label="第${index + 1}页，${escapeHtml(item.title)}"><strong>${escapeHtml(item.title)}</strong><i></i><i></i><i></i><i></i><span>${String(index + 1).padStart(2, '0')}</span></button>`).join('');
+      byId('section-tabs').innerHTML = sections.map((section) => `<button data-section="${section}" aria-current="${pages[first]?.section === section || (!isMobile() && pages[first + 1]?.section === section)}">${section}</button>`).join('');
+      byId('thumbnail-strip').innerHTML = pages.map((item, index) => `<button class="thumbnail ${spreadFor(index) === state.spread ? 'current' : ''}" data-page="${index}" aria-label="第${index + 1}页，${escapeHtml(item.title)}"><strong>${escapeHtml(item.title)}</strong><i></i><i></i><i></i><i></i><span>${String(index + 1).padStart(2, '0')}</span></button>`).join('');
       fitInlineFields(byId('spread'));
       byId('spread').querySelectorAll('[data-inline]').forEach((input) => {
         input.classList.toggle('search-match', Boolean(state.query) && input.value.toLocaleLowerCase().includes(state.query.toLocaleLowerCase()));
@@ -556,16 +643,31 @@ export function mountPlanner(root, options) {
       clearTimeout(viewTimer);
       viewTimer = setTimeout(() => { void options.storage.view(Object.fromEntries(readingPositions)).catch(() => {}); }, 300);
     }
+    if (isMobile()) byId('measure-layout')?.replaceChildren();
     byId('thumbnail-strip').hidden = !state.thumbs || !plan || state.closed;
     byId('thumb-toggle').setAttribute('aria-expanded', String(state.thumbs));
     scaleBook();
   }
 
+  function cloneLeaf(node) {
+    if (!node) return null;
+    const copy = node.cloneNode(true);
+    if (isMobile()) {
+      const canvases = copy.querySelectorAll('canvas');
+      node.querySelectorAll('canvas').forEach((source, index) => {
+        if (source.width && source.height) canvases[index].getContext('2d').drawImage(source, 0, 0);
+      });
+    }
+    return copy;
+  }
+
   async function turn(change, direction = 1) {
-    const old = byId('spread').children[direction > 0 ? 1 : 0]?.cloneNode(true);
+    if (mobileEditor) return;
+    const reduced = options.reducedMotion?.() ?? window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const old = reduced ? null : cloneLeaf(byId('spread').children[!isMobile() && direction > 0 ? 1 : 0]);
     change();
     render();
-    if (old && !(options.reducedMotion?.() ?? matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    if (old) {
       const leaf = document.createElement('div');
       leaf.className = `turning-leaf${direction < 0 ? ' backward' : ''}`;
       const front = document.createElement('div');
@@ -573,17 +675,30 @@ export function mountPlanner(root, options) {
       front.append(old);
       const back = document.createElement('div');
       back.className = 'leaf-back';
-      const next = byId('spread').children[direction > 0 ? 0 : 1].cloneNode(true);
+      const next = cloneLeaf(byId('spread').children[isMobile() || direction > 0 ? 0 : 1]);
       back.append(next);
+      let base;
+      if (isMobile() && direction < 0) {
+        // The outgoing page stays on the desk while the previous leaf settles over it.
+        base = old;
+        base.classList.add('turning-base');
+        base.inert = true;
+        base.setAttribute('aria-hidden', 'true');
+        base.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+        byId('book').append(base);
+        front.replaceChildren(next);
+      }
       leaf.append(front, back);
       leaf.setAttribute('aria-hidden', 'true');
       leaf.inert = true;
       leaf.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
       byId('book').append(leaf);
-      const animation = leaf.animate([{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${direction > 0 ? -180 : 180}deg)` }], { duration: 620, easing: 'cubic-bezier(.25,.6,.3,1)' });
+      const angles = isMobile() && direction < 0 ? [-180, 0] : [0, direction > 0 ? -180 : 180];
+      const animation = leaf.animate(angles.map(angle => ({ transform: `rotateY(${angle}deg)` })), { duration: isMobile() ? 340 : 620, easing: 'cubic-bezier(.25,.6,.3,1)' });
       pageTurnAnimation = animation;
       try { await animation.finished; } catch { /* A closed page can cancel the decorative animation. */ }
       leaf.remove();
+      base?.remove();
       if (pageTurnAnimation === animation) pageTurnAnimation = null;
     }
   }
@@ -603,7 +718,7 @@ export function mountPlanner(root, options) {
           template.innerHTML = item.content;
           return position.key ? Boolean(matchingInlineField(template.content, position)) : item.id === position.pageId;
         });
-        if (target >= 0) state.spread = Math.floor(target / 2);
+        if (target >= 0) state.spread = spreadFor(target);
       }
       if (state.query && plan) {
         const pages = makePlanPages(plan);
@@ -612,17 +727,23 @@ export function mountPlanner(root, options) {
           template.innerHTML = item.content;
           return item.content.includes('<mark>') || [...template.content.querySelectorAll('[data-inline]')].some((input) => input.value.toLocaleLowerCase().includes(state.query.toLocaleLowerCase()));
         });
-        if (found >= 0) state.spread = Math.floor(found / 2);
+        if (found >= 0) state.spread = spreadFor(found);
       }
     });
   }
 
   function backToIndex() {
     turn(() => { state.planId = null; state.spread = directorySpread; state.thumbs = false; }, -1);
+    if (isMobile()) byId('spread').querySelector('h2')?.focus({ preventScroll: true });
   }
 
   function scaleBook() {
-    const scale = Math.min(1, (window.innerWidth - 200) / 1035, (window.innerHeight - 144) / (state.thumbs ? 920 : 790));
+    if (isMobile()) {
+      document.documentElement.style.setProperty('--scale', '1');
+      byId('book-viewport').style.height = '';
+      return;
+    }
+    const scale = Math.min(1, ((window.innerWidth ?? 1440) - 200) / 1035, ((window.innerHeight ?? 900) - 144) / (state.thumbs ? 920 : 790));
     const bounded = Math.max(.6, scale);
     document.documentElement.style.setProperty('--scale', bounded);
     byId('book-viewport').style.height = `${790 * bounded + (state.thumbs ? 130 * bounded : 0)}px`;
@@ -632,6 +753,120 @@ export function mountPlanner(root, options) {
     const input = type === 'textarea' ? `<textarea name="${name}">${escapeHtml(value)}</textarea>` : `<input name="${name}" type="${type}" value="${escapeHtml(value)}">`;
     return `<label class="writing-field"><span>${label}</span>${input}</label>`;
   }
+
+  function syncWritingViewport() {
+    if (!mobileEditor && !(annotation && isMobile())) return;
+    const viewport = window.visualViewport;
+    const top = viewport?.offsetTop ?? 0;
+    const bottom = top + (viewport?.height ?? window.innerHeight ?? 844);
+    const band = byId('mobile-writing');
+    if (mobileEditor) {
+      const frame = byId('book').getBoundingClientRect();
+      const end = Math.min(bottom - 8, frame.bottom);
+      const start = Math.max(top + 6, Math.min(frame.top + 68, end - 240));
+      band.style.top = `${start}px`;
+      band.style.height = `${Math.max(100, end - start)}px`;
+      const control = mobileEditor.control;
+      if (control.tagName === 'TEXTAREA' && control === document.activeElement) {
+        // Measure the prefix at the editor width without touching its native selection or IME.
+        const ruler = byId('measure-page');
+        ruler.style.width = `${control.clientWidth}px`;
+        ruler.value = control.value.slice(0, control.selectionEnd) + '\u200b';
+        const line = parseFloat(getComputedStyle(control).lineHeight);
+        const caretBottom = ruler.scrollHeight + 5;
+        if (caretBottom > control.scrollTop + control.clientHeight - 5) control.scrollTop = caretBottom - control.clientHeight + 5;
+        else if (caretBottom - line < control.scrollTop) control.scrollTop = Math.max(0, caretBottom - line - 5);
+        ruler.style.width = '';
+      }
+    }
+    if (annotation) byId('annotation-text-entry').style.setProperty('--visible-center', `${top + (bottom - top) / 2}px`);
+  }
+
+  function commitMobileInput() {
+    if (!mobileEditor) return;
+    const { field, control, key, target } = mobileEditor;
+    const before = target[field] || '', after = control.value;
+    if (before === after) return;
+    // Native history, autofill and IMEs can replace more than the pre-input selection.
+    const limit = Math.min(mobileEditor.selection ?? before.length, before.length, after.length);
+    let start = 0;
+    while (start < limit && before[start] === after[start]) start++;
+    let end = before.length, next = after.length;
+    while (end > start && next > start && before[end - 1] === after[next - 1]) { end--; next--; }
+    if (!mobileEditor.composing || !mobileEditor.recorded) rememberChange({ planId: state.planId, key, start, end });
+    mobileEditor.recorded = mobileEditor.composing;
+    shiftBreaks(key, start, end, after.length - before.length);
+    target[field] = after;
+    mobileEditor.selection = control.selectionStart;
+    save();
+  }
+
+  function finishMobileWriting() {
+    if (!mobileEditor) return;
+    commitMobileInput();
+    const { key, control, events } = mobileEditor;
+    const caret = control.selectionEnd;
+    mobileEditor = null;
+    events.abort();
+    const band = byId('mobile-writing');
+    band.hidden = true;
+    delete band.dataset.mobileEditor;
+    control.remove();
+    void Promise.resolve(save()).then(() => options.storage.flush()).catch(error => {
+      if (!destroyed) setSaveStatus(error.message, true);
+    });
+    render({ planId: state.planId, key, start: caret, end: caret });
+  }
+
+  function beginMobileWriting(input) {
+    if (!isMobile() || mobileEditor || !input.matches('[data-inline][readonly]')) return;
+    const target = inlineTarget(input);
+    if (!target) return;
+    logicalSelection = null;
+    pointerSelection = null;
+    const key = input.dataset.inlineKey, field = input.dataset.field;
+    const offset = Number(input.dataset.start) + (input.selectionEnd || 0);
+    const band = byId('mobile-writing');
+    const control = document.createElement(input.tagName.toLowerCase());
+    const events = new AbortController();
+    const listen = { signal: events.signal };
+    const labels = { title: '计划标题', location: '拍摄地点', genre: '拍摄题材', intent: '想拍的画面', detail: '日程说明', label: '准备事项', name: '照片名称', caption: '参考图说明', notes: '拍摄备注', text: '拍摄资料' };
+    const label = field === 'title' && input.dataset.inline === 'schedule' ? '拍摄安排'
+      : field === 'title' && input.dataset.inline === 'extraPages' ? '资料页标题' : labels[field];
+    byId('mobile-field-label').textContent = label;
+    control.id = 'mobile-writing-control';
+    control.value = target[field] || '';
+    control.maxLength = ['detail', 'intent', 'notes', 'text', 'caption'].includes(field) ? 500000 : 1000;
+    control.placeholder = input.placeholder;
+    mobileEditor = { key, field, target, control, events, selection: offset, composing: false, recorded: false };
+    band.append(control);
+    band.hidden = false;
+    band.dataset.mobileEditor = 'open';
+    control.addEventListener('beforeinput', () => { mobileEditor.selection = control.selectionStart; }, listen);
+    control.addEventListener('compositionstart', () => { mobileEditor.composing = true; mobileEditor.recorded = false; }, listen);
+    control.addEventListener('compositionend', () => { commitMobileInput(); mobileEditor.composing = false; }, listen);
+    control.addEventListener('input', commitMobileInput, listen);
+    band.addEventListener('focusout', event => {
+      if (!band.contains(event.relatedTarget)) finishMobileWriting();
+    }, listen);
+    syncWritingViewport();
+    control.focus({ preventScroll: true });
+    control.setSelectionRange(offset, offset);
+  }
+
+  // Let a tap set the native caret in the read-only fragment before opening the full field.
+  let tappedField = null;
+  document.addEventListener('pointerdown', event => {
+    if (!isMobile()) return;
+    tappedField = event.target.closest('[data-inline][readonly]');
+    if (mobileEditor && !byId('mobile-writing').contains(event.target)) finishMobileWriting();
+  });
+  document.addEventListener('pointercancel', () => { tappedField = null; });
+  document.addEventListener('focusin', event => {
+    if (event.target !== tappedField) beginMobileWriting(event.target);
+  });
+  document.addEventListener('click', event => { tappedField = null; beginMobileWriting(event.target); });
+  byId('mobile-writing-done').addEventListener('click', finishMobileWriting);
 
   function startWriting() {
     byId('writing-title').textContent = '新建一份拍摄计划';
@@ -674,7 +909,7 @@ export function mountPlanner(root, options) {
     plan.extraPages.push(extra);
     const pages = makePlanPages(plan);
     const index = pages.findIndex((item) => item.id === `${extra.id}-0`);
-    const target = Math.floor(index / 2);
+    const target = spreadFor(index);
     if (target === state.spread) render();
     else turn(() => { state.spread = target; });
     save();
@@ -687,7 +922,13 @@ export function mountPlanner(root, options) {
     byId('photo-input').click();
   }
 
-  async function uploadPhotos(files) {
+  function uploadPhotos(files) {
+    const pending = performUploadPhotos(files);
+    pendingUploads.add(pending);
+    void pending.finally(() => pendingUploads.delete(pending)).catch(() => {});
+    return pending;
+  }
+  async function performUploadPhotos(files) {
     const plan = currentPlan();
     if (!plan || !files.length) return;
     rememberChange();
@@ -703,13 +944,13 @@ export function mountPlanner(root, options) {
         firstId ||= photo.id;
       } catch (error) { uploadErrors.add(plan.id); toast(error.message || '图片读取失败'); }
     }
-    if (state.planId !== plan.id) {
+    if (state.planId !== plan.id || mobileEditor) {
       plan.updatedAt = Math.max(Date.now(), plan.updatedAt + 1);
       save(); toast(firstId ? '参考图片已保存到原计划' : '原计划有图片读取失败'); return;
     }
     if (firstId) {
       const pages = makePlanPages(plan);
-      state.spread = Math.floor(pages.findIndex((item) => item.id === firstId) / 2);
+      state.spread = spreadFor(pages.findIndex((item) => item.id === firstId));
     }
     finishChange(firstId ? '图片已贴进参考资料' : '图片读取失败，可重新选择');
   }
@@ -810,18 +1051,28 @@ export function mountPlanner(root, options) {
         toast('已恢复上次的批注草稿');
       }
     } catch { /* The active editing session works even when draft storage is unavailable. */ }
+    layoutAnnotation();
     byId('annotation-title').textContent = photo.name || '参考照片';
     byId('annotation-image').src = photo.source;
     byId('annotation-image').onload = drawAnnotation;
     byId('annotation-dialog').showModal();
-    document.querySelectorAll('[data-tool]').forEach((button) => button.classList.toggle('selected', button.dataset.tool === 'pen'));
+    selectAnnotationTool('pen');
     requestAnimationFrame(drawAnnotation);
+  }
+
+  function selectAnnotationTool(tool) {
+    annotation.tool = tool;
+    document.querySelectorAll('[data-tool]').forEach(button => {
+      const selected = button.dataset.tool === tool;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
   }
 
   function drawAnnotation() {
     if (!annotation) return;
     const image = byId('annotation-image');
-    const items = annotation.stroke ? [...annotation.items, annotation.stroke] : [...annotation.items];
+    const items = annotation.stroke && annotation.stroke.type !== 'text' ? [...annotation.items, annotation.stroke] : [...annotation.items];
     if (annotation.crop && annotation.tool === 'crop') {
       const crop = annotation.crop;
       items.push({ type: 'rectangle', color: '#648260', points: [{ x: crop.x, y: crop.y }, { x: crop.x + crop.width, y: crop.y + crop.height }] });
@@ -990,11 +1241,12 @@ export function mountPlanner(root, options) {
     }
     if (button.dataset.section) {
       const pages = makePlanPages(currentPlan());
-      const target = Math.floor(pages.findIndex((item) => item.section === button.dataset.section) / 2);
+      const target = spreadFor(pages.findIndex((item) => item.section === button.dataset.section));
       if (target !== state.spread) turn(() => { state.spread = target; }, target > state.spread ? 1 : -1);
     }
     if (button.dataset.page !== undefined) {
-      const target = Math.floor(Number(button.dataset.page) / 2);
+      if (isMobile()) state.thumbs = false;
+      const target = spreadFor(Number(button.dataset.page));
       turn(() => { state.spread = target; }, target > state.spread ? 1 : -1);
     }
     if (button.dataset.removePhoto) {
@@ -1005,8 +1257,8 @@ export function mountPlanner(root, options) {
       });
     }
     if (button.dataset.tool && annotation) {
-      annotation.tool = button.dataset.tool;
-      document.querySelectorAll('[data-tool]').forEach((item) => item.classList.toggle('selected', item === button));
+      cancelStroke();
+      selectAnnotationTool(button.dataset.tool);
       drawAnnotation();
     }
 
@@ -1053,6 +1305,7 @@ export function mountPlanner(root, options) {
       state.query = event.target.value;
       state.spread = 0;
       render();
+      if (isMobile() && document.activeElement === event.target) return;
       byId('plan-search-1').focus();
       try { byId('plan-search-1').setSelectionRange(position, position); } catch { /* Search inputs can omit selection controls. */ }
     }
@@ -1084,6 +1337,7 @@ export function mountPlanner(root, options) {
   byId('writing-cancel').addEventListener('click', () => byId('writing-dialog').close());
   byId('confirm-cancel').addEventListener('click', () => byId('confirm-dialog').close());
   byId('confirm-done').addEventListener('click', () => { byId('confirm-dialog').close(); pendingConfirm?.(); pendingConfirm = null; });
+  byId('mobile-close').addEventListener('click', () => options.onClose?.());
   byId('back-button').addEventListener('click', backToIndex);
   byId('previous-page').addEventListener('click', () => { if (!byId('previous-page').disabled) turn(() => state.spread--, -1); });
   byId('next-page').addEventListener('click', () => { if (!byId('next-page').disabled) turn(() => state.spread++); });
@@ -1092,41 +1346,120 @@ export function mountPlanner(root, options) {
   byId('photo-input').addEventListener('change', (event) => uploadPhotos(Array.from(event.target.files)));
 
   const annotationCanvas = byId('annotation-canvas');
-  annotationCanvas.addEventListener('pointerdown', (event) => {
+  const activePointers = new Map();
+  let strokePointer = null;
+  let pan = { x: 0, y: 0, zoom: 1 };
+  function layoutAnnotation() {
+    byId('annotation-undo').textContent = isMobile() ? '撤销' : '↶';
+    byId('annotation-redo').textContent = isMobile() ? '重做' : '↷';
+    const wrap = byId('annotation-image-wrap');
+    const tools = document.querySelector('.annotation-tools');
+    const textTool = tools.querySelector('[data-tool="text"]');
+    const rectangle = tools.querySelector('[data-tool="rectangle"]');
+    const color = byId('annotation-color');
+    if (isMobile()) {
+      byId('annotation-dialog').insertBefore(tools, document.querySelector('.annotation-foot'));
+      textTool.before(rectangle);
+      byId('annotation-undo').before(color);
+    } else {
+      wrap.prepend(tools);
+      textTool.after(rectangle);
+      byId('annotation-redo').after(color);
+    }
+    activePointers.clear();
+    strokePointer = null;
+    pan = { x: 0, y: 0, zoom: 1 };
+    wrap.style.transform = '';
+  }
+  function cancelStroke() {
+    strokePointer = null;
     if (!annotation) return;
+    annotation.stroke = null;
+    drawAnnotation();
+  }
+  function moveAnnotation(previous, next) {
+    const wrap = byId('annotation-image-wrap');
+    const stage = wrap.parentElement.getBoundingClientRect();
+    const center = points => ({
+      x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
+      y: points.reduce((sum, p) => sum + p.y, 0) / points.length,
+    });
+    const distance = ([a, b]) => Math.hypot(b.x - a.x, b.y - a.y);
+    const old = center(previous), now = center(next);
+    const zoom = next.length === 2 ? Math.min(4, Math.max(1, pan.zoom * distance(next) / Math.max(1, distance(previous)))) : pan.zoom;
+    const ratio = zoom / pan.zoom;
+    const clamp = (n, extent) => Math.max(-extent, Math.min(extent, n));
+    const x = clamp(now.x - old.x + pan.x * ratio + (old.x - stage.left - stage.width / 2) * (1 - ratio), Math.max(0, (wrap.offsetWidth * zoom - stage.width) / 2));
+    const y = clamp(now.y - old.y + pan.y * ratio + (old.y - stage.top - stage.height / 2) * (1 - ratio), Math.max(0, (wrap.offsetHeight * zoom - stage.height) / 2));
+    pan = { x, y, zoom };
+    wrap.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+  }
+  function startPointer(event) {
+    if (!annotation || event.button !== 0 || event.target.closest('.annotation-tools')) return;
+    const onImage = event.target === annotationCanvas;
+    if (!onImage && !isMobile()) return;
+    const id = event.pointerId;
+    activePointers.set(id, { x: event.clientX, y: event.clientY });
+    if (event.isTrusted) event.target.setPointerCapture?.(id);
+    if (activePointers.size > 1) { cancelStroke(); return; }
+    if (!event.isPrimary || annotation.tool === 'pan' || !onImage) return;
+    strokePointer = id;
+    annotation.stroke = { type: annotation.tool, color: byId('annotation-color').value, points: [annotationPoint(event)] };
+  }
+  function movePointer(event) {
+    if (!annotation || !activePointers.has(event.pointerId)) return;
+    const previous = [...activePointers.values()];
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (isMobile() && (annotation.tool === 'pan' || activePointers.size > 1)) {
+      if (activePointers.size <= 2) moveAnnotation(previous, [...activePointers.values()]);
+      return;
+    }
+    if (!annotation.stroke || strokePointer !== event.pointerId || annotation.tool === 'text') return;
     const point = annotationPoint(event);
-    if (annotation.tool === 'text') {
-      annotation.textPoint = point;
+    if (annotation.stroke.type === 'pen') annotation.stroke.points.push(point);
+    else annotation.stroke.points[1] = point;
+    drawAnnotation();
+  }
+  function finishStroke(event) {
+    activePointers.delete(event.pointerId);
+    if (!annotation?.stroke || event.pointerId !== strokePointer) return;
+    strokePointer = null;
+    const stroke = annotation.stroke;
+    annotation.stroke = null;
+    if (stroke.type === 'text') {
+      annotation.textPoint = stroke.points[0];
       byId('annotation-text-entry').hidden = false;
       byId('annotation-text').value = '';
+      syncWritingViewport();
       byId('annotation-text').focus();
       return;
     }
-    annotationCanvas.setPointerCapture(event.pointerId);
-    annotation.stroke = { type: annotation.tool, color: byId('annotation-color').value, points: [point] };
-  });
-  annotationCanvas.addEventListener('pointermove', (event) => {
-    if (!annotation?.stroke) return;
-    const point = annotationPoint(event);
-    if (['arrow', 'rectangle', 'crop'].includes(annotation.stroke.type)) annotation.stroke.points[1] = point;
-    else annotation.stroke.points.push(point);
-    drawAnnotation();
-  });
-  const finishStroke = () => {
-    if (!annotation?.stroke) return;
-    if (annotation.stroke.points.length > 1) {
-      annotationChange();
-      if (annotation.stroke.type === 'crop') {
-        const first = annotation.stroke.points[0], last = annotation.stroke.points.at(-1);
+    if (stroke.points.length > 1) {
+      const last = annotationPoint(event);
+      if (stroke.type === 'crop') {
+        const first = stroke.points[0];
         const width = Math.abs(last.x - first.x), height = Math.abs(last.y - first.y);
-        if (width > .01 && height > .01) annotation.crop = { x: Math.min(first.x, last.x), y: Math.min(first.y, last.y), width, height };
-      } else annotation.items.push(annotation.stroke);
+        if (width > .01 && height > .01) {
+          annotationChange(); annotation.crop = { x: Math.min(first.x, last.x), y: Math.min(first.y, last.y), width, height };
+        }
+      } else {
+        annotationChange();
+        if (stroke.type === 'pen') stroke.points.push(last);
+        else stroke.points[1] = last;
+        annotation.items.push(stroke);
+      }
+      saveAnnotationDraft();
     }
-    annotation.stroke = null;
-    saveAnnotationDraft(); drawAnnotation();
-  };
-  annotationCanvas.addEventListener('pointerup', finishStroke);
-  annotationCanvas.addEventListener('pointercancel', finishStroke);
+    drawAnnotation();
+  }
+  const stage = byId('annotation-stage');
+  stage.addEventListener('pointerdown', startPointer);
+  stage.addEventListener('pointermove', movePointer);
+  stage.addEventListener('pointerup', finishStroke);
+  for (const type of ['pointercancel', 'lostpointercapture']) stage.addEventListener(type, event => {
+    if (!activePointers.delete(event.pointerId)) return;
+    if (event.pointerId === strokePointer) cancelStroke();
+  });
   byId('annotation-text-add').addEventListener('click', () => {
     const text = byId('annotation-text').value.trim();
     if (text && annotation?.textPoint) {
@@ -1163,8 +1496,7 @@ export function mountPlanner(root, options) {
     plan.breaks[key] = [...new Set(plan.breaks[key].filter(offset => offset <= start || offset >= end).map(offset => (offset > start || start === end && offset === start) ? Math.max(start, offset + delta) : offset))].sort((a, b) => a - b);
   }
 
-  function toggleBreak(input) {
-    const anchor = captureInlineSelection(input);
+  function toggleBreak(input, anchor = captureInlineSelection(input)) {
     if (!anchor) return;
     rememberChange(anchor);
     const plan = currentPlan();
@@ -1192,7 +1524,7 @@ export function mountPlanner(root, options) {
       template.innerHTML = page.content;
       return [...template.content.querySelectorAll('textarea[data-inline]')].some(field => field.dataset.inlineKey === logicalSelection.key && Number(field.dataset.start) <= end && Number(field.dataset.end) >= end);
     });
-    if (index >= 0) state.spread = Math.floor(index / 2);
+    if (index >= 0) state.spread = spreadFor(index);
     render({ planId: state.planId, key: logicalSelection.key, start: end, end, pageId: pages[index]?.id });
     byId('spread').querySelectorAll('textarea[data-inline]').forEach(field => {
       if (field.dataset.inlineKey !== logicalSelection.key) return;
@@ -1231,6 +1563,7 @@ export function mountPlanner(root, options) {
   });
   let pointerSelection = null;
   document.addEventListener('pointerdown', event => {
+    if (isMobile()) return;
     if (event.target.matches('textarea[data-inline]')) {
       const previous = captureInlineSelection();
       pointerSelection = { key: event.target.dataset.inlineKey, input: event.target, start: event.shiftKey && previous?.key === event.target.dataset.inlineKey ? previous.start : null, crossed: false };
@@ -1280,6 +1613,18 @@ export function mountPlanner(root, options) {
   });
 
   document.addEventListener('keydown', (event) => {
+    if (mobileEditor) {
+      if (!mobileEditor.composing && !event.isComposing && (event.metaKey || event.ctrlKey) && event.key === 'Enter' && mobileEditor.control.tagName === 'TEXTAREA') {
+        event.preventDefault();
+        const caret = mobileEditor.control.selectionStart;
+        toggleBreak(null, { planId: state.planId, key: mobileEditor.key, start: caret, end: caret });
+        return;
+      }
+      if (event.key === 'Escape' && !event.isComposing && !mobileEditor.composing) {
+        event.preventDefault(); event.stopPropagation(); finishMobileWriting();
+      }
+      return;
+    }
     if (event.isComposing || inlineComposition || document.querySelector('dialog[open]')) return;
     const input = event.target;
     if (input.matches('textarea[data-inline]')) {
@@ -1328,7 +1673,9 @@ export function mountPlanner(root, options) {
     if (/INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return;
     if (event.key === 'ArrowLeft') byId('previous-page').click();
     if (event.key === 'ArrowRight') byId('next-page').click();
-    if (event.key === 'Escape' && currentPlan()) backToIndex();
+    if (event.key === 'Escape' && state.thumbs && isMobile()) {
+      event.preventDefault(); state.thumbs = false; render(); byId('thumb-toggle').focus();
+    } else if (event.key === 'Escape' && currentPlan()) backToIndex();
   });
   byId('spread').addEventListener('dragover', event => {
     if (currentPlan() && byId('section-tabs').querySelector('[data-section="参考"][aria-current="true"]')) event.preventDefault();
@@ -1337,20 +1684,81 @@ export function mountPlanner(root, options) {
     if (!currentPlan() || !byId('section-tabs').querySelector('[data-section="参考"][aria-current="true"]')) return;
     event.preventDefault(); void uploadPhotos([...event.dataTransfer.files]);
   });
-  const unbindPaper = bindPaperGestures(byId('spread'), delta => { const button = byId(delta > 0 ? 'next-page' : 'previous-page'); if (button.disabled) return false; button.click(); return true; });
-  window.addEventListener('resize', () => { if (destroyed) return; scaleBook(); drawVisibleAnnotations(); if (annotation) drawAnnotation(); }, { signal: lifecycle.signal });
+  options.trackFocusModality?.(document.body, lifecycle.signal);
+  const unbindPaper = bindPaperGestures(byId('spread'), delta => { if (mobileEditor || document.querySelector('dialog[open]')) return false; const button = byId(delta > 0 ? 'next-page' : 'previous-page'); if (button.disabled) return false; button.click(); return true; });
+  function resizePlanner() {
+    if (destroyed) return;
+    const changed = lastMobile !== isMobile();
+    if (mobileEditor) {
+      if (!changed) { syncWritingViewport(); return; }
+      finishMobileWriting();
+    }
+    if (changed || isMobile()) {
+      const search = document.activeElement?.matches('[data-plan-search]') ? document.activeElement : null;
+      const caret = search?.selectionStart;
+      const position = readingPositions.get(state.planId);
+      if (changed) state.spread = isMobile() ? state.spread * 2 : Math.floor(state.spread / 2);
+      if (changed && annotation) { cancelStroke(); layoutAnnotation(); if (!isMobile() && annotation.tool === 'pan') selectAnnotationTool('pen'); }
+      lastMobile = isMobile();
+      pageCounts.clear();
+      render(position ? { ...position, planId: state.planId } : null);
+      if (search) {
+        const next = document.querySelector('[data-plan-search]');
+        next?.focus({ preventScroll: true });
+        next?.setSelectionRange(caret, caret);
+      }
+    } else { scaleBook(); drawVisibleAnnotations(); }
+    if (annotation) drawAnnotation();
+  }
+  const paperSize = window.ResizeObserver ? new window.ResizeObserver(() => {
+    const box = byId('book-viewport');
+    if (isMobile() && box.clientHeight && (box.clientWidth !== measuredWidth || box.clientHeight !== measuredHeight)) resizePlanner();
+  }) : null;
+  paperSize?.observe(byId('book-viewport'));
+  mobileQuery?.addEventListener?.('change', resizePlanner, { signal: lifecycle.signal });
+  window.addEventListener('resize', resizePlanner, { signal: lifecycle.signal });
+  for (const event of ['resize', 'scroll']) window.visualViewport?.addEventListener(event, syncWritingViewport, { signal: lifecycle.signal });
   window.addEventListener('pagehide', save, { signal: lifecycle.signal });
   document.fonts?.ready.then(() => { if (!destroyed) render(); });
   render();
   return {
+    async withCapabilities(work) {
+      // Let a real IME commit before touching focus, content or pagination.
+      if (inlineComposition || mobileEditor?.composing) await new Promise((resolve, reject) => {
+        const done = () => { capabilityWaiters.delete(cancel); resolve(); };
+        const cancel = () => { root.removeEventListener('compositionend', done); reject(new Error('计划本会话已变化')); };
+        capabilityWaiters.add(cancel); root.addEventListener('compositionend', done, { once: true });
+      });
+      if (destroyed) throw new Error('计划本会话已变化');
+      const anchor = captureInlineSelection();
+      const wasInert = root.host.inert;
+      root.host.inert = true;
+      try {
+        document.activeElement?.blur();
+        await Promise.all([...pendingUploads]);
+        if (byId('writing-dialog').open) commitWriting({ preventDefault() {} });
+        if (byId('manage-dialog').open) {
+          const plan = store.plans.find(item => item.id === managedPlanId);
+          if (plan) { plan.title = byId('manage-title').value; plan.status = byId('manage-status').value; await save(); }
+          byId('manage-dialog').close();
+        }
+        if (annotation) await closeAnnotation(true);
+        await options.storage.flush();
+        return await work();
+      } finally {
+        root.host.inert = wasInert;
+        if (!destroyed) restoreInlineSelection(anchor);
+      }
+    },
     async prepareNavigation() {
       document.activeElement?.blur();
       if (annotation) { saveAnnotationDraft(); await options.storage.draft(options.draft); }
       await options.storage.flush();
     },
+    setStatus(message) { byId('mobile-save-status').textContent = message; },
     refresh() { pageCounts.clear(); render(); },
-    showIndex() { pageCounts.clear(); state.closed = false; state.planId = null; state.spread = 0; state.query = ''; state.trash = false; render(); },
-    replace(notebook) { const anchor = captureInlineSelection(); store = clone(notebook); if (!currentPlan()) state.planId = null; writingHistory = []; writingFuture = []; render(anchor); },
+    showIndex() { finishMobileWriting(); state.thumbs = false; pageCounts.clear(); state.closed = false; state.planId = null; state.spread = 0; state.query = ''; state.trash = false; render(); },
+    replace(notebook) { const next = clone(notebook); if (JSON.stringify(store) === JSON.stringify(next)) return; finishMobileWriting(); const anchor = captureInlineSelection(); store = next; savedPlans.clear(); for (const plan of [...store.plans, ...store.trash]) savedPlans.set(plan.id, JSON.stringify({ ...plan, updatedAt: 0 })); if (!currentPlan()) state.planId = null; writingHistory = []; writingFuture = []; render(anchor); },
     setReference(reference) {
       const changed = latestReference?.body !== reference?.body || latestReference?.placeId !== reference?.placeId || latestReference?.localDate !== reference?.localDate;
       latestReference = reference;
@@ -1361,6 +1769,6 @@ export function mountPlanner(root, options) {
       byId('reference-choices').innerHTML = '<button class="new-plan-button" data-reference-new>新建计划并收录</button>' + store.plans.map(plan => `<button class="plan-entry" data-reference-plan="${escapeHtml(plan.id)}">${escapeHtml(plan.title || '未命名拍摄计划')}</button>`).join('');
       byId('reference-dialog').showModal();
     },
-    destroy() { clearTimeout(viewTimer); void options.storage.view(Object.fromEntries(readingPositions)).catch(() => {}); destroyed = true; unbindPaper(); lifecycle.abort(); clearTimeout(toastTimer); pageTurnAnimation?.cancel(); root.querySelectorAll('dialog[open]').forEach(dialog => dialog.close()); }
+    destroy() { paperSize?.disconnect(); mobileEditor?.events.abort(); for (const cancel of capabilityWaiters) cancel(); capabilityWaiters.clear(); clearTimeout(viewTimer); void options.storage.view(Object.fromEntries(readingPositions)).catch(() => {}); destroyed = true; unbindPaper(); lifecycle.abort(); clearTimeout(toastTimer); pageTurnAnimation?.cancel(); root.querySelectorAll('dialog[open]').forEach(dialog => dialog.close()); }
   };
 }

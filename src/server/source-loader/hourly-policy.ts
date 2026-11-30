@@ -23,10 +23,11 @@ export function hourlySourceAge(snapshot: SourceSnapshot, now: number): number {
   const fetched = snapshot.source.fetchedAt === null ? NaN : Date.parse(snapshot.source.fetchedAt);
   return now >= fetched ? now - fetched : Infinity;
 }
-function covers(snapshot: SourceSnapshot, target: SourceTarget) {
+function covers(snapshot: SourceSnapshot, target: SourceTarget, now: number) {
   const bounds = shanghaiDayBounds(target.localDate);
+  const start = snapshot.source.id === SOURCE_BASES.crosscheck.id ? Math.max(bounds.start, Math.floor(now / 3_600_000) * 3_600_000) : bounds.start;
   return snapshot.source.validFrom !== null && snapshot.source.validTo !== null &&
-    Date.parse(snapshot.source.validFrom) <= bounds.start && Date.parse(snapshot.source.validTo) >= bounds.end;
+    Date.parse(snapshot.source.validFrom) <= start && Date.parse(snapshot.source.validTo) >= bounds.end;
 }
 export function reuseHourlyRecord(name: SourceName, target: SourceTarget, record: SourceRecord, now: number): SourceSnapshot {
   const s = record.snapshot;
@@ -34,7 +35,7 @@ export function reuseHourlyRecord(name: SourceName, target: SourceTarget, record
   if (!sameHourlyTarget(s, target)) return emptyHourlySource(name, target, "CACHE_TARGET_MISMATCH");
   if (hourlySourceAge(s, now) > MAX_SOURCE_AGE_MS) return emptyHourlySource(name, target, "CACHE_EXPIRED");
   const stale = record.lastError !== null || now >= record.nextAllowedAt;
-  if (stale && !covers(s, target)) return emptyHourlySource(name, target, "CACHE_EXPIRED");
+  if (stale && !covers(s, target, now)) return emptyHourlySource(name, target, "CACHE_EXPIRED");
   const copy = structuredClone(s);
   // Cache coordinates are truncated; each caller still receives its exact resolved target.
   copy.target = { ...target };

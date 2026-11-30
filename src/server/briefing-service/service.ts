@@ -6,7 +6,7 @@ import type { BriefingCapabilities, BriefingDependencies } from "./contracts";
 export { briefingFailure } from "./result";
 export type { BriefingResult } from "./contracts";
 
-/** SSR and API run the same graph; only source snapshots are cached below it. */
+/** Explicit legacy/fixture factory. Normal SSR/API use the shared journal reader. */
 export function createBriefingService(deps: BriefingDependencies, capabilities: BriefingCapabilities = {}) {
   const graph = createBriefingGraph(deps, capabilities);
   return async function getBriefing(place: unknown) {

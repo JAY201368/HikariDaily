@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-const entry = vi.hoisted(() => ({ getBriefing: vi.fn() }));
+const entry = vi.hoisted(() => ({ getBriefing: vi.fn(), visit: vi.fn(), wake: vi.fn(), headers: new Headers() }));
 vi.mock("../../src/server/briefing-service", async () => {
   const service = await import("../../src/server/briefing-service/service");
   return { ...service, getBriefing: entry.getBriefing };
+});
+vi.mock('next/headers', () => ({ headers: async () => entry.headers }));
+vi.mock('../../src/server/briefing-service/navigation', async () => {
+  const actual = await vi.importActual<typeof import('../../src/server/briefing-service/navigation')>('../../src/server/briefing-service/navigation');
+  return { ...actual, registerBriefingNavigation: actual.createBriefingNavigationRegistration({ visit: entry.visit, wake: entry.wake }) };
 });
 import { renderToStaticMarkup } from "react-dom/server";
 import { GET, dynamic as apiDynamic } from "../../src/app/api/briefing/route";
@@ -22,7 +27,7 @@ async function fixture() {
     loadSources: async (target) => ({ snapshots: demoSourceSnapshots(target, now), sunset: demoSunsetField(target, now), mode: "fixture", warnings: [], cacheStatus: "unused" }),
   })(location.id);
 }
-beforeEach(() => entry.getBriefing.mockReset());
+beforeEach(() => { entry.getBriefing.mockReset(); entry.visit.mockReset(); entry.wake.mockReset(); entry.headers = new Headers(); });
 describe("T07 SSR/API share the direct service result", () => {
   it("both entrypoints explicitly stay dynamic", () => {
     expect(apiDynamic).toBe("force-dynamic"); expect(pageDynamic).toBe("force-dynamic");
@@ -93,5 +98,79 @@ describe("T07 SSR/API share the direct service result", () => {
     const html = pageHtml(b);
     expect(html).not.toContain('<script>alert("fixture")'); expect(html).toContain("&lt;script&gt;");
     expect(html).toContain("人工长文".repeat(150));
+  });
+});
+
+describe('T11 shared edition SSR/API contract', () => {
+  it('returns the same public edition to guests and signed-in requests, and SSR uses that exact edition', async () => {
+    const { sharedJournalFixture } = await import('../fixtures/shared-journal');
+    const f = sharedJournalFixture(), result = await f.service(f.location.id);
+    entry.getBriefing.mockResolvedValue(result);
+    const guest = await GET(new Request(`https://local.test/api/briefing?place=${f.location.id}`));
+    const member = await GET(new Request(`https://local.test/api/briefing?place=${f.location.id}`, { headers: { cookie: 'private-account-session=synthetic-member' } }));
+    const publicView = await guest.json();
+    expect(publicView).toEqual(await member.json());
+    expect(publicView.journal).toMatchObject({
+      edition: { slot: 'morning' }, recordedEdition: { slot: 'morning' },
+    });
+    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: f.location.id }) }));
+    expect(html).toContain('data-journal-edition="synthetic-edition-1"');
+    expect(html).toContain('aria-label="共享日刊状态"');
+    expect(html).toContain(result.journal!.body!.editorial!.frontPage.headline);
+    expect(html).toContain(result.journal!.body!.editorial!.chapters.landscape!.lead);
+    expect(html).toContain('<noscript>'); expect(html).toContain('光线时刻 · 天文推算');
+    expect(html).not.toContain('登录后可配置模型'); expect(html).not.toContain('重新生成建议');
+    expect(html).not.toContain('<strong>null'); expect(html).toContain(result.journal!.body!.editorial!.chapters.landscape!.film.note);
+  });
+  it('prints background update status while preserving the current edition and editorial clocks', async () => {
+    const { sharedJournalFixture } = await import('../fixtures/shared-journal');
+    const f = sharedJournalFixture({ backgroundUpdating: true }), result = await f.service(f.location.id);
+    entry.getBriefing.mockResolvedValue(result);
+    const response = await GET(new Request(`https://local.test/api/briefing?place=${f.location.id}`));
+    expect((await response.json()).journal).toMatchObject({ status: 'published', backgroundUpdating: true, edition: result.journal!.edition,
+      contentGeneratedAt: result.journal!.contentGeneratedAt, weatherCheckedAt: result.journal!.weatherCheckedAt });
+    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: f.location.id }) }));
+    expect(html).toContain('后台正在检查或更新'); expect(html).toContain('data-journal-edition="synthetic-edition-1"');
+  });
+  it('escapes shared editorial, location and source text in static and no-script outlets', async () => {
+    const { sharedJournalFixture } = await import('../fixtures/shared-journal');
+    const f = sharedJournalFixture();
+    f.location.name = '<img src=x onerror="location()">';
+    f.body.editorial!.chapters.landscape!.lead = '<script>editorial()</script>';
+    f.body.editorial!.chapters.landscape!.film.note = '<img src=x onerror="film()">';
+    f.models.evidence.series[0].provider = '<script>source()</script>';
+    const result = await f.service(f.location.id); expect(result.status).toBe(200);
+    entry.getBriefing.mockResolvedValue(result);
+    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: f.location.id }) }));
+    expect(html).not.toContain('<script>editorial()'); expect(html).not.toContain('<script>source()'); expect(html).not.toContain('<img src=x');
+    expect(html).toContain('&lt;script&gt;editorial()'); expect(html).toContain('&lt;img');
+    const noScript = html.slice(html.indexOf('<noscript>'));
+    expect(noScript).toContain('&lt;script&gt;editorial()'); expect(noScript).toContain('&lt;img src=x onerror=&quot;film()&quot;&gt;');
+  });
+});
+
+describe('SSR visit registration and no-script preparation', () => {
+  it('registers a real no-script first navigation before reading and includes a native reread link', async () => {
+    const { sharedJournalFixture } = await import('../fixtures/shared-journal');
+    const { createSharedBriefingService } = await import('../../src/server/briefing-service/shared-service');
+    const f = sharedJournalFixture();
+    const service = createSharedBriefingService({ clock: () => Date.parse(f.input.now), resolveLocation: async () => f.location,
+      reader: { read: async () => ({ status: 'place-not-registered', body: null, edition: null, projectedAt: f.input.now }) } });
+    entry.headers = new Headers({ 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' });
+    entry.getBriefing.mockImplementation(service);
+    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: f.location.id }) }));
+    expect(entry.visit).toHaveBeenCalledExactlyOnceWith(f.location.id); expect(entry.wake).toHaveBeenCalledOnce();
+    expect(entry.visit.mock.invocationCallOrder[0]).toBeLessThan(entry.getBriefing.mock.invocationCallOrder[0]);
+    expect(html).toContain('正在准备当地天气与首期日刊。');
+    expect(html).toContain('<noscript><p class="empty-state"><a href="/?place=geonames%3A1792947&amp;genre=landscape">重新读取日刊</a>');
+    expect(html).toContain('光线时刻 · 天文推算');
+  });
+  it('never registers an API GET or a speculative SSR read', async () => {
+    const { sharedJournalFixture } = await import('../fixtures/shared-journal');
+    const f = sharedJournalFixture(); entry.getBriefing.mockResolvedValue(await f.service(f.location.id));
+    await GET(new Request(`https://local.test/api/briefing?place=${f.location.id}`, { headers: { 'sec-fetch-mode': 'navigate' } }));
+    entry.headers = new Headers({ 'sec-fetch-mode': 'navigate', 'next-router-prefetch': '1' });
+    await HomePage({ searchParams: Promise.resolve({ place: f.location.id }) });
+    expect(entry.visit).not.toHaveBeenCalled(); expect(entry.wake).not.toHaveBeenCalled();
   });
 });

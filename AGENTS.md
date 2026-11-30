@@ -5,7 +5,7 @@
 - Start with the user's current task and relevant code/tests. Read only the documentation needed to resolve a concrete uncertainty; no mandatory full-document preflight.
 - [requirement.md](requirement.md) defines product goals; [spec.md](spec.md) holds detailed contracts. [docs/DESIGN_REFERENCE.md](docs/DESIGN_REFERENCE.md) describes the current visual experience. Code describes implementation, not permission to discard requirements. Latest explicit user instructions take precedence.
 - Use [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) to locate modules, [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for commands/configuration, [docs/CURRENT.md](docs/CURRENT.md) for unfinished work, and [docs/DECISIONS.md](docs/DECISIONS.md) for durable rationale, all as needed.
-- `docs/archive/` contains historical evidence, not active instructions. Do not read completed plans/logs by default or resume their task ledger. Search a specific archive only when current sources cannot answer the question. `.rgignore` excludes archives from ordinary ripgrep searches; use `rg --no-ignore <pattern> docs/archive/<specific-directory>` for deliberate retrieval.
+- `docs/archive/` contains historical evidence, not active instructions. Do not read completed plans/logs by default or resume their task ledger. Search a specific archive only when current sources cannot answer the question. `.rgignore` excludes archives from ordinary ripgrep searches; name the relevant archive directory explicitly with `rg --no-ignore` for deliberate retrieval.
 
 ## Change boundaries
 
@@ -24,8 +24,11 @@
 
 ## 产品文案红线：严禁防御性免责声明
 
-- 严禁在任何面向用户的内容中撰写、保留或重新引入防御性免责声明。范围包括首页摘要、三种题材的完整建议、时段说明、晚霞详情、胶片建议、手册图注、仪表说明、提示、页脚及无脚本回退内容，以及模型生成建议。
-- 直接写天气条件、判断结果和具体拍摄建议。不得追加“以现场为准”“实际效果仍需现场判断”“不保证发生”等推卸判断、重复免责或降低读者预期的尾句；不得通过换词、改写、移动到其他页面或标为“提醒”“限制”来规避此规则。以下仅为示例，禁令同样适用于语义相同的其他写法。
+- **范围分层（2026-11-24 修订）。**
+  - **静态界面文案与确定性模板（严格红线，一票否决）**：适用于首页静态说明、手册图注、仪表说明、界面提示、页脚、无脚本回退内容、基础版与 V2 确定性降级模板（`createFoundation` / `FALLBACK_READY`）等由代码或人工编写的确定性文本。严禁撰写、保留或重新引入防御性免责声明。
+  - **V2 模型生成的日刊正文（写作提示词软引导，非阻断门禁）**：模型生成正文由写作提示词引导直白写作、避免大段或泛滥的模板式免责套话；不再将防御性表述列为 V2 语义审查的阻断类别，也不再以偶发谨慎实操句一票否决整期验收。
+- **V2 模型生成日刊的审查。** 分层轻量语义审查仅拦截 **3 类客观高危错误**：事实或时态矛盾（含将未知光线/字段编成肯定结论）、风险或资格冲突、核心内容实质缺失或主线冲突。组内轻审核对冻结简报及栏目职责，跨组轻审核对主线。纯文风与避免免责套话由写作提示词软引导。程序校验结构、覆盖、长度、安全文本、结构化事实、来源和发布资格，严禁用中文语义正则判断正文含义。
+- 对上述**静态界面文案与确定性模板**，直接写天气条件、判断结果和具体拍摄建议。不得追加“以现场为准”“实际效果仍需现场判断”“不保证发生”等推卸判断、重复免责或降低读者预期的尾句；不得通过换词、改写、移动到其他页面或标为“提醒”“限制”来规避此规则。以下仅为示例，禁令同样适用于语义相同的其他写法。
 
 | 禁止示例 | 合格处理 |
 | --- | --- |
@@ -37,13 +40,13 @@
 | “天光与直射光条件以现场为准”“到现场再判断” | 删除泛泛声明；有具体建议时，直接写拍摄对象、站位或补光做法。 |
 | “别抱太大期望”“参考价值打折扣” | 删除主观降预期的尾句，直接说明不利条件或来源分歧。 |
 
-- 数据缺失、来源分歧、旧数据状态、预报/天文计算/摄影推断的类型标识、具体天气风险及必要的来源和许可信息应如实保留。它们必须陈述具体事实，不得附加上述免责尾句，也不得用删除免责声明作为编造确定结论或隐藏缺失数据的理由。
-- **验收硬门槛：交付内容中只要出现任意一处上述防御性免责声明或同义表述，本次交付立即判定为验收失败，不得标记完成或通过。功能正常、测试通过、构建成功均不能抵消此项失败；必须清除全部违规文案并重新检查后，才可重新提交验收。**
-- 修改产品文案时，交付前检查相关文案来源及其展示出口，确认没有新增或残留违规表述。检查以语义为准，不能仅靠示例关键词匹配；文档中的禁止示例和用于识别违规内容的测试文本不属于产品文案。
+- 数据缺失、来源分歧、旧数据状态、预报/天文计算/摄影推断的类型标识、具体天气风险及必要的来源和许可信息应如实保留。它们必须陈述具体事实，不得用删除免责声明作为编造确定结论或隐藏缺失数据的理由。
+- **静态文案与确定性模板验收硬门槛：交付的静态界面文案或确定性模板中只要出现任意一处上述防御性免责声明或同义表述，本次交付立即判定为验收失败，不得标记完成或通过；必须清除全部违规文案并重新检查后，才可重新提交验收。** 模型生成正文按整体事实、风险、口径一致与自然可读性审读，不因偶发谨慎实操表述阻断发布。
+- 修改静态产品文案或确定性模板时，交付前检查相关文案来源及其展示出口，确认没有新增或残留违规表述。检查以语义为准，不能仅靠示例关键词匹配；文档中的禁止示例和用于识别违规内容的测试文本不属于产品文案。
 
 ## Layout scope
 
-- Desktop layout is the current design and acceptance target. Do not perform narrow-screen/mobile layout checks or add mobile adaptation requirements unless the user explicitly restores that scope (2026-11-13).
+- Desktop (`>= 1024px`, benchmark `1440×900`) and mobile portrait (`< 768px`, primary `360–430px`, plus `768–1023px` tablet transition) are both active design and acceptance targets (mobile scope explicitly restored and agreed on 2026-11-28). Follow [docs/MOBILE_DESIGN.md](docs/MOBILE_DESIGN.md) for mobile carriers, breakpoints, interactions, and phased rollout while preserving zero regression on desktop.
 
 ## Proportionate verification
 

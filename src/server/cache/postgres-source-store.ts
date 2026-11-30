@@ -1,9 +1,11 @@
 import "server-only";
 import { query } from "../workspace/db";
-import type { SharedSourceStore, SourceRecord } from "./source-store";
-import type { SunsetSourceRecord, SunsetSourceStore } from "./sunset-store";
+import type { LocationCacheStore } from "../providers/geocoding/cache";
+import type { SharedSourceStore } from "./source-store";
+import type { SunsetSourceStore } from "./sunset-store";
 
-type CachedRecord = SourceRecord | SunsetSourceRecord;
+import type { WeatherEvidenceStore } from "./evidence-store";
+export { createPostgresWeatherRuntimeStore } from "./weather-runtime";
 
 async function getRecord(key: string): Promise<unknown | null> {
   const result = await query<{ record: unknown }>(`
@@ -26,7 +28,7 @@ async function getRecord(key: string): Promise<unknown | null> {
   return result.rows[0]?.record ?? null;
 }
 
-async function setRecord(key: string, record: CachedRecord, ttlSeconds: number): Promise<void> {
+async function setRecord(key: string, record: unknown, ttlSeconds: number): Promise<void> {
   if (!Number.isFinite(ttlSeconds) || ttlSeconds <= 0) throw new Error("INVALID_SOURCE_CACHE_TTL");
   await query(`
     INSERT INTO source_cache_entries (cache_key, record, expires_at)
@@ -43,5 +45,14 @@ export function createPostgresSourceStore(): SharedSourceStore {
 
 /** Separate type boundary; keys and Zod record versions isolate sunset data. */
 export function createPostgresSunsetStore(): SunsetSourceStore {
+  return { get: getRecord, set: setRecord };
+}
+
+/** Enhanced evidence never reads historical hourly or sunset records. */
+export function createPostgresEvidenceStore(): WeatherEvidenceStore {
+  return { get: getRecord, set: setRecord };
+}
+
+export function createPostgresLocationStore(): LocationCacheStore {
   return { get: getRecord, set: setRecord };
 }

@@ -31,9 +31,91 @@ export function buildAdviceFacts(base: Briefing, genre: Genre) {
     [`${genre}:film`]: a.film,
   };
 }
-const disclaimers = /以.{0,8}(现场|实际).{0,5}为准|(?:仍|还|需要|需|要|取决于).{0,10}(?:现场|实拍|实际).{0,8}(?:判断|确认|观察|情况|条件|效果)|(?:现场|实拍).{0,10}(?:再判断|再确认|决定|才知道)|不(?:能|作|做)?保证|仅供参考|仅作参考|参考价值|不代表.{0,8}(?:实际|一定|必然)|(?:实际|最终).{0,8}(?:效果|结果).{0,8}(?:取决|受制|仍需|为准)|(?:别|不要).{0,4}(?:期望|期待)|不宜.{0,4}(?:期望|期待)|概率.{0,8}(?:校准|保证)|效果.{0,8}因人而异|请自行.{0,5}(?:判断|确认)|具体.{0,6}(?:实地|现场)|天气.{0,6}(?:随时变化|可能变化)/u;
+// Match the relation asserted by a clause. A negative word alone says nothing
+// about whether prose is a disclaimer: missing inputs, risks, source types and
+// distinctions between dimensions or scopes are legitimate product facts.
+const pictureOutcome = /(?:色相|色彩|颜色|色调|暖色|余晖|霞色|霞光|晚霞|朝霞|着色|画面|成片|照片|出片|(?:拍摄|实拍|实际|最终|现场|实景)(?:效果|表现|结果|景象))(?!(?:的)?(?:资料|数据|记录|来源|字段|单位))/u;
+const judgmentTool = /模型|评分|分级|评级|等级|得分|分数|指数/u;
+const capabilityDenial = /(?:不能|不可|无法|难以|不足以|未必能|未必可)[^，,]{0,12}(?:推出|推断|推导|推知|判断|预测|预示|确定|代表|说明|反映|证明|决定|还原|对应|识别|当成|当作|当做|看成|看作|视作|视为|作为|用作|等同)|不(?:直接|完全|必然|准确)?(?:代表|等于|等同于?|意味着|对应)|(?:没有|不具备)[^，,]{0,24}(?:能力|功能)/u;
+const deniesConfirmation = '(?:不是|并非|不构成|不代表|不等于|不意味着|不能作为|不能视为|不能视作|不能当作|不能当成)';
+const observationType = '(?:实测|观测|实况|现场|实地)';
+const proofOfOutcome = '(?:确认|证明|证实|验证|证据)';
+// Outcome and modifiers may occur between observation type and proof, or
+// observation type may qualify the outcome before the denial. Neither order
+// requires those nouns to be adjacent. Ordinary absent records have no denial.
+const confirmationDenial = new RegExp(
+  `${deniesConfirmation}[^，,]{0,32}${observationType}[^，,]{0,24}${proofOfOutcome}`
+  + `|${observationType}[^，,]{0,32}${deniesConfirmation}[^，,]{0,24}${proofOfOutcome}`
+  + `|${deniesConfirmation}[^，,]{0,32}已(?:经)?(?:观测|实测)到`, 'u');
+
+// Remove only an explicit method-comparison relation before checking model
+// capability. Other relations in the same clause still undergo every guard.
+const methodComparisons = [
+  /(?:局部|局地|单点|峰值)[^，,]{0,16}(?:不能|不可|不应|无法|不宜|不)(?:直接|据此|全部|简单)?(?:代表|等同于?|替代|外推到?|外推至|推广到?|推广至)[^，,]{0,12}(?:整体|全空|整片天空|全域|整个天空)/gu,
+  /(?:面积时间|面积积分|加权积分)[^，,]{0,12}(?:不能|不可|不)(?:直接|简单)?(?:等同于?|当成|当作|换算成|视作)[^，,]{0,8}(?:持续时长|持续时间|时长)/gu,
+];
+
+// These categories encode the repository's prose redline. Gaps are bounded and
+// contain no nested repetitions. Sentence/clause boundaries keep a fact about
+// one subject from supplying the context for an unrelated negative assertion.
+const deferredJudgment = [
+  /以[^，,]{0,12}(?:现场|实际|实拍)[^，,]{0,6}为准/u,
+  /(?:仍需|仍须|仍要|还需|还须|还要|需要|须|需|要|取决于|依赖于)[^，,]{0,10}(?:现场|实拍|实际)[^，,]{0,10}(?:判断|确认|观察|记录|情况|条件|效果|亮度|云层)/u,
+  /(?:有没有|是否|能否)[^，,]{0,16}(?:要看|取决于)[^，,]{0,10}(?:现场|实拍|实际)/u,
+  /(?:现场|实拍|实地)[^，,]{0,12}(?:再判断|再确认|才知道|才能知道|决定效果)/u,
+  /(?:实际|最终|现场|实拍|实地)[^，,]{0,8}(?:效果|结果|表现)[^，,]{0,8}(?:取决|受制|为准)/u,
+  /(?:实际|最终|现场|实拍|实地)[^，,]{0,12}(?:须|需|要|待|得)[^，,]{0,8}(?:判断|确认|观察|核实)/u,
+  /请自行[^，,]{0,5}(?:判断|确认)/u,
+  /(?:最终|具体)[^，,]{0,8}仍[^，,]{0,6}(?:判断|观察)/u,
+  /(?:通透度|能见度|光质|亮度|云层|霞色|反差)[^，,]{0,6}(?:现场|实地|实拍)(?:再)?(?:观察|判断|确认)\s*$/u,
+  /(?:临近|临场|届时|到场|到现场)(?:时|后)?(?:再|自行)(?:判断|确认)\s*$/u,
+];
+const genericCaveats = [
+  /(?:不|无法|难以|不能|不可|未能)(?:(?:对|为)[^，,]{0,12})?(?:作出|做出|作|做|提供)?(?:任何|充分|可靠|明确)?(?:保证|承诺|担保|确保)/u,
+  /(?:仅|只)(?:供|作|做)参考|(?:拍摄|判断|建议)[^，,]{0,6}(?:仅供|只供)/u,
+  /(?:不是|并非|未经|未经过|没有经过)[^，,]{0,12}(?:校准|校验)[^，,]{0,8}(?:概率|几率)/u,
+  /(?:概率|几率)[^，,]{0,8}(?:未经|尚未|没有|未做)[^，,]{0,6}校准/u,
+  /不代表[^，,]{0,8}(?:一定|必然)/u,
+  /(?:实际|最终)(?:效果|结果)[^，,]{0,8}(?:无法确定|难以确定)|效果[^，,]{0,8}因人而异/u,
+  /天气[^，,]{0,6}(?:随时变化|可能变化)/u,
+];
+const loweredExpectations = [
+  /(?:不|不必|不用|无需|毋须|无须)[^，,]{0,12}(?:抱有|寄予|寄托)[^，,]{0,8}(?:期望|期待|预期|期盼|幻想)/u,
+  /(?:别|不要|不宜|不应|不必|不用|无需|毋须|无须|勿|莫)[^，,]{0,16}(?:期望|期待|预期|期盼|指望|抱有幻想)/u,
+  /(?:降低|放低|调低|下调|放平)[^，,]{0,6}(?:期望|期待|预期|心态)/u,
+  /(?:期望|期待|预期)[^，,]{0,8}(?:放低|降低|调低|不宜过高|不要太高)/u,
+  /参考价值[^，,]{0,8}(?:折扣|有限|降低|不高|不大|存疑)|(?:价值|意义)[^，,]{0,6}仅供参考/u,
+];
+const withheldOutcome = /(?:不|勿|别|不要|不宜|不应|避免)(?:必|再|先|提前|预先|过早|过度)?(?:预设|预期|期待|期盼|指望|奢望|假定|认定|想当然)|(?:不能|无法|难以)(?:保证|承诺|担保|确保)/u;
+
 export function hasDefensiveDisclaimer(text: string) {
-  return /[\u200b-\u200f\u202a-\u202e\u2060-\u206f]/u.test(text) || disclaimers.test(text.normalize("NFKC"));
+  if (/[\u200b-\u200f\u202a-\u202e\u2060-\u206f]/u.test(text)) return true;
+  const sentences = text.normalize("NFKC").split(/[。.!?！？;；\n"{}\[\]]/u);
+  for (const sentence of sentences) {
+    const clauses = sentence.split(/[,，]/u);
+    for (const clause of clauses) {
+      if (deferredJudgment.some(rule => rule.test(clause))
+        || genericCaveats.some(rule => rule.test(clause))
+        || loweredExpectations.some(rule => rule.test(clause))) return true;
+      const capabilityClause = methodComparisons.reduce((value, relation) => value.replace(relation, ""), clause);
+      if (pictureOutcome.test(clause) && (withheldOutcome.test(clause)
+        || confirmationDenial.test(clause)
+        || judgmentTool.test(clause) && pictureOutcome.test(capabilityClause) && capabilityDenial.test(capabilityClause))) return true;
+    }
+    // A comma may separate a model subject from its capability/confirmation
+    // denial, e.g. “模型输出只能描述条件，不能确定具体霞色”. Only
+    // adjacent clauses participate; facts elsewhere cannot enable a match.
+    for (let index = 1; index < clauses.length; index++) {
+      const previous = clauses[index - 1], clause = clauses[index];
+      const capabilityRelation = methodComparisons.reduce((value, relation) => value.replace(relation, ""), previous + clause);
+      if (pictureOutcome.test(clause) && judgmentTool.test(previous)
+        && /^(?:但|也|仍|却|并)?(?:不能|不可|无法|难以|不足以|未必|不具备|没有)/u.test(clause.trim())
+        && pictureOutcome.test(capabilityRelation) && capabilityDenial.test(capabilityRelation)) return true;
+      if (pictureOutcome.test(previous) && /^(?:这|它|该判断|该评价|该结果|但|也|并)?(?:不是|并非|不构成|不代表|不等于|不意味着|不能)/u.test(clause.trim())
+        && confirmationDenial.test(previous + clause)) return true;
+    }
+  }
+  return false;
 }
 /** Free text is technique. Measured values/times/grades stay in deterministic fact slots.
  * Ground observations require explicit conditional wording; a forecast never proves wet ground.

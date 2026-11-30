@@ -1,6 +1,6 @@
 # 正式网页物件素材与发布门禁
 
-2026-10-23 · T09。以下文件从独立视觉原型逐字节复制到正式应用；未修改原图。仅供本地设计评审，**公开使用许可尚未核实，发布前必须逐项确认授权或替换**。用户提供参考、无商标和生成图片均不等于已取得公开发布权。
+以下文件从独立视觉原型逐字节复制到正式应用。2026-11-30，项目所有者确认纸纹、江岸图及器材参考图由其直接生成。本次公开版本沿用这些素材、项目生成的衍生图及其界面展示截图。
 
 | 正式路径 | 原型路径与来源 | 用途 |
 | --- | --- | --- |
@@ -9,13 +9,13 @@
 | objects/wind-photo-v3.png | prototype/assets/wind-photo-v3.png；内置 imagegen 基于 wind-photo-v2.png 编辑，后者源自用户参考 weather-meter.webp | 开放叶轮风温湿仪外壳；空窗数据为 DOM |
 | objects/solar-direction-v1.png | prototype/assets/solar-direction-v1.png；内置 imagegen 原创太阳方向器材 | 方位/高度为正式 Briefing 的天文计算，非设备朝向 |
 | objects/light-meter-v2.png | prototype/assets/light-meter-v2.png；内置 imagegen 受光罩手持表插图及背景移除 | 条件性光照解释，无实测曝光数值 |
-| textures/paper-texture.webp | prototype/assets/paper-texture.webp；更早源为 temp/refs/gpt-prototype/assets/paper-texture.webp，作者及授权链未知 | 纸张/背景纹理 |
-| textures/riverside-film.webp | prototype/assets/riverside-film.webp；更早源为 temp/refs/gpt-prototype/assets/riverside-film.webp，作者及授权链未知 | 江岸氛围参考；不是所选地点实况或预测 |
+| textures/paper-texture.webp | prototype/assets/paper-texture.webp；更早源为 temp/refs/gpt-prototype/assets/paper-texture.webp，项目所有者确认由其生成 | 纸张/背景纹理 |
+| textures/riverside-film.webp | prototype/assets/riverside-film.webp；更早源为 temp/refs/gpt-prototype/assets/riverside-film.webp，项目所有者确认由其生成 | 江岸氛围参考；不是所选地点实况或预测 |
 | textures/paper-crease-v.svg、paper-crease-h.svg | 同名原型文件；原型原创 CSS/SVG 折痕 | 浅旧折痕，可供下一阶段时间轴复用 |
 
 报刊版式、CSS/DOM气象记录卡、无链24h表盘、黄手册、胶片罐与线描，依据原型最终方案移植为生产 React/CSS。三件器材文字为安全 DOM，真实天气结论只来自正式 Briefing。没有复制原型 globals、夹具或 solar.js。字体为本机系统宋体/系统无衬线/等宽栈，无第三方 CDN 或字体下载；没有复制字体文件。
 
-完整历史生成过程及限制：仓库 prototype/assets/PROVENANCE.md、T06-IMAGEGEN-PROMPTS.md、T06A-IMAGEGEN-PROMPTS.md。生成过程记录不替代权利核实。当前未恢复旧气压/日射/GPS素材或链条；也未调用新的 imagegen。气象来源署名与许可由页面来源说明单独呈现，素材许可不代表数据服务用途已核实。
+生成过程与来源：仓库 prototype/assets/PROVENANCE.md、T06-IMAGEGEN-PROMPTS.md、T06A-IMAGEGEN-PROMPTS.md。气象数据的署名与许可见页面来源说明。
 
 
 ## V09 新手册封皮（2026-10-24）
@@ -28,6 +28,6 @@
 
 ## README 展示素材
 
-[`docs/images/readme/`](../docs/images/readme/) 中的桌面截图、手机竖屏截图与 `folding.webp` 于 2026-11-29 从当时的浏览器演示界面采集。折报动图使用正式滚动进度逐帧记录，手机画面使用 390px 原生布局。媒体经尺寸及格式压缩，沿用上述物件、纹理、江岸照片及正式胶片插图的来源记录。
+[`docs/images/readme/`](../docs/images/readme/) 中的桌面截图、手机竖屏截图与 `folding.webp` 于 2026-11-29 从当时的浏览器演示界面采集。折报动图使用正式滚动进度逐帧记录，手机画面使用 390px 原生布局。媒体经尺寸及格式压缩，沿用上述物件、纹理、江岸图及正式胶片插图的来源记录。
 
 天气画面使用 2026-11-16 的上海人工合成样刊，由人工天气、正式摄影计算投影和固定编辑正文组成。计划本使用原创示例「江边的午后」及 `textures/riverside-film.webp` 参考图。

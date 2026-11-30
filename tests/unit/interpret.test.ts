@@ -11,21 +11,21 @@ import {
 import { periodBoundaries } from "../../src/content/interpret/periods";
 import { PHOTO_DATE, photoLight, photoMetric, photoSolar } from "../fixtures/photography-synthetic";
 
-const BANNED = /空气通透|空气很通透|一天里最好看|几乎不透光|放心|窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字|medium/;
+const BANNED = /空气通透|空气很清晰|一天里最好看|几乎不透光|放心|窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字|medium/;
 
 describe("plain-language levels", () => {
   it.each([[0.2, 0], [0.3, 1], [3.3, 2], [3.4, 3], [5.4, 3], [5.5, 4], [17.1, 7], [17.2, 8], [32.6, 11], [32.7, 12]])(
     "wind %s m/s is level %s (GB/T 28591)", (speed, level) => expect(windLevel(speed)).toBe(level));
   it.each([[0, "none"], [0.04, "trace"], [0.05, "trace"], [0.099, "trace"], [0.1, "light"], [1.5, "light"], [1.6, "moderate"], [6.9, "moderate"], [7, "heavy"], [14.9, "heavy"], [15, "storm"]] as const)(
     "rain %s mm/h is %s (GB/T 28592)", (mm, name) => expect(rainClass(mm)).toBe(name));
-  it.each([[25000, "很通透"], [20000, "很通透"], [19999, "通透"], [10000, "通透"], [9999, "远处发灰"], [5000, "远处发灰"], [4220, "朦胧"], [999, "很难看远"]])(
+  it.each([[25000, "很清晰"], [20000, "很清晰"], [19999, "清晰"], [10000, "清晰"], [9999, "远处发灰"], [5000, "远处发灰"], [4220, "朦胧"], [999, "很难看远"]])(
     "visibility %s m reads %s", (meters, label) => expect(visibilityReading(photoMetric(meters)).label).toBe(label));
   it.each([[50, "良好"], [51, "中等"], [100, "中等"], [101, "对敏感人群不健康"], [151, "不健康"], [201, "非常不健康"], [301, "有害"]])(
     "US AQI %s is %s", (aqi, label) => expect(airLevel(aqi).label).toBe(label));
   it("labels air with the US standard and never derives distance from it", () => {
     expect(airReading(photoMetric(73)).detail).toContain("美国标准 AQI 73");
     const scene = run(at(9));
-    expect(scene.interpretation.hours[9].devices.weather.reference.join("")).toContain("两回事");
+    expect(scene.interpretation.hours[9].devices.weather.reference).toEqual([]);
     expect(airReading(photoMetric(73)).detail).not.toContain("两回事");
     expect(visibilityReading(missing()).detail).toContain("没有能见度预报");
   });
@@ -332,13 +332,35 @@ describe("V08C device explanations", () => {
     expect(d.direction.fields.map((f) => f.name)).toEqual(["方位", "高度"]);
     expect(d.direction.trend).toMatchObject({ value: hour.light.altitude, key: "above" });
     expect(d.light.fields.slice(1).map((f) => f.value)).toEqual(["低云很多（80%）", "中云有一些（50%）", "高云少（20%）"]);
-    expect(d.light.reference).toHaveLength(3);
+    expect(d.light.reference).toHaveLength(1);
     expect(d.weather.fields).toEqual(expect.arrayContaining([
       { name: "雨", value: "小雨 · 约 0.8 毫米/小时" }, { name: "降水概率", value: "67%" },
       { name: "能见度", value: "朦胧 · 4.2 公里" }, { name: "空气", value: "空气中等 · 美国标准 AQI 73" },
       { name: "PM2.5", value: "17.3 μg/m³" }, { name: "PM10", value: "29.8 μg/m³" },
     ]));
-    expect(d.weather.reference).toContain("空气质量和能见度是两回事，空气差不等于看不远。");
+    expect(d.weather.reference).toEqual([]);
+  });
+  it.each([
+    [4, -12, "城市灯光"], [5, -6, "建筑剪影"], [6, 0, "拉长投影"],
+    [9, 15, "侧逆光"], [10, 35, "立体感"], [12, 36, "屋檐或树荫"],
+    [18, -2, "西边仍有余光"], [20, -12, "街灯和橱窗"], [20, null, "暂时算不出来"],
+  ] as const)("explains the shooting implication at %s:00 and solar altitude %s", (hour, altitude, guidance) => {
+    const current = { ...base, start: at(hour), light: { ...base.light, altitude } };
+    const readings = hourReadings(current);
+    const direction = explain(current).direction;
+    expect(direction.meaning).toEqual([expect.stringContaining(guidance)]);
+    if (altitude !== null) expect(direction.meaning).not.toContain(readings.sun.detail);
+    expect(direction.reference).toEqual(["方位北 0° 顺时针计算，高度 0° 即地平线。"]);
+  });
+  it.each([
+    ["night", "direct", -15, undefined], ["unknown", "unknown", null, undefined],
+    ["blue", "unknown", -5, "天空高光"], ["golden", "direct", 1, "天空高光"],
+    ["day", "diffuse", 40, "柔光："], ["day", "direct", 40, "硬光："],
+    ["day", "direct", 20, "硬光："], ["day", "variable", 40, "忽明忽暗："],
+    ["day", "unknown", 40, undefined],
+  ] as const)("keeps the glossary relevant to %s / %s / %s", (phase, character, altitude, reference) => {
+    const current = { ...base, light: { ...base.light, phase, character, altitude } };
+    expect(explain(current).light.reference).toEqual(reference ? [expect.stringContaining(reference)] : []);
   });
   it("keeps simultaneous stale/conflict, all field notices, and supplied comparison values without IDs", () => {
     const hour = structuredClone(base);

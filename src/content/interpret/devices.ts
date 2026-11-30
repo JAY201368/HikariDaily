@@ -38,6 +38,30 @@ function notices(entries: Entry[]) {
   });
 }
 
+function directionMeaning(light: Hour["light"], sun: HourReadings["sun"]): string {
+  const { altitude, azimuth } = light;
+  if (altitude === null || azimuth === null) return sun.detail;
+  const morning = sun.key === "before-sunrise";
+  if (altitude < -6) return morning
+    ? "太阳尚未升起，天色仍暗，适合借助城市灯光或等待清晨蓝调。"
+    : "太阳已落到地平线下，适合用街灯和橱窗照亮主体，或拍城市夜景。";
+  if (altitude < 0) return morning
+    ? "太阳接近地平线，适合用天边渐亮的晨光衬托建筑剪影和天际线。"
+    : "太阳刚落入地平线下，西边仍有余光，适合拍剪影与蓝调衔接。";
+  if (altitude <= 15) return "太阳高度很低，斜射的阳光拉长投影，适合拍侧逆光轮廓与建筑立面质感。";
+  if (altitude <= 35) return "太阳处于中低角度，拍摄时把受光面与阴影一起纳入画面，可以突出物体的立体感。";
+  return "太阳位置偏高，直射顶光会留下短而硬的影子，拍人像可借屋檐或树荫柔化面部阴影。";
+}
+
+const lightReferences: Partial<Record<string, string>> = {
+  blue: "晨昏时段亮度变化快，曝光优先保住天空高光层次。",
+  golden: "晨昏时段亮度变化快，曝光优先保住天空高光层次。",
+  soft: "柔光：云层把阳光铺匀，影子很淡。",
+  hard: "硬光：阳光直射，明暗反差大，影子清楚。",
+  "low-sun": "硬光：阳光直射，明暗反差大，影子清楚。",
+  mixed: "忽明忽暗：云一阵一阵遮住太阳，亮度会跟着变。",
+};
+
 /** Pure device explanations: independent fields keep AQI, distance and PM separate. */
 export function deviceReadings(hour: Hour, readings: HourReadings, solar?: SolarEvents) {
   const w = hour.weather, a = hour.air, r = readings;
@@ -55,6 +79,7 @@ export function deviceReadings(hour: Hour, readings: HourReadings, solar?: Solar
   const windMeaning = gust !== null && gust >= 3 && (average === null || gust > average)
     ? [`阵风 ${gust} 级，${windEffect(gust)}。`] : [r.wind.detail];
   const sunMissing = r.sun.key === "unknown" ? [r.sun.detail] : [];
+  const lightReference = lightReferences[r.light.key];
   if (solar) {
     const events = [["sunrise", "日出"], ["sunset", "日落"], ["morningGolden", "清晨黄金时刻"],
       ["eveningGolden", "傍晚黄金时刻"], ["morningBlue", "清晨蓝调时刻"], ["eveningBlue", "傍晚蓝调时刻"]] as const;
@@ -80,12 +105,13 @@ export function deviceReadings(hour: Hour, readings: HourReadings, solar?: Solar
     direction: {
       fields: [{ name: "方位", value: hour.light.azimuth === null ? "—" : degrees(hour.light.azimuth) },
         { name: "高度", value: hour.light.altitude === null ? "—" : degrees(hour.light.altitude) }],
-      meaning: r.sun.key === "unknown" ? [r.sun.detail] : [r.sun.detail, "方位是太阳所在的方向，高度为 0° 时就在地平线上。"], notices: sunMissing, reference: [],
+      meaning: [directionMeaning(hour.light, r.sun)], notices: sunMissing,
+      reference: ["方位北 0° 顺时针计算，高度 0° 即地平线。"],
       trend: { value: hour.light.altitude, key: hour.light.altitude === null ? "unknown" : hour.light.altitude >= 0 ? "above" : "below", label: r.sun.label },
     },
     light: {
       fields: fields(cloudEntries), meaning: [r.light.detail], notices: [...(r.light.key === "unknown" ? [r.light.detail] : []), ...notices(cloudEntries)],
-      reference: ["柔光：云层把阳光铺匀，影子很淡。", "硬光：阳光直射，明暗反差大，影子清楚。", "忽明忽暗：云一阵一阵遮住太阳，亮度会跟着变。"],
+      reference: lightReference ? [lightReference] : [],
       trend: { value: r.light.key === "unknown" ? null : 1, key: r.light.key, label: r.light.label },
     },
     weather: {
@@ -94,7 +120,7 @@ export function deviceReadings(hour: Hour, readings: HourReadings, solar?: Solar
           : field.name === "空气" ? { ...field, value: `${r.air.label} · ${field.value}` } : field)],
       meaning: [weatherMeaning, `${r.visibility.detail}${r.air.detail}`],
       notices: [...skyNotices, ...notices(weatherEntries.slice(1))],
-      reference: ["空气质量和能见度是两回事，空气差不等于看不远。"],
+      reference: [],
       trend: { value: r.sky.key === "unknown" ? null : 1, key: r.sky.key, label: r.sky.label },
     },
   };

@@ -1,3 +1,4 @@
+import { applyOperation, canonicalRequest, operationResult, parseOperation, PlannerOperationError, readPlans, type OperationResult, type PlannerOperation } from '@/domain/planner/operations';
 import { assetIds, emptyNotebook, importNotebook, notebookSchema, type Notebook, type NotebookSnapshot } from '@/domain/planner';
 
 export type LocalRecord = NotebookSnapshot & {
@@ -7,11 +8,9 @@ export type LocalRecord = NotebookSnapshot & {
 const databaseName = 'hikari-shooting-planner';
 function database(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(databaseName, 1);
+    const request = indexedDB.open(databaseName, 2);
     request.onupgradeneeded = () => {
-      request.result.createObjectStore('notebooks');
-      request.result.createObjectStore('assets');
-      request.result.createObjectStore('settings');
+      for (const name of ['notebooks', 'assets', 'settings', 'operations']) if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name);
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(new Error('本机存储无法打开，请检查浏览器存储权限'));
@@ -28,6 +27,7 @@ export async function localGet<T>(table: string, key: string): Promise<T | undef
 }
 function ownerForKey(table: string, key: string) {
   if (table === 'notebooks') return key;
+  if (table === 'operations') return key.split(':')[0];
   if (table === 'assets') return key.split(':')[0];
   return /^(?:draft|view|sync):(.+)$/.exec(key)?.[1] ?? null;
 }
@@ -59,7 +59,7 @@ async function writeRecord(key: string, value: LocalRecord, expectedClock: numbe
     };
     });
     tx.oncomplete = () => { db.close(); resolve(); };
-    tx.onabort = () => { db.close(); reject(new Error(conflict ? '另一窗口已修改本机计划，请合并保存' : '本机保存失败，请检查存储空间后重试')); };
+    tx.onabort = () => { db.close(); reject(new Error(conflict ? '另一处已修改本机计划，请合并保存' : '本机保存失败，请检查存储空间后重试')); };
   });
 }
 class SyncError extends Error { constructor(message: string, readonly code: string) { super(message); } }
@@ -108,15 +108,16 @@ export class PlannerStorage {
   }
   private async persist() {
     const next = { ...this.record, clock: this.clock + 1 };
-    await writeRecord(this.scope, next, this.clock);
+    try { await writeRecord(this.scope, next, this.clock); this.localFailed = false; }
+    catch (error) { this.localFailed = true; throw error; }
     this.clock = next.clock;
     this.record.clock = next.clock;
   }
   save(value: Notebook) {
     const notebook = notebookSchema.parse(value);
-    this.record = { ...this.record, notebook, editId: crypto.randomUUID(), pending: true };
     this.onStatus('正在保存到本机');
     this.queue = this.queue.catch(() => {}).then(async () => {
+      this.record = { ...this.record, notebook, editId: crypto.randomUUID(), pending: true };
       try { await this.persist(); this.localFailed = false; this.onStatus(this.owner ? '已保存到本机 · 等待同步' : '已保存到本机'); }
       catch (error) { this.localFailed = true; this.onStatus((error as Error).message, true); }
     });
@@ -173,9 +174,100 @@ export class PlannerStorage {
     }
   }
   async flush() {
-    await this.settingsQueue;
+    try { await this.settingsQueue; }
+    catch { throw new PlannerOperationError('LOCAL_SAVE_FAILED', '本机批注或阅读位置保存失败，请重试'); }
     await this.queue.catch(() => {});
-    if (this.localFailed) throw new Error('本机保存失败，请重试后再切换计划本');
+    if (this.localFailed) throw new PlannerOperationError('LOCAL_SAVE_FAILED', '本机保存失败，请重试后再切换计划本');
+  }
+  assertActive() {
+    if (this.stopped) throw new PlannerOperationError('ACCOUNT_CHANGED', '计划本会话已变化，请重新获取能力');
+  }
+  private async assertReadable() {
+    this.assertActive();
+    if (this.owner && await localGet('settings', `deleted:${this.owner}`)) throw new PlannerOperationError('ACCOUNT_CHANGED', '账户已注销');
+    this.assertActive();
+  }
+  async snapshot() {
+    await this.assertReadable(); await this.flush(); this.assertActive();
+    return this.hydrate(this.record.notebook);
+  }
+  async read(planId?: string) {
+    await this.assertReadable(); await this.flush(); this.assertActive();
+    return readPlans(this.record.notebook, { storage: 'local', clock: this.clock }, planId);
+  }
+  async operate(value: unknown): Promise<OperationResult> {
+    const input = parseOperation(value);
+    if (input.baseVersion.storage !== 'local') throw new PlannerOperationError('INVALID_OPERATION', '本机操作需要本机版本');
+    this.assertActive();
+    let result!: OperationResult;
+    const work = this.queue.then(async () => {
+      this.assertActive();
+      if (this.localFailed) throw new PlannerOperationError('LOCAL_SAVE_FAILED', '本机保存失败，请先重试');
+      try {
+        const saved = await this.applyLocal(input);
+        this.assertActive();
+        this.record = saved.record; this.clock = saved.record.clock; result = saved.result;
+      } catch (error) {
+        if (error instanceof PlannerOperationError) throw error;
+        throw new PlannerOperationError('LOCAL_SAVE_FAILED', '本机保存失败，请检查存储空间后重试');
+      }
+    });
+    // Other operations and the editor use this same write queue. A rejected operation is not a pending editor save.
+    this.queue = work.catch(() => {});
+    await work; await this.flush(); this.assertActive();
+    if (this.owner) { clearTimeout(this.timer); this.timer = setTimeout(() => void this.sync(), 900); }
+    return { ...result, currentVersion: { storage: 'local', clock: this.clock }, syncStatus: this.owner ? (this.record.pending ? 'pending' : 'synced') : 'local-only' };
+  }
+  private async applyLocal(input: PlannerOperation): Promise<{ record: LocalRecord; result: OperationResult }> {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonicalRequest(input)));
+    const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    const db = await database();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(['notebooks', 'settings', 'operations', 'assets'], 'readwrite');
+      let failure: unknown;
+      let output: { record: LocalRecord; result: OperationResult };
+      const abort = (error: unknown) => { failure = error; tx.abort(); };
+      const notebookStore = tx.objectStore('notebooks');
+      const receipts = tx.objectStore('operations');
+      const tombstone = tx.objectStore('settings').get(`deleted:${this.scope}`);
+      tombstone.onsuccess = () => {
+        if (tombstone.result || this.stopped) { abort(new PlannerOperationError('ACCOUNT_CHANGED', '账户已变化')); return; }
+        const read = notebookStore.get(this.scope);
+        read.onsuccess = () => {
+          const current: LocalRecord = read.result ?? this.record;
+          const receipt = receipts.get(`${this.scope}:${input.operationId}`);
+          receipt.onsuccess = () => {
+            try {
+              if (receipt.result) {
+                if (receipt.result.hash !== hash) throw new PlannerOperationError('OPERATION_ID_REUSED', '操作标识已用于其他内容');
+                output = { record: current, result: { ...receipt.result.result, status: 'replayed', currentVersion: { storage: 'local', clock: current.clock }, syncStatus: this.owner ? (current.pending ? 'pending' : 'synced') : 'local-only' } };
+                return;
+              }
+              if (input.baseVersion.storage !== 'local' || current.clock !== input.baseVersion.clock || this.clock !== current.clock)
+                throw new PlannerOperationError('LOCAL_VERSION_CONFLICT', '另一处已修改本机计划，请合并保存', { currentVersion: { storage: 'local', clock: current.clock } });
+              const next = applyOperation(current.notebook, input, Date.now()).notebook;
+              const record: LocalRecord = { ...current, notebook: next, clock: current.clock + 1, pending: true, editId: crypto.randomUUID() };
+              const result = operationResult(input, next, { storage: 'local', clock: record.clock }, this.owner ? 'pending' : 'local-only');
+              // New image references must already belong to this browser partition. Existing remote references survive offline edits.
+              const existing = new Set(assetIds(current.notebook));
+              const added = assetIds(next).filter(id => !existing.has(id));
+              let remaining = added.length;
+              const commit = () => {
+                if (this.stopped) { abort(new PlannerOperationError('ACCOUNT_CHANGED', '账户已变化')); return; }
+                notebookStore.put(record, this.scope); receipts.put({ hash, result }, `${this.scope}:${input.operationId}`); output = { record, result };
+              };
+              if (!remaining) commit();
+              for (const id of added) {
+                const asset = tx.objectStore('assets').get(`${this.scope}:${id}`);
+                asset.onsuccess = () => { if (!asset.result) abort(new PlannerOperationError('IMAGES_PENDING', '本机图片尚未保存')); else if (--remaining === 0) commit(); };
+              }
+            } catch (error) { abort(error); }
+          };
+        };
+      };
+      tx.oncomplete = () => { db.close(); resolve(output); };
+      tx.onabort = () => { db.close(); reject(failure ?? tx.error); };
+    });
   }
   async retry() {
     if (this.localFailed) await this.save(this.record.notebook);
@@ -280,9 +372,11 @@ export class PlannerStorage {
 export async function purgePlannerAccount(ownerId: string) {
   const db = await database();
   return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(['notebooks', 'assets', 'settings'], 'readwrite');
+    const tx = db.transaction(['notebooks', 'assets', 'settings', 'operations'], 'readwrite');
     tx.objectStore('settings').put(true, `deleted:${ownerId}`);
     tx.objectStore('notebooks').delete(ownerId);
+    const receipts = tx.objectStore('operations').openCursor();
+    receipts.onsuccess = () => { const cursor = receipts.result; if (!cursor) return; if (String(cursor.key).startsWith(`${ownerId}:`)) cursor.delete(); cursor.continue(); };
     const assets = tx.objectStore('assets').openCursor();
     assets.onsuccess = () => { const cursor = assets.result; if (!cursor) return; if (String(cursor.key).startsWith(`${ownerId}:`)) cursor.delete(); cursor.continue(); };
     for (const key of [`sync:${ownerId}`, `draft:${ownerId}`, `view:${ownerId}`]) tx.objectStore('settings').delete(key);

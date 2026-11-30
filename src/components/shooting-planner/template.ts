@@ -2,9 +2,12 @@ export const plannerHtml = `<div class="planner-app">  <main class="workspace" a
     <div class="book-viewport" id="book-viewport">
       <div class="book-scene" id="book-scene">
         <div class="book-actions">
+          <strong class="mobile-only" id="directory-title">拍摄计划本</strong>
           <button class="quiet-button back-to-index" id="back-button">← 回到目录</button>
+          <span class="mobile-only" id="mobile-save-status" role="status"></span>
+          <button class="mobile-only quiet-button" id="mobile-close">收回包中 ×</button>
         </div>
-        <div class="book" id="book">
+        <div class="book" id="book" tabindex="-1">
           <div class="book-board" aria-hidden="true"></div>
           <div class="page-edges" aria-hidden="true"></div>
           <div class="spread" id="spread"></div>
@@ -13,18 +16,24 @@ export const plannerHtml = `<div class="planner-app">  <main class="workspace" a
           <div class="ribbon" aria-hidden="true"></div>
         </div>
         <div class="cover" id="cover" hidden>
+          <div class="cover-front-face">
           <button id="open-book" aria-label="打开拍摄计划本，查看目录">
             <span class="cover-imprint">逐光</span>
             <span class="cover-title">拍摄计划本</span>
             <span class="cover-year">2026</span>
             <span class="cover-open">打开计划本 →</span>
           </button>
+          </div>
+          <div class="cover-back-face" aria-hidden="true" inert></div>
         </div>
         <footer class="book-footer">
-          <button class="quiet-button" id="thumb-toggle" aria-expanded="false">▦ 页览</button>
+          <button class="quiet-button" id="thumb-toggle" aria-controls="thumbnail-strip" aria-expanded="false">▦ 页览</button>
           <div class="page-navigation"><button id="previous-page" aria-label="上一对页">←</button><span id="page-counter">目录</span><button id="next-page" aria-label="下一对页">→</button></div>
         </footer>
-        <div class="thumbnail-strip" id="thumbnail-strip" hidden aria-label="页面缩略图"></div>
+        <section id="mobile-writing" class="mobile-writing" role="region" aria-labelledby="mobile-field-label" hidden>
+          <header><label id="mobile-field-label" for="mobile-writing-control"></label><button id="mobile-writing-done" class="primary-button">完成</button></header>
+        </section>
+        <div class="thumbnail-strip" id="thumbnail-strip" role="region" hidden aria-label="页面缩略图"></div>
       </div>
     </div>
   </main>
@@ -44,21 +53,22 @@ export const plannerHtml = `<div class="planner-app">  <main class="workspace" a
   <dialog class="annotation-dialog" id="annotation-dialog">
     <div class="annotation-heading"><div><span class="eyebrow">单图批注</span><h2 id="annotation-title">参考图</h2></div><button id="annotation-cancel" class="quiet-button">取消</button><button id="annotation-done" class="primary-button">完成</button></div>
     <div class="annotation-workspace">
-      <div class="annotation-stage">
+      <div class="annotation-stage" id="annotation-stage">
         <div class="annotation-image-wrap" id="annotation-image-wrap">
           <aside class="annotation-tools" aria-label="批注工具">
-            <button class="selected" data-tool="pen">画笔</button>
+            <div class="annotation-tool-row"><button class="selected" data-tool="pen">画笔</button>
             <button data-tool="arrow">箭头</button>
             <button data-tool="text">文字</button>
             <button data-tool="rectangle">框选</button>
-            <button data-tool="crop">裁剪</button>
+            <button class="mobile-only" data-tool="pan">平移缩放</button></div>
+            <div class="annotation-tool-row"><button data-tool="crop">裁剪</button>
             <button id="annotation-rotate">旋转</button>
             <button id="annotation-uncrop">恢复全图</button>
             <span aria-hidden="true"></span>
             <button id="annotation-undo" aria-label="撤销批注">↶</button>
             <button id="annotation-redo" aria-label="重做批注">↷</button>
             <input id="annotation-color" type="color" value="#9c5c43" aria-label="批注颜色">
-            <button id="annotation-clear">清空</button>
+            <button id="annotation-clear">清空</button></div>
           </aside>
           <img id="annotation-image" alt="正在批注的原图">
           <canvas id="annotation-canvas" aria-label="在图片上绘制批注"></canvas>

@@ -40,3 +40,26 @@ export function readSourceConfig(env: Record<string, string | undefined> = proce
       ? `hikari:${e.VERCEL_PROJECT_ID}:${e.VERCEL_ENV}:sources-v1` : null,
   };
 }
+
+export type EvidenceQuotaLimits = { minute: number; hour: number; day: number; month: number };
+export type EvidenceRuntimeConfig = {
+  tier: "free" | "customer"; apiKey?: string; accountBucket: string; limits: EvidenceQuotaLimits;
+};
+/** Credentials are confined to this server module and fixed provider endpoints. */
+export function readEvidenceRuntimeConfig(env: Record<string, string | undefined> = process.env): EvidenceRuntimeConfig {
+  const parsed = z.object({
+    HIKARI_OPEN_METEO_TIER: z.enum(["free", "customer"]).default("free"),
+    HIKARI_OPEN_METEO_API_KEY: z.preprocess((value) => value === "" ? undefined : value,
+      z.string().min(1).max(512).regex(/^[A-Za-z0-9_-]+$/).optional()),
+    HIKARI_OPEN_METEO_LIMIT_MINUTE: z.coerce.number().positive().finite().default(600),
+    HIKARI_OPEN_METEO_LIMIT_HOUR: z.coerce.number().positive().finite().default(5000),
+    HIKARI_OPEN_METEO_LIMIT_DAY: z.coerce.number().positive().finite().default(10000),
+    HIKARI_OPEN_METEO_LIMIT_MONTH: z.coerce.number().positive().finite().default(300000),
+  }).safeParse(env);
+  if (!parsed.success || parsed.data.HIKARI_OPEN_METEO_TIER === "customer" && !parsed.data.HIKARI_OPEN_METEO_API_KEY) throw new Error("INVALID_EVIDENCE_RUNTIME_CONFIG");
+  const c = parsed.data;
+  return { tier: c.HIKARI_OPEN_METEO_TIER,
+    ...(c.HIKARI_OPEN_METEO_TIER === "customer" ? { apiKey: c.HIKARI_OPEN_METEO_API_KEY } : {}),
+    accountBucket: `open-meteo:${c.HIKARI_OPEN_METEO_TIER}`,
+    limits: { minute: c.HIKARI_OPEN_METEO_LIMIT_MINUTE, hour: c.HIKARI_OPEN_METEO_LIMIT_HOUR, day: c.HIKARI_OPEN_METEO_LIMIT_DAY, month: c.HIKARI_OPEN_METEO_LIMIT_MONTH } };
+}

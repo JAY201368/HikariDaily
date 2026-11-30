@@ -1,0 +1,187 @@
+{
+  "description": "Minimal unauthenticated real provider captures through createWeatherEvidenceLoader; synthetic regression fixtures are separate. Captured values are historical evidence, not current forecasts.",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "24.3.0",
+    "pnpm": "11.26.0"
+  },
+  "request": {
+    "target": {
+      "locationId": "geonames:1800163",
+      "localDate": "2026-11-16",
+      "latitude": 28.68,
+      "longitude": 115.86
+    },
+    "range": {
+      "start": "2026-11-16T12:00:00Z",
+      "end": "2026-11-16T15:00:00Z"
+    },
+    "samplingPlan": {
+      "id": "t02-nanchang-local",
+      "version": "1",
+      "points": [
+        {
+          "id": "local",
+          "latitude": 28.68,
+          "longitude": 115.86
+        }
+      ],
+      "pressureLevelsHpa": [
+        1000,
+        925,
+        850,
+        700,
+        600,
+        500,
+        400,
+        300,
+        250,
+        200,
+        150,
+        100
+      ]
+    },
+    "run": {
+      "kind": "exact-run",
+      "issuedAt": "2026-11-16T00:00:00Z"
+    }
+  },
+  "captures": [
+    {
+      "file": "gfs.json",
+      "sha256": "d01f20ad2e289dc389699b28239b5174bf8f29da743c1e92bbb9653ab5f7f7c6",
+      "capturedAt": "2026-11-16T13:50:41.809Z",
+      "httpStatus": 200,
+      "durationMs": 5622,
+      "responseCount": 48,
+      "firstResponseTime": "2026-11-16T00:00:00+00:00",
+      "lastResponseTime": "2026-11-17T23:00:00+00:00",
+      "fieldNonNullCounts": {
+        "temperature_2m": 48,
+        "relative_humidity_2m": 48,
+        "weather_code": 47,
+        "precipitation": 47,
+        "precipitation_probability": 0,
+        "wind_speed_10m": 48,
+        "wind_gusts_10m": 48,
+        "wind_direction_10m": 48,
+        "cloud_cover": 47,
+        "cloud_cover_low": 47,
+        "cloud_cover_mid": 47,
+        "cloud_cover_high": 47,
+        "visibility": 48,
+        "cloud_cover_1000hPa": 48,
+        "geopotential_height_1000hPa": 48,
+        "cloud_cover_925hPa": 48,
+        "geopotential_height_925hPa": 48,
+        "cloud_cover_850hPa": 48,
+        "geopotential_height_850hPa": 48,
+        "cloud_cover_700hPa": 48,
+        "geopotential_height_700hPa": 48,
+        "cloud_cover_600hPa": 48,
+        "geopotential_height_600hPa": 48,
+        "cloud_cover_500hPa": 48,
+        "geopotential_height_500hPa": 48,
+        "cloud_cover_400hPa": 48,
+        "geopotential_height_400hPa": 48,
+        "cloud_cover_300hPa": 48,
+        "geopotential_height_300hPa": 48,
+        "cloud_cover_250hPa": 48,
+        "geopotential_height_250hPa": 48,
+        "cloud_cover_200hPa": 48,
+        "geopotential_height_200hPa": 48,
+        "cloud_cover_150hPa": 48,
+        "geopotential_height_150hPa": 48,
+        "cloud_cover_100hPa": 48,
+        "geopotential_height_100hPa": 48,
+        "shortwave_radiation": 47,
+        "direct_radiation": 47,
+        "diffuse_radiation": 47,
+        "direct_normal_irradiance": 47
+      },
+      "failureReason": null
+    },
+    {
+      "file": "ecmwf.json",
+      "sha256": "552ffb4b67752d25183d548c6aff337133d7b5ab87be28d4c259f81c1134b925",
+      "capturedAt": "2026-11-16T13:50:41.147Z",
+      "httpStatus": 200,
+      "durationMs": 4932,
+      "responseCount": 48,
+      "firstResponseTime": "2026-11-16T00:00:00+00:00",
+      "lastResponseTime": "2026-11-17T23:00:00+00:00",
+      "fieldNonNullCounts": {
+        "temperature_2m": 48,
+        "relative_humidity_2m": 48,
+        "precipitation": 47,
+        "wind_speed_10m": 48,
+        "cloud_cover": 48,
+        "cloud_cover_low": 48,
+        "cloud_cover_mid": 48,
+        "cloud_cover_high": 48,
+        "visibility": 48
+      },
+      "failureReason": null
+    },
+    {
+      "file": "cams.json",
+      "sha256": "97bed1938e99481aa2237f6cce73ad8097762168d9aeccf7a20a0f8bd762aa23",
+      "capturedAt": "2026-11-16T13:49:42.919Z",
+      "httpStatus": 200,
+      "durationMs": 1691,
+      "responseCount": 24,
+      "firstResponseTime": "2026-11-15T16:00:00+00:00",
+      "lastResponseTime": "2026-11-16T15:00:00+00:00",
+      "fieldNonNullCounts": {
+        "pm2_5": 24,
+        "pm10": 24,
+        "us_aqi": 24,
+        "aerosol_optical_depth": 24
+      },
+      "failureReason": null
+    },
+    {
+      "file": "gfs-rejected-date.json",
+      "sha256": "b5711c5bdb24fcfdc951aca631798365276da6bfb004f7331b979e0270971f7e",
+      "capturedAt": "2026-11-16T13:49:45.296Z",
+      "httpStatus": 400,
+      "durationMs": 4098,
+      "responseCount": 0,
+      "firstResponseTime": null,
+      "lastResponseTime": null,
+      "fieldNonNullCounts": {},
+      "failureReason": "Parameter 'start_date' must not be set"
+    },
+    {
+      "file": "ecmwf-rejected-date.json",
+      "sha256": "fa7ab570b612763ea144e7a460d8f8ffe1d87b54d5136cc14c79d8d2ce2213cc",
+      "capturedAt": "2026-11-16T13:49:49.958Z",
+      "httpStatus": 400,
+      "durationMs": 8729,
+      "responseCount": 0,
+      "firstResponseTime": null,
+      "lastResponseTime": null,
+      "fieldNonNullCounts": {},
+      "failureReason": "Parameter 'start_date' must not be set"
+    }
+  ],
+  "observations": [
+    "All captures are unauthenticated free low-volume GETs on 2026-11-16. No provider credentials or user data.",
+    "GFS/IFS corrected captures use explicit 00 UTC model run. CAMS was measured in the initial round and retains latest-composite semantics.",
+    "GFS single-run precipitation_probability returned raw unit undefined and all-null values. It is not repaired or treated as a valid probability.",
+    "Native grid cells and hosted deployment source version were not reported by upstream. Response coordinates are reference coordinates only.",
+    "Five real HTTP requests total: initial GFS/IFS date-bound rejection plus CAMS success; corrected GFS/IFS success. CAMS and MET were disabled for the corrected two-request round.",
+    "Confirmed new fields: all 12 pressure cloud/height pairs have 48 non-null response values; each of four GFS radiation fields has 47; CAMS AOD has 24. Normalized requested range is three hours.",
+    "GFS/IFS single-run response starts at UTC00 (Shanghai08); the adapter uses absolute timestamps and retains unavailable preceding Shanghai hours as null.",
+    "No live MET identity/cache probe, hosted Vercel cache probe, cross-instance cache/quota protection or deployment verification was performed.",
+    "Actual captured weather profile is models=gfs_seamless, not the gfs_global profile used in T01. Its unresolved field/point sub-model selection is preserved, including global surface (~0.11 degree) versus pressure (~0.25 degree) input distinction. Native step is null for seamless evidence; hourly API output is not native-cadence proof.",
+    "IFS HRES 9km native cadence follows its own documented lead-time spans: hourly to +90h, three-hourly to +144h, six-hourly thereafter. A series crossing spans or lacking an exact run retains null nativeStepSeconds. CAMS Global native cadence remains three hours.",
+    "Response reference positions are checked using conservative provider-grid distance bounds (GFS 40km, CAMS Global 65km, IFS HRES 20km) plus consistency with nearest references in a batch. These checks do not verify native grid-cell identities."
+  ],
+  "metadataReferences": [
+    "https://open-meteo.com/en/docs/gfs-api#data_sources",
+    "https://open-meteo.com/en/docs/ecmwf-api#data_sources",
+    "https://open-meteo.com/en/docs/air-quality-api#data_sources"
+  ]
+}

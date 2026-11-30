@@ -8,7 +8,7 @@
 
 </div>
 
-在 Public Demo 选择地点，先读一天的光线、天色和拍摄机会，再打开随身仪表、翻阅题材专栏，把出发安排写进计划本。
+选择地点，先读一天的光线、天色和拍摄机会，再打开随身仪表、翻阅题材专栏，把出发安排写进计划本。
 
 ![上海样刊的报头、三轨时间轴和左文右图头版](docs/images/readme/journey.webp)
 
@@ -44,19 +44,17 @@
 
 ## 日刊如何出刊
 
-Public Demo 把**可以计算的摄影条件**交给后端，把**可以成篇阅读的拍摄建议**交给模型服务。站点统一提供模型，游客与登录用户共享同一地点、同一日期、同一期日刊。北京时间 08:00 出晨刊、14:00 出午刊，期次之间，页面根据当前时间更新时段状态和风险展示。
+逐光把**可以计算的摄影条件**交给后端，把**可以成篇阅读的拍摄建议**交给模型服务。站点统一提供模型，游客与登录用户共享同一地点、同一日期、同一期日刊。北京时间 08:00 出晨刊、14:00 出午刊，期次之间，页面根据当前时间更新时段状态和风险展示。
 
 | 环节 | 实现 |
 | --- | --- |
 | **LangGraph 后端图** | 地点搜索、并行天气取数与简报分析分别以有状态的图组织。步骤有明确的输入输出，多源取数并行汇合，地点与来源状态决定下一条分支。[图与节点](docs/backend-graph.md) |
-| **确定性摄影分析** | 共享日刊汇合多源天气证据和太阳几何，计算光线阶段、风险与拍摄窗口。晚霞模型使用 GFS 垂直云场与 CAMS 气溶胶，沿日落方向计算受光与遮挡，输出时段、方位与覆盖范围。 |
-| **模型撰稿与出版** | V3 工作流以可用事实、拍摄机会和适用摄影知识约束模型，依次安排选题、撰稿和总编审校。每期包含一篇总编手记与风光、人像、街拍三篇专栏。头版通过校验即可出刊，待补印的章节可单独更新。没有可用刊文时先展示天气与摄影数据版。 |
+| **确定性摄影分析** | 共享日刊汇合多源天气证据和太阳几何，计算光线阶段、风险与拍摄窗口。晚霞模型使用 GFS 垂直云场与 CAMS 气溶胶，沿日落方向计算受光与遮挡，输出时段、方位与覆盖范围。[天气来源](docs/data-sources.md) |
+| **模型撰稿与出版** | V3 工作流以可用事实、拍摄机会和适用摄影知识约束模型，依次安排选题、撰稿和总编审校。每期包含一篇总编手记与风光、人像、街拍三篇专栏。头版通过校验即可出刊，待补印的章节可单独更新。没有可用刊文时先展示天气与摄影数据版。[V3 出刊架构](docs/JOURNAL_PIPELINE_V3_DESIGN.md) |
 
 应用使用 Next.js App Router、React 和 TypeScript。物件以真实 DOM、CSS 3D 与 Web Animations API 呈现。PostgreSQL 保存站点期次、任务、账户和同步计划，IndexedDB 保存本机计划。
 
 ## 本地运行
-
-本仓库提供公开源码快照。上面的移动端实景和日刊出刊流程来自现行 Public Demo。
 
 需要 Node.js `>=24.3.0 <25` 与 pnpm `11.26.0`。
 
@@ -65,15 +63,17 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-打开 [本地应用](http://localhost:3000) 后可选择地点。天气来源与环境配置见 [开发说明](docs/DEVELOPMENT.md) 与 [.env.example](.env.example)。配置 PostgreSQL 15+ 后，可运行迁移并导入公共摄影知识。
+- [打开本地应用](http://localhost:3000)可选地点。接入真实天气、公共出刊和账户功能所需配置见 [开发说明](docs/DEVELOPMENT.md) 与 [.env.example](.env.example)。
+
+使用 PostgreSQL 15+ 跑共享日刊时，先准备服务端环境并迁移数据库，按需导入公共摄影知识。
 
 ```sh
 pnpm workspace:migrate
 pnpm workspace:knowledge import src/content/knowledge/original-fieldcraft.v1.json
 ```
 
-账户登录与计划同步的认证配置见 [Authing 接入说明](docs/AUTHING_SETUP.md)。
+站点可通过 OpenAI 兼容的 HTTP 接口或 Codex 运行器调用模型。配置[站点模型档案](src/server/journal/model/README.md)后，用 `make start` 启动应用与日刊 worker。已有对应档案时，可用 `make codex-start` 或 `make ds-start` 切换。进入应用选择地点即可登记出刊，`make stop` 停止本地服务。账户登录与计划同步的认证配置见 [Authing 接入说明](docs/AUTHING_SETUP.md)。
 
 ## 项目资料
 
-[产品需求](requirement.md) · [架构](docs/ARCHITECTURE.md) · [桌面设计](docs/DESIGN_REFERENCE.md) · [当前状态](docs/CURRENT.md) · [素材出处](public/PROVENANCE.md)
+[产品需求](requirement.md) · [架构](docs/ARCHITECTURE.md) · [桌面设计](docs/DESIGN_REFERENCE.md) · [移动设计](docs/MOBILE_DESIGN.md) · [当前状态](docs/CURRENT.md) · [素材出处](public/PROVENANCE.md)

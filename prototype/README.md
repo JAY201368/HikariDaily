@@ -41,7 +41,7 @@ REVIEW_DIR=/tmp/hikari-review-new/folds node prototype/check-folds.cjs
 REVIEW_DIR=/tmp/hikari-review-new/slip node prototype/check-slip.cjs
 ```
 
-缺工具或未运行不算通过；固定夹具与浏览器模拟不验证生产服务、真实设备或气象准确率。历史截图与过程检查记录未纳入 GitHub 发布快照。
+缺工具或未运行不算通过；固定夹具与浏览器模拟不验证生产服务、真实设备或气象准确率。历史通过结果见T06A和T07。最后的链接／屏幕排版修正由用户人工复核，未补跑浏览器套件。
 
 ## 设计、素材与历史
 
@@ -50,4 +50,4 @@ REVIEW_DIR=/tmp/hikari-review-new/slip node prototype/check-slip.cjs
 - [开发过程档案](../docs/archive/visual-prototype/README.md)：旧任务、决策与分镜。
 - [完整历史操作指南](../docs/archive/visual-prototype/PROTOTYPE_GUIDE.md)：逐次几何、精确时间轴与旧检查记录。
 
-正式应用应建立独立数据模型与服务端流程，不能将本目录固定夹具当作真实数据回退。
+`review/`继续保存截图、采样和历史失败草稿。正式应用应建立独立数据模型与服务端流程，不能将本目录固定夹具当作真实数据回退。

@@ -20,6 +20,12 @@ export { analyzeHourlyLight } from "./hour-light";
 export { analyzeHourlyRisks } from "./hour-risks";
 export { assemblePhotographyHours } from "./hours";
 export { analyzeGenreAdvice } from "./genre";
+export { analyzeEvidencePhotography, validateEvidencePhotographyParameters } from "./evidence-analysis";
+export { projectEvidenceWindows, qualifyEvidenceWindow } from "./evidence-windows";
+export { readingsAt, type EvidenceReading } from "./evidence-sampling";
+export { assessRecommendationEligibility } from "./risks";
+export * from "./evidence-types";
+export * from "./sunset-physics";
 
 /** T07 entry: no IO/implicit clock; returns existing Briefing fields, no internal scores. */
 export function analyzePhotography(day: NormalizedDay, solar: SolarEvents, location: Location, now: string | number, sunset?: SunsetCloudField) {

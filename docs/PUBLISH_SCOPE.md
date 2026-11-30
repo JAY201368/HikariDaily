@@ -1,21 +1,7 @@
-# GitHub 发布产物范围
+# GitHub 发布范围
 
-本仓库基于 2026-11-16 的公开源码快照持续维护。README 记录新版 [Public Demo](https://hikari.jay2312.top/) 的交互与出刊流程，正式在线体验使用其应用首页。
+当前公开版本从本地开发提交 `de69efd` 整理，GitHub 旧版保存在 [archive/github-main-2026-11-29](https://github.com/JAY201368/HikariDaily/tree/archive/github-main-2026-11-29)。
 
-## 纳入
+随公开版本发布正式应用、服务脚本、示例配置、可独立运行的视觉原型、素材出处、当前产品和开发文档，以及应用测试与必要测试数据。研究部分保留方法、结果、参数和样例清单。天气响应样本的署名及许可见[样本说明](../tests/fixtures/weather-evidence-live/README.md)。
 
-- `README.md` 与 `docs/images/readme/` 承载项目介绍、实机画面与动图。
-- 正式网页：`src/`、`public/`、`scripts/` 及依赖锁文件和构建配置。
-- 独立离线视觉原型：`prototype/` 中的页面、脚本、运行所需素材和素材出处。
-- 当前产品与开发文档：`requirement.md`、`spec.md`、`docs/`、已有说明文件和仓库协作规则。
-- 单元、契约、端到端测试及显式人工数据：`tests/` 和测试配置。
-- 仅含空值或示例值的环境变量模板：`.env.example`。
-
-## 不纳入
-
-- 原型过程截图和验证输出：`prototype/review/`。
-- 本机参考资料、真实环境变量、密钥、数据库及备份：`temp/`、`.env*`（`.env.example` 除外）。
-- 依赖安装、构建缓存、覆盖率和浏览器测试输出：`node_modules/`、`.next*/`、`out/`、`coverage/`、`test-results/`、`playwright-report/`。
-- 本地开发分支的历史提交；本快照从独立初始提交开始，避免将已排除的历史截图带入 GitHub。
-
-素材出处记录保留在 `public/PROVENANCE.md` 与 `prototype/assets/PROVENANCE.md`；其中部分来源和公开使用许可尚未核实，本文件不构成授权证明。完整应用的持久数据库、模型服务和天气来源用量按运行环境分别配置。
+本地开发历史、阶段执行记录、原型过程截图、完整研究数据与本机缓存、真实环境变量和凭据保留在开发环境。本地运行需要自行配置天气和数据库等外部服务，见[开发说明](DEVELOPMENT.md)。

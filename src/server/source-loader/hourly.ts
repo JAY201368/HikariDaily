@@ -5,6 +5,7 @@ import { sourceCacheKey } from "../cache/source-key";
 import type { SourceName } from "../cache/source-key";
 import { SourceRecordSchema, SourceErrorSchema, recordTtlSeconds } from "../cache/source-store";
 import type { SourceError, SourceRecord } from "../cache/source-store";
+import { loadMetRetainedDay } from "./met-retention";
 import { abortable } from "./abortable";
 import { emptyHourlySource, sameHourlyTarget, reuseHourlyRecord, nextHourlyRecord } from "./hourly-policy";
 import { fetchHourlySource } from "./hourly-fetch";
@@ -31,10 +32,22 @@ export async function loadHourlySource(name: SourceName, target: SourceTarget,
   const finish = (s: SourceSnapshot, code: SourceError | null = error) => {
     const reason = SourceErrorSchema.safeParse(s.notes.at(-1));
     log(name, s, code ?? (reason.success ? reason.data : null));
-    return { snapshot: s, warnings: [...warnings], degraded };
+    return { snapshot: s, warnings: [...warnings], degraded, checkedAt: record?.checkedAt ?? (s.source.fetchedAt ? Date.parse(s.source.fetchedAt) : null) };
   };
   if (!deps.config.enabled[name]) return finish(emptyHourlySource(name, target, "SOURCE_DISABLED", true), "SOURCE_DISABLED");
   if (name === "crosscheck" && !deps.config.metUserAgent) return finish(emptyHourlySource(name, target, "MET_IDENTITY_REQUIRED", true), "MET_IDENTITY_REQUIRED");
+  if (name === "crosscheck" && deps.metStore !== undefined) {
+    if (!deps.metStore) return finish(emptyHourlySource(name,target,"CACHE_UNAVAILABLE",true),"CACHE_UNAVAILABLE");
+    try {
+      const loaded = await loadMetRetainedDay(target,{store:deps.metStore,clock,signal:runtime.signal,userAgent:deps.config.metUserAgent!,legacyFetcher:deps.fetchers?.crosscheck});
+      log(name,loaded.snapshot,SourceErrorSchema.safeParse(loaded.error).data ?? null);
+      return {snapshot:loaded.snapshot,warnings:[],degraded:false,checkedAt:loaded.checkedAt};
+    } catch {
+      const code = runtime.signal.aborted ? "AGGREGATE_TIMEOUT" : "CACHE_READ_FAILED";
+      degrade(code);
+      return finish(emptyHourlySource(name,target,code),code);
+    }
+  }
   const key = sourceCacheKey(name, target);
   if (store) {
     try {
@@ -66,5 +79,6 @@ export async function loadHourlySource(name: SourceName, target: SourceTarget,
   }
   const snapshot = reuseHourlyRecord(name, target, next, clock());
   if (!store || error === "CACHE_WRITE_FAILED") snapshot.notes.push("共享缓存降级；本次数据未获得后续跨实例复用/冷却保证");
+  record = next;
   return finish(snapshot, error ?? next.lastError);
 }

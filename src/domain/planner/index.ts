@@ -27,7 +27,14 @@ export const photoSchema = z.object({
   crop: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), width: z.number().positive().max(1), height: z.number().positive().max(1) })
     .refine(crop => crop.x + crop.width <= 1.000001 && crop.y + crop.height <= 1.000001, '裁剪超出原图').nullable().default(null),
 });
+export const planContextSchema = z.object({
+  place: z.object({ placeId: short.min(1) }).strict().nullable(),
+  timeRange: z.object({ start: z.iso.datetime({ offset: true }), end: z.iso.datetime({ offset: true }) }).strict()
+    .refine(value => Date.parse(value.end) > Date.parse(value.start), '结束时间须晚于开始时间').nullable(),
+  intent: z.object({ genre: z.enum(['landscape', 'portrait', 'street']).nullable(), goal: short.min(1) }).strict().nullable(),
+}).strict();
 export const planSchema = z.object({
+  context: planContextSchema.nullable().optional(),
   status: z.enum(['draft', 'planned', 'done']).default('draft'),
   id, title: short, date: z.string().max(10), location: short, genre: short,
   intent: text, notes: text, createdAt: z.number().nonnegative(), updatedAt: z.number().nonnegative(),

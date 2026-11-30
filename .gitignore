@@ -1,5 +1,6 @@
 **/.DS_Store
 temp/
+prototype/review/
 node_modules/
 .next/
 .next-e2e/
@@ -10,6 +11,5 @@ coverage/
 !.env.example
 test-results/
 playwright-report/
-prototype/review/
 *.tsbuildinfo
 next-env.d.ts

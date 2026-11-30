@@ -1,7 +1,7 @@
 import SunCalc from "suncalc";
 import { CoordinatesSchema, LocalDateSchema } from "../schemas/primitives";
 import type { SolarEvents } from "../types";
-import { shanghaiDate, shanghaiIso, shanghaiNoon, toEpoch } from "../time";
+import { shanghaiDayBounds, shanghaiIso, shanghaiNoon, toEpoch } from "../time";
 
 const MORNING_MINUS_FOUR = "hikariMorningMinusFour";
 const EVENING_MINUS_FOUR = "hikariEveningMinusFour";
@@ -15,59 +15,91 @@ if (!times.some(([angle, morning, evening]) => angle === -4 &&
 const LIMITATION = "太阳事件按地点坐标与北京时间日期计算。";
 const EVENT_KEYS = ["dawn", MORNING_MINUS_FOUR, "sunrise", "goldenHourEnd",
   "goldenHour", "sunset", EVENING_MINUS_FOUR, "dusk"] as const;
+const EVENT_NAMES: Record<string, string> = {
+  dawn: "晨光开始", [MORNING_MINUS_FOUR]: "晨间蓝调结束", sunrise: "日出",
+  goldenHourEnd: "晨间黄金时段结束", goldenHour: "傍晚黄金时段开始",
+  sunset: "日落", [EVENING_MINUS_FOUR]: "傍晚蓝调开始", dusk: "暮光结束",
+};
 
 function emptyEvents(reason: string): SolarEvents {
   return { sunrise: null, sunset: null, morningBlue: null, morningGolden: null,
     eveningGolden: null, eveningBlue: null, notes: [reason, LIMITATION] };
 }
 
-/** One target-day noon call, observer height 0 (location elevation is not used). */
+/** Adjacent solar cycles cover the Shanghai day even when local sunset precedes
+ * local sunrise in that product day. SunCalc uses observer height 0; research
+ * camera-height ephemerides (for example Astral at 36 m) are a separate method. */
 export function calculateSolarEvents(
   localDate: string,
   coordinates: { latitude: number; longitude: number },
 ): SolarEvents {
   if (!LocalDateSchema.safeParse(localDate).success) return emptyEvents("目标日期无效，无法计算太阳事件。");
   if (!CoordinatesSchema.safeParse(coordinates).success) return emptyEvents("地点坐标无效，无法计算太阳事件。");
-  const raw = SunCalc.getTimes(new Date(shanghaiNoon(localDate)), coordinates.latitude,
-    coordinates.longitude, 0) as unknown as Record<string, Date>;
+  const { start: dayStart, end: dayEnd } = shanghaiDayBounds(localDate);
   const notes = [LIMITATION];
-  const events: Record<string, string | null> = {};
-  for (const key of EVENT_KEYS) {
-    const value = raw[key];
-    if (!(value instanceof Date) || !Number.isFinite(value.getTime())) {
-      events[key] = null;
-      notes.push(`${key} 无有效事件，可能不适用该地点或日期。`);
-    } else if (shanghaiDate(value.getTime()) !== localDate) {
-      events[key] = null;
-      notes.push(`${key} 不在目标北京时间日期内，已标为缺失。`);
-    } else {
-      events[key] = shanghaiIso(value.getTime());
+  const cycles = [-1, 0, 1].map((offset) => {
+    const raw = SunCalc.getTimes(new Date(shanghaiNoon(localDate) + offset * 86400000),
+      coordinates.latitude, coordinates.longitude, 0) as unknown as Record<string, Date>;
+    const events: Record<string, number | null> = {};
+    for (const key of EVENT_KEYS) {
+      const value = raw[key];
+      events[key] = value instanceof Date && Number.isFinite(value.getTime()) ? value.getTime() : null;
     }
-  }
-  // Validate the complete chronological chain before mutating any event values.
-  const valid = EVENT_KEYS.filter((key) => events[key] !== null);
-  const invalid = new Set<string>();
-  for (let index = 1; index < valid.length; index += 1) {
-    const before = valid[index - 1];
-    const after = valid[index];
-    if (Date.parse(events[before]!) >= Date.parse(events[after]!)) {
-      invalid.add(before);
-      invalid.add(after);
-      notes.push(`${before} / ${after} 事件顺序异常，已标为缺失。`);
+    // Only compare within one morning/evening of one cycle. The Shanghai day
+    // may legitimately contain the previous cycle's sunset before sunrise.
+    for (const keys of [EVENT_KEYS.slice(0, 4), EVENT_KEYS.slice(4)]) {
+      const valid = keys.filter((key) => events[key] !== null);
+      const invalid = new Set<string>();
+      for (let i = 1; i < valid.length; i++) {
+        if (events[valid[i - 1]]! >= events[valid[i]]!) {
+          invalid.add(valid[i - 1]); invalid.add(valid[i]);
+          notes.push(`${EVENT_NAMES[valid[i - 1]]}与${EVENT_NAMES[valid[i]]}的事件顺序异常，已标为缺失。`);
+        }
+      }
+      invalid.forEach((key) => { events[key] = null; });
     }
+    return events;
+  });
+  const instants = (key: string) => [...new Set(cycles.flatMap((cycle) => {
+    const value = cycle[key];
+    return value !== null && value >= dayStart && value < dayEnd ? [value] : [];
+  }))].sort((a, b) => a - b).map(shanghaiIso);
+  const ranges = (startKey: string, endKey: string) => cycles.flatMap((cycle) => {
+    const start = cycle[startKey], end = cycle[endKey];
+    return start !== null && end !== null && start < end && start < dayEnd && end > dayStart
+      ? [{ start: shanghaiIso(start), end: shanghaiIso(end) }] : [];
+  }).filter((range, i, all) => all.findIndex((r) => r.start === range.start && r.end === range.end) === i)
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const occurrences = {
+    sunrise: instants("sunrise"), sunset: instants("sunset"),
+    morningBlue: ranges("dawn", MORNING_MINUS_FOUR),
+    morningGolden: ranges(MORNING_MINUS_FOUR, "goldenHourEnd"),
+    eveningGolden: ranges("goldenHour", EVENING_MINUS_FOUR),
+    eveningBlue: ranges(EVENING_MINUS_FOUR, "dusk"),
+  };
+  const occurrenceNames = {
+    sunrise: "日出", sunset: "日落", morningBlue: "晨间蓝调时段",
+    morningGolden: "晨间黄金时段", eveningGolden: "傍晚黄金时段", eveningBlue: "傍晚蓝调时段",
+  };
+  for (const key of Object.keys(occurrences) as (keyof typeof occurrences)[]) {
+    const values = occurrences[key], name = occurrenceNames[key];
+    if (!values.length) notes.push(`目标北京时间日期内无有效${name}。`);
+    if (values.length > 1) notes.push(`该日有${values.length}${key === "sunrise" || key === "sunset" ? "次" : "段"}${name}。`);
   }
-  invalid.forEach((key) => { events[key] = null; });
-  const range = (startKey: string, endKey: string) => {
-    const start = events[startKey];
-    const end = events[endKey];
-    return start && end ? { start, end } : null;
+  const primaryRange = (key: "morningBlue" | "morningGolden" | "eveningGolden" | "eveningBlue",
+    startKey: string, endKey: string, anchor: "sunrise" | "sunset") => {
+    const primary = occurrences[anchor][0];
+    const cycle = primary ? cycles.find((c) => c[anchor] === Date.parse(primary)) : undefined;
+    return occurrences[key].find((r) => cycle && Date.parse(r.start) === cycle[startKey] && Date.parse(r.end) === cycle[endKey])
+      ?? occurrences[key][0] ?? null;
   };
   return {
-    sunrise: events.sunrise, sunset: events.sunset,
-    morningBlue: range("dawn", MORNING_MINUS_FOUR),
-    morningGolden: range(MORNING_MINUS_FOUR, "goldenHourEnd"),
-    eveningGolden: range("goldenHour", EVENING_MINUS_FOUR),
-    eveningBlue: range(EVENING_MINUS_FOUR, "dusk"), notes,
+    sunrise: occurrences.sunrise[0] ?? null, sunset: occurrences.sunset[0] ?? null,
+    morningBlue: primaryRange("morningBlue", "dawn", MORNING_MINUS_FOUR, "sunrise"),
+    morningGolden: primaryRange("morningGolden", MORNING_MINUS_FOUR, "goldenHourEnd", "sunrise"),
+    eveningGolden: primaryRange("eveningGolden", "goldenHour", EVENING_MINUS_FOUR, "sunset"),
+    eveningBlue: primaryRange("eveningBlue", EVENING_MINUS_FOUR, "dusk", "sunset"),
+    occurrences, notes: [...new Set(notes)],
   };
 }
 

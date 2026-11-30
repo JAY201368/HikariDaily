@@ -85,11 +85,12 @@ describe("photo-rules-v0.3 / confirmed A1–A4", () => {
   });
   it("A2 empty recommendation headings stay neutral; valid recommendations keep their label", () => {
     const frozen = sceneBriefing(at(9), day => setAll(day, { weatherCode: 66, precipitation: 0 }));
-    expect(bookHtml(frozen).match(/<small>拍摄时段<\/small>/g)).toHaveLength(3);
+    expect(bookHtml(frozen).match(/当前没有合格的候选时段。/g)).toHaveLength(3);
     expect(bookHtml(frozen)).not.toContain("<small>最值得拍的时间</small>");
     expect(adviceHtml(frozen, "landscape")).toContain("时段记录（含已经过去的）");
     expect(adviceHtml(frozen, "landscape")).not.toContain("今天所有可以拍");
-    expect(bookHtml(sceneBriefing(at(9)))).toContain("<small>最值得拍的时间</small>");
+    const ready = sceneBriefing(at(9));
+    expect(bookHtml(ready)).toContain("<h3>候选时段</h3><ul><li>");
   });
   it("v0.2 does not impose a blanket D0/W0 ban", () => {
     const day = photoDay(at(5)); setAll(day, { precipitation: 1, windSpeed: 10, windGust: null });

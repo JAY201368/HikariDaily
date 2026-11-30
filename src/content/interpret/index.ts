@@ -17,6 +17,7 @@ export * from "./levels";
 export { deviceReadings, cloudLayerText } from "./devices";
 export { hourSentence } from "./sentences";
 export { hourMarks } from "./marks";
+export { createEvidenceInterpretation } from "./evidence";
 
 export type InterpretationInput = {
   hours: Hour[]; solar: SolarEvents; advice: Record<Genre, GenreAdvice>;

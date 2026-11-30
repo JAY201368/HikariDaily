@@ -1,9 +1,13 @@
+import { parseHTML } from 'linkedom';
+import { applyTimelineFilters } from '../../src/components/prototype-frontend/runtime';
 import { sourceMetricHtml, sourceRecordHtml } from '../../src/components/prototype-frontend/sources-view';
 import { describe, expect, it } from 'vitest';
 import type { GenreAdvice } from '../../src/domain/types';
+import { filmIllustrationHtml } from '../../src/components/prototype-frontend/film-illustration';
 import { createInterpretation, deviceReadings, hourReadings } from '../../src/content/interpret';
 import { syntheticBriefing } from '../fixtures/domain-synthetic';
-import { adviceHtml, bookHtml, detailHtml, hourDetailHtml, newspaperHtml, pageHtml, readings, selectedHourSummary, time, range, opportunity } from '../../src/components/prototype-frontend/adapter';
+import { browserJournal } from '../fixtures/shared-journal-browser';
+import { adviceHtml, bookHtml, detailHtml, hourDetailHtml, hoursHtml, newspaperHtml, pageHtml, readings, selectedHourCardHtml, selectedHourSummary, time, range, opportunity } from '../../src/components/prototype-frontend/adapter';
 
 const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字/;
 
@@ -25,6 +29,10 @@ describe('V03 concise presentation copy',()=>{
   const b=syntheticBriefing();b.warnings=['演示数据：人工合成'];
   const html=pageHtml(b);
   for(const fact of ['预报','天文推算','今天怎么拍','美国 EPA','45 km','原生3小时','含插值','人工合成','订阅预览'])expect(html).toContain(fact);
+  const slip=html.split('id="subscription">')[1].split('</form>')[0];
+  expect(slip).toContain('name="slot" value="08:00" checked> 晨刊 08:00');
+  expect(slip).toContain('name="slot" value="14:00"> 午刊 14:00');
+  expect(slip).not.toMatch(/07:00|12:00/);
   // The no-script fallback includes the sources audit; scan the visible template separately.
   expect(html.split('<noscript>')[0]).not.toMatch(BANNED);
   expect(bookHtml(b)).not.toMatch(BANNED);
@@ -38,31 +46,33 @@ describe('V03 concise presentation copy',()=>{
 });
 
 describe('V02 formal briefing to original prototype presentation',()=>{
- it('prints the shared headline and day summary in the newspaper without a duplicate overview link',()=>{
+ it('uses weather facts for a briefing with no shared journal',()=>{
   const b=syntheticBriefing();
   b.interpretation.headline='上午云多光柔，10 时前后最值得出门';
   b.summary.headline=`${b.location.name} ${b.localDate}：完整的当天摘要，包含气温、云、雨、风和光线的变化。`;
   const html=newspaperHtml(b);
-  expect(html).toContain('<h2>上午云多光柔，10 时前后最值得出门</h2>');expect(html).not.toContain(b.summary.headline);
-  expect(html).toContain(`<h3 class="column-title">今天的天色</h3><p class="note">${b.interpretation.weatherLine}</p><button type="button" class="sky-timeline"`);
+  expect(html).toContain(`<h2>${b.location.name}天气与拍摄时段</h2>`);expect(html).not.toContain(b.interpretation.headline);expect(html).not.toContain(b.summary.headline);
+  expect(html).toContain('data-detail="hours"');expect(html).not.toContain('class="news-grid"');
   expect(html).not.toContain('data-detail="overview"');
+  expect(html).not.toContain('data-detail="sources"');
+  expect(html).not.toContain('<footer class="paper-footer">');
   expect(detailHtml(b,'overview',0)).toContain(b.interpretation.headline);expect(detailHtml(b,'overview',0)).not.toContain(b.summary.headline);
   expect(pageHtml(b).split('<noscript>')[1]).toContain(b.interpretation.headline);
  });
  it('consumes the authoritative temperature range and coverage instead of recomputing hourly values',()=>{
   const b=syntheticBriefing();b.summary.temperatureRange={min:-7,max:11,coveredHours:9,totalHours:24};
   b.hours[0].weather.temperature={value:99,state:'ok',sourceIds:['fixture'],notes:[]};
-  const html=newspaperHtml(b);expect(html).toContain('-7<span>—</span>11');expect(html).toContain('9/24 小时有气温预报，缺的小时不算在内');
+  const html=newspaperHtml(b);expect(html).toContain('-7–11 °C · 9/24 小时');
  });
  it('keeps risk messages above the newspaper columns, not inside collapsed explanations',()=>{
   const b=syntheticBriefing(),{start,end}=b.hours[20];
   b.interpretation.risks=[{code:'strong-wind',status:'future',text:'人工测试大风，先考虑安全',start,end},
    {code:'heavy-rain',status:'past',text:'人工测试已过的雨',start:b.hours[2].start,end:b.hours[2].end}];
-  const html=newspaperHtml(b);expect(html).not.toContain('人工测试已过的雨');expect(html.indexOf('人工测试大风')).toBeLessThan(html.indexOf('class="news-grid"'));expect(html).toContain('class="briefing-risk"');
+  const html=newspaperHtml(b);expect(html).not.toContain('人工测试已过的雨');expect(html.indexOf('人工测试大风')).toBeLessThan(html.indexOf('class="column-title"'));expect(html).toContain('class="briefing-risk"');
  });
- it('retains genre-specific timing, light, opportunities, alternatives, film and all three original diagrams',()=>{
+ it('retains timing and diagrams on the compatibility paper and routes full advice to its detail',()=>{
   const b=syntheticBriefing();for(const [g,a] of Object.entries(b.advice)){a.timing=`${g}时机`;a.light=`${g}光线`;a.opportunities=[`${g}机会`];a.alternatives=[`${g}调整`];}
-  const html=bookHtml(b);for(const g of ['landscape','portrait','street'])for(const label of ['时机','光线','机会','调整'])expect(html).toContain(g+label);
+  const html=bookHtml(b);for(const g of ['landscape','portrait','street']){expect(html).toContain(`data-detail="advice-${g}"`);for(const label of ['时机','光线','机会','调整'])expect(html).not.toContain(g+label);}
   for(const kind of ['horizon','portrait','street'])expect(html).toContain(`data-diagram="${kind}"`);
  });
  it.each<[GenreAdvice['film']['type'],GenreAdvice['film']['sensitivity'],string[]]>([
@@ -77,7 +87,7 @@ describe('V02 formal briefing to original prototype presentation',()=>{
   const b=syntheticBriefing();
   b.advice.landscape.film={...b.advice.landscape.film,type,sensitivity};
   const original=structuredClone(b.advice.landscape.film);
-  const html=bookHtml(b).split('</article>')[0];
+  const html=filmIllustrationHtml(b.advice.landscape.film);
   for(const label of labels)expect(html).toContain(`alt="${label}"`);
   expect(html.match(/class="film-can"/g)).toHaveLength(labels.length);
   expect(html).toContain('src="/films/illustrated/');
@@ -129,14 +139,18 @@ describe('V08B instrument screens and hourly reading',()=>{
  it('adds compact light, distant view and air context while preserving weather, wind and final risk or advice',()=>{
   const b=syntheticBriefing(),r=b.interpretation.hours[6];
   r.sentences=['多云，无雨，23°C。','阵风 4 级，三脚架容易抖。','这一小时风很大，别架三脚架。'];
-  r.light.label='柔光';r.visibility.label='很通透';r.air.label='空气中等';
-  expect(selectedHourSummary(r)).toEqual([r.sentences[0],r.sentences[1],'光线：柔光 · 远景：很通透','空气中等',r.sentences[2]]);
-  const html=pageHtml(b,6).split('class="reading-index"')[1].split('</div>')[0];
-  expect(html).toContain(selectedHourSummary(r).map((x,i)=>`<p${i===0?' id="weather-index"':''}>${x}</p>`).join(''));
-  r.sentences=r.sentences.slice(0,2);r.light.label='光线不明';r.visibility.label='远景不明';r.air.label='空气不明';
-  expect(selectedHourSummary(r)).toEqual([r.sentences[0],'光线：光线不明 · 远景：远景不明','空气不明',r.sentences[1]]);
-  r.air.label='<script>alert(1)</script>';
-  expect(pageHtml(b,6).split('class="reading-index"')[1].split('</div>')[0]).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  r.light.label='柔光';r.visibility.label='很清晰';r.air.label='空气中等';
+  expect(selectedHourSummary(r)).toEqual([r.sentences[0],r.sentences[1],'光线：柔光 · 远景：很清晰','空气中等',r.sentences[2]]);
+  const card=selectedHourCardHtml(r);
+  expect(pageHtml(b,6)).toContain(card);
+  expect(card).toContain('<p id="weather-index" class="reading-card-lead">多云，无雨，23°C。</p>');
+  expect(card).toContain('<dt>光线</dt><dd>柔光</dd>');
+  expect(card).toContain('<dt>远景</dt><dd>很清晰</dd>');
+  expect(card).toContain('<dt>空气</dt><dd>中等</dd>');
+  expect(card).toContain('<p class="reading-card-note">阵风 4 级，三脚架容易抖。这一小时风很大，别架三脚架。</p>');
+  r.sentences=[r.sentences[0],'<script>alert(1)</script>'];r.air.label='<img>';
+  expect(selectedHourCardHtml(r)).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  expect(selectedHourCardHtml(r)).toContain('&lt;img&gt;');
  });
  it('prints interpretation labels and sentences without recalculating raw metrics',()=>{
   const b=syntheticBriefing(),r=b.interpretation.hours[6];
@@ -147,7 +161,7 @@ describe('V08B instrument screens and hourly reading',()=>{
   const html=pageHtml(b,6),scene=html.split('<section class="bag-scene"')[1].split('<section class="handbook"')[0];
   for(const value of [r.wind.label,r.wind.short,r.sun.label,r.light.label,r.light.short,r.sky.label,r.rain.label,r.visibility.label,r.air.label,...r.sentences])expect(scene).toContain(value);
   expect(scene).toContain('aria-valuetext="06 时，多云，柔光"');
-  expect(scene).toContain('aria-live="polite"');expect(scene).toContain('<p id="weather-index">多云，小雨，20°C。</p>');
+  expect(scene).toContain('aria-live="polite"');expect(scene).toContain('<p id="weather-index" class="reading-card-lead">多云，小雨，20°C。</p>');
   expect(scene).toContain('美国标准');expect(scene).toContain('预报 · 12:00');
   for(const old of ['m/s','μg/m³','US_EPA','PM2.5','PM10','预报光照解释','condition-index','solar-index','light-index','hour-note'])expect(scene).not.toContain(old);
   expect(readings(b,6)).not.toHaveProperty('light');expect(readings(b,6)).not.toHaveProperty('stage');
@@ -187,14 +201,24 @@ describe('V08C separate instrument details',()=>{
   for(const forbidden of ['open-meteo','US_EPA','有效 ·','暂无数据','窗口','本版','模型提示','依据置信度','不适用','漫射','金调','主推荐','读数来自所选小时的简报','不保证','非现场'])expect(html).not.toContain(forbidden);
  });
  it('isolates all four field sets, solar events and references',()=>{
-  const b=syntheticBriefing(),wind=detailHtml(b,'wind',0),sun=detailHtml(b,'direction',0),light=detailHtml(b,'light',0),weather=detailHtml(b,'weather',0);
+  const b=syntheticBriefing(),night=b.hours[0];
+  night.light={...night.light,phase:'night',altitude:-20,azimuth:60};
+  const nightReading=hourReadings(night);
+  Object.assign(b.interpretation.hours[0],nightReading,{devices:deviceReadings(night,nightReading,b.solar)});
+  const wind=detailHtml(b,'wind',0),sun=detailHtml(b,'direction',0),light=detailHtml(b,'light',0),weather=detailHtml(b,'weather',0);
   for(const field of ['阵风','风向','气温','湿度','3 级发丝乱'])expect(wind).toContain(field);
   for(const field of ['PM2.5','低云','能见度','日出'])expect(wind).not.toContain(field);
   for(const field of ['方位','高度','日出','日落','清晨黄金时刻','傍晚黄金时刻','清晨蓝调时刻','傍晚蓝调时刻'])expect(sun).toContain(field);
   for(const field of ['PM2.5','湿度','低云'])expect(sun).not.toContain(field);
-  for(const field of ['总云','低云','中云','高云','柔光：','硬光：','忽明忽暗：'])expect(light).toContain(field);
+  for(const field of ['总云','低云','中云','高云','灯光和夜景'])expect(light).toContain(field);
+  for(const reference of ['柔光：','硬光：','忽明忽暗：'])expect(light).not.toContain(reference);
+  expect(sun).toContain('适合借助城市灯光');expect(sun).not.toContain(nightReading.sun.detail);
+  const day=b.hours[12];day.light={...day.light,phase:'day',character:'diffuse'};
+  const r=hourReadings(day);b.interpretation.hours[12].devices=deviceReadings(day,r,b.solar);
+  const dayLight=detailHtml(b,'light',12);
+  expect(dayLight).toContain('柔光：');expect(dayLight).not.toMatch(/硬光：|忽明忽暗：/);
   for(const field of ['PM2.5','湿度','日出','能见度'])expect(light).not.toContain(field);
-  for(const field of ['天色','降水概率','能见度','空气','PM2.5','PM10','两回事'])expect(weather).toContain(field);
+  for(const field of ['天色','降水概率','能见度','空气','PM2.5','PM10'])expect(weather).toContain(field);
   for(const field of ['湿度','低云','日出'])expect(weather).not.toContain(field);
   expect(detailHtml(b,'unknown',0)).toBe('');
  });
@@ -215,39 +239,64 @@ describe('V08C separate instrument details',()=>{
 });
 
 
-describe('V08D eight-column daily table and raw source audit',()=>{
+describe('24-hour matrix and raw source audit',()=>{
  const rebuild=(b:ReturnType<typeof syntheticBriefing>)=>{b.interpretation=createInterpretation({...b,now:b.generatedAt});};
- it('renders 24 semantic rows using interpretation labels and generatedAt marks, not the selected dial hour',()=>{
+ it('compares 24 columns and marks the current and selected hour independently',()=>{
   const b=syntheticBriefing();b.generatedAt='2026-10-22T09:30:00+08:00';
   const win=(start:string,end:string,reasonCodes=['D2'])=>({start,end,reasonCodes,status:'future' as const,reasons:[],limitations:[],sourceIds:[]});
   b.advice.landscape.recommendedWindows=[win(b.hours[9].start,b.hours[9].end)];
   b.advice.portrait.recommendedWindows=[win(b.hours[9].start,b.hours[9].end)];
   b.advice.street.recommendedWindows=[win(b.hours[9].start,b.hours[9].end,['D0'])];
   b.hours[10].risks=[{code:'strong-wind',start:b.hours[10].start,end:b.hours[10].end,message:'hidden-raw-message',sourceIds:['raw-source-id']}];
+  b.hours[9].weather.temperature={value:20,state:'ok',sourceIds:['synthetic-weather'],notes:[]};
   rebuild(b);
-  const r=b.interpretation.hours[9];r.temperature.label='20°C';r.sky.label='独有天色标签';r.rain.label='独有雨标签';
+  const r=b.interpretation.hours[9];r.sky.label='独有天色标签';r.rain={...r.rain,key:'light',label:'独有雨标签'};
   const html=detailHtml(b,'hours',22);
-  expect(html).toContain('<caption>今天24小时的天气和光线</caption>');
-  expect(html.match(/scope="col"/g)).toHaveLength(8);expect(html.match(/scope="row"/g)).toHaveLength(24);
-  expect(html.match(/<tr data-hour=/g)).toHaveLength(24);expect(html.match(/aria-current="time"/g)).toHaveLength(1);
-  expect(html).toContain('<tr data-hour="9" class="hour-current" aria-current="time">');
+  expect(html).toContain('<caption class="sr-only">今天24小时的天气和光线</caption>');
+  expect(html.match(/scope="col"/g)).toHaveLength(25);
+  expect(html.match(/<th scope="col" data-hour=/g)).toHaveLength(24);
+  expect(html.match(/aria-current="time"/g)).toHaveLength(1);
+  expect(html).toContain('<th scope="col" data-hour="9" class="hour-current" aria-current="time">');
+  expect(html).toContain('<th scope="col" data-hour="22" class="hour-future hour-selected">');
+  expect(hoursHtml(b)).not.toContain('hour-selected');
   expect(html).toContain('现在');expect(html).toContain('好时段 · 风光、人像');expect(html).not.toContain('好时段 · 街拍');
-  expect(html).toContain('⚠ 风很大');expect(html).toContain('class="hour-past"');
-  expect(html).toContain('<span class="hour-label">20°</span>');
-  for(const key of ['sky','rain','wind','visibility','air','light'] as const)expect(html).toContain(r[key].label);
+  expect(html).toContain('title="风很大"');expect(html).toContain('⚠');expect(html).toContain('class="hour-past"');
+  expect(html).toContain('>20°</td>');
+  for(const key of ['sky','rain','wind','light'] as const)expect(html).toContain(r[key].label);
+  expect(html).toContain('<dt>远景</dt><dd>不明</dd>');
   expect(html).toContain('2026-10-22 · 北京时间 · 天气为预报，光线为推算');
   expect(html).toContain('tabindex="0" role="region" aria-label=');
   expect(html.match(/data-hour-detail="/g)).toHaveLength(24);
-  expect(html.match(/<tr /g)).toHaveLength(24);expect(html).not.toContain('colspan');
   expect(html).toContain('aria-label="09:00，天气和光线说明"');
-  const row=html.split('<tr data-hour="9"')[1].split('</tr>')[0];
-  expect(row.split('</th>')[0]).toContain('好时段 · 风光、人像');
-  expect(row.split('</th>')[1]).not.toContain('hour-recommendation');
+  expect(html).toContain('colspan="24"><svg class="hours-temp-curve"');
   const popup=hourDetailHtml(b,9);
   expect(popup).toContain(`${b.location.name} · ${b.localDate} · 09:00 · 北京时间`);
   for(const key of ['sky','temperature','rain','wind','visibility','air','light'] as const)expect(popup).toContain(r[key].detail);
   for(const raw of ['data-field','raw-source-id','hidden-raw-message','来源分歧','对比来源','有效 ·','暂无数据','US_EPA'])expect(html).not.toContain(raw);
-  expect(detailHtml(b,'hours',0)).toBe(html);
+ });
+ it('moves only constant scenery and air labels into the strip, and breaks the curve at missing temperatures',()=>{
+  const b=syntheticBriefing();
+  for(const [i,hour] of b.hours.entries()){
+   if(i!==2)hour.weather.temperature={value:10+i,state:'ok',sourceIds:['synthetic-weather'],notes:[]};
+  }
+  rebuild(b);
+  for(const hour of b.interpretation.hours){
+   hour.visibility={...hour.visibility,label:'很清晰'};
+   hour.air={...hour.air,label:'空气对敏感人群不健康',key:'sensitive'};
+  }
+  const constant=hoursHtml(b);
+  expect(constant).toContain('全天一致');expect(constant).toContain('<dt>远景</dt><dd>很清晰</dd>');
+  expect(constant).toContain('<dt>空气</dt><dd>对敏感人群不健康（美国标准）</dd>');
+  expect(constant).not.toMatch(/data-metric="(visibility|air)"/);
+  for(const key of ['sky','temperature','rain','wind','light'])expect(constant).toContain(`data-metric="${key}"`);
+  expect(constant.match(/<ellipse /g)).toHaveLength(23);
+  expect(constant).toMatch(/<path d="M0\.5[^"]*M3\.5/);
+  b.interpretation.hours[9].visibility.label='清晰';b.interpretation.hours[10].air.label='空气良好';
+  b.interpretation.hours[10].air.key='good';
+  const varying=hoursHtml(b);
+  expect(varying).not.toContain('hours-constant-summary');
+  expect(varying).toContain('data-metric="visibility"');expect(varying).toContain('data-metric="air"');
+  expect(varying).toContain('title="空气对敏感人群不健康">敏感<span class="sr-only">（空气对敏感人群不健康）</span>');
  });
  it('retains all 24 complete raw hours and solar notes at the end of sources, once in noscript',()=>{
   const b=syntheticBriefing();b.solar.notes=['morningBlue technical note <script>'];
@@ -263,7 +312,7 @@ describe('V08D eight-column daily table and raw source audit',()=>{
  it('escapes table labels, details and supplied semantic marks',()=>{
   const b=syntheticBriefing(),r=b.interpretation.hours[0];r.sky.label='<script>';r.sky.detail='<img onerror=x>';
   r.marks.recommendation='<b>好时段</b>';r.marks.risks=['<svg>'];
-  const html=detailHtml(b,'hours',0)+hourDetailHtml(b,0);for(const value of ['&lt;script&gt;','&lt;img onerror=x&gt;','&lt;b&gt;好时段&lt;/b&gt;','⚠ &lt;svg&gt;'])expect(html).toContain(value);
+  const html=detailHtml(b,'hours',0)+hourDetailHtml(b,0);for(const value of ['&lt;script&gt;','&lt;img onerror=x&gt;','&lt;b&gt;好时段&lt;/b&gt;','&lt;svg&gt;'])expect(html).toContain(value);
   expect(html).not.toMatch(/<script>|<img|<svg>/);
  });
  it('keeps complete deduplicated hourly explanation and escapes its location context',()=>{
@@ -286,9 +335,9 @@ describe('V08E printed wording and state branches',()=>{
   for(const g of ['landscape','portrait','street'] as const){b.advice[g].recommendedWindows=[];b.interpretation.genres[g].when=`${g}今天没有好时段`;}
   const paper=bookHtml(b);
   for(const [g,name] of [['landscape','风光'],['portrait','人像'],['street','街拍']] as const){
-   expect(paper).toContain(`${g}今天没有好时段`);expect(paper).toContain(`aria-label="${name}，今天怎么拍"`);
+   expect(paper).not.toContain(`${g}今天没有好时段`);expect(paper).toContain(`aria-label="${name}拍摄时段"`);
   }
-  expect(paper.match(/<small>拍摄时段<\/small>/g)).toHaveLength(3);
+  expect(paper.match(/当前没有合格的候选时段。/g)).toHaveLength(3);
   expect(paper).not.toContain("<small>最值得拍的时间</small>");
   expect(adviceHtml(b,"landscape")).toContain("时段记录（含已经过去的）");
   expect(adviceHtml(b,"landscape")).not.toContain("今天所有可以拍");
@@ -323,8 +372,99 @@ describe('source reading sheet',()=>{
   expect(html).not.toContain('上游发布');expect(html).not.toContain('查看来源详情');
   const detail=sourceRecordHtml(b,0);for(const text of ['格网 1°','模型 &lt;script&gt;','预报 · forecast','source-0','来源与署名说明','适用时段'])expect(detail).toContain(text);
   expect(detail).not.toContain('<script>');
-  expect(html.match(/data-source-record="/g)).toHaveLength(4);expect(html.match(/scope="col"/g)).toHaveLength(4);
+  expect(html.match(/data-source-record="/g)).toHaveLength(4);
+  const {document} = parseHTML(html);
+  expect(document.querySelectorAll('.sources-catalog thead th[scope="col"]')).toHaveLength(4);
   expect(html).not.toContain('<script>');
   b.sources=[];expect(detailHtml(b,'sources',0)).toContain('本次简报未提供来源记录。');
  });
+});
+
+describe('shared sources and static reading', () => {
+ it('keeps runtime source drill-down controls and uses working native links in static reading', () => {
+  const {data, journal} = browserJournal();
+  const b = data!;
+  b.hours[0].weather.temperature.value = null;
+  b.hours[0].weather.temperature.state = 'missing';
+  const sources = detailHtml(b,'sources',8,null,journal);
+  for (const value of ['class="detail-shell"', '当前期次', '署名与使用许可', 'CC BY 4.0', 'data-source-table', 'data-source-record="0"', 'data-source-jump="temperature"'])
+   expect(sources).toContain(value);
+  expect(sources).not.toContain('参考知识');
+  expect(sources).not.toContain('knowledge-list');
+  const staticHtml = pageHtml(b,8,null,journal).split('<noscript>')[1];
+  expect(staticHtml).toContain('.static-reading .detail-shell{display:block}');
+  expect(staticHtml).toContain('href="#static-source-0"');
+  expect(staticHtml).toContain('id="static-source-0"');
+  expect(staticHtml).toContain('href="#hour-0"');
+  expect(staticHtml).toContain('href="#static-hours"');
+  const window = journal!.body!.timeline.windows[0];
+  expect(staticHtml).toContain('.static-reading .timeline-filter-bar');
+  expect(staticHtml).toContain(`class="window-time-chip schedule-slot-chip" data-detail="window-${window.id}"`);
+  expect(staticHtml).toContain(`href="#static-window-${window.id}"`);
+  expect(staticHtml).toContain(`id="static-window-${window.id}"`);
+  const groups = [...new Set([...staticHtml.matchAll(/href="#(static-windows?-[^"]+)"/g)].map(([, id]) => id))];
+  expect(groups).toHaveLength(journal!.body!.timeline.windows.length);
+  for (const id of groups) expect(staticHtml).toContain(`id="${id}"`);
+  expect(staticHtml).not.toContain('id="detail-sec-');
+ });
+});
+
+it('filters rendered opportunity rows, genre sections and individual slots by genre × period', () => {
+ const { data, journal } = browserJournal();
+ const body = journal!.body!, original = body.timeline.windows[0];
+ const at = (clock: string) => `${journal!.localDate}T${clock}:00+08:00`;
+ const slot = (id: string, start: string, end: string, genre: typeof original.genre = 'landscape'): typeof original => ({
+  ...original, id, genre, range: {start: at(start), end: at(end)}, qualification: 'eligible',
+  status: 'past', short: false, blockers: [], reasons: ['沿河岸取景。'],
+ });
+ body.timeline.windows = [
+  slot('early', '06:00', '07:00'), slot('long', '08:00', '17:00'),
+  {...slot('risk', '10:00', '11:00'), reasons: ['阵风较强。']},
+  {...slot('short', '12:00', '12:08'), short: true},
+  {...slot('blocked', '13:00', '14:00'), qualification: 'blocked'},
+  {...slot('unknown', '14:00', '15:00'), qualification: 'unknown'},
+  {...slot('portrait', '18:00', '19:00', 'portrait'), status: 'future'},
+ ];
+ data!.solar.sunrise = null;
+ data!.solar.sunset = null;
+ const {document} = parseHTML(`<html><body>${detailHtml(data!, 'timeline', 0, null, journal)}</body></html>`);
+ const root = document.body;
+ const group = (genre: string) => root.querySelector<HTMLElement>(`.schedule-genre-group[data-window-genre="${genre}"]`)!;
+ const chip = (id: string) => root.querySelector<HTMLElement>(`[data-detail="window-${id}"]`)!;
+ const row = (id: string) => chip(id).closest<HTMLTableRowElement>('tr')!;
+ const empty = (section: string) => root.querySelector<HTMLElement>(`[data-detail-section="${section}"] [data-timeline-filter-empty]`)!;
+
+ expect(row('early')).toBe(row('long'));
+ expect(row('early').querySelector('.schedule-reason')?.textContent).toBe('沿河岸取景。');
+ expect(new Set(['early','risk','short','blocked','unknown'].map(row)).size).toBe(5);
+ expect([...group('landscape').querySelectorAll('.state-pill')].map(el => el.textContent)).toEqual(['短时机会','天气风险阻断','气象风险资料不足']);
+ expect(group('landscape').textContent).not.toContain('已结束');
+ expect(chip('portrait').textContent).toContain('未开始');
+ expect(chip('long').dataset.windowPeriods).toBe('morning daytime evening');
+
+ applyTimelineFilters(root, 'landscape');
+ applyTimelineFilters(root, undefined, 'evening');
+ expect(root.querySelector('[data-timeline-genre][aria-pressed=true]')?.getAttribute('data-timeline-genre')).toBe('landscape');
+ expect(chip('early').hidden).toBe(true);
+ expect(chip('long').hidden).toBe(false);
+ expect(row('long').hidden).toBe(false);
+ expect(row('risk').hidden).toBe(true);
+ expect(group('landscape').hidden).toBe(false);
+ expect(group('portrait').hidden).toBe(true);
+ expect(empty('active').hidden).toBe(false);
+ expect(empty('past').hidden).toBe(true);
+
+ applyTimelineFilters(root, 'portrait');
+ expect(root.querySelector('[data-timeline-period][aria-pressed=true]')?.getAttribute('data-timeline-period')).toBe('evening');
+ expect(row('portrait').hidden).toBe(false);
+ expect(group('portrait').hidden).toBe(false);
+ expect(group('landscape').hidden).toBe(true);
+ expect(empty('active').hidden).toBe(true);
+ expect(empty('past').hidden).toBe(false);
+ applyTimelineFilters(root, undefined, 'morning');
+ expect(group('portrait').hidden).toBe(true);
+ expect(empty('active').hidden).toBe(false);
+ applyTimelineFilters(root, 'all', 'all');
+ expect(root.querySelectorAll('[data-opportunity-row][hidden], .schedule-slot-chip[hidden], .schedule-genre-group[hidden]')).toHaveLength(0);
+ expect(empty('active').hidden && empty('past').hidden).toBe(true);
 });

@@ -1,11 +1,19 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-const cacheCalls = vi.hoisted(() => [] as { keys: string[]; options: unknown }[]);
-vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown, keys: string[], options: unknown) => { cacheCalls.push({ keys, options }); return fn; } }));
+const backends = vi.hoisted(() => ({ getCache: vi.fn(), query: vi.fn() }));
+vi.mock("@vercel/functions", () => ({ getCache: backends.getCache }));
+vi.mock("../../src/server/workspace/db", async (original) => ({
+  ...await original<typeof import("../../src/server/workspace/db")>(),
+  query: backends.query,
+}));
 import {
-  createLocationProvider, createLocationUpstream, normalizeLocation, parseLocationQuery,
+  createCachedLocationLoader, createLocationProvider, createLocationUpstream, createMemoryLocationStore,
+  GEOCODING_VERSION, normalizeLocation, parseLocationQuery,
   LOCATION_ATTRIBUTION, LOCATION_CACHE_SECONDS, LOCATION_FALLBACK_NOTE,
 } from "../../src/server/providers/geocoding/adapter";
+import type { GeocodingDiagnosticEvent, LocationCacheStore } from "../../src/server/providers/geocoding/adapter";
+import { resetLocationCacheForTests } from "../../src/server/providers/geocoding";
 import { LocationError, locationErrorResponse } from "../../src/server/http/errors";
 import { GET } from "../../src/app/api/locations/route";
 
@@ -19,7 +27,33 @@ const cityCases = [
   [2037013, "哈尔滨", "PPLA", 2036965, "黑龙江"],
 ] as const;
 function fetchStub(body: unknown, status = 200) { return vi.fn<typeof fetch>().mockImplementation(async () => Response.json(body, { status })); }
-beforeEach(() => { vi.unstubAllGlobals(); });
+const start = Date.UTC(2026, 10, 27, 12);
+const day = LOCATION_CACHE_SECONDS * 1_000;
+const location = normalizeLocation(district)!;
+const searchKey = (query: string) =>
+  `${GEOCODING_VERSION}:search:zh:CN:10:${createHash("sha256").update(query).digest("hex")}`;
+const resolveKey = `${GEOCODING_VERSION}:resolve:zh:CN:${location.id}`;
+const cooldownKey = `${GEOCODING_VERSION}:cooldown:open-meteo`;
+const unavailable = { data: null, error: { code: "LOCATION_UNAVAILABLE", message: "地点服务暂时不可用，请稍后重试。" } };
+const searchRequest = () => new Request("https://local.test/api/locations?q=海淀");
+
+function recordStore(records = new Map<string, unknown>()) {
+  return {
+    get: vi.fn(async (key: string) => records.get(key) ?? null),
+    set: vi.fn<LocationCacheStore["set"]>(async (key, record) => { records.set(key, record); }),
+  };
+}
+
+beforeEach(() => {
+  vi.stubEnv("HIKARI_SOURCE_CACHE", "disabled");
+  resetLocationCacheForTests();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 describe("mainland administrative normalization (synthetic)", () => {
   it.each(cityCases)("accepts city %s/%s", (id, name, feature_code, admin1_id, admin1) => {
     expect(normalizeLocation({ ...district, id, name, feature_code, admin1_id, admin1 })?.granularity).toBe("city");
@@ -82,23 +116,37 @@ describe("fixed upstream boundary", () => {
     await expect(createLocationUpstream(fetcher).search("海淀")).rejects.toMatchObject({ code: "LOCATION_UNAVAILABLE" });
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
-  it("cancels at four seconds", async () => {
+  it.each(["fetch", "json"] as const)("times out a stalled %s within one 4s budget", async (phase) => {
     vi.useFakeTimers();
-    try {
-      const fetcher = vi.fn<typeof fetch>().mockImplementation((_url, init) => new Promise((_resolve, reject) => { init?.signal?.addEventListener("abort", () => reject(new Error("aborted"))); }));
-      const pending = expect(createLocationUpstream(fetcher).search("海淀")).rejects.toMatchObject({ code: "LOCATION_UNAVAILABLE" });
-      await vi.advanceTimersByTimeAsync(4000); await pending;
-    } finally { vi.useRealTimers(); }
+    const stalled = Promise.withResolvers<never>();
+    const response = Response.json({});
+    const json = vi.spyOn(response, "json").mockReturnValue(stalled.promise);
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => {
+      if (phase === "fetch") return stalled.promise;
+      await new Promise<void>((resolve) => setTimeout(resolve, 3_000));
+      return response;
+    });
+    const logger = vi.fn<(event: GeocodingDiagnosticEvent) => void>();
+    const pending = expect(createLocationUpstream(fetcher, Date.now, logger).search("海淀"))
+      .rejects.toMatchObject({ code: "LOCATION_UNAVAILABLE" });
+    await vi.advanceTimersByTimeAsync(3_999);
+    expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(false);
+    expect(json).toHaveBeenCalledTimes(phase === "json" ? 1 : 0);
+    expect(logger).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await pending;
+    expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(logger).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      phase, outcome: "TIMEOUT", httpStatus: phase === "json" ? 200 : null,
+    }));
+    // A late rejection still has a handler after the request has already failed.
+    stalled.reject(new Error("private late failure"));
   });
 });
 describe("input, shared cache and HTTP envelopes", () => {
   it.each(["北", " ", "北".repeat(41), "<script>", "a\nxx"])("rejects query %j", (q) => { expect(() => parseLocationQuery(q)).toThrow(LocationError); });
   it("trims query and measures Unicode code points", () => { expect(parseLocationQuery(" 海淀 ")).toBe("海淀"); expect(() => parseLocationQuery("😀")).toThrow(); });
-  it("uses versioned Next shared cache with 24h revalidation", () => {
-    expect(LOCATION_CACHE_SECONDS).toBe(86400); expect(cacheCalls).toHaveLength(2);
-    for (const call of cacheCalls) { expect(call.keys).toContain("geocoding-v1"); expect(call.options).toEqual({ revalidate: 86400 }); }
-  });
-  it("rejects an expired Next cache entry instead of unlimited stale reuse", async () => {
+  it("enforces the 24h limit in the provider as well", async () => {
     const loader = { search: vi.fn().mockResolvedValue({ fetchedAt: 0, data: [] }), resolve: vi.fn().mockResolvedValue({ fetchedAt: 0, data: normalizeLocation(district) }) };
     expect(await createLocationProvider(loader, () => 86399999).searchLocations("海淀")).toEqual([]);
     await expect(createLocationProvider(loader, () => 86400000).searchLocations("海淀")).rejects.toMatchObject({ code: "LOCATION_UNAVAILABLE" });
@@ -112,10 +160,337 @@ describe("input, shared cache and HTTP envelopes", () => {
   });
   it("200 results/empty and 503 consistent envelope, no upstream exception", async () => {
     for (const raw of [{ results: [district] }, {}]) {
+      resetLocationCacheForTests();
       vi.stubGlobal("fetch", fetchStub(raw)); const response = await GET(new Request("https://local.test/api/locations?q=海淀")); expect(response.status).toBe(200); expect(await response.json()).toEqual({ data: "results" in raw ? [normalizeLocation(district)] : [], error: null });
     }
+    resetLocationCacheForTests();
     vi.stubGlobal("fetch", fetchStub({}, 503)); const response = await GET(new Request("https://local.test/api/locations?q=海淀")); expect(response.status).toBe(503); expect(await response.json()).toEqual({ data: null, error: { code: "LOCATION_UNAVAILABLE", message: "地点服务暂时不可用，请稍后重试。" } });
     const missing = locationErrorResponse(new LocationError("LOCATION_NOT_FOUND")); expect(missing.status).toBe(404);
     expect(JSON.stringify(await locationErrorResponse(new Error("private token")).json())).not.toContain("private");
+  });
+});
+
+describe("runtime cache selection", () => {
+  it("uses the verified Vercel namespace and geocoding tag", async () => {
+    vi.stubEnv("HIKARI_SOURCE_CACHE", "vercel");
+    vi.stubEnv("HIKARI_SHARED_CACHE_VERIFIED", "true");
+    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("VERCEL_PROJECT_ID", "prj_contract");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.spyOn(Date, "now").mockReturnValue(start);
+    const set = vi.fn();
+    backends.getCache.mockReturnValue({ get: async () => null, set });
+    vi.stubGlobal("fetch", fetchStub({ results: [district] }));
+
+    expect((await GET(searchRequest())).status).toBe(200);
+    const key = searchKey("海淀");
+    expect(backends.getCache).toHaveBeenCalledExactlyOnceWith({
+      namespace: "hikari:prj_contract:preview:sources-v1", keyHashFunction: expect.any(Function),
+    });
+    expect(backends.getCache.mock.calls[0][0].keyHashFunction(key)).toBe(key);
+    expect(set).toHaveBeenCalledExactlyOnceWith(key,
+      { version: "location-search-v1", fetchedAt: start, data: [location] },
+      { ttl: 86_400, name: "", tags: ["hikari-geocoding-v1"] },
+    );
+    expect(backends.query).not.toHaveBeenCalled();
+  });
+
+  it("uses source_cache_entries when Postgres is configured", async () => {
+    vi.stubEnv("HIKARI_SOURCE_CACHE", "postgres");
+    vi.stubEnv("HIKARI_DATABASE_URL", "postgres://contract.test/db");
+    vi.spyOn(Date, "now").mockReturnValue(start);
+    backends.query.mockResolvedValue({ rows: [] });
+    vi.stubGlobal("fetch", fetchStub({}));
+
+    expect((await GET(searchRequest())).status).toBe(200);
+    const key = searchKey("海淀");
+    expect(backends.query).toHaveBeenNthCalledWith(1, expect.stringContaining("FROM source_cache_entries"), [key]);
+    expect(backends.query).toHaveBeenNthCalledWith(2, expect.stringContaining("FROM source_cache_entries"), [cooldownKey]);
+    expect(backends.query).toHaveBeenNthCalledWith(3, expect.stringContaining("INSERT INTO source_cache_entries"), [
+      key, expect.stringContaining('"version":"location-search-v1"'), 86_400,
+    ]);
+    expect(backends.getCache).not.toHaveBeenCalled();
+  });
+
+  it.each(["vercel", "postgres", "invalid"])("uses memory when %s is unavailable", async (cache) => {
+    vi.stubEnv("HIKARI_SOURCE_CACHE", cache);
+    vi.stubEnv("HIKARI_SHARED_CACHE_VERIFIED", "false");
+    vi.stubEnv("HIKARI_DATABASE_URL", undefined);
+    const fetcher = fetchStub({});
+    vi.stubGlobal("fetch", fetcher);
+
+    expect((await GET(searchRequest())).status).toBe(200);
+    expect(await (await GET(searchRequest())).json()).toEqual({ data: [], error: null });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(backends.getCache).not.toHaveBeenCalled();
+    expect(backends.query).not.toHaveBeenCalled();
+  });
+});
+
+describe("hard-expiry read-through cache", () => {
+  it.each([200, 503])("returns %s on the first HTTP request after 24h", async (status) => {
+    let current = start;
+    vi.spyOn(Date, "now").mockImplementation(() => current);
+    const fetcher = fetchStub({ results: [{ ...district, name: "新海淀" }] }, status)
+      .mockResolvedValueOnce(Response.json({ results: [district] }));
+    vi.stubGlobal("fetch", fetcher);
+
+    expect(await (await GET(searchRequest())).json()).toEqual({ data: [location], error: null });
+    current += day - 1;
+    expect(await (await GET(searchRequest())).json()).toEqual({ data: [location], error: null });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    current += 1;
+    const refreshed = await GET(searchRequest());
+    expect(refreshed.status).toBe(status);
+    expect(await refreshed.json()).toEqual(status === 200
+      ? { data: [normalizeLocation({ ...district, name: "新海淀" })], error: null }
+      : unavailable);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+
+    if (status === 503) {
+      fetcher.mockResolvedValueOnce(Response.json({}));
+      expect(await (await GET(searchRequest())).json()).toEqual({ data: [], error: null });
+      expect(fetcher).toHaveBeenCalledTimes(3);
+    }
+  });
+
+  it("recognizes stored empty searches and missing IDs as hits across loader instances", async () => {
+    const now = () => start;
+    const store = recordStore();
+    const fetcher = fetchStub({}).mockResolvedValueOnce(Response.json({}, { status: 404 }));
+    const upstream = createLocationUpstream(fetcher, now);
+    const loader = createCachedLocationLoader(upstream, store, { now });
+    const secondLoader = createCachedLocationLoader(upstream, store, { now });
+
+    expect(await loader.resolve(location.id)).toEqual({ fetchedAt: start, data: null });
+    await expect(createLocationProvider(secondLoader, now).resolveLocation(location.id))
+      .rejects.toMatchObject({ code: "LOCATION_NOT_FOUND" });
+    const query = "😀".repeat(40);
+    expect(await loader.search(` ${query} `)).toEqual({ fetchedAt: start, data: [] });
+    expect(await secondLoader.search(query)).toEqual({ fetchedAt: start, data: [] });
+
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(store.set.mock.calls).toEqual([
+      [resolveKey, { version: "location-resolve-v1", fetchedAt: start, data: null }, 86_400],
+      [searchKey(query), { version: "location-search-v1", fetchedAt: start, data: [] }, 86_400],
+    ]);
+    expect(searchKey(query)).toMatch(/^geocoding-v2-taipei:search:zh:CN:10:[a-f0-9]{64}$/);
+    expect(searchKey(query).length).toBeLessThan(160);
+  });
+
+  it("validates search and resolve input before touching the store", async () => {
+    const store = recordStore();
+    const fetcher = fetchStub({});
+    const loader = createCachedLocationLoader(createLocationUpstream(fetcher), store);
+    await expect(loader.search("北")).rejects.toMatchObject({ code: "INVALID_LOCATION" });
+    await expect(loader.resolve("geonames:0")).rejects.toMatchObject({ code: "INVALID_LOCATION" });
+    expect(store.get).not.toHaveBeenCalled();
+    expect(store.set).not.toHaveBeenCalled();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it.each(["cold", "expired"])("coalesces concurrent %s requests for one key", async (state) => {
+    const now = () => start;
+    const store = recordStore();
+    const key = searchKey("海淀");
+    if (state === "expired") {
+      await store.set(key, { version: "location-search-v1", fetchedAt: start - day, data: [] }, 86_400);
+    }
+    const response = Promise.withResolvers<Response>();
+    const dispatched = Promise.withResolvers<void>();
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(() => {
+      dispatched.resolve();
+      return response.promise;
+    });
+    const loader = createCachedLocationLoader(createLocationUpstream(fetcher, now), store, { now });
+
+    const requests = Array.from({ length: 8 }, () => loader.search("海淀"));
+    await dispatched.promise;
+    response.resolve(Response.json({ results: [district] }));
+    expect(await Promise.all(requests)).toEqual(Array.from({ length: 8 }, () => ({
+      fetchedAt: start, data: [location],
+    })));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(store.set.mock.lastCall).toEqual([key, { version: "location-search-v1", fetchedAt: start, data: [location] }, 86_400]);
+  });
+
+  it.each([
+    ["expired", { fetchedAt: start - day }],
+    ["expired", { fetchedAt: start + 1 }],
+    ["invalid", { fetchedAt: -1 }],
+    ["invalid", { fetchedAt: Infinity }],
+    ["invalid", { version: "location-search-v0" }],
+    ["invalid", { unexpected: true }],
+    ["invalid", { data: [{ ...location, timezone: "Europe/Berlin" }] }],
+    ["invalid", { data: Array(11).fill(location) }],
+  ] as const)("treats a %s stored record as a miss (%j)", async (cacheState, fields) => {
+    const key = searchKey("海淀");
+    const now = () => start;
+    const store = recordStore(new Map([[key, { version: "location-search-v1", fetchedAt: start, data: [], ...fields }]]));
+    const logger = vi.fn<(event: GeocodingDiagnosticEvent) => void>();
+    const fetcher = fetchStub({ results: [district] }).mockResolvedValueOnce(Response.json({}, { status: 503 }));
+    const loader = createCachedLocationLoader(createLocationUpstream(fetcher, now, logger), store, { now });
+
+    await expect(loader.search("海淀")).rejects.toMatchObject({ code: "LOCATION_UNAVAILABLE" });
+    expect(store.set).not.toHaveBeenCalled();
+    expect(logger).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cacheState, outcome: "HTTP_ERROR" }));
+    expect(await loader.search("海淀")).toEqual({ fetchedAt: start, data: [location] });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("refreshes an expired resolve and writes only the remaining retention", async () => {
+    const store = recordStore(new Map([[resolveKey, {
+      version: "location-resolve-v1", fetchedAt: start - day, data: null,
+    }]]));
+    const now = () => start;
+    const upstream = createLocationUpstream(fetchStub(district), () => start - 1_001);
+    expect(await createCachedLocationLoader(upstream, store, { now }).resolve(location.id))
+      .toEqual({ fetchedAt: start - 1_001, data: location });
+    expect(store.set).toHaveBeenCalledExactlyOnceWith(resolveKey, {
+      version: "location-resolve-v1", fetchedAt: start - 1_001, data: location,
+    }, 86_399);
+  });
+
+  it("serves healthy upstream data when cache reads and writes fail", async () => {
+    const store = recordStore();
+    store.get.mockRejectedValue(new Error("postgres://PRIVATE-CACHE"));
+    store.set.mockRejectedValue(new Error("PRIVATE_WRITE"));
+    const logger = vi.fn<(event: GeocodingDiagnosticEvent) => void>();
+    const fetcher = fetchStub({ results: [district] });
+    const loader = createCachedLocationLoader(createLocationUpstream(fetcher), store, { logger });
+    expect((await loader.search("私人地名")).data).toEqual([location]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(logger.mock.calls.map(([event]) => event.outcome))
+      .toEqual(["CACHE_READ_FAILED", "CACHE_READ_FAILED", "CACHE_WRITE_FAILED"]);
+    for (const [event] of logger.mock.calls) {
+      expect(event).toEqual({
+        scope: "geocoding", operation: "search", phase: expect.stringMatching(/^cache_(read|write)$/),
+        outcome: expect.stringMatching(/^CACHE_(READ|WRITE)_FAILED$/), cacheState: "error",
+        elapsedMs: expect.any(Number), httpStatus: null, retryAfterMs: null, causeCode: null,
+      });
+    }
+  });
+
+  it("expires memory entries at the deadline and evicts by oldest write", async () => {
+    let current = start;
+    const store = createMemoryLocationStore({ now: () => current, maxEntries: 2 });
+    await store.set("first", 1, 1);
+    await store.set("second", 2, 1);
+    expect(await store.get("first")).toBe(1);
+    await store.set("third", 3, 2);
+    expect(await store.get("first")).toBeNull();
+    current += 1_000;
+    expect(await store.get("second")).toBeNull();
+    expect(await store.get("third")).toBe(3);
+  });
+});
+
+describe("429 cooldown", () => {
+  it.each([
+    ["2", 2_000],
+    [new Date(start + 9_000).toUTCString(), 9_000],
+    ["0", 1_000],
+    ["7200", 3_600_000],
+    [null, 60_000],
+    ["https://private.test/token", 60_000],
+    ["2099-01-01", 60_000],
+  ] as const)("honors Retry-After %j for %d ms across keys and loader instances", async (header, delay) => {
+    let current = start;
+    const now = () => current;
+    const store = recordStore();
+    const logger = vi.fn<(event: GeocodingDiagnosticEvent) => void>();
+    const limited = Response.json({ error: true, reason: "PRIVATE_BODY" }, {
+      status: 429, headers: header === null ? {} : { "Retry-After": header },
+    });
+    const body = vi.spyOn(limited, "json");
+    const fetcher = fetchStub(district).mockResolvedValueOnce(limited);
+    const upstream = createLocationUpstream(fetcher, now, logger);
+    const loader = createCachedLocationLoader(upstream, store, { now, logger });
+    const secondLoader = createCachedLocationLoader(upstream, store, { now, logger });
+
+    const limitedResponse = await loader.search("机密地点").then(
+      () => { throw new Error("Expected the rate-limited search to fail"); }, locationErrorResponse,
+    );
+    expect(limitedResponse.status).toBe(503);
+    expect(await limitedResponse.json()).toEqual(unavailable);
+    expect(body).not.toHaveBeenCalled();
+    expect(store.set).toHaveBeenCalledExactlyOnceWith(cooldownKey, {
+      version: "location-cooldown-v1", retryAt: start + delay, updatedAt: start,
+    }, delay / 1_000);
+    expect(logger).toHaveBeenCalledExactlyOnceWith({
+      scope: "geocoding", operation: "search", phase: "fetch", outcome: "RATE_LIMITED",
+      cacheState: "miss", elapsedMs: expect.any(Number), httpStatus: 429, retryAfterMs: delay, causeCode: null,
+    });
+
+    current += delay - 1;
+    await expect(loader.search("另一地点")).rejects.toMatchObject({ code: "LOCATION_UNAVAILABLE" });
+    await expect(secondLoader.resolve(location.id)).rejects.toMatchObject({ code: "LOCATION_UNAVAILABLE" });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(logger).toHaveBeenLastCalledWith({
+      scope: "geocoding", operation: "resolve", phase: "cooldown", outcome: "COOLDOWN_ACTIVE",
+      cacheState: "cooldown", elapsedMs: expect.any(Number), httpStatus: null, retryAfterMs: 1, causeCode: null,
+    });
+
+    current += 1;
+    expect(await secondLoader.resolve(location.id)).toEqual({ fetchedAt: current, data: location });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("retains local cooldown after a failed shared write and continues serving hits", async () => {
+    const now = () => start;
+    const logger = vi.fn<(event: GeocodingDiagnosticEvent) => void>();
+    const store = recordStore(new Map([[searchKey("上海"), { version: "location-search-v1", fetchedAt: start, data: [] }]]));
+    store.set.mockRejectedValueOnce(new Error("private cache rejection"));
+    const fetcher = fetchStub({}, 429);
+    const loader = createCachedLocationLoader(createLocationUpstream(fetcher, now), store, { now, logger });
+
+    await expect(loader.resolve(location.id)).rejects.toMatchObject({ code: "LOCATION_UNAVAILABLE" });
+    expect(logger).toHaveBeenCalledWith(expect.objectContaining({ phase: "cache_write", outcome: "CACHE_WRITE_FAILED" }));
+    expect((await loader.search("上海")).data).toEqual([]);
+    await expect(loader.search("海淀")).rejects.toMatchObject({ code: "LOCATION_UNAVAILABLE" });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a malformed shared cooldown record", async () => {
+    const now = () => start;
+    const store = recordStore(new Map([[cooldownKey, { version: "location-cooldown-v1", retryAt: start + day }]]));
+    const fetcher = fetchStub({});
+    const loader = createCachedLocationLoader(createLocationUpstream(fetcher, now), store, { now });
+    expect((await loader.search("海淀")).data).toEqual([]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("transport diagnostics", () => {
+  it.each([
+    ["NETWORK_ERROR", "fetch", null, "ECONNRESET", () => vi.fn<typeof fetch>().mockRejectedValue(
+      new Error("https://private.test/token", { cause: { code: "ECONNRESET", message: "PRIVATE_MESSAGE" } }),
+    )],
+    ["NETWORK_ERROR", "fetch", null, null, () => vi.fn<typeof fetch>().mockRejectedValue(
+      new Error("https://private.test/token", { cause: { code: "SECRET_TOKEN" } }),
+    )],
+    ["ABORTED", "fetch", null, "AbortError", () => vi.fn<typeof fetch>().mockRejectedValue(
+      new DOMException("PRIVATE_ABORT", "AbortError"),
+    )],
+    ["HTTP_ERROR", "fetch", 503, null, () => fetchStub({ error: true, reason: "PRIVATE_BODY" }, 503)],
+    ["INVALID_JSON", "json", 200, null, () => vi.fn<typeof fetch>().mockResolvedValue(
+      new Response("PRIVATE_BODY", { status: 200 }),
+    )],
+    ["INVALID_PAYLOAD", "schema", 200, null, () => fetchStub({ error: true, reason: "PRIVATE_BODY" })],
+  ] as const)("logs %s with strictly safe metadata", async (outcome, phase, httpStatus, causeCode, createFetcher) => {
+    const fetcher = createFetcher();
+    const logger = vi.fn<(event: GeocodingDiagnosticEvent) => void>();
+    const upstream = createLocationUpstream(fetcher, Date.now, logger);
+    const response = await upstream.search("私人地点").then(
+      () => { throw new Error("Expected the upstream request to fail"); }, locationErrorResponse,
+    );
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual(unavailable);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(logger).toHaveBeenCalledExactlyOnceWith({
+      scope: "geocoding", operation: "search", phase, outcome, cacheState: "miss",
+      elapsedMs: expect.any(Number), httpStatus, retryAfterMs: null, causeCode,
+    });
   });
 });

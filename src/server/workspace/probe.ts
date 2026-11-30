@@ -2,9 +2,41 @@ import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import { storeCapabilities, untestedCapabilities } from "./config";
-import { createModelRun, type ChatInput } from "./model";
-import type { ModelTransport } from "./transport";
+import { createModelRun, modelResponseSchema, MODEL_BUDGETS, type ChatInput } from "./model";
+import { modelTransport, type ModelTransport } from "./transport";
 import { WorkspaceError } from "./errors";
+/** Verify the candidate before any configuration is written. */
+export async function verifyCandidateModel(candidate: { endpoint: string; model: string; apiKey: string }, options: { transport?: ModelTransport; signal?: AbortSignal } = {}): Promise<void> {
+    const token = randomUUID();
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, MODEL_BUDGETS.probe.timeoutMs);
+    const onAbort = () => controller.abort();
+    options.signal?.addEventListener("abort", onAbort, { once: true });
+    if (options.signal?.aborted) controller.abort();
+    let stop: (() => void) | undefined;
+    try {
+        if (controller.signal.aborted) throw new WorkspaceError("MODEL_CANCELLED", 408, "模型调用已停止");
+        const aborted = new Promise<never>((_resolve, reject) => {
+            stop = () => reject(new WorkspaceError(timedOut ? "MODEL_UNAVAILABLE" : "MODEL_CANCELLED", timedOut ? 502 : 408, timedOut ? "模型调用失败，请检查配置或稍后重试" : "模型调用已停止"));
+            controller.signal.addEventListener("abort", stop, { once: true });
+            if (controller.signal.aborted) stop();
+        });
+        const raw = await Promise.race([(options.transport ?? modelTransport)(candidate.endpoint, candidate.apiKey, { model: candidate.model, messages: [{ role: "user", content: `Reply with exactly this token: ${token}` }], max_tokens: 4096, stream: false }, controller.signal), aborted]);
+        controller.signal.throwIfAborted();
+        const parsed = modelResponseSchema.safeParse(raw);
+        if (!parsed.success || parsed.data.choices[0].message.content?.trim() !== token)
+            throw new WorkspaceError("MODEL_CAPABILITY_FAILED", 422, "模型未通过对话能力检测，配置未保存；请检查服务地址、模型名称与 API Key");
+    } catch (error) {
+        if (error instanceof WorkspaceError) throw error;
+        const cancelled = controller.signal.aborted && !timedOut;
+        throw new WorkspaceError(cancelled ? "MODEL_CANCELLED" : "MODEL_UNAVAILABLE", cancelled ? 408 : 502, cancelled ? "模型调用已停止" : "模型调用失败，请检查配置或稍后重试");
+    } finally {
+        clearTimeout(timer);
+        if (stop) controller.signal.removeEventListener("abort", stop);
+        options.signal?.removeEventListener("abort", onAbort);
+    }
+}
 function crc32(value: Buffer) { let crc = 0xffffffff; for (const byte of value) {
     crc ^= byte;
     for (let i = 0; i < 8; i++)

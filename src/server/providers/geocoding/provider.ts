@@ -1,4 +1,6 @@
 import "server-only";
+import { TAIPEI_GEONAMES_RECORD, isTaipeiQuery } from "./taipei";
+import { normalizeLocation } from "./normalization";
 import type { Location } from "../../../domain/types";
 import { LocationError } from "../../http/errors";
 import { parseLocationId, parseLocationQuery } from "./input";
@@ -13,9 +15,10 @@ export function createLocationProvider(loader: LocationLoader, now: () => number
     return entry.data;
   }
   return {
-    async searchLocations(query: string): Promise<Location[]> { return fresh(await loader.search(parseLocationQuery(query))); },
+    async searchLocations(query: string): Promise<Location[]> { const parsed = parseLocationQuery(query); return isTaipeiQuery(parsed) ? [normalizeLocation(TAIPEI_GEONAMES_RECORD)!] : fresh(await loader.search(parsed)); },
     async resolveLocation(id: string): Promise<Location> {
-      const data = fresh(await loader.resolve(parseLocationId(id)));
+      const parsed = parseLocationId(id);
+      const data = parsed === "geonames:1668341" ? normalizeLocation(TAIPEI_GEONAMES_RECORD) : fresh(await loader.resolve(parsed));
       if (!data) throw new LocationError("LOCATION_NOT_FOUND");
       return data;
     },

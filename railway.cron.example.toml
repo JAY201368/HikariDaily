@@ -1,0 +1,10 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+[deploy]
+numReplicas = 1
+startCommand = "node --conditions=react-server --import tsx scripts/journal-worker-cron.ts"
+cronSchedule = "*/5 * * * *"
+restartPolicyType = "NEVER"
+# No volume on this short cron service. It queries PG, conditionally wakes app,
+# closes its pool, and exits. Both services use the same code and database.
