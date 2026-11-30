@@ -1,6 +1,7 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
+import { seriesExpired } from '../../../domain/normalization/evidence';
 import { calculateSolarEvents } from '../../../domain/solar';
 import { fuseJournalAnalysis } from '../../../domain/photography/fusion';
 import { loadPlaceWeatherEvidence } from '../../source-loader/place-evidence';
@@ -517,10 +518,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 };
                 const weatherExpired = (weather: JournalGenerationInput['evidence']) => {
                     const now = store.instant().getTime();
-                    return weather.series.some(({fetchedAt}) => {
-                        const fetched = Date.parse(fetchedAt);
-                        return now < fetched || now - fetched > JOURNAL_WEATHER_MAX_AGE_MS;
-                    });
+                    return weather.series.some(s => seriesExpired(s,now,JOURNAL_WEATHER_MAX_AGE_MS));
                 };
                 const initial = await latestCheck();
                 if (weatherExpired(initial.completed.weather)) {

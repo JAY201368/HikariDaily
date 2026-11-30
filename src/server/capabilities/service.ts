@@ -67,7 +67,7 @@ export function createPhotographyCapabilities(deps: PhotographyCapabilityDepende
     const result = await load({ location: { locationId: location.id, latitude: location.latitude, longitude: location.longitude, localDate: input.localDate }, range: input.range, signal: context.signal });
     checkCancelled(context.signal);
     return { schemaVersion: 'photography-weather-capability-v1' as const, timezone: 'Asia/Shanghai' as const, input,
-      checkedAt: result.checkedAt, evidence: result.evidence, availability: weatherAvailability(result.evidence), validation: result.validation };
+      checkedAt: result.checkedAt, evidence: result.evidence, availability: weatherAvailability(result.evidence,result.checkedAt), validation: result.validation };
   }
   return {
     async weather(raw: unknown, context: CapabilityContext = {}): Promise<WeatherCapabilityResult> {

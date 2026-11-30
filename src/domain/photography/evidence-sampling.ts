@@ -27,12 +27,16 @@ export function readingsAt(evidence: WeatherEvidence, pointId: string, epoch: nu
 export function fieldReadings(readings: EvidenceReading[], field: string, unit: string) {
   return readings.filter((r) => r.series.field === field && r.series.unit === unit && Number.isFinite(r.sample.value));
 }
+const sourcePriority: Readonly<Record<string,number>> = {
+  "open-meteo-gfs": 0, gfs: 0, "open-meteo-ecmwf-ifs": 1, "open-meteo-ecmwf": 1, ecmwf: 1, "met-norway": 2,
+};
 /** Deterministic preference, with all alternatives retained in the evidence. */
 export function chooseReading(readings: EvidenceReading[], field: string, unit: string) {
   return fieldReadings(readings, field, unit).sort((a, b) =>
     Number(a.sample.state === "stale") - Number(b.sample.state === "stale") ||
     Number(a.series.derivation.status === "unresolved") - Number(b.series.derivation.status === "unresolved") ||
-    a.series.id.localeCompare(b.series.id))[0];
+    (sourcePriority[a.series.sourceId] ?? 3) - (sourcePriority[b.series.sourceId] ?? 3) ||
+    a.series.sourceId.localeCompare(b.series.sourceId) || a.series.id.localeCompare(b.series.id))[0];
 }
 /** Only an explicitly supported one-hour accumulation is an hourly rain amount.
  * Never divide a longer total or reinterpret an instantaneous value as a rate. */

@@ -1,3 +1,4 @@
+import type { MetForecastStore } from "../cache/met-forecast-store";
 import type { SourceSnapshot, SourceTarget } from "../../domain/normalization/snapshot";
 import type { SunsetCloudField } from "../../domain/photography/sunset-input";
 import type { SharedSourceStore, SourceError } from "../cache/source-store";
@@ -14,7 +15,7 @@ export type LoadedSources = {
   sunset?: SunsetCloudField;
 };
 export type SourceLoaderDependencies = {
-  config: SourceConfig; store?: SharedSourceStore | null; clock?: () => number;
+  metStore?: MetForecastStore | null; config: SourceConfig; store?: SharedSourceStore | null; clock?: () => number;
   fetchers?: Partial<Record<SourceName, SourceFetcher>>; logger?: (event: SourceLog) => void;
   fixture?: (target: SourceTarget, now: number) => SourceSnapshot[];
   sunsetFixture?: (target: SourceTarget, now: number) => SunsetCloudField;

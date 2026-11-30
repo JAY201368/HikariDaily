@@ -14,8 +14,8 @@ import { parseWeatherEvidence, type EvidenceBatch } from "../providers/weather-e
 import { weatherEvidenceRequest, withEvidenceOrigin } from "../providers/weather-evidence/request";
 import { abortable } from "./abortable";
 import { readSourceConfig, type SourceConfig } from "./config";
-import { loadHourlySource } from "./hourly";
-import { metSnapshotEvidence } from "./evidence-met";
+import { injectedMetStore, loadMetEvidenceRange } from "./met-retention";
+import type { MetForecastStore } from "../cache/met-forecast-store";
 import type { SourceFetcher } from "./types";
 
 export const EVIDENCE_REQUEST_TIMEOUT_MS = 15_000;
@@ -23,7 +23,7 @@ export const EVIDENCE_ASSEMBLY_TIMEOUT_MS = 60_000;
 const RequestSchema = z.strictObject({ target: SourceTargetSchema, range: TimeRangeSchema, samplingPlan: SamplingPlanSchema, run: EvidenceRunSchema });
 export type WeatherEvidenceRequest = EvidenceRequestIdentity & { signal?: AbortSignal; /** Absolute epoch milliseconds. */ deadline?: number };
 export type WeatherEvidenceDependencies = {
-  store?: WeatherEvidenceStore | null; hourlyStore?: SharedSourceStore | null;
+  metStore?: MetForecastStore | null; store?: WeatherEvidenceStore | null; hourlyStore?: SharedSourceStore | null;
   clock?: () => number; fetcher?: typeof fetch; config?: SourceConfig; metFetcher?: SourceFetcher;
   /** Explicit fixtures only: live failures never activate this path. */
   fixture?: (request: EvidenceRequestIdentity, now: number) => EvidenceBatch;
@@ -141,13 +141,17 @@ export function createWeatherEvidenceLoader(deps: WeatherEvidenceDependencies = 
         batches = deps.fixture ? [deps.fixture(request, started)] : [{ series: [], failures: [failure("gfs", request, "EVIDENCE_FIXTURE_NOT_CONFIGURED")] }];
       } else {
         const metWork = async (): Promise<EvidenceBatch> => {
-          if (!request.samplingPlan.points.some((p) => p.latitude === request.target.latitude && p.longitude === request.target.longitude)) return { series: [], failures: [] };
+          if (request.run.kind === "exact-run" || !request.samplingPlan.points.some((p) => p.latitude === request.target.latitude && p.longitude === request.target.longitude)) return { series: [], failures: [] };
           try {
-            const loaded = await withEvidenceOrigin(new URL(ENDPOINTS.met).origin, controller.signal, () => loadHourlySource("crosscheck", request.target,
-              { config, store: deps.hourlyStore, clock, fetchers: deps.metFetcher ? { crosscheck: deps.metFetcher } : undefined },
-              { clock, started, signal: controller.signal, requestId: "weather-evidence" }));
-            return metSnapshotEvidence(loaded.snapshot, request, loaded.checkedAt);
-          } catch { return { series: [], failures: [{ sourceId: "met-norway", field: null, pointId: null, range: request.range, code: cancellation(), message: "MET证据加载已取消" }] }; }
+            const store = deps.metStore === undefined ? injectedMetStore(deps.hourlyStore) : deps.metStore;
+            const code = !config.enabled.crosscheck ? "SOURCE_DISABLED" : !config.metUserAgent ? "MET_IDENTITY_REQUIRED" : !store ? "CACHE_UNAVAILABLE" : null;
+            if (code) return {series:[],failures:[{sourceId:"met-norway",field:null,pointId:null,range:request.range,code,message:`MET 天气来源：${code}`}]};
+            return await withEvidenceOrigin(new URL(ENDPOINTS.met).origin, controller.signal, () => loadMetEvidenceRange(request,
+              {store:store!,clock,signal:controller.signal,userAgent:config.metUserAgent!,fetcher:deps.fetcher,legacyFetcher:deps.metFetcher}));
+          } catch {
+            const code = controller.signal.aborted ? cancellation() : "PERSISTENCE_FAILED";
+            return {series:[],failures:[{sourceId:"met-norway",field:null,pointId:null,range:request.range,code,message:`MET 天气来源：${code}`}]};
+          }
         };
         batches = await Promise.all([loadProfile("gfs"), loadProfile("cams"), loadProfile("ecmwf"), metWork()]);
       }

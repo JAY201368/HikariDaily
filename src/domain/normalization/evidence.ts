@@ -1,4 +1,5 @@
 import type { EvidenceSample, EvidenceSeries, WeatherEvidence } from "../schemas/evidence";
+import { AIR_UNITS, WEATHER_UNITS } from "../schemas";
 import { HOUR_MS } from "../schemas/primitives";
 
 /** Actual non-null coverage is per series, preserving interior holes. */
@@ -76,3 +77,26 @@ export function evidenceSampleTimes(range: WeatherEvidence["requestedRange"], pr
   const last = preceding ? Math.ceil(end / HOUR_MS) * HOUR_MS : end - 1;
   return Array.from({ length: Math.max(0, Math.floor((last - first) / HOUR_MS) + 1) }, (_, i) => first + i * HOUR_MS);
 }
+
+/** Frozen, previously captured MET hours remain forecast evidence after their hour ends. */
+export function sampleExpired(sample: EvidenceSample, seriesFetchedAt: string, now: number, limit: number) {
+  if (sample.metCapture) {
+    const end = sample.validRange ? Date.parse(sample.validRange.end) : Date.parse(sample.validTime) + HOUR_MS;
+    if (end <= now) return false;
+  } else if (sample.reasonCode === "MET_NOT_CAPTURED") return false;
+  const age = now - Date.parse(sample.metCapture?.validatedAt ?? seriesFetchedAt);
+  return age < 0 || age > limit;
+}
+export function seriesExpired(series: EvidenceSeries, now: number, limit: number) {
+  if (!series.samples.length) {
+    const age = now - Date.parse(series.fetchedAt);
+    return age < 0 || age > limit;
+  }
+  return series.samples.some(sample => sampleExpired(sample,series.fetchedAt,now,limit));
+}
+
+export const coreWeatherFields = ["temperature","weatherCode","precipitation","windSpeed","cloudTotal","visibility"] as const;
+export const uncapturedMetPast = (failure: WeatherEvidence["failures"][number]) =>
+  failure.sourceId === "met-norway" && failure.code === "MET_NOT_CAPTURED";
+
+export const observerEvidenceUnits = { ...WEATHER_UNITS, ...AIR_UNITS, weatherCode: "wmo code", referenceAqi: "USAQI", windFrom: "°" } as const;

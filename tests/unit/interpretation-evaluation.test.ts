@@ -25,9 +25,10 @@ describe('T09 frozen independent execution boundary',()=>{
 });
 
 describe('T09 production parameter provenance',()=>{
-  it('uses the exact complete selected physical configuration and its semantic threshold constraint',()=>{
+  it('preserves the frozen T09 calibration and the v4 spatial interpolation revision',()=>{
     const selected=JSON.parse(readFileSync('research/interpretation/evaluation/physical-parameters.json','utf8'));
-    expect(DEFAULT_PHYSICAL_SUNSET_PARAMETERS).toEqual(selected);
+    expect(selected).toMatchObject({parameterVersion:'physical-sunset-parameters-t09-v3',maximumInterpolationKm:350});
+    expect(DEFAULT_PHYSICAL_SUNSET_PARAMETERS).toEqual({...selected,parameterVersion:'physical-sunset-parameters-t09-v4',maximumInterpolationKm:650});
     expect(selected.opportunityCellScore).toBeLessThanOrEqual(selected.levelThresholds[0]);
     expect(selected.levelThresholds.slice(2)).toEqual([.16,.28]);
     expect(selected.beforeSunsetMinutes).toBe(65);expect(selected.afterSunsetMinutes).toBe(50);

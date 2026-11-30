@@ -9,17 +9,16 @@ import type { WeatherLease, WeatherRuntimeStore } from "../cache/weather-runtime
 import { MAX_SOURCE_AGE_MS, type SharedSourceStore } from "../cache/source-store";
 import { EVIDENCE_ADAPTER_VERSION, EVIDENCE_PROFILES } from "../providers/weather-evidence/fields";
 import { parseWeatherEvidence, type EvidenceBatch } from "../providers/weather-evidence/adapter";
-import { partitionCacheKey, productionEvidencePartitions, PRODUCTION_EVIDENCE_POLICY, weatherRequestUnits, type EvidencePartition } from "../providers/weather-evidence/partitions";
+import { partitionCacheKey, productionEvidencePartitions, weatherRequestUnits, type EvidencePartition } from "../providers/weather-evidence/partitions";
 import { weatherEvidenceRequest } from "../providers/weather-evidence/request";
 import { loadModelMetadata, METADATA_READY_DELAY_MS, METADATA_VALID_MS, meteredEvidenceFetch, waitForRuntime, cancellationCode, type MetadataResult, type RuntimeNetwork } from "./metadata";
 import { MetadataIdentitySchema, MetadataValidationSchema, WeatherRuntimeErrorSchema, createWeatherValidation, type MetadataIdentity, type MetadataValidation, type SourceValidation, type WeatherRuntimeError, type WeatherValidation } from "./validation";
 import { readEvidenceRuntimeConfig, readSourceConfig, type EvidenceRuntimeConfig, type SourceConfig } from "./config";
 import { EVIDENCE_ASSEMBLY_TIMEOUT_MS, createWeatherEvidenceLoader, type WeatherEvidenceRequest, type WeatherEvidenceDependencies } from "./evidence";
-import { loadHourlySource } from "./hourly";
-import { metSnapshotEvidence } from "./evidence-met";
+import { injectedMetStore, loadMetEvidenceRange } from "./met-retention";
 import type { SourceFetcher } from "./types";
 import { createPostgresWeatherRuntimeStore } from "../cache/weather-runtime";
-import { createPostgresSourceStore } from "../cache/postgres-source-store";
+import { createPostgresMetForecastStore, type MetForecastStore } from "../cache/met-forecast-store";
 
 const RequestSchema = z.strictObject({ target: SourceTargetSchema, range: TimeRangeSchema, samplingPlan: SamplingPlanSchema, run: EvidenceRunSchema });
 export const RuntimeEvidenceRecordSchema = z.strictObject({
@@ -31,7 +30,7 @@ export const RuntimeEvidenceRecordSchema = z.strictObject({
 });
 type Record = z.infer<typeof RuntimeEvidenceRecordSchema>;
 export type WeatherEvidenceServiceDependencies = {
-  runtimeStore?: WeatherRuntimeStore | null; hourlyStore?: SharedSourceStore | null; clock?: () => number;
+  metStore?: MetForecastStore | null; runtimeStore?: WeatherRuntimeStore | null; hourlyStore?: SharedSourceStore | null; clock?: () => number;
   fetcher?: typeof fetch; metFetcher?: SourceFetcher; config?: SourceConfig; runtimeConfig?: EvidenceRuntimeConfig;
   fixture?: WeatherEvidenceDependencies["fixture"];
 };
@@ -41,7 +40,7 @@ export async function loadWeatherEvidenceWithValidation(input: WeatherEvidenceRe
   const config = readSourceConfig();
   const persistent = config.mode === "live" && config.cache === "postgres" && !!process.env.HIKARI_DATABASE_URL;
   return createWeatherEvidenceService({ config, runtimeStore: persistent ? createPostgresWeatherRuntimeStore() : null,
-    hourlyStore: persistent ? createPostgresSourceStore() : null })(input);
+    metStore: persistent ? createPostgresMetForecastStore() : null })(input);
 }
 type PartitionResult = EvidenceBatch & { validation: SourceValidation; metadataValidations?: MetadataValidation[] };
 const iso = (time: number) => new Date(time).toISOString();
@@ -143,14 +142,11 @@ export function createWeatherEvidenceService(deps: WeatherEvidenceServiceDepende
     });
     try {
       const runtimeStore = deps.runtimeStore;
-      if (!runtimeStore) {
-        const results = [...partitions.map((p) => unavailable(p.id, EVIDENCE_PROFILES[p.profile].sourceId, "PERSISTENCE_UNAVAILABLE")), unavailable("met-observer", "met-norway", "PERSISTENCE_UNAVAILABLE")];
-        return assemble(request, results, clock());
-      }
-      const network: RuntimeNetwork = { store: runtimeStore, config: runtimeConfig, clock, signal: controller.signal, deadline, fetcher: deps.fetcher };
       const metadata = new Map<string, Promise<MetadataResult>>();
       const loadPartition = async (p: EvidencePartition): Promise<PartitionResult> => {
         const sourceId = EVIDENCE_PROFILES[p.profile].sourceId, key = partitionCacheKey(p, runtimeConfig.accountBucket);
+        if (!runtimeStore) return unavailable(p.id, sourceId, "PERSISTENCE_UNAVAILABLE");
+        const network: RuntimeNetwork = { store: runtimeStore, config: runtimeConfig, clock, signal: controller.signal, deadline, fetcher: deps.fetcher };
         let lease: WeatherLease | undefined, record: Record | null = null;
         try {
           if (!(p.profile === "gfs" ? config.enabled.weather : p.profile === "cams" ? config.enabled.air : config.sunsetEnabled)) return unavailable(p.id, sourceId, "SOURCE_DISABLED");
@@ -227,42 +223,32 @@ export function createWeatherEvidenceService(deps: WeatherEvidenceServiceDepende
         finally { if (lease) await runtimeStore.release(lease).catch(() => undefined); }
       };
       const loadMet = async (): Promise<PartitionResult> => {
-        const key = `weather-runtime-v2:${evidenceDigest({ policy: PRODUCTION_EVIDENCE_POLICY, partition: "met-observer", target: request.target, range: request.range })}`;
-        let lease: WeatherLease | undefined, record: Record | null = null;
+        const fail = (code: WeatherRuntimeError) => unavailable("met-observer", "met-norway", code);
+        const store = deps.metStore === undefined ? injectedMetStore(deps.hourlyStore) : deps.metStore;
+        if (!store && !runtimeStore) return fail("PERSISTENCE_UNAVAILABLE");
+        if (!config.enabled.crosscheck) return fail("SOURCE_DISABLED");
+        if (!config.metUserAgent) return fail("MET_IDENTITY_REQUIRED");
+        if (!store) return fail("CACHE_UNAVAILABLE");
         try {
-          if (!config.enabled.crosscheck) return unavailable("met-observer", "met-norway", "SOURCE_DISABLED");
-          if (!config.metUserAgent) return unavailable("met-observer", "met-norway", "MET_IDENTITY_REQUIRED");
-          if (!deps.hourlyStore) return unavailable("met-observer", "met-norway", "CACHE_UNAVAILABLE");
-          while (!controller.signal.aborted && clock() < deadline) {
-            const parsed = RuntimeEvidenceRecordSchema.safeParse(await runtimeStore.get(key)); record = parsed.success && parsed.data.key === key ? parsed.data : null;
-            if (record && clock() < reuseUntil(record)) {
-              const reused = reuse(record, request, clock(), !!record.errorCode);
-              return { ...reused, failures: [...reused.failures, ...(record.errorCode ? [sourceFailure("met-norway", request, record.errorCode)] : [])],
-                validation: receipt("met-norway", "met-observer", record, record.errorCode ? "failed" : "cache", clock(), record.errorCode ?? (!completeCoverage(record.series, request) ? "COVERAGE_INCOMPLETE" : null)) };
-            }
-            const claimed = await runtimeStore.claim(key, clock(), Math.max(1, Math.min(10_000, deadline - clock())));
-            if (!("lease" in claimed)) { await waitForRuntime(controller.signal); continue; }
-            lease = claimed.lease;
-            const loaded = await loadHourlySource("crosscheck", request.target, { config, store: deps.hourlyStore, clock, fetchers: deps.metFetcher ? { crosscheck: deps.metFetcher } : undefined }, { clock, started, signal: controller.signal, requestId: "weather-evidence-runtime" });
-            const batch = metSnapshotEvidence(loaded.snapshot, request, loaded.checkedAt), now = clock();
-            const sourceError = WeatherRuntimeErrorSchema.safeParse(loaded.snapshot.notes.at(-1));
-            const hasValues = batch.series.some((s) => s.samples.some((v) => v.value !== null));
-            const hasStale = batch.series.some((s) => s.samples.some((v) => v.state === "stale"));
-            let errorCode: WeatherRuntimeError | null = null;
-            if (controller.signal.aborted) errorCode = cancellationCode(network);
-            else if (!hasValues || hasStale) errorCode = sourceError.success ? sourceError.data : !hasValues ? "NO_VALID_SAMPLES" : "HTTP_ERROR";
-            if (!errorCode && !completeCoverage(batch.series, request)) batch.failures.push(sourceFailure("met-norway", request, "COVERAGE_INCOMPLETE"));
-            const next = RuntimeEvidenceRecordSchema.parse({ version: "weather-runtime-record-v2", key, ...batch,
-              series: errorCode && record ? record.series : batch.series, checkedAt: now, validUntil: now + 15 * 60_000, retryAt: errorCode ? now + 15 * 60_000 : 0,
-              metadataIdentity: [], metadataValidUntil: 0, metadataValidations: [], coverageUntil: coverageEnd(batch.series, request), errorCode });
-            if (!await runtimeStore.finish(lease, next, clock())) return unavailable("met-observer", "met-norway", "LEASE_LOST", record);
-            lease = undefined;
-            const reused = reuse(next, request, clock(), !!errorCode);
-            return { ...reused, failures: [...reused.failures, ...(errorCode ? [sourceFailure("met-norway", request, errorCode)] : [])], validation: receipt("met-norway", "met-observer", next, errorCode ? "failed" : "fetch", clock(), errorCode ?? (!completeCoverage(next.series, request) ? "COVERAGE_INCOMPLETE" : null)) };
+          const result = await loadMetEvidenceRange(request, {
+            store, clock, signal: controller.signal, userAgent: config.metUserAgent,
+            fetcher: deps.fetcher, legacyFetcher: deps.metFetcher,
+          });
+          const { series, failures } = result;
+          const missingRanges = failures.flatMap(f => f.field ? [{ field: f.field, range: f.range, code: f.code }] : []);
+          let error = result.error ? WeatherRuntimeErrorSchema.parse(result.error) : null;
+          if (!error && missingRanges.length) {
+            if (missingRanges.every(r => r.code === "MET_NOT_CAPTURED")) error = "MET_NOT_CAPTURED";
+            else if (missingRanges.some(r => r.code === "CACHE_EXPIRED")) error = "CACHE_EXPIRED";
+            else error = "COVERAGE_INCOMPLETE";
           }
-          return unavailable("met-observer", "met-norway", cancellationCode(network), record);
-        } catch { return unavailable("met-observer", "met-norway", controller.signal.aborted ? cancellationCode(network) : "PERSISTENCE_FAILED", record); }
-        finally { if (lease) await runtimeStore.release(lease).catch(() => undefined); }
+          const validation = receipt("met-norway", "met-observer", null, result.error ? "failed" : result.method, result.checkedAt, error);
+          const until = coverageEnd(series, request);
+          return { series, failures, validation: { ...validation, missingRanges, fetchedAt: series[0]?.fetchedAt ?? null,
+            coverageUntil: until === null ? null : iso(until), retryAt: result.nextAllowedAt === null ? null : iso(result.nextAllowedAt) } };
+        } catch {
+          return fail(controller.signal.aborted ? cancellationCode({clock, deadline, signal: controller.signal}) : "PERSISTENCE_FAILED");
+        }
       };
       return assemble(request, await Promise.all([...partitions.map(loadPartition), loadMet()]), clock());
     } finally { clearTimeout(timer); input.signal?.removeEventListener("abort", abort); }

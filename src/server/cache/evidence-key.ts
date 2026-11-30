@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import type { EvidenceRun, SamplingPlan, WeatherEvidence } from "../../domain/schemas/evidence";
+import type { EvidenceSeries, EvidenceRun, SamplingPlan, WeatherEvidence } from "../../domain/schemas/evidence";
 import type { SourceTarget } from "../../domain/normalization/snapshot";
 import type { EvidenceProfile } from "../providers/weather-evidence/fields";
 import { EVIDENCE_ADAPTER_VERSION, EVIDENCE_PROFILES, evidenceFields } from "../providers/weather-evidence/fields";
@@ -21,10 +21,18 @@ export function evidenceCacheKey(profile: EvidenceProfile, request: EvidenceRequ
     ...request, run: effectiveRun, model: EVIDENCE_PROFILES[profile].model,
     fields: evidenceFields(profile, request.samplingPlan.pressureLevelsHpa), timezone: "Asia/Shanghai", units: "metric", cellSelection: "nearest" })}`;
 }
+export function seriesContent({ fetchedAt: _f, checkedAt: _c, ...series }: EvidenceSeries) {
+  if (series.sourceId !== "met-norway") return series;
+  return { ...series, samples: series.samples.map(sample => {
+    if (!sample.metCapture) return sample;
+    const { fetchedAt: _download, validatedAt: _validation, ...facts } = sample.metCapture;
+    return { ...sample, metCapture: facts };
+  }) };
+}
 /** Fetch/check clocks never cause a new analysis identity. Staleness and evidence content do. */
 export function weatherEvidenceId(evidence: Omit<WeatherEvidence, "id">): string {
   const { id: _id, ...content } = evidence as WeatherEvidence;
   return `weather:${evidenceDigest({ ...content,
-    series: evidence.series.map(({ fetchedAt: _f, checkedAt: _c, ...series }) => series),
+    series: evidence.series.map(seriesContent),
   })}`;
 }

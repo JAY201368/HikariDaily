@@ -1,5 +1,6 @@
 import "server-only";
 import type { SourceTarget } from "../../domain/normalization/snapshot";
+import { createPostgresMetForecastStore } from "../cache/met-forecast-store";
 import { createPostgresEvidenceStore, createPostgresSourceStore, createPostgresSunsetStore } from "../cache/postgres-source-store";
 import { createVercelEvidenceStore, createVercelSourceStore, createVercelSunsetStore } from "../cache/vercel-source-store";
 import { readSourceConfig } from "./config";
@@ -26,8 +27,7 @@ export async function loadWeatherEvidence(request: WeatherEvidenceRequest): Prom
   const config = readSourceConfig();
   const postgres = config.mode === "live" && config.cache === "postgres" && process.env.HIKARI_DATABASE_URL;
   const store = config.mode !== "live" ? null : config.cacheNamespace ? createVercelEvidenceStore(config.cacheNamespace) : postgres ? createPostgresEvidenceStore() : null;
-  const hourlyStore = config.mode !== "live" ? null : config.cacheNamespace ? createVercelSourceStore(config.cacheNamespace) : postgres ? createPostgresSourceStore() : null;
-  return createWeatherEvidenceLoader({ config, store, hourlyStore })(request);
+  return createWeatherEvidenceLoader({ config, store, metStore: postgres ? createPostgresMetForecastStore() : null })(request);
 }
 
 type EnhancedSourceOptions = Omit<WeatherEvidenceRequest, "target">;
@@ -44,7 +44,7 @@ export async function loadSources(target: SourceTarget, evidence?: EnhancedSourc
     ? createVercelSunsetStore(config.cacheNamespace)
     : postgres ? createPostgresSunsetStore() : null;
   const legacy = createSourceLoader({
-    config, store, fixture: demoSourceSnapshots, sunsetFixture: demoSunsetField,
+    config, store, metStore: postgres ? createPostgresMetForecastStore() : null, fixture: demoSourceSnapshots, sunsetFixture: demoSunsetField,
     sunsetLoader: createSunsetLoader({ store: sunsetStore }),
     logger: (event) => console.info(JSON.stringify(event)),
   })(target);

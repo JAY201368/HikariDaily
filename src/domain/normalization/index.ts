@@ -17,7 +17,7 @@ function metricAt(snapshot: SourceSnapshot | undefined, epoch: number, group: "w
   const hour = snapshot.hours.find((h) => Date.parse(h.start) === epoch);
   const metric = hour && (hour[group] as Record<string, Metric<number>>)[name];
   if (!metric) return;
-  return metric.value !== null && snapshot.source.status === "stale"
+  return metric.value !== null && !hour?.metCapture && snapshot.source.status === "stale"
     ? { ...metric, state: "stale", notes: [...metric.notes, "来源为允许使用的旧缓存"] } : metric;
 }
 function conflict(name: string, a: number, b: number) {

@@ -10,6 +10,9 @@ import { weatherEvidenceId } from "../../src/server/cache/evidence-key";
 import type { ClaimResult, WeatherRuntimeStore } from "../../src/server/cache/weather-runtime";
 import type { WeatherEvidenceRequest } from "../../src/server/source-loader/evidence";
 import { createPhysicalSunsetSamplingPlan } from "../../src/domain/photography/sunset-physics";
+import { createMemoryMetForecastStore } from "../../src/server/cache/met-forecast-store";
+import { sharedJournalFixture } from "../fixtures/shared-journal";
+import { projectSharedBriefing } from "../../src/server/briefing-service/shared-projection";
 import { parseMet } from "../../src/server/providers/met-norway";
 import { metFixture } from "../fixtures/weather-sources";
 import type { SourceRecord } from "../../src/server/cache/source-store";
@@ -58,7 +61,7 @@ function upstream(req: WeatherEvidenceRequest, clock: () => number) {
     const latitudes = url.searchParams.get("latitude")!.split(",").map(Number), longitudes = url.searchParams.get("longitude")!.split(",").map(Number);
     const body = latitudes.map((latitude, i) => ({ latitude, longitude: longitudes[i], elevation: 0, location_id: i, utc_offset_seconds: 28800,
       hourly_units: Object.fromEntries([["time", "unixtime"], ...fields.map((f) => [f.upstream, f.unit === "W/m2" ? "W/m²" : profile === "cams" && f.field === "aerosolOpticalDepth550" ? "" : f.unit])]),
-      hourly: Object.fromEntries([["time", Array.from({ length: coverageHours }, (_, h) => initial / 1000 + h * 3600)], ...fields.filter((f) => f.upstream !== missing).map((f) => [f.upstream, Array.from({ length: coverageHours }, () => f.field === "weatherCode" ? 1 : f.field === "geopotentialHeight" ? 3000 : 20)])]) }));
+      hourly: Object.fromEntries([["time", Array.from({ length: coverageHours }, (_, h) => Date.parse(req.range.start) / 1000 + h * 3600)], ...fields.filter((f) => f.upstream !== missing).map((f) => [f.upstream, Array.from({ length: coverageHours }, () => f.field === "weatherCode" ? 1 : f.field === "geopotentialHeight" ? 3000 : 20)])]) }));
     expect(clock()).toBeGreaterThanOrEqual(initial);
     return new Response(JSON.stringify(body.length === 1 ? body[0] : body));
   });
@@ -247,6 +250,42 @@ describe("production weather evidence runtime", () => {
     expect(load.mock.calls[0][0].samplingPlan).toEqual(createPhysicalSunsetSamplingPlan({ target: s.req.target, pointId: "observer" }));
     expect(load.mock.calls[0][0].run).toEqual({ kind: "latest-composite" });
     expect(result.checkedAt).toBe(result.validation.checkedAt); expect(result.availability.actualCoverage).toEqual(result.evidence.actualCoverage);
+  });
+  it.each([10,15])("keeps the %i:00 cold-start briefing ready with honest MET coverage and aligned rain alternatives", async hour => {
+    const req = request(), start = initial - 8 * 3_600_000, now = start + hour * 3_600_000;
+    req.range = {start:new Date(start).toISOString(),end:new Date(start + 24 * 3_600_000).toISOString()};
+    const s = setup(req); s.setNow(now); s.setCoverage(25);
+    const config = readSourceConfig({NODE_ENV:"test",MET_NO_USER_AGENT:"HikariDaily https://github.com/hikari-weather/project"});
+    const raw = metFixture();
+    raw.properties.timeseries = raw.properties.timeseries.slice(hour);
+    raw.properties.timeseries.forEach((row,i) => {
+      row.time = new Date(now + i * 3_600_000).toISOString();
+      row.data.next_1_hours.details.precipitation_amount = i === 0 ? 0 : 7;
+    });
+    const metStore = createMemoryMetForecastStore();
+    const fetcher = vi.fn<typeof fetch>((input,options) => new URL(String(input)).hostname === "api.met.no"
+      ? Promise.resolve(Response.json(raw)) : s.fetcher(input,options));
+    const service = createWeatherEvidenceService({clock:s.clock,config,runtimeStore:s.store,metStore,fetcher});
+    const {evidence,validation} = await service(req);
+    const receipt = validation.sourceValidations.at(-1)!;
+    expect(receipt).toMatchObject({method:"fetch",errorCode:"MET_NOT_CAPTURED"});
+    expect(receipt.missingRanges).toContainEqual({field:"temperature",range:{start:req.range.start,end:new Date(now).toISOString()},code:"MET_NOT_CAPTURED"});
+    expect(weatherAvailability(evidence).status).toBe("available");
+    const f = sharedJournalFixture({now:new Date(now).toISOString()}), shared = await f.service(f.location.id);
+    f.models.sunset.input.pointId = "observer";
+    const briefing = () => projectSharedBriefing(f.location,{...f.models,evidence},shared.journal!);
+    const data = briefing();
+    expect(data.state).toBe("ready");
+    expect(data.hours[hour].weather.precipitation).toMatchObject({value:20,state:"conflict",sourceIds:["open-meteo-gfs"],alternatives:[{sourceId:"met-norway",value:0}]});
+    expect(data.hours[0].weather.temperature.notes).toContain("该小时未留存 MET 预报");
+    expect([...s.entries.values()].filter(v => RuntimeEvidenceRecordSchema.safeParse(v.record).success)).toHaveLength(5);
+    evidence.failures.push({sourceId:"met-norway",field:null,pointId:"observer",range:req.range,code:"HTTP_ERROR",message:"MET 请求失败"});
+    expect(briefing().state).toBe("partial");
+    expect(weatherAvailability(evidence).status).toBe("partial");
+    evidence.failures.pop();
+    evidence.series = evidence.series.filter(v => v.field !== "pm10");
+    expect(briefing().state).toBe("partial");
+    expect(weatherAvailability(evidence).status).toBe("partial");
   });
   it("keeps MET observer fields, lineage and clocks through durable cache reuse and failed refresh", async () => {
     const s = setup(), raw = metFixture();

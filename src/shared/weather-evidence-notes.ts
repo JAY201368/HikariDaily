@@ -31,6 +31,7 @@ export function humanizeSeriesNote(note: string): string | null {
 
 const temporalSemanticsLabels = new Map([
   ['instant', '瞬时值'],
+  ['following-hour-category', '后一小时天气类型'],
   ['preceding-hour-sum', '前一小时累计'],
   ['preceding-hour-mean', '前一小时均值'],
   ['preceding-hour-maximum', '前一小时最大值'],
@@ -59,4 +60,8 @@ export function formatLegacyCoverageNote(note: string): string | null {
   const end = legacy[3] === undefined ? undefined : Date.parse(legacy[3]);
   if (!Number.isFinite(start) || (end !== undefined && !Number.isFinite(end))) return null;
   return formatCoverageNote(legacy[1], start, end);
+}
+
+export function formatMetCapture(fetchedAt: string, ended: boolean) {
+  return `${ended ? '已结束时段 · MET 预报留存' : 'MET 小时预报'} · ${shanghaiIso(fetchedAt).slice(0,16).replace('T',' ')} 获取`;
 }

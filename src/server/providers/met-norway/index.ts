@@ -1,9 +1,10 @@
 import "server-only";
 import { z } from "zod";
+import type { MetCapture } from "../../../domain/schemas/primitives";
 import { InstantSchema } from "../../../domain/schemas";
 import { ADAPTER_VERSIONS, SOURCE_IDS, createSnapshot, finishSnapshot, missing } from "../../../domain/normalization/snapshot";
 import type { SourceTarget, FieldSemantics } from "../../../domain/normalization/snapshot";
-import { fetchSource, EMPTY_HTTP } from "../shared/http";
+import { fetchSource, EMPTY_HTTP, type HttpMetadata } from "../shared/http";
 import { coordinate, sourceBase, targetSchema, unavailable, validNumber } from "../shared/values";
 import type { ProviderOptions, ProviderResult } from "../shared/values";
 export const MET_SOURCE = sourceBase(SOURCE_IDS.crosscheck, "MET Norway", "Locationforecast 2.0 complete / ECMWF global", "ECMWF global (MET post-processing)", "全球约9km，部分时段6小时；不拆分累计量", "https://api.met.no/doc/License");
@@ -46,33 +47,78 @@ const MET_FIELDS: Record<string, { field: string; unit: string; timing: FieldSem
   cloudMid: { field: "cloud_area_fraction_medium", unit: "%", timing: "instant" }, cloudHigh: { field: "cloud_area_fraction_high", unit: "%", timing: "instant" },
   precipitation: { field: "precipitation_amount", unit: "mm", timing: "following-hour" },
 };
-export function parseMet(body: unknown, target: SourceTarget, fetchedAt: number) {
-  targetSchema.parse(target);
+export type MetRow = {
+  validTime: string; hasPeriod: boolean;
+  values: Record<string, number | null>; missingReasons: Record<string, string>;
+};
+export type MetEntity = {
+  rows: Record<string, MetRow>; responseReference: MetCapture["responseReference"];
+  providerUpdatedAt: string | null; fetchedAt: number;
+};
+export function parseMetEntity(body: unknown, fetchedAt: number): MetEntity {
   const raw = MetResponseSchema.parse(body);
+  const rows: MetEntity["rows"] = {};
+  for (const item of raw.properties.timeseries) {
+    const validTime = new Date(item.time).toISOString();
+    const period = item.data.next_1_hours;
+    const row: MetRow = { validTime, hasPeriod: !!period, values: {}, missingReasons: {} };
+    for (const [name, config] of Object.entries(MET_FIELDS)) {
+      const value = (config.timing === "following-hour" ? period?.details : item.data.instant.details)?.[config.field];
+      const metric = validNumber(name, value, MET_SOURCE.id);
+      const reason = config.timing === "following-hour" && !period ? "MET_PERIOD_MISSING"
+        : raw.properties.meta.units[config.field] !== config.unit ? "UNIT_MISMATCH"
+        : metric.value === null ? "INVALID_OR_MISSING_VALUE" : null;
+      row.values[name] = reason ? null : metric.value;
+      if (reason) row.missingReasons[name] = reason;
+    }
+    const symbol = period?.summary?.symbol_code;
+    row.values.weatherCode = metWeatherCode(symbol);
+    if (row.values.weatherCode === null) {
+      const sleet = MET_UNREPRESENTABLE_SYMBOLS.some(key => typeof symbol === "string" && key === symbol.replace(/_(day|night|polartwilight)$/, ""));
+      row.missingReasons.weatherCode = !period ? "MET_PERIOD_MISSING" : sleet ? "MET_SLEET_UNREPRESENTABLE" : "UNKNOWN_SYMBOL";
+    }
+    rows[Date.parse(validTime)] = row;
+  }
+  return { rows, fetchedAt, providerUpdatedAt: raw.properties.meta.updated_at ?? null,
+    responseReference: { latitude: raw.geometry.coordinates[1], longitude: raw.geometry.coordinates[0] } };
+}
+export function metDayTemplate(target: SourceTarget, entity: Pick<MetEntity,"providerUpdatedAt" | "responseReference">) {
   const snapshot = createSnapshot({ ...MET_SOURCE }, ADAPTER_VERSIONS.crosscheck, target);
-  snapshot.source.issuedAt = raw.properties.meta.updated_at ?? null;
-  snapshot.grid = { latitude: raw.geometry.coordinates[1], longitude: raw.geometry.coordinates[0] };
+  snapshot.source.issuedAt = entity.providerUpdatedAt;
+  snapshot.grid = entity.responseReference;
   snapshot.notes.push("MET分层云采用独立定义；缺少小时累计时保留缺失", "天气符号近似映射为WMO分类");
-  const rows = new Map(raw.properties.timeseries.map((row) => [Date.parse(row.time), row]));
   for (const [name, config] of Object.entries(MET_FIELDS)) {
     snapshot.semantics[name] = { upstreamField: config.field, unit: config.unit, timing: config.timing, notes: [] };
-    for (const hour of snapshot.hours) {
-      const row = rows.get(Date.parse(hour.start));
-      const value = config.timing === "following-hour" ? row?.data.next_1_hours?.details?.[config.field] : row?.data.instant.details[config.field];
-      (hour.weather as Record<string, ReturnType<typeof missing>>)[name] = raw.properties.meta.units[config.field] !== config.unit
-        ? missing(`${name}: 未知或不兼容单位`) : validNumber(name, value, MET_SOURCE.id);
-    }
   }
   snapshot.semantics.weatherCode = { upstreamField: "next_1_hours.summary.symbol_code", unit: "WMO approximation", timing: "following-hour", notes: ["MET天气类型近似映射"] };
-  for (const hour of snapshot.hours) {
-    const symbol = rows.get(Date.parse(hour.start))?.data.next_1_hours?.summary?.symbol_code;
-    const code = metWeatherCode(symbol);
-    (hour.weather as Record<string, ReturnType<typeof missing>>).weatherCode = code === null
-      ? missing(typeof symbol === "string" && MET_UNREPRESENTABLE_SYMBOLS.includes(symbol.replace(/_(day|night|polartwilight)$/, "") as typeof MET_UNREPRESENTABLE_SYMBOLS[number])
-        ? "MET雨夹雪在公开WMO集合中无等价类型" : "MET未知或缺失symbol_code")
-      : validNumber("weatherCode", code, MET_SOURCE.id, ["由MET下一小时symbol近似映射"]);
+  return snapshot;
+}
+export function metMetric(row: MetRow | undefined, field: string) {
+  const value = row?.values[field];
+  if (value == null) {
+    const reason = row?.missingReasons[field] ?? "MET_NOT_CAPTURED";
+    const metric = missing(reason);
+    if (reason === "MET_SLEET_UNREPRESENTABLE") metric.notes.push("MET雨夹雪在公开WMO集合中无等价类型");
+    return metric;
   }
-  return finishSnapshot(snapshot, fetchedAt);
+  return validNumber(field, value, MET_SOURCE.id, field === "weatherCode" ? ["由MET下一小时symbol近似映射"] : []);
+}
+export function entityCapture(entity: MetEntity, validatedAt = entity.fetchedAt): MetCapture {
+  return { fetchedAt: new Date(entity.fetchedAt).toISOString(), validatedAt: new Date(validatedAt).toISOString(),
+    providerUpdatedAt: entity.providerUpdatedAt, responseReference: entity.responseReference };
+}
+function projectEntity(entity: MetEntity, target: SourceTarget) {
+  const snapshot = metDayTemplate(target, entity);
+  for (const hour of snapshot.hours) {
+    const row = entity.rows[Date.parse(hour.start)];
+    if (row) hour.metCapture = entityCapture(entity);
+    for (const field of Object.keys(snapshot.semantics)) Object.assign(hour.weather, { [field]: metMetric(row, field) });
+  }
+  return finishSnapshot(snapshot, entity.fetchedAt);
+}
+export function parseMet(body: unknown, target: SourceTarget, fetchedAt: number) {
+  targetSchema.parse(target);
+  return projectEntity(parseMetEntity(body, fetchedAt), target);
 }
 /** Caller must supply a real, verified project identity; syntax cannot prove ownership. */
 export function validMetUserAgent(ua: string | undefined): ua is string {
@@ -80,15 +126,25 @@ export function validMetUserAgent(ua: string | undefined): ua is string {
     !/example\.(com|org|net)|localhost|your[-_ ]|placeholder|test@/i.test(ua) &&
     /\S+\s+.*(?:https:\/\/[^\s)]+|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i.test(ua);
 }
-export async function fetchMet(target: SourceTarget, options: ProviderOptions & { userAgent?: string; ifModifiedSince?: string } = {}): Promise<ProviderResult> {
+type MetOptions = ProviderOptions & { userAgent?: string; ifModifiedSince?: string };
+export type MetEntityResult = {kind: "entity"; entity: MetEntity; http: HttpMetadata}
+  | {kind: "failure"; code: string; http: HttpMetadata} | {kind: "not-modified"; http: HttpMetadata};
+export async function fetchMetEntity(target: SourceTarget, options: MetOptions = {}): Promise<MetEntityResult> {
   targetSchema.parse(target);
-  if (!validMetUserAgent(options.userAgent)) return unavailable(MET_SOURCE, ADAPTER_VERSIONS.crosscheck, target, "MET_IDENTITY_REQUIRED", EMPTY_HTTP, true);
+  if (!validMetUserAgent(options.userAgent)) return {kind: "failure", code: "MET_IDENTITY_REQUIRED", http: EMPTY_HTTP};
   const params = new URLSearchParams({ lat: coordinate(target.latitude), lon: coordinate(target.longitude) });
   const headers: Record<string, string> = { "User-Agent": options.userAgent };
   if (options.ifModifiedSince && Number.isFinite(Date.parse(options.ifModifiedSince)) && !/[\r\n]/.test(options.ifModifiedSince)) headers["If-Modified-Since"] = options.ifModifiedSince;
   const result = await fetchSource("met", params, { ...options, headers });
   if (result.kind === "not-modified") return result;
-  if (result.kind === "failure") return unavailable(MET_SOURCE, ADAPTER_VERSIONS.crosscheck, target, result.code, result.http);
-  try { return { kind: "snapshot", snapshot: parseMet(result.body, target, result.fetchedAt), http: result.http }; }
-  catch { return unavailable(MET_SOURCE, ADAPTER_VERSIONS.crosscheck, target, "INVALID_RESPONSE", result.http); }
+  if (result.kind === "failure") return result;
+  if (result.http.status !== 200) return {kind: "failure", code: "INVALID_RESPONSE", http: result.http};
+  try { return { kind: "entity", entity: parseMetEntity(result.body, result.fetchedAt), http: result.http }; }
+  catch { return {kind: "failure", code: "INVALID_RESPONSE", http: result.http}; }
+}
+export async function fetchMet(target: SourceTarget, options: MetOptions = {}): Promise<ProviderResult> {
+  const result = await fetchMetEntity(target, options);
+  if (result.kind === "not-modified") return result;
+  if (result.kind === "failure") return unavailable(MET_SOURCE, ADAPTER_VERSIONS.crosscheck, target, result.code, result.http, result.code === "MET_IDENTITY_REQUIRED");
+  return { kind: "snapshot", snapshot: projectEntity(result.entity, target), http: result.http };
 }
