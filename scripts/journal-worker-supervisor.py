@@ -48,6 +48,7 @@ if os.geteuid() == 0:
     os.setuid(1000)
 children = []
 stopping = False
+unexpected_exit = False
 log('journal-supervisor-started', webOnly=web_only == '1')
 
 def stop(_sig=None, _frame=None):
@@ -69,6 +70,7 @@ try:
         children.append(subprocess.Popen(command, start_new_session=True))
     while not stopping:
         if any(child.poll() is not None for child in children):
+            unexpected_exit = not stopping
             stop()
             break
         time.sleep(0.25)
@@ -83,4 +85,8 @@ try:
 finally:
     stop()
     log('journal-supervisor-stopped', childExitCodes=[child.returncode for child in children])
-sys.exit(0 if all(child.returncode == 0 for child in children) else 1)
+# Next may report SIGTERM as either a signal or its shell status (143).
+# A child that exits before a requested stop must still fail the deployment.
+shutdown_codes = (0, -signal.SIGTERM, 128 + signal.SIGTERM)
+clean_shutdown = not unexpected_exit and all(child.returncode in shutdown_codes for child in children)
+sys.exit(0 if clean_shutdown else 1)
