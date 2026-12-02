@@ -1,0 +1,77 @@
+name: hikari-public-demo
+
+x-service: &service
+  restart: unless-stopped
+  pull_policy: never
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  postgres:
+    <<: *service
+    image: postgres:18.4-alpine
+    environment:
+      POSTGRES_DB: hikari_public_demo
+      POSTGRES_USER: hikari
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a random hexadecimal database password}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "hikari", "-d", "hikari_public_demo"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  hikari-app:
+    <<: *service
+    image: hikari-public-demo:${HIKARI_BUILD_REVISION:?Set the revision of the preloaded image}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HIKARI_PUBLIC_DEMO: "1"
+      HIKARI_DEMO_WEB_ONLY: "0"
+      HIKARI_DATABASE_URL: postgresql://hikari:${POSTGRES_PASSWORD}@postgres:5432/hikari_public_demo
+      HIKARI_CREDENTIAL_KEYS: ${HIKARI_CREDENTIAL_KEYS:?Copy the complete existing credential key ring}
+      HIKARI_APP_ORIGIN: ${HIKARI_APP_ORIGIN:?Set the HTTPS origin}
+      HIKARI_JOURNAL_PINNED_PLACE_IDS: ${HIKARI_JOURNAL_PINNED_PLACE_IDS:?Set the six public demo city IDs}
+      HIKARI_SOURCE_MODE: live
+      HIKARI_SOURCE_CACHE: postgres
+      HIKARI_MET_ENABLED: "true"
+      MET_NO_USER_AGENT: ${MET_NO_USER_AGENT:?Set the existing identifiable project contact}
+      HIKARI_OPEN_METEO_TIER: free
+      HIKARI_OPEN_METEO_LIMIT_MINUTE: ${HIKARI_OPEN_METEO_LIMIT_MINUTE:-500}
+      HIKARI_OPEN_METEO_LIMIT_HOUR: ${HIKARI_OPEN_METEO_LIMIT_HOUR:-4500}
+      HIKARI_OPEN_METEO_LIMIT_DAY: ${HIKARI_OPEN_METEO_LIMIT_DAY:-9000}
+      HIKARI_OPEN_METEO_LIMIT_MONTH: ${HIKARI_OPEN_METEO_LIMIT_MONTH:-250000}
+    ports:
+      - "127.0.0.1:3310:3000"
+    volumes:
+      - journal-data:/data/journal
+    stop_grace_period: 55s
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/api/health', {signal: AbortSignal.timeout(3000)})
+          .then(async response => {
+            if (!response.ok) process.exit(1);
+            const status = await response.json();
+            if (status.ok !== true || status.publicDemo !== true ||
+                status.buildRevision !== process.argv[1] ||
+                status.webOnly !== (process.env.HIKARI_DEMO_WEB_ONLY === '1')) process.exit(1);
+          }).catch(() => process.exit(1));
+        - ${HIKARI_BUILD_REVISION}
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+
+volumes:
+  postgres-data:
+  journal-data:

@@ -1,0 +1,12 @@
+name: hikari-public-demo-preflight
+
+services:
+  hikari-app:
+    environment:
+      HIKARI_DEMO_WEB_ONLY: "1"
+    ports: !reset []
+
+# The rehearsal uses its own volumes and network. Probe HTTP via compose exec.
+networks:
+  default:
+    internal: true

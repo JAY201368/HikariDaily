@@ -1,0 +1,7 @@
+# Use the UUID from the existing locally managed tunnel.
+tunnel: EXISTING_TUNNEL_UUID
+credentials-file: /run/credentials/hikari-cloudflared.service/credentials.json
+ingress:
+  - hostname: hikari.jay2312.top
+    service: http://127.0.0.1:3310
+  - service: http_status:404

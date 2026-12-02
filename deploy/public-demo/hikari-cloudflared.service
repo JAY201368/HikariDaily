@@ -1,0 +1,20 @@
+[Unit]
+Description=Hikari public demo Cloudflare Tunnel
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+DynamicUser=yes
+LoadCredential=config.yml:/etc/hikari/cloudflared/config.yml
+LoadCredential=credentials.json:/etc/hikari/cloudflared/credentials.json
+ExecStartPre=/usr/bin/curl --fail --silent --output /dev/null --max-time 3 http://127.0.0.1:3310/api/health
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate --metrics 127.0.0.1:3311 --config ${CREDENTIALS_DIRECTORY}/config.yml run
+Restart=on-failure
+RestartSec=10s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target
