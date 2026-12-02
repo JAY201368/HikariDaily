@@ -31,17 +31,11 @@ Node.js `>=24.3.0 <25`，`.nvmrc` 为 `24.3.0`；pnpm `11.26.0`。依赖精确�
 
 启动时打印日志目录。此模式只处理本次启动后从网页访问的地点，同一地点重新访问后可沿用已保存的天气、任务和日刊。命令重复执行时复用现有服务。`make stop` 关闭由本工作目录启动的应用及 worker。
 
-## 公网演示站启停
+## 公网演示站与本地开发
 
-[hikari.jay2312.top](https://hikari.jay2312.top/) 通过本机 Cloudflare Tunnel 转发至 `127.0.0.1:3310`。应用与日刊 worker 从 `~/.local/share/hikari-public-demo` 运行，由当前 macOS 用户的 LaunchAgent 管理。
+公网展示站运行在腾讯云新加坡轻量服务器，Cloudflare 命名隧道将原域名转发到该主机。云端 Compose 服务、日志、健康检查和回退操作见[常驻托管指南](PUBLIC_DEMO_HOSTING.md)。[在线体验](https://hikari.jay2312.top/)
 
-| 命令 | 用途 |
-| --- | --- |
-| `make public-start` | 加载已安装的应用和隧道 LaunchAgent |
-| `make public-stop` | 先卸载隧道，再卸载应用及其 worker，公网演示站随即下线 |
-| `make public-restart` | 停止成功后重新启动公网演示站 |
-
-启动和停止命令可重复执行。停止持续到手动启动或下次登录，LaunchAgent 配置仍保留登录时自动加载。应用与隧道日志位于 `~/.config/hikari-public-demo/`。本地开发服务由上节的 `make start` 和 `make stop` 管理，使用端口 `3000`。
+`make public-start`、`make public-stop` 和 `make public-restart` 只控制旧 Mac 上的展示站 LaunchAgent。原站应用与隧道已停止并禁用登录自启，原数据库作为切换时的冻结副本保留。本地开发继续使用 `make start` 和 `make stop`，端口为 `3000`。
 
 ## 后端图与能力扩展
 

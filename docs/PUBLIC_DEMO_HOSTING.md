@@ -1,21 +1,44 @@
 # 六城 Public Demo 常驻托管
 
-北京、上海、广州、深圳、南京、南昌在北京时间 08:00 和 14:00 开始出刊。将 Web、单个 worker 和数据库迁到持续供电的主机，原笔记本合盖后仍可出刊。保持原公网域名，访客可继续读取该域名的浏览器本地计划本。
+[公网展示站](https://hikari.jay2312.top/) 运行在腾讯云新加坡轻量服务器，Web 与一个日刊 worker 在同一容器中运行，PostgreSQL 18.4 使用独立容器与持久卷。北京、上海、广州、深圳、南京、南昌按北京时间 08:00 和 14:00 调度。原域名继续使用同一条 Cloudflare 命名隧道，计划本仍保存在访客浏览器中。
+
+## 云端日常维护
+
+线上应用镜像为 `hikari-public-demo:2cda672`，源码来自 `codex/public-demo-singapore`。发布包安装在 `/opt/hikari-public-demo`。私有环境文件为 `/etc/hikari/public-demo.env`，隧道配置和凭据存放在 `/etc/hikari/cloudflared/`，数据库备份在 `/var/backups/hikari/`。凭据、密钥环和数据库转储仅在私有通道保管和传输。
+
+腾讯云 Ubuntu 镜像的登录用户是 `ubuntu`。在 Mac 上将 `DEMO_HOST` 设为实例控制台的公网 IPv4，执行 `ssh -t -i ~/.ssh/tencent_cloud "ubuntu@$DEMO_HOST" 'sudo -i'`。进入云主机的 root shell 后可用以下命令查看正式服务。
+
+```sh
+cd /opt/hikari-public-demo
+dc() { docker compose -p hikari-public-demo --env-file /etc/hikari/public-demo.env -f docker-compose.yml "$@"; }
+dc ps
+dc logs --tail=60 hikari-app
+systemctl is-active hikari-cloudflared.service
+curl -fsS http://127.0.0.1:3311/ready
+curl -fsS http://127.0.0.1:3310/api/health
+curl -fsS https://hikari.jay2312.top/api/health
+```
+
+公网与回环健康响应应返回相同的 `buildRevision` 和 `startedAt`，以及 `publicDemo: true`、`webOnly: false`。需要重启 Web 和 worker 时执行 `dc restart hikari-app`。出刊后用 `dc exec -T -u node hikari-app node --conditions=react-server --import tsx scripts/journal-worker-status.ts` 查看日刊队列。
+
+切换时的完整备份在云机 `/var/backups/hikari/final-20261203/` 和 Mac 的 `~/.local/share/hikari-public-demo-backups/20261203-singapore-final/`，两处均保留 SHA-256 校验文件和源库核对记录。Mac 上的旧展示站和隧道已停用。若要回切，先停云端隧道及写入端，把最新云库备份恢复到 Mac 的新库并核对，再启动旧站。完整步骤可在源码仓库运行 `git show 2cda672:docs/PUBLIC_DEMO_HOSTING.md` 查看。
+
+## 其他部署选项
 
 | 方案 | 运维与成本 |
 | --- | --- |
 | 1–2 GB Linux VPS + Docker Compose + Cloudflare Tunnel | 单机运行 PostgreSQL 和应用，可选第三个容器运行隧道。主机按月租用，磁盘、备份和补丁自管。2 GB 较方便，1 GB 机器可在相同 CPU 架构的构建机生成镜像，再用 `docker save` / `docker load` 搬运。用 `docker stats` 观察六城出刊高峰。 |
 | Railway Hobby 单副本应用 + PostgreSQL | 应用服务的 Dockerfile 同时启动 Web 和 worker，PG 单独挂持久卷。Hobby 月基础费 5 美元，抵扣资源用量，超额另计。关闭两个服务的 Serverless 休眠，使用平台 HTTPS 域名映射。常驻 demo worker 自行按档期唤醒。 [计费](https://docs.railway.com/pricing/plans) · [休眠设置](https://docs.railway.com/deployments/serverless) |
 
-## 迁移到 VPS
+## 从源码部署到另一台 VPS
 
-以下命令由运维人员在切换窗口执行。目标主机需装好 Docker Engine、Compose v2、curl 和 Python 3，并设置 Docker 随系统启动。示例检出目录为 `/opt/hikari`。发布代码使用已合入本次修复的 `release/public-demo`，该分支含六城 AI 限制、其余地点数据版和账户接口关闭逻辑。构建前核对该版本包含 `src/server/public-demo.ts`、`src/proxy.ts` 和新健康路由。
+以下命令由运维人员在切换窗口执行。目标主机需装好 Docker Engine、Compose v2、curl 和 Python 3，并设置 Docker 随系统启动。示例检出目录为 `/opt/hikari`。此模板用于从源码构建的独立部署。将 `DEMO_SOURCE_BRANCH` 设为已包含六城限制、账户接口保护、对应 Compose 构建配置及健康路由的可检出分支。新加坡现网的预构建镜像和配置目录见上节。
 
 1. **准备目标主机和私有配置。** 使用已集成本次修复的展示分支检出代码。在新机的运维账户执行下列命令，`REPO_URL` 指向项目的 Git 仓库。配置文件与备份均放在 Docker 构建目录外。
 
    ```sh
    sudo install -d -m 700 -o "$(id -un)" /etc/hikari /var/backups/hikari /opt/hikari
-   git clone --branch release/public-demo "$REPO_URL" /opt/hikari
+   git clone --branch "$DEMO_SOURCE_BRANCH" "$REPO_URL" /opt/hikari
    cd /opt/hikari
    umask 077
    install -m 600 deploy/public-demo/.env.demo.example /etc/hikari/public-demo.env
@@ -93,7 +116,7 @@
 
    脚本默认使用系统路由，DHCP 换址后由 cloudflared 重连。运营商要求固定出口时才设置 `HIKARI_TUNNEL_BIND_ADDRESS`，并清理配置文件里的旧 `edge-bind-address`。宿主探针默认访问 `127.0.0.1:3311/ready`，200 表示已有注册连接，503 表示连接数为零。改端口时同时设置 runner 的 `HIKARI_TUNNEL_METRICS_ADDR` 与探针的 `HIKARI_HEALTH_TUNNEL_URL`。[Cloudflare 隧道指标](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/monitor-tunnels/metrics/)
 
-## 告警与切换验收
+## 源码部署模板的告警与切换验收
 
 `scripts/public-demo-healthcheck.sh` 输出一行 JSON 和退出码，0 表示探针通过。HTTP 状态 000 表示连接或请求失败。可用 `HIKARI_HEALTH_ORIGIN_URL` 调整源站探测地址。加 `--compose` 后从容器内运行只读 worker status，加 `--worker` 则使用宿主仓库的 Node 与该实例环境。返回未关闭的过期 V3 run 数和本档缺少已发布 AI 刊头的城市 ID。按原稿评估时刻判定档期，并核对刊头绑定的活动模型配置版本，凌晨不要求 AI 刊。此检查仅观察已落库的刊头，阅读器还会根据当前气象与知识状态评估适用性。
 
@@ -110,7 +133,7 @@ PATH=/usr/local/bin:/usr/bin:/bin
 - 运行 `dc exec -T -u node hikari-app node --conditions=react-server --import tsx scripts/journal-worker-status.ts` 查看队列、表大小、过期未租用缓存和 V3 运行数。核对六城的晨刊、午刊，及任一非六城地点的数据版。确认账户 API 关闭、计划本仍使用原域名下的本地数据。
 - 切换中止时先停新隧道与新 worker，再把路由切回旧 connector 并启动原机。新机已接受写入时，先冻结并保存新库，核对切换点后的数据差异再回切，保持单一写入端。
 
-## 存储保留和冷归档
+## 源码部署模板的存储保留和冷归档
 
 worker 启动 60 秒后清理一次，之后每小时清理，每类每轮最多 200 行，跳过其他事务持锁的行。已派发／释放的天气请求保留 7 天；未完成预留及有请求引用的缓存继续保留。运行缓存与来源缓存过期后保留 24 小时，运行缓存还遵守重试冷却。已释放的空租约孤行可直接回收。用量的分钟、小时、日、月桶分别保留 48 小时、14 天、90 天和 400 天。MET HTTP 与逐日预报按各自的 `purge_at` 回收，活动租约保护对应日期。
 
