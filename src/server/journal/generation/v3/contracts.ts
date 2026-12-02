@@ -24,10 +24,11 @@ export type DirectorDecisionWire = z.infer<typeof DirectorDecisionWireSchema>;
 export const EditorialPlanV3Schema = z.strictObject({
     protocol: z.literal(JOURNAL_V3_PROTOCOL), truthDigest: z.string().length(64), configVersion: z.number().int().positive(),
     evidenceId: z.string().min(1), knowledgeDigest: z.string().length(64), decision: DirectorDecisionWireSchema,
-    briefVersion: z.literal('editorial-v1').optional(), fusion: FusionResultSchema, prefixDigest: z.string().length(64),
+    briefVersion: z.enum(['editorial-v1', 'editorial-v2']).optional(), fusion: FusionResultSchema, prefixDigest: z.string().length(64),
 });
 export type EditorialPlanV3 = z.infer<typeof EditorialPlanV3Schema>;
-export type StablePrefixV3 = Readonly<{system: string; user: string}>;
+export type EditorialTiming = {closedDay: boolean; sunsetPast: boolean};
+export type StablePrefixV3 = Readonly<{system: string; user: string; timing?: EditorialTiming}>;
 export const ChiefEditorResponseSchema = z.strictObject({
     status: z.enum(['pass', 'revised']), notes: z.array(z.string().max(240)).max(6).optional(),
     revisedFrontPage: FrontPageDispatchSchema.optional(),

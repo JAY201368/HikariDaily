@@ -2,7 +2,7 @@ import 'server-only';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { InstantSchema } from '../../../domain/schemas/primitives';
-import { V3IdentitySchema, V3ItemSchema, V3ProgressSchema, type V3Checkpoint, type V3CheckpointStore, type V3Identity, type V3Item, V3UsageSchema } from '../generation/v3/checkpoint';
+import { V3CloseStatusSchema, V3IdentitySchema, V3ItemSchema, V3ProgressSchema, type V3Checkpoint, type V3CheckpointStore, type V3Identity, type V3Item, V3UsageSchema } from '../generation/v3/checkpoint';
 import { digest, fail, parsePublic } from './contracts';
 
 type Options = {pool: Pool; identity: V3Identity; assertLeaseAndAuthority: (client: PoolClient, identity: V3Identity) => Promise<void>; now?: () => number};
@@ -56,6 +56,7 @@ export function createPgJournalV3CheckpointStore({pool, identity: input, assertL
                 const snapshot = await load(client, runId);
                 if (!snapshot) return fail('TARGET_CHANGED');
                 if (now() >= Date.parse(snapshot.deadlineAt)) throw Error('JOURNAL_V3_DEADLINE');
+                if (snapshot.progress.status === 'failed') throw Error('JOURNAL_V3_RUN_CLOSED');
                 const oldProgress = digest(snapshot.progress);
                 const oldItems = new Map(Object.values(snapshot.items).map(item => [item.key, digest(item)]));
                 const result = update(snapshot);
@@ -70,16 +71,27 @@ export function createPgJournalV3CheckpointStore({pool, identity: input, assertL
                 return result;
             });
         },
+        async close(runId, status) {
+            await transaction(async client => {
+                const snapshot = await load(client, runId);
+                if (snapshot?.progress.status !== 'running' && snapshot?.progress.status !== 'assembled') return;
+                await client.query('UPDATE journal_v2_runs SET status=$2,version=version+1,updated_at=now() WHERE run_id=$1',
+                    [runId, V3CloseStatusSchema.parse(status)]);
+            });
+        },
     };
 }
 async function saveItem(client: PoolClient, runId: string, item: V3Item) {
     const kind = item.key === 'director' ? 'analysis' : item.key === 'chief-editor' ? 'review' : 'section';
     const state = 'state' in item ? item.state : item.plan ? 'VERIFIED' : 'PENDING';
     const physicalState = state === 'VERIFIED' || state === 'DRAFT' ? 'ACCEPTED' : state === 'CORRECTION' ? 'REPAIR_PENDING' : state;
-    await client.query(`INSERT INTO journal_v2_items(run_id,item_key,kind,state,payload_json,content_digest,revision)
-        VALUES ($1,$2,$3,$4,$5,$6,1) ON CONFLICT(run_id,item_key) DO UPDATE SET state=EXCLUDED.state,
+    const repairCount = 'attempts' in item ? Math.min(2, Math.max(0, item.attempts - 1)) : 0;
+    const issues = 'issues' in item ? item.issues.slice(0, 16) : [];
+    await client.query(`INSERT INTO journal_v2_items(run_id,item_key,kind,state,payload_json,content_digest,repair_count,issues_json,revision)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,1) ON CONFLICT(run_id,item_key) DO UPDATE SET state=EXCLUDED.state,
+        repair_count=EXCLUDED.repair_count,issues_json=EXCLUDED.issues_json,
         payload_json=EXCLUDED.payload_json,content_digest=EXCLUDED.content_digest,revision=journal_v2_items.revision+1,
-        version=journal_v2_items.version+1,updated_at=now()`, [runId,item.key,kind,physicalState,item,digest(item)]);
+        version=journal_v2_items.version+1,updated_at=now()`, [runId,item.key,kind,physicalState,item,digest(item),repairCount,JSON.stringify(issues)]);
 }
 
 /** Read accounting even after the lease or deadline has expired. The immutable

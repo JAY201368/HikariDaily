@@ -4,9 +4,10 @@ import type { FusionParameters } from '../../../../domain/photography/fusion';
 import { callSiteModel, SiteModelError, type SiteModelExecution, type SiteModelRequest } from '../../model';
 import type { SiteHttpStageParams } from '../../model/profile-settings';
 import { digest, JournalStoreError } from '../../store/contracts';
+import type { DiagnosticEvent } from '../../store/diagnostics';
 import type { KnowledgeSelection, ModelArtifact } from '../contracts';
 import { readUniqueModelJson } from '../model-json';
-import { applyChiefResponse, chiefPrompt, ChiefEditorWireSchema } from './chief-editor';
+import { applyChiefResponse, chiefPrompt, ChiefEditorWireSchema, ChiefResponseError } from './chief-editor';
 import type { V3Checkpoint, V3CheckpointStore, V3Identity, V3Unit, V3Usage } from './checkpoint';
 import { DirectorDecisionWireSchema, genres, JOURNAL_V3_LIMITS as limits, JOURNAL_V3_PROTOCOL,
     JournalEditorialSchema, type EditorialPlanV3, type Genre, type JournalEditorial, type StablePrefixV3, type UnitDraft, type UnitId } from './contracts';
@@ -16,6 +17,7 @@ import { buildTruthPacket, type TruthPacket } from './truth-packet';
 import { validateUnitHard } from './validate';
 
 export type JournalV3Stage = 'director' | 'authoring' | 'chief-editor' | 'assembly';
+type CallDiagnostic = Omit<Extract<DiagnosticEvent, {step: 'v3-call-failed'}>, 'step' | 'retrying'> & {attemptWillRetry: boolean};
 export type JournalV3Options = {
     identity: V3Identity; models: ModelArtifact; storedEvidenceId?: string; knowledge: readonly KnowledgeSelection[]; fusionParameters?: FusionParameters;
     store: V3CheckpointStore; model: {provider: 'codex-subscription'} | {provider: 'openai-compatible'; maxInFlightPerRun?: number; stageParams?: SiteHttpStageParams; escalationModel?: string | null};
@@ -23,9 +25,10 @@ export type JournalV3Options = {
     callModel?: typeof callSiteModel; verifyAuthority?: (signal: AbortSignal) => Promise<void>; authorizeDispatch?: SiteModelRequest['authorize'];
     claimStartedAt?: number; proposedRunId?: string; signal?: AbortSignal; now?: () => number;
     onStage?: (stage: JournalV3Stage) => void;
+    onCallDiagnostic?: (event: CallDiagnostic) => Promise<void> | void;
 };
 export type JournalV3Result = {editorial: JournalEditorial; plan: EditorialPlanV3; runId: string; usage: V3Usage; technicalRetriesUsed: number; deadlineAt: string};
-type Task = {purpose: string; stage: keyof SiteHttpStageParams; prompt: StablePrefixV3; schema: Record<string, unknown>;
+type Task = {purpose: CallDiagnostic['purpose']; stage: keyof SiteHttpStageParams; prompt: StablePrefixV3; schema: Record<string, unknown>;
     keys: string[]; repair?: boolean; warm?: () => void; start?: () => void};
 class Exhausted extends Error {}
 function settle(usage: V3Usage, execution?: SiteModelExecution) {
@@ -66,15 +69,32 @@ class Edition {
         if (this.options.verifyAuthority) await interruptible(this.options.verifyAuthority(this.signal), this.signal);
         this.signal.throwIfAborted();
     }
-    async call(task: Task): Promise<unknown> {
+    async reportFault(task: Task, fault: SiteModelError | ChiefResponseError, execution: SiteModelExecution | undefined, attemptWillRetry: boolean) {
+        const state = execution?.receipt?.dispatchState;
+        const stages = {analysis: 'director', editorial: 'authoring', review: 'chief-editor'} as const;
+        try {
+            await this.options.onCallDiagnostic?.({stage: stages[task.stage], purpose: task.purpose, code: fault.code,
+                dispatchState: state === 'dispatched' || state === 'not-dispatched' ? state : 'unknown',
+                retryClass: fault instanceof SiteModelError ? fault.retryClass : null, attemptWillRetry,
+                durationMs: execution?.durationMs ?? null});
+        } catch { /* Attempt diagnostics are best effort and never authorize another call. */ }
+    }
+    async call(task: Task) {
         const {options, signal} = this;
         const http = options.model.provider === 'openai-compatible' ? options.model : undefined;
         for (;;) {
             await this.verify();
-            const delay = await this.change(({progress}) => {
+            const delay = await this.change(({progress, items}) => {
                 if (progress.status !== 'running') throw Error('JOURNAL_V3_RUN_CLOSED');
                 const remaining = progress.retryNotBeforeAt ? Date.parse(progress.retryNotBeforeAt) - this.now() : 0;
                 if (remaining > 0) return remaining;
+                if (task.purpose === 'v3-chief-editor' && task.repair) {
+                    const chief = items['chief-editor'];
+                    if (chief?.key !== 'chief-editor' || chief.state !== 'CORRECTION' || chief.repairReserved)
+                        throw new Exhausted('JOURNAL_V3_CHIEF_ENVELOPE');
+                    // A takeover cannot silently repeat a repair whose dispatch is uncertain.
+                    chief.repairReserved = true;
+                }
                 progress.usage.calls++;
                 progress.usage.unknownUsageCalls++;
                 return 0;
@@ -106,13 +126,16 @@ class Edition {
                 fault = error;
                 execution = error.execution;
             }
-            let retry: boolean;
+            let retry = false;
             try {
                 await this.verify();
-                retry = await this.change(({progress}) => {
+                retry = await this.change(({progress, items}) => {
                     settle(progress.usage, execution);
                     if (fault?.retryClass !== 'transport' || progress.technicalRetriesUsed >= limits.technicalRetries) return false;
                     const backoff = [10_000, 30_000, 60_000][progress.technicalRetriesUsed++];
+                    const chief = items['chief-editor'];
+                    if (task.purpose === 'v3-chief-editor' && task.repair && chief?.key === 'chief-editor')
+                        delete chief.repairReserved;
                     const retryAt = Date.parse(execution?.receipt?.retryAfterAt ?? '') || 0;
                     progress.retryNotBeforeAt = new Date(Math.max(Date.parse(progress.retryNotBeforeAt ?? '') || 0, this.now() + backoff, retryAt)).toISOString();
                     return true;
@@ -121,12 +144,17 @@ class Edition {
                 // Retired attempts can still record the provider's cancellation in their audit.
                 if (fault?.code === 'SITE_MODEL_CANCELLED' && error instanceof JournalStoreError && error.code === 'LEASE_LOST') throw fault;
                 throw error;
+            } finally {
+                if (fault) await this.reportFault(task, fault, execution, retry);
             }
             if (retry) continue;
             if (fault?.retryClass === 'transport') throw new Exhausted('JOURNAL_V3_TECHNICAL_RETRIES_EXHAUSTED', {cause: fault});
             if (fault && fault.retryClass !== 'format') throw fault;
-            if (!output) return null;
-            try { return readUniqueModelJson(output); } catch { return null; }
+            let raw: unknown = null;
+            if (output) {
+                try { raw = readUniqueModelJson(output); } catch { /* The stage handles an invalid response. */ }
+            }
+            return {raw, execution};
         }
     }
 }
@@ -144,14 +172,16 @@ async function direct(edition: Edition, scopeDigest: string) {
         const frozen = row.plan ?? options.base?.plan;
         if (frozen) {
             const result = compile(frozen.decision);
-            const verified = frozen.briefVersion ? result.plan : compileDirectorDecision(frozen.decision,
-                buildTruthPacket(options.models, options.knowledge, true), options.models, binding, options.fusionParameters, true).plan;
+            const legacy = frozen.briefVersion === undefined;
+            const verified = frozen.briefVersion === result.plan.briefVersion ? result.plan : compileDirectorDecision(frozen.decision,
+                legacy ? buildTruthPacket(options.models, options.knowledge, true) : packet,
+                options.models, {...binding, briefVersion: frozen.briefVersion}, options.fusionParameters, legacy).plan;
             if (digest(verified) !== digest(frozen)) throw Error('JOURNAL_V3_FROZEN_PLAN_CHANGED');
-            if (!row.plan || !frozen.briefVersion) await edition.change(s => { s.items.director = {...row, plan: result.plan}; });
+            if (!row.plan || frozen.briefVersion !== result.plan.briefVersion) await edition.change(s => { s.items.director = {...row, plan: result.plan}; });
             return result;
         }
         if (row.attempts > limits.directorRepairs) throw new Exhausted('JOURNAL_V3_DIRECTOR_EXHAUSTED');
-        const raw = await edition.call({stage: 'analysis', purpose: 'v3-director', keys: ['director'], prompt: directorPrompt(packet, row.issues),
+        const {raw} = await edition.call({stage: 'analysis', purpose: 'v3-director', keys: ['director'], prompt: directorPrompt(packet, row.issues),
             repair: row.attempts > 0, schema: responseSchema(DirectorDecisionWireSchema)});
         let result: ReturnType<typeof compile>;
         try { result = compile(raw); }
@@ -180,8 +210,9 @@ async function writeUnit(edition: Edition, prefix: StablePrefixV3, id: UnitId, w
         if (!polish && row.state !== 'PENDING') return;
         const keys = edition.packet.unitKeys[id];
         let next: V3Unit;
+        let terminalFault: Exhausted | undefined;
         try {
-            const raw = await edition.call({purpose: polish ? 'v3-polish-repair' : 'v3-author', keys: [id], stage: 'editorial',
+            const {raw} = await edition.call({purpose: polish ? 'v3-polish-repair' : 'v3-author', keys: [id], stage: 'editorial',
                 prompt: authorPrompt(prefix, id, keys, row.issues, row.revision), schema: unitSchema(id),
                 repair: row.attempts > 0 || polish, ...warmup});
             const parsed = validateUnitHard(id, raw, keys);
@@ -190,9 +221,11 @@ async function writeUnit(edition: Edition, prefix: StablePrefixV3, id: UnitId, w
                 : {...row, attempts, state: polish || attempts > limits.unitRepairs ? 'FAILED' : 'PENDING', draft: null, revision: null, issues: parsed.issues};
         } catch (error) {
             if (!(error instanceof Exhausted)) throw error;
+            if (id === 'front-page' || edition.options.onlyGenres?.length === 1) terminalFault = error;
             next = {...row, state: 'FAILED', draft: null, revision: null, issues: [error.message]};
         }
         await edition.change(s => { s.items[row.key] = next; });
+        if (terminalFault) throw terminalFault;
     }
 }
 
@@ -220,7 +253,9 @@ async function writeUnits(edition: Edition, prefix: StablePrefixV3, units: UnitI
 
 async function polish(edition: Edition, prefix: StablePrefixV3, units: UnitId[]) {
     const snapshot = await edition.change(s => s);
-    if (snapshot.items['chief-editor']) return;
+    const previous = snapshot.items['chief-editor'];
+    if (previous?.key === 'chief-editor' && previous.state === 'VERIFIED') return;
+    if (previous?.key === 'chief-editor' && previous.state === 'FAILED') throw new Exhausted('JOURNAL_V3_CHIEF_INVALID');
     const drafts: Partial<Record<UnitId, UnitDraft>> = {};
     for (const id of units) {
         const {state, draft} = unitRow(snapshot, id);
@@ -228,18 +263,31 @@ async function polish(edition: Edition, prefix: StablePrefixV3, units: UnitId[])
     }
     if (!edition.options.base && !drafts['front-page']) throw new Exhausted('JOURNAL_V3_HEADLINE_EXHAUSTED');
     if (Object.keys(drafts).length === 0) return;
-    const raw = await edition.call({purpose: 'v3-chief-editor', stage: 'review', keys: Object.keys(drafts),
-        prompt: chiefPrompt(prefix, drafts, edition.options.base?.editorial), schema: responseSchema(ChiefEditorWireSchema)});
-    let outcomes: ReturnType<typeof applyChiefResponse>;
-    try { outcomes = applyChiefResponse(raw, drafts, edition.packet.unitKeys); }
-    catch { throw new Exhausted('JOURNAL_V3_CHIEF_INVALID'); }
-    await edition.change(s => {
-        for (const [id, outcome] of outcomes) {
-            const row = unitRow(s,id);
-            s.items[row.key] = {...row, ...outcome};
+    let envelopeIssues = previous?.key === 'chief-editor' ? previous.envelopeIssues : undefined;
+    for (let attempt = previous ? 1 : 0; ; attempt++) {
+        const task: Task = {purpose: 'v3-chief-editor', stage: 'review', keys: Object.keys(drafts), repair: attempt > 0,
+            prompt: chiefPrompt(prefix, drafts, edition.options.base?.editorial, envelopeIssues), schema: responseSchema(ChiefEditorWireSchema)};
+        const {raw, execution} = await edition.call(task);
+        let outcomes: ReturnType<typeof applyChiefResponse>;
+        try { outcomes = applyChiefResponse(raw, drafts, edition.packet.unitKeys); }
+        catch (error) {
+            if (!(error instanceof ChiefResponseError)) throw error;
+            const retry = error.code === 'JOURNAL_V3_CHIEF_ENVELOPE' && attempt < limits.polishRepairs;
+            await edition.reportFault(task, error, execution, retry);
+            if (!retry) throw new Exhausted(error.code);
+            envelopeIssues = error.issues;
+            await edition.change(s => { s.items['chief-editor'] = {key: 'chief-editor', state: 'CORRECTION', envelopeIssues: error.issues}; });
+            continue;
         }
-        s.items['chief-editor'] = {key: 'chief-editor', state: 'VERIFIED'};
-    });
+        await edition.change(s => {
+            for (const [id, outcome] of outcomes) {
+                const row = unitRow(s,id);
+                s.items[row.key] = {...row, ...outcome};
+            }
+            s.items['chief-editor'] = {key: 'chief-editor', state: 'VERIFIED'};
+        });
+        return;
+    }
 }
 function assemble(edition: Edition, s: V3Checkpoint, units: UnitId[]) {
     const base = edition.options.base?.editorial;
@@ -295,7 +343,8 @@ export async function runJournalV3(options: JournalV3Options): Promise<JournalV3
         options.onStage?.('assembly');
         return result;
     } catch (error) {
-        if (error instanceof Exhausted) await edition.change(s => { s.progress.status = 'failed'; });
+        if (error instanceof Exhausted || (error instanceof Error && error.message === 'JOURNAL_V3_DEADLINE'))
+            await options.store.close(run.runId, 'failed').catch(() => {});
         throw error;
     } finally { clearTimeout(timer); controller.abort(); }
 }

@@ -18,7 +18,7 @@ const solarPeriods = [
 type LightComponent = ModelArtifact['photography']['components'][number];
 const knownLight = (c: LightComponent) => c.directDiffuse.value !== null && c.contrast.value !== null;
 
-function solarPeriodLines(solar: ModelArtifact['solar'], components: LightComponent[]) {
+function solarPeriodLines(solar: ModelArtifact['solar'], components: LightComponent[], assessedMs?: number) {
     const coverage = coalesce(components.map(c => ({range: c.range, value: knownLight(c)})));
     return solarPeriods.flatMap(([key, period, phase, altitude]) => {
         const primary = solar[key];
@@ -27,7 +27,8 @@ function solarPeriodLines(solar: ModelArtifact['solar'], components: LightCompon
         return ranges.map(range => {
             const fullyKnown = coverage.some(c => c.value && Date.parse(c.range.start) <= Date.parse(range.start) &&
                 Date.parse(c.range.end) >= Date.parse(range.end));
-            return `${period}${fullyKnown ? phases[phase] : altitude} ${rangeText(range)}`;
+            const ended = assessedMs !== undefined && Date.parse(range.end) <= assessedMs;
+            return `${period}${fullyKnown ? phases[phase] : altitude} ${rangeText(range)}${ended ? '（已结束）' : ''}`;
         });
     });
 }
@@ -104,9 +105,29 @@ export type TruthPacket = ReturnType<typeof buildTruthPacket>;
 // Old frozen director angles can contain verbatim diagnostic labels.
 const diagnosticPhrases = ['模型等级', '窗口资格', '合格等待窗口', '低角度起伏窗口', '来源分歧', '覆盖缺失', '缺项', '美国标准AQI', '不作承诺'];
 
-/** A separate projection of the evidence. Never pass director diagnostics through as copy. */
-export function buildEditorialBrief(models: ModelArtifact, packet: TruthPacket, fusion: FusionResult, angle: string) {
+export function editorialTiming({photography, sunset, solar}: ModelArtifact, packet: TruthPacket, fusion: FusionResult) {
+    const assessedMs = Date.parse(photography.assessedAt);
+    const waits = sunset.windows.filter(w => w.status !== 'past' && w.qualification === 'eligible' && w.remainingLevel !== null && w.remainingRange &&
+        (w.waitingValue === 'worthwhile' || w.waitingValue === 'nearby'));
+    const sunsetPast = sunset.selection.state === 'past';
+    const daylight = photography.components.filter(c => c.phase !== 'night');
+    // Missing light coverage alone cannot close a daytime edition.
+    const daylightEnded = daylight.length > 0 && daylight.every(c => Date.parse(c.range.end) <= assessedMs) &&
+        !(solar.sunset && Date.parse(solar.sunset) > assessedMs) &&
+        solarPeriods.every(([key]) => (solar.occurrences?.[key] ?? (solar[key] ? [solar[key]] : []))
+            .every(range => Date.parse(range.end) <= assessedMs));
+    const sunsetEnded = sunset.evaluationRanges.every(range => Date.parse(range.end) <= assessedMs);
+    const closedDay = (!packet.windows.length && !waits.length && (sunsetPast || (daylightEnded && sunsetEnded))) ||
+        (sunsetPast && !fusion.mainWindowIds.length && !fusion.waitingWindowIds.length);
+    return {assessedMs, waits, closedDay, sunsetPast};
+}
+
+/** A separate projection of the evidence. The v1 rendering is used only to verify frozen plans. */
+export function buildEditorialBrief(models: ModelArtifact, packet: TruthPacket, fusion: FusionResult, angle: string,
+    version: 'editorial-v1' | 'editorial-v2' = 'editorial-v2', timing = editorialTiming(models, packet, fusion)) {
     const {evidence, solar, sunset, photography} = models;
+    const {assessedMs, waits, closedDay, sunsetPast} = timing;
+    const historical = version === 'editorial-v1';
     const lighting = coalesce(photography.components.map(c => {
         const light = knownLight(c) ? [phases[c.phase], lightCharacterLabel(c.directDiffuse.value), contrastLabel(c.contrast.value)]
             : [neutralPhases[c.phase], '光线未知', '反差未知'];
@@ -122,8 +143,17 @@ export function buildEditorialBrief(models: ModelArtifact, packet: TruthPacket, 
         const subject = w.goal === 'blue-city' ? '城市天际轮廓' : PHOTOGRAPHY_GOALS[w.goal].title;
         return `${genreLabels[w.genre]} ${w.range}（${light ? subject + '，' + light.value : subject}）`;
     }).join('；') || '无';
-    const waits = sunset.windows.filter(w => w.status !== 'past' && w.qualification === 'eligible' && w.remainingLevel !== null && w.remainingRange &&
-        (w.waitingValue === 'worthwhile' || w.waitingValue === 'nearby'));
+    const remaining = lighting.filter(l => Date.parse(l.range.end) > assessedMs);
+    const noOutdoorLight = !remaining.length || (!packet.windows.length && !waits.length &&
+        !photography.components.some(c => c.phase !== 'night' && Date.parse(c.range.end) > assessedMs));
+    const lightingLines = historical ? ['各时段可能遇到的光线：', ...lighting.map(l => `${rangeText(l.range)} ${l.value}`)] : [
+        ...(remaining.length ? ['截稿后剩余时段可能遇到的光线：'] : []),
+        ...remaining.map(l => {
+            const start = Date.parse(l.range.start) < assessedMs ? photography.assessedAt : l.range.start;
+            return `${rangeText({start, end: l.range.end})} ${l.value}`;
+        }),
+        ...(noOutdoorLight ? ['截稿时间已过今日主要户外光线时段，剩余时段无可用外拍窗口。'] : []),
+    ];
     const sunsetOutlook = {available: '可以为晚霞留出时间', nearby: '适合就近看看', 'no-opportunity': '无需专程等候',
         unknown: '天边能否出彩还摸不准，无需专程等候', blocked: '留在室内', past: '今天可等的时段已过'};
     const strength = fusion.sunset.physicalScore;
@@ -132,19 +162,20 @@ export function buildEditorialBrief(models: ModelArtifact, packet: TruthPacket, 
     const byKey = new Map(packet.windows.map(w => [w.key, w.range]));
     return [
         `日期 ${evidence.target.localDate} 仅供背景参考，页眉已有日期与时段。截稿 ${clock(photography.assessedAt)}，全刊使用北京时间。`,
+        ...(!historical && closedDay ? ['今日状态：日落与户外拍摄时段均已结束，严禁向读者推荐在截稿前已过去的钟点出门拍摄；全刊转为今日收尾回顾、室内/夜间可拍思路或次日准备建议。'] : []),
         ...editorialWeatherLines(models),
         ...(rainInForecast(models) ? [wetSurfaceAdvice] : []),
         `日出 ${solar.sunrise ? clock(solar.sunrise) : '无对应事件'}，日落 ${solar.sunset ? clock(solar.sunset) : '无对应事件'}。`,
-        ...solarPeriodLines(solar, photography.components),
-        '各时段可能遇到的光线：', ...lighting.map(l => `${rangeText(l.range)} ${l.value}`),
+        ...solarPeriodLines(solar, photography.components, historical ? undefined : assessedMs),
+        ...lightingLines,
         ...editorialRiskLines([...photography.risks, ...sunset.risks]),
         ...boundaries.filter(b => b.value !== 'eligible').map(b => `${rangeText(b.range)} ${b.value === 'blocked' ? '户外拍摄停下，改在室内拍' : '户外条件还不清楚，不安排外拍'}。`),
         `各题材主推时段：${describe(fusion.mainWindowIds, true)}。`, `可等的其他拍摄时段：${describe(fusion.waitingWindowIds)}。`,
-        `晚霞：${sunsetOutlook[sunset.selection.state]}。`,
+        `晚霞：${sunsetOutlook[!historical && closedDay ? 'past' : sunset.selection.state]}。`,
         ...(sunsetLevel !== null ? [`全天云层着色条件：${PHYSICAL_SUNSET_WORDS[sunsetLevel]}。`] : []),
         ...waits.map(w => `${rangeText(w.remainingRange!)} ${w.waitingValue === 'worthwhile' ? '值得等晚霞' : '就近看天边'}。`),
-        ...(sunset.peak ? [`天边局部最有看头的时间 ${clock(sunset.peak.at)}，方位 ${sunset.peak.azimuthRange.join('–')}°。`] : []),
-        ...(diagnosticPhrases.some(word => angle.replaceAll(' ', '').includes(word)) ? [] :
+        ...(sunset.peak && (historical || (!sunsetPast && Date.parse(sunset.peak.at) > assessedMs)) ? [`天边局部最有看头的时间 ${clock(sunset.peak.at)}，方位 ${sunset.peak.azimuthRange.join('–')}°。`] : []),
+        ...((!historical && closedDay) || diagnosticPhrases.some(word => angle.replaceAll(' ', '').includes(word)) ? [] :
             [`编辑立意（拍摄安排以各题材主推时段为准）：${angle}`]),
         '案头摄影资料（授权键仅用于 knowledgeKeys）：',
         ...packet.sources.map(s => {
