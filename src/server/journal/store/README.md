@@ -27,7 +27,9 @@ belong to the generation validator; successful storage is not that validation.
    from the injected clock. It uses `0` before 08:00, `8` from 08:00, and `14` from
    14:00. `enqueueScheduledCheck(placeId)` enqueues only the `8` and `14` checks.
    `requestWeatherRecheck` attaches a supplemental revision to the current visit
-   hour. Revision zero is unique per date and hour. Sequences start with the ordinal
+   hour. Its `oncePerCheckHour` option deduplicates the reason across every revision
+   for the place, date and hour. `availableAt` sets the earliest claim time.
+   Revision zero is unique per date and hour. Sequences start with the ordinal
    `checkHour + 1` and remain unique when revisions are present. A later slot
    supersedes unfinished earlier checks. Backfill dates are explicit.
 3. `claim({ kind?, leaseMs })` returns a `Lease` or `null`. The lease carries a
@@ -184,7 +186,11 @@ from their recorded expiry, so discovering an old crash does not restart its
 waiting period. The fourth failure remains `failed`. `restartFailed(dayKey, jobId)`
 starts an explicit new retry cycle only for the still-current target and retains
 all historical attempts. It rechecks config/knowledge for generation jobs.
-`inspectJob(jobId)` exposes bounded state/attempt metadata without lease tokens,
+`inspectJob(jobId)` includes V3 run status, usage and per-item physical and logical
+states, attempts, repairs, issues and update times. Terminal generation transitions
+close open checkpoint runs in the same transaction. A successful check or publication
+clears the job's current failure and preserves the attempt history.
+It exposes bounded state/attempt metadata without lease tokens,
 raw prompts, credentials or provider exception text. It is a server-only recovery
 and diagnostics API, not an HTTP route.
 

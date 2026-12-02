@@ -272,8 +272,8 @@ function footerUnknownSummary(body: Body, briefing: Briefing) {
 }
 
 function editorialNotice(journal: SharedJournalRead) {
-    if (journal.editorialDisabled) return '本站编辑部今日暂歇笔墨（站点尚未启用 AI 撰稿），本期以天气与摄影数据版为您播报光影与气象实况。';
-    if (scheduledEditionSlot(journal.projectedAt) === null) return '夜色还未退场，总编与编辑部也在等第一杯早茶落肚。晨刊将于北京时间 08:00 准时付印；在这之前，今日光线、气象图谱与候选拍摄时段已经提前就位，早起赶光的您不妨先按图索骥。';
+    if (journal.editorialDisabled) return '本站编辑部今日暂歇笔墨（站点尚未启用 AI 撰稿），本期以天气与摄影数据版为您播报光影与气象预报。';
+    if (scheduledEditionSlot(journal.projectedAt) === null) return '夜色还未退场，总编与编辑部也在等第一杯早茶落肚。晨刊将于北京时间 08:00 开始编印；在这之前，今日光线、气象图谱与候选拍摄时段已经提前就位，早起赶光的您不妨先按图索骥。';
     if (journal.status === 'preparing') return journal.latest
         ? '编辑部正伏案赶稿，本期总编手记与外拍专栏正在准备中，墨迹稍干便为您呈上；此刻光线图谱与候选时段已先一步就位。'
         : '当地天气与首期日刊正在准备中，编辑部已架好机器，还请稍坐片刻。';

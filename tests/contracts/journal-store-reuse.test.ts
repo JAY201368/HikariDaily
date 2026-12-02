@@ -146,8 +146,14 @@ database('journal object reuse and independent hourly receipts in isolated Postg
     const duplicate=structuredClone(n.input.verification);duplicate.observedSeriesClocks.push(duplicate.observedSeriesClocks[0]);
     const missing=structuredClone(n.input.verification);missing.observedSeriesClocks.pop();
     const {metadataValidations:omitted,...oldSchema}=n.input.verification;void omitted;
-    for(const verification of [badClocks,duplicate,missing,oldSchema,{...n.input.verification,privateKey:'forbidden'}])
+    for(const verification of [badClocks,duplicate,missing,oldSchema,{...n.input.verification,privateKey:'forbidden'}]) {
       await expect(store.completeReusedCheck(n.lease,{...n.input,verification:verification as typeof n.input.verification})).rejects.toMatchObject({code:'INVALID_PUBLIC_PAYLOAD'});
+      await expect(store.completeCheck(n.lease,{weather:n.input.weather,analysis:f.analysis,projection:n.input.projection,
+        generation:null,verification:verification as typeof n.input.verification})).rejects.toMatchObject({code:'INVALID_PUBLIC_PAYLOAD'});
+    }
+    await expect(store.completeCheck(n.lease,{weather:n.input.weather,analysis:f.analysis,projection:n.input.projection,
+      generation:null,verification:badClocks,reuseContext:{verification:n.input.verification,computationInputs:f.computationInputs}}))
+      .rejects.toMatchObject({code:'INVALID_PUBLIC_PAYLOAD'});
     await unchanged(f);await store.completeReusedCheck(n.lease,n.input);
   });
   it('enforces latest-check CAS, single completion, full retained target CAS and late leases',async()=>{

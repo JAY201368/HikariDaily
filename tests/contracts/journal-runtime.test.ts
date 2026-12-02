@@ -42,7 +42,7 @@ import {
     syntheticKnowledge,
     emptyKnowledge,
 } from '../fixtures/journal-generation/synthetic';
-import { createWeatherValidation } from '../../src/server/source-loader/validation';
+import { createWeatherValidation, type SourceValidation } from '../../src/server/source-loader/validation';
 import { weatherEvidenceId } from '../../src/server/cache/evidence-key';
 import { evidenceCoverage } from '../../src/domain/normalization/evidence';
 import { weatherAvailability } from '../../src/server/source-loader/place-evidence';
@@ -112,6 +112,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         options: {
             model?: ReturnType<typeof syntheticModel>;
             loadChange?: (e: ReturnType<typeof generationFixture>['evidence']) => void;
+            sourceValidations?: () => SourceValidation[];
             knowledge?: typeof syntheticKnowledge;
             execute?: typeof executeLeasedJournalGeneration;
             prepare?: typeof prepareJournalCheck;
@@ -155,7 +156,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
                     evidence: e,
                     checkedAt: now().toISOString(),
                     availability: weatherAvailability(e),
-                    validation: createWeatherValidation(e, clock, []),
+                    validation: createWeatherValidation(e, clock, options.sourceValidations?.() ?? []),
                 };
             },
         });
@@ -197,6 +198,74 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
     async function drainChecks(s: ReturnType<typeof setup>) {
         while (await s.scheduler.checkOne()) {}
     }
+    function emptyObserver(e: ReturnType<typeof generationFixture>['evidence'], code: string) {
+        e.series = [];
+        e.actualCoverage = [];
+        e.comparisons = [];
+        e.failures = [{sourceId: 'fixture-source', pointId: 'observer', field: null, range: e.requestedRange, code, message: code}];
+    }
+
+    it.each(['scheduler','reader'] as const)('registers one paced same-slot weather recovery through the %s', async path => {
+        const retryAt = clock + 180_000;
+        const s = setup({
+            paceWeatherChecks: true,
+            loadChange: e => {
+                emptyObserver(e, 'TIMEOUT');
+                e.failures[0].message = `Timeout at ${now().toISOString()}`;
+            },
+            sourceValidations: () => [{sourceId: 'fixture-source', partition: 'observer', requestKind: 'weather', method: 'failed',
+                checkedAt: now().toISOString(), errorCode: 'TIMEOUT', retryAt: new Date(retryAt).toISOString(),
+                metadataIdentity: [], metadataValidUntil: null, fetchedAt: null, coverageUntil: null, chargedUnits: 0}],
+        });
+        // Stop this worker immediately after committing its original check.
+        if (path === 'reader') vi.spyOn(s.store, 'requestWeatherRecheck').mockRejectedValueOnce(Error('worker stopped'));
+        else await pool.query("UPDATE site_inference_configs SET enabled=false WHERE id='site'");
+        await s.visit();
+        await s.scheduler.checkOne();
+        expect((await workCounts(s.id)).weather).toBe(path === 'reader' ? 1 : 2);
+        const wake = vi.fn();
+        const reader = createJournalReader(s.store, {wake, parameters: s.parameters, knowledgeAuthority: knowledge.authority});
+        await reader.read(s.key, {registerRefresh: false});
+        expect((await workCounts(s.id)).weather).toBe(path === 'reader' ? 1 : 2);
+        const reads = await Promise.all(Array.from({length: 4}, () => reader.read(s.key)));
+        expect(reads.filter(r => r.weatherRefresh?.created)).toHaveLength(path === 'reader' ? 1 : 0);
+        expect(wake).toHaveBeenCalledTimes(path === 'reader' ? 1 : 0);
+        const recovery = reads[0].weatherRefresh!;
+        expect(await s.store.inspectJob(recovery.jobId)).toMatchObject({status: 'queued', availableAt: new Date(retryAt).toISOString()});
+        expect(await nextRetryAt(s.store, undefined, true)).toEqual(new Date(retryAt));
+        clock = retryAt - 1;
+        expect(await s.scheduler.checkOne()).toBe(false);
+        clock++;
+        expect(await s.scheduler.checkOne()).toBe(true);
+        const recovered = await reader.read(s.key);
+        expect(recovered.weatherRefresh).toEqual({...recovery, created: false});
+        expect(recovered.latest?.evidenceId).not.toBe(reads[0].latest?.evidenceId);
+        // A later revision with another reason/evidence ID cannot reset the hourly cap.
+        await recheck(s, 'independent refresh');
+        clock += 60_000;
+        await s.scheduler.checkOne();
+        expect((await reader.read(s.key)).weatherRefresh).toEqual({...recovery, created: false});
+        expect((await workCounts(s.id)).weather).toBe(3);
+        expect(s.loads).toBe(3);
+    });
+
+    it('preserves an exhausted check when a reader discovers transient empty weather', async () => {
+        at('02:00');
+        const s = setup({loadChange: e => emptyObserver(e, 'NETWORK_ERROR')});
+        vi.spyOn(s.store, 'requestWeatherRecheck').mockRejectedValueOnce(Error('worker stopped'));
+        await s.visit();
+        await s.scheduler.checkOne();
+        const job = await recheck(s, 'another reason');
+        for (const delay of [60_000, 300_000, 900_000, 0]) {
+            const lease = (await s.store.claim({kind: 'check', leaseMs: 60_000, placeId: s.id}))!;
+            await s.store.failAttempt(lease, {code: 'upstream-unavailable'});
+            clock += delay;
+        }
+        expect((await s.scheduler.reader.read(s.key)).weatherRefresh).toEqual({...job, created: false});
+        expect(await s.store.inspectJob(job.jobId)).toMatchObject({status: 'failed', attempt: 4, retryCycle: 0});
+        expect(await s.scheduler.checkOne()).toBe(false);
+        expect((await workCounts(s.id)).weather).toBe(2);
+    });
 
     it('paces queued weather checks across worker instances and edition boundaries', async () => {
         const first = setup({ paceWeatherChecks: true });
@@ -1006,7 +1075,10 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(await workCounts(s.id)).toEqual({weather: 2, ai: 1, refresh: 0});
 
         at('14:00');
+        expect(await read()).toMatchObject({status: 'data-only', edition: null, recordedEdition: morning.recordedEdition,
+            body: {mode: 'data-only', editorial: null}});
         expect(await s.scheduler.tick()).toMatchObject({checksCreated: 1});
+        expect(await read()).toMatchObject({status: 'preparing', edition: null, recordedEdition: morning.recordedEdition});
         await drainChecks(s);
         const afternoonTarget = await s.store.read(s.key);
         if (afternoonTarget.status !== 'available' || !afternoonTarget.latest) throw Error('Missing afternoon check');
@@ -1014,7 +1086,9 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(weatherEvidenceId(afternoonWeather!.weather)).toBe(weatherEvidenceId(morningWeather!.weather));
         expect(await jobFor(s.id)).not.toBe(morningJob);
         at('14:01');
-        expect(await read()).toMatchObject({status: 'published', backgroundUpdating: true, edition: morning.edition});
+        expect(await read()).toMatchObject({status: 'preparing', backgroundUpdating: true, edition: null,
+            recordedEdition: morning.recordedEdition, body: {mode: 'data-only', editorial: null}});
+        expect(await workCounts(s.id)).toEqual({weather: 3, ai: 2, refresh: 0});
         await s.scheduler.generateOne();
         const afternoon = await read();
         expect(afternoon).toMatchObject({status: 'published', backgroundUpdating: false,
@@ -1208,7 +1282,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         const risk = await s.scheduler.reader.read(s.key);
         expect(risk).toMatchObject({
             status: 'preparing', backgroundUpdating: true, edition: null, recordedEdition: {slot: 'morning'},
-            invalidationReasons: ['photography-judgment-changed'],
+            body: {mode: 'data-only', editorial: null}, auditId: null, refreshEventId: null,
         });
         expect(risk.body?.risks.length).toBeGreaterThan(0);
         expect(risk.body?.timeline.mainWindowIds).toEqual([]);
@@ -1330,8 +1404,18 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         );
     }, 120000);
     it('v5 restores refresh provenance and audit while quarantining execution; rehashed orphan and computation tampering are rejected', async () => {
-        const s = setup();
+        at('07:30');
+        const morningStart = Date.parse('2026-11-17T08:00:00+08:00');
+        const s = setup({loadChange: e => {
+            if (clock < morningStart) emptyObserver(e, 'NETWORK_ERROR');
+        }});
         await s.visit();
+        await drainChecks(s);
+        expect(await workCounts(s.id)).toEqual({weather: 2, ai: 0, refresh: 0});
+        clock += 60_000;
+        expect(await s.scheduler.checkOne()).toBe(true);
+        at('08:00');
+        await s.scheduler.tick();
         await drainChecks(s);
         await s.scheduler.generateOne();
         const state = await s.store.read(s.key);
@@ -1438,6 +1522,11 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
                 ).toBe('0');
             }
             await restoreJournalBackup(restored, backup, { authority: pool, isolatedTarget: true });
+            const preMorning = await targetPool.query(`SELECT sequence FROM journal_checks
+                WHERE place_id=$1 AND check_hour=0 AND recheck_reason=$2`, [s.id, digest({kind:'weather-unavailable',slot:'pre-morning'})]);
+            expect(preMorning.rowCount).toBe(1);
+            const restoredCheck = await restored.getCompletedCheck(s.key, Number(preMorning.rows[0].sequence));
+            expect(restoredCheck?.weather.failures[0].code).toBe('NETWORK_ERROR');
             expect(
                 (
                     await targetPool.query(
@@ -2058,7 +2147,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             successful_editions:'0',last_published_at:null,
         });
         expect((await pool.query('SELECT status,deadline_at FROM journal_v2_runs WHERE job_id=$1', [jobId])).rows)
-            .toEqual([{status:'assembled',deadline_at:new Date(started+600_000)}]);
+            .toEqual([{status:'failed',deadline_at:new Date(started+600_000)}]);
         const job = await s.store.inspectJob(jobId);
         expect(job).toMatchObject({
             status:'failed',attempt:1,failure:{code:'timeout'},
