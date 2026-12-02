@@ -322,15 +322,15 @@ describe("enhanced weather evidence (synthetic regression, not live coverage)", 
   });
   it("keeps MET cache/identity protection and records its common ECMWF upstream", async () => {
     const metConfig = readSourceConfig({ NODE_ENV: "test", MET_NO_USER_AGENT: "HikariDaily https://github.com/hikari-weather/project" });
-    const metFetcher = vi.fn(async () => ({ kind: "snapshot" as const, snapshot: parseMet(metFixture(), request.target, FETCHED_AT), http: { status: 200, expires: null, lastModified: null, retryAfter: null } }));
-    const noStore = await createWeatherEvidenceLoader({ config: metConfig, fetcher: fetcher(), metFetcher, clock: () => FETCHED_AT })(request);
+    const metFetcher = vi.fn(async () => ({ kind: "snapshot" as const, snapshot: parseMet(metFixture(), request.target, start), http: { status: 200, expires: null, lastModified: null, retryAfter: null } }));
+    const noStore = await createWeatherEvidenceLoader({ config: metConfig, fetcher: fetcher(), metFetcher, clock: () => start })(request);
     expect(metFetcher).not.toHaveBeenCalled(); expect(noStore.failures.some((f) => f.sourceId === "met-norway" && f.code === "CACHE_UNAVAILABLE")).toBe(true);
-    const result = await createWeatherEvidenceLoader({ config: metConfig, fetcher: fetcher(), metFetcher, hourlyStore: { get: async () => null, set: async () => undefined }, clock: () => FETCHED_AT })(request);
+    const result = await createWeatherEvidenceLoader({ config: metConfig, fetcher: fetcher(), metFetcher, hourlyStore: { get: async () => null, set: async () => undefined }, clock: () => start })(request);
     expect(metFetcher).toHaveBeenCalledOnce();
     expect(result.series.find((s) => s.sourceId === "met-norway")!).toMatchObject({ issuedAt: null, runIdentity: "unavailable", upstreamLineage: ["ecmwf-ifs"] });
     expect(result.comparisons.some((c) => c.commonUpstream.includes("ecmwf-ifs") && !c.independent)).toBe(true);
     const exact = await createWeatherEvidenceLoader({ config: metConfig, fetcher: fetcher(), metFetcher,
-      hourlyStore: { get: async () => null, set: async () => undefined }, clock: () => FETCHED_AT })(
+      hourlyStore: { get: async () => null, set: async () => undefined }, clock: () => start })(
       {...request, run: {kind:"exact-run", issuedAt:"2026-10-23T00:00:00Z"}});
     expect(metFetcher).toHaveBeenCalledOnce();
     expect(exact.series.some(s => s.sourceId === "met-norway")).toBe(false);

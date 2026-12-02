@@ -2136,7 +2136,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         expect(job).toMatchObject({status:'failed',attempt:1,attempts:[{outcome:'failed'}]});
         expect(job?.failure).toEqual({code:'rate-limited'});
         expect(job?.attempts[0].diagnostics?.map(entry => entry.event)).toContainEqual({
-            step:'generation-failed',reason:'JOURNAL_V3_TECHNICAL_RETRIES_EXHAUSTED',
+            step:'generation-failed',reason:'JOURNAL_V3_TECHNICAL_RETRIES_EXHAUSTED',causeCode:'SITE_MODEL_RATE_LIMITED',
         });
         expect(await nextRetryAt(s.store)).toBeNull();
         expect(model.calls).toHaveLength(1);
