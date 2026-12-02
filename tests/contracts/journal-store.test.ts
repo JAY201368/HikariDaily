@@ -290,8 +290,8 @@ database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
     const first=await claim('generate');
     const runId=await openRun(first,'assembled'), updatedAt=nowPlus(0);
     await pool.query(`INSERT INTO journal_v2_items(run_id,item_key,kind,state,payload_json,updated_at)
-      VALUES($1,'unit:landscape','section','REPAIR_PENDING',$2,$3)`,
-      [runId,{state:'CORRECTION',attempts:2,issues:['missing reference']},updatedAt]);
+      VALUES($1,'unit:landscape','section','REPAIR_PENDING',$2,$3),($1,'chief-editor','review','FAILED',$4,$3)`,
+      [runId,{state:'CORRECTION',attempts:2,issues:['missing reference']},updatedAt,{state:'FAILED',envelopeIssues:['invalid review envelope']}]);
     await store.failAttempt(first,{code:'worker-error'});
     expect(await store.inspectJob(first.jobId)).toMatchObject({status:'retry_wait',v3Runs:[{status:'assembled'}]});
     clock+=60_000;
@@ -316,8 +316,10 @@ database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
     expect(await store.inspectJob(lease.jobId)).toMatchObject({
       status:'published',failure:null,attempts:[{failure:{code:'worker-error'}},{failure:null}],
       v3Runs:[{runId,status:'completed',protocolVersion:'journal-pipeline-v3',createdAt:updatedAt,updatedAt:nowPlus(0),
-        technicalRetriesUsed:0,usage:{calls:0},items:[{itemKey:'unit:landscape',kind:'section',physicalState:'REPAIR_PENDING',
-          logicalState:'CORRECTION',attempts:2,repairCount:1,issues:['missing reference'],updatedAt}]}],
+        technicalRetriesUsed:0,usage:{calls:0},items:[
+          {itemKey:'chief-editor',issues:['invalid review envelope']},
+          {itemKey:'unit:landscape',kind:'section',physicalState:'REPAIR_PENDING',logicalState:'CORRECTION',
+            attempts:2,repairCount:1,issues:['missing reference'],updatedAt}]}],
     });
   });
   for(const crashed of ['leased','generating','validating','ready'] as const)it(`recovers generate crash at ${crashed} without accepting its old candidate/fence`,async()=>{

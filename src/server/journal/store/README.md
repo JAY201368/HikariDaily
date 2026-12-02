@@ -119,7 +119,9 @@ The original `completeCheck` retains its existing same-ID invalidation condition
 Verification uses the accepted source-loader `WeatherValidationSchema`, including
 metadata validations and exact per-series fetch/check clocks. A bound digest fixes
 the check ID, place/date, sequence, completion time, evidence, projection, computation
-identity and receipt. `getCompletedCheck(dayKey, sequence)` validates the receipt
+identity and receipt. Data-only checks pass the loader's `verification` directly
+to `completeCheck` with `generation: null`. Migration 034 allows the receipt to
+bind a null computation identity. `getCompletedCheck(dayKey, sequence)` validates the receipt
 and rebuilds normalized current weather with the real clocks, while `getEvidence`
 returns the unchanged original weather and analysis. Top-level weather IDs are
 normalized to the actual content identity during clock reconstruction.

@@ -205,7 +205,11 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         e.failures = [{sourceId: 'fixture-source', pointId: 'observer', field: null, range: e.requestedRange, code, message: code}];
     }
 
-    it.each(['scheduler','reader'] as const)('registers one paced same-slot weather recovery through the %s', async path => {
+    it.each([
+        {path: 'scheduler', enabled: false},
+        {path: 'reader', enabled: true},
+        {path: 'reader', enabled: false},
+    ])('registers one paced same-slot weather recovery through the $path with generation enabled=$enabled', async ({path, enabled}) => {
         const retryAt = clock + 180_000;
         const s = setup({
             paceWeatherChecks: true,
@@ -219,12 +223,12 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         });
         // Stop this worker immediately after committing its original check.
         if (path === 'reader') vi.spyOn(s.store, 'requestWeatherRecheck').mockRejectedValueOnce(Error('worker stopped'));
-        else await pool.query("UPDATE site_inference_configs SET enabled=false WHERE id='site'");
+        if (!enabled) await pool.query("UPDATE site_inference_configs SET enabled=false WHERE id='site'");
         await s.visit();
         await s.scheduler.checkOne();
         expect((await workCounts(s.id)).weather).toBe(path === 'reader' ? 1 : 2);
         const wake = vi.fn();
-        const reader = createJournalReader(s.store, {wake, parameters: s.parameters, knowledgeAuthority: knowledge.authority});
+        const reader = createJournalReader(createGenerationStore({pool, now}), {wake, parameters: s.parameters, knowledgeAuthority: knowledge.authority});
         await reader.read(s.key, {registerRefresh: false});
         expect((await workCounts(s.id)).weather).toBe(path === 'reader' ? 1 : 2);
         const reads = await Promise.all(Array.from({length: 4}, () => reader.read(s.key)));
@@ -1403,7 +1407,7 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             }),
         );
     }, 120000);
-    it('v5 restores refresh provenance and audit while quarantining execution; rehashed orphan and computation tampering are rejected', async () => {
+    it('v5 restores data-only receipts, refresh provenance and audit while quarantining execution and rejecting tampering', async () => {
         at('07:30');
         const morningStart = Date.parse('2026-11-17T08:00:00+08:00');
         const s = setup({loadChange: e => {
@@ -1415,7 +1419,23 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
         clock += 60_000;
         expect(await s.scheduler.checkOne()).toBe(true);
         at('08:00');
+        await pool.query("UPDATE site_inference_configs SET enabled=false WHERE id='site'");
         await s.scheduler.tick();
+        await drainChecks(s);
+        expect(await workCounts(s.id)).toEqual({weather: 3, ai: 0, refresh: 0});
+        const dataOnlyChecks = (await pool.query(`SELECT sequence,check_hour,computation_identity,verification,verification_digest
+            FROM journal_checks WHERE place_id=$1 ORDER BY sequence`, [s.id])).rows;
+        expect(dataOnlyChecks.map(check => check.check_hour)).toEqual([0, 0, 8]);
+        for (const row of dataOnlyChecks) {
+            const check = await s.store.getCompletedCheck(s.key, Number(row.sequence));
+            expect(row.computation_identity).toBeNull();
+            expect(row.verification_digest).toMatch(/^[a-f0-9]{64}$/);
+            expect(row.verification).toEqual(createWeatherValidation(check!.weather, Date.parse(check!.weatherCheckedAt), []));
+            expect(check!.verification).toEqual(row.verification);
+        }
+        clock += 60_000;
+        await pool.query("UPDATE site_inference_configs SET enabled=true WHERE id='site'");
+        await s.scheduler.reader.read(s.key);
         await drainChecks(s);
         await s.scheduler.generateOne();
         const state = await s.store.read(s.key);
@@ -1527,6 +1547,10 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
             expect(preMorning.rowCount).toBe(1);
             const restoredCheck = await restored.getCompletedCheck(s.key, Number(preMorning.rows[0].sequence));
             expect(restoredCheck?.weather.failures[0].code).toBe('NETWORK_ERROR');
+            for (const row of dataOnlyChecks) {
+                const restoredDataOnly = await restored.getCompletedCheck(s.key, Number(row.sequence));
+                expect(restoredDataOnly?.verification).toEqual(row.verification);
+            }
             expect(
                 (
                     await targetPool.query(

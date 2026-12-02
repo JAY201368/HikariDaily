@@ -932,7 +932,7 @@ export class JournalStore<B,A,P,G=unknown> {
           'logicalState',COALESCE(i.payload_json->>'state',CASE WHEN i.item_key='director' THEN
             CASE WHEN i.payload_json->>'plan' IS NULL THEN 'PENDING' ELSE 'VERIFIED' END END),
           'attempts',i.payload_json->'attempts','repairCount',GREATEST(i.repair_count,(i.payload_json->>'attempts')::int-1),
-          'issues',COALESCE(i.payload_json->'issues',i.issues_json),'updatedAt',i.updated_at) ORDER BY i.item_key)
+          'issues',COALESCE(i.payload_json->'issues',i.payload_json->'envelopeIssues',i.issues_json),'updatedAt',i.updated_at) ORDER BY i.item_key)
           FROM journal_v2_items i WHERE i.run_id=r.run_id),'[]'::jsonb)) ORDER BY r.created_at,r.run_id)
         FROM journal_v2_runs r WHERE r.job_id=j.id AND r.protocol_version='journal-pipeline-v3'),'[]'::jsonb) AS v3_runs
       FROM journal_jobs j WHERE j.id=$1`,[jobId])).rows[0];
