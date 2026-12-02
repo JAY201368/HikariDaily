@@ -21,6 +21,9 @@ stop:
 public-start:
 	@set -e; domain="gui/$$(id -u)"; \
 	for agent in app tunnel; do \
+		if [ "$$agent" = tunnel ]; then \
+			python3 scripts/local-services.py wait-ready --url http://127.0.0.1:3310/ --timeout 45; \
+		fi; \
 		label="$(PUBLIC_AGENT_PREFIX).$$agent"; \
 		if ! launchctl print "$$domain/$$label" >/dev/null 2>&1; then \
 			launchctl bootstrap "$$domain" "$$HOME/Library/LaunchAgents/$$label.plist"; \

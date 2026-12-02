@@ -1,0 +1,87 @@
+name: hikari-public-demo
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  postgres:
+    <<: *service
+    image: postgres:${POSTGRES_MAJOR:-16}-alpine
+    environment:
+      POSTGRES_DB: hikari_public_demo
+      POSTGRES_USER: hikari
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a private hexadecimal database password}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "hikari", "-d", "hikari_public_demo"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  hikari-app:
+    <<: *service
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        HIKARI_INSTALL_CODEX: "0"
+        HIKARI_BUILD_REVISION: ${HIKARI_BUILD_REVISION:?Set the Git revision being built}
+    image: hikari-public-demo:${HIKARI_BUILD_REVISION}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HIKARI_PUBLIC_DEMO: "1"
+      HIKARI_DATABASE_URL: postgresql://hikari:${POSTGRES_PASSWORD}@postgres:5432/hikari_public_demo
+      HIKARI_CREDENTIAL_KEYS: ${HIKARI_CREDENTIAL_KEYS:?Supply the original credential key ring}
+      HIKARI_APP_ORIGIN: ${HIKARI_APP_ORIGIN:?Set the public HTTPS origin}
+      HIKARI_JOURNAL_PINNED_PLACE_IDS: ${HIKARI_JOURNAL_PINNED_PLACE_IDS:?Set the six city IDs}
+      HIKARI_SOURCE_MODE: live
+      HIKARI_SOURCE_CACHE: postgres
+      HIKARI_MET_ENABLED: ${HIKARI_MET_ENABLED:-true}
+      MET_NO_USER_AGENT: ${MET_NO_USER_AGENT:?Supply a real project contact}
+      HIKARI_OPEN_METEO_TIER: free
+      HIKARI_OPEN_METEO_LIMIT_MINUTE: ${HIKARI_OPEN_METEO_LIMIT_MINUTE:-500}
+      HIKARI_OPEN_METEO_LIMIT_HOUR: ${HIKARI_OPEN_METEO_LIMIT_HOUR:-4500}
+      HIKARI_OPEN_METEO_LIMIT_DAY: ${HIKARI_OPEN_METEO_LIMIT_DAY:-9000}
+      HIKARI_OPEN_METEO_LIMIT_MONTH: ${HIKARI_OPEN_METEO_LIMIT_MONTH:-250000}
+    ports:
+      - "127.0.0.1:3310:3000"
+    volumes:
+      - journal-data:/data/journal
+    stop_grace_period: 55s
+    healthcheck:
+      test: ["CMD", "python3", "scripts/local-services.py", "wait-ready", "--url", "http://127.0.0.1:3000/api/health", "--timeout", "3"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+
+  cloudflared:
+    <<: *service
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-2026.11.2}
+    depends_on:
+      hikari-app:
+        condition: service_healthy
+    command: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:3311", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    ports:
+      - "127.0.0.1:3311:3311"
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:3311", "ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  postgres-data:
+  journal-data:

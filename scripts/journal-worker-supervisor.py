@@ -3,17 +3,31 @@
 Any unexpected child exit terminates the deployment; no infinite restart loop.
 """
 import os
+import json
+from datetime import datetime, timezone
 import signal
 import subprocess
 import sys
 import time
 import stat
 
+def log(event, **details):
+    print(json.dumps({
+        'event': event, 'at': datetime.now(timezone.utc).isoformat(),
+        'buildRevision': os.environ.get('HIKARI_BUILD_REVISION', 'unknown'),
+        'publicDemo': os.environ.get('HIKARI_PUBLIC_DEMO') == '1', **details,
+    }), flush=True)
+
 # Railway mounts a fresh volume after image creation. Initialize only the fixed
 # volume directories, then permanently drop privilege before starting either app.
 os.umask(0o077)
 if os.geteuid() == 0:
-    for directory in ('/data/journal', '/data/codex-auth'):
+    directories = ['/data/journal']
+    # An HTTP-only demo can run with just the journal volume mounted.
+    if (os.environ.get('HIKARI_PUBLIC_DEMO') != '1' or os.environ.get('HIKARI_CODEX_RUNTIMES')
+            or os.path.lexists('/data/codex-auth')):
+        directories.append('/data/codex-auth')
+    for directory in directories:
         os.makedirs(directory, mode=0o700, exist_ok=True)
         if not stat.S_ISDIR(os.lstat(directory).st_mode):
             raise RuntimeError('Private volume directory required')
@@ -30,6 +44,7 @@ if os.geteuid() == 0:
     os.setuid(1000)
 children = []
 stopping = False
+log('journal-supervisor-started')
 
 def stop(_sig=None, _frame=None):
     global stopping
@@ -62,4 +77,5 @@ try:
         child.wait()
 finally:
     stop()
+    log('journal-supervisor-stopped', childExitCodes=[child.returncode for child in children])
 sys.exit(0 if all(child.returncode == 0 for child in children) else 1)

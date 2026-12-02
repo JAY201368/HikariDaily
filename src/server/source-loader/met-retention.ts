@@ -32,7 +32,7 @@ function mergeDay(date: string, prior: RetainedDay | undefined, entity: Entity, 
   const bounds = shanghaiDayBounds(date);
   for (let start = bounds.start; start < bounds.end; start += HOUR_MS) {
     const fresh = entity.rows[start], old = rows[start];
-    if (!fresh || old && start + HOUR_MS <= entity.fetchedAt) continue;
+    if (!fresh || start + HOUR_MS <= entity.fetchedAt) continue;
     if (old?.entitySeq === entity.entitySeq && Date.parse(old.capture.fetchedAt) === entity.fetchedAt) {
       if (start + HOUR_MS > validatedAt) rows[start] = { ...old, capture: entityCapture(entity, validatedAt) };
       continue;
@@ -65,7 +65,9 @@ function projectDay(target: SourceTarget, state: MetState, now: number): SourceS
   const snapshot = metDayTemplate(target, source);
   const day = stored ?? mergeDay(target.localDate, undefined, entity!, entity!.fetchedAt);
   for (const hour of snapshot.hours) {
-    const end = Date.parse(hour.end), row = day.rows[Date.parse(hour.start)];
+    const end = Date.parse(hour.end), storedRow = day.rows[Date.parse(hour.start)];
+    // Older retained days can contain hours first downloaded after they ended.
+    const row = storedRow && Date.parse(storedRow.capture.fetchedAt) < end ? storedRow : undefined;
     if (row) {
       hour.metCapture = row.capture;
       if (row.periodCapture) hour.metPeriodCapture = row.periodCapture;
