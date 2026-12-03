@@ -121,12 +121,7 @@ export function hoursHtml(b:ReadableJournal,selectedHour?:number){
   return `<tr data-metric="${key}"><th scope="row">${matrixLabels[key]}</th>${hours.map((r,i)=>`<td class="${columns[i]}">${hourCell(r,key)}</td>`).join('')}</tr>${key==='temperature'?temperatureBand(b,columns):''}`;
  }).join('');
  return `<section class="hours-matrix-sheet"><header class="detail-header"><h2>24 小时天气与光线</h2>${p(`${b.localDate} · 北京时间 · 天气为预报，光线为推算`,'note')}</header>${summary}<p class="hours-instruction"><span>拖动放大镜或点按时刻，查看下方详情</span><span class="hours-wide-instruction">00–23 时同屏对照</span><span class="hours-mobile-instruction">左右滑动查看 00–23 时</span></p><div class="hours-mobile-jumps">${['selected','00','06','12','18'].map(key=>`<button type="button" data-jump-hour="${key}">${key==='selected'?'定位所选':key+'时'}</button>`).join('')}</div><div class="hours-scroll" tabindex="0" role="region" aria-label="今天24小时的天气和光线"><div class="hours-track"><table class="hours-matrix"><caption class="sr-only">今天24小时的天气和光线</caption><thead><tr><th scope="col">指标 / 时</th>${headers}</tr></thead><tbody>${rows}</tbody></table>
-  <div class="hour-loupe" aria-hidden="true"><span></span>
-   <svg class="loupe-engraving" viewBox="0 0 54 54" focusable="false">
-    <defs><path id="loupe-inscription" d="M 2.5 27 A 24.5 24.5 0 0 0 51.5 27"/></defs>
-    <text text-anchor="middle"><textPath href="#loupe-inscription" startOffset="50%">Hikari</textPath></text>
-   </svg>
-  </div>
+  <div class="hour-loupe" aria-hidden="true"><span></span></div>
  </div></div><section id="hour-reading" aria-labelledby="hour-detail-title">${hourDetailHtml(b,selectedHour??0)}</section></section>`;
 }
 /** Reuse the full, deduplicated explanation formerly expanded inside each row. */
