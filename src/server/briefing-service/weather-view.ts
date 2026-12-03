@@ -1,12 +1,17 @@
 import 'server-only';
-import { BriefingSchema, GenreSchema, RULES_VERSION, SCHEMA_VERSION, WEATHER_UNITS, AIR_UNITS, WeatherSchema, AirSchema } from '../../domain/schemas';
+import { GenreSchema, WEATHER_UNITS, AIR_UNITS, WeatherSchema, AirSchema } from '../../domain/schemas';
 import { coreWeatherFields, observerEvidenceUnits, uncapturedMetPast } from '../../domain/normalization/evidence';
 import { emptyHours } from '../../domain/normalization';
 import { chooseReading, readingRange, readingsAt } from '../../domain/photography/evidence-sampling';
-import { createInterpretation, hourSentence } from '../../content/interpret';
-import type { Briefing, Genre, GenreAdvice, Hour, Location, Metric, Source } from '../../domain/types';
+import { deviceReadings, hourReadings, hourSentence } from '../../content/interpret';
+import { hourRiskMarks } from '../../content/interpret/marks';
+import { createPeriods, weatherLine } from '../../content/interpret/periods';
+import { groupRisks } from '../../content/interpret/risks';
+import { dataNote } from '../../content/interpret/verdict';
+import { windowStatus } from '../../domain/time';
+import type { Genre, Hour, Metric, Source } from '../../domain/types';
 import type { ModelArtifact } from '../journal/generation/contracts';
-import type { SharedJournalRead } from '../../shared/journal-read';
+import type { JournalWeather, ReadableJournal } from '../../shared/journal-read';
 import { formatCoverageNote, formatMetCapture, humanizeSeriesNote } from '../../shared/weather-evidence-notes';
 
 type Series = ModelArtifact['evidence']['series'][number];
@@ -76,10 +81,10 @@ function observerSources(series: Series[], observer: string) {
   return { sources, seriesIdToSourceId };
 }
 
-/** The legacy view contains only representable facts from this exact read. It
- * performs no upstream fetch, new model assessment, or private generation. */
-export function projectSharedBriefing(location: Location, models: ModelArtifact, view: SharedJournalRead): Briefing {
-  const { evidence, solar } = models, body = view.body!, projection = view.projection!;
+/** Derive the day grid and instrument readings from the same evidence and windows as the edition. */
+export function projectJournalWeather(models: ModelArtifact, view: Pick<ReadableJournal, 'localDate' | 'projectedAt' | 'body' | 'projection'>): JournalWeather {
+  const { evidence, solar } = models;
+  const { body, projection } = view;
   const now = Date.parse(view.projectedAt), observer = models.sunset.input.pointId;
   const { sources, seriesIdToSourceId } = observerSources(evidence.series, observer);
   const seriesById = new Map(evidence.series.map(s => [s.id, s]));
@@ -150,69 +155,56 @@ export function projectSharedBriefing(location: Location, models: ModelArtifact,
       }, risks: projection.risks.filter(r => Date.parse(r.start) < Date.parse(h.end) && Date.parse(r.end) > Date.parse(h.start)),
     };
   });
-  const advice = Object.fromEntries(GenreSchema.options.map(genre => {
-    const section = body.genres.find(g => g.genre === genre)!;
-    const windows = projection.windows.filter(w => w.genre === genre);
-    const projectWindow = (w: typeof windows[number]) => ({ ...(w.status !== 'past' && w.remainingRange ? w.remainingRange : w.range),
-      status: w.status === 'ongoing' ? 'current' as const : w.status, reasons: w.reasons,
-      reasonCodes: [w.id, w.opportunityId, w.qualification, w.selection], limitations: w.blockers,
-      sourceIds: sourceIdsFor(w.evidenceIds),
-    });
-    const allWindows = windows.map(projectWindow);
-    const recommendedWindows = projection.mainWindowIds.flatMap(id => windows.filter(w => w.id === id && w.status !== 'past' && w.qualification === 'eligible' && !w.short).map(projectWindow)).slice(0, 3);
-    const chapter = body.editorial?.chapters[genre];
-    const film = chapter?.film;
-    const timing = recommendedWindows.length ? `主推时段 ${recommendedWindows.length} 段` : '无主推时段';
-    const value: GenreAdvice = { genre, allWindows, recommendedWindows, timing, light: chapter?.lead ?? `光线阶段 ${body.lightSequence.length} 段`,
-      opportunities: section.goals.flatMap(g => g.opportunities.map(o => o.title)), limitations: [...new Set([...windows.flatMap(w => w.blockers), ...projection.unknowns])],
-      alternatives: [], film: { type: film?.type ?? null, sensitivity: film?.sensitivity ?? null, reason: film?.note ?? '无胶片装填建议', caveat: film?.sensitivity ?? '感光度未指定' },
-    };
-    return [genre, value];
-  })) as Record<Genre, GenreAdvice>;
-  // The old confidence enum has no equivalent in the physical model. Keep it
-  // unknown; the authoritative physical level and windows remain in journal.
-  const sunsetLabel = body.sunset.overall.level === null ? '晚霞等级未知' : `晚霞物理等级 ${body.sunset.overall.level} / 5`;
-  const headline = body.editorial?.frontPage.headline ?? `${location.name}天气与摄影数据版`;
-  const sunsetOpportunity: Briefing['sunsetOpportunity'] = { status: 'unknown', level: null, label: sunsetLabel,
-    targetTime: null, confidence: null, reasons: models.sunset.reasons, limitations: projection.unknowns, sourceIds: [] };
-  const interpretation = createInterpretation({ hours, solar, advice, location, sunsetOpportunity, sources, now });
   const genreNames = { landscape: '风光', portrait: '人像', street: '街拍' };
-  interpretation.hours.forEach((reading, index) => {
-    const hour = hours[index];
-    const selected = projection.windows.filter(w => projection.mainWindowIds.includes(w.id) && w.qualification === 'eligible' && !w.short && w.remainingRange &&
-      Date.parse(w.remainingRange.start) < Date.parse(hour.end) && Date.parse(w.remainingRange.end) > Date.parse(hour.start));
-    reading.marks.recommendation = selected.length ? `主推时段 · ${[...new Set(selected.map(w => genreNames[w.genre]))].join('、')}` : null;
-    // Describe raw weather independently; old dry-weather preference rules must
-    // not suppress the shared rain-reflection opportunity or select new goals.
-    reading.sentences = hourSentence(reading, hour, hour.risks);
-    if (selected.length) {
-      const sentence = [...new Set(selected.map(w => body.genres.flatMap(g => g.goals).flatMap(g => g.opportunities).find(o => o.id === w.opportunityId)?.title ?? genreNames[w.genre]))].join('、');
-      const detail = `这一小时的主推画面：${sentence}。`;
-      if (reading.sentences.length < 3) reading.sentences.push(detail); else reading.sentences[1] += detail;
-    }
-  });
-  const future = projection.windows.filter(w => w.status !== 'past');
-  interpretation.tone = models.photography.state === 'unknown' ? 'unknown' : projection.mainWindowIds.length ? 'go' : future.some(w => w.qualification === 'blocked') ? 'poor' : future.length ? 'maybe' : 'done';
-  interpretation.headline = Array.from(headline).length <= 28 ? headline : '今日摄影日刊';
-  interpretation.lead = body.editorial?.frontPage.paragraphs[0] ?? '当天气象与拍摄时段';
-  interpretation.nextUp = [`主推时段 ${projection.mainWindowIds.length} 段`];
-  interpretation.sunset = { title: sunsetLabel, line: models.sunset.reasons.join('') || sunsetLabel };
-  for (const genre of GenreSchema.options) {
-    const section = body.genres.find(g => g.genre === genre)!;
-    const main = projection.windows.filter(w => w.genre === genre && projection.mainWindowIds.includes(w.id));
-    const waiting = projection.windows.filter(w => w.genre === genre && projection.waitingWindowIds.includes(w.id));
-    interpretation.genres[genre] = { status: main.some(w => w.status === 'ongoing') ? 'now' : main.length || waiting.length ? 'upcoming' : projection.windows.some(w => w.genre === genre && w.status === 'past') ? 'passed' : 'none',
-      when: advice[genre].timing, line: body.editorial?.frontPage.genreHighlights[genre] ?? `${genreNames[section.genre]} · ${advice[genre].timing}` };
-  }
-  const metrics = hours.flatMap(h => [...Object.values(h.weather), ...Object.values(h.air)]);
-  const temperatures = hours.flatMap(h => h.weather.temperature.value === null ? [] : [h.weather.temperature.value]);
-  return BriefingSchema.parse({ schemaVersion: SCHEMA_VERSION, rulesVersion: RULES_VERSION, generatedAt: view.projectedAt, localDate: view.localDate, location,
-    state: !metrics.some(m => m.value !== null) ? 'unavailable' : hours.some(h => Date.parse(h.end) > now && [...Object.values(h.weather),...Object.values(h.air)].some(m => m.state === 'stale')) ? 'stale' :
-      hours.some(h => coreWeatherFields.some(field => h.weather[field].value === null) || Object.values(h.air).some(m => m.value === null)) ||
-      evidence.failures.some(f => !uncapturedMetPast(f)) ? 'partial' : 'ready',
-    sources, hours, solar, advice, sunsetOpportunity, interpretation,
-    summary: { headline: headline, changes: [], opportunities: Object.values(body.editorial?.frontPage.genreHighlights ?? {}), limitations: body.unknowns,
-      temperatureRange: { min: temperatures.length ? Math.min(...temperatures) : null, max: temperatures.length ? Math.max(...temperatures) : null, coveredHours: temperatures.length, totalHours: 24 } },
-    warnings: [...new Set([...evidence.failures.map(f => f.message), ...body.unknowns])],
-  });
+  const mainIds = new Set(projection.mainWindowIds);
+  const waitingIds = new Set(projection.waitingWindowIds);
+  const opportunities = new Map(body.genres.flatMap(genre =>
+    genre.goals.flatMap(goal => goal.opportunities.map(opportunity => [opportunity.id, opportunity.title] as const))));
+  const readings = hours.map(hourReadings);
+  const periods = createPeriods(hours, readings, solar, now);
+  const metrics = hours.flatMap(hour => [...Object.values(hour.weather), ...Object.values(hour.air)]);
+  const hasValues = metrics.some(metric => metric.value !== null);
+  const stale = hours.some(hour => Date.parse(hour.end) > now &&
+    [...Object.values(hour.weather), ...Object.values(hour.air)].some(metric => metric.state === 'stale'));
+  const partial = hours.some(hour => coreWeatherFields.some(field => hour.weather[field].value === null) ||
+    Object.values(hour.air).some(metric => metric.value === null)) ||
+    sources.some(source => source.status === 'failed') || evidence.failures.some(failure => !uncapturedMetPast(failure));
+  const genres = Object.fromEntries(GenreSchema.options.map(genre => {
+    const windows = projection.windows.filter(window => window.genre === genre);
+    const main = windows.filter(window => mainIds.has(window.id) &&
+      window.status !== 'past' && window.qualification === 'eligible' && !window.short);
+    const when = main.length ? `主推时段 ${main.length} 段` : '无主推时段';
+    const status = main.some(window => window.status === 'ongoing') ? 'now'
+      : main.length || windows.some(window => waitingIds.has(window.id)) ? 'upcoming'
+      : windows.some(window => window.status === 'past') ? 'passed' : 'none';
+    return [genre, { status, when, line: body.editorial?.frontPage.genreHighlights[genre] ?? `${genreNames[genre]} · ${when}` }];
+  })) as Record<Genre, JournalWeather['interpretation']['genres'][Genre]>;
+
+  return {
+    state: !hasValues ? 'unavailable' : stale ? 'stale' : partial ? 'partial' : 'ready',
+    sources, hours,
+    interpretation: {
+      weatherLine: hasValues ? weatherLine(periods, hours, readings) : '天气预报暂缺',
+      periods, genres, risks: groupRisks(hours, now), dataNote: dataNote({ hours, sources, now }),
+      hours: readings.map((reading, index) => {
+        const hour = hours[index];
+        const selected = projection.windows.filter(window => mainIds.has(window.id) &&
+          window.qualification === 'eligible' && !window.short && window.remainingRange &&
+          Date.parse(window.remainingRange.start) < Date.parse(hour.end) &&
+          Date.parse(window.remainingRange.end) > Date.parse(hour.start));
+        const recommendation = selected.length
+          ? `主推时段 · ${[...new Set(selected.map(window => genreNames[window.genre]))].join('、')}` : null;
+        const sentences = hourSentence(reading, hour, hour.risks);
+        if (selected.length) {
+          const titles = [...new Set(selected.map(window => opportunities.get(window.opportunityId) ?? genreNames[window.genre]))];
+          const detail = `这一小时的主推画面：${titles.join('、')}。`;
+          if (sentences.length < 3) sentences.push(detail);
+          else sentences[1] += detail;
+        }
+        return { ...reading, marks: { timing: windowStatus(hour.start, hour.end, now), recommendation, risks: hourRiskMarks(hour) },
+          devices: deviceReadings(hour, reading, solar), sentences };
+      }),
+    },
+    warnings: [...new Set([...evidence.failures.map(failure => failure.message), ...body.unknowns])],
+  };
 }

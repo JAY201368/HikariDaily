@@ -5,6 +5,7 @@ import { metSnapshotEvidence } from "../../src/server/source-loader/evidence-met
 import { compareEvidenceSeries, evidenceCoverage } from "../../src/domain/normalization/evidence";
 import { evidenceCacheKey, evidenceDigest, weatherEvidenceId } from "../../src/server/cache/evidence-key";
 import { EvidenceRecordSchema, type WeatherEvidenceStore } from "../../src/server/cache/evidence-store";
+import { createMemoryMetForecastStore } from "../../src/server/cache/met-forecast-store";
 import { INITIAL_PRESSURE_LEVELS_HPA, evidenceFields, evidenceNativeStepSeconds, type EvidenceProfile } from "../../src/server/providers/weather-evidence/fields";
 import { parseWeatherEvidence } from "../../src/server/providers/weather-evidence/adapter";
 import { weatherEvidenceRequest } from "../../src/server/providers/weather-evidence/request";
@@ -302,13 +303,13 @@ describe("enhanced weather evidence (synthetic regression, not live coverage)", 
     expect(signals.every((signal) => signal.aborted)).toBe(true);
     expect(result.failures.filter((f) => f.code === "ABORTED")).toHaveLength(3);
   });
-  it("keeps old four-second and enhanced fifteen-second budgets separate", async () => {
+  it("bounds MET transport at four seconds and Open-Meteo evidence at fifteen", async () => {
     vi.useFakeTimers();
     const fetch = vi.fn<typeof globalThis.fetch>(() => new Promise<Response>(() => undefined));
-    const legacy = fetchSource("weather", new URLSearchParams(), { fetcher: fetch });
+    const met = fetchSource("met", new URLSearchParams(), { fetcher: fetch });
     const enhanced = fetchEvidenceSource("weather", new URLSearchParams(), { fetcher: fetch });
     let completed = false; enhanced.then(() => { completed = true; });
-    await vi.advanceTimersByTimeAsync(4000); expect((await legacy).kind).toBe("failure"); expect(completed).toBe(false);
+    await vi.advanceTimersByTimeAsync(4000); expect(await met).toMatchObject({ kind: "failure", code: "TIMEOUT" }); expect(completed).toBe(false);
     await vi.advanceTimersByTimeAsync(11000); expect(await enhanced).toMatchObject({ kind: "failure", code: "TIMEOUT" });
   });
   it("allows caller deadlines to tighten assembly, including already expired deadlines", async () => {
@@ -322,16 +323,20 @@ describe("enhanced weather evidence (synthetic regression, not live coverage)", 
   });
   it("keeps MET cache/identity protection and records its common ECMWF upstream", async () => {
     const metConfig = readSourceConfig({ NODE_ENV: "test", MET_NO_USER_AGENT: "HikariDaily https://github.com/hikari-weather/project" });
-    const metFetcher = vi.fn(async () => ({ kind: "snapshot" as const, snapshot: parseMet(metFixture(), request.target, start), http: { status: 200, expires: null, lastModified: null, retryAfter: null } }));
-    const noStore = await createWeatherEvidenceLoader({ config: metConfig, fetcher: fetcher(), metFetcher, clock: () => start })(request);
-    expect(metFetcher).not.toHaveBeenCalled(); expect(noStore.failures.some((f) => f.sourceId === "met-norway" && f.code === "CACHE_UNAVAILABLE")).toBe(true);
-    const result = await createWeatherEvidenceLoader({ config: metConfig, fetcher: fetcher(), metFetcher, hourlyStore: { get: async () => null, set: async () => undefined }, clock: () => start })(request);
+    const metFetcher = vi.fn(async () => Response.json(metFixture()));
+    const openMeteoFetcher = fetcher();
+    const fetchWithMet: typeof fetch = (url, options) => new URL(String(url)).hostname === "api.met.no"
+      ? metFetcher() : openMeteoFetcher(url, options);
+    const dependencies = { config: metConfig, fetcher: fetchWithMet, clock: () => start };
+    const noStore = await createWeatherEvidenceLoader(dependencies)(request);
+    expect(metFetcher).not.toHaveBeenCalled();
+    expect(noStore.failures.some((f) => f.sourceId === "met-norway" && f.code === "CACHE_UNAVAILABLE")).toBe(true);
+    const load = createWeatherEvidenceLoader({ ...dependencies, metStore: createMemoryMetForecastStore() });
+    const result = await load(request);
     expect(metFetcher).toHaveBeenCalledOnce();
     expect(result.series.find((s) => s.sourceId === "met-norway")!).toMatchObject({ issuedAt: null, runIdentity: "unavailable", upstreamLineage: ["ecmwf-ifs"] });
     expect(result.comparisons.some((c) => c.commonUpstream.includes("ecmwf-ifs") && !c.independent)).toBe(true);
-    const exact = await createWeatherEvidenceLoader({ config: metConfig, fetcher: fetcher(), metFetcher,
-      hourlyStore: { get: async () => null, set: async () => undefined }, clock: () => start })(
-      {...request, run: {kind:"exact-run", issuedAt:"2026-10-23T00:00:00Z"}});
+    const exact = await load({ ...request, run: { kind: "exact-run", issuedAt: "2026-10-23T00:00:00Z" } });
     expect(metFetcher).toHaveBeenCalledOnce();
     expect(exact.series.some(s => s.sourceId === "met-norway")).toBe(false);
     expect(exact.failures.some(f => f.sourceId === "met-norway")).toBe(false);

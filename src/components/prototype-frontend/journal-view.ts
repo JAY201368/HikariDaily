@@ -2,9 +2,9 @@ import { calculateSolarEvents, calculateSolarPosition } from '../../domain/solar
 import { shanghaiDate } from '../../domain/time';
 import { windLevel } from '../../content/interpret/levels';
 import { PHYSICAL_SUNSET_WORDS } from '../../content/interpret/sunset-words';
-import type { Briefing, Genre } from '../../domain/types';
+import type { Genre } from '../../domain/types';
 import type { GenreColumn } from '../../shared/journal-editorial';
-import type { SharedJournalRead } from '../../shared/journal-read';
+import type { ReadableJournal, SharedJournalRead } from '../../shared/journal-read';
 import { editionSlotLabel, editionSlotScheduleLabel, scheduledEditionSlot } from '../../shared/journal-schedule';
 import {
     decisionReasonCoverage, genreDisplayState, humanizeDiagnostic, humanizeDiagnostics, isBoilerplateDiagnostic, isTechnicalDiagnostic, isTelemetryDiagnostic,
@@ -215,12 +215,13 @@ function genreStateHtml(genre: Body['genres'][number], body: Body) {
 
 const timelineAction = '<button type="button" class="paper-action" data-detail="timeline">全部时段与当天记录 →</button>';
 
-function emptyWindowStatus(body: Body, briefing: Briefing) {
+function emptyWindowStatus(journal: ReadableJournal) {
+    const { body } = journal;
     const windows = body.timeline.windows;
     if (body.risks.some(risk => risk.code !== 'air-quality') && !windows.some(window => window.qualification === 'eligible' && window.status !== 'past'))
         return '今日户外受天气风险限制，转室内或窗边取景。';
     if (windows.length && windows.every(window => window.status === 'past')) {
-        const tomorrow = calculateSolarEvents(shanghaiDate(briefing.hours[23].end), briefing.location);
+        const tomorrow = calculateSolarEvents(shanghaiDate(journal.weather.hours[23].end), journal.location);
         if (tomorrow.morningBlue) return `今日自然光时段已结束。明早清晨蓝调 ${range(tomorrow.morningBlue)}。`;
         if (tomorrow.sunrise) return `今日自然光时段已结束。明早日出 ${time(tomorrow.sunrise)}。`;
         return '今日自然光时段已结束。';
@@ -228,11 +229,11 @@ function emptyWindowStatus(body: Body, briefing: Briefing) {
     return '今日暂无符合条件的主推或等待时段。';
 }
 
-export function journalTimelineHtml(briefing: Briefing, journal: SharedJournalRead, selectedHour: number, slots = buildUnifiedWindowSlots(journal.body!)) {
-    const body = journal.body!;
+export function journalTimelineHtml(journal: ReadableJournal, selectedHour: number, slots = buildUnifiedWindowSlots(journal.body)) {
+    const body = journal.body;
     const { windows, mainWindowIds, waitingWindowIds } = body.timeline;
     const empty = !mainWindowIds.length && !waitingWindowIds.length;
-    const periods = timelineLightPeriods(briefing.localDate, briefing.solar);
+    const periods = timelineLightPeriods(journal.localDate, journal.observer.solar);
     const percentOfDay = (ms: number) => (ms - periods[0].startMs) / 86_400_000 * 100;
     const bounds = periods.map(p => [p.key, percentOfDay(p.startMs), percentOfDay(p.endMs)]);
     return `<section class="journal-timeline" data-period-bounds="${e(JSON.stringify(bounds))}" data-reading-anchor="timeline" aria-label="全天拍摄时间轴">
@@ -243,12 +244,12 @@ ${empty ? '' : timelineAction}
 </div>
 <div class="tl-period-bar"><div class="tl-overview-mini" aria-hidden="true"></div>
 <div class="tl-period-tabs" role="group" aria-label="分时阅读">${periods.map(p => `<button type="button" data-paper-period="${p.key}" aria-pressed="false">${p.label}<small>${p.hint}</small></button>`).join('')}</div></div>
-${journalSkyTimelineHtml(briefing, journal.projectedAt, selectedHour)}
-${opportunityTracksHtml(slots, Date.parse(briefing.hours[0].start))}
+${journalSkyTimelineHtml(journal, selectedHour)}
+${opportunityTracksHtml(slots, Date.parse(journal.weather.hours[0].start))}
 <p class="tl-period-empty" hidden>该时段暂无拍摄机会</p>
 ${timelineLegendHtml(windows)}
 <div class="mobile-paper-links"><button type="button" data-paper-anchor="light">今日光线 ↓</button><button type="button" data-paper-anchor="sunset">晚霞观察 ↓</button></div>
-${empty ? `<div class="journal-window-empty">${paragraph(emptyWindowStatus(body, briefing))}${timelineAction}</div>` : ''}
+${empty ? `<div class="journal-window-empty">${paragraph(emptyWindowStatus(journal))}${timelineAction}</div>` : ''}
 </section>`;
 }
 
@@ -259,8 +260,9 @@ const shortDiagnostics = new Map([
     ['多家天气预报在该时段结论分歧较大', '部分时段多源预报分歧'],
 ]);
 
-function footerUnknownSummary(body: Body, briefing: Briefing) {
-    const conflicts = fieldKeys.filter(key => briefing.hours.some(hour => hourMetric(hour, key).state === 'conflict'))
+function footerUnknownSummary(journal: ReadableJournal) {
+    const { body } = journal;
+    const conflicts = fieldKeys.filter(key => journal.weather.hours.some(hour => hourMetric(hour, key).state === 'conflict'))
         .map(key => `${fieldNames[key]}多源分歧`);
     const unknowns = humanizeDiagnostics(body.unknowns)
         .filter(item => !isTechnicalDiagnostic(item))
@@ -318,33 +320,33 @@ function guideWindows(slots: UnifiedWindowSlot[], genre: Genre) {
         Number(a.short) - Number(b.short) || Number(b.status === 'ongoing') - Number(a.status === 'ongoing') || chronological(a, b));
 }
 
-export function journalNewspaperHtml(b: Briefing, journal: SharedJournalRead, selectedHour: number) {
-    const body = journal.body!;
+export function journalNewspaperHtml(journal: ReadableJournal, selectedHour: number) {
+    const body = journal.body;
     const slots = buildUnifiedWindowSlots(body);
-    const risks = b.interpretation.risks;
+    const risks = journal.weather.interpretation.risks;
     const sunset = body.sunset;
-    const azimuth = b.solar.sunset ? calculateSolarPosition(b.solar.sunset, b.location).azimuth : null;
-    const footerSummary = footerUnknownSummary(body, b);
+    const azimuth = journal.observer.solar.sunset ? calculateSolarPosition(journal.observer.solar.sunset, journal.location).azimuth : null;
+    const footerSummary = footerUnknownSummary(journal);
     return `<article class="newspaper plain journal-paper" id="newspaper" tabindex="-1" aria-label="逐光日刊，今天的拍摄天气" data-edition="${e(journal.edition?.id ?? 'data-only')}">
 <div class="masthead">
-<div class="ear">拍摄地点<strong>${e(b.location.name)}</strong>
-<span>${e(b.location.administrativePath.join(' · '))}</span>
+<div class="ear">拍摄地点<strong>${e(journal.location.name)}</strong>
+<span>${e(journal.location.administrativePath.join(' · '))}</span>
 </div>
 <div class="mast-title">
 <h1>逐光日刊</h1>
 <p>THE HIKARI DAILY</p>
 </div>
-<div class="ear right">今日日落<strong>${e(time(b.solar.sunset))}</strong>
-<span>日出 ${e(time(b.solar.sunrise))}</span>
+<div class="ear right">今日日落<strong>${e(time(journal.observer.solar.sunset))}</strong>
+<span>日出 ${e(time(journal.observer.solar.sunrise))}</span>
 </div>
 </div>
 <div class="dateline">
-<span>${e(b.localDate)} · ${e(journal.edition ? editionSlotLabel(journal.edition.slot) : '天气与摄影数据版')}</span>
+<span>${e(journal.localDate)} · ${e(journal.edition ? editionSlotLabel(journal.edition.slot) : '天气与摄影数据版')}</span>
 <span>${journal.contentGeneratedAt ? `内容生成 ${e(time(journal.contentGeneratedAt))} · ` : ''}天气检查 ${e(time(journal.weatherCheckedAt))}</span>
 </div>
 <header class="headline" data-reading-anchor="headline">
-<h2>${e(body.editorial?.frontPage.headline ?? `${b.location.name}天气与拍摄时段`)}</h2>${risks.length ? `<div class="briefing-risk" role="note">${notes(risks.map(r => r.text))}</div>` : ''}</header>
-${journalTimelineHtml(b, journal, selectedHour, slots)}
+<h2>${e(body.editorial?.frontPage.headline ?? `${journal.location.name}天气与拍摄时段`)}</h2>${risks.length ? `<div class="briefing-risk" role="note">${notes(risks.map(r => r.text))}</div>` : ''}</header>
+${journalTimelineHtml(journal, selectedHour, slots)}
 <div class="journal-editorial-grid">
 <div class="journal-editorial-main${body.editorial ? '' : ' journal-editorial-main-placeholder'}">
 ${body.editorial ? `<section class="journal-dispatch" data-reading-anchor="dispatch"><h3 class="column-title">今日总编手记</h3>${body.editorial.frontPage.paragraphs.map(p => paragraph(p)).join('')}</section>` : dispatchPlaceholder(journal)}
@@ -353,7 +355,7 @@ ${bookGuide(body, slots)}
 <div class="journal-atlas"><section data-reading-anchor="light">
 <h3 class="column-title">今日光线</h3>
 ${lightMiniTableHtml(body, journal.projectedAt)}
-${currentWeatherGridHtml(b, journal.projectedAt)}
+${currentWeatherGridHtml(journal)}
 <button type="button" class="paper-action" data-detail="overview">光线变化与辐射图表 →</button>
 </section>
 <section class="sun-column" data-reading-anchor="sunset">
@@ -361,7 +363,7 @@ ${currentWeatherGridHtml(b, journal.projectedAt)}
 ${sunset.overall.level === null ? '<strong class="opportunity opportunity-muted state-pill" data-state-tone="muted">资料不足</strong>' :
         `<strong class="opportunity opportunity-assessed state-pill">${e(level(sunset.overall.level))}</strong>`}
 ${sunsetSummaryHtml(sunset, body.risks)}
-<div class="sunset-diagram">${sunsetCompassSvg(sunset, b.solar, azimuth)}
+<div class="sunset-diagram">${sunsetCompassSvg(sunset, journal.observer.solar, azimuth)}
 <dl class="sunset-facts">
 <div><dt class="sunset-ray-key">日落方位</dt><dd>${azimuth === null ? '未知' : `${roundSunsetBearing(azimuth)}°`}</dd></div>
 ${sunset.peak ? `<div><dt class="sunset-sector-key">局部峰值</dt><dd>${e(time(sunset.peak.at))} · ${sunset.peak.level}/5 · ${e(sunset.peak.azimuthRange.join('–'))}°</dd></div>` :
@@ -399,7 +401,7 @@ function mergedStatusPill(first: Window, full: Window['range']) {
 }
 
 export type LightPeriod = 'morning' | 'daytime' | 'evening';
-type SolarTimes = Pick<Briefing['solar'], 'sunrise' | 'sunset'>;
+type SolarTimes = Pick<ReadableJournal['observer']['solar'], 'sunrise' | 'sunset'>;
 type PeriodBoundary = { key: LightPeriod; label: string; hint: string; startMs: number; endMs: number };
 
 export function timelineLightPeriods(localDate: string, solar: SolarTimes): PeriodBoundary[] {
@@ -535,8 +537,8 @@ function structuredSegmentsHtml(segments: Window['segments']) {
     return windowSegmentTable(segments.length, ['时段', '光线阶段与光质', '模型等级', '变化说明'], rows);
 }
 
-function windowDetailHtml(journal: SharedJournalRead, windows: Window[], full: Window['range'], briefing?: Briefing) {
-    const body = journal.body!, first = windows[0], merged = windows.length > 1;
+function windowDetailHtml(journal: ReadableJournal, windows: Window[], full: Window['range']) {
+    const body = journal.body, first = windows[0], merged = windows.length > 1;
     const opportunitiesInWindow = opportunities(body).filter(opportunity => windows.some(window => window.opportunityId === opportunity.id));
     const remaining = merged ? mergedRemainingRange(first, full) : first.status === 'ongoing' ? first.remainingRange : null;
     const intervals = merged ? [] : first.riskIntervals ?? [];
@@ -561,15 +563,15 @@ ${remaining ? `<span>余下时段 ${e(range(remaining))}</span>` : ''}
 </div>`;
     const solar = new Set(windows.flatMap(w => w.astronomicalRanges.map(r => `${r.phase === 'golden' ? '黄金' : '蓝调'} ${range(r.range)}`)));
     const overlaps = (value: TimeRange) => rangesOverlap(value, full);
-    const hours = briefing?.hours.filter(overlaps) ?? [];
-    const interpretation = briefing?.interpretation.hours.filter((_, i) => briefing.hours[i] && overlaps(briefing.hours[i])) ?? [];
+    const hours = journal.weather.hours.filter(overlaps);
+    const interpretation = journal.weather.interpretation.hours.filter((_, i) => overlaps(journal.weather.hours[i]));
     const light = body.lightSequence.filter(component => overlaps(component.range));
     const night = isNightOnly(light);
     const dataNote = detailDataNoteHtml([
         ...opportunitiesInWindow.flatMap(item => filterRadiationPairingNote(item.unknowns, night)),
         ...(first.segments ?? []).flatMap(segment => filterRadiationPairingNote(segment.unknowns, night || segment.phase === 'night')),
     ]);
-    const values = (key: keyof Briefing['hours'][number]['weather']) => hours.flatMap(hour => hour.weather[key].value === null ? [] : [hour.weather[key].value!]);
+    const values = (key: keyof ReadableJournal['weather']['hours'][number]['weather']) => hours.flatMap(hour => hour.weather[key].value === null ? [] : [hour.weather[key].value!]);
     const summarize = (items: number[], digits = 0) => !items.length ? '未知' : `${Math.min(...items).toFixed(digits)}${Math.min(...items) === Math.max(...items) ? '' : `–${Math.max(...items).toFixed(digits)}`}`;
     const unique = (items: string[]) => [...new Set(items)].join('、') || '未知';
     const winds = interpretation.map(hour => hour.wind.label);
@@ -588,39 +590,39 @@ ${remaining ? `<span>余下时段 ${e(range(remaining))}</span>` : ''}
     ], { shellClass: 'detail-window-sheet', dataNote });
 }
 
-function updatedWindowHtml(journal: SharedJournalRead) {
+function updatedWindowHtml(journal: ReadableJournal) {
     return journalTimelineDetailHtml(journal, '该时段已更新', paragraph('新一期已重新安排拍摄时段。'));
 }
 
-export function journalWindowHtml(journal: SharedJournalRead, id: string, briefing?: Briefing) {
-    const window = journal.body!.timeline.windows.find(w => w.id === id);
-    return window ? windowDetailHtml(journal, [window], window.range, briefing) : updatedWindowHtml(journal);
+export function journalWindowHtml(journal: ReadableJournal, id: string) {
+    const window = journal.body.timeline.windows.find(w => w.id === id);
+    return window ? windowDetailHtml(journal, [window], window.range) : updatedWindowHtml(journal);
 }
 
-export function journalWindowGroupHtml(journal: SharedJournalRead, ids: string[], briefing?: Briefing) {
+export function journalWindowGroupHtml(journal: ReadableJournal, ids: string[]) {
     const wanted = new Set(ids);
-    const windows = journal.body!.timeline.windows.filter(w => wanted.has(w.id)).sort(chronological);
+    const windows = journal.body.timeline.windows.filter(w => wanted.has(w.id)).sort(chronological);
     if (!windows.length) return updatedWindowHtml(journal);
-    if (windows.length === 1) return journalWindowHtml(journal, windows[0].id, briefing);
-    return windowDetailHtml(journal, windows, { start: windows[0].range.start, end: windows.at(-1)!.range.end }, briefing);
+    if (windows.length === 1) return journalWindowHtml(journal, windows[0].id);
+    return windowDetailHtml(journal, windows, { start: windows[0].range.start, end: windows.at(-1)!.range.end });
 }
 
-export function journalStaticWindowsHtml(journal: SharedJournalRead, briefing?: Briefing) {
-    const body = journal.body!;
+export function journalStaticWindowsHtml(journal: ReadableJournal) {
+    const body = journal.body;
     const slots = buildUnifiedWindowSlots(body);
     const sections = slots.map(slot =>
-        `<section id="static-${e(slot.detailKey)}">${windowDetailHtml(journal, slot.windows, slot.range, briefing)}</section>`);
+        `<section id="static-${e(slot.detailKey)}">${windowDetailHtml(journal, slot.windows, slot.range)}</section>`);
     const anchors = new Set(slots.map(slot => slot.detailKey));
     for (const window of body.timeline.windows) {
         if (!anchors.has('window-' + window.id)) sections.push(
-            `<section id="static-window-${e(window.id)}">${windowDetailHtml(journal, [window], window.range, briefing)}</section>`);
+            `<section id="static-window-${e(window.id)}">${windowDetailHtml(journal, [window], window.range)}</section>`);
     }
     return sections.join('');
 }
 
-export function journalTimelineDetailHtml(journal: SharedJournalRead, title = '全天拍摄时段', notice = '', solar?: SolarTimes) {
-    const body = journal.body!, windows = body.timeline.windows;
-    const events = solar ?? calculateSolarEvents(journal.localDate, journal.location);
+export function journalTimelineDetailHtml(journal: ReadableJournal, title = '全天拍摄时段', notice = '') {
+    const body = journal.body, windows = body.timeline.windows;
+    const events = journal.observer.solar;
     const periods = timelineLightPeriods(journal.localDate, events);
     const slots = buildUnifiedWindowSlots(body);
     const groups = scheduleGroups(slots, { groupByGenre: true, periods });
@@ -643,8 +645,8 @@ ${periods.map(({ key, label, hint }) => `<button type="button" data-timeline-per
     ], { stickyHeader: filters, topNotice, dataNote });
 }
 
-export function journalAdviceHtml(journal: SharedJournalRead, genre: Genre) {
-    const body = journal.body!, item = body.genres.find(g => g.genre === genre)!;
+export function journalAdviceHtml(journal: ReadableJournal, genre: Genre) {
+    const body = journal.body, item = body.genres.find(g => g.genre === genre)!;
     const windows = body.timeline.windows.filter(w => w.genre === genre);
     const slots = buildUnifiedWindowSlots(body, windows);
     const groups = scheduleGroups(slots);
@@ -670,22 +672,24 @@ export function journalAdviceHtml(journal: SharedJournalRead, genre: Genre) {
     ], { topNotice, dataNote })}</section>`;
 }
 
-export function journalLightHtml(journal: SharedJournalRead, briefing?: Briefing) {
-    const body = journal.body!;
+export function journalLightHtml(journal: ReadableJournal) {
+    const body = journal.body;
     const fullRanges = body.lightSequence.map(component => component.range);
     const topNotice = detailRiskAlertHtml(bodyRiskEvidence(body, fullRanges), fullRanges);
     const dataNote = detailDataNoteHtml(body.lightSequence.flatMap(component =>
         filterRadiationPairingNote(component.unknowns, component.phase === 'night')));
     return detailShellHtml('今天的光线与拍摄要点', journalIdentity(journal), [
         { id: 'stages', label: '全天光线变化', content: lightStageTableHtml(body, journal.projectedAt) },
-        { id: 'radiation', label: '辐射与云层走势', content: briefing ? lightRadiationChartSvg(body, journal, briefing) : '' },
-        { id: 'solar', label: '天文时刻', content: briefing ? solarHtml(briefing) : '' },
+        { id: 'radiation', label: '辐射与云层走势', content: lightRadiationChartSvg(journal) },
+        { id: 'solar', label: '天文时刻', content: solarHtml(journal) },
         { id: 'knowledge', label: '参考知识', content: knowledgeHtml(body, body.editorial?.frontPage.knowledgeKeys ?? []) },
     ], { topNotice, dataNote });
 }
 
-export function journalSunsetHtml(journal: SharedJournalRead, solar: Pick<Briefing['solar'], 'sunset'> = { sunset: null }, sunsetAzimuth: number | null = null) {
-    const body = journal.body!, s = body.sunset, model = journal.modelDetails?.sunset;
+export function journalSunsetHtml(journal: ReadableJournal) {
+    const { solar } = journal.observer;
+    const sunsetAzimuth = solar.sunset ? calculateSolarPosition(solar.sunset, journal.location).azimuth : null;
+    const body = journal.body, s = body.sunset, model = journal.modelDetails.sunset;
     const waiting = { worthwhile: '值得等待', nearby: '适合就近观察', none: '暂无等待价值', unknown: '等待价值未知', blocked: '天气风险阻断' };
     const windowRows = s.windows.map(w => {
         const badge = qualificationBadge(w.qualification);
@@ -763,9 +767,9 @@ function observerComparisonsHtml(observer: Observer) {
     return comparisons.length ? '<h4>来源比较</h4>' + notes(comparisons) : '';
 }
 
-export function journalSourcesHtml(journal: SharedJournalRead, briefing: Briefing, sections: SourcesSections) {
+export function journalSourcesHtml(journal: ReadableJournal, sections: SourcesSections) {
     const body = journal.body;
-    const diagnostics = humanizeDiagnostics([...journal.invalidationReasons, ...(body?.unknowns ?? []), ...briefing.warnings]);
+    const diagnostics = humanizeDiagnostics([...journal.invalidationReasons, ...body.unknowns, ...journal.weather.warnings]);
     const rows: [string, string][] = [
         ['当前期次', journal.edition ? `${editionSlotScheduleLabel(journal.edition.slot)} · 第 ${journal.edition.edition} 期` : '天气与摄影数据版'],
         ['日刊状态', journalStatus(journal)],
@@ -782,21 +786,21 @@ export function journalSourcesHtml(journal: SharedJournalRead, briefing: Briefin
         { id: 'edition', label: '期次与时间', content: '<p class="sources-kicker">共享日刊 · 原始证据</p>' +
             `<dl class="sources-facts detail-edition-grid journal-source-context">${definitionRows(rows)}${sections.facts}</dl>` },
         { id: 'providers', label: '来源状态', content: '<button type="button" class="paper-action" data-source-table>查看逐小时数据与指标依据 →</button>' + sections.providers + sections.credits },
-        { id: 'gaps', label: '缺失与分歧', content: (gaps.length ? `<ul class="source-gap-list">${gaps.join('')}</ul>` : '') + (journal.observer ? observerComparisonsHtml(journal.observer) : '') + sections.anomalies },
+        { id: 'gaps', label: '缺失与分歧', content: (gaps.length ? `<ul class="source-gap-list">${gaps.join('')}</ul>` : '') + observerComparisonsHtml(journal.observer) + sections.anomalies },
     ])}</article>`;
 }
 function chapterSections(genre: Genre, chapter: GenreColumn) {
     return chapter.sections.map((section, i) => `<section class="journal-manual-part">${heading(section.heading)}${section.paragraphs.map((p, j) => `<p data-copy-id="${genre}:section-${i}-${j}">${e(p)}</p>`).join('')}</section>`).join('');
 }
 
-export function journalBookHtml(journal: SharedJournalRead) {
-    const body = journal.body!;
+export function journalBookHtml(journal: ReadableJournal) {
+    const body = journal.body;
     const slots = buildUnifiedWindowSlots(body);
     const identity = `${e(journal.localDate)} · ${journal.edition ? editionSlotLabel(journal.edition.slot) : '天气与摄影数据版'}`;
     return genres.map((genre, index) => {
         const item = body.genres.find(g => g.genre === genre)!;
         const name = genreNames[genre], chapter = body.editorial?.chapters[genre];
-        const film = chapter && {...chapter.film, reason: chapter.film.note, caveat: ''};
+        const film = chapter?.film;
         const visual = `<div class="journal-manual-visual">${diagramHtml(genre)}</div>`;
         const opening = chapter ? candidateSummary(body, item, slots, true) + `<p class="chapter-lead" data-copy-id="${genre}:lead">${e(chapter.lead)}</p>` + visual
             : visual + `<section class="chapter-candidates">${heading('候选拍摄时段')}${candidateSummary(body, item, slots)}</section>`;
@@ -820,8 +824,8 @@ export function journalBookHtml(journal: SharedJournalRead) {
     }).join('');
 }
 
-export function journalStaticEditorialHtml(journal: SharedJournalRead) {
-    const body = journal.body!, front = body.editorial?.frontPage;
+export function journalStaticEditorialHtml(journal: ReadableJournal) {
+    const body = journal.body, front = body.editorial?.frontPage;
     const slots = buildUnifiedWindowSlots(body);
     const dispatch = front ? `<h2>${e(front.headline)}</h2>${heading('今日总编手记')}${front.paragraphs.map(p => paragraph(p)).join('')}
 <dl>${genres.map(genre => `<div><dt><a href="#static-chapter-${genre}">${genreNames[genre]}</a></dt><dd>${e(front.genreHighlights[genre])}</dd></div>`).join('')}</dl>` : dispatchPlaceholder(journal);
@@ -829,23 +833,21 @@ export function journalStaticEditorialHtml(journal: SharedJournalRead) {
         genres.map(genre => {
             const chapter = body.editorial?.chapters[genre];
             return `<section id="static-chapter-${genre}"><h2>${genreNames[genre]} · 外拍手册</h2>${chapter ?
-                paragraph(chapter.lead) + chapterSections(genre, chapter) + heading('胶片装填') + paragraph(filmLabel({...chapter.film, reason: chapter.film.note, caveat: ''})) + paragraph(chapter.film.note)
+                paragraph(chapter.lead) + chapterSections(genre, chapter) + heading('胶片装填') + paragraph(filmLabel(chapter.film)) + paragraph(chapter.film.note)
                 : paragraph(body.editorial ? '本篇待补印' : editorialNotice(journal)) + candidateSummary(body, body.genres.find(g => g.genre === genre)!, slots)}</section>`;
         }).join('');
 }
-export function journalDetailHtml(b: Briefing, journal: SharedJournalRead, kind: string): string | null {
-    if (!journal.body)
-        return null;
+export function journalDetailHtml(journal: ReadableJournal, kind: string): string | null {
     if (kind.startsWith('window-'))
-        return journalWindowHtml(journal, kind.slice(7), b);
+        return journalWindowHtml(journal, kind.slice(7));
     if (kind.startsWith('windows-'))
-        return journalWindowGroupHtml(journal, kind.slice(8).split(','), b);
+        return journalWindowGroupHtml(journal, kind.slice(8).split(','));
     if (kind === 'timeline')
-        return journalTimelineDetailHtml(journal, '全天拍摄时段', '', b.solar);
+        return journalTimelineDetailHtml(journal);
     if (kind === 'overview')
-        return journalLightHtml(journal, b);
+        return journalLightHtml(journal);
     if (kind === 'sunset')
-        return journalSunsetHtml(journal, b.solar, b.solar.sunset ? calculateSolarPosition(b.solar.sunset, b.location).azimuth : null);
+        return journalSunsetHtml(journal);
     const genre = bodyGenre(kind);
     return genre ? journalAdviceHtml(journal, genre) : null;
 }

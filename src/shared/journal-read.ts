@@ -2,9 +2,10 @@ import { z } from 'zod';
 import { JournalEditorialSchema } from './journal-editorial';
 import { EditionSlotSchema } from './journal-schedule';
 export { EditionSlotSchema, type JournalEditionSlot } from './journal-schedule';
-import { BriefingSchema, GenreSchema, InstantSchema, LocationSchema, RiskNoteSchema, SolarEventsSchema, SourceTargetSchema, TimeRangeSchema } from '../domain/schemas';
+import { GenreSchema, HourSchema, InstantSchema, InterpretationSchema, LocationSchema, NotesSchema, RiskNoteSchema, SolarEventsSchema, SourceSchema, SourceTargetSchema, TimeRangeSchema } from '../domain/schemas';
 import { EvidenceSeriesSchema, WeatherEvidenceSchema } from '../domain/schemas/evidence';
 import { knowledgeChunkSchema, knowledgeSourceSchema } from '../domain/workspace/knowledge';
+import { createDayHours, shanghaiDayBounds } from '../domain/time';
 import { FusionParametersSchema } from '../domain/photography/fusion';
 // These model schemas are pure. Do not import generation/contracts here: its
 // persistence identities use node:crypto, which must stay outside the browser.
@@ -49,12 +50,22 @@ export const SharedJournalModelDetailsSchema = z.strictObject({
     })),
   }),
 });
+export const JournalWeatherSchema = z.strictObject({
+  state: z.enum(['ready', 'partial', 'stale', 'unavailable']),
+  hours: z.array(HourSchema).length(24),
+  sources: z.array(SourceSchema),
+  interpretation: InterpretationSchema.pick({ weatherLine: true, periods: true, hours: true, risks: true, genres: true, dataNote: true }),
+  warnings: NotesSchema,
+});
+export type JournalWeather = z.infer<typeof JournalWeatherSchema>;
+
 const recordedEdition = z.strictObject({ id: text, edition: z.number().int().positive(), slot: EditionSlotSchema, contentGeneratedAt: InstantSchema, publishedAt: InstantSchema });
 export const SharedJournalReadSchema = z.strictObject({
-  schemaVersion: z.literal('shared-journal-read-v1'),
+  schemaVersion: z.literal('shared-journal-read-v2'),
   status: z.enum(['published', 'preparing', 'data-only', 'updating', 'storage-unavailable']), backgroundUpdating: z.boolean(), editorialDisabled: z.literal(true).optional(),
   location: LocationSchema, localDate: SourceTargetSchema.shape.localDate, projectedAt: InstantSchema,
   body: PublicJournalContentSchema.nullable(), projection: PublicJournalProjectionSchema.nullable(), modelDetails: SharedJournalModelDetailsSchema.nullable(),
+  weather: JournalWeatherSchema.nullable(),
   edition: recordedEdition.extend({ digest: text, evidenceId: text }).nullable(), recordedEdition: recordedEdition.nullable(),
   latest: z.strictObject({ evidenceId: text, checkSequence: z.number().int().nonnegative(), weatherCheckedAt: InstantSchema }).nullable(),
   contentGeneratedAt: InstantSchema.nullable(), weatherCheckedAt: InstantSchema.nullable(), invalidationReasons: ids,
@@ -62,8 +73,37 @@ export const SharedJournalReadSchema = z.strictObject({
   // cadence and source clocks. Full spatial evidence and execution stay private.
   observer: z.strictObject({ pointId: text, series: z.array(EvidenceSeriesSchema), comparisons: WeatherEvidenceSchema.shape.comparisons, failures: WeatherEvidenceSchema.shape.failures, solar: SolarEventsSchema }).nullable(),
 }).superRefine((view, ctx) => {
-  if (view.status === 'storage-unavailable' ? view.body !== null || view.projection !== null || view.observer !== null || view.modelDetails !== null : !view.body || !view.projection || !view.observer || !view.modelDetails)
+  const detail = [view.body, view.projection, view.observer, view.modelDetails, view.weather];
+  if (view.status === 'storage-unavailable' ? detail.some(Boolean) : detail.some(value => value === null))
     ctx.addIssue({ code: 'custom', message: '读取状态与公共内容不一致' });
+  if (view.weather && SourceTargetSchema.shape.localDate.safeParse(view.localDate).success) {
+    const expected = createDayHours(view.localDate);
+    const validHours = view.weather.hours.every((hour, index) => expected[index] &&
+      Date.parse(hour.start) === Date.parse(expected[index].start) && Date.parse(hour.end) === Date.parse(expected[index].end));
+    if (!validHours) ctx.addIssue({ code: 'custom', message: '天气必须覆盖目标北京时间日期的 24 个连续小时', path: ['weather', 'hours'] });
+    const hasValues = view.weather.hours.some(hour => [...Object.values(hour.weather), ...Object.values(hour.air)].some(metric => metric.value !== null));
+    if (hasValues === (view.weather.state === 'unavailable'))
+      ctx.addIssue({ code: 'custom', message: '天气状态与逐时数据不一致', path: ['weather', 'state'] });
+    const upcomingStale = view.weather.hours.some(hour => Date.parse(hour.end) > Date.parse(view.projectedAt) &&
+      [...Object.values(hour.weather), ...Object.values(hour.air)].some(metric => metric.state === 'stale'));
+    if (upcomingStale && view.weather.state !== 'stale' ||
+      view.weather.state === 'ready' && view.weather.sources.some(source => source.status === 'failed' || source.status === 'disabled'))
+      ctx.addIssue({ code: 'custom', message: '天气状态必须反映旧预报或来源故障', path: ['weather', 'state'] });
+  }
+  if (view.observer && SourceTargetSchema.shape.localDate.safeParse(view.localDate).success) {
+    const { start, end } = shanghaiDayBounds(view.localDate);
+    const belongs = (event: string | { start: string; end: string }) => {
+      if (typeof event !== 'string') return Date.parse(event.start) < end && Date.parse(event.end) > start;
+      const time = Date.parse(event);
+      return time >= start && time < end;
+    };
+    const { solar } = view.observer;
+    for (const key of ['sunrise', 'sunset', 'morningBlue', 'morningGolden', 'eveningGolden', 'eveningBlue'] as const) {
+      const event = solar[key];
+      if (event !== null && !belongs(event) || solar.occurrences?.[key].some(occurrence => !belongs(occurrence)))
+        ctx.addIssue({ code: 'custom', message: '天文时段必须与目标北京时间日期相交', path: ['observer', 'solar', key] });
+    }
+  }
   if (view.status === 'storage-unavailable' && view.backgroundUpdating) ctx.addIssue({ code: 'custom', message: '存储不可用时无法声明后台工作状态' });
   if (view.body && (view.status === 'published') !== (view.body.mode === 'ai')) ctx.addIssue({code: 'custom', message: '发布状态与正文不一致'});
   if ((view.status === 'published') !== (view.edition !== null)) ctx.addIssue({ code: 'custom', message: '仅有效发布期可关联正文' });
@@ -81,10 +121,14 @@ export const SharedJournalReadSchema = z.strictObject({
 
 });
 export type SharedJournalRead = z.infer<typeof SharedJournalReadSchema>;
-export const BriefingEnvelopeSchema = z.strictObject({
-  data: BriefingSchema.nullable(), error: z.strictObject({ code: text, message: text }).nullable(), journal: SharedJournalReadSchema.optional(),
-}).superRefine((envelope, ctx) => {
-  const { data, journal } = envelope;
-  if (data && journal && (data.location.id !== journal.location.id || data.localDate !== journal.localDate || Date.parse(data.generatedAt) !== Date.parse(journal.projectedAt)))
-    ctx.addIssue({ code: 'custom', message: '兼容数据与共享期次必须原子读取' });
+type ReadableFields = 'weather' | 'observer' | 'body' | 'projection' | 'modelDetails';
+export type ReadableJournal = SharedJournalRead & { [K in ReadableFields]: NonNullable<SharedJournalRead[K]> };
+export function isReadableJournal(journal: SharedJournalRead | null | undefined): journal is ReadableJournal {
+  return !!(journal?.weather && journal.observer && journal.body && journal.projection && journal.modelDetails);
+}
+
+export const JournalReadEnvelopeSchema = z.strictObject({
+  journal: SharedJournalReadSchema.nullable(),
+  error: z.strictObject({ code: text, message: text }).nullable(),
 });
+export type JournalReadResult = z.infer<typeof JournalReadEnvelopeSchema> & { status: 200 | 400 | 404 | 503 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { at, missing, run, setAll, visibleText } from "../fixtures/interpret-helpers";
-import { InterpretationSchema, RULES_VERSION, SCHEMA_VERSION } from "../../src/domain/schemas";
+import { InterpretationSchema, RULES_VERSION } from "../../src/domain/schemas";
 import { calculateSolarEvents } from "../../src/domain/solar";
 import { SOURCE_IDS } from "../../src/domain/normalization";
 import type { Genre, GenreAdvice, Hour, RiskNote } from "../../src/domain/types";
@@ -190,8 +190,7 @@ describe("hourly plain sentences", () => {
     expect(storm.interpretation.hours[12].sentences).toEqual(["晴，中雨，20°C。", "雨势较大，别安排户外拍摄。"]);
     expect(storm.interpretation.hours[11].sentences.join("")).not.toContain("雨势较大");
   });
-  it("requires the v2 additions and rejects extra fields or the wrong sentence count", () => {
-    expect(SCHEMA_VERSION).toBe("2");
+  it("requires the instrument readings and rejects extra fields or the wrong sentence count", () => {
     expect(RULES_VERSION).toBe("photo-rules-v0.3");
     const interpretation = base.interpretation, reading = interpretation.hours[0];
     const parseHour = (replacement: unknown) => InterpretationSchema.safeParse({ ...interpretation,
@@ -444,9 +443,8 @@ describe("V08C device explanations", () => {
     expect(d.weather.notices).toContain("总云：两家预报对这一项说法不一（一家说 90%，另一家说 20%）。");
     expect(d.weather.notices.join(" ")).not.toContain("hidden");
   });
-  it("strictly validates the four device keys and nested values while retaining schema v2", () => {
+  it("strictly validates the four device keys and nested values", () => {
     const interpretation = run(at(9)).interpretation;
-    expect(SCHEMA_VERSION).toBe("2");
     const extra = structuredClone(interpretation) as unknown as { hours: { devices: Record<string, unknown> }[] };
     extra.hours[0].devices.other = extra.hours[0].devices.wind;
     expect(InterpretationSchema.safeParse(extra).success).toBe(false);
@@ -493,9 +491,8 @@ describe("V08D hourly table marks", () => {
     hour.risks=[risk("thunderstorm",at(10),at(11))];
     expect(hourMarks(hour,b.advice,at(9)).risks).toEqual([]);
   });
-  it("strictly validates marks without changing schema version", () => {
+  it("strictly validates marks", () => {
     const it=base().interpretation;
-    expect(SCHEMA_VERSION).toBe("2");
     expect(InterpretationSchema.safeParse(it).success).toBe(true);
     const extra=structuredClone(it);Object.assign(extra.hours[0].marks,{sourceId:"raw-id"});
     expect(InterpretationSchema.safeParse(extra).success).toBe(false);

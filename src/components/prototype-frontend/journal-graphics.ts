@@ -1,6 +1,5 @@
 import { DAY_MS } from '../../domain/schemas/primitives';
-import type { Briefing } from '../../domain/types';
-import type { SharedJournalRead } from '../../shared/journal-read';
+import type { ReadableJournal, SharedJournalRead } from '../../shared/journal-read';
 import { escapeHtml as e, genreNames, genres, range, time } from './adapter';
 import { contrastLabel, lightCharacterLabel, qualificationBadge, transparencyLabel } from './journal-format';
 
@@ -9,7 +8,7 @@ import type { UnifiedWindowSlot } from './journal-windows';
 type Body = NonNullable<SharedJournalRead['body']>;
 type Window = Body['timeline']['windows'][number];
 type Range = Window['range'];
-type Solar = Briefing['solar'];
+type Solar = ReadableJournal['observer']['solar'];
 
 const dayPercent = (instant: string, dayStart: number) =>
     Math.min(100, Math.max(0, (Date.parse(instant) - dayStart) / DAY_MS * 100));
@@ -26,10 +25,10 @@ export function selectedHourMarker(hour: number) {
     return { left: `${((hour + 0.5) / 24 * 100).toFixed(2)}%`, label: `${String(hour).padStart(2, '0')}:00（表盘所选）` };
 }
 
-export function journalSkyTimelineHtml(briefing: Briefing, projectedAt: string, selectedHour: number) {
-    const dayStart = Date.parse(briefing.hours[0].start);
+export function journalSkyTimelineHtml(journal: ReadableJournal, selectedHour: number) {
+    const { projectedAt, observer: { solar }, weather: { interpretation } } = journal;
+    const dayStart = Date.parse(journal.weather.hours[0].start);
     const now = dayPercent(projectedAt, dayStart);
-    const { interpretation, solar } = briefing;
     const marker = selectedHourMarker(selectedHour);
     const solarLabels = solarRanges.flatMap(([key, label, color, side]) => {
         const segment = solar[key];
@@ -46,7 +45,7 @@ export function journalSkyTimelineHtml(briefing: Briefing, projectedAt: string, 
             return `<i class="lt-${color}" data-start-pct="${start}" data-end-pct="${end}" style="left:${percent(start)};width:${percent(end - start)}" title="${e(`${label} ${range(segment)}`)}"></i>`;
         })).join('');
     const sky = interpretation.hours.map((reading, index) => {
-        const risk = briefing.hours[index].risks.some(note => note.code !== 'air-quality');
+        const risk = journal.weather.hours[index].risks.some(note => note.code !== 'air-quality');
         return `<i class="sky-${e(reading.sky.key)} rain-${e(reading.rain.key)}${risk ? ' risk' : ''}${index < Math.floor(now * 24 / 100) ? ' past' : ''}" data-h="${index}"></i>`;
     }).join('');
     const aria = [`今天的天色：${interpretation.weatherLine}`, ...solarLabels.map(item => item.caption), '打开 24 小时明细'].join('。');
@@ -155,9 +154,10 @@ export function lightMiniTableHtml(body: Body, projectedAt: string) {
     }).join('') || '<tr><td colspan="3">暂无分时光线资料</td></tr>'}</tbody></table>`;
 }
 
-export function currentWeatherGridHtml(briefing: Briefing, projectedAt: string) {
+export function currentWeatherGridHtml(journal: ReadableJournal) {
+    const { projectedAt } = journal;
     const clock = time(projectedAt);
-    const current = briefing.interpretation.hours[Number(clock.slice(0, 2))];
+    const current = journal.weather.interpretation.hours[Number(clock.slice(0, 2))];
     const air = current.air.key === 'sensitive' ? '敏感人群注意' : current.air.label.replace(/^空气/u, '');
     const metrics = [['风况', current.wind.label], ['远景', current.visibility.label], ['空气', air]];
     return `<section class="weather-box" aria-label="当前天气">
@@ -375,13 +375,14 @@ function radiationSamples(body: Body, journal: SharedJournalRead) {
     });
 }
 
-export function lightRadiationChartSvg(body: Body, journal: SharedJournalRead, briefing: Briefing) {
-    const dayStart = Date.parse(briefing.hours[0].start), dayEnd = dayStart + DAY_MS;
+export function lightRadiationChartSvg(journal: ReadableJournal) {
+    const { body } = journal;
+    const dayStart = Date.parse(journal.weather.hours[0].start), dayEnd = dayStart + DAY_MS;
     const overlaps = (sample: LightSample, start: number, end: number) => sample.start < end && sample.end > start;
     const radiation = radiationSamples(body, journal).filter(sample => overlaps(sample, dayStart, dayEnd));
-    const cloudKey = briefing.hours.some(hour => hour.weather.cloudLow.value !== null) ? 'cloudLow' : 'cloudTotal';
+    const cloudKey = journal.weather.hours.some(hour => hour.weather.cloudLow.value !== null) ? 'cloudLow' : 'cloudTotal';
     const cloudLabel = cloudKey === 'cloudLow' ? '低云量' : '总云量';
-    const cloud = briefing.hours.flatMap(hour => {
+    const cloud = journal.weather.hours.flatMap(hour => {
         const value = hour.weather[cloudKey].value;
         return value === null ? [] : [{ start: Date.parse(hour.start), end: Date.parse(hour.end), value }];
     });
@@ -389,7 +390,7 @@ export function lightRadiationChartSvg(body: Body, journal: SharedJournalRead, b
 
     const x = (epoch: number) => 72 + Math.min(1, Math.max(0, (epoch - dayStart) / DAY_MS)) * 580;
     const radiationMax = Math.max(100, Math.ceil(Math.max(...radiation.map(sample => sample.value)) / 100) * 100);
-    const solar = briefing.solar;
+    const solar = journal.observer.solar;
     const daylight = solar.sunrise && solar.sunset ? [{ start: solar.sunrise, end: solar.sunset }] :
         body.lightSequence.filter(item => item.altitude !== null && item.altitude >= 0).map(item => item.range);
     const radiationLabel = radiation.length ? '短波辐射' : '日照时段';

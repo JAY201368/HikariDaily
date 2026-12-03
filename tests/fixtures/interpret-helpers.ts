@@ -1,5 +1,5 @@
 import { analyzePhotography } from "../../src/domain/photography";
-import { BriefingSchema, SCHEMA_VERSION, InterpretationSchema } from "../../src/domain/schemas";
+import { InterpretationSchema } from "../../src/domain/schemas";
 import type { Metric, WeatherMetricName } from "../../src/domain/types";
 import { PHOTOGRAPHY_FIXTURE_NOTICE, PHOTO_DATE, photoDay, photoLocation, photoMetric, photoSolar, photoSunsetField } from "./photography-synthetic";
 
@@ -14,15 +14,15 @@ export function run(now: string, edit: (day: ReturnType<typeof photoDay>) => voi
   return { ...result, interpretation: InterpretationSchema.parse(result.interpretation) };
 }
 /** One edited day and one analysis: dates, provenance and rules stay internally aligned. */
-export function sceneBriefing(now: string, edit: Parameters<typeof run>[1] = () => {}, editSunset: SunsetEdit = () => {}) {
+export function sceneAnalysis(now: string, edit: Parameters<typeof run>[1] = () => {}, editSunset: SunsetEdit = () => {}) {
   const day = photoDay(now);
   edit(day);
   const sunset = photoSunsetField(now, day.target);
   editSunset(sunset);
   const result = analyzePhotography(day, photoSolar, photoLocation, now, sunset);
-  return BriefingSchema.parse({ schemaVersion: SCHEMA_VERSION, ...result, generatedAt: now, localDate: PHOTO_DATE,
+  return { ...result, generatedAt: now, localDate: PHOTO_DATE,
     location: photoLocation, solar: photoSolar, sources: [...day.sources, sunset.source], state: "partial",
-    warnings: [`演示数据：${PHOTOGRAPHY_FIXTURE_NOTICE}`] });
+    warnings: [`演示数据：${PHOTOGRAPHY_FIXTURE_NOTICE}`] };
 }
 export function setAll(day: ReturnType<typeof photoDay>, values: Partial<Record<WeatherMetricName, number | null>>,
   hours = day.hours.map((_, index) => index)) {

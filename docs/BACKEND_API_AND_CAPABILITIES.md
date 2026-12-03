@@ -64,24 +64,23 @@ import { registerBriefingNavigation } from "../server/briefing-service/navigatio
 ### 3.1 公开日刊、天气与地点接口（无需登录）
 
 #### `GET /api/briefing?place=<placeId>`
-读取指定地点的当日共享日刊与兼容逐时天气简报。游客与登录用户返回**完全一致**的公共内容。
+读取指定地点的当日共享日刊。游客与登录用户返回**完全一致**的公共内容。
 
 - **严格查询参数校验（易踩坑）**：URL 中**只允许出现唯一的 `place` 参数**！如果附带 `genre`、`date`、`lat` 等任何额外 query key，或出现多个 `place`，路由会直接拒绝并返回 `400 INVALID_LOCATION`。`genre` 仅属于前端页面路由状态（`/?place=...&genre=...`），发往 `/api/briefing` 时必须剥离。
 - **`place` 格式**：`geonames:<正整数>`（例如上海 `geonames:1796236`）。数字部分最多 16 位且须为 JavaScript 安全整数。
-- **响应结构**（通过 `BriefingEnvelopeSchema` 校验）：
+- **响应结构**（通过 `JournalReadEnvelopeSchema` 校验）：
   ```ts
-  type BriefingEnvelope = {
-    data: Briefing | null;              // Briefing v2 确定性逐时气象 + 天文 + 规则解释
+  type JournalReadEnvelope = {
     error: { code: string; message: string } | null;
-    journal?: SharedJournalRead;        // 正式共享日刊视图（shared-journal-read-v1）
+    journal: SharedJournalRead | null; // 正式共享日刊视图（shared-journal-read-v2）
   };
   ```
 - **状态码与错误码映射**：
-  - `200`：成功读取（`error: null`，`data` 非空，正式模式下同时携带 `journal`）。注意：当新地点处于 `journal.status === 'preparing' | 'updating'` 且尚未完成首次气象拉取（`journal.latest === null`）时，`200` 响应中的 `data.state` 可能为 `'unavailable'`，前端展示准备状态。凌晨数据版和出刊档期使用各自状态说明。
+  - `200`：成功读取（`error: null`，`journal` 非空）。注意：当新地点处于 `journal.status === 'preparing' | 'updating'` 且尚未完成首次气象拉取（`journal.latest === null`）时，`200` 响应中的 `journal.weather.state` 可能为 `'unavailable'`，前端展示准备状态。凌晨数据版和出刊档期使用各自状态说明。
   - `400`：`INVALID_LOCATION`（地点 ID 非法或携带了多余查询参数）。
   - `404`：`LOCATION_NOT_FOUND`（未找到地点或地点不受支持）。
   - `503`：
-    - `WEATHER_UNAVAILABLE`：所有气象与空气源均不可用，但**此时 `data` 仍可能非空并携带有效的 `data.solar`（本地天文推算的日出日落与蓝金调时刻）及 `data.interpretation.dataNote`**，前端应在报错同时保留展示太阳时刻表！
+    - `WEATHER_UNAVAILABLE`：所有气象与空气源均不可用，但**此时 `journal` 仍可能非空并携带有效的 `journal.observer.solar`（本地天文推算的日出日落与蓝金调时刻）及 `journal.weather.interpretation.dataNote`**，前端应在报错同时保留展示太阳时刻表！
     - `LOCATION_UNAVAILABLE` / `BRIEFING_UNAVAILABLE` / `SHARED_STORAGE_UNAVAILABLE`：上游或存储瞬时不可用（客户端可退避重试，同日已有旧数据时应保留旧版面并轻提示）。
 
 #### `POST /api/journal/visit`
@@ -185,11 +184,11 @@ import { registerBriefingNavigation } from "../server/briefing-service/navigatio
 
 ---
 
-## 4. 核心数据结构深潜：前端应该如何消费双轨数据
+## 4. 共享日刊读取契约
 
-`/api/briefing` 与 SSR `getBriefing(place)` 同时提供两层同源且时间戳严格原子对齐（`Date.parse(data.generatedAt) === Date.parse(journal.projectedAt)`）的数据：
+`/api/briefing` 与 SSR `getBriefing(place)` 返回同一份 `SharedJournalRead`。版面、仪表、逐时明细、计划本收录和显式私人建议使用同一读取快照。
 
-### 4.1 第一层：`journal`（`SharedJournalRead` · V3 共享日刊主数据源）
+### 4.1 期次、正文与当前时段
 定义于 `src/shared/journal-read.ts` 与 `src/shared/journal-editorial.ts`：
 
 - **每日两刊档期（`src/shared/journal-schedule.ts`）**：
@@ -201,7 +200,7 @@ import { registerBriefingNavigation } from "../server/briefing-service/navigatio
   2. `preparing`：首次访问新地点，后台正在抓取天气或排印首期日刊。
   3. `updating`：跨档或天气实质变化后正在生成新一期。
   4. `data-only`：当前无可用 AI 正文（如 `00:00–07:59`、模型停用（`editorialDisabled: true`） 或生成降级），`body` 仍完整携带全部确定性光线序列、窗口、晚霞与来源数据！
-  5. `storage-unavailable`：PostgreSQL 期刊库不可连，`body / projection / observer / modelDetails` 为 `null`，返回 `503 SHARED_STORAGE_UNAVAILABLE`，外层 `data` 也为 `null`。有同地点同日的已读版面时可保留并标记刷新失败，否则展示可重试的存储状态。
+  5. `storage-unavailable`：PostgreSQL 期刊库不可连，`body / projection / observer / modelDetails` 和 `weather` 为 `null`，返回 `503 SHARED_STORAGE_UNAVAILABLE`。有同地点同日的已读版面时可保留并标记刷新失败，否则展示可重试的存储状态。
 - **局部补印与后台刷新标志**：
   - `journal.backgroundUpdating === true`：当前展示有效旧期或数据版的同时，后台正在检查或更新。
   - `journal.body.editorial.pendingGenres`：V3 管线支持**头版准入先行出刊**；若某题材专栏仍在同档轻量补印，对应 `chapters[genre]` 为 `null` 且题材名列在 `pendingGenres` 中，前端对该题材回退展示确定性窗口与规则建议并提示“同档补印中”即可。
@@ -213,14 +212,14 @@ import { registerBriefingNavigation } from "../server/briefing-service/navigatio
   - `edition` 只关联仍适用的已发布正文。`recordedEdition` 保留旧期标识与生成／发布时间，应用可用它说明期次状态。
   - `observer`：观察点的原始气象证据序列（`series`）、多源交叉对比差异（`comparisons`）、单源失败详情（`failures`）与星历（`solar`）。
 
-### 4.2 第二层：`data`（`Briefing` · 24 小时逐时底座与回退保障）
-定义于 `src/domain/schemas/index.ts`：
+### 4.2 `weather` 中的逐时天气与读数
+定义于 `src/shared/journal-read.ts`。日期和当前投影时刻由日刊提供，天文时刻取自 `observer.solar`。
 
 - `hours`（固定长度 24）：严格对齐北京时间当日 `00:00` 至次日 `00:00` 的 24 个整点区间。
   - 每格包含 13 项 `weather` 指标（`temperature`, `humidity`, `weatherCode`, `precipitation`, `precipitationProbability`, `windSpeed`, `windGust`, `windFrom`, `cloudTotal`, `cloudLow`, `cloudMid`, `cloudHigh`, `visibility`）与 3 项 `air` 指标（`pm25`, `pm10`, `referenceAqi`）。
   - **每个指标均为带溯源的 `Metric` 对象**：`{ value: number | null, state: "ok" | "missing" | "stale" | "conflict", sourceIds: string[], notes: string[], alternatives?: { sourceId, value }[] }`。
   - 每格还包含 `light`（太阳阶段 `night | blue | golden | day | unknown`、性质 `direct | diffuse | variable | unknown`、太阳高度角 `altitude`（−90° 至 90°）和方位角 `azimuth`（北 0° 顺时针，小于 360°），角度缺失为 `null`）与 `risks`（`thunderstorm | heavy-rain | strong-wind | air-quality`）。
-- `interpretation`：确定性白话解释层，包含全天定调 `tone`（`go | maybe | poor | done | unknown`）、`periods`（最多 6 个自然时段概括）、`hours[0..23]` 逐时白话短句与四类随身仪器结构化读数 `devices`（`wind / direction / light / weather`）。
+- `interpretation`：确定性白话解释层，包含天气概括、`periods`（最多 6 个自然时段概括）、`hours[0..23]` 逐时白话短句与四类随身仪器结构化读数 `devices`（`wind / direction / light / weather`）。
 - `sources`：上游数据源清单，含 `provider`、`dataset`、`model`、`kind`（`forecast | observation | astronomical`）、`status`（`ok | stale | failed | disabled`）、`issuedAt`（上游起报）、`fetchedAt`（本站获取）、`nativeResolution` 与 `attributionUrl`。
 
 ---
@@ -232,7 +231,7 @@ import { registerBriefingNavigation } from "../server/briefing-service/navigatio
 1. **产品时区恒定为北京时间（`Asia/Shanghai`）**
    - 严禁使用依赖浏览器本地时区的 `new Date().getHours()` 或 `toLocaleTimeString()` 直接格式化日刊时间；统一使用 `src/domain/time` 导出的 `shanghaiDate`、`shanghaiIso`、`shanghaiDayBounds` 处理，确保海外或 UTC 容器环境下时刻一致。
 2. **正文、天气与来源时钟分别标注，正文用绝对时刻**
-   - 界面溯源区须明确区分 **正文生成时间**（`contentGeneratedAt`）、**天气检查时间**（`weatherCheckedAt`）、**各源下载时间**（`fetchedAt`）与**上游起报时间**（`issuedAt`）。共享读取中的 `Briefing.generatedAt` 对齐本次 `journal.projectedAt`。正文叙述统一使用绝对时间（如 `16:22–17:13`）。
+   - 界面溯源区须明确区分 **正文生成时间**（`contentGeneratedAt`）、**天气检查时间**（`weatherCheckedAt`）、**各源下载时间**（`fetchedAt`）与**上游起报时间**（`issuedAt`）。逐时读数与版面共用本次读取时间 `journal.projectedAt`。正文叙述统一使用绝对时间（如 `16:22–17:13`）。
 3. **缺失数据保持 `null` / `unknown`，严禁造零或混算指标**
    - 缺失值必须明确显示“缺失 / 未记录 / 未知”，绝不能用 `0` 兜底。
    - **空气质量（`US_EPA` AQI / PM2.5）与光学能见度（`m` / `km`）必须独立展示**，严禁互相换算或混为一谈。

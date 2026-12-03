@@ -1,4 +1,5 @@
-import type { Briefing, Hour, Metric } from '../../domain/types';
+import type { ReadableJournal } from '../../shared/journal-read';
+import type { Hour, Metric } from '../../domain/types';
 import { AIR_UNITS, WEATHER_UNITS } from '../../domain/schemas';
 import { compactTimeRange as span } from './journal-format';
 import { shanghaiIso } from '../../domain/time';
@@ -24,11 +25,11 @@ export const groupFor = (key:FieldKey):SourceGroup => sourceGroups.find(g=>(g.fi
 export const sourceStates = {ok:'有效',missing:'缺失',stale:'旧数据',conflict:'来源分歧'};
 export const sourceTime = (v:string|null) => v ? `${shanghaiIso(v).slice(0,19).replace('T',' ')} 北京时间` : '未提供';
 
-export function anomalyRanges(b:Briefing){
+export function anomalyRanges(b:ReadableJournal){
  const result:{key:FieldKey;start:number;end:number;state:Metric<number>['state'];notes:string[]}[]=[];
  for(const key of fieldKeys){
   let previous:typeof result[number]|undefined;
-  b.hours.forEach((h,i)=>{
+  b.weather.hours.forEach((h,i)=>{
    const m=hourMetric(h,key);
    if(m.state==='ok'){previous=undefined;return;}
    if(previous&&previous.end===i&&previous.state===m.state&&JSON.stringify(previous.notes)===JSON.stringify(m.notes))previous.end=i+1;
@@ -37,10 +38,10 @@ export function anomalyRanges(b:Briefing){
  }
  return result;
 }
-export function varyingSource(b:Briefing,key:FieldKey){return new Set(b.hours.map(h=>JSON.stringify([...hourMetric(h,key).sourceIds].sort()))).size>1;}
-export function sourceRows(b:Briefing,group:SourceGroup,onlyAnomalies=false){
+export function varyingSource(b:ReadableJournal,key:FieldKey){return new Set(b.weather.hours.map(h=>JSON.stringify([...hourMetric(h,key).sourceIds].sort()))).size>1;}
+export function sourceRows(b:ReadableJournal,group:SourceGroup,onlyAnomalies=false){
  const fields=sourceGroups.find(g=>g.id===group)!.fields;
- return b.hours.flatMap((h,index)=>{
+ return b.weather.hours.flatMap((h,index)=>{
   const abnormal=fields.some(k=>hourMetric(h,k).state!=='ok');
   // The light group has no metric states; preserve risks and explicit unknown light.
   const lightAbnormal=h.light.character==='unknown'||h.risks.length>0;
@@ -56,15 +57,15 @@ export function tableValue(key:FieldKey,m:Metric<number>){
 const e=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const list=(items:readonly string[])=>`<ul>${[...new Set(items)].map(x=>`<li>${e(x)}</li>`).join('')}</ul>`;
 const clock=(v:string)=>shanghaiIso(v).slice(11,16);
-const context=(b:Briefing)=>`<p>${e(b.location.name)} · ${e(b.localDate)} · 北京时间</p>`;
+const context=(b:ReadableJournal)=>`<p>${e(b.location.name)} · ${e(b.localDate)} · 北京时间</p>`;
 
 function formatMetricNote(note: string): string {
  const cleaned = humanizeSeriesNote(note);
  return cleaned && cleaned !== note.trim() ? cleaned : formatLegacyCoverageNote(note) ?? note;
 }
 
-function sourceInfo(b:Briefing,id:string,heading=true){
- const s=b.sources.find(s=>s.id===id);
+function sourceInfo(b:ReadableJournal,id:string,heading=true){
+ const s=b.weather.sources.find(s=>s.id===id);
  if (!s) return `<p>${e(id)} · 来源详情未提供</p>`;
  const linkTarget = /^https?:\/\//i.test(s.attributionUrl) ? ' target="_blank" rel="noreferrer"' : '';
  return `<section class="source-evidence">
@@ -80,22 +81,22 @@ function sourceInfo(b:Briefing,id:string,heading=true){
   <a href="${e(s.attributionUrl)}"${linkTarget}>来源与署名说明 ↗</a>
  </section>`;
 }
-export function anomaliesHtml(b:Briefing){
+export function anomaliesHtml(b:ReadableJournal){
  const ranges=anomalyRanges(b);
- return ranges.length?`<div class="source-table-scroll"><table class="source-table source-table--plain"><caption>逐项缺失、旧数据与来源分歧</caption><thead><tr><th scope="col">指标</th><th scope="col">涉及时段</th><th scope="col">情况</th><th scope="col">操作</th></tr></thead><tbody>${ranges.map(r=>`<tr><th scope="row">${fieldNames[r.key]}</th><td>${span({start:b.hours[r.start].start,end:b.hours[r.end-1].end})}</td><td>${r.end-r.start} 个小时 · ${sourceStates[r.state]}</td><td><button type="button" class="table-open-btn" data-source-jump="${r.key}" data-source-hour="${r.start}">查看对应数据 →</button></td></tr>`).join('')}</tbody></table></div>`:'<p>各项小时指标均有效。</p>';
+ return ranges.length?`<div class="source-table-scroll"><table class="source-table source-table--plain"><caption>逐项缺失、旧数据与来源分歧</caption><thead><tr><th scope="col">指标</th><th scope="col">涉及时段</th><th scope="col">情况</th><th scope="col">操作</th></tr></thead><tbody>${ranges.map(r=>`<tr><th scope="row">${fieldNames[r.key]}</th><td>${span({start:b.weather.hours[r.start].start,end:b.weather.hours[r.end-1].end})}</td><td>${r.end-r.start} 个小时 · ${sourceStates[r.state]}</td><td><button type="button" class="table-open-btn" data-source-jump="${r.key}" data-source-hour="${r.start}">查看对应数据 →</button></td></tr>`).join('')}</tbody></table></div>`:'<p>各项小时指标均有效。</p>';
 }
-export function sourceTableHtml(b:Briefing,group:SourceGroup='weather',onlyAnomalies=false,selected=0,interactive=true){
+export function sourceTableHtml(b:ReadableJournal,group:SourceGroup='weather',onlyAnomalies=false,selected=0,interactive=true){
  const g=sourceGroups.find(g=>g.id===group)!;
  const rows=sourceRows(b,group,onlyAnomalies);
  const varying=new Set(g.fields.filter(key=>varyingSource(b,key)));
- const button=(index:number,key:string,text:string)=>interactive?`<button type="button" data-source-cell="${key}" data-source-hour="${index}" aria-label="${clock(b.hours[index].start)} · ${e(key==='light'?'太阳与光线依据':fieldNames[key as FieldKey])} · ${e(text)}">${e(text)}</button>`:e(text);
+ const button=(index:number,key:string,text:string)=>interactive?`<button type="button" data-source-cell="${key}" data-source-hour="${index}" aria-label="${clock(b.weather.hours[index].start)} · ${e(key==='light'?'太阳与光线依据':fieldNames[key as FieldKey])} · ${e(text)}">${e(text)}</button>`:e(text);
  const table=`<div class="source-table-scroll" tabindex="0" role="region" aria-label="${g.name}数据表，可左右滚动"><table class="source-table source-table--hourly" data-source-group-table="${group}"><caption>${g.name} · ${rows.length} / 24 个小时</caption><thead><tr><th scope="col">时间</th>${group==='light'?'<th scope="col">太阳高度 °</th><th scope="col">太阳方位 °</th><th scope="col">光线判断 / 依据</th>':g.fields.map(k=>`<th scope="col">${fieldNames[k]}${k==='weatherCode'?'':` <small>${e(k==='visibility'?'km':fieldUnit(k))}</small>`}</th>`).join('')}</tr></thead><tbody>${rows.map(({h,index})=>{
- const current=Date.parse(h.start)<=Date.parse(b.generatedAt)&&Date.parse(b.generatedAt)<Date.parse(h.end);
+ const current=Date.parse(h.start)<=Date.parse(b.projectedAt)&&Date.parse(b.projectedAt)<Date.parse(h.end);
  return `<tr data-source-row="${index}"${current?' aria-current="time"':''}${index===selected?' class="source-selected"':''}><th scope="row">${clock(h.start)}${current?'<small>当前</small>':''}${index===selected?'<small>所选小时</small>':''}${h.risks.length?'<small class="source-risk-badge">⚠ 风险</small>':''}</th>${group==='light'?`<td>${h.light.altitude===null?'—':h.light.altitude.toFixed(1)}</td><td>${h.light.azimuth===null?'—':h.light.azimuth.toFixed(1)}</td><td>${button(index,'light',h.light.description)}</td>`:g.fields.map(k=>`<td>${button(index,k,tableValue(k,hourMetric(h,k)))}${varying.has(k)?'<small>来源随小时变化</small>':''}</td>`).join('')}</tr>`;
  }).join('')}</tbody></table></div>`;
  const common=group==='light'?'<p>太阳角度参考小时中点（:30）；北 0° 顺时针，高度相对地平线。角度为天文计算，光线判断为摄影推断。异常筛选包含未知光线与风险小时。</p>':`<dl>${g.fields.map(k=>{
- const ids=[...new Set(b.hours.flatMap(h=>hourMetric(h,k).sourceIds))];
- return `<dt>${fieldNames[k]} · ${fieldTiming(k)}</dt><dd>${varying.has(k)?'来源随小时变化：':'采用来源：'}${ids.length?ids.map(id=>{const s=b.sources.find(s=>s.id===id);return e(s?`${s.provider} / ${s.dataset}（${id}）`:`${id} · 来源详情未提供`);}).join('；'):'未提供'}</dd>`;
+ const ids=[...new Set(b.weather.hours.flatMap(h=>hourMetric(h,k).sourceIds))];
+ return `<dt>${fieldNames[k]} · ${fieldTiming(k)}</dt><dd>${varying.has(k)?'来源随小时变化：':'采用来源：'}${ids.length?ids.map(id=>{const s=b.weather.sources.find(s=>s.id===id);return e(s?`${s.provider} / ${s.dataset}（${id}）`:`${id} · 来源详情未提供`);}).join('；'):'未提供'}</dd>`;
  }).join('')}</dl>${group==='air'?'<p>参考 AQI：US_EPA（美国 EPA 口径）；CAMS 全球约45 km网格、原生3小时，模型小时序列含插值。空气质量与能见度分别展示。</p>':''}`;
  const toolbar=interactive?`<div class="source-toolbar">
 <nav class="source-groups" aria-label="指标分组">${sourceGroups.map(x=>`<button type="button" data-source-group="${x.id}" aria-pressed="${group===x.id}">${x.name}</button>`).join('')}</nav>
@@ -103,8 +104,8 @@ export function sourceTableHtml(b:Briefing,group:SourceGroup='weather',onlyAnoma
 </div>`:'';
  return `<article class="sources-sheet source-data"><h2>24 小时数据表${interactive?'':` · ${g.name}`}</h2>${context(b)}${toolbar}${!rows.length?`<p role="status">${group==='light'?'本组没有未知光线或风险小时。':'本组没有缺失、旧数据或已标记的来源分歧。'}</p>`:''}${table}<section><h3>本组来源与口径</h3>${common}</section></article>`;
 }
-export function sourceMetricHtml(b: Briefing, index: number, key: FieldKey | 'light') {
- const h = b.hours[index];
+export function sourceMetricHtml(b: ReadableJournal, index: number, key: FieldKey | 'light') {
+ const h = b.weather.hours[index];
  const title = `${span(h)} · ${key === 'light' ? '太阳与光线依据' : fieldNames[key]}`;
  const meta = `<p class="source-metric-meta">${e(b.location.name)} · ${e(b.localDate)} · 北京时间</p>`;
  const section = (heading: string, body: string) => `<section class="source-section"><h3>${heading}</h3>${body}</section>`;
@@ -153,10 +154,10 @@ export function sourceMetricHtml(b: Briefing, index: number, key: FieldKey | 'li
   ${section('完整说明', notes)}
  </article>`;
 }
-export function sourcesNoScriptHtml(b:Briefing){return `<section class="sources-static"><h2>完整小时数据与依据</h2>${sourceGroups.map(g=>sourceTableHtml(b,g.id,false,-1,false)).join('')}<h3>逐小时完整依据附录</h3>${b.hours.map((h,i)=>`<details id="hour-${i}"><summary>${span(h)} · 完整依据</summary>${fieldKeys.map(k=>`<details><summary>${fieldNames[k]}</summary>${sourceMetricHtml(b,i,k)}</details>`).join('')}${sourceMetricHtml(b,i,'light')}</details>`).join('')}</section>`;}
+export function sourcesNoScriptHtml(b:ReadableJournal){return `<section class="sources-static"><h2>完整小时数据与依据</h2>${sourceGroups.map(g=>sourceTableHtml(b,g.id,false,-1,false)).join('')}<h3>逐小时完整依据附录</h3>${b.weather.hours.map((h,i)=>`<details id="hour-${i}"><summary>${span(h)} · 完整依据</summary>${fieldKeys.map(k=>`<details><summary>${fieldNames[k]}</summary>${sourceMetricHtml(b,i,k)}</details>`).join('')}${sourceMetricHtml(b,i,'light')}</details>`).join('')}</section>`;}
 
 /** Source metadata is read in a dedicated modal, outside the comparison columns. */
-export function sourceRecordHtml(b:Briefing,index:number){
- const s=b.sources[index];if(!s)return '';
+export function sourceRecordHtml(b:ReadableJournal,index:number){
+ const s=b.weather.sources[index];if(!s)return '';
  return `<article class="sources-sheet source-record"><h2>${e(s.provider)}</h2><p>${e(s.dataset)}</p>${sourceInfo(b,s.id,false)}<dl class="sources-facts"><div><dt>数据类型</dt><dd>${e({forecast:'预报',observation:'观测',astronomical:'天文计算'}[s.kind])} · ${s.kind}</dd></div><div><dt>状态</dt><dd>${e({ok:'可用',stale:'旧数据',failed:'获取失败',disabled:'已停用'}[s.status])}</dd></div></dl></article>`;
 }

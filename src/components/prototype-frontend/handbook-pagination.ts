@@ -1,8 +1,8 @@
 /** Measure authored content at the size of an open, unscaled paper face. */
 export function paginateJournalHandbook(spreads: HTMLElement, { pagesPerSpread = 2 }: { pagesPerSpread?: 1 | 2 } = {}) {
     const single = pagesPerSpread === 1;
-    const originals = [...spreads.querySelectorAll<HTMLElement>(':scope > .spread')];
-    if (!originals.length || (!single && originals.every(page => !page.matches('.journal-spread')))) return;
+    const originals = [...spreads.querySelectorAll<HTMLElement>(':scope > .journal-spread')];
+    if (!originals.length) return;
 
     const measure = document.createElement('div');
     measure.className = 'journal-measure';
@@ -16,16 +16,6 @@ export function paginateJournalHandbook(spreads: HTMLElement, { pagesPerSpread =
     try {
         for (const original of originals) {
             const sources = [...original.querySelectorAll<HTMLElement>(':scope > .book-page')];
-            if (!original.matches('.journal-spread')) {
-                if (!single) result.push(original);
-                else sources.forEach((page, i) => {
-                    const spread = original.cloneNode(false) as HTMLElement;
-                    spread.dataset.genrePage = String(i);
-                    spread.append(page.cloneNode(true));
-                    result.push(spread);
-                });
-                continue;
-            }
             const link = original.querySelector<HTMLButtonElement>('.journal-page-link')!;
             const faces: HTMLElement[] = [];
             let source = sources[0];

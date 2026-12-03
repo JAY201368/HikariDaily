@@ -2,8 +2,8 @@
  * node tests/live/briefing.mjs [http://127.0.0.1:3200]
  * Server transport is native fetch. Set Node's official NODE_USE_ENV_PROXY=1
  * and temporary http_proxy/https_proxy on the SERVER process if needed.
- * Logs public source metadata/counts, never response bodies, identities or env.
- * Does not enable MET/cache, retry failures, or change production 4s/6s budgets.
+ * Reads the current shared journal and logs public source metadata and coverage counts.
+ * Weather availability depends on the running server's worker and source configuration.
  */
 const origin = new URL(process.argv[2] ?? "http://127.0.0.1:3200");
 if (origin.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(origin.hostname) || origin.pathname !== "/" || origin.search || origin.username || origin.password) throw Error("Expected loopback HTTP origin");
@@ -30,27 +30,48 @@ for (const item of cases) {
     if (search.status !== 200 || !Array.isArray(search.body.data) || (item.id && !search.body.data.some(x => x.id === item.id))) { failed = true; continue; }
     if (!item.id) continue;
     const result = await get(`/api/briefing?place=${encodeURIComponent(item.id)}`);
-    const b = result.body.data;
-    if (!b) { failed = true; log({ kind: "briefing", query: item.q, http: result.status, error: result.body.error }); continue; }
-    const fixture = b.warnings.some(w => w.includes("演示数据"));
-    const expectedDate = new Date(Date.parse(b.generatedAt) + 8 * 3600_000).toISOString().slice(0, 10);
-    const contiguous = b.hours.length === 24 && b.hours.every((h, i) => Date.parse(h.start) === Date.parse(`${b.localDate}T00:00:00+08:00`) + i * 3600_000 && Date.parse(h.end) - Date.parse(h.start) === 3600_000);
-    const coverage = Object.fromEntries(["weather", "air"].map(group => [group, Object.fromEntries(Object.keys(b.hours[0][group]).map(field => [field, {
-      validHours: b.hours.filter(h => h[group][field].value !== null).length,
-      nullHours: b.hours.filter(h => h[group][field].value === null).length,
-      states: [...new Set(b.hours.map(h => h[group][field].state))],
-      sourceIds: [...new Set(b.hours.flatMap(h => h[group][field].sourceIds))],
+    const { journal, error } = result.body;
+    const weather = journal?.weather;
+    if (Object.hasOwn(result.body, "data") || journal?.schemaVersion !== "shared-journal-read-v2" ||
+        !weather?.hours?.length || !journal.observer || !journal.body || !journal.projection) {
+      failed = true;
+      log({ kind: "briefing", query: item.q, http: result.status, status: journal?.status, error });
+      continue;
+    }
+    const { hours, sources, warnings, state } = weather;
+    const fixture = [journal.location.name, ...warnings].some(value => /人工合成|演示数据|EVIDENCE_FIXTURE_NOT_CONFIGURED/u.test(value));
+    const expectedDate = new Date(Date.parse(journal.projectedAt) + 8 * 3600_000).toISOString().slice(0, 10);
+    const dayStart = Date.parse(`${journal.localDate}T00:00:00+08:00`);
+    const contiguous = hours.length === 24 && hours.every((hour, index) =>
+      Date.parse(hour.start) === dayStart + index * 3600_000 && Date.parse(hour.end) - Date.parse(hour.start) === 3600_000);
+    const coverage = Object.fromEntries(["weather", "air"].map(group => [group, Object.fromEntries(Object.keys(hours[0][group]).map(field => [field, {
+      validHours: hours.filter(hour => hour[group][field].value !== null).length,
+      nullHours: hours.filter(hour => hour[group][field].value === null).length,
+      states: [...new Set(hours.map(hour => hour[group][field].state))],
+      sourceIds: [...new Set(hours.flatMap(hour => hour[group][field].sourceIds))],
     }]))]));
-    const sourceTimes = b.sources.map(s => ({ ...s, ageAtProbeSeconds: s.fetchedAt ? Math.round((Date.now() - Date.parse(s.fetchedAt)) / 1000) : null }));
-    log({ kind: "briefing", query: item.q, http: result.status, durationMs: result.durationMs, error: result.body.error,
-      state: b.state, location: b.location, localDate: b.localDate, generatedAt: b.generatedAt, contiguous24: contiguous, fixture,
-      sources: sourceTimes, coverage, warnings: b.warnings, solar: b.solar,
-      opportunity: b.sunsetOpportunity, genres: Object.fromEntries(Object.entries(b.advice).map(([genre, a]) => [genre, { recommendedWindows: a.recommendedWindows, limitations: a.limitations }])) });
-    if (fixture || !contiguous || b.localDate !== expectedDate || result.status !== 200 || b.state === "unavailable") failed = true;
-    // Real SSR is separate from API: request-time snapshots may differ.
+    const sourceTimes = sources.map(source => ({ ...source, ageAtProbeSeconds: source.fetchedAt
+      ? Math.round((Date.now() - Date.parse(source.fetchedAt)) / 1000) : null }));
+    const sunset = journal.body.sunset;
+    const mainIds = new Set(journal.projection.mainWindowIds);
+    const waitingIds = new Set(journal.projection.waitingWindowIds);
+    const genres = Object.fromEntries(journal.body.genres.map(({ genre, state }) => [genre, {
+      state,
+      main: journal.projection.windows.filter(window => window.genre === genre && mainIds.has(window.id)).map(window => window.range),
+      waiting: journal.projection.windows.filter(window => window.genre === genre && waitingIds.has(window.id)).map(window => window.range),
+    }]));
+    log({ kind: "briefing", query: item.q, http: result.status, durationMs: result.durationMs, error,
+      status: journal.status, state, location: journal.location, localDate: journal.localDate, projectedAt: journal.projectedAt,
+      weatherCheckedAt: journal.weatherCheckedAt, contiguous24: contiguous, fixture, sources: sourceTimes, coverage, warnings,
+      solar: journal.observer.solar, sunset: { state: sunset.state, level: sunset.overall.level, evaluationRanges: sunset.evaluationRanges }, genres });
+    if (fixture || !contiguous || journal.localDate !== expectedDate || result.status !== 200 || state === "unavailable") failed = true;
+    // SSR and the HTTP endpoint independently project the current shared edition.
     {
       const ssr = await get(`/?place=${encodeURIComponent(item.id)}`, "text");
-      const checks = { location: ssr.body.includes(b.location.name), date: ssr.body.includes(b.localDate), source: ssr.body.includes("open-meteo-gfs"), coreHeading: ssr.body.includes("当天概览"), noFixture: !ssr.body.includes("演示数据：人工合成") };
+      const checks = { location: ssr.body.includes(journal.location.name), date: ssr.body.includes(journal.localDate),
+        source: journal.observer.series.some(series => series.sourceId === "open-meteo-gfs") && ssr.body.includes("Open-Meteo"),
+        coreHeading: ssr.body.includes("今日光线"), readable: ssr.body.includes('id="newspaper"'),
+        noFixture: !ssr.body.includes("人工合成演示") };
       log({ kind: "ssr", query: item.q, http: ssr.status, durationMs: ssr.durationMs, checks });
       if (ssr.status !== 200 || !Object.values(checks).every(Boolean)) failed = true;
     }
@@ -59,5 +80,5 @@ for (const item of cases) {
     log({ kind: "probe-error", query: item.q, code: error?.name ?? "Error" });
   }
 }
-log({ kind: "limitations", met: "No identity supplied or anonymous MET request; default server must keep MET disabled", cache: "No Runtime Cache opt-in; degraded source cache is expected", scope: "One machine/time/transport; not nationwide coverage, model accuracy, licensing, deployment or mainland device validation" });
+log({ kind: "scope", probe: "Shared journal and source metadata returned by the configured loopback server" });
 if (failed) process.exitCode = 1;

@@ -1,13 +1,11 @@
 import { z } from "zod";
-import { createDayHours, shanghaiDate } from "../time";
 import {
-  CoordinatesSchema, HOUR_MS, InstantSchema, LocalDateSchema, NotesSchema,
+  CoordinatesSchema, HOUR_MS, InstantSchema, NotesSchema,
   PRODUCT_TIMEZONE, SourceIdsSchema, TextSchema, TimeRangeSchema,
 } from "./primitives";
 
 export * from "./primitives";
 
-export const SCHEMA_VERSION = "2" as const;
 export const RULES_VERSION = "photo-rules-v0.3" as const;
 export const GenreSchema = z.enum(["landscape", "portrait", "street"]);
 export const MetricStateSchema = z.enum(["ok", "missing", "stale", "conflict"]);
@@ -171,56 +169,6 @@ export const InterpretationSchema = z.strictObject({
   genres: z.strictObject({ landscape: GenreLineSchema, portrait: GenreLineSchema, street: GenreLineSchema }),
   sunset: z.strictObject({ title: TextSchema, line: TextSchema }),
   dataNote: TextSchema.nullable(),
-});
-
-export const BriefingSchema = z.strictObject({
-  schemaVersion: z.literal(SCHEMA_VERSION), rulesVersion: z.literal(RULES_VERSION),
-  generatedAt: InstantSchema, localDate: LocalDateSchema, location: LocationSchema,
-  state: z.enum(["ready", "partial", "stale", "unavailable"]), sources: z.array(SourceSchema),
-  summary: SummarySchema, hours: z.array(HourSchema).length(24), solar: SolarEventsSchema,
-  sunsetOpportunity: OpportunitySchema,
-  advice: z.strictObject({ landscape: GenreAdviceSchema, portrait: GenreAdviceSchema, street: GenreAdviceSchema }),
-  interpretation: InterpretationSchema,
-  warnings: NotesSchema,
-}).superRefine((briefing, ctx) => {
-  // A format failure is already a Zod issue; do not throw from a refinement.
-  if (!LocalDateSchema.safeParse(briefing.localDate).success) return;
-  const expected = createDayHours(briefing.localDate);
-  briefing.hours.forEach((hour, index) => {
-    if (expected[index] && (Date.parse(hour.start) !== Date.parse(expected[index].start) ||
-      Date.parse(hour.end) !== Date.parse(expected[index].end))) {
-      ctx.addIssue({ code: "custom", message: "必须是目标北京时间日期的24个连续小时", path: ["hours", index] });
-    }
-  });
-  for (const genre of GenreSchema.options) {
-    if (briefing.advice[genre].genre !== genre) {
-      ctx.addIssue({ code: "custom", message: "题材键与建议题材不一致", path: ["advice", genre, "genre"] });
-    }
-  }
-  const dayStart = Date.parse(`${briefing.localDate}T00:00:00+08:00`);
-  const dayEnd = dayStart + 24 * HOUR_MS;
-  const belongs = (event: string | { start: string; end: string }) => typeof event === "string"
-    ? !InstantSchema.safeParse(event).success || shanghaiDate(event) === briefing.localDate
-    : Date.parse(event.start) < dayEnd && Date.parse(event.end) > dayStart;
-  for (const key of ["sunrise", "sunset", "morningBlue", "morningGolden", "eveningGolden", "eveningBlue"] as const) {
-    const event = briefing.solar[key];
-    if (event !== null && !belongs(event)) {
-      ctx.addIssue({ code: "custom", message: "太阳事件必须属于目标北京时间日期，天文范围必须与该日相交", path: ["solar", key] });
-    }
-    briefing.solar.occurrences?.[key].forEach((occurrence, index) => {
-      if (!belongs(occurrence)) ctx.addIssue({ code: "custom", message: "太阳事件必须属于目标北京时间日期，天文范围必须与该日相交", path: ["solar", "occurrences", key, index] });
-    });
-  }
-  const metrics = briefing.hours.flatMap((hour) => [...Object.values(hour.weather), ...Object.values(hour.air)]);
-  const hasValues = metrics.some((metric) => metric.value !== null);
-  if ((briefing.state === "unavailable") !== !hasValues) {
-    ctx.addIssue({ code: "custom", message: "全部天气与空气无有效值时必须 unavailable；星历不代替天气", path: ["state"] });
-  } else if (hasValues && metrics.some((metric) => metric.state === "stale") && briefing.state !== "stale") {
-    ctx.addIssue({ code: "custom", message: "使用旧气象值时简报必须 stale", path: ["state"] });
-  } else if (hasValues && briefing.state === "ready" &&
-    briefing.sources.some((source) => source.status === "failed" || source.status === "disabled")) {
-    ctx.addIssue({ code: "custom", message: "来源失败或禁用时不能宣称 ready", path: ["state"] });
-  }
 });
 
 export * from "./evidence";

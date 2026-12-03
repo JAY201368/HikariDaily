@@ -93,8 +93,8 @@ test('shared edition has two editorial columns, aligned tracks, real sunset and 
   await expect(windowSheet).not.toContainText('技术记录');
   const windowId=await window.getAttribute('data-window-id');
   const detailWindow=result.journal!.body!.timeline.windows.find(item=>item.id===windowId)!;
-  const hourIndex=result.data!.hours.findIndex(hour=>Date.parse(hour.start)<Date.parse(detailWindow.range.end)&&Date.parse(hour.end)>Date.parse(detailWindow.range.start));
-  const weatherReading=result.data!.interpretation.hours[hourIndex];
+  const hourIndex=result.journal.weather.hours.findIndex(hour=>Date.parse(hour.start)<Date.parse(detailWindow.range.end)&&Date.parse(hour.end)>Date.parse(detailWindow.range.start));
+  const weatherReading=result.journal.weather.interpretation.hours[hourIndex];
   const detailKpis=page.locator('#detail-body [data-detail-section="conditions"] .detail-kpi-grid');
   await expect(detailKpis.locator(':scope > div')).toHaveCount(4);
   await expect(detailKpis).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -208,8 +208,9 @@ for(const scenario of [
   {name:'past',options:{now:'2026-11-17T15:00:00Z'}},
 ])test(`desktop state ${scenario.name}`,async({page})=>{
   const result=browserJournal(scenario.options);await openBrowserJournal(page,result);
-  if(result.data){await expect(page.locator('#newspaper')).toBeVisible();await expect(page.locator('#newspaper')).toContainText(result.journal!.localDate);}
-  else await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('#newspaper')).toBeVisible();
+  await expect(page.locator('#newspaper')).toContainText(result.journal.localDate);
+  if (result.error) await expect(page.getByRole('alert')).toContainText(result.error.code);
 });
 
 test('post-sunset edition collapses the window groups and keeps the sunset compass',async({page})=>{
@@ -295,7 +296,7 @@ test('T04 desktop matrix and dial retain selection, keyboard scrolling and neste
   await expect(dial).toBeInViewport();
   await dial.press('ArrowRight');
   await expect(dial).toHaveAttribute('aria-valuenow','9');
-  const r=result.data!.interpretation.hours[9];
+  const r=result.journal.weather.interpretation.hours[9];
   await expect(page.locator('.reading-card-grid dt')).toHaveText(['光线','远景','风况','空气']);
   await expect(page.locator('.reading-card-grid dd')).toHaveText([r.light.label,r.visibility.label,r.wind.label,'对敏感人群不健康']);
   await expect(page.locator('#weather-index')).toHaveText(r.sentences[0]);
@@ -366,7 +367,7 @@ test('T04 desktop matrix and dial retain selection, keyboard scrolling and neste
     await device.click();
     const meaning=dialog.locator('.device-meaning');
     await expect(meaning).toContainText(kind==='direction'?'街灯和橱窗':'灯光和夜景');
-    await expect(meaning).not.toContainText(result.data!.interpretation.hours[23].sun.detail);
+    await expect(meaning).not.toContainText(result.journal.weather.interpretation.hours[23].sun.detail);
     await expect(meaning).not.toContainText(/柔光：|硬光：|忽明忽暗：/);
     await captureT04(page,`device-${kind}-night`);
     await page.keyboard.press('Escape');
@@ -709,13 +710,13 @@ test('T03 keeps native detail scrolling, a sticky directory and manual sub-ancho
   body.editorial!.frontPage.knowledgeKeys = [body.knowledge[0].key];
   body.editorial!.chapters.landscape!.knowledgeKeys = body.knowledge.map(item => item.key);
   const radiationSeries = result.journal!.observer!.series.find(series => series.field === 'shortwaveRadiation')!;
-  const dayStart = Date.parse(result.data!.hours[0].start);
+  const dayStart = Date.parse(result.journal.weather.hours[0].start);
   for (const sample of radiationSeries.samples) {
     if (sample.value === null || !sample.validRange) continue;
     const hour = (Date.parse(sample.validRange.end) - dayStart) / 3_600_000 - .5;
     sample.value = hour >= 7 && hour <= 17 ? Math.round(580 * Math.sin(Math.PI * (hour - 7) / 10)) : 0;
   }
-  for (const [index, hour] of result.data!.hours.entries()) {
+  for (const [index, hour] of result.journal.weather.hours.entries()) {
     hour.weather.cloudLow = { ...hour.weather.cloudTotal, value:index < 10 ? 14 : index < 17 ? 36 : 62 };
   }
   await openBrowserJournal(page, result);

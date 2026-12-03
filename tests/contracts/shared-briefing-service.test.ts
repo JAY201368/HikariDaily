@@ -1,12 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { createSharedBriefingService } from '../../src/server/briefing-service/shared-service';
-import { projectSharedBriefing } from '../../src/server/briefing-service/shared-projection';
-import { SharedJournalReadSchema, BriefingEnvelopeSchema } from '../../src/shared/journal-read';
-import { BriefingSchema } from '../../src/domain/schemas';
+import { projectJournalWeather } from '../../src/server/briefing-service/weather-view';
+import { SharedJournalReadSchema, JournalReadEnvelopeSchema } from '../../src/shared/journal-read';
 import { LocationError } from '../../src/server/http/errors';
 import { sharedJournalFixture } from '../fixtures/shared-journal';
-import { filmIllustrationHtml, filmLabel } from '../../src/components/prototype-frontend/film-illustration';
 
 const f = sharedJournalFixture();
 describe('shared journal public reading service', () => {
@@ -15,21 +13,19 @@ describe('shared journal public reading service', () => {
     expect(result.status).toBe(200);
     expect(result.error).toBeNull();
     const journal = SharedJournalReadSchema.parse(result.journal);
-    BriefingEnvelopeSchema.parse({ data: result.data, error: result.error, journal });
-    BriefingSchema.parse(result.data);
+    JournalReadEnvelopeSchema.parse({ error: result.error, journal });
+    expect(result).not.toHaveProperty('data');
     expect(journal.edition?.id).toBe('synthetic-edition-1'); expect(journal.backgroundUpdating).toBe(false);
     expect(journal.body).toEqual(f.body);
     expect(journal.projection?.windows).toEqual(f.body.timeline.windows);
     expect(journal.observer?.series.every(s => s.pointId === f.models.sunset.input.pointId)).toBe(true);
     expect(journal.observer?.series).toEqual(f.models.evidence.series.filter(s => s.pointId === f.models.sunset.input.pointId));
-    expect(result.data?.sources.map(source => source.id)).toEqual(['synthetic-gfs', 'synthetic-cams']);
-    expect(result.data?.hours[8].weather.temperature.sourceIds).toEqual(['synthetic-gfs']);
-    expect(result.data?.hours[8].light.sourceIds).toEqual(expect.arrayContaining(['synthetic-gfs', 'synthetic-cams']));
-    expect(result.data?.hours[8].light.sourceIds).toHaveLength(2);
-    expect(result.data?.generatedAt).toBe(journal.projectedAt);
-    expect(result.data?.summary.headline).toBe(journal.body?.editorial?.frontPage.headline);
-    expect(result.data?.sunsetOpportunity).toMatchObject({ status: 'unknown', level: null, confidence: null });
-    expect(result.data?.interpretation.sunset.line).toBe(f.models.sunset.reasons.join('') || result.data!.sunsetOpportunity.label);
+    expect(result.journal?.weather?.sources.map(source => source.id)).toEqual(['synthetic-gfs', 'synthetic-cams']);
+    expect(result.journal?.weather?.hours[8].weather.temperature.sourceIds).toEqual(['synthetic-gfs']);
+    expect(result.journal?.weather?.hours[8].light.sourceIds).toEqual(expect.arrayContaining(['synthetic-gfs', 'synthetic-cams']));
+    expect(result.journal?.weather?.hours[8].light.sourceIds).toHaveLength(2);
+    expect(journal.weather?.hours).toHaveLength(24);
+    expect(journal.weather?.interpretation.hours).toHaveLength(24);
     for (const key of ['models', 'refreshEventId', 'weatherRefresh', 'auditId', 'versions', 'runs', 'prompts']) expect(journal).not.toHaveProperty(key);
   });
   it('publishes every original frame and direction summary with exact model identities, excluding cell/layer grids', async () => {
@@ -59,7 +55,6 @@ describe('shared journal public reading service', () => {
     expect(result.journal?.contentGeneratedAt).toBe(f.input.now);
     expect(result.journal?.weatherCheckedAt).toBe(f.input.now);
     expect(result.journal?.projectedAt).toBe(now);
-    expect(result.data?.generatedAt).toBe(now);
   });
   it('exposes background work separately from an effective published edition without changing prose or either source clock', async () => {
     const inactive = sharedJournalFixture(), active = sharedJournalFixture({ backgroundUpdating: true });
@@ -70,7 +65,7 @@ describe('shared journal public reading service', () => {
     expect(during.journal?.body).toEqual(before.journal?.body);
     expect(during.journal?.contentGeneratedAt).toBe(before.journal?.contentGeneratedAt);
     expect(during.journal?.weatherCheckedAt).toBe(before.journal?.weatherCheckedAt);
-    expect(during.data).toEqual(before.data);
+    expect(during.journal?.weather).toEqual(before.journal?.weather);
   });
   it('discards a midnight-spanning read and retries the new day without mixing targets', async () => {
     let now = Date.parse('2026-11-17T23:59:59.999+08:00');
@@ -81,12 +76,12 @@ describe('shared journal public reading service', () => {
     });
     const result = await createSharedBriefingService({ clock: () => now, resolveLocation: async () => f.location, reader: { read } })(f.location.id);
     expect(read.mock.calls).toEqual([[{ placeId: f.location.id, localDate: '2026-11-17' }], [{ placeId: f.location.id, localDate: '2026-11-18' }]]);
-    expect(result.journal?.localDate).toBe('2026-11-18'); expect(result.data?.localDate).toBe('2026-11-18');
+    expect(result.journal?.localDate).toBe('2026-11-18');
   });
   it.each(['preparing', 'data-only', 'updating'] as const)('retains factual weather in %s and exposes recorded edition metadata only', async status => {
     const fixture = sharedJournalFixture({ status });
     const result = await fixture.service(fixture.location.id);
-    expect(result.status).toBe(200); expect(result.data?.hours.some(h => h.weather.temperature.value !== null)).toBe(true);
+    expect(result.status).toBe(200); expect(result.journal?.weather?.hours.some(h => h.weather.temperature.value !== null)).toBe(true);
     expect(result.journal).toMatchObject({ status, edition: null, recordedEdition: { id: 'synthetic-edition-1' }, contentGeneratedAt: null });
     expect(result.journal?.recordedEdition).not.toHaveProperty('body');
   });
@@ -94,45 +89,45 @@ describe('shared journal public reading service', () => {
     const read = vi.fn(async () => ({ status: 'place-not-registered' as const, body: null, edition: null, projectedAt: f.input.now }));
     const service = createSharedBriefingService({ clock: () => Date.parse(f.input.now), resolveLocation: async () => f.location, reader: { read } });
     const result = await service(f.location.id);
-    expect(result).toMatchObject({ status: 200, data: { state: 'unavailable' }, journal: { status: 'preparing', backgroundUpdating: true, edition: null, latest: null } });
-    expect(result.data?.solar).toEqual(f.models.solar); expect(result.journal?.observer?.series).toEqual([]);
-    expect(result.data?.hours.every(h => Object.values(h.weather).every(m => m.value === null))).toBe(true);
-    BriefingEnvelopeSchema.parse({ data: result.data, error: result.error, journal: result.journal });
+    expect(result).toMatchObject({ status: 200, journal: { weather: { state: 'unavailable' }, status: 'preparing', backgroundUpdating: true, edition: null, latest: null } });
+    expect(result.journal?.observer?.solar).toEqual(f.models.solar); expect(result.journal?.observer?.series).toEqual([]);
+    expect(result.journal?.weather?.hours.every(h => Object.values(h.weather).every(m => m.value === null))).toBe(true);
+    JournalReadEnvelopeSchema.parse({ error: result.error, journal: result.journal });
   });
   it.each(['result', 'exception'])('storage %s is explicit 503 and never silently falls back to the old graph', async mode => {
     const read = vi.fn(async () => { if (mode === 'exception') throw Object.assign(Error('private database address'), { code: 'ECONNREFUSED' }); return { status: 'storage-unavailable' as const, body: null, edition: null, projectedAt: f.input.now }; });
     const result = await createSharedBriefingService({ clock: () => Date.parse(f.input.now), resolveLocation: async () => f.location, reader: { read } })(f.location.id);
-    expect(result).toMatchObject({ status: 503, data: null, error: { code: 'SHARED_STORAGE_UNAVAILABLE' }, journal: { status: 'storage-unavailable', backgroundUpdating: false, body: null } });
+    expect(result).toMatchObject({ status: 503, error: { code: 'SHARED_STORAGE_UNAVAILABLE' }, journal: { status: 'storage-unavailable', backgroundUpdating: false, body: null, weather: null } });
     expect(JSON.stringify(result)).not.toContain('private database address');
   });
   it('completed weather failure is distinct from first preparation', async () => {
     const fixture = sharedJournalFixture({ status: 'data-only', missing: true });
     const result = await fixture.service(fixture.location.id);
     expect(result).toMatchObject({ status: 503, error: { code: 'WEATHER_UNAVAILABLE' }, journal: { status: 'data-only', latest: { checkSequence: 1 } } });
-    expect(result.data?.solar.sunset).toBeTruthy();
+    expect(result.journal?.observer?.solar.sunset).toBeTruthy();
   });
   it('does not invent hourly amounts for a longer accumulation or a mismatched unit', async () => {
-    const result = await f.service(f.location.id), models = structuredClone(f.models);
+    const journal = await f.readable(), models = structuredClone(f.models);
     const rain = models.evidence.series.find(s => s.field === 'precipitation' && s.pointId === models.sunset.input.pointId)!;
     rain.temporalSemantics = 'interval-sum';
     rain.samples = [{ validTime: '2026-11-17T03:00:00+08:00', validRange: { start: '2026-11-17T00:00:00+08:00', end: '2026-11-17T03:00:00+08:00' }, value: 9, state: 'ok', reasonCode: null }];
     for (const s of models.evidence.series.filter(s => s.field === 'temperature')) s.unit = 'K';
-    const data = projectSharedBriefing(f.location, models, result.journal!);
+    const data = projectJournalWeather(models, journal);
     expect(data.hours.slice(0, 3).every(h => h.weather.precipitation.value === null)).toBe(true);
     expect(data.hours.every(h => h.weather.temperature.value === null)).toBe(true);
   });
   it('projects wind direction in degrees and represents due north as zero', async () => {
-    const result = await f.service(f.location.id), models = structuredClone(f.models);
+    const journal = await f.readable(), models = structuredClone(f.models);
     const wind = models.evidence.series.find(s => s.field === 'windSpeed' && s.pointId === models.sunset.input.pointId)!;
     models.evidence.series.push({
       ...wind, id: 'wind-bearing', field: 'windFrom', unit: '°', rawUnit: '°',
       samples: wind.samples.map((sample, index) => ({ ...sample, value: index === 0 ? 360 : 270 })),
     });
-    const data = projectSharedBriefing(f.location, models, result.journal!);
+    const data = projectJournalWeather(models, journal);
     expect(data.hours.map(hour => hour.weather.windFrom.value)).toEqual([0, ...Array(23).fill(270)]);
   });
   it('aggregates observer provenance and maps metrics, comparison values, light and windows to canonical sources', async () => {
-    const result = await f.service(f.location.id), models = structuredClone(f.models), journal = structuredClone(result.journal!);
+    const original = await f.readable(), models = structuredClone(f.models), journal = structuredClone(original);
     const { series, comparisons } = models.evidence;
     const temperature = series.find(s => s.field === 'temperature')!;
     const secondary = structuredClone(temperature);
@@ -172,11 +167,11 @@ describe('shared journal public reading service', () => {
     });
     const window = journal.projection!.windows[0];
     window.evidenceIds = [temperature.id, secondary.id, duplicate.id];
-    const hourMidpoint = Date.parse(result.data!.hours[8].start) + 30 * 60_000;
+    const hourMidpoint = Date.parse(journal.weather.hours[8].start) + 30 * 60_000;
     const light = journal.body!.lightSequence.find(c => Date.parse(c.range.start) <= hourMidpoint && Date.parse(c.range.end) > hourMidpoint)!;
     light.evidenceIds = [secondary.id, temperature.id, duplicate.id];
 
-    const data = projectSharedBriefing(f.location, models, journal);
+    const data = projectJournalWeather(models, journal);
     expect(data.sources.map(source => source.id)).toEqual(['synthetic-gfs:synthetic', 'synthetic-cams', 'synthetic-gfs:second', 'failed', 'empty']);
     expect(data.sources[2]).toMatchObject({
       provider: 'second provider', dataset: 'second dataset', model: 'second', kind: 'forecast', status: 'stale',
@@ -196,16 +191,12 @@ describe('shared journal public reading service', () => {
       ],
     });
     expect(data.hours[8].light.sourceIds).toEqual(['synthetic-gfs:second', 'synthetic-gfs:synthetic']);
-    expect(data.advice[window.genre].allWindows.find(w => w.reasonCodes[0] === window.id)?.sourceIds)
-      .toEqual(['synthetic-gfs:synthetic', 'synthetic-gfs:second']);
-    expect(journal.observer?.series).toEqual(result.journal?.observer?.series);
+    expect(journal.observer.series).toEqual(original.observer.series);
   });
-  it('preserves unknown film attributes and old explicit catalogue values', async () => {
-    const dataOnly = sharedJournalFixture({status:'data-only'});
-    const result = await dataOnly.service(dataOnly.location.id), film = result.data!.advice.landscape.film;
-    expect(film.type).toBeNull(); expect(film.sensitivity).toBeNull(); expect(filmLabel(film)).toBe('胶片建议'); expect(filmIllustrationHtml(film)).toBe('');
-    const explicit = { ...film, type: '黑白负片' as const, sensitivity: '较高感' as const };
-    expect(filmLabel(explicit)).toBe('黑白负片 · 较高感'); expect(filmIllustrationHtml(explicit)).toContain('ilford-delta-3200');
+  it('does not fabricate editing or film guidance in data-only mode', async () => {
+    const journal = await sharedJournalFixture({ status: 'data-only' }).readable();
+    expect(journal.body.editorial).toBeNull();
+    expect(journal.weather).not.toHaveProperty('advice');
   });
   it('validates locations before reading and sanitizes other failures', async () => {
     const read = vi.fn(f.service), resolveLocation = vi.fn(async () => f.location);
@@ -216,8 +207,7 @@ describe('shared journal public reading service', () => {
   });
   it('rejects a split envelope or unknown internal fields at the browser boundary', async () => {
     const result = await f.service(f.location.id);
-    const data = structuredClone(result.data!); data.generatedAt = '2026-11-17T01:00:00+08:00';
-    expect(BriefingEnvelopeSchema.safeParse({ data, error: null, journal: result.journal }).success).toBe(false);
+    expect(JournalReadEnvelopeSchema.safeParse({ data: {}, error: null, journal: result.journal }).success).toBe(false);
     expect(SharedJournalReadSchema.safeParse({ ...result.journal, prompts: [] }).success).toBe(false);
   });
 });

@@ -1,10 +1,5 @@
 # Weather evidence runtime
 
-`source-loader/index.ts` exports the existing `loadWeatherEvidence` and the enhanced
-`loadWeatherEvidenceWithValidation`. Existing hourly loading keeps its four-second
-source / six-second assembly limits and its existing cache. The original enhanced
-loader still requests full fields at all points. Neither entry silently selects fixtures.
-
 `loadPlaceWeatherEvidence({location,range,signal,deadline})` is the trusted production
 assembly shared by scheduling and capability services. `location` is a resolved
 `SourceTarget`. It imports `createPhysicalSunsetSamplingPlan` and its current versioned
@@ -107,7 +102,7 @@ current call's charge. A new check cannot claim a fresh fetch or hide metadata f
 
 ## Verification
 
-Targeted regression files are `weather-evidence.test.ts`, `source-loader.test.ts`,
+Targeted regression files are `weather-evidence.test.ts`, `source-config.test.ts`,
 `weather-evidence-runtime.test.ts`, and `weather-runtime-postgres.test.ts` under
 `tests/contracts`. PostgreSQL tests require an explicitly isolated
 `HIKARI_TEST_DATABASE_URL`; if an application URL is present, both host and database must

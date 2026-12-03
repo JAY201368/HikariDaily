@@ -1,6 +1,5 @@
 import "server-only";
 import { z } from "zod";
-import { SourceSnapshotSchema } from "../../domain/normalization/snapshot";
 
 export const REVALIDATE_MS = 15 * 60_000;
 export const MAX_SOURCE_AGE_MS = 3 * 60 * 60_000;
@@ -15,18 +14,6 @@ export const HttpMetadataSchema = z.strictObject({
   status: z.number().int().min(100).max(599).nullable(),
   expires: z.string().max(512).nullable(), lastModified: z.string().max(512).nullable(), retryAfter: z.string().max(512).nullable(),
 });
-export const SourceRecordSchema = z.strictObject({
-  version: z.literal("source-record-v1"), snapshot: SourceSnapshotSchema.nullable(),
-  http: HttpMetadataSchema, checkedAt: z.number().finite().nonnegative(),
-  nextAllowedAt: z.number().finite().nonnegative(), lastError: SourceErrorSchema.nullable(),
-});
-export type SourceRecord = z.infer<typeof SourceRecordSchema>;
-/** Implementations return unknown because cached records can outlive code versions. */
-export interface SharedSourceStore {
-  get(key: string): Promise<unknown | null>;
-  set(key: string, record: SourceRecord, ttlSeconds: number): Promise<void>;
-}
-
 /** HTTP-date or integer delay; malformed/past values cannot authorize a retry loop. */
 export function retryAfterTime(value: string | null, now: number): number | null {
   if (!value || /[\r\n]/.test(value)) return null;
@@ -37,8 +24,4 @@ export function expiresTime(value: string | null): number | null {
   if (!value || /[\r\n]/.test(value)) return null;
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
-}
-export function recordTtlSeconds(record: SourceRecord, now: number): number {
-  // Keep the original fetch-time age bound independent from physical cache retention.
-  return Math.max(1, Math.ceil((Math.max(now + MAX_SOURCE_AGE_MS, record.nextAllowedAt) - now) / 1000));
 }

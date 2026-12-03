@@ -1,10 +1,9 @@
-import type { GenreAdvice } from '../../domain/types';
+import type { GenreColumn } from '../../shared/journal-editorial';
 
 type FilmStock = { brand: string; name: string; speed: string; image: string };
 
 // Presentation examples only; the weather-based film advice stays brand-neutral.
-function stocks(film: GenreAdvice['film']): FilmStock[] {
- if (film.type === null || film.sensitivity === null) return [];
+function stocks(film: GenreColumn['film']): FilmStock[] {
  const low = film.sensitivity === '低感';
  const high = film.sensitivity.includes('高感');
  if (film.type === '黑白负片') {
@@ -27,7 +26,7 @@ function stocks(film: GenreAdvice['film']): FilmStock[] {
  return [];
 }
 
-export function filmIllustrationHtml(film: GenreAdvice['film']): string {
+export function filmIllustrationHtml(film: GenreColumn['film']): string {
  // The catalogue contains a low-speed reversal stock. Label the other canisters by
  // the selected film properties without printing an unrelated product or speed.
  if (film.type === '彩色反转片' && (film.sensitivity === '中感' || film.sensitivity === '较高感')) {
@@ -46,6 +45,6 @@ export function filmIllustrationHtml(film: GenreAdvice['film']): string {
  ).join('')}</div>`;
 }
 
-export function filmLabel(film: GenreAdvice['film']): string {
- return [film.type, film.sensitivity].filter(Boolean).join(' · ') || '胶片建议';
+export function filmLabel(film: GenreColumn['film']): string {
+ return [film.type, film.sensitivity].join(' · ');
 }

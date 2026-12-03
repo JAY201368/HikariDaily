@@ -1,9 +1,6 @@
 import "server-only";
 import { query } from "../workspace/db";
 import type { LocationCacheStore } from "../providers/geocoding/cache";
-import type { SharedSourceStore } from "./source-store";
-import type { SunsetSourceStore } from "./sunset-store";
-
 import type { WeatherEvidenceStore } from "./evidence-store";
 export { createPostgresWeatherRuntimeStore } from "./weather-runtime";
 
@@ -38,17 +35,6 @@ async function setRecord(key: string, record: unknown, ttlSeconds: number): Prom
   `, [key, JSON.stringify(record), ttlSeconds]);
 }
 
-/** Durable cache shared by local app processes using the same PostgreSQL database. */
-export function createPostgresSourceStore(): SharedSourceStore {
-  return { get: getRecord, set: setRecord };
-}
-
-/** Separate type boundary; keys and Zod record versions isolate sunset data. */
-export function createPostgresSunsetStore(): SunsetSourceStore {
-  return { get: getRecord, set: setRecord };
-}
-
-/** Enhanced evidence never reads historical hourly or sunset records. */
 export function createPostgresEvidenceStore(): WeatherEvidenceStore {
   return { get: getRecord, set: setRecord };
 }

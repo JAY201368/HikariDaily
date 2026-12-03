@@ -3,20 +3,19 @@ import { LocationSchema } from '../../domain/schemas';
 import { shanghaiDate } from '../../domain/time';
 import { fuseJournalAnalysis } from '../../domain/photography/fusion';
 import { createDataOnlyContent } from '../../content/journal';
-import { SharedJournalReadSchema, SharedJournalModelDetailsSchema, type SharedJournalRead } from '../../shared/journal-read';
+import { SharedJournalReadSchema, SharedJournalModelDetailsSchema, type SharedJournalRead, type JournalReadResult } from '../../shared/journal-read';
 import { LocationError } from '../http/errors';
 import { parseLocationId } from '../providers/geocoding/adapter';
 import { emptyJournalModels, type JournalReader } from '../journal/reader';
 import { projectJournalModels } from '../journal/generation/service';
 import { databaseUnavailable } from '../journal/store';
-import { projectSharedBriefing } from './shared-projection';
+import { projectJournalWeather } from './weather-view';
 import { briefingFailure } from './result';
-import type { BriefingDependencies, BriefingResult } from './contracts';
 
-export type SharedBriefingDependencies = Pick<BriefingDependencies, 'clock' | 'resolveLocation'> & { reader: Pick<JournalReader, 'read'> };
-/** Public reads never execute the old weather graph or an account model. */
+export type SharedBriefingDependencies = { clock: () => number; resolveLocation: (id: string) => Promise<import('../../domain/types').Location>; reader: Pick<JournalReader, 'read'> };
+/** Assemble the current published or data-only journal from a single read. */
 export function createSharedBriefingService(deps: SharedBriefingDependencies) {
-  return async function getSharedBriefing(place: unknown): Promise<BriefingResult> {
+  return async function getSharedBriefing(place: unknown): Promise<JournalReadResult> {
     let id: string;
     try { id = parseLocationId(place); } catch { return briefingFailure('INVALID_LOCATION'); }
     let location;
@@ -33,8 +32,8 @@ export function createSharedBriefingService(deps: SharedBriefingDependencies) {
         if (shanghaiDate(deps.clock()) !== localDate) continue;
         const now = read.projectedAt;
         if (read.status === 'storage-unavailable') {
-          const journal = SharedJournalReadSchema.parse({ schemaVersion: 'shared-journal-read-v1', status: read.status, backgroundUpdating: false, location, localDate, projectedAt: now,
-            body: null, projection: null, modelDetails: null, edition: null, recordedEdition: null, latest: null, contentGeneratedAt: null, weatherCheckedAt: null, invalidationReasons: ['storage-unavailable'], observer: null });
+          const journal = SharedJournalReadSchema.parse({ schemaVersion: 'shared-journal-read-v2', status: read.status, backgroundUpdating: false, location, localDate, projectedAt: now,
+            body: null, projection: null, modelDetails: null, weather: null, edition: null, recordedEdition: null, latest: null, contentGeneratedAt: null, weatherCheckedAt: null, invalidationReasons: ['storage-unavailable'], observer: null });
           return { ...briefingFailure('SHARED_STORAGE_UNAVAILABLE'), journal };
         }
         const target = { locationId: id, latitude: location.latitude, longitude: location.longitude, localDate };
@@ -46,11 +45,12 @@ export function createSharedBriefingService(deps: SharedBriefingDependencies) {
         const pointId = models.sunset.input.pointId;
         const observerSeries = models.evidence.series.filter(s => s.pointId === pointId);
         const ids = new Set(observerSeries.map(s => s.id));
+        const weather = projectJournalWeather(models, { localDate, projectedAt: now, body, projection });
         const journal: SharedJournalRead = SharedJournalReadSchema.parse({
-          schemaVersion: 'shared-journal-read-v1', status: read.status === 'place-not-registered' ? 'preparing' : read.status,
+          schemaVersion: 'shared-journal-read-v2', status: read.status === 'place-not-registered' ? 'preparing' : read.status,
           backgroundUpdating: read.status === 'place-not-registered' || ('backgroundUpdating' in read && read.backgroundUpdating),
           ...('editorialDisabled' in read && read.editorialDisabled ? { editorialDisabled: true } : {}),
-          location: viewLocation, localDate, projectedAt: now, body, projection, modelDetails: projectModelDetails(models),
+          location: viewLocation, localDate, projectedAt: now, body, projection, weather, modelDetails: projectModelDetails(models),
           edition: read.edition, recordedEdition: 'recordedEdition' in read ? read.recordedEdition : null,
           latest: 'latest' in read ? read.latest : null,
           contentGeneratedAt: 'contentGeneratedAt' in read ? read.contentGeneratedAt : null,
@@ -60,16 +60,14 @@ export function createSharedBriefingService(deps: SharedBriefingDependencies) {
             comparisons: models.evidence.comparisons.filter(c => c.evidenceIds.every(id => ids.has(id))),
             failures: models.evidence.failures.filter(f => f.pointId === null || f.pointId === pointId), solar: models.solar },
         });
-        const data = projectSharedBriefing(viewLocation, models, journal);
-        // No first weather check yet is a preparation state. A completed check
-        // with no usable weather is a distinct whole-weather failure.
-        return data.state === 'unavailable' && journal.latest
-          ? { ...briefingFailure('WEATHER_UNAVAILABLE', data), journal }
-          : { status: 200, data, error: null, journal };
+        // A completed check with no weather is distinct from first-visit preparation.
+        return weather.state === 'unavailable' && journal.latest
+          ? briefingFailure('WEATHER_UNAVAILABLE', journal)
+          : { status: 200, error: null, journal };
       } catch (error) {
         if (databaseUnavailable(error)) {
-          const journal = SharedJournalReadSchema.parse({ schemaVersion: 'shared-journal-read-v1', status: 'storage-unavailable', backgroundUpdating: false, location, localDate,
-            projectedAt: new Date(deps.clock()).toISOString(), body: null, projection: null, modelDetails: null, edition: null, recordedEdition: null, latest: null,
+          const journal = SharedJournalReadSchema.parse({ schemaVersion: 'shared-journal-read-v2', status: 'storage-unavailable', backgroundUpdating: false, location, localDate,
+            projectedAt: new Date(deps.clock()).toISOString(), body: null, projection: null, modelDetails: null, weather: null, edition: null, recordedEdition: null, latest: null,
             contentGeneratedAt: null, weatherCheckedAt: null, invalidationReasons: ['storage-unavailable'], observer: null });
           return { ...briefingFailure('SHARED_STORAGE_UNAVAILABLE'), journal };
         }

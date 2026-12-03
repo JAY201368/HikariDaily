@@ -10,7 +10,5 @@ export const getBriefing = createSharedBriefingService({ clock: Date.now, resolv
   reader: createJournalReader(createGenerationStore({ now: () => new Date() }), { wake: async () => { await wakeJournalWorker(); } }),
 });
 export { createSharedBriefingService } from "./shared-service";
-export { createBriefingService, briefingFailure } from "./service";
-export type { BriefingResult } from "./service";
-export { createBriefingGraph, createBriefingGraphBuilder } from "./graph";
-export type { BriefingCapabilities, BriefingDependencies, GenreAdviceInput, SummaryInput } from "./contracts";
+export { briefingFailure } from "./result";
+export type { JournalReadResult } from "../../shared/journal-read";

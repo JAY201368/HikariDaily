@@ -10,7 +10,6 @@ export type Location = z.infer<typeof schemas.LocationSchema>;
 export type Source = z.infer<typeof schemas.SourceSchema>;
 export type Hour = z.infer<typeof schemas.HourSchema>;
 export type Opportunity = z.infer<typeof schemas.OpportunitySchema>;
-export type Briefing = z.infer<typeof schemas.BriefingSchema>;
 export type LightAssessment = z.infer<typeof schemas.LightAssessmentSchema>;
 export type RiskNote = z.infer<typeof schemas.RiskNoteSchema>;
 export type SolarEvents = z.infer<typeof schemas.SolarEventsSchema>;

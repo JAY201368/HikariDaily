@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { analyzePhotography, assessHourRisks, assessLightAtPosition, assessSunsetOpportunity } from "../../src/domain/photography";
 import { scoreConditions, mergeScoredWindows, selectRecommendedWindows, createScoredSlices, type ScoredWindow } from "../../src/domain/photography/windows";
-import { BriefingSchema, GenreAdviceSchema, HourSchema, LightAssessmentSchema, OpportunitySchema, SummarySchema } from "../../src/domain/schemas";
+import { GenreAdviceSchema, HourSchema, LightAssessmentSchema, OpportunitySchema, SummarySchema } from "../../src/domain/schemas";
 import { missing, normalizeSources, SOURCE_IDS } from "../../src/domain/normalization";
 import type { Genre, SolarEvents, WeatherMetricName } from "../../src/domain/types";
 import { createGenreAdvice } from "../../src/content/advice";
 import { suggestFilm } from "../../src/content/film-types";
-import { syntheticBriefing } from "../fixtures/domain-synthetic";
 import { PHOTOGRAPHY_FIXTURE_NOTICE, PHOTO_DATE, PHOTO_NOW, photoDay, photoLight, photoLocation, photoMetric, photoSolar, photoSunsetField } from "../fixtures/photography-synthetic";
 
 const genres: Genre[] = ["landscape", "portrait", "street"];
@@ -245,9 +244,6 @@ describe("P6.5 structured Chinese advice, summary and pure integration entry", (
     expect(result.advice.portrait.opportunities.join()).toContain("人物");
     expect(result.advice.street.opportunities.join()).toContain("街");
     expect(JSON.stringify(result)).not.toMatch(/"score"|"probability"|lux|\bEV\b/);
-    const base = syntheticBriefing();
-    BriefingSchema.parse({ ...base, ...result, generatedAt: PHOTO_NOW, localDate: PHOTO_DATE, location: photoLocation,
-      sources: day.sources, solar: photoSolar, state: "ready" });
   });
   it("keeps all past windows for review and never invites waiting for passed sunset", () => {
     const now = instant(23, 50); const result = analyzePhotography(photoDay(now), photoSolar, photoLocation, now, photoSunsetField(now));

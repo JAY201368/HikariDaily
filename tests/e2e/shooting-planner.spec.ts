@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { riversideNotebook, samplePhotoId } from '../fixtures/riverside-notebook';
-import { openBrowserJournal, readInstruments } from '../fixtures/shared-journal-browser';
+import { browserJournal, openBrowserJournal, openChapterEvidence, readInstruments } from '../fixtures/shared-journal-browser';
 
 const planner = (page: Page) => page.locator('.shooting-reader-host');
 const paper = (page: Page) => planner(page).locator('#spread');
@@ -12,6 +12,24 @@ async function openBagPlanner(page: Page) {
   await expect(page.locator('.shooting-reader')).toHaveAttribute('data-phase','reading');
   await expect(paper(page).locator('[data-action=new]')).toBeVisible();
 }
+test('collects the current V3 chapter into a saved plan', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const result = browserJournal();
+  await openBrowserJournal(page, result);
+  await openChapterEvidence(page, 'portrait');
+  await page.locator('#detail').getByRole('button', { name: /收进拍摄计划/ }).click();
+  const book = planner(page);
+  await expect(page.locator('.shooting-reader')).toHaveAttribute('data-phase', 'reading');
+  await book.getByRole('button', { name: '新建计划并收录' }).click();
+  await expect(paper(page)).toContainText('已收录 1 份资料');
+  await page.reload();
+  await openBagPlanner(page);
+  const entry = paper(page).locator('button[data-open]').filter({ hasText: '人像建议' });
+  await expect(entry).toContainText(' · 人像 · ');
+  await entry.click();
+  await expect(paper(page)).toContainText('已收录 1 份资料');
+});
+
 async function openSampleDirectory(page: Page) {
   await page.route('**/__test-planner-storage', route => route.fulfill({ contentType: 'text/html', body: '' }), {times:1});
   await page.goto('/__test-planner-storage');

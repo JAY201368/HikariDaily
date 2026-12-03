@@ -41,7 +41,7 @@ Node.js `>=24.3.0 <25`，`.nvmrc` 为 `24.3.0`；pnpm `11.26.0`。依赖精确�
 
 SSR、各 API 和复用控制器见[后端能力规格](BACKEND_API_AND_CAPABILITIES.md)。正式日刊通过共享 reader 读取，后台 worker 处理天气和 V3 出刊。新增天气或摄影分析能力使用[统一能力服务](../src/server/capabilities/README.md)。
 
-LangGraph 地点搜索继续服务 `/api/locations`。兼容简报的 `createBriefingService` 与旧取数图可以显式调用，依赖版本以锁文件为准。其节点、注入界面与定向检查见[兼容简报图](backend-graph.md)。
+LangGraph 用于 `/api/locations`。节点与定向检查见[地点搜索图](backend-graph.md)。
 
 ## 显式人工数据检查
 
@@ -67,13 +67,13 @@ preload 提供测试地名，仅用于非生产检查。fixture 明确标记人�
 | --- | --- |
 | `HIKARI_SOURCE_MODE` | `live`；`fixture` 仅非 production 可用 |
 | `HIKARI_GFS_ENABLED` / `HIKARI_MET_ENABLED` / `HIKARI_CAMS_ENABLED` | `true`；源级启用，MET 还有下方前提 |
-| `HIKARI_SUNSET_ENABLED` | `true`；控制正式证据的 IFS 观测点对照分区，以及兼容图的独立 IFS 16 点空间源 |
+| `HIKARI_SUNSET_ENABLED` | `true`；控制 IFS 观测点对照分区 |
 | `MET_NO_USER_AGENT` | 空；须真实项目及可联系入口，缺少或占位值时 MET 禁用 |
 | `HIKARI_SOURCE_CACHE` | `disabled`；`postgres` 使用 `HIKARI_DATABASE_URL` 中已迁移的 PostgreSQL；`vercel` 使用平台缓存 |
 | `HIKARI_SHARED_CACHE_VERIFIED` | `false`；仅 Vercel 模式需要部署者完成真实跨实例、SDK 回退与日志/额度验证后设为 true |
 | Vercel 平台环境 | 还需平台提供 `VERCEL=1`、合法 `VERCEL_PROJECT_ID` 和 `VERCEL_ENV=preview\|production`，不在本地伪造 |
 
-本地已有 PostgreSQL 时，可设置 `HIKARI_SOURCE_CACHE=postgres` 并先运行 `pnpm workspace:migrate`；迁移013建立来源缓存表，使用同一数据库的本机进程会复用记录。没有数据库、迁移缺失或缓存读不可用时明确降级：GFS/CAMS/ECMWF晚霞空间源可直接获取，MET 禁用。晚霞使用独立缓存记录，正常1小时重验证、失败冷却15分钟，旧数据年龄最多3小时，遵守更长的Retry-After。Vercel模式仍需实际平台与跨实例验证；`shared-configured` 只表示适配器已配置，不能写成已证实共享。Vercel平台缓存可能涉及费用，启用前核实用途、套餐与预算。精确时效、条件请求和失败处理见 [来源说明](data-sources.md)；真实平台待验事项见 [CURRENT](CURRENT.md)。
+正式取数的运行时缓存、配额与失败处理见[增强天气运行合同](../src/server/providers/weather-evidence/README.md)。地点搜索通过 Next Data Cache 复用结果。
 
 免费档无需密钥。用途与额度依据服务条款，数据署名与使用许可单独核对。计量按实际采样点和字段计算。见[服务条款](https://open-meteo.com/en/terms)。
 

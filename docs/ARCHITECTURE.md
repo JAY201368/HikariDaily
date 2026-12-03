@@ -12,30 +12,29 @@
   → 同档适用性检查（跨档 14:00 必出午刊） → 复用同档有效期次或排入公共生成队列
   → V3：前置封闭真值卡 / 纯结构定盘融合 / 4 篇专栏并行撰稿 / 单次总编统稿直改 / 029/030 断点存储 → 头版准入原子发布（缺章支持同档轻量补印）
 SSR /api/briefing → 同一共享reader → 当前正文/风险/确定性实时时间投影（期次间不重跑 AI）
-  → 公开双轨 journal（journal-content-v2，含晨刊/午刊 slot 与 data-only 纯数据态）与同源 Briefing v2 兼容数据
+  → 共享日刊（正文、逐时天气、来源依据和晨刊／午刊状态）
   → 左文右图老报纸 / 随身仪表 / 杂志专栏手册 / 纯数据详情；独立账户与计划宿主
 ```
 
 SSR 与 HTTP 读取都直接调用共享服务。真实页面导航登记访问，预取、API 轮询和聚焦读取不续期。天气与公共生成由持久队列和独立 worker 处理，游客与登录用户读取相同期次。
 
-22 节点简报图与 7 节点取数图由显式兼容调用保留，3 节点地点搜索图继续服务地点搜索。见[兼容简报与地点搜索图](backend-graph.md)。
+LangGraph 用于三节点地点搜索。见[地点搜索图](backend-graph.md)。
 
 ## 定位源码
 
 | 职责 | 入口 |
 | --- | --- |
 | 动态 SSR、参数和页面状态 | [src/app/page.tsx](../src/app/page.tsx)、[API](../src/app/api/) |
-| 旧简报兼容图、独立职责节点、错误信封和能力注入 | [graph.ts](../src/server/briefing-service/graph.ts)、[nodes](../src/server/briefing-service/nodes/)、[contracts.ts](../src/server/briefing-service/contracts.ts) |
-| 共享读取、兼容投影与真实导航登记 | [briefing-service](../src/server/briefing-service/)、[公开schema](../src/shared/journal-read.ts) |
+| 共享读取、逐时天气投影与真实导航登记 | [briefing-service](../src/server/briefing-service/)、[公开schema](../src/shared/journal-read.ts) |
 | 公共模型、生成、存储、调度与当前投影 | [journal](../src/server/journal/) |
 | 地点搜索图、查询及候选结果校验 | [location-service](../src/server/location-service/) |
 | GFS / MET / CAMS / IFS 观测点对照与兼容云场 / 地点固定端点与输入校验 | [providers](../src/server/providers/) |
-| 取数图、单源用例、传输超时、缓存决策和存储边界 | [source-loader](../src/server/source-loader/)、[cache](../src/server/cache/) |
+| 天气证据、传输超时、缓存决策和存储边界 | [source-loader](../src/server/source-loader/)、[cache](../src/server/cache/) |
 | Zod 契约和类型、北京时间、标准化与太阳 | [domain](../src/domain/) |
 | 上下文校验、光线、风险、小时组装、单题材建议及晚霞 | [photography](../src/domain/photography/)；原 `analyzePhotography` 保留为纯函数组合入口 |
 | 白话解释、时态、分档及胶片内容 | [content](../src/content/)、[interpret](../src/content/interpret/) |
 | URL/记忆、刷新、跨日及迟到请求控制 | [controller.ts](../src/components/briefing-client/controller.ts) |
-| React 宿主、Briefing 映射、原生物件动作与出处表 | [prototype-frontend](../src/components/prototype-frontend/) |
+| React 宿主、日刊渲染、原生物件动作与出处表 | [prototype-frontend](../src/components/prototype-frontend/) |
 | 拍摄计划本、独立纸页编辑器、本机保存与账户同步 | [shooting-planner](../src/components/shooting-planner/)、[文档契约](../src/domain/planner/)、[私有服务](../src/server/workspace/planner/) |
 | 天气、分析与计划能力 | [服务端天气与分析](../src/server/capabilities/)、[浏览器计划桥](../src/components/shooting-planner/capabilities.ts) |
 | 正式全局样式 | [globals.css](../src/app/globals.css) |
@@ -45,9 +44,9 @@ SSR 与 HTTP 读取都直接调用共享服务。真实页面导航登记访问�
 ## 当前实现语义
 
 - `src/server/` 是 server-only 网络边界；固定主机和参数，不接收任意 URL。`domain` / `content` 通过显式输入计算，不自行请求网络或读取系统时钟。前端消费结果，不另算一套摄影结论。
-- 公开共享读取为shared-journal-read-v1，正文journal-content-v2，天气weather-evidence-v1。Briefing v2保留兼容仪表/旧调用与显式样例，旧photo-rules-v0.3/ecmwf-spatial-2026-10仍用于兼容及冻结研究基线。正常日刊消费自建物理模型、机会模型和受约束融合，已冻结的参数和独立评价见[T09 研究结果](../research/interpretation/T09-RESULTS.md)。
+- 公开共享读取为 `shared-journal-read-v2`，正文为 `journal-content-v2`，天气证据为 `weather-evidence-v1`。读端从同一期证据生成逐时天气与仪表读数。正常日刊消费自建物理模型、机会模型和受约束融合，已冻结的参数和独立评价见[T09 研究结果](../research/interpretation/T09-RESULTS.md)。
 - 产品日固定为北京时间24格，按绝对时刻对齐来源。Open-Meteo 前一小时累计与 MET 后一小时累计分别处理；缺失为 null，来源、时间、单位、冲突、旧值和备用值保留。
-- 逐源风险在主值选择后仍保留。正常主推/等待/记录由同一photography窗口与融合选择产生，期内时间由共享reader投影。旧[窗口实现](../src/domain/photography/windows.ts)仅用于兼容图与研究基线。
+- 逐源风险在主值选择后仍保留。正常主推/等待/记录由同一photography窗口与融合选择产生，期内时间由共享reader投影。旧[窗口实现](../src/domain/photography/windows.ts)用于离线规则基线。
 - 预报、天文计算与经验推断分开；AQI 不换算能见度，光线解释不伪装测光值，晚霞五级不表示概率。未知独立于最低等级。
 - 正常晚霞模型使用GFS垂直云场、CAMS气溶胶及实际支持字段进行球面几何、太阳/观察双路径、多层遮挡与消光计算，保留完整时间序列、范围和整体/局部峰值。生产采样与研究209点采样按各自实际参数记录，缺失保持未知。旧ECMWF16点模型作为独立对照基线保留。
 
@@ -55,7 +54,6 @@ SSR 与 HTTP 读取都直接调用共享服务。真实页面导航登记访问�
 
 共享日刊与天气／分析能力共用 `loadPlaceWeatherEvidence`。PostgreSQL 持久分区分别保存来源字段、元数据校验、请求租约及加权额度。MET 的坐标级 HTTP 校验与当日／次日逐时留存分开，已经结束的预报小时保留原值和获取时刻。共享刊天气适用上限为同一产品日内实际获取后 12 小时，上游缓存故障复用仍受 3 小时约束。独立的补查记录各自保留来源校验回执，304、复用及时间投影不改写原下载时钟。见[来源说明](data-sources.md)和[天气运行合同](../src/server/providers/weather-evidence/README.md)。
 
-兼容简报仍有独立的 `SharedSourceStore` 与 `SunsetSourceStore` 适配。地点通过 Next Data Cache。兼容天气缓存支持 PostgreSQL 或经显式启用的 Vercel 适配器，跨实例 Vercel 行为待验证。旧入口的 15 分钟／1 小时重验证、6 秒聚合预算及 IFS 16 点仅适用于该路径。见[兼容取数图](backend-graph.md)。
 
 未选地点不发起简报读取。部分来源失败保留可用数据；整体不可用时仍可保留太阳计算。客户端使用分钟与窗口边界刷新、有界准备轮询、跨日与请求代次保护。人工样例由显式设置选择。
 
@@ -93,7 +91,7 @@ SSR 与 HTTP 读取都直接调用共享服务。真实页面导航登记访问�
 
 迁移016建立 `planner_notebooks` 和 `planner_images`。图片服务当前使用 PostgreSQL bytea，独立适配器可按部署环境更换。原图以 SHA-256 寻址，引用实例独立保存批注、裁剪与旋转。图片上传校验类型、字节、尺寸与摘要，每张限 15 MiB、4000 万像素。读写均核对会话账户及请求预期账户，响应禁止缓存，账户删除级联清理。回收夹与撤销使用到的原图继续保留。
 
-报纸选时仪表与手册可将当前地点、日期时段、建议正文和来源收进已有或新建计划。引用保存快照，匹配地点与日期的新内容由用户主动更新。天气、天文计算和摄影推断分别标识。
+天气仪表与手册题材详情末尾的「收进拍摄计划」将当前地点、日期时段、建议正文和来源收进已有或新建计划。引用保存快照，匹配地点与日期的新内容由用户主动更新。天气、天文计算和摄影推断分别标识。
 
 本机能力桥绑定当前计划宿主并在关闭时撤销，账户能力通过服务端核验所有者。迁移 018 与 IndexedDB v2 保存操作回执；结构化更新保留自由文本、稳定身份与缺项，重复操作按原身份返回，冲突按版本处理。天气与分析能力共享刊用计算且独立于生成。详见[后端能力规格](BACKEND_API_AND_CAPABILITIES.md)。
 

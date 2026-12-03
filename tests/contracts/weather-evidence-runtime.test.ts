@@ -12,10 +12,8 @@ import type { WeatherEvidenceRequest } from "../../src/server/source-loader/evid
 import { createPhysicalSunsetSamplingPlan } from "../../src/domain/photography/sunset-physics";
 import { createMemoryMetForecastStore } from "../../src/server/cache/met-forecast-store";
 import { sharedJournalFixture } from "../fixtures/shared-journal";
-import { projectSharedBriefing } from "../../src/server/briefing-service/shared-projection";
-import { parseMet } from "../../src/server/providers/met-norway";
+import { projectJournalWeather } from "../../src/server/briefing-service/weather-view";
 import { metFixture } from "../fixtures/weather-sources";
-import type { SourceRecord } from "../../src/server/cache/source-store";
 
 const initial = Date.parse("2026-11-17T00:00:00Z");
 const config = readSourceConfig({ NODE_ENV: "test", HIKARI_MET_ENABLED: "false" });
@@ -271,9 +269,9 @@ describe("production weather evidence runtime", () => {
     expect(receipt).toMatchObject({method:"fetch",errorCode:"MET_NOT_CAPTURED"});
     expect(receipt.missingRanges).toContainEqual({field:"temperature",range:{start:req.range.start,end:new Date(now).toISOString()},code:"MET_NOT_CAPTURED"});
     expect(weatherAvailability(evidence).status).toBe("available");
-    const f = sharedJournalFixture({now:new Date(now).toISOString()}), shared = await f.service(f.location.id);
+    const f = sharedJournalFixture({now:new Date(now).toISOString()}), journal = await f.readable();
     f.models.sunset.input.pointId = "observer";
-    const briefing = () => projectSharedBriefing(f.location,{...f.models,evidence},shared.journal!);
+    const briefing = () => projectJournalWeather({...f.models,evidence},journal);
     const data = briefing();
     expect(data.state).toBe("ready");
     expect(data.hours[hour].weather.precipitation).toMatchObject({value:20,state:"conflict",sourceIds:["open-meteo-gfs"],alternatives:[{sourceId:"met-norway",value:0}]});
@@ -292,11 +290,13 @@ describe("production weather evidence runtime", () => {
     raw.geometry.coordinates = [s.req.target.longitude, s.req.target.latitude, 40];
     raw.properties.meta.updated_at = new Date(initial - 3_600_000).toISOString();
     raw.properties.timeseries.forEach((t, i) => { t.time = new Date(initial - 8 * 3_600_000 + i * 3_600_000).toISOString(); });
-    const metFetcher = vi.fn(async () => ({ kind: "snapshot" as const, snapshot: parseMet(raw, s.req.target, s.clock()), http: { status: 200, expires: null, lastModified: null, retryAfter: null } }));
-    const hourly = new Map<string, SourceRecord>();
+    const metFetcher = vi.fn(async () => Response.json(raw));
+    const fetcher: typeof fetch = (url, options) => new URL(String(url)).hostname === "api.met.no"
+      ? metFetcher() : s.fetcher(url, options);
     const metConfig = readSourceConfig({ NODE_ENV: "test", MET_NO_USER_AGENT: "HikariDaily https://github.com/hikari-weather/project" });
-    const load = createWeatherEvidenceService({ config: metConfig, clock: s.clock, runtimeStore: s.store, fetcher: s.fetcher, metFetcher,
-      hourlyStore: { get: async (key) => hourly.get(key) ?? null, set: async (key, value) => { hourly.set(key, structuredClone(value)); } } });
+    const load = createWeatherEvidenceService({
+      config: metConfig, clock: s.clock, runtimeStore: s.store, fetcher, metStore: createMemoryMetForecastStore(),
+    });
     const original = await load(s.req), series = original.evidence.series.filter((v) => v.sourceId === "met-norway");
     expect(series.length).toBeGreaterThan(0); expect(series.every((v) => v.pointId === "observer" && v.issuedAt === null && v.runIdentity === "unavailable" && v.upstreamLineage.includes("ecmwf-ifs"))).toBe(true);
     s.setNow(initial + 60_000); const cached = await load(s.req);

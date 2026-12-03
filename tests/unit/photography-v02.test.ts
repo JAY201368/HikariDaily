@@ -6,10 +6,9 @@ import { RecommendedWindowSchema, RULES_VERSION } from "../../src/domain/schemas
 import type { Genre } from "../../src/domain/types";
 import { windLevel } from "../../src/content/interpret/levels";
 import { dayLine } from "../../src/content/interpret/verdict";
-import { at, run, sceneBriefing, setAll } from "../fixtures/interpret-helpers";
+import { at, run, setAll } from "../fixtures/interpret-helpers";
 import { PHOTO_DATE, photoDay, photoLight, photoLocation, photoSolar, photoSunsetField } from "../fixtures/photography-synthetic";
 
-import { adviceHtml, bookHtml } from "../../src/components/prototype-frontend/adapter";
 
 const GENRES: Genre[] = ["landscape", "portrait", "street"];
 const overlaps = (a: { start: string; end: string }, b: { start: string; end: string }) => Date.parse(a.start) < Date.parse(b.end) && Date.parse(b.start) < Date.parse(a.end);
@@ -82,15 +81,6 @@ describe("photo-rules-v0.3 / confirmed A1–A4", () => {
     const scene = run(at(9), day => setAll(day, { weatherCode: 66, precipitation: 0 }, [sunsetHour]));
     expect(scene.advice.landscape.opportunities[1]).toContain("别外出拍摄"); expect(scene.advice.landscape.opportunities[1]).not.toContain("20 分钟到位");
     for (const genre of GENRES) { expect(scene.advice[genre].recommendedWindows.length).toBeGreaterThan(0); expect(scene.advice[genre].recommendedWindows.every(w => !overlaps(w, scene.hours[sunsetHour]))).toBe(true); }
-  });
-  it("A2 empty recommendation headings stay neutral; valid recommendations keep their label", () => {
-    const frozen = sceneBriefing(at(9), day => setAll(day, { weatherCode: 66, precipitation: 0 }));
-    expect(bookHtml(frozen).match(/当前没有合格的候选时段。/g)).toHaveLength(3);
-    expect(bookHtml(frozen)).not.toContain("<small>最值得拍的时间</small>");
-    expect(adviceHtml(frozen, "landscape")).toContain("时段记录（含已经过去的）");
-    expect(adviceHtml(frozen, "landscape")).not.toContain("今天所有可以拍");
-    const ready = sceneBriefing(at(9));
-    expect(bookHtml(ready)).toContain("<h3>候选时段</h3><ul><li>");
   });
   it("v0.2 does not impose a blanket D0/W0 ban", () => {
     const day = photoDay(at(5)); setAll(day, { precipitation: 1, windSpeed: 10, windGust: null });

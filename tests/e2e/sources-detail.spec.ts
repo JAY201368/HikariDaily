@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { browserJournal, openBagSources, openBrowserJournal } from '../fixtures/shared-journal-browser';
 
 test('source tables, evidence, return state and real mouse entry',async({page},info)=>{
- const result=browserJournal(),b=result.data!;
+ const result=browserJournal(),b=result.journal.weather;
  b.hours[0].weather.temperature={value:null,state:'missing',sourceIds:[],notes:['测试缺失气温']};
  const {start,end}=b.hours[0];
  b.hours[0].risks=[{code:'strong-wind',message:'测试阵风',start,end,sourceIds:[b.sources[0].id]}];
@@ -84,7 +84,7 @@ test('source tables, evidence, return state and real mouse entry',async({page},i
 
 test('source-name popup keeps metadata readable and returns to its row',async({page},info)=>{
  await page.setViewportSize({width:info.project.use.viewport!.width,height:520});
- const result=browserJournal(),b=result.data!;
+ const result=browserJournal(),b=result.journal.weather;
  await openBrowserJournal(page,result);
  await openBagSources(page);
  const parent=page.locator('#detail'),popup=page.locator('#source-record');

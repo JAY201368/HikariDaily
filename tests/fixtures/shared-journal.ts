@@ -6,7 +6,7 @@ import { prepareJournalModels, projectJournalModels } from '../../src/server/jou
 import { fuseJournalAnalysis } from '../../src/domain/photography/fusion';
 import { createDataOnlyContent } from '../../src/content/journal';
 import { front, chapter } from './journal-generation/v3';
-import { syntheticBriefing } from './domain-synthetic';
+import { isReadableJournal } from '../../src/shared/journal-read';
 import type { JournalReader } from '../../src/server/journal/reader';
 import { createSharedBriefingService } from '../../src/server/briefing-service/shared-service';
 
@@ -51,7 +51,12 @@ export function sharedJournalFixture(options: { now?: string; edition?: number; 
     contentGeneratedAt: status === 'published' ? input.now : null, weatherCheckedAt: input.now,
     weatherRefresh: null, refreshEventId: null, auditId: null, invalidationReasons: [], versions: null,
   } as Awaited<ReturnType<JournalReader['read']>>;
-  const location = { ...syntheticBriefing().location, id: input.evidence.target.locationId, latitude: input.evidence.target.latitude, longitude: input.evidence.target.longitude, name: '人工合成共享地点' };
+  const location = { timezone: 'Asia/Shanghai' as const, granularity: 'city' as const, administrativePath: ['人工合成行政区'], id: input.evidence.target.locationId, latitude: input.evidence.target.latitude, longitude: input.evidence.target.longitude, name: '人工合成共享地点' };
   const service = createSharedBriefingService({ clock: () => Date.parse(options.now ?? input.now), resolveLocation: async () => location, reader: { read: async () => read } });
-  return { input, models, read, body, location, service };
+  const readable = async () => {
+    const result = await service(location.id);
+    if (!isReadableJournal(result.journal)) throw new Error(`Synthetic journal unavailable: ${result.error?.code}`);
+    return result.journal;
+  };
+  return { input, models, read, body, location, service, readable };
 }

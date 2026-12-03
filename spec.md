@@ -90,7 +90,7 @@
 
 ## 5. 现行领域数据与公开接口
 
-公开接口见[后端能力规格](docs/BACKEND_API_AND_CAPABILITIES.md)。`shared-journal-read-v1` 是共享读取封套，`journal-content-v2` 是 V3 正文数据，`Briefing` v2 是同一读取结果中的逐时兼容底座。运行时契约由 [共享日刊 schema](src/shared/journal-read.ts)、[正文 schema](src/shared/journal-editorial.ts)与 [Briefing schema](src/domain/schemas/index.ts)定义。
+公开接口见[后端能力规格](docs/BACKEND_API_AND_CAPABILITIES.md)。`shared-journal-read-v2` 统一提供期次、V3 正文、逐时天气和来源。运行时契约由[共享日刊 schema](src/shared/journal-read.ts)和[正文 schema](src/shared/journal-editorial.ts)定义，V3 正文使用 `journal-content-v2`。
 
 - 页面支持地点和题材参数。`GET /api/briefing` 只接收单一地点参数。`GET /api/locations` 只接收单一搜索参数。
 - 读取保留当前地点、日期、时间投影、明确的风险、天气检查与正文身份。单源失败保留其他有效数据。天气整体不可用时可保留太阳事件和具体故障。
@@ -304,7 +304,7 @@
 
 **第一阶段只保留的复用点：**
 
-- 发送流程应读取同地点同日的共享日刊与 Briefing，沿用同源数据和时态。
+- 发送流程应读取同地点同日的共享日刊，沿用同源数据和时态。
 - 摘要复用地点、日期、生成时间、风险或机会与网页入口。发送适配器属于第二阶段。
 - 网页入口使用稳定地点 ID。消息有生成时间，网页显示自己的更新时间；之后预报变化不属于矛盾，但不能装成同一时刻的结论。
 

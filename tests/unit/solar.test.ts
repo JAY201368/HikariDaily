@@ -1,9 +1,10 @@
 import SunCalc from "suncalc";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SolarEventsSchema, BriefingSchema } from "../../src/domain/schemas";
+import { SolarEventsSchema } from "../../src/domain/schemas";
 import { calculateSolarEvents, calculateSolarPosition, toNorthClockwiseDegrees } from "../../src/domain/solar";
 import { shanghaiDate } from "../../src/domain/time";
-import { syntheticBriefing } from "../fixtures/domain-synthetic";
+import { shanghaiJournal } from "../fixtures/shanghai-journal/journal";
+import { SharedJournalReadSchema } from "../../src/shared/journal-read";
 import { solarRegressionCities } from "../fixtures/solar-regression";
 
 afterEach(() => vi.restoreAllMocks());
@@ -109,29 +110,29 @@ describe("SunCalc 1.9.0 independent adapter", () => {
     expect(events.notes).toContain("该日有2段晨间蓝调时段。");
   });
   it("accepts intersecting full ranges and rejects unrelated or inverted ranges at Briefing", () => {
-    const briefing = syntheticBriefing();
-    briefing.solar = calculateSolarEvents(briefing.localDate, { latitude: 53.14, longitude: -166.5 });
-    briefing.solar.morningBlue = { start: `${briefing.localDate}T23:50:00+08:00`, end: "2026-10-23T00:20:00+08:00" };
-    expect(BriefingSchema.safeParse(briefing).success).toBe(true);
-    briefing.solar.morningBlue = { start: "2026-10-21T23:50:00+08:00", end: `${briefing.localDate}T00:20:00+08:00` };
-    expect(BriefingSchema.safeParse(briefing).success).toBe(true);
-    briefing.solar.morningBlue = { start: "2026-10-21T22:00:00+08:00", end: `${briefing.localDate}T00:00:00+08:00` };
-    expect(BriefingSchema.safeParse(briefing).success).toBe(false);
-    briefing.solar.morningBlue = { start: "2026-10-23T00:00:00+08:00", end: "2026-10-23T00:20:00+08:00" };
-    expect(BriefingSchema.safeParse(briefing).success).toBe(false);
-    briefing.solar.morningBlue = { start: `${briefing.localDate}T02:00:00+08:00`, end: `${briefing.localDate}T01:00:00+08:00` };
-    expect(BriefingSchema.safeParse(briefing).success).toBe(false);
-    briefing.solar.morningBlue = null;
-    briefing.solar.occurrences!.sunset = ["2026-10-23T00:00:00+08:00"];
-    expect(BriefingSchema.safeParse(briefing).success).toBe(false);
-    briefing.solar.occurrences!.sunset = [];
-    briefing.solar.occurrences!.eveningBlue = [{ start: `${briefing.localDate}T02:00:00+08:00`, end: `${briefing.localDate}T01:00:00+08:00` }];
-    expect(BriefingSchema.safeParse(briefing).success).toBe(false);
+    const journal = structuredClone(shanghaiJournal);
+    journal.observer.solar = calculateSolarEvents(journal.localDate, { latitude: 53.14, longitude: -166.5 });
+    journal.observer.solar.morningBlue = { start: `${journal.localDate}T23:50:00+08:00`, end: "2026-11-17T00:20:00+08:00" };
+    expect(SharedJournalReadSchema.safeParse(journal).success).toBe(true);
+    journal.observer.solar.morningBlue = { start: "2026-11-15T23:50:00+08:00", end: `${journal.localDate}T00:20:00+08:00` };
+    expect(SharedJournalReadSchema.safeParse(journal).success).toBe(true);
+    journal.observer.solar.morningBlue = { start: "2026-11-15T22:00:00+08:00", end: `${journal.localDate}T00:00:00+08:00` };
+    expect(SharedJournalReadSchema.safeParse(journal).success).toBe(false);
+    journal.observer.solar.morningBlue = { start: "2026-11-17T00:00:00+08:00", end: "2026-11-17T00:20:00+08:00" };
+    expect(SharedJournalReadSchema.safeParse(journal).success).toBe(false);
+    journal.observer.solar.morningBlue = { start: `${journal.localDate}T02:00:00+08:00`, end: `${journal.localDate}T01:00:00+08:00` };
+    expect(SharedJournalReadSchema.safeParse(journal).success).toBe(false);
+    journal.observer.solar.morningBlue = null;
+    journal.observer.solar.occurrences!.sunset = ["2026-11-17T00:00:00+08:00"];
+    expect(SharedJournalReadSchema.safeParse(journal).success).toBe(false);
+    journal.observer.solar.occurrences!.sunset = [];
+    journal.observer.solar.occurrences!.eveningBlue = [{ start: `${journal.localDate}T02:00:00+08:00`, end: `${journal.localDate}T01:00:00+08:00` }];
+    expect(SharedJournalReadSchema.safeParse(journal).success).toBe(false);
   });
-  it("also rejects cross-date events at the public Briefing boundary", () => {
-    const briefing = syntheticBriefing();
-    briefing.solar.sunrise = "2026-10-23T06:00:00+08:00";
-    expect(BriefingSchema.safeParse(briefing).success).toBe(false);
+  it("also rejects cross-date events at the public daily journal boundary", () => {
+    const journal = structuredClone(shanghaiJournal);
+    journal.observer.solar.sunrise = "2026-11-17T06:00:00+08:00";
+    expect(SharedJournalReadSchema.safeParse(journal).success).toBe(false);
   });
   it("uses no implicit clock or network even while the system clock is unavailable", () => {
     vi.spyOn(Date, "now").mockImplementation(() => { throw new Error("implicit clock forbidden"); });

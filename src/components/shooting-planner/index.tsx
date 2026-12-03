@@ -6,8 +6,10 @@ import { emptyPlannerSync, useWorkspaceAccount } from '../account/account';
 import { activePeer, dockLift, forgetPeer, objectMotion, preparePeerDock, rectTransform, registerPeer, requestPeer } from '../prototype-frontend/peer-objects';
 import { trackFocusModality } from '../shared/focus-modality';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
-import type { Briefing, Genre } from '@/domain/types';
-import type { AdviceEnhancementResult } from '@/domain/workspace/advice';
+import type { Genre } from '@/domain/types';
+import { GenreSchema } from '@/domain/schemas';
+import { genreNames } from '../prototype-frontend/journal-format';
+import type { ReadableJournal } from '@/shared/journal-read';
 import type { Reference } from '@/domain/planner';
 import { shanghaiIso } from '@/domain/time';
 import { PlannerStorage, localGet, localPut, type LocalRecord } from './storage';
@@ -17,15 +19,15 @@ import { plannerHtml } from './template';
 import { turnPlannerCover } from './cover-motion';
 import './shell.css';
 
-type Props = { briefing?: Briefing; hour: number | null; genre: Genre; advice: AdviceEnhancementResult | null };
-export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
+type Props = { journal: ReadableJournal | null; hour: number | null; genre: Genre };
+export function ShootingPlanner({ journal, hour, genre }: Props) {
   const { owner, registerPlannerSync } = useWorkspaceAccount();
   const dialog = useRef<HTMLDialogElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const root = useRef<ShadowRoot | null>(null);
   const runtime = useRef<PlannerRuntime | null>(null);
   const storage = useRef<PlannerStorage | null>(null);
-  const pendingReference = useRef<Reference | null>(null);
+  const pendingReference = useRef<[Reference, string] | null>(null);
   const holder = useRef(Symbol('planner-reader'));
   const [enabledOwner, setEnabledOwner] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -79,7 +81,7 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
         unregisterCapabilities = registerPlannerCapabilities(session, controller);
         setReady(true);
         if (!loadFailed) session.onStatus(scope ? '账户计划 · 已载入本机副本' : '本机计划 · 自动保存到此浏览器');
-        if (pendingReference.current) { controller.receiveReference(pendingReference.current); pendingReference.current = null; }
+        if (pendingReference.current) { controller.receiveReference(...pendingReference.current); pendingReference.current = null; }
         void session.sync();
       } catch (error) { session.onStatus((error as Error).message, true); }
     })();
@@ -127,7 +129,7 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
       root.current?.getElementById('book-scene')?.classList.remove('cover-in-motion');
       reader.dataset.phase = 'reading';
       root.current?.querySelector<HTMLElement>(window.matchMedia('(max-width: 767px)').matches ? '.index-heading-row h2' : '.search-field input')?.focus({ preventScroll: true });
-      if (pendingReference.current && runtime.current) { runtime.current.receiveReference(pendingReference.current); pendingReference.current = null; }
+      if (pendingReference.current && runtime.current) { runtime.current.receiveReference(...pendingReference.current); pendingReference.current = null; }
     }
     async function close(immediate: boolean) {
       const jacket = cover(), paper = book();
@@ -213,31 +215,50 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
       } else await storage.current?.retry();
     } catch (error) { setFailed(true); setMessage((error as Error).message); }
   }
-  function makeReference(): Reference | null {
-    if (!briefing) return null;
-    const selectedHour = hour ?? Number(shanghaiIso(briefing.generatedAt).slice(11, 13));
-    const names = { landscape: '风光', portrait: '人像', street: '街拍' };
-    const narrative = advice?.enhancement[genre].full;
-    const body = [briefing.interpretation.weatherLine, ...briefing.interpretation.hours[selectedHour].sentences,
-      briefing.interpretation.genres[genre].when, briefing.interpretation.genres[genre].line,
-      ...(narrative ? Object.values(narrative).map(item => item.text) : []),
-      ...briefing.interpretation.risks.map(risk => risk.text), briefing.interpretation.dataNote ?? ''].filter(Boolean).join('\n\n');
+  function makeReference(selectedGenre = genre): Reference | null {
+    if (!journal) return null;
+    const { location, localDate, projectedAt, weather, contentGeneratedAt } = journal;
+    const selectedHour = hour ?? Number(shanghaiIso(projectedAt).slice(11, 13));
+    const { interpretation } = weather;
+    const chapter = journal.body.editorial?.chapters[selectedGenre];
+    const reading = interpretation.genres[selectedGenre];
+    const body = [
+      interpretation.weatherLine,
+      ...interpretation.hours[selectedHour].sentences,
+      reading.when, reading.line,
+      ...interpretation.risks.map(risk => risk.text),
+      interpretation.dataNote,
+      chapter?.lead,
+      ...(chapter?.sections.flatMap(section => [section.heading, ...section.paragraphs]) ?? []),
+      chapter && [chapter.film.type, chapter.film.sensitivity, chapter.film.note].join(' · '),
+    ].filter(Boolean).join('\n\n');
+    const sources: Reference['sources'] = weather.sources.map(source => ({
+      name: source.provider,
+      kind: source.kind === 'astronomical' ? '天文计算' : source.kind === 'forecast' ? '预报' : '观测',
+      fetchedAt: source.fetchedAt,
+      status: source.status,
+    }));
+    sources.push({ name: '逐光摄影分析', kind: '摄影推断', fetchedAt: projectedAt, status: '已生成' });
+    if (chapter) sources.push({ name: `逐光日刊 · ${genreNames[selectedGenre]}专栏`, kind: '摄影建议', fetchedAt: contentGeneratedAt, status: '已出版' });
     return {
-      id: crypto.randomUUID(), label: `${briefing.location.name} · ${selectedHour}时 · ${names[genre]}建议`,
-      location: briefing.location.name, placeId: briefing.location.id, localDate: briefing.localDate, generatedAt: briefing.generatedAt, body,
-      sources: [...briefing.sources.map(source => ({ name: source.provider, kind: source.kind === 'astronomical' ? '天文计算' : source.kind === 'forecast' ? '预报' : '观测', fetchedAt: source.fetchedAt, status: source.status })), { name: narrative ? '逐光摄影规则与账户 AI 建议' : '逐光摄影规则', kind: '摄影推断', fetchedAt: briefing.generatedAt, status: '已生成' }],
+      id: crypto.randomUUID(), label: `${location.name} · ${selectedHour}时 · ${genreNames[selectedGenre]}建议`,
+      location: location.name, placeId: location.id, localDate, generatedAt: projectedAt, body, sources,
     };
   }
-  function collectReference() {
-    pendingReference.current = makeReference();
-    if (!pendingReference.current) return;
+  function collectReference(selectedGenre: Genre) {
+    const reference = makeReference(selectedGenre);
+    if (!reference) return;
+    pendingReference.current = [reference, genreNames[selectedGenre]];
     requestPeer('planner');
-    if (activePeer() === 'planner' && dialog.current?.open && runtime.current) { runtime.current.receiveReference(pendingReference.current); pendingReference.current = null; }
+    if (activePeer() === 'planner' && dialog.current?.open && runtime.current) { runtime.current.receiveReference(...pendingReference.current); pendingReference.current = null; }
   }
   useEffect(() => {
     runtime.current?.setReference(makeReference());
     const collect = (event: MouseEvent) => {
-      if ((event.target as Element).closest('[data-collect-planner]')) collectReference();
+      const button = event.target instanceof Element && event.target.closest<HTMLElement>('[data-collect-planner]');
+      if (!button) return;
+      const selected = GenreSchema.safeParse(button.dataset.collectPlanner);
+      collectReference(selected.success ? selected.data : genre);
     };
     document.addEventListener('click', collect);
     return () => document.removeEventListener('click', collect);
@@ -253,7 +274,7 @@ export function ShootingPlanner({ briefing, hour, genre, advice }: Props) {
     requestPeer(null);
   }
   return <>
-    {!briefing && <div className="planner-entry-actions">
+    {!journal && <div className="planner-entry-actions">
       <button className="text-button" data-peer="planner">打开拍摄计划本 ↗</button>
     </div>}
     <dialog ref={dialog} className="shooting-reader" aria-label="拍摄计划本" onClick={closeOnGlassClick} onCancel={event => { event.preventDefault(); requestPeer(null); }}>
