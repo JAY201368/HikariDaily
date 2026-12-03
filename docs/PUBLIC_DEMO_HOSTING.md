@@ -4,7 +4,7 @@
 
 ## 云端日常维护
 
-线上应用镜像为 `hikari-public-demo:2cda672`，源码来自 `codex/public-demo-singapore`。发布包安装在 `/opt/hikari-public-demo`。私有环境文件为 `/etc/hikari/public-demo.env`，隧道配置和凭据存放在 `/etc/hikari/cloudflared/`，数据库备份在 `/var/backups/hikari/`。凭据、密钥环和数据库转储仅在私有通道保管和传输。
+线上应用镜像为 `hikari-public-demo:06b955a`，源码来自 `codex/public-demo-singapore`。Compose 按私有环境文件中的 `HIKARI_BUILD_REVISION` 选择镜像，原始安装包的 `REVISION` 记录首次部署版本。发布包安装在 `/opt/hikari-public-demo`。私有环境文件为 `/etc/hikari/public-demo.env`，隧道配置和凭据存放在 `/etc/hikari/cloudflared/`，数据库备份在 `/var/backups/hikari/`。凭据、密钥环和数据库转储仅在私有通道保管和传输。
 
 腾讯云 Ubuntu 镜像的登录用户是 `ubuntu`。在 Mac 上将 `DEMO_HOST` 设为实例控制台的公网 IPv4，执行 `ssh -t -i ~/.ssh/tencent_cloud "ubuntu@$DEMO_HOST" 'sudo -i'`。进入云主机的 root shell 后可用以下命令查看正式服务。
 
