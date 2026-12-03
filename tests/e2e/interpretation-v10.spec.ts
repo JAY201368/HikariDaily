@@ -375,7 +375,7 @@ test('T04 desktop matrix and dial retain selection, keyboard scrolling and neste
 });
 
 test('empty location and across-day replacement keep explicit state',async({page})=>{
-  await page.goto('/');await expect(page.getByRole('heading',{name:'尚未选择地点'})).toBeVisible();
+  await page.goto('/');await expect(page.getByRole('heading',{name:'日刊投递登记单'})).toBeVisible();
   const route=await openBrowserJournal(page);
   await page.locator('#newspaper [data-detail="overview"]').click();
   const next=browserJournal({date:'2026-11-18',now:'2026-11-18T00:00:00Z',status:'preparing'});

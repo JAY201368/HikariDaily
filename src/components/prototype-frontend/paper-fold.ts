@@ -25,6 +25,16 @@ export function buildFoldPanels(sheet: HTMLElement, faceContent: (row: number, c
   return {right, lower: rows[1], reverse};
 }
 
+// Keep both opening sequences on the same printed column boundary.
+export function mobilePaperSplit(paper: HTMLElement, reading: DOMRect) {
+  if (reading.height <= innerHeight * 2.2) return 0;
+  const midpoint = reading.height / 2;
+  const boundaries = [...paper.querySelectorAll('section, article, h3, p, tr')]
+    .map(n => n.getBoundingClientRect().top - reading.top)
+    .filter(y => y <= midpoint && midpoint - y < reading.height * .06);
+  return Math.round(boundaries.length ? Math.max(...boundaries) : midpoint);
+}
+
 type MobileFold = {
   paper: HTMLElement;
   reading: DOMRect;

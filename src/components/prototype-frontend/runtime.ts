@@ -1,4 +1,4 @@
-import { animateMobileFold, buildFoldPanels } from './paper-fold';
+import { animateMobileFold, buildFoldPanels, mobilePaperSplit } from './paper-fold';
 import { mobileTimeline } from './mobile-timeline';
 import { paginateJournalHandbook } from './handbook-pagination';
 import { selectedHourMarker } from './journal-graphics';
@@ -146,14 +146,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const header = $$('.daily-header,.header-refresh-bar')
       .map(node => ({node, top:node.getBoundingClientRect().top}))
       .filter(({node,top}) => top + node.offsetHeight > 0 && top < reading.top);
-    // Put the column break between printed blocks when the edition spans several screens.
-    let split = 0;
-    if (reading.height > innerHeight * 2.2) {
-      const midpoint = reading.height / 2;
-      const boundaries = [...newspaper.querySelectorAll('section, article, h3, p, tr')].map(n => n.getBoundingClientRect().top - reading.top)
-        .filter(y => y <= midpoint && midpoint - y < reading.height * .06);
-      split = Math.round(boundaries.length ? Math.max(...boundaries) : midpoint);
-    }
+    const split = mobilePaperSplit(newspaper,reading);
     showMobilePage('bag');
     if (openingBag) bag.scrollIntoView({block:'start',behavior:'instant'});
     else scrollTo({top:bagScroll,behavior:'instant'});

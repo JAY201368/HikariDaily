@@ -81,13 +81,37 @@ test('no location has no fake weather; debounced search uses administrative cont
  await page.route('**/api/journal/visit',route=>route.fulfill({json:{data:{registered:true},error:null}}));
  await page.route('**/api/briefing?*',route=>route.fulfill({json:{data:result.data,journal:result.journal,error:null}}));
  let searches=0;page.on('request',r=>{if(r.url().includes('/api/locations'))searches++;});
- await page.goto('/');await expect(page.getByRole('heading',{name:'尚未选择地点'})).toBeVisible();await expect(page.locator('#newspaper')).toHaveCount(0);
- await page.getByRole('button',{name:'搜索城市或区县'}).click();
+ await page.goto('/');await expect(page.getByRole('heading',{name:'日刊投递登记单'})).toBeVisible();await expect(page.locator('#newspaper')).toHaveCount(0);
+ await expect(page.getByRole('searchbox',{name:'投递地点'})).toBeVisible();
  await page.getByRole('searchbox').fill('同');await page.waitForTimeout(350);expect(searches).toBe(0);
  await page.getByRole('searchbox').fill('同名');await page.waitForTimeout(180);expect(searches).toBe(0);
  await expect(page.getByRole('list',{name:'地点搜索结果'}).getByRole('button')).toHaveCount(2);
  await expect(page.locator('.results')).toContainText('人工北京行政上下文');
  await page.locator('.results button').first().click();await expect(page).toHaveURL(new RegExp(encodeURIComponent(location.id)));await expect(page.locator('#newspaper')).toBeAttached();
+ await expect(page.locator('.delivery')).toHaveCount(0);
+ await expect(page.locator('#newspaper')).toBeVisible();
+});
+
+test('delivery keeps failed reads on the slip and retries the selected place',async({page})=>{
+ const result=browserJournal();
+ await routeLocations(page,result.journal!.location);
+ await page.clock.setFixedTime(new Date(result.journal!.projectedAt));
+ await page.route('**/api/journal/visit',route=>route.fulfill({json:{data:{registered:true},error:null}}));
+ let failed=true;
+ await page.route('**/api/briefing?*',route=>failed
+   ? route.fulfill({status:503,json:{data:null,error:{code:'BRIEFING_UNAVAILABLE',message:'简报暂不可用'}}})
+   : route.fulfill({json:{data:result.data,journal:result.journal,error:null}}));
+ await page.goto('/');
+ await page.getByRole('searchbox').fill('上海');
+ await page.locator('.results button').press('Enter');
+ await expect(page.locator('.delivery-slip [role=alert]')).toBeVisible();
+ failed=false;
+ await page.getByRole('button',{name:'重新读取'}).click();
+ if(!await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)){
+   await expect(page.locator('.delivery-sheet .fold-panel')).toHaveCount(4);
+ }
+ await expect(page.locator('.delivery')).toHaveCount(0);
+ await expect(page.locator('#newspaper')).toBeFocused();
 });
 
 test('dial keyboard, buttons and touch select hours without fetching weather',async({page})=>{

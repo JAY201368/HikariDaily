@@ -82,7 +82,7 @@ describe("T07 SSR/API share the direct service result", () => {
   });
   it("no location produces no fabricated data or service call; invalid genre defaults", async () => {
     const html = renderToStaticMarkup(await HomePage({}));
-    expect(html).toContain("尚未选择地点"); expect(html).not.toContain("id=\"newspaper\""); expect(entry.getBriefing).not.toHaveBeenCalled();
+    expect(html).toContain("日刊投递登记单"); expect(html).not.toContain("id=\"newspaper\""); expect(entry.getBriefing).not.toHaveBeenCalled();
     entry.getBriefing.mockResolvedValue(await fixture());
     const selected = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: location.id, genre: "invalid" }) }));
     expect(selected).toContain("当前题材：风光");

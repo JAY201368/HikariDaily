@@ -7,6 +7,7 @@ import { shanghaiIso } from '../../domain/time';
 import { BriefingController, MEMORY_KEY } from '../briefing-client/controller';
 import { genres, genreNames, pageHtml, fixture } from './adapter';
 import { mountPrototype, type ObjectSnapshot } from './runtime';
+import { Delivery } from './delivery';
 import { LocationPicker } from './location-picker';
 import type { AdviceContext, AdviceEnhancementResult } from '../../domain/workspace/advice';
 import { WORKSPACE_INVALIDATION_KEY } from '../briefing-client/controller';
@@ -64,13 +65,15 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
  const state=useSyncExternalStore(controller.subscribe,controller.getSnapshot,controller.getSnapshot);
  const readingContext=useRef<JournalReadingContext>(null);
  const picker=useRef<HTMLDialogElement>(null),locationButton=useRef<HTMLButtonElement>(null);
- const b=state.result?.data;
+ const [order,setOrder]=useState<{id:string;name:string}|null>(null);
+ const delivery=state.place===null || order?.id===state.place;
+ const b=delivery && state.result?.error ? null : state.result?.data;
  const journal=state.result?.journal??null;
  const adviceStatus=state.adviceLoading?'正在整理 AI 摄影建议…':state.adviceError??(state.advice&&Object.values(state.advice.enhancement).some(x=>x.status==='generated')?'AI 摄影建议已更新 · 完整建议中可查看依据':state.adviceContext?.reason==='TEXT_CAPABILITY_UNVERIFIED'?'当前为规则建议 · 请在账户设置中验证模型文本能力':state.adviceContext?.reason==='MODEL_NOT_CONFIGURED'?'当前为规则建议 · 尚未配置模型':state.adviceContext?.reason==='TEXT_CAPABILITY_UNAVAILABLE'?'当前为规则建议 · 模型文本能力不可用，请检查账户设置':state.adviceContext?.enabled?'当前为规则建议 · 本次 AI 内容未通过生成或质量检查':'当前为规则建议 · 登录后可配置模型');
 
  useEffect(()=>{
   const stop=controller.start({now:Date.now,fetch:window.fetch.bind(window),visible:()=>document.visibilityState==='visible',timer:(callback,ms)=>{const id=window.setTimeout(callback,ms);return()=>window.clearTimeout(id);},readUrl:()=>window.location.href,writeUrl:({place,genre},replace)=>{const url=new URL(window.location.href);if(place===null)url.searchParams.delete('place');else url.searchParams.set('place',place);url.searchParams.set('genre',genre);window.history[replace?'replaceState':'pushState'](null,'',url);},readMemory:()=>window.localStorage.getItem(MEMORY_KEY),writeMemory:v=>window.localStorage.setItem(MEMORY_KEY,v),sharedJournal:true});
-  const navigate=()=>controller.navigate();
+  const navigate=()=>{setOrder(null);controller.navigate();};
   const storage=(event:StorageEvent)=>{if(event.key===WORKSPACE_INVALIDATION_KEY||event.key===null)controller.workspaceChanged();};
   const visible=()=>{controller.visibilityChanged();if(document.visibilityState==='visible')controller.focusChanged();};
   document.addEventListener('visibilitychange',visible);window.addEventListener('popstate',navigate);window.addEventListener('focus',controller.focusChanged);window.addEventListener('storage',storage);window.addEventListener(WORKSPACE_EVENT,controller.workspaceChanged);
@@ -86,7 +89,7 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
   <header className="site-header daily-header">
    <a className="brand" href="#newspaper" data-nav="paper">逐光<span>HIKARI DAILY</span></a>
    <div className="fixture-label">{b?.localDate??journal?.localDate??'北京时间'}{(state.place===null||b&&fixture(b))&&<b>{b?'人工合成演示':'先选拍摄地点'}</b>}</div>
-   <button className="header-location" ref={locationButton} onClick={()=>picker.current?.showModal()} aria-label="选择拍摄地点">{b?.location.name??journal?.location.name??'选择拍摄地点'} →</button>
+   <button className="header-location" ref={locationButton} onClick={()=>delivery ? document.getElementById("delivery-query")?.focus() : picker.current?.showModal()} disabled={delivery&&!!order} aria-label="选择拍摄地点">{b?.location.name??journal?.location.name??'选择拍摄地点'} →</button>
    <div className="header-actions">
     {!mobile && refreshNotice}
     {b&&<button id="motion-toggle" type="button" aria-pressed="false">减少动态</button>}
@@ -98,10 +101,12 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
    <div className="dialog-top"><span>逐光 · 拍摄地点</span><button aria-label="关闭地点选择" onClick={()=>picker.current?.close()}>×</button></div>
    <LocationPicker onSelect={id=>{controller.selectPlace(id);picker.current?.close();}} />
   </dialog>
-  {state.loading&&!b&&<p className="empty-state" role="status">正在加载所选地点当天简报…</p>}
-  {state.place===null&&<main className="empty-state"><h1 id="location-heading">尚未选择地点</h1><p>请选择中国大陆城市或区域后，阅读当天的 24 小时简报。</p><p>地点搜索使用行政上下文区分同名地点；区县查不到时请选择所属城市。</p><button className="ink-button" onClick={()=>picker.current?.showModal()}>搜索城市或区县 →</button></main>}
+  {delivery && <Delivery name={order?.name} ready={!!b} error={state.loading ? undefined : state.result?.error?.message}
+    select={(id,name)=>{setOrder({id,name});controller.selectPlace(id);}}
+    retry={controller.retry} reset={()=>{setOrder(null);controller.selectPlace(null);}} finish={()=>setOrder(null)} />}
+  {!delivery&&state.loading&&!b&&<p className="empty-state" role="status">正在加载所选地点当天简报…</p>}
   {state.visitError&&<p className="empty-state" role="status">{state.visitError}<button type="button" className="text-button" onClick={controller.retry} disabled={state.loading}>重试登记</button></p>}
-  {state.result?.error&&<section className="empty-state" role="alert"><h2>简报暂不可用</h2><p>{state.result.error.message}</p><p>错误代码：{state.result.error.code}</p><button type="button" className="text-button" onClick={controller.retry} disabled={state.loading}>重新读取</button><button className="text-button" onClick={()=>controller.selectPlace(null)}>返回地点入口</button></section>}
+  {!delivery&&state.result?.error&&<section className="empty-state" role="alert"><h2>简报暂不可用</h2><p>{state.result.error.message}</p><p>错误代码：{state.result.error.code}</p><button type="button" className="text-button" onClick={controller.retry} disabled={state.loading}>重新读取</button><button className="text-button" onClick={()=>controller.selectPlace(null)}>返回地点入口</button></section>}
   {b&&<><p className="sr-only" aria-live="polite">当前题材：{genreNames[state.genre]}。{fixture(b)?'演示数据：人工合成，非真实预报或观测。':''}</p>
    {journal&&<aside className="sr-only" aria-label="共享日刊状态"><span role="status">
     {journal.status === 'preparing'
