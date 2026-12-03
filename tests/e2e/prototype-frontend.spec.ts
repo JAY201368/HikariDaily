@@ -493,6 +493,23 @@ test('no-script reading keeps the hourly sources reachable from the printed edit
  }finally{await context.close();}
 });
 
+test('changing location folds the reading copy back into the mailbox',async({page})=>{
+ await open(page);
+ const reduced=await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
+ await page.locator('.header-location').click();
+ const returning=page.locator('.delivery.returning');
+ if(!reduced){
+  await expect(returning.locator('.delivery-sheet .fold-panel')).toHaveCount(4);
+  await expect(returning.locator('.delivery-stage')).toHaveAttribute('inert','');
+  await expect(returning.locator('.mailbox .delivery-packet')).toBeHidden();
+ }
+ await expect(returning).toHaveCount(0);
+ await expect(page.locator('#newspaper')).toHaveCount(0);
+ await expect(page.getByRole('searchbox',{name:'投递地点'})).toBeEditable();
+ await expect(page.locator('.mailbox .delivery-packet')).toBeVisible();
+ await expect(page.locator('.delivery-sheet')).toHaveCount(0);
+});
+
 test('late place responses are ignored and failed refreshes preserve the open handbook',async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  const initial=browserJournal();const location=initial.journal!.location;
@@ -506,6 +523,7 @@ test('late place responses are ignored and failed refreshes preserve the open ha
  });
  async function select(query:string){
   await page.getByRole('button',{name:'选择拍摄地点'}).click();
+  await expect(page.locator('.delivery.returning')).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'日刊投递登记单'})).toBeVisible();
   await expect(page.locator('.mailbox')).toBeVisible();
   await expect(page.locator('dialog[open]')).toHaveCount(0);

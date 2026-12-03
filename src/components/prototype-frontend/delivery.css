@@ -32,14 +32,14 @@
 .delivery-slip section[role=alert] button {min-height:44px;color:var(--red);text-decoration:underline;margin-right:15px}
 .delivery-stamp {position:absolute;right:12%;bottom:16%;color:#a63224;border:4px double;padding:3px 10px;font:900 24px/1.4 var(--serif);letter-spacing:.1em;transform:rotate(-12deg);animation:stamp-in .23s ease-out both}
 @keyframes stamp-in {from {opacity:0;transform:rotate(-12deg) scale(1.6)}}
-.delivery.pending {position:fixed;inset:0;z-index:90;background:inherit;overflow:hidden}
-body:has(.delivery.pending) {overflow:hidden}
-body:has(.delivery.pending) .daily-header {z-index:100}
+.delivery:is(.pending,.returning) {position:fixed;inset:0;z-index:90;background:inherit;overflow:hidden}
+body:has(.delivery:is(.pending,.returning)) {overflow:hidden}
+body:has(.delivery:is(.pending,.returning)) .daily-header {z-index:100}
 .delivery[data-reduced=true] .delivery-stamp {animation:none}
 .delivery.pending[data-reduced=true] .mailbox {transition:none;transform:none}
 .pending .mailbox {transform:translateY(18%);transition:transform .43s .22s ease-in-out}
 /* Keep the reading surface covered until the moving sheet lands. */
-.delivery.pending {background-color:#dcd6ca}
+.delivery:is(.pending,.returning) {background-color:#dcd6ca}
 .delivery-sheet .fold-face.front {background:var(--paper-image)}
 .opening .delivery-stage {animation:delivery-fade .34s both}
 .opening .mailbox .delivery-packet {visibility:hidden}
@@ -48,6 +48,7 @@ body:has(.delivery.pending) .daily-header {z-index:100}
 .delivery-sheet .fold-row.lower>.lower-back {padding:0}
 .delivery-sheet .delivery-packet {inset:0 auto auto}
 @media(max-width:767px) {
+  .delivery.returning {top:calc(54px + env(safe-area-inset-top,0px))}
   .delivery {padding:82px 0 36px;align-items:safe center}
   .delivery-stage {display:block;width:min(90vw,420px)}
   .mailbox {width:86%;margin:auto}

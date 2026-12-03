@@ -64,12 +64,22 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
  const state=useSyncExternalStore(controller.subscribe,controller.getSnapshot,controller.getSnapshot);
  const readingContext=useRef<JournalReadingContext>(null);
  const [order,setOrder]=useState<{id:string;name:string;reduced:boolean}|null>(null);
- const delivery=state.place===null || order?.id===state.place;
+ const [returning,setReturning]=useState(false);
+ const delivery=returning || state.place===null || order?.id===state.place;
  function returnToDelivery() {
   if (state.place===null) {
    document.getElementById('delivery-query')?.focus();
    return;
   }
+  if (!delivery && state.result?.data && !document.body.classList.contains('static')
+      && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+   setReturning(true);
+   return;
+  }
+  showRegistration();
+ }
+ function showRegistration() {
+  setReturning(false);
   setOrder(null);
   controller.selectPlace(null);
   window.scrollTo(0,0);
@@ -80,7 +90,7 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
 
  useEffect(()=>{
   const stop=controller.start({now:Date.now,fetch:window.fetch.bind(window),visible:()=>document.visibilityState==='visible',timer:(callback,ms)=>{const id=window.setTimeout(callback,ms);return()=>window.clearTimeout(id);},readUrl:()=>window.location.href,writeUrl:({place,genre},replace)=>{const url=new URL(window.location.href);if(place===null)url.searchParams.delete('place');else url.searchParams.set('place',place);url.searchParams.set('genre',genre);window.history[replace?'replaceState':'pushState'](null,'',url);},readMemory:()=>window.localStorage.getItem(MEMORY_KEY),writeMemory:v=>window.localStorage.setItem(MEMORY_KEY,v),sharedJournal:true});
-  const navigate=()=>{setOrder(null);controller.navigate();};
+  const navigate=()=>{setReturning(false);setOrder(null);controller.navigate();};
   const storage=(event:StorageEvent)=>{if(event.key===WORKSPACE_INVALIDATION_KEY||event.key===null)controller.workspaceChanged();};
   const visible=()=>{controller.visibilityChanged();if(document.visibilityState==='visible')controller.focusChanged();};
   document.addEventListener('visibilitychange',visible);window.addEventListener('popstate',navigate);window.addEventListener('focus',controller.focusChanged);window.addEventListener('storage',storage);window.addEventListener(WORKSPACE_EVENT,controller.workspaceChanged);
@@ -96,7 +106,7 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
   <header className="site-header daily-header">
    <a className="brand" href="#newspaper" data-nav="paper">逐光<span>HIKARI DAILY</span></a>
    <div className="fixture-label">{b?.localDate??journal?.localDate??'北京时间'}{(state.place===null||b&&fixture(b))&&<b>{b?'人工合成演示':'先选拍摄地点'}</b>}</div>
-   <button className="header-location" onClick={returnToDelivery} aria-label="选择拍摄地点">{b?.location.name??journal?.location.name??'选择拍摄地点'} →</button>
+   <button className="header-location" disabled={returning} onClick={returnToDelivery} aria-label="选择拍摄地点">{b?.location.name??journal?.location.name??'选择拍摄地点'} →</button>
    <div className="header-actions">
     {!mobile && refreshNotice}
     {b&&<button id="motion-toggle" type="button" aria-pressed="false">减少动态</button>}
@@ -104,14 +114,14 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
    </div>
   </header>
   {mobile && refreshNotice}
-  {delivery && <Delivery reduced={order?.reduced} name={order?.name} ready={!!b} error={state.loading ? undefined : state.result?.error?.message}
+  {delivery && <Delivery returning={returning} reduced={order?.reduced} name={order?.name} ready={!!b} error={state.loading ? undefined : state.result?.error?.message}
     select={(id,name)=>{
      const previous=readingContext.current;
      if(previous) previous.objects=null;
      setOrder({id,name,reduced:previous?.readingMode??false});
      controller.selectPlace(id);
     }}
-    retry={controller.retry} reset={returnToDelivery} finish={()=>setOrder(null)} />}
+    retry={controller.retry} reset={returnToDelivery} finish={returning ? showRegistration : ()=>setOrder(null)} />}
   {!delivery&&state.loading&&!b&&<p className="empty-state" role="status">正在加载所选地点当天简报…</p>}
   {state.visitError&&<p className="empty-state" role="status">{state.visitError}<button type="button" className="text-button" onClick={controller.retry} disabled={state.loading}>重试登记</button></p>}
   {!delivery&&state.result?.error&&<section className="empty-state" role="alert"><h2>简报暂不可用</h2><p>{state.result.error.message}</p><p>错误代码：{state.result.error.code}</p><button type="button" className="text-button" onClick={controller.retry} disabled={state.loading}>重新读取</button><button className="text-button" onClick={returnToDelivery}>返回地点入口</button></section>}

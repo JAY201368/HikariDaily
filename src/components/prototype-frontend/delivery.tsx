@@ -5,12 +5,12 @@ import { buildFoldPanels, mobilePaperSplit } from './paper-fold';
 import './delivery.css';
 
 type Props = {
-  name?: string; reduced?: boolean; ready: boolean; error?: string;
+  name?: string; returning: boolean; reduced?: boolean; ready: boolean; error?: string;
   select: (id: string, name: string) => void;
   retry: () => void; reset: () => void; finish: () => void;
 };
 
-function unfold(scene: HTMLElement, packet: HTMLElement, paper: HTMLElement, done: () => void) {
+function animateFolds(scene: HTMLElement, packet: HTMLElement, paper: HTMLElement, done: () => void, returning = false) {
   const from = packet.getBoundingClientRect(), to = paper.getBoundingClientRect();
   const split = innerWidth < 768 ? mobilePaperSplit(paper,to) : 0;
   const width = paper.offsetWidth * (split ? 2 : 1);
@@ -29,17 +29,18 @@ function unfold(scene: HTMLElement, packet: HTMLElement, paper: HTMLElement, don
     return copy;
   });
   const cover = packet.cloneNode(true) as HTMLElement;
+  cover.style.visibility='visible';
   cover.style.fontSize = getComputedStyle(packet).fontSize;
   cover.style.width = from.width+'px';
   cover.style.transform = `scale(${1/startX},${1/startY})`;
   panels.reverse.append(cover);
   scene.append(sheet);
-  scene.classList.add('opening');
+  if (!returning) scene.classList.add('opening');
   const pose = (x:number,y:number,s:number,sy=s) => `translate(${x}px,${y}px) scale(${s},${sy})`;
   const scale = Math.min(1,(innerWidth-32)/width, (innerHeight-100)/height);
   const center = (cols:number,rows:number) => pose((innerWidth-cols*width*scale/2)/2,(innerHeight-rows*height*scale/2)/2,scale);
   const key = (offset:number,transform:string) => ({offset,transform,easing:'ease-in-out'});
-  const play = (node:HTMLElement,frames:Keyframe[]) => node.animate(frames,{duration:1180,fill:'both'});
+  const play = (node:HTMLElement,frames:Keyframe[]) => node.animate(frames,{duration:1180,fill:'both',direction:returning ? 'reverse' : 'normal'});
   const travel = play(sheet,[key(0,pose(from.left,from.top,startX,startY)),key(.26,center(1,1)),
     key(.51,center(1,2)),key(.77,center(2,2)),key(1,pose(to.left,to.top,to.width/paper.offsetWidth))]);
   play(panels.lower,[key(0,'rotateX(180deg)'),key(.26,'rotateX(180deg)'),key(.51,'rotateX(0deg)'),key(1,'rotateX(0deg)')]);
@@ -51,7 +52,55 @@ function unfold(scene: HTMLElement, packet: HTMLElement, paper: HTMLElement, don
   return () => { travel.onfinish=null; sheet.remove(); scene.classList.remove('opening'); };
 }
 
-export function Delivery({name,reduced,ready,error,select,retry,reset,finish}:Props) {
+function returnPaper(scene: HTMLElement, packet: HTMLElement, paper: HTMLElement, done: () => void) {
+  const stage = scene.querySelector<HTMLElement>('.delivery-stage')!;
+  const box = scene.querySelector<HTMLElement>('.mailbox')!;
+  const inBag = !paper.offsetWidth || getComputedStyle(paper).visibility === 'hidden';
+  const travelTime = inBag ? 640 : 1180;
+  const reveal = stage.animate([{opacity:0},{opacity:1}], {
+    delay:travelTime * .48, duration:travelTime * .47, fill:'both', easing:'ease-in-out'
+  });
+  // Measure the raised packet in the real slot, then hand it back to the
+  // mailbox stacking context before it crosses the front lip.
+  const settle = {duration:430, fill:'both', easing:'ease-in-out'} as const;
+  const boxMotion = box.animate([{transform:'translateY(18%)'},{transform:'none'}],settle);
+  const drop = packet.animate([{transform:'translateY(-69%)'},{transform:'none'}],settle);
+  for (const motion of [boxMotion,drop]) { motion.pause(); motion.currentTime=0; }
+  packet.style.visibility='hidden';
+  const insert = () => {
+    clearTravel();
+    packet.style.visibility='';
+    boxMotion.play();
+    drop.play();
+  };
+  drop.onfinish=done;
+  let clearTravel: () => void;
+  if (inBag) {
+    const pocket = document.querySelector<HTMLElement>(paper.offsetWidth ? '#folding .lower-back' : '.mobile-folded-paper');
+    const origin = pocket?.getBoundingClientRect();
+    const target = packet.getBoundingClientRect();
+    const copy = packet.cloneNode(true) as HTMLElement;
+    copy.style.cssText = `position:fixed;left:${target.left}px;top:${target.top}px;width:${target.width}px;font-size:${getComputedStyle(packet).fontSize}`;
+    scene.append(copy);
+    const x = origin?.width ? origin.left : innerWidth*.35;
+    const y = origin?.width ? origin.top : innerHeight*.5;
+    const scale = origin?.width ? origin.width/target.width : .45;
+    const move = copy.animate([{transform:`translate(${x-target.left}px,${y-target.top}px) scale(${scale})`},
+      {transform:'none'}],{duration:travelTime,easing:'ease-in-out',fill:'both'});
+    move.onfinish=insert;
+    clearTravel=()=>{move.onfinish=null;copy.remove();};
+  } else {
+    clearTravel=animateFolds(scene,packet,paper,insert,true);
+  }
+  return ()=>{
+    clearTravel();
+    drop.onfinish=null;
+    for (const motion of [drop,boxMotion,reveal]) motion.cancel();
+    packet.style.visibility='';
+  };
+}
+
+export function Delivery({name,returning,reduced,ready,error,select,retry,reset,finish}:Props) {
   const scene = useRef<HTMLElement>(null), packet = useRef<HTMLDivElement>(null);
   const [lifted,setLifted] = useState(false);
   const pending = !!name && !error;
@@ -78,7 +127,16 @@ export function Delivery({name,reduced,ready,error,select,retry,reset,finish}:Pr
     return ()=>{lift.onfinish=null;lift.cancel();setLifted(false);};
   },[pending,reduced]);
   useLayoutEffect(()=>{
-    if (!ready) return;
+    if (!returning) return;
+    const done=()=>complete.current();
+    const paper=document.getElementById('newspaper');
+    if (!paper) {done();return;}
+    const cleanup=returnPaper(scene.current!,packet.current!,paper,done);
+    window.addEventListener('resize',done);
+    return ()=>{cleanup();window.removeEventListener('resize',done);};
+  },[returning]);
+  useLayoutEffect(()=>{
+    if (!ready || returning) return;
     const paper=document.getElementById('newspaper');
     const done=()=>{complete.current();paper?.focus({preventScroll:true});};
     if (!paper || reduced || matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -86,12 +144,12 @@ export function Delivery({name,reduced,ready,error,select,retry,reset,finish}:Pr
       return ()=>cancelAnimationFrame(frame);
     }
     if (!lifted) return;
-    const cleanup=unfold(scene.current!,packet.current!,paper,done);
+    const cleanup=animateFolds(scene.current!,packet.current!,paper,done);
     window.addEventListener('resize',done);
     return ()=>{cleanup();window.removeEventListener('resize',done);};
-  },[ready,lifted,reduced]);
-  return <main id="location-heading" data-reduced={reduced} ref={scene} className={'delivery'+(pending?' pending':'')} aria-label="日刊投递">
-    <div className="delivery-stage">
+  },[ready,lifted,reduced,returning]);
+  return <main id="location-heading" data-reduced={reduced} ref={scene} className={'delivery'+(returning?' returning':pending?' pending':'')} aria-label="日刊投递">
+    <div className="delivery-stage" inert={returning} aria-hidden={returning}>
       <div className="mailbox" aria-hidden="true">
         <div ref={packet} className="delivery-packet">逐光日刊</div>
         <div className="mailbox-front"/>
