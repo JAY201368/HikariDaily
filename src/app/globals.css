@@ -97,6 +97,15 @@ body.static .journey{height:auto;padding:110px 24px 50px;max-width:1168px;margin
 .pocket-watch .state-line{position:static;margin-top:12px;padding:0;border:0}
 .static-pocket-paper{position:absolute;left:183px;top:478px;width:560px;height:380px;padding:24px 30px;background:var(--paper-image);border:1px solid #b9aa87;transform:scale(.42);transform-origin:0 0;z-index:32;pointer-events:none;display:none}
 .static .static-pocket-paper{display:block}
+.folded-paper-masthead{
+  display:block;text-align:center;white-space:nowrap;
+  font:900 64px/1.15 var(--serif);letter-spacing:.15em;text-indent:.15em;color:#30291e;
+}
+/* The compact scene turns the packet a quarter turn as it enters the bag. */
+.compact #folding .folded-paper-masthead{
+  position:absolute;top:50%;left:14px;font-size:88px;
+  transform:rotate(-90deg) translateX(-50%);transform-origin:0 0;
+}
 .static-pocket-book{left:655px;top:310px;width:96.6px;height:128.1px;transform-origin:0 0}
 .static-pocket-book>.cover-front{transform:scale(.21)}
 body.static .bag-scene{height:840px}
@@ -701,7 +710,10 @@ body.peer-objects .peer-reader[data-object=subscription] .subscription{flex-shri
  body.peer-objects .subscription.peer-docked{left:180px;top:265px;transform:scale(.14) rotate(-5deg)}
  .handbook-pull{left:237px;top:153px;width:64px;height:38px}
  .subscription-pull{left:180px;top:276px;width:35px;height:24px}
- body.peer-objects .static-pocket-paper{left:166px}
+ body.peer-objects.compact .static-pocket-paper{
+   left:80px;top:262px;width:110px;height:66px;padding:3px 0;transform:none;
+ }
+ .compact .static-pocket-paper .folded-paper-masthead{font-size:13px}
  .peer-reader{width:calc(100vw - 12px)}.peer-toolbar{height:60px;gap:12px;padding:0 8px;font-size:11px;flex-wrap:wrap;justify-content:space-between}.peer-toolbar>span{display:none}
  .peer-surface{height:calc(100% - 60px);padding:15px 12px 28px}
  body.peer-objects .peer-reader .handbook{margin:0!important;width:100%!important;height:auto!important;min-height:1220px;perspective:2400px;perspective-origin:0 305px}
@@ -852,6 +864,10 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 .journal-book-guide{display:block;margin-top:12px}
 .journal-paper .column-title{margin:0 0 7px;font:700 19px/1.5 var(--serif);border-bottom:3px double #85775d;padding-bottom:4px}
 .journal-dispatch>p{margin:0 0 7px;font:15px/1.85 var(--serif);text-indent:2em;overflow-wrap:anywhere}
+.journal-dispatch>p:first-of-type{text-indent:0}
+.journal-dispatch>p:first-of-type::first-letter{
+  float:left;margin-inline-end:.18em;font-size:2.55em;line-height:1.32;
+}
 .journal-guide-item{padding:6px 0;border-bottom:1px solid var(--paper-rule)}
 .journal-guide-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .journal-guide-head strong{font:700 16px/1.3 var(--serif)}

@@ -82,12 +82,14 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   const mobileHome = $('#mobile-paper-home');
   const slip = $('#subscription');
   let readingDistance = 0;
+  const foldedMasthead = '逐光日刊';
   const pocketPaper = el('div', 'lower-back static-pocket-paper');
+  pocketPaper.append(el('span', 'folded-paper-masthead', foldedMasthead));
   pocketPaper.setAttribute('aria-hidden','true'); pocketPaper.inert = true;
   bag.append(pocketPaper);
 
   const canvas = el('div', 'bag-mobile-canvas');
-  const foldedButton = el('button', 'mobile-folded-paper', '逐光日刊');
+  const foldedButton = el('button', 'mobile-folded-paper', foldedMasthead);
   foldedButton.type = 'button';
   foldedButton.setAttribute('aria-label', '展开折报，返回逐光日刊');
   foldedButton.dataset.nav = 'paper';
@@ -362,12 +364,13 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     paperObject.style.left = compact ? `${($('#world').clientWidth - width) / 2}px` : '0px';
     folding.style.setProperty('--fold-paper-width', `${width}px`);
     folding.style.setProperty('--fold-paper-height', `${paperHeight}px`);
-    buildFoldPanels(folding, (row,col) => {
+    const {reverse} = buildFoldPanels(folding, (row,col) => {
       const clone = cloneInert(newspaper);
       clone.style.visibility='visible';clone.style.position='absolute';
       clone.style.left = `${-col*width/2}px`;clone.style.top = `${-row*paperHeight/2}px`;
       return clone;
     });
+    reverse.append(el('span', 'folded-paper-masthead', foldedMasthead));
   }
 
   function setupMode() {
@@ -490,7 +493,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       const centreY=93+(innerHeight-93)/2-($('#world').getBoundingClientRect().top-$('#stage').getBoundingClientRect().top);
       const x=($('#world').clientWidth-newspaper.offsetWidth*(1-fold1/2)*scale)/2-paperObject.offsetLeft;
       const y=mix(paperStart.y,centreY-paperHeight*gatheredScale/2,shrink)+paperHeight*gatheredScale*fold2/4;
-      return {fold1,fold2,x:mix(x,190-paperLeft,align),y:mix(y,230,align)+46*descend,scale:mix(scale,storedScale,align),rotation:90*align,aligned:align===1};
+      return {fold1,fold2,x:mix(x,190-paperLeft,align),y:mix(y,230,align)+32*descend,scale:mix(scale,storedScale,align),rotation:90*align,aligned:align===1};
     }
     const align=ease(range(p,.30,.35)),descend=ease(range(p,.35,desktopBagReady));
     const fold1=ease(range(p,desktopFoldStart,.15)),fold2=ease(range(p,.165,.28));
