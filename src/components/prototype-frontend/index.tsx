@@ -8,7 +8,6 @@ import { BriefingController, MEMORY_KEY } from '../briefing-client/controller';
 import { genres, genreNames, pageHtml, fixture } from './adapter';
 import { mountPrototype, type ObjectSnapshot } from './runtime';
 import { Delivery } from './delivery';
-import { LocationPicker } from './location-picker';
 import type { AdviceContext, AdviceEnhancementResult } from '../../domain/workspace/advice';
 import { WORKSPACE_INVALIDATION_KEY } from '../briefing-client/controller';
 import { WorkspaceAccountProvider, WorkspaceAccountButton, WORKSPACE_EVENT } from '../account/account';
@@ -30,7 +29,7 @@ const adviceReasons: Record<string,string> = {
 /** T12 consumes journal for every paper/manual/timeline/detail outlet. The
  * compatibility Briefing and this view always belong to one controller result. */
 export type JournalSheetSnapshot = { briefing: Briefing; journal: SharedJournalRead | null };
-type JournalReadingContext = { key: string; readingMode: boolean; objects: ObjectSnapshot } | null;
+type JournalReadingContext = { key: string; readingMode: boolean; objects: ObjectSnapshot | null } | null;
 function PrototypeSheet({briefing,journal,controller,hour,genre,advice,readingContext}:JournalSheetSnapshot & {readingContext:RefObject<JournalReadingContext>;controller:BriefingController;hour:number|null;genre:Genre;advice:AdviceEnhancementResult|null}) {
  const initialHour=hour??Number(shanghaiIso(briefing.generatedAt).slice(11,13));
  const html=useMemo(()=>pageHtml(briefing,Number(shanghaiIso(briefing.generatedAt).slice(11,13)),advice,journal),[briefing,advice,journal]);
@@ -46,9 +45,9 @@ function PrototypeSheet({briefing,journal,controller,hour,genre,advice,readingCo
   const node=host.current!;
   node.innerHTML=html;
   const saved=readingContext.current?.key===readingKey?readingContext.current:null;
-  const runtime=mountPrototype(briefing,latest.current.initialHour,genres.indexOf(latest.current.genre),h=>controller.selectHour(h),g=>controller.selectGenre(genres[g]),saved?.readingMode??null,advice,journal);
+  const runtime=mountPrototype(briefing,latest.current.initialHour,genres.indexOf(latest.current.genre),h=>controller.selectHour(h),g=>controller.selectGenre(genres[g]),readingContext.current?.readingMode??null,advice,journal);
   actions.current=runtime;
-  if(saved)runtime.restore(saved.objects);
+  if(saved?.objects)runtime.restore(saved.objects);
   return ()=>{readingContext.current={key:readingKey,readingMode:runtime.isStatic(),objects:runtime.snapshot()};runtime.destroy();actions.current=null;};
  },[briefing,controller,html,advice,journal,readingContext,readingKey]);
  useEffect(()=>{if(hour!==null)actions.current?.selectHour(hour);},[hour]);
@@ -64,9 +63,17 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
  const [controller]=useState(()=>new BriefingController({place:initialPlace,genre:initialGenre,result:initialResult,workspace:initialWorkspace,visitRegistered:initialVisitRegistered}));
  const state=useSyncExternalStore(controller.subscribe,controller.getSnapshot,controller.getSnapshot);
  const readingContext=useRef<JournalReadingContext>(null);
- const picker=useRef<HTMLDialogElement>(null),locationButton=useRef<HTMLButtonElement>(null);
- const [order,setOrder]=useState<{id:string;name:string}|null>(null);
+ const [order,setOrder]=useState<{id:string;name:string;reduced:boolean}|null>(null);
  const delivery=state.place===null || order?.id===state.place;
+ function returnToDelivery() {
+  if (state.place===null) {
+   document.getElementById('delivery-query')?.focus();
+   return;
+  }
+  setOrder(null);
+  controller.selectPlace(null);
+  window.scrollTo(0,0);
+ }
  const b=delivery && state.result?.error ? null : state.result?.data;
  const journal=state.result?.journal??null;
  const adviceStatus=state.adviceLoading?'正在整理 AI 摄影建议…':state.adviceError??(state.advice&&Object.values(state.advice.enhancement).some(x=>x.status==='generated')?'AI 摄影建议已更新 · 完整建议中可查看依据':state.adviceContext?.reason==='TEXT_CAPABILITY_UNVERIFIED'?'当前为规则建议 · 请在账户设置中验证模型文本能力':state.adviceContext?.reason==='MODEL_NOT_CONFIGURED'?'当前为规则建议 · 尚未配置模型':state.adviceContext?.reason==='TEXT_CAPABILITY_UNAVAILABLE'?'当前为规则建议 · 模型文本能力不可用，请检查账户设置':state.adviceContext?.enabled?'当前为规则建议 · 本次 AI 内容未通过生成或质量检查':'当前为规则建议 · 登录后可配置模型');
@@ -89,7 +96,7 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
   <header className="site-header daily-header">
    <a className="brand" href="#newspaper" data-nav="paper">逐光<span>HIKARI DAILY</span></a>
    <div className="fixture-label">{b?.localDate??journal?.localDate??'北京时间'}{(state.place===null||b&&fixture(b))&&<b>{b?'人工合成演示':'先选拍摄地点'}</b>}</div>
-   <button className="header-location" ref={locationButton} onClick={()=>delivery ? document.getElementById("delivery-query")?.focus() : picker.current?.showModal()} disabled={delivery&&!!order} aria-label="选择拍摄地点">{b?.location.name??journal?.location.name??'选择拍摄地点'} →</button>
+   <button className="header-location" onClick={returnToDelivery} aria-label="选择拍摄地点">{b?.location.name??journal?.location.name??'选择拍摄地点'} →</button>
    <div className="header-actions">
     {!mobile && refreshNotice}
     {b&&<button id="motion-toggle" type="button" aria-pressed="false">减少动态</button>}
@@ -97,16 +104,17 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialWorkspa
    </div>
   </header>
   {mobile && refreshNotice}
-  <dialog className="location-dialog" ref={picker} aria-labelledby="location-picker-heading" onClose={()=>locationButton.current?.focus({preventScroll:true})}>
-   <div className="dialog-top"><span>逐光 · 拍摄地点</span><button aria-label="关闭地点选择" onClick={()=>picker.current?.close()}>×</button></div>
-   <LocationPicker onSelect={id=>{controller.selectPlace(id);picker.current?.close();}} />
-  </dialog>
-  {delivery && <Delivery name={order?.name} ready={!!b} error={state.loading ? undefined : state.result?.error?.message}
-    select={(id,name)=>{setOrder({id,name});controller.selectPlace(id);}}
-    retry={controller.retry} reset={()=>{setOrder(null);controller.selectPlace(null);}} finish={()=>setOrder(null)} />}
+  {delivery && <Delivery reduced={order?.reduced} name={order?.name} ready={!!b} error={state.loading ? undefined : state.result?.error?.message}
+    select={(id,name)=>{
+     const previous=readingContext.current;
+     if(previous) previous.objects=null;
+     setOrder({id,name,reduced:previous?.readingMode??false});
+     controller.selectPlace(id);
+    }}
+    retry={controller.retry} reset={returnToDelivery} finish={()=>setOrder(null)} />}
   {!delivery&&state.loading&&!b&&<p className="empty-state" role="status">正在加载所选地点当天简报…</p>}
   {state.visitError&&<p className="empty-state" role="status">{state.visitError}<button type="button" className="text-button" onClick={controller.retry} disabled={state.loading}>重试登记</button></p>}
-  {!delivery&&state.result?.error&&<section className="empty-state" role="alert"><h2>简报暂不可用</h2><p>{state.result.error.message}</p><p>错误代码：{state.result.error.code}</p><button type="button" className="text-button" onClick={controller.retry} disabled={state.loading}>重新读取</button><button className="text-button" onClick={()=>controller.selectPlace(null)}>返回地点入口</button></section>}
+  {!delivery&&state.result?.error&&<section className="empty-state" role="alert"><h2>简报暂不可用</h2><p>{state.result.error.message}</p><p>错误代码：{state.result.error.code}</p><button type="button" className="text-button" onClick={controller.retry} disabled={state.loading}>重新读取</button><button className="text-button" onClick={returnToDelivery}>返回地点入口</button></section>}
   {b&&<><p className="sr-only" aria-live="polite">当前题材：{genreNames[state.genre]}。{fixture(b)?'演示数据：人工合成，非真实预报或观测。':''}</p>
    {journal&&<aside className="sr-only" aria-label="共享日刊状态"><span role="status">
     {journal.status === 'preparing'

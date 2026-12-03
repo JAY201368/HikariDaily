@@ -5,7 +5,7 @@ import { buildFoldPanels, mobilePaperSplit } from './paper-fold';
 import './delivery.css';
 
 type Props = {
-  name?: string; ready: boolean; error?: string;
+  name?: string; reduced?: boolean; ready: boolean; error?: string;
   select: (id: string, name: string) => void;
   retry: () => void; reset: () => void; finish: () => void;
 };
@@ -51,7 +51,7 @@ function unfold(scene: HTMLElement, packet: HTMLElement, paper: HTMLElement, don
   return () => { travel.onfinish=null; sheet.remove(); scene.classList.remove('opening'); };
 }
 
-export function Delivery({name,ready,error,select,retry,reset,finish}:Props) {
+export function Delivery({name,reduced,ready,error,select,retry,reset,finish}:Props) {
   const scene = useRef<HTMLElement>(null), packet = useRef<HTMLDivElement>(null);
   const [lifted,setLifted] = useState(false);
   const pending = !!name && !error;
@@ -71,17 +71,17 @@ export function Delivery({name,ready,error,select,retry,reset,finish}:Props) {
   useLayoutEffect(()=>{
     if (!pending) return;
     window.scrollTo(0,0);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (reduced || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const lift = packet.current!.animate([{transform:'translateY(0)'},{transform:'translateY(-69%)'}],
       {delay:220,duration:430,easing:'cubic-bezier(.4,0,.2,1)',fill:'both'});
     lift.onfinish=()=>setLifted(true);
     return ()=>{lift.onfinish=null;lift.cancel();setLifted(false);};
-  },[pending]);
+  },[pending,reduced]);
   useLayoutEffect(()=>{
     if (!ready) return;
     const paper=document.getElementById('newspaper');
     const done=()=>{complete.current();paper?.focus({preventScroll:true});};
-    if (!paper || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!paper || reduced || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const frame=requestAnimationFrame(()=>{complete.current();document.getElementById("newspaper")?.focus({preventScroll:true});});
       return ()=>cancelAnimationFrame(frame);
     }
@@ -89,15 +89,15 @@ export function Delivery({name,ready,error,select,retry,reset,finish}:Props) {
     const cleanup=unfold(scene.current!,packet.current!,paper,done);
     window.addEventListener('resize',done);
     return ()=>{cleanup();window.removeEventListener('resize',done);};
-  },[ready,lifted]);
-  return <main id="location-heading" ref={scene} className={'delivery'+(pending?' pending':'')} aria-label="日刊投递">
+  },[ready,lifted,reduced]);
+  return <main id="location-heading" data-reduced={reduced} ref={scene} className={'delivery'+(pending?' pending':'')} aria-label="日刊投递">
     <div className="delivery-stage">
       <div className="mailbox" aria-hidden="true">
         <div ref={packet} className="delivery-packet">逐光日刊</div>
         <div className="mailbox-front"/>
       </div>
       <div className="delivery-slip">
-        {!name ? <LocationPicker inline onSelect={select}/> : <>
+        {!name ? <LocationPicker onSelect={select}/> : <>
           <h2>日刊投递登记单</h2><div className="delivery-name">投递地点　{name}</div>
           {error ? <section role="alert"><p>{error}</p><button onClick={retry}>重新读取</button><button onClick={reset}>改选地点</button></section>
             : <><strong className="delivery-stamp">已登记</strong><p role="status">正在取报…</p></>}

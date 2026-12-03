@@ -506,11 +506,14 @@ test('late place responses are ignored and failed refreshes preserve the open ha
  });
  async function select(query:string){
   await page.getByRole('button',{name:'选择拍摄地点'}).click();
-  await page.getByRole('searchbox').fill(query);
+  await expect(page.getByRole('heading',{name:'日刊投递登记单'})).toBeVisible();
+  await expect(page.locator('.mailbox')).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await page.getByRole('searchbox',{name:'投递地点'}).fill(query);
   await page.locator('.results button').click();
  }
  await select('北京');await expect.poll(()=>started).toBe(true);await expect(page.locator('#newspaper')).toHaveCount(0);
- await select('上海');await expect(page.locator('#newspaper')).toContainText(location.name);release();
+ await select('上海');await expect(page.locator('.delivery')).toHaveCount(0);await expect(page.locator('#newspaper')).toContainText(location.name);await expect(page.locator('#newspaper .masthead')).toBeInViewport();release();
  await expect(page.locator('section[role="alert"]')).toHaveCount(0);
  await openBagObject(page,'handbook');
  let refreshFailed=true;

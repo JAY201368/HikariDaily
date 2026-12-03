@@ -34,6 +34,9 @@
 @keyframes stamp-in {from {opacity:0;transform:rotate(-12deg) scale(1.6)}}
 .delivery.pending {position:fixed;inset:0;z-index:90;background:inherit;overflow:hidden}
 body:has(.delivery.pending) {overflow:hidden}
+body:has(.delivery.pending) .daily-header {z-index:100}
+.delivery[data-reduced=true] .delivery-stamp {animation:none}
+.delivery.pending[data-reduced=true] .mailbox {transition:none;transform:none}
 .pending .mailbox {transform:translateY(18%);transition:transform .43s .22s ease-in-out}
 /* Keep the reading surface covered until the moving sheet lands. */
 .delivery.pending {background-color:#dcd6ca}
