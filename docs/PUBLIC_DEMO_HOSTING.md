@@ -4,7 +4,7 @@
 
 ## 云端日常维护
 
-线上应用镜像为 `hikari-public-demo:06b955a`，源码来自 `codex/public-demo-singapore`。Compose 按私有环境文件中的 `HIKARI_BUILD_REVISION` 选择镜像，原始安装包的 `REVISION` 记录首次部署版本。发布包安装在 `/opt/hikari-public-demo`。私有环境文件为 `/etc/hikari/public-demo.env`，隧道配置和凭据存放在 `/etc/hikari/cloudflared/`，数据库备份在 `/var/backups/hikari/`。凭据、密钥环和数据库转储仅在私有通道保管和传输。
+仓库最后一次记录的线上镜像（2026-12-03）为 `hikari-public-demo:06b955a`，源码来自 `codex/public-demo-singapore`。Compose 按私有环境文件中的 `HIKARI_BUILD_REVISION` 选择镜像，原始安装包的 `REVISION` 记录首次部署版本。发布包安装在 `/opt/hikari-public-demo`。私有环境文件为 `/etc/hikari/public-demo.env`，隧道配置和凭据存放在 `/etc/hikari/cloudflared/`，数据库备份在 `/var/backups/hikari/`。凭据、密钥环和数据库转储仅在私有通道保管和传输。
 
 腾讯云 Ubuntu 镜像的登录用户是 `ubuntu`。在 Mac 上将 `DEMO_HOST` 设为实例控制台的公网 IPv4，执行 `ssh -t -i ~/.ssh/tencent_cloud "ubuntu@$DEMO_HOST" 'sudo -i'`。进入云主机的 root shell 后可用以下命令查看正式服务。
 
@@ -28,13 +28,13 @@ curl -fsS https://hikari.jay2312.top/api/health
 | 方案 | 运维与成本 |
 | --- | --- |
 | 1–2 GB Linux VPS + Docker Compose + Cloudflare Tunnel | 单机运行 PostgreSQL 和应用，可选第三个容器运行隧道。主机按月租用，磁盘、备份和补丁自管。2 GB 较方便，1 GB 机器可在相同 CPU 架构的构建机生成镜像，再用 `docker save` / `docker load` 搬运。用 `docker stats` 观察六城出刊高峰。 |
-| Railway Hobby 单副本应用 + PostgreSQL | 应用服务的 Dockerfile 同时启动 Web 和 worker，PG 单独挂持久卷。Hobby 月基础费 5 美元，抵扣资源用量，超额另计。关闭两个服务的 Serverless 休眠，使用平台 HTTPS 域名映射。常驻 demo worker 自行按档期唤醒。 [计费](https://docs.railway.com/pricing/plans) · [休眠设置](https://docs.railway.com/deployments/serverless) |
+| Railway Hobby 单副本应用 + PostgreSQL | 应用服务的 Dockerfile 同时启动 Web 和 worker，PG 单独挂持久卷。用量与计费以开通时的套餐为准。关闭两个服务的 Serverless 休眠，使用平台 HTTPS 域名映射。常驻 demo worker 自行按档期唤醒。 [计费](https://docs.railway.com/pricing/plans) · [休眠设置](https://docs.railway.com/deployments/serverless) |
 
 ## 从源码部署到另一台 VPS
 
 以下命令由运维人员在切换窗口执行。目标主机需装好 Docker Engine、Compose v2、curl 和 Python 3，并设置 Docker 随系统启动。示例检出目录为 `/opt/hikari`。此模板用于从源码构建的独立部署。将 `DEMO_SOURCE_BRANCH` 设为已包含六城限制、账户接口保护、对应 Compose 构建配置及健康路由的可检出分支。新加坡现网的预构建镜像和配置目录见上节。
 
-1. **准备目标主机和私有配置。** 使用已集成本次修复的展示分支检出代码。在新机的运维账户执行下列命令，`REPO_URL` 指向项目的 Git 仓库。配置文件与备份均放在 Docker 构建目录外。
+1. **准备目标主机和私有配置。** 检出已通过部署验收的展示分支或修订。在新机的运维账户执行下列命令，`REPO_URL` 指向项目的 Git 仓库。配置文件与备份均放在 Docker 构建目录外。
 
    ```sh
    sudo install -d -m 700 -o "$(id -un)" /etc/hikari /var/backups/hikari /opt/hikari

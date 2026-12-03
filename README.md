@@ -8,7 +8,7 @@
 
 </div>
 
-选择地点，先读一天的光线、天色和拍摄机会，再打开随身仪表、翻阅题材专栏，把出发安排写进计划本。
+在信箱旁的登记单选择地点，取报后读一天的光线、天色和拍摄机会，再打开随身仪表、翻阅题材专栏，把出发安排写进计划本。
 
 ![上海样刊的报头、三轨时间轴和左文右图头版](docs/images/readme/journey.webp)
 
@@ -48,7 +48,7 @@
 
 | 环节 | 实现 |
 | --- | --- |
-| **LangGraph 后端图** | 地点搜索、并行天气取数与简报分析分别以有状态的图组织。步骤有明确的输入输出，多源取数并行汇合，地点与来源状态决定下一条分支。[图与节点](docs/backend-graph.md) |
+| **后端读取与地点搜索** | SSR 和 API 共用共享日刊读取器，地点搜索使用 LangGraph。访问登记与读取独立，天气和模型由后台处理。[后端能力规格](docs/BACKEND_API_AND_CAPABILITIES.md) |
 | **确定性摄影分析** | 共享日刊汇合多源天气证据和太阳几何，计算光线阶段、风险与拍摄窗口。晚霞模型使用 GFS 垂直云场与 CAMS 气溶胶，沿日落方向计算受光与遮挡，输出时段、方位与覆盖范围。[天气来源](docs/data-sources.md) |
 | **模型撰稿与出版** | V3 工作流以可用事实、拍摄机会和适用摄影知识约束模型，依次安排选题、撰稿和总编审校。每期包含一篇总编手记与风光、人像、街拍三篇专栏。头版通过校验即可出刊，待补印的章节可单独更新。没有可用刊文时先展示天气与摄影数据版。[V3 出刊架构](docs/JOURNAL_PIPELINE_V3_DESIGN.md) |
 
@@ -76,4 +76,4 @@ pnpm workspace:knowledge import src/content/knowledge/original-fieldcraft.v1.jso
 
 ## 项目资料
 
-[产品需求](requirement.md) · [架构](docs/ARCHITECTURE.md) · [桌面设计](docs/DESIGN_REFERENCE.md) · [移动设计](docs/MOBILE_DESIGN.md) · [当前状态](docs/CURRENT.md) · [素材出处](public/PROVENANCE.md)
+[产品需求](requirement.md) · [后端能力规格](docs/BACKEND_API_AND_CAPABILITIES.md) · [架构](docs/ARCHITECTURE.md) · [桌面设计](docs/DESIGN_REFERENCE.md) · [移动设计](docs/MOBILE_DESIGN.md) · [当前状态](docs/CURRENT.md) · [素材出处](public/PROVENANCE.md)

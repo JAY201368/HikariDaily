@@ -2,7 +2,7 @@
 
 **版本：** `journal-pipeline-v2` · **起草日期：** 2026-11-23
 **定位：** 替代阶段 02 的 [JOURNAL_BLOCK_PIPELINE.md](JOURNAL_BLOCK_PIPELINE.md) 作为阶段 03（`03-journal-streamlined-pipeline`）的唯一实施设计。
-**前置产品与领域基线：** [requirement.md](../requirement.md)、[INTERPRETATION_DESIGN.md](INTERPRETATION_DESIGN.md)、[DESIGN_REFERENCE.md](DESIGN_REFERENCE.md)。
+**前置产品与领域基线：** [requirement.md](../../../requirement.md)、[INTERPRETATION_DESIGN.md](INTERPRETATION_DESIGN.md)、[DESIGN_REFERENCE.md](../../DESIGN_REFERENCE.md)。
 **保持不变的资产：** 确定性天气证据层（`src/server/providers/`、`src/server/source-loader/`）、确定性摄影与晚霞物理模型（`src/domain/photography/`，保持 T04/T09 冻结参数与哈希）、公共知识库与权威检索边界（`src/server/workspace/knowledge/retrieval.ts`）、站点命名模型档案与加密边界（`src/server/journal/model/config.ts`）、前端报纸/手册/时间轴/详情桌面视觉呈现与共享读端主体验（`src/components/prototype-frontend/`）。
 
 ---
@@ -84,11 +84,11 @@
 
 ## 3. 核心数据契约与精简 Schema
 
-本设计允许精简重构 `AIAnalysisSchema` 及内部生成/审计 Schema，同时保持前端消费契约（[src/shared/journal-read.ts](../src/shared/journal-read.ts) 中的 `PublicJournalContentSchema` 与 `SharedJournalReadSchema`）稳定无破坏性回归。
+本设计允许精简重构 `AIAnalysisSchema` 及内部生成/审计 Schema，同时保持前端消费契约（[src/shared/journal-read.ts](../../../src/shared/journal-read.ts) 中的 `PublicJournalContentSchema` 与 `SharedJournalReadSchema`）稳定无破坏性回归。
 
 ### 3.1 候选聚合与精炼事实简报（CompactBrief）
 
-不动 [src/domain/photography/](../src/domain/photography/) 及其冻结的合并逻辑与测试；在生成入口新增纯函数 `buildCompactBrief(models, knowledge)`：
+不动 [src/domain/photography/](../../../src/domain/photography) 及其冻结的合并逻辑与测试；在生成入口新增纯函数 `buildCompactBrief(models, knowledge)`：
 
 1. **时间与天气总览**：地点、北京时间日期、`asOf`、日出/日落/蓝调/黄金时刻、全天光线阶段（合并连续相同 `directDiffuse/contrast/transparency` 阶段）、关键气象区间（气温/云量/能见度/风速/降水/AOD，缺失标「未知」）及来源分歧。摄影和晚霞风险按类型合并重叠及相邻区间，保留来源分歧与 AQI、雨强数值范围。雷暴、强降雨和强风列为户外阻断，空气质量单列提醒并保留窗口原资格。已过时段写客观光线和原资格记录，室内或通用拍法独立成句，不绑定已过钟点。
 2. **候选目标聚合**：将 `models.photography.opportunities` 按 `goal` 聚合为最多 10 个目标组（每组列出确定性代表等级、有效候选窗口列表及关键依据/未知）。
@@ -146,7 +146,7 @@ const SectionDraftSchema = z.strictObject({
 
 **编译与溯源绑定（纯函数 `compileSectionDraft`）：**
 - **废除 `[{fact},{claim},{text}]` 碎片数组**：不再由模型拼凑数组片段。
-- **事实与出处自动注入**：`factIds` 严格按 [sectionPlan](../src/content/journal/index.ts#L62-L90) 由程序确定性注入；精确时间、风险告警、数据状态与出处继续由 [journalShortContext](../src/content/journal/index.ts#L178-L217) 与 [journal-view.ts](../src/components/prototype-frontend/journal-view.ts) 确定性渲染。
+- **事实与出处自动注入**：`factIds` 严格按 [sectionPlan](../../../src/content/journal/index.ts#L62-L90) 由程序确定性注入；精确时间、风险告警、数据状态与出处继续由 [journalShortContext](../../../src/content/journal/index.ts#L178-L217) 与 [journal-view.ts](../../../src/components/prototype-frontend/journal-view.ts) 确定性渲染。
 - **知识键容错与校验**：若模型填入不在本组授权范围内的 `knowledgeKeys`，校验器将其标为单栏可修复问题（或对于轻微误拼直接精准反馈合法列表），严禁伪造不存在的知识引用。
 - **程序确定性硬校验（零中文语义正则）**：仅校验 JSON 结构、必需栏目键、字段非空与长度边界、安全文本（防控制字符/HTML/链接/提示注入 `unsafeProse`）、以及 `knowledgeKeys` 适用性与权威有效状态。
 
@@ -200,7 +200,7 @@ HTTP 且有可并发编辑组时，先派发尚待生成的总览组。收到响
 | `risk-or-status-conflict` | 把已结束（`past`）或阻断（`blocked`）时段写成推荐出发目标；在户外阻断风险下仍引导外出拍摄 | **是** |
 | `missing-or-inconsistent` | 遗漏栏目核心职责（如胶片栏没给胶片建议、备选栏没给替代拍法）；或跨栏主推/结论自相矛盾 | **是** |
 
-纯文风偏好、标点习惯、字数微差、轻微用词重复，以及模型正文中偶发的谨慎实操或防御性表述**不报告、不阻断、不触发返修**，统一通过写作提示词软引导（静态界面文案与确定性降级模板继续遵守 [AGENTS.md](../AGENTS.md) 的静态红线）。
+纯文风偏好、标点习惯、字数微差、轻微用词重复，以及模型正文中偶发的谨慎实操或防御性表述**不报告、不阻断、不触发返修**，统一通过写作提示词软引导（静态界面文案与确定性降级模板继续遵守 [AGENTS.md](../../../AGENTS.md) 的静态红线）。
 
 组内审查允许同档位合理约数、忠于简报的宏观光线趋势概括，以及在已过时段记录之外另给的室内或通用建议。
 

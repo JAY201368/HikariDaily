@@ -1,7 +1,7 @@
 # 阶段 02 优雅收尾与阶段 03（日刊轻量化重构）详尽执行计划
 
 **适用对象：** 遵循 Maestro 工作流（`/Users/jay/Desktop/skills/maestro`）的编码主代理与任务工作者
-**关联新版设计：** [JOURNAL_PIPELINE_V2_DESIGN.md](../JOURNAL_PIPELINE_V2_DESIGN.md)
+**关联新版设计：** [JOURNAL_PIPELINE_V2_DESIGN.md](JOURNAL_PIPELINE_V2_DESIGN.md)
 **基线提交：** `079ae4c`（阶段 02 `02-journal-block-pipeline`，5/9 卡已接受，4/9 卡待办）
 **创建日期：** 2026-11-23
 
@@ -23,7 +23,7 @@
 
 ### 0.2 步骤一：为阶段 02 未完成任务卡添加 `Disposition`
 
-编辑 [docs/workflow/stages/02-journal-block-pipeline/TASKS.md](../workflow/stages/02-journal-block-pipeline/TASKS.md)，在 **T07、T06、T08、T09** 四张未勾选卡片末尾分别追加 `**Disposition:**` 字段（保持 `[ ]` 不变，且文中不得出现占位符关键字）：
+编辑 [docs/workflow/stages/02-journal-block-pipeline/TASKS.md](../../workflow/archive/02-journal-block-pipeline/files/docs/workflow/stages/02-journal-block-pipeline/TASKS.md)，在 **T07、T06、T08、T09** 四张未勾选卡片末尾分别追加 `**Disposition:**` 字段（保持 `[ ]` 不变，且文中不得出现占位符关键字）：
 
 * **T07 末尾追加：**
   ```markdown
@@ -42,17 +42,17 @@
   **Disposition:** 用户于 2026-11-23 确认真实首期出刊、进程中断零重派恢复、三例质量复核及原 01/T15 全部验收余额移交阶段 03（03-journal-streamlined-pipeline）的 T07。
   ```
 
-同步在 [docs/workflow/stages/02-journal-block-pipeline/PROGRESS.md](../workflow/stages/02-journal-block-pipeline/PROGRESS.md) 顶部简要注明“阶段 02 已于 2026-11-23 经用户确认按范围调整收尾并准备归档，T07/T06/T08/T09 已登记去向，交接至阶段 03”。
+同步在 [docs/workflow/stages/02-journal-block-pipeline/PROGRESS.md](../../workflow/archive/02-journal-block-pipeline/files/docs/workflow/stages/02-journal-block-pipeline/PROGRESS.md) 顶部简要注明“阶段 02 已于 2026-11-23 经用户确认按范围调整收尾并准备归档，T07/T06/T08/T09 已登记去向，交接至阶段 03”。
 
 ### 0.3 步骤二：编写阶段 02 交接文档
 
 在临时/交接路径写入准备好的交接文档（例如 `docs/workflow/stages/02-journal-block-pipeline/HANDOFF_DRAFT.md`，归档脚本会将其复制并重写相对链接到 `docs/workflow/archive/02-journal-block-pipeline/HANDOFF.md`；归档提交后可删除该草稿文件，或直接放在 `/tmp/stage02-handoff.md` 避免遗留草稿）。建议直接写到 `/tmp/stage02-handoff.md`，内容覆盖 Maestro `document-contracts.md` 要求的全部 6 项要素：
 
-1. **收尾基线与批准依据**：代码基线 `079ae4c`，用户于 2026-11-23 经架构复盘与 `/grill-me` 逐项拍板，批准关闭阶段 02 并以 V2 轻量化架构启动阶段 03（设计见 [JOURNAL_PIPELINE_V2_DESIGN.md](../JOURNAL_PIPELINE_V2_DESIGN.md)）。
+1. **收尾基线与批准依据**：代码基线 `079ae4c`，用户于 2026-11-23 经架构复盘与 `/grill-me` 逐项拍板，批准关闭阶段 02 并以 V2 轻量化架构启动阶段 03（设计见 [JOURNAL_PIPELINE_V2_DESIGN.md](JOURNAL_PIPELINE_V2_DESIGN.md)）。
 2. **已交付且阶段 03 继续复用的能力与证据**：
-   - `T02`（[T02-E1](../workflow/stages/02-journal-block-pipeline/ACCEPTANCE.md#t02-e1--公共知识检索和权威回读)）：公共知识检索端口、SQL 适配器、知识快照与撤回权威校验 → **阶段 03 直接复用**。
-   - `T03`（[T03-E1](../workflow/stages/02-journal-block-pipeline/ACCEPTANCE.md#t03-e1--命名模型配置和迁移)）：命名站点模型档案、迁移 028、AES-GCM 凭证重包、CLI 切换与单调活动版本撤权 → **阶段 03 直接复用并在 T01 扩展可选参数**。
-   - `T04`（[T04-E1](../workflow/stages/02-journal-block-pipeline/ACCEPTANCE.md#t04-e1--整期模型接入和单次调用回执)）：Codex 隔离监督进程与固定 DNS/TLS 的 HTTPS 适配器、单次调用回执 → **阶段 03 直接复用并在 T01 增加 SSE 流式读取**。
+   - `T02`（[T02-E1](../../workflow/archive/02-journal-block-pipeline/files/docs/workflow/stages/02-journal-block-pipeline/ACCEPTANCE.md#t02-e1--公共知识检索和权威回读)）：公共知识检索端口、SQL 适配器、知识快照与撤回权威校验 → **阶段 03 直接复用**。
+   - `T03`（[T03-E1](../../workflow/archive/02-journal-block-pipeline/files/docs/workflow/stages/02-journal-block-pipeline/ACCEPTANCE.md#t03-e1--命名模型配置和迁移)）：命名站点模型档案、迁移 028、AES-GCM 凭证重包、CLI 切换与单调活动版本撤权 → **阶段 03 直接复用并在 T01 扩展可选参数**。
+   - `T04`（[T04-E1](../../workflow/archive/02-journal-block-pipeline/files/docs/workflow/stages/02-journal-block-pipeline/ACCEPTANCE.md#t04-e1--整期模型接入和单次调用回执)）：Codex 隔离监督进程与固定 DNS/TLS 的 HTTPS 适配器、单次调用回执 → **阶段 03 直接复用并在 T01 增加 SSE 流式读取**。
    - `T01` / `T05`（T01-E1 / T05-E1）：已完成 99 块规划、位掩码编译与全刊终审离线验证，但经 T07-P2 至 P16 真实模型运行证实该协议过于沉重；阶段 03 将用 V2 轻量化引擎替代并在 T06 清理相关代码。
 3. **关键实测问题与经验教训**：汇总 T07-P2 至 P16 实测根因（68/99 碎片分析、位掩码与片段拼接触发高推理模型 81%–94% 隐性思考、0.80% Prompt Cache 命中、单轮未完耗 115.6 万 tokens、140 KB 单次终审 180 秒超时、静态估时提前中止与单块 1 次返修连坐）。
 4. **未完成需求与明确去向表**：
@@ -61,7 +61,7 @@
    - `R04 / R05 / R06`（原 T08 后台切换与发布）→ 由阶段 03 `T06` 承接，并清理旧协议死代码。
    - `R07` 及 `01/T15` A1–A6 余额（原 T09）→ 由阶段 03 `T07` 承接。
 5. **证据剩余适用性**：T02/T03/T04 证据在接口未破坏前继续有效；T01 改动 HTTP 配置与流式传输后须重验受影响的模型传输与配置契约；T01/T05/T07 旧分块离线证据随旧协议淘汰不再作为 V2 验收依据。
-6. **跨阶段未完成事项**：付费天气配额、Railway 开通与部署、大陆直连、中国地域晚霞观测、微信订阅、中文输入法实机、Figma 与素材授权沿用 [CURRENT.md](../CURRENT.md)。
+6. **跨阶段未完成事项**：付费天气配额、Railway 开通与部署、大陆直连、中国地域晚霞观测、微信订阅、中文输入法实机、Figma 与素材授权沿用 [CURRENT.md](../../CURRENT.md)。
 
 ### 0.4 步骤三：校验、预览并执行归档脚本
 
@@ -127,15 +127,15 @@ python3 /Users/jay/Desktop/skills/maestro/scripts/bootstrap_workflow.py \
 
 ### 1.2 同步更新全局权威文档（归档阶段 02 之后才修改！）
 
-1. **[AGENTS.md](../../AGENTS.md)**（产品文案红线节）：
+1. **[AGENTS.md](../../../AGENTS.md)**（产品文案红线节）：
    - 替换原“新版模型生成整期日报的例外（T07）”条款：改为说明 V2 轻量化日刊采用**组内轻量语义模型审查**拦截 4 类高危项（事实/时态矛盾、风险/资格冲突、实质缺失或主线冲突、**明显防御性免责尾句**），严禁重新引入脆弱中文语义正则，纯文风仍仅由提示词引导。
-2. **[docs/DECISIONS.md](../DECISIONS.md)**：
+2. **[docs/DECISIONS.md](../../DECISIONS.md)**：
    - 保留历史决策记录并明确标示取代关系：新增 2026-11-23 决策条目，记录 V2 轻量化架构的 9 项拍板结论（1 次综合决策分析 + 4 主题组自然正文编辑 + 稳定前缀缓存 + 组内/跨组轻审含防御性免责红线 + 每栏 2 次返修/同源升级/边缘手册子项 `FALLBACK_READY` ≤ 3 栏 + 前置 Checkpoint 落库 + 取消静态估时自杀/启用 SSE 流式/15 分钟硬上限 + 保持确定性摄影模型冻结边界）。
-3. **[docs/ARCHITECTURE.md](../ARCHITECTURE.md)**：
-   - 更新“AI 摄影建议与账户”小节，将目标生成链路指向 [JOURNAL_PIPELINE_V2_DESIGN.md](../JOURNAL_PIPELINE_V2_DESIGN.md)，简述 V2 数据流、新表（迁移 029）、SSE 流式扩展与旧协议清理边界。
-4. **[docs/CURRENT.md](../CURRENT.md)**：
+3. **[docs/ARCHITECTURE.md](../../ARCHITECTURE.md)**：
+   - 更新“AI 摄影建议与账户”小节，将目标生成链路指向 [JOURNAL_PIPELINE_V2_DESIGN.md](JOURNAL_PIPELINE_V2_DESIGN.md)，简述 V2 数据流、新表（迁移 029）、SSE 流式扩展与旧协议清理边界。
+4. **[docs/CURRENT.md](../../CURRENT.md)**：
    - 更新“当前目标”与“尚未完成”，标注阶段 02 已归档、阶段 03 已启动及目标耗时（目标 3–5 分钟、硬上限 15 分钟）。
-5. **[docs/workflow/stages/03-journal-streamlined-pipeline/](../workflow/stages/)** 下五份文档：
+5. **[docs/workflow/stages/03-journal-streamlined-pipeline/](../../workflow/stages)** 下五份文档：
    - 按下文 **Part 2** 填充 `REQUIREMENTS.md`、`TASKS.md`，并初始化 `PROGRESS.md`、`ACCEPTANCE.md`、`PROMPT_TEMPLATE.md`（去除所有模板占位符）。
 
 ### 1.3 结构校验与阶段 03 初始化独立提交
@@ -146,7 +146,7 @@ python3 /Users/jay/Desktop/skills/maestro/scripts/validate_workflow.py \
 git diff --check
 ```
 
-确认输出 `OK workflow structure is valid (7 tasks)` 后，提交阶段 03 初始化里程碑（包含 [JOURNAL_PIPELINE_V2_DESIGN.md](../JOURNAL_PIPELINE_V2_DESIGN.md)、本计划、更新后的全局文档及阶段 03 脚手架文档）：
+确认输出 `OK workflow structure is valid (7 tasks)` 后，提交阶段 03 初始化里程碑（包含 [JOURNAL_PIPELINE_V2_DESIGN.md](JOURNAL_PIPELINE_V2_DESIGN.md)、本计划、更新后的全局文档及阶段 03 脚手架文档）：
 
 ```bash
 git add AGENTS.md docs/ARCHITECTURE.md docs/DECISIONS.md docs/CURRENT.md \
@@ -164,7 +164,7 @@ git commit -m "chore(workflow): initialize stage 03 streamlined journal pipeline
 ### 2.1 阶段 03 `REQUIREMENTS.md` 核心内容
 
 - **确认依据**：2026-11-23 用户针对阶段 02 生成痛点的结构化复盘与 `/grill-me` 11 项逐一确认，并参考阶段 02 归档交接（`docs/workflow/archive/02-journal-block-pipeline/HANDOFF.md`）。
-- **设计基准**：[JOURNAL_PIPELINE_V2_DESIGN.md](../JOURNAL_PIPELINE_V2_DESIGN.md)。
+- **设计基准**：[JOURNAL_PIPELINE_V2_DESIGN.md](JOURNAL_PIPELINE_V2_DESIGN.md)。
 
 | ID | 需求与可观测验收边界 | 承担卡 |
 | --- | --- | --- |
@@ -213,7 +213,7 @@ T07 (端到端隔离首期出刊、真实进程恢复、三例复核与 01/T15 �
 **Dependencies:** None
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 涉及固定 DNS/TLS 安全传输层改造、SSE 流式超时拆解与加密配置档案向后兼容，需要严谨处理取消、部分响应与安全边界。
-**Requirements:** [R01](REQUIREMENTS.md)，设计 §5.2。
+**Requirements:** [R01](../../plans/REQUIREMENTS.md)，设计 §5.2。
 **Scope:** `src/server/workspace/transport.ts`、`src/server/journal/model/{http.ts,index.ts,profile-settings.ts,config.ts,errors.ts,README.md}`、`scripts/journal-model-config.ts` 及直接单测/契约测试（`tests/contracts/journal-model*.test.ts`、`tests/contracts/workspace-transport.test.ts`、`tests/unit/journal-model-sse.test.ts`）。不改 Codex 监督进程隔离边界与账户私有模型路由。
 **Behavior:**
 1. 为 `PinnedModelTransport` 新增流式读取能力，支持 OpenAI 兼容端点发送 `stream: true` 并按 SSE `data:` 事件增量拼装 `content`、`finish_reason` 与 `usage`（含 `prompt_tokens_details.cached_tokens`），保持 DNS/IP 固定、TLS 校验与禁重定向。非流式原始响应体限 256 KiB。SSE 原始字节流限 8 MiB，单行及单事件各限 256 KiB。增量解析，审计原始前缀只保留最多 256 KiB，拼装有效正文的 UTF-8 字节限 256 KiB。接受后续增量帧的 `role: null`。
@@ -237,7 +237,7 @@ T07 (端到端隔离首期出刊、真实进程恢复、三例复核与 01/T15 �
 **Dependencies:** T01
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 需要准确衔接冻结的确定性摄影/晚霞模型、现有融合权重公式与前端公共消费 DTO，并确保公共简报无信息失真或隐私泄露。
-**Requirements:** [R02](REQUIREMENTS.md)，设计 §3.1、§3.2。
+**Requirements:** [R02](../../plans/REQUIREMENTS.md)，设计 §3.1、§3.2。
 **Scope:** 新增 `src/server/journal/generation/v2/{contracts.ts,brief.ts,analysis.ts,checkpoint-port.ts}` 及配套单元测试 `tests/unit/journal-v2-analysis.test.ts`。不修改 `src/domain/photography/`，暂不删除旧 `generation/blocks/` 代码（清理归 T06）。
 **Behavior:**
 1. 定义 V2 全部核心契约：`CompactBrief`、`CompactAIAnalysisWireSchema`、`AIAnalysisV2Schema`、`SectionDraftSchema`、`EditorialGroupPlan`、`ReviewFindingSchema`、`JournalV2AuditSchema`，以及供 T03 与 T04 共同依赖的纯接口 `JournalCheckpointStore`。
@@ -259,7 +259,7 @@ T07 (端到端隔离首期出刊、真实进程恢复、三例复核与 01/T15 �
 **Dependencies:** T02
 **Worker:** spec-worker-sol-xhigh
 **Routing rationale:** 并发组调度、稳定前缀复用、宽松容错的组内/跨组审查、每栏 2 次返修与升级切换、边缘手册降级及技术重试状态机耦合度高，需要严格状态不变量。
-**Requirements:** [R03、R04、R05](REQUIREMENTS.md)，设计 §3.3、§3.4、§4、§5。
+**Requirements:** [R03、R04、R05](../../plans/REQUIREMENTS.md)，设计 §3.3、§3.4、§4、§5。
 **Scope:** 新增 `src/server/journal/generation/v2/{groups.ts,prompts.ts,validate.ts,review.ts,fallback.ts,engine.ts,memory-store.ts}` 及全面单元测试 `tests/unit/journal-v2-engine.test.ts`。仅通过 T02 的 `JournalCheckpointStore` 端口读写状态，暂不写 PostgreSQL 迁移（归 T04）。
 **Behavior:**
 1. 固定按 4 个高内聚语义主题组（`overview` / `landscape` / `portrait` / `street`）规划栏目，单组超 10 栏自动拆为 `core` + `manual` 两小组；每组消息严格使用 `StablePrefix` + 本组后缀（自然中文 `{short, full, knowledgeKeys}`，附精简字段示例而非原始 JSON Schema）。
@@ -285,7 +285,7 @@ T07 (端到端隔离首期出刊、真实进程恢复、三例复核与 01/T15 �
 **Dependencies:** T02
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 涉及新数据库迁移、租约/fencing 事务校验、并发写入 CAS 防覆盖与幂等断点恢复，需要严格的 PostgreSQL 事务正确性。
-**Requirements:** [R06](REQUIREMENTS.md)，设计 §6。
+**Requirements:** [R06](../../plans/REQUIREMENTS.md)，设计 §6。
 **Scope:** 新增 `src/server/workspace/migrations/029_journal_v2_checkpoints.sql`、`src/server/journal/store/v2-checkpoints.ts`（实现 T02 的 `JournalCheckpointStore`）及隔离库契约测试 `tests/contracts/journal-v2-checkpoints.test.ts`。不修改旧 `journal_jobs` / `journal_editions` 表结构与现有旧存储契约测试。
 **Behavior:**
 1. 编写幂等迁移 `029_journal_v2_checkpoints.sql`，创建 `journal_v2_runs` 与 `journal_v2_items` 表及查询索引（按 `place_id, local_date, generation_version, evidence_id, config_version, knowledge_digest` 查找可续跑轮次）。
@@ -308,7 +308,7 @@ T07 (端到端隔离首期出刊、真实进程恢复、三例复核与 01/T15 �
 **Dependencies:** T03, T04
 **Worker:** spec-worker-sol-xhigh
 **Routing rationale:** 需要将 V2 编排引擎与真实 PostgreSQL Checkpoint、真实 HTTP 流式适配器联合调试，并在获准隔离环境下获取可信的耗时、Token、缓存命中率与断点续跑证据。
-**Requirements:** [R05、R06、R08](REQUIREMENTS.md)，设计 §2、§5、§6。
+**Requirements:** [R05、R06、R08](../../plans/REQUIREMENTS.md)，设计 §2、§5、§6。
 **Scope:** 新增隔离验收脚本 `scripts/journal-v2-sample.ts`、必要引擎/存储微调（限 `src/server/journal/generation/v2/` 与 `src/server/journal/store/v2-checkpoints.ts`）及联合集成测试 `tests/contracts/journal-v2-checkpoint-run.test.ts`。不触及线上定时调度与主库。
 **Behavior:**
 1. 提供隔离验收入口 `scripts/journal-v2-sample.ts`：连接独立隔离 PostgreSQL，读取已保存的活动模型档案，在冻结代表样本（重点包含原失败的 `multi-window` 31 栏样本）上运行完整 `runJournalV2` + `createPgJournalCheckpointStore`，输出脱敏指标报告（总墙钟耗时、各阶段耗时、调用次数、总输入/输出/缓存命中 tokens、缓存命中率、每栏返修/降级统计与最终可读正文）。
@@ -331,7 +331,7 @@ T07 (端到端隔离首期出刊、真实进程恢复、三例复核与 01/T15 �
 **Dependencies:** T05
 **Worker:** spec-worker-sol-xhigh
 **Routing rationale:** 涉及后台调度、候选接管、读端适用性、共享 reader 与全仓库旧代码清理的跨模块集成，必须确保前端零回归且租约/撤权不变量无缺口。
-**Requirements:** [R07](REQUIREMENTS.md)，设计 §7。
+**Requirements:** [R07](../../plans/REQUIREMENTS.md)，设计 §7。
 **Scope:** `src/server/journal/scheduler/`、`src/server/journal/reader/{index.ts,applicability.ts}`、`src/server/journal/generation/{contracts.ts,service.ts,store.ts,persistence.ts,validation.ts,index.ts,README.md}`、`src/content/journal/`、`src/server/journal/runtime/`，删除旧数量/旧修订/旧 99 块死代码与旧脚本 `scripts/journal-block-sample.ts`，更新受影响的单元测试与契约测试。保持 `src/shared/journal-read.ts`、`src/components/prototype-frontend/` 与 `src/domain/photography/` 兼容稳定。
 **Behavior:**
 1. 将正常后台生成执行器（`executeLeasedJournalGeneration` 与 `createJournalScheduler`）切换为调用 V2 引擎 + PostgreSQL Checkpoint 账本：领取任务后优先接管已有合格候选，其次按同目标身份续跑未完结 `journal_v2_runs` 断点，全部通过后经最新目标/租约/配置/知识权威复核原子发布至 `journal_editions`。
@@ -354,7 +354,7 @@ T07 (端到端隔离首期出刊、真实进程恢复、三例复核与 01/T15 �
 **Dependencies:** T06
 **Worker:** spec-worker-sol-high
 **Routing rationale:** 聚焦隔离环境真实端到端集成取证、实机进程中断恢复、三例样本人工质量对照与历史验收余额核销，范围清晰但需要真实运行严谨取证。
-**Requirements:** [R08](REQUIREMENTS.md) 及阶段 02 交接的 `01/T15` A1–A6 验收余额，设计 §2、§6。
+**Requirements:** [R08](../../plans/REQUIREMENTS.md) 及阶段 02 交接的 `01/T15` A1–A6 验收余额，设计 §2、§6。
 **Scope:** 隔离环境验收运行、必要的可观测性/脚本小修、脱敏验收证据整理（写入 `ACCEPTANCE.md`），不改动核心产品范围。
 **Behavior:**
 1. **三例冻结样本可靠性复核**：在普通、多窗口/混合时态、风险或缺测三份固定公开样本上，用获准真实模型配置运行 V2 完整链路，记录每例墙钟耗时（核对 3–5 分钟目标与 ≤ 15 分钟硬上限）、首过率、返修/升级/降级次数、Token 与 Prompt Cache 命中率，并逐例人工复核事实一致性、摄影见解自然度与无防御性免责声明。

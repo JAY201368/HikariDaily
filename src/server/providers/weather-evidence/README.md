@@ -68,8 +68,9 @@ For L pressure levels and P points, a simultaneous full refresh costs
 `3.4*P+3.7`: 211.1 for 61 points; 714.3 for 209 points. Two CAMS partitions intentionally
 retain independent full-point AOD and observer pollution identities; the observer group
 adds one unit per CAMS refresh. Assuming four GFS/IFS updates and two CAMS updates daily,
-the normal-update weather cost is `11.6*P+12.8` per place/day, excluding failures and new
+the modeled cost at every source update is `11.6*P+12.8` per place/day, excluding failures and new
 places. For 23 places this is 16,569.2/day at 61 points or 56,055.6/day at 209 points.
+This scenario predates the two-edition schedule. Measure actual scheduled, first-visit, recovery and supplemental checks separately for deployment planning.
 The configured free quotas return explicit exhaustion/retry states when these costs
 cannot fit; they do not reduce the sampling plan or invoke a paid endpoint.
 

@@ -1,6 +1,12 @@
 # 数据来源与适配边界
 
-按服务主题查看当前能力、字段及实际接通状态，见[后端数据能力清单](BACKEND_DATA_CATALOG.md)。本文保留适配器与缓存的详细技术约定。
+客户端数据结构见[后端能力规格](BACKEND_API_AND_CAPABILITIES.md)。本页记录来源、时间语义、适配与缓存边界。
+
+## 正式共享天气
+
+共享日刊和天气／分析能力使用同一个 [增强天气入口](../src/server/providers/weather-evidence/README.md)。GFS 提供观察点天气和分压强层云场，CAMS 分开提供空间气溶胶光学厚度和观察点污染物，IFS 与 MET 提供独立观察点天气。SunCalc 本地计算星历。[晚霞模型](../src/domain/photography/sunset-physics/methods.md)使用 GFS 垂直云场与 CAMS 气溶胶，计算太阳至云和云至观察者的路径。
+
+增强入口使用持久分区、模型元数据回执、加权额度和跨进程租约。MET 依实际 HTTP 缓存规则验证，坐标级共享下载同时保留今天与明天的小时预报，已过小时保留原预报和原时钟。正式天气无法取得的字段保留缺失，来源、时刻、覆盖和验证仍可回查。
 
 ## 地点：Open-Meteo Geocoding / GeoNames
 
@@ -10,7 +16,7 @@
 
 ### 服务范围与粒度
 
-服务端二次检查 `country_code=CN`、GeoNames 官方省级表中的 31 个大陆行政 ID，以及 `Asia/Shanghai` / `Asia/Urumqi` 来源时区；产品输出统一北京时间。香港、澳门、台湾及未知省级行政 ID 不接纳。省级名单来源：[GeoNames admin1CodesASCII](https://download.geonames.org/export/dump/admin1CodesASCII.txt)，2026-10-23 实际读取核对。
+服务端二次检查 `country_code=CN`、GeoNames 官方省级表中的 31 个大陆行政 ID，以及 `Asia/Shanghai` / `Asia/Urumqi` 来源时区；产品输出统一北京时间。普通上游结果按该白名单过滤。台北 `geonames:1668341` 通过独立的固定 GeoNames 记录支持，匹配台北、臺北与 Taipei 三种精确查询。来源保留 `Asia/Taipei`，产品时区仍为 `Asia/Shanghai`。省级名单来源：[GeoNames admin1CodesASCII](https://download.geonames.org/export/dump/admin1CodesASCII.txt)，2026-10-23 实际读取核对。
 
 分类为显式保守白名单，依据 [GeoNames feature codes](https://www.geonames.org/export/codes.html)：PPLC/PPLA/PPLA2/ADM2 → city，PPLA3/ADM3 → district（后者包含区、县及县级市，如五常，不代表所有同级名称都叫“区”）。district 额外要求 admin2 城市上下文。PPL、PPLA4、ADM4、ADMD、村落、历史及未知分类均过滤；不以人口、名称后缀猜测行政级别，也不猜坐标。去重后的行政路径保留省、市和区域文本；同名结果按不同 ID 保留供用户辨认。上游中文翻译缺失时可能保留原名，不能宣称全国行政中文覆盖。
 
@@ -26,9 +32,9 @@
 
 契约测试为人工合成，验证映射、过滤、缓存时限与错误处理，不验证气象准确率或全国覆盖。2026-10-23 独立真实检查结果见 [T03 证据](archive/development-2026-10-26/verification/T03.md)：海淀、五个城市、五常、朝阳和不存在区县；仅代表当前机器通过临时代理可达。没有真实大陆终端、部署缓存或许可审批证据。
 
-## 天气与空气质量
+## 兼容逐时天气与空气质量
 
-本节为已实现的服务端内部适配接口，由 BriefingService 接入网页与公开 API。适配器不读取 prototype fixture、不做共享缓存或调度；源加载层见下文。本地测试样例均为人工合成，历史三源真实检查见 T11 记录。三种逐时天气／空气快照的固定 ID／版本如下；晚霞使用下文独立ECMWF空间字段。服务商、数据集和模型分别保存，不能把两个 Open-Meteo 接口称为两个独立天气模型。
+本节描述兼容简报图的服务端适配合同。适配器不读取 prototype fixture、不做共享缓存或调度；源加载层见下文。本地测试样例均为人工合成，历史三源真实检查见 T11 记录。三种逐时天气／空气快照的固定 ID／版本如下；晚霞使用下文独立ECMWF空间字段。服务商、数据集和模型分别保存，不能把两个 Open-Meteo 接口称为两个独立天气模型。
 
 | 模块导出 | source.id / adapterVersion | 模型与固定端点 |
 | --- | --- | --- |
@@ -99,7 +105,7 @@ MET无真实可联系项目标识则 `MET_IDENTITY_REQUIRED` / disabled，不发
 
 2026-10-23核对的Forecast表包含97（强雷暴），当前schema支持它，风险集合为95/96/97/99；其他未知码仍missing。MET映射依据上文官方数据模型和符号库，曾失效的文档页不作为字段证据。独立live脚本及结果见 [T04证据](archive/development-2026-10-26/verification/T04.md)。
 
-## 正式晚霞空间云场
+## 兼容 IFS 晚霞空间云场
 
 独立适配器[sunset-ecmwf](../src/server/providers/sunset-ecmwf/index.ts)通过固定 `https://api.open-meteo.com/v1/forecast` 请求 `models=ecmwf_ifs`，来源ID为 `open-meteo-ecmwf-sunset`；使用ECMWF IFS HRES全球9km网格，前90小时原生逐小时，模型每6小时更新。它无需密钥，与普通GFS逐时天气并行加载。
 
@@ -107,15 +113,15 @@ MET无真实可联系项目标识则 `MET_IDENTITY_REQUIRED` / disabled，不发
 
 返回值保存每个请求点、实际网格和当天24个整点；逐项检查地点编号（首项可省略0）、地点数量、网格距请求点≤20km、时区、时间轴、单位和数组长度。时间错位或地点错配拒绝整个响应；坏字段及非法值保留null。降水读取下一整点的前一小时累计，含次日00时补足23–24时。上游没有提供模型发布时间，`issuedAt=null`；有效范围取各点实际时间轴的交集，`fetchedAt`只记真实获取时刻。
 
-正式[晚霞模型](../src/domain/photography/sunset.ts)比较日落前后半小时五个时刻的球面受光与观察遮挡，使用同一IFS的完整分层云场及本地能见度／降水。GFS总云／降水只作分歧限级，不混合层云。云量遮挡与1.5／5／10km代表云高是工程近似；没有地形、建筑、精细云缝或独立的现场准确率保证。空间源缺失时机会为unknown，不回退旧GFS公式；五级不表示概率。后续改良目标见[规格6.4](../spec.md#64-自建晚霞模型与五档表达)。
+兼容[晚霞模型](../src/domain/photography/sunset.ts)比较日落前后半小时五个时刻的球面受光与观察遮挡，使用同一IFS的完整分层云场及本地能见度／降水。GFS总云／降水只作分歧限级，不混合层云。云量遮挡与1.5／5／10km代表云高是工程近似；没有地形、建筑、精细云缝或独立的现场准确率保证。空间源缺失时机会为unknown，不回退旧GFS公式；五级不表示概率。正式物理模型和其研究对照见[规格 6.4](../spec.md#64-自建晚霞模型与五档表达)。
 
 专用[SunsetSourceStore](../src/server/cache/sunset-store.ts)保存原始云场、HTTP元数据与冷却时间；[加载器](../src/server/source-loader/sunset.ts)正常1小时重验证、失败冷却15分钟，遵守更长的429 Retry-After。原始获取年龄≤3小时且覆盖目标日才可复用失败后的旧值，并标stale；缓存命中不改写获取时间。Vercel适配与逐时源共用项目命名空间，以专用key和记录schema隔离；关闭／失败／过期均有结构化来源状态。
 
-按[Open-Meteo条款](https://open-meteo.com/en/terms)，免费托管API只限非商业用途，当前限额为每日少于10,000次、每小时5,000次、每分钟600次。16点请求按16个地点计量，不等于一次额度；没有共享缓存时每次简报仍可能重新请求并显式标降级，不具备跨实例复用或硬限流保证。保留Open-Meteo／ECMWF与[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)署名；数据许可与免费托管服务的用途、配额条件分别适用。[ECMWF API文档](https://open-meteo.com/en/docs/ecmwf-api)说明实际模型、分辨率及更新时效。
+按[Open-Meteo条款](https://open-meteo.com/en/terms)，免费托管API只限非商业用途，历史接入核对采用每日少于 10,000 次、每小时 5,000 次、每分钟 600 次的免费额度。16点请求按16个地点计量，不等于一次额度；没有共享缓存时每次简报仍可能重新请求并显式标降级，不具备跨实例复用或硬限流保证。保留Open-Meteo／ECMWF与[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)署名；数据许可与免费托管服务的用途、配额条件分别适用。[ECMWF API文档](https://open-meteo.com/en/docs/ecmwf-api)说明实际模型、分辨率及更新时效。
 
-## 源缓存与受控加载
+## 兼容源缓存与受控加载
 
-服务端入口 `src/server/source-loader/index.ts` 导出 `loadSources(target: SourceTarget)`，由 BriefingService 调用。返回 `{ snapshots: SourceSnapshot[], sunset: SunsetCloudField, mode: 'live'|'fixture', cacheStatus: 'shared-configured'|'degraded'|'unused', warnings: string[] }`；逐时快照顺序固定为 GFS / MET / CAMS，晚霞云场独立保存。组装简报时保留 warnings、演示标签和各源 disabled/failed/stale 信息，晚霞来源加入统一出处及整体数据状态，不能把 `shared-configured` 描述为已经实测共享。快照目标还原为调用者的准确解析坐标，源请求及键仅用最多四位小数；同一网格缓存复用不改变地点语境。没有公开 cache-bypass 参数，不生成或缓存摄影规则结果、Briefing 或整页。
+服务端入口 `src/server/source-loader/index.ts` 导出 `loadSources(target: SourceTarget)`，由显式兼容简报调用。返回 `{ snapshots: SourceSnapshot[], sunset: SunsetCloudField, mode: 'live'|'fixture', cacheStatus: 'shared-configured'|'degraded'|'unused', warnings: string[] }`；逐时快照顺序固定为 GFS / MET / CAMS，晚霞云场独立保存。组装简报时保留 warnings、演示标签和各源 disabled/failed/stale 信息，晚霞来源加入统一出处及整体数据状态，不能把 `shared-configured` 描述为已经实测共享。快照目标还原为调用者的准确解析坐标，源请求及键仅用最多四位小数；同一网格缓存复用不改变地点语境。没有公开 cache-bypass 参数，不生成或缓存摄影规则结果、Briefing 或整页。
 
 `src/server/cache/source-store.ts` 定义可替换的 `SharedSourceStore.get/set` 和严格 Zod `SourceRecordSchema`。记录包含原快照、HTTP 元数据、checkedAt、nextAllowedAt、稳定 lastError。缓存键为 SHA-256 摘要，原键包含缓存/schema版本、适配器版本、来源/模型、地点ID、四位坐标、目标日期、排序变量集合、Asia/Shanghai；原始坐标和联系信息不进入缓存 key 或应用日志。PostgreSQL适配器把逐时和晚霞记录分别按key存入迁移013创建的 `source_cache_entries` 表。Vercel适配器只调用官方 `@vercel/functions@3.10.3` 的 `getCache({ namespace, keyHashFunction })`、get 和 set，set 使用空观测 name；命名空间隔离项目、preview/production、源缓存版本。地点使用 Next Data Cache。
 

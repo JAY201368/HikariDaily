@@ -2,8 +2,7 @@
 
 `createJournalStore({ pool?, now, bodySchema, analysisSchema, projectionSchema, generationAnalysisSchema?, analysisStorageCodec? })`
 uses the workspace PostgreSQL boundary when `pool` is omitted. `pool: null`
-disables storage explicitly. The clock is mandatory; place/date keys and hourly
-identity use `Asia/Shanghai`. No upstream or model I/O runs in a store transaction.
+disables storage explicitly. The clock is mandatory; place/date keys and check identities use `Asia/Shanghai`. No upstream or model I/O runs in a store transaction.
 Migrations `020_journal.sql`, `021_journal_generation_analysis.sql`, `022_journal_generation_target.sql` and `024_journal_artifact_reuse.sql` are discovered by the existing workspace migrator;
 there is no separate registration or account schema modification. Migration 020 is unchanged.
 
@@ -60,7 +59,7 @@ belong to the generation validator; successful storage is not that validation.
    target. Omitting retention preserves the default invalidation behavior.
 5. `requireGeneration(dayKey, { evidenceId, versions })` can advance model,
    parameter, fusion, knowledge, prompt or site configuration versions using the
-   latest already checked evidence, without duplicating an hourly weather check.
+   latest already checked evidence, without duplicating a scheduled weather check.
    The evidence ID is a compare-and-swap precondition. Concurrent identical
    targets deduplicate. Returning to an earlier content identity creates a new
    monotonically numbered target, preserving previous jobs and editions.
@@ -207,8 +206,8 @@ between calls and the caller maintains heartbeat while doing long work.
 `read(dayKey)` returns either `{ status: 'storage-unavailable' }` or
 `{ status: 'available', edition, latest, generation, jobs }`. An available store
 with no edition returns `edition: null`. Missing DB configuration, connection
-failure or missing migration gives the explicit storage status, enabling T11's
-independent foundation path. Other programming/contract errors propagate.
+failure or missing migration gives the explicit storage status. The shared HTTP
+reader returns a storage error with an empty journal body. Other programming/contract errors propagate.
 
 `generation` exposes `{ version, identity, evidenceId, versions }`; the evidence
 and versions are null when no current target exists. A generation lease validates

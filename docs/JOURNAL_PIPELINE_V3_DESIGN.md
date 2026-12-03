@@ -1,7 +1,7 @@
 # 摄影日刊双轨分治、成篇撰稿与独立上架架构设计（V3）
 
 **版本：** `journal-pipeline-v3` / `journal-content-v2` · **定稿日期：** 2026-11-26
-**定位：** 经用户逐项拍板确认，替代阶段 03 的 [JOURNAL_PIPELINE_V2_DESIGN.md](JOURNAL_PIPELINE_V2_DESIGN.md)，作为阶段 06（`06-editorial-v3-architecture`）及后续共享日刊系统的唯一实施规格。
+**定位：** 经用户逐项拍板确认，替代阶段 03 的 [JOURNAL_PIPELINE_V2_DESIGN.md](archive/superseded/JOURNAL_PIPELINE_V2_DESIGN.md)，定义共享日刊 V3 的编辑与发布设计。现行接口和读取类型以[后端能力规格](BACKEND_API_AND_CAPABILITIES.md)及[共享读取 schema](../src/shared/journal-read.ts)为准。
 **前置基线：** [requirement.md](../requirement.md)、[DESIGN_REFERENCE.md](DESIGN_REFERENCE.md)、[DECISIONS.md](DECISIONS.md)。
 
 ---
@@ -76,9 +76,11 @@
 
 ## 3. 公开读取与内容数据契约（Clean Cutover）
 
-鉴于产品尚未公开上线，直接采用 Clean Cutover 升级 [src/shared/journal-read.ts](../src/shared/journal-read.ts) 中的公开正文契约为 `journal-content-v2`。本机数据库中切版前遗留的 `journal-content-v1` 期次在读端自动视为旧版失效，优雅回退至 `data-only` 纯数据态并在下一有效档期触发 V3 生成。
+V3 切换时直接升级 [src/shared/journal-read.ts](../src/shared/journal-read.ts) 中的公开正文契约为 `journal-content-v2`。本机数据库中切版前遗留的 `journal-content-v1` 期次在读端自动视为旧版失效，优雅回退至 `data-only` 纯数据态并在下一有效档期触发 V3 生成。
 
 ### 3.1 核心正文 Schema（`PublicJournalContentSchema`）
+
+以下为设计中的结构示意。精确运行时字段、枚举与不变量见[共享读取 schema](../src/shared/journal-read.ts)和[编辑正文 schema](../src/shared/journal-editorial.ts)。
 
 ```ts
 export const FilmStockTypeSchema = z.enum(['彩色负片', '黑白负片', '彩色反转片']);
@@ -254,6 +256,8 @@ export const ChiefEditorResponseSchema = z.strictObject({
 
 ## 5. 桌面视觉与版面重构规格（`1440×900` 桌面基线）
 
+后续信箱投递、换地点和移动端适配以[当前视觉与交互基线](DESIGN_REFERENCE.md)及[移动端设计](MOBILE_DESIGN.md)为准。
+
 延续暖白旧纸、宋体标题与报刊正文、暖灰分栏细线、深蓝压纹手册封皮及既有折报入袋、表盘联动、实体纸叶翻页动效，彻底重排报纸版心、手册内页与详情抽屉职责：
 
 ### 5.1 老报纸头版：通栏三轨时间轴 + 下部不对称双栏（左文右图）
@@ -320,20 +324,20 @@ export const ChiefEditorResponseSchema = z.strictObject({
 
 ## 6. 存储、调度、单章补印与旧代码清理清单
 
-### 6.1 Checkpoint 与存储兼容（零破坏复用迁移 029）
+### 6.1 Checkpoint 与存储兼容
 
-- 直接复用现有 `journal_v2_runs` 与 `journal_v2_items` 表，无需破坏性删表：`protocol_version` 写入 `'journal-pipeline-v3'`，`item_key` 采用清晰命名：`director`、`unit:front-page`、`unit:landscape`、`unit:portrait`、`unit:street`、`chief-editor`。
+- 迁移 030 扩展由 029 建立的断点表，保留旧记录。`protocol_version` 写入 `'journal-pipeline-v3'`，`item_key` 采用清晰命名：`director`、`unit:front-page`、`unit:landscape`、`unit:portrait`、`unit:street`、`chief-editor`。
 - 断点续跑不变量保持：进程中断重领同一运行记录时，已落库的 `director` 规划、已过硬校验的 `unit:*` 初稿与已完成的 `chief-editor` 结果零重复调用直接复用。
-- **单章轻量补印**：当已发布期次的 `editorial.pendingGenres` 非空且仍在同一档期、同一天气证据与有效配置下时，后台可基于已冻结的 `EditorialPlanV3` 仅针对缺失题材生成并通过单次审校后发布新修订期次，不重跑已就绪的头版与其他章节。
+- **单章轻量补印**：当已发布期次的 `editorial.pendingGenres` 非空且仍在同一档期、同一天气证据与有效配置下时，后台通过迁移 031 建立的来源期次约束，基于已冻结的 `EditorialPlanV3` 仅针对一个缺失题材生成并通过单次审校后发布新修订期次，不重跑已就绪的头版与其他章节。
 
 ### 6.2 读端适用性（`src/server/journal/reader/applicability.ts`）
 
 - 维持每日两刊（`08:00` 晨刊 / `14:00` 午刊）及同档期内纯确定性时间投影（不因 `time-projection-changed` 使期次失效）。
 - 仅接受 `schemaVersion === 'journal-content-v2'` 的已发布期次；遇到历史 `journal-content-v1` 记录时返回 `applicable: false`（原因码 `'legacy-content-schema'`），读端立即提供最新 `data-only` 视图并在当前活跃档期排入 V3 生成任务。
 
-### 6.3 清理旧协议死代码清单
+### 6.3 旧生成协议退役记录
 
-切换完成后在同一阶段内彻底移除：
+V3 切换覆盖的旧实现：
 - `src/server/journal/generation/v2/` 全部旧 31 栏编排与多轮互审模块（由 `src/server/journal/generation/v3/` 替代）；
 - `src/content/journal/index.ts` 中的 `createFoundation`、`legacyV24ManualCopies`、`renderJournalCopy`、`journalShortContext`、`sectionPlan`、`allCopies`、`applyEditorial`；
 - `src/server/journal/reader/applicability.ts` 中针对 `journal-v2.4 / v2.5 / v2.6` 历史提示词版本与旧 `AIAnalysisV1/V2` 碎理由的兼容桥接；

@@ -45,7 +45,7 @@
 - **同一IFS源的完整空间输入。** 不拿GFS／MET不同定义的云层拼补，不在空间源失败时回退旧GFS单点评分。
 - **空间范围有明确边界。** 检查实际日落方向前方400km、左右25°；云量不等同云光学厚度，未纳入卫星临近变化、实测云高、气溶胶光学数据、山体或建筑遮挡，也没有独立的朝霞机会评估。
 
-实现依据：[晚霞规则](../src/domain/photography/sunset.ts)、[空间契约](../src/domain/photography/sunset-input.ts)、[ECMWF适配器](../src/server/providers/sunset-ecmwf/index.ts)、[正式来源与缓存边界](data-sources.md#正式晚霞空间云场)。
+实现依据：[晚霞规则](../../../src/domain/photography/sunset.ts)、[空间契约](../../../src/domain/photography/sunset-input.ts)、[ECMWF适配器](../../../src/server/providers/sunset-ecmwf/index.ts)、[正式来源与缓存边界](../../data-sources.md#兼容-ifs-晚霞空间云场)。
 
 ## 3. 当天天气、云层、风雨与能见度
 
@@ -73,7 +73,7 @@
 
 普通逐时天气和摄影建议的能见度仍来自GFS；晚霞空间模型另取IFS本地能见度，两者分别保留来源。AQI、PM2.5、PM10与能见度分别读取，缺失时不互相推算。当前未采集气压、露点、UV、辐射通量、独立降雪量等其他上游可能提供的字段。
 
-实现依据：[GFS 字段表](../src/server/providers/open-meteo/index.ts)、[小时对齐与校验](../src/server/providers/shared/open-meteo.ts)。
+实现依据：[GFS 字段表](../../../src/server/providers/open-meteo/index.ts)、[小时对齐与校验](../../../src/server/providers/shared/open-meteo.ts)。
 
 ## 4. 备用天气与多源交叉核对
 
@@ -94,7 +94,7 @@
 
 **实际接通状态：** 最近 T11 六地及 V02 上海验收均记录 MET 为 `disabled`。启用既需要真实可联系的 `MET_NO_USER_AGENT`，也需要满足配置门禁并可用的共享缓存，以遵守缓存头及条件请求。默认共享缓存关闭，因此即便填写了身份，也不代表 MET 已能请求。
 
-实现依据：[MET 适配器](../src/server/providers/met-norway/index.ts)、[归一化规则](../src/domain/normalization/index.ts)、[源加载器](../src/server/source-loader/loader.ts)、[配置说明](DEVELOPMENT.md#服务端来源配置)。
+实现依据：[MET 适配器](../../../src/server/providers/met-norway/index.ts)、[归一化规则](../../../src/domain/normalization/index.ts)、[源加载器](../../../src/server/source-loader/loader.ts)、[配置说明](../../DEVELOPMENT.md#服务端来源配置)。
 
 ## 5. 空气质量与污染物
 
@@ -110,7 +110,7 @@ CAMS Global 标注约45 km网格、原生3小时，API小时序列含插值。�
 
 目前仅请求这3个字段，没有接入国内监测站实况、臭氧、二氧化氮、二氧化硫、一氧化碳、花粉或沙尘专门指标。CAMS 与 GFS 虽都通过 Open-Meteo 获取，但前者是空气模型、后者是天气模型，不能算作两套天气预报相互印证。
 
-实现依据：[空气质量适配器](../src/server/providers/air-quality/index.ts)。
+实现依据：[空气质量适配器](../../../src/server/providers/air-quality/index.ts)。
 
 ## 6. 太阳时段与光照条件
 
@@ -128,11 +128,11 @@ CAMS Global 标注约45 km网格、原生3小时，API小时序列含插值。�
 
 太阳时段计算与天气独立：云厚不会让日出事件消失，但会改变实际可见光效。计算不包含山体、建筑或现场遮挡；观察者高度取0。当前没有接入月相、月出月落、银河、照度lux或曝光EV。天气和空气全不可用时，简报仍可保留太阳计算结果。
 
-实现依据：[太阳计算](../src/domain/solar/index.ts)、[光照规则](../src/domain/photography/light.ts)。
+实现依据：[太阳计算](../../../src/domain/solar/index.ts)、[光照规则](../../../src/domain/photography/light.ts)。
 
 ## 7. 拍摄时段、三题材建议与风险
 
-这些内容由已有数据在本站生成，不是另一个外部数据源。规则版本为 `photo-rules-v0.3`，中文内容采用确定性规则和本地模板。当前规则见[规格第6节](../spec.md#6-摄影计算与内容生成)；历史[V10验证](archive/development-2026-10-26/verification/V10-interpretation.md)仅对应当时版本，不能证明当前晚霞模型的通过状态。
+这些内容由已有数据在本站生成，不是另一个外部数据源。规则版本为 `photo-rules-v0.3`，中文内容采用确定性规则和本地模板。当前规则见[规格第6节](../../../spec.md#6-摄影计算与内容生成)；历史[V10验证](../development-2026-10-26/verification/V10-interpretation.md)仅对应当时版本，不能证明当前晚霞模型的通过状态。
 
 | 主题 | 主要依据 | 能得到的内容 |
 | --- | --- | --- |
@@ -150,11 +150,11 @@ CAMS Global 标注约45 km网格、原生3小时，API小时序列含插值。�
 
 风险规则先检查所有可用源：雷暴码95／96／97／99、小时雨量≥5 mm、平均风或已知阵风≥17.2 m/s，会排除对应常规户外时段；CAMS参考AQI≥151提示户外活动限制。它们是本站筛选规则，当前没有接入官方预警发布流。
 
-实现依据：[摄影分析入口](../src/domain/photography/index.ts)、[时段规则](../src/domain/photography/windows.ts)、[风险规则](../src/domain/photography/risks.ts)、[中文建议](../src/content/advice.ts)、[概览模板](../src/content/summary.ts)。
+实现依据：[摄影分析入口](../../../src/domain/photography/index.ts)、[时段规则](../../../src/domain/photography/windows.ts)、[风险规则](../../../src/domain/photography/risks.ts)、[中文建议](../../../src/content/advice.ts)、[概览模板](../../../src/content/summary.ts)。
 
 ## 7a. 解释层（`interpretation`，schema v2）
 
-同一份小时数据、太阳事件、风险和三题材建议，再由 [解释层](../src/content/interpret/index.ts) 翻译成白话，随 Briefing 一起返回，报纸和以后的微信摘要直接复用。它不新增数据来源，也不改评分。
+同一份小时数据、太阳事件、风险和三题材建议，再由 [解释层](../../../src/content/interpret/index.ts) 翻译成白话，随 Briefing 一起返回，报纸和以后的微信摘要直接复用。它不新增数据来源，也不改评分。
 
 | 字段 | 内容 |
 | --- | --- |
@@ -176,15 +176,15 @@ CAMS Global 标注约45 km网格、原生3小时，API小时序列含插值。�
 
 公开搜索每次最多10项，输入去空白后2–40个字符；服务端只接受支持的大陆行政与地点类别。查不到区县时由用户选择所属城市，不自动猜测坐标。它不是地图导航、机位数据库或天气站列表。
 
-实现依据：[地点服务](../src/server/providers/geocoding/index.ts)、[地点过滤与映射](../src/server/providers/geocoding/adapter.ts)。
+实现依据：[地点服务](../../../src/server/providers/geocoding/index.ts)、[地点过滤与映射](../../../src/server/providers/geocoding/adapter.ts)。
 
 ## 9. 实际可用性、时效与对外接口
 
 ### 已有真实证据
 
 - 2026-10-26 14:49（北京时间），既有本地服务的 `GET /api/briefing?place=geonames:1800163` 返回200：南昌16点IFS真实取数、领域分析和Briefing贯通，规则为 `photo-rules-v0.3`，晚霞源为 `ok`，机会为3／5、`low`，因与GFS总云／降水分歧而限级。MET仍为 `disabled`，整体为 `partial`；共享缓存关闭，明确记录 `CACHE_UNAVAILABLE` 降级。此结果只证明本次本地请求链路可用。
-- [T11真实来源记录](archive/development-2026-10-26/verification/T11.md#最终实时结果北京时间2026-10-23)：2026-10-23约03:21（北京时间），北京、上海、广州、成都、乌鲁木齐、海淀六地，正式API均返回200／`partial`；每地13项天气、3项空气字段均有24个有效值。GFS／CAMS可用，MET禁用，共享缓存降级。
-- [V02上海记录](archive/development-2026-10-26/verification/V02-prototype-frontend.md)：随后本地生产模式上海页面仍为200／`partial`，GFS／CAMS可用，MET缺身份禁用。
+- [T11真实来源记录](../development-2026-10-26/verification/T11.md#最终实时结果北京时间2026-10-23)：2026-10-23约03:21（北京时间），北京、上海、广州、成都、乌鲁木齐、海淀六地，正式API均返回200／`partial`；每地13项天气、3项空气字段均有24个有效值。GFS／CAMS可用，MET禁用，共享缓存降级。
+- [V02上海记录](../development-2026-10-26/verification/V02-prototype-frontend.md)：随后本地生产模式上海页面仍为200／`partial`，GFS／CAMS可用，MET缺身份禁用。
 
 南昌记录证明当前本地服务的正式晚霞链路已接通；T11／V02为历史抽查。它们均不证明所有部署环境可用、全国覆盖、现场预测准确率或跨实例缓存行为。
 
@@ -203,6 +203,6 @@ CAMS Global 标注约45 km网格、原生3小时，API小时序列含插值。�
 
 对浏览器只开放两个同源接口：`GET /api/locations?q=…`搜索地点，`GET /api/briefing?place=geonames:…`取得当天整份简报。后者一次包含逐时天气／空气／光照／风险、太阳事件、晚霞机会、三题材建议、摘要和来源信息；没有独立火烧云API。所有外部气象请求在服务端固定适配器内完成。
 
-当前核心链路已接入页面，但 T12 发布准备尚未完成。Open-Meteo免费托管接口仅限非商业用途，晚霞16点按16个地点计量；免费用途与额度、MET身份、真实共享缓存及部署访问的核验状态，见[开发说明](DEVELOPMENT.md)与[详细来源及适配边界](data-sources.md)。微信身份、订阅存储、发送和定时投递仍属第二阶段，没有实际数据服务接通。
+当前核心链路已接入页面，但 T12 发布准备尚未完成。Open-Meteo免费托管接口仅限非商业用途，晚霞16点按16个地点计量；免费用途与额度、MET身份、真实共享缓存及部署访问的核验状态，见[开发说明](../../DEVELOPMENT.md)与[详细来源及适配边界](../../data-sources.md)。微信身份、订阅存储、发送和定时投递仍属第二阶段，没有实际数据服务接通。
 
-组装依据：[简报服务](../src/server/briefing-service/service.ts)、[公开API](../src/app/api/briefing/route.ts)。
+组装依据：[简报服务](../../../src/server/briefing-service/service.ts)、[公开API](../../../src/app/api/briefing/route.ts)。

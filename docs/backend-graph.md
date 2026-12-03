@@ -1,12 +1,12 @@
-# 数据后端职责与 LangGraph 节点
+# 地点搜索与兼容简报的 LangGraph 节点
 
-本项目的数据后端由22节点简报主图、7节点取数图和3节点地点搜索图执行，共32个具名节点。模块承载业务职责，图定义依赖、并行和汇合；节点直接调用对应模块。SSR 与 `/api/briefing` 继续消费同一份 `BriefingResult`，公开 `Briefing` 结构和规则版本保持现有契约。
+地点搜索使用 3 节点 LangGraph。显式调用 `createBriefingService` 时使用 22 节点兼容简报图及 7 节点兼容取数图。正式 SSR 与 `/api/briefing` 共用 V3 共享读取器，公开结构见[后端能力规格](BACKEND_API_AND_CAPABILITIES.md)。
 
-依赖固定为 `@langchain/langgraph@1.5.3`、`@langchain/core@1.3.0`。图使用 `Annotation.Root`、`StateGraph`、条件边与等待多节点的汇合边，参考 [LangGraph JavaScript Graph API](https://docs.langchain.com/oss/javascript/langgraph/graph-api)。当前没有大模型调用、持久 checkpointer 或整份简报缓存。
+LangGraph 与 LangChain 版本见 [package.json](../package.json)和锁文件。图使用 `Annotation.Root`、`StateGraph`、条件边与等待多节点的汇合边，参考 [LangGraph JavaScript Graph API](https://docs.langchain.com/oss/javascript/langgraph/graph-api)。兼容图默认使用确定性规则，也支持显式注入能力回调。
 
 ## 执行关系
 
-[主图](../src/server/briefing-service/graph.ts)由 [service.ts](../src/server/briefing-service/service.ts)编译并调用；正式 [入口](../src/server/briefing-service/index.ts)注入服务端时钟、地点解析和源加载依赖。主图中的 `load_sources` 调用 [来源入口](../src/server/source-loader/index.ts)，后者经 `createSourceLoader` 建立每次请求的[取数图](../src/server/source-loader/graph.ts)。取数图在函数边界内调用，并非主图中直接注册的 LangGraph 子图对象。
+[主图](../src/server/briefing-service/graph.ts)由 [service.ts](../src/server/briefing-service/service.ts)编译并调用；服务端[模块入口](../src/server/briefing-service/index.ts)注入服务端时钟、地点解析和源加载依赖。主图中的 `load_sources` 调用 [来源入口](../src/server/source-loader/index.ts)，后者经 `createSourceLoader` 建立每次请求的[取数图](../src/server/source-loader/graph.ts)。取数图在函数边界内调用，并非主图中直接注册的 LangGraph 子图对象。
 
 `/api/locations` 通过 [location-service](../src/server/location-service/)运行独立地点搜索图；简报主图中的 `resolve_location` 仍使用同一地点provider的ID解析职责。
 

@@ -10,4 +10,4 @@
 
 报纸中的拍摄建议与摄影手册使用大模型结合 RAG 摄影知识库，基于当前气象、太阳与摄影规则结果生成具体、有依据的建议。短版与完整版共用依据。
 
-相关需求见 [requirement.md](requirement.md) 的 R-10–R-11，契约见 [spec.md](spec.md) 第13节。
+相关需求见 [requirement.md](../../../requirement.md) 的 R-10–R-11，契约见 [spec.md](../../../spec.md) 第13节。
