@@ -1,38 +1,27 @@
 import "server-only";
-import { finishSnapshot, SourceSnapshotSchema, type SourceSnapshot, type SourceTarget } from "../../domain/normalization/snapshot";
+import { ADAPTER_VERSIONS, createSnapshot, finishSnapshot, type SourceSnapshot, type SourceTarget } from "../../domain/normalization/snapshot";
 import { DAY_MS, HOUR_MS, type MetCapture } from "../../domain/schemas/primitives";
 import { shanghaiDate, shanghaiDayBounds } from "../../domain/time";
-import { createMemoryMetForecastStore, metRequestKey, type MetForecastStore, type MetHttp, type MetState, type RetainedDay, type RetainedRow } from "../cache/met-forecast-store";
+import { metRequestKey, type MetForecastStore, type MetHttp, type MetState, type RetainedDay, type RetainedRow } from "../cache/met-forecast-store";
 import { formatMetCapture } from "../../shared/weather-evidence-notes";
-import { MAX_SOURCE_AGE_MS, REVALIDATE_MS, SourceErrorSchema, expiresTime, retryAfterTime, type SharedSourceStore } from "../cache/source-store";
-import { entityCapture, fetchMetEntity, metDayTemplate, metMetric, type MetEntityResult } from "../providers/met-norway";
-import { EMPTY_HTTP, SOURCE_TIMEOUT_MS } from "../providers/shared/http";
+import { MAX_SOURCE_AGE_MS, REVALIDATE_MS, SourceErrorSchema, expiresTime, retryAfterTime } from "../cache/source-store";
+import { entityCapture, fetchMetEntity, MET_SOURCE, metDayTemplate, metMetric, type MetEntityResult } from "../providers/met-norway";
 import type { EvidenceRequestIdentity } from "../cache/evidence-key";
 import { abortable } from "./abortable";
 import { metSnapshotEvidence } from "./evidence-met";
 import { waitForRuntime } from "./metadata";
-import type { SourceFetcher } from "./types";
-import { emptyHourlySource, sameHourlyTarget } from "./hourly-policy";
 
 type Entity = NonNullable<MetHttp["entity"]>;
 type Options = {
   store: MetForecastStore; clock: () => number; signal: AbortSignal; userAgent: string;
-  fetcher?: typeof fetch; legacyFetcher?: SourceFetcher;
+  fetcher?: typeof fetch;
 };
-const legacyStores = new WeakMap<SharedSourceStore, MetForecastStore>();
-export function injectedMetStore(store?: SharedSourceStore | null) {
-  if (!store) return null;
-  let met = legacyStores.get(store);
-  if (!met) { met = createMemoryMetForecastStore(); legacyStores.set(store, met); }
-  return met;
-}
-
 function mergeDay(date: string, prior: RetainedDay | undefined, entity: Entity, validatedAt: number): RetainedDay {
   const rows = { ...prior?.rows };
   const bounds = shanghaiDayBounds(date);
   for (let start = bounds.start; start < bounds.end; start += HOUR_MS) {
     const fresh = entity.rows[start], old = rows[start];
-    if (!fresh || old && start + HOUR_MS <= entity.fetchedAt) continue;
+    if (!fresh || start + HOUR_MS <= entity.fetchedAt) continue;
     if (old?.entitySeq === entity.entitySeq && Date.parse(old.capture.fetchedAt) === entity.fetchedAt) {
       if (start + HOUR_MS > validatedAt) rows[start] = { ...old, capture: entityCapture(entity, validatedAt) };
       continue;
@@ -60,12 +49,19 @@ function projectDay(target: SourceTarget, state: MetState, now: number): SourceS
   const latest = stored && !entity ? Object.values(stored.rows).reduce<MetCapture | null>(
     (last,row) => !last || Date.parse(row.capture.fetchedAt) > Date.parse(last.fetchedAt) ? row.capture : last, null) : null;
   const source = entity ?? latest;
-  if (!source) return emptyHourlySource("crosscheck", target, SourceErrorSchema.safeParse(http.lastError).data ?? "INVALID_RESPONSE");
+  if (!source) {
+    const code = SourceErrorSchema.safeParse(http.lastError).data ?? "INVALID_RESPONSE";
+    const snapshot = createSnapshot({ ...MET_SOURCE, status: "failed" }, ADAPTER_VERSIONS.crosscheck, target, code);
+    snapshot.notes.push(code);
+    return snapshot;
+  }
   const fetchedAt = entity?.fetchedAt ?? Date.parse(latest!.fetchedAt);
   const snapshot = metDayTemplate(target, source);
   const day = stored ?? mergeDay(target.localDate, undefined, entity!, entity!.fetchedAt);
   for (const hour of snapshot.hours) {
-    const end = Date.parse(hour.end), row = day.rows[Date.parse(hour.start)];
+    const end = Date.parse(hour.end), storedRow = day.rows[Date.parse(hour.start)];
+    // Older retained days can contain hours first downloaded after they ended.
+    const row = storedRow && Date.parse(storedRow.capture.fetchedAt) < end ? storedRow : undefined;
     if (row) {
       hour.metCapture = row.capture;
       if (row.periodCapture) hour.metPeriodCapture = row.periodCapture;
@@ -89,33 +85,6 @@ function projectDay(target: SourceTarget, state: MetState, now: number): SourceS
   return finishSnapshot(snapshot, fetchedAt);
 }
 
-// Preserve the public snapshot-fetcher injection contract for older test clients.
-async function fetchEntity(target: SourceTarget, options: Options, validator?: string): Promise<MetEntityResult> {
-  const opts = { clock: options.clock, userAgent: options.userAgent, ifModifiedSince: validator, fetcher: options.fetcher, signal: options.signal };
-  if (!options.legacyFetcher) return fetchMetEntity(target, opts);
-  const signal = AbortSignal.any([options.signal, AbortSignal.timeout(SOURCE_TIMEOUT_MS)]);
-  try {
-    const result = await abortable(options.legacyFetcher(target, { ...opts, signal }), signal);
-    if (result.kind === "not-modified") return result;
-    if (result.kind === "unavailable") return { kind: "failure", code: result.code, http: result.http };
-    const s = SourceSnapshotSchema.parse(result.snapshot);
-    if (!sameHourlyTarget(s, target) || s.source.id !== "met-norway" || !s.source.fetchedAt) throw new Error("INVALID_RESPONSE");
-    const rows: Entity["rows"] = {};
-    for (const h of s.hours) {
-      if (!h.metCapture && !Object.values(h.weather).some(m => m.value !== null)) continue;
-      const fields = Object.entries(h.weather).filter(([field]) => field in s.semantics);
-      rows[Date.parse(h.start)] = {
-        validTime: new Date(h.start).toISOString(),
-        hasPeriod: !h.weather.precipitation.notes.includes("MET_PERIOD_MISSING"),
-        values: Object.fromEntries(fields.map(([field, m]) => [field, m.value])),
-        missingReasons: Object.fromEntries(fields.filter(([, m]) => m.value === null).map(([field, m]) => [field, m.notes[0]]))
-      };
-    }
-    return { kind: "entity", entity: { rows, responseReference: s.grid, fetchedAt: Date.parse(s.source.fetchedAt), providerUpdatedAt: s.source.issuedAt }, http: result.http };
-  } catch {
-    return { kind: "failure", code: options.signal.aborted ? "ABORTED" : signal.aborted ? "TIMEOUT" : "NETWORK_ERROR", http: EMPTY_HTTP };
-  }
-}
 function responseState(prior: MetHttp, result: MetEntityResult, dispatched: number, now: number, validator?: string): MetHttp {
   const http: MetHttp = { ...prior, lastDispatchedAt: dispatched, lastCheckedAt: now, lastError: null };
   const expires = expiresTime(result.http.expires);
@@ -167,7 +136,10 @@ async function loadState(target: SourceTarget, dates: string[], opts: Options) {
       const prior = claim.http, dispatched = clock();
       if (signal.aborted || dispatched < (prior.nextAllowedAt ?? 0)) { state = await read(); break; }
       const validator = prior.entity && prior.lastModified && !/[\r\n]/.test(prior.lastModified) && Number.isFinite(Date.parse(prior.lastModified)) ? prior.lastModified : undefined;
-      const result = await fetchEntity(target, opts, validator), now = clock();
+      const result = await fetchMetEntity(target, {
+        clock, userAgent: opts.userAgent, ifModifiedSince: validator, fetcher: opts.fetcher, signal,
+      });
+      const now = clock();
       const http = responseState(prior, result, dispatched, now, validator);
       const entity = http.entity;
       method = result.kind === "not-modified" ? "not-modified" : "fetch";

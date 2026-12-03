@@ -10,7 +10,7 @@ import { CandidateHandoffSchema, CandidateRecoverySchema, GenerationVersionsSche
 import type { JournalStore } from './index';
 import { AttemptDiagnostics } from './diagnostics';
 import { materializeEvidence, decodeArtifact, type ArtifactObject, type EvidenceRecord } from './artifacts';
-import { ComputationInputsSchema, WeatherValidationSchema, reconstructVerifiedWeather, checkVerificationDigest } from './reuse';
+import { ComputationInputsSchema, WeatherValidationSchema, reconstructVerifiedWeather, validateWeatherReceipt, checkVerificationDigest } from './reuse';
 
 // Fixed journal-only allowlist: no pg_restore of accounts, site config, knowledge or whole application DB.
 const columns = {
@@ -249,10 +249,17 @@ async function validateBackup<B,A,P,G>(store: JournalStore<B,A,P,G>, input: AnyJ
       if (e && row.projection !== null && digest(row.projection)!==digest(e.projection)) fail('RESTORE_INVALID');
     } else {
       try {
-        if (!e || !row.projection || row.computation_identity !== e.computation_identity || !row.computation_identity) fail('RESTORE_INVALID');
+        if (!e || row.projection === null) fail('RESTORE_INVALID');
         const verification=parsePublic(WeatherValidationSchema,row.verification);
-        reconstructVerifiedWeather(logicalEvidence.get(e!.id as string)!.weather,verification);
-        if (checkVerificationDigest({checkId:row.id as string,placeId:row.place_id as string,localDate:row.local_date as string,checkSequence:sequence,weatherCheckedAt:new Date(row.checked_at as string).toISOString(),evidenceId:row.evidence_id as string,projection:row.projection,computationIdentity:row.computation_identity as string,verification}) !== row.verification_digest) fail('RESTORE_INVALID');
+        const weather=logicalEvidence.get(e!.id as string)!.weather;
+        if (row.computation_identity === null) {
+          if (!v5 || digest(row.projection)!==digest(e!.projection)) fail('RESTORE_INVALID');
+          validateWeatherReceipt(weather,verification);
+        } else {
+          if (row.computation_identity !== e!.computation_identity) fail('RESTORE_INVALID');
+          reconstructVerifiedWeather(weather,verification);
+        }
+        if (checkVerificationDigest({checkId:row.id as string,placeId:row.place_id as string,localDate:row.local_date as string,checkSequence:sequence,weatherCheckedAt:new Date(row.checked_at as string).toISOString(),evidenceId:row.evidence_id as string,projection:row.projection,computationIdentity:row.computation_identity as string|null,verification}) !== row.verification_digest) fail('RESTORE_INVALID');
       } catch { fail('RESTORE_INVALID'); }
     }
     const checkJobs=data.journal_jobs.filter(j=>j.check_id===row.id);

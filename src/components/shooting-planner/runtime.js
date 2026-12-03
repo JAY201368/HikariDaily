@@ -1166,9 +1166,16 @@ export function mountPlanner(root, options) {
     if (button.hasAttribute('data-reference-new') || button.dataset.referencePlan) {
       rememberChange();
       let plan = store.plans.find(item => item.id === button.dataset.referencePlan);
-      if (!plan) { plan = blankPlan(pendingReference.label); plan.location = pendingReference.location; plan.date = pendingReference.localDate; store.plans.push(plan); }
+      const { reference, genre } = pendingReference;
+      if (!plan) {
+        plan = blankPlan(reference.label);
+        plan.location = reference.location;
+        plan.date = reference.localDate;
+        plan.genre = genre;
+        store.plans.push(plan);
+      }
       plan.references ||= [];
-      plan.references.push(clone(pendingReference));
+      plan.references.push(clone(reference));
       plan.updatedAt = Date.now();
       state.planId = plan.id; state.spread = 0;
       byId('reference-dialog').close(); save(); render(); toast('已收进计划');
@@ -1764,8 +1771,8 @@ export function mountPlanner(root, options) {
       latestReference = reference;
       if (changed && !inlineComposition && !pointerSelection && !annotation && !document.activeElement?.matches('[data-inline]')) render();
     },
-    receiveReference(reference) {
-      pendingReference = reference;
+    receiveReference(reference, genre) {
+      pendingReference = { reference, genre };
       byId('reference-choices').innerHTML = '<button class="new-plan-button" data-reference-new>新建计划并收录</button>' + store.plans.map(plan => `<button class="plan-entry" data-reference-plan="${escapeHtml(plan.id)}">${escapeHtml(plan.title || '未命名拍摄计划')}</button>`).join('');
       byId('reference-dialog').showModal();
     },

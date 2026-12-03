@@ -1,35 +1,85 @@
 import "server-only";
-import { excludesOutdoor } from "../../domain/photography/risks";
-import type { Briefing, Genre } from "../../domain/types";
-import { genreNarrativeSchema, type GenreNarrative } from "../../domain/workspace/advice";
+import type { Genre } from "../../domain/types";
+import { shanghaiDate, windowStatus } from "../../domain/time";
+import type { ReadableJournal } from "../../shared/journal-read";
+import { genreNarrativeSchema, type AdviceConstraints, type GenreNarrative } from "../../domain/workspace/advice";
 import type { KnowledgeContext, KnowledgeEvidence } from "../../domain/workspace/knowledge";
 import { applicable, evidenceReference, referenceKey } from "./knowledge";
 export const GENRES: Genre[] = ["landscape", "portrait", "street"];
-export function adviceContext(base: Briefing, genre: Genre): KnowledgeContext {
-  const advice = base.advice[genre];
-  const windows = advice.recommendedWindows.filter(w => w.status !== "past" && Date.parse(w.end) > Date.parse(base.generatedAt));
-  const hours = base.hours.filter(h => Date.parse(h.end) > Date.parse(base.generatedAt) && (!windows.length || windows.some(w => Date.parse(h.start) < Date.parse(w.end) && Date.parse(h.end) > Date.parse(w.start))));
-  const distinct = (values: string[]) => [...new Set(values)];
+const distinct = <T>(values: T[]) => [...new Set(values)];
+const overlaps = (left: { start: string; end: string }, right: { start: string; end: string }) =>
+  Date.parse(left.start) < Date.parse(right.end) && Date.parse(left.end) > Date.parse(right.start);
+
+function selectedWindows(base: ReadableJournal, genre: Genre) {
+  return base.projection.windows.filter(w => w.genre === genre && base.projection.mainWindowIds.includes(w.id)
+    && w.qualification === "eligible" && !w.short && w.status !== "past" && w.remainingRange !== null)
+    .map(w => ({ ...w, remainingRange: w.remainingRange! }));
+}
+
+export function adviceContext(base: ReadableJournal, genre: Genre): KnowledgeContext {
+  const windows = selectedWindows(base, genre);
+  const current = { start: base.projectedAt, end: base.weather.hours.at(-1)!.end };
+  const ranges = windows.length ? windows.map(w => w.remainingRange) : [current];
+  const hours = base.weather.hours.filter(hour => ranges.some(range => overlaps(hour, range)));
   // Unknown/stale/conflicting weather cannot establish a positive condition.
   const metricKnown = (name: "cloudTotal" | "visibility" | "precipitation") => hours.length > 0 && hours.every(h => h.weather[name].state === "ok" && h.weather[name].value !== null);
-  const characters = hours.length ? distinct(hours.map(h => h.light.character)) : ["unknown"];
+  const characters: string[] = hours.length ? distinct(hours.map(h => h.light.character)) : ["unknown"];
   if (!metricKnown("cloudTotal")) characters.push("unknown");
   const weather: string[] = [];
   if (metricKnown("visibility") && hours.every(h => h.weather.visibility.value! >= 10000)) weather.push("clear-distance");
   if (metricKnown("precipitation") && hours.every(h => h.weather.precipitation.value! > 0)) weather.push("rain-forecast");
   if (!weather.length) weather.push("unknown");
-  const risks = distinct(hours.flatMap(h => excludesOutdoor(h.risks) ? h.risks.filter(r => r.code !== "air-quality").map(r => r.code) : []));
-  return { genre, phases: hours.length ? distinct(hours.map(h => h.light.phase)) : ["unknown"], characters: distinct(characters), weather, equipment: [], aesthetics: [], risks };
+  const risks: string[] = base.projection.risks.filter(r => r.code !== "air-quality" && ranges.some(range => overlaps(r, range))).map(r => r.code);
+  if (base.projection.eligibility.some(e => e.qualification === "blocked" && ranges.some(range => overlaps(e.range, range)))) risks.push("outdoor-blocked");
+  return { genre, phases: hours.length ? distinct(hours.map(h => h.light.phase)) : ["unknown"], characters: distinct(characters), weather, equipment: [], aesthetics: [], risks: distinct(risks) };
 }
-export function buildAdviceFacts(base: Briefing, genre: Genre) {
-  const a = base.advice[genre], context = adviceContext(base, genre);
+
+export function adviceConstraints(base: ReadableJournal, genre: Genre): AdviceConstraints {
+  const windows = selectedWindows(base, genre);
+  const genreWindows = base.projection.windows.filter(w => w.genre === genre);
   return {
-    [`${genre}:context`]: { locationId: base.location.id, localDate: base.localDate, generatedAt: base.generatedAt, state: base.state, context },
-    [`${genre}:timing`]: { timing: a.timing, when: base.interpretation.genres[genre].when, status: base.interpretation.genres[genre].status, windows: a.recommendedWindows.map(w => ({ start: w.start, end: w.end, status: w.status })) },
-    [`${genre}:light`]: { light: a.light, phases: context.phases, characters: context.characters },
-    [`${genre}:conditions`]: { limitations: a.limitations, risks: base.interpretation.risks.map(r => ({ code: r.code, status: r.status, start: r.start, end: r.end })), dataNote: base.interpretation.dataNote, sunset: { ...base.sunsetOpportunity, reasons: undefined, limitations: undefined } },
-    [`${genre}:film`]: a.film,
+    status: windows.some(w => w.status === "ongoing") ? "now" : windows.length || genreWindows.some(w => w.status !== "past" && base.projection.waitingWindowIds.includes(w.id)) ? "upcoming" : genreWindows.some(w => w.status === "past") ? "passed" : "none",
+    timing: windows.length ? `主推时段 ${windows.length} 段` : "无主推时段",
+    limitations: distinct([...genreWindows.flatMap(w => w.blockers), ...base.projection.unknowns]),
+    film: base.body.editorial?.chapters[genre]?.film ?? null,
+    dataNote: base.weather.interpretation.dataNote,
+    risks: base.projection.risks,
   };
+}
+
+export function buildAdviceFacts(base: ReadableJournal, genre: Genre) {
+  const context = adviceContext(base, genre);
+  const constraints = adviceConstraints(base, genre);
+  const windows = selectedWindows(base, genre).slice(0, 3).map(w => ({ id: w.id, ...w.remainingRange, status: w.status }));
+  const sunset = base.projection.sunset;
+  return {
+    [`${genre}:context`]: { locationId: base.location.id, localDate: base.localDate, projectedAt: base.projectedAt, state: base.weather.state, context },
+    [`${genre}:timing`]: { timing: constraints.timing, status: constraints.status, windows },
+    [`${genre}:light`]: { phases: context.phases, characters: context.characters },
+    [`${genre}:conditions`]: {
+      risks: constraints.risks.map(({ code, start, end }) => ({ code, start, end })),
+      limitations: constraints.limitations.slice(0, 3),
+      dataNote: constraints.dataNote,
+      sunset: { state: sunset.selection.state, physicalLevel: base.body.sunset.overall.level },
+    },
+    [`${genre}:film`]: constraints.film,
+  };
+}
+
+function hasFutureSunset(base: ReadableJournal) {
+  const sunset = base.observer.solar.sunset;
+  const selection = base.projection.sunset.selection.state;
+  return !!sunset && Date.parse(sunset) > Date.parse(base.projectedAt)
+    && (selection === "available" || selection === "nearby");
+}
+
+export function adviceTimingValid(base: ReadableJournal, genre: Genre, now: number) {
+  const prior = Date.parse(base.projectedAt);
+  const crosses = (instant: string | null) => instant !== null && prior < Date.parse(instant) && now >= Date.parse(instant);
+  const solar = base.observer.solar;
+  return shanghaiDate(now) === base.localDate
+    && !crosses(solar.sunrise) && !crosses(solar.sunset)
+    && selectedWindows(base, genre).every(({ range: { start, end } }) => windowStatus(start, end, prior) === windowStatus(start, end, now));
 }
 // Match the relation asserted by a clause. A negative word alone says nothing
 // about whether prose is a disclaimer: missing inputs, risks, source types and
@@ -121,7 +171,7 @@ export function hasDefensiveDisclaimer(text: string) {
  * Ground observations require explicit conditional wording; a forecast never proves wet ground.
  * This guard is conservative, not a general natural-language truth oracle (see quality README).
  */
-export function unsafeAdviceText(text: string, context: KnowledgeContext, base: Briefing) {
+export function unsafeAdviceText(text: string, context: KnowledgeContext, base: ReadableJournal) {
   const normalized = text.normalize("NFKC").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f]/gu, "");
   if (hasDefensiveDisclaimer(text)) return true;
   text = normalized;
@@ -144,31 +194,33 @@ export function unsafeAdviceText(text: string, context: KnowledgeContext, base: 
   if (/柔光|散射光|漫射光/u.test(text) && !all(context.characters, "diffuse")) return true;
   if (/夜间|夜景|入夜/u.test(text) && !all(context.phases, "night")) return true;
   if (/远景.{0,6}(清晰|通透)|清晰.{0,6}远景|通透|远山清楚|看清远/u.test(text) && !context.weather.includes("clear-distance")) return true;
-  if (/霞光|落日|夕阳|夕照/u.test(text) && (Date.parse(base.solar.sunset ?? "") <= Date.parse(base.generatedAt) || !base.solar.sunset || base.sunsetOpportunity.status === "unknown")) return true;
+  if (/霞光|落日|夕阳|夕照/u.test(text) && !hasFutureSunset(base)) return true;
   // A blocking risk in the selected hours requires explicitly indoor actions for the subject/light/viewpoint below.
   if (context.risks.length && /户外|河岸|山顶|岸边|露天|街头|街道|行走|出发|外出/u.test(text)) return true;
   // The film type/sensitivity are authoritative objects; prose cannot select an alternative.
   const filmTypes = text.match(/彩色负片|黑白负片|彩色反转片/gu) ?? [];
   const sensitivities = text.match(/较高感|中感|低感/gu) ?? [];
-  if (filmTypes.some(t => !Object.values(base.advice).some(a => a.film.type === t))) return true;
-  if (sensitivities.some(t => !Object.values(base.advice).some(a => a.film.sensitivity === t))) return true;
+  const chapters = Object.values(base.body.editorial?.chapters ?? {});
+  if (filmTypes.some(t => !chapters.some(chapter => chapter?.film.type === t))) return true;
+  if (sensitivities.some(t => !chapters.some(chapter => chapter?.film.sensitivity === t))) return true;
   return false;
 }
-export function validateGenreNarrative(input: unknown, base: Briefing, genre: Genre, knowledge: KnowledgeEvidence[]): { narrative: GenreNarrative | null; reason: string | null } {
+export function validateGenreNarrative(input: unknown, base: ReadableJournal, genre: Genre, knowledge: KnowledgeEvidence[]): { narrative: GenreNarrative | null; reason: string | null } {
   const parsed = genreNarrativeSchema.safeParse(input);
   if (!parsed.success) return { narrative: null, reason: "INVALID_STRUCTURE_OR_LENGTH" };
   const narrative = parsed.data, context = adviceContext(base, genre), facts = buildAdviceFacts(base, genre);
+  const film = base.body.editorial?.chapters[genre]?.film;
   const allowed = new Map(knowledge.filter(k => applicable(k, context)).map(k => [referenceKey(evidenceReference(k)), k]));
   const topics: Record<keyof GenreNarrative, string[]> = { timing: ["subject", "alternative", "night", "light", "direct"], light: ["light", "direct", "night", "alternative", "viewpoint"], subject: ["subject", "alternative", "night"], composition: ["composition", "alternative"], viewpoint: ["viewpoint", "alternative"], alternative: ["alternative"], film: ["film"] };
   for (const [key, facet] of Object.entries(narrative) as [keyof GenreNarrative, GenreNarrative[keyof GenreNarrative]][]) {
     if (facet.factIds.some(id => !(id in facts))) return { narrative: null, reason: "INVALID_FACT_REFERENCE" };
     if (facet.knowledge.some(r => !allowed.has(referenceKey(r))) || !facet.knowledge.some(r => allowed.get(referenceKey(r))?.topics.some(t => topics[key].includes(t)))) return { narrative: null, reason: "INVALID_KNOWLEDGE_REFERENCE" };
     if (unsafeAdviceText(facet.text, context, base) || unsafeAdviceText(facet.short, context, base)) return { narrative: null, reason: "UNSUPPORTED_OR_PROHIBITED_CLAIM" };
-    if ((facet.text.match(/彩色负片|黑白负片|彩色反转片/gu) ?? []).some(t => t !== base.advice[genre].film.type)
-      || (facet.text.match(/较高感|中感|低感/gu) ?? []).some(t => t !== base.advice[genre].film.sensitivity)) return { narrative: null, reason: "FILM_CONTRACT_MISMATCH" };
+    if ((facet.text.match(/彩色负片|黑白负片|彩色反转片/gu) ?? []).some(t => t !== film?.type)
+      || (facet.text.match(/较高感|中感|低感/gu) ?? []).some(t => t !== film?.sensitivity)) return { narrative: null, reason: "FILM_CONTRACT_MISMATCH" };
     if (context.risks.length && ["subject", "light", "viewpoint"].includes(key) && !/室内/u.test(facet.text)) return { narrative: null, reason: "RISK_REQUIRES_INDOOR_ACTION" };
     for (const claim of facet.claims) {
-      if ((claim === "direct-light" && !context.characters.every(c => c === "direct")) || (claim === "diffuse-light" && !context.characters.every(c => c === "diffuse")) || (claim === "night" && !context.phases.every(p => p === "night")) || (claim === "clear-distance" && !context.weather.includes("clear-distance")) || (claim === "rain-forecast" && !context.weather.includes("rain-forecast")) || (claim === "sunset-future" && (!base.solar.sunset || Date.parse(base.solar.sunset) <= Date.parse(base.generatedAt) || base.sunsetOpportunity.status === "unknown"))) return { narrative: null, reason: "CLAIM_CONDITION_MISMATCH" };
+      if ((claim === "direct-light" && !context.characters.every(c => c === "direct")) || (claim === "diffuse-light" && !context.characters.every(c => c === "diffuse")) || (claim === "night" && !context.phases.every(p => p === "night")) || (claim === "clear-distance" && !context.weather.includes("clear-distance")) || (claim === "rain-forecast" && !context.weather.includes("rain-forecast")) || (claim === "sunset-future" && !hasFutureSunset(base))) return { narrative: null, reason: "CLAIM_CONDITION_MISMATCH" };
     }
   }
   // Full advice must supply distinct actions, not repeat the same generic paragraph in every facet.

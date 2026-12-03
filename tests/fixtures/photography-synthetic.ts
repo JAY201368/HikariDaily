@@ -1,7 +1,7 @@
 import { createSnapshot, normalizeSources, SOURCE_IDS } from "../../src/domain/normalization";
 import type { SourceTarget } from "../../src/domain/normalization";
 import type { Metric, LightAssessment, Source, WeatherMetricName } from "../../src/domain/types";
-import { syntheticBriefing } from "./domain-synthetic";
+import { syntheticLocation, syntheticSource } from "./domain-synthetic";
 import { calculateSolarEvents } from "../../src/domain/solar";
 import { createDayHours } from "../../src/domain/time";
 import { createSunsetSamplingPlan, SUNSET_MODEL_VERSION, SUNSET_SOURCE_ID } from "../../src/domain/photography/sunset-input";
@@ -11,14 +11,14 @@ import type { SunsetCloudField } from "../../src/domain/photography/sunset-input
 export const PHOTOGRAPHY_FIXTURE_NOTICE = "人工合成规则fixture；不验证真实气象、许可、覆盖或晚霞准确率。";
 export const PHOTO_DATE = "2026-10-23";
 export const PHOTO_NOW = "2026-10-23T12:00:00+08:00";
-export const photoLocation = { ...syntheticBriefing().location, name: "人工合成上海规则样例" };
+export const photoLocation = { ...syntheticLocation, name: "人工合成上海规则样例" };
 export const photoSolar = calculateSolarEvents(PHOTO_DATE, photoLocation);
 export function photoMetric<T extends number>(value: T | null, sourceId: string = SOURCE_IDS.weather): Metric<T> {
   return { value, state: value === null ? "missing" : "ok", sourceIds: value === null ? [] : [sourceId], notes: [] };
 }
 export function photoDay(now = PHOTO_NOW) {
   const target = { locationId: photoLocation.id, localDate: PHOTO_DATE, latitude: photoLocation.latitude, longitude: photoLocation.longitude };
-  const source: Source = { ...syntheticBriefing().sources[0], id: SOURCE_IDS.weather, status: "ok", fetchedAt: now,
+  const source: Source = { ...syntheticSource, id: SOURCE_IDS.weather, status: "ok", fetchedAt: now,
     validFrom: `${PHOTO_DATE}T00:00:00+08:00`, validTo: "2026-10-24T00:00:00+08:00" };
   const snapshot = createSnapshot(source, "artificial-rule-v1", target, PHOTOGRAPHY_FIXTURE_NOTICE);
   const air = createSnapshot({ ...source, id: SOURCE_IDS.air }, "artificial-air-v1", target, PHOTOGRAPHY_FIXTURE_NOTICE);

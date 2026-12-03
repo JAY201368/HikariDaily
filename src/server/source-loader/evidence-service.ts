@@ -6,7 +6,7 @@ import { compareEvidenceSeries, evidenceCoverage, evidenceSampleTimes } from "..
 import { shanghaiDate } from "../../domain/time";
 import { evidenceDigest, weatherEvidenceId, type EvidenceRequestIdentity } from "../cache/evidence-key";
 import type { WeatherLease, WeatherRuntimeStore } from "../cache/weather-runtime";
-import { MAX_SOURCE_AGE_MS, type SharedSourceStore } from "../cache/source-store";
+import { MAX_SOURCE_AGE_MS } from "../cache/source-store";
 import { EVIDENCE_ADAPTER_VERSION, EVIDENCE_PROFILES } from "../providers/weather-evidence/fields";
 import { parseWeatherEvidence, type EvidenceBatch } from "../providers/weather-evidence/adapter";
 import { partitionCacheKey, productionEvidencePartitions, weatherRequestUnits, type EvidencePartition } from "../providers/weather-evidence/partitions";
@@ -15,8 +15,7 @@ import { loadModelMetadata, METADATA_READY_DELAY_MS, METADATA_VALID_MS, meteredE
 import { MetadataIdentitySchema, MetadataValidationSchema, WeatherRuntimeErrorSchema, createWeatherValidation, type MetadataIdentity, type MetadataValidation, type SourceValidation, type WeatherRuntimeError, type WeatherValidation } from "./validation";
 import { readEvidenceRuntimeConfig, readSourceConfig, type EvidenceRuntimeConfig, type SourceConfig } from "./config";
 import { EVIDENCE_ASSEMBLY_TIMEOUT_MS, createWeatherEvidenceLoader, type WeatherEvidenceRequest, type WeatherEvidenceDependencies } from "./evidence";
-import { injectedMetStore, loadMetEvidenceRange } from "./met-retention";
-import type { SourceFetcher } from "./types";
+import { loadMetEvidenceRange } from "./met-retention";
 import { createPostgresWeatherRuntimeStore } from "../cache/weather-runtime";
 import { createPostgresMetForecastStore, type MetForecastStore } from "../cache/met-forecast-store";
 
@@ -30,8 +29,8 @@ export const RuntimeEvidenceRecordSchema = z.strictObject({
 });
 type Record = z.infer<typeof RuntimeEvidenceRecordSchema>;
 export type WeatherEvidenceServiceDependencies = {
-  metStore?: MetForecastStore | null; runtimeStore?: WeatherRuntimeStore | null; hourlyStore?: SharedSourceStore | null; clock?: () => number;
-  fetcher?: typeof fetch; metFetcher?: SourceFetcher; config?: SourceConfig; runtimeConfig?: EvidenceRuntimeConfig;
+  metStore?: MetForecastStore | null; runtimeStore?: WeatherRuntimeStore | null; clock?: () => number;
+  fetcher?: typeof fetch; config?: SourceConfig; runtimeConfig?: EvidenceRuntimeConfig;
   fixture?: WeatherEvidenceDependencies["fixture"];
 };
 export type ValidatedWeatherEvidence = { evidence: WeatherEvidence; validation: WeatherValidation };
@@ -224,7 +223,7 @@ export function createWeatherEvidenceService(deps: WeatherEvidenceServiceDepende
       };
       const loadMet = async (): Promise<PartitionResult> => {
         const fail = (code: WeatherRuntimeError) => unavailable("met-observer", "met-norway", code);
-        const store = deps.metStore === undefined ? injectedMetStore(deps.hourlyStore) : deps.metStore;
+        const store = deps.metStore;
         if (!store && !runtimeStore) return fail("PERSISTENCE_UNAVAILABLE");
         if (!config.enabled.crosscheck) return fail("SOURCE_DISABLED");
         if (!config.metUserAgent) return fail("MET_IDENTITY_REQUIRED");
@@ -232,7 +231,7 @@ export function createWeatherEvidenceService(deps: WeatherEvidenceServiceDepende
         try {
           const result = await loadMetEvidenceRange(request, {
             store, clock, signal: controller.signal, userAgent: config.metUserAgent,
-            fetcher: deps.fetcher, legacyFetcher: deps.metFetcher,
+            fetcher: deps.fetcher,
           });
           const { series, failures } = result;
           const missingRanges = failures.flatMap(f => f.field ? [{ field: f.field, range: f.range, code: f.code }] : []);

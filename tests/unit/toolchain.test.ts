@@ -15,8 +15,8 @@ describe("foundation toolchain", () => {
 
   it("server-renders the no-location state without weather placeholders", async () => {
     const html = renderToStaticMarkup(await HomePage({}));
-    expect(html).toContain("尚未选择地点");
-    expect(html).toContain("请选择中国大陆城市或区域");
+    expect(html).toContain("日刊投递登记单");
+    expect(html).toContain("输入城市或区县");
     expect(html).not.toContain('id="newspaper"');
     expect(html).not.toMatch(/°C|μg|PM2\.5|晴天/);
   });

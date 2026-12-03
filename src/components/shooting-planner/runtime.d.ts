@@ -9,7 +9,7 @@ export type PlannerRuntime = {
   refresh(): void;
   replace(notebook: Notebook): void;
   setReference(reference: Reference | null): void;
-  receiveReference(reference: Reference): void;
+  receiveReference(reference: Reference, genre: string): void;
   destroy(): void;
 };
 export function mountPlanner(root: ShadowRoot, options: {

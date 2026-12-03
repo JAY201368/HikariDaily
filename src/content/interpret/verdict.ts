@@ -269,7 +269,7 @@ const FIELD_NAMES: [keyof Hour["weather"], string][] = [
   ["temperature", "气温"], ["precipitation", "降水"], ["cloudTotal", "云量"], ["windSpeed", "风"], ["visibility", "能见度"], ["weatherCode", "天气类型"],
 ];
 /** One plain sentence about what is missing or weaker than usual; null when nothing is. */
-export function dataNote(context: Context): string | null {
+export function dataNote(context: Pick<Context, "hours" | "sources" | "now">): string | null {
   const { hours, sources, now } = context;
   const status = (id: string) => sources.find((source) => source.id === id)?.status;
   const notes: string[] = [];

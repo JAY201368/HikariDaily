@@ -7,24 +7,23 @@ import { compareEvidenceSeries, evidenceCoverage, evidenceSampleTimes } from "..
 import { shanghaiDate } from "../../domain/time";
 import { evidenceCacheKey, evidenceDigest, weatherEvidenceId, type EvidenceRequestIdentity } from "../cache/evidence-key";
 import { EvidenceRecordSchema, type EvidenceRecord, type WeatherEvidenceStore } from "../cache/evidence-store";
-import { MAX_SOURCE_AGE_MS, REVALIDATE_MS, retryAfterTime, type SharedSourceStore } from "../cache/source-store";
+import { MAX_SOURCE_AGE_MS, REVALIDATE_MS, retryAfterTime } from "../cache/source-store";
 import { EMPTY_HTTP, ENDPOINTS, fetchEvidenceSource } from "../providers/shared/http";
 import { EVIDENCE_ADAPTER_VERSION, EVIDENCE_PROFILES, evidenceFields, type EvidenceProfile } from "../providers/weather-evidence/fields";
 import { parseWeatherEvidence, type EvidenceBatch } from "../providers/weather-evidence/adapter";
 import { weatherEvidenceRequest, withEvidenceOrigin } from "../providers/weather-evidence/request";
 import { abortable } from "./abortable";
 import { readSourceConfig, type SourceConfig } from "./config";
-import { injectedMetStore, loadMetEvidenceRange } from "./met-retention";
+import { loadMetEvidenceRange } from "./met-retention";
 import type { MetForecastStore } from "../cache/met-forecast-store";
-import type { SourceFetcher } from "./types";
 
 export const EVIDENCE_REQUEST_TIMEOUT_MS = 15_000;
 export const EVIDENCE_ASSEMBLY_TIMEOUT_MS = 60_000;
 const RequestSchema = z.strictObject({ target: SourceTargetSchema, range: TimeRangeSchema, samplingPlan: SamplingPlanSchema, run: EvidenceRunSchema });
 export type WeatherEvidenceRequest = EvidenceRequestIdentity & { signal?: AbortSignal; /** Absolute epoch milliseconds. */ deadline?: number };
 export type WeatherEvidenceDependencies = {
-  metStore?: MetForecastStore | null; store?: WeatherEvidenceStore | null; hourlyStore?: SharedSourceStore | null;
-  clock?: () => number; fetcher?: typeof fetch; config?: SourceConfig; metFetcher?: SourceFetcher;
+  metStore?: MetForecastStore | null; store?: WeatherEvidenceStore | null;
+  clock?: () => number; fetcher?: typeof fetch; config?: SourceConfig;
   /** Explicit fixtures only: live failures never activate this path. */
   fixture?: (request: EvidenceRequestIdentity, now: number) => EvidenceBatch;
 };
@@ -143,11 +142,11 @@ export function createWeatherEvidenceLoader(deps: WeatherEvidenceDependencies = 
         const metWork = async (): Promise<EvidenceBatch> => {
           if (request.run.kind === "exact-run" || !request.samplingPlan.points.some((p) => p.latitude === request.target.latitude && p.longitude === request.target.longitude)) return { series: [], failures: [] };
           try {
-            const store = deps.metStore === undefined ? injectedMetStore(deps.hourlyStore) : deps.metStore;
+            const store = deps.metStore;
             const code = !config.enabled.crosscheck ? "SOURCE_DISABLED" : !config.metUserAgent ? "MET_IDENTITY_REQUIRED" : !store ? "CACHE_UNAVAILABLE" : null;
             if (code) return {series:[],failures:[{sourceId:"met-norway",field:null,pointId:null,range:request.range,code,message:`MET 天气来源：${code}`}]};
             return await withEvidenceOrigin(new URL(ENDPOINTS.met).origin, controller.signal, () => loadMetEvidenceRange(request,
-              {store:store!,clock,signal:controller.signal,userAgent:config.metUserAgent!,fetcher:deps.fetcher,legacyFetcher:deps.metFetcher}));
+              {store:store!,clock,signal:controller.signal,userAgent:config.metUserAgent!,fetcher:deps.fetcher}));
           } catch {
             const code = controller.signal.aborted ? cancellation() : "PERSISTENCE_FAILED";
             return {series:[],failures:[{sourceId:"met-norway",field:null,pointId:null,range:request.range,code,message:`MET 天气来源：${code}`}]};

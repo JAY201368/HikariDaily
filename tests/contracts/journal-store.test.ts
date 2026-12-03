@@ -251,6 +251,77 @@ database('journal storage isolated PostgreSQL concurrency and recovery',()=>{
     expect(await store.claim({kind:'check',leaseMs:60000})).toBeNull();
     expect((await head(id)).jobs).toContainEqual({kind:'check',status:'failed',attempt:4});
   });
+  async function openRun(lease: Lease, status: 'running'|'assembled') {
+    const runId = randomUUID();
+    await pool.query(`INSERT INTO journal_v2_runs(run_id,job_id,place_id,local_date,generation_version,evidence_id,
+      config_version,knowledge_digest,protocol_version,deadline_at,status,created_at,updated_at)
+      VALUES($1,$2,$3,$4,$5,$6,1,$7,'journal-pipeline-v3',$8,$9,$10,$10)`,
+      [runId,lease.jobId,lease.placeId,lease.localDate,lease.generationVersion,lease.evidenceId,digest([]),nowPlus(600_000),status,now()]);
+    return runId;
+  }
+  it.each(['terminal failure','lease exhaustion','supersession'] as const)('closes open checkpoints on %s',async reason=>{
+    const id=await place();
+    await checked(id);
+    let lease=await claim('generate');
+    const runId=await openRun(lease,'running');
+    if (reason==='terminal failure') await store.failAttempt(lease,{code:'timeout'},undefined,{terminal:true});
+    else if (reason==='supersession') await store.requireGeneration(key(id),{evidenceId:lease.evidenceId!,versions:versions({prompt:'new-version'})});
+    else {
+      for (const wait of [60_000,300_000,900_000]) {
+        clock+=60_000+wait;
+        lease=await claim('generate');
+      }
+      clock+=60_000;
+      expect(await store.claim({kind:'generate',leaseMs:60_000})).toBeNull();
+    }
+    const status=reason==='supersession'?'superseded':'failed';
+    expect(await store.inspectJob(lease.jobId)).toMatchObject({status,v3Runs:[{runId,status,updatedAt:nowPlus(0)}]});
+  });
+  it('clears active failures on success, closes an assembled run and preserves the item and attempt history',async()=>{
+    const id=await place();
+    await store.enqueueCurrentCheck(id);
+    const firstCheck=await claim('check');
+    await store.failAttempt(firstCheck,{code:'timeout'});
+    clock+=60_000;
+    const check=await claim('check');
+    await store.completeCheck(check,{weather:weather(id),analysis,projection:{asOf:nowPlus(0),phases:[],risk:'none'},generation:versions()});
+    expect(await store.inspectJob(check.jobId)).toMatchObject({status:'completed',failure:null,
+      attempts:[{failure:{code:'timeout'}},{failure:null}],v3Runs:[]});
+    const first=await claim('generate');
+    const runId=await openRun(first,'assembled'), updatedAt=nowPlus(0);
+    await pool.query(`INSERT INTO journal_v2_items(run_id,item_key,kind,state,payload_json,updated_at)
+      VALUES($1,'unit:landscape','section','REPAIR_PENDING',$2,$3),($1,'chief-editor','review','FAILED',$4,$3)`,
+      [runId,{state:'CORRECTION',attempts:2,issues:['missing reference']},updatedAt,{state:'FAILED',envelopeIssues:['invalid review envelope']}]);
+    await store.failAttempt(first,{code:'worker-error'});
+    expect(await store.inspectJob(first.jobId)).toMatchObject({status:'retry_wait',v3Runs:[{status:'assembled'}]});
+    clock+=60_000;
+    const lease=await claim('generate');
+    await store.transition(lease,'generating');
+    const candidate=await store.saveCandidate(lease,body,{generatedAt:nowPlus(0),runs:[]});
+    await store.transition(lease,'validating');
+    await store.validateCandidate(lease,{passed:true,version:'v1'});
+    const operation={operationId:randomUUID(),expectedDigest:candidate.digest};
+    await pool.query(`CREATE FUNCTION reject_run_close() RETURNS trigger LANGUAGE plpgsql AS
+      $$ BEGIN RAISE EXCEPTION 'checkpoint close failed'; END $$`);
+    await pool.query('CREATE TRIGGER reject_run_close BEFORE UPDATE ON journal_v2_runs FOR EACH ROW EXECUTE FUNCTION reject_run_close()');
+    try {
+      await expect(store.publish(lease,operation)).rejects.toThrow('checkpoint close failed');
+      expect((await head(id)).edition).toBeNull();
+      expect(await store.inspectJob(lease.jobId)).toMatchObject({status:'ready',failure:{code:'worker-error'},v3Runs:[{status:'assembled'}]});
+    } finally {
+      await pool.query('DROP TRIGGER reject_run_close ON journal_v2_runs');
+      await pool.query('DROP FUNCTION reject_run_close()');
+    }
+    await store.publish(lease,operation);
+    expect(await store.inspectJob(lease.jobId)).toMatchObject({
+      status:'published',failure:null,attempts:[{failure:{code:'worker-error'}},{failure:null}],
+      v3Runs:[{runId,status:'completed',protocolVersion:'journal-pipeline-v3',createdAt:updatedAt,updatedAt:nowPlus(0),
+        technicalRetriesUsed:0,usage:{calls:0},items:[
+          {itemKey:'chief-editor',issues:['invalid review envelope']},
+          {itemKey:'unit:landscape',kind:'section',physicalState:'REPAIR_PENDING',logicalState:'CORRECTION',
+            attempts:2,repairCount:1,issues:['missing reference'],updatedAt}]}],
+    });
+  });
   for(const crashed of ['leased','generating','validating','ready'] as const)it(`recovers generate crash at ${crashed} without accepting its old candidate/fence`,async()=>{
     const id=await place();await checked(id);const old=await claim('generate');
     if(crashed!=='leased')await store.transition(old,'generating');

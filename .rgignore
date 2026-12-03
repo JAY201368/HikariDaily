@@ -1,3 +1,6 @@
 # Historical evidence is retrieved explicitly, not mixed into ordinary code search.
 docs/archive/
 docs/workflow/archive/
+prototype/review/
+research/interpretation/evaluation/T09-PROTOCOL-*.md
+research/interpretation/T09-RESULTS.generated.md

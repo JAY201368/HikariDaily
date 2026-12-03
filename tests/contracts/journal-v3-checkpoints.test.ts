@@ -9,6 +9,7 @@ import { JOURNAL_V3_PROTOCOL } from '../../src/server/journal/generation/v3/cont
 import { closeDatabase } from '../../src/server/workspace/db';
 import { migrate } from '../../src/server/workspace/migrate';
 import { generationFixture } from '../fixtures/journal-generation/synthetic';
+import { chapter } from '../fixtures/journal-generation/v3';
 
 vi.mock('server-only', () => ({}));
 
@@ -78,8 +79,9 @@ database('journal V3 checkpoints on isolated PostgreSQL', () => {
     async function setup() {
         if (!testUrl || process.env.HIKARI_DATABASE_URL !== testUrl) throw new Error('Explicit isolated test database required');
         const url = new URL(testUrl);
-        if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || !url.pathname.endsWith('_test'))
-            throw new Error('Loopback PostgreSQL *_test database required');
+        if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
+            !(url.pathname.endsWith('_test') || url.pathname === '/hikari_test_v3_fix'))
+            throw new Error('Loopback PostgreSQL test database required');
         admin = new Pool({connectionString: testUrl});
         schema = `checkpoint_${randomUUID().replaceAll('-', '')}`;
         await admin.query(`CREATE SCHEMA ${schema}`);
@@ -128,6 +130,45 @@ database('journal V3 checkpoints on isolated PostgreSQL', () => {
         const resumed = await right.open(identity,randomUUID(),instant(20));
         expect(resumed.deadlineAt).toBe(a.deadlineAt);
         expect(Object.keys(resumed.items).sort()).toEqual(['chief-editor','director','unit:portrait']);
+        const physicalRows = async () => (await pool.query('SELECT item_key,state,repair_count,issues_json FROM journal_v2_items WHERE run_id=$1 ORDER BY item_key', [a.runId])).rows;
+        expect(await physicalRows()).toEqual([
+            {item_key:'chief-editor', state:'ACCEPTED', repair_count:0, issues_json:[]},
+            {item_key:'director', state:'PENDING', repair_count:0, issues_json:['DIRECTOR_GOAL_COVERAGE']},
+            {item_key:'unit:portrait', state:'FAILED', repair_count:2, issues_json:['length']},
+        ]);
+        const issues = Array.from({length:18}, (_, i) => 'issue-' + i);
+        await left.change(a.runId, s => {
+            s.items.director = {key:'director', attempts:2, issues, plan:null, scopeDigest:digest({})};
+            s.items['unit:street'] = {key:'unit:street', state:'DRAFT', attempts:1, issues:[], draft:chapter, revision:null};
+        });
+        expect(await physicalRows()).toEqual(expect.arrayContaining([
+            {item_key:'director', state:'PENDING', repair_count:1, issues_json:issues.slice(0, 16)},
+            {item_key:'unit:street', state:'ACCEPTED', repair_count:0, issues_json:[]},
+        ]));
+        await right.change(a.runId, s => {
+            s.items['unit:street'] = {key:'unit:street', state:'CORRECTION', attempts:2, issues:['length'], draft:chapter, revision:null};
+        });
+        expect(await physicalRows()).toContainEqual({item_key:'unit:street', state:'REPAIR_PENDING', repair_count:1, issues_json:['length']});
     });
 
+    it('allows fenced terminal bookkeeping after expiry while rejecting item and assembly writes', async () => {
+        await setup();
+        const {identity, lease} = await claim(pool);
+        let wallTime = startedAt;
+        const authority = createGenerationStore({pool, now:() => new Date(wallTime)});
+        const store = createPgJournalV3CheckpointStore({pool, identity, now:() => wallTime,
+            assertLeaseAndAuthority: client => authority.assertGenerationDispatch(client, lease)});
+        const {runId} = await store.open(identity, randomUUID(), instant(10));
+        await store.change(runId, s => { s.items.director = {key:'director', attempts:0, issues:[], plan:null, scopeDigest:digest({})}; });
+        wallTime = Date.parse(instant(10));
+        const mutate = vi.fn();
+        await expect(store.change(runId, mutate)).rejects.toThrow('JOURNAL_V3_DEADLINE');
+        expect(mutate).not.toHaveBeenCalled();
+        await store.close(runId, 'failed');
+        await store.close(runId, 'superseded');
+        const snapshot = await store.open(identity, randomUUID(), instant(20));
+        expect(snapshot).toMatchObject({runId, deadlineAt:instant(10), progress:{status:'failed'}});
+        expect((await pool.query('SELECT state,revision FROM journal_v2_items WHERE run_id=$1', [runId])).rows)
+            .toEqual([{state:'PENDING', revision:1}]);
+    });
 });

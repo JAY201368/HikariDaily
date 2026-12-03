@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "shared-journal-read-v1",
+  "schemaVersion": "shared-journal-read-v2",
   "status": "published",
   "backgroundUpdating": false,
   "location": {

@@ -6,8 +6,22 @@ import { createJournalScheduler } from '../src/server/journal/scheduler';
 import { diagnosticCode } from '../src/server/journal/store/diagnostics';
 import { journalSocketPath } from '../src/server/journal/runtime/wake';
 import { closeDatabase } from '../src/server/workspace/db';
-import { publicDemoEnabled } from '../src/server/public-demo';
 import { nextEditionSlotStartMs } from '../src/shared/journal-schedule';
+import { buildRevision } from '../next.config';
+import { publicDemoEnabled } from '../src/server/public-demo';
+import { pruneWeatherStorage } from '../src/server/cache/maintenance';
+
+// Error names, messages and causes can originate in provider responses.
+const errorNames = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError', 'AbortError', 'TimeoutError',
+    'ZodError', 'SiteModelError', 'JournalStoreError', 'DatabaseError', 'AggregateError']);
+function errorDetails(error: unknown) {
+    return {
+        code: diagnosticCode(error),
+        errorName: error instanceof Error && errorNames.has(error.name) ? error.name : 'UnknownError',
+        causeCode: error instanceof Error && error.cause != null ? diagnosticCode(error.cause) : null,
+    };
+}
+const timestamp = () => new Date().toISOString();
 const visitCutoff = process.env.HIKARI_LOCAL_JOURNAL_VISITS_SINCE;
 const visitedSince = visitCutoff === undefined ? undefined : new Date(visitCutoff);
 if (visitedSince && !Number.isFinite(visitedSince.getTime()))
@@ -19,7 +33,7 @@ const scheduler = createJournalScheduler({
     onError: (error, lease) =>
         console.error(JSON.stringify({
             event: 'journal-worker-error',
-            code: diagnosticCode(error),
+            at: timestamp(), ...errorDetails(error),
             ...(lease ? { jobId: lease.jobId, placeId: lease.placeId, localDate: lease.localDate, attempt: lease.attempt, fence: lease.fence } : {}),
         })),
 });
@@ -31,14 +45,24 @@ let timer: NodeJS.Timeout | null = null;
 let timerVersion = 0;
 let lastTickStartedAt = Date.now();
 const report = (event: string, error: unknown) =>
-    console.error(JSON.stringify({ event, code: diagnosticCode(error) }));
+    console.error(JSON.stringify({ event, at: timestamp(), ...errorDetails(error) }));
+
+let maintenance: Promise<void> | null = null;
+function maintainStorage() {
+    if (maintenance || stop.signal.aborted) return;
+    maintenance = (async () => {
+        const counts = await pruneWeatherStorage(scheduler.store.pool());
+        if (Object.values(counts).some(count => count > 0))
+            console.info(JSON.stringify({ event: 'weather-storage-pruned', at: timestamp(), ...counts }));
+    })().catch(error => report('weather-storage-prune-failed', error)).finally(() => { maintenance = null; });
+}
 async function scheduleRetry() {
     if (stop.signal.aborted) return;
     const version = ++timerVersion;
     try {
         const due = await nextRetryAt(scheduler.store, visitedSince, true);
         if (stop.signal.aborted || version !== timerVersion) return;
-        const localSlot = publicDemoEnabled() ? nextEditionSlotStartMs(lastTickStartedAt) : Infinity;
+        const localSlot = process.env.HIKARI_PUBLIC_DEMO === '1' ? nextEditionSlotStartMs(lastTickStartedAt) : Infinity;
         const wakeAt = Math.min(due?.getTime() ?? Infinity, localSlot);
         if (timer) clearTimeout(timer);
         timer = null;
@@ -105,8 +129,11 @@ await new Promise<void>((resolve, reject) => {
     server.listen(path, resolve);
 });
 await chmod(path, 0o600);
+console.info(JSON.stringify({ event: 'journal-worker-started', at: timestamp(), buildRevision, publicDemo: process.env.HIKARI_PUBLIC_DEMO === '1' }));
+const initialMaintenance = setTimeout(maintainStorage, 60_000);
+const maintenanceInterval = setInterval(maintainStorage, 3_600_000);
 // Checks remain independent throughout a 15-minute call or a six-hour drain.
-// The demo's periodic wake also recovers from transient timer-query failures.
+// Idle workers wait for the short cron or the public demo's own edition timer.
 const hourly = setInterval(() => {
     if (publicDemoEnabled() || checking || generating) wake();
 }, 60000);
@@ -115,9 +142,11 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const)
     process.once(signal, async () => {
         stop.abort();
         clearInterval(hourly);
+        clearTimeout(initialMaintenance);
+        clearInterval(maintenanceInterval);
         if (timer) clearTimeout(timer);
         server.close();
-        await Promise.all([checking, generating]);
+        await Promise.all([checking, generating, maintenance]);
         await rm(path, { force: true });
         await closeDatabase();
         process.exit(0);

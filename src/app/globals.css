@@ -97,6 +97,21 @@ body.static .journey{height:auto;padding:110px 24px 50px;max-width:1168px;margin
 .pocket-watch .state-line{position:static;margin-top:12px;padding:0;border:0}
 .static-pocket-paper{position:absolute;left:183px;top:478px;width:560px;height:380px;padding:24px 30px;background:var(--paper-image);border:1px solid #b9aa87;transform:scale(.42);transform-origin:0 0;z-index:32;pointer-events:none;display:none}
 .static .static-pocket-paper{display:block}
+.folded-paper-masthead{
+  --masthead-rule-double:.19em;--masthead-rule-gap:.07em;--masthead-rule-fine:.045em;
+  display:block;text-align:center;white-space:nowrap;
+  font:900 64px/1.15 var(--serif);letter-spacing:.15em;text-indent:.15em;color:#30291e;
+}
+.folded-paper-masthead::after,.delivery-packet::after,.mobile-packet-face::after,.mobile-folded-paper::after{
+  content:"";display:block;margin:0 6%;height:var(--masthead-rule-gap,2px);
+  border-top:var(--masthead-rule-double,4px) double #544937;
+  border-bottom:var(--masthead-rule-fine,1px) solid #85795e;
+}
+/* The compact scene turns the packet a quarter turn as it enters the bag. */
+.compact #folding .folded-paper-masthead{
+  position:absolute;top:50%;left:14px;width:calc(var(--fold-paper-height) / 2);font-size:88px;
+  transform:rotate(-90deg) translateX(-50%);transform-origin:0 0;
+}
 .static-pocket-book{left:655px;top:310px;width:96.6px;height:128.1px;transform-origin:0 0}
 .static-pocket-book>.cover-front{transform:scale(.21)}
 body.static .bag-scene{height:840px}
@@ -382,8 +397,8 @@ dialog::-webkit-scrollbar,dialog ::-webkit-scrollbar{display:none}
 .hour-open:hover{color:var(--red)}
 .hour-open:focus-visible{outline:2px solid var(--red);outline-offset:-1px}
 .hours-marks{min-height:16px;display:flex;flex-direction:column;align-items:center;gap:2px;font:700 10px/1.35 var(--sans);white-space:nowrap}
-.hour-now{color:#783427}.hour-chosen{color:#8d5431}.hour-recommendation{color:#365c3c}.hour-risk{color:#873b2b;font-size:13px;line-height:1}
-.hour-chosen::before,.hour-recommendation::before{content:'';display:inline-block;width:4px;height:4px;margin-right:2px;vertical-align:2px;border-radius:50%;background:currentColor}
+.hour-now{color:#783427}.hour-recommendation{color:#365c3c}.hour-risk{color:#873b2b;font-size:13px;line-height:1}
+.hour-recommendation::before{content:'';display:inline-block;width:4px;height:4px;margin-right:2px;vertical-align:2px;border-radius:50%;background:currentColor}
 .hours-swatch{display:block;height:5px;margin:0 1px 4px;border:0;background:#e6dfce}
 .hours-swatch i{display:block;height:100%;border:0}
 .hours-swatch :is(.sky-rain,.sky-showers,.sky-drizzle,.sky-sleet){background:#8fa1ae}
@@ -398,6 +413,7 @@ dialog::-webkit-scrollbar,dialog ::-webkit-scrollbar{display:none}
 .hours-temp-curve{display:block;width:100%;height:36px}
 .hours-temp-curve path{fill:none;stroke:#9f573e;stroke-width:1.5;vector-effect:non-scaling-stroke}
 .hours-temp-curve ellipse{fill:#9f573e}
+.hours-temp-curve rect{fill:none}
 .hours-temp-curve .hour-current{fill:#ebd9ae}
 .hours-temp-curve .hour-selected{fill:#b370561a;stroke:#ad654d;stroke-width:1;vector-effect:non-scaling-stroke}
 .hours-temp-curve .hour-current.hour-selected{fill:#e9c894}
@@ -637,19 +653,14 @@ noscript [data-source-record]{pointer-events:none;text-decoration:none!important
 
 @media(max-width:1099px),(max-height:819px){.book-page>.page-number{left:23px;right:23px}}
 
-/* Private narrative lives beside the physical objects; printed pages keep their fixed measure. */
-.advice-status{position:relative;z-index:80;margin:80px auto 0;padding:8px 18px;width:min(1120px,calc(100% - 32px));display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;font:12px/1.7 var(--sans);background:#eee6d4;border:1px solid #a18e6860}
-.advice-status a{text-decoration:underline;text-underline-offset:3px}.advice-status .text-button{font-size:12px}
-.advice-generation-status{position:relative;z-index:80;width:min(1120px,calc(100% - 32px));margin:8px auto;font:12px/1.8 var(--sans)}.advice-generation-status summary{cursor:pointer;min-height:32px}.advice-generation-status ul{margin:0;padding:12px 30px;background:#eee6d4;border:1px solid #a18e6860}
+/* Static reading and print keep full chapter evidence outside the fixed paper pages. */
 .full-advice-reading{display:none}.static .full-advice-reading{display:block;max-width:960px;margin:70px auto;padding:0 28px}
 .full-advice-reading>.advice-detail{background:var(--paper-image);margin-bottom:30px;padding:32px;box-shadow:2px 4px 12px #3b2c1920;overflow-wrap:anywhere}
 .full-advice-reading h2{font-size:28px}.full-advice-reading h3{margin:24px 0 10px}.full-advice-reading p{margin:8px 0;line-height:1.9}.full-advice-reading ul{padding-left:22px}
-.advice-origin{color:var(--red);font:12px/1.7 var(--sans)}.advice-evidence{border-top:1px solid #9b8967;margin-top:26px;padding-top:6px;font:12px/1.8 var(--sans)}
-.advice-evidence details{margin:12px 0}.advice-evidence summary{cursor:pointer;min-height:36px}.advice-evidence article{padding:12px;border-left:2px solid #a18e68;margin:8px 0;overflow-wrap:anywhere}
 @media(min-width:1100px) and (min-height:820px){.site-header{gap:15px;padding-inline:24px}.site-header nav{gap:15px}.brand span{display:none}.fixture-label{padding-left:14px}}
-@media(max-width:1099px),(max-height:819px){.site-header{gap:10px;padding-inline:16px}.advice-status{margin-top:115px}.full-advice-reading{padding:0 16px!important}.full-advice-reading>.advice-detail{padding:24px}.compact .site-header{grid-template-columns:auto 1fr auto auto auto}}
+@media(max-width:1099px),(max-height:819px){.site-header{gap:10px;padding-inline:16px}.full-advice-reading{padding:0 16px!important}.full-advice-reading>.advice-detail{padding:24px}.compact .site-header{grid-template-columns:auto 1fr auto auto auto}}
 .site-header .header-actions{display:flex;align-items:center;gap:16px;margin-left:auto;flex:none}
-@media print{.advice-status{display:none}.full-advice-reading{display:block}}
+@media print{.full-advice-reading{display:block}}
 /* T10: the newspaper journey ends at a stable bag; peers move only on request. */
 body.peer-objects:not(.static) .journey{height:calc(100svh + 3.2 * 100svh)}
 body.peer-objects.compact:not(.static) .journey{height:370svh}
@@ -701,7 +712,12 @@ body.peer-objects .peer-reader[data-object=subscription] .subscription{flex-shri
  body.peer-objects .subscription.peer-docked{left:180px;top:265px;transform:scale(.14) rotate(-5deg)}
  .handbook-pull{left:237px;top:153px;width:64px;height:38px}
  .subscription-pull{left:180px;top:276px;width:35px;height:24px}
- body.peer-objects .static-pocket-paper{left:166px}
+ body.peer-objects.compact .static-pocket-paper{
+   left:80px;top:262px;width:110px;height:66px;padding:3px 0;transform:none;
+ }
+ .compact .static-pocket-paper .folded-paper-masthead{
+   font-size:13px;--masthead-rule-double:3px;--masthead-rule-gap:1px;--masthead-rule-fine:1px;
+ }
  .peer-reader{width:calc(100vw - 12px)}.peer-toolbar{height:60px;gap:12px;padding:0 8px;font-size:11px;flex-wrap:wrap;justify-content:space-between}.peer-toolbar>span{display:none}
  .peer-surface{height:calc(100% - 60px);padding:15px 12px 28px}
  body.peer-objects .peer-reader .handbook{margin:0!important;width:100%!important;height:auto!important;min-height:1220px;perspective:2400px;perspective-origin:0 305px}
@@ -852,6 +868,10 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 .journal-book-guide{display:block;margin-top:12px}
 .journal-paper .column-title{margin:0 0 7px;font:700 19px/1.5 var(--serif);border-bottom:3px double #85775d;padding-bottom:4px}
 .journal-dispatch>p{margin:0 0 7px;font:15px/1.85 var(--serif);text-indent:2em;overflow-wrap:anywhere}
+.journal-dispatch>p:first-of-type{text-indent:0}
+.journal-dispatch>p:first-of-type::first-letter{
+  float:left;margin-inline-end:.18em;font-size:2.55em;line-height:1.32;
+}
 .journal-guide-item{padding:6px 0;border-bottom:1px solid var(--paper-rule)}
 .journal-guide-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .journal-guide-head strong{font:700 16px/1.3 var(--serif)}
@@ -1191,7 +1211,7 @@ dialog{overflow-x:hidden}
 .hours-scroll,.source-table-scroll,.sunset-heatmap-scroll{position:relative}
 #detail:has(.hours-matrix-sheet){width:min(1160px,calc(100vw - 32px));padding-inline:22px}
 .hours-scroll{--metric-width:68px;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scroll-padding-inline-start:var(--metric-width)}
-.hours-matrix{width:100%;min-width:960px;border-collapse:separate;border-spacing:0;table-layout:fixed;font:11px/1.35 var(--sans);color:#302b23;background:#f6f0e1}
+.hours-matrix{width:100%;min-width:0;border-collapse:separate;border-spacing:0;table-layout:fixed;font:11px/1.35 var(--sans);color:#302b23;background:#f6f0e1}
 .hours-matrix th,.hours-matrix td{text-align:center;padding:5px 1px;border-bottom:1px solid #b6a98f88;overflow-wrap:anywhere}
 .hours-matrix th:first-child{width:var(--metric-width);padding-left:8px;padding-right:4px;text-align:left;font-size:11px}
 .hour-open{min-height:28px;font:700 12px var(--mono)}
@@ -1372,8 +1392,10 @@ html[data-input-modality="pointer"] :is(button,a,summary,[tabindex],.hours-scrol
   }
   .mobile-fold-sheet .fold-row.lower>.lower-back {padding:0;border:0}
   .mobile-packet-face,.mobile-folded-paper {
-    color:#514632;background:var(--paper-image);border:1px solid #a59980;border-block:3px double #9a8b70;
-    font:700 12px/1.8 var(--serif);text-align:right;padding:0 5px 22px;transform-origin:0 0;
+    --masthead-rule-double:3px;--masthead-rule-gap:1px;
+    color:#30291e;background:var(--paper-image);border:1px solid #a59980;border-block:3px double #9a8b70;
+    font:900 12px/1.8 var(--serif);text-align:center;letter-spacing:.15em;text-indent:.15em;
+    padding:0 5px 17px;transform-origin:0 0;
     box-shadow:1px 2px 0 #c9bda5,2px 4px 3px #5b493333;
   }
   .mobile-packet-face {display:block}
@@ -1419,7 +1441,7 @@ html[data-input-modality="pointer"] :is(button,a,summary,[tabindex],.hours-scrol
   .mobile-portrait .subscription-pull {left:var(--slip-left);top:49%;width:26%;height:18%;min-height:48px}
   .mobile-portrait .mobile-folded-paper {
     display:block;position:absolute;left:23%;top:57%;z-index:32;width:23%;min-height:46px;
-    transform:rotate(-5deg);text-align:right;padding:0 5px 22px;border-block:3px double #9a8b70;
+    transform:rotate(-5deg);
   }
   .mobile-portrait .bag-mobile-canvas .static-pocket-paper {display:none}
   .mobile-portrait .peer-pull:focus-visible {outline:2px solid var(--red);outline-offset:2px}
@@ -1469,25 +1491,20 @@ html[data-input-modality="pointer"] :is(button,a,summary,[tabindex],.hours-scrol
   body.peer-objects.mobile-portrait .site-footer {position:relative;inset:auto;visibility:visible;pointer-events:auto;padding:12px 16px calc(20px + env(safe-area-inset-bottom,0px));border-top:1px solid #88765755}
   .mobile-portrait .site-footer button {min-height:44px;font-size:13px}
 
-  body.mobile-portrait dialog:is(#detail,#source-record,#hour-detail),
-  body .location-dialog[open] {
+  body.mobile-portrait dialog:is(#detail,#source-record) {
     width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;padding:0;overflow-y:auto;overflow-x:hidden;
     background-color:var(--paper);background-image:var(--paper-image);
   }
   body.mobile-portrait dialog#detail {scroll-padding-top:calc(var(--dialog-heading-height,60px) + var(--toc-toggle-height,44px) + 12px)}
-  body.mobile-portrait dialog:is(#source-record,#hour-detail) {scroll-padding-top:calc(var(--dialog-heading-height,60px) + 12px)}
-  body.mobile-portrait dialog:is(#detail,#source-record,#hour-detail)>.dialog-top,
-  .location-dialog>.dialog-top {
+  body.mobile-portrait dialog#source-record {scroll-padding-top:calc(var(--dialog-heading-height,60px) + 12px)}
+  body.mobile-portrait dialog:is(#detail,#source-record)>.dialog-top {
     position:sticky;top:0;z-index:10;min-height:52px;margin:0;
     padding:calc(8px + env(safe-area-inset-top,0px)) 16px 8px;
     background:var(--paper-image);border-bottom:1px solid #96866a;
   }
-  .mobile-portrait .dialog-top button,.location-dialog .dialog-top button {min-width:44px;min-height:44px}
-  .mobile-portrait :is(#detail-body,#source-record-body,#hour-detail-body) {padding:16px 16px calc(28px + env(safe-area-inset-bottom,0px))}
-  body .location-dialog[open] {display:flex;flex-direction:column;top:var(--picker-top,0px);height:min(100dvh,var(--picker-height,100dvh))}
-  .location-dialog .picker {padding:0 16px calc(24px + env(safe-area-inset-bottom,0px));overflow-y:auto}
+  .mobile-portrait .dialog-top button {min-width:44px;min-height:44px}
+  .mobile-portrait :is(#detail-body,#source-record-body) {padding:16px 16px calc(28px + env(safe-area-inset-bottom,0px))}
   .picker-search {display:flow-root;position:sticky;top:0;z-index:1;background:var(--paper-image)}
-  .location-dialog .picker input {font-size:16px}
   .mobile-portrait #detail .detail-shell {display:block}
   .mobile-portrait .detail-toc {
     top:var(--dialog-heading-height,60px);z-index:5;max-height:50dvh;padding:0;border:0;
@@ -1513,7 +1530,7 @@ html[data-input-modality="pointer"] :is(button,a,summary,[tabindex],.hours-scrol
   .mobile-portrait .detail-main section:has(>.hm-readout) :is(.sunset-heatmap-scroll,.hm-legend) {order:1}
   .hm-cell {min-height:36px;min-width:44px}
   .mobile-portrait .hours-scroll {--metric-width:74px}
-  .mobile-portrait .hours-matrix {width:calc(var(--metric-width) + 24 * 50px);min-width:1274px}
+  .mobile-portrait .hours-track {min-width:1288px}
   .mobile-portrait .hour-open {min-height:44px;font-size:13px}
   .mobile-portrait .hours-mobile-instruction {display:inline}
   .mobile-portrait .hours-wide-instruction {display:none}
@@ -1630,4 +1647,58 @@ html[data-input-modality="pointer"] :is(button,a,summary,[tabindex],.hours-scrol
   .mobile-portrait #book-nav [data-genre="2"] {grid-area:street}
   .mobile-portrait #peer-reader #book-nav button {height:44px;font-size:14px}
   .mobile-portrait #peer-reader #book-nav button:disabled {opacity:.55}
+}
+
+/* The lens rides above the hour numbers. Reserve space for its rim at 23:00. */
+.hours-track{position:relative;min-width:940px;padding:27px 14px 0 0}
+.hours-track .hours-marks{margin-top:23px}
+.hours-track .hour-open{text-decoration:none;cursor:pointer}
+.hours-track .hour-open:hover{text-decoration:underline}
+.hour-loupe{
+  position:absolute;z-index:2;top:47px;transform:translate(-50%,-50%);
+  width:60px;height:60px;padding:12px;border-radius:50%;
+  cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
+}
+/* A clear, flared glass foot beneath the raised optical centre. */
+.hour-loupe canvas,.hour-loupe::before,.hour-loupe::after{
+  position:absolute;border-radius:50%;pointer-events:none;
+}
+.hour-loupe canvas{left:-4px;top:0;width:66px;height:66px}
+.hour-loupe::before,.hour-loupe::after{content:"";z-index:1}
+.hour-loupe::before{
+  inset:0 -2px -6px -4px;
+  mask:radial-gradient(circle at 35px 27px,transparent 18px,#000 19px);
+  background:
+    radial-gradient(ellipse at 45% 35%,transparent 49%,#59482c29 62%,#f6fbff38 72%,transparent 77%),
+    conic-gradient(from 5deg,#ebfcff40,#fff1 19%,#fff5 26%,#74959738 32%,#fff1 43%,#fff5 57%,#d2ebe754 65%,#fff2 70%,#fff8 77%,#8c9fa62e 86%,#ebfcff40);
+  box-shadow:inset 0 -1px 1px #594d3880,inset 1px 1px 1px #fff,
+    inset -2px -2px 2px #fff9,0 1px 2px #2d1d1059,2px 5px 7px #38251038;
+}
+.hour-loupe::after{
+  inset:0 2px 6px 4px;
+  background:url('/objects/hikari-loupe-ring.png') center/contain no-repeat;
+  box-shadow:0 1px 0 #68461d,0 3px 4px #30210d55;
+}
+.hour-loupe span{
+  display:block;width:100%;height:100%;border-radius:50%;position:relative;z-index:2;left:1px;top:-3px;
+  background:radial-gradient(circle at 52% 55%,#fff6dc12 20%,#e9dfc720 58%,#b0b4ab66 74%,#665a5480);
+  box-shadow:inset 0 2px 4px #23173699,inset 1px 0 1px #2b9ba9,inset -1px -1px 1px #b1643e;
+}
+.hour-loupe span::after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(ellipse 13px 5px at 40% 15%,#ffffffe6,transparent),linear-gradient(145deg,#a4a9ff70,transparent 43%,transparent 68%,#fff9);transform:rotate(-16deg)}
+.hours-track:has(th[data-hour="0"].hour-selected) .hour-loupe,.hour-loupe.dragging{z-index:3}
+.hour-loupe.dragging{cursor:grabbing;filter:drop-shadow(1px 3px 3px #30231355)}
+html:not([data-input-modality="pointer"]) .hours-track:has(.hour-selected button:focus-visible) .hour-loupe::before{outline:2px solid var(--red);outline-offset:2px}
+#hour-reading{display:grid;grid-template-columns:minmax(105px,auto) 1fr;align-items:start;gap:20px;margin-top:16px;border-top:3px double #a99774;padding:14px 0 0}
+#hour-reading header{border-right:1px solid #b6a98f;padding-right:18px;max-width:15em;font:12px/1.6 var(--sans);color:var(--muted)}
+#hour-reading h3{font:700 26px/1.3 var(--mono);color:var(--red);margin:0 0 3px}
+#hour-reading p{font:14px/1.75 var(--serif);margin:0}
+#hour-reading p+p{margin-top:5px}
+@media(max-width:1023px){
+  .hours-mobile-instruction{display:inline}.hours-wide-instruction{display:none}
+  .hours-mobile-jumps{display:flex;gap:4px;flex-wrap:wrap}
+}
+@media(max-width:767px){
+  .mobile-portrait .hour-loupe{top:55px}
+  #hour-reading{display:block;margin-top:12px;padding-top:10px}
+  #hour-reading header{display:flex;align-items:baseline;gap:12px;max-width:none;border:0;margin-bottom:5px}
 }

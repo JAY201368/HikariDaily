@@ -1,6 +1,5 @@
 import "server-only";
-import type { Briefing } from "../../domain/types";
-import type { BriefingResult } from "./contracts";
+import type { JournalReadResult, SharedJournalRead } from "../../shared/journal-read";
 
 const errors = {
   INVALID_LOCATION: { status: 400, message: "地点参数无效，请使用有效地点 ID。" },
@@ -11,10 +10,7 @@ const errors = {
   BRIEFING_UNAVAILABLE: { status: 503, message: "简报暂时不可用，请稍后重试。" },
 } as const;
 
-export function briefingFailure(code: keyof typeof errors, data: Briefing | null = null): BriefingResult {
+export function briefingFailure(code: keyof typeof errors, journal: SharedJournalRead | null = null): JournalReadResult {
   const { status, message } = errors[code];
-  return { status, data, error: { code, message } };
-}
-export function briefingResult(data: Briefing): BriefingResult {
-  return data.state === "unavailable" ? briefingFailure("WEATHER_UNAVAILABLE", data) : { status: 200, data, error: null };
+  return { status, journal, error: { code, message } };
 }

@@ -9,6 +9,7 @@ import * as persistence from '../../src/server/journal/generation/persistence';
 import * as validation from '../../src/server/journal/generation/validation';
 import { createJournalReader } from '../../src/server/journal/reader';
 import { createJournalScheduler } from '../../src/server/journal/scheduler';
+import { unavailableWeatherRecovery } from '../../src/server/journal/runtime/weather-recovery';
 import * as artifacts from '../../src/server/journal/store/artifacts';
 import { LruCache } from '../../src/server/journal/store/lru';
 import * as reuse from '../../src/server/journal/store/reuse';
@@ -16,6 +17,24 @@ import { weatherAvailability } from '../../src/server/source-loader/place-eviden
 import { createWeatherValidation } from '../../src/server/source-loader/validation';
 import { seedJournalSiteConfig } from '../fixtures/journal-generation/site-config';
 import { fixtureModelProfile, generationFixture, syntheticModel } from '../fixtures/journal-generation/synthetic';
+
+it('recovers transient gaps only when the observer has no usable core weather', () => {
+    const {evidence, now} = generationFixture();
+    const series = evidence.series.find(s => s.field === 'precipitation')!;
+    const failure = {sourceId: 'weather', field: null, pointId: null, range: evidence.requestedRange, code: 'TIMEOUT', message: 'timeout'};
+    evidence.series = [series];
+    evidence.failures = [failure];
+    const recovery = () => unavailableWeatherRecovery(evidence, series.pointId, Date.parse(now));
+    expect(recovery()).toEqual({recoverable: false});
+    series.field = 'relativeHumidity';
+    expect(recovery()).toEqual({recoverable: true, retryAfterMs: 60_000});
+    evidence.failures = [{...failure, pointId: 'distant-point'}];
+    expect(recovery()).toEqual({recoverable: false});
+    evidence.failures = [failure, {...failure, code: 'SOURCE_DISABLED'}];
+    expect(recovery()).toEqual({recoverable: false});
+    evidence.failures = [{...failure, code: 'QUOTA_EXHAUSTED'}];
+    expect(recovery()).toEqual({recoverable: false});
+});
 
 describe('LruCache', () => {
     it('refreshes reads and writes, evicts the oldest entry, and stays bounded', () => {

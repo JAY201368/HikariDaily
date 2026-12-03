@@ -1,0 +1,51 @@
+{
+  "source": {
+    "Stage": "06-editorial-v3-architecture",
+    "Status": "active",
+    "Design": "docs/JOURNAL_PIPELINE_V3_DESIGN.md",
+    "Requirements": "docs/workflow/stages/06-editorial-v3-architecture/REQUIREMENTS.md",
+    "Tasks": "docs/workflow/stages/06-editorial-v3-architecture/TASKS.md",
+    "Progress": "docs/workflow/stages/06-editorial-v3-architecture/PROGRESS.md",
+    "Acceptance": "docs/workflow/stages/06-editorial-v3-architecture/ACCEPTANCE.md",
+    "Prompt": "docs/workflow/stages/06-editorial-v3-architecture/PROMPT_TEMPLATE.md",
+    "Architecture": "docs/ARCHITECTURE.md",
+    "Decisions": "docs/DECISIONS.md",
+    "Instructions": "AGENTS.md"
+  },
+  "archived": {
+    "Stage": "06-editorial-v3-architecture",
+    "Status": "archived",
+    "Design": "docs/JOURNAL_PIPELINE_V3_DESIGN.md",
+    "Requirements": "docs/workflow/archive/06-editorial-v3-architecture/files/docs/workflow/stages/06-editorial-v3-architecture/REQUIREMENTS.md",
+    "Tasks": "docs/workflow/archive/06-editorial-v3-architecture/files/docs/workflow/stages/06-editorial-v3-architecture/TASKS.md",
+    "Progress": "docs/workflow/archive/06-editorial-v3-architecture/files/docs/workflow/stages/06-editorial-v3-architecture/PROGRESS.md",
+    "Acceptance": "docs/workflow/archive/06-editorial-v3-architecture/files/docs/workflow/stages/06-editorial-v3-architecture/ACCEPTANCE.md",
+    "Prompt": "docs/workflow/archive/06-editorial-v3-architecture/files/docs/workflow/stages/06-editorial-v3-architecture/PROMPT_TEMPLATE.md",
+    "Architecture": "docs/workflow/archive/06-editorial-v3-architecture/files/docs/ARCHITECTURE.md",
+    "Decisions": "docs/workflow/archive/06-editorial-v3-architecture/files/docs/DECISIONS.md",
+    "Instructions": "docs/workflow/archive/06-editorial-v3-architecture/files/AGENTS.md"
+  },
+  "source_hashes": {
+    "Requirements": "288dee3cf2cd57a4e565f0efa829d4e9de053e469bf055f30e4cd829cbdeb849",
+    "Tasks": "544478dc19ce7e995fa169cc515ec7dcbef630196c2e6300cf069c46e1b9013f",
+    "Progress": "d276d75d143775d6f902a5b9379ba358a052724c5d1ac698938ef8b4ecaa04c3",
+    "Acceptance": "9080551aaedd5704ce50e8f60918fea8dd4f341ab790855cc6f1cb51b3eb03d2",
+    "Prompt": "5830fd97d87223f25be0dd561279339a45573d462554bd0a6fb1ae0aee4293fc",
+    "Architecture": "fc88ecfdeb21a1f2ddc373a02d035e6a7645d47b6f7f2010711e99299d6b9aeb",
+    "Decisions": "f0e9a8d8e9093acb063d897a2a95387e18bf18322c397ef9a1d8baf761576931",
+    "Instructions": "2c4e43f4a981c34d2cbb88e9cb19502df9218eb324175ae18d3fa728494a6a85"
+  },
+  "additional_source_hashes": {},
+  "snapshot_hashes": {
+    ".stage": "49e4a234686def4e5458bd6107765fbbf06e3fe627d4c725e03e3500b75df35e",
+    "HANDOFF.md": "04cfd01445666edc8aa02f189fbd600e7c3e2186a34c88de9b85910c783fa382",
+    "files/AGENTS.md": "2336137d4756e97b71f9e56d41ca8e64fa979e1def391a63eb8095a3f751a3fe",
+    "files/docs/ARCHITECTURE.md": "8d4d9a0aadf89044562eceeeee2efd8a8994b0a980e279ba17b4ce90fc4a7e9e",
+    "files/docs/DECISIONS.md": "8fdf5deb37a6ab1ecb017626f379a2973b78c50775e5864adff864c1b337c4af",
+    "files/docs/workflow/stages/06-editorial-v3-architecture/REQUIREMENTS.md": "9800d8e50228a2d9c429d48ef7f2fa89d5bb650921cab671b33f714d2b64f508",
+    "files/docs/workflow/stages/06-editorial-v3-architecture/PROMPT_TEMPLATE.md": "59848641a2098ebd9eefeaef4c0d1c9b04b7729aee41d663ba9429e4a2adf50d",
+    "files/docs/workflow/stages/06-editorial-v3-architecture/PROGRESS.md": "6c174998259ce0796cd4903d8f9d6128038ce279876fabe0f052f221bb1b7df6",
+    "files/docs/workflow/stages/06-editorial-v3-architecture/TASKS.md": "1b16dc757d5f1edcf426d4ce76993a90f68c175746b826c7fd0b0140719305a4",
+    "files/docs/workflow/stages/06-editorial-v3-architecture/ACCEPTANCE.md": "650e4aef9f50fe3210c7e16e5be5ac6f4ad6249cd85d1b592355594238d58d5e"
+  }
+}

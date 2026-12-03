@@ -3,7 +3,7 @@ vi.mock("server-only", () => ({}));
 import { HOUR_MS as H } from "../../src/domain/schemas/primitives";
 import { shanghaiDate, shanghaiDayBounds } from "../../src/domain/time";
 import type { WeatherEvidence } from "../../src/domain/schemas/evidence";
-import { compareEvidenceSeries, evidenceCoverage, seriesExpired } from "../../src/domain/normalization/evidence";
+import { compareEvidenceSeries, evidenceCoverage, sampleExpired, seriesExpired } from "../../src/domain/normalization/evidence";
 import { normalizeSources } from "../../src/domain/normalization";
 import { chooseReading } from "../../src/domain/photography/evidence-sampling";
 import { evidenceDigest, weatherEvidenceId } from "../../src/server/cache/evidence-key";
@@ -56,6 +56,28 @@ function setup() {
   };
 }
 describe("coordinate-shared MET forecast retention", () => {
+  it.each(["08:00:00", "08:00:01", "08:06:01"])("leaves the December 1 07:00 hour uncaptured on a %s cold start", async time => {
+    const s = setup(), date = "2026-12-01";
+    const hour = Date.parse(date + "T07:00:00+08:00"), fetched = Date.parse(date + "T" + time + "+08:00");
+    s.time(fetched); s.reply(response(hour, 16, 2));
+    const { snapshot } = await s.day(date);
+    expect(snapshot.hours[7].weather.temperature).toMatchObject({ value: null, notes: ["MET_NOT_CAPTURED"] });
+    expect(snapshot.hours[8].weather.temperature.value).toBe(16);
+    expect(snapshot.hours[9].weather.temperature.notes).toEqual(["OUTSIDE_RESPONSE_COVERAGE_OR_MISSING"]);
+    const state = await s.store.readState(metRequestKey(target.latitude, target.longitude), [date], fetched);
+    expect(state.days[date].rows[hour]).toBeUndefined();
+
+    const request = { ...s.req, target: { ...target, localDate: date }, range: { start: iso(hour), end: iso(hour + 2 * H) } };
+    const { series } = await loadMetEvidenceRange(request, s.opts);
+    for (const field of ["temperature", "precipitation"]) {
+      const [missing, current] = series.find(v => v.field === field)!.samples;
+      expect(missing.reasonCode).toBe("MET_NOT_CAPTURED");
+      // A persisted pre-fix evidence sample has a value and the late download clock.
+      const legacy = { ...missing, state: current.state, reasonCode: null, value: current.value, metCapture: current.metCapture };
+      expect(sampleExpired(legacy, iso(fetched), fetched + 3 * H + 1, 3 * H)).toBe(true);
+      expect(sampleExpired(current, iso(fetched), fetched + 3 * H + 1, 3 * H)).toBe(false);
+    }
+  });
   it("preseeds tomorrow once and rolls its remaining hours at 08:00 and 14:00", async () => {
     const s = setup(), tomorrow = midnight + 24 * H;
     const key = metRequestKey(target.latitude, target.longitude);

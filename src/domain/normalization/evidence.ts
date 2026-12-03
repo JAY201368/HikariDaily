@@ -82,7 +82,8 @@ export function evidenceSampleTimes(range: WeatherEvidence["requestedRange"], pr
 export function sampleExpired(sample: EvidenceSample, seriesFetchedAt: string, now: number, limit: number) {
   if (sample.metCapture) {
     const end = sample.validRange ? Date.parse(sample.validRange.end) : Date.parse(sample.validTime) + HOUR_MS;
-    if (end <= now) return false;
+    const capturedAt = Date.parse(sample.metCapture.fetchedAt);
+    if (Number.isFinite(capturedAt) && capturedAt < end && end <= now) return false;
   } else if (sample.reasonCode === "MET_NOT_CAPTURED") return false;
   const age = now - Date.parse(sample.metCapture?.validatedAt ?? seriesFetchedAt);
   return age < 0 || age > limit;

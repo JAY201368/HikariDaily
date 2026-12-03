@@ -63,7 +63,8 @@ database("isolated PostgreSQL MET HTTP and retained days", () => {
     const opts = { clock: () => start + 8 * HOUR_MS, fetcher: download, userAgent: "HikariSynthetic/1.0 https://github.com/hikari-weather/project", signal: new AbortController().signal };
     const [today, tomorrow] = await Promise.all([loadMetRetainedDay(SOURCE_TARGET, { ...opts, store: a }),
     loadMetRetainedDay({ ...SOURCE_TARGET, localDate: "2026-10-24", latitude: SOURCE_TARGET.latitude + 0.000001, locationId: "geonames:1800163" }, { ...opts, store: b })]);
-    expect(today.snapshot.hours[0].weather.temperature.value).toBe(21);
+    expect(today.snapshot.hours[0].weather.temperature.notes).toEqual(["MET_NOT_CAPTURED"]);
+    expect(today.snapshot.hours[8].weather.temperature.value).toBe(21);
     expect(tomorrow.snapshot.hours[23].weather.temperature.value).toBe(21);
     expect(download).toHaveBeenCalledTimes(1);
     const key = metRequestKey(SOURCE_TARGET.latitude, SOURCE_TARGET.longitude);
@@ -71,6 +72,27 @@ database("isolated PostgreSQL MET HTTP and retained days", () => {
     expect(Object.keys(state.days)).toHaveLength(2);
     expect(state.http.entity?.entitySeq).toBe(1);
     expect(state.http.lastModified).toBe(new Date(start).toUTCString());
+  });
+  it("keeps a December 1 08:06:01 download out of the 07:00 retained hour across pools", async () => {
+    const target = { ...SOURCE_TARGET, localDate: "2026-12-01", latitude: 31.23 };
+    const hour = Date.parse("2026-12-01T07:00:00+08:00"), fetched = hour + HOUR_MS + 361_000;
+    const raw = metFixture();
+    raw.properties.timeseries.forEach((r, i) => { r.time = new Date(hour + i * HOUR_MS).toISOString(); });
+    const opts = { clock: () => fetched, fetcher: async () => Response.json(raw), signal: new AbortController().signal,
+      userAgent: "HikariSynthetic/1.0 https://github.com/hikari-weather/project" };
+    await loadMetRetainedDay(target, { ...opts, store: a });
+    const key = metRequestKey(target.latitude, target.longitude);
+    const { days } = await b.readState(key, [target.localDate], fetched);
+    expect(days[target.localDate].rows[hour]).toBeUndefined();
+    expect(days[target.localDate].rows[hour + HOUR_MS].capture.fetchedAt).toBe(new Date(fetched).toISOString());
+    expect((await loadMetRetainedDay(target, { ...opts, store: b })).snapshot.hours[7].weather.temperature.notes).toEqual(["MET_NOT_CAPTURED"]);
+    // A retained day written by the previous adapter can already contain this late row.
+    const legacy = { ...days[target.localDate].rows[hour + HOUR_MS], validTime: new Date(hour).toISOString() };
+    await first.query(`UPDATE met_forecast_days SET record=jsonb_set(record,$3::text[],$4::jsonb)
+      WHERE request_key=$1 AND local_date=$2`, [key, target.localDate, ["rows", String(hour)], legacy]);
+    const { snapshot } = await loadMetRetainedDay(target, { ...opts, store: b });
+    expect(snapshot.hours[7].metCapture).toBeUndefined();
+    expect(snapshot.hours[7].weather.temperature).toMatchObject({ value: null, notes: ["MET_NOT_CAPTURED"] });
   });
   it("sweeps bounded batches without deleting actively leased HTTP or day rows", async () => {
     await first.query(`INSERT INTO met_forecast_http(request_key,purge_at)

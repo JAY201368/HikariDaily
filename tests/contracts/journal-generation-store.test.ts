@@ -166,7 +166,7 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
         })).rejects.toThrow('JOURNAL_V3_DEADLINE');
         const jobId = prepared.lease.jobId;
         expect((await pool.query('SELECT status FROM journal_v2_runs WHERE job_id=$1', [jobId])).rows)
-            .toEqual([{status: 'assembled'}]);
+            .toEqual([{status: 'failed'}]);
         expect((await pool.query('SELECT 1 FROM journal_candidates WHERE job_id=$1', [jobId])).rowCount).toBe(0);
         const [attempt] = (await store.inspectJob(jobId))!.attempts;
         expect(attempt.generationFailure).toBe('JOURNAL_V3_DEADLINE');
@@ -174,6 +174,33 @@ database('strict generation adapter and immutable audit in isolated PostgreSQL',
             {step: 'generation-failed', reason: 'JOURNAL_V3_DEADLINE'},
             expect.objectContaining({step: 'audit-saved'}),
         ]));
+    });
+    it.each([
+        ['v3-director', 'director', 'not-dispatched', 0],
+        ['v3-author', 'authoring', 'dispatched', 2],
+    ] as const)('retains the dispatch receipt and cause on exhausted %s transport', async (purpose, stage, dispatchState, expectedCalls) => {
+        const prepared = await target('pg-v3-exhausted');
+        const jobId = prepared.lease.jobId;
+        const model = syntheticModel();
+        await expect(executeLeasedJournalGeneration(store, prepared.lease, prepared.input, {
+            ...prepared.dependencies, modelProfile:fixtureModelProfile, callModel:async request => {
+                const execution = await model.model(request);
+                if (request.purpose !== purpose) return execution;
+                await pool.query('UPDATE journal_v2_runs SET technical_retries_used=3 WHERE job_id=$1', [jobId]);
+                execution.receipt!.dispatchState = dispatchState;
+                if (dispatchState === 'not-dispatched') execution.receipt!.usageState = 'not-dispatched';
+                throw new SiteModelError('SITE_MODEL_UNAVAILABLE', undefined, execution);
+            },
+        })).rejects.toThrow('JOURNAL_V3_TECHNICAL_RETRIES_EXHAUSTED');
+        const [attempt] = (await store.inspectJob(jobId))!.attempts;
+        expect(attempt.diagnostics?.map(entry => entry.event)).toEqual(expect.arrayContaining([
+            {step:'v3-call-failed', stage, purpose, code:'SITE_MODEL_UNAVAILABLE', dispatchState,
+                retryClass:'transport', retrying:false, durationMs:5},
+            {step:'generation-failed', reason:'JOURNAL_V3_TECHNICAL_RETRIES_EXHAUSTED', causeCode:'SITE_MODEL_UNAVAILABLE'},
+        ]));
+        expect(attempt.generationFailure).toBe('SITE_MODEL_UNAVAILABLE');
+        expect((await pool.query('SELECT status,usage_summary FROM journal_v2_runs WHERE job_id=$1', [jobId])).rows)
+            .toMatchObject([{status:'failed', usage_summary:{calls:expectedCalls}}]);
     });
     it.each(['SITE_MODEL_INVALID_OUTPUT', 'SITE_MODEL_INVALID_JSON'] as const)('persists failed generation usage for %s without candidate or head', async code => {
         const prepared = await target('pg-failure');

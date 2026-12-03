@@ -1,0 +1,64 @@
+.delivery {
+  min-height:100svh;display:grid;place-items:center;padding:100px 5vw 48px;
+  background:radial-gradient(ellipse at 42% 35%,#fff9e554,transparent 70%);
+}
+.delivery-stage {display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8%;width:min(100%,1020px)}
+.mailbox {position:relative;aspect-ratio:480/508;container-type:inline-size;filter:drop-shadow(3px 7px 4px #372b1c45) drop-shadow(10px 24px 22px #36261c35)}
+.mailbox::before {content:"";position:absolute;inset:14% 3% 67%;background:#10281f;border-radius:7% 7% 0 0;box-shadow:inset 0 4px 2px #688573,inset 0 10px 6px #091c16;clip-path:polygon(5% 0,95% 0,100% 40%,100% 100%,0 100%,0 40%)}
+.mailbox-front {position:absolute;inset:auto 0 0;aspect-ratio:480/408;background:url('/textures/mailbox.svg') center/contain no-repeat}
+.delivery-packet {
+  position:absolute;left:12%;top:0;width:76%;aspect-ratio:1.26;transform-origin:top left;
+  background:var(--paper-image);background-size:auto,650px;border:1px solid #ac9e82;
+  box-shadow:2px 2px #ebdfc8,3px 3px #958870,-2px -2px #e9ddc7,-3px -3px #aa9d86,0 7px 14px #35250f47;
+  text-align:center;font:900 10.4cqw/1.8 var(--serif);letter-spacing:.15em;text-indent:.15em;color:#30291e;
+}
+.delivery-slip {
+  position:relative;transform:rotate(1.6deg);padding:36px 9% 30px;min-height:340px;
+  background:var(--paper-image);background-size:auto,640px;border:1px solid #bcae94;
+  box-shadow:0 2px 3px #4b391f40,4px 16px 25px #45352130,inset 0 0 30px #aa83441a;
+}
+.delivery-slip::before {content:"";position:absolute;inset:11px;pointer-events:none;border:1px solid #994e3f80}
+.delivery-slip h2 {margin:0 0 30px;padding-bottom:16px;text-align:center;font:800 clamp(22px,2.05vw,32px)/1.4 var(--serif);letter-spacing:.16em;color:#74372c;border-bottom:4px double #a16050}
+.delivery-slip label,.delivery-name {font:700 16px/1.6 var(--serif);letter-spacing:.1em}
+.delivery-slip .picker input {display:block;padding:10px 2px;font:20px/1.5 var(--serif);border:0;border-bottom:1px solid #8c5546;border-radius:0;background:transparent;caret-color:var(--red)}
+.delivery-slip input::placeholder {color:#716454}
+.delivery-slip p {font:13px/1.6 var(--sans);margin:12px 0;color:#645342}
+.delivery-slip p:empty {display:none}
+.delivery-slip .hint {margin:23px 0 0;padding-top:12px;border-top:1px solid #ad735e66;font-size:11px}
+.delivery-slip .results {max-height:min(27svh,calc(var(--visible-height,100svh) * .38));overflow:auto;overscroll-behavior:contain}
+.delivery-slip .results button {padding:8px 4px;min-height:48px}
+.delivery-slip .results button:is(:hover,:focus-visible) {background:#86422612;outline-offset:-2px}
+.delivery-slip section[role=alert] button {min-height:44px;color:var(--red);text-decoration:underline;margin-right:15px}
+.delivery-stamp {position:absolute;right:12%;bottom:16%;color:#a63224;border:4px double;padding:3px 10px;font:900 24px/1.4 var(--serif);letter-spacing:.1em;transform:rotate(-12deg);animation:stamp-in .23s ease-out both}
+@keyframes stamp-in {from {opacity:0;transform:rotate(-12deg) scale(1.6)}}
+.delivery:is(.pending,.returning) {position:fixed;inset:0;z-index:90;background:inherit;overflow:hidden}
+body:has(.delivery:is(.pending,.returning)) {overflow:hidden}
+body:has(.delivery:is(.pending,.returning)) .daily-header {z-index:100}
+.delivery[data-reduced=true] .delivery-stamp {animation:none}
+.delivery.pending[data-reduced=true] .mailbox {transition:none;transform:none}
+.pending .mailbox {transform:translateY(18%);transition:transform .43s .22s ease-in-out}
+/* Keep the reading surface covered until the moving sheet lands. */
+.delivery:is(.pending,.returning) {background-color:#dcd6ca}
+.delivery-sheet .fold-face.front {background:var(--paper-image)}
+.opening .delivery-stage {animation:delivery-fade .34s both}
+.opening .mailbox .delivery-packet {visibility:hidden}
+@keyframes delivery-fade {to {opacity:0}}
+.delivery-sheet {position:fixed;left:0;top:0;transform-origin:0 0;transform-style:preserve-3d;pointer-events:none}
+.delivery-sheet .fold-row.lower>.lower-back {padding:0}
+.delivery-sheet .delivery-packet {inset:0 auto auto}
+@media(max-width:767px) {
+  .delivery.returning {top:calc(54px + env(safe-area-inset-top,0px))}
+  .delivery {padding:82px 0 36px;align-items:safe center}
+  .delivery-stage {display:block;width:min(90vw,420px)}
+  .mailbox {width:86%;margin:auto}
+  .delivery-slip {margin-top:-29%;min-height:285px;padding:29px 8% 24px;transform:rotate(-1.5deg)}
+  .delivery-slip h2 {margin-bottom:18px;padding-bottom:12px;font-size:24px}
+  .delivery-slip .hint {margin-top:14px}
+  .delivery-slip .picker input {font-size:18px}
+  .delivery:focus-within .delivery-slip {transform:none}
+  .delivery:focus-within {padding-bottom:max(36px,calc(100svh - var(--visible-height,100svh)))}
+}
+@media(prefers-reduced-motion:reduce) {
+  .delivery-stamp {animation:none}
+  .pending .mailbox {transition:none;transform:none}
+}

@@ -3,6 +3,8 @@ import type { WeatherEvidence } from '../../../domain/schemas/evidence';
 import type { SourceTarget } from '../../../domain/normalization';
 import { calculateSolarEvents } from '../../../domain/solar';
 import { expireJournalWeather } from "./weather-age";
+import { requestUnavailableWeatherRecovery, unavailableWeatherRecovery } from '../runtime/weather-recovery';
+import { isWeatherOnlyPlace } from '../../public-demo';
 import { weatherEvidenceId } from '../../cache/evidence-key';
 import { fuseJournalAnalysis } from '../../../domain/photography/fusion';
 import { createDataOnlyContent } from '../../../content/journal';
@@ -30,7 +32,6 @@ import {
     type CurrentTarget,
 } from '../store/runtime';
 import { assessPublishedContent, projectModelsAt, projectionEvent, verifyPublishedOriginal, type VerifiedPublishedOriginal } from './applicability';
-import { isWeatherOnlyPlace } from '../../public-demo';
 export function emptyJournalModels(
     target: SourceTarget,
     now: string,
@@ -126,6 +127,7 @@ export function createJournalReader(
         const weatherOnly = isWeatherOnlyPlace(key.placeId);
         const now = store.instant().toISOString();
         const currentSlot = scheduledEditionSlot(now);
+        const sameDay = shanghaiDay(new Date(now)) === key.localDate;
         const state = await store.read(key);
         if (state.status !== 'available')
             return {
@@ -247,6 +249,7 @@ export function createJournalReader(
         let currentInputs = inputs;
         let currentKnowledge: KnowledgeSelection[] = [];
         const legacy = !!state.edition && state.edition.payload.body.schemaVersion !== 'journal-content-v2';
+        const editionSlot = state.edition ? editionSlotFromInstant(state.edition.payload.body.asOf) : null;
         let authority =
             !!inputs && !!config?.enabled && config.version === inputs.siteConfigVersion;
         if (inputs && latest && authority && !expired) {
@@ -271,12 +274,13 @@ export function createJournalReader(
         if (
             state.edition && !legacy &&
             currentSlot !== null &&
+            editionSlot === currentSlot &&
             expected &&
             inputs &&
             currentInputs &&
             !expired &&
             authority &&
-            shanghaiDay(new Date(now)) === key.localDate
+            sameDay
         ) {
             const edition = state.edition;
             const cacheKey = `${edition.id}:${edition.digest}:${edition.evidenceId}:${edition.generationAnalysisDigest ?? 'null'}:${JOURNAL_PROMPT_VERSION}:${JOURNAL_VALIDATOR_VERSION}`;
@@ -327,32 +331,27 @@ export function createJournalReader(
         const currentGenerationExists = state.jobs.some(job => job.kind === 'generate');
         const legacyNeedsRefresh = legacy && (state.generation.versions?.prompt !== JOURNAL_PROMPT_VERSION || !currentGenerationExists);
         let refreshEventId: string | null = null;
-        const weatherRefresh =
-            expected &&
-            active &&
-            shanghaiDay(new Date(now)) === key.localDate &&
-            context.registerRefresh !== false &&
-            (expired || (currentSlot !== null && !inputs && config?.enabled))
-                ? await store.requestWeatherRecheck(
-                      key,
-                      { evidenceId: expected.evidenceId, checkSequence: expected.checkSequence },
-                      digest({
-                          kind: expired ? 'source-expired' : 'configuration-enabled',
-                          sources: expired
-                              ? models.evidence.series
-                                    .filter((s) =>
-                                        s.samples.some((v) => v.reasonCode === 'CACHE_EXPIRED'),
-                                    )
-                                    .map((s) => [s.id, s.fetchedAt])
-                              : [],
-                          config: config?.version ?? 0,
-                      }),
-                  ).catch((error: unknown) => {
-                      if ((error as {code?: string}).code !== 'TARGET_CHANGED') throw error;
-                      return null;
-                  })
-                : null;
-        if (weatherRefresh) await options.wake?.();
+        let weatherRefresh = null;
+        if (expected && active && sameDay && context.registerRefresh !== false) {
+            const check = {evidenceId: expected.evidenceId, checkSequence: expected.checkSequence};
+            const nowMs = Date.parse(now);
+            const recovery = !expired && unavailableWeatherRecovery(models.evidence, models.sunset.input.pointId, nowMs, completed?.verification);
+            if (recovery && recovery.recoverable) {
+                weatherRefresh = await requestUnavailableWeatherRecovery(store, key, check, nowMs, recovery.retryAfterMs);
+                if (weatherRefresh?.created) await options.wake?.();
+            } else if (expired || (currentSlot !== null && !inputs && config?.enabled)) {
+                weatherRefresh = await store.requestWeatherRecheck(key, check, digest({
+                    kind: expired ? 'source-expired' : 'configuration-enabled',
+                    sources: expired ? models.evidence.series.filter(s => s.samples.some(v => v.reasonCode === 'CACHE_EXPIRED'))
+                        .map(s => [s.id, s.fetchedAt]) : [],
+                    config: config?.version ?? 0,
+                })).catch((error: unknown) => {
+                    if ((error as {code?: string}).code !== 'TARGET_CHANGED') throw error;
+                    return null;
+                });
+                if (weatherRefresh) await options.wake?.();
+            }
+        }
         // Work registration is a DB-only idempotent side effect. It never renews a visit.
         if (
             !weatherOnly &&
@@ -361,7 +360,7 @@ export function createJournalReader(
             inputs &&
             active &&
             !expired &&
-            shanghaiDay(new Date(now)) === key.localDate &&
+            sameDay &&
             context.registerRefresh !== false &&
             (legacyNeedsRefresh || !authority ||
                 (result &&
@@ -484,26 +483,28 @@ export function createJournalReader(
             ((!weatherOnly && currentSlot !== null) || job.kind === 'check') &&
             ['queued', 'leased', 'retry_wait', 'generating', 'validating', 'ready'].includes(job.status),
         );
+        const recordedEdition = !weatherOnly && state.edition && editionSlot && state.edition.localDate === key.localDate ? {
+            id: state.edition.id,
+            edition: state.edition.edition,
+            slot: editionSlot,
+            contentGeneratedAt: state.edition.contentGeneratedAt,
+            publishedAt: state.edition.publishedAt,
+        } : null;
+        const weatherUpdating = pendingWork || weatherRefresh?.created === true;
         let status: 'published' | 'preparing' | 'updating' | 'data-only' = 'data-only';
         if (result?.applicable) status = 'published';
         else if (weatherOnly) {
             if (!latest) status = 'preparing';
-            else if (pendingWork || weatherRefresh) status = 'updating';
-        } else if (!legacy && (currentSlot === null || config?.enabled) && (pendingWork || refreshEventId))
+            else if (weatherUpdating) status = 'updating';
+        } else if (!legacy && (currentSlot === null || config?.enabled) && (pendingWork || refreshEventId)) {
             status = 'preparing';
-        const recordedEdition = !weatherOnly && state.edition && state.edition.localDate === key.localDate ? {
-            id: state.edition.id,
-            edition: state.edition.edition,
-            slot: editionSlotFromInstant(state.edition.payload.body.asOf),
-            contentGeneratedAt: state.edition.contentGeneratedAt,
-            publishedAt: state.edition.publishedAt,
-        } : null;
+        }
         return {
             // Internal adapters derive legacy observations from this same checked snapshot.
             // Public serialization selects observer fields and excludes the spatial grid.
             models,
             editorialDisabled: !weatherOnly && !config?.enabled,
-            backgroundUpdating: pendingWork || !!refreshEventId || !!weatherRefresh,
+            backgroundUpdating: weatherUpdating || !!refreshEventId,
             status,
             body,
             edition: result?.applicable && state.edition && recordedEdition

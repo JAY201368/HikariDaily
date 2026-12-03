@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createInterpretation } from "../../src/content/interpret";
 import type { Genre } from "../../src/domain/types";
-import { at, run, setAll, sceneBriefing } from "../fixtures/interpret-helpers";
+import { at, run, setAll, sceneAnalysis } from "../fixtures/interpret-helpers";
 import { SCENARIOS } from "../fixtures/interpret-scenes";
 import { photoDay, photoMetric, photoSolar } from "../fixtures/photography-synthetic";
 
@@ -9,8 +9,8 @@ const GENRES: Genre[] = ["landscape", "portrait", "street"];
 const overlaps = (a: { start: string; end: string }, b: { start: string; end: string }) =>
   Date.parse(a.start) < Date.parse(b.end) && Date.parse(b.start) < Date.parse(a.end);
 describe("T15 conclusion and hazard boundaries", () => {
-  it.each(SCENARIOS)("$id builds a complete date-aligned schema-valid browser briefing", scenario => {
-    const b = sceneBriefing(at(9), scenario.edit);
+  it.each(SCENARIOS)("$id builds date-aligned conditions and source facts", scenario => {
+    const b = sceneAnalysis(at(9), scenario.edit);
     expect(b.generatedAt).toBe(at(9)); expect(b.localDate).toBe(at(0).slice(0, 10));
     expect(b.hours).toHaveLength(24); expect(b.warnings.join("")).toContain("演示数据");
     expect(b.solar).toEqual(photoSolar); expect(b.sources.every(source => source.fetchedAt === at(9))).toBe(true);

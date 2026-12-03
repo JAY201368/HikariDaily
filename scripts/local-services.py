@@ -1,5 +1,6 @@
 """Run the local Next.js app and on-demand journal worker together."""
 
+import argparse
 import fcntl
 import hashlib
 import os
@@ -9,8 +10,10 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timezone
-from http.client import HTTPConnection, HTTPException
+from http.client import HTTPConnection, HTTPSConnection, HTTPException
 from pathlib import Path
+from threading import Thread
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 INSTANCE = hashlib.sha256(os.fsencode(ROOT)).hexdigest()[:16]
@@ -44,15 +47,63 @@ def port_is_open():
         return False
 
 
-def homepage_is_ready():
-    connection = HTTPConnection(HOST, PORT, timeout=1)
+def http_ready(url, timeout=1):
+    target = urlsplit(url)
+    if target.scheme not in ("http", "https") or not target.hostname:
+        raise ValueError("Expected an HTTP(S) readiness URL")
+    connection_type = HTTPSConnection if target.scheme == "https" else HTTPConnection
+    connection = connection_type(target.hostname, target.port, timeout=timeout)
     try:
-        connection.request("GET", "/")
+        path = target.path or "/"
+        connection.request("GET", path + ("?" + target.query if target.query else ""))
         return connection.getresponse().status == 200
     except (OSError, HTTPException):
         return False
     finally:
         connection.close()
+
+
+def homepage_is_ready():
+    return http_ready(ORIGIN)
+
+
+def wait_ready(url, timeout):
+    deadline = time.monotonic() + timeout
+    while (remaining := deadline - time.monotonic()) > 0:
+        if http_ready(url, min(remaining, 2)):
+            return
+        time.sleep(min(0.25, max(0, deadline - time.monotonic())))
+    raise RuntimeError("Origin readiness timed out")
+
+
+LOG_BYTES = 10 * 1024 * 1024
+
+
+def rotate_log_if_needed(path, incoming=0, max_bytes=LOG_BYTES, backups=3):
+    if not path.exists() or path.stat().st_size + incoming < max_bytes:
+        return
+    for index in range(backups, 0, -1):
+        source = path if index == 1 else Path(f"{path}.{index - 1}")
+        if source.exists():
+            source.replace(f"{path}.{index}")
+
+
+def start_log(name):
+    path = STATE / f"{name}.log"
+    banner = f"\n=== [{datetime.now(timezone.utc).isoformat()}] starting {name} ===\n"
+    rotate_log_if_needed(path, len(banner.encode()))
+    with path.open("a", encoding="utf-8") as log:
+        log.write(banner)
+    return path
+
+
+def copy_log(stream, path):
+    # Pipes let the supervisor rotate an active child's output without losing its file descriptor.
+    with stream:
+        while chunk := stream.read1(64 * 1024):
+            rotate_log_if_needed(path, len(chunk))
+            with path.open("ab") as log:
+                log.write(chunk)
 
 
 def stop_children(children):
@@ -79,7 +130,7 @@ def stop_children(children):
         child.wait()
 
 
-def supervise(public_demo=False):
+def supervise():
     stopping = False
 
     def request_shutdown(_signal, _frame):
@@ -88,26 +139,28 @@ def supervise(public_demo=False):
 
     signal.signal(signal.SIGTERM, request_shutdown)
     signal.signal(signal.SIGINT, request_shutdown)
-    env = {**os.environ, "HIKARI_JOURNAL_SOCKET": str(WAKE)}
-    if public_demo:
-        env.update(HIKARI_PUBLIC_DEMO="1", NODE_ENV="production")
-        env.pop("HIKARI_LOCAL_JOURNAL_VISITS_SINCE", None)
-        web_command = ["start", "--hostname", "127.0.0.1", "--port", "3310"]
-    else:
-        env.update(
-            HIKARI_APP_ORIGIN=ORIGIN,
-            HIKARI_LOCAL_JOURNAL_VISITS_SINCE=datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
-        )
-        web_command = ["dev", "--hostname", HOST, "--port", str(PORT)]
+    env = {
+        **os.environ,
+        "HIKARI_APP_ORIGIN": ORIGIN,
+        "HIKARI_JOURNAL_SOCKET": str(WAKE),
+        "HIKARI_LOCAL_JOURNAL_VISITS_SINCE": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+    }
     commands = {
-        "web": ["node", "node_modules/next/dist/bin/next", *web_command],
+        "web": ["node", "node_modules/next/dist/bin/next", "dev", "--hostname", HOST, "--port", str(PORT)],
         "worker": [*SERVER_NODE, "scripts/journal-worker.ts"],
     }
 
-    def launch(name, mode):
-        with (STATE / f"{name}.log").open(mode) as log:
-            return subprocess.Popen(commands[name], env=env, stdin=subprocess.DEVNULL,
-                                    stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    readers = {}
+
+    def launch(name):
+        if name in readers:
+            readers[name].join()
+        path = start_log(name)
+        child = subprocess.Popen(commands[name], env=env, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+        readers[name] = Thread(target=copy_log, args=(child.stdout, path), daemon=True)
+        readers[name].start()
+        return child
 
     children = []
     CONTROL.unlink(missing_ok=True)
@@ -119,7 +172,7 @@ def supervise(public_demo=False):
             listener.listen()
             listener.settimeout(0.2)
             for name in commands:
-                children.append(launch(name, "w"))
+                children.append(launch(name))
             retry_web = True
             while not stopping:
                 if children[1].poll() is not None:
@@ -130,21 +183,23 @@ def supervise(public_demo=False):
                     if not retry_web or web_exit == 0:
                         raise RuntimeError("应用已退出")
                     stop_children(children[:1])
-                    children[0] = launch("web", "a")
+                    children[0] = launch("web")
                     retry_web = False
                 try:
                     connection, _ = listener.accept()
-                except socket.timeout:
+                except TimeoutError:
                     continue
                 with connection:
                     connection.settimeout(0.5)
                     try:
                         if connection.recv(16) == b"stop":
                             break
-                    except socket.timeout:
+                    except TimeoutError:
                         pass
     finally:
         stop_children(children)
+        for reader in readers.values():
+            reader.join()
         CONTROL.unlink(missing_ok=True)
         (STATE / "ready").unlink(missing_ok=True)
 
@@ -164,7 +219,7 @@ def start(run_lock):
         raise RuntimeError("请先运行 pnpm install --frozen-lockfile")
     (STATE / "ready").unlink(missing_ok=True)
     subprocess.run([*SERVER_NODE, "scripts/local-journal-model.ts"], check=True)
-    with (STATE / "supervisor.log").open("w") as log:
+    with start_log("supervisor").open("a") as log:
         supervisor = subprocess.Popen(
             [sys.executable, __file__, "supervise"], pass_fds=(run_lock.fileno(),),
             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
@@ -208,6 +263,16 @@ def stop(run_lock):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["wait-ready"]:
+        parser = argparse.ArgumentParser(description="Wait for HTTP 200 from the origin")
+        parser.add_argument("--url", default="http://127.0.0.1:3310/api/health")
+        parser.add_argument("--timeout", type=int, default=45)
+        args = parser.parse_args(sys.argv[2:])
+        try:
+            wait_ready(args.url, args.timeout)
+        except (ValueError, RuntimeError) as error:
+            sys.exit(str(error))
+        sys.exit(0)
     os.chdir(ROOT)
     os.umask(0o077)
     STATE.mkdir(mode=0o700, exist_ok=True)
@@ -216,10 +281,6 @@ if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["supervise"]:
             supervise()
-        elif sys.argv[1:] == ["serve-public-demo"]:
-            with (STATE / "run.lock").open("a") as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                supervise(public_demo=True)
         else:
             with (STATE / "operation.lock").open("a") as operation, (STATE / "run.lock").open("a") as run_lock:
                 fcntl.flock(operation, fcntl.LOCK_EX)

@@ -1,6 +1,6 @@
 import { genreLabels } from '../fact-projection';
 import { z } from 'zod';
-import { FrontPageDispatchSchema, GenreColumnSchema, type Genre, type StablePrefixV3, type UnitId } from './contracts';
+import { FrontPageDispatchSchema, GenreColumnSchema, type EditorialTiming, type Genre, type StablePrefixV3, type UnitId } from './contracts';
 
 export function responseSchema(schema: z.ZodType) {
     return z.toJSONSchema(schema, {target: 'draft-7', io: 'input'});
@@ -25,17 +25,26 @@ export const authorSystem = `你是每日摄影刊物 HikariDaily 的专栏作�
 
 只返回符合约定的 JSON。`;
 
+export const nightAuthorSystem = `你是 HikariDaily 夜刊的专栏作者，像千禧年前后摄影杂志里收机最晚的那位编辑。挑一两个具体画面，写给桌上还摊着底片的朋友。讲清机位、光源、构图或选片时的取舍。
+从事实卡的截稿钟点往后安排拍摄。已经结束的时段只作回顾，预报过的天色保留预报语气。室内可从一盏台灯、一面墙或一个人的侧脸入手。次日准备写器材和练习，天气与光线只用本期给出的事实。
+正文使用自然的北京时间钟点，避开报告用语、免责套话、内部键名、HTML 和链接。只返回符合约定的 JSON。`;
+
 const columnViews = {
     landscape: '盯住大空间里的天色层次、云层开合与前景取舍，交代等待的耐心值不值、什么时候该果断收机。',
     portrait: '盯住人脸和皮肤怎么受光、去哪找干净的遮阴或窗边柔光、背景怎么避开杂乱，口吻像带着模特一起找机位。',
     street: '盯住街道节奏、行人的动态、建筑立面与玻璃金属的反光，写出“边走边看、随手抓拍”的轻快感。',
 };
-const frontSpec = `写本刊头版《今日总编手记》：
+function frontSpec({closedDay, sunsetPast}: Partial<EditorialTiming>) {
+    const focus = closedDay ? '从今晚收机后的一个画面起笔，翻看今天的取舍，再写灯下能拍的小题目或明天装包时要带的一件东西。'
+        : sunsetPast ? '从截稿后仍可拍的场景起笔，写清剩余时段的取舍与机位。'
+        : '第一段把今天的天色和出门体感立住，后面自然串起主推时段的取舍理由与傍晚晚霞值不值得等。';
+    return `写本刊头版《今日总编手记》：
 - headline：一句抓人的纸媒标题（约 10–30 字），点出今天的天气脾气或拍摄主角。
-- paragraphs：2–3 段，合计约 300–400 字。第一段把今天的天色和出门体感立住，后面自然串起主推时段的取舍理由与傍晚晚霞值不值得等。
+- paragraphs：2–3 段，合计约 300–400 字。${focus}
 - genreHighlights：给风光、人像、街拍各写一句 20–40 字的导读，像杂志目录页的编者按，吊起胃口而不重复正文。`;
+}
 
-function columnSpec(genre: Genre) {
+function columnSpec(genre: Genre, closedDay?: boolean) {
     const name = genreLabels[genre];
     return `写本刊「${name}」专栏：
 - lead：一段短导言（约 50–120 字），直接切入今天拍${name}最关键的一个现场判断，不复述全天天气。
@@ -43,11 +52,12 @@ function columnSpec(genre: Genre) {
 - film：选出最趁手的一卷胶片类型（彩色负片/黑白负片/彩色反转片）与感光度（低感/中感/较高感），用 50–120 字写清它在今天这种光线下的实际表现和曝光留意点。
 全文（导言、各节与胶片说明）合计约 500–650 字。
 
-本题材视角侧重：${columnViews[genre]}`;
+本题材视角侧重：${closedDay ? '写一篇收机后的晚间专栏，从今天的底片取舍、室内灯光下能试的拍法或次日准备中选一个切口。已经结束的时段只作回顾。' : columnViews[genre]}`;
 }
 
-export function authorPrompt(prefix: StablePrefixV3, unit: UnitId, keys: readonly string[], issues: readonly string[], revision?: string | null) {
-    const spec = unit === 'front-page' ? frontSpec : columnSpec(unit.slice(8) as Genre);
+export function authorPrompt(prefix: StablePrefixV3, unit: UnitId, keys: readonly string[], issues: readonly string[], revision?: string | null,
+    context: Partial<EditorialTiming> = prefix.timing ?? {}) {
+    const spec = unit === 'front-page' ? frontSpec(context) : columnSpec(unit.slice(8) as Genre, context.closedDay);
     return {system: prefix.system, user: [prefix.user, spec, `knowledgeKeys 最多选 4 个本篇授权键，也可 []。本篇授权：${keys.join('、') || '无'}。`,
         ...issues, ...(revision ? ['请在这份总编直改稿上修正标出的硬约束，保留事实修订：', revision] : [])].join('\n')};
 }

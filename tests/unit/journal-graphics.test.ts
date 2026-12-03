@@ -15,9 +15,9 @@ const sunsetPeak = {
 describe('journal graphics', () => {
     it('positions real solar intervals, the reading clock and the selected hour on the same day', async () => {
         const fixture = sharedJournalFixture();
-        const { data } = await fixture.service(fixture.location.id);
-        const briefing = data!;
-        const html = journalSkyTimelineHtml(briefing, '2026-11-17T09:30:00+08:00', 15);
+        const journal = await fixture.readable();
+        journal.projectedAt = '2026-11-17T09:30:00+08:00';
+        const html = journalSkyTimelineHtml(journal, 15);
         expect(html).toContain('清晨蓝调 05:58–06:08');
         expect(html).toContain('left:24.8809%;width:0.6874%');
         expect(html).toContain('class="tl-now" style="left:39.5833%"');
@@ -28,12 +28,12 @@ describe('journal graphics', () => {
 
     it('stacks overlapping hit areas, clips at day bounds and preserves blocked semantics', async () => {
         const fixture = sharedJournalFixture();
-        const { data, journal } = await fixture.service(fixture.location.id);
-        const first = journal!.body!.timeline.windows[0];
+        const journal = await fixture.readable();
+        const first = journal.body.timeline.windows[0];
         const short = { ...first, id: 'short', range: { start: '2026-11-17T06:00:00+08:00', end: '2026-11-17T06:10:00+08:00' } };
         const next = { ...first, id: 'next', range: { start: short.range.end, end: '2026-11-17T08:00:00+08:00' } };
         const last = { ...first, id: 'last', range: { start: '2026-11-17T23:55:00+08:00', end: '2026-11-18T00:05:00+08:00' }, qualification: 'blocked' as const };
-        const dayStart = Date.parse(data!.hours[0].start);
+        const dayStart = Date.parse(journal.weather.hours[0].start);
         const rows = packOpportunityBars([next, last, short], dayStart);
         expect(rows.map(row => row.map(bar => bar.window.id))).toEqual([['short', 'last'], ['next']]);
         expect(rows[0][0]).toMatchObject({ left: 25, width: 1.8 });
@@ -48,21 +48,21 @@ describe('journal graphics', () => {
 
     it('prefers the last row used by the same goal when several rows are free', async () => {
         const fixture = sharedJournalFixture();
-        const { data, journal } = await fixture.service(fixture.location.id);
-        const base = journal!.body!.timeline.windows[0];
+        const journal = await fixture.readable();
+        const base = journal.body.timeline.windows[0];
         const bar = (goal: string, start: number, end: number) => ({ ...base, opportunityId: goal,
-            range: { start: data!.hours[start].start, end: data!.hours[end].start } });
-        const rows = packOpportunityBars([bar('terrain', 6, 9), bar('skyline', 7, 10), bar('skyline', 12, 14)], Date.parse(data!.hours[0].start));
+            range: { start: journal.weather.hours[start].start, end: journal.weather.hours[end].start } });
+        const rows = packOpportunityBars([bar('terrain', 6, 9), bar('skyline', 7, 10), bar('skyline', 12, 14)], Date.parse(journal.weather.hours[0].start));
         expect(rows.map(row => row.map(bar => bar.window.opportunityId))).toEqual([['terrain'], ['skyline', 'skyline']]);
     });
 
     it('gives each topic its own lane and stacks only overlapping bars within that lane', async () => {
         const fixture = sharedJournalFixture();
-        const { data, journal } = await fixture.service(fixture.location.id);
-        const base = journal!.body!.timeline.windows[0];
+        const journal = await fixture.readable();
+        const base = journal.body.timeline.windows[0];
         const bar = (id: string, goal: string, start: number, end: number) => ({
             ...base, id, genre: 'street' as const, opportunityId: goal,
-            range: { start: data!.hours[start].start, end: data!.hours[end].start },
+            range: { start: journal.weather.hours[start].start, end: journal.weather.hours[end].start },
         });
         const windows = [
             bar('blue-second', 'blue-city', 20, 22),
@@ -70,7 +70,7 @@ describe('journal graphics', () => {
             bar('blue-first', 'blue-city', 17, 19),
             bar('shadows-overlap', 'street-shadows', 10, 12),
         ];
-        const { document } = parseHTML(opportunityTracksHtml(windows, Date.parse(data!.hours[0].start),
+        const { document } = parseHTML(opportunityTracksHtml(windows, Date.parse(journal.weather.hours[0].start),
             window => window.opportunityId === 'blue-city' ? '蓝调城市轮廓' : '街头光影'));
         const group = document.querySelector('.tl-opp-group')!;
         expect(group.getAttribute('aria-label')).toBe('街拍时段');
@@ -95,8 +95,8 @@ describe('journal graphics', () => {
 
     it('merges adjacent daylight with matching readings and groups both nights into a single row', async () => {
         const fixture = sharedJournalFixture();
-        const { journal } = await fixture.service(fixture.location.id);
-        const html = lightMiniTableHtml(journal!.body!, '2026-11-17T22:30:00+08:00');
+        const journal = await fixture.readable();
+        const html = lightMiniTableHtml(journal.body, '2026-11-17T22:30:00+08:00');
         expect(html).toContain('06:26–16:51');
         expect(html.match(/class="light-night"/g)).toHaveLength(1);
         expect(html).toContain('<tr aria-current="time" class="light-night">');
@@ -105,8 +105,8 @@ describe('journal graphics', () => {
 
     it('labels the cardinal bearings and omits unknown sunset graphics', async () => {
         const fixture = sharedJournalFixture();
-        const { data, journal } = await fixture.service(fixture.location.id);
-        const { document } = parseHTML(sunsetCompassSvg({ ...journal!.body!.sunset, peak: null }, data!.solar, null));
+        const journal = await fixture.readable();
+        const { document } = parseHTML(sunsetCompassSvg({ ...journal.body.sunset, peak: null }, journal.observer.solar, null));
         const compass = document.querySelector('.sunset-compass')!;
         expect(compass.getAttribute('role')).toBe('img');
         expect(compass.getAttribute('aria-label')).toContain('日落方位未知。局部峰值方向未知');
@@ -118,10 +118,10 @@ describe('journal graphics', () => {
 
     it('moves the rounded sunset bearing inward near a cardinal and away from the peak sector', async () => {
         const fixture = sharedJournalFixture();
-        const { data, journal } = await fixture.service(fixture.location.id);
-        const sunset = journal!.body!.sunset;
+        const journal = await fixture.readable();
+        const sunset = journal.body.sunset;
         const render = (azimuth: number, peak: typeof sunset.peak = sunsetPeak) =>
-            parseHTML(sunsetCompassSvg({ ...sunset, peak }, data!.solar, azimuth)).document.querySelector('.sunset-compass')!;
+            parseHTML(sunsetCompassSvg({ ...sunset, peak }, journal.observer.solar, azimuth)).document.querySelector('.sunset-compass')!;
         const labelPosition = (label: Element) => {
             const x = Number(label.getAttribute('x'));
             const y = Number(label.getAttribute('y'));
@@ -183,8 +183,8 @@ describe('journal graphics', () => {
     });
     it('consolidates unknown sunset frames, coverage and qualification in one notice', async () => {
         const fixture = sharedJournalFixture();
-        const { journal } = await fixture.service(fixture.location.id);
-        const frames = journal!.modelDetails!.sunset.sequence.map((frame, i) => ({
+        const journal = await fixture.readable();
+        const frames = journal.modelDetails.sunset.sequence.map((frame, i) => ({
             ...frame, coverageFraction: i === 0 ? .25 : 0, score: null, level: null, directions: [],
             qualification: i === 0 ? 'blocked' as const : 'eligible' as const,
         }));
@@ -197,8 +197,8 @@ describe('journal graphics', () => {
 
     it('sorts measured sectors and frame times, keeps known zero and hatches missing scores', async () => {
         const fixture = sharedJournalFixture();
-        const { journal } = await fixture.service(fixture.location.id);
-        const [first, second] = journal!.modelDetails!.sunset.sequence;
+        const journal = await fixture.readable();
+        const [first, second] = journal.modelDetails.sunset.sequence;
         const native = first.directions[0];
         const html = sunsetHeatmapHtml([
             { ...second, directions: [{ ...native, azimuthRange: [350, 10], score: 0, coverageFraction: 1 }] },
@@ -216,24 +216,24 @@ describe('journal graphics', () => {
 
     it('shows native radiation and low cloud, then uses the documented daylight and total-cloud fallback', async () => {
         const fixture = sharedJournalFixture();
-        const { data, journal } = await fixture.service(fixture.location.id);
-        const briefing = data!, read = journal!, body = read.body!;
-        briefing.hours[8].weather.cloudLow.value = 42;
-        const measured = lightRadiationChartSvg(body, read, briefing);
+        const journal = await fixture.readable();
+        const { body, weather } = journal;
+        weather.hours[8].weather.cloudLow.value = 42;
+        const measured = lightRadiationChartSvg(journal);
         expect(measured).toContain('短波辐射与低云量');
         expect(measured).toContain('42%');
         expect(measured).toContain('500 W/m²');
         expect(measured).toContain('<path class="light-chart-line"');
         expect(measured).not.toContain('对应预报区间');
-        for (const hour of briefing.hours) hour.weather.cloudLow.value = null;
-        const historical = { ...read, observer: null };
-        expect(lightRadiationChartSvg(body, historical, briefing)).toContain('短波辐射与总云量');
+        for (const hour of weather.hours) hour.weather.cloudLow.value = null;
+        const historical = { ...journal, observer: { ...journal.observer, series: [] } };
+        expect(lightRadiationChartSvg(historical)).toContain('短波辐射与总云量');
         const noRadiation = { ...body, lightSequence: body.lightSequence.map(item =>
             ({ ...item, directDiffuse: { ...item.directDiffuse, reasons: [] } })) };
-        const fallback = lightRadiationChartSvg(noRadiation, historical, briefing);
+        const fallback = lightRadiationChartSvg({ ...historical, body: noRadiation });
         expect(fallback).toContain('日照时段（天文计算）');
         expect(fallback).not.toContain('class="light-chart-line"');
-        const stages = lightStageTableHtml(body, read.projectedAt);
+        const stages = lightStageTableHtml(body, journal.projectedAt);
         expect(stages).toContain('大气通透');
         expect(stages.match(/aria-current="time"/g)).toHaveLength(1);
         expect(stages.match(/<tr/g)!.length).toBeLessThan(body.lightSequence.length);

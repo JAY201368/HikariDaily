@@ -59,12 +59,16 @@ export function reconstructVerifiedWeather(original: WeatherEvidence, verificati
 }
 export function validateReuseContext(weather: WeatherEvidence, input: ReuseContext): ReuseContext {
   const context = parsePublic(ReuseContextSchema,input);
-  const series = restoreSeriesClocks(weather,context.verification,true);
-  const identity = weatherEvidenceId({...weather,series});
-  if (context.computationInputs.weatherContentIdentity !== identity || context.verification.weatherContentIdentity !== identity || !weather.samplingPlan.points.some(p=>p.id===context.computationInputs.observerPointId)) fail('INVALID_PUBLIC_PAYLOAD');
+  validateWeatherReceipt(weather,context.verification);
+  if (context.computationInputs.weatherContentIdentity !== context.verification.weatherContentIdentity || !weather.samplingPlan.points.some(p=>p.id===context.computationInputs.observerPointId)) fail('INVALID_PUBLIC_PAYLOAD');
   return context;
 }
+/** Verify a parsed loader receipt against the actual series and MET capture clocks. */
+export function validateWeatherReceipt(weather: WeatherEvidence, verification: WeatherValidation) {
+  const series = restoreSeriesClocks(weather,verification,true);
+  if (weatherEvidenceId({...weather,series}) !== verification.weatherContentIdentity) fail('INVALID_PUBLIC_PAYLOAD');
+}
 /** Bind the receipt to its immutable evidence and independent hourly projection. */
-export function checkVerificationDigest(input: {checkId:string;placeId:string;localDate:string;checkSequence:number;weatherCheckedAt:string;evidenceId:string;projection:unknown;computationIdentity:string;verification:WeatherValidation}) {
+export function checkVerificationDigest(input: {checkId:string;placeId:string;localDate:string;checkSequence:number;weatherCheckedAt:string;evidenceId:string;projection:unknown;computationIdentity:string|null;verification:WeatherValidation}) {
   return digest(input);
 }

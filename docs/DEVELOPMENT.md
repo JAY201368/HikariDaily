@@ -25,35 +25,31 @@ Node.js `>=24.3.0 <25`，`.nvmrc` 为 `24.3.0`；pnpm `11.26.0`。依赖精确�
 
 按 [AGENTS](../AGENTS.md) 的风险分级选择验证，不必逐条运行上表。文档、文案和纯样式小改动通常只需 diff 检查；视觉/交互任务才按实际风险使用浏览器。
 
-当前仅核对桌面布局；界面定向检查使用 `--project=wide` / `--grep`。现有其他 project 配置保留，不作为当前验收要求，不执行窄屏检查。它通过 `HIKARI_E2E_DIST=1` 与 [独立 tsconfig](../tsconfig.e2e.json) 使用 `.next-e2e/`，不占用普通 `.next/` 服务；不能停止其他会话的进程来释放目录锁。类型生成和构建共享生成文件，避免同时运行。
+界面定向检查按改动选择 `--project=wide`、`--project=narrow` 或 `--project=reduced-motion`，可用 `--grep` 缩小范围。浏览器验证通过 `HIKARI_E2E_DIST=1` 与 [独立 tsconfig](../tsconfig.e2e.json) 使用 `.next-e2e/`，不占用普通 `.next/` 服务；不能停止其他会话的进程来释放目录锁。类型生成和构建共享生成文件，避免同时运行。
 
 本地启动命令需要 Python 3.10+、已迁移的本机 PostgreSQL 和已保存的站点模型档案。`make start` 默认启用 `default`，也可用 `HIKARI_LOCAL_MODEL_PROFILE` 指定档案；`make codex-start` 和 `make ds-start` 分别默认选择 `default` 与 `local-deepseek`，可用 `CODEX_PROFILE` 和 `DEEPSEEK_PROFILE` 覆盖档案名，例如 `make ds-start DEEPSEEK_PROFILE=deepseek`。Codex 档案使用 Codex `gpt-6-luna` / `max`。按[站点模型说明](../src/server/journal/model/README.md#trusted-codex-runner)配置原生 CLI 和独立登录目录。每次执行启动目标都会应用该目标选择的日刊档案；服务已运行时会保留应用与 worker 进程并切换活动档案。
 
 启动时打印日志目录。此模式只处理本次启动后从网页访问的地点，同一地点重新访问后可沿用已保存的天气、任务和日刊。命令重复执行时复用现有服务。`make stop` 关闭由本工作目录启动的应用及 worker。
 
-## 后端图与能力扩展
+## 公网演示站与本地开发
 
-后端使用精确依赖 `@langchain/langgraph@1.5.3`、`@langchain/core@1.3.0`。现有 SSR/API 经 `createBriefingService` 调用真实主图，`loadSources` 经 `createSourceLoader` 调用真实取数图，`/api/locations` 经 `createLocationSearchService` 调用地点搜索图；无需额外启动图服务、配置模型密钥或启用 LangSmith。
+公网展示站运行在腾讯云新加坡轻量服务器，Cloudflare 命名隧道将原域名转发到该主机。云端 Compose 服务、日志、健康检查和回退操作见[常驻托管指南](PUBLIC_DEMO_HOSTING.md)。[在线体验](https://hikari.jay2312.top/)
 
-[后端节点图](backend-graph.md)列出全部职责、输入输出、并行汇合、`invoke` / `stream` 示例及异步 `capabilities` 注入方式。新增模型或 agent 能力时优先使用现有题材建议、解释或摘要接口；需要改变拓扑时使用 `createBriefingGraphBuilder`，保持状态通道所有权、公开 schema 和数据来源语义。
+`make public-start`、`make public-stop` 和 `make public-restart` 只控制旧 Mac 上的展示站 LaunchAgent。原站应用与隧道已停止并禁用登录自启，原数据库作为切换时的冻结副本保留。本地开发继续使用 `make start` 和 `make stop`，端口为 `3000`。
 
-改动主图与来源编排时，可定向运行：
+## 后端接入与能力扩展
 
-```sh
-pnpm exec vitest run tests/contracts/briefing-graph.test.ts tests/contracts/briefing-service.test.ts tests/contracts/briefing-entrypoints.test.ts tests/contracts/source-graph.test.ts tests/contracts/source-loader.test.ts tests/contracts/sunset-source.test.ts tests/contracts/location-graph.test.ts tests/contracts/geocoding.test.ts tests/unit/photography-modules.test.ts
-```
+SSR、各 API 和复用控制器见[后端能力规格](BACKEND_API_AND_CAPABILITIES.md)。正式日刊通过共享 reader 读取，后台 worker 处理天气和 V3 出刊。新增天气或摄影分析能力使用[统一能力服务](../src/server/capabilities/README.md)。
 
-上述测试使用注入依赖及人工样例，不会自行启用共享缓存或大模型服务。按照实际改动再选择类型检查或构建，避免把整套检查作为局部修改的固定前置。
+`/api/locations` 由[地点搜索服务](../src/server/location-service/service.ts)处理。定向检查见[搜索服务契约](../tests/contracts/location-service.test.ts)和[地名提供方与 HTTP 契约](../tests/contracts/geocoding.test.ts)。
 
 ## 显式人工数据检查
 
-共享日刊的桌面用例载入固定期刊样例，地点搜索与天气读取使用测试响应。
+共享日刊的桌面视觉用例载入固定期刊样例，地点搜索与天气读取使用测试响应。单独核对报纸与手册交互时可运行：
 
 ```sh
-HIKARI_STAGE06_CAPTURE=1 pnpm exec playwright test tests/e2e/interpretation-v10.spec.ts tests/e2e/handbook-overlay.spec.ts --project=wide --workers=2
+pnpm exec playwright test tests/e2e/interpretation-v10.spec.ts tests/e2e/handbook-overlay.spec.ts --project=wide
 ```
-
-该命令使用 1440×900 的桌面浏览器，将报纸、手册和抽屉实景保存到 `temp/stage06-t03-desktop/`。仅执行交互断言时省略 `HIKARI_STAGE06_CAPTURE`。
 
 普通命令不会自动启用人工天气。需要确定性浏览器样例时：
 
@@ -71,21 +67,21 @@ preload 提供测试地名，仅用于非生产检查。fixture 明确标记人�
 | --- | --- |
 | `HIKARI_SOURCE_MODE` | `live`；`fixture` 仅非 production 可用 |
 | `HIKARI_GFS_ENABLED` / `HIKARI_MET_ENABLED` / `HIKARI_CAMS_ENABLED` | `true`；源级启用，MET 还有下方前提 |
-| `HIKARI_SUNSET_ENABLED` | `true`；正式ECMWF IFS 9km晚霞空间源，无需密钥；关闭或缺数据时晚霞未知 |
+| `HIKARI_SUNSET_ENABLED` | `true`；控制 IFS 观测点对照分区 |
 | `MET_NO_USER_AGENT` | 空；须真实项目及可联系入口，缺少或占位值时 MET 禁用 |
 | `HIKARI_SOURCE_CACHE` | `disabled`；`postgres` 使用 `HIKARI_DATABASE_URL` 中已迁移的 PostgreSQL；`vercel` 使用平台缓存 |
 | `HIKARI_SHARED_CACHE_VERIFIED` | `false`；仅 Vercel 模式需要部署者完成真实跨实例、SDK 回退与日志/额度验证后设为 true |
 | Vercel 平台环境 | 还需平台提供 `VERCEL=1`、合法 `VERCEL_PROJECT_ID` 和 `VERCEL_ENV=preview\|production`，不在本地伪造 |
 
-本地已有 PostgreSQL 时，可设置 `HIKARI_SOURCE_CACHE=postgres` 并先运行 `pnpm workspace:migrate`；迁移013建立来源缓存表，使用同一数据库的本机进程会复用记录。没有数据库、迁移缺失或缓存读不可用时明确降级：GFS/CAMS/ECMWF晚霞空间源可直接获取，MET 禁用。晚霞使用独立缓存记录，正常1小时重验证、失败冷却15分钟，旧数据年龄最多3小时，遵守更长的Retry-After。Vercel模式仍需实际平台与跨实例验证；`shared-configured` 只表示适配器已配置，不能写成已证实共享。Vercel平台缓存可能涉及费用，启用前核实用途、套餐与预算。精确时效、条件请求和失败处理见 [来源说明](data-sources.md)；真实平台待验事项见 [CURRENT](CURRENT.md)。
+正式取数的运行时缓存、配额与失败处理见[增强天气运行合同](../src/server/providers/weather-evidence/README.md)。地点搜索通过 Next Data Cache 复用结果。
 
-Open-Meteo免费托管API无需密钥，但仅限非商业用途，当前条款要求每日少于10,000次、每小时5,000次、每分钟600次；16点晚霞请求按16个地点计量，不能按一条HTTP请求估算额度。数据的CC BY 4.0许可不替代免费服务的用途与配额限制，见[官方条款](https://open-meteo.com/en/terms)。
+免费档无需密钥。用途与额度依据服务条款，数据署名与使用许可单独核对。计量按实际采样点和字段计算。见[服务条款](https://open-meteo.com/en/terms)。
 
 增强日刊天气入口使用 `loadPlaceWeatherEvidence`，需要 `HIKARI_SOURCE_CACHE=postgres`、数据库及迁移023。它按来源更新复用空间场，用持久租约合并请求，并在实际派发时核对分钟、小时、日、月额度。`HIKARI_OPEN_METEO_TIER` 默认 `free`，`customer` 选择固定付费主机并要求服务端 `HIKARI_OPEN_METEO_API_KEY`。四项 `HIKARI_OPEN_METEO_LIMIT_{MINUTE,HOUR,DAY,MONTH}` 默认600、5000、10000、300000，必须为有限正数。空密钥适用于free配置。开通及启用付费服务仍需具体授权。
 
-当前61点/12层、23省会按正常来源更新约需16569.2加权单位/日，超出免费日额度。取数失败、修订、首次填充及其他活跃地点另计，生产额度须按实际配置和用量确定。元数据日/月免计量，分钟/小时各保守计1单位。逐源与元数据验证回执保留实际时间、缺口、失败及计量，详见[增强天气运行合同](../src/server/providers/weather-evidence/README.md)。
+以 61 点／12 层、23 省会按全天各来源更新频次完整刷新估算，历史高频方案约需 16,569.2 加权单位／日。每日两刊下的实际用量仍待测量。取数失败、修订、首次填充及其他活跃地点另计，生产额度须按实际配置和用量确定。元数据日/月免计量，分钟/小时各保守计1单位。逐源与元数据验证回执保留实际时间、缺口、失败及计量，详见[增强天气运行合同](../src/server/providers/weather-evidence/README.md)。
 
-原型单独离线运行的方法见 [prototype/README](../prototype/README.md)。微信订阅与发送仍未接通；账户与模型配置服务当前 AI 摄影建议。
+原型单独离线运行的方法见 [prototype/README](../prototype/README.md)。微信订阅与发送仍未接通；账户模型用于显式私人建议。首页出刊使用站点模型档案。
 
 ## 公开演示与 README 素材
 

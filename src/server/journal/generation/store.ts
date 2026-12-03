@@ -197,6 +197,8 @@ export async function executeLeasedJournalGeneration(
             storedEvidenceId: target.evidenceId,
             model, callModel: dependencies.callModel ?? callSiteModel, claimStartedAt, proposedRunId,
             now: clock, signal: watch.signal, authorizeDispatch: authorize,
+            onCallDiagnostic: ({attemptWillRetry, ...event}) => store.recordDiagnostic(active,
+                {step: 'v3-call-failed', ...event, retrying: attemptWillRetry}),
             verifyAuthority: async () => {
                 await store.transaction(authorize);
                 await dependencies.checkConfig?.(input.configVersion);
@@ -206,8 +208,10 @@ export async function executeLeasedJournalGeneration(
         await watch.drained();
         assertRunning();
         const deadlineMs = Date.parse(result.deadlineAt);
-        if (!Number.isFinite(deadlineMs) || clock() >= deadlineMs)
+        if (!Number.isFinite(deadlineMs) || clock() >= deadlineMs) {
+            await checkpoint.close(runId, 'failed').catch(() => {});
             throw Error('JOURNAL_V3_DEADLINE');
+        }
         const {plan, editorial, deadlineAt, technicalRetriesUsed, usage} = result;
         const fusion = plan.fusion;
         const body: JournalContent = {...createDataOnlyContent(models, fusion, selected, target.analysis.knowledgeSnapshot?.coverage ?? 'empty'), mode: 'ai', editorial};
@@ -224,7 +228,8 @@ export async function executeLeasedJournalGeneration(
         await watch.drained();
         const error = watch.error ?? cause;
         const code = diagnosticCode(error);
-        const report: DiagnosticEvent = {step: 'generation-failed', reason: code};
+        const causeCode = error instanceof Error && error.cause instanceof SiteModelError ? diagnosticCode(error.cause) : null;
+        const report: DiagnosticEvent = {step: 'generation-failed', reason: code, ...(causeCode && {causeCode})};
         await store.recordDiagnostic(active, report).catch(auditError => dependencies.onError?.(auditError, active));
         try {
             const interruptedRun = await readV3Accounting(store.pool(), identity, runId);
@@ -233,8 +238,7 @@ export async function executeLeasedJournalGeneration(
                 calls: interruptedRun?.usage.calls ?? 0,
                 trace: ['v3-generation-failed'], checks: {version: JOURNAL_VALIDATOR_VERSION, passed: false, issues: []},
                 ...(interruptedRun && {interruptedRun}),
-            }, active.evidenceId, error instanceof Error && error.cause instanceof SiteModelError
-                ? diagnosticCode(error.cause) : code);
+            }, active.evidenceId, causeCode ?? code);
             try {
                 await store.saveGenerationAnalysis(active, audit);
             } catch (saveError) {

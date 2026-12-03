@@ -318,7 +318,7 @@ test('pocket book arbitrates touch, jumps directly by chapter and restores the s
   await expect(guide).toBeFocused();
 });
 
-test('single-face printing preserves long leads, unbroken sentences, a prose-ending chapter and briefing fallback',async({page},info)=>{
+test('single-face printing preserves long leads, unbroken sentences, a prose-ending chapter and data-only issues',async({page},info)=>{
   test.skip(info.project.name !== 'narrow','Narrow paper measurement');
   await page.setViewportSize({width:375,height:667});
   const result=browserJournal();
@@ -337,7 +337,7 @@ test('single-face printing preserves long leads, unbroken sentences, a prose-end
     chapter.querySelector('.journal-film-card')!.remove();
     sample.replaceChildren(chapter);
     document.body.append(sample);
-  },{html:bookHtml(result.data!,null,result.journal),lead,sentence});
+  },{html:bookHtml(result.journal),lead,sentence});
   await printed.evaluate(paginateJournalHandbook,{pagesPerSpread:1 as const});
   const paragraphs=[['.chapter-lead',lead],['[data-copy-id="landscape:section-0-0"]',sentence]];
   for(const [selector,source] of paragraphs){
@@ -354,9 +354,13 @@ test('single-face printing preserves long leads, unbroken sentences, a prose-end
   }
   await expect(printed.locator('.journal-page-link')).toHaveCount(1);
   await expect(printed.locator('.spread').last().locator('.journal-page-link')).toHaveCount(1);
-  await printed.evaluate((node,html)=>{node.innerHTML=html;},bookHtml(result.data!));
+  await printed.evaluate((node,html)=>{node.innerHTML=html;},bookHtml(browserJournal({status:'data-only'}).journal));
   await printed.evaluate(paginateJournalHandbook,{pagesPerSpread:1 as const});
-  expect(await printed.locator(':scope > .spread').evaluateAll(nodes=>nodes.map(n=>[
-    n.dataset.genre,n.dataset.genrePage,n.querySelectorAll(':scope > .book-page').length,
-  ]))).toEqual([['0','0',1],['0','1',1],['1','0',1],['1','1',1],['2','0',1],['2','1',1]]);
+  for (const genre of ['0', '1', '2']) {
+    const spreads = printed.locator(`:scope > .spread[data-genre="${genre}"]`);
+    await expect(spreads.locator('.editorial-notice')).toContainText('天气与摄影数据版');
+    await expect(spreads.locator('.journal-page-link')).toHaveCount(1);
+    const pages = await spreads.evaluateAll(nodes => nodes.map(n => [n.dataset.genrePage, n.querySelectorAll(':scope > .book-page').length]));
+    expect(pages).toEqual(pages.map((_, i) => [String(i), 1]));
+  }
 });

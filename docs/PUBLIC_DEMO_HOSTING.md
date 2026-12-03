@@ -1,194 +1,144 @@
-# 将 Public Demo 迁至腾讯云新加坡
+# 六城 Public Demo 常驻托管
 
-`https://hikari.jay2312.top` 继续使用现有 Cloudflare 命名隧道。新主机运行一个应用容器（Web 和一个日刊 worker）、一个 PostgreSQL 18 容器，宿主机上的 cloudflared 由 systemd 管理。六城继续在北京时间 08:00、14:00 开始出刊，访客的浏览器本地计划本沿用原域名。
+[公网展示站](https://hikari.jay2312.top/) 运行在腾讯云新加坡轻量服务器，Web 与一个日刊 worker 在同一容器中运行，PostgreSQL 18.4 使用独立容器与持久卷。北京、上海、广州、深圳、南京、南昌按北京时间 08:00 和 14:00 调度。原域名继续使用同一条 Cloudflare 命名隧道，计划本仍保存在访客浏览器中。
 
-## 购买及主机准备
+## 云端日常维护
 
-在腾讯云轻量应用服务器选择**新加坡、Linux 入门型、2 核 2 GB、40 GB SSD、20 Mbps、Ubuntu 24.04 LTS x86_64**。截至 2026-12-03，官方标准月租为 **30 元**，含每月 512 GB 流量。模型 API 仍使用现有账号，费用另算。[腾讯云套餐定价](https://cloud.tencent.com/document/product/1207/73452/)
+仓库最后一次记录的线上镜像（2026-12-03）为 `hikari-public-demo:06b955a`，源码来自 `codex/public-demo-singapore`。Compose 按私有环境文件中的 `HIKARI_BUILD_REVISION` 选择镜像，原始安装包的 `REVISION` 记录首次部署版本。发布包安装在 `/opt/hikari-public-demo`。私有环境文件为 `/etc/hikari/public-demo.env`，隧道配置和凭据存放在 `/etc/hikari/cloudflared/`，数据库备份在 `/var/backups/hikari/`。凭据、密钥环和数据库转储仅在私有通道保管和传输。
 
-使用 SSH 密钥登录，将入站 TCP 22 的来源收紧为管理员公网 IP，并验证新 SSH 会话可用。删除默认对公网开放的 HTTP 和其他用不到的规则。HTTPS 由原 Cloudflare 入口提供，源站 3310 只绑定回环，PG 5432 只通容器内网。出站需允许 DNS、天气和模型 API 的 HTTPS，以及到 Cloudflare 隧道端点的 UDP/TCP 7844。[腾讯云防火墙](https://cloud.tencent.com/document/product/1207/136745) · [Cloudflare 出站规则](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/)
-
-按官方步骤安装 Docker Engine、Compose 插件（v2.24.4 或更高）、稳定版 cloudflared 和 curl。用 `systemctl enable --now docker` 设置开机启动，确认 `/usr/bin/cloudflared --version` 成功。**此时保持 Mac 上的 Web、worker 和隧道运行**。接下来的 Linux 命令在 root shell 中执行。[Docker 安装](https://docs.docker.com/engine/install/ubuntu/) · [cloudflared 软件源](https://pkg.cloudflare.com/)
-
-## 发布包与私有配置
-
-通过 SSH 将发布包传到新机，把 `BUNDLE_PATH` 设为服务器上的归档绝对路径，`BUNDLE_SHA256` 设为可信交付值。下列命令用于首次安装，目标目录须为空。数据库转储、原密钥环和隧道凭据使用私有通道分别传输。
+腾讯云 Ubuntu 镜像的登录用户是 `ubuntu`。在 Mac 上将 `DEMO_HOST` 设为实例控制台的公网 IPv4，执行 `ssh -t -i ~/.ssh/tencent_cloud "ubuntu@$DEMO_HOST" 'sudo -i'`。进入云主机的 root shell 后可用以下命令查看正式服务。
 
 ```sh
-set -e
-printf '%s  %s\n' "${BUNDLE_SHA256:?请设置交付的 SHA-256}" "${BUNDLE_PATH:?请设置归档绝对路径}" | sha256sum -c -
-install -d /opt/hikari-public-demo
-test -z "$(ls -A /opt/hikari-public-demo)"
-tar -xf "$BUNDLE_PATH" -C /opt/hikari-public-demo --strip-components=1
 cd /opt/hikari-public-demo
-sha256sum -c SHA256SUMS
-docker load -i images-linux-amd64.tar.gz
-docker image inspect --format '{{.Os}}/{{.Architecture}}' "hikari-public-demo:$(cat REVISION)" postgres:18.4-alpine
-umask 077
-install -d -m 700 /etc/hikari /etc/hikari/cloudflared /var/backups/hikari
-install -m 600 .env.demo.example /etc/hikari/public-demo.env
-install -m 600 tunnel.yml.example /etc/hikari/cloudflared/config.yml
-install -m 644 hikari-cloudflared.service /etc/systemd/system/hikari-cloudflared.service
-systemctl daemon-reload
-```
-
-两份镜像都应显示 `linux/amd64`。在 `/etc/hikari/public-demo.env` 填入 `REVISION` 中的值、新生成的高熵十六进制 PG 密码、Mac 上原样的完整 `HIKARI_CREDENTIAL_KEYS`（含旧 key ID 和密钥）、原 MET 联系标识。保留模板中的公网 origin、六城、live 模式及额度。DeepSeek 档案和加密凭证来自数据库。用受保护的编辑器设置密钥，校验 Compose 时使用 `config --quiet`。
-
-将**现有命名隧道**的凭据 JSON 安装到 `/etc/hikari/cloudflared/credentials.json`，root 属主、0600。按原 UUID 填写 `config.yml`，核对 ingress 中域名、回环源站及最后的 404 规则，并保留同一隧道原有的必要路由。模板里的凭据路径指向 systemd 的运行时凭据目录。现有 DNS 已指向该 UUID。云端隧道只在切换步骤启动。
-
-在同一个 Linux shell 中定义两套命令，分别使用独立的 Compose 项目、网络和卷。
-
-```sh
 dc() { docker compose -p hikari-public-demo --env-file /etc/hikari/public-demo.env -f docker-compose.yml "$@"; }
-pf() { docker compose -p hikari-public-demo-preflight --env-file /etc/hikari/public-demo.env -f docker-compose.yml -f docker-compose.preflight.yml "$@"; }
-dc config --quiet && pf config --quiet
+dc ps
+dc logs --tail=60 hikari-app
+systemctl is-active hikari-cloudflared.service
+curl -fsS http://127.0.0.1:3311/ready
+curl -fsS http://127.0.0.1:3310/api/health
+curl -fsS https://hikari.jay2312.top/api/health
 ```
 
-## 隔离演练
+公网与回环健康响应应返回相同的 `buildRevision` 和 `startedAt`，以及 `publicDemo: true`、`webOnly: false`。需要重启 Web 和 worker 时执行 `dc restart hikari-app`。出刊后用 `dc exec -T -u node hikari-app node --conditions=react-server --import tsx scripts/journal-worker-status.ts` 查看日刊队列。
 
-1. 在 Mac 的受保护目录，用原 demo 数据库的连接（下文默认已设置相应的 PG 登录环境）执行以下命令。确认数据库名为 `hikari_public_demo`，源服务器和客户端均为 PG 18，再生成在线一致性快照。通过 SSH 经用户私有目录中转，在云主机将这两个文件以 0600 安装到 `/var/backups/hikari/`。每次使用新的空目录保留各次备份。
+切换时的完整备份在云机 `/var/backups/hikari/final-20261203/` 和 Mac 的 `~/.local/share/hikari-public-demo-backups/20261203-singapore-final/`，两处均保留 SHA-256 校验文件和源库核对记录。Mac 上的旧展示站和隧道已停用。若要回切，先停云端隧道及写入端，把最新云库备份恢复到 Mac 的新库并核对，再启动旧站。完整步骤可在源码仓库运行 `git show 2cda672:docs/PUBLIC_DEMO_HOSTING.md` 查看。
+
+## 其他部署选项
+
+| 方案 | 运维与成本 |
+| --- | --- |
+| 1–2 GB Linux VPS + Docker Compose + Cloudflare Tunnel | 单机运行 PostgreSQL 和应用，可选第三个容器运行隧道。主机按月租用，磁盘、备份和补丁自管。2 GB 较方便，1 GB 机器可在相同 CPU 架构的构建机生成镜像，再用 `docker save` / `docker load` 搬运。用 `docker stats` 观察六城出刊高峰。 |
+| Railway Hobby 单副本应用 + PostgreSQL | 应用服务的 Dockerfile 同时启动 Web 和 worker，PG 单独挂持久卷。用量与计费以开通时的套餐为准。关闭两个服务的 Serverless 休眠，使用平台 HTTPS 域名映射。常驻 demo worker 自行按档期唤醒。 [计费](https://docs.railway.com/pricing/plans) · [休眠设置](https://docs.railway.com/deployments/serverless) |
+
+## 从源码部署到另一台 VPS
+
+以下命令由运维人员在切换窗口执行。目标主机需装好 Docker Engine、Compose v2、curl 和 Python 3，并设置 Docker 随系统启动。示例检出目录为 `/opt/hikari`。此模板用于从源码构建的独立部署。将 `DEMO_SOURCE_BRANCH` 设为已包含六城限制、账户接口保护、对应 Compose 构建配置及健康路由的可检出分支。新加坡现网的预构建镜像和配置目录见上节。
+
+1. **准备目标主机和私有配置。** 检出已通过部署验收的展示分支或修订。在新机的运维账户执行下列命令，`REPO_URL` 指向项目的 Git 仓库。配置文件与备份均放在 Docker 构建目录外。
+
+   ```sh
+   sudo install -d -m 700 -o "$(id -un)" /etc/hikari /var/backups/hikari /opt/hikari
+   git clone --branch "$DEMO_SOURCE_BRANCH" "$REPO_URL" /opt/hikari
+   cd /opt/hikari
+   umask 077
+   install -m 600 deploy/public-demo/.env.demo.example /etc/hikari/public-demo.env
+   git rev-parse --short HEAD
+   ```
+
+   将结果填入 `HIKARI_BUILD_REVISION`。使用新生成的十六进制 `POSTGRES_PASSWORD`，通过独立私密渠道复制原站完整的 `HIKARI_CREDENTIAL_KEYS`、有效的 MET 联系标识和公开 HTTPS origin。DeepSeek 的活动档案与加密凭证随数据库一起搬迁，原 key ID 和旧密钥都要保留。这个 HTTP 档案只需 PG 和密钥环，容器无需提供 Codex 登录文件。保留模板的六城 ID、live 模式、PostgreSQL 缓存及免费额度 500/4500/9000/250000。
+
+2. **对齐 PostgreSQL 版本并先构建。** 在源机运行 `psql -X -d hikari_public_demo -Atc 'SHOW server_version'`。模板默认 PG 16。源库主版本更高时，在首次创建目标卷前将 `POSTGRES_MAJOR` 设为源库主版本。源端使用与源库匹配的 `pg_dump`，目标端使用镜像自带的 `pg_restore`。下列目标机命令均在同一个 shell、仓库根目录运行。
+
+   ```sh
+   dc() { docker compose --env-file /etc/hikari/public-demo.env -f deploy/public-demo/docker-compose.yml "$@"; }
+   dc config --quiet
+   dc build hikari-app
+   dc up -d --wait postgres
+   dc exec -T postgres psql -X -U hikari -d hikari_public_demo -Atc \
+     "SELECT count(*) FROM pg_tables WHERE schemaname='public'"
+   ```
+
+   全新目标库的输出应为 0。已有数据时改用新主机或独立的新 Compose 项目与空卷。只有 PG 在此步启动。不要把展开了环境变量的 `docker compose config` 输出写入日志。
+
+3. **停旧写入并传输一致副本。** 在源机运行 `make public-stop`，确认旧 Web、worker、隧道已停止。备份整个 `hikari_public_demo`，包含迁移历史、知识来源／版本／分块、DeepSeek 活动档案、期刊与工件。以下命令使用本机已授权的 PG 登录方式。将 `demo-host` 换成新主机的 SSH 别名。
 
    ```sh
    umask 077
-   PG_BIN=/opt/homebrew/opt/postgresql@18/bin
-   "$PG_BIN/psql" -X -d hikari_public_demo -Atc 'SELECT current_database(), version()'
-   "$PG_BIN/pg_dump" --version
-   "$PG_BIN/pg_dump" -Fc --no-owner --no-acl -d hikari_public_demo -f rehearsal.dump
-   shasum -a 256 rehearsal.dump > rehearsal.sha256
+   backup=$(mktemp -d)
+   pg_dump -Fc --no-owner --no-acl -d hikari_public_demo -f "$backup/demo.dump"
+   cd "$backup"
+   shasum -a 256 demo.dump > demo.sha256
+   scp demo.dump demo.sha256 demo-host:/var/backups/hikari/
    ```
 
-2. 在 Linux 导入此快照。函数先确认目标库为空，再以单个事务恢复。已有表或校验失败时停止，保留原卷，使用单独的全新项目重试。
+4. **恢复并比对。** 在新主机执行以下命令。`--single-transaction` 让失败的恢复整体回滚。保留原机的冻结数据库与档案。先比对两机下列只读 SQL 的结果，再运行迁移和启动应用。
 
    ```sh
-   restore_empty() {
-     local rows
-     rows=$("$1" exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U hikari -d hikari_public_demo \
-       -c "SELECT count(*) FROM pg_tables WHERE schemaname='public'") || return 1
-     [ "$rows" = 0 ] || { echo "目标库非空，停止恢复" >&2; return 1; }
-     "$1" exec -T postgres pg_restore -U hikari -d hikari_public_demo \
-       --exit-on-error --single-transaction --no-owner --no-acl < "$2"
-   }
-   migrate() {
-     "$1" run --rm -T --no-deps -u node hikari-app node --conditions=react-server --import tsx scripts/workspace-migrate.ts
-   }
-   (cd /var/backups/hikari && sha256sum -c rehearsal.sha256) &&
-     pf up -d --wait postgres &&
-     restore_empty pf /var/backups/hikari/rehearsal.dump &&
-     migrate pf &&
-     pf up -d --wait hikari-app
+   (cd /var/backups/hikari && sha256sum -c demo.sha256)
+   dc exec -T postgres pg_restore -U hikari -d hikari_public_demo \
+     --exit-on-error --single-transaction --no-owner --no-acl < /var/backups/hikari/demo.dump
    ```
-
-3. 演练覆盖层启用 `HIKARI_DEMO_WEB_ONLY=1`，关闭 worker，使用无公网出口的内部网络，取消宿主机端口映射。用容器内回环健康检查核对 `ok: true`、`publicDemo: true`、`webOnly: true` 和与 `REVISION` 相同的 `buildRevision`。从同一网络命名空间验证首页返回 HTML 且账户 API 被关闭，再核对活动模型凭证能用原密钥解密。
-
-   ```sh
-   pf exec -T hikari-app node --input-type=module - "$(cat REVISION)" <<'JS'
-   import assert from 'node:assert/strict';
-   const origin = 'http://127.0.0.1:3000';
-   const health = await (await fetch(origin + '/api/health')).json();
-   assert.equal(health.ok, true);
-   assert.equal(health.publicDemo, true);
-   assert.equal(health.webOnly, true);
-   assert.equal(health.buildRevision, process.argv[2]);
-   const home = await fetch(origin + '/');
-   assert.equal(home.status, 200);
-   assert.match(home.headers.get('content-type') || '', /text\/html/i);
-   assert.equal((await fetch(origin + '/api/workspace/auth/session')).status, 404);
-   console.log('health, homepage and account route OK', health.buildRevision);
-   JS
-   pf exec -T -u node hikari-app node --conditions=react-server --import tsx -e '
-     const {loadSiteConfig,decryptSiteCredential}=require("./src/server/journal/model/config.ts");
-     const {closeDatabase}=require("./src/server/workspace/db.ts");
-     loadSiteConfig().then(c=>{
-       if(c.provider!=="openai-compatible" || !decryptSiteCredential(c)) throw Error();
-       console.log("active credential OK");
-     }).catch(()=>{console.error("active credential check failed");process.exitCode=1}).finally(closeDatabase)'
-   ```
-
-4. 在同一隔离网络和演练数据库上，停掉仅运行 Web 的容器，再临时按正式模式启动完整 supervisor。检查 Web 与 worker 的私有唤醒套接字，确认进程可正常退出。本步会写入演练库，外部天气和付费模型均不可达。
-
-   ```sh
-   pf stop hikari-app
-   (
-     set -eu
-     smoke_id=$(pf run -d --no-deps -e HIKARI_DEMO_WEB_ONLY=0 hikari-app)
-     trap 'docker rm -f "$smoke_id" >/dev/null' EXIT
-     for attempt in $(seq 1 45); do
-       state=$(docker inspect --format '{{.State.Running}}/{{.State.Health.Status}}' "$smoke_id")
-       case "$state" in true/healthy) break ;; false/*) exit 1 ;; esac
-       sleep 2
-     done
-     test "$state" = true/healthy
-     docker exec -u node "$smoke_id" node -e '
-       const net = require("node:net");
-       const socket = net.connect(process.env.HIKARI_JOURNAL_SOCKET, () => socket.end());
-       socket.on("error", () => { process.exitCode=1; });'
-     docker stop -t 60 "$smoke_id" >/dev/null
-     test "$(docker inspect --format '{{.State.ExitCode}}' "$smoke_id")" = 0
-   )
-   pf down
-   ```
-
-演练使用的是在线副本，离正式切换越久，源站新增的期刊、用量和任务越多。演练卷保留作排查，正式恢复使用另一套空卷。现在可以停在这里等候切换窗口，Mac 继续对外服务。
-
-## 切换窗口
-
-1. **仅在站主确认停机窗口后**，在 Mac 的日常项目目录（提供 `make public-stop` 的目录）停掉旧展示站，并禁止两个 LaunchAgent 下次登录自动恢复。仅操作这两个展示服务，保留源 PG 和原配置。
-
-   ```sh
-   domain="gui/$(id -u)"
-   for agent in tunnel app; do launchctl disable "$domain/top.jay2312.hikari-public-demo.$agent"; done
-   make public-stop
-   ```
-
-   确认这两个服务已从 `launchctl` 卸载，旧应用与 worker 进程均已退出，3310 不再监听。停止其他针对该 demo 库的写入。记下停写时间，在 Mac 的新私有备份目录用 PG 18 **重新导出**最终快照。
-
-   ```sh
-   umask 077
-   PG_BIN=/opt/homebrew/opt/postgresql@18/bin
-   "$PG_BIN/pg_dump" -Fc --no-owner --no-acl -d hikari_public_demo -f final.dump
-   shasum -a 256 final.dump > final.sha256
-   ```
-
-   将最终两份文件复制到云机的 `/var/backups/hikari/`。保留 Mac 冻结库，用 `"$PG_BIN/psql" -X -d hikari_public_demo` 记录以下查询结果。
 
    ```sql
-   SELECT (SELECT count(*) FROM workspace_migrations) AS migrations,
-          (SELECT count(*) FROM journal_editions) AS editions,
+   SELECT (SELECT count(*) FROM journal_editions) AS editions,
           (SELECT count(*) FROM journal_evidence) AS evidence,
           (SELECT count(*) FROM journal_checks) AS checks,
-          (SELECT count(*) FROM journal_artifact_objects) AS artifacts,
+          (SELECT count(*) FROM journal_artifact_objects) AS objects,
           (SELECT count(*) FROM knowledge_sources) AS sources,
           (SELECT count(*) FROM knowledge_versions) AS versions,
           (SELECT count(*) FROM knowledge_chunks) AS chunks;
    SELECT s.enabled,s.version,p.name,p.provider,p.model,p.revision
-   FROM site_inference_configs s JOIN site_inference_profiles p
-     ON (p.id,p.revision)=(s.active_profile_id,s.active_profile_revision) WHERE s.id='site';
+     FROM site_inference_configs s LEFT JOIN site_inference_profiles p ON p.id=s.active_profile_id;
    ```
 
-2. 在 Linux 用正式项目启动 PG、校验并恢复最终备份。在 `dc exec -T postgres psql -X -U hikari -d hikari_public_demo` 中运行上面的 SQL，与刚才冻结的源库逐项比对。若恢复和比对均成功，再执行迁移。
-
    ```sh
-   (cd /var/backups/hikari && sha256sum -c final.sha256) &&
-     dc up -d --wait postgres &&
-     restore_empty dc /var/backups/hikari/final.dump
-   ```
-
-3. 启动正式应用。此时云端成为唯一业务写入端。查看源站健康响应，确认修订号正确、`publicDemo: true`、`webOnly: false`，再接通原域名。
-
-   ```sh
-   migrate dc && dc up -d --wait hikari-app
+   dc run --rm --no-deps -u node hikari-app node --conditions=react-server --import tsx scripts/workspace-migrate.ts
+   dc run --rm --no-deps -u node hikari-app node --conditions=react-server --import tsx scripts/journal-model-config.ts status
+   dc up -d --wait hikari-app
    curl -fsS http://127.0.0.1:3310/api/health
    ```
 
+   核对活动 DeepSeek 档案、知识库计数、健康响应中的修订号和 `publicDemo: true`。PG 只对容器网络开放，主机上的应用端口仅监听回环。
+
+5. **切换隧道。** 若用 Compose 的 `tunnel` profile，在 Cloudflare 为远程管理的命名隧道配置公网域名，服务地址填 `http://hikari-app:3000`，将隧道 token 存入私有 env 文件。旧 connector 停止后再切换域名路由，随后执行下列命令。
+
    ```sh
-   systemctl enable --now hikari-cloudflared.service
-   curl -fsS http://127.0.0.1:3311/ready
+   dc --profile tunnel up -d --wait
+   scripts/public-demo-healthcheck.sh
    curl -fsS https://hikari.jay2312.top/api/health
    ```
 
-## 验收与回退
+   若沿用本机管理的命名隧道，把 YAML 与凭据经私密渠道迁到宿主机，YAML 的 `credentials-file` 指向新绝对路径，ingress 指向 `http://127.0.0.1:3310`。由宿主机服务管理器运行下列命令，此时仅启 Compose 的 PG 和应用。Mac 的 LaunchAgent 也可将程序入口切换到该脚本，保留原配置路径。
 
-- 核对公网与回环响应中的 `buildRevision`、`startedAt` 均相同。确认 `dc ps` 两个容器健康、systemd 隧道 active、Cloudflare 该隧道的在线 connector 来自云主机。旧 Mac 可保持关盖。
-- 打开原域名验证上海日刊和任一非六城地点的数据版，原浏览器计划本仍可读取。访问 `/api/workspace/auth/session` 应得 404。在 `dc logs --tail=60 hikari-app` 核对 worker 启动，用 `dc exec -T -u node hikari-app node --conditions=react-server --import tsx scripts/journal-worker-status.ts` 查看队列。下一次 08:00 或 14:00 档后检查北京、上海、广州、深圳、南京、南昌均已完成对应档期出刊；留意源站所在地区对天气、地理搜索和 DeepSeek API 的实际可达性。
-- 云机接手写入前如中止，先停云端隧道、应用和 worker。Mac 逐个执行 `launchctl enable "$domain/top.jay2312.hikari-public-demo.$agent"`（`agent` 依次为 app、tunnel），然后 `make public-start`。验证旧站健康，恢复旧机为唯一写入端。
-- 云机接手写入后，先运行 `systemctl disable --now hikari-cloudflared.service` 和 `dc stop hikari-app`。从仍运行的云 PG 对当前库进行新的完整转储、校验和备份。将最新数据恢复到 Mac 的另一个全新 PG 18 数据库，比对以上计数、模型档案和迁移版本，确认旧程序兼容并更新旧展示服务的数据库连接后，再按上一步恢复旧机。保留切换前和切换后的快照，避免丢失迁移窗口内新增的日刊或任务。
+   ```sh
+   HIKARI_TUNNEL_CONFIG=/etc/hikari/tunnel.yml /opt/hikari/scripts/public-demo-tunnel.sh
+   ```
+
+   脚本默认使用系统路由，DHCP 换址后由 cloudflared 重连。运营商要求固定出口时才设置 `HIKARI_TUNNEL_BIND_ADDRESS`，并清理配置文件里的旧 `edge-bind-address`。宿主探针默认访问 `127.0.0.1:3311/ready`，200 表示已有注册连接，503 表示连接数为零。改端口时同时设置 runner 的 `HIKARI_TUNNEL_METRICS_ADDR` 与探针的 `HIKARI_HEALTH_TUNNEL_URL`。[Cloudflare 隧道指标](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/monitor-tunnels/metrics/)
+
+## 源码部署模板的告警与切换验收
+
+`scripts/public-demo-healthcheck.sh` 输出一行 JSON 和退出码，0 表示探针通过。HTTP 状态 000 表示连接或请求失败。可用 `HIKARI_HEALTH_ORIGIN_URL` 调整源站探测地址。加 `--compose` 后从容器内运行只读 worker status，加 `--worker` 则使用宿主仓库的 Node 与该实例环境。返回未关闭的过期 V3 run 数和本档缺少已发布 AI 刊头的城市 ID。按原稿评估时刻判定档期，并核对刊头绑定的活动模型配置版本，凌晨不要求 AI 刊。此检查仅观察已落库的刊头，阅读器还会根据当前气象与知识状态评估适用性。
+
+将下列行写入运维用户的 crontab，给 `MAILTO` 填入已配置投递的告警邮箱，或让现有监控接收非零退出和 JSON。第一条每五分钟检查源站与注册连接，第二条在北京时间 09:30 和 15:30 检查六城出刊，给串行生成留出时间。示例按 **UTC 主机时区** 编排。Mac 使用本机 PATH、当前仓库绝对路径与 `--worker`。探针只告警，由 cloudflared 自行重连。
+
+```cron
+PATH=/usr/local/bin:/usr/bin:/bin
+*/5 * * * * result=$(/opt/hikari/scripts/public-demo-healthcheck.sh) || echo "$result"
+30 1,7 * * * result=$(/opt/hikari/scripts/public-demo-healthcheck.sh --compose) || echo "$result"
+```
+
+- 比对本机与公网健康响应的修订号，重启后检查 `startedAt`，确认旧笔记本离线时域名仍可访问。
+- 检查 `dc ps` 的三个健康状态，`dc logs --tail=40 hikari-app` 中的 supervisor / worker 启动时间和版本。新主机重启后再做一次源站与隧道探测。
+- 运行 `dc exec -T -u node hikari-app node --conditions=react-server --import tsx scripts/journal-worker-status.ts` 查看队列、表大小、过期未租用缓存和 V3 运行数。核对六城的晨刊、午刊，及任一非六城地点的数据版。确认账户 API 关闭、计划本仍使用原域名下的本地数据。
+- 切换中止时先停新隧道与新 worker，再把路由切回旧 connector 并启动原机。新机已接受写入时，先冻结并保存新库，核对切换点后的数据差异再回切，保持单一写入端。
+
+## 源码部署模板的存储保留和冷归档
+
+worker 启动 60 秒后清理一次，之后每小时清理，每类每轮最多 200 行，跳过其他事务持锁的行。已派发／释放的天气请求保留 7 天；未完成预留及有请求引用的缓存继续保留。运行缓存与来源缓存过期后保留 24 小时，运行缓存还遵守重试冷却。已释放的空租约孤行可直接回收。用量的分钟、小时、日、月桶分别保留 48 小时、14 天、90 天和 400 天。MET HTTP 与逐日预报按各自的 `purge_at` 回收，活动租约保护对应日期。
+
+`storage.weatherEntries.expiredUnleased` 统计已过期且无活动租约的记录及已释放的空行，包含宽限期内和仍被引用的记录。`storage.relations` 给出各表精确行数与含索引、TOAST 的字节数。PostgreSQL 可复用删除行占用的空间，文件大小可能保持原值。
+
+自动清理仅处理天气运行数据。历史 `journal_editions`、`journal_evidence`、`journal_checks` 和 `journal_artifact_objects` 完整保留。按磁盘增长安排人工冷归档，使用上述全库自定义格式转储，校验 SHA-256，在独立空库完成恢复并核对四表计数和引用，再将加密备份离机保存。凭证密钥环使用独立保管通道。冷归档保留线上原件。
+
+Railway 使用同一发布修订与镜像，构建参数传入 Git SHA。把原密钥环、六城和天气配置设为应用服务私有变量，`HIKARI_DATABASE_URL` 指向目标 PG 私网地址，单副本挂载 `/data`。同样先恢复数据库并迁移，再启用应用与域名；平台健康路径设为 `/api/health`。平台 HTTPS 替代隧道时监控公网健康和 worker 状态。[应用部署细节](JOURNAL_DEPLOYMENT.md)

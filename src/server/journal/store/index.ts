@@ -13,7 +13,7 @@ import { assertKnowledgeActive } from '../../workspace/knowledge';
 import { assertSiteConfigVersion } from '../model/config';
 import { LEASED_STATES, MAX_ATTEMPTS, nextRetry } from '../jobs/policy';
 import { encodeArtifact, insertArtifact, readEvidence, FULL_ANALYSIS_CODEC, type AnalysisStorageCodec } from './artifacts';
-import { ComputationInputsSchema, ReuseContextSchema, WeatherValidationSchema, validateReuseContext, reconstructVerifiedWeather, checkVerificationDigest, type ReuseContext, type ComputationInputs, type WeatherValidation } from './reuse';
+import { ComputationInputsSchema, ReuseContextSchema, WeatherValidationSchema, validateReuseContext, validateWeatherReceipt, reconstructVerifiedWeather, checkVerificationDigest, type ReuseContext, type ComputationInputs, type WeatherValidation } from './reuse';
 import { CandidateMetadataSchema, CandidateHandoffSchema, CandidateRecoverySchema, RecoverySourceSchema, RetainGenerationSchema, DayKeySchema, FailureSchema, GenerationVersionsSchema, LeaseSchema, RunMetadataSchema,
   JournalStoreError, digest, candidateDigest, generationAnalysisDigest, fail, parsePublic, shanghaiDay,
   type CandidateHandoff, type CandidateRecovery, type RetainGeneration, type DayKey, type Failure, type GenerationVersions, type JobStatus, type Lease, type RecoverySource } from './contracts';
@@ -47,7 +47,7 @@ type CompletedCheck<P> = {
   weather: WeatherEvidence;
 };
 const IN_FLIGHT_STATES: JobStatus[] = ['generating','validating','ready'];
-const WEATHER_CHECK_SPACING_MS = 60_000;
+export const WEATHER_CHECK_SPACING_MS = 60_000;
 const recoverySourcesSQL = `FROM journal_candidates c
   JOIN journal_attempts a USING(job_id,fence)
   WHERE c.job_id=$1 AND c.fence<$2 AND c.validation IN ('pending','passed')
@@ -184,13 +184,13 @@ export class JournalStore<B,A,P,G=unknown> {
       return this.insertCheck(client,key,hour,0,null,null,null);
     });
   }
-  private async insertCheck(client:PoolClient,key:DayKey,hour:number,revision:number,recheckOf:number|null,event:string|null,reason:string|null) {
+  private async insertCheck(client:PoolClient,key:DayKey,hour:number,revision:number,recheckOf:number|null,event:string|null,reason:string|null,availableAt?: Date) {
     const previous=(await client.query('SELECT COALESCE(MAX(sequence),0) AS sequence,COALESCE(MAX(check_hour),-1) AS hour,COALESCE(MAX(check_revision),0) AS revision FROM journal_checks WHERE place_id=$1 AND local_date=$2',[key.placeId,key.localDate])).rows[0];
     const occupied=(await client.query("SELECT 1 FROM journal_checks WHERE place_id=$1 AND local_date=$2 AND sequence=$3",[key.placeId,key.localDate,hour+1])).rowCount;
     const sequence=revision===0 && Number(previous.revision)===0 && !occupied ? hour+1:Math.max(Number(previous.sequence)+1,hour+1),current=hour>=Number(previous.hour),now=this.instant();
     const checkId=randomUUID(),jobId=randomUUID();
     await client.query('INSERT INTO journal_checks(id,place_id,local_date,check_hour,sequence,check_revision,recheck_of_sequence,recheck_event,recheck_reason) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',[checkId,key.placeId,key.localDate,hour,sequence,revision,recheckOf,event,reason]);
-    await client.query(`INSERT INTO journal_jobs(id,place_id,local_date,kind,dedupe_key,check_id,available_at,created_at,updated_at) VALUES($1,$2,$3,'check',$4,$5,$6,$6,$6)`,[jobId,key.placeId,key.localDate,revision===0?String(hour):`${hour}:r${revision}`,checkId,now]);
+    await client.query(`INSERT INTO journal_jobs(id,place_id,local_date,kind,dedupe_key,check_id,available_at,created_at,updated_at) VALUES($1,$2,$3,'check',$4,$5,$7,$6,$6)`,[jobId,key.placeId,key.localDate,revision===0?String(hour):`${hour}:r${revision}`,checkId,now,availableAt && availableAt > now ? availableAt : now]);
     if(current){await client.query('UPDATE journal_days SET check_sequence=$3 WHERE place_id=$1 AND local_date=$2',[key.placeId,key.localDate,sequence]);await this.supersedeOld(client,key,'check',jobId,now);}
     else await client.query("UPDATE journal_jobs SET status='superseded' WHERE id=$1",[jobId]);
     return {jobId,sequence,created:true};
@@ -204,10 +204,10 @@ export class JournalStore<B,A,P,G=unknown> {
     if(hour===null)return {jobId:null,sequence:null,created:false};
     return this.enqueueCheck({placeId,localDate:shanghaiDay(now)},hour);
   }
-  /** Read-side registration of an actual new weather check, not a model/time
-   * refresh. One failed cycle per original check+expiry/authority event. */
-  async requestWeatherRecheck(keyInput:DayKey,expected:{evidenceId:string;checkSequence:number},event:string){
+  /** Register a supplemental weather check against the latest completed evidence. */
+  async requestWeatherRecheck(keyInput:DayKey,{evidenceId,checkSequence}:{evidenceId:string;checkSequence:number},event:string,options?:{oncePerCheckHour?:boolean;availableAt?:Date}){
     const key=DayKeySchema.parse(keyInput);z.string().regex(/^[a-f0-9]{64}$/).parse(event);
+    const expected={evidenceId,checkSequence};
     const requestedAt=this.instant(),hour=visitCheckHour(requestedAt);
     if(key.localDate!==shanghaiDay(requestedAt))fail('TARGET_CHANGED');
     await this.enqueueCheck(key,hour);
@@ -215,6 +215,13 @@ export class JournalStore<B,A,P,G=unknown> {
       const day=await this.lockDay(client,key),now=this.instant();
       if(key.localDate!==shanghaiDay(now) || visitCheckHour(now)!==hour || day.latest_evidence_id!==expected.evidenceId || asSafeNumber(day.latest_check_sequence)!==expected.checkSequence)fail('TARGET_CHANGED');
       if(!(await client.query('SELECT 1 FROM journal_places WHERE id=$1 AND(pinned OR active_until>$2) FOR SHARE',[key.placeId,now])).rowCount)fail('TARGET_CHANGED');
+      if (options?.oncePerCheckHour) {
+        const used = (await client.query(`SELECT j.id,c.sequence FROM journal_checks c JOIN journal_jobs j ON j.check_id=c.id
+          WHERE c.place_id=$1 AND c.local_date=$2 AND c.check_hour=$3 AND c.recheck_reason=$4 LIMIT 1`,[key.placeId,key.localDate,hour,event])).rows[0];
+        if (used) return {jobId:used.id as string,sequence:asSafeNumber(used.sequence),created:false};
+        if (!(await client.query('SELECT 1 FROM journal_checks WHERE place_id=$1 AND local_date=$2 AND check_hour=$3 AND sequence=$4',
+          [key.placeId,key.localDate,hour,expected.checkSequence])).rowCount) fail('TARGET_CHANGED');
+      }
       const current=(await client.query('SELECT j.id,j.status,c.sequence,c.check_revision,c.recheck_reason FROM journal_checks c JOIN journal_jobs j ON j.check_id=c.id WHERE c.place_id=$1 AND c.local_date=$2 AND c.sequence=$3',[key.placeId,key.localDate,day.check_sequence])).rows[0];
       if(current && Number(current.check_revision)>0 && current.recheck_reason===event)return {jobId:current.id as string,sequence:Number(current.sequence),created:false};
       if(current && current.status!=='completed' && current.status!=='superseded')return {jobId:current.id as string,sequence:Number(current.sequence),created:false};
@@ -222,7 +229,7 @@ export class JournalStore<B,A,P,G=unknown> {
       const old=(await client.query('SELECT j.id,c.sequence FROM journal_checks c JOIN journal_jobs j ON j.check_id=c.id WHERE c.place_id=$1 AND c.local_date=$2 AND c.recheck_event=$3',[key.placeId,key.localDate,identity])).rows[0];
       if(old)return {jobId:old.id as string,sequence:Number(old.sequence),created:false};
       const revision=Number((await client.query('SELECT COALESCE(MAX(check_revision),0)+1 AS revision FROM journal_checks WHERE place_id=$1 AND local_date=$2 AND check_hour=$3',[key.placeId,key.localDate,hour])).rows[0].revision);
-      return this.insertCheck(client,key,hour,revision,expected.checkSequence,identity,event);
+      return this.insertCheck(client,key,hour,revision,expected.checkSequence,identity,event,options?.availableAt);
     });
   }
   private dayTargetChanges(day: DayRow, job: JobRow): TargetDimension[] {
@@ -247,9 +254,14 @@ export class JournalStore<B,A,P,G=unknown> {
     else if (outcome === 'superseded' && asSafeNumber(job.fence) > 0)
       await appendAttemptDiagnostic(client,job.id,job.fence,{step:'target-changed',dimensions},now);
   }
+  private async closeOpenV3Runs(client: PoolClient, jobIds: readonly string[], status: 'completed'|'failed'|'superseded', now: Date) {
+    await client.query(`UPDATE journal_v2_runs SET status=$2,version=version+1,updated_at=$3
+      WHERE job_id=ANY($1::uuid[]) AND status IN ('running','assembled')`,[jobIds,status,now]);
+  }
   private async retireWork(client: PoolClient, day: DayRow, job: JobRow, now: Date, diagnostic?: DiagnosticEvent) {
     if (diagnostic) await appendAttemptDiagnostic(client,job.id,job.fence,diagnostic,now);
     await client.query("UPDATE journal_jobs SET status='superseded',lease_token=NULL,lease_expires_at=NULL,updated_at=$2 WHERE id=$1",[job.id,now]);
+    if (job.kind === 'generate') await this.closeOpenV3Runs(client,[job.id],'superseded',now);
     await this.finishAttempt(client,job,now,'superseded',null,this.dayTargetChanges(day,job));
   }
   private async supersedeOld(client: PoolClient, key: DayKey, kind: 'check' | 'generate', keepId: string, now: Date, replacement?: {identity:string;evidenceId:string;versions:GenerationVersions;dimensions:TargetDimension[]}, retainWork = false) {
@@ -258,6 +270,7 @@ export class JournalStore<B,A,P,G=unknown> {
         AND NOT ($6 AND status=ANY($7::text[]) AND (lease_expires_at>$5 OR EXISTS(SELECT 1 FROM journal_candidates c
           WHERE c.job_id=journal_jobs.id AND c.fence=journal_jobs.fence AND c.validation IN ('pending','passed')))) RETURNING *`,
       [key.placeId,key.localDate,kind,keepId,now,retainWork,IN_FLIGHT_STATES])).rows;
+    if (kind === 'generate' && rows.length) await this.closeOpenV3Runs(client,rows.map(job => job.id),'superseded',now);
     for (const job of rows) {
       const dimensions: TargetDimension[] = [];
       if (kind === 'check') dimensions.push('check-sequence');
@@ -304,6 +317,7 @@ export class JournalStore<B,A,P,G=unknown> {
           cleaned = true;
           if (!current) await this.finishAttempt(client,job,now,'superseded',null,this.dayTargetChanges(day,job));
           await client.query('UPDATE journal_jobs SET status=$2,lease_token=NULL,lease_expires_at=NULL,updated_at=$3,failure=$4 WHERE id=$1',[job.id,current ? 'failed' : 'superseded',now,current ? JSON.stringify({code:'lease-expired'}) : null]);
+          if (job.kind === 'generate') await this.closeOpenV3Runs(client,[job.id],current ? 'failed' : 'superseded',now);
           if (current && job.reprint_edition_id && day.head_id === job.reprint_edition_id)
             await this.queueReprint(client,job,day.local_date_text,job.reprint_edition_id,job.reprint_genres.slice(1),now);
           continue;
@@ -357,6 +371,7 @@ export class JournalStore<B,A,P,G=unknown> {
       const retry = policy?.terminal ? null : nextRetry(job.attempt,now,failure.retryAfterMs);
       const status = retry ? 'retry_wait' : 'failed';
       await client.query('UPDATE journal_jobs SET status=$2,available_at=$3,lease_token=NULL,lease_expires_at=NULL,failure=$4,updated_at=$5 WHERE id=$1',[job.id,status,retry ?? now,JSON.stringify(failure),now]);
+      if (!retry && job.kind === 'generate') await this.closeOpenV3Runs(client,[job.id],'failed',now);
       if (diagnostic && job.kind === 'generate') await appendAttemptDiagnostic(client,job.id,job.fence,diagnostic,now);
       await this.finishAttempt(client,job,now,status,failure);
       if (!retry && job.reprint_edition_id) await this.queueReprint(client,job,day.local_date_text,job.reprint_edition_id,job.reprint_genres.slice(1),now);
@@ -380,11 +395,14 @@ export class JournalStore<B,A,P,G=unknown> {
       return {jobId:job.id,retryCycle:job.retry_cycle+1};
     });
   }
-  async completeCheck(lease: Lease, input: { weather: WeatherEvidence; analysis: A; projection: P; generation: GenerationVersions | null; retainGeneration?: RetainGeneration; reuseContext?: ReuseContext; retainInFlight?: boolean }) {
+  async completeCheck(lease: Lease, input: { weather: WeatherEvidence; analysis: A; projection: P; generation: GenerationVersions | null; retainGeneration?: RetainGeneration; reuseContext?: ReuseContext; verification?: WeatherValidation; retainInFlight?: boolean }) {
     // Schema checks, canonicalization, hashing and asynchronous gzip precede all day/job locks.
-    const parsed = parsePublic(z.strictObject({weather:WeatherEvidenceSchema,analysis:this.options.analysisSchema,projection:this.options.projectionSchema,generation:GenerationVersionsSchema.nullable(),retainGeneration:RetainGenerationSchema.optional(),reuseContext:ReuseContextSchema.optional(),retainInFlight:z.boolean().optional()}),input);
+    const parsed = parsePublic(z.strictObject({weather:WeatherEvidenceSchema,analysis:this.options.analysisSchema,projection:this.options.projectionSchema,generation:GenerationVersionsSchema.nullable(),retainGeneration:RetainGenerationSchema.optional(),reuseContext:ReuseContextSchema.optional(),verification:WeatherValidationSchema.optional(),retainInFlight:z.boolean().optional()}),input);
     const {weather,analysis,projection,generation:versions,retainGeneration} = parsed;
     const context = parsed.reuseContext ? validateReuseContext(weather,parsed.reuseContext) : null;
+    if (parsed.verification && context) fail('INVALID_PUBLIC_PAYLOAD');
+    if (parsed.verification) validateWeatherReceipt(weather,parsed.verification);
+    const verification = context?.verification ?? parsed.verification ?? null;
     if (weather.target.locationId !== lease.placeId || weather.target.localDate !== lease.localDate || (versions && versions.evidence !== weather.schemaVersion)) fail('INVALID_PUBLIC_PAYLOAD');
     if (retainGeneration && versions !== null || parsed.retainInFlight && (!context || !versions || !this.options.candidateRecoveryValidator)) fail('INVALID_PUBLIC_PAYLOAD');
     if (context && versions && (versions.siteConfig !== context.computationInputs.siteConfigVersion || versions.prompt !== context.computationInputs.promptVersion || digest(versions.models) !== digest(context.computationInputs.models) || digest(versions.knowledgeReferences) !== digest(context.computationInputs.knowledgeReferences) || versions.parameters.photography !== context.computationInputs.parameters.photography.parameterVersion || versions.parameters.sunset !== context.computationInputs.parameters.sunset.parameterVersion || versions.fusion !== context.computationInputs.parameters.fusion.version)) fail('INVALID_PUBLIC_PAYLOAD');
@@ -412,7 +430,7 @@ export class JournalStore<B,A,P,G=unknown> {
         const old = (await client.query('SELECT computation_identity,computation_inputs FROM journal_evidence WHERE id=$1',[evidenceId])).rows[0];
         if (old.computation_identity !== computationIdentity || digest(old.computation_inputs) !== computationIdentity) fail('TARGET_CHANGED');
       }
-      return this.finishCheck(client,lease,day,job,now,evidenceId,projection,context,versions,retainGeneration,false,parsed.retainInFlight);
+      return this.finishCheck(client,lease,day,job,now,evidenceId,projection,computationIdentity,verification,versions,retainGeneration,false,parsed.retainInFlight);
     });
   }
   /** Explicit reuse requires actual current weather and the exact full computation inputs. */
@@ -433,17 +451,16 @@ export class JournalStore<B,A,P,G=unknown> {
       if (day.latest_evidence_id !== parsed.expectedLatest.evidenceId || asSafeNumber(day.latest_check_sequence) !== parsed.expectedLatest.checkSequence) fail('TARGET_CHANGED');
       await this.assertComputationAuthority(client,context.computationInputs);
       if (parsed.retainGeneration) await this.assertRetainedGeneration(client,day,parsed.retainGeneration,retainedWeatherMatches);
-      return this.finishCheck(client,lease,day,job,now,parsed.evidenceId,parsed.projection,context,null,parsed.retainGeneration,true);
+      return this.finishCheck(client,lease,day,job,now,parsed.evidenceId,parsed.projection,stored.computation_identity,context.verification,null,parsed.retainGeneration,true);
     });
   }
   private async assertComputationAuthority(client: PoolClient, inputs: ComputationInputs) {
     await assertSiteConfigVersion(client,inputs.siteConfigVersion);
     await assertKnowledgeActive(client,inputs.knowledgeReferences);
   }
-  private async finishCheck(client: PoolClient, lease: Lease, day: DayRow, job: JobRow, now: Date, evidenceId: string, projection: P, context: ReuseContext | null, versions: GenerationVersions | null, retainGeneration?: RetainGeneration, explicitReuse = false, retainInFlight = false) {
-    const computationIdentity = context ? digest(context.computationInputs) : null;
-    const verificationDigest = context ? checkVerificationDigest({checkId:job.check_id!,placeId:lease.placeId,localDate:lease.localDate,checkSequence:asSafeNumber(day.check_sequence),weatherCheckedAt:iso(now),evidenceId,projection,computationIdentity:computationIdentity!,verification:context.verification}) : null;
-    await client.query('UPDATE journal_checks SET checked_at=$2,evidence_id=$3,projection=$4,computation_identity=$5,verification=$6,verification_digest=$7 WHERE id=$1',[job.check_id,now,evidenceId,JSON.stringify(projection),computationIdentity,context ? JSON.stringify(context.verification) : null,verificationDigest]);
+  private async finishCheck(client: PoolClient, lease: Lease, day: DayRow, job: JobRow, now: Date, evidenceId: string, projection: P, computationIdentity: string | null, verification: WeatherValidation | null, versions: GenerationVersions | null, retainGeneration?: RetainGeneration, explicitReuse = false, retainInFlight = false) {
+    const verificationDigest = verification ? checkVerificationDigest({checkId:job.check_id!,placeId:lease.placeId,localDate:lease.localDate,checkSequence:asSafeNumber(day.check_sequence),weatherCheckedAt:iso(now),evidenceId,projection,computationIdentity,verification}) : null;
+    await client.query('UPDATE journal_checks SET checked_at=$2,evidence_id=$3,projection=$4,computation_identity=$5,verification=$6,verification_digest=$7 WHERE id=$1',[job.check_id,now,evidenceId,JSON.stringify(projection),computationIdentity,verification ? JSON.stringify(verification) : null,verificationDigest]);
     await client.query('UPDATE journal_days SET latest_check_sequence=check_sequence,latest_evidence_id=$3,weather_checked_at=$4 WHERE place_id=$1 AND local_date=$2',[lease.placeId,lease.localDate,evidenceId,now]);
     let generationJobId: string | null = null;
     if (versions) generationJobId=await this.targetGeneration(client,day,lease,evidenceId,versions,now,[],retainInFlight);
@@ -452,7 +469,7 @@ export class JournalStore<B,A,P,G=unknown> {
       await this.supersedeOld(client,lease,'generate','00000000-0000-0000-0000-000000000000',now);
     }
     this.assertAlive(job);
-    await client.query("UPDATE journal_jobs SET status='completed',lease_token=NULL,lease_expires_at=NULL,updated_at=$2 WHERE id=$1",[job.id,now]);
+    await client.query("UPDATE journal_jobs SET status='completed',lease_token=NULL,lease_expires_at=NULL,failure=NULL,updated_at=$2 WHERE id=$1",[job.id,now]);
     await appendAttemptDiagnostic(client,job.id,job.fence,{step:'check-completed',evidenceId,checkSequence:asSafeNumber(day.check_sequence)},now);
     await this.finishAttempt(client,job,now,'completed');
     return {evidenceId,generationJobId,weatherCheckedAt:iso(now)};
@@ -747,7 +764,7 @@ export class JournalStore<B,A,P,G=unknown> {
       sourceCandidateDigest:handoff.source.candidateDigest,sourceAnalysisDigest:handoff.source.analysisDigest,
       candidateDigest:bound.digest,auditDigest:bound.auditDigest,checkSequence:handoff.check.sequence,evidenceId:handoff.check.evidenceId,
     },now);
-    await this.retireWork(client,day,original,now);
+    return original;
   }
   /** Atomically bind the rechecked original to this attempt, without modifying either old artifact. */
   async bindRecoveredCandidate(lease: Lease, proof: CandidateRecovery): Promise<{digest:string}> {
@@ -829,7 +846,7 @@ export class JournalStore<B,A,P,G=unknown> {
       if (previous) return previous;
       const {day,job,now} = await this.lockedLease(client,lease);
       if (job.kind !== 'generate' || (handoff ? job.status !== 'leased' || !authorize : job.status !== 'ready')) fail('INVALID_TRANSITION');
-      if (handoff) await this.installHandoff(client,lease,day,job,now,handoff,transfer!.body,operation.expectedDigest);
+      const handoffSource = handoff ? await this.installHandoff(client,lease,day,job,now,handoff,transfer!.body,operation.expectedDigest) : null;
       const candidate = (await client.query<CandidateRow>('SELECT * FROM journal_candidates WHERE job_id=$1 AND fence=$2',[job.id,job.fence])).rows[0];
       if (!candidate || candidate.validation !== 'passed' || candidate.digest !== operation.expectedDigest || !candidate.validation_version || !candidate.validated_at) return fail('PUBLISH_CONFLICT');
       const snapshot = candidate.payload as PublicSnapshot<B>;
@@ -853,12 +870,15 @@ export class JournalStore<B,A,P,G=unknown> {
       await assertKnowledgeActive(client,job.versions!.knowledgeReferences);
       await authorize?.(client);
       const publishedAt=this.assertAlive(job);
+      // Authorization completes the assembled source run used by a handoff.
+      if (handoffSource) await this.retireWork(client,day,handoffSource,publishedAt);
       if (publishedAt.getTime()<candidate.content_generated_at.getTime() || publishedAt.getTime()<candidate.validated_at.getTime()) fail('INVALID_TRANSITION');
       const number = (await client.query('SELECT COALESCE(MAX(edition),0)+1 AS next FROM journal_editions WHERE place_id=$1 AND local_date=$2',[lease.placeId,lease.localDate])).rows[0].next;
       const row = (await client.query(`INSERT INTO journal_editions(id,place_id,local_date,edition,job_id,operation_id,generation_version,identity,evidence_id,digest,payload,content_generated_at,weather_checked_at,published_at,validation_version,validated_at,generation_analysis_digest)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *,to_char(local_date,'YYYY-MM-DD') AS local_date_text`,[randomUUID(),lease.placeId,lease.localDate,number,job.id,operation.operationId,job.generation_version,job.target_identity,job.evidence_id,candidate.digest,JSON.stringify(candidate.payload),candidate.content_generated_at,day.weather_checked_at,publishedAt,candidate.validation_version,candidate.validated_at,candidate.generation_analysis_digest])).rows[0];
       await client.query('UPDATE journal_days SET head_id=$3 WHERE place_id=$1 AND local_date=$2',[lease.placeId,lease.localDate,row.id]);
-      await client.query("UPDATE journal_jobs SET status='published',lease_token=NULL,lease_expires_at=NULL,updated_at=$2 WHERE id=$1",[job.id,now]);
+      await client.query("UPDATE journal_jobs SET status='published',lease_token=NULL,lease_expires_at=NULL,failure=NULL,updated_at=$2 WHERE id=$1",[job.id,publishedAt]);
+      await this.closeOpenV3Runs(client,[job.id],'completed',publishedAt);
       await appendAttemptDiagnostic(client,job.id,job.fence,{step:'published',candidateDigest:candidate.digest,editionId:row.id,edition:Number(number)},publishedAt);
       await this.finishAttempt(client,job,publishedAt,'published');
       const missing = this.options.pendingReprints?.(snapshot.body) ?? [];
@@ -903,7 +923,18 @@ export class JournalStore<B,A,P,G=unknown> {
         LEFT JOIN journal_generation_analysis g ON g.job_id=a.job_id AND g.fence=a.fence
         LEFT JOIN journal_candidates c ON c.job_id=a.job_id AND c.fence=a.fence
         LEFT JOIN journal_editions e ON e.job_id=a.job_id AND e.digest=c.digest
-        WHERE a.job_id=j.id),'[]'::jsonb) AS history
+        WHERE a.job_id=j.id),'[]'::jsonb) AS history,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'runId',r.run_id,'protocolVersion',r.protocol_version,'status',r.status,'deadlineAt',r.deadline_at,
+        'technicalRetriesUsed',r.technical_retries_used,'usage',r.usage_summary,'createdAt',r.created_at,'updatedAt',r.updated_at,
+        'items',COALESCE((SELECT jsonb_agg(jsonb_build_object(
+          'itemKey',i.item_key,'kind',i.kind,'physicalState',i.state,
+          'logicalState',COALESCE(i.payload_json->>'state',CASE WHEN i.item_key='director' THEN
+            CASE WHEN i.payload_json->>'plan' IS NULL THEN 'PENDING' ELSE 'VERIFIED' END END),
+          'attempts',i.payload_json->'attempts','repairCount',GREATEST(i.repair_count,(i.payload_json->>'attempts')::int-1),
+          'issues',COALESCE(i.payload_json->'issues',i.payload_json->'envelopeIssues',i.issues_json),'updatedAt',i.updated_at) ORDER BY i.item_key)
+          FROM journal_v2_items i WHERE i.run_id=r.run_id),'[]'::jsonb)) ORDER BY r.created_at,r.run_id)
+        FROM journal_v2_runs r WHERE r.job_id=j.id AND r.protocol_version='journal-pipeline-v3'),'[]'::jsonb) AS v3_runs
       FROM journal_jobs j WHERE j.id=$1`,[jobId])).rows[0];
     if (!row) return null;
     const historical = z.array(z.object({
@@ -913,8 +944,16 @@ export class JournalStore<B,A,P,G=unknown> {
       candidateDigest:z.string().nullable(),candidateValidation:z.enum(['pending','passed','failed']).nullable(),
       candidateValidationVersion:z.string().nullable(),editionId:z.uuid().nullable(),edition:z.number().nullable(),
     })).parse(row.history);
+    const v3Runs = z.array(z.object({
+      runId:z.uuid(), protocolVersion:z.literal('journal-pipeline-v3'), status:z.string(), deadlineAt:InstantDiagnostic,
+      technicalRetriesUsed:z.number(), usage:z.record(z.string(),z.number().nullable()), createdAt:InstantDiagnostic, updatedAt:InstantDiagnostic,
+      items:z.array(z.object({
+        itemKey:z.string(), kind:z.string(), physicalState:z.string(), logicalState:z.string().nullable(),
+        attempts:z.number().nullable(), repairCount:z.number(), issues:z.array(z.string()), updatedAt:InstantDiagnostic,
+      })),
+    })).parse(row.v3_runs);
     return {jobId:row.id as string,placeId:row.place_id as string,localDate:row.local_date_text as string,kind:row.kind as 'check'|'generate',status:row.status as JobStatus,attempt:row.attempt as number,retryCycle:row.retry_cycle as number,evidenceId:row.evidence_id as string|null,targetIdentity:row.target_identity as string|null,versions:row.versions as GenerationVersions|null,generationVersion:row.generation_version ? asSafeNumber(row.generation_version) : null,availableAt:iso(row.available_at),leaseExpiresAt:row.lease_expires_at ? iso(row.lease_expires_at) : null,failure:row.failure as Failure|null,
-      attempts:historical.map(a=>({attempt:a.attempt,retryCycle:a.retry_cycle,fence:asSafeNumber(a.fence),startedAt:a.started_at,finishedAt:a.finished_at,outcome:a.outcome,failure:a.failure,diagnostics:a.diagnostics ?? null,auditDigest:a.auditDigest,generationFailure:diagnosticFailure(a.generationFailure),candidateDigest:a.candidateDigest,candidateValidation:a.candidateValidation,candidateValidationVersion:a.candidateValidationVersion,editionId:a.editionId,edition:a.edition}))};
+      v3Runs, attempts:historical.map(a=>({attempt:a.attempt,retryCycle:a.retry_cycle,fence:asSafeNumber(a.fence),startedAt:a.started_at,finishedAt:a.finished_at,outcome:a.outcome,failure:a.failure,diagnostics:a.diagnostics ?? null,auditDigest:a.auditDigest,generationFailure:diagnosticFailure(a.generationFailure),candidateDigest:a.candidateDigest,candidateValidation:a.candidateValidation,candidateValidationVersion:a.candidateValidationVersion,editionId:a.editionId,edition:a.edition}))};
   }
   /** Audit-only tombstone for a call cancelled by a newer weather/authority
    * target. Historical attempt fencing is checked; no candidate or execution

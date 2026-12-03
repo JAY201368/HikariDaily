@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compileDirectorDecision } from '../../src/server/journal/generation/v3/director';
+import { createDataOnlyContent } from '../../src/content/journal';
+import { JournalGenerationAuditSchema } from '../../src/server/journal/generation/contracts';
+import { checkJournal } from '../../src/server/journal/generation/validation';
 import { digest } from '../../src/server/journal/store/contracts';
 import { SiteModelError, type SiteModelRequest, type SiteModelResult } from '../../src/server/journal/model';
 import { buildTruthPacket, JOURNAL_V3_PROTOCOL, MemoryV3CheckpointStore, runJournalV3,
@@ -123,21 +126,91 @@ describe('V3 edition', () => {
         expect(after.editorial.pendingGenres).toEqual([]);
         expect(after.plan).toEqual(before.plan);
     });
-    it('verifies a legacy prefix before reprinting its missing column with the editorial brief', async () => {
+    it.each([
+        [undefined, 'bc584e698be04374a3601d09db2eddc7a05d56214c0b6d1c6fc8f42fd58c14fc'],
+        ['editorial-v1', 'f4023fc88eb7f17cf74649d6b5267181d9e8d50049570a84073b8efef9f63e58'],
+    ] as const)('verifies the stored %s prefix before reprinting its missing column', async (briefVersion, originalDigest) => {
         const {options,calls} = setup();
         const initial = await runJournalV3(options);
         initial.editorial.chapters.street = null;
         initial.editorial.pendingGenres = ['street'];
-        const oldPacket = buildTruthPacket(options.models, options.knowledge, true);
-        const {plan} = compileDirectorDecision(initial.plan.decision, oldPacket, options.models, initial.plan, initial.plan.fusion.parameters, true);
+        const legacy = briefVersion === undefined;
+        const oldPacket = buildTruthPacket(options.models, options.knowledge, legacy);
+        const {plan} = compileDirectorDecision(initial.plan.decision, oldPacket, options.models, {...initial.plan, briefVersion}, initial.plan.fusion.parameters, legacy);
+        expect(plan.prefixDigest).toBe(originalDigest);
+        const audit = JournalGenerationAuditSchema.shape.v3Audit.unwrap().parse({plan, runId:initial.runId, usage:initial.usage,
+            deadlineAt:initial.deadlineAt, technicalRetriesUsed:0, editorialDigest:digest(initial.editorial)});
+        const body = {...createDataOnlyContent(options.models, plan.fusion), mode:'ai' as const, editorial:initial.editorial};
+        expect(checkJournal(body, options.models, plan.fusion, [], audit).issues).toEqual([]);
         const reprint = (prefixDigest: string) => runJournalV3({...options, identity:{...options.identity,jobId:randomUUID()},
             onlyGenres:['street'], base:{editorial:initial.editorial,plan:{...plan,prefixDigest}}});
         await expect(reprint('0'.repeat(64))).rejects.toThrow('JOURNAL_V3_FROZEN_PLAN_CHANGED');
         const result = await reprint(plan.prefixDigest);
         expect(result.plan).toEqual(initial.plan);
+        expect(result.plan.briefVersion).toBe('editorial-v2');
         expect(result.editorial.frontPage).toEqual(initial.editorial.frontPage);
         expect(calls.slice(6).map(r => r.purpose)).toEqual(['v3-author','v3-chief-editor']);
         expect(calls[6].prompt!.user).not.toContain('可选时段（键、题材');
+    });
+    it('repairs only a malformed chief envelope and sends back structural issue codes', async () => {
+        const {options, calls} = setup((r, v) => r.purpose === 'v3-chief-editor' && r.operation !== 'repair'
+            ? {status:'sensitive-model-text', extra:'untrusted model reply'} : v);
+        const diagnostic = vi.fn();
+        options.onCallDiagnostic = diagnostic;
+        expect((await runJournalV3(options)).editorial.pendingGenres).toEqual([]);
+        const [initial, repair] = calls.filter(c => c.purpose === 'v3-chief-editor');
+        expect(repair.operation).toBe('repair');
+        expect(repair.allowedWriteKeys).toEqual(initial.allowedWriteKeys);
+        expect(repair.prompt!.user).toContain('status: invalid_value');
+        expect(repair.prompt!.user).not.toContain('sensitive-model-text');
+        expect(diagnostic.mock.calls).toEqual([[{stage:'chief-editor', purpose:'v3-chief-editor', code:'JOURNAL_V3_CHIEF_ENVELOPE',
+            attemptWillRetry:true, retryClass:null, dispatchState:'dispatched', durationMs:15}]]);
+    });
+    it.each([
+        [{status:'unexpected'}, 'JOURNAL_V3_CHIEF_ENVELOPE', [true, false]],
+        [{status:'pass', revisedFrontPage:front}, 'JOURNAL_V3_CHIEF_WRITE_SCOPE', [false]],
+    ] as const)('bounds chief failure %# and closes the run', async (reply, code, retries) => {
+        const {options, calls} = setup((r, v) => r.purpose === 'v3-chief-editor' ? reply : v);
+        const diagnostic = vi.fn();
+        options.onCallDiagnostic = diagnostic;
+        await expect(runJournalV3(options)).rejects.toThrow(code);
+        expect(calls.filter(c => c.purpose === 'v3-chief-editor')).toHaveLength(retries.length);
+        expect(diagnostic.mock.calls.map(([e]) => [e.code,e.attemptWillRetry])).toEqual(retries.map(retry => [code,retry]));
+        await expect(runJournalV3(options)).rejects.toThrow('JOURNAL_V3_RUN_FAILED');
+    });
+    it('rejects an edit to an unsubmitted reprint unit without repair', async () => {
+        const {options, calls} = setup((r, v) => r.purpose === 'v3-chief-editor' && !r.allowedWriteKeys.some(key => key === 'front-page')
+            ? {status:'revised', revisedFrontPage:front} : v);
+        const base = await runJournalV3(options);
+        base.editorial.chapters.street = null;
+        base.editorial.pendingGenres = ['street'];
+        await expect(runJournalV3({...options, identity:{...options.identity,jobId:randomUUID()}, base, onlyGenres:['street']}))
+            .rejects.toThrow('JOURNAL_V3_CHIEF_WRITE_SCOPE');
+        expect(calls.slice(6).map(c => c.operation)).toEqual(['generation', 'generation']);
+    });
+    it('keeps the single chief repair spent after a worker stops mid-dispatch', async () => {
+        const {options, calls} = setup((r, v) => {
+            if (r.purpose !== 'v3-chief-editor') return v;
+            if (r.operation === 'repair') throw Error('worker-stopped');
+            return {};
+        });
+        await expect(runJournalV3(options)).rejects.toThrow('worker-stopped');
+        await expect(runJournalV3(options)).rejects.toThrow('JOURNAL_V3_CHIEF_ENVELOPE');
+        expect(calls.filter(c => c.purpose === 'v3-chief-editor').map(c => c.operation)).toEqual(['generation','repair']);
+    });
+    it('closes after the deadline and keeps a pre-deadline interruption resumable', async () => {
+        vi.useFakeTimers();
+        const {options, calls, store} = setup();
+        const alarm = new AbortController();
+        options.onStage = () => alarm.abort(Error('LEASE_LOST'));
+        await expect(runJournalV3({...options, signal:alarm.signal})).rejects.toThrow('LEASE_LOST');
+        const reopen = () => store.open(options.identity, randomUUID(), new Date(Date.now() + 600_000).toISOString());
+        const stopped = await reopen();
+        expect(stopped.progress.status).toBe('running');
+        vi.setSystemTime(Date.parse(stopped.deadlineAt));
+        await expect(runJournalV3(options)).rejects.toThrow('JOURNAL_V3_DEADLINE');
+        expect((await reopen()).progress.status).toBe('failed');
+        expect(calls).toHaveLength(1);
     });
     it.each(['director','authoring','chief-editor'] as const)('recovers after %s with zero duplicate calls',async stage => {
         const {options,calls} = setup();
@@ -161,12 +234,16 @@ describe('V3 edition', () => {
         vi.useFakeTimers();
         let fail = true;
         const {options,calls} = setup((_r,v) => { if (fail) { fail=false; throw new SiteModelError('SITE_MODEL_RATE_LIMITED'); } return v; });
+        const diagnostic = vi.fn(() => { throw Error('diagnostic storage unavailable'); });
+        options.onCallDiagnostic = diagnostic;
         const running = runJournalV3(options);
         await vi.advanceTimersByTimeAsync(9_999);
         expect(calls).toHaveLength(1);
         await vi.advanceTimersByTimeAsync(2);
         const result = await running;
         expect(result.technicalRetriesUsed).toBe(1);
+        expect(diagnostic).toHaveBeenCalledWith({stage:'director', purpose:'v3-director', code:'SITE_MODEL_RATE_LIMITED',
+            dispatchState:'unknown', retryClass:'transport', attemptWillRetry:true, durationMs:null});
         expect(result.usage.unknownUsageCalls).toBe(1);
         const revoked = setup();
         revoked.options.verifyAuthority = async () => { if (revoked.calls.length) throw Error('KNOWLEDGE_CHANGED'); };

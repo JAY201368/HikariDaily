@@ -1,12 +1,84 @@
 import { describe, expect, it, vi } from 'vitest';
-import { rangeText } from '../../src/content/journal';
+import { clock, rangeText } from '../../src/content/journal';
+import { calculateSolarEvents } from '../../src/domain/solar';
 import { buildTruthPacket } from '../../src/server/journal/generation/v3/truth-packet';
-import { compileDirectorDecision } from '../../src/server/journal/generation/v3/director';
+import { compileDirectorDecision, directorPrompt } from '../../src/server/journal/generation/v3/director';
+import { authorPrompt } from '../../src/server/journal/generation/v3/prompts';
+import { chiefPrompt } from '../../src/server/journal/generation/v3/chief-editor';
+import { prepareJournalModels } from '../../src/server/journal/generation/service';
 import { digest } from '../../src/server/journal/store/contracts';
 import { frozenCapture, frozenKnowledge } from '../fixtures/journal-generation/v2/samples';
+import { generationFixture } from '../fixtures/journal-generation/synthetic';
 vi.mock('server-only', () => ({}));
 
 describe('closed-world truth packet', () => {
+    function compileEdition(models: ReturnType<typeof prepareJournalModels>) {
+        const packet = buildTruthPacket(models, []);
+        const raw = {internalAngle:'沿着街边的光线寻找合适的机位。', goals: packet.goals.map(goal => ({goal, physicalLevel:null, imageLevel:3})),
+            preferredWindowIds:[], sunsetPhysicalLevel:null};
+        return compileDirectorDecision(raw, packet, models, {configVersion:1, evidenceId:models.evidence.id, knowledgeDigest:digest([])});
+    }
+    const peak = {frameId:'synthetic-peak', score:3, level:3 as const, frameScore:3, pressureHpa:850,
+        azimuthRange:[265,275] as [number, number], elevationRange:[0,10] as [number, number]};
+    it.each([['Nanjing', 32.06, 118.8], ['Nanchang', 28.68, 115.86]] as const)(
+        'closes the December 1 edition in %s at 23:09 Beijing time', (city, latitude, longitude) => {
+            const input = generationFixture(city, '2026-12-01');
+            Object.assign(input.evidence.target, {latitude, longitude});
+            Object.assign(input.evidence.samplingPlan.points[0], {latitude, longitude});
+            const solar = calculateSolarEvents('2026-12-01', input.evidence.target);
+            const models = prepareJournalModels({...input, solar, now:'2026-12-01T23:09:00+08:00'});
+            models.sunset.peak = {...peak, at:solar.sunset!};
+            const packet = buildTruthPacket(models, []);
+            expect(packet.windows).toHaveLength(0);
+            expect(models.sunset.selection.state).toBe('past');
+            expect(directorPrompt(packet, []).user).toContain('已过的白昼与日落只作回顾');
+            const {prefix} = compileEdition(models);
+            expect(prefix.user).toContain('截稿 23:09');
+            expect(prefix.user).toContain('今日状态：日落与户外拍摄时段均已结束');
+            expect(prefix.user).toContain('截稿时间已过今日主要户外光线时段，剩余时段无可用外拍窗口。');
+            expect(prefix.user).not.toContain('天边局部最有看头的时间');
+            for (const range of [solar.morningBlue, solar.morningGolden, solar.eveningGolden, solar.eveningBlue])
+                expect(prefix.user).toContain(rangeText(range!) + '（已结束）');
+            const lights = prefix.user.split('截稿后剩余时段可能遇到的光线：\n')[1].split('\n截稿时间')[0];
+            expect(lights.split('\n')).toEqual([expect.stringContaining('23:09—次日00:00 夜间')]);
+            const front = authorPrompt(prefix, 'front-page', [], []).user;
+            expect(front).toContain('今晚收机');
+            expect(front).not.toContain('傍晚晚霞值不值得等');
+            expect(authorPrompt(prefix, 'chapter:street', [], []).user).toContain('收机后的晚间专栏');
+            expect(chiefPrompt(prefix, {}).system).toContain('截稿前已经结束的钟点、日照区间或晚霞时段出门拍摄，一律退改');
+        });
+    it.each(['blocked','unknown'] as const)('keeps a daytime %s edition open while partitioning elapsed light', qualification => {
+        const models = prepareJournalModels(generationFixture());
+        for (const w of models.photography.windows) w.qualification = qualification;
+        models.sunset.selection.state = qualification;
+        models.sunset.windows = [];
+        models.sunset.peak = {...peak, at: models.photography.assessedAt};
+        const {prefix} = compileEdition(models);
+        expect(prefix.timing?.closedDay).toBe(false);
+        expect(prefix.user).not.toContain('今日状态：日落与户外拍摄时段均已结束');
+        expect(prefix.user).not.toContain('天边局部最有看头的时间');
+        expect(prefix.user).toContain(rangeText(models.solar.morningGolden!) + '（已结束）');
+        expect(prefix.user).not.toContain(rangeText(models.solar.eveningGolden!) + '（已结束）');
+        expect(prefix.user).toContain('截稿后剩余时段可能遇到的光线：\n08:00');
+        models.sunset.peak.at = models.solar.sunset!;
+        expect(compileEdition(models).prefix.user).toContain('天边局部最有看头的时间 ' + clock(models.sunset.peak.at));
+    });
+    it('retains a remaining night window without asking the author to wait for sunset', () => {
+        const models = prepareJournalModels(generationFixture());
+        models.photography.assessedAt = '2026-11-17T21:30:00+08:00';
+        const night = {start:models.photography.assessedAt, end:'2026-11-17T22:30:00+08:00'};
+        for (const w of models.photography.windows) { w.status = 'past'; w.remainingRange = null; }
+        Object.assign(models.photography.windows[0], {status:'ongoing', range:night, remainingRange:night, short:false, qualification:'eligible'});
+        models.sunset.selection.state = 'past';
+        models.sunset.peak = {...peak, at:night.end};
+        const {prefix} = compileEdition(models);
+        expect(prefix.timing).toEqual({closedDay:false, sunsetPast:true});
+        expect(prefix.user).not.toContain('天边局部最有看头的时间');
+        expect(prefix.user).toContain(rangeText(night));
+        const front = authorPrompt(prefix, 'front-page', [], []).user;
+        expect(front).toContain('截稿后仍可拍的场景');
+        expect(front).not.toContain('傍晚晚霞值不值得等');
+    });
     it('retains positive light anchors when either quality or contrast is missing', () => {
         const models = frozenCapture('multi-window');
         const [a,b] = models.photography.components;

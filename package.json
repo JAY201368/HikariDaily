@@ -22,8 +22,6 @@
     "journal:model": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --conditions=react-server --import tsx scripts/journal-model-config.ts"
   },
   "dependencies": {
-    "@langchain/core": "1.3.0",
-    "@langchain/langgraph": "1.5.3",
     "@vercel/functions": "3.10.3",
     "authing-node-sdk": "^4.0.2",
     "better-auth": "1.7.25",

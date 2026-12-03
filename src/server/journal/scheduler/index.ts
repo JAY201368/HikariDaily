@@ -63,6 +63,7 @@ import type { ComputationInputs } from '../store/reuse';
 import { createJournalReader, targetSnapshot } from '../reader';
 import { assessPublishedContent, projectModelsAt, projectionEvent } from '../reader/applicability';
 import { prepareDataOnlyCheck } from '../runtime/preparation';
+import { requestUnavailableWeatherRecovery, unavailableWeatherRecovery } from '../runtime/weather-recovery';
 import { synchronizePinnedPlaces } from '../places';
 import { isWeatherOnlyPlace } from '../../public-demo';
 import {
@@ -89,7 +90,7 @@ const attemptFailures: Partial<Record<GenerationFailure, Failure['code']>> = {
 const terminalGenerationFailures: ReadonlySet<string> = new Set([
     'JOURNAL_V3_DEADLINE', 'JOURNAL_V3_RUN_CLOSED', 'JOURNAL_V3_RUN_FAILED', 'JOURNAL_V3_HEADLINE_EXHAUSTED',
     'JOURNAL_V3_TECHNICAL_RETRIES_EXHAUSTED', 'JOURNAL_V3_DIRECTOR_EXHAUSTED', 'JOURNAL_V3_REPRINT_EXHAUSTED',
-    'JOURNAL_V3_CHIEF_INVALID', 'JOURNAL_V3_FROZEN_PLAN_CHANGED',
+    'JOURNAL_V3_CHIEF_INVALID', 'JOURNAL_V3_CHIEF_ENVELOPE', 'JOURNAL_V3_CHIEF_WRITE_SCOPE', 'JOURNAL_V3_FROZEN_PLAN_CHANGED',
 ]);
 export type SchedulerDependencies = GenerationDependencies & {
     parameters?: Pick<
@@ -197,7 +198,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             const place = (
                 await store
                     .pool()
-                    .query(`SELECT p.target,c.check_hour FROM journal_places p
+                    .query(`SELECT p.target,c.check_hour,c.check_revision,c.sequence FROM journal_places p
                         JOIN journal_checks c ON c.place_id=p.id
                         JOIN journal_jobs j ON j.check_id=c.id
                         WHERE p.id=$1 AND j.id=$2`, [lease.placeId, lease.jobId])
@@ -226,8 +227,16 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
             input.signal = controller.signal;
             const { enabled } = await config();
             const slot = scheduledEditionSlot(input.now);
+            const recoverIfUnavailable = async ({evidenceId}: {evidenceId: string}) => {
+                if (place.check_revision !== 0) return;
+                const now = store.instant().getTime();
+                const recovery = unavailableWeatherRecovery(loaded.evidence, input.pointId ?? 'observer', now, loaded.validation);
+                if (recovery.recoverable) await requestUnavailableWeatherRecovery(store, dayKey(lease),
+                    {evidenceId, checkSequence: Number(place.sequence)}, now, recovery.retryAfterMs);
+            };
             if (!enabled || isWeatherOnlyPlace(lease.placeId) || slot === null || place.check_hour === PRE_MORNING_CHECK_HOUR) {
-                await store.completeCheck(lease, prepareDataOnlyCheck(input));
+                const completed = await store.completeCheck(lease, {...prepareDataOnlyCheck(input), verification: loaded.validation});
+                await recoverIfUnavailable(completed);
                 if (!enabled) controllers.get(lease.placeId)?.controller.abort();
                 return true;
             }
@@ -291,7 +300,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                 }
             }
             if (reusable && latest && prior.latest) {
-                await store.completeReusedCheck(lease, {
+                const completed = await store.completeReusedCheck(lease, {
                     expectedLatest: {
                         evidenceId: prior.latest.evidenceId,
                         checkSequence: prior.latest.checkSequence,
@@ -303,6 +312,7 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                     verification: loaded.validation,
                     ...(retained ? { retainGeneration: retained } : {}),
                 });
+                await recoverIfUnavailable(completed);
             } else {
                 const checked = await prepare(input, { ...dependencies, knowledge }, latest?.analysis);
                 const inputs = journalComputationInputs(input, checked.analysis.knowledge);
@@ -317,12 +327,13 @@ export function createJournalScheduler(dependencies: SchedulerDependencies = {})
                             checked.analysis.knowledge,
                         ).applicable;
                 }
-                await store.completeCheck(lease, {
+                const completed = await store.completeCheck(lease, {
                     ...checked,
                     generation: applicable ? null : checked.generation,
                     reuseContext: { computationInputs: inputs, verification: loaded.validation },
                     ...(!applicable && sameSlot ? {retainInFlight:true} : {}),
                 });
+                await recoverIfUnavailable(completed);
                 const running = controllers.get(lease.placeId);
                 // The store distinguishes ordinary updates from revoked work authority.
                 if (running)

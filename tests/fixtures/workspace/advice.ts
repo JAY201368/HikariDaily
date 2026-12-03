@@ -1,29 +1,60 @@
-import type { Briefing, Genre } from "../../../src/domain/types";
+import type { Genre } from "../../../src/domain/types";
 import type { GenreNarrative } from "../../../src/domain/workspace/advice";
 import type { KnowledgeEvidence } from "../../../src/domain/workspace/knowledge";
 import corpus from "../../../src/content/knowledge/original-fieldcraft.v1.json" with { type: "json" };
-import { syntheticBriefing } from "../domain-synthetic";
-export function qualityBriefing(scene = "sunny"): Briefing {
-  const b = syntheticBriefing();
-  b.generatedAt = scene === "night" ? "2026-10-22T20:00:00+08:00" : "2026-10-22T12:00:00+08:00";
-  b.state = "ready";
-  b.solar.sunset = "2026-10-22T17:30:00+08:00";
-  for (const h of b.hours) {
-    h.light.phase = scene === "night" ? "night" : "day";
-    h.light.character = ["overcast", "rain", "conflict"].includes(scene) ? "diffuse" : "direct";
+import { isReadableJournal, type ReadableJournal } from "../../../src/shared/journal-read";
+import { sharedJournalFixture } from "../shared-journal";
+const day = sharedJournalFixture({ date: "2026-10-22", now: "2026-10-22T12:00:00+08:00" });
+const { journal } = await day.service(day.location.id);
+if (!isReadableJournal(journal)) throw new Error("The private advice fixture requires a readable journal.");
+const baseJournal = journal;
+
+export function qualityJournal(scene = "sunny"): ReadableJournal {
+  const base = structuredClone(baseJournal);
+  if (scene === "night") base.projectedAt = "2026-10-22T20:00:00+08:00";
+  base.weather.state = "ready";
+  base.observer.solar.sunset = "2026-10-22T17:30:00+08:00";
+  base.projection.windows = [];
+  base.projection.mainWindowIds = [];
+  base.projection.waitingWindowIds = [];
+  base.projection.recordWindowIds = [];
+  base.projection.eligibility = [];
+  base.projection.risks = [];
+  base.projection.unknowns = scene === "null" ? ["云量缺失"] : [];
+  base.body.timeline = { windows: [], mainWindowIds: [], waitingWindowIds: [], recordWindowIds: [] };
+  Object.assign(base.body.fusion, { mainWindowIds: [], waitingWindowIds: [], recordWindowIds: [] });
+  for (const hour of base.weather.hours) {
+    hour.light.phase = scene === "night" ? "night" : "day";
+    hour.light.character = ["overcast", "rain", "conflict"].includes(scene) ? "diffuse" : "direct";
     for (const [name, value] of Object.entries({ cloudTotal: scene === "overcast" ? 95 : 10, visibility: scene === "poor-visibility" ? 500 : 20000, precipitation: scene === "rain" ? 2 : 0 })) {
-      Object.assign(h.weather[name as "cloudTotal"], { value, state: "ok", sourceIds: ["synthetic-weather"], notes: [] });
+      Object.assign(hour.weather[name as "cloudTotal"], { value, state: "ok", sourceIds: [base.weather.sources[0].id], notes: [] });
     }
-    if (["stale", "conflict", "null"].includes(scene)) Object.assign(h.weather.cloudTotal, { value: scene === "null" ? null : 50, state: scene === "null" ? "missing" : scene });
-    if (scene === "risk") h.risks.push({ code: "thunderstorm", message: "人工合成雷暴风险", sourceIds: ["synthetic-weather"], start: h.start, end: h.end });
+    if (["stale", "conflict", "null"].includes(scene)) Object.assign(hour.weather.cloudTotal, { value: scene === "null" ? null : 50, state: scene === "null" ? "missing" : scene });
+    if (scene === "risk") base.projection.risks.push({ code: "thunderstorm", message: "人工合成雷暴风险", sourceIds: [base.weather.sources[0].id], start: hour.start, end: hour.end });
   }
+  base.body.risks = base.projection.risks;
   for (const genre of ["landscape", "portrait", "street"] as const) {
-    b.advice[genre].limitations = scene === "null" ? ["云量缺失"] : [];
-    b.advice[genre].film.caveat = "手持保持稳定";
-    b.advice[genre].film.reason = "保留主体颜色层次";
+    const chapter = base.body.editorial?.chapters[genre];
+    if (chapter) chapter.film = { type: "彩色负片", sensitivity: "中感", note: "用胶片保留主体和背景之间的颜色层次。" };
   }
-  return b;
+  return base;
 }
+
+export function addAdviceWindow(base: ReadableJournal, genre: Genre, start: string, end: string) {
+  const range = { start, end };
+  const id = `synthetic-window:${genre}`;
+  const status = Date.parse(start) > Date.parse(base.projectedAt) ? "future" as const : "ongoing" as const;
+  const remainingRange = { start: status === "future" ? start : base.projectedAt, end };
+  const window = { id, opportunityId: `synthetic-opportunity:${genre}`, genre, range, status, remainingRange,
+    remainingMinutes: (Date.parse(end) - Date.parse(remainingRange.start)) / 60_000, qualification: "eligible" as const, selection: "main" as const,
+    short: false, level: 3 as const, reasons: [], blockers: [], evidenceIds: [], weatherCoverage: [], astronomicalRanges: [] };
+  base.projection.windows.push(window);
+  base.projection.mainWindowIds.push(id);
+  base.body.timeline.windows.push(window);
+  base.body.timeline.mainWindowIds.push(id);
+  base.body.fusion.mainWindowIds.push(id);
+}
+
 export const originalEvidence = corpus.chunks.map(c => ({ ...c, source: corpus.source })) as KnowledgeEvidence[];
 /** Authored example, not a recorded live model output. Each facet is independently cited. */
 export function goodNarrative(genre: Genre, evidence: KnowledgeEvidence[], indoor = false): GenreNarrative {
