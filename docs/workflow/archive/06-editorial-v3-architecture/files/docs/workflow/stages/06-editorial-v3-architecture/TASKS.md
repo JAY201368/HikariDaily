@@ -1,13 +1,13 @@
 # 阶段 06 任务卡 · 双轨分治、成篇撰稿与报刊/手册版面重构（V3）
 
-依赖顺序：`T01 → T02 → T03 → T04`。主代理维护共享流程文档、逐卡独立验证、审阅桌面视觉截图并提交局部检查点；工作者按单卡派发范围在 `codex-castor` 上独立实施与自测。完整技术与版面规格以 [JOURNAL_PIPELINE_V3_DESIGN.md](../../../JOURNAL_PIPELINE_V3_DESIGN.md) 为准。
+依赖顺序：`T01 → T02 → T03 → T04`。主代理维护共享流程文档、逐卡独立验证、审阅桌面视觉截图并提交局部检查点；工作者按单卡派发范围在 `codex-castor` 上独立实施与自测。完整技术与版面规格以 [JOURNAL_PIPELINE_V3_DESIGN.md](<../../../../../../../../JOURNAL_PIPELINE_V3_DESIGN.md>) 为准。
 
 ### [x] T01 — 前置封闭真值卡、V3 成篇撰稿与单次总编统稿核心引擎
 
 **Dependencies:** None
 **Worker:** codex
 **Routing rationale:** 先在不破坏现有读端与前台编译的前提下，独立建成并完整验证 V3 核心生成引擎（前置封闭真值卡、纯结构总编定盘、4 篇专栏并行流式撰稿、纯代码硬护栏、单次总编统稿直改与 Checkpoint 断点续跑），为 T02 全链路切换打稳零震荡底座。
-**Requirements:** [R01](REQUIREMENTS.md)、[R02](REQUIREMENTS.md)、[R05](REQUIREMENTS.md)。
+**Requirements:** [R01](<REQUIREMENTS.md>)、[R02](<REQUIREMENTS.md>)、[R05](<REQUIREMENTS.md>)。
 **Scope:** 新增 `src/server/journal/generation/v3/{contracts.ts,truth-packet.ts,director.ts,prompts.ts,validate.ts,chief-editor.ts,engine.ts,index.ts}`，扩展 `src/server/journal/generation/v2/checkpoint-port.ts` 与 `src/server/journal/store/v2-checkpoints.ts`（或抽离协议无关的 checkpoint 存储接口以同时支持 `'journal-pipeline-v3'` 条目载荷），新增单测 `tests/unit/{journal-v3-truth-packet,journal-v3-validation,journal-v3-engine}.test.ts`。
 **Behavior:**
 1. **定义 V3 契约（`src/server/journal/generation/v3/contracts.ts`）**：
@@ -29,6 +29,8 @@
    - **独立准入与容错**：只要 `front-page` 达到 `VERIFIED` 即可完成组装，未通过或极端耗尽的题材章置 `null` 并写入 `pendingGenres`；同时支持传入 `onlyGenres?: readonly Genre[]` 供后续单章补印复用已冻结的 `EditorialPlanV3`。
    - 接入 Checkpoint 存储（兼容迁移 `029` 的 `journal_v2_runs` / `journal_v2_items`），完整支持进程中断后的断点续跑、技术退避、模型版本/知识撤权中止与真实 token 用量结算。
 **Boundaries:** 本卡不修改 `src/shared/journal-read.ts` 现有 `v1` 导出（留给 T02 原子切版）、不修改前台组件、不修改 `src/domain/photography/`、不执行真实外部模型网络调用。
+**Evidence:** [阶段验收账本](<ACCEPTANCE.md#t01--生成引擎2026-11-26>)。
+
 **Acceptance:**
 - A1. `TruthPacket` 对未知光线时段剥离诱导修辞、对不可推荐窗口预聚合、对风险与降水口径框定准确；`director` 融合后 `FusionResult` 不含任何模型自由发挥的碎理由。
 - A2. `runJournalV3` 完整覆盖常规 6 次调用闭环（1 定盘 + 4 并行撰稿 + 1 总编秒过）、总编直改闭环、单篇硬校验修复、单题材章极端耗尽后 `frontPage + 其余章节` 正常组装且 `pendingGenres` 准确、单章补印模式以及 Checkpoint 断点恢复零重复派发。
@@ -40,7 +42,7 @@
 **Dependencies:** T01
 **Worker:** codex
 **Routing rationale:** 将公开读取契约、生成服务、持久存储、每日两刊调度、读端适用性与单章补印一次性原子切换到 V3，彻底清除 `createFoundation` 伪文章模板与旧 V1/V2 31 栏多轮互审死代码，同时保持前台编译与基础读取畅通。
-**Requirements:** [R02](REQUIREMENTS.md)、[R05](REQUIREMENTS.md)。
+**Requirements:** [R02](<REQUIREMENTS.md>)、[R05](<REQUIREMENTS.md>)。
 **Scope:** `src/shared/journal-read.ts`、`src/content/journal/index.ts`、`src/server/journal/{generation,store,scheduler,reader,runtime,jobs}/**`、`src/server/briefing-service/{shared-projection.ts,shared-service.ts}`、`scripts/{journal-v3-sample.ts,journal-worker*.ts}`，删除 `src/server/journal/generation/v2/` 旧编排/审查死代码（保留或迁移共享的 checkpoint 接口）与 `scripts/journal-v2-sample.ts`，对 `src/components/prototype-frontend/{journal-view.ts,index.tsx}` 做最小编译适配（完整版式重排由 T03 承担），并同步更新相关契约与集成单测 `tests/unit/journal-*.test.ts`。
 **Behavior:**
 1. **公开契约 Clean Cutover（`src/shared/journal-read.ts` + `src/content/journal/index.ts`）**：
@@ -58,6 +60,8 @@
    - 对 `journal-view.ts` 与 `index.tsx` 做清晰最小字段适配以消费 `journal-content-v2` 与 `'data-only'` 状态（保证全仓 `tsc` 与既有核心读取链路通过，完整左文右图/杂志手册视觉重构在 T03 展开）。
    - 删除旧 `src/server/journal/generation/v2/` 死代码与 `scripts/journal-v2-sample.ts`，提供简洁的 `scripts/journal-v3-sample.ts` 离线/本地验稿入口。
 **Boundaries:** 不修改 `src/domain/photography/`、不修改 `prototype/`、不升级 Next.js、不发起未授权外部付费调用。
+**Evidence:** [阶段验收账本](<ACCEPTANCE.md#t02--公开契约读取发布与补印2026-11-26>)。
+
 **Acceptance:**
 - A1. 全仓彻底不存在 `createFoundation`、`legacyV24ManualCopies`、`renderJournalCopy` 与旧 V2 31 栏/多轮 `review.ts` 代码；`PublicJournalContentSchema` 严格为 `journal-content-v2`，无 AI 时 `editorial === null` 且 `status === 'data-only'`。
 - A2. 每日两刊调度、凌晨 `data-only` 首访、同档确定性投影、头版准入出刊、`pendingGenres` 轻量单章补印及旧 `v1` 数据库记录优雅回退刷新全部通过单测与隔离存储契约测试。
@@ -69,7 +73,7 @@
 **Dependencies:** T02
 **Worker:** codex
 **Routing rationale:** 在 `journal-content-v2` 双轨契约之上，一次性落地用户拍板的三大前台阅读面重构（报纸不对称左文右图、手册流式跨页专栏与真实胶片插画、详情抽屉彻底去重复长文回归纯数据），并完成 `1440×900` 桌面视觉核验。
-**Requirements:** [R03](REQUIREMENTS.md)、[R04](REQUIREMENTS.md)、[R05](REQUIREMENTS.md)。
+**Requirements:** [R03](<REQUIREMENTS.md>)、[R04](<REQUIREMENTS.md>)、[R05](<REQUIREMENTS.md>)。
 **Scope:** `src/components/prototype-frontend/{journal-view.ts,journal-graphics.ts,journal-format.ts,handbook-pagination.ts,adapter.ts,runtime.ts,index.tsx}`、`src/app/globals.css`、`tests/unit/{journal-presentation,journal-graphics,journal-format,prototype-adapter,workspace-advice-disclaimer}.test.ts`、`tests/e2e/{interpretation-v10,handbook-overlay,peer-objects,home-advice}.spec.ts`。
 **Behavior:**
 1. **老报纸头版重构（`journalNewspaperHtml` + `globals.css`）**：
@@ -88,6 +92,8 @@
    - `advice-{genre}` 升级为「本题材气象依据与参考知识」抽屉（左目录：`相关时段`、`目标模型评估`、`气象与光线依据`、`参考知识`、`技术记录`）；`sources` 同步支持 `data-only` 状态（首行显示 `天气与摄影数据版`）并汇总 `frontPage` 与各 `chapters` 引用的全部 CC BY 4.0 知识条目。
 4. **无脚本 `<noscript>` 同步更新**：按线性顺序完整输出头版手记（或数据版摘要）、3 篇完整题材专栏、时段表与来源依据。
 **Boundaries:** 不改 `/showcase` 展示页样例与海报（留给 T04）、不改 `src/domain/photography/`、不改 `prototype/`、不改拍摄计划本与账户设置。
+**Evidence:** [阶段验收账本](<ACCEPTANCE.md#t03--报纸手册与数据抽屉已验收>)。
+
 **Acceptance:**
 - A1. `1440×900` 桌面实景下，老报纸呈清晰的“通栏三轨时间轴 + 左主笔手记/手册导览 + 右光线气象与晚霞罗盘图谱”双栏版式；点击左栏三题材导览直接抽出并翻至外拍手册对应题材章；折报入袋动效完好。
 - A2. 外拍手册完整呈现题材时段条、受光图、2–3 个自然小节跨页排版与真实匹配的胶片罐插画尾栏，页内零滚动；`data-only` 态与单章 `pendingGenres` 缺席态干净自然、零机器模板伪句子；6 类详情抽屉全为干净的数据图表与溯源、无重复长文。
@@ -99,7 +105,7 @@
 **Dependencies:** T03
 **Worker:** codex
 **Routing rationale:** 将 `/showcase` 展示页与静态海报同步统一到新版 V3 报纸与杂志手册体验，消除仓库内最后一套旧等宽三栏/六分项版式分叉，并完成全站单测、桌面 E2E、类型检查与生产构建总验收。
-**Requirements:** [R03](REQUIREMENTS.md)、[R04](REQUIREMENTS.md)、[R05](REQUIREMENTS.md)。
+**Requirements:** [R03](<REQUIREMENTS.md>)、[R04](<REQUIREMENTS.md>)、[R05](<REQUIREMENTS.md>)。
 **Scope:** `src/components/showcase/{demo.tsx,showcase.tsx,showcase.css}`、`src/content/showcase/{briefing.json,journal.ts}`（新增固定 V3 演示期次快照）、`src/components/prototype-frontend/adapter.ts`、`scripts/build-showcase.mjs`、`public/showcase/{journey,handbook,planner}.webp`、`tests/e2e/showcase.spec.ts`（或既有展示页/全站 E2E）及受影响单测。
 **Behavior:**
 1. **构建固定 V3 展示样例并接入 `/showcase/demo`（`src/content/showcase/` + `demo.tsx`）**：
@@ -112,8 +118,10 @@
    - 运行全量单测、桌面 Playwright E2E（覆盖正式主页、外拍手册、详情抽屉、计划本、订阅单与 `/showcase` 展示页）、`pnpm typecheck`、ESLint（`--max-warnings=0`）、Next.js `16.4.6` 的 `pnpm build` 与 `git diff --check`。
    - 产出 `temp/stage06-t04-showcase/` `1440×900` 实景截图供主代理终审。
 **Boundaries:** 验收覆盖正式站点和桌面展示页，依赖升级限于获授权的 Next.js `16.4.6` 安全更新，静态文案严守零防御性免责红线。
+**Evidence:** [阶段验收账本](<ACCEPTANCE.md#t04--展示样刊与联合验收>)。
+
 **Acceptance:**
 - A1. `/showcase` 展示页的日报、折报入包、外拍手册翻页及静态 `.webp` 海报与正式 V3 主页视觉完全一致，演示身份标识清楚，计划本演示互不串味。
-- A2. 全仓单测、桌面 Playwright E2E（`--project=wide`）、`pnpm typecheck`、`pnpm lint`（零错误、零警告）、`pnpm build` 与 `git diff --check` 全部通过。五份 T09 封存源码按 [ESLint 配置中的确切路径](../../../../eslint.config.mjs) 排除，逐份核对原封存记录的 SHA-256。
+- A2. 全仓单测、桌面 Playwright E2E（`--project=wide`）、`pnpm typecheck`、`pnpm lint`（零错误、零警告）、`pnpm build` 与 `git diff --check` 全部通过。五份 T09 封存源码按 [ESLint 配置中的确切路径](<../../../../../../../../../eslint.config.mjs>) 排除，逐份核对原封存记录的 SHA-256。
 - A3. 主代理完成全套桌面实景截图与静态文案红线终审，确认阶段 06 全部需求 R01–R05 闭环。
 **Verification:** L3（全量单测 + 桌面 E2E + `pnpm build` + 全表面视觉核验）。

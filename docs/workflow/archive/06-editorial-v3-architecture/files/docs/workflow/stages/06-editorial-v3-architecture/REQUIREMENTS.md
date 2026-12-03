@@ -1,6 +1,6 @@
 # 阶段 06 · 双轨分治、成篇撰稿与报刊/手册版面重构（V3）
 
-2026-11-26 阶段 05（`05-frontend-experience-overhaul`）验收归档，用户经 `/grill-me` 逐项拍板确认启动阶段 06（`06-editorial-v3-architecture`），以通用「信息源 → 封闭真值卡 → 成篇撰稿与单次统稿 → 模块独立上架」范式彻底重构日刊生成流水线、公开读取契约及老报纸/外拍手册/详情/展示页呈现。权威规格见 [V3 架构与版面设计](../../../JOURNAL_PIPELINE_V3_DESIGN.md)。[视觉基线](../../../DESIGN_REFERENCE.md) · [核心决策](../../../DECISIONS.md) · [当前架构](../../../ARCHITECTURE.md) · [阶段 05 交接](../../archive/05-frontend-experience-overhaul/HANDOFF.md)
+2026-11-26 阶段 05（`05-frontend-experience-overhaul`）验收归档，用户经 `/grill-me` 逐项拍板确认启动阶段 06（`06-editorial-v3-architecture`），以通用「信息源 → 封闭真值卡 → 成篇撰稿与单次统稿 → 模块独立上架」范式彻底重构日刊生成流水线、公开读取契约及老报纸/外拍手册/详情/展示页呈现。权威规格见 [V3 架构与版面设计](<../../../../../../../../JOURNAL_PIPELINE_V3_DESIGN.md>)。[视觉基线](<../../../../../../../../DESIGN_REFERENCE.md>) · [核心决策](<../../../DECISIONS.md>) · [当前架构](<../../../ARCHITECTURE.md>) · [阶段 05 交接](<../../../../../../05-frontend-experience-overhaul/HANDOFF.md>)
 
 | ID | 需求与可观测验收边界 | 承担卡 |
 | --- | --- | --- |
