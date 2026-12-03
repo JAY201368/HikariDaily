@@ -281,7 +281,7 @@ async function expectDialCardCentered(page: Page) {
   expect(geometry.bottom).toBeLessThan(geometry.viewport);
 }
 
-test('T04 desktop matrix and dial retain selection, keyboard scrolling and nested focus', async ({ page }) => {
+test('T04 desktop matrix and dial retain selection, keyboard selection and inline focus', async ({ page }) => {
   await page.setViewportSize({ width:1440, height:900 });
   const result=browserJournal({variedWeather:true});
   await openBrowserJournal(page,result);
@@ -350,14 +350,9 @@ test('T04 desktop matrix and dial retain selection, keyboard scrolling and neste
   expect((await sticky.boundingBox())!.x).toBeCloseTo(stickyBefore,0);
   const chosen=matrix.locator('[data-hour-detail="20"]');
   await chosen.click();
-  const popup=page.locator('#hour-detail');
-  await expect(popup.locator('h2')).toHaveText('20:00 的天气与光线');
-  await expect(page.locator('#close-hour-detail')).toBeFocused();
-  await captureT04(page,'hours-detail-popup');
-  const scroll=await region.evaluate(node=>node.scrollLeft);
-  await page.keyboard.press('Escape');
+  await expect(dialog.locator('#hour-detail-title')).toHaveText('20:00');
   await expect(chosen).toBeFocused();
-  expect(await region.evaluate(node=>node.scrollLeft)).toBe(scroll);
+  await expect(chosen).toHaveAttribute('aria-pressed','true');
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
 
@@ -407,7 +402,7 @@ test('no-script exports complete shared text, time records and sources',async({b
   await context.close();
 });
 
-test('source table and nested hourly detail retain their identity across an edition',async({page})=>{
+test('source table and inline hourly detail retain their identity across an edition',async({page})=>{
   const route=await openBrowserJournal(page);
   const source = await openBagSources(page);
   const dialog = page.locator('#detail');
@@ -431,10 +426,10 @@ test('source table and nested hourly detail retain their identity across an edit
   await page.keyboard.press('Escape');await expect(source).toBeFocused();
   await page.locator('.site-header .brand').click();
   await expect(page.locator('#newspaper')).toBeInViewport();
-  await page.locator('#newspaper .sky-timeline').click();await page.locator('#detail [data-hour-detail="8"]').click();
+  await page.locator('#newspaper .sky-timeline').click();await page.locator('#detail [data-hour-detail="10"]').click();
   await route.update(browserJournal({edition:3,now:'2026-11-17T00:04:00Z'}));
-  await expect(page.locator('#hour-detail')).toBeVisible();await expect(page.locator('#hour-detail-title')).toContainText('08:00');
-  await page.keyboard.press('Escape');await expect(page.locator('#detail [data-hour-detail="8"]')).toBeFocused();
+  await expect(page.locator('#hour-reading')).toBeVisible();await expect(page.locator('#hour-detail-title')).toContainText('10:00');
+  await expect(page.locator('#detail [data-hour-detail="10"]')).toHaveAttribute('aria-pressed','true');
 });
 
 test('explicit synthetic sunset direction and ongoing wait use the public model fields',async({page})=>{

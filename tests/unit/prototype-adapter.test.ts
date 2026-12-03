@@ -208,7 +208,7 @@ describe('24-hour matrix and raw source audit',()=>{
   expect(html).toContain('aria-label="09:00，天气和光线说明"');
   expect(html).toContain('colspan="24"><svg class="hours-temp-curve"');
   const popup=hourDetailHtml(b,9);
-  expect(popup).toContain(`${b.location.name} · ${b.localDate} · 09:00 · 北京时间`);
+  expect(popup).toContain(`${b.location.name} · 北京时间`);expect(popup).toContain('>09:00</h3>');
   for(const key of ['sky','temperature','rain','wind','visibility','air','light'] as const)expect(popup).toContain(r[key].detail);
   for(const raw of ['data-field','raw-source-id','hidden-raw-message','来源分歧','对比来源','有效 ·','暂无数据','US_EPA'])expect(html).not.toContain(raw);
  });
@@ -258,7 +258,7 @@ describe('24-hour matrix and raw source audit',()=>{
   r.devices.wind.notices=[r.sky.detail,'独有缺失提醒'];
   const html=hourDetailHtml(b,9);
   expect(html).toContain('&lt;img onerror=x&gt;');expect(html).not.toContain('<img');
-  expect(html.split(`<p>${r.sky.detail}</p>`)).toHaveLength(2);
+  expect(html.split(r.sky.detail)).toHaveLength(2);
   expect(html).toContain('独有逐时说明');expect(html).toContain('独有缺失提醒');
   expect(html).not.toContain('08:00 的天气');
  });

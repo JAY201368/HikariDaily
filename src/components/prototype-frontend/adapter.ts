@@ -98,7 +98,7 @@ function temperatureBand(b:ReadableJournal,columns:string[]) {
   x:i+.5,y:max===min?18:32-28*(value-min)/(max-min),
  });
  const path=points.map((point,i)=>point?`${points[i-1]?'L':'M'}${point.x} ${point.y.toFixed(2)}`:'').join(' ');
- return `<tr class="hours-temp-band"><th scope="row">气温走势</th><td colspan="${columns.length}"><svg class="hours-temp-curve" viewBox="0 0 ${columns.length} 36" preserveAspectRatio="none" aria-hidden="true">${columns.map((cls,i)=>cls.includes('hour-current')||cls.includes('hour-selected')?`<rect class="${cls}" x="${i}" width="1" height="36"/>`:'').join('')}<path d="${path}"/>${points.map(point=>point?`<ellipse cx="${point.x}" cy="${point.y.toFixed(2)}" rx=".045" ry="2.1"/>`:'').join('')}</svg></td></tr>`;
+ return `<tr class="hours-temp-band"><th scope="row">气温走势</th><td colspan="${columns.length}"><svg class="hours-temp-curve" viewBox="0 0 ${columns.length} 36" preserveAspectRatio="none" aria-hidden="true">${columns.map((cls,i)=>`<rect class="${cls}" x="${i}" width="1" height="36"/>`).join('')}<path d="${path}"/>${points.map(point=>point?`<ellipse cx="${point.x}" cy="${point.y.toFixed(2)}" rx=".045" ry="2.1"/>`:'').join('')}</svg></td></tr>`;
 }
 export function hoursHtml(b:ReadableJournal,selectedHour?:number){
  const hours=b.weather.interpretation.hours;
@@ -112,22 +112,25 @@ export function hoursHtml(b:ReadableJournal,selectedHour?:number){
  const headers=hours.map(({marks:m},i)=>{
   const risks=m.risks.join('；');
   return `<th scope="col" data-hour="${i}" class="${columns[i]}"${m.timing==='current'?' aria-current="time"':''}>
-   <button type="button" class="hour-open" data-hour-detail="${i}" aria-haspopup="dialog" aria-label="${e(`${time(b.weather.hours[i].start)}，天气和光线说明`)}"><time datetime="${e(b.weather.hours[i].start)}">${String(i).padStart(2,'0')}</time></button>
-   <div class="hours-marks">${m.timing==='current'?'<span class="hour-now">现在</span>':''}${i===selectedHour?'<span class="hour-chosen">所选</span>':''}${m.recommendation?`<span class="hour-recommendation" title="${e(m.recommendation)}"><span aria-hidden="true">好时段</span><span class="sr-only">${e(m.recommendation)}</span></span>`:''}${risks?`<span class="hour-risk" title="${e(risks)}"><span aria-hidden="true">⚠</span><span class="sr-only">${e(risks)}</span></span>`:''}</div>
+   <button type="button" class="hour-open" data-hour-detail="${i}" aria-pressed="${i===selectedHour}" aria-controls="hour-reading" aria-label="${e(`${time(b.weather.hours[i].start)}，天气和光线说明`)}"><time datetime="${e(b.weather.hours[i].start)}">${String(i).padStart(2,'0')}</time></button>
+   <div class="hours-marks">${m.timing==='current'?'<span class="hour-now">现在</span>':''}${m.recommendation?`<span class="hour-recommendation" title="${e(m.recommendation)}"><span aria-hidden="true">好时段</span><span class="sr-only">${e(m.recommendation)}</span></span>`:''}${risks?`<span class="hour-risk" title="${e(risks)}"><span aria-hidden="true">⚠</span><span class="sr-only">${e(risks)}</span></span>`:''}</div>
   </th>`;
  }).join('');
  const rows=(Object.keys(matrixLabels) as MatrixMetric[]).map(key=>{
   if((key==='visibility'||key==='air')&&constant.includes(key))return '';
   return `<tr data-metric="${key}"><th scope="row">${matrixLabels[key]}</th>${hours.map((r,i)=>`<td class="${columns[i]}">${hourCell(r,key)}</td>`).join('')}</tr>${key==='temperature'?temperatureBand(b,columns):''}`;
  }).join('');
- return `<section class="hours-matrix-sheet"><header class="detail-header"><h2>24 小时天气与光线</h2>${p(`${b.localDate} · 北京时间 · 天气为预报，光线为推算`,'note')}</header>${summary}<p class="hours-instruction"><span>点击整点时刻查看逐时详细说明</span><span class="hours-wide-instruction">00–23 时同屏对照</span><span class="hours-mobile-instruction">左右滑动查看 00–23 时</span></p><div class="hours-mobile-jumps">${['selected','00','06','12','18'].map(key=>`<button type="button" data-jump-hour="${key}">${key==='selected'?'定位所选':key+'时'}</button>`).join('')}</div><div class="hours-scroll" tabindex="0" role="region" aria-label="今天24小时的天气和光线"><table class="hours-matrix"><caption class="sr-only">今天24小时的天气和光线</caption><thead><tr><th scope="col">指标 / 时</th>${headers}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
+ return `<section class="hours-matrix-sheet"><header class="detail-header"><h2>24 小时天气与光线</h2>${p(`${b.localDate} · 北京时间 · 天气为预报，光线为推算`,'note')}</header>${summary}<p class="hours-instruction"><span>拖动放大镜或点按时刻，查看下方详情</span><span class="hours-wide-instruction">00–23 时同屏对照</span><span class="hours-mobile-instruction">左右滑动查看 00–23 时</span></p><div class="hours-mobile-jumps">${['selected','00','06','12','18'].map(key=>`<button type="button" data-jump-hour="${key}">${key==='selected'?'定位所选':key+'时'}</button>`).join('')}</div><div class="hours-scroll" tabindex="0" role="region" aria-label="今天24小时的天气和光线"><div class="hours-track"><table class="hours-matrix"><caption class="sr-only">今天24小时的天气和光线</caption><thead><tr><th scope="col">指标 / 时</th>${headers}</tr></thead><tbody>${rows}</tbody></table>
+  <div class="hour-loupe" aria-hidden="true"><span></span></div>
+ </div></div><section id="hour-reading" aria-labelledby="hour-detail-title">${hourDetailHtml(b,selectedHour??0)}</section></section>`;
 }
 /** Reuse the full, deduplicated explanation formerly expanded inside each row. */
 export function hourDetailHtml(b:ReadableJournal,index:number){
  const r=b.weather.interpretation.hours[index];
  const keys=['sky','temperature','rain','wind','visibility','air','light'] as const;
  const details=[...new Set([...keys.map(key=>r[key].detail),...r.sentences,...Object.values(r.devices).flatMap(d=>d.notices)])];
- return `<h2 id="hour-detail-title">${e(time(b.weather.hours[index].start))} 的天气与光线</h2>${p(`${b.location.name} · ${b.localDate} · ${time(b.weather.hours[index].start)} · 北京时间`,'note')}${details.map(x=>p(x)).join('')}`;
+ return `<header><h3 id="hour-detail-title" aria-live="polite">${e(time(b.weather.hours[index].start))}</h3><span>${e(b.location.name)} · 北京时间</span></header>
+ <div class="hour-copy"><p>${details.slice(0,7).map(e).join(' ')}</p>${details.length>7?p(details.slice(7).join(' ')):''}</div>`;
 }
 function collectPlanButton(genre: Genre | '' = '') {
  return `<button type="button" class="paper-action" data-collect-planner="${genre}">收进拍摄计划 →</button>`;

@@ -1,3 +1,4 @@
+import { mountHourLoupe } from './hour-loupe';
 import { animateMobileFold, buildFoldPanels, mobilePaperSplit } from './paper-fold';
 import { mobileTimeline } from './mobile-timeline';
 import { paginateJournalHandbook } from './handbook-pagination';
@@ -794,37 +795,7 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
     const first=controls[0],last=controls[controls.length-1];
     if((event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last)){event.preventDefault();(event.shiftKey?last:first).focus();}
   });
-  const hourDialog=$<HTMLDialogElement>('#hour-detail');
-  let hourReturn:{button:HTMLElement;top:number;left:number;scrollTop:number}|null=null;
-  function closeHourDetail(restore=true){
-    const saved=hourReturn;hourReturn=null;
-    if(hourDialog.open)hourDialog.close();
-    const parent=$<HTMLDialogElement>('#detail');
-    if(restore&&!destroyed&&parent.open&&saved?.button.isConnected){
-      saved.button.focus({preventScroll:true});parent.scrollTop=saved.top;
-      const region=$('.hours-scroll',parent);region.scrollLeft=saved.left;region.scrollTop=saved.scrollTop;
-    }
-  }
-  function openHourDetail(button:HTMLElement){
-    const index=Number(button.dataset.hourDetail),parent=$<HTMLDialogElement>('#detail');
-    if(!parent.open||activeDetail!=='hours'||!Number.isInteger(index)||index<0||index>=journal.weather.hours.length)return;
-    const region=$('.hours-scroll',parent);
-    hourReturn={button,top:parent.scrollTop,left:region.scrollLeft,scrollTop:region.scrollTop};
-    $('#hour-detail-body').innerHTML=hourDetailHtml(journal,index);
-    hourDialog.showModal();hourDialog.scrollTop=0;$('#close-hour-detail').focus({preventScroll:true});
-  }
-  on($('#close-hour-detail'),'click',()=>closeHourDetail());
-  on(hourDialog,'cancel',event=>{event.preventDefault();closeHourDetail();});
-  on(hourDialog,'close',()=>{if(!hourDialog.open&&hourReturn)closeHourDetail();});
-  on(hourDialog,'keydown',event=>{
-    // This dialog has one control; keep Tab within the topmost modal.
-    if(event.key==='Tab'){event.preventDefault();$('#close-hour-detail').focus({preventScroll:true});}
-  });
-  on(hourDialog,'click',event=>{
-    if(event.target!==hourDialog)return;
-    const r=hourDialog.getBoundingClientRect();
-    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeHourDetail();
-  });
+  let loupe:ReturnType<typeof mountHourLoupe>|undefined;
   let sourceGroup:SourceGroup='weather', sourceFilter=false;
   let sourceView:{kind:'overview'|'table'|'metric';field?:FieldKey|'light';hour?:number}={kind:'overview'};
   type SourcePosition=SourceReturn & {html:string;focus:string;label:string};
@@ -974,7 +945,7 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
       return;
     }
     const jump = event.target.closest<HTMLElement>('[data-jump-hour]');
-    if (jump) { scrollMatrix(jump.dataset.jumpHour === 'selected' ? hour : Number(jump.dataset.jumpHour), true); return; }
+    if (jump) { scrollMatrix(jump.dataset.jumpHour === 'selected' ? loupe?.selected ?? hour : Number(jump.dataset.jumpHour), true); return; }
     const toc = event.target.closest<HTMLButtonElement>('[data-toc-target]');
     const id = toc?.dataset.tocTarget;
     if (id) {
@@ -1067,12 +1038,12 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
     const cell = region?.querySelector<HTMLElement>(`[data-hour-detail="${selected}"]`)?.closest('th');
     if (!region || !cell) return;
     const stickyWidth = cell.parentElement!.firstElementChild!.getBoundingClientRect().width;
-    region.scrollTo({left:region.scrollLeft + cell.getBoundingClientRect().left - region.getBoundingClientRect().left - stickyWidth,
+    region.scrollTo({left:region.scrollLeft + cell.getBoundingClientRect().left - region.getBoundingClientRect().left - stickyWidth - (region.clientWidth-stickyWidth-cell.getBoundingClientRect().width)/2,
       behavior:smooth && !staticMode && !reducedQuery.matches ? 'smooth' : 'instant'});
   }
   function renderDetail(kind:string){
     closeSourceRecord(false);
-    closeHourDetail(false);
+    loupe?.destroy();loupe=undefined;
     $('#detail .dialog-top span').textContent=`逐光 · ${detailShortLabel(kind, '详情')}`;
     const content=el('div','dialog-content');
     // detailHtml escapes all data; it contains no user-authored markup.
@@ -1087,6 +1058,7 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
       content.append(art,column);
     }
     $('#detail-body').replaceChildren(content);
+    if(kind==='hours') loupe=mountHourLoupe(content,hour,index=>hourDetailHtml(journal,index));
   }
   function openDetail(kind:string,button:HTMLElement,options?:{pushHistory?:boolean}){
     if(!detailDialog.open){
@@ -1106,7 +1078,7 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
     syncDetailBackButton();
     if(!detailDialog.open){lockModalPage(detailHolder);detailDialog.showModal();}
     syncDialogLayout();
-    if (mobilePortrait && kind === 'hours') scrollMatrix(hour);
+    if (kind === 'hours') scrollMatrix(hour);
     detailDialog.scrollTop=0;$('#close-detail').focus({preventScroll:true});
   }
   on(detailBack,'click',()=>{
@@ -1135,7 +1107,7 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
     // steal a subsequent intentional focus or clear a newly opened instrument.
     if($<HTMLDialogElement>('#detail').open)return;
     unlockModalPage(detailHolder);
-    closeHourDetail(false);
+    loupe?.destroy();loupe=undefined;
     closeSourceRecord(false);
     activeDetail='';
     detailHistory=[];
@@ -1151,8 +1123,6 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
     const sourceRecord=e.target.closest<HTMLElement>('[data-source-record]');
     if(sourceRecord){openSourceRecord(sourceRecord);return;}
     if(sourceAction(e.target))return;
-    const hourly=e.target.closest<HTMLElement>('[data-hour-detail]');
-    if(hourly){openHourDetail(hourly);return;}
     const detail=e.target.closest<HTMLElement>('[data-detail]'), device=e.target.closest<HTMLElement>('[data-device]'),nav=e.target.closest<HTMLElement>('[data-nav]'),gn=e.target.closest<HTMLElement>('button[data-genre]');
     if(detail){e.preventDefault();openDetail(detail.dataset.detail!,detail);}
     else if (e.target.closest('[data-mobile-device]')) {
@@ -1245,7 +1215,7 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
     dialog.scrollTop=detail.scroll;
     if(detail.anchor){const node=[...dialog.querySelectorAll<HTMLElement>('[data-detail-section]')].find(n=>n.dataset.detailSection===detail.anchor!.key);if(node)dialog.scrollTop+=node.getBoundingClientRect().top-dialog.getBoundingClientRect().top-stickyFilterInset()-65-detail.anchor.offset;}
     const region=dialog.querySelector<HTMLElement>('.hours-scroll,.source-table-scroll');if(region){region.scrollLeft=detail.tableLeft??0;region.scrollTop=detail.tableTop??0;}
-    if(detail.hour!==null&&detail.hour!==undefined){const button=dialog.querySelector<HTMLElement>(`[data-hour-detail="${detail.hour}"]`);if(button){openHourDetail(button);hourDialog.scrollTop=detail.childScroll??0;}}
+    if(detail.hour!=null)loupe?.select(detail.hour);
     syncDetailToc();pinSourceHeader();
     if(detail.sourceId){const index=journal.weather.sources.findIndex(source=>source.id===detail.sourceId);const button=dialog.querySelector<HTMLElement>(`[data-source-record="${index}"]`);if(button){openSourceRecord(button);sourceDialog.scrollTop=detail.childScroll??0;}}
   }
@@ -1267,9 +1237,9 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
         detail:dialog.open?{kind:activeDetail,scroll:dialog.scrollTop,opener:targetSelector(opener),anchor:readingAnchor(dialog,'[data-detail-section]'),expanded:expandedDetails(dialog),
           history:[...detailHistory],
           ...timelineSelection(dialog),
-          childScroll:hourDialog.open?hourDialog.scrollTop:sourceDialog.scrollTop,tableLeft:region?.scrollLeft,tableTop:region?.scrollTop,sourceView,sourceGroup,sourceFilter,
+          childScroll:sourceDialog.scrollTop,tableLeft:region?.scrollLeft,tableTop:region?.scrollTop,sourceView,sourceGroup,sourceFilter,
           sourceOverview:sourceReturn(sourceOverview),sourceTable:sourceReturn(sourceTable),
-          hour:hourDialog.open&&hourReturn?Number(hourReturn.button.dataset.hourDetail):null,
+          hour:loupe?.selected??null,
           sourceId:sourceDialog.open&&sourceOpener?journal.weather.sources[Number(sourceOpener.dataset.sourceRecord)]?.id:null}:null,
         place:$<HTMLInputElement>('#place').value,slot:$<HTMLInputElement>('input[name="slot"]:checked',slip).value,preview:!$('#registration').hidden,previewText:$('#registration-text').textContent??'',status:$('#subscription-status').textContent??'',returnScroll,returnTarget,handbookScroll:currentObject==='handbook'?surface.scrollTop:handbookScroll,subscriptionScroll:currentObject==='subscription'?surface.scrollTop:subscriptionScroll};
     },
@@ -1298,7 +1268,7 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
       if(saved.activeObject==='handbook'||saved.activeObject==='subscription')requestPeer(saved.activeObject,saved.returnTarget?document.querySelector<HTMLElement>(saved.returnTarget):null,true);
       else restoreDetailContext();
     },
-    destroy(){destroyed=true;cancelFold?.();unlockModalPage(foldLock);delete document.body.dataset.mobilePage;document.body.classList.remove('mobile-fold-running');headingObserver.disconnect();cancelTurn();unbindPaper();unregister.forEach(fn=>fn());forgetPeer('handbook');forgetPeer('subscription');closeSourceRecord(false);closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);[...reader.getAnimations({subtree:true}),...book.getAnimations(),...slip.getAnimations()].forEach(a=>a.cancel());reader.close();unlockModalPage(holder);reader.remove();const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();unlockModalPage(detailHolder);pocketPaper.remove();document.body.style.removeProperty('--handbook-viewport-height');document.body.classList.remove('mobile-portrait','compact','flow-paper','peer-objects','bag-footer-visible');document.body.classList.add('static');}
+    destroy(){destroyed=true;cancelFold?.();unlockModalPage(foldLock);delete document.body.dataset.mobilePage;document.body.classList.remove('mobile-fold-running');headingObserver.disconnect();cancelTurn();unbindPaper();unregister.forEach(fn=>fn());forgetPeer('handbook');forgetPeer('subscription');closeSourceRecord(false);loupe?.destroy();loupe=undefined;endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);[...reader.getAnimations({subtree:true}),...book.getAnimations(),...slip.getAnimations()].forEach(a=>a.cancel());reader.close();unlockModalPage(holder);reader.remove();const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();unlockModalPage(detailHolder);pocketPaper.remove();document.body.style.removeProperty('--handbook-viewport-height');document.body.classList.remove('mobile-portrait','compact','flow-paper','peer-objects','bag-footer-visible');document.body.classList.add('static');}
   };
 }
 function detailShortLabel(kind:string,fallback='上一页') {
