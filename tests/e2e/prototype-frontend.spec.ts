@@ -327,12 +327,23 @@ test('the visible newspaper hands off in place and both hinges reverse continuou
  if(test.info().project.name==='reduced-motion')await page.locator('#motion-toggle').click();
  const compact=test.info().project.name!=='wide';
  if (compact) {
-  await page.locator('[data-mobile-open-bag]').click();
-  await expect(page.locator('.bag-mobile-canvas')).toBeInViewport();
-  await expect(page.locator('#folding .fold-panel')).toHaveCount(0);
-  await expect(page.locator('#newspaper')).not.toHaveAttribute('inert','');
-  await page.locator('.mobile-folded-paper').click();
-  await expect(page.locator('.mast-title')).toBeInViewport();
+  const bag = page.locator('#instruments'), paper = page.locator('#newspaper');
+  const openBag = paper.locator('[data-mobile-open-bag]');
+  await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+  await expect(openBag).toBeInViewport();
+  await expect(bag).toBeHidden();
+  await expect(page.locator('.site-footer')).toBeHidden();
+  const unfold = page.getByRole('button',{name:'↑ 展开报纸',exact:true});
+  for (const trigger of [unfold,page.locator('.mobile-folded-paper')]) {
+    await openBag.press('Enter');
+    await expect(unfold).toBeFocused();
+    await expect(page.locator('.bag-mobile-canvas')).toBeInViewport();
+    await expect(paper).toBeHidden();
+    await trigger.click();
+    await expect(paper).toBeFocused();
+    await expect(paper.locator('.mast-title')).toBeInViewport();
+    await expect(bag).toBeHidden();
+  }
   return;
  }
  const flow=await page.locator('body').evaluate(n=>n.classList.contains('flow-paper'));
@@ -772,6 +783,7 @@ for (const [width, height] of [[360,640], [375,667], [390,844], [430,932]]) {
   expect(elevation.x + elevation.width).toBeLessThan(width);
   expect(compass.y + compass.height).toBeCloseTo(elevation.y + elevation.height,0);
   await paper.locator('[data-mobile-open-bag]').click();
+  await expect(page.locator('.mobile-unfold-trigger')).toBeFocused();
   const canvas=page.locator('.bag-mobile-canvas');
   await expect(canvas).toBeInViewport({ratio:.95});
   expect(await toolbar.evaluate(n=>n.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);

@@ -1,3 +1,4 @@
+import { animateMobileFold, buildFoldPanels } from './paper-fold';
 import { mobileTimeline } from './mobile-timeline';
 import { paginateJournalHandbook } from './handbook-pagination';
 import { selectedHourMarker } from './journal-graphics';
@@ -81,8 +82,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   const mobileHome = $('#mobile-paper-home');
   const slip = $('#subscription');
   let readingDistance = 0;
-  const pocketPaper = foldBack();
-  pocketPaper.classList.add('static-pocket-paper');
+  const pocketPaper = el('div', 'lower-back static-pocket-paper');
   pocketPaper.setAttribute('aria-hidden','true'); pocketPaper.inert = true;
   bag.append(pocketPaper);
 
@@ -91,25 +91,79 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   foldedButton.type = 'button';
   foldedButton.setAttribute('aria-label', '展开折报，返回逐光日刊');
   foldedButton.dataset.nav = 'paper';
+  const unfoldButton = el('button', 'mobile-unfold-trigger', '↑ 展开报纸');
+  unfoldButton.type = 'button';
+  unfoldButton.dataset.nav = 'paper';
   const handoff = el('div', 'mobile-bag-handoff');
-  handoff.innerHTML = '<span class="fold-facsimile" aria-hidden="true">逐光日刊</span><button type="button" class="paper-action-primary mobile-fold-trigger" data-mobile-open-bag>打开摄影包 ↓</button>';
+  const openBag = el('button', 'paper-action-primary mobile-fold-trigger', '打开摄影包 ↓');
+  openBag.type = 'button';
+  openBag.dataset.mobileOpenBag = '';
+  openBag.dataset.nav = 'bag';
+  handoff.append(openBag);
   const timelineNode = newspaper.querySelector<HTMLElement>('[data-period-bounds]');
   const timeline = timelineNode ? mobileTimeline(timelineNode) : null;
   function scrollPaperObject(target: HTMLElement) {
     target.scrollIntoView({block:'start', behavior:staticMode || reducedQuery.matches ? 'instant' : 'smooth'});
   }
-  on(handoff, 'click', event => {
-    if (!(event.target instanceof Element) || !event.target.closest('[data-mobile-open-bag]')) return;
-    if (!staticMode && !reducedQuery.matches) {
-      $('.fold-facsimile', handoff).animate([
-        { transform:'perspective(180px) rotateX(0)'},
-        { transform:'perspective(180px) rotateX(-62deg) scaleX(.55)', offset:.55 },
-        { transform:'translateY(38px) rotate(8deg) scale(.4)', opacity:0 }
-      ], {duration:280, easing:'ease-in-out'});
+  type MobilePage = 'paper' | 'bag';
+  let mobilePage: MobilePage = 'paper';
+  let cancelFold: (() => void) | null = null;
+  const foldLock = Symbol('mobile-paper-fold');
+  function showMobilePage(page: MobilePage) {
+    mobilePage = page;
+    document.body.dataset.mobilePage = page;
+    activate(newspaper, page === 'paper');
+    activate(bag, page === 'bag');
+  }
+  function settleMobileFold(page: MobilePage) {
+    cancelFold?.();
+    cancelFold = null;
+    document.body.classList.remove('mobile-fold-running');
+    unlockModalPage(foldLock);
+    showMobilePage(page);
+    if (page === 'paper') {
+      timeline?.draw(hour);
+      scrollTo({top:0,behavior:'instant'});
+      newspaper.focus({preventScroll:true});
+    } else {
+      bag.scrollIntoView({block:'start',behavior:'instant'});
+      unfoldButton.focus({preventScroll:true});
     }
-    bag.focus({preventScroll:true});
-    scrollPaperObject(bag);
-  });
+  }
+  function turnMobilePage(page: MobilePage) {
+    if (cancelFold) return;
+    if (page === mobilePage || staticMode || reducedQuery.matches) {
+      settleMobileFold(page);
+      return;
+    }
+    const openingBag = page === 'bag', bagScroll = scrollY;
+    if (!openingBag) {
+      showMobilePage('paper');
+      timeline?.draw(hour);
+      scrollTo({top:0,behavior:'instant'});
+    }
+    const reading = newspaper.getBoundingClientRect();
+    const header = $$('.daily-header,.header-refresh-bar')
+      .map(node => ({node, top:node.getBoundingClientRect().top}))
+      .filter(({node,top}) => top + node.offsetHeight > 0 && top < reading.top);
+    // Put the column break between printed blocks when the edition spans several screens.
+    let split = 0;
+    if (reading.height > innerHeight * 2.2) {
+      const midpoint = reading.height / 2;
+      const boundaries = [...newspaper.querySelectorAll('section, article, h3, p, tr')].map(n => n.getBoundingClientRect().top - reading.top)
+        .filter(y => y <= midpoint && midpoint - y < reading.height * .06);
+      split = Math.round(boundaries.length ? Math.max(...boundaries) : midpoint);
+    }
+    showMobilePage('bag');
+    if (openingBag) bag.scrollIntoView({block:'start',behavior:'instant'});
+    else scrollTo({top:bagScroll,behavior:'instant'});
+    mobilePage = page; // Snapshots and interruptions settle at the requested destination.
+    activate(bag,false);
+    document.body.classList.add('mobile-fold-running');
+    lockModalPage(foldLock);
+    cancelFold = animateMobileFold({paper:newspaper, reading, split, header, canvas, pocket:foldedButton,
+      openingBag, clone:cloneInert, finish:()=>settleMobileFold(page)});
+  }
   on(newspaper, 'click', event => {
     if (!mobilePortrait || !(event.target instanceof Element)) return;
     const tab = event.target.closest<HTMLElement>('[data-paper-period]');
@@ -118,9 +172,6 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if (anchor) scrollPaperObject($(`[data-reading-anchor="${anchor.dataset.paperAnchor}"]`, newspaper));
   });
 
-  function foldBack() {
-    return el('div','lower-back');
-  }
   function cloneInert(node:Element) {
     const clone = node.cloneNode(true) as HTMLElement;
     [clone, ...$$('*', clone)].forEach(n => {
@@ -318,22 +369,18 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     paperObject.style.left = compact ? `${($('#world').clientWidth - width) / 2}px` : '0px';
     folding.style.setProperty('--fold-paper-width', `${width}px`);
     folding.style.setProperty('--fold-paper-height', `${paperHeight}px`);
-    ['upper','lower'].forEach((name,row) => {
-      const group = el('div',`fold-row ${name}`);
-      [0,1].forEach(col => {
-        const panel = el('div',`fold-panel ${col ? 'right' : 'left'}`), face = el('div','fold-face front'), back = el('div','fold-face back');
-        const clone = cloneInert(newspaper);clone.style.visibility='visible';clone.style.position='absolute';clone.style.left = `${-col*width/2}px`;clone.style.top = `${-row*paperHeight/2}px`;
-        face.append(clone);
-        panel.append(face,back);group.append(panel);
-      });
-      if (row) group.append(foldBack());
-      folding.append(group);
+    buildFoldPanels(folding, (row,col) => {
+      const clone = cloneInert(newspaper);
+      clone.style.visibility='visible';clone.style.position='absolute';
+      clone.style.left = `${-col*width/2}px`;clone.style.top = `${-row*paperHeight/2}px`;
+      return clone;
     });
   }
 
   function setupMode() {
     if(destroyed)return;
     const anchor=resizeAnchor;resizeAnchor=null;
+    if (cancelFold) settleMobileFold(mobilePage);
     endDialGesture();cancelTurn();
     mobilePortrait = mobilePortraitQuery.matches;
     compact = compactQuery.matches && !mobilePortrait;
@@ -367,12 +414,13 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       if (!canvas.isConnected) {
         for (const node of [...bag.children]) if (node !== watch && node !== readouts) canvas.append(node);
         canvas.append(front, foldedButton);
-        bag.prepend(canvas);
+        bag.prepend(unfoldButton,canvas);
       }
       bag.append(watch);
       for (const node of [watch,bag,front,$('#world')]) node.style.removeProperty('transform');
       watch.style.setProperty('--watch-ui','1');
-      for (const node of [watch,bag,newspaper]) activate(node,true);
+      activate(watch,true);
+      showMobilePage(mobilePage);
       $('.bag-controls').style.visibility='visible';
       $$('.devices [data-device]',bag).forEach(n=>n.tabIndex=-1);
       timeline?.draw(hour);
@@ -383,7 +431,8 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     if (canvas.isConnected) {
       timeline?.reset(hour);
       syncDialogLayout();
-      handoff.remove(); foldedButton.remove();
+      delete document.body.dataset.mobilePage;
+      handoff.remove(); foldedButton.remove(); unfoldButton.remove();
       bag.after(front);
       canvas.replaceWith(...canvas.children);
       $$('.devices [data-device]',bag).forEach(n=>n.removeAttribute('tabindex'));
@@ -579,7 +628,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     }
     if(target==='book'||target==='subscribe'){requestPeer(target==='book'?'handbook':'subscription',opener);return;}
     requestPeer(null);
-    if(mobilePortrait)scrollPaperObject(({paper:newspaper,bag})[target]);
+    if(mobilePortrait)turnMobilePage(target);
     else if(staticMode)({paper:newspaper,bag})[target].scrollIntoView({block:'start',behavior:'instant'});
     else if(target==='paper'){scrollTo({top:0,behavior:'instant'});renderScene();}
     else goProgress(compact?.43:.46);
@@ -626,8 +675,14 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   }
   async function openObject(value:'handbook'|'subscription',trigger:HTMLElement|null,immediate:boolean){
     if(destroyed)return;
-    if(!immediate)returnScroll=scrollY;
-    if(!immediate){if(mobilePortrait)canvas.scrollIntoView({block:'center',behavior:'instant'});else if(staticMode)bag.scrollIntoView({block:'center',behavior:'instant'});else goProgress(compact?.43:.46);}
+    if (!immediate) {
+      returnScroll = scrollY;
+      if (mobilePortrait) {
+        showMobilePage('bag');
+        canvas.scrollIntoView({block:'center',behavior:'instant'});
+      } else if (staticMode) bag.scrollIntoView({block:'center',behavior:'instant'});
+      else goProgress(compact?.43:.46);
+    }
     const node=value==='handbook'?book:slip;
     returnFocus=trigger;
     if(trigger?.dataset.nav)returnTarget=`${trigger.closest('#newspaper')?'#newspaper':'.site-header'} [data-nav="${trigger.dataset.nav}"]${trigger.dataset.genreTarget ? `[data-genre-target="${trigger.dataset.genreTarget}"]` : ''}`;
@@ -689,6 +744,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     const target=returnFocus?.isConnected?returnFocus:(returnTarget?document.querySelector<HTMLElement>(returnTarget):null);
     // A focused guide on the sticky sheet can scroll past its handoff before
     // the next frame starts the fold. Return it to the readable side.
+    if (mobilePortrait && newspaper.contains(target)) { showMobilePage('paper'); timeline?.draw(hour); }
     const paperReturn=!staticMode&&(widePaperFlow||compact)&&newspaper.contains(target);
     scrollTo({top:paperReturn?Math.min(returnScroll,journey.offsetTop):returnScroll,behavior:'instant'});
     renderScene();
@@ -698,7 +754,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
     phase('docked');
   }
   const unregister=[registerPeer('handbook',{open:(trigger,instant)=>openObject('handbook',trigger,instant),close:closeObject}),registerPeer('subscription',{open:(trigger,instant)=>openObject('subscription',trigger,instant),close:closeObject})];
-  on(window,'hikari:peer-dock' as 'scroll',()=>{if(mobilePortrait)bag.scrollIntoView({block:'start',behavior:'instant'});else if(staticMode)bag.scrollIntoView({block:'center',behavior:'instant'});else goProgress(compact?.43:.46);});
+  on(window,'hikari:peer-dock' as 'scroll',()=>{if(mobilePortrait){showMobilePage('bag');bag.scrollIntoView({block:'start',behavior:'instant'});}else if(staticMode)bag.scrollIntoView({block:'center',behavior:'instant'});else goProgress(compact?.43:.46);});
   const unbindPaper=bindPaperGestures(spreads,delta=>{if(!reader.open||currentObject!=='handbook'||reader.dataset.phase!=='reading'||turnAnimation||spreadIndex+delta<0||spreadIndex+delta>=printedSpreads().length)return false;goSpread(spreadIndex+delta);return true;});
   on(document,'keydown',event=>{if(event.key==='Escape'&&currentObject&&!reader.open){event.preventDefault();requestPeer(null);}});
   on(peerTop, 'click', event => {
@@ -1096,6 +1152,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
   on($<HTMLDialogElement>('#detail'),'click',e=>{if(e.target===$<HTMLDialogElement>('#detail')){const r=$<HTMLDialogElement>('#detail').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$<HTMLDialogElement>('#detail').close();}});
   on(document,'click',e=>{
     if(!(e.target instanceof Element))return;
+    if (mobilePortrait && e.target.closest('.skip[href="#newspaper"]')) {e.preventDefault();turnMobilePage('paper');return;}
     const sourceRecord=e.target.closest<HTMLElement>('[data-source-record]');
     if(sourceRecord){openSourceRecord(sourceRecord);return;}
     if(sourceAction(e.target))return;
@@ -1211,7 +1268,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       const region=dialog.querySelector<HTMLElement>('.hours-scroll,.source-table-scroll');
       const position=manualPosition();
       return {activeObject:activePeer(),genre,spread:spreadIndex,manualAnchor:position.copy,withinGenreRatio:position.ratio,
-        scroll:scrollY,paperPeriod:newspaper.querySelector<HTMLElement>('[data-paper-period][aria-pressed="true"]')?.dataset.paperPeriod,progress,reading:paperReadingFraction,paperAnchor:readingAnchor(newspaper,'[data-reading-anchor]'),
+        mobilePage:mobilePortrait?mobilePage:undefined,scroll:cancelFold?0:scrollY,paperPeriod:newspaper.querySelector<HTMLElement>('[data-paper-period][aria-pressed="true"]')?.dataset.paperPeriod,progress,reading:paperReadingFraction,paperAnchor:mobilePortrait&&(cancelFold||mobilePage==='bag')?null:readingAnchor(newspaper,'[data-reading-anchor]'),
         detail:dialog.open?{kind:activeDetail,scroll:dialog.scrollTop,opener:targetSelector(opener),anchor:readingAnchor(dialog,'[data-detail-section]'),expanded:expandedDetails(dialog),
           history:[...detailHistory],
           ...timelineSelection(dialog),
@@ -1222,6 +1279,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
         place:$<HTMLInputElement>('#place').value,slot:$<HTMLInputElement>('input[name="slot"]:checked',slip).value,preview:!$('#registration').hidden,previewText:$('#registration-text').textContent??'',status:$('#subscription-status').textContent??'',returnScroll,returnTarget,handbookScroll:currentObject==='handbook'?surface.scrollTop:handbookScroll,subscriptionScroll:currentObject==='subscription'?surface.scrollTop:subscriptionScroll};
     },
     restore(saved:ObjectSnapshot){
+      if(mobilePortrait)showMobilePage(saved.mobilePage??'paper');
       if(mobilePortrait && saved.paperPeriod)timeline?.selectPeriod(saved.paperPeriod,hour);
       genre=saved.genre;goGenre(genre,false);
       if(saved.manualAnchor || saved.withinGenreRatio !== undefined){
@@ -1245,7 +1303,7 @@ export function mountPrototype(briefing:Briefing, initialHour:number, initialGen
       if(saved.activeObject==='handbook'||saved.activeObject==='subscription')requestPeer(saved.activeObject,saved.returnTarget?document.querySelector<HTMLElement>(saved.returnTarget):null,true);
       else restoreDetailContext();
     },
-    destroy(){destroyed=true;headingObserver.disconnect();cancelTurn();unbindPaper();unregister.forEach(fn=>fn());forgetPeer('handbook');forgetPeer('subscription');closeSourceRecord(false);closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);[...reader.getAnimations({subtree:true}),...book.getAnimations(),...slip.getAnimations()].forEach(a=>a.cancel());reader.close();unlockModalPage(holder);reader.remove();const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();unlockModalPage(detailHolder);pocketPaper.remove();document.body.style.removeProperty('--handbook-viewport-height');document.body.classList.remove('mobile-portrait','compact','flow-paper','peer-objects','bag-footer-visible');document.body.classList.add('static');}
+    destroy(){destroyed=true;cancelFold?.();unlockModalPage(foldLock);delete document.body.dataset.mobilePage;document.body.classList.remove('mobile-fold-running');headingObserver.disconnect();cancelTurn();unbindPaper();unregister.forEach(fn=>fn());forgetPeer('handbook');forgetPeer('subscription');closeSourceRecord(false);closeHourDetail(false);endDialGesture();scope.abort();clearTimeout(resizeTimer);if(rafId)cancelAnimationFrame(rafId);[...reader.getAnimations({subtree:true}),...book.getAnimations(),...slip.getAnimations()].forEach(a=>a.cancel());reader.close();unlockModalPage(holder);reader.remove();const dialog=$<HTMLDialogElement>('#detail');if(dialog.open)dialog.close();unlockModalPage(detailHolder);pocketPaper.remove();document.body.style.removeProperty('--handbook-viewport-height');document.body.classList.remove('mobile-portrait','compact','flow-paper','peer-objects','bag-footer-visible');document.body.classList.add('static');}
   };
 }
 function detailShortLabel(kind:string,fallback='上一页') {
@@ -1258,7 +1316,7 @@ type ReadingAnchor={key:string;offset:number};
 export type ObjectSnapshot={
   activeObject:PeerObject|null;genre:number;place:string;slot:string;preview:boolean;previewText:string;status:string;
   returnScroll:number;returnTarget:string|null;handbookScroll:number;subscriptionScroll:number;
-  paperPeriod?:string;spread?:number;withinGenreRatio?:number;manualAnchor?:{id:string;offset:number}|null;scroll?:number;progress?:number;reading?:number|null;paperAnchor?:ReadingAnchor|null;
+  mobilePage?:'paper'|'bag';paperPeriod?:string;spread?:number;withinGenreRatio?:number;manualAnchor?:{id:string;offset:number}|null;scroll?:number;progress?:number;reading?:number|null;paperAnchor?:ReadingAnchor|null;
   detail?:{kind:string;scroll:number;opener:string|null;anchor:ReadingAnchor|null;expanded:number[];
     history?:DetailHistoryEntry[];timelineGenre?:string;timelinePeriod?:string;childScroll?:number;tableLeft?:number;tableTop?:number;sourceView?:{kind:'overview'|'table'|'metric';field?:FieldKey|'light';hour?:number};sourceGroup?:SourceGroup;sourceFilter?:boolean;
     sourceOverview?:SourceReturn;sourceTable?:SourceReturn;hour?:number|null;sourceId?:string|null}|null;

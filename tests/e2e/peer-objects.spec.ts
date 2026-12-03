@@ -25,10 +25,36 @@ async function stopAtPhase(page:Page,hostSelector:string,phase:string,targetSele
 test('paper completes two hinges before entering the real bag, then reverses',async({page})=>{
  await openBrowserJournal(page);await expect(page.locator('#newspaper')).toBeVisible();
  if (test.info().project.name !== 'wide') {
-   await page.locator('[data-mobile-open-bag]').click();
-   await expect(page.locator('.bag-mobile-canvas')).toBeInViewport();
+   const openBag = page.locator('#newspaper [data-mobile-open-bag]');
+   await openBag.scrollIntoViewIfNeeded();
+   const sampled = await openBag.evaluate((button:HTMLButtonElement) => {
+     button.click();
+     const layer = document.querySelector<HTMLElement>('.mobile-fold-layer');
+     if (!layer) return null;
+     const animations = layer.getAnimations({subtree:true});
+     const right = layer.querySelector('.fold-panel.right')!, lower = layer.querySelector('.fold-row.lower')!;
+     const phases = [.54,.72,.96].map(p => {
+       for (const animation of animations) {
+         animation.pause();
+         animation.currentTime = Number(animation.effect!.getTiming().duration) * p;
+       }
+       return {
+         horizontal:new DOMMatrix(getComputedStyle(right).transform).m11,
+         vertical:new DOMMatrix(getComputedStyle(lower).transform).m22,
+         behindLeather:Number(getComputedStyle(layer).zIndex)<Number(getComputedStyle(document.querySelector('#bag-front')!).zIndex)
+       };
+     });
+     animations.forEach(animation => animation.finish());
+     return phases;
+   });
+   if (test.info().project.name === 'reduced-motion') expect(sampled).toBeNull();
+   else expect(sampled).toEqual([
+     {horizontal:-1,vertical:1,behindLeather:false},
+     {horizontal:-1,vertical:-1,behindLeather:false},
+     {horizontal:-1,vertical:-1,behindLeather:true},
+   ]);
+   await expect(page.locator('.mobile-unfold-trigger')).toBeFocused();
    await expect(page.locator('.mobile-folded-paper')).toBeVisible();
-   await expect(page.locator('#folding')).toBeEmpty();
    return;
  }
  const at=async(progress:number)=>{
