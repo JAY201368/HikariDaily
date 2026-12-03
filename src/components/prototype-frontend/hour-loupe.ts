@@ -1,10 +1,10 @@
 const verticalTravel=14;
 
-/** Cache the printed hour strip at double resolution. Only the 66px glass moves. */
+/** Cache the printed hour strip at high resolution. Only the 66px glass moves. */
 function createRefraction(lens:HTMLElement, buttons:HTMLButtonElement[]) {
   const surface=document.createElement('canvas');
   const strip=document.createElement('canvas');
-  const scale=2, radius=33*scale, size=radius*2;
+  const scale=4, radius=33*scale, size=radius*2;
   surface.width=surface.height=size;
   const output=surface.getContext('2d');
   const ink=strip.getContext('2d',{willReadFrequently:true});
@@ -46,9 +46,20 @@ function createRefraction(lens:HTMLElement, buttons:HTMLButtonElement[]) {
       ink.fillText(button.textContent??'',label.x+label.width/2,label.y+label.height/2);
     }
     source=new Uint32Array(ink.getImageData(0,0,strip.width,strip.height).data.buffer);
-    // Bend the image most on the sloping shoulder, returning to 1:1 at the lip.
+    // The raised 36px objective sits 2px right and 6px above the outer glass.
+    // Its optical axis points at the printed hour, not the centre of the foot.
+    const label=buttons[0].getBoundingClientRect();
+    const axisY=(label.top+label.height/2-bounds.top+lift)*scale;
     for(let y=0;y<size;y++)for(let x=0;x<size;x++){
       const dx=x-radius,dy=y-radius;
+      const u=dx-2*scale,v=dy+6*scale;
+      const distance2=(u*u+v*v)/(18*scale)**2;
+      if(distance2<=1.04){
+        // Strong magnification on axis, tapering towards the brass rim.
+        const ratio=.54+.21*distance2;
+        offsets[y*size+x]=Math.round(axisY+v*ratio)*strip.width+Math.round(scale+u*ratio);
+        continue;
+      }
       const r=Math.hypot(dx,dy)/radius;
       const bend=1-0.25*Math.sin(Math.PI*Math.max(0,Math.min(1,(r-.49)/.51)));
       const row=Math.max(0,Math.min(size-1,Math.round(radius+dy*bend)));
@@ -69,7 +80,6 @@ export function mountHourLoupe(root:HTMLElement, initial:number, explain:(index:
   const region=root.querySelector<HTMLElement>('.hours-scroll')!;
   const track=region.querySelector<HTMLElement>('.hours-track')!;
   const lens=track.querySelector<HTMLElement>('.hour-loupe')!;
-  const glass=lens.querySelector('span')!;
   const buttons=Array.from(track.querySelectorAll<HTMLButtonElement>('.hour-open'));
   const optics=createRefraction(lens,buttons);
   const rows=Array.from(track.querySelectorAll('tr[data-metric]'));
@@ -106,7 +116,6 @@ export function mountHourLoupe(root:HTMLElement, initial:number, explain:(index:
       mark(selected,true);
       reading.innerHTML=explain(selected);
     }
-    glass.replaceChildren(buttons[selected].querySelector('time')!.cloneNode(true));
     if(!drag){cancelAnimationFrame(frame);position();}
   }
   function reveal(){

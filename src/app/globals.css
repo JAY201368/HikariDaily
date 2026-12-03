@@ -1663,10 +1663,11 @@ html[data-input-modality="pointer"] :is(button,a,summary,[tabindex],.hours-scrol
 .hour-loupe canvas,.hour-loupe::before,.hour-loupe::after{
   position:absolute;border-radius:50%;pointer-events:none;
 }
-.hour-loupe canvas{left:-4px;top:0;width:66px;height:66px;opacity:.92}
+.hour-loupe canvas{left:-4px;top:0;width:66px;height:66px}
 .hour-loupe::before,.hour-loupe::after{content:"";z-index:1}
 .hour-loupe::before{
   inset:0 -2px -6px -4px;
+  mask:radial-gradient(circle at 35px 27px,transparent 18px,#000 19px);
   background:
     radial-gradient(ellipse at 45% 35%,transparent 49%,#59482c29 62%,#f6fbff38 72%,transparent 77%),
     conic-gradient(from 5deg,#ebfcff40,#fff1 19%,#fff5 26%,#74959738 32%,#fff1 43%,#fff5 57%,#d2ebe754 65%,#fff2 70%,#fff8 77%,#8c9fa62e 86%,#ebfcff40);
@@ -1679,12 +1680,10 @@ html[data-input-modality="pointer"] :is(button,a,summary,[tabindex],.hours-scrol
   box-shadow:0 1px 0 #68461d,0 3px 4px #30210d55;
 }
 .hour-loupe span{
-  display:grid;place-items:center;width:100%;height:100%;border-radius:50%;position:relative;z-index:2;left:1px;top:-3px;
-  background:radial-gradient(circle at 52% 55%,#fff6dc 20%,#e9dfc7 58%,#b0b4ab 74%,#665a54);
+  display:block;width:100%;height:100%;border-radius:50%;position:relative;z-index:2;left:1px;top:-3px;
+  background:radial-gradient(circle at 52% 55%,#fff6dc12 20%,#e9dfc720 58%,#b0b4ab66 74%,#665a5480);
   box-shadow:inset 0 2px 4px #23173699,inset 1px 0 1px #2b9ba9,inset -1px -1px 1px #b1643e;
-  font:700 12px/1 var(--mono);color:#241f1a;text-shadow:-.45px 0 #26798880,.45px 0 #ac4f3180;
 }
-.hour-loupe time{transform:scale(1.75)}
 .hour-loupe span::after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(ellipse 13px 5px at 40% 15%,#ffffffe6,transparent),linear-gradient(145deg,#a4a9ff70,transparent 43%,transparent 68%,#fff9);transform:rotate(-16deg)}
 .hours-track:has(th[data-hour="0"].hour-selected) .hour-loupe,.hour-loupe.dragging{z-index:3}
 .hour-loupe.dragging{cursor:grabbing;filter:drop-shadow(1px 3px 3px #30231355)}
