@@ -41,7 +41,7 @@ Node.js `>=24.3.0 <25`，`.nvmrc` 为 `24.3.0`；pnpm `11.26.0`。依赖精确�
 
 SSR、各 API 和复用控制器见[后端能力规格](BACKEND_API_AND_CAPABILITIES.md)。正式日刊通过共享 reader 读取，后台 worker 处理天气和 V3 出刊。新增天气或摄影分析能力使用[统一能力服务](../src/server/capabilities/README.md)。
 
-LangGraph 用于 `/api/locations`。节点与定向检查见[地点搜索图](backend-graph.md)。
+`/api/locations` 由[地点搜索服务](../src/server/location-service/service.ts)处理。定向检查见[搜索服务契约](../tests/contracts/location-service.test.ts)和[地名提供方与 HTTP 契约](../tests/contracts/geocoding.test.ts)。
 
 ## 显式人工数据检查
 

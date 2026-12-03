@@ -18,7 +18,7 @@ SSR /api/briefing → 同一共享reader → 当前正文/风险/确定性实时
 
 SSR 与 HTTP 读取都直接调用共享服务。真实页面导航登记访问，预取、API 轮询和聚焦读取不续期。天气与公共生成由持久队列和独立 worker 处理，游客与登录用户读取相同期次。
 
-LangGraph 用于三节点地点搜索。见[地点搜索图](backend-graph.md)。
+`GET /api/locations` 由[地点搜索服务](../src/server/location-service/service.ts)依次校验查询、调用带缓存的地名提供方、校验公开候选结构与数量。缓存与来源边界见[地点数据说明](data-sources.md#地点open-meteo-geocoding--geonames)。
 
 ## 定位源码
 
@@ -27,7 +27,7 @@ LangGraph 用于三节点地点搜索。见[地点搜索图](backend-graph.md)�
 | 动态 SSR、参数和页面状态 | [src/app/page.tsx](../src/app/page.tsx)、[API](../src/app/api/) |
 | 共享读取、逐时天气投影与真实导航登记 | [briefing-service](../src/server/briefing-service/)、[公开schema](../src/shared/journal-read.ts) |
 | 公共模型、生成、存储、调度与当前投影 | [journal](../src/server/journal/) |
-| 地点搜索图、查询及候选结果校验 | [location-service](../src/server/location-service/) |
+| 地点搜索、查询及候选结果校验 | [location-service](../src/server/location-service/) |
 | GFS / MET / CAMS / IFS 观测点对照与兼容云场 / 地点固定端点与输入校验 | [providers](../src/server/providers/) |
 | 天气证据、传输超时、缓存决策和存储边界 | [source-loader](../src/server/source-loader/)、[cache](../src/server/cache/) |
 | Zod 契约和类型、北京时间、标准化与太阳 | [domain](../src/domain/) |
