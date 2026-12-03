@@ -1,3 +1,66 @@
+/** Cache the printed hour strip at double resolution. Only the 66px glass moves. */
+function createRefraction(lens:HTMLElement, buttons:HTMLButtonElement[]) {
+  const surface=document.createElement('canvas');
+  const strip=document.createElement('canvas');
+  const scale=2, radius=33*scale, size=radius*2;
+  surface.width=surface.height=size;
+  const output=surface.getContext('2d');
+  const ink=strip.getContext('2d',{willReadFrequently:true});
+  if(!output || !ink)return;
+  lens.prepend(surface);
+  const frame=output.createImageData(size,size);
+  const pixels=new Uint32Array(frame.data.buffer);
+  const offsets=new Int32Array(pixels.length);
+  let source:Uint32Array|undefined;
+  let origin=0;
+
+  const measure=()=>{
+    const bounds=lens.getBoundingClientRect();
+    if(!bounds.width)return;
+    const first=buttons[0].closest('th')!.getBoundingClientRect().left;
+    origin=first-lens.parentElement!.getBoundingClientRect().left;
+    const right=buttons[buttons.length-1].closest('th')!.getBoundingClientRect().right;
+    strip.width=Math.ceil((right-first)*scale)+size;
+    strip.height=size;
+    ink.scale(scale,scale);
+    ink.translate(radius/scale-first, -bounds.top);
+    const rule=getComputedStyle(lens.parentElement!.querySelector('th')!).borderTopColor;
+    for(const button of buttons){
+      const cell=button.closest('th')!;
+      const box=cell.getBoundingClientRect();
+      const type=getComputedStyle(button);
+      const label=button.getBoundingClientRect();
+      ink.fillStyle=getComputedStyle(cell).backgroundColor;
+      ink.fillRect(box.x,box.y,box.width,box.height);
+      ink.fillStyle=getComputedStyle(cell).borderRightColor;
+      ink.fillRect(box.right-1,box.y,1,box.height);
+      ink.fillStyle=rule;
+      ink.fillRect(box.x,box.y,box.width,1);
+      ink.font=type.fontWeight+' '+type.fontSize+' '+type.fontFamily;
+      ink.textAlign='center';
+      ink.textBaseline='middle';
+      ink.fillStyle=type.color;
+      ink.fillText(button.textContent??'',label.x+label.width/2,label.y+label.height/2);
+    }
+    source=new Uint32Array(ink.getImageData(0,0,strip.width,size).data.buffer);
+    // Bend the image most on the sloping shoulder, returning to 1:1 at the lip.
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const dx=x-radius,dy=y-radius;
+      const r=Math.hypot(dx,dy)/radius;
+      const bend=1-0.25*Math.sin(Math.PI*Math.max(0,Math.min(1,(r-.49)/.51)));
+      const row=Math.max(0,Math.min(size-1,Math.round(radius+dy*bend)));
+      offsets[y*size+x]=row*strip.width+Math.round(dx*bend);
+    }
+  };
+  const paint=(x:number)=>{
+    if(!source)return;
+    const start=radius+Math.round((x-origin-1)*scale);
+    for(let i=0;i<pixels.length;i++)pixels[i]=source[start+offsets[i]];
+    output.putImageData(frame,0,0);
+  };
+  return {measure,paint};
+}
+
 /** Keep the inspection hour local to the sheet, independent of the instrument dial. */
 export function mountHourLoupe(root:HTMLElement, initial:number, explain:(index:number)=>string) {
   const region=root.querySelector<HTMLElement>('.hours-scroll')!;
@@ -5,6 +68,7 @@ export function mountHourLoupe(root:HTMLElement, initial:number, explain:(index:
   const lens=track.querySelector<HTMLElement>('.hour-loupe')!;
   const glass=lens.querySelector('span')!;
   const buttons=Array.from(track.querySelectorAll<HTMLButtonElement>('.hour-open'));
+  const optics=createRefraction(lens,buttons);
   const rows=Array.from(track.querySelectorAll('tr[data-metric]'));
   const bands=track.querySelectorAll('rect');
   const reading=root.querySelector<HTMLElement>('#hour-reading')!;
@@ -19,7 +83,9 @@ export function mountHourLoupe(root:HTMLElement, initial:number, explain:(index:
     return box.left+box.width/2;
   };
   function position(x=center(selected)){
-    lens.style.left=(x-track.getBoundingClientRect().left)+'px';
+    const left=x-track.getBoundingClientRect().left;
+    lens.style.left=left+'px';
+    optics?.paint(left);
   }
   function mark(i:number,active:boolean){
     buttons[i].setAttribute('aria-pressed',String(active));
@@ -99,7 +165,10 @@ export function mountHourLoupe(root:HTMLElement, initial:number, explain:(index:
   }
   for(const type of ['pointerup','pointercancel','lostpointercapture'] as const)
     lens.addEventListener(type,finish,options);
-  const observer=new ResizeObserver(()=>{if(!drag)position();});
+  const observer=new ResizeObserver(()=>{
+    optics?.measure();
+    if(!drag)position();
+  });
   observer.observe(track);
   select(initial);
   return {select,get selected(){return selected;},destroy(){

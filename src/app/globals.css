@@ -1659,27 +1659,29 @@ html[data-input-modality="pointer"] :is(button,a,summary,[tabindex],.hours-scrol
   width:60px;height:60px;padding:12px;border-radius:50%;
   cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
 }
-/* The wider foot sits behind the raised eyepiece, viewed slightly from above. */
-.hour-loupe::before,.hour-loupe::after{
-  content:"";position:absolute;border-radius:50%;pointer-events:none;
+/* A clear, flared glass foot beneath the raised optical centre. */
+.hour-loupe canvas,.hour-loupe::before,.hour-loupe::after{
+  position:absolute;border-radius:50%;pointer-events:none;
 }
+.hour-loupe canvas{left:-4px;top:0;width:66px;height:66px;opacity:.92}
+.hour-loupe::before,.hour-loupe::after{content:"";z-index:1}
 .hour-loupe::before{
   inset:0 -2px -6px -4px;
   background:
-    radial-gradient(ellipse at 47% 20%,transparent 49%,#08080870 68%,transparent 78%),
-    conic-gradient(from 0deg at 51% 37%,#27282a,#141417 20%,#535456 27%,#242428 33%,#111215 44%,#343436 56%,#525353 65%,#28282b 70%,#777878 77%,#25262a 86%,#27282a);
-  box-shadow:inset 0 -1px 1px #09090b,inset 1px 0 1px #fff5,
-    0 1px 2px #2d1d10a6,2px 5px 7px #38251052;
+    radial-gradient(ellipse at 45% 35%,transparent 49%,#59482c29 62%,#f6fbff38 72%,transparent 77%),
+    conic-gradient(from 5deg,#ebfcff40,#fff1 19%,#fff5 26%,#74959738 32%,#fff1 43%,#fff5 57%,#d2ebe754 65%,#fff2 70%,#fff8 77%,#8c9fa62e 86%,#ebfcff40);
+  box-shadow:inset 0 -1px 1px #594d3880,inset 1px 1px 1px #fff,
+    inset -2px -2px 2px #fff9,0 1px 2px #2d1d1059,2px 5px 7px #38251038;
 }
 .hour-loupe::after{
   inset:0 2px 6px 4px;
   background:
-    radial-gradient(closest-side,#08090a 65%,#111113 70%,transparent 81%,#07070999 96%,#070709 100%),
-    conic-gradient(from -35deg,#45464a,#252528 16%,#101012 31%,#303033 49%,#464649 61%,#1c1c1f 74%,#121214 85%,#45464a);
-  box-shadow:inset 0 1px 1px #ffffff4a,0 1px 1px #0009,0 3px 4px #0008;
+    radial-gradient(closest-side,transparent 64%,#49392055 68%,#f6fbff25 76%,transparent 88%,#77695640 98%),
+    conic-gradient(from -35deg,#fffc,#fff0 16%,#45626814 31%,#fff2 49%,#fff5 61%,#fff1 74%,#7191982b 85%,#fffc);
+  box-shadow:inset 0 1px 1px #fff,0 1px 1px #35290e4d,0 3px 4px #30210d33;
 }
 .hour-loupe span{
-  display:grid;place-items:center;width:100%;height:100%;border-radius:50%;position:relative;z-index:1;left:1px;top:-3px;
+  display:grid;place-items:center;width:100%;height:100%;border-radius:50%;position:relative;z-index:2;left:1px;top:-3px;
   background:radial-gradient(circle at 52% 55%,#fff6dc 20%,#e9dfc7 58%,#b0b4ab 74%,#665a54);
   box-shadow:inset 0 2px 4px #23173699,inset 1px 0 1px #2b9ba9,inset -1px -1px 1px #b1643e;
   font:700 12px/1 var(--mono);color:#241f1a;text-shadow:-.45px 0 #26798880,.45px 0 #ac4f3180;
