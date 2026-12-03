@@ -649,25 +649,35 @@ test('24-column hourly matrix uses projected time, readable marks, plain details
  await expect(table.locator('rect.hour-selected')).toHaveAttribute('x','10');
  await expect(dial).toHaveAttribute('aria-valuenow',selected!);
  const lens=page.locator('.hour-loupe');
+ // The centered dialog can move when the hourly explanation changes height.
+ const lensY=()=>lens.evaluate(el=>el.getBoundingClientRect().top-el.parentElement!.getBoundingClientRect().top);
+ const baseline=await lensY();
  const box=(await lens.boundingBox())!;
  const target=(await table.locator('[data-hour="11"]').boundingBox())!;
  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
  await page.mouse.down();
- await page.mouse.move(target.x+target.width/2+5,box.y+box.height/2,{steps:5});
+ await page.mouse.move(box.x+box.width/2,box.y+box.height/2-10);
+ expect((await lensY())-baseline).toBeCloseTo(-10,0);
+ await expect(reading.locator('h3')).toHaveText('10:00');
+ await page.mouse.move(target.x+target.width/2+5,box.y+box.height/2+40,{steps:5});
+ expect((await lensY())-baseline).toBeCloseTo(14,0);
  await expect(reading.locator('h3')).toHaveText('11:00');
  await page.mouse.up();
  await expect(table.locator('th.hour-selected')).toHaveAttribute('data-hour','11');
  await expect(table.locator('[aria-current="time"]')).toHaveAttribute('data-hour','9');
  await expect.poll(async()=>Math.abs((await lens.boundingBox())!.x+box.width/2-target.x-target.width/2)).toBeLessThan(1);
+ await expect.poll(async()=>Math.abs((await lensY())-baseline)).toBeLessThan(.1);
  await screenshot(page,'hour-loupe');
  if(test.info().project.name==='narrow'){
   const client=await page.context().newCDPSession(page);
   const start=(await lens.boundingBox())!,bounds=(await region.boundingBox())!;
   const y=start.y+start.height/2;
   await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:start.x+start.width/2,y}]});
-  await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:bounds.x+bounds.width-8,y}]});
+  await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:bounds.x+bounds.width-8,y:y-12}]});
   await expect(reading.locator('h3')).toHaveText('23:00');
+  expect((await lensY())-baseline).toBeCloseTo(-12,0);
   await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await expect.poll(async()=>Math.abs((await lensY())-baseline)).toBeLessThan(.1);
   await client.detach();
  }
  await page.keyboard.press('Home');

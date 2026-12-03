@@ -1650,12 +1650,12 @@ html[data-input-modality="pointer"] :is(button,a,summary,[tabindex],.hours-scrol
 }
 
 /* The lens rides above the hour numbers. Reserve space for its rim at 23:00. */
-.hours-track{position:relative;min-width:940px;padding:17px 14px 0 0}
+.hours-track{position:relative;min-width:940px;padding:27px 14px 0 0}
 .hours-track .hours-marks{margin-top:23px}
 .hours-track .hour-open{text-decoration:none;cursor:pointer}
 .hours-track .hour-open:hover{text-decoration:underline}
 .hour-loupe{
-  position:absolute;z-index:2;top:37px;transform:translate(-50%,-50%);
+  position:absolute;z-index:2;top:47px;transform:translate(-50%,-50%);
   width:60px;height:60px;padding:12px;border-radius:50%;
   cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
 }
@@ -1699,7 +1699,7 @@ html:not([data-input-modality="pointer"]) .hours-track:has(.hour-selected button
   .hours-mobile-jumps{display:flex;gap:4px;flex-wrap:wrap}
 }
 @media(max-width:767px){
-  .mobile-portrait .hour-loupe{top:45px}
+  .mobile-portrait .hour-loupe{top:55px}
   #hour-reading{display:block;margin-top:12px;padding-top:10px}
   #hour-reading header{display:flex;align-items:baseline;gap:12px;max-width:none;border:0;margin-bottom:5px}
 }

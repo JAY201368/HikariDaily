@@ -1,3 +1,5 @@
+const verticalTravel=14;
+
 /** Cache the printed hour strip at double resolution. Only the 66px glass moves. */
 function createRefraction(lens:HTMLElement, buttons:HTMLButtonElement[]) {
   const surface=document.createElement('canvas');
@@ -14,16 +16,17 @@ function createRefraction(lens:HTMLElement, buttons:HTMLButtonElement[]) {
   let source:Uint32Array|undefined;
   let origin=0;
 
-  const measure=()=>{
+  const measure=(lift:number)=>{
     const bounds=lens.getBoundingClientRect();
     if(!bounds.width)return;
     const first=buttons[0].closest('th')!.getBoundingClientRect().left;
     origin=first-lens.parentElement!.getBoundingClientRect().left;
     const right=buttons[buttons.length-1].closest('th')!.getBoundingClientRect().right;
     strip.width=Math.ceil((right-first)*scale)+size;
-    strip.height=size;
+    const margin=verticalTravel*scale;
+    strip.height=size+2*margin;
     ink.scale(scale,scale);
-    ink.translate(radius/scale-first, -bounds.top);
+    ink.translate(radius/scale-first, verticalTravel-bounds.top+lift);
     const rule=getComputedStyle(lens.parentElement!.querySelector('th')!).borderTopColor;
     for(const button of buttons){
       const cell=button.closest('th')!;
@@ -42,7 +45,7 @@ function createRefraction(lens:HTMLElement, buttons:HTMLButtonElement[]) {
       ink.fillStyle=type.color;
       ink.fillText(button.textContent??'',label.x+label.width/2,label.y+label.height/2);
     }
-    source=new Uint32Array(ink.getImageData(0,0,strip.width,size).data.buffer);
+    source=new Uint32Array(ink.getImageData(0,0,strip.width,strip.height).data.buffer);
     // Bend the image most on the sloping shoulder, returning to 1:1 at the lip.
     for(let y=0;y<size;y++)for(let x=0;x<size;x++){
       const dx=x-radius,dy=y-radius;
@@ -52,9 +55,9 @@ function createRefraction(lens:HTMLElement, buttons:HTMLButtonElement[]) {
       offsets[y*size+x]=row*strip.width+Math.round(dx*bend);
     }
   };
-  const paint=(x:number)=>{
+  const paint=(x:number,lift:number)=>{
     if(!source)return;
-    const start=radius+Math.round((x-origin-1)*scale);
+    const start=Math.round((verticalTravel+lift)*scale)*strip.width+radius+Math.round((x-origin-1)*scale);
     for(let i=0;i<pixels.length;i++)pixels[i]=source[start+offsets[i]];
     output.putImageData(frame,0,0);
   };
@@ -75,17 +78,19 @@ export function mountHourLoupe(root:HTMLElement, initial:number, explain:(index:
   const scope=new AbortController();
   const options={signal:scope.signal};
   const last=buttons.length-1;
-  let selected=initial, frame=0;
-  let drag:{id:number;x:number;offset:number}|undefined;
+  let selected=initial, frame=0, lift=0;
+  let drag:{id:number;x:number;offset:number;startY:number}|undefined;
   const clamp=(index:number)=>Math.max(0,Math.min(last,index));
   const center=(i:number)=>{
     const box=buttons[i].closest('th')!.getBoundingClientRect();
     return box.left+box.width/2;
   };
-  function position(x=center(selected)){
+  function position(x=center(selected),y=0){
     const left=x-track.getBoundingClientRect().left;
     lens.style.left=left+'px';
-    optics?.paint(left);
+    lift=y;
+    lens.style.translate='0 '+lift+'px';
+    optics?.paint(left,lift);
   }
   function mark(i:number,active:boolean){
     buttons[i].setAttribute('aria-pressed',String(active));
@@ -102,7 +107,7 @@ export function mountHourLoupe(root:HTMLElement, initial:number, explain:(index:
       reading.innerHTML=explain(selected);
     }
     glass.replaceChildren(buttons[selected].querySelector('time')!.cloneNode(true));
-    if(!drag) position();
+    if(!drag){cancelAnimationFrame(frame);position();}
   }
   function reveal(){
     const bounds=region.getBoundingClientRect();
@@ -140,18 +145,21 @@ export function mountHourLoupe(root:HTMLElement, initial:number, explain:(index:
     const x=Math.max(first,Math.min(end,Math.max(left+20,Math.min(right-20,pointer))));
     const index=Math.round((x-first)*last/(end-first));
     if(index!==selected)select(index);
-    position(x);
+    position(x,lift);
   }
   lens.addEventListener('pointerdown',event=>{
     if(drag || !event.isPrimary || event.button!==0)return;
     event.preventDefault();
     lens.setPointerCapture(event.pointerId);
-    drag={id:event.pointerId,x:event.clientX,offset:event.clientX-center(selected)};
+    cancelAnimationFrame(frame);
+    const box=lens.getBoundingClientRect();
+    drag={id:event.pointerId,x:event.clientX,offset:event.clientX-box.left-box.width/2,startY:event.clientY-lift};
     lens.classList.add('dragging');
   },options);
   lens.addEventListener('pointermove',event=>{
     if(drag?.id!==event.pointerId)return;
     drag.x=event.clientX;
+    lift=Math.max(-verticalTravel,Math.min(verticalTravel,event.clientY-drag.startY));
     move();
   },options);
   function finish(event:PointerEvent){
@@ -159,15 +167,28 @@ export function mountHourLoupe(root:HTMLElement, initial:number, explain:(index:
     cancelAnimationFrame(frame);
     drag=undefined;
     lens.classList.remove('dragging');
-    position();
+    const box=lens.getBoundingClientRect();
+    const dx=box.left+box.width/2-center(selected), dy=lift;
     reveal();
     buttons[selected].focus({preventScroll:true});
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('static')){
+      position();
+      return;
+    }
+    const start=performance.now();
+    function settle(now:number){
+      const remaining=Math.max(0,1-Math.max(0,now-start)/160)**3;
+      position(center(selected)+dx*remaining,dy*remaining);
+      if(remaining>0)frame=requestAnimationFrame(settle);
+    }
+    frame=requestAnimationFrame(settle);
   }
   for(const type of ['pointerup','pointercancel','lostpointercapture'] as const)
     lens.addEventListener(type,finish,options);
   const observer=new ResizeObserver(()=>{
-    optics?.measure();
-    if(!drag)position();
+    optics?.measure(lift);
+    if(drag)move();
+    else position();
   });
   observer.observe(track);
   select(initial);
