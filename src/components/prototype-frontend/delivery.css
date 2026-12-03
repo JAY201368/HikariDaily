@@ -12,7 +12,6 @@
   box-shadow:2px 2px #ebdfc8,3px 3px #958870,-2px -2px #e9ddc7,-3px -3px #aa9d86,0 7px 14px #35250f47;
   text-align:center;font:900 10.4cqw/1.8 var(--serif);letter-spacing:.15em;text-indent:.15em;color:#30291e;
 }
-.delivery-packet::after {content:"";display:block;margin:0 6%;border-top:4px double #544937;height:2px;border-bottom:1px solid #85795e}
 .delivery-slip {
   position:relative;transform:rotate(1.6deg);padding:36px 9% 30px;min-height:340px;
   background:var(--paper-image);background-size:auto,640px;border:1px solid #bcae94;
