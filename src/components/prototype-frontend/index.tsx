@@ -90,7 +90,7 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialVisitRe
   <a className="skip" href={journal?'#newspaper':'#location-heading'}>跳到日报内容</a>
   <header className="site-header daily-header">
    <a className="brand" href="#newspaper" data-nav="paper">逐光<span>HIKARI DAILY</span></a>
-   <div className="fixture-label">{current?.localDate??'北京时间'}{(state.place===null||journal&&fixture(journal))&&<b>{journal?'人工合成演示':'先选拍摄地点'}</b>}</div>
+   <div className="fixture-label">{current?.localDate??'北京时间'}{journal&&fixture(journal)&&<b>人工合成演示</b>}</div>
    <button className="header-location" disabled={returning} onClick={returnToDelivery} aria-label="选择拍摄地点">{current?.location.name??'选择拍摄地点'} →</button>
    <div className="header-actions">
     {!mobile && refreshNotice}
