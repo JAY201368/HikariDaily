@@ -246,7 +246,7 @@ test('four dedicated details have isolated fields, readable trends and return fo
   await page.keyboard.press('Escape');await expect(device).toBeFocused();
   const source=await openBagSources(page);
   await expect(page.locator('#detail h2')).toHaveText('数据与出处');
-  await expect(page.locator('#detail .sources-credits')).toContainText('署名与使用许可');
+  await expect(dialog.getByRole('heading',{name:'署名与使用许可'})).toBeVisible();
   await expect(page.locator('#close-detail')).toBeFocused();
   await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();await expect(source).toBeFocused();
   await readInstruments(page);await device.focus();await expect(device).toBeFocused();

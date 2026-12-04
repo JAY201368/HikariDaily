@@ -10,14 +10,14 @@ import {
     compactTimeRange, decisionReasonCoverage, genreDisplayState, humanizeDiagnostic, humanizeDiagnostics, isBoilerplateDiagnostic, isTechnicalDiagnostic, isTelemetryDiagnostic,
     mergedReason, qualificationBadge, reasonTemplate, summarizeDecisionReasons,
 } from './journal-format';
-import { diagramHtml, escapeHtml as e, genreNames, genres, notes, range, solarHtml, stamp, time } from './adapter';
+import { compactStamp, diagramHtml, escapeHtml as e, genreNames, genres, notes, range, solarHtml, time } from './adapter';
 import { filmIllustrationHtml, filmLabel } from './film-illustration';
 import {
     currentWeatherGridHtml, detailTable, journalSkyTimelineHtml, lightMiniTableHtml, lightPhases, lightRadiationChartSvg, lightStageTableHtml, opportunityTracksHtml,
     roundSunsetBearing, sunsetCompassSvg, sunsetElevationHtml, sunsetHeatmapHtml, timelineLegendHtml, windowStatusNames,
 } from './journal-graphics';
 import { contrastLabel, lightCharacterLabel, transparencyLabel } from './journal-format';
-import { fieldKeys, fieldNames, hourMetric } from './sources-view';
+import { anomaliesHtml, anomalyRanges, fieldKeys, fieldNames, hourMetric } from './sources-view';
 import { buildUnifiedWindowSlots, chronological, isDeterministicRiskNotice, opportunities,
     riskMessage, scheduleReasonReader, windowLevels, type UnifiedWindowSlot } from './journal-windows';
 type Body = NonNullable<SharedJournalRead['body']>;
@@ -80,21 +80,26 @@ function filterRadiationPairingNote(unknowns: string[], isNight: boolean) {
 }
 
 type TocItem = { id: string; label: string };
-type DetailSection = TocItem & { content: string; subItems?: TocItem[]; hideHeading?: boolean; headingNote?: string };
+type DetailSection = TocItem & { content: string; subItems?: TocItem[]; hideHeading?: boolean; headingNote?: string; action?: string };
 
 function detailShellHtml(title: string, identity: string, sections: DetailSection[], {
     stickyHeader = '', shellClass = '', topNotice = '', dataNote = '', headerMeta = '', showToc = true,
 } = {}) {
     const tocLink = ({ id, label }: TocItem, current = false) =>
         `<button type="button" class="detail-toc-link" data-toc-target="${e(id)}"${current ? ' aria-current="location"' : ''}>${e(label)}</button>`;
-    const visible = sections.filter(section => section.content);
+    const visible = sections.filter(section => section.content || section.action);
     const toc = showToc ? `<nav class="detail-toc" aria-label="详情目录">
 ${visible.map((section, i) => tocLink(section, i === 0) + (section.subItems ?
         `<div class="detail-toc-sub">${section.subItems.map(item => tocLink(item)).join('')}</div>` : '')).join('')}
 </nav>` : '';
+    const sectionHeading = ({ label, hideHeading, headingNote, action }: DetailSection) => {
+        if (hideHeading) return '';
+        const title = `<h3 tabindex="-1">${e(label)}${headingNote ? ` <small>${e(headingNote)}</small>` : ''}</h3>`;
+        return action ? `<div class="detail-section-head">${title}${action}</div>` : title;
+    };
     return `<header class="detail-header"><h2>${e(title)}</h2>${paragraph(identity, 'note')}${headerMeta}</header>
-<div class="detail-shell${shellClass ? ` ${shellClass}` : ''}">${toc}<div class="detail-main">${stickyHeader}${topNotice}${visible.map(({ id, label, content, hideHeading, headingNote }) => `<section id="detail-sec-${e(id)}" data-detail-section="${e(id)}">
-${hideHeading ? '' : `<h3 tabindex="-1">${e(label)}${headingNote ? ` <small>${e(headingNote)}</small>` : ''}</h3>`}${content}</section>`).join('')}${dataNote}</div></div>`;
+<div class="detail-shell${shellClass ? ` ${shellClass}` : ''}">${toc}<div class="detail-main">${stickyHeader}${topNotice}${visible.map(section => `<section id="detail-sec-${e(section.id)}" data-detail-section="${e(section.id)}">
+${sectionHeading(section)}${section.content}</section>`).join('')}${dataNote}</div></div>`;
 }
 
 function knowledgeHtml(body: Body, selected?: readonly string[]) {
@@ -798,7 +803,7 @@ ${s.peak ? sunsetElevationHtml(s.peak) : '<p>峰值仰角未知</p>'}
     ], { topNotice, dataNote });
 }
 
-type SourcesSections = { facts: string; providers: string; anomalies: string; credits: string };
+type SourcesSections = { providers: string; dataNote: string; credits: string };
 
 const evidenceFieldNames: Record<string, string> = {
     ...fieldNames, humidity: '相对湿度', precipitation: '降水量', windGust: '最大阵风',
@@ -810,7 +815,7 @@ const evidenceFieldName = (field: string, pressureHpa: number | null = null) => 
     const label = Object.hasOwn(evidenceFieldNames, field) ? evidenceFieldNames[field] : `指标 ${field}`;
     return pressureHpa === null ? label : `${label}（${pressureHpa} hPa）`;
 };
-function observerComparisonsHtml(observer: Observer) {
+function observerComparisons(observer: Observer) {
     const seriesById = new Map(observer.series.map(series => [series.id, series]));
     type Comparison = Observer['comparisons'][number];
     const groups = new Map<string, { peak: Comparison; count: number }>();
@@ -824,7 +829,7 @@ function observerComparisonsHtml(observer: Observer) {
             if (comparison.difference > group.peak.difference) group.peak = comparison;
         }
     }
-    const comparisons = [...groups.values()].map(({ peak, count }) => {
+    return [...groups.values()].map(({ peak, count }) => {
         const [left, right] = peak.evidenceIds.map(id => seriesById.get(id));
         const field = evidenceFieldName(peak.field, left?.pressureHpa);
         const sources = [left?.sourceId, right?.sourceId].map((source, i) => source ?? peak.evidenceIds[i]).join(' 与 ');
@@ -833,31 +838,60 @@ function observerComparisonsHtml(observer: Observer) {
         const unit = left?.unit && left.unit !== '1' ? ` ${left.unit}` : '';
         const status = peak.diverged ? '显著分歧' : '分歧阈值未设定';
         const lineage = peak.independent ? '' : ` · 共同上游 ${peak.commonUpstream.join('、')}`;
-        return `${field} · ${sources}：${status} ${count} 次 · 最大差值 ${amount}${unit}（${when}）${lineage}`;
+        const text = `${field} · ${sources}：${status} ${count} 次 · 最大差值 ${amount}${unit}（${when}）${lineage}`;
+        return { diverged: peak.diverged === true, text };
     });
-    return comparisons.length ? '<h4>来源比较</h4>' + notes(comparisons) : '';
 }
 
+function sourcesIdentity({ location, localDate }: ReadableJournal) {
+    const path = [...location.administrativePath, location.name].map(part => part.trim()).filter(Boolean);
+    const placeStem = (part: string) => part.replace(/(?:自治县|市|县|区)$/u, '');
+    const place = [...new Set(path.map(part => path.find(other => other !== part && placeStem(other) === part) ?? part))];
+    return `${place.join(' / ')} · ${localDate} · 北京时间`;
+}
+
+const sourceWeatherStates = { ready: '数据可用', partial: '部分数据可用', stale: '使用旧数据', unavailable: '气象数据不可用' };
+
 export function journalSourcesHtml(journal: ReadableJournal, sections: SourcesSections) {
-    const body = journal.body;
-    const diagnostics = humanizeDiagnostics([...journal.invalidationReasons, ...body.unknowns, ...journal.weather.warnings]);
-    const rows: [string, string][] = [
-        ['当前期次', journal.edition ? `${editionSlotScheduleLabel(journal.edition.slot)} · 第 ${journal.edition.edition} 期` : '天气与摄影数据版'],
-        ['日刊状态', journalStatus(journal)],
-        ['内容生成', stamp(journal.contentGeneratedAt)],
-        ['天气检查', stamp(journal.weatherCheckedAt)],
-        ['当前阅读时间', stamp(journal.projectedAt)],
-    ];
+    const { weather, edition, localDate } = journal;
+    const diagnostics = humanizeDiagnostics([...journal.invalidationReasons, ...journal.body.unknowns, ...weather.warnings]);
     const gaps = diagnostics.filter(text => !isTechnicalDiagnostic(text)).map(text => {
         const impacted = /光路|高空|气溶胶/u.test(text) ? '晚霞观察' : /光线|辐射|直射|散射/u.test(text) ? '今日光线'
             : /云量|云层|预报覆盖|能见度/u.test(text) ? '天气与云量' : '';
         return `<li>${e(text)}${impacted ? ` <small>影响：${impacted}</small>` : ''}</li>`;
     });
-    return `<article class="sources-sheet journal-sources">${detailShellHtml('数据与出处', journalIdentity(journal), [
-        { id: 'edition', label: '期次与时间', content: '<p class="sources-kicker">共享日刊 · 原始证据</p>' +
-            `<dl class="sources-facts detail-edition-grid journal-source-context">${definitionRows(rows)}${sections.facts}</dl>` },
-        { id: 'providers', label: '来源状态', content: '<button type="button" class="paper-action" data-source-table>查看逐小时数据与指标依据 →</button>' + sections.providers + sections.credits },
-        { id: 'gaps', label: '缺失与分歧', content: (gaps.length ? `<ul class="source-gap-list">${gaps.join('')}</ul>` : '') + observerComparisonsHtml(journal.observer) + sections.anomalies },
+    const ranges = anomalyRanges(journal);
+    const comparisons = observerComparisons(journal.observer);
+    const normal = weather.sources.filter(source => source.status === 'ok').length;
+    const total = weather.sources.length;
+    const old = ranges.filter(item => item.state === 'stale').length;
+    const missingOrConflicting = ranges.length - old;
+    const disagreements = comparisons.filter(item => item.diverged).length;
+    const unchecked = comparisons.length - disagreements;
+    const state = weather.state === 'ready' && (normal < total || ranges.length || disagreements) ? 'partial' : weather.state;
+    const health = [
+        sourceWeatherStates[state],
+        total === 0 ? '0 项来源记录' : `${normal === total ? total : `${normal}/${total}`} 项来源正常`,
+        missingOrConflicting ? `${missingOrConflicting} 段小时数据缺失或分歧` : disagreements ? '' : '逐小时无缺失或分歧',
+        old ? `${old} 段小时数据为旧数据` : '',
+        disagreements ? `${disagreements} 组来源有显著分歧` : '',
+        unchecked ? `${unchecked} 组来源比较未设分歧阈值` : '',
+        gaps.length ? `${gaps.length} 条数据说明` : '',
+    ].filter(Boolean).join(' · ');
+    const version = edition ? `${editionSlotScheduleLabel(edition.slot)} · 第 ${edition.edition} 期`
+        : `天气与摄影数据版（${journal.editorialDisabled ? 'AI 专栏已停用' : '纯数据版，待 08:00 / 14:00 出正式刊'}）`;
+    const rows: [string, string][] = [
+        ['数据状态', health],
+        ['当前版本', version + (journal.backgroundUpdating ? ' · 后台正在检查或更新' : '')],
+        ['内容生成', journal.contentGeneratedAt || edition ? compactStamp(journal.contentGeneratedAt, localDate) : '暂无 AI 专栏生成（纯数据版）'],
+        ['天气检查', compactStamp(journal.weatherCheckedAt, localDate)],
+    ];
+    return `<article class="sources-sheet journal-sources">${detailShellHtml('数据与出处', sourcesIdentity(journal), [
+        { id: 'edition', label: '期次与时间', content: `<dl class="sources-facts detail-edition-grid">${definitionRows(rows)}</dl>` },
+        { id: 'providers', label: '来源状态', action: '<button type="button" class="paper-action" data-source-table>查看逐小时数据与指标依据 →</button>', content: sections.providers },
+        { id: 'gaps', label: '缺失与分歧', content: (gaps.length ? `<ul class="source-gap-list">${gaps.join('')}</ul>` : '') +
+            (comparisons.length ? '<h4>来源比较</h4>' + notes(comparisons.map(item => item.text)) : '') + sections.dataNote + anomaliesHtml(journal, ranges) },
+        { id: 'credits', label: '署名与使用许可', content: sections.credits },
     ])}</article>`;
 }
 function chapterSections(genre: Genre, chapter: GenreColumn) {

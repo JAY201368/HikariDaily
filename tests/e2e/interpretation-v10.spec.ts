@@ -820,7 +820,7 @@ test('T03 keeps native detail scrolling, a sticky directory and manual sub-ancho
   await captureDetail(page, 'advice-landscape-references');
 });
 
-test('T03 sources keeps the issue row and nested source record focus', async ({ page }) => {
+test('T03 sources keeps the issue row and restores focus from the source record', async ({ page }) => {
   await page.setViewportSize({ width:1440, height:900 });
   const result = browserJournal();
   await openBrowserJournal(page, result);
@@ -833,15 +833,15 @@ test('T03 sources keeps the issue row and nested source record focus', async ({ 
   await row.scrollIntoViewIfNeeded();
   const top = await dialog.evaluate(node => node.scrollTop);
   await row.click();
-  await expect(page.locator('#source-record')).toBeVisible();
-  await expect(page.locator('#close-source-record')).toBeFocused();
-  await page.keyboard.press('Escape');
+  await expect(dialog.locator('.source-record')).toBeVisible();
+  await expect(dialog.locator('#detail-title')).toBeFocused();
+  await dialog.getByRole('button',{name:'← 返回来源说明'}).click();
   await expect(row).toBeFocused();
   expect(await dialog.evaluate(node => node.scrollTop)).toBe(top);
-  for (const section of ['edition','providers','gaps']) await expect(dialog.locator(`[data-detail-section="${section}"]`)).toHaveCount(1);
+  for (const section of ['edition','providers','gaps','credits']) await expect(dialog.locator(`[data-detail-section="${section}"]`)).toHaveCount(1);
   await expect(dialog.locator('[data-detail-section="knowledge"], [data-toc-target="knowledge"]')).toHaveCount(0);
   await expect(dialog).not.toContainText('参考知识');
-  await expect(dialog.locator('[data-detail-section="providers"] .sources-credits')).toContainText('CC BY 4.0');
+  await expect(dialog.locator('[data-detail-section="credits"] .sources-credits')).toContainText('CC BY 4.0');
   await expect(dialog).not.toContainText('观测点预报序列');
   await expect(dialog).not.toContainText('1000–100 hPa');
   await expect(dialog).not.toContainText('技术记录');

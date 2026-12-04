@@ -262,7 +262,8 @@ describe('24-hour matrix and raw source audit',()=>{
   b.weather.hours[0].weather.temperature={value:1,state:'conflict',sourceIds:['one'],notes:['来源分歧说明'],alternatives:[{sourceId:'two',value:8}]};
   const html=detailHtml(b,'sources',0);
   for(const removed of ['sources-raw-hours','sources-method','sources-solar','时间口径与空气数据说明','太阳计算原始备注'])expect(html).not.toContain(removed);
-  expect(html).toContain('<section class="sources-reference sources-credits"><h3>署名与使用许可</h3>');
+  expect(html).toContain('<h3 tabindex="-1">署名与使用许可</h3>');
+  expect(html).toContain('<dl class="sources-credits">');
   expect(html).not.toContain('morningBlue technical note');
   const noscript=pageHtml(b).split('<noscript>')[1];expect(noscript.match(/id="hour-/g)).toHaveLength(24);
   for(const text of ['对比来源','来源分歧说明','one','two','太阳计算参考 00:30'])expect(noscript).toContain(text);
@@ -441,6 +442,48 @@ describe('V08E printed wording and state branches',()=>{
 
 
 describe('source reading sheet',()=>{
+ it('groups the colophon facts and counts the hourly errata shown below',()=>{
+  const b=structuredClone(shanghaiJournal);
+  b.location.name='南昌';b.location.administrativePath=['江西','南昌市','南昌','东湖区'];
+  b.contentGeneratedAt=`${b.localDate}T08:30:47+08:00`;
+  b.weatherCheckedAt='2026-01-01T23:58:21+08:00';
+  b.weather.state='partial';
+  b.weather.sources.forEach(source=>{source.status='ok';});
+  b.weather.sources[0].status='failed';
+  b.observer.comparisons=[];
+  for(const hour of b.weather.hours)
+   for(const metric of [...Object.values(hour.weather),...Object.values(hour.air)])metric.state='ok';
+  for(const hour of b.weather.hours.slice(0,2))
+   hour.weather.temperature={value:null,state:'missing',sourceIds:[],notes:['缺少气温预报']};
+  b.weather.hours[2].weather.humidity.state='conflict';
+  b.weather.hours[3].weather.windSpeed.state='stale';
+  const {document}=parseHTML(detailHtml(b,'sources',0));
+  const facts=document.querySelector('.detail-edition-grid')!;
+  expect(document.querySelector('.detail-header .note')?.textContent).toBe(`江西 / 南昌市 / 东湖区 · ${b.localDate} · 北京时间`);
+  expect([...facts.querySelectorAll('dt')].map(term=>term.textContent)).toEqual(['数据状态','当前版本','内容生成','天气检查']);
+  const values=[...facts.querySelectorAll('dd')].map(value=>value.textContent);
+  const sourceCount=b.weather.sources.length;
+  expect(values[0]).toContain(`部分数据可用 · ${sourceCount-1}/${sourceCount} 项来源正常 · 2 段小时数据缺失或分歧 · 1 段小时数据为旧数据`);
+  expect(values.slice(2)).toEqual(['08:30','2026-01-01 23:58']);
+  expect(document.querySelectorAll('.source-table--plain thead th')).toHaveLength(3);
+  expect(document.querySelector('.source-table--plain th[scope="row"] button[data-source-jump="temperature"]')?.textContent).toBe('气温 →');
+ });
+ it('labels live and legacy providers by their role and compacts the catalogue clocks',()=>{
+  const b=structuredClone(shanghaiJournal),base=b.weather.sources[0];
+  const ids=['open-meteo-gfs','open-meteo-air-quality','open-meteo-cams','open-meteo-ecmwf-ifs:ecmwf_ifs','met-norway','suncalc','future'];
+  b.weather.sources=ids.map((id,index)=>({...base,id,provider:'上游',dataset:'数据集',
+   kind:index===5?'astronomical':'forecast',fetchedAt:index===1?'2026-01-01T23:58:21+08:00':`${b.localDate}T13:41:21+08:00`}));
+  const {document}=parseHTML(detailHtml(b,'sources',0));
+  const buttons=[...document.querySelectorAll('.sources-catalog button')];
+  expect(buttons.map(button=>button.textContent)).toEqual([
+   '常规天气与云量 →','空气质量与通透度 →','空气质量与通透度 →','高分辨率气象预报 →','交叉核对预报 →','太阳角度与光时推算 →','上游 →',
+  ]);
+  expect(buttons.every(button=>!button.hasAttribute('aria-haspopup'))).toBe(true);
+  expect(document.querySelector('.sources-catalog .sources-dataset')?.textContent).toBe('上游 · 数据集');
+  const times=[...document.querySelectorAll('.sources-catalog td:last-child')].map(time=>time.textContent);
+  expect(times.slice(0,2)).toEqual(['13:41','2026-01-01 23:58']);
+  expect(times[5]).toBe('按地点与日期计算');
+ });
  it('shows source states before expanded complete diagnostics',()=>{
   const b=structuredClone(shanghaiJournal);b.weather.state='partial';b.weather.interpretation.dataNote='能见度缺失；这份预报只来自一家天气模型，没有经过第二家核对';
   b.weather.warnings=['上游诊断 <script>','上游诊断 <script>'];
@@ -475,7 +518,7 @@ describe('shared sources and static reading', () => {
   b.weather.hours[0].weather.temperature.value = null;
   b.weather.hours[0].weather.temperature.state = 'missing';
   const sources = detailHtml(b,'sources',8);
-  for (const value of ['class="detail-shell"', '当前期次', '署名与使用许可', 'CC BY 4.0', 'data-source-table', 'data-source-record="0"', 'data-source-jump="temperature"'])
+  for (const value of ['class="detail-shell"', '当前版本', '署名与使用许可', 'CC BY 4.0', 'data-source-table', 'data-source-record="0"', 'data-source-jump="temperature"'])
    expect(sources).toContain(value);
   expect(sources).not.toContain('参考知识');
   expect(sources).not.toContain('knowledge-list');

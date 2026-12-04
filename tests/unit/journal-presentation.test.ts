@@ -58,7 +58,7 @@ describe('shared journal presentation', () => {
         expect(journalIdentity(journal)).toBe(identity);
         expect(detailHtml(journal, 'overview', 8)).toContain(identity);
         expect(detailHtml(journal, 'sources', 8)).toContain(
-            `<dt>当前期次</dt><dd>${label}（${time}） · 第 ${edition} 期</dd>`,
+            `<dt>当前版本</dt><dd>${label}（${time}） · 第 ${edition} 期</dd>`,
         );
     });
     it.each(['preparing', 'data-only'] as const)('prints the pre-morning %s data edition', async status => {
@@ -70,13 +70,17 @@ describe('shared journal presentation', () => {
         expect(paper).not.toContain('今日候选拍摄时段');
         expect(paper).toContain('编辑部留言');
         expect(paper).toContain('北京时间 08:00');
-        expect(detailHtml(journal, 'sources', 2)).toContain('<dt>当前期次</dt><dd>天气与摄影数据版</dd>');
+        const sources = detailHtml(journal, 'sources', 2);
+        expect(sources).toContain('<dt>当前版本</dt><dd>天气与摄影数据版（纯数据版，待 08:00 / 14:00 出正式刊）');
+        expect(sources).toContain('<dt>内容生成</dt><dd>暂无 AI 专栏生成（纯数据版）</dd>');
+        expect(sources.match(/天气与摄影数据版/g)).toHaveLength(1);
     });
     it('distinguishes disabled editorial from a legacy snapshot without a configuration signal', async () => {
         const f = sharedJournalFixture({status: 'data-only', editorialDisabled: true});
         const journal = await f.readable();
         expect(journal.editorialDisabled).toBe(true);
         expect(newspaperHtml(journal)).toContain('站点尚未启用 AI 撰稿');
+        expect(detailHtml(journal, 'sources', 8)).toContain('天气与摄影数据版（AI 专栏已停用）');
         delete journal.editorialDisabled;
         const staticHtml = journalStaticEditorialHtml(journal);
         expect(staticHtml).toContain('本期已发布的总编手记与外拍专栏');
@@ -179,8 +183,9 @@ describe('shared journal presentation', () => {
         expect(detailHtml(journal, 'sunset', 8)).not.toContain('技术记录');
         for (const w of body.timeline.windows)
             expect(detailHtml(journal, 'timeline', 8)).toContain(w.id);
-        for (const label of ['内容生成', '天气检查', '当前阅读时间', '原始证据', '署名与使用许可'])
+        for (const label of ['数据状态', '当前版本', '内容生成', '天气检查', '署名与使用许可'])
             expect(detailHtml(journal, 'sources', 8)).toContain(label);
+        expect(detailHtml(journal, 'sources', 8)).not.toMatch(/当前阅读时间|原始证据/);
         expect(html).not.toMatch(/以现场为准|不保证|仅供参考|实际.*仍需.*判断|别抱太大期望|参考价值打折扣/);
     });
     it.each(['structured', 'legacy'] as const)('keeps the lead and risk alert together for a %s window', async version => {
@@ -341,7 +346,7 @@ describe('shared journal presentation', () => {
         expect(detail('overview')).not.toContain(method);
         expect(detail('overview')).not.toContain('detail-tech');
         expect(detail('sources')).toContain('日刊采用的计算依据或版本已更新。');
-        expect(detail('sources').split('当前阅读时间')).toHaveLength(2);
+        expect(detail('sources')).not.toContain('当前阅读时间');
         expect(detail('sources').split(translated)).toHaveLength(2);
         expect(detail(`window-${windows[0].id}`)).toContain('detail-kpi-grid');
         expect(detail(`window-${windows[0].id}`)).not.toContain('detail-tech');
@@ -836,7 +841,7 @@ describe('shared journal presentation', () => {
             { ...comparison, id: 'second-divergence', difference: 4, validTime: temperature.samples[1].validTime },
             { ...comparison, id: 'unknown-threshold', difference: 3, diverged: null, threshold: null },
         ];
-        const sources = journalSourcesHtml(read, { facts: '', providers: '', anomalies: '', credits: '' });
+        const sources = journalSourcesHtml(read, { providers: '', dataNote: '', credits: '' });
         const sunsetDetail = journalSunsetHtml(read);
         const surfaces = {
             sunset: sunsetDetail, sources, light: journalLightHtml(read),
@@ -860,20 +865,21 @@ describe('shared journal presentation', () => {
         expect(sources).not.toContain('技术记录');
         expect(sources).toContain('气温 · synthetic-gfs 与 peer-source：显著分歧 2 次 · 最大差值 6 °C（00:00）');
         expect(sources).toContain('分歧阈值未设定 1 次 · 最大差值 3 °C');
+        expect(sources).toContain('1 组来源有显著分歧 · 1 组来源比较未设分歧阈值');
     });
 
     it('keeps the source drawer focused on readable source sections', async () => {
         const f = sharedJournalFixture();
         const journal = await f.readable();
-        const html = journalSourcesHtml(journal, {
-            facts: '', providers: '', anomalies: '<button>查看对应数据 →</button>',
-            credits: '<section class="sources-reference sources-credits"><h3>署名与使用许可</h3></section>',
-        });
-        for (const label of ['期次与时间', '来源状态', '缺失与分歧', '查看逐小时数据与指标依据 →', '查看对应数据 →']) {
+        const html = detailHtml(journal, 'sources', 8);
+        for (const label of ['期次与时间', '来源状态', '缺失与分歧', '署名与使用许可', '查看逐小时数据与指标依据 →']) {
             expect(html).toContain(label);
         }
         const document = parseHTML(html).document;
-        expect(document.querySelector('[data-detail-section="providers"] .sources-credits')?.textContent).toBe('署名与使用许可');
+        expect([...document.querySelectorAll('.detail-toc-link')].map(link => link.textContent)).toEqual(['期次与时间', '来源状态', '缺失与分歧', '署名与使用许可']);
+        expect(document.querySelectorAll('[data-detail-section="credits"] h3')).toHaveLength(1);
+        expect(document.querySelectorAll('.sources-credits a[target="_blank"][rel="noreferrer"]')).toHaveLength(4);
+        expect(document.querySelector('[data-detail-section="providers"] .detail-section-head [data-source-table]')).not.toBeNull();
         expect(document.querySelector('[data-toc-target="knowledge"], [data-detail-section="knowledge"], .knowledge-list')).toBeNull();
         expect(html).not.toContain('参考知识');
         expect(html).not.toContain('技术记录');

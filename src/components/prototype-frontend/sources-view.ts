@@ -1,5 +1,5 @@
 import type { ReadableJournal } from '../../shared/journal-read';
-import type { Hour, Metric } from '../../domain/types';
+import type { Hour, Metric, Source } from '../../domain/types';
 import { AIR_UNITS, WEATHER_UNITS } from '../../domain/schemas';
 import { compactTimeRange as span } from './journal-format';
 import { shanghaiIso } from '../../domain/time';
@@ -24,6 +24,16 @@ export const hourMetric = (h:Hour,key:FieldKey):Metric<number> => key in h.weath
 export const groupFor = (key:FieldKey):SourceGroup => sourceGroups.find(g=>(g.fields as readonly string[]).includes(key))!.id;
 export const sourceStates = {ok:'有效',missing:'缺失',stale:'旧数据',conflict:'来源分歧'};
 export const sourceTime = (v:string|null) => v ? `${shanghaiIso(v).slice(0,19).replace('T',' ')} 北京时间` : '未提供';
+
+export function sourceRole(source: Source) {
+ const id = source.id.split(':')[0];
+ if (source.kind === 'astronomical' || id === 'suncalc') return '太阳角度与光时推算';
+ if (id === 'met-norway') return '交叉核对预报';
+ if (['open-meteo-cams', 'open-meteo-air-quality', 'cams'].includes(id)) return '空气质量与通透度';
+ if (['open-meteo-ecmwf-ifs', 'open-meteo-ecmwf', 'open-meteo-ecmwf-sunset', 'ecmwf'].includes(id)) return '高分辨率气象预报';
+ if (id === 'open-meteo-gfs' || id === 'gfs' || (id === 'open-meteo' && source.kind === 'forecast')) return '常规天气与云量';
+ return source.provider;
+}
 
 export function anomalyRanges(b:ReadableJournal){
  const result:{key:FieldKey;start:number;end:number;state:Metric<number>['state'];notes:string[]}[]=[];
@@ -81,9 +91,8 @@ function sourceInfo(b:ReadableJournal,id:string,heading=true){
   <a href="${e(s.attributionUrl)}"${linkTarget}>来源与署名说明 ↗</a>
  </section>`;
 }
-export function anomaliesHtml(b:ReadableJournal){
- const ranges=anomalyRanges(b);
- return ranges.length?`<div class="source-table-scroll"><table class="source-table source-table--plain"><caption>逐项缺失、旧数据与来源分歧</caption><thead><tr><th scope="col">指标</th><th scope="col">涉及时段</th><th scope="col">情况</th><th scope="col">操作</th></tr></thead><tbody>${ranges.map(r=>`<tr><th scope="row">${fieldNames[r.key]}</th><td>${span({start:b.weather.hours[r.start].start,end:b.weather.hours[r.end-1].end})}</td><td>${r.end-r.start} 个小时 · ${sourceStates[r.state]}</td><td><button type="button" class="table-open-btn" data-source-jump="${r.key}" data-source-hour="${r.start}">查看对应数据 →</button></td></tr>`).join('')}</tbody></table></div>`:'<p>各项小时指标均有效。</p>';
+export function anomaliesHtml(b:ReadableJournal,ranges:ReturnType<typeof anomalyRanges>){
+ return ranges.length?`<div class="source-table-scroll"><table class="source-table source-table--plain"><caption>逐项缺失、旧数据与来源分歧</caption><thead><tr><th scope="col">指标</th><th scope="col">涉及时段</th><th scope="col">情况</th></tr></thead><tbody>${ranges.map(r=>`<tr><th scope="row"><button type="button" class="table-open-btn" data-source-jump="${r.key}" data-source-hour="${r.start}">${fieldNames[r.key]} →</button></th><td>${span({start:b.weather.hours[r.start].start,end:b.weather.hours[r.end-1].end})}</td><td>${r.end-r.start} 个小时 · ${sourceStates[r.state]}</td></tr>`).join('')}</tbody></table></div>`:'<p>各项小时指标均有效。</p>';
 }
 export function sourceTableHtml(b:ReadableJournal,group:SourceGroup='weather',onlyAnomalies=false,selected=0,interactive=true){
  const g=sourceGroups.find(g=>g.id===group)!;

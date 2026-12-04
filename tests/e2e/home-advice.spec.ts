@@ -8,8 +8,8 @@ test('public issue remains the same across account events and never starts priva
   await expect(page.locator('#newspaper .dateline')).not.toContainText('第 1 期');
   await expect(page.locator('aside[aria-label="共享日刊状态"]')).toHaveText('晨刊 · 内容生成 08:00 · 天气检查 08:00');
   await openBagSources(page);
-  await expect(page.locator('#detail-body .journal-source-context dt').first()).toHaveText('当前期次');
-  await expect(page.locator('#detail-body .journal-source-context dd').first()).toHaveText('晨刊（08:00） · 第 1 期');
+  const version=page.locator('#detail .detail-edition-grid>div').filter({hasText:'当前版本'});
+  await expect(version.locator('dd')).toHaveText('晨刊（08:00） · 第 1 期');
   await page.keyboard.press('Escape');
   await page.locator('.site-header .brand').click();
   await expect(page.locator('#newspaper')).toBeInViewport();
