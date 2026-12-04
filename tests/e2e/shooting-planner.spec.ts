@@ -20,6 +20,10 @@ test('collects the current V3 chapter into a saved plan', async ({ page }) => {
   await page.locator('#detail').getByRole('button', { name: /收进拍摄计划/ }).click();
   const book = planner(page);
   await expect(page.locator('.shooting-reader')).toHaveAttribute('data-phase', 'reading');
+  const summary = book.locator('#reference-summary');
+  await expect(summary).toContainText(`${result.journal.location.name} · ${result.journal.localDate}`);
+  await expect(summary).toContainText(/人像 · \d{2}:00/);
+  await expect(summary).toContainText('人像规则建议与 AI 专栏 · 数据出处');
   await book.getByRole('button', { name: '新建计划并收录' }).click();
   await expect(paper(page)).toContainText('已收录 1 份资料');
   await page.reload();
@@ -28,6 +32,21 @@ test('collects the current V3 chapter into a saved plan', async ({ page }) => {
   await expect(entry).toContainText(' · 人像 · ');
   await entry.click();
   await expect(paper(page)).toContainText('已收录 1 份资料');
+});
+
+test('instrument collection names the selected hour and data-only contents', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await openBrowserJournal(page,browserJournal({status:'data-only'}),'street');
+  await readInstruments(page);
+  await page.locator('#hour-dial').press('End');
+  const device=page.locator('body.mobile-portrait [data-mobile-device="weather"]');
+  await (await device.count()?device:page.locator('.devices [data-device="weather"]')).click();
+  await page.locator('#detail [data-collect-planner=""]').click();
+  const summary=planner(page).locator('#reference-summary');
+  await expect(summary).toContainText('街拍 · 23:00');
+  await expect(summary).toContainText('当前天气与所选小时光线摘要 · 街拍规则建议 · 数据出处');
+  await planner(page).getByRole('button',{name:'取消',exact:true}).click();
+  await expect(planner(page).locator('#reference-dialog')).toBeHidden();
 });
 
 async function openSampleDirectory(page: Page) {
@@ -65,6 +84,45 @@ async function openSample(page: Page) {
   await paper(page).locator('[data-open]').click();
   await expect(planner(page).locator('.turning-leaf')).toHaveCount(0);
 }
+test('schedule time remains 24-hour outside the native editor and keeps the page stable', async ({page})=>{
+  await page.emulateMedia({ reducedMotion:'reduce' });
+  await openSample(page);
+  const book=planner(page);
+  await book.locator('[data-section="安排"]').click();
+  const trigger=book.getByRole('button',{name:'拍摄时间 14:30',exact:true});
+  const row=paper(page).locator('.schedule-entry:has([data-inline-key="schedule/walk/time"])');
+  const rowHeight=(await row.boundingBox())!.height;
+  const counter=await book.locator('#page-counter').textContent();
+  if(page.viewportSize()!.width>=768){
+    await book.locator('#back-button').press('Tab');
+    await book.locator('#back-button').focus();
+    await expect(book.locator('#back-button')).toHaveCSS('color','rgb(245, 236, 215)');
+    await expect(book.locator('#back-button')).toHaveCSS('outline-color','rgb(241, 214, 146)');
+  }
+  await trigger.press('Enter');
+  const input=row.locator('input[type=time]');
+  await expect(input).toBeFocused();
+  expect((await input.boundingBox())!.width).toBeGreaterThanOrEqual(118);
+  await input.fill('17:45');
+  expect((await row.boundingBox())!.height).toBeCloseTo(rowHeight,0);
+  await input.press('Enter');
+  const edited=book.getByRole('button',{name:'拍摄时间 17:45',exact:true});
+  await expect(edited).toBeFocused();
+  await expect(input).toBeHidden();
+  await expect(book.locator('#page-counter')).toHaveText(counter!);
+  await edited.press('Enter');
+  await input.press('Escape');
+  await expect(edited).toBeFocused();
+  await edited.press('Control+z');
+  await expect(trigger).toBeVisible();
+  await trigger.press('Control+Shift+z');
+  await expect(edited).toBeVisible();
+  await edited.press('Enter');
+  const nextTime=book.getByRole('button',{name:'拍摄时间 15:30',exact:true});
+  await nextTime.focus();
+  await expect(input).toBeHidden();
+  await expect(nextTime).toBeFocused();
+});
 async function fits(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }

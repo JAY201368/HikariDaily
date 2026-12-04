@@ -1,4 +1,5 @@
 import { describe,it,expect } from 'vitest';
+import { parseHTML } from 'linkedom';
 import { shanghaiJournal } from '../fixtures/shanghai-journal/journal';
 import { fieldKeys,anomalyRanges,sourceRows,tableValue,varyingSource,sourceMetricHtml,sourceTableHtml,hourMetric } from '../../src/components/prototype-frontend/sources-view';
 describe('source display model',()=>{
@@ -81,8 +82,24 @@ describe('source evidence preservation',()=>{
   expect(html).toContain('class="source-locate-btn" data-source-locate');
   expect(html).toContain('<small class="source-risk-badge">⚠ 风险</small>');
   expect(html).toMatch(/<caption>太阳与光线 · \d+ \/ 24 个小时<\/caption>/u);
-  expect(html).not.toMatch(/data-source-back|当前展示|左右滑动|查看光线依据/u);
+  expect(html).not.toMatch(/data-source-back|当前展示|查看光线依据/u);
   expect(sourceMetricHtml(b,0,'light')).not.toContain('data-source-back');
   expect(sourceTableHtml(b,'light',false,-1,false)).not.toContain('source-toolbar');
+ });
+ it('has exactly one hourly table stop at the selected row or the first filtered row',()=>{
+  const b=structuredClone(shanghaiJournal);
+  for(const h of b.weather.hours)for(const k of fieldKeys)hourMetric(h,k).state='ok';
+  b.weather.hours[3].weather.temperature.state='conflict';
+  for(const [onlyAnomalies,initial] of [[false,'9'],[true,'3']] as const){
+   const {document}=parseHTML(sourceTableHtml(b,'weather',onlyAnomalies,9));
+   const cells=document.querySelectorAll('[data-source-cell][tabindex="0"]');
+   expect(cells).toHaveLength(1);
+   expect(cells[0].getAttribute('data-source-hour')).toBe(initial);
+   expect(cells[0].getAttribute('data-source-cell')).toBe('temperature');
+   expect(document.querySelectorAll('[data-source-cell][tabindex="-1"]')).toHaveLength((onlyAnomalies?5:120)-1);
+   expect(document.querySelector('.source-table-scroll')!.getAttribute('tabindex')).toBe('-1');
+   expect(document.querySelector('.source-scroll-hint')!.textContent).toContain('左右滑动');
+  }
+  expect(sourceTableHtml(b,'air',true)).not.toContain('data-source-cell');
  });
 });

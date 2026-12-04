@@ -121,6 +121,58 @@ test("identical identity is shown once and unconfigured model opens inline", asy
   await expect(dialog.getByLabel("服务地址")).toBeVisible();
   await expect(dialog.getByLabel("模型名称")).toBeVisible();
   await expect(dialog.getByLabel("API Key（每次更新需重新输入）")).toBeVisible();
+  await expect(dialog.locator(".account-form > p")).toContainText("验证连通性");
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
+});
+
+test("personal model edits and in-place removal preserve keyboard focus", async ({ page }) => {
+  await page.clock.install();
+  let config = initialModel;
+  const removals: unknown[] = [];
+  await page.route("**/api/workspace/auth/session", route => route.fulfill({ json: { data: owner, error: null } }));
+  await page.route("**/api/workspace/model", route => {
+    if (route.request().method() === "DELETE") {
+      removals.push(route.request().postDataJSON());
+      return route.fulfill({ json: { data: config = { ...config, configured: false, version: 2 }, error: null } });
+    }
+    return route.fulfill({ json: { data: config, error: null } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "账户菜单" }).click();
+  await page.getByRole("button", { name: "账户设置" }).click();
+  const dialog = page.getByRole("dialog", { name: "全局账户与模型设置" });
+  const modelTab = dialog.getByRole("button", { name: "模型", exact: true });
+  await modelTab.click();
+  await expect(dialog.getByRole("heading", { name: "个人模型" })).toBeVisible();
+  await expect(dialog.locator(".account-intro")).toHaveText("公共日刊由站点统一生成。此配置仅用于你主动请求的个人摄影建议。");
+  const edit = dialog.getByRole("button", { name: "修改配置" });
+  const remove = dialog.getByRole("button", { name: "移除配置" });
+  const confirm = dialog.getByRole("button", { name: "确认移除" });
+  await remove.click();
+  await expect(confirm).toBeFocused();
+  expect(removals).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect(remove).toBeFocused();
+  await remove.click();
+  await edit.press("Enter");
+  await expect(dialog.getByLabel("服务地址")).toBeFocused();
+  await expect(dialog.locator(".account-form > p")).toContainText("相关天气、太阳位置、摄影规则结果");
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByLabel("模型名称")).toBeFocused();
+  await dialog.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(edit).toBeFocused();
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await page.clock.fastForward(5000);
+  await expect(remove).toBeFocused();
+  await remove.click();
+  await dialog.getByRole("button", { name: "账户", exact: true }).click();
+  await modelTab.click();
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await confirm.click();
+  await expect(dialog.getByText("模型配置已移除")).toBeVisible();
+  expect(removals).toEqual([{ baseVersion: 1 }]);
 });

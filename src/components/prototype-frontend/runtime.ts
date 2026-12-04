@@ -831,6 +831,7 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
   }
   function showSource(html:string,label='24 小时数据表'){
     $('#detail-body').innerHTML=html;
+    syncSourceScrollHint();
     $('#detail .dialog-top span').textContent=`逐光 · ${label}`;
     const heading=$('#detail-body h2');heading.id='detail-title';heading.setAttribute('tabindex','-1');
     syncDetailBackButton();
@@ -840,10 +841,26 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
     syncDetailBackButton();
     if(!saved)return;
     $('#detail-body').innerHTML=saved.html;
+    syncSourceScrollHint();
     $('#detail .dialog-top span').textContent=saved.label;
-    const button=document.getElementById(saved.focus);button?.focus({preventScroll:true});
+    const button=document.getElementById(saved.focus);
     const region=$<HTMLDialogElement>('#detail').querySelector('.source-table-scroll');if(region)region.scrollLeft=saved.left;
-    $<HTMLDialogElement>('#detail').scrollTop=saved.top;pinSourceHeader();syncDetailToc();
+    $<HTMLDialogElement>('#detail').scrollTop=saved.top;
+    if(button?.hasAttribute('data-source-cell')) focusSourceCell(button);else button?.focus({preventScroll:true});
+    pinSourceHeader();syncDetailToc();
+  }
+  function syncSourceScrollHint(){
+    const hint=detailBody.querySelector<HTMLElement>('.source-scroll-hint');
+    const region=hint?.nextElementSibling;
+    if(hint&&region)hint.hidden=region.scrollWidth<=region.clientWidth;
+  }
+  function focusSourceCell(cell:HTMLElement|null){
+    if(!cell)return;
+    const table=cell.closest('[data-source-group-table]');
+    table?.querySelector<HTMLElement>('[data-source-cell][tabindex="0"]')?.setAttribute('tabindex','-1');
+    cell.tabIndex=0;
+    cell.focus({preventScroll:true});
+    cell.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
   }
   function pinSourceHeader(){
     const dialog=$<HTMLDialogElement>('#detail'),table=dialog.querySelector<HTMLTableElement>('.source-data .source-table');
@@ -978,6 +995,28 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
   }, { passive: true });
   on(detailDialog, 'keydown', event => {
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) tocJump = null;
+    if (!(event.target instanceof HTMLElement) || !event.target.hasAttribute('data-source-cell')) return;
+    const cell = event.target;
+    const row = cell.closest('tr');
+    const table = row?.closest('[data-source-group-table]');
+    if (!row || !table) return;
+    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const rows = [...table.querySelectorAll('tbody tr')];
+    const cells = (row: Element) => [...row.querySelectorAll<HTMLElement>('[data-source-cell]')];
+    const column = cells(row).indexOf(cell);
+    const rowIndex = rows.indexOf(row);
+    let next = cell;
+    switch (event.key) {
+      case 'ArrowLeft': next = cells(row)[column - 1] ?? cell; break;
+      case 'ArrowRight': next = cells(row)[column + 1] ?? cell; break;
+      case 'ArrowUp': next = rows[rowIndex - 1] ? cells(rows[rowIndex - 1])[column] : cell; break;
+      case 'ArrowDown': next = rows[rowIndex + 1] ? cells(rows[rowIndex + 1])[column] : cell; break;
+      case 'Home': next = cells(event.ctrlKey ? rows[0] : row)[0]; break;
+      case 'End': next = cells(event.ctrlKey ? rows[rows.length - 1] : row).at(-1) ?? cell; break;
+    }
+    focusSourceCell(next);
   });
   function renderSourceTable(){sourceView={kind:'table'};showSource(sourceTableHtml(journal,sourceGroup,sourceFilter,hour));}
 
@@ -989,7 +1028,7 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
       const key=button.dataset.sourceJump as FieldKey|undefined;
       if(key&&fieldKeys.includes(key))sourceGroup=groupFor(key);
       renderSourceTable();
-      if(key){const cell=$<HTMLElement>(`[data-source-cell="${key}"][data-source-hour="${button.dataset.sourceHour}"]`);cell.focus();}
+      if(key)focusSourceCell(detailBody.querySelector(`[data-source-cell="${key}"][data-source-hour="${button.dataset.sourceHour}"]`));
     }else if(button.dataset.sourceGroup&&sourceGroups.some(g=>g.id===button.dataset.sourceGroup)){
       sourcePositions.set(`${sourceGroup}:${sourceFilter}`,sourcePosition(button));
       sourceGroup=button.dataset.sourceGroup as SourceGroup;
@@ -1000,10 +1039,10 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
       sourceFilter=!sourceFilter;renderSourceTable();$('[data-source-filter]').focus({preventScroll:true});
     }else if(button.hasAttribute('data-source-locate')){
       if(sourceFilter){sourceFilter=false;renderSourceTable();}
-      const row=$(`[data-source-row="${hour}"]`);row.scrollIntoView({block:'center',behavior:'instant'});const cell=row.querySelector<HTMLElement>('button');cell?.focus({preventScroll:true});
+      focusSourceCell(detailBody.querySelector(`[data-source-row="${hour}"] [data-source-cell]`));
     }else if(button.dataset.sourceCell){
       const key=button.dataset.sourceCell as FieldKey|'light',index=Number(button.dataset.sourceHour);
-      if((key==='light'||fieldKeys.includes(key))&&Number.isInteger(index)&&index>=0&&index<24){sourceTable=sourcePosition(button);sourceView={kind:'metric',field:key,hour:index};showSource(sourceMetricHtml(journal,index,key),key==='light'?'光线依据':'指标依据');}
+      if((key==='light'||fieldKeys.includes(key))&&Number.isInteger(index)&&index>=0&&index<24){focusSourceCell(button);sourceTable=sourcePosition(button);sourceView={kind:'metric',field:key,hour:index};showSource(sourceMetricHtml(journal,index,key),key==='light'?'光线依据':'指标依据');}
     }else if(button.dataset.sourceBack==='table'){sourceView={kind:'table'};restoreSource(sourceTable);}
     else if(button.dataset.sourceBack==='overview'){sourceView={kind:'overview'};restoreSource(sourceOverview);}
     return true;
@@ -1143,6 +1182,7 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
   on(window,'scroll',scheduleScene,{passive:true});
   let resizeTimer:ReturnType<typeof setTimeout> | undefined;
   function scheduleResize(){
+    if(detailDialog.open)syncSourceScrollHint();
     // Keyboard and browser chrome height changes leave the natural portrait
     // layout intact, including an extraction, a dial drag or an open TOC.
     if (mobilePortrait && mobilePortraitQuery.matches && document.documentElement.clientWidth === measuredWidth && (document.documentElement.clientHeight > measuredWidth) === measuredPortrait) {syncDialogLayout();return;}

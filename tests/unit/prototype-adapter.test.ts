@@ -164,7 +164,25 @@ describe('V08C separate instrument details',()=>{
   h.weather.visibility=metric(12000);h.air.referenceAqi=metric(73);h.air.pm25=metric(12.4);h.air.pm10=metric(31);
   const r=hourReadings(h);b.weather.interpretation.hours[0]={...r,marks:b.weather.interpretation.hours[0].marks,sentences:['测试一句','测试二句'],devices:deviceReadings(h,r,b.observer.solar)};
   const html=detailHtml(b,'weather',0);expect(html).toContain('美国标准 AQI 73');expect(html).toContain('12 公里');expect(html).toContain('12.4 μg/m³');
+  expect(html).not.toContain('detail-air-alert');
   expect(detailHtml(b,'sources',0)).toContain('署名与使用许可');expect(sourceRecordHtml(b,0)).toContain(b.weather.sources[0].provider);
+ });
+ it('places adverse AQI beside the main reading and groups missing fields separately from stale data',()=>{
+  const b=structuredClone(shanghaiJournal),h=b.weather.hours[0];
+  const missing={value:null,state:'missing' as const,sourceIds:[],notes:[]};
+  h.weather.precipitationProbability=missing;h.air.pm25=missing;h.air.pm10=missing;
+  h.air.referenceAqi={value:123,state:'stale',sourceIds:['air'],notes:[]};
+  const r=hourReadings(h);
+  Object.assign(b.weather.interpretation.hours[0],r,{devices:deviceReadings(h,r,b.observer.solar)});
+  const {document}=parseHTML(detailHtml(b,'weather',0));
+  const callout=document.querySelector('.detail-reading + .detail-air-alert')!;
+  expect(callout.textContent).toContain('美国标准 AQI 123');
+  expect(callout.textContent).toContain('对敏感人群不健康');
+  expect(document.querySelector('.detail-notices')!.textContent).toContain('早些时候存下的数据');
+  expect(document.querySelector('.detail-notices')!.textContent).not.toMatch(/PM2\.5|PM10|降水概率/);
+  expect(document.querySelector('.detail-missing-note')!.textContent).toContain('降水概率、PM2.5、PM10');
+  const rows=[...document.querySelectorAll('.device-fields > div')];
+  for(const name of ['降水概率','PM2.5','PM10'])expect(rows.find(row=>row.querySelector('dt')!.textContent===name)?.querySelector('dd')?.textContent).toBe('—');
  });
  it('escapes explanation text and omits raw solar notes even for missing events',()=>{
   const b=structuredClone(shanghaiJournal);b.observer.solar.notes=['morningBlue 不适用 <script>'];

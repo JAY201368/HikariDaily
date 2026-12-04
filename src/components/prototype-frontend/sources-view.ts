@@ -89,8 +89,10 @@ export function sourceTableHtml(b:ReadableJournal,group:SourceGroup='weather',on
  const g=sourceGroups.find(g=>g.id===group)!;
  const rows=sourceRows(b,group,onlyAnomalies);
  const varying=new Set(g.fields.filter(key=>varyingSource(b,key)));
- const button=(index:number,key:string,text:string)=>interactive?`<button type="button" data-source-cell="${key}" data-source-hour="${index}" aria-label="${clock(b.weather.hours[index].start)} · ${e(key==='light'?'太阳与光线依据':fieldNames[key as FieldKey])} · ${e(text)}">${e(text)}</button>`:e(text);
- const table=`<div class="source-table-scroll" tabindex="0" role="region" aria-label="${g.name}数据表，可左右滚动"><table class="source-table source-table--hourly" data-source-group-table="${group}"><caption>${g.name} · ${rows.length} / 24 个小时</caption><thead><tr><th scope="col">时间</th>${group==='light'?'<th scope="col">太阳高度 °</th><th scope="col">太阳方位 °</th><th scope="col">光线判断 / 依据</th>':g.fields.map(k=>`<th scope="col">${fieldNames[k]}${k==='weatherCode'?'':` <small>${e(k==='visibility'?'km':fieldUnit(k))}</small>`}</th>`).join('')}</tr></thead><tbody>${rows.map(({h,index})=>{
+ const activeHour=rows.find(row=>row.index===selected)?.index??rows[0]?.index;
+ const firstField=group==='light'?'light':g.fields[0];
+ const button=(index:number,key:string,text:string)=>interactive?`<button type="button" data-source-cell="${key}" data-source-hour="${index}" tabindex="${index===activeHour&&key===firstField?0:-1}" aria-label="${clock(b.weather.hours[index].start)} · ${e(key==='light'?'太阳与光线依据':fieldNames[key as FieldKey])} · ${e(text)}">${e(text)}</button>`:e(text);
+ const table=`<div class="source-table-scroll" tabindex="${interactive?-1:0}" role="region" aria-label="${g.name}数据表"><table class="source-table source-table--hourly" data-source-group-table="${group}"><caption>${g.name} · ${rows.length} / 24 个小时</caption><thead><tr><th scope="col">时间</th>${group==='light'?'<th scope="col">太阳高度 °</th><th scope="col">太阳方位 °</th><th scope="col">光线判断 / 依据</th>':g.fields.map(k=>`<th scope="col">${fieldNames[k]}${k==='weatherCode'?'':` <small>${e(k==='visibility'?'km':fieldUnit(k))}</small>`}</th>`).join('')}</tr></thead><tbody>${rows.map(({h,index})=>{
  const current=Date.parse(h.start)<=Date.parse(b.projectedAt)&&Date.parse(b.projectedAt)<Date.parse(h.end);
  return `<tr data-source-row="${index}"${current?' aria-current="time"':''}${index===selected?' class="source-selected"':''}><th scope="row">${clock(h.start)}${current?'<small>当前</small>':''}${index===selected?'<small>所选小时</small>':''}${h.risks.length?'<small class="source-risk-badge">⚠ 风险</small>':''}</th>${group==='light'?`<td>${h.light.altitude===null?'—':h.light.altitude.toFixed(1)}</td><td>${h.light.azimuth===null?'—':h.light.azimuth.toFixed(1)}</td><td>${button(index,'light',h.light.description)}</td>`:g.fields.map(k=>`<td>${button(index,k,tableValue(k,hourMetric(h,k)))}${varying.has(k)?'<small>来源随小时变化</small>':''}</td>`).join('')}</tr>`;
  }).join('')}</tbody></table></div>`;
@@ -102,7 +104,8 @@ export function sourceTableHtml(b:ReadableJournal,group:SourceGroup='weather',on
 <nav class="source-groups" aria-label="指标分组">${sourceGroups.map(x=>`<button type="button" data-source-group="${x.id}" aria-pressed="${group===x.id}">${x.name}</button>`).join('')}</nav>
 <div class="source-tools"><button type="button" class="source-filter-toggle" data-source-filter aria-pressed="${onlyAnomalies}">仅看异常小时</button><button type="button" class="source-locate-btn" data-source-locate>定位所选小时</button></div>
 </div>`:'';
- return `<article class="sources-sheet source-data"><h2>24 小时数据表${interactive?'':` · ${g.name}`}</h2>${context(b)}${toolbar}${!rows.length?`<p role="status">${group==='light'?'本组没有未知光线或风险小时。':'本组没有缺失、旧数据或已标记的来源分歧。'}</p>`:''}${table}<section><h3>本组来源与口径</h3>${common}</section></article>`;
+ const hint=interactive&&rows.length?'<p class="source-scroll-hint" hidden>左右滑动查看各列，点按数值查看来源依据。</p>':'';
+ return `<article class="sources-sheet source-data"><h2>24 小时数据表${interactive?'':` · ${g.name}`}</h2>${context(b)}${toolbar}${!rows.length?`<p role="status">${group==='light'?'本组没有未知光线或风险小时。':'本组没有缺失、旧数据或已标记的来源分歧。'}</p>`:''}${hint}${table}<section><h3${interactive?' tabindex="0"':''}>本组来源与口径</h3>${common}</section></article>`;
 }
 export function sourceMetricHtml(b: ReadableJournal, index: number, key: FieldKey | 'light') {
  const h = b.weather.hours[index];

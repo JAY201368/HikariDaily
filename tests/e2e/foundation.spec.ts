@@ -10,3 +10,33 @@ test('ordinary no-location entry needs no upstream data and offers an accessible
  expect(upstream).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('location search retries the same text from Enter and the error button', async ({page})=>{
+ const queries:string[]=[];
+ await page.route('**/api/locations?*',route=>{
+  queries.push(new URL(route.request().url()).searchParams.get('q')!);
+  return queries.length<3?route.fulfill({status:503}):route.fulfill({json:{data:[],error:null}});
+ });
+ await page.goto('/');
+ const input=page.getByRole('searchbox',{name:'投递地点'});
+ await input.fill('南昌');
+ const error=page.getByText('地点搜索暂不可用。',{exact:true});
+ await expect(error).toBeVisible();
+ await input.press('Enter');
+ await expect.poll(()=>queries.length).toBe(2);
+ await expect(error).toBeVisible();
+ const retry=page.getByRole('button',{name:'重试',exact:true});
+ if(page.viewportSize()!.width<768)expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+ await retry.click();
+ await expect(page.getByRole('status').filter({hasText:'没有找到城市或区县'})).toBeVisible();
+ await expect(input).toHaveValue('南昌');
+ expect(queries).toEqual(['南昌','南昌','南昌']);
+});
+
+test('auth return has an actionable error link', async ({page})=>{
+ await page.goto('/auth/return?error=email_not_verified');
+ const link=page.getByRole('link',{name:'返回原页面'});
+ await expect(link).toBeVisible();
+ expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+ await expect(link).toHaveAttribute('href',/\/$/);
+});

@@ -41,7 +41,7 @@ test('source tables, evidence, return state and real mouse entry',async({page},i
  const region=dialog.locator('.source-table-scroll');
  await region.evaluate(n=>{n.scrollLeft=120;});
  const left=await region.evaluate(n=>n.scrollLeft);
- const cell=dialog.locator('[data-source-cell="windSpeed"][data-source-hour="9"]');
+ const cell=dialog.locator('[data-source-cell="windFrom"][data-source-hour="9"]');
  await cell.focus();await cell.press('Enter');
  await expect(dialog).toContainText('采用值');await expect(dialog).toContainText('来源对比');
  await dialog.locator('.dialog-top [data-source-back="table"]').click();
@@ -121,4 +121,57 @@ test('source-name popup keeps metadata readable and returns to its row',async({p
   expect(await parent.evaluate(n=>n.scrollTop)).toBe(top);
  }
  await page.keyboard.press('Escape');await expect(parent).not.toBeVisible();
+});
+
+test('the source table uses one Tab stop with row and column navigation',async({page},info)=>{
+ await openBrowserJournal(page);
+ await openBagSources(page);
+ const dialog=page.locator('#detail');
+ const trigger=dialog.locator('[data-source-table]');
+ await trigger.click();
+ const table=dialog.locator('[data-source-group-table="weather"]');
+ const active=table.locator('[data-source-cell][tabindex="0"]');
+ const locate=dialog.locator('[data-source-locate]');
+ if(info.project.name!=='wide'){
+  await expect(dialog.locator('.source-scroll-hint')).toBeVisible();
+  expect((await locate.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+ }
+ await locate.focus();
+ await page.keyboard.press('Tab');
+ await expect(active).toBeFocused();
+ await expect(active).toHaveAttribute('data-source-cell','temperature');
+ await page.keyboard.press('Control+Home');
+ await expect(active).toHaveAttribute('data-source-hour','0');
+ await page.keyboard.press('ArrowRight');
+ await expect(active).toHaveAttribute('data-source-cell','humidity');
+ await page.keyboard.press('ArrowDown');
+ await expect(active).toHaveAttribute('data-source-hour','1');
+ await expect(active).toHaveAttribute('data-source-cell','humidity');
+ await page.keyboard.press('End');
+ await expect(active).toHaveAttribute('data-source-cell','precipitationProbability');
+ if(info.project.name!=='wide'){
+  const caption=await table.locator('caption').boundingBox();
+  const region=await dialog.locator('.source-table-scroll').boundingBox();
+  expect(caption!.x).toBeCloseTo(region!.x,0);
+ }
+ await page.keyboard.press('Control+End');
+ await expect(active).toHaveAttribute('data-source-hour','23');
+ await page.keyboard.press('ArrowDown');
+ await expect(active).toHaveAttribute('data-source-hour','23');
+ await page.keyboard.press('Tab');
+ await expect(dialog.getByRole('heading',{name:'本组来源与口径'})).toBeFocused();
+ await page.keyboard.press('Shift+Tab');
+ await expect(active).toBeFocused();
+ await page.keyboard.press('Shift+Tab');
+ await expect(locate).toBeFocused();
+ await page.keyboard.press('Tab');
+ await expect(active).toBeFocused();
+ await page.keyboard.press('Enter');
+ await dialog.locator('[data-source-back="table"]').click();
+ await expect(active).toBeFocused();
+ await expect(active).toHaveAttribute('data-source-hour','23');
+ await locate.click();
+ await expect(active).toBeFocused();
+ await expect(active).toHaveAttribute('data-source-cell','temperature');
+ await expect(active).toHaveCount(1);
 });

@@ -980,3 +980,27 @@ test('portrait projection restores the day and fits tablet and desktop widths', 
  await expect(page.locator('body')).toHaveClass(/mobile-portrait/);
  await expect(paper.locator('[data-paper-period="evening"]')).toHaveAttribute('aria-pressed','true');
 });
+
+test('tablet matrix keeps touch-size hours and scrolls within the sheet', async ({page},info)=>{
+ test.skip(info.project.name!=='wide','Check tablet and desktop in a single browser');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.setViewportSize({width:820,height:900});
+ await openBrowserJournal(page);
+ await readInstruments(page);
+ const trigger=page.locator('.hour-details');
+ await trigger.press('Enter');
+ const matrix=page.locator('.hours-matrix'),scroll=page.locator('.hours-scroll');
+ await expect(matrix.locator('.hour-open')).toHaveCount(24);
+ for(const button of await matrix.locator('.hour-open').all()){
+  const {width,height}=(await button.boundingBox())!;
+  expect(width).toBeGreaterThanOrEqual(44);expect(height).toBeGreaterThanOrEqual(44);
+ }
+ await expect(matrix.locator('thead th').first()).toHaveCSS('position','sticky');
+ await expect(page.locator('.hours-mobile-instruction')).toBeVisible();
+ await page.locator('[data-jump-hour="18"]').click();
+ expect(await scroll.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+ expect(await page.locator('#detail').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await page.setViewportSize({width:1440,height:900});
+ await expect(page.locator('.hours-mobile-instruction')).toBeHidden();
+ expect(await scroll.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+});

@@ -73,7 +73,8 @@ function supervise(payload: Record<string, unknown>, signal: AbortSignal, author
         let result: unknown, failure: unknown, size = 0, pending = "";
         let authorization: Promise<void> | undefined;
         const decoder = new StringDecoder("utf8");
-        const child = spawn(python, ["-I", "-S", "-u", script], { detached: true, stdio: ["pipe", "pipe", "pipe"], env: { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8", NODE_ENV: "production" } });
+        // Python is installed by the runtime. The adjacent supervisor is traced via its static URL above.
+        const child = spawn(/* turbopackIgnore: true */ python, ["-I", "-S", "-u", script], { detached: true, stdio: ["pipe", "pipe", "pipe"], env: { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8", NODE_ENV: "production" } });
         const kill = () => { if (child.pid) try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } };
         const stop = (error: unknown) => { failure ??= error; kill(); };
         const onAbort = () => stop(new SiteModelError("SITE_MODEL_CANCELLED"));

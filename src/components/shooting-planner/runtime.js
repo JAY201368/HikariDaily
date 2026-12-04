@@ -279,7 +279,26 @@ export function mountPlanner(root, options) {
     const readOnly = isMobile() && !['date', 'time'].includes(options.type) ? 'readonly' : '';
     const attributes = `${readOnly} class="inline-field ${options.className || ''}" data-inline="${scope}" data-inline-key="${escapeHtml(key)}" data-target="${escapeHtml(targetId)}" data-field="${fieldName}" data-start="${start}" data-end="${start + text.length}" aria-label="${escapeHtml(options.label || options.placeholder || fieldName)}" placeholder="${escapeHtml(options.placeholder || '')}"`;
     if (options.multiline) return `<textarea ${attributes} rows="1" spellcheck="false">\n${escapeHtml(text)}</textarea>`;
-    return `<input ${attributes} type="${options.type || 'text'}" value="${escapeHtml(text)}">`;
+    return `<input ${attributes} type="${options.type || 'text'}" value="${escapeHtml(text)}"${options.hidden ? ' hidden' : ''}>`;
+  }
+
+  function scheduleTime(entry) {
+    return `<div class="schedule-time">
+      <button type="button" class="schedule-time-trigger" data-schedule-time-trigger aria-label="拍摄时间 ${escapeHtml(entry.time || '未设置')}">${escapeHtml(entry.time || '未设置')}</button>
+      ${inlineField('schedule', entry.id, 'time', entry.time, { type: 'time', label: '拍摄时间', hidden: true })}
+    </div>`;
+  }
+
+  function finishScheduleTime(input, restoreFocus = false) {
+    const field = input.closest('.schedule-time');
+    const trigger = field.querySelector('[data-schedule-time-trigger]');
+    trigger.textContent = input.value || '未设置';
+    trigger.setAttribute('aria-label', `拍摄时间 ${trigger.textContent}`);
+    trigger.removeAttribute('tabindex');
+    trigger.removeAttribute('aria-hidden');
+    field.classList.remove('is-editing-time');
+    if (restoreFocus) trigger.focus({ preventScroll: true });
+    input.hidden = true;
   }
 
   function fitInlineFields(root) {
@@ -297,6 +316,7 @@ export function mountPlanner(root, options) {
   }
 
   function captureInlineSelection(input = document.activeElement) {
+    if (input?.hasAttribute('data-schedule-time-trigger')) input = input.nextElementSibling;
     if (!input?.matches('[data-inline]') || !byId('spread').contains(input)) return null;
     const start = Number(input.dataset.start);
     return {
@@ -321,6 +341,8 @@ export function mountPlanner(root, options) {
     if (!anchor || anchor.planId !== state.planId) return;
     const input = matchingInlineField(byId('spread'), anchor);
     if (!input) return;
+    const timeTrigger = input.closest('.schedule-time')?.querySelector('[data-schedule-time-trigger]');
+    if (timeTrigger) { timeTrigger.focus({ preventScroll: true }); return; }
     if (isMobile()) { byId('book').focus({ preventScroll: true }); return; }
     input.focus({ preventScroll: true });
     const offset = Number(input.dataset.start);
@@ -336,7 +358,8 @@ export function mountPlanner(root, options) {
     const end = Number(input.dataset.end);
     const after = before.slice(0, start) + input.value + before.slice(end);
     if (before === after) return;
-    if (!inlineComposition?.recorded) rememberChange(inlineBeforeInput);
+    const scheduleTime = fieldName === 'time' && input.dataset.inline === 'schedule';
+    if (!inlineComposition?.recorded) rememberChange(scheduleTime ? captureInlineSelection(input) : inlineBeforeInput);
     if (inlineComposition) inlineComposition.recorded = true;
     const beforeInput = inlineBeforeInput;
     const oldSelectionStart = beforeInput?.key === input.dataset.inlineKey ? beforeInput.start : start;
@@ -348,7 +371,7 @@ export function mountPlanner(root, options) {
     if (inlineComposition) { fitInlineFields(byId('spread')); return; }
     const anchor = captureInlineSelection(input);
     save();
-    render(anchor);
+    if (!scheduleTime) render(anchor);
   }
 
   function textSegments(value, firstHeight, continuationHeight = firstHeight, breaks = []) {
@@ -414,7 +437,7 @@ export function mountPlanner(root, options) {
     for (const entry of plan.schedule) {
       const entryMarkup = (text, start = 0) => `
         <div class="schedule-entry">
-          ${start === 0 ? inlineField('schedule', entry.id, 'time', entry.time, { type: 'time', label: '拍摄时间', className: 'schedule-time' }) : '<span aria-hidden="true"></span>'}
+          ${start === 0 ? scheduleTime(entry) : '<span aria-hidden="true"></span>'}
           <div class="schedule-content">
             ${start === 0 ? inlineField('schedule', entry.id, 'title', entry.title, { placeholder: '拍摄安排', className: 'schedule-title' }) : ''}
             ${inlineField('schedule', entry.id, 'detail', entry.detail, { text, start, multiline: true, placeholder: '写下画面与操作……', className: 'schedule-detail' })}
@@ -1163,6 +1186,16 @@ export function mountPlanner(root, options) {
   document.addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (!button) return;
+    if (button.hasAttribute('data-schedule-time-trigger')) {
+      const field = button.closest('.schedule-time');
+      const input = field.querySelector('input');
+      input.hidden = false;
+      input.focus({ preventScroll: true });
+      field.classList.add('is-editing-time');
+      button.tabIndex = -1;
+      button.setAttribute('aria-hidden', 'true');
+      return;
+    }
     if (button.hasAttribute('data-reference-new') || button.dataset.referencePlan) {
       rememberChange();
       let plan = store.plans.find(item => item.id === button.dataset.referencePlan);
@@ -1318,11 +1351,15 @@ export function mountPlanner(root, options) {
     }
   });
   document.addEventListener('change', (event) => {
+    if (event.target.matches('.schedule-time input')) updateInlineField(event.target);
     if (event.target.dataset.check !== undefined) {
       rememberChange();
       currentPlan().checklist.find((item) => item.id === event.target.dataset.check).checked = event.target.checked;
       save();
     }
+  });
+  document.addEventListener('focusout', (event) => {
+    if (event.target.matches('.schedule-time.is-editing-time input')) finishScheduleTime(event.target);
   });
 
   byId('manage-close').addEventListener('click', () => byId('manage-dialog').close());
@@ -1620,6 +1657,12 @@ export function mountPlanner(root, options) {
   });
 
   document.addEventListener('keydown', (event) => {
+    if (event.target.matches('.schedule-time input') && ['Enter', 'Escape'].includes(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      finishScheduleTime(event.target, true);
+      return;
+    }
     if (mobileEditor) {
       if (!mobileEditor.composing && !event.isComposing && (event.metaKey || event.ctrlKey) && event.key === 'Enter' && mobileEditor.control.tagName === 'TEXTAREA') {
         event.preventDefault();
@@ -1771,8 +1814,13 @@ export function mountPlanner(root, options) {
       latestReference = reference;
       if (changed && !inlineComposition && !pointerSelection && !annotation && !document.activeElement?.matches('[data-inline]')) render();
     },
-    receiveReference(reference, genre) {
+    receiveReference(reference, genre, { hour, scope }) {
       pendingReference = { reference, genre };
+      byId('reference-summary').innerHTML = `<dl>
+        <div><dt>地点与日期</dt><dd>${escapeHtml(reference.location)} · ${escapeHtml(reference.localDate)}</dd></div>
+        <div><dt>题材与时刻</dt><dd>${escapeHtml(genre)} · ${String(hour).padStart(2, '0')}:00</dd></div>
+        <div><dt>收录范围</dt><dd>${escapeHtml(scope)}</dd></div>
+      </dl>`;
       byId('reference-choices').innerHTML = '<button class="new-plan-button" data-reference-new>新建计划并收录</button>' + store.plans.map(plan => `<button class="plan-entry" data-reference-plan="${escapeHtml(plan.id)}">${escapeHtml(plan.title || '未命名拍摄计划')}</button>`).join('');
       byId('reference-dialog').showModal();
     },

@@ -290,9 +290,13 @@ function candidateSummary(body: Body, item: Body['genres'][number], slots: Unifi
         const state = genreDisplayState(item, body.timeline.windows);
         return paragraph(state.tone === 'good' ? '当前没有合格的待拍时段。' : state.label, 'journal-window-note');
     }
-    const selected = windows.slice(0, 3);
-    if (chips) return `<div class="journal-time-strip" aria-label="候选拍摄时段">${selected.map(w => windowOpen(w, range(w.remainingRange ?? w.range), 'window-time-chip')).join('')}</div>`;
-    return `<dl class="journal-candidate-list">${selected.map(w => `<div><dt>${windowOpen(w, range(w.remainingRange ?? w.range), 'window-time-chip')}</dt><dd>${e(w.title)} · ${e(windowStatusNames[w.status])}</dd></div>`).join('')}</dl>`;
+    const selected = windows.slice(0, 3).map(w => {
+        const full = range(w.range);
+        const remaining = w.status === 'ongoing' && w.remainingRange ? range(w.remainingRange) : full;
+        return { w, label: remaining === full ? full : `余下 ${remaining}` };
+    });
+    if (chips) return `<div class="journal-time-strip" aria-label="候选拍摄时段">${selected.map(({ w, label }) => windowOpen(w, label, 'window-time-chip', true)).join('')}</div>`;
+    return `<dl class="journal-candidate-list">${selected.map(({ w, label }) => `<div><dt>${windowOpen(w, label, 'window-time-chip')}</dt><dd>${e(w.title)} · ${e(windowStatusNames[w.status])}</dd></div>`).join('')}</dl>`;
 }
 
 function dispatchPlaceholder(journal: SharedJournalRead) {
@@ -386,9 +390,10 @@ function windowStatusPill(window: Window, remainingMinutes = window.remainingMin
         window.status === 'ongoing' ? 'good' : window.status === 'future' ? 'future' : 'muted');
 }
 
-function windowOpen(slot: UnifiedWindowSlot, label: string, className: string) {
+function windowOpen(slot: UnifiedWindowSlot, label: string, className: string, showTitle = false) {
     const description = `${genreNames[slot.genre]} · ${slot.title} · ${label}`;
-    return `<button type="button" class="${className}" data-detail="${e(slot.detailKey)}" data-window-id="${e(slot.primaryId)}" aria-label="${e(description)}">${e(label)}</button>`;
+    const content = showTitle ? `<time>${e(label)}</time><span>${e(slot.title)}</span>` : e(label);
+    return `<button type="button" class="${className}" data-detail="${e(slot.detailKey)}" data-window-id="${e(slot.primaryId)}" aria-label="${e(description)}">${content}</button>`;
 }
 
 function mergedRemainingRange(first: Window, full: Window['range']) {
@@ -559,7 +564,7 @@ function windowDetailHtml(journal: ReadableJournal, windows: Window[], full: Win
     const meta = `<div class="detail-window-meta">
 <div class="detail-status">${windowPills(first, merged ? mergedStatusPill(first, full) : undefined)}</div> ${modelSummary}
 ${merged ? `<span>共合并 ${windows.length} 个连续子时段</span>` : ''}
-${remaining ? `<span>余下时段 ${e(range(remaining))}</span>` : ''}
+${remaining ? `<span>完整窗口 ${e(range(full))}</span><span>余下时段 ${e(range(remaining))}</span>` : ''}
 </div>`;
     const solar = new Set(windows.flatMap(w => w.astronomicalRanges.map(r => `${r.phase === 'golden' ? '黄金' : '蓝调'} ${range(r.range)}`)));
     const overlaps = (value: TimeRange) => rangesOverlap(value, full);

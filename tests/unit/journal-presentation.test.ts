@@ -90,11 +90,12 @@ describe('shared journal presentation', () => {
         const journal = await f.readable();
         const body = journal.body, base = body.timeline.windows[0];
         const remainingRange = {start: '2026-11-17T09:37:00+08:00', end: '2026-11-17T10:00:00+08:00'};
-        const valid = {...base, id:'valid', genre:'landscape' as const, status:'ongoing' as const, qualification:'eligible' as const, short:false, remainingRange};
+        const valid = {...base, id:'valid', genre:'landscape' as const, status:'ongoing' as const, qualification:'eligible' as const, short:false, remainingRange,
+            range: {...remainingRange, start: '2026-11-17T09:00:00+08:00'}};
         body.timeline.windows = [valid, {...valid,id:'past',status:'past'}, {...valid,id:'short',short:true},
             {...valid,id:'blocked',qualification:'blocked'}, {...valid,id:'unknown',qualification:'unknown'}];
         const html = journalBookHtml(journal);
-        expect(html).toContain('09:37–10:00</button>');
+        expect(html).toContain('余下 09:37–10:00</button>');
         expect([...html.matchAll(/data-window-id="([^"]+)"/g)].map(m => m[1])).toEqual(['valid']);
     });
     it('prints the fused main window first when earlier candidates fill the three chapter chips', async () => {
@@ -104,13 +105,19 @@ describe('shared journal presentation', () => {
         const base = body.timeline.windows[0];
         body.timeline.windows = [13, 14, 16, 17].map(hour => {
             const range = {start: `2026-11-17T${hour}:00:00+08:00`, end: `2026-11-17T${hour}:15:00+08:00`};
-            return {...base, id: `w-${hour}`, genre: 'landscape', range, remainingRange: range,
+            const remainingRange = hour === 13 ? { ...range, start: '2026-11-17T13:05:00+08:00' } : range;
+            return {...base, id: `w-${hour}`, genre: 'landscape', range, remainingRange,
                 status: hour === 13 ? 'ongoing' : 'future', short: false, qualification: 'eligible'};
         });
         body.timeline.mainWindowIds = ['w-17'];
         const strip = journalBookHtml(journal).split('class="journal-time-strip"')[1].split('</div>')[0];
         expect([...strip.matchAll(/data-window-id="([^"]+)"/g)].map(m => m[1])).toEqual(['w-17', 'w-13', 'w-14']);
-        expect(strip).toContain('17:00–17:15</button>');
+        const chips = parseHTML(journalBookHtml(journal)).document.querySelectorAll('.journal-time-strip button');
+        expect(chips[0].querySelector('time')!.textContent).toBe('17:00–17:15');
+        expect(chips[1].querySelector('time')!.textContent).toBe('余下 13:05–13:15');
+        const title = chips[1].querySelector('span')!.textContent;
+        expect(title).toBeTruthy();
+        expect(chips[1].getAttribute('aria-label')).toBe(`风光 · ${title} · 余下 13:05–13:15`);
     });
     it('keeps the published head and other columns when one chapter awaits reprint', async () => {
         const f = sharedJournalFixture();
@@ -630,7 +637,9 @@ describe('shared journal presentation', () => {
             { ...middle, status: 'ongoing', remainingRange: middle.range, remainingMinutes: 9 },
         ];
         expect(detail('timeline')).toContain('进行中 · 剩 30 分');
-        expect(parseHTML(detail('windows-far-a,far-b')).document.querySelector('.detail-window-meta')!.textContent).toContain('余下时段 06:30–07:00');
+        const meta = parseHTML(detail('windows-far-a,far-b')).document.querySelector('.detail-window-meta')!.textContent;
+        expect(meta).toContain('完整窗口 06:22–07:00');
+        expect(meta).toContain('余下时段 06:30–07:00');
     });
 
     it.each([5, 6])('uses the segment disclosure threshold at %i rows for structured and merged windows', async count => {

@@ -66,7 +66,15 @@ function deviceStrip(b:ReadableJournal,kind:DeviceKind,hour:number){
 }
 export function deviceHtml(b:ReadableJournal,kind:DeviceKind,hour:number){
  const r=b.weather.interpretation.hours[hour],d=r.devices[kind],main=kind==='wind'?r.wind:kind==='direction'?r.sun:kind==='light'?r.light:r.sky;
- return `<h2>${deviceTitles[kind]}</h2>${p(`${time(b.weather.hours[hour].start)} · 北京时间`,'note')}<section class="device-reading"><h3>读数</h3>${p(main.label,'detail-reading')}${d.notices.length?`<div class="detail-notices" role="note">${notes(d.notices)}</div>`:''}<dl class="device-fields">${d.fields.map(f=>`<div><dt>${e(f.name)}</dt><dd>${e(f.value)}</dd></div>`).join('')}</dl></section><section class="device-meaning"><h3>这意味着什么</h3>${d.meaning.map(x=>p(x)).join('')}${d.reference.map(x=>p(x,'note')).join('')}${kind==='direction'?solarHtml(b):''}</section><section class="device-day"><h3>今天的走势</h3>${deviceStrip(b,kind,hour)}</section>`;
+ const airAlert=kind==='weather'&&['sensitive','unhealthy','very-unhealthy','hazardous'].includes(r.air.key);
+ const airCallout=airAlert?`<p class="detail-air-alert" role="note"><strong>空气提示</strong> · ${e(r.air.label.replace(/^空气/u,''))}。${e(r.air.detail)}</p>`:'';
+ const missingField=/^这一小时没有([^。]+)预报。$/u;
+ const missing=kind==='weather'?d.notices.flatMap(notice=>notice.match(missingField)?.[1]??[]):[];
+ const combineMissing=missing.length>=2;
+ const notices=combineMissing?d.notices.filter(notice=>!missingField.test(notice)):d.notices;
+ const missingNote=combineMissing?p(`未提供分项预报：${missing.join('、')}（下表以「—」标示）。`,'detail-missing-note'):'';
+ const meaning=airAlert?[d.meaning[0],r.visibility.detail]:d.meaning;
+ return `<h2>${deviceTitles[kind]}</h2>${p(`${time(b.weather.hours[hour].start)} · 北京时间`,'note')}<section class="device-reading"><h3>读数</h3>${p(main.label,'detail-reading')}${airCallout}${notices.length?`<div class="detail-notices" role="note">${notes(notices)}</div>`:''}${missingNote}<dl class="device-fields">${d.fields.map(f=>`<div><dt>${e(f.name)}</dt><dd>${e(f.value)}</dd></div>`).join('')}</dl></section><section class="device-meaning"><h3>这意味着什么</h3>${meaning.map(x=>p(x)).join('')}${d.reference.map(x=>p(x,'note')).join('')}${kind==='direction'?solarHtml(b):''}</section><section class="device-day"><h3>今天的走势</h3>${deviceStrip(b,kind,hour)}</section>`;
 }
 const matrixLabels = {sky:'天色',temperature:'气温',rain:'降水',wind:'风力',light:'光线',visibility:'远景',air:'空气'} as const;
 type MatrixMetric = keyof typeof matrixLabels;

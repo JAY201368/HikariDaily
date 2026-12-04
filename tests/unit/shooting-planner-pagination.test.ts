@@ -40,6 +40,14 @@ function harness(mobile = false) {
 }
 
 describe('planner paper flow', () => {
+  it.each([false, true])('prints afternoon times as 24-hour readouts with a hidden native editor (mobile %s)', mobile => {
+    const { api } = harness(mobile);
+    const plan = api.blankPlan();
+    plan.schedule.push({ id: 'time-test', time: '14:30', title: '散步', detail: '沿江' });
+    const schedule = api.makePlanPages(plan).find((page: { section: string }) => page.section === '安排').content;
+    expect(schedule).toContain('data-schedule-time-trigger aria-label="拍摄时间 14:30">14:30</button>');
+    expect(schedule).toContain('type="time" value="14:30" hidden');
+  });
   it('starts on the mobile directory and keeps narrow continuations and manual breaks lossless', () => {
     const { api, root } = harness(true);
     const plan = api.blankPlan('江边');
@@ -129,7 +137,7 @@ describe('planner paper flow', () => {
     const key = `plan/${plan.id}/notes`;
     const input = { dataset: { inline: 'plan', inlineKey: key, field: 'notes', target: plan.id, start: '3', end: '5' },
       value: '丁戊', selectionStart: 0, selectionEnd: 1, selectionDirection: 'none', style: {}, scrollHeight: 20,
-      matches: () => true, closest: () => ({ dataset: { pageId: 'notes-1' } }),
+      matches: () => true, hasAttribute: () => false, closest: () => ({ dataset: { pageId: 'notes-1' } }),
       setSelectionRange(start: number, end: number) { this.selectionStart = start; this.selectionEnd = end; },
     };
     Object.assign(root, { activeElement: input }); nodes.get('spread').querySelectorAll = () => [input];
