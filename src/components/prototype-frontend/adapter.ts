@@ -2,6 +2,9 @@ import type { ReadableJournal } from '../../shared/journal-read';
 import { journalNewspaperHtml, journalBookHtml, journalAdviceHtml, journalDetailHtml, journalSourcesHtml, journalStaticEditorialHtml, journalStaticWindowsHtml } from './journal-view';
 import { anomaliesHtml, sourcesNoScriptHtml, sourceRecordHtml } from './sources-view';
 import type { Genre } from '../../domain/types';
+import { hourDetail } from '../../content/interpret/hour-detail';
+import { distantViewMeaning } from '../../content/interpret/hour-conditions';
+import { adverseAir } from '../../content/interpret/levels';
 import { shanghaiIso } from '../../domain/time';
 import { compactTimeRange, genreNames } from './journal-format';
 import { template } from './template';
@@ -66,14 +69,14 @@ function deviceStrip(b:ReadableJournal,kind:DeviceKind,hour:number){
 }
 export function deviceHtml(b:ReadableJournal,kind:DeviceKind,hour:number){
  const r=b.weather.interpretation.hours[hour],d=r.devices[kind],main=kind==='wind'?r.wind:kind==='direction'?r.sun:kind==='light'?r.light:r.sky;
- const airAlert=kind==='weather'&&['sensitive','unhealthy','very-unhealthy','hazardous'].includes(r.air.key);
+ const airAlert=kind==='weather'&&adverseAir(r.air.key);
  const airCallout=airAlert?`<p class="detail-air-alert" role="note"><strong>空气提示</strong> · ${e(r.air.label.replace(/^空气/u,''))}。${e(r.air.detail)}</p>`:'';
  const missingField=/^这一小时没有([^。]+)预报。$/u;
  const missing=kind==='weather'?d.notices.flatMap(notice=>notice.match(missingField)?.[1]??[]):[];
  const combineMissing=missing.length>=2;
  const notices=combineMissing?d.notices.filter(notice=>!missingField.test(notice)):d.notices;
  const missingNote=combineMissing?p(`未提供分项预报：${missing.join('、')}（下表以「—」标示）。`,'detail-missing-note'):'';
- const meaning=airAlert?[d.meaning[0],r.visibility.detail]:d.meaning;
+ const meaning=airAlert?[d.meaning[0],distantViewMeaning(b.weather.hours[hour],r.visibility)]:d.meaning;
  return `<h2>${deviceTitles[kind]}</h2>${p(`${time(b.weather.hours[hour].start)} · 北京时间`,'note')}<section class="device-reading"><h3>读数</h3>${p(main.label,'detail-reading')}${airCallout}${notices.length?`<div class="detail-notices" role="note">${notes(notices)}</div>`:''}${missingNote}<dl class="device-fields">${d.fields.map(f=>`<div><dt>${e(f.name)}</dt><dd>${e(f.value)}</dd></div>`).join('')}</dl></section><section class="device-meaning"><h3>这意味着什么</h3>${meaning.map(x=>p(x)).join('')}${d.reference.map(x=>p(x,'note')).join('')}${kind==='direction'?solarHtml(b):''}</section><section class="device-day"><h3>今天的走势</h3>${deviceStrip(b,kind,hour)}</section>`;
 }
 const matrixLabels = {sky:'天色',temperature:'气温',rain:'降水',wind:'风力',light:'光线',visibility:'远景',air:'空气'} as const;
@@ -132,13 +135,11 @@ export function hoursHtml(b:ReadableJournal,selectedHour?:number){
   <div class="hour-loupe" aria-hidden="true"><span></span></div>
  </div></div><section id="hour-reading" aria-labelledby="hour-detail-title">${hourDetailHtml(b,selectedHour??0)}</section></section>`;
 }
-/** Reuse the full, deduplicated explanation formerly expanded inside each row. */
 export function hourDetailHtml(b:ReadableJournal,index:number){
- const r=b.weather.interpretation.hours[index];
- const keys=['sky','temperature','rain','wind','visibility','air','light'] as const;
- const details=[...new Set([...keys.map(key=>r[key].detail),...r.sentences,...Object.values(r.devices).flatMap(d=>d.notices)])];
- return `<header><h3 id="hour-detail-title" aria-live="polite">${e(time(b.weather.hours[index].start))}</h3><span>${e(b.location.name)} · 北京时间</span></header>
- <div class="hour-copy"><p>${details.slice(0,7).map(e).join(' ')}</p>${details.length>7?p(details.slice(7).join(' ')):''}</div>`;
+ const hour=b.weather.hours[index],r=b.weather.interpretation.hours[index];
+ const {narrative,meta,notices}=hourDetail(hour,r);
+ return `<header><h3 id="hour-detail-title" aria-live="polite">${e(time(hour.start))}</h3><span>${e(b.location.name)} · 北京时间</span></header>
+ <div class="hour-copy">${p(narrative,'hour-note')}${meta?p(meta,'hour-meta'):''}${notices?p(notices,'hour-notices'):''}</div>`;
 }
 function collectPlanButton(genre: Genre | '' = '') {
  return `<button type="button" class="paper-action" data-collect-planner="${genre}">收进拍摄计划 →</button>`;

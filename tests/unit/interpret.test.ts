@@ -34,7 +34,7 @@ describe("plain-language levels", () => {
     expect(reading.label).toBe("东风 3 级");
     expect(reading.detail).not.toContain("阵风");
     expect(reading.short).toBe("");
-    expect(windReading(photoMetric(4.26), photoMetric(10.7), photoMetric(90)).detail).toContain("阵风可到 5 级");
+    expect(windReading(photoMetric(4.26), photoMetric(10.7), photoMetric(90)).short).toBe("阵风 5 级");
   });
   it.each([[0, "北"], [45, "东北"], [90, "东"], [135, "东南"], [180, "南"], [225, "西南"], [270, "西"], [315, "西北"], [360, "北"], [-45, "西北"]])(
     "bearing %s reads %s for both wind and sun", (degrees, name) => {
@@ -91,39 +91,39 @@ describe("hourly plain sentences", () => {
   }
   const say = (target: Hour, advice?: Record<Genre, GenreAdvice>, risks = target.risks) => hourSentence(hourReadings(target), target, risks, advice);
   it("clear hours give weather, temperature and a useful light effect", () => {
-    expect(say(hour)).toEqual(["晴，无雨，20°C。", "阳光直射，明暗分明，人脸和物体下面会有浓重的影子。"]);
+    expect(say(hour)).toEqual(["晴，气温 20°C。", "阳光直落，明暗切面利落，人脸与建筑下方会压出浓重阴影。"]);
   });
   it("rain hours prioritize rainfall handling over soft light", () => {
     const rain = run(at(9), (day) => setAll(day, { precipitation: 0.8, weatherCode: 61, cloudTotal: 100 })).hours[12];
-    expect(say(rain)).toEqual(["小雨，20°C。", "约 0.8 毫米/小时，撑把伞就行，镜头记得擦水（下雨可能 10%）。"]);
+    expect(say(rain)).toEqual(["小雨，气温 20°C。", "细雨微落，撑把伞就能拍，镜头前记得擦水。"]);
   });
   it.each([
     [51, "毛毛雨"], [61, "雨"], [80, "阵雨"], [71, "雪"], [85, "雪"],
-    [56, "冻雨"], [66, "冻雨"], [95, "雷雨"], [97, "雷雨"],
+    [56, "冻雨"], [66, "冻雨"], [95, "有雷雨预报"], [97, "有雷雨预报"],
   ] as const)("keeps precipitation code %s when the hourly amount is zero", (code, label) => {
     const target = { ...hour, weather: { ...hour.weather, weatherCode: photoMetric(code), precipitation: photoMetric(0) } };
     expect(hourReadings(target).rain.label).toBe("无雨"); // The amount reading retains its separate sampling context.
-    expect(say(target)[0]).toBe(`${label}，20°C。`);
+    expect(say(target)[0]).toBe(`${label}，气温 20°C。`);
   });
   it("describes missing weather without inventing a temperature", () => {
     const target = run(at(9), (day) => setAll(day, { precipitation: null, weatherCode: null, cloudTotal: null, temperature: null })).hours[12];
-    expect(say(target)).toEqual(["这一小时没有天气和降水预报，气温也没有预报。", "没有云量预报。"]);
+    expect(say(target)).toEqual(["这一小时没有天气和降水预报，气温没有预报。", "没有云量预报。"]);
   });
   it("uses wind or poor distance before a generic light description", () => {
     const wind = { ...hour, weather: { ...hour.weather, windSpeed: photoMetric(4), windGust: missing() } };
-    expect(say(wind)[1]).toContain("头发和衣角会乱");
+    expect(say(wind)[1]).toContain("发丝和衣角会飘动");
     expect(say({ ...hour, weather: { ...hour.weather, visibility: photoMetric(4000) } })[1]).toContain("4 公里");
-    expect(say({ ...hour, weather: { ...hour.weather, windSpeed: missing(), windGust: photoMetric(10) } })[1]).toContain("阵风 5 级");
+    expect(say({ ...hour, weather: { ...hour.weather, windSpeed: missing(), windGust: photoMetric(10) } })[1]).toContain("阵风可达 5 级");
   });
   it.each([
-    [2.81, 4.4, "阵风 3 级，树叶细枝不停摇动，头发和衣角会乱。"],
-    [4.62, 10, "阵风 5 级，小树跟着摇，三脚架要挂重物，手持也不太稳。"],
-    [5.7, 11.8, "阵风 6 级，大树枝摇晃，撑伞困难，器材注意防倒。"],
-    [5.34, 12.1, "阵风 6 级，大树枝摇晃，撑伞困难，器材注意防倒。"],
-    [null, 4.4, "阵风 3 级，树叶细枝不停摇动，头发和衣角会乱。"],
-    [4, null, "树叶细枝不停摇动，头发和衣角会乱。"],
-    [4, 2, "树叶细枝不停摇动，头发和衣角会乱。"],
-    [4, 5, "树叶细枝不停摇动，头发和衣角会乱。"],
+    [2.81, 4.4, "阵风可达 3 级，风拂过树梢，拍人像时发丝和衣角会飘动。"],
+    [4.62, 10, "阵风可达 5 级，风力偏强，枝叶明显摇摆，脚架要挂重物，手持长焦容易糊。"],
+    [5.7, 11.8, "阵风可达 6 级，大风刮过，树枝剧烈晃动、撑伞吃力，脚架和灯架注意防倒。"],
+    [5.34, 12.1, "阵风可达 6 级，大风刮过，树枝剧烈晃动、撑伞吃力，脚架和灯架注意防倒。"],
+    [null, 4.4, "阵风可达 3 级，风拂过树梢，拍人像时发丝和衣角会飘动。"],
+    [4, null, "风拂过树梢，拍人像时发丝和衣角会飘动。"],
+    [4, 2, "风拂过树梢，拍人像时发丝和衣角会飘动。"],
+    [4, 5, "风拂过树梢，拍人像时发丝和衣角会飘动。"],
   ] as const)("wind impact for average %s and gust %s m/s", (speed, gust, expected) => {
     const target = { ...hour, weather: { ...hour.weather,
       windSpeed: speed === null ? missing() : photoMetric(speed), windGust: gust === null ? missing() : photoMetric(gust) } };
@@ -150,7 +150,7 @@ describe("hourly plain sentences", () => {
         weatherCode: photoMetric(code), precipitation: photoMetric(0), temperature: photoMetric(temperature),
         windSpeed: photoMetric(speed), windGust: photoMetric(gust) } };
       const sentences = say(target);
-      expect(sentences).toHaveLength(2);
+      expect(sentences).toHaveLength(city === "上海" ? 3 : 2);
       expect(sentences.join("")).not.toMatch(BANNED);
       return { city, hour: index, sentences };
     })).toMatchSnapshot();
@@ -187,7 +187,7 @@ describe("hourly plain sentences", () => {
   });
   it("feeds real per-hour rule risks into the interpretation", () => {
     const storm = run(at(9), (day) => setAll(day, { precipitation: 6 }, [12]));
-    expect(storm.interpretation.hours[12].sentences).toEqual(["晴，中雨，20°C。", "雨势较大，别安排户外拍摄。"]);
+    expect(storm.interpretation.hours[12].sentences).toEqual(["有降雨，气温 20°C。", "雨势较大，别安排户外拍摄。"]);
     expect(storm.interpretation.hours[11].sentences.join("")).not.toContain("雨势较大");
   });
   it("requires the instrument readings and rejects extra fields or the wrong sentence count", () => {
@@ -326,8 +326,8 @@ describe("V08C device explanations", () => {
     expect(d.wind.fields).toEqual([{ name: "阵风", value: "5 级" }, { name: "风向", value: "东北风" },
       { name: "气温", value: "20°C" }, { name: "湿度", value: "50%" }]);
     expect(d.wind.trend).toMatchObject({ value: 3, label: "东北风 3 级" });
-    expect(d.wind.meaning[0]).toContain("三脚架要挂重物");
-    expect(d.wind.reference[0]).toContain("3 级发丝乱 / 4 级脚架抖 / 5 级起要压重");
+    expect(d.wind.meaning[0]).toContain("脚架要挂重物");
+    expect(d.wind.reference[0]).toContain("风级参考 · 3 级乱发丝 / 4 级脚架易抖 / 5 级起挂重物");
     expect(d.direction.fields.map((f) => f.name)).toEqual(["方位", "高度"]);
     expect(d.direction.trend).toMatchObject({ value: hour.light.altitude, key: "above" });
     expect(d.light.fields.slice(1).map((f) => f.value)).toEqual(["低云很多（80%）", "中云有一些（50%）", "高云少（20%）"]);
@@ -354,8 +354,8 @@ describe("V08C device explanations", () => {
   it.each([
     ["night", "direct", -15, undefined], ["unknown", "unknown", null, undefined],
     ["blue", "unknown", -5, "天空高光"], ["golden", "direct", 1, "天空高光"],
-    ["day", "diffuse", 40, "柔光："], ["day", "direct", 40, "硬光："],
-    ["day", "direct", 20, "硬光："], ["day", "variable", 40, "忽明忽暗："],
+    ["day", "diffuse", 40, "柔光参考："], ["day", "direct", 40, "硬光参考："],
+    ["day", "direct", 20, "硬光参考："], ["day", "variable", 40, "忽明忽暗参考："],
     ["day", "unknown", 40, undefined],
   ] as const)("keeps the glossary relevant to %s / %s / %s", (phase, character, altitude, reference) => {
     const current = { ...base, light: { ...base.light, phase, character, altitude } };
@@ -385,7 +385,7 @@ describe("V08C device explanations", () => {
       const d = explain(hour);
       expect(d.wind.trend.value).toBe(speed === null ? null : windLevel(speed));
       if (gust === 10) {
-        expect(d.wind.meaning).toEqual(["阵风 5 级，小树跟着摇，三脚架要挂重物，手持也不太稳。"]);
+        expect(d.wind.meaning).toEqual(["阵风偏强，枝叶明显摇摆，脚架要挂重物，手持长焦容易糊。"]);
         expect(d.wind.meaning.join(" ")).not.toContain("都很稳");
       } else expect(d.wind.meaning).toEqual([hourReadings(hour).wind.detail]);
     });
@@ -438,7 +438,8 @@ describe("V08C device explanations", () => {
     const hour = structuredClone(base);
     hour.weather.cloudTotal = { ...photoMetric(90), state: "stale", notes: ["有分歧"], alternatives: [{ sourceId: "hidden", value: 20 }] };
     const d = explain(hour);
-    expect(d.weather.meaning[0]).toContain("云量约 90%");
+    expect(d.weather.meaning[0]).toBe("厚云铺满天幕，天色匀净发灰。");
+    expect(d.light.fields[0].value).toContain("90%");
     expect(d.weather.notices).toContain("总云：这一项用的是早些时候存下的数据。");
     expect(d.weather.notices).toContain("总云：两家预报对这一项说法不一（一家说 90%，另一家说 20%）。");
     expect(d.weather.notices.join(" ")).not.toContain("hidden");

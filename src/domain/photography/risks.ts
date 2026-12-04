@@ -56,8 +56,8 @@ export function assessRecommendationEligibility(hour: NormalizedHour) {
   const blockers = unique([
     ...risks.filter((risk) => risk.code !== "air-quality").map((risk) => risk.message),
     ...[hour.weather, ...sources.map(({ weather }) => weather)].flatMap((weather) => [
-      ...(freezingRain(weather.weatherCode) ? ["预报有冻雨，停止常规户外主推荐。"] : []),
-      ...(present(weather.windGust) && weather.windGust.value > 10.7 ? ["预报阵风超过10.7米/秒，停止主推荐。"] : []),
+      ...(freezingRain(weather.weatherCode) ? ["预报有冻雨，取消常规户外拍摄安排。"] : []),
+      ...(present(weather.windGust) && weather.windGust.value > 10.7 ? ["预报阵风超过10.7米/秒，暂停推荐该时段。"] : []),
     ]),
   ]);
   return { eligible: blockers.length === 0, excluded: excludesOutdoor(risks), risks, blockers };

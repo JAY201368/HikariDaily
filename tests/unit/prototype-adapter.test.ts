@@ -4,8 +4,10 @@ import { sourceMetricHtml, sourceRecordHtml } from '../../src/components/prototy
 import { describe, expect, it } from 'vitest';
 import type { GenreColumn } from '../../src/shared/journal-editorial';
 import { filmIllustrationHtml } from '../../src/components/prototype-frontend/film-illustration';
-import { deviceReadings, hourReadings } from '../../src/content/interpret';
+import { deviceReadings, hourReadings, hourSentence } from '../../src/content/interpret';
 import { shanghaiJournal } from '../fixtures/shanghai-journal/journal';
+import { photoLight, photoMetric } from '../fixtures/photography-synthetic';
+import { HAZARD_WORDS } from '../../src/content/interpret/hazard-words';
 import { browserJournal } from '../fixtures/shared-journal-browser';
 import { bookHtml, detailHtml, hourDetailHtml, hoursHtml, newspaperHtml, pageHtml, selectedHourCardHtml, time, range } from '../../src/components/prototype-frontend/adapter';
 
@@ -143,17 +145,17 @@ describe('V08C separate instrument details',()=>{
   const nightReading=hourReadings(night);
   Object.assign(b.weather.interpretation.hours[0],nightReading,{devices:deviceReadings(night,nightReading,b.observer.solar)});
   const wind=detailHtml(b,'wind',0),sun=detailHtml(b,'direction',0),light=detailHtml(b,'light',0),weather=detailHtml(b,'weather',0);
-  for(const field of ['阵风','风向','气温','湿度','3 级发丝乱'])expect(wind).toContain(field);
+  for(const field of ['阵风','风向','气温','湿度','3 级乱发丝'])expect(wind).toContain(field);
   for(const field of ['PM2.5','低云','能见度','日出'])expect(wind).not.toContain(field);
   for(const field of ['方位','高度','日出','日落','清晨黄金时刻','傍晚黄金时刻','清晨蓝调时刻','傍晚蓝调时刻'])expect(sun).toContain(field);
   for(const field of ['PM2.5','湿度','低云'])expect(sun).not.toContain(field);
-  for(const field of ['总云','低云','中云','高云','灯光和夜景'])expect(light).toContain(field);
-  for(const reference of ['柔光：','硬光：','忽明忽暗：'])expect(light).not.toContain(reference);
+  for(const field of ['总云','低云','中云','高云','街灯、橱窗和车流拍夜景'])expect(light).toContain(field);
+  for(const reference of ['柔光参考：','硬光参考：','忽明忽暗参考：'])expect(light).not.toContain(reference);
   expect(sun).toContain('适合借助城市灯光');expect(sun).not.toContain(nightReading.sun.detail);
   const day=b.weather.hours[12];day.light={...day.light,phase:'day',character:'diffuse'};
   const r=hourReadings(day);b.weather.interpretation.hours[12].devices=deviceReadings(day,r,b.observer.solar);
   const dayLight=detailHtml(b,'light',12);
-  expect(dayLight).toContain('柔光：');expect(dayLight).not.toMatch(/硬光：|忽明忽暗：/);
+  expect(dayLight).toContain('柔光参考：');expect(dayLight).not.toMatch(/硬光参考：|忽明忽暗参考：/);
   for(const field of ['PM2.5','湿度','日出','能见度'])expect(light).not.toContain(field);
   for(const field of ['天色','降水概率','能见度','空气','PM2.5','PM10'])expect(weather).toContain(field);
   for(const field of ['湿度','低云','日出'])expect(weather).not.toContain(field);
@@ -227,7 +229,9 @@ describe('24-hour matrix and raw source audit',()=>{
   expect(html).toContain('colspan="24"><svg class="hours-temp-curve"');
   const popup=hourDetailHtml(b,9);
   expect(popup).toContain(`${b.location.name} · 北京时间`);expect(popup).toContain('>09:00</h3>');
-  for(const key of ['sky','temperature','rain','wind','visibility','air','light'] as const)expect(popup).toContain(r[key].detail);
+  expect(popup).toContain('class="hour-note"');
+  expect(popup).toContain('class="hour-meta"');
+  expect(popup).not.toContain(r.temperature.detail);
   for(const raw of ['data-field','raw-source-id','hidden-raw-message','来源分歧','对比来源','有效 ·','暂无数据','US_EPA'])expect(html).not.toContain(raw);
  });
  it('moves only constant scenery and air labels into the strip, and breaks the curve at missing temperatures',()=>{
@@ -264,24 +268,156 @@ describe('24-hour matrix and raw source audit',()=>{
   for(const text of ['对比来源','来源分歧说明','one','two','太阳计算参考 00:30'])expect(noscript).toContain(text);
   for(let i=0;i<24;i++)expect(noscript.match(new RegExp(`id="hour-${i}"`,'g'))).toHaveLength(1);
  });
- it('escapes table labels, details and supplied semantic marks',()=>{
-  const b=structuredClone(shanghaiJournal),r=b.weather.interpretation.hours[0];r.sky.label='<script>';r.sky.detail='<img onerror=x>';
-  r.marks.recommendation='<b>好时段</b>';r.marks.risks=['<svg>'];
-  const html=detailHtml(b,'hours',0)+hourDetailHtml(b,0);for(const value of ['&lt;script&gt;','&lt;img onerror=x&gt;','&lt;b&gt;好时段&lt;/b&gt;','&lt;svg&gt;'])expect(html).toContain(value);
+ it('escapes both table labels and composed note, metadata and notices',()=>{
+  const b=structuredClone(shanghaiJournal),r=b.weather.interpretation.hours[0];
+  b.location.name='<img onerror=location>';
+  b.weather.hours[0].weather.precipitation=photoMetric(0);
+  r.rain=hourReadings(b.weather.hours[0]).rain;
+  r.sky.label='<script>';
+  r.sky.detail='<img onerror=sky>';
+  r.sky.key='unknown';
+  r.marks.recommendation='<b>好时段</b>';
+  r.marks.risks=['<svg>'];
+  r.devices.wind.notices=['<img onerror=notice>'];
+  const html=detailHtml(b,'hours',0)+hourDetailHtml(b,0);
+  for(const value of ['&lt;script&gt;','&lt;img onerror=sky&gt;','&lt;img onerror=location&gt;',
+    '&lt;b&gt;好时段&lt;/b&gt;','&lt;svg&gt;','&lt;img onerror=notice&gt;'])expect(html).toContain(value);
   expect(html).not.toMatch(/<script>|<img|<svg>/);
+  r.sentences=['逐时说明。','空气较差。这一小时主推<i>街头光影几何</i>。'];
+  const meta=parseHTML(hourDetailHtml(b,0)).document.querySelector('.hour-meta')!;
+  expect(meta.innerHTML).toContain('主推：&lt;i&gt;街头光影几何&lt;/i&gt;');
+  expect(meta.innerHTML).not.toContain('好时段');
  });
- it('keeps complete deduplicated hourly explanation and escapes its location context',()=>{
+ it('keeps unique notices and keeps the pocket-watch summary out of the note',()=>{
   const b=structuredClone(shanghaiJournal),r=b.weather.interpretation.hours[9];
-  b.location.name='<img onerror=x>';r.sentences=[r.sky.detail,'独有逐时说明'];
-  r.devices.wind.notices=[r.sky.detail,'独有缺失提醒'];
-  const html=hourDetailHtml(b,9);
-  expect(html).toContain('&lt;img onerror=x&gt;');expect(html).not.toContain('<img');
-  expect(html.split(r.sky.detail)).toHaveLength(2);
-  expect(html).toContain('独有逐时说明');expect(html).toContain('独有缺失提醒');
-  expect(html).not.toContain('08:00 的天气');
+  r.sentences=[r.sky.detail,'怀表的逐时说明'];
+  r.devices.wind.notices=['缺失提醒。','早些时候存下的数据。'];
+  r.devices.weather.notices=['缺失提醒。','云量有来源分歧。'];
+  const {document}=parseHTML(hourDetailHtml(b,9));
+  expect(document.querySelector('.hour-notices')!.textContent).toBe('缺失提醒。 早些时候存下的数据。 云量有来源分歧。');
+  expect(document.querySelector('.hour-note')!.textContent).not.toContain('怀表的逐时说明');
  });
 });
 
+describe('hourly photography notes',()=>{
+ const index=12;
+ function scene(edit: (hour: typeof shanghaiJournal.weather.hours[number]) => void = () => {}) {
+  const b=structuredClone(shanghaiJournal),hour=b.weather.hours[index];
+  Object.assign(hour.weather,{
+   weatherCode:photoMetric(0),cloudTotal:photoMetric(10),humidity:photoMetric(64),visibility:photoMetric(24000),
+   windSpeed:photoMetric(3),windGust:photoMetric(3),precipitation:photoMetric(0),precipitationProbability:photoMetric(10),
+  });
+  hour.light=photoLight();
+  hour.air.referenceAqi=photoMetric(40);
+  hour.risks=[];
+  edit(hour);
+  const readings=hourReadings(hour);
+  b.weather.interpretation.hours[index]={
+   ...readings,devices:deviceReadings(hour,readings,b.observer.solar),sentences:hourSentence(readings,hour),
+   marks:{timing:'current',recommendation:null,risks:[]},
+  };
+  const detail=parseHTML(hourDetailHtml(b,index)).document;
+  const meaning=(kind: 'wind'|'light'|'weather')=>parseHTML(detailHtml(b,kind,index)).document.querySelector('.device-meaning')!.textContent;
+  return {b,detail,meaning,note:detail.querySelector('.hour-note')!.textContent,meta:detail.querySelector('.hour-meta')!.textContent};
+ }
+ it('uses the dominant 5-level gust once in the note and uses no level prefix in the wind meaning',()=>{
+  const {b,note,meta,meaning}=scene(hour=>{
+   hour.weather.windSpeed=photoMetric(6);
+   hour.weather.windGust=photoMetric(10);
+  });
+  expect(note).toContain('阵风可达 5 级');
+  expect(note.match(/脚架要挂重物/g)).toHaveLength(1);
+  expect(note).not.toMatch(/4 级|树影轻晃|容易拍虚/);
+  expect(meta).toBe('云量 10% · 湿度 64% · 阵风 5 级');
+  expect(b.weather.interpretation.hours[index].devices.wind.meaning[0]).toBe('阵风偏强，枝叶明显摇摆，脚架要挂重物，手持长焦容易糊。');
+  expect(meaning('wind')).not.toMatch(/阵风 \d+ 级/);
+ });
+ it.each([['day','阳光直落'],['night','街灯、橱窗和车流']] as const)(
+  'a clear dry %s fuses sky and light and skips the low rain chance', (phase,light)=>{
+   const {note,meta,meaning}=scene(hour=>{hour.light=phase==='night'?photoLight('night','unknown',-20):photoLight();});
+   expect(note).toContain(light);
+   expect(note).not.toMatch(/降水几无可能|基本不会下雨|能见度|湿度|空气洁净|10%/);
+   expect(meaning('weather')).not.toMatch(/降水几无可能|基本不会下雨|能见度|24 公里|美国标准 AQI|云量约/);
+   expect(meta).toBe('云量 10% · 湿度 64%');
+   if(phase==='night')expect(meaning('weather')).not.toContain('直射光');
+  });
+ it('says how the distant view and unhealthy AQI coexist and shows the AQI once in the note',()=>{
+  const {b,note,meaning}=scene(hour=>{hour.air.referenceAqi=photoMetric(157);});
+  expect(note).toMatch(/远景虽清，但美国标准 AQI 157.*空气偏重/);
+  expect(note.match(/美国标准 AQI 157/g)).toHaveLength(1);
+  expect(note).toContain('户外尽量缩短停留');
+  expect(meaning('weather')).toContain('远景极清');
+  expect(meaning('weather')).not.toMatch(/能见度|24 公里|AQI|缩短停留/);
+  expect(detailHtml(b,'weather',index)).toMatch(/detail-air-alert[^>]*>.*美国标准 AQI 157/);
+ });
+ it('preserves strong rain chances and the lens condensation note separately from the numeric humidity',()=>{
+  const {note,meta}=scene(hour=>{
+   hour.weather.precipitationProbability=photoMetric(69);
+   hour.weather.humidity=photoMetric(90);
+  });
+  expect(note).toContain('有 69% 概率下雨');
+  expect(note).toContain('从冷处进暖处镜头容易起雾');
+  expect(note).not.toContain('湿度 90%');
+  expect(meta).toContain('湿度 90%');
+ });
+ it('switches umbrella advice to camera protection when gusts make an umbrella hard to use',()=>{
+  const {b,note,meaning}=scene(hour=>{
+   hour.weather.precipitationProbability=photoMetric(69);
+   hour.weather.windSpeed=photoMetric(4);
+   hour.weather.windGust=photoMetric(11.5);
+  });
+  const advice='降水概率 69%，给相机备好防雨罩';
+  for(const text of [note,meaning('weather'),b.weather.interpretation.hours[index].sentences.join('')]){
+   expect(text).toContain(advice);
+   expect(text).not.toContain('带把伞');
+  }
+ });
+ it('fuses overcast light and shows a single cloud notice with the comparison values',()=>{
+  const {detail,note,meta}=scene(hour=>{
+   hour.weather.weatherCode=photoMetric(3);
+   hour.weather.cloudTotal={...photoMetric(90),state:'stale',alternatives:[{sourceId:'backup',value:20}]};
+   hour.light=photoLight('day','diffuse');
+  });
+  expect(note).toContain('厚云铺满天幕，像一块天然柔光布');
+  expect(note).not.toContain('天色匀净发灰');
+  expect(meta).toContain('云量 90%');
+  const notices=detail.querySelector('.hour-notices')!.textContent;
+  expect(notices.match(/早些时候存下的数据/g)).toHaveLength(1);
+  expect(notices).toContain('一家说 90%，另一家说 20%');
+ });
+ it('prioritizes actual rain over a clear sky and keeps the hourly amount in the meta line',()=>{
+  const {note,meta,meaning}=scene(hour=>{hour.weather.precipitation=photoMetric(0.8);});
+  expect(note).toContain('镜头前记得擦水');
+  expect(note+meaning('weather')).not.toMatch(/晴空|阳光直落|0\.8 毫米/);
+  expect(meta).toContain('雨量 约 0.8 毫米/小时');
+ });
+ it.each([0,0.8])('snow with %s mm of meltwater keeps winter actions and omits rain advice',precipitation=>{
+  const {note,meaning,b}=scene(hour=>{
+   hour.weather.weatherCode=photoMetric(71);
+   hour.weather.precipitation=photoMetric(precipitation);
+   hour.weather.precipitationProbability=photoMetric(80);
+  });
+  for(const text of [note,meaning('weather'),b.weather.interpretation.hours[index].sentences.join('')]){
+   expect(text).toContain('防滑和电池保暖');
+   expect(text).not.toMatch(/下雨|转雨|伞|雨具/);
+  }
+ });
+ it('retains simultaneous thunder, heavy-rain, strong-wind and freezing-rain warnings once',()=>{
+  const {detail,note}=scene(hour=>{
+   hour.weather.weatherCode=photoMetric(66);
+   hour.risks=(['thunderstorm','heavy-rain','strong-wind'] as const).map(code=>({
+    code,start:hour.start,end:hour.end,message:'来源风险记录',sourceIds:[],
+   }));
+  });
+  for(const code of ['thunderstorm','heavy-rain','strong-wind','sleet'] as const){
+   const label=HAZARD_WORDS[code].label;
+   expect(note.split(label)).toHaveLength(2);
+   expect(detail.querySelector('.hour-notices')?.textContent ?? '').not.toContain(label);
+  }
+  expect(note).not.toMatch(/拍人像|晴空|阳光直落/);
+  expect(note.match(/。/g)!.length).toBeLessThanOrEqual(3);
+ });
+});
 
 describe('V08E printed wording and state branches',()=>{
  it('keeps missing times neutral and data-only chapters connected to the weather evidence',()=>{

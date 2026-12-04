@@ -241,8 +241,8 @@ describe("V10 concrete regression cases (section 3)", () => {
     expect(scene.interpretation.lead).toContain("空气");expect(scene.interpretation.lead).toContain("口罩");
   });
   it.each([
-    [null, /雨量.*0.*没有.*概率/], [19, /基本不会下雨/], [20, /下雨可能不大.*20%/], [39, /下雨可能不大.*39%/],
-    [40, /有 40% 可能下雨.*伞/], [69, /有 69% 可能下雨.*伞/], [70, /很可能下雨.*70%.*伞/],
+    [null, /雨量.*0.*没有.*概率/], [19, /降水几无可能/], [20, /降雨可能不大.*20%/], [39, /降雨可能不大.*39%/],
+    [40, /有 40% 概率下雨.*伞/], [69, /有 69% 概率下雨.*伞/], [70, /很可能转雨.*70%.*雨具/],
   ] as const)("B14 zero rain / probability %s: aligned probability wording", (probability, expected) => {
     const scene = run(at(9), day => setAll(day, { precipitation: 0, precipitationProbability: probability }));
     expect(scene.interpretation.hours[12].rain.detail).toMatch(expected);
