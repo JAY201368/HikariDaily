@@ -365,7 +365,8 @@ describe('shared journal presentation', () => {
         for (const kind of kinds) {
             const html = detail(kind);
             expect(html.match(/<h2>/g)).toHaveLength(1);
-            expect(html).toContain('<nav class="detail-toc" aria-label="详情目录">');
+            if (kind === 'timeline' || kind === 'window-retired') expect(html).not.toContain('class="detail-toc"');
+            else expect(html).toContain('<nav class="detail-toc" aria-label="详情目录">');
             expect(html).toContain('<div class="detail-main">');
             const targets = [...html.matchAll(/data-toc-target="([^"]+)"/g)];
             for (const [, id] of targets) expect(html).toContain(`id="detail-sec-${id}" data-detail-section="${id}"`);
@@ -375,9 +376,13 @@ describe('shared journal presentation', () => {
             }
         }
         const timeline = detail('timeline');
+        expect(parseHTML(detail('window-retired')).document.querySelector('.detail-main > .note')?.textContent).toBe('新一期已重新安排拍摄时段。');
         expect(timeline.match(/data-timeline-genre=/g)).toHaveLength(4);
         const {document} = parseHTML(timeline);
         const slots = [...document.querySelectorAll('.schedule-slot-chip')];
+        expect(document.querySelector('.timeline-header-meta')?.textContent).toMatch(/日出 \d\d:\d\d日落 \d\d:\d\d共 \d+ 段/u);
+        expect(document.querySelector('[data-detail-section="overview"], [data-detail-section="past"] h3')).toBeNull();
+        expect(document.querySelectorAll('.schedule-slot-arrow[aria-hidden="true"]')).toHaveLength(slots.length);
         expect(document.querySelector('.detail-main > :first-child')?.className).toBe('timeline-filter-bar');
         expect(document.querySelector('[data-timeline-genre="all"] small')?.textContent).toBe(`(${slots.length})`);
         expect(document.querySelector('[data-timeline-period="all"] small')?.textContent).toBe(`(${slots.length})`);
@@ -403,8 +408,14 @@ describe('shared journal presentation', () => {
         expect(ids.sort()).toEqual(journal.body.timeline.windows.map(w => w.id).sort());
         expect(timeline).toContain('<details class="timeline-past-group">');
         for (const row of journal.body.timeline.windows) row.status = 'past';
-        expect(detail('timeline')).toContain('<details class="timeline-past-group" open>');
-        expect(detail('timeline')).toContain('今日可拍时段均已结束。');
+        const finished = parseHTML(detail('timeline')).document;
+        expect(finished.querySelector('[data-detail-section="active"], .timeline-past-group')).toBeNull();
+        expect(finished.querySelector('[data-detail-section="past"] h3')?.textContent).toContain('今日已结束');
+        expect(finished.querySelector('.timeline-schedule-status')?.textContent).toMatch(/今日可拍时段均已结束。明早清晨蓝调 \d\d:\d\d/u);
+        journal.body.timeline.windows = [];
+        const empty = parseHTML(detail('timeline')).document;
+        expect(empty.querySelector('.detail-main')?.textContent?.trim()).toBe('当天缺少可评价的拍摄时段。');
+        expect(empty.querySelector('.timeline-filter-bar, .window-schedule-table, h3')).toBeNull();
     });
 
     it('places a single paragraph-based risk alert before the first section when risks exist', async () => {
@@ -431,9 +442,15 @@ describe('shared journal presentation', () => {
             const [alert] = alerts;
             expect(alert.getAttribute('role')).toBe('note');
             expect(alert.parentElement).toBe(main);
-            expect(alert.nextElementSibling).toBe(main.querySelector('section'));
-            if (kind === 'timeline') expect(main.firstElementChild?.className).toBe('timeline-filter-bar');
-            else expect(main.firstElementChild).toBe(alert);
+            if (kind === 'timeline') {
+                expect(main.firstElementChild?.className).toBe('timeline-filter-bar');
+                expect(alert.nextElementSibling?.classList.contains('timeline-schedule-status')).toBe(true);
+                expect(main.querySelector('.schedule-reason')?.textContent).not.toContain(message);
+                expect(main.querySelector('.schedule-reason-risk')?.textContent).toMatch(/\d\d:\d\d–\d\d:\d\d AQI 155/u);
+            } else {
+                expect(alert.nextElementSibling).toBe(main.querySelector('section'));
+                expect(main.firstElementChild).toBe(alert);
+            }
             expect(alert.children).toHaveLength(1);
             expect(alert.firstElementChild?.matches('p.detail-risk-item')).toBe(true);
             expect(alert.querySelector('p strong')?.textContent).toBe('气象风险提示');
@@ -443,6 +460,14 @@ describe('shared journal presentation', () => {
 
         window.riskIntervals[0].range = window.range;
         expect(detail('timeline').querySelector('.detail-risk-item time')).toBeNull();
+        const distinct = ['阵风较强。', '雷暴临近。', '浓雾持续。', '道路湿滑。', '降水增多。', '气温下降。'];
+        window.riskIntervals.unshift(...distinct.map(text => ({
+            range: window.range, code: 'strong-wind' as const, blocking: false, messages: [text], sourceIds: [],
+        })));
+        const truncated = detail('timeline');
+        expect(truncated.querySelector('.detail-risk-list')?.textContent).not.toContain(message);
+        expect(truncated.querySelector('.schedule-reason')?.textContent).toContain(message);
+        expect(truncated.querySelector('.schedule-reason-risk')).toBeNull();
         body.risks = [];
         window.riskIntervals = [];
         for (const kind of [...kinds, `window-${window.id}`]) expect(detail(kind).querySelector('.detail-risk-list'), kind).toBeNull();
@@ -584,7 +609,7 @@ describe('shared journal presentation', () => {
         const before = structuredClone(body.timeline.windows);
         const detail = (kind: string) => detailHtml(read, kind, 8);
         const timeline = detail('timeline');
-        expect(timeline).toContain('今日已结束 · 共 3 段（合并自 6 个子段）');
+        expect(parseHTML(timeline).document.querySelector('[data-detail-section="past"] h3 small')?.textContent).toBe('共 3 段（合并自 6 个子段）');
         expect(timeline).toContain('风光</span> <small>(3)</small>');
         expect(timeline).toContain('<time>06:22–07:22</time><small class="schedule-slot-meta">4段</small>');
         const summary = '空气不健康（美国标准 AQI 160–165），阵风 12.5 米/秒，户外别久留。';

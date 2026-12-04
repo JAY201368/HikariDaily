@@ -521,8 +521,13 @@ it('filters rendered opportunity rows, genre sections and individual slots by ge
  const chip = (id: string) => root.querySelector<HTMLElement>(`[data-detail="window-${id}"]`)!;
  const row = (id: string) => chip(id).closest<HTMLTableRowElement>('tr')!;
  const empty = (section: string) => root.querySelector<HTMLElement>(`[data-detail-section="${section}"] [data-timeline-filter-empty]`)!;
+ const reset = root.querySelector<HTMLButtonElement>('[data-timeline-toolbar-reset]')!;
+ const status = root.querySelector('[data-timeline-filter-status][aria-live="polite"]')!;
 
  expect(row('early')).toBe(row('long'));
+ expect(row('early').hasAttribute('data-single-slot')).toBe(false);
+ expect(row('portrait').hasAttribute('data-single-slot')).toBe(true);
+ expect(reset.hidden).toBe(true);
  expect(row('early').querySelector('.schedule-reason')?.textContent).toBe('沿河岸取景。');
  expect(new Set(['early','risk','short','blocked','unknown'].map(row)).size).toBe(5);
  expect([...group('landscape').querySelectorAll('.state-pill')].map(el => el.textContent)).toEqual(['短时机会','天气风险阻断','气象风险资料不足']);
@@ -540,7 +545,9 @@ it('filters rendered opportunity rows, genre sections and individual slots by ge
  expect(group('landscape').hidden).toBe(false);
  expect(group('portrait').hidden).toBe(true);
  expect(empty('active').hidden).toBe(false);
+ expect(empty('active').querySelector('[data-timeline-reset]')?.textContent).toBe('重置筛选');
  expect(empty('past').hidden).toBe(true);
+ expect(reset.hidden).toBe(false);
 
  applyTimelineFilters(root, 'portrait');
  expect(root.querySelector('[data-timeline-period][aria-pressed=true]')?.getAttribute('data-timeline-period')).toBe('evening');
@@ -552,7 +559,10 @@ it('filters rendered opportunity rows, genre sections and individual slots by ge
  applyTimelineFilters(root, undefined, 'morning');
  expect(group('portrait').hidden).toBe(true);
  expect(empty('active').hidden).toBe(false);
+ expect(status.textContent).toBe('符合当前筛选的拍摄时段共 0 段。');
  applyTimelineFilters(root, 'all', 'all');
  expect(root.querySelectorAll('[data-opportunity-row][hidden], .schedule-slot-chip[hidden], .schedule-genre-group[hidden]')).toHaveLength(0);
  expect(empty('active').hidden && empty('past').hidden).toBe(true);
+ expect(reset.hidden).toBe(true);
+ expect(status.textContent).toBe('共 7 段拍摄记录。');
 });

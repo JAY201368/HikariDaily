@@ -213,7 +213,7 @@ for(const scenario of [
   if (result.error) await expect(page.getByRole('alert')).toContainText(result.error.code);
 });
 
-test('post-sunset edition collapses the window groups and keeps the sunset compass',async({page})=>{
+test('post-sunset edition opens the finished schedule and keeps the sunset compass',async({page}, info)=>{
   await page.setViewportSize({width:1440,height:900});
   await openBrowserJournal(page,browserJournal({now:'2026-11-17T15:00:00Z'}));
   const paper=page.locator('#newspaper');
@@ -226,6 +226,32 @@ test('post-sunset edition collapses the window groups and keeps the sunset compa
   await expect(paper.locator('.sunset-compass .compass-sunset')).toBeVisible();
   await expect(paper.locator('.sunset-compass .compass-sector')).toHaveCount(0);
   await captureNewspaper(page,'post-sunset');
+
+  const width = info.project.name === 'narrow' ? 360 : info.project.name === 'reduced-motion' ? 430 : 1440;
+  if (width < 768) {
+    await page.setViewportSize({width,height:844});
+    await expect(page.locator('body')).toHaveClass(/mobile-portrait/);
+  }
+  await paper.locator('.journal-window-empty [data-detail="timeline"]').click();
+  const dialog = page.locator('#detail');
+  await expect(dialog.locator('.timeline-schedule-status')).toContainText(/今日可拍时段均已结束。明早清晨蓝调 \d\d:\d\d/u);
+  await expect(dialog.locator('[data-detail-section="active"], .timeline-past-group, .detail-toc-toggle')).toHaveCount(0);
+  await expect(dialog.locator('[data-detail-section="past"] h3')).toHaveText(/今日已结束 共 \d+ 段/u);
+  const daytime = dialog.locator('[data-timeline-period="daytime"]');
+  await daytime.click();
+  await expect(daytime).toHaveAttribute('aria-pressed', 'true');
+  expect(await dialog.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  if (width < 768) {
+    const boxes = await dialog.locator('.timeline-filter-bar button:visible').evaluateAll(
+      buttons => buttons.map(button => button.getBoundingClientRect().toJSON()));
+    expect(new Set(boxes.map(box => box.top)).size).toBe(2);
+    expect(boxes.every(box => box.height >= 44)).toBe(true);
+  }
+  await captureDetail(page, `timeline-evening-${width}`);
+  await dialog.locator('[data-timeline-toolbar-reset]').click();
+  await expect(dialog.locator('[data-timeline-period="all"]')).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name:'关闭', exact:true }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test('dial selection persists on the newspaper through the fold transition',async({page})=>{
@@ -559,30 +585,53 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
   expect(new Set(bars.map(([key]) => key)).size).toBe(bars.length);
   const past = dialog.locator('.timeline-past-group');
   const active = dialog.locator('[data-detail-section="active"]');
+  await expect(dialog.locator('.detail-toc, [data-detail-section="overview"], [data-detail-section="past"] h3')).toHaveCount(0);
+  await expect(dialog.locator('.timeline-header-meta')).toContainText('共 9 段');
+  await expect(dialog.locator('.dialog-top')).toHaveCSS('position', 'sticky');
+  await expect(dialog.getByRole('button', { name:'关闭', exact:true }).locator('svg')).toHaveAttribute('stroke-width', '1.5');
+  await expect(active.locator('.schedule-reason-risk').first()).toContainText('07:00–09:00 AQI 151–158');
+  await expect(active.locator('.schedule-reason').first()).not.toContainText('户外别久留');
   await expect(past).toHaveJSProperty('open', false);
   await expect(past.locator('summary')).toBeInViewport();
   await captureDetail(page, 'timeline');
-  const single = active.locator('.schedule-slot-chip[data-window-id]').first();
+  const singleRow = active.locator('tr[data-single-slot]').first();
+  const single = singleRow.locator('.schedule-slot-chip');
+  expect(await single.evaluate(node => {
+    const arrow = node.querySelector('.schedule-slot-arrow')!.getBoundingClientRect();
+    return arrow.left >= node.querySelector('time')!.getBoundingClientRect().right &&
+      arrow.right <= node.getBoundingClientRect().right;
+  })).toBe(true);
+  await singleRow.getByRole('rowheader').click();
+  await expect(dialog.getByRole('heading', { name:'时段概览' })).toBeVisible();
+  await dialog.locator('#detail-back').press('Enter');
+  await expect(single).toBeFocused();
   await single.press('Enter');
   await dialog.locator('#detail-back').press('Enter');
   await expect(single).toBeFocused();
 
-  const pastLink = dialog.locator('[data-toc-target="past"]');
   await past.locator('summary').click();
-  await pastLink.click();
+  await dialog.evaluate(node => { node.scrollTop = node.scrollHeight; });
   await expect.poll(() => dialog.evaluate(node => {
     const bar = node.querySelector('.timeline-filter-bar')!.getBoundingClientRect();
-    const heading = node.querySelector('[data-detail-section="past"] h3')!.getBoundingClientRect();
-    const top = node.getBoundingClientRect().top + node.clientTop + parseFloat(getComputedStyle(node).paddingTop);
-    return Math.abs(bar.top - top) <= 1 && heading.top >= bar.bottom && heading.bottom <= node.getBoundingClientRect().bottom;
+    const header = node.querySelector('.dialog-top')!.getBoundingClientRect();
+    const top = node.getBoundingClientRect().top + node.clientTop;
+    return node.scrollTop > 0 && Math.abs(header.top - top) <= 1 && Math.abs(bar.top - header.bottom) <= 1;
   })).toBe(true);
+  const [genreTop, periodTop] = await dialog.locator('.timeline-filters button:first-child, .timeline-period-filters button:first-child').evaluateAll(
+    nodes => nodes.map(node => node.getBoundingClientRect().top + node.getBoundingClientRect().height / 2));
+  expect(Math.abs(genreTop - periodTop)).toBeLessThan(2);
 
   const portraits = dialog.locator('[data-timeline-genre="portrait"]');
   await portraits.press('Enter');
   await expect(portraits).toHaveAttribute('aria-pressed', 'true');
-  await expect(active.locator('[data-timeline-filter-empty]')).toBeVisible();
-  await pastLink.click();
-  await expect(pastLink).toHaveAttribute('aria-current', 'location');
+  const empty = active.locator('[data-timeline-filter-empty]');
+  await expect(empty).toBeVisible();
+  await empty.getByRole('button', { name:'重置筛选' }).click();
+  const allGenres = dialog.locator('[data-timeline-genre="all"]');
+  await expect(allGenres).toBeFocused();
+  await expect(dialog.locator('[data-timeline-toolbar-reset]')).toBeHidden();
+  await portraits.press('Enter');
+  await expect(dialog.locator('[data-timeline-filter-status]')).toContainText('共 3 段');
   await expect(past.getByRole('table').first()).toBeInViewport();
   expect(await dialog.locator('.schedule-slots-cell:visible').evaluateAll(cells => cells.every(cell => {
     const bounds = cell.getBoundingClientRect();

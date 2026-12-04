@@ -276,7 +276,7 @@ export function summarizeDecisionReasons(
             Date.parse(span.start) === Date.parse(ranges[index].start) && Date.parse(span.end) === Date.parse(ranges[index].end));
         return { text: entry.text, ranges: coversAll ? [] : readerRanges(ranges) };
     };
-    const format = (entries: Entry[], separateIntervals = false) => {
+    const byTemplate = (entries: Entry[]) => {
         const templates = new Map<string, Entry[]>();
         for (const entry of entries) {
             const key = reasonTemplate(entry.text);
@@ -284,18 +284,16 @@ export function summarizeDecisionReasons(
             if (group) group.push(entry);
             else templates.set(key, [entry]);
         }
-        return [...templates.values()].flatMap(group => {
-            const ranges = mergeRanges(group.flatMap(entry => entry.ranges));
-            if (!separateIntervals) return scoped({ text: mergedReason(group.map(entry => entry.text)), ranges });
-            return ranges.map(range => {
-                const matches = group.filter(entry => entry.ranges.some(r => Date.parse(r.start) < Date.parse(range.end) && Date.parse(r.end) > Date.parse(range.start)));
-                return scoped({ text: mergedReason(matches.map(entry => entry.text)), ranges: [range] });
-            });
-        });
+        return [...templates.values()];
     };
     return {
-        risks: format(risks, true).slice(0, 6),
-        reasons: format(reasons).filter(({ text }) => !covered?.(text)).slice(0, 6),
+        risks: byTemplate(risks).flatMap(group => mergeRanges(group.flatMap(entry => entry.ranges)).map(span => {
+            const evidence = group.filter(entry => entry.ranges.some(r => Date.parse(r.start) < Date.parse(span.end) && Date.parse(r.end) > Date.parse(span.start)));
+            return { ...scoped({ text: mergedReason(evidence.map(entry => entry.text)), ranges: [span] }), span, evidence };
+        })).slice(0, 6),
+        reasons: byTemplate(reasons).map(group => scoped({
+            text: mergedReason(group.map(entry => entry.text)), ranges: group.flatMap(entry => entry.ranges),
+        })).filter(({ text }) => !covered?.(text)).slice(0, 6),
         telemetry: summarizeTelemetryNotes(items, untimed).telemetry,
     };
 }

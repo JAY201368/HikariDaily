@@ -34,21 +34,33 @@ export function applyTimelineFilters(root: HTMLElement, genre?: string, period?:
   for (const button of root.querySelectorAll<HTMLElement>('[data-timeline-period]')) {
     button.setAttribute('aria-pressed', String(button.dataset.timelinePeriod === period));
   }
-  for (const schedule of root.querySelectorAll('.window-schedule')) {
+  const filtered = genre !== 'all' || period !== 'all';
+  const reset = root.querySelector<HTMLButtonElement>('[data-timeline-toolbar-reset]');
+  if (reset) reset.hidden = !filtered;
+  let count = 0;
+  for (const schedule of root.querySelectorAll('.timeline-detail-sheet .window-schedule')) {
     const rows = [...schedule.querySelectorAll<HTMLTableRowElement>('tr[data-opportunity-row]')];
     for (const row of rows) {
       const chips = [...row.querySelectorAll<HTMLElement>('[data-window-periods]')];
       for (const chip of chips) {
-        const periods = (chip.dataset.windowPeriods ?? '').split(/\s+/).filter(Boolean);
+        const periods = (chip.dataset.windowPeriods ?? '').split(' ');
         chip.hidden = period !== 'all' && !periods.includes(period);
       }
-      row.hidden = (genre !== 'all' && row.dataset.windowGenre !== genre) || !chips.some(chip => !chip.hidden);
+      const matches = chips.filter(chip => !chip.hidden).length;
+      row.hidden = (genre !== 'all' && row.dataset.windowGenre !== genre) || !matches;
+      if (!row.hidden) count += matches;
+      for (const risk of row.querySelectorAll<HTMLElement>('[data-schedule-risk-periods]')) {
+        risk.hidden = period !== 'all' && !risk.dataset.scheduleRiskPeriods?.split(' ').includes(period);
+      }
     }
     for (const group of schedule.querySelectorAll<HTMLElement>('.schedule-genre-group')) {
       group.hidden = !group.querySelector('tr[data-opportunity-row]:not([hidden])');
     }
-    schedule.querySelector<HTMLElement>('[data-timeline-filter-empty]')!.hidden = rows.some(row => !row.hidden);
+    schedule.querySelector<HTMLElement>('[data-timeline-filter-empty]')!.hidden = !filtered || rows.some(row => !row.hidden);
   }
+  const status = root.querySelector<HTMLElement>('[data-timeline-filter-status]');
+  const message = filtered ? `符合当前筛选的拍摄时段共 ${count} 段。` : `共 ${count} 段拍摄记录。`;
+  if (status && status.textContent !== message) status.textContent = message;
 }
 
 export function mountPrototype(journal:ReadableJournal, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null) {
@@ -907,9 +919,11 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
 
   function stickyFilterInset() {
     const bar = detailBody.querySelector<HTMLElement>('.timeline-filter-bar');
-    if (mobilePortrait) return $('.dialog-top',detailDialog).offsetHeight +
-      (detailBody.querySelector<HTMLElement>('.detail-toc-toggle')?.offsetHeight ?? 0) + (bar?.offsetHeight ?? 0);
-    return bar ? detailDialog.clientTop + parseFloat(getComputedStyle(detailDialog).paddingTop) + bar.offsetHeight : 0;
+    const top = $('.dialog-top', detailDialog);
+    if (detailBody.querySelector('.timeline-detail-sheet')) return detailDialog.clientTop + top.offsetHeight + (bar?.offsetHeight ?? 0);
+    if (mobilePortrait) return top.offsetHeight +
+      (detailBody.querySelector<HTMLElement>('.detail-toc-toggle')?.offsetHeight ?? 0);
+    return 0;
   }
 
   function syncDetailToc() {
@@ -980,6 +994,10 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
     }
     const filter = event.target.closest<HTMLButtonElement>('[data-timeline-genre], [data-timeline-period]');
     if (filter) filterTimeline(filter.dataset.timelineGenre, filter.dataset.timelinePeriod);
+    if (event.target.closest('[data-timeline-reset]')) {
+      filterTimeline('all', 'all');
+      detailBody.querySelector<HTMLButtonElement>('[data-timeline-genre="all"]')?.focus({ preventScroll: true });
+    }
     inspectHeatmap(event.target);
   });
   on(detailDialog, 'mouseover', event => inspectHeatmap(event.target));
@@ -1059,6 +1077,9 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
         tick.setAttribute('x', String(mobilePortrait ? 72 + (x-72)*264/580 : x));
       }
     }
+    detailDialog.style.setProperty('--dialog-heading-height', $('.dialog-top',detailDialog).offsetHeight + 'px');
+    const filterBar = detailBody.querySelector<HTMLElement>('.timeline-filter-bar');
+    detailDialog.style.setProperty('--timeline-filter-height', (filterBar?.offsetHeight ?? 0) + 'px');
     if (!mobilePortrait) return;
     const nav = detailBody.querySelector<HTMLElement>('.detail-toc');
     if (nav && !nav.querySelector('.detail-toc-toggle')) {
@@ -1067,7 +1088,6 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
       toggle.type='button'; toggle.setAttribute('aria-expanded','false');
       nav.prepend(toggle);
     }
-    detailDialog.style.setProperty('--dialog-heading-height', $('.dialog-top',detailDialog).offsetHeight + 'px');
     detailDialog.style.setProperty('--toc-toggle-height', (nav?.querySelector<HTMLElement>('button')?.offsetHeight ?? 0) + 'px');
   }
   const headingObserver = new ResizeObserver(syncDialogLayout);
@@ -1162,7 +1182,12 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
     const sourceRecord=e.target.closest<HTMLElement>('[data-source-record]');
     if(sourceRecord){openSourceRecord(sourceRecord);return;}
     if(sourceAction(e.target))return;
-    const detail=e.target.closest<HTMLElement>('[data-detail]'), device=e.target.closest<HTMLElement>('[data-device]'),nav=e.target.closest<HTMLElement>('[data-nav]'),gn=e.target.closest<HTMLElement>('button[data-genre]');
+    let detail = e.target.closest<HTMLElement>('[data-detail]');
+    if (!detail && !e.target.closest('a, button, input, select, textarea, summary') && !window.getSelection()?.toString()) {
+      detail = e.target.closest('#detail .timeline-detail-sheet tr[data-single-slot]')
+        ?.querySelector<HTMLButtonElement>('.schedule-slot-chip') ?? null;
+    }
+    const device=e.target.closest<HTMLElement>('[data-device]'),nav=e.target.closest<HTMLElement>('[data-nav]'),gn=e.target.closest<HTMLElement>('button[data-genre]');
     if(detail){e.preventDefault();openDetail(detail.dataset.detail!,detail);}
     else if (e.target.closest('[data-mobile-device]')) {
       const cell=e.target.closest<HTMLElement>('[data-mobile-device]')!;

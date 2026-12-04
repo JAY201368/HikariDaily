@@ -33,7 +33,8 @@ const indexedOpportunities = (body: Body) => new Map(opportunities(body).map(opp
 
 export function scheduleReasonReader(body: Body, byId = indexedOpportunities(body)) {
     const decisions = new Map(body.fusion.windowDecisions?.map(decision => [decision.windowId, decision.reason]));
-    return (window: Window, includeAdvisories = true) => {
+    type RiskInterval = NonNullable<Window['riskIntervals']>[number];
+    return (window: Window, includeAdvisories = true, omitAdvisory?: (interval: RiskInterval, message: string) => boolean) => {
         const candidates = readable([...window.blockers, decisions.get(window.id) ?? '',
             ...window.reasons, ...(byId.get(window.opportunityId)?.reasons ?? [])]);
         const preferred = (items: string[]) => items.find(text => !isTelemetryDiagnostic(text)) ?? items[0];
@@ -45,9 +46,11 @@ export function scheduleReasonReader(body: Body, byId = indexedOpportunities(bod
         const intervals = window.riskIntervals ?? [];
         const notices = new Set(readable(intervals.flatMap(interval => interval.messages)));
         const primary = preferred(candidates.filter(text => !notices.has(text) && !isDeterministicRiskNotice(text)));
-        const advisories = intervals.filter(interval => !interval.blocking).map(interval => {
+        const advisories = intervals.filter(interval => !interval.blocking).flatMap(interval => {
+            const messages = interval.messages.filter(message => !omitAdvisory?.(interval, message));
+            if (!messages.length) return [];
             const full = Date.parse(interval.range.start) === Date.parse(window.range.start) && Date.parse(interval.range.end) === Date.parse(window.range.end);
-            return (full ? '' : compactTimeRange(interval.range) + ' ') + riskMessage(interval.messages);
+            return (full ? '' : compactTimeRange(interval.range) + ' ') + riskMessage(messages);
         });
         if (!intervals.length) {
             const notice = riskMessage(candidates.filter(isDeterministicRiskNotice));

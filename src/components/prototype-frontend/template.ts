@@ -57,6 +57,6 @@ export const template = `<main>
 @@FULL_ADVICE@@
 </main>
 <footer class="site-footer"><span>逐光日刊 / HikariDaily</span><button class="text-button" type="button" data-detail="sources">数据与出处 →</button></footer>
-<dialog id="detail" aria-labelledby="detail-title"><div class="dialog-top"><div class="dialog-top-lead"><button type="button" id="detail-back" class="dialog-back" hidden></button><span>逐光 · 详情</span></div><button type="button" id="close-detail" aria-label="关闭说明">×</button></div><div id="detail-body"></div></dialog>
+<dialog id="detail" aria-labelledby="detail-title"><div class="dialog-top"><div class="dialog-top-lead"><button type="button" id="detail-back" class="dialog-back" hidden></button><span>逐光 · 详情</span></div><button type="button" id="close-detail" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m4 4 10 10M14 4 4 14"/></svg></button></div><div id="detail-body"></div></dialog>
 <dialog id="source-record" aria-labelledby="source-record-title"><div class="dialog-top"><span>逐光 · 来源详情</span><button type="button" id="close-source-record" aria-label="关闭来源详情">×</button></div><div id="source-record-body"></div></dialog>
 `;
