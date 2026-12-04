@@ -641,7 +641,8 @@ test('24-column hourly matrix uses projected time, readable marks, plain details
  await button.press('Enter');
  await expect(reading.locator('h3')).toHaveText('09:00');
  await expect(reading).toContainText(`${result.journal.location.name} · 北京时间`);
- for(const key of ['sky','temperature','rain','wind','visibility','air','light'] as const)await expect(reading).toContainText(b.interpretation.hours[9][key].detail);
+ await expect(reading.locator('.hour-note')).toContainText('晴空下，阳光直落');
+ await expect(reading.locator('.hour-meta')).toContainText('云量 20%');
  expect(await reading.innerText()).not.toMatch(BANNED);
  expect(await reading.innerText()).not.toMatch(/raw-secret|open-meteo|data-field|对比来源|有效 ·/);
  await button.press('ArrowRight');
@@ -649,7 +650,8 @@ test('24-column hourly matrix uses projected time, readable marks, plain details
  await expect(table.locator('rect.hour-selected')).toHaveAttribute('x','10');
  await expect(dial).toHaveAttribute('aria-valuenow',selected!);
  const lens=page.locator('.hour-loupe');
- // The centered dialog can move when the hourly explanation changes height.
+ const dialogBounds=await dialog.boundingBox();
+ const tableBounds=await table.boundingBox();
  const lensY=()=>lens.evaluate(el=>el.getBoundingClientRect().top-el.parentElement!.getBoundingClientRect().top);
  const baseline=await lensY();
  const box=(await lens.boundingBox())!;
@@ -662,6 +664,8 @@ test('24-column hourly matrix uses projected time, readable marks, plain details
  await page.mouse.move(target.x+target.width/2+5,box.y+box.height/2+40,{steps:5});
  expect((await lensY())-baseline).toBeCloseTo(14,0);
  await expect(reading.locator('h3')).toHaveText('11:00');
+ expect(await dialog.boundingBox()).toEqual(dialogBounds);
+ expect(await table.boundingBox()).toEqual(tableBounds);
  await page.mouse.up();
  await expect(table.locator('th.hour-selected')).toHaveAttribute('data-hour','11');
  await expect(table.locator('[aria-current="time"]')).toHaveAttribute('data-hour','9');
