@@ -241,19 +241,46 @@ describe('shared journal presentation', () => {
         expect(model.split('低角度轮廓光人像')).toHaveLength(2);
         expect(model).toContain('4–5 / 5 · 较高至很高');
     });
-    it('groups repeated genre goal ratings and reports their level range once', async () => {
+    it('rates opportunities in their schedule rows and lists only goals without windows below the table', async () => {
         const f = sharedJournalFixture();
         const journal = await f.readable();
-        const goal = journal.body.genres.find(item => item.genre === 'landscape')!.goals[0];
-        goal.opportunities = [goal.opportunities[0], { ...goal.opportunities[0], id: 'second-opportunity' }].map((opportunity, index) => ({
-            ...opportunity, title: '远景与天际线', level: index % 2 ? 5 : 4,
-        }));
+        const item = journal.body.genres.find(item => item.genre === 'landscape')!;
+        const goal = item.goals.find(goal => goal.goal === 'distant-layers')!;
+        const opportunity = goal.opportunities[0];
+        opportunity.level = 4;
+        const window = journal.body.timeline.windows.find(window => window.opportunityId === opportunity.id)!;
+        journal.body.timeline.windows = [window];
+        item.goals = [goal, {
+            goal: 'low-angle-relief', windowIds: [], opportunities: [
+                { ...opportunity, id: 'other-1', goal: 'low-angle-relief', title: '低角度光下的地形', level: 4 },
+                { ...opportunity, id: 'other-2', goal: 'low-angle-relief', title: '低角度光下的地形', level: 5 },
+            ],
+        }, { goal: 'fog-layers', windowIds: [], opportunities: [] }];
         const html = detailHtml(journal, 'advice-landscape', 8);
-        const goals = html.split('data-detail-section="goals"')[1].split('</section>')[0];
-        expect(goals.match(/<h4>远景与天际线/g)).toHaveLength(1);
-        expect(goals).toContain('模型等级 4–5 / 5 · 较高至很高');
-        expect(goals).toContain('detail-goal-times');
-        expect(html).not.toContain('技术记录');
+        const { document } = parseHTML(html);
+        expect([...document.querySelectorAll('.detail-toc-link')].map(node => node.textContent)).toEqual(['相关时段', '参考知识']);
+        expect(document.querySelector('tr[data-single-slot] th[scope="row"] .schedule-rating')?.textContent).toBe('较高 · 4/5');
+        const other = document.querySelector('[data-detail-section="windows"] .schedule-other-goals')!;
+        expect([...other.querySelectorAll('li small')].map(node => node.textContent)).toEqual(['较高至很高 · 4–5/5', '资料不足']);
+        expect(other.querySelector('button')).toBeNull();
+        expect(document.querySelectorAll('.schedule-slot-chip')).toHaveLength(1);
+        expect(html).not.toMatch(/技术记录|模型等级|目标模型评估|detail-goal-times/u);
+    });
+
+    it('distinguishes morning and evening blue-hour rows and refreshes the wording of stored reasons', async () => {
+        const journal = await sharedJournalFixture().readable();
+        const goal = journal.body.genres.find(item => item.genre === 'street')!.goals.find(goal => goal.goal === 'blue-city')!;
+        const opportunity = goal.opportunities[0];
+        const template = journal.body.timeline.windows.find(window => window.opportunityId === opportunity.id)!;
+        const reason = '时段位于计算的蓝调范围内，天空与城市轮廓形成色调关系。';
+        const at = (clock: string) => `${journal.localDate}T${clock}:00+08:00`;
+        journal.body.timeline.windows = [['06:00', '06:30'], ['17:30', '18:00']].map(([start, end], i) => ({
+            ...template, id: `blue-${i}`, status: 'past', range: { start: at(start), end: at(end) }, reasons: [reason],
+        }));
+        const { document } = parseHTML(journalAdviceHtml(journal, 'street'));
+        expect([...document.querySelectorAll('th[scope="row"] strong')].map(node => node.textContent))
+            .toEqual(['清晨 · 蓝调城市轮廓', '傍晚 · 蓝调城市轮廓']);
+        expect(document.querySelector('.schedule-reason')?.textContent).toBe('蓝调时段可用偏冷的天光衬出建筑剪影。');
     });
     it('prints diagrams, film examples and one footer entry per genre, preferring supplied film stock', async () => {
         const f = sharedJournalFixture();
@@ -408,7 +435,13 @@ describe('shared journal presentation', () => {
         for (const table of document.querySelectorAll('.window-schedule-table')) {
             expect([...table.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(['机会', '时段', '取舍说明']);
         }
-        expect(detail('advice-landscape')).not.toContain('schedule-genre-heading');
+        const [pendingLandscape, pastLandscape] = journal.body.timeline.windows.filter(window => window.genre === 'landscape');
+        pendingLandscape.status = 'future';
+        pastLandscape.status = 'past';
+        const advice = parseHTML(detail('advice-landscape')).document;
+        expect(advice.querySelector('h2')?.textContent).toBe('风光 · 气象依据与参考知识');
+        expect(advice.querySelector('.schedule-genre-heading, .schedule-other-goals')).toBeNull();
+        expect(advice.querySelector('.timeline-past-group')?.hasAttribute('open')).toBe(false);
         const ids = [...timeline.matchAll(/data-detail="windows?-([^"]+)"/gu)].flatMap(([, value]) => value.split(','));
         expect(ids.sort()).toEqual(journal.body.timeline.windows.map(w => w.id).sort());
         expect(timeline).toContain('<details class="timeline-past-group">');
@@ -417,10 +450,19 @@ describe('shared journal presentation', () => {
         expect(finished.querySelector('[data-detail-section="active"], .timeline-past-group')).toBeNull();
         expect(finished.querySelector('[data-detail-section="past"] h3')?.textContent).toContain('今日已结束');
         expect(finished.querySelector('.timeline-schedule-status')?.textContent).toMatch(/今日可拍时段均已结束。明早清晨蓝调 \d\d:\d\d/u);
+        const finishedAdvice = parseHTML(detail('advice-landscape')).document;
+        const finishedSlots = finishedAdvice.querySelectorAll('.schedule-slot-chip');
+        expect(finishedAdvice.querySelector('[data-detail-section="windows"] > .note')?.textContent)
+            .toBe(`今日 ${finishedSlots.length} 段拍摄时段均已结束。`);
+        expect(finishedAdvice.querySelector('.timeline-past-group')).toBeNull();
+        expect(finishedAdvice.querySelector('.window-schedule-table')).not.toBeNull();
         journal.body.timeline.windows = [];
         const empty = parseHTML(detail('timeline')).document;
         expect(empty.querySelector('.detail-main')?.textContent?.trim()).toBe('当天缺少可评价的拍摄时段。');
         expect(empty.querySelector('.timeline-filter-bar, .window-schedule-table, h3')).toBeNull();
+        const emptyAdvice = parseHTML(detail('advice-landscape')).document;
+        expect(emptyAdvice.querySelector('[data-detail-section="windows"] > .note')?.textContent).toBe('当天缺少可评价的拍摄时段。');
+        expect(emptyAdvice.querySelector('.state-pill, .window-schedule-table')).toBeNull();
     });
 
     it('places a single paragraph-based risk alert before the first section when risks exist', async () => {
@@ -450,11 +492,13 @@ describe('shared journal presentation', () => {
             if (kind === 'timeline') {
                 expect(main.firstElementChild?.className).toBe('timeline-filter-bar');
                 expect(alert.nextElementSibling?.classList.contains('timeline-schedule-status')).toBe(true);
-                expect(main.querySelector('.schedule-reason')?.textContent).not.toContain(message);
-                expect(main.querySelector('.schedule-reason-risk')?.textContent).toMatch(/\d\d:\d\d–\d\d:\d\d AQI 155/u);
             } else {
                 expect(alert.nextElementSibling).toBe(main.querySelector('section'));
                 expect(main.firstElementChild).toBe(alert);
+            }
+            if (kind === 'timeline' || kind.startsWith('advice-')) {
+                expect(main.querySelector('.schedule-reason')?.textContent).not.toContain(message);
+                expect(main.querySelector('.schedule-reason-risk')?.textContent).toMatch(/\d\d:\d\d–\d\d:\d\d AQI 155/u);
             }
             expect(alert.children).toHaveLength(1);
             expect(alert.firstElementChild?.matches('p.detail-risk-item')).toBe(true);
@@ -621,7 +665,7 @@ describe('shared journal presentation', () => {
         expect(timeline).toContain(`<td class="schedule-reason">${summary}</td>`);
         expect(timeline.indexOf('data-detail="windows-far-a,far-repeat,far-b,far-c"')).toBeLessThan(timeline.indexOf('data-detail="window-terrain"'));
         expect(timeline).toContain('data-detail="window-far-gap"');
-        expect(detail('advice-landscape')).toContain('今日 2 段相关时段均已结束');
+        expect(detail('advice-landscape')).toContain('今日 3 段拍摄时段均已结束。');
 
         const groupKey = 'windows-far-a,far-repeat,far-b,far-c';
         const bar = parseHTML(newspaperHtml(read)).document.querySelector(`.tl-opp-bar[data-detail="${groupKey}"]`);
@@ -734,7 +778,7 @@ describe('shared journal presentation', () => {
         const advice = journalAdviceHtml(journal, 'landscape');
         for (const [html, selector] of [
             [paper, '.tl-opp-bar'], [paper, '.journal-guide-windows [data-window-id]'],
-            [journalBookHtml(journal), '.journal-time-strip button'], [advice, '.detail-goal-times button'],
+            [journalBookHtml(journal), '.journal-time-strip button'],
             [advice, '.schedule-slot-chip'], [journalTimelineDetailHtml(journal), '.schedule-slot-chip'],
         ]) expect(targets(html, selector)).toEqual(expected);
         body.editorial = null;

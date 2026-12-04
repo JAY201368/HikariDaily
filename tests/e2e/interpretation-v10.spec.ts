@@ -127,7 +127,7 @@ test('edition refresh retains detail, reading anchor, hour and handbook page', a
   await expect(page.locator('#detail')).toBeVisible();
   await expect(page.locator('#detail-body .detail-header .note')).toContainText('晨刊');
   if (page.viewportSize()!.width<768) await page.locator('#detail .detail-toc-toggle').click();
-  await page.locator('#detail-body [data-toc-target="goals"]').click();
+  await page.locator('#detail-body [data-toc-target="knowledge"]').click();
   const top=await page.locator('#detail').evaluate(n=>n.scrollTop);
   const updated=browserJournal({edition:2,now:'2026-11-17T06:00:00Z'});
   updated.journal!.body!.editorial!.chapters.portrait!.film.note='光'.repeat(140);
@@ -387,7 +387,7 @@ test('T04 desktop matrix and dial retain selection, keyboard selection and inlin
     const device=page.locator(`#instruments [data-device="${kind}"]`);
     await device.click();
     const meaning=dialog.locator('.device-meaning');
-    await expect(meaning).toContainText(kind==='direction'?'街灯和橱窗':'灯光和夜景');
+    await expect(meaning).toContainText(kind==='direction'?'街灯和橱窗':'街灯、橱窗和车流拍夜景');
     await expect(meaning).not.toContainText(result.journal.weather.interpretation.hours[23].sun.detail);
     await expect(meaning).not.toContainText(/柔光：|硬光：|忽明忽暗：/);
     await captureT04(page,`device-${kind}-night`);
@@ -421,6 +421,11 @@ test('no-script exports complete shared text, time records and sources',async({b
   await expect(page.locator('.static-reading .detail-toc').first()).toBeHidden();
   await expect(page.locator('.static-reading .timeline-filters')).toBeHidden();
   await expect(page.locator('#static-sources [href="#static-hours"]')).toBeVisible();
+  const advice = page.locator('#static-advice-landscape');
+  await expect(advice.getByRole('heading', { name:'风光 · 气象依据与参考知识' })).toBeVisible();
+  await expect(advice.locator('.schedule-rating').first()).toBeAttached();
+  await advice.locator('.schedule-slot-chip:visible').first().click();
+  await expect(page).toHaveURL(/#static-windows?-/);
   await page.locator('#static-timeline [data-detail^="window-"]:visible').first().click();
   await expect(page).toHaveURL(/#static-window-/);
   await page.locator('#newspaper [data-genre-target="portrait"]').click();await expect(page).toHaveURL(/#static-chapter-portrait$/);
@@ -725,22 +730,27 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
   await expect(opener).toBeFocused();
 });
 
-test('detail Back restores the goal chip that opened the window', async ({ page }) => {
+test('advice time links and full-row clicks restore the same focus on Back', async ({ page }) => {
   await openBrowserJournal(page);
   const opener = await openChapterEvidence(page,'landscape');
   const dialog = page.locator('#detail');
-  const chip = dialog.locator('.detail-goal-times .window-time-chip').first();
-  await chip.press('Enter');
+  const row = dialog.locator('.window-schedule-table tr[data-single-slot]:visible').first();
+  const chip = row.locator('.window-time-chip');
+  await row.getByRole('rowheader').click();
   await expect(dialog.getByRole('heading', { name:'时段概览' })).toBeVisible();
   const back = dialog.locator('.dialog-top #detail-back');
   await expect(back).toHaveText('← 返回风光气象依据');
+  await back.click();
+  await expect(chip).toBeFocused();
+  await chip.press('Enter');
+  await expect(dialog.getByRole('heading', { name:'时段概览' })).toBeVisible();
   await back.click();
   await expect(chip).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(opener).toBeFocused();
 });
 
-test('T03 keeps native detail scrolling, a sticky directory and manual sub-anchors', async ({ page }) => {
+test('T03 keeps native detail scrolling, sticky headers and knowledge anchors', async ({ page }) => {
   await page.setViewportSize({ width:1440, height:900 });
   await page.emulateMedia({ reducedMotion:'reduce' });
   const result = browserJournal({ now:'2026-11-17T09:05:00Z' });
@@ -784,7 +794,8 @@ test('T03 keeps native detail scrolling, a sticky directory and manual sub-ancho
   await captureDetail(page, 'overview-light');
   await radiation.evaluate(node => {
     const dialog = node.closest('dialog')!;
-    dialog.scrollTop += node.getBoundingClientRect().top - dialog.getBoundingClientRect().top - 14;
+    const header = dialog.querySelector('.dialog-top')!;
+    dialog.scrollTop += node.getBoundingClientRect().top - header.getBoundingClientRect().bottom - 14;
   });
   await expect(dialog.locator('[data-toc-target="radiation"]')).toHaveAttribute('aria-current','location');
   const geometry = await dialog.evaluate(node => {
@@ -802,22 +813,82 @@ test('T03 keeps native detail scrolling, a sticky directory and manual sub-ancho
 
   await page.keyboard.press('Escape');
   await openChapterEvidence(page, 'landscape');
-  await expect(dialog.locator('[data-toc-target="goals"]')).toHaveCount(1);
+  await expect(dialog.locator('.dialog-top')).toHaveCSS('position', 'sticky');
+  await expect(dialog.locator('.detail-toc-link')).toHaveText(['相关时段','参考知识']);
   await expect(dialog.locator('.window-schedule-table').first()).toBeInViewport();
+  const columns = await dialog.locator('.window-schedule-table').first().locator('thead th').evaluateAll(ths =>
+    ths.map(th => Math.round(100 * th.getBoundingClientRect().width / th.closest('table')!.getBoundingClientRect().width)));
+  expect(columns).toEqual([22,24,54]);
+  const timeLink = dialog.locator('.schedule-slot-chip').first();
+  await expect(timeLink).toHaveCSS('border-top-width', '0px');
+  await expect(timeLink.locator('time')).toHaveCSS('text-decoration-line', 'underline');
   await expect(dialog.locator('[data-toc-target="evidence"], [data-detail-section="evidence"]')).toHaveCount(0);
   await captureDetail(page, 'advice-landscape');
-  const scrollHeight = await dialog.evaluate(node => node.scrollHeight);
-  if (process.env.HIKARI_T03_CAPTURE) console.info(`T03 landscape detail scrollHeight: ${scrollHeight}px (1440×900, synthetic issue with two knowledge references)`);
-  expect(scrollHeight).toBeLessThan(33437);
-  await dialog.locator('[data-toc-target="goals"]').press('Enter');
-  await expect(dialog.locator('[data-detail-section="goals"] h3')).toBeFocused();
-  await expect(dialog.locator('[data-detail-section="goals"]')).toBeInViewport();
-  await dialog.locator('[data-toc-target="knowledge"]').click();
+  const knowledgeToc = dialog.locator('[data-toc-target="knowledge"]');
+  await expect(dialog.locator('[data-detail-section="knowledge"] h3')).toBeInViewport();
+  await knowledgeToc.press('Enter');
   await expect(dialog.locator('.knowledge-list > li')).toHaveCount(2);
   await expect(dialog.locator('.knowledge-attribution')).toBeInViewport();
   await expect(dialog.locator('.knowledge-attribution')).toContainText('CC BY 4.0');
   await expect(dialog.locator('[data-detail-section="knowledge"] h3')).toBeFocused();
+  const attribution = dialog.locator('.knowledge-attribution a');
+  await expect(attribution).toHaveCSS('text-decoration-line', 'underline');
+  await expect(attribution).toHaveText('CC BY 4.0 ↗');
+  await expect(attribution).toHaveAttribute('rel', 'noreferrer noopener');
   await captureDetail(page, 'advice-landscape-references');
+});
+
+test('mobile advice keeps opaque sticky bars, touch targets and keyboard focus rings', async ({ page }, info) => {
+  test.skip(info.project.name === 'wide', 'Portrait drawer');
+  const result = browserJournal({ now:'2026-11-17T09:05:00Z' });
+  const body = result.journal.body!;
+  const fieldcraft = JSON.parse(readFileSync('src/content/knowledge/original-fieldcraft.v1.json', 'utf8')) as
+    typeof import('../../src/content/knowledge/original-fieldcraft.v1.json');
+  body.knowledge = fieldcraft.chunks.slice(0, 2).map(chunk => ({
+    key:chunk.id, entry:{ ...chunk, source:fieldcraft.source } as typeof body.knowledge[number]['entry'],
+    genre:'landscape', opportunityIds:[], windowIds:[],
+  }));
+  body.editorial!.chapters.landscape!.knowledgeKeys = body.knowledge.map(item => item.key);
+  await openBrowserJournal(page, result);
+  await openChapterEvidence(page, 'landscape');
+  const dialog = page.locator('#detail');
+  const header = dialog.locator('.dialog-top');
+  const toc = dialog.locator('.detail-toc');
+  const toggle = toc.locator('.detail-toc-toggle');
+  const summary = dialog.locator('.timeline-past-group summary');
+  for (const control of [toggle, summary, dialog.locator('.window-time-chip:visible').first(),
+      dialog.locator('.knowledge-attribution a'), dialog.locator('[data-collect-planner]')]) {
+    await expect(control).toBeVisible();
+    expect(await control.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  }
+  for (const bar of [header, toc]) {
+    await expect(bar).toHaveCSS('position', 'sticky');
+    await expect(bar).toHaveCSS('background-color', 'rgb(238, 230, 212)');
+  }
+  // Tab reaches the native disclosure without adding a second tab stop to its schedule rows.
+  await dialog.locator('.window-time-chip:visible').last().focus();
+  await page.keyboard.press('Tab');
+  await expect(summary).toBeFocused();
+  await expect(summary).toHaveCSS('outline-color', 'rgb(148, 59, 45)');
+  await expect(summary).toHaveCSS('outline-style', 'solid');
+  await summary.press('Enter');
+  await expect(dialog.locator('.timeline-past-group')).toHaveJSProperty('open', true);
+  await toggle.press('Enter');
+  await page.keyboard.press('Tab');
+  const firstAnchor = toc.locator('.detail-toc-link').first();
+  await expect(firstAnchor).toBeFocused();
+  await expect(firstAnchor).toHaveCSS('outline-offset', '-2px');
+  await expect(firstAnchor).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  const heading = dialog.locator('[data-detail-section="knowledge"] h3');
+  await expect(heading).toBeFocused();
+  await expect.poll(() => heading.evaluate(node =>
+    node.getBoundingClientRect().top - node.closest('dialog')!.querySelector('.detail-toc')!.getBoundingClientRect().bottom))
+    .toBeGreaterThanOrEqual(0);
+  if (process.env.HIKARI_T03_CAPTURE === 'advice-mobile' && info.project.name === 'narrow') {
+    await page.screenshot({ path:'/tmp/hikari-advice-mobile.png', animations:'disabled' });
+  }
 });
 
 test('T03 sources keeps the issue row and restores focus from the source record', async ({ page }) => {

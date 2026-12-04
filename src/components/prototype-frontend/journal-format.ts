@@ -1,4 +1,5 @@
 import type { SharedJournalRead } from '../../shared/journal-read';
+import { BLUE_CITY_REASON } from '../../domain/photography/evidence-opportunities';
 import { shanghaiIso } from '../../domain/time';
 import { rangeText } from '../../content/journal';
 
@@ -17,6 +18,7 @@ export function compactTimeRange(range: Range) {
 }
 
 const diagnostics = new Map(Object.entries({
+    '时段位于计算的蓝调范围内，天空与城市轮廓形成色调关系': BLUE_CITY_REASON,
     'weatherCode预报缺失，风险资格未知': '缺少天气现象预报，天气风险未知。',
     'windSpeed预报缺失，风险资格未知': '缺少风速预报，大风风险未知。',
     COVERAGE_INCOMPLETE: '部分时段预报覆盖不完整',

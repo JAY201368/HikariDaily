@@ -893,12 +893,10 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
   }
 
   function stickyFilterInset() {
+    if (!mobilePortrait && !detailBody.querySelector('.detail-shell, .sources-sheet')) return 0;
     const bar = detailBody.querySelector<HTMLElement>('.timeline-filter-bar');
-    const top = $('.dialog-top', detailDialog);
-    if (detailBody.querySelector('.timeline-detail-sheet')) return detailDialog.clientTop + top.offsetHeight + (bar?.offsetHeight ?? 0);
-    if (mobilePortrait || activeDetail === 'sources') return detailDialog.clientTop + top.offsetHeight +
-      (detailBody.querySelector<HTMLElement>('.detail-toc-toggle')?.offsetHeight ?? 0);
-    return 0;
+    const toggle = mobilePortrait ? detailBody.querySelector<HTMLElement>('.detail-toc-toggle') : null;
+    return detailDialog.clientTop + $('.dialog-top', detailDialog).offsetHeight + (bar?.offsetHeight ?? toggle?.offsetHeight ?? 0);
   }
 
   function syncDetailToc() {
@@ -1162,7 +1160,7 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
     if(sourceAction(e.target))return;
     let detail = e.target.closest<HTMLElement>('[data-detail]');
     if (!detail && !e.target.closest('a, button, input, select, textarea, summary') && !window.getSelection()?.toString()) {
-      detail = e.target.closest('#detail .timeline-detail-sheet tr[data-single-slot]')
+      detail = e.target.closest('#detail .window-schedule-table tr[data-single-slot]')
         ?.querySelector<HTMLButtonElement>('.schedule-slot-chip') ?? null;
     }
     const device=e.target.closest<HTMLElement>('[data-device]'),nav=e.target.closest<HTMLElement>('[data-nav]'),gn=e.target.closest<HTMLElement>('button[data-genre]');

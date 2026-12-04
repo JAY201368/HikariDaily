@@ -1,4 +1,5 @@
 import { calculateSolarEvents, calculateSolarPosition } from '../../domain/solar';
+import { PHOTOGRAPHY_GOALS } from '../../domain/photography/evidence-opportunities';
 import { shanghaiDate } from '../../domain/time';
 import { windLevel } from '../../content/interpret/levels';
 import { PHYSICAL_SUNSET_WORDS } from '../../content/interpret/sunset-words';
@@ -30,8 +31,11 @@ const heading = (value: string) => `<h3>${e(value)}</h3>`;
 const levels = ['很低', '偏低', '一般', '较高', '很高'];
 const level = (value: number | null) => value === null ? '资料不足' : `${value} / 5 · ${levels[value - 1] ?? '模型判断'}`;
 const ratingRange = (min: number, max: number) => min === max ? level(min) : `${min}–${max} / 5 · ${levels[min - 1]}至${levels[max - 1]}`;
+const conditionRating = (min: number, max: number) => min === max ? `${levels[min - 1]} · ${min}/5`
+    : `${levels[min - 1]}至${levels[max - 1]} · ${min}–${max}/5`;
 function safeLink(url: string, label: string) {
-    return /^https?:\/\//i.test(url) ? `<a href="${e(url)}" target="_blank" rel="noreferrer">${e(label)}</a>` : e(label);
+    const arrow = label.includes('↗') ? '' : '<span aria-hidden="true"> ↗</span>';
+    return /^https?:\/\//i.test(url) ? `<a href="${e(url)}" target="_blank" rel="noreferrer noopener">${e(label)}${arrow}</a>` : e(label);
 }
 export function journalIdentity(journal: SharedJournalRead) {
     return `${journal.location.name} · ${journal.localDate} · ${journal.edition ? editionSlotLabel(journal.edition.slot) : '天气与摄影数据版'} · 北京时间`;
@@ -119,12 +123,12 @@ function windowName(body: Body, window: Window) {
 }
 
 type RatedOpportunity = ReturnType<typeof opportunities>[number];
-function summarizeOpportunityRatings(items: readonly RatedOpportunity[]) {
+function summarizeOpportunityRatings(items: readonly RatedOpportunity[], format = ratingRange) {
     const grouped = new Map<string, (number | null)[]>();
     for (const opportunity of items) grouped.set(opportunity.title, [...(grouped.get(opportunity.title) ?? []), opportunity.level]);
     return [...grouped].map(([title, values]) => {
         const numeric = values.filter((value): value is number => value !== null);
-        const rating = !numeric.length ? '资料不足' : ratingRange(Math.min(...numeric), Math.max(...numeric));
+        const rating = !numeric.length ? '资料不足' : format(Math.min(...numeric), Math.max(...numeric));
         return { title, rating };
     });
 }
@@ -448,30 +452,35 @@ export function overlappingPeriods(windowRange: Window['range'], periods: Period
     }).map(p => p.key);
 }
 
-function aggregateScheduleGroups(slots: UnifiedWindowSlot[]) {
-    const rows = new Map<string, { title: string; badge: string | null; slots: UnifiedWindowSlot[] }>();
+function aggregateScheduleGroups(slots: UnifiedWindowSlot[], describeSlot: ScheduleOptions['describeSlot']) {
+    const rows = new Map<string, { title: string; rating: string; badge: string | null; slots: UnifiedWindowSlot[] }>();
     for (const slot of slots) {
-        const key = JSON.stringify([slot.genre, slot.title, slot.badge ?? '',
+        const { title, rating } = describeSlot?.(slot) ?? { title: slot.title, rating: '' };
+        const key = JSON.stringify([slot.genre, title, rating, slot.badge ?? '',
             slot.windows[0].segments ? slot.reason : reasonTemplate(slot.reason)]);
         const row = rows.get(key);
         if (row) row.slots.push(slot);
-        else rows.set(key, { title: slot.title, badge: slot.badge, slots: [slot] });
+        else rows.set(key, { title, rating, badge: slot.badge, slots: [slot] });
     }
     return [...rows.values()];
 }
 
-function scheduleChip(slot: UnifiedWindowSlot, periods?: PeriodBoundary[]) {
+function scheduleChip(slot: UnifiedWindowSlot, title: string, periods?: PeriodBoundary[]) {
     const first = slot.windows[0], count = slot.windows.length;
     const target = `data-detail="${e(slot.detailKey)}" data-window-id="${e(slot.primaryId)}"`;
     const minutes = slot.remainingMinutes;
     const status = first.status === 'ongoing' ? `进行中 · 剩 ${Math.round(minutes)} 分` : first.status === 'future' ? '未开始' : '';
     const timeLabel = range(slot.range);
-    const description = [genreNames[first.genre], slot.title, timeLabel, status, count > 1 ? `含 ${count} 个连续子段` : ''].filter(Boolean).join(' · ');
+    const description = [genreNames[first.genre], title, timeLabel, status, count > 1 ? `含 ${count} 个连续子段` : ''].filter(Boolean).join(' · ');
     return `<button type="button" class="window-time-chip schedule-slot-chip" ${target} data-window-periods="${periods ? overlappingPeriods(slot.range, periods).join(' ') : ''}" data-slot-status="${first.status}" aria-label="${e(description)}"><span class="schedule-slot-copy"><time>${e(timeLabel)}</time>${count > 1 ? `<small class="schedule-slot-meta">${count}段</small>` : ''}${status ? `<span class="${first.status === 'ongoing' ? 'schedule-slot-live' : 'schedule-slot-status'}">${e(status)}</span>` : ''}</span><span class="schedule-slot-arrow" aria-hidden="true">→</span></button>`;
 }
 
 type SlotAdvisories = { reasons: string[]; labels: string[] };
-type ScheduleOptions = { periods?: PeriodBoundary[]; airAdvisories?: Map<UnifiedWindowSlot, SlotAdvisories> };
+type ScheduleOptions = {
+    periods?: PeriodBoundary[];
+    airAdvisories?: Map<UnifiedWindowSlot, SlotAdvisories>;
+    describeSlot?: (slot: UnifiedWindowSlot) => { title: string; rating: string };
+};
 
 function scheduleAirAdvisories(body: Body, slots: UnifiedWindowSlot[], banner: RiskSummary) {
     const readReason = scheduleReasonReader(body);
@@ -506,8 +515,8 @@ function scheduleAirAdvisories(body: Body, slots: UnifiedWindowSlot[], banner: R
     return edits;
 }
 
-function opportunityTable(group: UnifiedWindowSlot[], label: string, { periods, airAdvisories }: ScheduleOptions) {
-    const rows = aggregateScheduleGroups(group).map(({ title, badge, slots }) => {
+function opportunityTable(group: UnifiedWindowSlot[], label: string, { periods, airAdvisories, describeSlot }: ScheduleOptions) {
+    const rows = aggregateScheduleGroups(group, describeSlot).map(({ title, rating, badge, slots }) => {
         const first = slots[0].windows[0];
         const tone = first.qualification === 'blocked' ? 'risk' : first.qualification === 'unknown' ? 'muted' : 'warn';
         // An explicitly written range can share a displayed template with a range formed by merging hours.
@@ -524,9 +533,9 @@ function opportunityTable(group: UnifiedWindowSlot[], label: string, { periods, 
         }
         const riskTags = [...annotations].map(([label, matching]) =>
             `<span class="schedule-reason-risk" data-schedule-risk-periods="${[...matching].join(' ')}"><span aria-hidden="true">· </span>${e(label)}</span>`).join(' ');
-        return `<tr data-opportunity-row data-window-genre="${first.genre}"${periods && slots.length === 1 ? ' data-single-slot' : ''}>
-<th scope="row"><strong>${e(title)}</strong>${badge ? statePill(badge, tone) : ''}</th>
-<td class="schedule-slots-cell"><div class="schedule-slot-list">${slots.map(slot => scheduleChip(slot, periods)).join('')}</div></td>
+        return `<tr data-opportunity-row data-window-genre="${first.genre}"${slots.length === 1 ? ' data-single-slot' : ''}>
+<th scope="row"><strong>${e(title)}</strong>${rating ? `<small class="schedule-rating">${e(rating)}</small>` : ''}${badge ? statePill(badge, tone) : ''}</th>
+<td class="schedule-slots-cell"><div class="schedule-slot-list">${slots.map(slot => scheduleChip(slot, title, periods)).join('')}</div></td>
 <td class="schedule-reason">${e(reason)}${reason && riskTags ? ' ' : ''}${riskTags}</td></tr>`;
     }).join('');
     return `<table class="window-schedule-table" aria-label="${e(label)}">
@@ -554,8 +563,8 @@ function scheduleGroups(grouped: UnifiedWindowSlot[], options: ScheduleOptions =
     };
 }
 
-function pastScheduleDisclosure(content: string, count: string, open = false) {
-    return content ? `<details class="timeline-past-group"${open ? ' open' : ''}><summary>今日已结束 <small>${e(count)}</small></summary>${content}</details>` : '';
+function pastScheduleDisclosure(content: string, count: string) {
+    return content ? `<details class="timeline-past-group"><summary>今日已结束 <small>${e(count)}</small></summary>${content}</details>` : '';
 }
 
 function windowPills(window: Window, status = windowStatusPill(window)) {
@@ -600,7 +609,7 @@ function structuredSegmentsHtml(segments: Window['segments']) {
         const light = [lightPhases[segment.phase], lightCharacterLabel(segment.directDiffuse), contrastLabel(segment.contrast)].join(' · ');
         return `<tr><th scope="row"><time>${e(range(segment.range))}</time></th><td>${e(light)}</td><td>${e(level(segment.level))}</td><td>${e(note)}</td></tr>`;
     }).join('');
-    return windowSegmentTable(segments.length, ['时段', '光线阶段与光质', '模型等级', '变化说明'], rows);
+    return windowSegmentTable(segments.length, ['时段', '光线阶段与光质', '条件评级', '变化说明'], rows);
 }
 
 function windowDetailHtml(journal: ReadableJournal, windows: Window[], full: Window['range']) {
@@ -724,28 +733,54 @@ export function journalAdviceHtml(journal: ReadableJournal, genre: Genre) {
     const body = journal.body, item = body.genres.find(g => g.genre === genre)!;
     const windows = body.timeline.windows.filter(w => w.genre === genre);
     const slots = buildUnifiedWindowSlots(body, windows);
-    const groups = scheduleGroups(slots);
-    const activeSchedule = groups.active || paragraph(groups.past ? '今日可拍时段均已结束。' : '当天缺少可评价的拍摄时段。', 'note');
-    const goals = item.goals.map(goal => {
-        const goalWindows = slots.filter(slot => slot.goal === goal.goal);
-        const active = goalWindows.filter(w => w.status !== 'past');
-        const pastCount = active.length ? 0 : goalWindows.length;
-        const times = active.length ? `<div class="detail-goal-times">${active.map(w => windowOpen(w, range(w.range), 'window-time-chip')).join('')}</div>`
-            : pastCount ? paragraph(`今日 ${pastCount} 段相关时段均已结束，可在上方「相关时段」展开查看。`, 'note') : '';
-        const ratings = summarizeOpportunityRatings(goal.opportunities)
-            .map(({ title, rating }) => `<h4>${e(title)} <small>模型等级 ${e(rating)}</small></h4>`).join('');
-        return `<section class="detail-goal">${ratings}${times}</section>`;
-    }).join('');
+    const windowOpportunityIds = new Set(windows.map(window => window.opportunityId));
+    const matched = item.goals.flatMap(goal => goal.opportunities).filter(opportunity => windowOpportunityIds.has(opportunity.id));
+    const ratings = new Map(matched.map(opportunity => [opportunity.id, opportunity.level]));
+    const periods = timelineLightPeriods(journal.localDate, journal.observer.solar);
+    const slotPeriods = new Map(slots.map(slot => [slot, overlappingPeriods(slot.range, periods)[0]]));
+    const titlePeriods = new Map<string, Set<LightPeriod | undefined>>();
+    for (const slot of slots) {
+        const seen = titlePeriods.get(slot.title) ?? new Set();
+        seen.add(slotPeriods.get(slot));
+        titlePeriods.set(slot.title, seen);
+    }
+    const periodNames = { morning: '清晨', daytime: '日间', evening: '傍晚' };
+    const banner = summarizeDecisionReasons([], [], {
+        fullRanges: windows.map(window => window.range), risks: windowRiskEvidence(body, windows),
+    }).risks;
+    const groups = scheduleGroups(slots, {
+        airAdvisories: scheduleAirAdvisories(body, slots, banner),
+        describeSlot: slot => {
+            const period = slotPeriods.get(slot);
+            const title = period && titlePeriods.get(slot.title)!.size > 1 ? `${periodNames[period]} · ${slot.title}` : slot.title;
+            const values = slot.windows.map(window => {
+                const rating = ratings.get(window.opportunityId);
+                return rating === undefined ? window.level : rating;
+            })
+            .filter(value => value !== null);
+            const rating = values.length ? conditionRating(Math.min(...values), Math.max(...values)) : '资料不足';
+            return { title, rating };
+        },
+    });
+    const { label, tone } = genreDisplayState(item, windows);
+    const schedule = groups.active
+        ? (label === '今日已结束' ? '' : statePill(label, tone)) + groups.active + pastScheduleDisclosure(groups.past, groups.pastCount)
+        : groups.past ? paragraph(`今日 ${slots.length} 段拍摄时段均已结束。`, 'note') + groups.past
+            : paragraph('当天缺少可评价的拍摄时段。', 'note');
+    const representedGoals = new Set(slots.map(slot => slot.goal));
+    const unmatched = item.goals.filter(goal => !representedGoals.has(goal.goal) &&
+        !goal.opportunities.some(opportunity => windowOpportunityIds.has(opportunity.id)))
+        .flatMap(goal => goal.opportunities.length ? summarizeOpportunityRatings(goal.opportunities, conditionRating)
+            : [{ title: PHOTOGRAPHY_GOALS[goal.goal].title, rating: '资料不足' }]);
+    const otherGoals = unmatched.length ? `<div class="schedule-other-goals"><h4>其他评估目标</h4><ul>${unmatched.map(({ title, rating }) =>
+        `<li>${e(title)} <small class="schedule-rating">${e(rating)}</small></li>`).join('')}</ul></div>` : '';
     const references = [...(body.editorial?.chapters[genre]?.knowledgeKeys ?? []),
         ...(body.editorial?.frontPage.knowledgeKeys ?? []).filter(key => body.knowledge.some(k => k.key === key && k.genre === genre))];
-    const matched = opportunities(body).filter(item => windows.some(window => window.opportunityId === item.id));
-    const topNotice = detailRiskAlertHtml(windowRiskEvidence(body, windows), windows.map(window => window.range));
     const dataNote = detailDataNoteHtml(opportunityDataNotes(body, matched, windows));
-    return `<section class="advice-detail" data-advice-genre="${genre}" data-advice-origin="${e(body.mode)}">${detailShellHtml(`${genreNames[genre]} · 本题材气象依据与参考知识`, journalIdentity(journal), [
-        { id: 'windows', label: '相关时段', content: genreStateHtml(item, body) + activeSchedule + pastScheduleDisclosure(groups.past, groups.pastCount, !groups.active) },
-        { id: 'goals', label: '目标模型评估', content: goals || paragraph('暂无已评估的拍摄目标。') },
+    return `<section class="advice-detail" data-advice-genre="${genre}" data-advice-origin="${e(body.mode)}">${detailShellHtml(`${genreNames[genre]} · 气象依据与参考知识`, journalIdentity(journal), [
+        { id: 'windows', label: '相关时段', content: schedule + otherGoals },
         { id: 'knowledge', label: '参考知识', content: knowledgeHtml(body, references) || paragraph('本题材暂无引用条目。') },
-    ], { topNotice, dataNote })}</section>`;
+    ], { topNotice: detailRiskSummaryHtml(banner), dataNote })}</section>`;
 }
 
 export function journalLightHtml(journal: ReadableJournal) {

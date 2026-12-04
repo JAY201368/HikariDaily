@@ -15,6 +15,8 @@ export const PHOTOGRAPHY_GOALS: Record<PhotographyGoal, GoalDefinition> = {
   "street-colour": { genre: "street", title: "柔光街头色彩", action: "用招牌、衣服和建筑色块组织街头人物关系。", alternative: "贴近门窗和店面拍生活细节。" },
   "blue-city": { genre: "street", title: "蓝调城市轮廓", action: "把深蓝天空留在建筑之间，稳住相机记录城市轮廓。", alternative: "靠近明亮店面拍人物剪影。" },
 };
+export const BLUE_CITY_REASON = '蓝调时段可用偏冷的天光衬出建筑剪影。';
+
 export function goalDirectState(goal: PhotographyGoal, light: EvidenceLight): string {
   switch (goal) {
     case "distant-layers": return light.transparency.value ?? "unknown";
@@ -62,6 +64,6 @@ export function matchPhotographyGoals(light: EvidenceLight, readings: EvidenceRe
     ["直射与太阳位置支持街头投影和明暗交界。"]);
   add("rain-reflections", !!wet, 4, ["时段预报有小到中等降水，可寻找雨中街面反光。"], [rain], ["降水量来自预报；地面积水、铺装反光和路灯状态未提供。"]);
   add("street-colour", daylight && diffuse, 3, ["漫射光减弱浓重投影，适合色块与人物关系。"]);
-  add("blue-city", light.phase === "blue", 4, ["时段位于计算的蓝调范围内，天空与城市轮廓形成色调关系。"]);
+  add("blue-city", light.phase === "blue", 4, [BLUE_CITY_REASON]);
   return matches;
 }

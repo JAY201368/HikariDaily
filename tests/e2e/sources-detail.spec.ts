@@ -134,14 +134,15 @@ test('the colophon keeps its heading and restores source record focus inside the
   await parent.locator('[data-toc-target="providers"]').click();
   const heading=parent.getByRole('heading',{name:'来源状态'});
   await expect(heading).toBeFocused();
+  const section=parent.locator('[data-detail-section="providers"]');
   await expect.poll(async()=>{
-   const title=await heading.boundingBox(),bar=await header.boundingBox();
-   return title!.y-bar!.y-bar!.height;
-  }).toBeGreaterThanOrEqual(0);
+   const target=await section.boundingBox(),bar=await header.boundingBox();
+   return Math.abs(target!.y-bar!.y-bar!.height-14);
+  }).toBeLessThan(2);
  }
  for(let i=0;i<b.sources.length;i++){
   const name=parent.locator(`[data-source-record="${i}"]`);
-  await name.evaluate(button=>button.scrollIntoView({block:'center'}));
+  await name.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
   const top=await parent.evaluate(n=>n.scrollTop);
   await name.click();await expect(record).toBeVisible();
   await expect(header).toContainText('来源详情');

@@ -534,6 +534,11 @@ describe('shared sources and static reading', () => {
   const window = journal.body.timeline.windows[0];
   expect(staticHtml).toContain('.static-reading .timeline-filter-bar');
   expect(staticHtml).toContain(`class="window-time-chip schedule-slot-chip" data-detail="window-${window.id}"`);
+  const advice = staticHtml.slice(staticHtml.indexOf('id="static-advice-landscape"'), staticHtml.indexOf('id="static-timeline"'));
+  expect(advice).toContain('风光 · 气象依据与参考知识');
+  expect(advice).toContain('class="schedule-rating"');
+  expect(advice).toMatch(/<a class="window-time-chip schedule-slot-chip" [^>]+href="#static-windows?-/u);
+  expect(advice).not.toMatch(/目标模型评估|detail-goal-times/u);
   expect(staticHtml).toContain(`href="#static-window-${window.id}"`);
   expect(staticHtml).toContain(`id="static-window-${window.id}"`);
   const groups = [...new Set([...staticHtml.matchAll(/href="#(static-windows?-[^"]+)"/g)].map(([, id]) => id))];
