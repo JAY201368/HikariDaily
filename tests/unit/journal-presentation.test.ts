@@ -826,8 +826,13 @@ describe('shared journal presentation', () => {
         const journal = await f.readable();
         const read = journal, observer = read.observer;
         const temperature = observer.series.find(series => series.field === 'temperature')!;
-        const peer = { ...temperature, id: 'peer-temperature', sourceId: 'peer-source' };
-        observer.series.push(peer);
+        temperature.sourceId = 'open-meteo-ecmwf-ifs';
+        const peer = { ...temperature, id: 'peer-temperature', sourceId: 'met-norway', provider: 'MET Norway' };
+        const future = { ...temperature, id: 'future-series', sourceId: 'future-provider-v2', provider: '未来预报' };
+        observer.series.push(peer, future);
+        read.weather.sources = [
+            { ...read.weather.sources[0], id: `${temperature.sourceId}:${temperature.model}`, provider: 'Open-Meteo' },
+        ];
         temperature.nativeStepSeconds = null;
         temperature.outputStepSeconds = 600;
         temperature.samples[0].state = 'stale';
@@ -835,11 +840,12 @@ describe('shared journal presentation', () => {
         const comparison = {
             id: 'temperature-divergence', evidenceIds: [temperature.id, peer.id] as [string, string],
             field: 'temperature', pointId: observer.pointId, validTime: temperature.samples[0].validTime,
-            validRange: null, difference: 6, diverged: true, threshold: 4, independent: true, commonUpstream: [],
+            validRange: null, difference: 6, diverged: true, threshold: 4,
+            independent: false, commonUpstream: ['ecmwf-ifs', 'noaa-gfs', 'cams'],
         };
         observer.comparisons = [comparison,
             { ...comparison, id: 'second-divergence', difference: 4, validTime: temperature.samples[1].validTime },
-            { ...comparison, id: 'unknown-threshold', difference: 3, diverged: null, threshold: null },
+            { ...comparison, id: 'unknown-threshold', evidenceIds: [future.id, 'missing-series'], difference: 3, diverged: null, threshold: null, independent: true, commonUpstream: [] },
         ];
         const sources = journalSourcesHtml(read, { providers: '', dataNote: '', credits: '' });
         const sunsetDetail = journalSunsetHtml(read);
@@ -863,8 +869,9 @@ describe('shared journal presentation', () => {
         expect(sources).not.toContain('观测点预报序列');
         expect(sources).not.toContain('1000–100 hPa');
         expect(sources).not.toContain('技术记录');
-        expect(sources).toContain('气温 · synthetic-gfs 与 peer-source：显著分歧 2 次 · 最大差值 6 °C（00:00）');
-        expect(sources).toContain('分歧阈值未设定 1 次 · 最大差值 3 °C');
+        expect(sources).toContain('气温 · 高分辨率气象预报 与 交叉核对预报：显著分歧 2 次 · 最大差值 6 °C（00:00） · 共同上游 ECMWF IFS、NOAA GFS、CAMS');
+        expect(sources).toContain('气温 · 未来预报 与 来源未提供：分歧阈值未设定 1 次 · 最大差值 3 °C');
+        expect(sources).not.toMatch(/open-meteo-ecmwf-ifs|met-norway|ecmwf-ifs|future-provider-v2|missing-series/);
         expect(sources).toContain('1 组来源有显著分歧 · 1 组来源比较未设分歧阈值');
     });
 

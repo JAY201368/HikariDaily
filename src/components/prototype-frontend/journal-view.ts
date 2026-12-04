@@ -17,7 +17,7 @@ import {
     roundSunsetBearing, sunsetCompassSvg, sunsetElevationHtml, sunsetHeatmapHtml, timelineLegendHtml, windowStatusNames,
 } from './journal-graphics';
 import { contrastLabel, lightCharacterLabel, transparencyLabel } from './journal-format';
-import { anomaliesHtml, anomalyRanges, fieldKeys, fieldNames, hourMetric } from './sources-view';
+import { anomaliesHtml, anomalyRanges, fieldKeys, fieldNames, groupedAnomalyRows, hourMetric, sourceRole } from './sources-view';
 import { buildUnifiedWindowSlots, chronological, isDeterministicRiskNotice, opportunities,
     riskMessage, scheduleReasonReader, windowLevels, type UnifiedWindowSlot } from './journal-windows';
 type Body = NonNullable<SharedJournalRead['body']>;
@@ -815,8 +815,15 @@ const evidenceFieldName = (field: string, pressureHpa: number | null = null) => 
     const label = Object.hasOwn(evidenceFieldNames, field) ? evidenceFieldNames[field] : `指标 ${field}`;
     return pressureHpa === null ? label : `${label}（${pressureHpa} hPa）`;
 };
-function observerComparisons(observer: Observer) {
+function observerComparisons(observer: Observer, sources: ReadableJournal['weather']['sources']) {
     const seriesById = new Map(observer.series.map(series => [series.id, series]));
+    const sourcesById = new Map(sources.map(source => [source.id, source]));
+    const sourceLabel = (series: Observer['series'][number] | undefined) => {
+        if (!series) return '来源未提供';
+        const { sourceId, model, provider } = series;
+        const source = sourcesById.get(`${sourceId}:${model}`) ?? sourcesById.get(sourceId);
+        return sourceRole(source ?? { id: sourceId, kind: 'forecast', provider });
+    };
     type Comparison = Observer['comparisons'][number];
     const groups = new Map<string, { peak: Comparison; count: number }>();
     for (const comparison of observer.comparisons) {
@@ -832,13 +839,14 @@ function observerComparisons(observer: Observer) {
     return [...groups.values()].map(({ peak, count }) => {
         const [left, right] = peak.evidenceIds.map(id => seriesById.get(id));
         const field = evidenceFieldName(peak.field, left?.pressureHpa);
-        const sources = [left?.sourceId, right?.sourceId].map((source, i) => source ?? peak.evidenceIds[i]).join(' 与 ');
+        const sourceNames = [sourceLabel(left), sourceLabel(right)].join(' 与 ');
         const when = peak.validRange ? range(peak.validRange) : time(peak.validTime);
         const amount = Number(peak.difference.toPrecision(4));
         const unit = left?.unit && left.unit !== '1' ? ` ${left.unit}` : '';
         const status = peak.diverged ? '显著分歧' : '分歧阈值未设定';
-        const lineage = peak.independent ? '' : ` · 共同上游 ${peak.commonUpstream.join('、')}`;
-        const text = `${field} · ${sources}：${status} ${count} 次 · 最大差值 ${amount}${unit}（${when}）${lineage}`;
+        const upstreamNames = peak.commonUpstream.map(id => id.replace(/[-_]+/g, ' ').toUpperCase());
+        const lineage = !peak.independent && upstreamNames.length ? ` · 共同上游 ${upstreamNames.join('、')}` : '';
+        const text = `${field} · ${sourceNames}：${status} ${count} 次 · 最大差值 ${amount}${unit}（${when}）${lineage}`;
         return { diverged: peak.diverged === true, text };
     });
 }
@@ -861,11 +869,14 @@ export function journalSourcesHtml(journal: ReadableJournal, sections: SourcesSe
         return `<li>${e(text)}${impacted ? ` <small>影响：${impacted}</small>` : ''}</li>`;
     });
     const ranges = anomalyRanges(journal);
-    const comparisons = observerComparisons(journal.observer);
+    const comparisons = observerComparisons(journal.observer, weather.sources);
     const normal = weather.sources.filter(source => source.status === 'ok').length;
     const total = weather.sources.length;
-    const old = ranges.filter(item => item.state === 'stale').length;
-    const missingOrConflicting = ranges.length - old;
+    let old = 0, missingOrConflicting = 0;
+    for (const row of groupedAnomalyRows(ranges)) {
+        if (row.state === 'stale') old += row.spans.length;
+        else missingOrConflicting += row.spans.length;
+    }
     const disagreements = comparisons.filter(item => item.diverged).length;
     const unchecked = comparisons.length - disagreements;
     const state = weather.state === 'ready' && (normal < total || ranges.length || disagreements) ? 'partial' : weather.state;

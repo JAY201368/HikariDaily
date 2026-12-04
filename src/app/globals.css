@@ -1239,6 +1239,12 @@ dialog{overflow-x:hidden}
 .journal-paper .paper-action-primary:hover,.detail-main .paper-action-primary:hover{background:var(--ctrl-primary-bg-hover);border-color:var(--ctrl-primary-bg-hover)}
 .detail-main .table-open-btn,.sources-sheet .table-open-btn,.sources-sheet [data-source-jump],.dialog-top .dialog-back,.source-tools button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:28px;padding:3px 9px;border:1px solid var(--ctrl-border);border-radius:var(--ctrl-radius);background:var(--ctrl-bg);color:var(--ctrl-ink);font:600 12px/1.35 var(--sans);text-decoration:none;white-space:nowrap;cursor:pointer}
 .detail-main .table-open-btn:hover,.sources-sheet .table-open-btn:hover,.sources-sheet [data-source-jump]:hover,.dialog-top .dialog-back:hover,.source-tools button:hover{background:var(--ctrl-bg-hover);border-color:var(--ctrl-border-strong);color:var(--ink)}
+.anomaly-span-list{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+.sources-sheet .source-table--plain .table-open-btn{
+ background:none;border:0;padding:2px 0;color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums;
+ text-decoration:underline;text-decoration-color:#27251f59;text-underline-offset:3px;
+}
+.sources-sheet .source-table--plain .table-open-btn:is(:hover,:focus-visible){color:var(--red);text-decoration-color:currentColor}
 .source-tools .source-filter-toggle[aria-pressed=true]{background:var(--ctrl-primary-bg);color:var(--ctrl-primary-ink);border-color:var(--ctrl-primary-bg)}
 .journal-page-content .window-time-chip,.journal-candidate-list .window-time-chip,.detail-main .window-time-chip,.journal-guide-windows .window-time-chip{min-height:26px;padding:3px 8px;border:1px solid var(--ctrl-border);border-radius:var(--ctrl-radius);background:var(--ctrl-bg);color:var(--ctrl-ink);font:600 11px/1.4 var(--mono)}
 .journal-page-content .window-time-chip:hover,.journal-candidate-list .window-time-chip:hover,.detail-main .window-time-chip:hover,.journal-guide-windows .window-time-chip:hover{background:var(--ctrl-bg-hover);border-color:var(--ctrl-border-strong);color:var(--ink)}
@@ -1619,6 +1625,9 @@ html[data-input-modality="pointer"] :is(button,a,summary,[tabindex],.hours-scrol
   .mobile-portrait .source-table--hourly [data-source-cell=light] {justify-content:flex-start}
   .mobile-portrait .sources-catalog .source-name {min-height:44px;display:inline-flex;align-items:center}
   .mobile-portrait .sources-sheet .paper-action,.mobile-portrait .detail-main .table-open-btn,.mobile-portrait .sources-credits a {min-height:44px}
+  .mobile-portrait .journal-sources .source-table--plain thead th:first-child {width:22%}
+  .mobile-portrait .journal-sources .source-table--plain thead th:last-child {width:29%}
+  .mobile-portrait .journal-sources .source-table--plain tbody td:last-child {word-break:keep-all}
   .mobile-portrait .sources-credits dd>span {flex-basis:100%}
   .mobile-portrait :is(.source-tools,.source-groups) button {min-height:44px;padding-inline:12px}
   .mobile-portrait #detail:has(.source-data) {scroll-padding-top:calc(var(--dialog-heading-height, 60px) + 40px)}

@@ -5,6 +5,9 @@ import { browserJournal, openBagSources, openBrowserJournal } from '../fixtures/
 test('source tables, evidence, return state and real mouse entry',async({page},info)=>{
  const result=browserJournal(),b=result.journal.weather;
  b.hours[0].weather.temperature={value:null,state:'missing',sourceIds:[],notes:['测试缺失气温']};
+ const cloudConflicts=[3,4,5,7,8,9,10,11,12,13,14,15,21,22,23];
+ for(const hour of cloudConflicts)
+  b.hours[hour].weather.cloudTotal={value:48,state:'conflict',sourceIds:[b.sources[0].id],notes:[`时段差值 ${hour} 个百分点`]};
  const {start,end}=b.hours[0];
  b.hours[0].risks=[{code:'strong-wind',message:'测试阵风',start,end,sourceIds:[b.sources[0].id]}];
  await openBrowserJournal(page,result);
@@ -18,18 +21,32 @@ test('source tables, evidence, return state and real mouse entry',async({page},i
  await expect(dialog.locator('[data-detail-section="credits"]')).toHaveCSS('border-top-width','1px');
  await expect(dialog.locator('.sources-credits a[target="_blank"][rel="noreferrer"]')).toHaveCount(4);
  await expect(dialog.locator('.source-table--plain thead th')).toHaveCount(3);
+ const cloudRow=dialog.locator('.source-table--plain tbody tr').filter({
+  has:page.getByRole('rowheader',{name:'总云量',exact:true}),
+  hasText:'来源分歧',
+ });
+ await expect(cloudRow).toHaveCount(1);
+ await expect(cloudRow).toContainText('共 15 小时 · 来源分歧');
+ await expect(cloudRow.getByRole('button')).toHaveText(['03:00–06:00 →','07:00–16:00 →','21:00–00:00（次日） →']);
  if(info.project.name!=='wide'){
+  const errata=dialog.locator('.source-table-scroll:has(.source-table--plain)');
+  expect(await errata.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
   for(const control of await dialog.locator('.paper-action,.table-open-btn,.sources-credits a').all())
    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
  }
  await mkdir('/tmp/hikari-sources-tables',{recursive:true});
  await page.screenshot({path:`/tmp/hikari-sources-tables/${info.project.name}-overview.png`});
- const jump=dialog.locator('[data-source-jump]').first();
- if(await jump.count()){
-  const key=await jump.getAttribute('data-source-jump');await jump.click();
-  await expect(dialog.locator(`[data-source-cell="${key}"]`).first()).toBeVisible();
-  await dialog.locator('.dialog-top [data-source-back="overview"]').click();await expect(jump).toBeFocused();
+ const jump=cloudRow.getByRole('button',{name:'07:00–16:00 →'});
+ await expect(jump).toHaveCSS('border-top-width','0px');
+ if(info.project.name==='wide'){
+  await jump.hover();
+  await expect(jump).toHaveCSS('color','rgb(148, 59, 45)');
  }
+ await jump.click();
+ await expect(dialog.locator('[data-source-cell="cloudTotal"][data-source-hour="7"]')).toBeFocused();
+ await dialog.locator('.dialog-top [data-source-back="overview"]').click();
+ await expect(jump).toBeFocused();
+ await page.screenshot({path:`/tmp/hikari-sources-tables/${info.project.name}-errata.png`});
  await dialog.locator('[data-source-jump="temperature"]').first().click();
  await expect(dialog.locator('tbody tr')).toHaveCount(24);
  const toolbar=dialog.locator('.source-toolbar');

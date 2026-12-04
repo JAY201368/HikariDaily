@@ -25,7 +25,7 @@ export const groupFor = (key:FieldKey):SourceGroup => sourceGroups.find(g=>(g.fi
 export const sourceStates = {ok:'有效',missing:'缺失',stale:'旧数据',conflict:'来源分歧'};
 export const sourceTime = (v:string|null) => v ? `${shanghaiIso(v).slice(0,19).replace('T',' ')} 北京时间` : '未提供';
 
-export function sourceRole(source: Source) {
+export function sourceRole(source: Pick<Source, 'id' | 'kind' | 'provider'>) {
  const id = source.id.split(':')[0];
  if (source.kind === 'astronomical' || id === 'suncalc') return '太阳角度与光时推算';
  if (id === 'met-norway') return '交叉核对预报';
@@ -48,6 +48,28 @@ export function anomalyRanges(b:ReadableJournal){
  }
  return result;
 }
+
+type AnomalyRange = ReturnType<typeof anomalyRanges>[number];
+type AnomalySpan = Pick<AnomalyRange, 'start' | 'end'>;
+type AnomalyRow = Pick<AnomalyRange, 'key' | 'state'> & { spans: AnomalySpan[]; totalHours: number };
+
+export function groupedAnomalyRows(ranges: readonly AnomalyRange[]) {
+ const rows = new Map<string, AnomalyRow>();
+ for (const { key, state, start, end } of ranges) {
+  const id = `${key}:${state}`;
+  let row = rows.get(id);
+  if (!row) {
+   row = { key, state, spans: [], totalHours: 0 };
+   rows.set(id, row);
+  }
+  const previous = row.spans.at(-1);
+  if (previous?.end === start) previous.end = end;
+  else row.spans.push({ start, end });
+  row.totalHours += end - start;
+ }
+ return [...rows.values()];
+}
+
 export function varyingSource(b:ReadableJournal,key:FieldKey){return new Set(b.weather.hours.map(h=>JSON.stringify([...hourMetric(h,key).sourceIds].sort()))).size>1;}
 export function sourceRows(b:ReadableJournal,group:SourceGroup,onlyAnomalies=false){
  const fields=sourceGroups.find(g=>g.id===group)!.fields;
@@ -91,8 +113,17 @@ function sourceInfo(b:ReadableJournal,id:string,heading=true){
   <a href="${e(s.attributionUrl)}"${linkTarget}>来源与署名说明 ↗</a>
  </section>`;
 }
-export function anomaliesHtml(b:ReadableJournal,ranges:ReturnType<typeof anomalyRanges>){
- return ranges.length?`<div class="source-table-scroll"><table class="source-table source-table--plain"><caption>逐项缺失、旧数据与来源分歧</caption><thead><tr><th scope="col">指标</th><th scope="col">涉及时段</th><th scope="col">情况</th></tr></thead><tbody>${ranges.map(r=>`<tr><th scope="row"><button type="button" class="table-open-btn" data-source-jump="${r.key}" data-source-hour="${r.start}">${fieldNames[r.key]} →</button></th><td>${span({start:b.weather.hours[r.start].start,end:b.weather.hours[r.end-1].end})}</td><td>${r.end-r.start} 个小时 · ${sourceStates[r.state]}</td></tr>`).join('')}</tbody></table></div>`:'<p>各项小时指标均有效。</p>';
+export function anomaliesHtml(b: ReadableJournal, ranges: readonly AnomalyRange[]) {
+ if (!ranges.length) return '<p>各项小时指标均有效。</p>';
+ const rows = groupedAnomalyRows(ranges).map(({ key, state, spans, totalHours }) => {
+  const buttons = spans.map(({ start, end }) => {
+   const label = span({ start: b.weather.hours[start].start, end: b.weather.hours[end - 1].end });
+   return `<button type="button" class="table-open-btn" data-source-jump="${key}" data-source-hour="${start}">${label} →</button>`;
+  }).join('');
+  const hours = spans.length > 1 ? `共 ${totalHours} 小时` : `${totalHours} 个小时`;
+  return `<tr><th scope="row">${fieldNames[key]}</th><td><div class="anomaly-span-list">${buttons}</div></td><td>${hours} · ${sourceStates[state]}</td></tr>`;
+ }).join('');
+ return `<div class="source-table-scroll"><table class="source-table source-table--plain"><caption>逐项缺失、旧数据与来源分歧</caption><thead><tr><th scope="col">指标</th><th scope="col">涉及时段</th><th scope="col">情况</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 export function sourceTableHtml(b:ReadableJournal,group:SourceGroup='weather',onlyAnomalies=false,selected=0,interactive=true){
  const g=sourceGroups.find(g=>g.id===group)!;

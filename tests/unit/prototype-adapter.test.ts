@@ -453,8 +453,8 @@ describe('source reading sheet',()=>{
   b.observer.comparisons=[];
   for(const hour of b.weather.hours)
    for(const metric of [...Object.values(hour.weather),...Object.values(hour.air)])metric.state='ok';
-  for(const hour of b.weather.hours.slice(0,2))
-   hour.weather.temperature={value:null,state:'missing',sourceIds:[],notes:['缺少气温预报']};
+  for(const [index,hour] of b.weather.hours.slice(0,2).entries())
+   hour.weather.temperature={value:null,state:'missing',sourceIds:[],notes:[`缺少气温预报 ${index}`]};
   b.weather.hours[2].weather.humidity.state='conflict';
   b.weather.hours[3].weather.windSpeed.state='stale';
   const {document}=parseHTML(detailHtml(b,'sources',0));
@@ -466,7 +466,8 @@ describe('source reading sheet',()=>{
   expect(values[0]).toContain(`部分数据可用 · ${sourceCount-1}/${sourceCount} 项来源正常 · 2 段小时数据缺失或分歧 · 1 段小时数据为旧数据`);
   expect(values.slice(2)).toEqual(['08:30','2026-01-01 23:58']);
   expect(document.querySelectorAll('.source-table--plain thead th')).toHaveLength(3);
-  expect(document.querySelector('.source-table--plain th[scope="row"] button[data-source-jump="temperature"]')?.textContent).toBe('气温 →');
+  expect(document.querySelector('.source-table--plain th[scope="row"]')?.textContent).toBe('气温');
+  expect(document.querySelector('.anomaly-span-list button[data-source-jump="temperature"][data-source-hour="0"]')?.textContent).toBe('00:00–02:00 →');
  });
  it('labels live and legacy providers by their role and compacts the catalogue clocks',()=>{
   const b=structuredClone(shanghaiJournal),base=b.weather.sources[0];
@@ -517,6 +518,7 @@ describe('shared sources and static reading', () => {
   const b = journal;
   b.weather.hours[0].weather.temperature.value = null;
   b.weather.hours[0].weather.temperature.state = 'missing';
+  b.weather.hours[1].weather.temperature={value:null,state:'missing',sourceIds:[],notes:['缺少下一小时气温']};
   const sources = detailHtml(b,'sources',8);
   for (const value of ['class="detail-shell"', '当前版本', '署名与使用许可', 'CC BY 4.0', 'data-source-table', 'data-source-record="0"', 'data-source-jump="temperature"'])
    expect(sources).toContain(value);
@@ -526,7 +528,8 @@ describe('shared sources and static reading', () => {
   expect(staticHtml).toContain('.static-reading .detail-shell{display:block}');
   expect(staticHtml).toContain('href="#static-source-0"');
   expect(staticHtml).toContain('id="static-source-0"');
-  expect(staticHtml).toContain('href="#hour-0"');
+  expect(staticHtml).toContain('<a class="table-open-btn" href="#hour-0">00:00–02:00 →</a>');
+  expect(staticHtml).not.toContain('data-source-jump="temperature"');
   expect(staticHtml).toContain('href="#static-hours"');
   const window = journal.body.timeline.windows[0];
   expect(staticHtml).toContain('.static-reading .timeline-filter-bar');

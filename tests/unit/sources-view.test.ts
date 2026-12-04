@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
 import { parseHTML } from 'linkedom';
 import { shanghaiJournal } from '../fixtures/shanghai-journal/journal';
-import { fieldKeys,anomalyRanges,sourceRows,tableValue,varyingSource,sourceMetricHtml,sourceTableHtml,hourMetric } from '../../src/components/prototype-frontend/sources-view';
+import { fieldKeys,anomaliesHtml,anomalyRanges,sourceRows,tableValue,varyingSource,sourceMetricHtml,sourceTableHtml,hourMetric } from '../../src/components/prototype-frontend/sources-view';
 describe('source display model',()=>{
  it('covers all normalized fields and keeps 24 hours without mutating input',()=>{
   const b=structuredClone(shanghaiJournal),before=JSON.stringify(b);
@@ -14,6 +14,29 @@ describe('source display model',()=>{
   for(const h of b.weather.hours)h.weather.temperature={value:10,state:'ok',notes:[],sourceIds:['x']};
   for(const [i,note] of [[0,'A'],[1,'A'],[3,'A'],[4,'B']] as const)b.weather.hours[i].weather.temperature={value:null,state:'missing',notes:[note],sourceIds:[]};
   expect(anomalyRanges(b).filter(r=>r.key==='temperature').map(r=>[r.start,r.end])).toEqual([[0,2],[3,4],[4,5]]);
+ });
+ it('prints one row per metric and state with continuous spans across different hourly notes',()=>{
+  const b=structuredClone(shanghaiJournal);
+  for(const h of b.weather.hours)h.weather.cloudTotal.state='ok';
+  const conflictHours=[3,4,5,7,8,9,10,11,12,13,14,15,21,22,23];
+  for(const hour of conflictHours)
+   Object.assign(b.weather.hours[hour].weather.cloudTotal,{state:'conflict',notes:[`差值 ${hour} 个百分点`]});
+  b.weather.hours[6].weather.cloudTotal.state='stale';
+  const ranges=anomalyRanges(b).filter(r=>r.key==='cloudTotal');
+  expect(ranges.filter(r=>r.state==='conflict')).toHaveLength(15);
+  const before=structuredClone(ranges);
+  const {document}=parseHTML(anomaliesHtml(b,ranges));
+  const rows=[...document.querySelectorAll('tbody tr')];
+  expect(rows).toHaveLength(2);
+  expect(rows[0].querySelector('th')?.textContent).toBe('总云量');
+  const spans=[...rows[0].querySelectorAll('.anomaly-span-list button')];
+  expect(spans.map(button=>[button.getAttribute('data-source-hour'),button.textContent])).toEqual([
+   ['3','03:00–06:00 →'],['7','07:00–16:00 →'],['21','21:00–00:00（次日） →'],
+  ]);
+  expect(rows[0].lastElementChild?.textContent).toBe('共 15 小时 · 来源分歧');
+  expect(rows[1].lastElementChild?.textContent).toBe('1 个小时 · 旧数据');
+  expect(ranges).toEqual(before);
+  expect(sourceMetricHtml(b,4,'cloudTotal')).toContain('差值 4 个百分点');
  });
  it('keeps zero, null, old values, conflicts and source changes distinct',()=>{
   const m={value:0,state:'ok' as const,notes:[],sourceIds:['x'],alternatives:[{sourceId:'y',value:8}]};
