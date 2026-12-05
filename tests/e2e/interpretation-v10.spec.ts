@@ -108,7 +108,9 @@ test('shared edition has two editorial columns, aligned tracks, real sunset and 
   const guideChip = newspaper.locator('.journal-guide-windows .window-time-chip').first();
   const guideKey = await guideChip.getAttribute('data-detail');
   await expect(newspaper.locator(`.tl-opp-bar[data-detail="${guideKey}"]`)).toHaveCount(1);
-  await guideChip.focus();await page.keyboard.press('Enter');
+  await guideChip.evaluate(chip => chip.scrollIntoView({ block: 'nearest', behavior: 'instant' }));
+  await expect(guideChip).toBeInViewport();
+  await guideChip.press('Enter');
   await expect(page.locator('#detail')).toBeVisible();
   await expect(page.locator('#detail-body .detail-kpi-grid')).toHaveCount(1);
   await route.update(browserJournal({edition:2,now:'2026-11-17T00:02:00Z'}));
@@ -607,7 +609,7 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
       arrow.right <= node.getBoundingClientRect().right;
   })).toBe(true);
   await singleRow.getByRole('rowheader').click();
-  await expect(dialog.getByRole('heading', { name:'时段概览' })).toBeVisible();
+  await expect(dialog.locator('.detail-window-strip')).toBeVisible();
   await dialog.locator('#detail-back').press('Enter');
   await expect(single).toBeFocused();
   await single.press('Enter');
@@ -664,7 +666,7 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
   await entry.scrollIntoViewIfNeeded();
   const before = await dialog.evaluate(node => node.scrollTop);
   await entry.press('Enter');
-  await expect(dialog.getByRole('heading', { name:'时段概览' })).toBeVisible();
+  await expect(dialog.locator('.detail-window-strip')).toBeVisible();
   await expect(dialog.locator('.detail-risk-list')).toHaveCount(1);
   const risk = dialog.locator('[data-detail-section="overview"] .detail-risk-list[role="note"]');
   await expect(risk.locator('p.detail-risk-item')).toContainText('户外健康提示 · 07:00–09:00 空气不健康（美国标准 AQI 151–158）');
@@ -701,7 +703,7 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
   await expect(page.locator('[data-journal-edition]')).toHaveAttribute('data-journal-edition','synthetic-edition-3');
   const disclosure = segments.locator('details.detail-segments-disclosure');
   const summary = disclosure.locator('summary');
-  await expect(summary).toHaveText('展开全部 6 个子时段明细');
+  await expect(summary).toHaveText('展开全部 6 个子时段明细', { useInnerText: true });
   await expect(disclosure).toHaveJSProperty('open', false);
   await expect(disclosure).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(disclosure).toHaveCSS('border-top-width', '0px');
@@ -715,6 +717,7 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
   await captureDetail(page, 'window-disclosure');
   await summary.press('Enter');
   await expect(summary).toBeFocused();
+  await expect(summary).toHaveText('收起全部 6 个子时段明细', { useInnerText: true });
   await expect(summary).toHaveCSS('border-bottom-width', '1px');
   await expect(segmentTable).toBeVisible();
   await expect(segmentTable.locator('tbody tr')).toHaveCount(6);
@@ -730,6 +733,53 @@ test('T03 filters both timeline groups and keeps the selection on issue refresh'
   await expect(opener).toBeFocused();
 });
 
+test('slot detail fits the first screen and returns from the selected weather hour', async ({ page }, testInfo) => {
+  if (testInfo.project.name === 'narrow') await page.setViewportSize({ width: 360, height: 800 });
+  const result = browserJournal({ now: '2026-11-17T00:58:00Z', aqiByHour: { 8: 151, 9: 158 } });
+  const window = result.journal.body.timeline.windows.find(w => w.status === 'ongoing' && w.segments!.length >= 6)!;
+  const blocked = result.journal.body.timeline.windows.find(w => w.genre === 'portrait' && w.status === 'ongoing')!;
+  Object.assign(blocked, { qualification: 'blocked', blockers: ['预报阵风超过10.7米/秒，暂停推荐该时段。'] });
+  result.journal.projection.windows = result.journal.body.timeline.windows;
+  await openBrowserJournal(page, result);
+  const opener = page.locator(`#newspaper .tl-opp-bar[data-window-id="${window.id}"]`);
+  await opener.press('Enter');
+  const dialog = page.locator('#detail');
+  const timeline = dialog.getByRole('img', { name: /08:00–10:00 健康提示.*08:58 当前北京时间/u });
+  await expect(timeline).toBeInViewport();
+  await expect(dialog.locator('.detail-toc, [data-detail-section="overview"] h3')).toHaveCount(0);
+  await expect(dialog.locator('.detail-window-lead')).toHaveCSS('font-size', '20px');
+  expect(await timeline.locator('.detail-strip-ticks time:visible').evaluateAll(nodes =>
+    nodes.every((node, i) => i === 0 || nodes[i - 1].getBoundingClientRect().right < node.getBoundingClientRect().left))).toBe(true);
+  expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  await captureDetail(page, `slot-${testInfo.project.name}`);
+
+  const summary = dialog.locator('.detail-segments-disclosure > summary');
+  await expect(summary.locator('.disclosure-closed')).toBeVisible();
+  await expect(summary.locator('.disclosure-open')).toBeHidden();
+  if (page.viewportSize()!.width < 768) expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await summary.press('Enter');
+  await expect(summary.locator('.disclosure-closed')).toBeHidden();
+  await expect(summary.locator('.disclosure-open')).toBeVisible();
+  await expect(summary).toHaveCSS('outline-width', '2px');
+  await expect(dialog.locator('tr[aria-current="time"]')).toContainText('AQI 151');
+  expect(await dialog.evaluate(node => node.querySelector('.detail-data-table')!.getBoundingClientRect().right <= node.getBoundingClientRect().right)).toBe(true);
+  const exit = dialog.getByRole('link', { name: '查看逐时气象明细 →' });
+  await exit.press('Enter');
+  await expect(dialog.getByRole('heading', { name: '24 小时天气与光线' })).toBeVisible();
+  const hour = Number(window.range.start.slice(11, 13));
+  await expect(dialog.locator(`[data-hour-detail="${hour}"]`)).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: '← 返回时段详情' }).press('Enter');
+  await expect(exit).toBeFocused();
+  await expect(summary.locator('.disclosure-open')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+  await page.locator(`#newspaper .tl-opp-bar[data-window-id="${blocked.id}"]`).press('Enter');
+  await expect(dialog.locator('[data-strip-base="blocked"]')).toBeInViewport();
+  await expect(dialog.locator('.detail-risk-item').first()).toContainText('预报阵风超过10.7米/秒');
+  await expect(dialog.locator('.detail-window-meta [data-state-tone="good"]')).toHaveCount(0);
+  await captureDetail(page, `slot-blocked-${testInfo.project.name}`);
+});
+
 test('advice time links and full-row clicks restore the same focus on Back', async ({ page }) => {
   await openBrowserJournal(page);
   const opener = await openChapterEvidence(page,'landscape');
@@ -737,13 +787,13 @@ test('advice time links and full-row clicks restore the same focus on Back', asy
   const row = dialog.locator('.window-schedule-table tr[data-single-slot]:visible').first();
   const chip = row.locator('.window-time-chip');
   await row.getByRole('rowheader').click();
-  await expect(dialog.getByRole('heading', { name:'时段概览' })).toBeVisible();
+  await expect(dialog.locator('.detail-window-strip')).toBeVisible();
   const back = dialog.locator('.dialog-top #detail-back');
   await expect(back).toHaveText('← 返回风光气象依据');
   await back.click();
   await expect(chip).toBeFocused();
   await chip.press('Enter');
-  await expect(dialog.getByRole('heading', { name:'时段概览' })).toBeVisible();
+  await expect(dialog.locator('.detail-window-strip')).toBeVisible();
   await back.click();
   await expect(chip).toBeFocused();
   await page.keyboard.press('Escape');

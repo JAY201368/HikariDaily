@@ -6,6 +6,7 @@ import { freezingRain, present, unique } from "./shared";
 const round1 = (value: number) => String(Math.round(value * 10) / 10).replace(/\.0$/, "");
 
 export const HEAVY_RAIN_MM = 5;
+export const OUTDOOR_GUST_LIMIT_MS = 10.7;
 
 const THUNDER_CODES = new Set([95, 96, 97, 99]);
 type Range = Pick<NormalizedHour, "start" | "end">;
@@ -53,12 +54,21 @@ export const excludesOutdoor = (risks: RiskNote[]) => risks.some((risk) => risk.
 export function assessRecommendationEligibility(hour: NormalizedHour) {
   const risks = assessHourRisks(hour);
   const sources = hour.riskInputs.filter(({ source }) => source.status === "ok" || source.status === "stale");
+  const weather = [{ readings: hour.weather, sourceId: null }, ...sources.map(({ weather, source }) => ({ readings: weather, sourceId: source.id }))];
+  const extraBlockerRisks: RiskNote[] = [];
+  const addBlocker = (code: RiskNote["code"], message: string,
+    field: "weatherCode" | "windGust", matches: (reading: NormalizedHour["weather"][typeof field]) => boolean) => {
+    const triggering = weather.filter(({ readings }) => matches(readings[field]));
+    if (!triggering.length) return;
+    const sourceIds = unique(triggering.flatMap(({ readings, sourceId }) => sourceId === null ? readings[field].sourceIds : [sourceId]));
+    extraBlockerRisks.push({ start: hour.start, end: hour.end, code, message, sourceIds });
+  };
+  addBlocker("heavy-rain", "预报有冻雨，取消常规户外拍摄安排。", "weatherCode", freezingRain);
+  addBlocker("strong-wind", "预报阵风超过10.7米/秒，暂停推荐该时段。", "windGust",
+    (gust) => present(gust) && gust.value > OUTDOOR_GUST_LIMIT_MS);
   const blockers = unique([
     ...risks.filter((risk) => risk.code !== "air-quality").map((risk) => risk.message),
-    ...[hour.weather, ...sources.map(({ weather }) => weather)].flatMap((weather) => [
-      ...(freezingRain(weather.weatherCode) ? ["预报有冻雨，取消常规户外拍摄安排。"] : []),
-      ...(present(weather.windGust) && weather.windGust.value > 10.7 ? ["预报阵风超过10.7米/秒，暂停推荐该时段。"] : []),
-    ]),
+    ...extraBlockerRisks.map((risk) => risk.message),
   ]);
-  return { eligible: blockers.length === 0, excluded: excludesOutdoor(risks), risks, blockers };
+  return { eligible: blockers.length === 0, excluded: excludesOutdoor(risks), risks, blockers, extraBlockerRisks };
 }

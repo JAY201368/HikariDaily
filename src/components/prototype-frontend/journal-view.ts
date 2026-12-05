@@ -1,7 +1,6 @@
 import { calculateSolarEvents, calculateSolarPosition } from '../../domain/solar';
 import { PHOTOGRAPHY_GOALS } from '../../domain/photography/evidence-opportunities';
 import { shanghaiDate } from '../../domain/time';
-import { windLevel } from '../../content/interpret/levels';
 import { PHYSICAL_SUNSET_WORDS } from '../../content/interpret/sunset-words';
 import type { Genre } from '../../domain/types';
 import type { GenreColumn } from '../../shared/journal-editorial';
@@ -18,6 +17,8 @@ import {
     roundSunsetBearing, sunsetCompassSvg, sunsetElevationHtml, sunsetHeatmapHtml, timelineLegendHtml, windowStatusNames,
 } from './journal-graphics';
 import { contrastLabel, lightCharacterLabel, transparencyLabel } from './journal-format';
+import { containsTime, slotAstronomy, slotConditions, slotHours, slotRisks, slotRiskText,
+    slotSegmentCues, slotTimelineHtml } from './journal-window-detail';
 import { anomaliesHtml, anomalyRanges, fieldKeys, fieldNames, groupedAnomalyRows, hourMetric, sourceRole } from './sources-view';
 import { buildUnifiedWindowSlots, chronological, isDeterministicRiskNotice, opportunities,
     riskMessage, scheduleReasonReader, windowLevels, type UnifiedWindowSlot } from './journal-windows';
@@ -87,7 +88,7 @@ type TocItem = { id: string; label: string };
 type DetailSection = TocItem & { content: string; subItems?: TocItem[]; hideHeading?: boolean; headingNote?: string; action?: string };
 
 function detailShellHtml(title: string, identity: string, sections: DetailSection[], {
-    stickyHeader = '', shellClass = '', topNotice = '', dataNote = '', headerMeta = '', showToc = true,
+    stickyHeader = '', shellClass = '', topNotice = '', dataNote = '', headerMeta = '', showToc = true, footer = '', titleRange = '',
 } = {}) {
     const tocLink = ({ id, label }: TocItem, current = false) =>
         `<button type="button" class="detail-toc-link" data-toc-target="${e(id)}"${current ? ' aria-current="location"' : ''}>${e(label)}</button>`;
@@ -101,9 +102,9 @@ ${visible.map((section, i) => tocLink(section, i === 0) + (section.subItems ?
         const title = `<h3 tabindex="-1">${e(label)}${headingNote ? ` <small>${e(headingNote)}</small>` : ''}</h3>`;
         return action ? `<div class="detail-section-head">${title}${action}</div>` : title;
     };
-    return `<header class="detail-header"><h2>${e(title)}</h2>${paragraph(identity, 'note')}${headerMeta}</header>
+    return `<header class="detail-header"><h2>${e(title)}${titleRange ? ` <span class="detail-window-title-range">· ${e(titleRange)}</span>` : ''}</h2>${paragraph(identity, 'note')}${headerMeta}</header>
 <div class="detail-shell${shellClass ? ` ${shellClass}` : ''}">${toc}<div class="detail-main">${stickyHeader}${topNotice}${visible.map(section => `<section id="detail-sec-${e(section.id)}" data-detail-section="${e(section.id)}">
-${sectionHeading(section)}${section.content}</section>`).join('')}${dataNote}</div></div>`;
+${sectionHeading(section)}${section.content}</section>`).join('')}${footer}${dataNote}</div></div>`;
 }
 
 function knowledgeHtml(body: Body, selected?: readonly string[]) {
@@ -402,8 +403,12 @@ function statePill(label: string, tone = 'muted') {
 }
 
 function windowStatusPill(window: Window, remainingMinutes = window.remainingMinutes) {
-    return statePill(window.status === 'ongoing' ? `进行中 · 剩 ${Math.round(remainingMinutes)} 分` : windowStatusNames[window.status],
-        window.status === 'ongoing' ? 'good' : window.status === 'future' ? 'future' : 'muted');
+    const total = Math.round(remainingMinutes);
+    const hours = Math.floor(total / 60), minutes = total % 60;
+    const duration = hours ? `${hours} 小时${minutes ? ` ${minutes} 分` : ''}` : `${minutes} 分`;
+    const tone = window.qualification === 'blocked' ? 'muted' :
+        window.status === 'ongoing' ? 'good' : window.status === 'future' ? 'future' : 'muted';
+    return statePill(window.status === 'ongoing' ? `进行中 · 剩 ${duration}` : windowStatusNames[window.status], tone);
 }
 
 function windowOpen(slot: UnifiedWindowSlot, label: string, className: string, showTitle = false) {
@@ -570,17 +575,20 @@ function pastScheduleDisclosure(content: string, count: string) {
 function windowPills(window: Window, status = windowStatusPill(window)) {
     const badge = qualificationBadge(window.qualification);
     return status + (badge ? statePill(badge, window.qualification === 'blocked' ? 'risk' : 'muted') : '') +
-        (window.short ? statePill('短时机会', 'warn') : '');
+        (window.short && window.qualification !== 'blocked' ? statePill('短时机会', 'warn') : '');
 }
 
 function windowSegmentTable(count: number, headers: string[], rows: string, sourceCount = count) {
     const table = detailTable('包含子时段', headers, rows);
     const provenance = count < sourceCount ? `共 ${count} 段（归并自 ${sourceCount} 个子时段）` : '';
     if (count <= 5) return (provenance ? paragraph(provenance, 'detail-segments-summary') : '') + table;
-    return disclosure('detail-segments-disclosure', provenance ? `展开分段变化明细 · ${provenance}` : `展开全部 ${count} 个子时段明细`, table);
+    const label = provenance ? `分段变化明细 · ${provenance}` : `全部 ${count} 个子时段明细`;
+    return disclosure('detail-segments-disclosure',
+        `<span class="disclosure-closed">展开${e(label)}</span><span class="disclosure-open">收起${e(label)}</span>`, table);
 }
 
-function changedSegmentsHtml(windows: Window[], reasons: string[]) {
+function changedSegmentsHtml(windows: Window[], reasons: string[], segmentAttributes: (range: TimeRange) => string,
+    segmentCues: (range: TimeRange) => string) {
     const segments: { window: Window; range: Window['range']; reason: string }[] = [];
     for (const [index, window] of windows.entries()) {
         const reason = reasons[index];
@@ -596,18 +604,19 @@ function changedSegmentsHtml(windows: Window[], reasons: string[]) {
     if (segments.length <= 1) return '';
     const rows = segments.map(({ window, range: segment, reason }) => {
         const status = segment.end === window.range.end ? undefined : mergedStatusPill(window, segment);
-        return `<tr><th scope="row"><time>${e(range(segment))}</time></th><td><div class="detail-status">${windowPills(window, status)}</div></td><td>${e(reason)}</td></tr>`;
+        return `<tr${segmentAttributes(segment)}><th scope="row"><time>${e(range(segment))}</time></th><td><div class="detail-status">${windowPills(window, status)}</div></td><td>${e(reason)}${segmentCues(segment)}</td></tr>`;
     }).join('');
     return windowSegmentTable(segments.length, ['时段', '状态', '取舍说明'], rows, windows.length);
 }
 
-function structuredSegmentsHtml(segments: Window['segments']) {
+function structuredSegmentsHtml(segments: Window['segments'], segmentAttributes: (range: TimeRange) => string,
+    segmentCues: (range: TimeRange) => string) {
     if (!segments || segments.length < 2) return '';
     const rows = segments.map(segment => {
         const change = segment.change === 'changing' ? '光线变化中' : segment.change === 'steady' ? '光线平稳' : '光线变化未知';
         const note = [transparencyLabel(segment.transparency), change].join(' · ');
         const light = [lightPhases[segment.phase], lightCharacterLabel(segment.directDiffuse), contrastLabel(segment.contrast)].join(' · ');
-        return `<tr><th scope="row"><time>${e(range(segment.range))}</time></th><td>${e(light)}</td><td>${e(level(segment.level))}</td><td>${e(note)}</td></tr>`;
+        return `<tr${segmentAttributes(segment.range)}><th scope="row"><time>${e(range(segment.range))}</time></th><td>${e(light)}</td><td>${e(level(segment.level))}</td><td>${e(note)}${segmentCues(segment.range)}</td></tr>`;
     }).join('');
     return windowSegmentTable(segments.length, ['时段', '光线阶段与光质', '条件评级', '变化说明'], rows);
 }
@@ -616,53 +625,56 @@ function windowDetailHtml(journal: ReadableJournal, windows: Window[], full: Win
     const body = journal.body, first = windows[0], merged = windows.length > 1;
     const opportunitiesInWindow = opportunities(body).filter(opportunity => windows.some(window => window.opportunityId === opportunity.id));
     const remaining = merged ? mergedRemainingRange(first, full) : first.status === 'ongoing' ? first.remainingRange : null;
-    const intervals = merged ? [] : first.riskIntervals ?? [];
+    const intervals = slotRisks(body, windows);
     const readReason = scheduleReasonReader(body);
-    const risks = windowRiskEvidence(body, windows);
     const reason = mergedReason(windows.map(window => readReason(window, false)));
-    const coveredByRisk = decisionReasonCoverage('', risks.flatMap(item => item.notes));
-    const blocking = windows.every(window => window.qualification === 'blocked') || intervals.some(interval => interval.blocking);
-    const lead = coveredByRisk(reason) ? (blocking ? '暂停这段时间的户外拍摄。' : '') : reason;
+    const legacyRisks = windowRiskEvidence(body, windows);
+    const coveredByRisk = decisionReasonCoverage('', legacyRisks.flatMap(item => item.notes));
+    const blocking = first.qualification === 'blocked' || intervals.some(interval => interval.blocking);
+    const lead = blocking ? '暂停这段时间的户外拍摄。' : coveredByRisk(reason) ? '' : reason;
     const takeaway = lead && lead !== '—' ? paragraph(lead, 'detail-window-lead') : '';
-    const riskSummary = intervals.length ? detailRiskListHtml(intervals.map(interval =>
-        `<p class="detail-risk-item"><strong>${interval.blocking ? '天气风险阻断' : '户外健康提示'}</strong> · <time>${e(range(interval.range))}</time> <span>${e(riskMessage(interval.messages))}</span></p>`)) :
-        detailRiskAlertHtml(risks, [full]);
+    const riskItem = (blocking: boolean, interval: TimeRange, text: string) =>
+        `<p class="detail-risk-item"><strong>${blocking ? '天气风险阻断' : '户外健康提示'}</strong> · <time>${e(range(interval))}</time> <span>${e(text)}</span></p>`;
+    const riskItems = intervals.flatMap(interval => {
+        const text = slotRiskText(interval);
+        return text ? [riskItem(interval.blocking, interval.range, text)] : [];
+    });
+    if (blocking && !intervals.some(interval => interval.blocking && slotRiskText(interval))) {
+        riskItems.unshift(riskItem(true, full, '这期记录缺少具体阻断原因。'));
+    }
+    const riskSummary = riskItems.length ? detailRiskListHtml(riskItems) : detailRiskAlertHtml(legacyRisks, [full]);
     const { levelMin, levelMax } = windowLevels(windows);
-    const modelRatings = !merged && (first.segments || first.riskIntervals) ? [{ title: windowName(body, first), rating: ratingRange(levelMin, levelMax) }] :
-        summarizeOpportunityRatings(opportunitiesInWindow);
-    const modelSummary = modelRatings.length ? `<span class="detail-window-model">${e(genreNames[first.genre])} · ${modelRatings.map(({ title, rating }) => `${e(title)} ${e(rating)}`).join('；')}</span>` : '';
+    const modelRating = merged && opportunitiesInWindow.length ? summarizeOpportunityRatings(opportunitiesInWindow)
+        .map(({ title, rating }) => `${title} · 光影条件 ${rating}`).join('；') :
+        `光影条件 ${ratingRange(levelMin, levelMax)}`;
     const meta = `<div class="detail-window-meta">
-<div class="detail-status">${windowPills(first, merged ? mergedStatusPill(first, full) : undefined)}</div> ${modelSummary}
+<div class="detail-status">${windowPills(first, merged ? mergedStatusPill(first, full) : undefined)}</div>
+<span class="detail-window-model">${e(genreNames[first.genre])} · ${e(modelRating)}</span>
 ${merged ? `<span>共合并 ${windows.length} 个连续子时段</span>` : ''}
-${remaining ? `<span>完整窗口 ${e(range(full))}</span><span>余下时段 ${e(range(remaining))}</span>` : ''}
+${remaining && Date.parse(remaining.start) !== Date.parse(full.start) ? `<span>余下时段 ${e(range(remaining))}</span>` : ''}
 </div>`;
-    const solar = new Set(windows.flatMap(w => w.astronomicalRanges.map(r => `${r.phase === 'golden' ? '黄金' : '蓝调'} ${range(r.range)}`)));
-    const overlaps = (value: TimeRange) => rangesOverlap(value, full);
-    const hours = journal.weather.hours.filter(overlaps);
-    const interpretation = journal.weather.interpretation.hours.filter((_, i) => overlaps(journal.weather.hours[i]));
-    const light = body.lightSequence.filter(component => overlaps(component.range));
+    const astronomy = slotAstronomy(windows, full);
+    const strip = slotTimelineHtml(full, first.qualification, intervals, astronomy, remaining?.start);
+    const hours = slotHours(journal.weather, full);
+    const light = body.lightSequence.filter(component => rangesOverlap(component.range, full)).sort(chronological);
     const night = isNightOnly(light);
     const dataNote = detailDataNoteHtml([
         ...opportunitiesInWindow.flatMap(item => filterRadiationPairingNote(item.unknowns, night)),
         ...(first.segments ?? []).flatMap(segment => filterRadiationPairingNote(segment.unknowns, night || segment.phase === 'night')),
     ]);
-    const values = (key: keyof ReadableJournal['weather']['hours'][number]['weather']) => hours.flatMap(hour => hour.weather[key].value === null ? [] : [hour.weather[key].value!]);
-    const summarize = (items: number[], digits = 0) => !items.length ? '未知' : `${Math.min(...items).toFixed(digits)}${Math.min(...items) === Math.max(...items) ? '' : `–${Math.max(...items).toFixed(digits)}`}`;
-    const unique = (items: string[]) => [...new Set(items)].join('、') || '未知';
-    const winds = interpretation.map(hour => hour.wind.label);
-    const gustLevels = hours.flatMap(hour => hour.weather.windGust.value === null ? [] : [windLevel(hour.weather.windGust.value)]).filter(value => value >= 4);
-    const visibility = hours.flatMap(hour => hour.weather.visibility.value === null ? [] : [hour.weather.visibility.value / 1000]);
-    const aqi = hours.flatMap(hour => hour.air.referenceAqi.value === null ? [] : [hour.air.referenceAqi.value]);
-    const kpi = (label: string, value: string) => `<div><dt>${e(label)}</dt><dd><strong>${e(value)}</strong></dd></div>`;
-    const temperatures = values('temperature');
-    const transparency = light.map(item => transparencyLabel(item.transparency.value)).filter(value => value !== '通透度未知');
-    const conditions = `<dl class="detail-kpi-grid">${kpi('光线与反差', `${unique(light.map(item => lightCharacterLabel(item.directDiffuse.value)).filter(value => value !== '光线未知'))} · ${unique(light.map(item => contrastLabel(item.contrast.value)).filter(value => value !== '反差未知'))}${transparency.length ? ` · ${unique(transparency)}` : ''}`)}${kpi('天色与气温', `${unique(interpretation.map(hour => hour.sky.label))} · ${temperatures.length ? `${summarize(temperatures)}°C` : '未知'}`)}${kpi('风力与能见度', `${unique(winds)}${gustLevels.length ? ` · 阵风 ${summarize(gustLevels)} 级` : ''} · ${unique(interpretation.map(hour => hour.visibility.label))}${visibility.length ? ` · ${summarize(visibility, 1)} 公里` : ''}`)}${kpi('降水与空气', `${unique(interpretation.map(hour => hour.rain.label))} · ${unique(interpretation.map(hour => hour.air.label))}${aqi.length ? ` · AQI ${summarize(aqi)}` : ''}`)}</dl>`;
-    const solarRow = solar.size ? `<dl class="detail-window-solar"><dt>天文交叠</dt><dd>${e([...solar].join('；'))}</dd></dl>` : '';
-    return detailShellHtml(`${windowName(body, first)} · ${range(full)}`, journalIdentity(journal), [
-        { id: 'overview', label: '时段概览', content: meta + takeaway + riskSummary },
+    const conditions = `<dl class="detail-kpi-grid">${definitionRows(slotConditions(hours, light, intervals))}</dl>`;
+    const solar = astronomy.map(item => `<span>${item.phase === 'golden' ? '黄金' : '蓝调'} <time>${e(range(item.range))}</time></span>`);
+    const solarRow = solar.length ? `<dl class="detail-window-solar"><dt>天文交叠</dt><dd>${solar.join('；')}</dd></dl>` : '';
+    const segmentAttributes = (segment: TimeRange) => containsTime(segment, remaining?.start) ? ' aria-current="time"' : '';
+    const segmentCues = (segment: TimeRange) => slotSegmentCues(segment, hours, intervals);
+    const segments = merged ? changedSegmentsHtml(windows, windows.map(window => readReason(window)), segmentAttributes, segmentCues) :
+        structuredSegmentsHtml(first.segments, segmentAttributes, segmentCues);
+    const footer = `<div class="detail-window-actions"><a class="paper-action" href="#static-hours" data-detail="hours" data-hour="${e(time(full.start).slice(0, 2))}">查看逐时气象明细 →</a></div>`;
+    return detailShellHtml(windowName(body, first), journalIdentity(journal), [
+        { id: 'overview', label: '时段概览', hideHeading: true, content: meta + takeaway + riskSummary + strip },
         { id: 'conditions', label: '该时段气象与光线', content: conditions + solarRow },
-        { id: 'segments', label: '包含子时段', content: merged ? changedSegmentsHtml(windows, windows.map(window => readReason(window))) : structuredSegmentsHtml(first.segments) },
-    ], { shellClass: 'detail-window-sheet', dataNote });
+        { id: 'segments', label: '包含子时段', content: segments },
+    ], { shellClass: 'detail-window-sheet', showToc: false, footer, dataNote, titleRange: range(full) });
 }
 
 function updatedWindowHtml(journal: ReadableJournal) {
@@ -677,7 +689,7 @@ export function journalWindowHtml(journal: ReadableJournal, id: string) {
 export function journalWindowGroupHtml(journal: ReadableJournal, ids: string[]) {
     const wanted = new Set(ids);
     const windows = journal.body.timeline.windows.filter(w => wanted.has(w.id)).sort(chronological);
-    if (!windows.length) return updatedWindowHtml(journal);
+    if (!windows.length || windows.some(window => window.qualification !== windows[0].qualification)) return updatedWindowHtml(journal);
     if (windows.length === 1) return journalWindowHtml(journal, windows[0].id);
     return windowDetailHtml(journal, windows, { start: windows[0].range.start, end: windows.at(-1)!.range.end });
 }

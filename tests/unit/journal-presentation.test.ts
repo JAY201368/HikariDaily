@@ -382,7 +382,7 @@ describe('shared journal presentation', () => {
         Object.assign(windows[0], {status: 'ongoing', qualification: 'unknown', remainingRange: windows[0].range});
         const uncertainWindow = detail(`window-${windows[0].id}`);
         expect(uncertainWindow).toContain('气象风险资料不足');
-        expect(uncertainWindow).toContain('余下时段');
+        expect(uncertainWindow).not.toContain('余下时段');
         expect(uncertainWindow).not.toContain('可用时段');
     });
 
@@ -397,7 +397,7 @@ describe('shared journal presentation', () => {
         for (const kind of kinds) {
             const html = detail(kind);
             expect(html.match(/<h2>/g)).toHaveLength(1);
-            if (kind === 'timeline' || kind === 'window-retired') expect(html).not.toContain('class="detail-toc"');
+            if (kind === 'timeline' || /^windows?-/u.test(kind)) expect(html).not.toContain('class="detail-toc"');
             else expect(html).toContain('<nav class="detail-toc" aria-label="详情目录">');
             expect(html).toContain('<div class="detail-main">');
             const targets = [...html.matchAll(/data-toc-target="([^"]+)"/g)];
@@ -673,8 +673,8 @@ describe('shared journal presentation', () => {
         expect(pageHtml(read, 8)).toContain(`id="static-${groupKey}"`);
 
         const group = detail('windows-far-c,far-b,far-repeat,far-a');
-        expect(group).toContain('<h2>远景与天际线 · 06:22–07:22</h2>');
         const groupDoc = parseHTML(group).document;
+        expect(groupDoc.querySelector('h2')?.textContent).toBe('远景与天际线 · 06:22–07:22');
         const overview = groupDoc.querySelector('[data-detail-section="overview"]')!;
         expect(overview.querySelector('.detail-window-meta')!.textContent).toContain('共合并 4 个连续子时段');
         expect(overview.querySelector('.detail-window-lead')!.textContent).toBe('暂停这段时间的户外拍摄。');
@@ -712,7 +712,7 @@ describe('shared journal presentation', () => {
         ];
         expect(detail('timeline')).toContain('进行中 · 剩 30 分');
         const meta = parseHTML(detail('windows-far-a,far-b')).document.querySelector('.detail-window-meta')!.textContent;
-        expect(meta).toContain('完整窗口 06:22–07:00');
+        expect(meta).not.toContain('完整窗口');
         expect(meta).toContain('余下时段 06:30–07:00');
     });
 
@@ -745,8 +745,9 @@ describe('shared journal presentation', () => {
             } else {
                 const disclosure = section.querySelector('details.detail-segments-disclosure')!;
                 expect(disclosure.hasAttribute('open')).toBe(false);
-                expect(disclosure.querySelector('summary')!.textContent).toBe(index === 0 ?
-                    '展开全部 6 个子时段明细' : '展开分段变化明细 · 共 6 段（归并自 7 个子时段）');
+                const label = index === 0 ? '全部 6 个子时段明细' : '分段变化明细 · 共 6 段（归并自 7 个子时段）';
+                expect(disclosure.querySelector('summary > .disclosure-closed')!.textContent).toBe('展开' + label);
+                expect(disclosure.querySelector('summary > .disclosure-open')!.textContent).toBe('收起' + label);
                 expect(table.parentElement).toBe(disclosure);
             }
         }
@@ -809,7 +810,99 @@ describe('shared journal presentation', () => {
         expect(buildUnifiedWindowSlots(body, [window])[0].reason).toBe('雨势较大（约 5.5–7.8 毫米/小时），别安排户外拍摄。');
     });
 
-    it('keeps qualification, running status and short-window changes even when the exact reason matches', async () => {
+    it('sets the clock, clipped bands, current segment and compact weather brief from the same slot', async () => {
+        const journal = await sharedJournalFixture().readable();
+        const { body, weather } = journal;
+        const window = body.timeline.windows.find(w => w.genre === 'landscape')!;
+        const at = (clock: string) => `${journal.localDate}T${clock}:00+08:00`;
+        const span = (start: string, end: string) => ({ start: at(start), end: at(end) });
+        const advisory = span('08:00', '10:00');
+        const first = { ...window.segments![0], level: 3 as const };
+        window.range = span('08:00', '17:46');
+        window.status = 'ongoing';
+        window.qualification = 'eligible';
+        window.remainingRange = span('08:58', '17:46');
+        window.remainingMinutes = 528;
+        window.segments = [{ ...first, range: advisory }, { ...first, range: span('10:00', '17:46') }];
+        window.riskIntervals = [{ code: 'air-quality', blocking: false, range: advisory,
+            messages: ['空气不健康（美国标准 AQI 151–154），户外别久留。'], sourceIds: [] }];
+        window.astronomicalRanges = [{ phase: 'golden', range: span('16:05', '17:36') },
+            { phase: 'blue', range: span('17:36', '18:01') }];
+        const initialLight = body.lightSequence[0];
+        body.lightSequence = (['mixed', 'mixed', 'direct', 'twilight'] as const).map((value, i) => ({
+            ...initialLight, range: span(['08:00', '09:00', '10:00', '17:36'][i], ['09:00', '10:00', '17:36', '17:46'][i]),
+            directDiffuse: { ...initialLight.directDiffuse, value, state: 'assessed' },
+        }));
+        for (let i = 8; i <= 17; i++) {
+            const hour = weather.hours[i], reading = weather.interpretation.hours[i];
+            hour.weather.windFrom.value = i < 11 ? 225 : 180;
+            hour.weather.windSpeed.value = i < 11 ? 3 : 6;
+            hour.weather.windGust.value = i === 8 ? 12 : i === 9 ? 14 : 3;
+            hour.weather.temperature.value = i === 8 ? 20 : 30;
+            hour.weather.visibility.value = i === 8 ? 24_000 : 24_100;
+            hour.air.referenceAqi.value = i === 8 ? 151 : i === 9 ? 154 : 107;
+            reading.sky = { ...reading.sky, key: i === 14 ? 'drizzle' : i < 12 ? 'clear' : 'partly',
+                label: i === 14 ? '毛毛雨' : i < 12 ? '晴' : '少云' };
+            reading.rain = { ...reading.rain, key: i === 14 ? 'light' : 'none', label: i === 14 ? '小雨' : '无雨' };
+        }
+        const render = () => parseHTML(journalWindowHtml(journal, window.id)).document;
+        const doc = render();
+        expect(doc.querySelector('h2')?.textContent).toMatch(/ · 08:00–17:46$/u);
+        expect(doc.querySelector('.detail-toc, [data-detail-section="overview"] h3')).toBeNull();
+        const meta = doc.querySelector('.detail-window-meta')!.textContent;
+        expect(meta).toContain('进行中 · 剩 8 小时 48 分');
+        expect(meta).toContain('风光 · 光影条件 3 / 5 · 一般');
+        expect(meta).toContain('余下时段 08:58–17:46');
+        expect(meta).not.toMatch(/完整窗口|远景与天际线/u);
+        const timeline = doc.querySelector('.detail-window-timeline')!;
+        expect(timeline.previousElementSibling?.classList.contains('detail-risk-list')).toBe(true);
+        expect(timeline.querySelector('[role="img"]')?.getAttribute('aria-label'))
+            .toContain('08:00–10:00 健康提示；16:05–17:36 黄金；17:36–17:46 蓝调；08:58 当前北京时间');
+        expect([...timeline.querySelectorAll('.detail-strip-ticks time')].map(node => node.textContent)).toEqual(['08:00', '10:00', '16:05', '17:46']);
+        const strip = timeline.querySelector('.detail-window-strip')!;
+        const percent = (selector: string, property: string) => parseFloat((strip.querySelector(selector) as HTMLElement).style.getPropertyValue(property));
+        expect(percent('.detail-strip-now', '--strip-start')).toBeCloseTo(58 / 586 * 100);
+        expect(percent('[data-strip-kind="health"]', '--strip-width')).toBeCloseTo(120 / 586 * 100);
+        expect(percent('[data-strip-kind="blue"]', '--strip-width')).toBeCloseTo(10 / 586 * 100);
+        const rows = [...doc.querySelectorAll('.detail-kpi-grid dd')].map(node => node.textContent);
+        expect(rows[0]).toContain('云隙混合光 → 阳光直射 → 晨昏暮光');
+        expect(rows[1]).toBe('晴至少云，14:00–15:00 毛毛雨 · 20–30°C');
+        expect(rows[2]).toBe('西南至南风 2–4 级 · 阵风 6–7 级（08:00–10:00） · 能见度 24 公里');
+        expect(rows[3]).toBe('14:00–15:00 毛毛雨 · 空气不健康（08:00–10:00） · AQI 107–154');
+        expect(doc.querySelector('tr[aria-current="time"]')?.textContent).toMatch(/08:00–10:00.*AQI 151–154.*阵风 6–7 级/u);
+        expect(doc.querySelector('[data-detail-section="segments"] tr:last-child .detail-segment-cue')?.textContent).toBe('毛毛雨');
+        expect(doc.querySelector('.detail-window-actions a')?.getAttribute('data-hour')).toBe('08');
+        expect(doc.querySelector('.detail-window-actions a')?.getAttribute('href')).toBe('#static-hours');
+        weather.hours[8].weather.visibility.value = 3_500;
+        for (let i = 9; i <= 17; i++) weather.hours[i].weather.visibility.value = 8_200;
+        window.remainingMinutes = 60;
+        window.remainingRange = span('16:46', '17:46');
+        const later = render();
+        expect(later.querySelector('.detail-kpi-grid')?.textContent).toContain('3.5–8.2 公里');
+        expect(later.querySelector('.detail-status')?.textContent).toBe('进行中 · 剩 1 小时');
+    });
+
+    it.each([undefined, [], 'health-only'] as const)('shows the actual legacy blocker when timed blocker data is %j', async stored => {
+        const journal = await sharedJournalFixture().readable();
+        const window = journal.body.timeline.windows[0];
+        const blocker = '预报有冻雨，取消常规户外拍摄安排。';
+        window.qualification = 'blocked';
+        window.status = 'ongoing';
+        window.short = true;
+        window.remainingMinutes = 20;
+        window.blockers = [blocker];
+        window.riskIntervals = stored === 'health-only' ? [{ range: window.range, code: 'air-quality', blocking: false,
+            messages: ['空气不健康（美国标准 AQI 155），户外别久留。'], sourceIds: [] }] : stored ? [...stored] : undefined;
+        const detail = parseHTML(journalWindowHtml(journal, window.id)).document;
+        expect(detail.querySelector('.detail-status .state-pill')?.getAttribute('data-state-tone')).toBe('muted');
+        expect(detail.querySelector('.detail-status [data-state-tone="risk"]')?.textContent).toBe('天气风险阻断');
+        expect(detail.querySelector('.detail-status [data-state-tone="good"], .detail-status [data-state-tone="warn"]')).toBeNull();
+        expect(detail.querySelector('.detail-risk-item')?.textContent).toMatch(/天气风险阻断 · \d\d:\d\d–\d\d:\d\d 预报有冻雨/u);
+        expect(detail.querySelector('.detail-window-strip [data-strip-kind="blocked"]')).not.toBeNull();
+        if (stored === 'health-only') expect(detail.querySelectorAll('.detail-risk-item')).toHaveLength(2);
+    });
+
+    it('rejects mixed qualification groups and keeps status changes within a qualification', async () => {
         const f = sharedJournalFixture();
         const journal = await f.readable();
         const body = journal.body, window = body.timeline.windows[0];
@@ -827,10 +920,11 @@ describe('shared journal presentation', () => {
             ...window, ...status, id: `status-${i}`, blockers: [], reasons: [reason],
             range: { start: `2026-11-17T0${6 + i}:00:00+08:00`, end: `2026-11-17T${String(7 + i).padStart(2, '0')}:00:00+08:00` },
         }));
-        const html = detailHtml(journal, 'windows-status-0,status-1,status-2,status-3', 8);
+        expect(detailHtml(journal, 'windows-status-0,status-1,status-2,status-3', 8)).toContain('该时段已更新');
+        const html = detailHtml(journal, 'windows-status-1,status-2,status-3', 8);
         const detail = parseHTML(html).document;
         expect(detail.querySelector('[data-detail-section="segments"] details')).toBeNull();
-        expect(detail.querySelectorAll('[aria-label="包含子时段"] tbody tr')).toHaveLength(4);
+        expect(detail.querySelectorAll('[aria-label="包含子时段"] tbody tr')).toHaveLength(3);
         const overview = html.split('data-detail-section="overview"')[1].split('</section>')[0];
         expect(overview.split(`<p class="detail-window-lead">${reason}</p>`)).toHaveLength(2);
     });

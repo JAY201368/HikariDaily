@@ -1164,7 +1164,12 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
         ?.querySelector<HTMLButtonElement>('.schedule-slot-chip') ?? null;
     }
     const device=e.target.closest<HTMLElement>('[data-device]'),nav=e.target.closest<HTMLElement>('[data-nav]'),gn=e.target.closest<HTMLElement>('button[data-genre]');
-    if(detail){e.preventDefault();openDetail(detail.dataset.detail!,detail);}
+    if(detail){
+      e.preventDefault();
+      const { detail: kind, hour: targetHour } = detail.dataset;
+      if (kind === 'hours' && targetHour && /^(?:[01]\d|2[0-3])$/.test(targetHour)) setHour(Number(targetHour));
+      openDetail(kind!,detail);
+    }
     else if (e.target.closest('[data-mobile-device]')) {
       const cell=e.target.closest<HTMLElement>('[data-mobile-device]')!;
       openDetail(cell.dataset.mobileDevice!,cell);
