@@ -465,8 +465,9 @@ test('source table and inline hourly detail retain their identity across an edit
   await expect(page.locator('#detail [data-hour-detail="10"]')).toHaveAttribute('aria-pressed','true');
 });
 
-test('explicit synthetic sunset direction and ongoing wait use the public model fields',async({page})=>{
-  await page.setViewportSize({width:1440,height:900});
+test('explicit synthetic sunset direction and ongoing wait use the public model fields',async({page}, testInfo)=>{
+  const narrow = testInfo.project.name !== 'wide';
+  await page.setViewportSize(narrow ? {width:360,height:800} : {width:1440,height:900});
   const result=browserJournal({now:'2026-11-17T08:50:00Z'}),journal=result.journal!,sunset=journal.body!.sunset;
   const model = journal.modelDetails!.sunset;
   const frame = model.sequence[0];
@@ -499,17 +500,40 @@ test('explicit synthetic sunset direction and ongoing wait use the public model 
   sunset.windows=[{id:'synthetic-sunset-display',range:{start:'2026-11-17T16:40:00+08:00',end:'2026-11-17T17:10:00+08:00'},frameIds:[frame.id],level:4,qualification:'eligible',blockers:[],status:'ongoing',remainingRange:{start:'2026-11-17T16:50:00+08:00',end:'2026-11-17T17:10:00+08:00'},remainingMinutes:20,waitingValue:'worthwhile',extent,remainingLevel:4,remainingExtent:extent}];
   sunset.selection={state:'available',windowIds:['synthetic-sunset-display'],waitingWindowIds:[],activeWindowIds:['synthetic-sunset-display'],recordWindowIds:[]};
   Object.assign(journal.projection!.sunset,{state:sunset.state,windows:sunset.windows,selection:sunset.selection});
+  journal.body!.risks = [{ ...sunset.evaluationRanges[0], code: 'air-quality', sourceIds: [],
+    message: '空气不健康（美国标准 AQI 268），户外别久留。' }];
+  journal.projection!.risks = journal.body!.risks;
   await openBrowserJournal(page,result);await expect(page.locator('#newspaper .sun-column')).toContainText('4 / 5 · 较高');
   await expect(page.locator('#newspaper .sun-column')).toContainText('250–280°');
   await expect(page.locator('#newspaper .sunset-compass .compass-sector')).toBeVisible();
   await expect(page.locator('#newspaper .sunset-elevation')).toHaveAccessibleName(/5–20°/);
   await captureNewspaper(page,'sunset-assessed');
-  await page.locator('#newspaper [data-detail="sunset"]').click();
+  const opener = page.locator('#newspaper [data-detail="sunset"]');
+  if (!narrow) {
+    // Bring the link just inside the reading viewport without scrolling past the paper's fold point.
+    await opener.evaluate(node => scrollBy({ top: Math.max(0, node.getBoundingClientRect().bottom - innerHeight + 12), behavior: 'instant' }));
+    await expect(opener).toBeInViewport({ratio:1});
+  }
+  await opener.click();
   await expect(page.locator('#detail-body')).toContainText('剩余 16:50–17:10，20 分钟');
   await expect(page.locator('#detail-body')).toContainText('值得等待');
   const dialog = page.locator('#detail');
-  await expect(dialog.locator('.detail-kpi-grid > div')).toHaveCount(4);
+  await expect(dialog.locator('.detail-risk-item')).toBeInViewport({ratio:1});
+  await expect(dialog.locator('.detail-risk-item time')).toHaveText('16:30–17:10');
+  await expect(dialog.locator('.sunset-wait-primary')).toBeInViewport({ratio:1});
+  await expect(dialog.locator('.sunset-wait-primary')).toContainText('该时段全程有空气质量提示');
+  await expect(dialog.locator('.sunset-wait-direction')).toHaveText('局部峰值 16:52 · 西 250–280° · 仰角 5–20°');
+  await expect(dialog.locator('.detail-kpi-grid > div')).toHaveCount(5);
   await expect(dialog.locator('.sunset-elevation')).toBeVisible();
+  if (narrow) {
+    const instruments = dialog.locator('.sunset-instruments');
+    const compass = await instruments.locator('.sunset-compass').boundingBox();
+    const elevation = await instruments.locator('.sunset-elevation-svg').boundingBox();
+    expect(elevation!.x).toBeGreaterThan(compass!.x + compass!.width);
+    await expect(dialog.locator('.detail-toc-toggle')).toHaveAttribute('aria-expanded', 'false');
+  }
+  await captureDetail(page, narrow ? 'sunset-opening-mobile' : 'sunset-opening');
+  if (narrow) await dialog.locator('.detail-toc-toggle').click();
   await dialog.locator('[data-toc-target="heatmap"]').click();
   const heatmap = dialog.locator('.sunset-heatmap');
   await expect(heatmap.locator('th[scope="col"]')).toHaveCount(9);
@@ -519,6 +543,13 @@ test('explicit synthetic sunset direction and ongoing wait use the public model 
   const inspected = cells.nth(20);
   const caption = dialog.locator('[data-heatmap-readout]');
   await expect(caption).toBeInViewport({ratio:1});
+  await expect(heatmap.locator('button[tabindex="0"]')).toHaveCount(1);
+  if (narrow) {
+    await expect(cells.first()).toHaveCSS('min-height', '44px');
+    await cells.first().tap();
+    await expect(cells.first()).toHaveAttribute('aria-pressed', 'true');
+    expect(await dialog.evaluate(node => node.scrollWidth)).toBeLessThanOrEqual(360);
+  }
   await inspected.focus();
   const readout = '16:52 · 250–280° 西 · 着色强度 很高 · 覆盖率 90%';
   await expect(caption).toHaveText(readout);
@@ -526,17 +557,28 @@ test('explicit synthetic sunset direction and ongoing wait use the public model 
   await expect(inspected).toHaveAttribute('title', readout);
   await expect(dialog.locator('[data-toc-target="evidence"], [data-detail-section="evidence"]')).toHaveCount(0);
   await expect(dialog).not.toContainText('技术记录');
-  const unknown = heatmap.locator('button.hm-tone-unknown').first();
-  await unknown.hover();
-  await expect(caption).toContainText('着色强度 未知');
-  await inspected.click();
+  await page.keyboard.press('ArrowRight');
+  await expect(cells.nth(21)).toBeFocused();
+  await expect(caption).toContainText('16:57');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
   await expect(inspected).toHaveClass(/is-inspected/);
+  await expect(inspected).toHaveAttribute('aria-pressed', 'true');
+  await expect(heatmap.locator('button[tabindex="0"]')).toHaveCount(1);
+  if (!narrow) {
+    await heatmap.locator('button.hm-tone-unknown').first().hover();
+    await expect(caption).toContainText('着色强度 未知');
+    await caption.hover();
+    await expect(caption).toHaveText(readout);
+  }
   await expect(dialog.locator('[data-toc-target="heatmap"]')).toHaveAttribute('aria-current', 'location');
   await expect(caption).toHaveText(readout);
   await expect(caption).toBeInViewport();
-  await captureDetail(page, 'sunset-heatmap');
+  await captureDetail(page, narrow ? 'sunset-heatmap-mobile' : 'sunset-heatmap-review');
   await expect(dialog.locator('.detail-main > .detail-data-note:last-child')).toHaveText('数据说明远方受光云层位置超出高空预报覆盖范围。');
   await expect(dialog.locator('pre')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
 });
 
 test('T03 consolidates 25 unknown sunset frames on the reading sheet', async ({ page }) => {
@@ -560,15 +602,17 @@ test('T03 consolidates 25 unknown sunset frames on the reading sheet', async ({ 
   const dialog = page.locator('#detail');
   await expect(dialog).toHaveCSS('width', '980px');
   await expect(dialog.locator('.detail-toc')).toHaveCSS('position', 'sticky');
-  await expect(dialog.locator('.detail-kpi-grid > div')).toHaveCount(4);
+  await expect(dialog.locator('.detail-kpi-grid > div')).toHaveCount(5);
   const banner = dialog.locator('.sunset-heatmap-empty');
   await expect(banner).toHaveCount(1);
   await expect(banner).toContainText('16:16–18:11');
   await expect(banner).toContainText('气象风险资料不足');
   await expect(dialog.locator('.sunset-heatmap,[data-detail-section="heatmap"] details')).toHaveCount(0);
   await expect(dialog.locator('.detail-main details[open]')).toHaveCount(0);
+  await expect(dialog.locator('.sunset-empty-lead')).toBeInViewport();
+  await dialog.locator('[data-toc-target="heatmap"]').click();
   await expect(banner).toBeInViewport();
-  await captureDetail(page, 'sunset-unknown');
+  await captureDetail(page, 'sunset-unknown-review');
 });
 
 test('T03 filters both timeline groups and keeps the selection on issue refresh', async ({ page }) => {

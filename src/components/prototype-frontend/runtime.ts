@@ -931,14 +931,23 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
     syncDetailToc();
   }
 
-  function inspectHeatmap(target: EventTarget | null) {
-    if (!(target instanceof Element)) return;
-    const cell = target.closest<HTMLButtonElement>('.hm-cell[data-hm-info]');
-    const caption = detailBody.querySelector<HTMLElement>('[data-heatmap-readout]');
-    if (!cell || !caption || cell.classList.contains('is-inspected')) return;
-    detailBody.querySelector('.hm-cell.is-inspected')?.classList.remove('is-inspected');
-    cell.classList.add('is-inspected');
-    caption.textContent = cell.dataset.hmInfo ?? '';
+  const heatmapCell = (target: EventTarget | null) => target instanceof Element
+    ? target.closest<HTMLButtonElement>('[data-hm-info]') : null;
+
+  function showHeatmapReading(table: HTMLTableElement, preview?: HTMLButtonElement | null) {
+    const caption = table.closest('section')?.querySelector<HTMLElement>('[data-heatmap-readout]');
+    if (!caption) return;
+    const cell = preview ?? table.querySelector<HTMLButtonElement>('[data-hm-info][aria-pressed="true"]');
+    table.querySelector('.hm-cell.is-inspected')?.classList.remove('is-inspected');
+    cell?.classList.add('is-inspected');
+    const reading = cell?.dataset.hmInfo ?? '尚未选定方格';
+    if (caption.textContent !== reading) caption.textContent = reading;
+  }
+
+  function setHeatmapTabStop(table: HTMLTableElement, cell: HTMLButtonElement) {
+    const previous = table.querySelector<HTMLButtonElement>('[data-hm-info][tabindex="0"]');
+    if (previous && previous !== cell) previous.tabIndex = -1;
+    cell.tabIndex = 0;
   }
 
   on(detailDialog, 'click', event => {
@@ -971,12 +980,40 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
       filterTimeline('all', 'all');
       detailBody.querySelector<HTMLButtonElement>('[data-timeline-genre="all"]')?.focus({ preventScroll: true });
     }
-    inspectHeatmap(event.target);
+    const cell = heatmapCell(event.target);
+    const table = cell?.closest('table');
+    if (cell && table) {
+      table.querySelector('[data-hm-info][aria-pressed="true"]')?.setAttribute('aria-pressed','false');
+      cell.setAttribute('aria-pressed','true');
+      setHeatmapTabStop(table, cell);
+      showHeatmapReading(table, cell);
+    }
   });
-  on(detailDialog, 'mouseover', event => inspectHeatmap(event.target));
+  on(detailDialog, 'pointerover', event => {
+    if (event.pointerType !== 'mouse') return;
+    const cell = heatmapCell(event.target);
+    const table = cell?.closest('table');
+    if (cell && table) showHeatmapReading(table, cell);
+  });
+  on(detailDialog, 'pointerout', event => {
+    if (event.pointerType !== 'mouse') return;
+    const table = heatmapCell(event.target)?.closest('table');
+    if (table && !table.contains(heatmapCell(event.relatedTarget))) {
+      showHeatmapReading(table, table.querySelector<HTMLButtonElement>('[data-hm-info]:focus'));
+    }
+  });
   on(detailDialog, 'focusin', event => {
     if (tocJump && event.target instanceof Node && !tocJump.section.contains(event.target)) tocJump = null;
-    inspectHeatmap(event.target);
+    const cell = heatmapCell(event.target);
+    const table = cell?.closest('table');
+    if (cell && table) {
+      setHeatmapTabStop(table, cell);
+      showHeatmapReading(table, cell);
+    }
+  });
+  on(detailDialog, 'focusout', event => {
+    const table = heatmapCell(event.target)?.closest('table');
+    if (table && !table.contains(heatmapCell(event.relatedTarget))) showHeatmapReading(table);
   });
   on(detailDialog, 'scroll', () => { pinSourceHeader(); syncDetailToc(); }, { passive: true });
   // Interrupt an in-flight directory jump when the reader takes over scrolling.
@@ -986,16 +1023,18 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
   }, { passive: true });
   on(detailDialog, 'keydown', event => {
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) tocJump = null;
-    if (!(event.target instanceof HTMLElement) || !event.target.hasAttribute('data-source-cell')) return;
+    if (!(event.target instanceof HTMLElement)) return;
     const cell = event.target;
+    const heatmap = cell.hasAttribute('data-hm-info');
+    if (!heatmap && !cell.hasAttribute('data-source-cell')) return;
     const row = cell.closest('tr');
-    const table = row?.closest('[data-source-group-table]');
+    const table = row?.closest(heatmap ? '.sunset-heatmap' : '[data-source-group-table]');
     if (!row || !table) return;
     const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
     if (!keys.includes(event.key)) return;
     event.preventDefault();
     const rows = [...table.querySelectorAll('tbody tr')];
-    const cells = (row: Element) => [...row.querySelectorAll<HTMLElement>('[data-source-cell]')];
+    const cells = (row: Element) => [...row.querySelectorAll<HTMLElement>(heatmap ? '[data-hm-info]' : '[data-source-cell]')];
     const column = cells(row).indexOf(cell);
     const rowIndex = rows.indexOf(row);
     let next = cell;
@@ -1007,7 +1046,10 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
       case 'Home': next = cells(event.ctrlKey ? rows[0] : row)[0]; break;
       case 'End': next = cells(event.ctrlKey ? rows[rows.length - 1] : row).at(-1) ?? cell; break;
     }
-    focusSourceCell(next);
+    if (heatmap) {
+      next.focus({preventScroll:true});
+      next.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+    } else focusSourceCell(next);
   });
   function renderSourceTable(){sourceView={kind:'table'};showSource(sourceTableHtml(journal,sourceGroup,sourceFilter,hour));}
 
@@ -1330,7 +1372,7 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
   };
 }
 function detailShortLabel(kind:string,fallback='上一页') {
-  const labels:Record<string,string>={overview:'天气概览',timeline:'拍摄时段',sources:'数据与出处',sunset:'晚霞判断',hours:'24 小时明细',wind:'风温湿说明',direction:'太阳位置说明',light:'光线说明',weather:'天色与空气说明','advice-landscape':'风光气象依据','advice-portrait':'人像气象依据','advice-street':'街拍气象依据'};
+  const labels:Record<string,string>={overview:'天气概览',timeline:'拍摄时段',sources:'数据与出处',sunset:'晚霞观察',hours:'24 小时明细',wind:'风温湿说明',direction:'太阳位置说明',light:'光线说明',weather:'天色与空气说明','advice-landscape':'风光气象依据','advice-portrait':'人像气象依据','advice-street':'街拍气象依据'};
   return kind.startsWith('window-')||kind.startsWith('windows-')?'时段详情':labels[kind]??fallback;
 }
 type DetailHistoryEntry={kind:string;label:string;scroll:number;expanded:number[];timelineGenre?:string;timelinePeriod?:string;focusSelector:string|null};

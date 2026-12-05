@@ -290,7 +290,7 @@ const heatmapLevels = ['很低', '偏低', '一般', '较高', '很高'];
 const compassNames = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
 const coverage = (fraction: number) => `${Math.round(fraction * 100)}%`;
 
-export function sunsetHeatmapHtml(sequence: SunsetModel['sequence'], thresholds: readonly number[] = [0.001, 0.004, 0.16, 0.28]) {
+export function sunsetHeatmapHtml(sequence: SunsetModel['sequence'], thresholds: readonly number[] = [0.001, 0.004, 0.16, 0.28], interactive = true) {
     if (!sequence.length) return '<p class="sunset-heatmap-empty">暂无逐帧方位资料。</p>';
     const frames = [...sequence].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     if (frames.every(frame => frame.level === null && frame.score === null && frame.directions.every(d => d.score === null))) {
@@ -305,30 +305,37 @@ export function sunsetHeatmapHtml(sequence: SunsetModel['sequence'], thresholds:
 
     const sectors = [...new Map(frames.flatMap(frame => frame.directions.map(d => [d.azimuthRange.join('–'), d.azimuthRange] as const))).entries()]
         .sort(([, a], [, b]) => a[0] - b[0] || a[1] - b[1]);
+    if (!sectors.length) return '<p class="sunset-heatmap-empty">该评价时段暂无方位分项。</p>';
     const tone = (score: number | null) => score === null ? 'unknown' : 1 + thresholds.filter(threshold => score >= threshold).length;
     const labels = frames.map(frame => {
         const tier = frame.level ?? tone(frame.score);
-        return `<th scope="col"><i class="hm-tone-${tier}" aria-hidden="true"></i><time datetime="${e(frame.at)}">${time(frame.at)}</time><span class="sr-only"> · 整体${tier === 'unknown' ? '未知' : heatmapLevels[tier - 1]}</span></th>`;
+        return `<th scope="col"><i class="hm-tone-${tier}" aria-hidden="true"></i><time datetime="${e(frame.at)}">${time(frame.at)}</time><span${interactive ? ' class="sr-only"' : ''}> · 整体${tier === 'unknown' ? '未知' : heatmapLevels[tier - 1]}</span></th>`;
     });
     const cellsByFrame = frames.map(frame => new Map(frame.directions.map(d => [d.azimuthRange.join('–'), d])));
-    const rows = sectors.map(([key, [start, end]]) => {
+    const rows = sectors.map(([key, [start, end]], rowIndex) => {
         const midpoint = (start + (end < start ? end + 360 : end)) / 2;
         const label = `${key}° ${compassNames[Math.round(midpoint / 45) % 8]}`;
         return `<tr><th scope="row">${e(label)}</th>${frames.map((frame, index) => {
             const cell = cellsByFrame[index].get(key);
             const tier = tone(cell?.score ?? null);
             const strength = tier === 'unknown' ? '未知' : heatmapLevels[tier - 1];
-            const info = e(`${time(frame.at)} · ${label} · 着色强度 ${strength} · 覆盖率 ${cell ? coverage(cell.coverageFraction) : '未知'}`);
-            return `<td><button type="button" class="hm-cell hm-tone-${tier}" data-hm-info="${info}" title="${info}" aria-label="${info}"></button></td>`;
+            const cellCoverage = cell ? coverage(cell.coverageFraction) : '未知';
+            if (!interactive) return `<td><span class="hm-static-cell">${strength} · ${cellCoverage}</span></td>`;
+            const info = e(`${time(frame.at)} · ${label} · 着色强度 ${strength} · 覆盖率 ${cellCoverage}`);
+            return `<td><button type="button" class="hm-cell hm-tone-${tier}" data-hm-info="${info}" tabindex="${rowIndex === 0 && index === 0 ? 0 : -1}" aria-pressed="false" title="${info}" aria-label="${info}"></button></td>`;
         }).join('')}</tr>`;
     });
-    return `<div class="sunset-heatmap-scroll" role="region" aria-label="晚霞分时方位矩阵，可左右滚动" tabindex="0"><table class="sunset-heatmap">
-<caption>列为时刻，行为方位。列首色点表示该时刻的整体等级。</caption>
-<thead><tr><th scope="col">方位 / 时刻</th>${labels.join('')}</tr></thead>
-<tbody>${rows.join('') || `<tr><th scope="row">方位未知</th><td colspan="${frames.length}">暂无方向分项</td></tr>`}</tbody>
-</table></div>
+    const introduction = interactive
+        ? '列首色点是该时刻的整体等级。选择方格查看着色强度和覆盖率，键盘用方向键移动，按 Enter 或空格选定。'
+        : '列为时刻，行为方位。格内为着色强度与资料覆盖率。';
+    const controls = interactive ? `
 <ul class="hm-legend" aria-label="着色强度图例">${[...heatmapLevels, '未知'].map((label, i) => `<li><i class="hm-tone-${i === 5 ? 'unknown' : i + 1}" aria-hidden="true"></i>${label}</li>`).join('')}</ul>
-<p class="hm-readout" data-heatmap-readout aria-live="polite">点击、悬停或聚焦任意方格查看对应时刻与方位的着色强度和覆盖率。</p>`;
+<p class="hm-readout" data-heatmap-readout aria-live="polite" aria-atomic="true">尚未选定方格</p>` : '';
+    return `<p class="hm-guide">${introduction}</p>${controls}
+<div class="sunset-heatmap-scroll" role="region" aria-label="晚霞分时方位矩阵，可左右滚动" tabindex="${interactive ? -1 : 0}"><table class="sunset-heatmap" aria-label="各时刻与方位的着色强度">
+<thead><tr><th scope="col">方位 / 时刻</th>${labels.join('')}</tr></thead>
+<tbody>${rows.join('')}</tbody>
+</table></div>`;
 }
 
 export const detailTable = (label: string, headers: string[], rows: string) =>

@@ -14,7 +14,7 @@ type RiskInterval = NonNullable<Window['riskIntervals']>[number];
 type SlotRisk = Pick<RiskInterval, 'range' | 'blocking' | 'messages'> & { code: RiskInterval['code'] | null };
 type Weather = ReadableJournal['weather'];
 
-function intersection(a: Range, b: Range): Range | null {
+export function intersection(a: Range, b: Range): Range | null {
     const start = Date.parse(a.start) > Date.parse(b.start) ? a.start : b.start;
     const end = Date.parse(a.end) < Date.parse(b.end) ? a.end : b.end;
     return Date.parse(start) < Date.parse(end) ? { start, end } : null;

@@ -1151,16 +1151,32 @@ dialog#detail:has(.detail-window-sheet){width:min(840px,calc(100vw - 32px))}
 .detail-segments-disclosure:not([open])>summary .disclosure-open{display:none}
 .detail-segment-cue{color:#825025}
 .detail-window-actions{margin-top:8px}
-.detail-sunset-diagram{display:flex;align-items:center;gap:20px;margin:14px 0 0}
-.detail-sunset-diagram .sunset-compass{width:156px;height:auto;flex:none}
-.dialog-content .detail-sunset-diagram p{margin:4px 0;font:13px/1.6 var(--sans)}
-.detail-sunset-diagram figcaption{min-width:0}
-.detail-sunset-diagram .sunset-elevation{margin-bottom:0}
+.sunset-detail-sheet .detail-toc .detail-toc-link[aria-current="location"]{border-left-color:transparent}
+.detail-sunset-diagram{margin:0 0 16px}
+.detail-sunset-diagram figcaption{color:#514531;font:13px/1.65 var(--sans)}
+.sunset-instruments{display:flex;flex-wrap:wrap;align-items:end;gap:8px 18px;margin-top:4px}
+.sunset-bearing{max-width:100%}
+.detail-sunset-diagram .sunset-compass{display:block;width:9.75rem;max-width:100%;height:auto}
+.detail-main .detail-sunset-diagram p{margin:0;font:13px/1.6 var(--sans)}
+.sunset-instruments .sunset-elevation{flex-direction:column;align-items:start;gap:4px;margin:0;padding:0;border:0;max-width:100%}
+.sunset-instruments .sunset-elevation-svg{width:9rem;max-width:100%;height:auto}
+.sunset-instruments :is(.sunset-elevation-title,.sunset-elevation-range){display:none}
+.sunset-instruments .sunset-elevation-zone{font:13px/1.6 var(--sans);color:#514531}
+.sunset-detail-sheet .detail-kpi-grid>div{grid-template-columns:minmax(6.5em,9em) minmax(0,1fr)}
 .sunset-wait{border:0;padding:8px 0;background:transparent}
-.sunset-wait:first-child{padding-top:0}
+.sunset-wait-primary,.sunset-window-records h4+.sunset-wait{padding-top:0}
 .sunset-wait+.sunset-wait{margin-top:0;border-top:1px solid #99866138}
-.sunset-wait h4{display:flex;align-items:center;gap:10px}
-.sunset-wait :is(p,.note){margin:4px 0}
+.sunset-wait h4{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px}
+.sunset-wait time{font-variant-numeric:tabular-nums}
+.sunset-wait-primary h4{font-size:clamp(19px,3.5vw,24px)}
+.detail-main .sunset-wait p{margin:3px 0}
+.sunset-wait-judgment{display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 12px}
+.sunset-wait-judgment span{color:#793326;font:13px/1.55 var(--sans)}
+.detail-main .sunset-wait-direction{font:600 14px/1.65 var(--sans)}
+.detail-main .sunset-empty-lead{margin:0 0 6px;font:700 20px/1.5 var(--serif)}
+.sunset-window-records{margin-top:16px;padding-top:8px;border-top:1px solid #99866155}
+.sunset-window-records>h4{margin-bottom:7px}
+@media (min-width:1024px){.sunset-detail-sheet{grid-template-columns:164px minmax(0,1fr)}}
 .sunset-heatmap-empty{
  padding:10px 12px;border:1px solid #99866180;border-left:3px solid #9e6b2b;
  background:#c7994c13;color:#514531;font:13px/1.6 var(--sans);
@@ -1170,11 +1186,11 @@ dialog#detail:has(.detail-window-sheet){width:min(840px,calc(100vw - 32px))}
 .dialog-content .sunset-heatmap-empty p{font:13px/1.6 var(--sans);margin:4px 0 0}
 .sunset-heatmap-scroll{
  max-width:100%;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#998661 #99866128;padding-bottom:5px;
+ scroll-padding-inline-start:100px;
 }
 dialog .sunset-heatmap-scroll::-webkit-scrollbar{display:initial;height:7px}
 dialog .sunset-heatmap-scroll::-webkit-scrollbar-thumb{background:#998661}
 .sunset-heatmap{width:100%;border-spacing:2px;font:11px/1.4 var(--mono);text-align:center}
-.sunset-heatmap caption{text-align:left;margin:0 0 5px;color:#686355;font:12px/1.5 var(--sans)}
 .sunset-heatmap :is(th,td){padding:0}
 .sunset-heatmap th:first-child{
  position:sticky;left:0;z-index:1;min-width:96px;text-align:left;padding:2px 6px;background:#efe5d1;color:#514531;white-space:nowrap;
@@ -1182,14 +1198,18 @@ dialog .sunset-heatmap-scroll::-webkit-scrollbar-thumb{background:#998661}
 .sunset-heatmap thead th{min-width:41px;padding-block:4px;background:#8a7d6512}
 .sunset-heatmap thead i{display:block;width:8px;height:8px;margin:0 auto 3px;border:1px solid #71513769;border-radius:50%}
 .hm-cell{display:block;width:100%;min-height:28px;border:1px solid #71513745}
-.hm-cell:is(:focus-visible,:hover,.is-inspected){outline:2px solid #493325;outline-offset:-2px}
+.hm-cell:is(:hover,.is-inspected){outline:2px solid #493325;outline-offset:-2px}
+.hm-cell:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
+.hm-cell[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--paper),inset 0 0 0 4px #493325}
+.hm-static-cell{display:block;min-width:68px;padding:4px 5px;border-bottom:1px solid #99866155}
 .hm-tone-1{background:#f1e4c6}.hm-tone-2{background:#e9cc8a}.hm-tone-3{background:#dca35b}
 .hm-tone-4{background:#ba6946}.hm-tone-5{background:#963e32}
 .hm-tone-unknown{background:repeating-linear-gradient(135deg,#e6dcc7 0 1px,#f3ecdc 1px 5px)}
 .detail-main .hm-legend{display:flex;flex-wrap:wrap;gap:7px 13px;padding:0;margin:8px 0;list-style:none;font:12px/1.5 var(--sans)}
 .hm-legend li{display:flex;align-items:center;gap:4px}
 .hm-legend i{width:13px;height:11px;border:1px solid #71513769}
-.dialog-content .hm-readout{padding:7px 10px;border-left:2px solid #9e6b2b;background:#c7994c18;font:13px/1.6 var(--sans);margin-bottom:0}
+.detail-main .hm-guide{font:13px/1.6 var(--sans);margin:0 0 6px}
+.dialog-content .hm-readout{padding:7px 10px;background:#c7994c18;font:13px/1.6 var(--sans);margin:0 0 8px}
 
 .timeline-filters small{font:11px var(--mono)}
 .detail-data-table,.window-schedule-table{width:100%;border-collapse:collapse;font:13px/1.5 var(--sans)}
@@ -1674,10 +1694,9 @@ html[data-input-modality="pointer"] :is(button,a,summary,[tabindex],.hours-scrol
   .mobile-portrait .light-chart {max-width:100%}
   .mobile-portrait .light-chart svg {font-size:13px}
   .mobile-portrait .light-chart :is(path,rect) {transform-origin:72px 0;transform:scaleX(calc(264 / 580))}
-  .mobile-portrait .detail-sunset-diagram {flex-direction:column;align-items:center}
-  .mobile-portrait .detail-main section:has(>.hm-readout) {display:flex;flex-direction:column}
-  .mobile-portrait .detail-main section:has(>.hm-readout) :is(.sunset-heatmap-scroll,.hm-legend) {order:1}
-  .hm-cell {min-height:36px;min-width:44px}
+  .mobile-portrait .sunset-detail-sheet .detail-main {padding-top:12px}
+  .mobile-portrait .sunset-detail-sheet .detail-kpi-grid>div {grid-template-columns:6.5em minmax(0,1fr);gap:8px}
+  .hm-cell {min-height:44px;min-width:44px}
   .mobile-portrait .hours-scroll {--metric-width:74px}
   .mobile-portrait .hours-track {min-width:1288px}
   .mobile-portrait .hour-open {min-height:44px;font-size:13px}

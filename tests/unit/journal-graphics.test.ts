@@ -200,10 +200,11 @@ describe('journal graphics', () => {
         const journal = await fixture.readable();
         const [first, second] = journal.modelDetails.sunset.sequence;
         const native = first.directions[0];
-        const html = sunsetHeatmapHtml([
+        const frames: Parameters<typeof sunsetHeatmapHtml>[0] = [
             { ...second, directions: [{ ...native, azimuthRange: [350, 10], score: 0, coverageFraction: 1 }] },
             { ...first, directions: [{ ...native, azimuthRange: [250, 280], score: .3, coverageFraction: .8 }] },
-        ]);
+        ];
+        const html = sunsetHeatmapHtml(frames);
         expect(html.indexOf(first.at)).toBeLessThan(html.indexOf(second.at));
         expect(html.indexOf('250–280° 西')).toBeLessThan(html.indexOf('350–10° 北'));
         expect(html.match(/class="hm-cell hm-tone-unknown"/g)).toHaveLength(2);
@@ -212,6 +213,10 @@ describe('journal graphics', () => {
         expect(html).not.toMatch(/（\d+\.\d+）/u);
         expect(html).toContain('data-heatmap-readout aria-live="polite"');
         expect(html).not.toContain('<details');
+        const staticTable = parseHTML(sunsetHeatmapHtml(frames, undefined, false)).document;
+        expect(staticTable.querySelector('tbody')?.textContent).toContain('很低 · 100%');
+        expect(staticTable.querySelector('tbody')?.textContent).toContain('很高 · 80%');
+        expect(staticTable.querySelector('button, [data-heatmap-readout]')).toBeNull();
     });
 
     it('shows native radiation and low cloud, then uses the documented daylight and total-cloud fallback', async () => {

@@ -179,7 +179,7 @@ describe('shared journal presentation', () => {
             expect(html).toContain(chapter.lead);
             expect(detailHtml(journal, `advice-${genre.genre}`, 8)).not.toContain(chapter.lead);
         }
-        expect(detailHtml(journal, 'sunset', 8)).toContain('结论与关键指标');
+        expect(detailHtml(journal, 'sunset', 8)).toContain('观察结论');
         expect(detailHtml(journal, 'sunset', 8)).not.toContain('技术记录');
         for (const w of body.timeline.windows)
             expect(detailHtml(journal, 'timeline', 8)).toContain(w.id);
@@ -475,6 +475,7 @@ describe('shared journal presentation', () => {
         const risks = [{ ...riskRange, code: 'air-quality' as const, message, sourceIds: [] }];
         body.timeline.windows = [window];
         body.sunset.windows = [];
+        body.sunset.evaluationRanges = [riskRange];
         window.blockers = [];
         const kinds = ['overview', 'timeline', `advice-${window.genre}`, 'sunset'];
         const detail = (kind: string) => parseHTML(detailHtml(journal, kind, 8)).document;
@@ -954,7 +955,7 @@ describe('shared journal presentation', () => {
         const html = detailHtml(journal, 'sunset', 8);
         expect(html).toContain('16:45–17:15 · 各方向资料不足');
         expect(html.split('各方向资料不足')).toHaveLength(2);
-        const note = parseHTML(html).document.querySelector('.detail-main > .detail-data-note:last-child span');
+        const note = parseHTML(html).document.querySelector('[data-detail-section="summary"] .detail-data-note span');
         expect(note?.textContent).toBe('部分光路超出气溶胶网格覆盖范围。');
         expect(html).not.toContain(model.methodVersion);
         expect(html).not.toContain('detail-tech');
@@ -996,7 +997,7 @@ describe('shared journal presentation', () => {
             expect(html, name).not.toMatch(/<pre\b|(?:&quot;|")(?:directionalReadings|pointId|temporalSemantics)(?:&quot;|")\s*:|\{\s*(?:&quot;|")[\w-]+(?:&quot;|")\s*:/iu);
         }
 
-        expect(sunsetDetail).toContain('结论与关键指标');
+        expect(sunsetDetail).toContain('方向与依据');
         expect(sunsetDetail).not.toContain('1000–100 hPa');
         expect(sunsetDetail).not.toContain('技术记录');
         expect(sources).toContain('期次与时间');
@@ -1135,6 +1136,19 @@ describe('shared journal presentation', () => {
         sunset.peak = { frameId: 'peak', at: at('17:10'), score: 0.2, level: 4, frameScore: 0.1,
             azimuthRange: [30, 60], elevationRange: [10, 25], pressureHpa: 500 };
         expect(summary().textContent).toBe('17:05–17:20 值得等待 · 留意东北侧等多方向天空（共 3 段）。');
+        journal.body.risks = [{ start: at('17:10'), end: at('17:40'), code: 'air-quality', sourceIds: [],
+            message: '空气不健康（美国标准 AQI 268），户外别久留。' }];
+        const detail = () => parseHTML(detailHtml(journal, 'sunset', 8)).document;
+        const reading = detail();
+        expect(reading.querySelector('.detail-risk-item time')?.textContent).toBe('17:10–17:40');
+        expect(reading.querySelector('.detail-risk-list')?.nextElementSibling?.getAttribute('data-detail-section')).toBe('summary');
+        const rows = [...reading.querySelectorAll('[data-detail-section="summary"] .sunset-wait h4 time')];
+        expect(rows.map(row => row.textContent)).toEqual(['剩余 17:05–17:20，15 分钟', '16:45–16:50', '17:25–17:45']);
+        expect(reading.querySelector('.sunset-wait-primary')?.textContent).toContain('空气质量提示与 17:10–17:20 重叠');
+        expect(reading.querySelector('.sunset-wait-primary .sunset-wait-direction')?.textContent).toBe('局部峰值 17:10 · 东北 30–60° · 仰角 10–25°');
+        sunset.peak.at = at('17:01');
+        expect(detail().querySelector('.sunset-wait-primary')?.textContent).not.toContain('局部峰值');
+        expect(detail().querySelector('.detail-sunset-diagram figcaption')?.textContent).toContain('评价时段局部峰值 · 17:01');
         sunset.peak = null;
         expect(waiting.previousElementSibling?.outerHTML).toBe('<strong class="opportunity opportunity-assessed state-pill">4 / 5 · 较高</strong>');
         expect(sunset.windows.map(w => w.id)).toEqual(['later', 'nearby', 'first']);
@@ -1197,6 +1211,18 @@ describe('shared journal presentation', () => {
         sunset.windows = [{ id: 'blocked', range: evening, frameIds: [], level: 2, qualification: 'blocked', blockers: [' ', ' 暴雨阻断！ '],
             status: 'future', remainingRange: evening, remainingMinutes: 60, waitingValue: 'blocked', extent, remainingLevel: 2, remainingExtent: extent }];
         expect(card().querySelector('.sunset-summary')?.textContent).toBe('暴雨阻断。');
+        const detail = () => parseHTML(journalSunsetHtml(journal)).document;
+        expect(detail().querySelector('.sunset-empty-lead')?.textContent).toBe('天气风险阻断');
+        expect(detail().querySelector('.detail-risk-list')?.textContent).toContain('暴雨阻断');
+        expect(detail().querySelector('.sunset-window-records')?.textContent).toContain('暴雨阻断。');
+        expect(detail().querySelector('.sunset-wait-primary, .sunset-window-records [data-state-tone="good"]')).toBeNull();
+        sunset.selection.state = 'past';
+        sunset.windows[0].status = 'past';
+        expect(detail().querySelector('.sunset-empty-lead')?.textContent).toBe('今日评价时段已过');
+        expect(detail().querySelector('.sunset-window-records')?.textContent).toContain('已结束');
+        sunset.selection.state = 'no-opportunity';
+        expect(detail().querySelector('.sunset-empty-lead')?.textContent).toBe('暂无等待机会');
+        sunset.selection.state = 'blocked';
         sunset.windows = [];
         body.risks = body.risks.slice(0, 2);
         expect(card().querySelector('.sunset-summary')?.textContent).toBe('评价时段存在户外天气风险，暂不安排外出守候。');
