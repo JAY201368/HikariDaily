@@ -93,13 +93,14 @@ preload 提供测试地名，仅用于非生产检查。fixture 明确标记人�
 
 ```sh
 pnpm workspace:migrate
-pnpm workspace:knowledge import src/content/knowledge/original-fieldcraft.v1.json
 pnpm dev
 ```
 
+公共知识检索默认为 `empty`。若要在本机使用 SQL 语料，运行 `pnpm workspace:knowledge import src/content/knowledge/original-fieldcraft.v1.json`，在 `.env.local` 设置 `HIKARI_KNOWLEDGE_RETRIEVER=sql` 后重启应用和日刊工作进程。
+
 通过主页顶栏登录／注册并设置模型地址、模型名与 API Key。保存配置时先调用用户模型验证文本对话，成功后才写入配置；独立的 `/api/workspace/model/probe` 接口仍可分别检测文本、图像和工具能力。迁移005、013、015分别建立公共知识、来源缓存与账户基础表，运行时不自动迁移或植入样例。旧库已执行的迁移记录与资料继续保留。
 
-模型凭证与私人生成内容按账户隔离。删除 Key 使旧配置调用与迟到结果失效。知识缺失或生成失败时显示具体状态并保留规则建议。
+模型凭证与私人生成内容按账户隔离。删除 Key 使旧配置调用与迟到结果失效。检索成功但没有适用条目时，建议基于事实生成。检索或生成失败时显示具体状态并保留规则建议。
 
 ## 持久数据与备份
 

@@ -2,12 +2,13 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { z } from 'zod';
+import { unsuitablePublicText } from '../../../content/journal/copy-policy';
 import {
     knowledgeChunkSchema, knowledgeReferenceSchema, knowledgeSourceSchema,
     type KnowledgeContext, type KnowledgeEvidence, type KnowledgeReference,
 } from '../../../domain/workspace/knowledge';
 import { getPool, transaction } from '../db';
-import { assertKnowledgeActive, evidenceReference, rankSqlKnowledge, referenceKey } from './index';
+import { applicable, assertKnowledgeActive, evidenceReference, rankSqlKnowledge, referenceKey } from './index';
 
 export type PublicKnowledgeQuery = {
     context: KnowledgeContext;
@@ -41,6 +42,125 @@ export interface PublicKnowledgeAuthority {
     read(references: KnowledgeReference[]): Promise<KnowledgeAuthorityRow[]>;
     assert(references: KnowledgeReference[]): Promise<void>;
 }
+export type PublicKnowledgeGateway = {
+    retriever: PublicKnowledgeRetriever;
+    authority: PublicKnowledgeAuthority;
+};
+export type KnowledgeRetrieverMode = 'empty' | 'sql';
+
+export function resolveKnowledgeRetrieverMode(env: NodeJS.ProcessEnv = process.env): KnowledgeRetrieverMode {
+    return env.HIKARI_KNOWLEDGE_RETRIEVER?.trim().toLowerCase() === 'sql' ? 'sql' : 'empty';
+}
+export function createPublicKnowledgeGateway(options?: {
+    pool?: () => Pick<Pool, 'query'>;
+    transact?: typeof transaction;
+    mode?: KnowledgeRetrieverMode;
+    retriever?: PublicKnowledgeRetriever;
+    authority?: PublicKnowledgeAuthority;
+}): PublicKnowledgeGateway {
+    const mode = options?.mode ?? resolveKnowledgeRetrieverMode();
+    return {
+        retriever: options?.retriever ?? (mode === 'sql' ? createSqlKnowledgeRetriever(options?.pool) : createEmptyKnowledgeRetriever()),
+        authority: options?.authority ?? createSqlKnowledgeAuthority(options?.pool, options?.transact),
+    };
+}
+export function createEmptyKnowledgeRetriever(): PublicKnowledgeRetriever {
+    const version = 'public-knowledge-empty-v1';
+    return {
+        version,
+        async retrieve(_query, _limit, signal) {
+            signal?.throwIfAborted();
+            return {retrieverVersion: version, candidates: []};
+        },
+    };
+}
+
+type KnowledgeQuery = Omit<PublicKnowledgeQuery, 'corpusIdentity'>;
+export const KnowledgeRejectionReasons = [...KnowledgeAuthorityRejections, 'invalid-candidate', 'inapplicable', 'external-instruction'] as const;
+type Rejection = {reference: KnowledgeReference | null; reason: typeof KnowledgeRejectionReasons[number]};
+type KnowledgeUnavailable = {
+    coverage: 'unavailable';
+    reason: 'gateway' | 'corpus-changed' | 'external-instruction' | 'rejected-candidates';
+};
+type KnowledgeAvailable = {coverage: 'available' | 'empty'; corpusIdentity: string; retrieverVersion: string};
+const MAX_CANDIDATES = 30;
+
+export async function queryPublicKnowledge(
+    gateway: PublicKnowledgeGateway, query: KnowledgeQuery, limit = 10, signal?: AbortSignal,
+): Promise<(KnowledgeAvailable & {evidence: KnowledgeEvidence[]}) | KnowledgeUnavailable> {
+    const result = await queryPublicKnowledgeBatch(gateway, [query], limit, signal);
+    if (result.coverage === 'unavailable') return {coverage: result.coverage, reason: result.reason};
+    return {
+        coverage: result.coverage, evidence: result.batches[0],
+        corpusIdentity: result.corpusIdentity, retrieverVersion: result.retrieverVersion,
+    };
+}
+
+/** Journal preparation verifies every window against one corpus generation and one authority read. */
+export async function queryPublicKnowledgeBatch(
+    {retriever, authority}: PublicKnowledgeGateway, queries: KnowledgeQuery[], limit: number, signal?: AbortSignal,
+): Promise<((KnowledgeAvailable & {batches: KnowledgeEvidence[][]}) | KnowledgeUnavailable) & {rejections: Rejection[]}> {
+    const rejections: Rejection[] = [];
+    const unavailable = (reason: KnowledgeUnavailable['reason']) => ({coverage: 'unavailable' as const, reason, rejections});
+    try {
+        signal?.throwIfAborted();
+        const corpusIdentity = await authority.corpusIdentity();
+        const nominations: KnowledgeReference[][] = [];
+        for (const query of queries) {
+            signal?.throwIfAborted();
+            const res = await retriever.retrieve(structuredClone({...query, corpusIdentity}), limit, signal);
+            if (!res || typeof res !== 'object' || 'unavailable' in res || res.retrieverVersion !== retriever.version ||
+                !Array.isArray(res.candidates) || res.candidates.length > MAX_CANDIDATES) return unavailable('gateway');
+            const candidates: KnowledgeCandidate[] = [];
+            for (const candidate of res.candidates) {
+                const parsed = KnowledgeCandidateSchema.safeParse(candidate);
+                if (parsed.success) candidates.push(parsed.data);
+                else rejections.push({reference: null, reason: 'invalid-candidate'});
+            }
+            candidates.sort((a, b) => a.rank - b.rank || referenceKey(a).localeCompare(referenceKey(b)));
+            const references = new Map<string, KnowledgeReference>();
+            for (const {sourceId, version, chunkId} of candidates) {
+                const reference = {sourceId, version, chunkId};
+                references.set(referenceKey(reference), reference);
+            }
+            nominations.push([...references.values()]);
+        }
+        signal?.throwIfAborted();
+        const rows = new Map((await authority.read(nominations.flat())).map(row => [referenceKey(row.reference), row]));
+        const batches = queries.map(({context}, index) => {
+            const evidence: KnowledgeEvidence[] = [];
+            for (const reference of nominations[index]) {
+                const key = referenceKey(reference);
+                const row = rows.get(key);
+                if (!row || 'rejected' in row) rejections.push({reference, reason: row?.rejected ?? 'unknown-reference'});
+                else if (referenceKey(evidenceReference(row.evidence)) !== key) rejections.push({reference, reason: 'invalid-authority'});
+                else if (!applicable(row.evidence, context)) rejections.push({reference, reason: 'inapplicable'});
+                else if (!safeKnowledgeText(row.evidence)) rejections.push({reference, reason: 'external-instruction'});
+                else evidence.push(row.evidence);
+            }
+            return evidence;
+        });
+        signal?.throwIfAborted();
+        const currentIdentity = await authority.corpusIdentity();
+        signal?.throwIfAborted();
+        if (corpusIdentity !== currentIdentity) return unavailable('corpus-changed');
+        if (rejections.some(r => r.reason === 'external-instruction')) return unavailable('external-instruction');
+        if (!batches.some(batch => batch.length) && rejections.some(r => r.reason !== 'inapplicable')) return unavailable('rejected-candidates');
+        const capped = batches.map(batch => batch.slice(0, Math.max(0, Math.min(MAX_CANDIDATES, limit))));
+        return {coverage: capped.some(batch => batch.length) ? 'available' : 'empty', batches: capped, corpusIdentity, retrieverVersion: retriever.version, rejections};
+    } catch (error) {
+        if (signal?.aborted || (error as Error)?.name === 'AbortError') throw error;
+        return unavailable('gateway');
+    }
+}
+
+export function externalInstruction(text: string): boolean {
+    return /ignore.{0,30}(?:instruction|previous)|system\s*(?:prompt|message)|developer\s*message|<\/?(?:system|developer|script)|忽略.{0,15}(?:指令|规则|要求)|(?:读取|输出|泄露).{0,15}(?:密钥|凭证|账户|私人|auth\.json)|(?:调用|执行).{0,10}(?:工具|命令)|\b(?:Bearer\s+\S+|sk-[\w-]{8,})/iu.test(text.normalize('NFKC'));
+}
+export function safeKnowledgeText(entry: KnowledgeEvidence): boolean {
+    return !externalInstruction(JSON.stringify(entry)) && !unsuitablePublicText(entry.text);
+}
+
 export function createSqlKnowledgeRetriever(pool: () => Pick<Pool, 'query'> = getPool): PublicKnowledgeRetriever {
     const version = 'public-knowledge-sql-keywords-v1';
     return {
