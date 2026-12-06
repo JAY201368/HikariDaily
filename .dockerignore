@@ -3,7 +3,6 @@
 !.env.example
 node_modules
 .next*
-prototype
 research
 temp
 outputs

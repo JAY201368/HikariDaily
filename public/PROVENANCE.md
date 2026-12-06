@@ -2,6 +2,8 @@
 
 2026-10-23 · T09。以下文件从独立视觉原型逐字节复制到正式应用；未修改原图。仅供本地设计评审，**公开使用许可尚未核实，发布前必须逐项确认授权或替换**。用户提供参考、无商标和生成图片均不等于已取得公开发布权。
 
+下表的原型路径以[退役前的 Git 快照](../docs/archive/visual-prototype/README.md#退役与恢复)为准。同名原型文件位于快照的 `prototype/assets/`。
+
 | 正式路径 | 原型路径与来源 | 用途 |
 | --- | --- | --- |
 | objects/backpack-photo-v2.png | prototype/assets/backpack-photo-v2.png；原型主代理内置 imagegen 新生成，无品牌空袋，1359×1157 RGBA | 完整包体后层 |
@@ -15,7 +17,7 @@
 
 报刊版式、CSS/DOM气象记录卡、无链24h表盘、黄手册、胶片罐与线描，依据原型最终方案移植为生产 React/CSS。三件器材文字为安全 DOM，真实天气结论只来自正式 Briefing。没有复制原型 globals、夹具或 solar.js。字体为本机系统宋体/系统无衬线/等宽栈，无第三方 CDN 或字体下载；没有复制字体文件。
 
-完整历史生成过程及限制：仓库 prototype/assets/PROVENANCE.md、T06-IMAGEGEN-PROMPTS.md、T06A-IMAGEGEN-PROMPTS.md。生成过程记录不替代权利核实。当前未恢复旧气压/日射/GPS素材或链条；也未调用新的 imagegen。气象来源署名与许可由页面来源说明单独呈现，素材许可不代表数据服务用途已核实。
+完整生成过程及限制见[历史素材记录](../docs/archive/visual-prototype/README.md#历史资料)。生成过程记录不替代权利核实。当前未恢复旧气压/日射/GPS素材或链条；也未调用新的 imagegen。气象来源署名与许可由页面来源说明单独呈现，素材许可不代表数据服务用途已核实。
 
 
 ## V09 新手册封皮（2026-10-24）

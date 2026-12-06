@@ -39,7 +39,7 @@ SSR 与 HTTP 读取都直接调用共享服务。真实页面导航登记访问�
 | 天气、分析与计划能力 | [服务端天气与分析](../src/server/capabilities/)、[浏览器计划桥](../src/components/shooting-planner/capabilities.ts) |
 | 正式全局样式 | [globals.css](../src/app/globals.css) |
 
-前端来自原型移植后的独立实现：React 管理宿主与请求状态，原生 runtime 管理物件子树、动作与销毁；adapter 安全生成文本与详情，sources-view 组织来源表和单项依据。正式应用不加载 `prototype/data.js`、`solar.js` 或原型全局变量。
+前端来自原型移植后的独立实现：React 管理宿主与请求状态，原生 runtime 管理物件子树、动作与销毁；adapter 安全生成文本与详情，sources-view 组织来源表和单项依据。正式应用通过服务端数据入口获取日刊资料。早期离线实现见[视觉原型档案](archive/visual-prototype/README.md)。
 
 ## 当前实现语义
 

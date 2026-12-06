@@ -1,2 +1,0 @@
-page.waitForFunction: Timeout 2000ms exceeded.
-    at run (/Users/jay/Desktop/SE/课题/HikariDaily/prototype/check-browser.cjs:74:25)

@@ -18,11 +18,23 @@
 
 前七份文档移动时内容保持不变；旧规则快照保留原文。完整操作指南仅校正迁移后的Markdown相对链接。文中的代码路径、命令与“当前／待确认／下一任务”等描述属于写作时点，有些已被后续记录覆盖，不能据此恢复旧任务或限制正式开发。
 
-## 仍保留在原型目录的资料
+## 退役与恢复
 
-- [原型与简明使用说明](../../../prototype/README.md)。
-- [素材出处](../../../prototype/assets/PROVENANCE.md)、[T06生成提示词](../../../prototype/assets/T06-IMAGEGEN-PROMPTS.md)、[T06A生成提示词](../../../prototype/assets/T06A-IMAGEGEN-PROMPTS.md)，继续与本地素材放在一起。
-- [T06A验收记录](../../../prototype/review/T06A/VERIFICATION.md)、[T07验收记录](../../../prototype/review/T07/VERIFICATION.md)及其余`prototype/review/`截图／采样。保留原位以维持历史相对路径和检查脚本的证据结构；归档不删除或重新生成这些文件。
+2026-12-06，根目录离线原型退出当前工作树。Git 提交 `9a8c853219dbc4861d4643382119b8e2547f2e6b` 保留完整的 `prototype/`，包括页面、固定数据、检查脚本、素材和历史复验产物。历史文档中的原型相对链接可在该版本里打开。
+
+从仓库根目录执行以下命令，可在独立工作树中恢复原型。直接打开其中的 `prototype/index.html` 即可离线浏览。
+
+```sh
+git worktree add --detach ../HikariDaily-visual-prototype 9a8c853219dbc4861d4643382119b8e2547f2e6b
+```
+
+## 历史资料
+
+下列路径均相对于上述 Git 快照。可用 `git show 9a8c853219db:prototype/assets/PROVENANCE.md` 直接读取素材出处。
+
+- `prototype/README.md` 保存操作与检查说明。
+- `prototype/assets/` 保存素材、`PROVENANCE.md`、`SUNCALC-LICENSE.txt` 及 `T06-IMAGEGEN-PROMPTS.md`、`T06A-IMAGEGEN-PROMPTS.md`。
+- `prototype/review/` 保存总复验记录 `VERIFICATION.md`、T06A 和 T07 的验收记录，以及截图、采样与历史失败草稿。
 
 原型结果只验证对应固定样例与记录的浏览器行为，不等于正式天气服务、生产构建或部署完成。最后排版修正由用户人工复核，本次归档不补写自动视觉验收结果。
 
