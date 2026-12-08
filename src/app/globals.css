@@ -1545,7 +1545,7 @@ html[data-input-modality="pointer"] :is(button,a,summary,[tabindex],.hours-scrol
   .mobile-fold-sheet {position:absolute;left:0;top:0;transform-origin:0 0;transform-style:preserve-3d}
   .mobile-fold-sheet .fold-face.front {background:var(--paper-image)}
   body.mobile-portrait .mobile-fold-sheet .mobile-fold-copy {
-    position:absolute;width:var(--mobile-reading-width)!important;height:auto;margin:0;min-height:0;max-width:none;box-shadow:none;pointer-events:none;
+    position:absolute;width:var(--fold-paper-width)!important;height:auto;margin:0;min-height:0;max-width:none;box-shadow:none;pointer-events:none;
   }
   .mobile-fold-sheet .fold-row.lower>.lower-back {padding:0;border:0}
   .mobile-packet-face,.mobile-folded-paper {

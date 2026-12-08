@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LocationPicker } from './location-picker';
-import { buildFoldPanels, mobilePaperSplit } from './paper-fold';
+import { buildFoldPanels } from './paper-fold';
 import './delivery.css';
 
 type Props = {
@@ -12,9 +12,9 @@ type Props = {
 
 function animateFolds(scene: HTMLElement, packet: HTMLElement, paper: HTMLElement, done: () => void, returning = false) {
   const from = packet.getBoundingClientRect(), to = paper.getBoundingClientRect();
-  const split = innerWidth < 768 ? mobilePaperSplit(paper,to) : 0;
-  const width = paper.offsetWidth * (split ? 2 : 1);
-  const height = Math.max(split, paper.offsetHeight - split);
+  const mobile = document.body.classList.contains('mobile-portrait');
+  const width = mobile ? to.width : paper.offsetWidth;
+  const height = mobile ? to.height : paper.offsetHeight;
   const startX = 2 * from.width / width, startY = 2 * from.height / height;
   const sheet = document.createElement('div');
   sheet.className = 'delivery-sheet';
@@ -23,9 +23,10 @@ function animateFolds(scene: HTMLElement, packet: HTMLElement, paper: HTMLElemen
   sheet.style.cssText = `width:${width}px;height:${height}px;--fold-paper-width:${width}px;--fold-paper-height:${height}px`;
   const panels = buildFoldPanels(sheet, (row,col) => {
     const copy = paper.cloneNode(true) as HTMLElement;
+    if (mobile) copy.classList.add('mobile-fold-copy');
     copy.removeAttribute('id');
     copy.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
-    copy.style.cssText = `position:absolute;left:${split ? 0 : -col*width/2}px;top:${-row*height/2-col*split}px;width:${paper.offsetWidth}px!important;transform:none;visibility:visible`;
+    copy.style.cssText = `position:absolute;left:${-col*width/2}px;top:${-row*height/2}px;width:${width}px!important;transform:none;visibility:visible`;
     return copy;
   });
   const cover = packet.cloneNode(true) as HTMLElement;
@@ -42,12 +43,9 @@ function animateFolds(scene: HTMLElement, packet: HTMLElement, paper: HTMLElemen
   const key = (offset:number,transform:string) => ({offset,transform,easing:'ease-in-out'});
   const play = (node:HTMLElement,frames:Keyframe[]) => node.animate(frames,{duration:1180,fill:'both',direction:returning ? 'reverse' : 'normal'});
   const travel = play(sheet,[key(0,pose(from.left,from.top,startX,startY)),key(.26,center(1,1)),
-    key(.51,center(1,2)),key(.77,center(2,2)),key(1,pose(to.left,to.top,to.width/paper.offsetWidth))]);
+    key(.51,center(1,2)),key(.77,center(2,2)),key(1,pose(to.left,to.top,to.width/width))]);
   play(panels.lower,[key(0,'rotateX(180deg)'),key(.26,'rotateX(180deg)'),key(.51,'rotateX(0deg)'),key(1,'rotateX(0deg)')]);
   for(const right of panels.right) play(right,[key(0,'rotateY(-180deg)'),key(.51,'rotateY(-180deg)'),key(.77,'rotateY(0deg)'),key(1,'rotateY(0deg)')]);
-  if (split) for (const right of panels.right) {
-    play(right,[{opacity:1,offset:.78},{opacity:0,offset:1}]);
-  }
   travel.onfinish = done;
   return () => { travel.onfinish=null; sheet.remove(); scene.classList.remove('opening'); };
 }

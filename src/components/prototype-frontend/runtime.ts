@@ -1,5 +1,5 @@
 import { mountHourLoupe } from './hour-loupe';
-import { animateMobileFold, buildFoldPanels, mobilePaperSplit } from './paper-fold';
+import { animateMobileFold, buildFoldPanels } from './paper-fold';
 import { mobileTimeline } from './mobile-timeline';
 import { paginateJournalHandbook } from './handbook-pagination';
 import { selectedHourMarker } from './journal-graphics';
@@ -159,7 +159,6 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
     const header = $$('.daily-header,.header-refresh-bar')
       .map(node => ({node, top:node.getBoundingClientRect().top}))
       .filter(({node,top}) => top + node.offsetHeight > 0 && top < reading.top);
-    const split = mobilePaperSplit(newspaper,reading);
     showMobilePage('bag');
     if (openingBag) bag.scrollIntoView({block:'start',behavior:'instant'});
     else scrollTo({top:bagScroll,behavior:'instant'});
@@ -167,7 +166,7 @@ export function mountPrototype(journal:ReadableJournal, initialHour:number, init
     activate(bag,false);
     document.body.classList.add('mobile-fold-running');
     lockModalPage(foldLock);
-    cancelFold = animateMobileFold({paper:newspaper, reading, split, header, canvas, pocket:foldedButton,
+    cancelFold = animateMobileFold({paper:newspaper, reading, header, canvas, pocket:foldedButton,
       openingBag, clone:cloneInert, finish:()=>settleMobileFold(page)});
   }
   on(newspaper, 'click', event => {

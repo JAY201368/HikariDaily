@@ -28,16 +28,30 @@ test('paper completes two hinges before entering the real bag, then reverses',as
    const openBag = page.locator('#newspaper [data-mobile-open-bag]');
    await openBag.scrollIntoViewIfNeeded();
    const sampled = await openBag.evaluate((button:HTMLButtonElement) => {
+     const reading = button.closest('#newspaper')!.getBoundingClientRect();
      button.click();
      const layer = document.querySelector<HTMLElement>('.mobile-fold-layer');
      if (!layer) return null;
      const animations = layer.getAnimations({subtree:true});
-     const right = layer.querySelector('.fold-panel.right')!, lower = layer.querySelector('.fold-row.lower')!;
-     const phases = [.54,.72,.96].map(p => {
+     const seek = (progress: number) => {
        for (const animation of animations) {
          animation.pause();
-         animation.currentTime = Number(animation.effect!.getTiming().duration) * p;
+         animation.currentTime = Number(animation.effect!.getTiming().duration) * progress;
        }
+     };
+     seek(.30);
+     const sheet = layer.querySelector<HTMLElement>('.mobile-fold-sheet')!;
+     const rightCopy = sheet.querySelector<HTMLElement>('.upper .right .mobile-fold-copy')!;
+     const overview = {
+       long: reading.height > innerHeight * 2.2,
+       sameSheetSize: Math.abs(parseFloat(sheet.style.width) - reading.width) < .1 &&
+         Math.abs(parseFloat(sheet.style.height) - reading.height) < .1,
+       samePrint: Math.abs(parseFloat(getComputedStyle(rightCopy).width) - reading.width) < .1 &&
+         Math.abs(parseFloat(rightCopy.style.left) + reading.width / 2) < .1 && parseFloat(rightCopy.style.top) === 0,
+     };
+     const right = layer.querySelector('.fold-panel.right')!, lower = layer.querySelector('.fold-row.lower')!;
+     const phases = [.54,.72,.96].map(p => {
+       seek(p);
        return {
          horizontal:new DOMMatrix(getComputedStyle(right).transform).m11,
          vertical:new DOMMatrix(getComputedStyle(lower).transform).m22,
@@ -45,14 +59,17 @@ test('paper completes two hinges before entering the real bag, then reverses',as
        };
      });
      animations.forEach(animation => animation.finish());
-     return phases;
+     return {overview, phases};
    });
    if (test.info().project.name === 'reduced-motion') expect(sampled).toBeNull();
-   else expect(sampled).toEqual([
-     {horizontal:-1,vertical:1,behindLeather:false},
-     {horizontal:-1,vertical:-1,behindLeather:false},
-     {horizontal:-1,vertical:-1,behindLeather:true},
-   ]);
+   else expect(sampled).toEqual({
+     overview: {long:true,sameSheetSize:true,samePrint:true},
+     phases: [
+       {horizontal:-1,vertical:1,behindLeather:false},
+       {horizontal:-1,vertical:-1,behindLeather:false},
+       {horizontal:-1,vertical:-1,behindLeather:true},
+     ],
+   });
    await expect(page.locator('.mobile-unfold-trigger')).toBeFocused();
    await expect(page.locator('.mobile-folded-paper')).toBeVisible();
    return;
