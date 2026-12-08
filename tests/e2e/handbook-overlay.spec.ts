@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { bookHtml } from '../../src/components/daily-journal/adapter';
-import { paginateJournalHandbook } from '../../src/components/daily-journal/handbook-pagination';
+import { paginateJournalHandbook } from '../../src/components/daily-journal/interactions/handbook-pagination';
 import { browserJournal, captureStage06, openBrowserJournal } from '../fixtures/shared-journal-browser';
 
 async function capturePocketBook(page: Page, name: string) {

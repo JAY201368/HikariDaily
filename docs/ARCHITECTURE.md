@@ -39,7 +39,7 @@ SSR 与 HTTP 读取都直接调用共享服务。真实页面导航登记访问�
 | 天气、分析与计划能力 | [服务端天气与分析](../src/server/capabilities/)、[浏览器计划桥](../src/components/shooting-planner/capabilities.ts) |
 | 正式全局样式 | [globals.css](../src/app/globals.css) |
 
-日刊前端通过服务端数据入口获取资料。React 管理宿主与请求状态，runtime 管理物件子树、动作与销毁。adapter 组合日刊视图，html 提供文本转义和时间格式，sources-view 组织来源表和单项依据。日刊与拍摄计划本共用[物件协调模块](../src/components/shared/peer-objects.ts)和[拍摄题材名称](../src/content/journal/genres.ts)。早期离线实现见[视觉原型档案](archive/visual-prototype/README.md)。
+日刊前端分三层。`delivery/` 管理投递入口与地点选择，`journal/` 负责日刊内容、图表和来源视图渲染，`interactions/` 管理报纸与摄影包场景、逐时仪表、手册与订阅预览、详情对话框。顶层 `index.tsx` 管理 React 宿主和请求状态，`adapter.ts` 组合日刊视图，`runtime.ts` 协调原生交互、阅读状态恢复与销毁。日刊与拍摄计划本共用[物件协调模块](../src/components/shared/peer-objects.ts)和[拍摄题材名称](../src/content/journal/genres.ts)。早期离线实现见[视觉原型档案](archive/visual-prototype/README.md)。
 
 ## 当前实现语义
 

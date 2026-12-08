@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LocationPicker } from './location-picker';
-import { buildFoldPanels } from '../paper-fold';
+import { buildFoldPanels } from '../interactions/paper-fold';
 import './delivery.css';
 
 type Props = {
