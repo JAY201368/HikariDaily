@@ -1,4 +1,4 @@
-// Authored structure directly transplanted from prototype/index.html. No fixture runtime.
+// Authored journal structure rendered without a fixture runtime.
 export const template = `<main>
   <div id="mobile-paper-home"></div>
   <div class="journey" id="journey">

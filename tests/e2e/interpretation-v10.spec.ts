@@ -114,7 +114,7 @@ test('shared edition has two editorial columns, aligned tracks, real sunset and 
   await expect(page.locator('#detail')).toBeVisible();
   await expect(page.locator('#detail-body .detail-kpi-grid')).toHaveCount(1);
   await route.update(browserJournal({edition:2,now:'2026-11-17T00:02:00Z'}));
-  await expect(page.locator('[data-frontend="prototype"]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');
+  await expect(page.locator('[data-frontend="journal"]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');
   await expect(page.locator('#detail')).toBeVisible();
   await page.keyboard.press('Escape');await expect(guideChip).toBeFocused();
   await page.locator('#newspaper [data-detail="sunset"]').click();
@@ -134,7 +134,7 @@ test('edition refresh retains detail, reading anchor, hour and handbook page', a
   const updated=browserJournal({edition:2,now:'2026-11-17T06:00:00Z'});
   updated.journal!.body!.editorial!.chapters.portrait!.film.note='光'.repeat(140);
   await route.update(updated);
-  await expect(page.locator('[data-frontend="prototype"]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');
+  await expect(page.locator('[data-frontend="journal"]')).toHaveAttribute('data-journal-edition','synthetic-edition-2');
   await expect(page.locator('#peer-reader')).toHaveAttribute('data-phase','reading');
   await expect(page.locator('#detail')).toBeVisible();
   await expect(page.locator('#detail-body .detail-header .note')).toContainText('午刊');
@@ -404,7 +404,7 @@ test('empty location and across-day replacement keep explicit state',async({page
   await page.locator('#newspaper [data-detail="overview"]').click();
   const next=browserJournal({date:'2026-11-18',now:'2026-11-18T00:00:00Z',status:'preparing'});
   await route.update(next);
-  await expect(page.locator('[data-frontend="prototype"]')).toHaveAttribute('data-journal-projected-at',next.journal!.projectedAt);
+  await expect(page.locator('[data-frontend="journal"]')).toHaveAttribute('data-journal-projected-at',next.journal!.projectedAt);
   await expect(page.locator('#detail')).not.toBeVisible();await expect(page.locator('#newspaper')).toContainText('2026-11-18');
   await expect(page.locator('#newspaper')).toContainText('本期总编手记与外拍专栏正在准备');
 });

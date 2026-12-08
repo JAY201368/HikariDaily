@@ -1,6 +1,7 @@
 import { calculateSolarEvents, calculateSolarPosition } from '../../domain/solar';
 import { PHOTOGRAPHY_GOALS } from '../../domain/photography/evidence-opportunities';
 import { shanghaiDate } from '../../domain/time';
+import { genreNames, genres } from '../../content/journal/genres';
 import { PHYSICAL_SUNSET_WORDS } from '../../content/interpret/sunset-words';
 import { bearingName } from '../../content/interpret/levels';
 import type { Genre } from '../../domain/types';
@@ -11,25 +12,24 @@ import {
     compactTimeRange, decisionReasonCoverage, genreDisplayState, humanizeDiagnostic, humanizeDiagnostics, isBoilerplateDiagnostic, isTechnicalDiagnostic, isTelemetryDiagnostic,
     mergeRanges, mergedReason, qualificationBadge, reasonTemplate, summarizeDecisionReasons,
 } from './journal-format';
-import { compactStamp, diagramHtml, escapeHtml as e, genreNames, genres, notes, range, solarHtml, time } from './adapter';
+import { compactStamp, escapeHtml as e, notes, paragraph, range, time } from './html';
 import { filmIllustrationHtml, filmLabel } from './film-illustration';
 import {
     currentWeatherGridHtml, detailTable, journalSkyTimelineHtml, lightMiniTableHtml, lightPhases, lightRadiationChartSvg, lightStageTableHtml, opportunityTracksHtml,
-    roundSunsetBearing, sunsetCompassSvg, sunsetElevationHtml, sunsetHeatmapHtml, timelineLegendHtml, windowStatusNames,
+    roundSunsetBearing, solarHtml, sunsetCompassSvg, sunsetElevationHtml, sunsetHeatmapHtml, timelineLegendHtml, windowStatusNames,
 } from './journal-graphics';
 import { contrastLabel, lightCharacterLabel, transparencyLabel } from './journal-format';
 import { containsTime, intersection, slotAstronomy, slotConditions, slotHours, slotRisks, slotRiskText,
     slotSegmentCues, slotTimelineHtml } from './journal-window-detail';
 import { anomaliesHtml, anomalyRanges, fieldKeys, fieldNames, groupedAnomalyRows, hourMetric, sourceRole } from './sources-view';
 import { buildUnifiedWindowSlots, chronological, isDeterministicRiskNotice, opportunities,
-    riskMessage, scheduleReasonReader, windowLevels, type UnifiedWindowSlot } from './journal-windows';
+    scheduleReasonReader, windowLevels, type UnifiedWindowSlot } from './journal-windows';
 type Body = NonNullable<SharedJournalRead['body']>;
 type SunsetWindow = Body['sunset']['windows'][number];
 
 type Window = Body['timeline']['windows'][number];
 type TimeRange = Window['range'];
 type Observer = NonNullable<SharedJournalRead['observer']>;
-const paragraph = (value: string, className = '') => `<p${className ? ` class="${className}"` : ''}>${e(value)}</p>`;
 const heading = (value: string) => `<h3>${e(value)}</h3>`;
 const levels = ['很低', '偏低', '一般', '较高', '很高'];
 const level = (value: number | null) => value === null ? '资料不足' : `${value} / 5 · ${levels[value - 1] ?? '模型判断'}`;
@@ -1011,6 +1011,19 @@ export function journalSourcesHtml(journal: ReadableJournal, sections: SourcesSe
 }
 function chapterSections(genre: Genre, chapter: GenreColumn) {
     return chapter.sections.map((section, i) => `<section class="journal-manual-part">${heading(section.heading)}${section.paragraphs.map((p, j) => `<p data-copy-id="${genre}:section-${i}-${j}">${e(p)}</p>`).join('')}</section>`).join('');
+}
+
+// Authored handbook diagrams are independent of journal weather data.
+const diagramArt = {
+      horizon:'<path d="M15 143H355M20 151H350M40 143V116H72V143M260 143V102H284V143"/><path d="M40 143Q185-45 330 143" stroke-dasharray="4 5" opacity=".4"/><path d="M192 65H273M214 50H300M78 82H146" stroke="#943b2d" stroke-width="6" stroke-linecap="round"/><circle cx="301" cy="115" r="15" fill="#d7b33e"/><path d="M285 126L193 145M283 116L100 132" stroke="#943b2d" stroke-dasharray="4 4"/><text x="19" y="175">东</text><text x="319" y="175">西 · 日落</text><text x="126" y="25">本地云层 ≠ 远方光路</text>',
+      portrait:'<circle cx="183" cy="78" r="28"/><path d="M183 106V148M183 121L145 144M183 121L217 144M169 148L157 171M193 148L204 171"/><circle cx="303" cy="43" r="20" fill="#d7b33e"/><path d="M279 61L211 88M271 44L211 65M284 76L219 112" stroke="#943b2d" stroke-dasharray="5 4"/><path d="M57 41L91 148H126L91 41Z" fill="#27251f" opacity=".12"/><text x="24" y="24">开放阴影 · 柔光备选</text><text x="226" y="174">太阳可见时再用侧逆光</text>',
+      street:'<path d="M28 20V150H345M64 20V118H131V20M181 20V90H235V20M290 20V125H333V20"/><path d="M131 118L216 164H162L64 118M235 90L340 144H301L181 90" fill="#27251f" opacity=".15"/><circle cx="172" cy="104" r="9"/><path d="M172 113V139M172 120L159 130M172 120L187 129M172 138L163 153M172 138L183 153"/><path d="M41 171L308 171" stroke="#943b2d" stroke-dasharray="4 5"/><text x="31" y="193">云隙直射出现时，等主体走入亮处</text>'
+};
+export function diagramHtml(genre: Genre) {
+    const kind = genre === 'landscape' ? 'horizon' : genre;
+    const caption = kind === 'horizon' ? '日落与云层的方向关系示意。'
+        : kind === 'portrait' ? '受光关系示意。' : '街头投影与人物构图示意。';
+    return `<figure class="diagram" data-diagram="${kind}"><svg viewBox="0 0 370 205" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><g>${diagramArt[kind]}</g><style>text{font:11px sans-serif;fill:#686355;stroke:none}</style></svg><figcaption>${caption}</figcaption></figure>`;
 }
 
 export function journalBookHtml(journal: ReadableJournal) {

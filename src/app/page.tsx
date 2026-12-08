@@ -2,7 +2,7 @@ import { GenreSchema } from "../domain/schemas";
 import { getBriefing, briefingFailure } from "../server/briefing-service";
 import { headers } from "next/headers";
 import { registerBriefingNavigation } from "../server/briefing-service/navigation";
-import { BriefingClient } from "../components/prototype-frontend";
+import { BriefingClient } from "../components/daily-journal";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

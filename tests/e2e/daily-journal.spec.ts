@@ -5,7 +5,7 @@ import { deviceReadings, hourReadings, hourSentence } from '../../src/content/in
 import { hourRiskMarks } from '../../src/content/interpret/marks';
 import { JournalReadEnvelopeSchema, type ReadableJournal } from '../../src/shared/journal-read';
 import type { Location } from '../../src/domain/types';
-import { selectedHourCardHtml, time } from '../../src/components/prototype-frontend/adapter';
+import { selectedHourCardHtml, time } from '../../src/components/daily-journal/adapter';
 import { browserJournal, browserJournalHtml, openBagSources, openBrowserJournal, readInstruments } from '../fixtures/shared-journal-browser';
 const shots='/tmp/hikari-t10-review';
 const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字/;
@@ -51,10 +51,10 @@ async function scene(page:Page,p:number){
 }
 async function screenshot(page:Page,name:string){await mkdir(shots,{recursive:true});const path=`${shots}/${test.info().project.name}-${name}.png`;if(!existsSync(path))await page.screenshot({path});}
 
-test('direct prototype structure, authored assets and readable newspaper',async({page})=>{
+test('daily journal structure, authored assets and readable newspaper',async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await open(page);
- await expect(page.locator('[data-frontend="prototype"]')).toHaveCount(1);
+ await expect(page.locator('[data-frontend="journal"]')).toHaveCount(1);
  await expect(page.locator('#newspaper .journal-editorial-grid > div')).toHaveCount(2);
  await expect(page.locator('.devices > button')).toHaveCount(4);
  await expect(page.locator('.devices img')).toHaveCount(3);

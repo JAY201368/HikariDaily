@@ -4,14 +4,14 @@ import { mobileTimeline } from './mobile-timeline';
 import { paginateJournalHandbook } from './handbook-pagination';
 import { selectedHourMarker } from './journal-graphics';
 import type { ReadableJournal } from '../../shared/journal-read';
-import { activePeer, dockLift, forgetPeer, objectMotion, rectTransform, registerPeer, requestPeer, type PeerObject } from './peer-objects';
+import { activePeer, dockLift, forgetPeer, objectMotion, rectTransform, registerPeer, requestPeer, type PeerObject } from '../shared/peer-objects';
 import { bindPaperGestures } from '../shared/paper-wheel';
 import { trackFocusModality } from '../shared/focus-modality';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
 import { sourceGroups, sourceRecordHtml, sourceTableHtml, sourceMetricHtml, groupFor, fieldKeys, type FieldKey, type SourceGroup } from './sources-view';
-// Native actions directly transplanted from prototype/app.js. Fixture rendering is replaced by adapter.ts.
 import { detailHtml, genreNames, genres, hourDetailHtml, selectedHourCardHtml, time, visibleDataNote } from './adapter';
 
+// The runtime manages native journal interactions and renders updates from the current journal.
 const desktopFoldStart = .035;
 const desktopBagReady = .39;
 const overviewReady = .08;
@@ -63,10 +63,10 @@ export function applyTimelineFilters(root: HTMLElement, genre?: string, period?:
   if (status && status.textContent !== message) status.textContent = message;
 }
 
-export function mountPrototype(journal:ReadableJournal, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null) {
+export function mountJournalRuntime(journal:ReadableJournal, initialHour:number, initialGenre:number, onHour:(hour:number)=>void, onGenre:(genre:number)=>void, initialStatic:boolean|null=null) {
   trackFocusModality();
   const scope=new AbortController(); let rafId=0, destroyed=false, lastPublishedGenre=initialGenre;
-  const $ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T => {const node=root.querySelector<T>(selector);if(!node)throw new Error(`Missing prototype node: ${selector}`);return node;};
+  const $ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T => {const node=root.querySelector<T>(selector);if(!node)throw new Error(`Missing journal node: ${selector}`);return node;};
   const $$ = <T extends Element = HTMLElement>(selector:string, root:Document|Element=document):T[] => [...root.querySelectorAll<T>(selector)];
   const el = <K extends keyof HTMLElementTagNameMap>(tag:K, cls='', text?:string) => {const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;};
   function on<K extends keyof GlobalEventHandlersEventMap>(target:EventTarget,type:K,callback:(event:GlobalEventHandlersEventMap[K])=>void, options:AddEventListenerOptions={}){target.addEventListener(type,callback as EventListener,{...options,signal:scope.signal});}

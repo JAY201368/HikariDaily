@@ -1,6 +1,7 @@
 import type { ReadableJournal } from '../../shared/journal-read';
 import type { Hour, Metric, Source } from '../../domain/types';
 import { AIR_UNITS, WEATHER_UNITS } from '../../domain/schemas';
+import { escapeHtml as e } from './html';
 import { compactTimeRange as span } from './journal-format';
 import { shanghaiIso } from '../../domain/time';
 import { formatLegacyCoverageNote, humanizeSeriesNote } from '../../shared/weather-evidence-notes';
@@ -86,7 +87,6 @@ export function tableValue(key:FieldKey,m:Metric<number>){
  return `${value}${m.state==='ok'?'':` · ${sourceStates[m.state]}`}`;
 }
 
-const e=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const list=(items:readonly string[])=>`<ul>${[...new Set(items)].map(x=>`<li>${e(x)}</li>`).join('')}</ul>`;
 const clock=(v:string)=>shanghaiIso(v).slice(11,16);
 const context=(b:ReadableJournal)=>`<p>${e(b.location.name)} · ${e(b.localDate)} · 北京时间</p>`;

@@ -1,4 +1,4 @@
-import { objectMotion } from '../prototype-frontend/peer-objects';
+import { objectMotion } from '../shared/peer-objects';
 
 // The left page travels on the back of the cover while the stationary copy is masked.
 // Swap the copies only when they occupy the same position at the end of the turn.

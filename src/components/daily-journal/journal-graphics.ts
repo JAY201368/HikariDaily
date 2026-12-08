@@ -1,6 +1,7 @@
 import { DAY_MS } from '../../domain/schemas/primitives';
 import type { ReadableJournal, SharedJournalRead } from '../../shared/journal-read';
-import { escapeHtml as e, genreNames, genres, range, time } from './adapter';
+import { genreNames, genres } from '../../content/journal/genres';
+import { escapeHtml as e, paragraph, range, time } from './html';
 import { contrastLabel, lightCharacterLabel, qualificationBadge, transparencyLabel } from './journal-format';
 
 import type { UnifiedWindowSlot } from './journal-windows';
@@ -19,6 +20,22 @@ const solarRanges = [
     ['eveningGolden', '傍晚黄金', 'golden', 'late'],
     ['eveningBlue', '傍晚蓝调', 'blue', 'late'],
 ] as const;
+
+const solarNames = [
+    ['morningBlue', '清晨蓝调时刻'],
+    ['morningGolden', '清晨黄金时刻'],
+    ['eveningGolden', '傍晚黄金时刻'],
+    ['eveningBlue', '傍晚蓝调时刻'],
+] as const;
+
+export function solarHtml(journal: ReadableJournal) {
+    const { solar } = journal.observer;
+    const sunTimes = paragraph(`日出 ${time(solar.sunrise)} / 日落 ${time(solar.sunset)}`);
+    const rows = solarNames.map(([key, label]) => `<dt>${label}</dt><dd>${e(range(solar[key]))}</dd>`).join('');
+    const description = paragraph('蓝调时刻为太阳在地平线下 4°–6°的时段；黄金时刻为太阳高度在 −4°至 6°之间的时段。');
+    return `<section class="detail-solar"><h3>光线时刻 · 天文推算</h3>${sunTimes}<dl>${rows}</dl>${description}</section>`;
+}
+
 export const windowStatusNames = { future: '未开始', ongoing: '进行中', past: '已结束' } as const;
 
 export function selectedHourMarker(hour: number) {

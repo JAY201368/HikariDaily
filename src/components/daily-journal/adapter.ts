@@ -5,25 +5,17 @@ import type { Genre } from '../../domain/types';
 import { hourDetail } from '../../content/interpret/hour-detail';
 import { distantViewMeaning } from '../../content/interpret/hour-conditions';
 import { adverseAir } from '../../content/interpret/levels';
-import { shanghaiIso } from '../../domain/time';
-import { compactTimeRange, genreNames } from './journal-format';
+import { genreNames, genres } from '../../content/journal/genres';
+import { compactStamp, escapeHtml as e, notes, paragraph as p, time } from './html';
+import { solarHtml } from './journal-graphics';
 import { template } from './template';
-/** Only authored markup is trusted. Every journal string and attribute crosses this escape boundary. */
-export const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-const e = escapeHtml;
-export const genres = ['landscape', 'portrait', 'street'] as const;
-export { genreNames };
-export const time = (v: string | null) => v ? shanghaiIso(v).slice(11,16) : '—';
-export const stamp = (v: string | null) => v ? `${shanghaiIso(v).slice(0,19).replace('T',' ')} 北京时间` : '未知 / 未提供';
-export function compactStamp(value: string | null, localDate: string) {
- if (!value) return '未提供';
- const iso = shanghaiIso(value);
- return iso.startsWith(localDate) ? iso.slice(11, 16) : iso.slice(0, 16).replace('T', ' ');
-}
-export const range = (v: {start:string;end:string} | null) => v ? compactTimeRange(v) : '—';
+
+export { genreNames, genres } from '../../content/journal/genres';
+export { compactStamp, escapeHtml, notes, range, stamp, time } from './html';
+export { solarHtml } from './journal-graphics';
+export { diagramHtml } from './journal-view';
+
 export const fixture = (b: ReadableJournal) => b.weather.warnings.some(x=>x.includes('演示数据'));
-export const notes = (items: readonly string[]) => items.length ? `<ul>${items.map(x=>`<li>${e(x)}</li>`).join('')}</ul>` : '';
-const p = (value:string, cls='') => `<p${cls?` class="${cls}"`:''}>${e(value)}</p>`;
 /** Keep the requested copy removal in presentation while preserving source diagnostics. */
 export function visibleDataNote(b:ReadableJournal):string|null {
  const note=b.weather.interpretation.dataNote?.split('；').filter(x=>x.trim()!=='这份预报只来自一家天气模型，没有经过第二家核对').join('；');
@@ -34,8 +26,6 @@ export function selectedHourCardHtml(r:ReadableJournal['weather']['interpretatio
  const metrics=[['光线',r.light.label],['远景',r.visibility.label],['风况',r.wind.label],['空气',r.air.label.replace(/^空气/u,'')]];
  return `<div class="reading-card"><p id="weather-index" class="reading-card-lead">${e(lead)}</p><dl class="reading-card-grid">${metrics.map(([label,value])=>`<div><dt>${label}</dt><dd>${e(value)}</dd></div>`).join('')}</dl>${sentences.length?p(sentences.join(''),'reading-card-note'):''}</div>`;
 }
-const solarNames = [['morningBlue','清晨蓝调时刻'],['morningGolden','清晨黄金时刻'],['eveningGolden','傍晚黄金时刻'],['eveningBlue','傍晚蓝调时刻']] as const;
-export function solarHtml(b: ReadableJournal) { return `<section class="detail-solar"><h3>光线时刻 · 天文推算</h3>${p(`日出 ${b.observer.solar.sunrise?time(b.observer.solar.sunrise):'—'} / 日落 ${b.observer.solar.sunset?time(b.observer.solar.sunset):'—'}`)}<dl>${solarNames.map(([k,label])=>`<dt>${label}</dt><dd>${e(b.observer.solar[k]?range(b.observer.solar[k]):'—')}</dd>`).join('')}</dl>${p('蓝调时刻为太阳在地平线下 4°–6°的时段；黄金时刻为太阳高度在 −4°至 6°之间的时段。')}</section>`; }
 /** Sources is a reading sheet: current context first, complete audit details on demand. */
 export function sourcesHtml(b:ReadableJournal){
  const dataNote=b.weather.state==='ready'?null:visibleDataNote(b);
@@ -155,17 +145,6 @@ export function detailHtml(journal: ReadableJournal, kind: string, hour: number)
  if(kind==='hours')return hoursHtml(journal,hour);
  if (Object.hasOwn(deviceTitles,kind)) return deviceHtml(journal,kind as DeviceKind,hour) + (kind === 'weather' ? collectPlanButton() : '');
  return '';
-}
-// Original, authored prototype diagrams; no weather calculation or fixture dependency.
-const diagramArt = {
-      horizon:'<path d="M15 143H355M20 151H350M40 143V116H72V143M260 143V102H284V143"/><path d="M40 143Q185-45 330 143" stroke-dasharray="4 5" opacity=".4"/><path d="M192 65H273M214 50H300M78 82H146" stroke="#943b2d" stroke-width="6" stroke-linecap="round"/><circle cx="301" cy="115" r="15" fill="#d7b33e"/><path d="M285 126L193 145M283 116L100 132" stroke="#943b2d" stroke-dasharray="4 4"/><text x="19" y="175">东</text><text x="319" y="175">西 · 日落</text><text x="126" y="25">本地云层 ≠ 远方光路</text>',
-      portrait:'<circle cx="183" cy="78" r="28"/><path d="M183 106V148M183 121L145 144M183 121L217 144M169 148L157 171M193 148L204 171"/><circle cx="303" cy="43" r="20" fill="#d7b33e"/><path d="M279 61L211 88M271 44L211 65M284 76L219 112" stroke="#943b2d" stroke-dasharray="5 4"/><path d="M57 41L91 148H126L91 41Z" fill="#27251f" opacity=".12"/><text x="24" y="24">开放阴影 · 柔光备选</text><text x="226" y="174">太阳可见时再用侧逆光</text>',
-      street:'<path d="M28 20V150H345M64 20V118H131V20M181 20V90H235V20M290 20V125H333V20"/><path d="M131 118L216 164H162L64 118M235 90L340 144H301L181 90" fill="#27251f" opacity=".15"/><circle cx="172" cy="104" r="9"/><path d="M172 113V139M172 120L159 130M172 120L187 129M172 138L163 153M172 138L183 153"/><path d="M41 171L308 171" stroke="#943b2d" stroke-dasharray="4 5"/><text x="31" y="193">云隙直射出现时，等主体走入亮处</text>'
-};
-export function diagramHtml(g:Genre) {
- const kind=g==='landscape'?'horizon':g;
- const caption=kind==='horizon'?'日落与云层的方向关系示意。':kind==='portrait'?'受光关系示意。':'街头投影与人物构图示意。';
- return `<figure class="diagram" data-diagram="${kind}"><svg viewBox="0 0 370 205" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><g>${diagramArt[kind]}</g><style>text{font:11px sans-serif;fill:#686355;stroke:none}</style></svg><figcaption>${caption}</figcaption></figure>`;
 }
 export { journalBookHtml as bookHtml };
 export function newspaperHtml(journal: ReadableJournal, selectedHour = Number(time(journal.projectedAt).slice(0, 2))) {

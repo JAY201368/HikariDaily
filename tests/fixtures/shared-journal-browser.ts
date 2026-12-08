@@ -47,7 +47,7 @@ export async function openBrowserJournal(page: Page, initial = browserJournal(),
     };
 }
 export function browserJournalHtml(result: BrowserJournalResult): string {
-    const script = `import {readFileSync} from 'node:fs';import {pageHtml} from './src/components/prototype-frontend/adapter.ts';const result=JSON.parse(readFileSync(0,'utf8'));console.log(pageHtml(result.journal,8));`;
+    const script = `import {readFileSync} from 'node:fs';import {pageHtml} from './src/components/daily-journal/adapter.ts';const result=JSON.parse(readFileSync(0,'utf8'));console.log(pageHtml(result.journal,8));`;
     return execFileSync(process.execPath, ['--conditions=react-server', '--import', 'tsx', '--input-type=module', '-e', script], { input: JSON.stringify(result), encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
 }
 

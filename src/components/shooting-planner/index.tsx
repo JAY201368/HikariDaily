@@ -3,12 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { AUTH_NAVIGATION, ACCOUNT_DELETED } from '../account/navigation';
 import { emptyPlannerSync, useWorkspaceAccount } from '../account/account';
-import { activePeer, dockLift, forgetPeer, objectMotion, preparePeerDock, rectTransform, registerPeer, requestPeer } from '../prototype-frontend/peer-objects';
+import { activePeer, dockLift, forgetPeer, objectMotion, preparePeerDock, rectTransform, registerPeer, requestPeer } from '../shared/peer-objects';
 import { trackFocusModality } from '../shared/focus-modality';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
 import type { Genre } from '@/domain/types';
 import { GenreSchema } from '@/domain/schemas';
-import { genreNames } from '../prototype-frontend/journal-format';
+import { genreNames } from '../../content/journal/genres';
 import type { ReadableJournal } from '@/shared/journal-read';
 import type { Reference } from '@/domain/planner';
 import { shanghaiIso } from '@/domain/time';

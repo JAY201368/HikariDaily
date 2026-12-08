@@ -3,7 +3,7 @@ import { airLevel, bearingName, windLevel } from '../../content/interpret/levels
 import { OUTDOOR_GUST_LIMIT_MS } from '../../domain/photography/risks';
 import type { Metric } from '../../domain/types';
 import type { ReadableJournal } from '../../shared/journal-read';
-import { escapeHtml as e, range, time } from './adapter';
+import { escapeHtml as e, range, time } from './html';
 import { contrastLabel, lightCharacterLabel, mergeRanges, reasonTemplate, transparencyLabel } from './journal-format';
 import { chronological, riskMessage } from './journal-windows';
 

@@ -1,13 +1,13 @@
 vi.mock('server-only', () => ({}));
 import { parseHTML } from 'linkedom';
-import { buildUnifiedWindowSlots } from '../../src/components/prototype-frontend/journal-windows';
+import { buildUnifiedWindowSlots } from '../../src/components/daily-journal/journal-windows';
 import { describe, expect, it, vi } from 'vitest';
 import { sharedJournalFixture } from '../fixtures/shared-journal';
-import { bookHtml, detailHtml, newspaperHtml, pageHtml } from '../../src/components/prototype-frontend/adapter';
+import { bookHtml, detailHtml, newspaperHtml, pageHtml } from '../../src/components/daily-journal/adapter';
 import {
     journalAdviceHtml, journalBookHtml, journalIdentity, journalLightHtml, journalSourcesHtml, journalStaticEditorialHtml, journalStatus,
     journalSunsetHtml, journalTimelineDetailHtml, journalWindowHtml, timelineLightPeriods, overlappingPeriods,
-} from '../../src/components/prototype-frontend/journal-view';
+} from '../../src/components/daily-journal/journal-view';
 describe('solar light periods in Shanghai time', () => {
     it.each([
         ['2026-12-22', '06:51', '17:15', '08:51', '15:15'],

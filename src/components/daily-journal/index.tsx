@@ -6,7 +6,7 @@ import type { Genre } from '../../domain/types';
 import { shanghaiIso } from '../../domain/time';
 import { BriefingController, MEMORY_KEY } from '../briefing-client/controller';
 import { genres, genreNames, pageHtml, fixture } from './adapter';
-import { mountPrototype, type ObjectSnapshot } from './runtime';
+import { mountJournalRuntime, type ObjectSnapshot } from './runtime';
 import { Delivery } from './delivery';
 import { WorkspaceAccountProvider, WorkspaceAccountButton } from '../account/account';
 import '../account/account.css';
@@ -14,7 +14,7 @@ import { ShootingPlanner } from '../shooting-planner';
 import { editionSlotLabel, scheduledEditionSlot } from '../../shared/journal-schedule';
 
 type JournalReadingContext = { key: string; readingMode: boolean; objects: ObjectSnapshot | null } | null;
-function PrototypeSheet({journal,controller,hour,genre,readingContext}:{
+function JournalSheet({journal,controller,hour,genre,readingContext}:{
  journal: ReadableJournal; readingContext: RefObject<JournalReadingContext>;
  controller: BriefingController; hour: number | null; genre: Genre;
 }) {
@@ -22,9 +22,9 @@ function PrototypeSheet({journal,controller,hour,genre,readingContext}:{
  const html=useMemo(()=>pageHtml(journal),[journal]);
  const [initialHtml]=useState(html);
  const host=useRef<HTMLDivElement>(null);
- const actions=useRef<ReturnType<typeof mountPrototype>|null>(null);
+ const actions=useRef<ReturnType<typeof mountJournalRuntime>|null>(null);
  const readingKey=`${journal.location.id}/${journal.localDate}`;
- // The authored subtree belongs to the transplanted native controller. React owns its single host.
+ // The journal runtime owns the authored subtree. React owns its single host.
  // Rebuild on a new journal snapshot; selection updates use the native controller only.
  const latest=useRef({initialHour,genre});
  useLayoutEffect(()=>{latest.current={initialHour,genre};},[initialHour,genre]);
@@ -32,14 +32,14 @@ function PrototypeSheet({journal,controller,hour,genre,readingContext}:{
   const node=host.current!;
   node.innerHTML=html;
   const saved=readingContext.current?.key===readingKey?readingContext.current:null;
-  const runtime=mountPrototype(journal,latest.current.initialHour,genres.indexOf(latest.current.genre),h=>controller.selectHour(h),g=>controller.selectGenre(genres[g]),readingContext.current?.readingMode??null);
+  const runtime=mountJournalRuntime(journal,latest.current.initialHour,genres.indexOf(latest.current.genre),h=>controller.selectHour(h),g=>controller.selectGenre(genres[g]),readingContext.current?.readingMode??null);
   actions.current=runtime;
   if(saved?.objects)runtime.restore(saved.objects);
   return ()=>{readingContext.current={key:readingKey,readingMode:runtime.isStatic(),objects:runtime.snapshot()};runtime.destroy();actions.current=null;};
  },[controller,html,journal,readingContext,readingKey]);
  useEffect(()=>{if(hour!==null)actions.current?.selectHour(hour);},[hour]);
  useEffect(()=>{actions.current?.selectGenre(genres.indexOf(genre));},[genre]);
- return <div ref={host} data-frontend="prototype" data-journal-edition={journal.edition?.id} data-journal-status={journal.status} data-journal-projected-at={journal.projectedAt} dangerouslySetInnerHTML={{__html:initialHtml}} />;
+ return <div ref={host} data-frontend="journal" data-journal-edition={journal.edition?.id} data-journal-status={journal.status} data-journal-projected-at={journal.projectedAt} dangerouslySetInnerHTML={{__html:initialHtml}} />;
 }
 function subscribePortrait(notify: () => void) {
  const query = matchMedia('(max-width: 767px)');
@@ -121,7 +121,7 @@ function BriefingContent({initialPlace,initialGenre,initialResult,initialVisitRe
     {journal.backgroundUpdating?' · 后台正在检查或更新':''}
     {journal.weatherCheckedAt?` · 天气检查 ${shanghaiIso(journal.weatherCheckedAt).slice(11,16)}`:''}
    </span></aside>
-   <PrototypeSheet journal={journal} readingContext={readingContext} controller={controller} hour={state.selectedHour} genre={state.genre} /></>}
+   <JournalSheet journal={journal} readingContext={readingContext} controller={controller} hour={state.selectedHour} genre={state.genre} /></>}
   <ShootingPlanner journal={journal} hour={state.selectedHour} genre={state.genre} />
  </>;
 }

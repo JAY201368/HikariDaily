@@ -34,12 +34,12 @@ SSR 与 HTTP 读取都直接调用共享服务。真实页面导航登记访问�
 | 上下文校验、光线、风险、小时组装、单题材建议及晚霞 | [photography](../src/domain/photography/)；原 `analyzePhotography` 保留为纯函数组合入口 |
 | 白话解释、时态、分档及胶片内容 | [content](../src/content/)、[interpret](../src/content/interpret/) |
 | URL/记忆、刷新、跨日及迟到请求控制 | [controller.ts](../src/components/briefing-client/controller.ts) |
-| React 宿主、日刊渲染、原生物件动作与出处表 | [prototype-frontend](../src/components/prototype-frontend/) |
+| React 宿主、日刊渲染、原生物件动作与出处表 | [daily-journal](../src/components/daily-journal/) |
 | 拍摄计划本、独立纸页编辑器、本机保存与账户同步 | [shooting-planner](../src/components/shooting-planner/)、[文档契约](../src/domain/planner/)、[私有服务](../src/server/workspace/planner/) |
 | 天气、分析与计划能力 | [服务端天气与分析](../src/server/capabilities/)、[浏览器计划桥](../src/components/shooting-planner/capabilities.ts) |
 | 正式全局样式 | [globals.css](../src/app/globals.css) |
 
-前端来自原型移植后的独立实现：React 管理宿主与请求状态，原生 runtime 管理物件子树、动作与销毁；adapter 安全生成文本与详情，sources-view 组织来源表和单项依据。正式应用通过服务端数据入口获取日刊资料。早期离线实现见[视觉原型档案](archive/visual-prototype/README.md)。
+日刊前端通过服务端数据入口获取资料。React 管理宿主与请求状态，runtime 管理物件子树、动作与销毁。adapter 组合日刊视图，html 提供文本转义和时间格式，sources-view 组织来源表和单项依据。日刊与拍摄计划本共用[物件协调模块](../src/components/shared/peer-objects.ts)和[拍摄题材名称](../src/content/journal/genres.ts)。早期离线实现见[视觉原型档案](archive/visual-prototype/README.md)。
 
 ## 当前实现语义
 

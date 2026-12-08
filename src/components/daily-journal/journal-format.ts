@@ -4,8 +4,7 @@ import { shanghaiIso } from '../../domain/time';
 import { rangeText } from '../../content/journal';
 
 export { lightCharacterLabel, contrastLabel, transparencyLabel } from '../../content/journal/wording';
-
-export const genreNames = { landscape: '风光', portrait: '人像', street: '街拍' } as const;
+export { genreNames } from '../../content/journal/genres';
 
 type Body = NonNullable<SharedJournalRead['body']>;
 type Range = Body['timeline']['windows'][number]['range'];

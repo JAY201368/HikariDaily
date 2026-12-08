@@ -5,7 +5,7 @@ import { sharedJournalFixture } from '../fixtures/shared-journal';
 import {
     journalSkyTimelineHtml, lightMiniTableHtml, lightRadiationChartSvg, lightStageTableHtml, opportunityTracksHtml, packOpportunityBars,
     selectedHourMarker, sunsetCompassSvg, sunsetElevationHtml, sunsetHeatmapHtml,
-} from '../../src/components/prototype-frontend/journal-graphics';
+} from '../../src/components/daily-journal/journal-graphics';
 
 const sunsetPeak = {
     score: .7, azimuthRange: [350, 10] as [number, number], elevationRange: [5, 20] as [number, number],

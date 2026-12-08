@@ -1,15 +1,15 @@
 import { parseHTML } from 'linkedom';
-import { applyTimelineFilters } from '../../src/components/prototype-frontend/runtime';
-import { sourceMetricHtml, sourceRecordHtml } from '../../src/components/prototype-frontend/sources-view';
+import { applyTimelineFilters } from '../../src/components/daily-journal/runtime';
+import { sourceMetricHtml, sourceRecordHtml } from '../../src/components/daily-journal/sources-view';
 import { describe, expect, it } from 'vitest';
 import type { GenreColumn } from '../../src/shared/journal-editorial';
-import { filmIllustrationHtml } from '../../src/components/prototype-frontend/film-illustration';
+import { filmIllustrationHtml } from '../../src/components/daily-journal/film-illustration';
 import { deviceReadings, hourReadings, hourSentence } from '../../src/content/interpret';
 import { shanghaiJournal } from '../fixtures/shanghai-journal/journal';
 import { photoLight, photoMetric } from '../fixtures/photography-synthetic';
 import { HAZARD_WORDS } from '../../src/content/interpret/hazard-words';
 import { browserJournal } from '../fixtures/shared-journal-browser';
-import { bookHtml, detailHtml, hourDetailHtml, hoursHtml, newspaperHtml, pageHtml, selectedHourCardHtml, time, range } from '../../src/components/prototype-frontend/adapter';
+import { bookHtml, detailHtml, hourDetailHtml, hoursHtml, newspaperHtml, pageHtml, selectedHourCardHtml, time, range } from '../../src/components/daily-journal/adapter';
 
 const BANNED = /窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字/;
 
