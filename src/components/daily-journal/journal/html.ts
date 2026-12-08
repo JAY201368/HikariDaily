@@ -1,5 +1,5 @@
-import { shanghaiIso } from '../../domain/time';
-import { compactTimeRange } from './journal-format';
+import { shanghaiIso } from '../../../domain/time';
+import { compactTimeRange } from './format';
 
 /** Escape journal text before inserting it into authored markup. */
 export const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, character => ({

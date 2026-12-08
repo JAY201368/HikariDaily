@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
 import { parseHTML } from 'linkedom';
 import { shanghaiJournal } from '../fixtures/shanghai-journal/journal';
-import { fieldKeys,anomaliesHtml,anomalyRanges,sourceRows,tableValue,varyingSource,sourceMetricHtml,sourceTableHtml,hourMetric } from '../../src/components/daily-journal/sources-view';
+import { fieldKeys,anomaliesHtml,anomalyRanges,sourceRows,tableValue,varyingSource,sourceMetricHtml,sourceTableHtml,hourMetric } from '../../src/components/daily-journal/journal/sources';
 describe('source display model',()=>{
  it('covers all normalized fields and keeps 24 hours without mutating input',()=>{
   const b=structuredClone(shanghaiJournal),before=JSON.stringify(b);

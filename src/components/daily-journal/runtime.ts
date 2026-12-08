@@ -2,13 +2,13 @@ import { mountHourLoupe } from './hour-loupe';
 import { animateMobileFold, buildFoldPanels } from './paper-fold';
 import { mobileTimeline } from './mobile-timeline';
 import { paginateJournalHandbook } from './handbook-pagination';
-import { selectedHourMarker } from './journal-graphics';
+import { selectedHourMarker } from './journal/graphics';
 import type { ReadableJournal } from '../../shared/journal-read';
 import { activePeer, dockLift, forgetPeer, objectMotion, rectTransform, registerPeer, requestPeer, type PeerObject } from '../shared/peer-objects';
 import { bindPaperGestures } from '../shared/paper-wheel';
 import { trackFocusModality } from '../shared/focus-modality';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
-import { sourceGroups, sourceRecordHtml, sourceTableHtml, sourceMetricHtml, groupFor, fieldKeys, type FieldKey, type SourceGroup } from './sources-view';
+import { sourceGroups, sourceRecordHtml, sourceTableHtml, sourceMetricHtml, groupFor, fieldKeys, type FieldKey, type SourceGroup } from './journal/sources';
 import { detailHtml, genreNames, genres, hourDetailHtml, selectedHourCardHtml, time, visibleDataNote } from './adapter';
 
 // The runtime manages native journal interactions and renders updates from the current journal.

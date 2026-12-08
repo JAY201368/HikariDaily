@@ -1,9 +1,9 @@
 import { parseHTML } from 'linkedom';
 import { applyTimelineFilters } from '../../src/components/daily-journal/runtime';
-import { sourceMetricHtml, sourceRecordHtml } from '../../src/components/daily-journal/sources-view';
+import { sourceMetricHtml, sourceRecordHtml } from '../../src/components/daily-journal/journal/sources';
 import { describe, expect, it } from 'vitest';
 import type { GenreColumn } from '../../src/shared/journal-editorial';
-import { filmIllustrationHtml } from '../../src/components/daily-journal/film-illustration';
+import { filmIllustrationHtml } from '../../src/components/daily-journal/journal/film-illustration';
 import { deviceReadings, hourReadings, hourSentence } from '../../src/content/interpret';
 import { shanghaiJournal } from '../fixtures/shanghai-journal/journal';
 import { photoLight, photoMetric } from '../fixtures/photography-synthetic';

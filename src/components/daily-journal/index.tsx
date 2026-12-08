@@ -7,7 +7,7 @@ import { shanghaiIso } from '../../domain/time';
 import { BriefingController, MEMORY_KEY } from '../briefing-client/controller';
 import { genres, genreNames, pageHtml, fixture } from './adapter';
 import { mountJournalRuntime, type ObjectSnapshot } from './runtime';
-import { Delivery } from './delivery';
+import { Delivery } from './delivery/delivery';
 import { WorkspaceAccountProvider, WorkspaceAccountButton } from '../account/account';
 import '../account/account.css';
 import { ShootingPlanner } from '../shooting-planner';

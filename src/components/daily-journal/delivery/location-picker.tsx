@@ -1,7 +1,7 @@
 "use client";
 import { useEffect,useRef,useState } from "react";
-import type { Location } from "../../domain/types";
-import { fetchLocations } from "../briefing-client/controller";
+import type { Location } from "../../../domain/types";
+import { fetchLocations } from "../../briefing-client/controller";
 export function LocationPicker({ onSelect }: { onSelect: (id: string, name: string) => void }) {
   const [query, setQuery] = useState("");
   const [attempt, setAttempt] = useState(0);

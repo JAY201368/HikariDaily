@@ -1,10 +1,10 @@
-import type { SharedJournalRead } from '../../shared/journal-read';
-import { BLUE_CITY_REASON } from '../../domain/photography/evidence-opportunities';
-import { shanghaiIso } from '../../domain/time';
-import { rangeText } from '../../content/journal';
+import type { SharedJournalRead } from '../../../shared/journal-read';
+import { BLUE_CITY_REASON } from '../../../domain/photography/evidence-opportunities';
+import { shanghaiIso } from '../../../domain/time';
+import { rangeText } from '../../../content/journal';
 
-export { lightCharacterLabel, contrastLabel, transparencyLabel } from '../../content/journal/wording';
-export { genreNames } from '../../content/journal/genres';
+export { lightCharacterLabel, contrastLabel, transparencyLabel } from '../../../content/journal/wording';
+export { genreNames } from '../../../content/journal/genres';
 
 type Body = NonNullable<SharedJournalRead['body']>;
 type Range = Body['timeline']['windows'][number]['range'];

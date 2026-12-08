@@ -1,4 +1,4 @@
-import type { GenreColumn } from '../../shared/journal-editorial';
+import type { GenreColumn } from '../../../shared/journal-editorial';
 
 type FilmStock = { brand: string; name: string; speed: string; image: string };
 

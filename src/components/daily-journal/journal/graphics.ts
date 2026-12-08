@@ -1,10 +1,10 @@
-import { DAY_MS } from '../../domain/schemas/primitives';
-import type { ReadableJournal, SharedJournalRead } from '../../shared/journal-read';
-import { genreNames, genres } from '../../content/journal/genres';
+import { DAY_MS } from '../../../domain/schemas/primitives';
+import type { ReadableJournal, SharedJournalRead } from '../../../shared/journal-read';
+import { genreNames, genres } from '../../../content/journal/genres';
 import { escapeHtml as e, paragraph, range, time } from './html';
-import { contrastLabel, lightCharacterLabel, qualificationBadge, transparencyLabel } from './journal-format';
+import { contrastLabel, lightCharacterLabel, qualificationBadge, transparencyLabel } from './format';
 
-import type { UnifiedWindowSlot } from './journal-windows';
+import type { UnifiedWindowSlot } from './windows';
 
 type Body = NonNullable<SharedJournalRead['body']>;
 type Window = Body['timeline']['windows'][number];

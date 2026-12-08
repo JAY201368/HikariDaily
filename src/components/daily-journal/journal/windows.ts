@@ -1,8 +1,8 @@
-import type { SharedJournalRead } from '../../shared/journal-read';
+import type { SharedJournalRead } from '../../../shared/journal-read';
 import {
     compactTimeRange, diagnosticSentences, genreNames, humanizeDiagnostics, isBoilerplateDiagnostic,
     isTechnicalDiagnostic, isTelemetryDiagnostic, mergedReason, qualificationBadge, reasonTemplate,
-} from './journal-format';
+} from './format';
 
 type Body = NonNullable<SharedJournalRead['body']>;
 type Window = Body['timeline']['windows'][number];

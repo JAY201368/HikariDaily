@@ -1,10 +1,13 @@
-import type { ReadableJournal } from '../../shared/journal-read';
-import type { Hour, Metric, Source } from '../../domain/types';
-import { AIR_UNITS, WEATHER_UNITS } from '../../domain/schemas';
-import { escapeHtml as e } from './html';
-import { compactTimeRange as span } from './journal-format';
-import { shanghaiIso } from '../../domain/time';
-import { formatLegacyCoverageNote, humanizeSeriesNote } from '../../shared/weather-evidence-notes';
+import { AIR_UNITS, WEATHER_UNITS } from '../../../domain/schemas';
+import { shanghaiIso } from '../../../domain/time';
+import type { Hour, Metric, Source } from '../../../domain/types';
+import type { ReadableJournal, SharedJournalRead } from '../../../shared/journal-read';
+import { editionSlotScheduleLabel } from '../../../shared/journal-schedule';
+import { formatLegacyCoverageNote, humanizeSeriesNote } from '../../../shared/weather-evidence-notes';
+import { definitionRows, detailShellHtml } from './detail-shell';
+import { compactTimeRange as span, humanizeDiagnostics, isTechnicalDiagnostic } from './format';
+import { compactStamp, escapeHtml as e, notes, paragraph as p, range, time } from './html';
+import { visibleDataNote } from './instruments';
 
 type WeatherKey = keyof Hour['weather'];
 type AirKey = keyof Hour['air'];
@@ -203,4 +206,139 @@ export function sourcesNoScriptHtml(b:ReadableJournal){return `<section class="s
 export function sourceRecordHtml(b:ReadableJournal,index:number){
  const s=b.weather.sources[index];if(!s)return '';
  return `<article class="sources-sheet source-record"><h2>${e(s.provider)}</h2><p>${e(s.dataset)}</p>${sourceInfo(b,s.id,false)}<dl class="sources-facts"><div><dt>数据类型</dt><dd>${e({forecast:'预报',observation:'观测',astronomical:'天文计算'}[s.kind])} · ${s.kind}</dd></div><div><dt>状态</dt><dd>${e({ok:'可用',stale:'旧数据',failed:'获取失败',disabled:'已停用'}[s.status])}</dd></div></dl></article>`;
+}
+
+type Observer = NonNullable<SharedJournalRead['observer']>;
+
+type SourcesSections = { providers: string; dataNote: string; credits: string };
+
+const evidenceFieldNames: Record<string, string> = {
+    ...fieldNames, humidity: '相对湿度', precipitation: '降水量', windGust: '最大阵风',
+    aerosolOpticalDepth550: '气溶胶光学厚度（550 纳米）', cloudCoverPressure: '云量', geopotentialHeight: '位势高度',
+    shortwaveRadiation: '总短波辐射', directRadiationHorizontal: '水平直射辐射', diffuseRadiation: '散射辐射',
+    directNormalIrradiance: '法向直射辐照度',
+};
+
+const evidenceFieldName = (field: string, pressureHpa: number | null = null) => {
+    const label = Object.hasOwn(evidenceFieldNames, field) ? evidenceFieldNames[field] : `指标 ${field}`;
+    return pressureHpa === null ? label : `${label}（${pressureHpa} hPa）`;
+};
+
+function observerComparisons(observer: Observer, sources: ReadableJournal['weather']['sources']) {
+    const seriesById = new Map(observer.series.map(series => [series.id, series]));
+    const sourcesById = new Map(sources.map(source => [source.id, source]));
+    const sourceLabel = (series: Observer['series'][number] | undefined) => {
+        if (!series) return '来源未提供';
+        const { sourceId, model, provider } = series;
+        const source = sourcesById.get(`${sourceId}:${model}`) ?? sourcesById.get(sourceId);
+        return sourceRole(source ?? { id: sourceId, kind: 'forecast', provider });
+    };
+    type Comparison = Observer['comparisons'][number];
+    const groups = new Map<string, { peak: Comparison; count: number }>();
+    for (const comparison of observer.comparisons) {
+        if (comparison.diverged === false) continue;
+        const key = [...comparison.evidenceIds, comparison.diverged].join('\u0000');
+        const group = groups.get(key);
+        if (!group) groups.set(key, { peak: comparison, count: 1 });
+        else {
+            group.count++;
+            if (comparison.difference > group.peak.difference) group.peak = comparison;
+        }
+    }
+    return [...groups.values()].map(({ peak, count }) => {
+        const [left, right] = peak.evidenceIds.map(id => seriesById.get(id));
+        const field = evidenceFieldName(peak.field, left?.pressureHpa);
+        const sourceNames = [sourceLabel(left), sourceLabel(right)].join(' 与 ');
+        const when = peak.validRange ? range(peak.validRange) : time(peak.validTime);
+        const amount = Number(peak.difference.toPrecision(4));
+        const unit = left?.unit && left.unit !== '1' ? ` ${left.unit}` : '';
+        const status = peak.diverged ? '显著分歧' : '分歧阈值未设定';
+        const upstreamNames = peak.commonUpstream.map(id => id.replace(/[-_]+/g, ' ').toUpperCase());
+        const lineage = !peak.independent && upstreamNames.length ? ` · 共同上游 ${upstreamNames.join('、')}` : '';
+        const text = `${field} · ${sourceNames}：${status} ${count} 次 · 最大差值 ${amount}${unit}（${when}）${lineage}`;
+        return { diverged: peak.diverged === true, text };
+    });
+}
+
+function sourcesIdentity({ location, localDate }: ReadableJournal) {
+    const path = [...location.administrativePath, location.name].map(part => part.trim()).filter(Boolean);
+    const placeStem = (part: string) => part.replace(/(?:自治县|市|县|区)$/u, '');
+    const place = [...new Set(path.map(part => path.find(other => other !== part && placeStem(other) === part) ?? part))];
+    return `${place.join(' / ')} · ${localDate} · 北京时间`;
+}
+
+const sourceWeatherStates = { ready: '数据可用', partial: '部分数据可用', stale: '使用旧数据', unavailable: '气象数据不可用' };
+
+export function journalSourcesHtml(journal: ReadableJournal, sections: SourcesSections) {
+    const { weather, edition, localDate } = journal;
+    const diagnostics = humanizeDiagnostics([...journal.invalidationReasons, ...journal.body.unknowns, ...weather.warnings]);
+    const gaps = diagnostics.filter(text => !isTechnicalDiagnostic(text)).map(text => {
+        const impacted = /光路|高空|气溶胶/u.test(text) ? '晚霞观察' : /光线|辐射|直射|散射/u.test(text) ? '今日光线'
+            : /云量|云层|预报覆盖|能见度/u.test(text) ? '天气与云量' : '';
+        return `<li>${e(text)}${impacted ? ` <small>影响：${impacted}</small>` : ''}</li>`;
+    });
+    const ranges = anomalyRanges(journal);
+    const comparisons = observerComparisons(journal.observer, weather.sources);
+    const normal = weather.sources.filter(source => source.status === 'ok').length;
+    const total = weather.sources.length;
+    let old = 0, missingOrConflicting = 0;
+    for (const row of groupedAnomalyRows(ranges)) {
+        if (row.state === 'stale') old += row.spans.length;
+        else missingOrConflicting += row.spans.length;
+    }
+    const disagreements = comparisons.filter(item => item.diverged).length;
+    const unchecked = comparisons.length - disagreements;
+    const state = weather.state === 'ready' && (normal < total || ranges.length || disagreements) ? 'partial' : weather.state;
+    const health = [
+        sourceWeatherStates[state],
+        total === 0 ? '0 项来源记录' : `${normal === total ? total : `${normal}/${total}`} 项来源正常`,
+        missingOrConflicting ? `${missingOrConflicting} 段小时数据缺失或分歧` : disagreements ? '' : '逐小时无缺失或分歧',
+        old ? `${old} 段小时数据为旧数据` : '',
+        disagreements ? `${disagreements} 组来源有显著分歧` : '',
+        unchecked ? `${unchecked} 组来源比较未设分歧阈值` : '',
+        gaps.length ? `${gaps.length} 条数据说明` : '',
+    ].filter(Boolean).join(' · ');
+    const version = edition ? `${editionSlotScheduleLabel(edition.slot)} · 第 ${edition.edition} 期`
+        : `天气与摄影数据版（${journal.editorialDisabled ? 'AI 专栏已停用' : '纯数据版，待 08:00 / 14:00 出正式刊'}）`;
+    const rows: [string, string][] = [
+        ['数据状态', health],
+        ['当前版本', version + (journal.backgroundUpdating ? ' · 后台正在检查或更新' : '')],
+        ['内容生成', journal.contentGeneratedAt || edition ? compactStamp(journal.contentGeneratedAt, localDate) : '暂无 AI 专栏生成（纯数据版）'],
+        ['天气检查', compactStamp(journal.weatherCheckedAt, localDate)],
+    ];
+    return `<article class="sources-sheet journal-sources">${detailShellHtml('数据与出处', sourcesIdentity(journal), [
+        { id: 'edition', label: '期次与时间', content: `<dl class="sources-facts detail-edition-grid">${definitionRows(rows)}</dl>` },
+        { id: 'providers', label: '来源状态', action: '<button type="button" class="paper-action" data-source-table>查看逐小时数据与指标依据 →</button>', content: sections.providers },
+        { id: 'gaps', label: '缺失与分歧', content: (gaps.length ? `<ul class="source-gap-list">${gaps.join('')}</ul>` : '') +
+            (comparisons.length ? '<h4>来源比较</h4>' + notes(comparisons.map(item => item.text)) : '') + sections.dataNote + anomaliesHtml(journal, ranges) },
+        { id: 'credits', label: '署名与使用许可', content: sections.credits },
+    ])}</article>`;
+}
+
+/** Sources is a reading sheet: current context first, complete audit details on demand. */
+export function sourcesHtml(b:ReadableJournal){
+ const dataNote=b.weather.state==='ready'?null:visibleDataNote(b);
+ const sources=b.weather.sources.map((s,index)=>`<tr class="sources-entry">
+  <th scope="row"><button type="button" class="source-name" data-source-record="${index}">${e(sourceRole(s))} →</button>${p(`${s.provider} · ${s.dataset}`,'sources-dataset')}</th>
+  <td data-label="类型">${e({forecast:'预报',observation:'观测',astronomical:'天文计算'}[s.kind])}</td>
+  <td data-label="状态"><span class="sources-status sources-status-${s.status}">${{ok:'可用',stale:'旧数据',failed:'获取失败',disabled:'已停用'}[s.status]}</span></td>
+  <td data-label="数据获取">${s.kind==='astronomical'?'按地点与日期计算':e(compactStamp(s.fetchedAt,b.localDate))}</td>
+ </tr>`).join('');
+ const catalog=sources?`<table class="sources-catalog"><caption class="sr-only">各来源状态与时间</caption><thead><tr>${['用途／来源','类型','状态','数据获取'].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${sources}</tbody></table>`:p('本次简报未提供来源记录。');
+ const credits=`<dl class="sources-credits">
+  <div><dt>地点</dt><dd><span>Open-Meteo Geocoding</span><a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames ↗</a><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0 ↗</a></dd></div>
+  <div><dt>气象</dt><dd><a href="https://open-meteo.com/en/terms" target="_blank" rel="noreferrer">Open-Meteo 条款 ↗</a><a href="https://api.met.no/doc/License" target="_blank" rel="noreferrer">MET Norway 许可 ↗</a></dd></div>
+ </dl><p class="sources-caption">各数据集的署名链接见来源详情。</p>`;
+ return journalSourcesHtml(b,{
+  providers:catalog+(sources?p('数据获取时间是本站取得预报的时刻，缓存沿用原始获取时间。','sources-caption'):''),
+  dataNote:dataNote?p(dataNote,'note'):'',
+  credits,
+ });
+}
+
+export function staticSourcesHtml(journal: ReadableJournal) {
+    return sourcesHtml(journal)
+        .replace(/<button type="button" class="paper-action" data-source-table>(.*?)<\/button>/g,'<a class="paper-action" href="#static-hours">$1</a>')
+        .replace(/<button type="button" class="source-name" data-source-record="(\d+)">(.*?)<\/button>/g,'<a class="source-name" href="#static-source-$1">$2</a>')
+        .replace(/<button type="button" class="table-open-btn" data-source-jump="[^"]+" data-source-hour="(\d+)">(.*?)<\/button>/g,'<a class="table-open-btn" href="#hour-$1">$2</a>');
 }
