@@ -677,6 +677,8 @@ body.peer-objects .handbook.peer-docked{position:absolute!important;left:505px!i
 body.peer-objects .peer-docked .book-cover{display:block!important}
 body.peer-objects .peer-docked .book-shell{display:block!important}
 body.peer-objects .peer-docked .spreads{position:absolute!important;left:-460px!important;width:920px!important;height:610px!important;display:block!important;clip-path:inset(0 0 0 50%)!important}
+/* Keep the stowed pages from extending the static document below the footer. */
+@media screen{body.peer-objects.static .handbook.peer-docked .spreads{overflow:clip}}
 body.peer-objects .subscription.peer-docked{position:absolute;left:405px;top:480px;width:500px;height:600px;margin:0;transform:scale(.24) rotate(-5deg);transform-origin:0 0;z-index:26;overflow:hidden;pointer-events:none}
 .peer-pull{position:absolute;padding:0;background:none;border:0;box-shadow:none;pointer-events:auto;transform-origin:0 0;cursor:pointer}
 .peer-pull:focus-visible{outline:0}
