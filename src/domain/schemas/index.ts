@@ -1,3 +1,11 @@
+/**
+ * 文件作用：集中定义面向简报和位置查询的公共 Zod 契约与单位，包括天气、来源、风险、太阳事件、摄影窗口、逐时数据及其文字解读。
+ *
+ * 模块调用关系：
+ * - 上游调用方：app/page、components/briefing-client/controller 和日刊来源模块解析公开数据，server/briefing-service、server/location-service 及天气供应商校验业务数据。
+ *   domain/types 从契约推导类型，domain/normalization 与 domain/photography 复用字段和版本。
+ * - 下游依赖：primitives 提供基础校验与北京时间常量，本模块也转导出 primitives 和 evidence 契约。
+ */
 import { z } from "zod";
 import {
   CoordinatesSchema, HOUR_MS, InstantSchema, NotesSchema,

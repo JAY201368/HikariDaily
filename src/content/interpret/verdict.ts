@@ -1,3 +1,11 @@
+/**
+ * 文件作用：综合全天时段、风险、题材窗口和晚霞，决定日刊语气、标题、导语、接下来提示和数据备注。
+ *
+ * 模块调用关系：
+ * - 上游调用方：interpret/index 与 server/briefing-service/weather-view 生成解读总览。
+ * - 下游依赖：periods、levels、risks、genres 和 light-context 提供时段、读数、风险和拍摄判断，hazard-words 与 sunset-words 提供措辞。
+ *   domain/normalization 和 domain/photography/sunset-input 提供数据来源标识。
+ */
 import { HAZARD_WORDS } from "./hazard-words";
 import { SUNSET_WORDS } from "./sunset-words";
 import type { Genre, GenreAdvice, Hour, Location, Opportunity, RecommendedWindow, SolarEvents, Source } from "../../domain/types";

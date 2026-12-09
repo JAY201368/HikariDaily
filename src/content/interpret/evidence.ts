@@ -1,3 +1,10 @@
+/**
+ * 文件作用：把证据版摄影分析转成面向读者的时段解读，说明主推、等待、已结束、短窗和风险资格，按题材归纳机会。
+ *
+ * 模块调用关系：
+ * - 上游调用方：content/interpret/index 转导出 createEvidenceInterpretation。
+ * - 下游依赖：domain/photography/evidence-types 定义分析和窗口结构，domain/photography/shared 格式化起止时间，domain/types 提供题材类型。
+ */
 import type { EvidencePhotographyAnalysis, EvidenceWindow } from "../../domain/photography/evidence-types";
 import { rangeLabel } from "../../domain/photography/shared";
 import type { Genre } from "../../domain/types";

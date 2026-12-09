@@ -1,3 +1,11 @@
+/**
+ * 文件作用：按风光、人像、街拍规则对基础天气和光线切片评分，按太阳事件及地平线切分并合并相邻窗口。结合风险资格、时效与剩余时长选出推荐窗口。
+ *
+ * 模块调用关系：
+ * - 上游调用方：content/advice 使用窗口生成、合并、筛选和公开投影，domain/photography/index 使用题材列表。
+ * - 下游依赖：light、domain/solar 与 domain/time 处理太阳位置、光线和时态，risks 判定推荐资格，shared 读取指标及限制。
+ *   content/interpret/levels 提供风力分档，content/interpret/hazard-words 提供风险用语。
+ */
 import type { NormalizedDay, NormalizedHour } from "../normalization";
 import type { Genre, LightAssessment, Location, RecommendedWindow, RiskNote, SolarEvents } from "../types";
 import { shanghaiIso, toEpoch, windowStatus } from "../time";

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：按太阳事件划分天亮前至入夜的时段，事件缺失时采用固定边界。汇总各段天空、降水、风和气温，并合并重复的天气趋势。
+ *
+ * 模块调用关系：
+ * - 上游调用方：interpret/index 和 server/briefing-service/weather-view 构建天气时段，genres、marks、risks 和 verdict 复用时段及降水辅助函数。
+ * - 下游依赖：levels 提供天气严重度和风雨分档，domain/time 判断时段状态，domain/schemas/primitives 提供小时长度，domain/photography/shared 检查读数。
+ */
 import type { Hour, SolarEvents } from "../../domain/types";
 import { present } from "../../domain/photography/shared";
 import { windowStatus } from "../../domain/time";

@@ -1,3 +1,11 @@
+/**
+ * 文件作用：集中维护雷雨、大雨、大风、空气质量和冻雨的风险标签、行动建议及印刷短语。sleet 是冻雨措辞键，风险数据仍使用 RiskNote 的既定代码。
+ *
+ * 模块调用关系：
+ * - 上游调用方：components/daily-journal/journal/window-detail 展示风险，server/journal/generation/fact-projection 投影事实。
+ *   domain/photography/risks、windows 与 content/advice、interpret 中的逐时和总览模块复用同一词表。
+ * - 下游依赖：domain/types 提供 RiskNote 风险代码类型。
+ */
 import type { RiskNote } from "../../domain/types";
 
 /** Copy only: sleet is an internal wording key, never a new RiskNote code. */

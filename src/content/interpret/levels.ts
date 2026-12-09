@@ -1,3 +1,10 @@
+/**
+ * 文件作用：用统一的分档和词表把逐时天气、能见度、空气和光线转成标签与详情，也提供风向、风力和雨量格式化。
+ *
+ * 模块调用关系：
+ * - 上游调用方：components/daily-journal/journal/instruments、light-sunset、window-detail 与 content/advice、interpret 的逐时及时段模块使用读数，domain/photography/windows 使用风力分档。
+ * - 下游依赖：domain/photography/risks 提供大雨阈值，domain/photography/shared 识别缺项和冻雨，domain/time 处理北京时间，hazard-words 提供风险词表。
+ */
 import { HAZARD_WORDS } from "./hazard-words";
 import type { Hour, LightAssessment, Metric } from "../../domain/types";
 import { HEAVY_RAIN_MM } from "../../domain/photography/risks";

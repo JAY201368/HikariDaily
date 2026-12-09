@@ -1,3 +1,10 @@
+/**
+ * 文件作用：按题材、光线、稳定性和夜间户外限制推荐通用胶片类型与感光档位，并说明色彩、颗粒和拍摄考虑，供题材建议展示。
+ *
+ * 模块调用关系：
+ * - 上游调用方：content/advice 调用 suggestFilm 生成胶片建议。
+ * - 下游依赖：domain/types 提供题材、光线评估和胶片建议的类型。
+ */
 import type { Genre, GenreAdvice, LightAssessment } from "../domain/types";
 
 /** P6.5: generic style choices tied to light, without exposure measurements or brands. */

@@ -1,3 +1,11 @@
+/**
+ * 文件作用：按地点坐标计算北京时间日内的日出日落、蓝调与黄金时段，以及指定时刻的太阳高度与从正北顺时针计算的方位。
+ *
+ * 模块调用关系：
+ * - 上游调用方：domain/photography 的窗口、光线与晚霞模型，content/interpret/light-context 及日刊 editorial、light-sunset、schedule 复用。
+ *   server/capabilities/service 和 server/journal 的 reader、scheduler 查询天文事件。
+ * - 下游依赖：domain/schemas/primitives 校验坐标和日期，domain/time 确定北京时间日界和正午，domain/types 定义太阳事件类型，外部 SunCalc 提供天文计算。
+ */
 import SunCalc from "suncalc";
 import { CoordinatesSchema, LocalDateSchema } from "../schemas/primitives";
 import type { SolarEvents } from "../types";

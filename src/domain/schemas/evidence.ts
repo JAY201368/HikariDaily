@@ -1,3 +1,11 @@
+/**
+ * 文件作用：定义可追溯天气证据的版本与校验契约，覆盖采样计划、模式起报、时间语义、空间代表性、样本来源、跨源比较及失败原因。
+ *
+ * 模块调用关系：
+ * - 上游调用方：server/providers/weather-evidence、server/source-loader 和 server/cache 校验与存储证据，server/journal 的 generation、reader、runtime、store 复用契约。
+ *   domain/normalization/evidence 与 domain/photography 消费类型和校验，domain/schemas 与 domain/types 转导出。
+ * - 下游依赖：primitives 提供坐标、绝对时间、时间区间、采样目标和 MET 留存信息的校验模式。
+ */
 import { z } from "zod";
 import { CoordinatesSchema, InstantSchema, MetCaptureSchema, SourceTargetSchema, TextSchema, TimeRangeSchema } from "./primitives";
 

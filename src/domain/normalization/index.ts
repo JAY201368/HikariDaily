@@ -1,3 +1,10 @@
+/**
+ * 文件作用：把同一地点和日期的天气、交叉校验和空气质量源快照归一成北京时间逐小时数据。处理兼容字段回退、旧缓存与分歧，并保留主源值和逐源风险输入。
+ *
+ * 模块调用关系：
+ * - 上游调用方：server/briefing-service/weather-view 及 server/journal 的 places、reader 使用归一结果，domain/photography 规则与 content/advice 消费逐时结构。
+ * - 下游依赖：snapshot 校验源快照、定义源标识与字段、提供空小时，并由本模块转导出，domain/types 提供指标类型。
+ */
 import type { Metric } from "../types";
 import { AIR_FIELDS, SOURCE_IDS, SourceSnapshotSchema, WEATHER_FIELDS, emptyHours } from "./snapshot";
 import type { SourceHour, SourceSnapshot, SourceTarget } from "./snapshot";

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：把逐时天气、太阳和光线转成日刊仪表读数，包括带单位的数值、缺项或来源分歧提示，以及拍摄影响说明。
+ *
+ * 模块调用关系：
+ * - 上游调用方：content/interpret/index 组装逐时解读并转导出仪表读数和云层用语。
+ * - 下游依赖：levels 格式化读数并划分风力等档位，hour-conditions 解释风险和天气影响，domain/photography/shared 判断指标可用性和分歧。
+ */
 import type { Hour, Metric, SolarEvents } from "../../domain/types";
 import { hasConflict, present } from "../../domain/photography/shared";
 import { airEffect, bearingName, MISSING_PRECIPITATION, rainAmountText, skyReading, windLevel, windLevels, type HourReadings } from "./levels";

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义工作区个性化摄影建议的输入、约束、叙事与增强结果契约，包含知识引用、风险、胶片卡和快照一致性校验。
+ *
+ * 模块调用关系：
+ * - 上游调用方：server/workspace/advice、advice-policy、advice-routes 和 home-advice 使用建议契约。
+ * - 下游依赖：knowledge 校验知识来源、片段和引用，domain/schemas 校验时间与风险，shared/journal-editorial 定义胶片卡，snapshot 提供规范化快照编码。
+ */
 import { z } from "zod";
 import { knowledgeReferenceSchema, knowledgeChunkSchema, knowledgeSourceSchema } from "./knowledge";
 import { InstantSchema, LocalDateSchema, RiskNoteSchema } from "../schemas";

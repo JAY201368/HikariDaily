@@ -1,3 +1,10 @@
+/**
+ * 文件作用：结合太阳高度、蓝调与黄金区间及云量，判断基础摄影光线阶段和直射、漫射或多变特征，并返回太阳方位和数据缺项。
+ *
+ * 模块调用关系：
+ * - 上游调用方：content/advice 和 windows 评估窗口光线，hour-light 评估逐时光线，domain/photography/index 转导出。
+ * - 下游依赖：domain/solar 解算太阳位置，domain/time 解析时刻，shared 判断指标可用性与限制，domain/types 定义光线结果。
+ */
 import { calculateSolarPosition } from "../solar";
 import { toEpoch } from "../time";
 import type { LightAssessment, Location, Metric, SolarEvents } from "../types";

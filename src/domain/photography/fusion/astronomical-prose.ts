@@ -1,3 +1,10 @@
+/**
+ * 文件作用：校正融合结果中关于黄金时段的措辞。按候选窗口与天文区间相交或相邻的情况改写理由，区分计算出的时段与推断的光色。
+ *
+ * 模块调用关系：
+ * - 上游调用方：fusion/index 整理机会和窗口取舍理由时调用。
+ * - 下游依赖：../evidence-types 提供证据时间区间类型。
+ */
 import type {EvidenceRange} from '../evidence-types';
 export const ASTRONOMICAL_PROSE_VERSION = 'journal-astronomical-words-v1' as const;
 /** A golden phase is a calculated time range, never evidence of golden light. */

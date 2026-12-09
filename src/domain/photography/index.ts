@@ -1,3 +1,11 @@
+/**
+ * 文件作用：基础摄影规则的组合入口，按显式时刻组织逐时光线、风险、题材建议、晚霞和摘要，返回公开简报字段。也转导出证据版摄影与物理晚霞能力。
+ *
+ * 模块调用关系：
+ * - 上游调用方：src 内暂无直接引用。tests/unit/photography.test.ts 和 tests/fixtures/interpret-helpers.ts 等测试模块使用该入口。
+ * - 下游依赖：context 校验输入，hour-light、hour-risks、hours、genre、sunset 和 windows 提供规则与题材编排。
+ *   content/interpret 和 content/summary 生成解读与摘要，并转导出 evidence-analysis、evidence-windows、evidence-sampling、evidence-types 和 sunset-physics 等能力。
+ */
 import type { NormalizedDay } from "../normalization";
 import type { GenreAdvice, Location, SolarEvents } from "../types";
 import { RULES_VERSION } from "../schemas";

@@ -1,3 +1,11 @@
+/**
+ * 文件作用：融合确定性摄影及物理晚霞结果与可选 AI 评分，限制调分幅度，并按风险资格、时效和分数确定主推、等待与记录窗口。供日刊、手册与时间线共享推荐状态。
+ *
+ * 模块调用关系：
+ * - 上游调用方：server/journal 的 generation、reader、runtime/preparation、scheduler 和 store/reuse 复用融合结果或重算。
+ *   content/journal 和 server/briefing-service/shared-service 使用窗口投影，shared/journal-read 使用结果契约。
+ * - 下游依赖：astronomical-prose 校正黄金时段措辞，../evidence-types 和 ../sunset-physics/types 提供确定性分析的输入类型。
+ */
 import { z } from 'zod';
 import type { EvidencePhotographyAnalysis } from '../evidence-types';
 import type { PhysicalSunsetAssessment } from '../sunset-physics/types';

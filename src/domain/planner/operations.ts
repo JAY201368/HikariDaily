@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义本机与账号手册的版本及变更请求契约，校验计划创建和更新请求，生成含回收站标记、缺项及身份关联的读取结果，并整理同步结果。
+ *
+ * 模块调用关系：
+ * - 上游调用方：components/shooting-planner 的 capabilities、storage 与 server/workspace/planner 的 routes、service 共享操作契约。
+ * - 下游依赖：domain/planner/index 提供手册、计划的校验模式及类型。
+ */
 import { z } from 'zod';
 import { notebookSchema, planSchema, type Notebook, type Plan } from './index';
 

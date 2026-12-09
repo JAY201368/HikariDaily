@@ -1,3 +1,10 @@
+/**
+ * 文件作用：为摄影规则和内容解读提供通用工具，包括有效指标和来源分歧判断、冻雨识别、限制提取、去重，以及北京时间的时刻和窗口格式化。
+ *
+ * 模块调用关系：
+ * - 上游调用方：domain/photography 的 light、risks、sunset 和 windows 使用规则工具，content/advice、content/summary 和 content/interpret 多处复用。
+ * - 下游依赖：domain/time 提供北京时间格式，domain/types 提供指标和推荐窗口类型。
+ */
 import type { Metric, RecommendedWindow } from "../types";
 import { shanghaiIso } from "../time";
 

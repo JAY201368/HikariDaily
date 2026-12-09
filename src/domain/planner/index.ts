@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义拍摄计划、参考资料、照片、回收站和手册快照的数据结构。提供空手册、照片资产收集，以及导入或冲突时去重合并计划的逻辑。
+ *
+ * 模块调用关系：
+ * - 上游调用方：components/shooting-planner 的 index、runtime.d.ts、storage 使用手册契约，server/workspace/planner 的 routes、service 与 domain/planner/operations 校验或操作数据。
+ * - 下游依赖：无项目内部依赖，使用 Zod 定义数据契约。
+ */
 import { z } from 'zod';
 
 const id = z.string().min(1).max(200).regex(/^[\w:-]+$/);

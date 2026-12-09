@@ -1,3 +1,11 @@
+/**
+ * 文件作用：编排单个北京时间日内的证据版摄影分析。按证据有效区间、太阳事件和几何地平线切分，评估光线、题材机会和风险，再合并并投影可用窗口。
+ *
+ * 模块调用关系：
+ * - 上游调用方：server/journal/generation/service 和 server/journal/store/reuse 使用分析及参数校验，domain/photography/index 转导出入口。
+ * - 下游依赖：domain/schemas/evidence 校验证据，domain/solar 和 domain/time 处理天文与时间。
+ *   evidence-sampling 取读数，evidence-light 评估光线，evidence-opportunities 匹配目标，evidence-windows 和 time-projection 处理风险资格、窗口及题材状态，evidence-types 提供参数和契约。
+ */
 import { WeatherEvidenceSchema } from "../schemas/evidence";
 import { calculateSolarEvents, calculateSolarPosition } from "../solar";
 import { shanghaiIso, toEpoch } from "../time";

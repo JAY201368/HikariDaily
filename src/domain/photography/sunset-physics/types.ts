@@ -1,3 +1,11 @@
+/**
+ * 文件作用：集中定义物理晚霞模型的版本与类型契约，覆盖输入参数、天气与云柱证据、光路、三波段光谱、天空分区、评估帧和等待窗口。
+ *
+ * 模块调用关系：
+ * - 上游调用方：sunset-physics 的 index、evidence、geometry、optics、parameters、sky、time-projection 使用契约，../fusion 读取评估结果。
+ *   server/journal 的 generation/service、persistence 和 store/reuse 引用类型或版本。
+ * - 下游依赖：domain/schemas/evidence 与 domain/types 提供天气和天文类型，../evidence-types 提供时间范围，../evidence-windows 提供风险资格返回类型。
+ */
 import type { SamplingPlan, WeatherEvidence } from "../../schemas/evidence";
 import type { SolarEvents } from "../../types";
 import type { EvidenceRange } from "../evidence-types";

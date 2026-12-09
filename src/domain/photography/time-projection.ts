@@ -1,3 +1,10 @@
+/**
+ * 文件作用：用查询时刻刷新既有证据摄影窗口的剩余时长和选中状态，汇总主推、等待、过往记录与各题材可用性。保留原分析标识和窗口区间。
+ *
+ * 模块调用关系：
+ * - 上游调用方：evidence-analysis 在分析结束时生成题材状态，server/journal/reader/applicability 更新阅读时的时间投影。
+ * - 下游依赖：evidence-windows 投影窗口，domain/time 解析时刻和格式化时间，evidence-types 与 domain/types 提供分析结构和题材类型。
+ */
 import { shanghaiIso, toEpoch } from "../time";
 import type { Genre } from "../types";
 import type { EvidencePhotographyAnalysis, EvidencePhotographyParameters } from "./evidence-types";

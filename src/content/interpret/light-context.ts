@@ -1,3 +1,10 @@
+/**
+ * 文件作用：根据窗口剩余区间、日出日落和太阳高度，细分晨昏及夜间光线措辞。日出日落用视太阳边缘定义，几何地平线另按太阳高度判断。
+ *
+ * 模块调用关系：
+ * - 上游调用方：content/advice、interpret/genres 和 interpret/verdict 使用晨昏或夜间判断。
+ * - 下游依赖：domain/solar 计算几何太阳位置，domain/time 处理时间戳，domain/types 提供窗口和太阳事件类型。
+ */
 import type { Hour, Location, RecommendedWindow, SolarEvents } from "../../domain/types";
 import { calculateSolarPosition } from "../../domain/solar";
 import { toEpoch } from "../../domain/time";

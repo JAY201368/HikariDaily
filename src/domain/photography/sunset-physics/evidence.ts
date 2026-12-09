@@ -1,3 +1,10 @@
+/**
+ * 文件作用：为每帧选定一致的云场与气溶胶来源和起报族，配对压力层证据并构建可插值的天气柱，登记所用证据。还计算云层边界及亚网格云量的等效消光。
+ *
+ * 模块调用关系：
+ * - 上游调用方：sunset-physics/index 构建天气场，sky 和 optics 用于云层取样与传播路径积分。
+ * - 下游依赖：geometry 转换位势高度并定位空间插值，../evidence-sampling 提取读数及证据标识，domain/schemas/evidence 和本目录 types 定义输入与证据结构。
+ */
 import type { EvidenceSeries, WeatherEvidence } from "../../schemas/evidence";
 import { readingRange, readingsAt, stableIdentity, uniqueStrings, type EvidenceReading } from "../evidence-sampling";
 import { geometricHeight, createSpatialLocator, type SpatialLookupReason, type Stencil } from "./geometry";

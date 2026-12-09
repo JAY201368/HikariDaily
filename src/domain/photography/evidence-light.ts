@@ -1,3 +1,10 @@
+/**
+ * 文件作用：从同源同区间辐射配对、垂直云场、太阳位置、能见度和气溶胶推断直射漫射、反差、通透度与变化趋势，记录依据、近似和缺项。
+ *
+ * 模块调用关系：
+ * - 上游调用方：evidence-analysis 按分析片段调用 assessEvidenceLight。
+ * - 下游依赖：domain/solar 计算太阳位置，evidence-sampling 按字段和单位筛选读数，evidence-types 与 domain/types 提供参数、光线分项和太阳事件类型。
+ */
 import { calculateSolarPosition } from "../solar";
 import type { SolarEvents } from "../types";
 import type { EvidenceRange, EvidenceLight, EvidencePhotographyParameters, LightComponent } from "./evidence-types";

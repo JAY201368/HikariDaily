@@ -1,3 +1,10 @@
+/**
+ * 文件作用：把物理晚霞帧聚合成稳定标识的等待窗口，合并天空方向范围，并按查询时刻重算剩余时长、等级和等待价值。
+ *
+ * 模块调用关系：
+ * - 上游调用方：sunset-physics/index 构造初次评估窗口，server/journal/reader/applicability 用阅读时刻刷新既有评估。
+ * - 下游依赖：domain/time 处理时刻，../evidence-sampling 生成稳定标识，parameters 映射剩余等级，types 定义帧、范围和窗口结构。
+ */
 import { shanghaiIso, toEpoch } from "../../time";
 import { stableIdentity } from "../evidence-sampling";
 import { physicalSunsetLevel } from "./parameters";

@@ -1,3 +1,11 @@
+/**
+ * 文件作用：定义证据版摄影推断的版本、默认参数和数据契约，涵盖光线分项、题材机会、风险资格、窗口与各题材的时态状态。
+ *
+ * 模块调用关系：
+ * - 上游调用方：evidence-analysis、evidence-light、evidence-opportunities、evidence-windows、fusion 和 sunset-physics 复用契约，content/interpret/evidence 解读结果。
+ *   server/journal 的 generation、reader/applicability 和 store/reuse 读取类型，domain/photography/index 转导出契约。
+ * - 下游依赖：domain/schemas/evidence 提供天气证据类型，domain/types 提供题材、风险与太阳事件类型。
+ */
 import type { WeatherEvidence } from "../schemas/evidence";
 import type { Genre, RiskNote, SolarEvents } from "../types";
 

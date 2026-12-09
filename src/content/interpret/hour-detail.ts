@@ -1,3 +1,10 @@
+/**
+ * 文件作用：为仪表选中的小时合成一条拍摄解读，并附该小时的字段提示。综合天空与光线、降水、空气、能见度和建议，避免重复叙述同一影响。
+ *
+ * 模块调用关系：
+ * - 上游调用方：components/daily-journal/journal/instruments 调用 hourDetail 展示选中小时。
+ * - 下游依赖：hour-conditions 提供天气和风险短句，hazard-words 提供统一风险词，levels 提供风力、降水和空气分档，domain/photography/shared 检查缺项。
+ */
 import type { Hour } from "../../domain/types";
 import { present } from "../../domain/photography/shared";
 import { HAZARD_WORDS } from "./hazard-words";

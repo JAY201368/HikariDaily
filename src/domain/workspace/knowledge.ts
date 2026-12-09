@@ -1,3 +1,11 @@
+/**
+ * 文件作用：定义摄影知识的来源、许可、片段、适用条件、导入和版本化引用契约，供知识检索、建议生成和日刊使用。
+ *
+ * 模块调用关系：
+ * - 上游调用方：server/workspace/knowledge 的 index 和 retrieval 处理知识导入及检索，domain/workspace/advice 和 server/workspace/advice-policy、advice 复用约束。
+ *   server/journal/generation 的 contracts、knowledge 和 archival 及 shared/journal-read 引用知识契约。
+ * - 下游依赖：domain/schemas 提供题材枚举类型。
+ */
 import { z } from "zod";
 import { GenreSchema } from "../schemas";
 const id = z.string().regex(/^[a-z][a-z0-9-]{2,79}$/);

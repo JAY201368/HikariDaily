@@ -1,3 +1,11 @@
+/**
+ * 文件作用：定义单个供应商的来源标识、目标和逐时快照格式，提供缺项指标、空小时及快照创建与校验函数。
+ *
+ * 模块调用关系：
+ * - 上游调用方：domain/normalization/index 和 domain/photography/sunset-input 复用快照契约。
+ *   server/providers 的 open-meteo、met-norway、air-quality 与 server/source-loader、server/cache 的相关入口读写快照或目标。
+ * - 下游依赖：domain/schemas 及其 primitives 验证来源、观测字段与目标，domain/time 生成北京时间小时段，domain/types 提供指标和来源类型。
+ */
 import { z } from "zod";
 import { SourceTargetSchema, MetCaptureSchema } from "../schemas/primitives";
 import { AirSchema, CoordinatesSchema, InstantSchema, LocalDateSchema, SourceSchema, WeatherSchema } from "../schemas";

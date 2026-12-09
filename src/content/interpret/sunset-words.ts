@@ -1,3 +1,11 @@
+/**
+ * 文件作用：维护基础晚霞规则的等级、时态和行动词表，并把物理模型的等级、可见方向、有效窗口和风险资格转成读者文案。
+ *
+ * 模块调用关系：
+ * - 上游调用方：domain/photography/sunset 与 content/advice、interpret/index、interpret/verdict 使用基础词表。
+ *   components/daily-journal/journal/light-sunset 和 server/journal/generation/v3/truth-packet 使用物理模型措辞。
+ * - 下游依赖：domain/photography/sunset-physics 提供晚霞评估和天空覆盖范围的类型。
+ */
 import type { PhysicalSunsetAssessment, SunsetExtent } from "../../domain/photography/sunset-physics";
 
 /** Frozen baseline wording. New physics uses its own range/qualification below. */

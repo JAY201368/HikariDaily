@@ -1,3 +1,11 @@
+/**
+ * 文件作用：汇总公开天气和摄影规则结果，生成日标题、时段趋势、题材建议、晚霞说明和逐时仪表等解读，并转导出解读工具。
+ *
+ * 模块调用关系：
+ * - 上游调用方：server/briefing-service/weather-view 和 domain/photography/index 生成解读，content/summary 使用其类型和题材名称。
+ * - 下游依赖：levels、devices、marks、sentences 生成逐时内容，genres、periods、risks、verdict 生成全日内容。
+ *   sunset-words 提供晚霞措辞，并从 evidence 转导出证据版解读。
+ */
 import { SUNSET_WORDS } from "./sunset-words";
 import type { Genre, GenreAdvice, Hour, Location, Opportunity, SolarEvents, Source } from "../../domain/types";
 import { timeLabel } from "../../domain/photography/shared";
