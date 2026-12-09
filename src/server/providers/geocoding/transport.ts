@@ -1,3 +1,10 @@
+/**
+ * 文件作用：负责固定 Open-Meteo 地理编码端点的 HTTP 传输，统一超时、取消与请求故障。
+ *
+ * 模块调用关系：
+ * - 上游调用方：geocoding/upstream。
+ * - 下游依赖：providers/shared/http 提供受控端点，geocoding/diagnostics 定义诊断事件类型。
+ */
 import "server-only";
 import { z } from "zod";
 import { SOURCE_TIMEOUT_MS } from "../shared/http";

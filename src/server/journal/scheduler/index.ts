@@ -1,3 +1,10 @@
+/**
+ * 文件作用：编排日刊后台调度循环，执行证据检查、分析复用、排队、生成与发布，并处理恢复和重试。
+ *
+ * 模块调用关系：
+ * - 上游调用方：scripts/journal-worker.ts 创建调度器。
+ * - 下游依赖：source-loader/place-evidence 加载天气，journal/places 管理地点，runtime/preparation 计算纯数据版，generation/store 执行生成，reader/applicability 和 generation/persistence 检查复用，queue 管理执行顺序。
+ */
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';

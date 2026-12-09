@@ -1,3 +1,10 @@
+/**
+ * 文件作用：为站点模型的 HTTP 对话接口构造请求，解析普通响应和流式增量，归一化结束原因、用量和故障。
+ *
+ * 模块调用关系：
+ * - 上游调用方：journal/model/index 的站点模型网关。
+ * - 下游依赖：workspace/transport 提供传输契约与 HTTP 错误，profile-settings 提供分阶段参数，codex 与 errors 提供统一结果类型。
+ */
 import "server-only";
 import { MAX_MODEL_RESPONSE_BYTES, type PinnedModelResponse } from "../../workspace/transport";
 import type { TokenUsage } from "./codex";

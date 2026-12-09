@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义 V3 生成协议、预算边界、栏目与写作单元，以及导演计划和主编响应的数据结构。
+ *
+ * 模块调用关系：
+ * - 上游调用方：V3 引擎、导演、主编、提示词、事实包、校验和检查点模块，以及 generation/contracts。
+ * - 下游依赖：shared/journal-editorial 提供栏目约束，generation/model-schemas 与 domain/photography/fusion、domain/schemas 提供分析和基础模式。
+ */
 import { z } from 'zod';
 import { GenreSchema } from '../../../../domain/schemas';
 import { FusionResultSchema } from '../../../../domain/photography/fusion';

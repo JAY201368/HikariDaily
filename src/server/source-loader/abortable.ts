@@ -1,3 +1,10 @@
+/**
+ * 文件作用：为等待中的异步工作封装取消，使调用方能在 AbortSignal 触发后停止等待。
+ *
+ * 模块调用关系：
+ * - 上游调用方：source-loader/evidence 和 met-retention。
+ * - 下游依赖：无内部模块依赖，使用 Promise 与 AbortSignal。
+ */
 import "server-only";
 
 class Cancelled extends Error {}

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：编排地点解析、天气证据加载和确定性摄影分析，并校验对外数据。
+ *
+ * 模块调用关系：
+ * - 上游调用方：capabilities/routes 的天气与分析处理器。
+ * - 下游依赖：geocoding 解析地点，source-loader/place-evidence 加载证据，generation/service 计算摄影模型，domain/solar 计算太阳时刻，contracts 校验公开结果。
+ */
 import 'server-only';
 import { PhotographyCapabilityInputSchema, WeatherCapabilityResultSchema, AnalysisCapabilityResultSchema, type CapabilityError, type PhotographyCapabilityInput, type WeatherCapabilityResult, type AnalysisCapabilityResult } from './contracts';
 import { resolveLocation } from '../providers/geocoding';

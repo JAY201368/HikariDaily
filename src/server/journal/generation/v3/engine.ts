@@ -1,3 +1,10 @@
+/**
+ * 文件作用：编排 V3 导演定稿、分单元写作、主编润色和版面组装，按检查点续跑并记录预算与诊断。
+ *
+ * 模块调用关系：
+ * - 上游调用方：generation/store 经 v3/index 运行租约内的生成。
+ * - 下游依赖：journal/model 调用站点模型，checkpoint 定义续跑接口，director、truth-packet、prompts、chief-editor 与 validate 执行各编辑步骤，generation/model-json 校验原始 JSON。
+ */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { FusionParameters } from '../../../../domain/photography/fusion';

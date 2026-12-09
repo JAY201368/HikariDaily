@@ -1,3 +1,10 @@
+/**
+ * 文件作用：构造 V3 导演请求，将导演的窗口偏好和调整编译为融合结果与编辑计划，并兼容校验旧计划摘要。
+ *
+ * 模块调用关系：
+ * - 上游调用方：v3/engine 生成计划，generation/validation 复核已保存计划。
+ * - 下游依赖：v3/truth-packet 构建编辑简报，v3/prompts 提供响应模式，v3/validate 检查文本，domain/photography/fusion 重算窗口。
+ */
 import { fuseJournalAnalysis, type AIAnalysis, type FusionParameters } from '../../../../domain/photography/fusion';
 import { digest } from '../../store/contracts';
 import type { ModelArtifact } from '../contracts';

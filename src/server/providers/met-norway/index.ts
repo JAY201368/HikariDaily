@@ -1,3 +1,10 @@
+/**
+ * 文件作用：获取和解析 MET Norway 预报实体，将符号与时间序列投影到逐日气象快照并保留采集信息。
+ *
+ * 模块调用关系：
+ * - 上游调用方：source-loader/met-retention 请求与解析预报，config 校验请求标识，met-forecast-store 引用实体类型。
+ * - 下游依赖：providers/shared/http 访问固定端点，shared/values 与 domain/normalization/snapshot 校验目标和生成快照。
+ */
 import "server-only";
 import { z } from "zod";
 import type { MetCapture } from "../../../domain/schemas/primitives";

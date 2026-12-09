@@ -1,3 +1,10 @@
+/**
+ * 文件作用：验证已发布版本的原始分析，并判断其在当前证据和时间下是否仍适用；按需投影摄影与晚霞判断。
+ *
+ * 模块调用关系：
+ * - 上游调用方：journal/reader 组装公开快照，journal/scheduler 检查版面能否延续。
+ * - 下游依赖：generation/validation 核对旧刊和融合结果，domain/photography 投影时间与机会，content/journal 构造纯数据内容。
+ */
 import 'server-only';
 import { createDataOnlyContent } from '../../../content/journal';
 import { projectEvidencePhotography } from '../../../domain/photography/time-projection';

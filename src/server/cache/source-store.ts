@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义公共源缓存的重校验间隔、最大年龄、上游错误和 HTTP 元数据，并计算重试与过期时间。
+ *
+ * 模块调用关系：
+ * - 上游调用方：evidence-store、geocoding/diagnostics，以及 source-loader 的证据、MET 保留与元数据模块。
+ * - 下游依赖：无内部模块依赖，使用 Zod 和日期解析。
+ */
 import "server-only";
 import { z } from "zod";
 

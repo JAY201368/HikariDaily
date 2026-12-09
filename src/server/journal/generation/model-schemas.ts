@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义摄影条件、拍摄机会、窗口与晚霞物理分析的结构化模式。
+ *
+ * 模块调用关系：
+ * - 上游调用方：generation/contracts、archival、v3/contracts 和 shared/journal-read。
+ * - 下游依赖：domain/schemas 提供证据、时间和基础字段模式。
+ */
 import { z } from 'zod';
 import { WeatherEvidenceSchema, EvidenceSeriesSchema } from '../../../domain/schemas/evidence';
 import { RiskNoteSchema } from '../../../domain/schemas';

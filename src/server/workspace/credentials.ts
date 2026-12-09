@@ -1,3 +1,10 @@
+/**
+ * 文件作用：使用带认证的数据加解密，按凭据所属标识绑定密文，供账户模型和站点模型配置安全保存密钥。
+ *
+ * 模块调用关系：
+ * - 上游调用方：workspace/config 与 model，journal/model 的 profile-settings 和 profile-migration。
+ * - 下游依赖：使用 Node.js crypto 执行加解密，workspace/errors 提供安全错误。
+ */
 import "server-only";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { unavailable } from "./errors";

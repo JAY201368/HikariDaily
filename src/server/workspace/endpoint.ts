@@ -1,3 +1,10 @@
+/**
+ * 文件作用：规范化模型服务端点、解析 DNS 并选定经过公网校验的目标地址，供模型配置与请求使用。
+ *
+ * 模块调用关系：
+ * - 上游调用方：workspace/config、model-routes 和 transport，以及日刊模型配置和档案迁移。
+ * - 下游依赖：Node.js DNS 与网络工具完成解析，workspace/errors 返回地址校验错误。
+ */
 import "server-only";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";

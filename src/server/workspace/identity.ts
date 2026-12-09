@@ -1,3 +1,10 @@
+/**
+ * 文件作用：配置并初始化 Better Auth，连接账户数据库和 Authing 登录配置，并从请求中识别会话令牌。
+ *
+ * 模块调用关系：
+ * - 上游调用方：/api/auth/[...all]、/api/workspace/auth/profile，以及 workspace/auth-routes、auth、authing。
+ * - 下游依赖：db 提供连接池，errors 处理身份服务不可用。
+ */
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";

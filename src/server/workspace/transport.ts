@@ -1,3 +1,10 @@
+/**
+ * 文件作用：模型调用的固定地址 HTTPS 传输层，校验 TLS 对端、控制响应体与事件流大小，并统一传输故障。
+ *
+ * 模块调用关系：
+ * - 上游调用方：工作区模型与能力探测，以及日刊模型网关和 HTTP 适配器。
+ * - 下游依赖：endpoint 解析并锁定经过校验的地址，errors 提供工作区传输错误。
+ */
 import "server-only";
 import https from "node:https";
 import { isIP, type LookupFunction } from "node:net";

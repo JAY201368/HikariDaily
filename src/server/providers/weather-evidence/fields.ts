@@ -1,3 +1,10 @@
+/**
+ * 文件作用：集中定义增强天气证据的供应商配置、地面及气压层字段和各模型原生采样步长。
+ *
+ * 模块调用关系：
+ * - 上游调用方：weather-evidence 的适配、分区、请求模块，source-loader 的证据加载器，以及 cache/evidence-key。
+ * - 下游依赖：providers/open-meteo 与 air-quality 提供 GFS、CAMS 来源和字段，domain/schemas/evidence 提供证据类型。
+ */
 import "server-only";
 import type { EvidenceRun, EvidenceSeries } from "../../../domain/schemas/evidence";
 import { GFS_FIELDS } from "../open-meteo";

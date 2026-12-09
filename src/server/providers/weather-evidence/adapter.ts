@@ -1,3 +1,10 @@
+/**
+ * 文件作用：把供应商响应批次转换成标准天气证据序列，核对时轴、字段、采样点及返回坐标。
+ *
+ * 模块调用关系：
+ * - 上游调用方：source-loader/evidence 和 evidence-service 解析天气响应。
+ * - 下游依赖：fields 提供映射与时间语义，position 校验坐标，domain/normalization/evidence 对齐采样时刻，cache/evidence-key 生成内容摘要。
+ */
 import "server-only";
 import { z } from "zod";
 import { WeatherCodeSchema } from "../../../domain/schemas";

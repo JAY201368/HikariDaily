@@ -1,3 +1,10 @@
+/**
+ * 文件作用：校验 GeoNames 地点记录，将服务范围内的行政区和台北记录转换为站内地点模型。
+ *
+ * 模块调用关系：
+ * - 上游调用方：geocoding/provider 和 upstream，adapter 转出接口。
+ * - 下游依赖：taipei 识别固定台北记录，domain/schemas 与 domain/types 约束地点数据。
+ */
 import "server-only";
 import { isTaipeiRecord } from "./taipei";
 import { z } from "zod";

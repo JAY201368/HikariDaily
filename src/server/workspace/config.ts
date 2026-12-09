@@ -1,3 +1,10 @@
+/**
+ * 文件作用：按账户管理私人模型配置、加密凭据、版本与探测能力，并取消受配置变更影响的模型调用。
+ *
+ * 模块调用关系：
+ * - 上游调用方：workspace/model-routes、model、probe、advice 与 home-advice。
+ * - 下游依赖：db 管理事务，credentials 封装 API 密钥，endpoint 校验地址，inflight 取消旧调用。
+ */
 import "server-only";
 import type { PoolClient } from "pg";
 import { modelInputSchema, type ModelCapabilities, type ModelConfigView } from "../../domain/workspace/model";

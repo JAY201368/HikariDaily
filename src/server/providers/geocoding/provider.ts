@@ -1,3 +1,10 @@
+/**
+ * 文件作用：实现地点搜索与 ID 解析，处理台北固定地点并复核缓存记录的语义时效。
+ *
+ * 模块调用关系：
+ * - 上游调用方：geocoding/index 与 journal/places 创建供应商，adapter 转出工厂。
+ * - 下游依赖：taipei 提供固定记录，normalization 转换地点，input 校验请求，metadata 定义时效。
+ */
 import "server-only";
 import { TAIPEI_GEONAMES_RECORD, isTaipeiQuery } from "./taipei";
 import { normalizeLocation } from "./normalization";

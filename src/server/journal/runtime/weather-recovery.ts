@@ -1,3 +1,10 @@
+/**
+ * 文件作用：识别核心天气字段因暂时故障而缺失的情况，按版次登记重查。
+ *
+ * 模块调用关系：
+ * - 上游调用方：journal/reader 和 journal/scheduler。
+ * - 下游依赖：domain/normalization/evidence 读取证据，shared/journal-schedule 确定目标版次，journal/store 提供时限及重查存储入口。
+ */
 import { coreWeatherFields } from '../../../domain/normalization/evidence';
 import type { WeatherEvidence } from '../../../domain/schemas/evidence';
 import { scheduledEditionSlot } from '../../../shared/journal-schedule';

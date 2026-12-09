@@ -1,3 +1,10 @@
+/**
+ * 文件作用：处理账户计划本快照和操作式保存，校验版本、图片归属与幂等回执，并保留重试所需的操作上下文。
+ *
+ * 模块调用关系：
+ * - 上游调用方：workspace/planner/routes 的计划本及能力处理器。
+ * - 下游依赖：domain/planner 与 operations 校验并应用操作，workspace/db 提供账户锁及事务，workspace/errors 返回业务错误。
+ */
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { assetIds, emptyNotebook, type Notebook, type NotebookSnapshot, type Plan } from '@/domain/planner';

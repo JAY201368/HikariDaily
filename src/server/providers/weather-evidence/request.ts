@@ -1,3 +1,10 @@
+/**
+ * 文件作用：构造增强气象证据的固定供应商请求，并对同一来源的进程内并发实施排队与取消控制。
+ *
+ * 模块调用关系：
+ * - 上游调用方：source-loader/evidence、evidence-service 和 metadata。
+ * - 下游依赖：fields 提供请求字段映射，domain/time 计算上海日期，cache/evidence-key 提供请求身份类型。
+ */
 import "server-only";
 import type { EvidenceRequestIdentity } from "../../cache/evidence-key";
 import { EVIDENCE_PROFILES, evidenceFields, type EvidenceField, type EvidenceProfile } from "./fields";

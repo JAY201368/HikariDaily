@@ -1,3 +1,10 @@
+/**
+ * 文件作用：为地点搜索与 ID 解析提供贯穿式缓存、进程内并发合并和限流冷却记录。
+ *
+ * 模块调用关系：
+ * - 上游调用方：geocoding/index 创建缓存加载器，adapter 转出接口，PostgreSQL 与 Vercel 缓存模块实现其存储类型。
+ * - 下游依赖：input 校验键参数，metadata 定义过期阈值，upstream 提供限流信息，diagnostics 解析重试时间并记录事件。
+ */
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：提供计划本、单项操作与私有图片的 HTTP 处理器，检查账户归属、请求版本和写入限额。
+ *
+ * 模块调用关系：
+ * - 上游调用方：/api/workspace/planner、/api/workspace/planner/capabilities 和 /api/workspace/planner/images/[id]。
+ * - 下游依赖：workspace/auth、http 和 db 处理鉴权、限流和读取，planner/service 与 images 保存计划本和图片，domain/planner 解析操作。
+ */
 import 'server-only';
 import { z } from 'zod';
 import { emptyNotebook, notebookSchema } from '@/domain/planner';

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：在保存前验证候选模型，并用文本、图片和工具调用挑战探测已配置模型的能力。
+ *
+ * 模块调用关系：
+ * - 上游调用方：workspace/model-routes。
+ * - 下游依赖：model 创建受预算控制的运行，transport 发送探测请求，config 读写能力状态。
+ */
 import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import { deflateSync } from "node:zlib";

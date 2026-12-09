@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义 V3 续跑的运行身份、进度、计量与单元检查点契约，并提供内存适配器。
+ *
+ * 模块调用关系：
+ * - 上游调用方：v3/engine 按接口读写，store/v3-checkpoints 实现持久化，generation/contracts 校验审核进度。
+ * - 下游依赖：v3/contracts 提供单元和编辑计划模式，journal/store/contracts 与 domain/schemas/primitives 提供摘要及校验基础。
+ */
 import { z } from 'zod';
 import { InstantSchema, LocalDateSchema } from '../../../../domain/schemas/primitives';
 import { digest } from '../../store/contracts';

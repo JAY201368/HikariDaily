@@ -1,3 +1,10 @@
+/**
+ * 文件作用：在读版时标记过期的天气序列和样本，重算覆盖范围与证据标识。
+ *
+ * 模块调用关系：
+ * - 上游调用方：journal/reader/index 投影当前版面时调用。
+ * - 下游依赖：shared/journal-schedule 提供时效规则，domain/normalization/evidence 重算覆盖，cache/evidence-key 生成证据标识。
+ */
 import type { WeatherEvidence } from "../../../domain/schemas/evidence";
 import { compareEvidenceSeries, evidenceCoverage, sampleExpired, seriesExpired } from "../../../domain/normalization/evidence";
 import { JOURNAL_WEATHER_MAX_AGE_MS } from "../../../shared/journal-schedule";

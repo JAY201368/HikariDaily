@@ -1,3 +1,10 @@
+/**
+ * 文件作用：把日刊分析投影为编辑可读的天气、晚霞和风险事实，并绑定拍摄窗口、候选机会和知识引用。
+ *
+ * 模块调用关系：
+ * - 上游调用方：v3/truth-packet 与 v3/prompts。
+ * - 下游依赖：content/interpret 和 content/journal 提供用词与格式，generation/knowledge 与 workspace/knowledge 约束引用适用性和标识。
+ */
 import { HAZARD_WORDS } from '../../../content/interpret/hazard-words';
 import { clock, rangeText } from '../../../content/journal';
 import { shanghaiDate } from '../../../domain/time';

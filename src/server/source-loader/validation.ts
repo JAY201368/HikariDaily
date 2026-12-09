@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义天气校验凭据、来源验证方法和运行错误，生成与天气内容及采集时间绑定的凭据。
+ *
+ * 模块调用关系：
+ * - 上游调用方：evidence-service、metadata、store/reuse 与 capabilities/contracts，source-loader/index 转出模式。
+ * - 下游依赖：cache/evidence-key 计算证据标识与摘要，domain/schemas 提供模式和类型。
+ */
 import "server-only";
 import { z } from "zod";
 import { InstantSchema, TimeRangeSchema } from "../../domain/schemas/primitives";

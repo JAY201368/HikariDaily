@@ -1,3 +1,10 @@
+/**
+ * 文件作用：解码模型返回的 JSON，并在解析时拒绝重复对象键。
+ *
+ * 模块调用关系：
+ * - 上游调用方：v3/engine 解析生成步骤的响应。
+ * - 下游依赖：无内部模块依赖，使用 JavaScript 的 JSON 解析。
+ */
 export function decodeModelJson(payload: string) {
     const fence = /^\s*\x60{3}(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n\x60{3}[ \t]*\s*$/i.exec(payload);
     const source = fence?.[1] ?? payload;

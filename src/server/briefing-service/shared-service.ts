@@ -1,3 +1,10 @@
+/**
+ * 文件作用：从一次当期日刊读取组装已发布简报或纯数据版，按公开契约裁剪模型详情。
+ *
+ * 模块调用关系：
+ * - 上游调用方：briefing-service/index 创建服务。
+ * - 下游依赖：geocoding/adapter 校验地点 ID，journal/reader 读取版面，generation/service 和 domain/photography/fusion 投影并融合模型结果，content/journal 组装纯数据正文，weather-view 与 result 生成天气视图和失败响应。
+ */
 import 'server-only';
 import { LocationSchema } from '../../domain/schemas';
 import { shanghaiDate } from '../../domain/time';

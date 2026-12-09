@@ -1,3 +1,10 @@
+/**
+ * 文件作用：为天气检查计算确定性摄影模型、融合结果和经校验的纯数据日刊，独立于站点模型的运行状态。
+ *
+ * 模块调用关系：
+ * - 上游调用方：journal/scheduler 和 generation/store 的检查准备流程。
+ * - 下游依赖：generation/service 计算与投影模型，domain/photography/fusion 融合窗口，content/journal 生成正文，generation/validation 检查产物。
+ */
 import 'server-only';
 import {
     prepareJournalModels,

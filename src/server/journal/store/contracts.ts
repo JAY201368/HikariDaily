@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义日刊持久化的任务、租约、版本、候选及恢复契约，提供稳定 JSON 摘要、上海日界和公开数据校验。
+ *
+ * 模块调用关系：
+ * - 上游调用方：日刊的存储、生成、模型审校、调度与读版模块，以及摄影能力服务和 worker 运维脚本。
+ * - 下游依赖：domain/schemas/primitives 提供基础模式，Node.js crypto 计算摘要。
+ */
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { InstantSchema, LocalDateSchema, SourceTargetSchema } from '../../../domain/schemas/primitives';

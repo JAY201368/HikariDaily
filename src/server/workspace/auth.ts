@@ -1,3 +1,10 @@
+/**
+ * 文件作用：验证会话身份并解析或建立工作区账户，阻止处于删除流程的身份继续使用账户。
+ *
+ * 模块调用关系：
+ * - 上游调用方：工作区鉴权、建议、模型与计划本处理器，账户注销服务和 /api/workspace/auth/profile。
+ * - 下游依赖：identity 读取会话，db 访问身份与账户映射，errors 统一鉴权失败。
+ */
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { getIdentity, sessionToken } from "./identity";

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：处理工作区模型配置读写与能力探测请求，校验账户、端点与待保存配置。
+ *
+ * 模块调用关系：
+ * - 上游调用方：/api/workspace/model 和 /api/workspace/model/probe。
+ * - 下游依赖：auth 与 http 处理账户和请求边界，config 管理配置，probe 验证模型能力，endpoint 校验地址。
+ */
 import "server-only";
 import { z } from "zod";
 import { requireAccount } from "./auth";

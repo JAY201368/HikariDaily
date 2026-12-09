@@ -1,3 +1,10 @@
+/**
+ * 文件作用：组装日刊专用存储，准备小时检查并在租约内运行 V3 生成，校验后保存候选和审核信息。
+ *
+ * 模块调用关系：
+ * - 上游调用方：简报、访问与 tick 处理器、日刊调度器，以及 worker 状态和恢复探查脚本。
+ * - 下游依赖：journal/store 提供存储，model/config 与 model/index 提供模型配置和调用，v3 与 store/v3-checkpoints 执行可续跑生成，validation 校验候选。
+ */
 import 'server-only';
 import { ArchivalJournalContentSchema } from './archival';
 import type { Pool, PoolClient } from 'pg';

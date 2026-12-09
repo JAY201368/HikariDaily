@@ -1,3 +1,10 @@
+/**
+ * 文件作用：用 PostgreSQL 持久化 V3 运行与单元检查点，限制写入必须具备有效租约，并提供账目读取。
+ *
+ * 模块调用关系：
+ * - 上游调用方：generation/store 创建检查点实现并读取运行账目。
+ * - 下游依赖：generation/v3/checkpoint 定义持久化协议，store/contracts 与 domain/schemas/primitives 校验记录。
+ */
 import 'server-only';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';

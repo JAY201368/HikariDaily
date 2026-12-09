@@ -1,3 +1,10 @@
+/**
+ * 文件作用：按采样计划和所需字段读取或加载天气证据，组合各供应商批次与可用的 MET 快照。
+ *
+ * 模块调用关系：
+ * - 上游调用方：source-loader/index 组装独立加载器，evidence-service 复用加载器工厂。
+ * - 下游依赖：cache/evidence-store 和 evidence-key 提供缓存契约与标识，weather-evidence 的 fields、request、adapter 负责请求与解析，met-retention 读取逐日 MET 证据。
+ */
 import "server-only";
 import { z } from "zod";
 import { EvidenceRunSchema, SamplingPlanSchema, WeatherEvidenceSchema, WEATHER_EVIDENCE_VERSION } from "../../domain/schemas/evidence";

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：地理编码模块的兼容入口，汇集已拆分的地名解析、输入、缓存和诊断接口。
+ *
+ * 模块调用关系：
+ * - 上游调用方：briefing-service 的 navigation 与 shared-service 从此读取地点 ID 校验。
+ * - 下游依赖：转出 metadata、input、normalization、upstream、provider、types、cache 和 diagnostics。
+ */
 import "server-only";
 
 /** Compatibility surface. Each implementation module owns one provider responsibility. */

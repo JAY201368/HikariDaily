@@ -1,3 +1,10 @@
+/**
+ * 文件作用：分派工作区账户、注册、登录、会话、密码和注销等 HTTP 请求。
+ *
+ * 模块调用关系：
+ * - 上游调用方：/api/workspace/auth 下的 account、delete-code、login、logout、password、register、session 路由。
+ * - 下游依赖：auth 与 identity 管理会话和账户，authing 接入外部身份服务，account-deletion 执行注销，http 处理请求与限流。
+ */
 import "server-only";
 import { z } from "zod";
 import { requireAccount, requireIdentity } from "./auth";

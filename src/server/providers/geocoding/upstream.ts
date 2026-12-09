@@ -1,3 +1,10 @@
+/**
+ * 文件作用：封装地点供应商搜索与按 ID 读取，校验响应、归一化地点并记录限流状态。
+ *
+ * 模块调用关系：
+ * - 上游调用方：geocoding/index 与 journal/places 创建上游加载器，cache 读取限流状态，adapter 转出接口。
+ * - 下游依赖：transport 发送固定端点请求，input 校验参数，normalization 转换地点，diagnostics 解析重试并记录事件。
+ */
 import "server-only";
 import { z } from "zod";
 import type { Location } from "../../../domain/types";

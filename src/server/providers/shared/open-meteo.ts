@@ -1,3 +1,10 @@
+/**
+ * 文件作用：构建 Open-Meteo 的逐日查询，校验并归一化按小时返回的 GFS 和 CAMS 序列。
+ *
+ * 模块调用关系：
+ * - 上游调用方：providers/open-meteo 与 providers/air-quality。
+ * - 下游依赖：providers/shared/values 校验坐标和数值，domain/time 对齐上海日界，domain/normalization/snapshot 构造快照。
+ */
 import "server-only";
 import { z } from "zod";
 import { DAY_MS, HOUR_MS } from "../../../domain/schemas";

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义站点 Codex 与 HTTP 模型配置档的模式、有效参数与脱敏视图，兼容旧配置并按配置档标识封装凭据。
+ *
+ * 模块调用关系：
+ * - 上游调用方：model/config、model/index、model/http、profile-migration，以及引用参数类型的 v3/engine。
+ * - 下游依赖：workspace/credentials 提供加解密，model/errors 统一配置错误。
+ */
 import "server-only";
 import { z } from "zod";
 import { decryptCredential, encryptCredential } from "../../workspace/credentials";

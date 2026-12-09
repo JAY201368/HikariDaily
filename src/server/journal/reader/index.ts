@@ -1,3 +1,10 @@
+/**
+ * 文件作用：读取当前地点和版次的日刊，评估已发布版是否适用，必要时回落到纯数据版并登记天气复查。
+ *
+ * 模块调用关系：
+ * - 上游调用方：briefing-service 的入口和组装服务，以及 journal/scheduler。
+ * - 下游依赖：generation/persistence 恢复原始分析，applicability 与 weather-age 处理适用性和时效，runtime/weather-recovery 登记恢复，workspace/knowledge 核验证据引用。
+ */
 import 'server-only';
 import type { WeatherEvidence } from '../../../domain/schemas/evidence';
 import type { SourceTarget } from '../../../domain/normalization';

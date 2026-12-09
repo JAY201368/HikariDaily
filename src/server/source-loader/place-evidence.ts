@@ -1,3 +1,10 @@
+/**
+ * 文件作用：为已解析地点生成摄影所需的气象采样计划，加载天气证据并判断核心天气字段可用性。
+ *
+ * 模块调用关系：
+ * - 上游调用方：摄影 capability 服务和日刊调度器；source-loader/index 转出入口。
+ * - 下游依赖：domain/photography/sunset-physics 生成采样计划，evidence-service 读取已验证证据，domain/photography/evidence-sampling 读取覆盖与观测值。
+ */
 import "server-only";
 import type { SourceTarget } from "../../domain/normalization/snapshot";
 import type { WeatherEvidence } from "../../domain/schemas/evidence";

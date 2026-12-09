@@ -1,3 +1,10 @@
+/**
+ * 文件作用：将保留的 MET 逐日快照转换为标准天气证据，保留实际覆盖、采集时钟和 ECMWF 来源谱系。
+ *
+ * 模块调用关系：
+ * - 上游调用方：source-loader/met-retention 组装跨日证据时调用。
+ * - 下游依赖：domain/normalization/evidence 提供采样时刻，cache/evidence-key 生成序列内容摘要，snapshot 与 evidence 模块提供类型。
+ */
 import "server-only";
 import type { SourceSnapshot } from "../../domain/normalization/snapshot";
 import type { EvidenceSeries, EvidenceFailure } from "../../domain/schemas/evidence";

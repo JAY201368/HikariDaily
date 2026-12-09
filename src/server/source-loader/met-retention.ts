@@ -1,3 +1,10 @@
+/**
+ * 文件作用：管理 MET 跨日预报的条件重校验、缓存更新和逐日保留，并将保留记录组装成跨日证据。
+ *
+ * 模块调用关系：
+ * - 上游调用方：source-loader/evidence 和 evidence-service。
+ * - 下游依赖：providers/met-norway 读取并解析预报，cache/met-forecast-store 保存预报和 HTTP 状态，metadata 协调配额请求，evidence-met 转换为证据。
+ */
 import "server-only";
 import { ADAPTER_VERSIONS, createSnapshot, finishSnapshot, type SourceSnapshot, type SourceTarget } from "../../domain/normalization/snapshot";
 import { DAY_MS, HOUR_MS, type MetCapture } from "../../domain/schemas/primitives";

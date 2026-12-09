@@ -1,3 +1,10 @@
+/**
+ * 文件作用：在日刊准备阶段检索并冻结公开摄影知识，校验快照能否复用、引用是否生效及其适用范围。
+ *
+ * 模块调用关系：
+ * - 上游调用方：generation/store、service、persistence，V3 的 validate，日刊调度器和读版器。
+ * - 下游依赖：workspace/knowledge 与 retrieval 提供检索和来源权威，generation/contracts 校验快照，domain/photography/evidence-sampling 读取窗口条件。
+ */
 import 'server-only';
 import type { Pool } from 'pg';
 import type { KnowledgeContext, KnowledgeEvidence } from '../../../domain/workspace/knowledge';

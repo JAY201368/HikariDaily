@@ -1,3 +1,10 @@
+/**
+ * 文件作用：在迁移事务中把旧站点模型配置升级为配置档，按新配置档身份重新封装历史凭据。
+ *
+ * 模块调用关系：
+ * - 上游调用方：workspace/migrate 在执行对应 SQL 迁移后调用。
+ * - 下游依赖：workspace/credentials 解密旧凭据，workspace/endpoint 规范化端点，profile-settings 生成新配置结构与凭据。
+ */
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";

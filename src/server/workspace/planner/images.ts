@@ -1,3 +1,10 @@
+/**
+ * 文件作用：保存与读取账户私有计划本图片，以内容摘要标识图片并校验大小、格式和尺寸。
+ *
+ * 模块调用关系：
+ * - 上游调用方：workspace/planner/routes 的图片处理器。
+ * - 下游依赖：workspace/db 执行所有者事务与查询，sharp 读取图片元数据，workspace/errors 处理图片错误。
+ */
 import 'server-only';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';

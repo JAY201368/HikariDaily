@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义旧版日刊正文的归档模式，供历史备份与恢复流程读取。
+ *
+ * 模块调用关系：
+ * - 上游调用方：generation/store 注册归档正文模式。
+ * - 下游依赖：generation/model-schemas 校验摄影分析片段，shared/journal-read 与 domain/schemas、domain/workspace/knowledge 定义旧版结构所需的字段。
+ */
 import 'server-only';
 import { z } from 'zod';
 import { GenreSchema, InstantSchema, RiskNoteSchema, SourceTargetSchema, TimeRangeSchema } from '../../../domain/schemas';

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：把日刊证据与拍摄窗口投影成同一版面的逐时天气、仪表读数、来源说明和分时判断。
+ *
+ * 模块调用关系：
+ * - 上游调用方：shared-service 组装公开简报时调用。
+ * - 下游依赖：domain/normalization 与 domain/photography/evidence-sampling 读取证据，content/interpret 生成时段、风险和判词，shared/weather-evidence-notes 格式化来源说明。
+ */
 import 'server-only';
 import { GenreSchema, WEATHER_UNITS, AIR_UNITS, WeatherSchema, AirSchema } from '../../domain/schemas';
 import { coreWeatherFields, observerEvidenceUnits, uncapturedMetPast } from '../../domain/normalization/evidence';
