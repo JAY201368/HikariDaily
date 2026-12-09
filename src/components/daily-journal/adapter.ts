@@ -1,3 +1,11 @@
+/**
+ * 文件作用：把可读日刊快照填入页面模板，组装报纸、手册、仪表和详情，并提供无脚本阅读内容。
+ *
+ * 模块调用关系：
+ * - 上游调用方：daily-journal/index.tsx 生成页面，runtime.ts 获取详情及交互所需的渲染入口。
+ * - 下游依赖：journal/template 提供骨架，view 汇集栏目与详情，instruments、sources、graphics 和 html 提供仪表、证据、图表与安全插值。
+ */
+
 import { genreNames, genres } from '../../content/journal/genres';
 import type { Genre } from '../../domain/types';
 import type { ReadableJournal } from '../../shared/journal-read';

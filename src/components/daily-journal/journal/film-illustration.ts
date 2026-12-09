@@ -1,3 +1,11 @@
+/**
+ * 文件作用：把手册的胶卷类型和感光度建议配成可读标签及胶卷图示，列出与建议类别相符的示例。
+ *
+ * 模块调用关系：
+ * - 上游调用方：editorial.ts 在渲染摄影手册栏目时调用。
+ * - 下游依赖：shared/journal-editorial 提供胶卷建议字段的类型。
+ */
+
 import type { GenreColumn } from '../../../shared/journal-editorial';
 
 type FilmStock = { brand: string; name: string; speed: string; image: string };

@@ -1,3 +1,11 @@
+/**
+ * 文件作用：驱动摄影手册和订阅单从背包移入阅读层，处理手册分页、翻页、题材切换及阅读位置恢复。
+ *
+ * 模块调用关系：
+ * - 上游调用方：daily-journal/runtime.ts 创建并协调阅读器。
+ * - 下游依赖：shared/peer-objects 协调物件开合，paper-wheel 处理翻页手势，modal-lock 管理滚动锁，handbook-pagination 和 dom 完成分页及 DOM 操作。
+ */
+
 import { lockModalPage, unlockModalPage } from '../../shared/modal-lock';
 import { activePeer, dockLift, forgetPeer, objectMotion, rectTransform, registerPeer, requestPeer, type PeerObject } from '../../shared/peer-objects';
 import { bindPaperGestures } from '../../shared/paper-wheel';

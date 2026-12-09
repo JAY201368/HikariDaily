@@ -1,3 +1,11 @@
+/**
+ * 文件作用：生成日刊的太阳时刻、天空和拍摄机会时间轴，以及晚霞方向、云层仰角、热图和光照图表。
+ *
+ * 模块调用关系：
+ * - 上游调用方：adapter.ts、instrument-controls.ts 及 editorial、instruments、light-sunset、schedule 使用。
+ * - 下游依赖：domain/schemas/primitives 与 content/journal/genres 提供角度和题材约定，html、format 和 windows 处理展示数据，shared/journal-read 提供数据类型。
+ */
+
 import { DAY_MS } from '../../../domain/schemas/primitives';
 import type { ReadableJournal, SharedJournalRead } from '../../../shared/journal-read';
 import { genreNames, genres } from '../../../content/journal/genres';

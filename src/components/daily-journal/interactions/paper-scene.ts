@@ -1,3 +1,11 @@
+/**
+ * 文件作用：管理日刊从展开阅读到折叠入袋的场景，包括桌面滚动进度、移动端页面切换和阅读位置恢复。
+ *
+ * 模块调用关系：
+ * - 上游调用方：daily-journal/runtime.ts 创建场景并保存、恢复纸张状态。
+ * - 下游依赖：paper-fold 提供折页结构和动画，mobile-timeline 投影竖屏时段，dom 提供节点与锚点工具，shared/modal-lock 管理场景弹窗锁。
+ */
+
 import { lockModalPage, unlockModalPage } from '../../shared/modal-lock';
 import { $, $$, activate, clamp, cloneInert, el, readingAnchor, type Listen, type ReadingAnchor } from './dom';
 import { mobileTimeline } from './mobile-timeline';

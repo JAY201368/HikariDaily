@@ -1,3 +1,11 @@
+/**
+ * 文件作用：组织光线和晚霞阅读页，呈现太阳方向、主拍与守候时段、风险及模型依据。
+ *
+ * 模块调用关系：
+ * - 上游调用方：editorial.ts 使用晚霞摘要，view.ts 分派和导出光线及晚霞详情。
+ * - 下游依赖：content/interpret 提供等级与晚霞术语，domain/solar 提供天文时间，graphics 生成图表，detail-shell、format、html、window-detail 和 windows 组织证据与时段。
+ */
+
 import { bearingName } from '../../../content/interpret/levels';
 import { PHYSICAL_SUNSET_WORDS } from '../../../content/interpret/sunset-words';
 import { calculateSolarPosition } from '../../../domain/solar';

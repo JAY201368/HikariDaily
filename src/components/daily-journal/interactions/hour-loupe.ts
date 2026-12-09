@@ -1,3 +1,11 @@
+/**
+ * 文件作用：驱动逐时数据表的小时放大镜，处理拖动、键盘选时和纸面折射预览，保持弹窗内的选时独立于仪表。
+ *
+ * 模块调用关系：
+ * - 上游调用方：detail-dialog.ts 在逐时数据详情中挂载。
+ * - 下游依赖：无项目内部依赖，使用浏览器 DOM、Canvas 和调用方传入的小时说明。
+ */
+
 const verticalTravel=14;
 
 /** Cache the printed hour strip at high resolution. Only the 66px glass moves. */

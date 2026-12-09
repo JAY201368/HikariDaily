@@ -1,4 +1,12 @@
 "use client";
+/**
+ * 文件作用：渲染账户资料、注销流程、计划本同步和模型配置面板，并管理表单草稿及操作反馈。
+ *
+ * 模块调用关系：
+ * - 上游调用方：account.tsx 的账户弹窗挂载 Settings。
+ * - 下游依赖：从 account 读取账户上下文，经 api 和 navigation 提交操作，调用 shooting-planner/storage 清理本地副本，并使用 domain/workspace/model 的模型视图类型。
+ */
+
 import { useEffect, useRef, useState } from "react";
 import { workspaceApi } from "./api";
 import type { ModelConfigView } from "@/domain/workspace/model";

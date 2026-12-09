@@ -1,3 +1,11 @@
+/**
+ * 文件作用：提供日刊原生交互共用的 DOM 查询、事件作用域、惰性克隆、焦点启停和阅读锚点工具。
+ *
+ * 模块调用关系：
+ * - 上游调用方：runtime.ts 及 detail-dialog、instrument-controls、paper-scene、peer-reader 使用。
+ * - 下游依赖：无项目内部依赖，使用浏览器 DOM API。
+ */
+
 export function $<T extends Element = HTMLElement>(selector: string, root: Document | Element = document): T {
   const node = root.querySelector<T>(selector);
   if (!node) throw new Error(`Missing journal node: ${selector}`);

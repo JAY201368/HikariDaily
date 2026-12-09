@@ -1,4 +1,11 @@
-/** One deliberate wheel burst advances one file/leaf, including inertial tails. */
+/**
+ * 文件作用：识别滚轮、惯性尾部与触摸滑动，令一次有意手势只翻一页，并保留控件和可滚动区域的原生交互。
+ *
+ * 模块调用关系：
+ * - 上游调用方：daily-journal/interactions/peer-reader.ts 和 shooting-planner/runtime.js 绑定阅读区翻页手势。
+ * - 下游依赖：无项目内部依赖，使用局部浏览器事件和元素尺寸。
+ */
+
 export class PaperWheelGesture {
   private last = -Infinity;
   private amount = 0;

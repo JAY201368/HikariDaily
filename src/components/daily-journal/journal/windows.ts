@@ -1,3 +1,11 @@
+/**
+ * 文件作用：把日刊时间轴上的窗口与题材机会对应起来，汇总等级、理由、风险提示和可展示区段。
+ *
+ * 模块调用关系：
+ * - 上游调用方：advice、detail-shell、editorial、graphics、light-sunset、schedule 和 window-detail 使用。
+ * - 下游依赖：shared/journal-read 提供日刊正文类型，format 提供原因和时段归并工具。
+ */
+
 import type { SharedJournalRead } from '../../../shared/journal-read';
 import {
     compactTimeRange, diagnosticSentences, genreNames, humanizeDiagnostics, isBoilerplateDiagnostic,

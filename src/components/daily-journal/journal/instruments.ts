@@ -1,3 +1,11 @@
+/**
+ * 文件作用：渲染日刊仪表详情、选中小时读数和完整逐时矩阵，用同一份天气快照解释指标。
+ *
+ * 模块调用关系：
+ * - 上游调用方：adapter.ts 组装仪表，instrument-controls.ts 更新小时读数，sources.ts 复用小时详情。
+ * - 下游依赖：content/interpret 的小时条件、详情与分级模块提供解释，graphics 与 html 提供表格和格式工具，shared/journal-read 提供快照类型。
+ */
+
 import { distantViewMeaning } from '../../../content/interpret/hour-conditions';
 import { hourDetail } from '../../../content/interpret/hour-detail';
 import { adverseAir } from '../../../content/interpret/levels';

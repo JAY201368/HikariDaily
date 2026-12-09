@@ -1,5 +1,11 @@
-// Project the printed day's existing marks into a period. Keep the original
-// geometry on the nodes so leaving portrait also restores packed short bars.
+/**
+ * 文件作用：将原有日时间轴投影到竖屏分时段视图，重排标记和点击区域，并保留原坐标以恢复桌面布局。
+ *
+ * 模块调用关系：
+ * - 上游调用方：paper-scene.ts 在纸张场景中挂载和更新。
+ * - 下游依赖：无项目内部依赖，直接读取和更新日刊时间轴 DOM。
+ */
+
 type Period = {key: string; start: number; end: number};
 
 /** Lay out the printed coordinates in row pixels, using the actual glyph widths.

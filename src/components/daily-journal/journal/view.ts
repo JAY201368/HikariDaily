@@ -1,3 +1,11 @@
+/**
+ * 文件作用：汇集日刊正文的渲染入口，并按阅读详情标识分派到对应栏目。
+ *
+ * 模块调用关系：
+ * - 上游调用方：adapter.ts 通过此文件生成报纸、手册和各类详情。
+ * - 下游依赖：委托 advice、light-sunset、schedule、detail-shell、editorial 和 sources 生成内容，使用 shared/journal-read 的快照类型。
+ */
+
 import type { Genre } from '../../../domain/types';
 import type { ReadableJournal } from '../../../shared/journal-read';
 import { journalAdviceHtml } from './advice';

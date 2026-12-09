@@ -1,4 +1,11 @@
-/** Measure authored content at the size of an open, unscaled paper face. */
+/**
+ * 文件作用：以打开且未缩放的纸面实测手册排版，按单页或双页容量拆分和重排内容。
+ *
+ * 模块调用关系：
+ * - 上游调用方：peer-reader.ts 在初始化和重测手册时调用。
+ * - 下游依赖：无项目内部依赖，使用浏览器 DOM 的尺寸和节点操作。
+ */
+
 export function paginateJournalHandbook(spreads: HTMLElement, { pagesPerSpread = 2 }: { pagesPerSpread?: 1 | 2 } = {}) {
     const single = pagesPerSpread === 1;
     const originals = [...spreads.querySelectorAll<HTMLElement>(':scope > .journal-spread')];

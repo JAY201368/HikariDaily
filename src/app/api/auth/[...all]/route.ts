@@ -1,3 +1,11 @@
+/**
+ * 文件作用：开放 Authing 登录、回调、错误页和退出所需的 Better Auth 协议入口，并校验写请求来源与跳转地址。
+ *
+ * 模块调用关系：
+ * - 上游调用方：Next.js App Router 分派 GET 和 POST，account/navigation.ts 发起登录与退出，Authing 在浏览器中跳转至回调入口。
+ * - 下游依赖：server/workspace/identity 提供身份处理器和站点配置，http 提供请求校验与响应封装，errors 提供业务错误。
+ */
+
 import { z } from "zod";
 import { getIdentity, identityConfig } from "@/server/workspace/identity";
 import { readJson, requireSameOrigin, route } from "@/server/workspace/http";

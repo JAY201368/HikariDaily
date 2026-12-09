@@ -1,3 +1,11 @@
+/**
+ * 文件作用：跟踪键盘和指针输入方式，更新焦点表现所用的状态，并可镜像到计划本宿主。
+ *
+ * 模块调用关系：
+ * - 上游调用方：account/account.tsx、daily-journal/runtime.ts 和 shooting-planner/index.tsx 初始化跟踪。
+ * - 下游依赖：无项目内部依赖，使用浏览器事件和 DOM。
+ */
+
 const navigationKeys = new Set([
   'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End',
   'PageUp', 'PageDown', 'Enter', ' ', 'Escape',

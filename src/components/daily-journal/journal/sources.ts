@@ -1,3 +1,11 @@
+/**
+ * 文件作用：渲染逐时数据、来源对照、异常及来源记录，供读者追查日刊天气与模型判断的依据。
+ *
+ * 模块调用关系：
+ * - 上游调用方：adapter.ts、interactions/detail-dialog.ts 及 editorial.ts、view.ts 在静态和交互阅读中使用。
+ * - 下游依赖：domain 的模式定义、单位与时间工具解析字段，shared 的日刊契约、刊期和天气说明提供口径，detail-shell、format、html、instruments 生成证据视图。
+ */
+
 import { AIR_UNITS, WEATHER_UNITS } from '../../../domain/schemas';
 import { shanghaiIso } from '../../../domain/time';
 import type { Hour, Metric, Source } from '../../../domain/types';

@@ -1,3 +1,11 @@
+/**
+ * 文件作用：定义服务端和浏览器共用的公开日刊响应，校验天气、正文、刊期与读取状态的一致性，并提供可读快照的类型守卫。
+ *
+ * 模块调用关系：
+ * - 上游调用方：server/briefing-service、日刊生成及 workspace 建议模块构建或验证响应。briefing-client、daily-journal 和 shooting-planner 消费快照。
+ * - 下游依赖：journal-editorial、journal-schedule 与 domain 的模式、天气证据、知识、时间和融合模块提供字段定义，server/journal/generation/model-schemas 提供可在浏览器使用的纯模型模式。
+ */
+
 import { z } from 'zod';
 import { JournalEditorialSchema } from './journal-editorial';
 import { EditionSlotSchema } from './journal-schedule';

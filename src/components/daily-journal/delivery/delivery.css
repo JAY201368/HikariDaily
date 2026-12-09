@@ -1,3 +1,11 @@
+/**
+ * 文件作用：定义邮箱、地点登记单和投递折页的版式，以及等待、退回和减少动态效果时的样式。
+ *
+ * 模块调用关系：
+ * - 上游调用方：delivery.tsx 导入，随投递组件进入日刊首页。
+ * - 下游依赖：引用 public/textures/mailbox.svg，复用 app/globals.css 的纸张变量和折页面样式。
+ */
+
 .delivery {
   min-height:100svh;display:grid;place-items:center;padding:100px 5vw 48px;
   background:radial-gradient(ellipse at 42% 35%,#fff9e554,transparent 70%);

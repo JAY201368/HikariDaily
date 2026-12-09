@@ -1,3 +1,11 @@
+/**
+ * 文件作用：定义日刊编辑内容的跨端契约，校验头版短讯、题材专栏及胶卷建议的结构。
+ *
+ * 模块调用关系：
+ * - 上游调用方：server/journal/generation/v3/contracts、domain/workspace/advice 和 journal-read 使用契约，日刊 editorial 与 film-illustration 按其类型渲染。
+ * - 下游依赖：domain/schemas 提供题材定义及胶卷类型和感光度的取值。
+ */
+
 import { z } from 'zod';
 import { GenreAdviceSchema, GenreSchema } from '../domain/schemas';
 

@@ -1,3 +1,11 @@
+/**
+ * 文件作用：将诊断、风险和资格转换成可读文本，归并重复理由和相邻时段，保留已发布正文原文。
+ *
+ * 模块调用关系：
+ * - 上游调用方：journal 下的 advice、detail-shell、editorial、graphics、html、light-sunset、schedule、sources、window-detail 和 windows 使用。
+ * - 下游依赖：domain/time 格式化时间，evidence-opportunities 提供资格语义，content/journal 提供术语和文案映射，shared/journal-read 提供快照类型。
+ */
+
 import type { SharedJournalRead } from '../../../shared/journal-read';
 import { BLUE_CITY_REASON } from '../../../domain/photography/evidence-opportunities';
 import { shanghaiIso } from '../../../domain/time';

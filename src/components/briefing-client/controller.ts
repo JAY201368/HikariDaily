@@ -1,3 +1,11 @@
+/**
+ * 文件作用：管理日刊客户端的地点、题材、小时选择与刷新状态，协调访问登记、轮询、取消和浏览器偏好。
+ *
+ * 模块调用关系：
+ * - 上游调用方：daily-journal/index.tsx 订阅读刊状态，delivery/location-picker.tsx 使用地点搜索。
+ * - 下游依赖：通过 app/api 的 briefing、locations 和 journal/visit 路由请求数据，使用 domain 的校验和时间工具及 shared/journal-read 的响应契约。
+ */
+
 import { z } from 'zod';
 import { GenreSchema, LocationSchema } from '../../domain/schemas';
 import { shanghaiDate, shanghaiDayBounds } from '../../domain/time';

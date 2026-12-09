@@ -1,4 +1,11 @@
-// Authored journal structure rendered without a fixture runtime.
+/**
+ * 文件作用：定义正式日刊的静态 HTML 骨架和填充标记，包含报纸、仪表、背包、手册、订阅单及详情容器。
+ *
+ * 模块调用关系：
+ * - 上游调用方：adapter.ts 直接填充真实日刊快照，无需演示运行时。
+ * - 下游依赖：无项目内部模块导入，骨架的选择器供日刊样式和交互使用。
+ */
+
 export const template = `<main>
   <div id="mobile-paper-home"></div>
   <div class="journey" id="journey">

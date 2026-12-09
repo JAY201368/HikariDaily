@@ -1,4 +1,11 @@
-// Both scenes fold the right half onto the left, then the bottom half upwards.
+/**
+ * 文件作用：构建报纸的折叠面并驱动移动端折页。两个场景共用先右向左、再由下向上的折叠顺序。
+ *
+ * 模块调用关系：
+ * - 上游调用方：delivery/delivery.tsx 构建投递折页，paper-scene.ts 使用面板和移动折叠动画。
+ * - 下游依赖：无项目内部依赖，使用 DOM 和浏览器动画 API。
+ */
+
 export function buildFoldPanels(sheet: HTMLElement, faceContent: (row: number, column: number) => HTMLElement) {
   sheet.replaceChildren();
   const right: HTMLElement[] = [];

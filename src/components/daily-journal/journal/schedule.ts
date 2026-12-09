@@ -1,3 +1,11 @@
+/**
+ * 文件作用：将摄影机会整理成全天时段与分段详情，呈现题材、进行状态、风险、光线和逐时条件。
+ *
+ * 模块调用关系：
+ * - 上游调用方：advice.ts 与 editorial.ts 使用时段表和入口，view.ts 分派详情。
+ * - 下游依赖：windows 汇集机会，window-detail 提取时段证据，detail-shell、graphics、format 和 html 负责展示，domain 的太阳和时间工具处理分段。
+ */
+
 import { genreNames, genres } from '../../../content/journal/genres';
 import { calculateSolarEvents } from '../../../domain/solar';
 import { shanghaiDate } from '../../../domain/time';

@@ -1,3 +1,11 @@
+/**
+ * 文件作用：在 Shadow DOM 内驱动计划本的目录、分页、翻页、编辑和图片批注，维护草稿及阅读位置。
+ *
+ * 模块调用关系：
+ * - 上游调用方：shooting-planner/index.tsx 挂载运行时，capabilities.ts 调用它协调编辑提交和快照更新。
+ * - 下游依赖：导入 components/shared/paper-wheel 绑定翻页手势，使用宿主注入的 storage 会话和 template 标记。
+ */
+
 import { bindPaperGestures } from "../shared/paper-wheel";
 
 export function mountPlanner(root, options) {

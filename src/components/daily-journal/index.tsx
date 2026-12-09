@@ -1,4 +1,11 @@
 "use client";
+/**
+ * 文件作用：承接首页日刊快照，在登记、投递和阅读之间切换，并在快照重建时恢复阅读状态。
+ *
+ * 模块调用关系：
+ * - 上游调用方：app/page.tsx 挂载 BriefingClient。
+ * - 下游依赖：briefing-client/controller 管理选址和刷新，adapter 与 runtime 生成并驱动阅读区，delivery 承接投递，account 与 shooting-planner 提供账户和计划本入口。
+ */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { isReadableJournal, type JournalReadResult, type ReadableJournal } from '../../shared/journal-read';

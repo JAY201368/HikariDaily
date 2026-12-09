@@ -1,4 +1,12 @@
 "use client";
+/**
+ * 文件作用：渲染地点登记和投递场景，协调选址、取刊、退回、错误重试及折页动画。
+ *
+ * 模块调用关系：
+ * - 上游调用方：daily-journal/index.tsx 在登记、投递或退回状态下挂载。
+ * - 下游依赖：location-picker 搜索并选中地点，interactions/paper-fold 构造折页面板，delivery.css 提供场景样式。
+ */
+
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LocationPicker } from './location-picker';
 import { buildFoldPanels } from '../interactions/paper-fold';

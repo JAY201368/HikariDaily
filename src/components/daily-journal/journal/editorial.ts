@@ -1,3 +1,11 @@
+/**
+ * 文件作用：组装日刊头版、三题材时间轴、摄影手册及无脚本栏目，用同一日刊快照编排报纸与手册。
+ *
+ * 模块调用关系：
+ * - 上游调用方：view.ts 重导出各栏目渲染入口供 adapter.ts 使用。
+ * - 下游依赖：advice、schedule、light-sunset、sources 和 graphics 提供栏目与图表，film-illustration 提供胶卷示例，shared 的日刊契约与刊期工具及 domain/solar 支持正文和天文展示。
+ */
+
 import { genreNames, genres } from '../../../content/journal/genres';
 import { calculateSolarPosition } from '../../../domain/solar';
 import type { Genre } from '../../../domain/types';

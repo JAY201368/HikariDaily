@@ -1,3 +1,11 @@
+/**
+ * 文件作用：将计划本当前存储会话暴露为串行的读取与操作能力，执行前提交进行中的编辑，执行后同步界面快照。
+ *
+ * 模块调用关系：
+ * - 上游调用方：shooting-planner/index.tsx 在运行时初始化后注册能力，在会话销毁时撤销。
+ * - 下游依赖：domain/planner/operations 定义操作结果和错误，storage 持有当前会话，runtime.js 提供编辑提交与快照替换。
+ */
+
 import { PlannerOperationError, type OperationResult } from '@/domain/planner/operations';
 import type { PlannerStorage } from './storage';
 import type { PlannerRuntime } from './runtime.js';

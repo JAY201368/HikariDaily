@@ -1,3 +1,11 @@
+/**
+ * 文件作用：把天气序列说明、采样口径、旧版覆盖记录和 MET 留存时间转换成可读的北京时间说明。
+ *
+ * 模块调用关系：
+ * - 上游调用方：server/briefing-service/weather-view、server/source-loader/met-retention 和日刊 journal/sources 使用。
+ * - 下游依赖：domain/time 的 shanghaiIso 负责将时间格式化为北京时间。
+ */
+
 import { shanghaiIso } from '../domain/time';
 
 const seriesNoteLabels = new Map([

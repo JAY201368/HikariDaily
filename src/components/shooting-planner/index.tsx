@@ -1,4 +1,11 @@
 'use client';
+/**
+ * 文件作用：提供计划本的 React 宿主，协调打开收回、浏览器与账户存储、账户切换和日刊内容收录。
+ *
+ * 模块调用关系：
+ * - 上游调用方：daily-journal/index.tsx 将计划本挂载到日刊界面。
+ * - 下游依赖：用 template、public/planner/planner.css 和 runtime 初始化 Shadow DOM，storage 和 capabilities 管理会话，account、cover-motion 及 components/shared 协调身份、焦点和物件动效。
+ */
 
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { AUTH_NAVIGATION, ACCOUNT_DELETED } from '../account/navigation';

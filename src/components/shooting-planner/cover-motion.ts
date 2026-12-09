@@ -1,3 +1,11 @@
+/**
+ * 文件作用：实现计划本封面的开合动画。双页模式下，左页副本随封底翻转，到位后与静止页交接。
+ *
+ * 模块调用关系：
+ * - 上游调用方：shooting-planner/index.tsx 打开和收回计划本时调用。
+ * - 下游依赖：components/shared/peer-objects 的 objectMotion 执行动画并处理即时切换。
+ */
+
 import { objectMotion } from '../shared/peer-objects';
 
 // The left page travels on the back of the cover while the stationary copy is masked.

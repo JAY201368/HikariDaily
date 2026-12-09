@@ -1,4 +1,11 @@
-/** Page-local coordination. No private content or persisted HTML crosses this boundary. */
+/**
+ * 文件作用：在当前页面协调手册、订阅单与计划本的开合顺序，并提供位移和动效工具。协调数据限于物件状态与触发元素。
+ *
+ * 模块调用关系：
+ * - 上游调用方：daily-journal/runtime.ts、interactions/peer-reader.ts、shooting-planner/index.tsx 和 cover-motion.ts 调用。
+ * - 下游依赖：无项目内部依赖，使用浏览器动画与页面事件。
+ */
+
 export type PeerObject = 'handbook' | 'subscription' | 'planner';
 export type PeerPhase = 'docked' | 'extracting' | 'travelling' | 'opening' | 'reading';
 type Handler = { open: (trigger: HTMLElement | null, immediate: boolean) => Promise<void>; close: (immediate: boolean) => Promise<void> };

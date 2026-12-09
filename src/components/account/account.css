@@ -1,3 +1,11 @@
+/**
+ * 文件作用：定义账户入口与菜单、设置弹窗及认证回跳页的样式，并适配移动端。
+ *
+ * 模块调用关系：
+ * - 上游调用方：由 daily-journal/index.tsx 和 app/auth/return/page.tsx 导入，供账户菜单和设置面板共用。
+ * - 下游依赖：使用 app/globals.css 定义的字体、纸张背景和控件变量。
+ */
+
 .account-app{--ink:#27251f;--muted:#686355;--red:#943b2d;color:var(--ink);font-family:var(--serif);line-height:1.6}
 .account-app *{box-sizing:border-box}
 .account-app button,.account-app input{font:inherit;color:inherit}

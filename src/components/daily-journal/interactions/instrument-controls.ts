@@ -1,3 +1,11 @@
+/**
+ * 文件作用：把表盘的指针与键盘操作映射为小时选择，同步更新仪表读数和纸面时间轴标记。
+ *
+ * 模块调用关系：
+ * - 上游调用方：daily-journal/runtime.ts 创建控制器并同步选中小时。
+ * - 下游依赖：journal/instruments 提供读数渲染，graphics 生成时标，html 提供时间与转义工具，dom 和 shared/journal-read 提供交互工具与快照类型。
+ */
+
 import type { ReadableJournal } from '../../../shared/journal-read';
 import { selectedHourMarker } from '../journal/graphics';
 import { time } from '../journal/html';
