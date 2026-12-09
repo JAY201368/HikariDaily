@@ -4,7 +4,7 @@ The optional Railway deployment uses one Hobby application replica with a persis
 
 ## Application and credentials
 
-Build with `docker build -t hikaridaily-journal:<revision> .`. The image pins Node 24.3.0, pnpm 11.26.0, and native Codex CLI 0.165.0. It includes the repository's pnpm build allowlist, TypeScript worker and Python tool-free model supervisor. Linux ARM64 image build, native CLI, application/worker, local volume and short cron have been tested; Railway's actual Linux architecture must be verified during deployment. The native CLI path is `/usr/local/bin/hikari-codex`.
+Build with `docker build -t hikaridaily-journal:<revision> .`. The image pins Node 24.22.3, pnpm 11.26.0, and native Codex CLI 0.165.0. It includes the repository's pnpm build allowlist, TypeScript worker and Python tool-free model supervisor. Linux ARM64 image build, native CLI, application/worker, local volume and short cron have been tested; Railway's actual Linux architecture must be verified during deployment. The native CLI path is `/usr/local/bin/hikari-codex`.
 
 PID1 initializes only `/data/journal` and `/data/codex-auth`, then permanently drops to uid/gid 1000 before starting Next and the independent worker. Existing auth contents are preserved. Directories are 0700 and `auth.json` is 0600. Provision the already separately authorized Codex authentication through the operator's secure file-transfer procedure, never an image build argument, repository file, HTTP request, log or normal user's auth directory. Configure:
 

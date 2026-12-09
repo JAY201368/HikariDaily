@@ -4,7 +4,7 @@
 
 ## 环境与命令
 
-Node.js `>=24.3.0 <25`，`.nvmrc` 为 `24.3.0`；pnpm `11.26.0`。依赖精确版本由 package 与 lockfile 固定，不以整理文档为由升级。基础环境无需 `.env`；可选服务端设置见 [.env.example](../.env.example)。
+Node.js `>=24.22.3 <25`，`.nvmrc` 为 `24.22.3`。pnpm 使用 `11.26.0`。依赖精确版本由 package 与 lockfile 固定，不以整理文档为由升级。基础环境无需 `.env`。可选服务端设置见 [.env.example](../.env.example)。
 
 | 命令 | 用途 |
 | --- | --- |

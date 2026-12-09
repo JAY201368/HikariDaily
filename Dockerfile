@@ -1,4 +1,4 @@
-FROM node:24.3.0-bookworm-slim AS build
+FROM node:24.22.3-bookworm-slim AS build
 ARG HIKARI_BUILD_REVISION=unknown
 ENV HIKARI_BUILD_REVISION=$HIKARI_BUILD_REVISION
 WORKDIR /app
@@ -8,7 +8,7 @@ RUN --mount=type=cache,id=hikari-journal-pnpm,target=/root/.local/share/pnpm/sto
 COPY . .
 RUN pnpm build
 
-FROM node:24.3.0-bookworm-slim AS runtime
+FROM node:24.22.3-bookworm-slim AS runtime
 ARG HIKARI_BUILD_REVISION=unknown
 ENV HIKARI_BUILD_REVISION=$HIKARI_BUILD_REVISION
 WORKDIR /app

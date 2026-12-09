@@ -56,7 +56,7 @@
 
 ## 本地运行
 
-需要 Node.js `>=24.3.0 <25` 与 pnpm `11.26.0`。
+需要 Node.js `>=24.22.3 <25` 与 pnpm `11.26.0`。
 
 ```sh
 pnpm install --frozen-lockfile
