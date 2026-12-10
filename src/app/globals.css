@@ -907,14 +907,10 @@ body.peer-objects:not(.static) .site-footer .text-button{pointer-events:auto}
 .journal-candidate-list{margin:4px 0}
 .journal-candidate-list>div{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:8px;margin:3px 0}
 .journal-candidate-list dd,.journal-window-note{font:12px/1.6 var(--sans);margin:0}
-.journal-editorial-grid:has(.journal-editorial-main-placeholder){row-gap:0;align-items:start}
-.journal-editorial-grid:has(.journal-editorial-main-placeholder)>.journal-editorial-main-placeholder,
-.journal-editorial-grid:has(.journal-editorial-main-placeholder)>.journal-atlas{display:contents}
-.journal-editorial-grid:has(.journal-editorial-main-placeholder) .journal-dispatch-placeholder{grid-column:1;grid-row:1;min-width:0}
-.journal-editorial-grid:has(.journal-editorial-main-placeholder) .journal-book-guide{grid-column:1;grid-row:2;min-width:0;margin-top:0;padding-top:18px}
-.journal-editorial-grid:has(.journal-editorial-main-placeholder) .journal-atlas>section{grid-column:2;min-width:0;border-left:1px solid #93856d;padding-left:20px;align-self:stretch}
-.journal-editorial-grid:has(.journal-editorial-main-placeholder) .journal-atlas>section:first-child{grid-row:1}
-.journal-editorial-grid:has(.journal-editorial-main-placeholder) .journal-atlas>section+section{grid-row:2;margin-top:0;padding-top:18px}
+.journal-editorial-main-placeholder{grid-column:1}
+.journal-editorial-main-placeholder .journal-book-guide{margin-top:14px}
+.journal-col-finial{margin-top:12px;text-align:center;color:#85775d;font:10px/1.4 var(--serif)}
+.mobile-portrait .journal-col-finial{display:none}
 .journal-editorial-main-placeholder .journal-dispatch-placeholder .editorial-notice{margin:14px 0 0;padding:14px 16px}
 .journal-editorial-main-placeholder .journal-dispatch-placeholder .editorial-notice strong{letter-spacing:.08em}
 .journal-editorial-main-placeholder .journal-dispatch-placeholder .editorial-notice p{margin:6px 0 0;font:14.5px/1.85 var(--serif)}

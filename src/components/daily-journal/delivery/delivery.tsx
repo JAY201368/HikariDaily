@@ -78,6 +78,7 @@ function returnPaper(scene: HTMLElement, packet: HTMLElement, paper: HTMLElement
     packet.style.visibility='';
     boxMotion.play();
     drop.play();
+    box.classList.add('flag-lowering');
   };
   drop.onfinish=done;
   let clearTravel: () => void;
@@ -102,6 +103,7 @@ function returnPaper(scene: HTMLElement, packet: HTMLElement, paper: HTMLElement
     clearTravel();
     drop.onfinish=null;
     for (const motion of [drop,boxMotion,reveal]) motion.cancel();
+    box.classList.remove('flag-lowering');
     packet.style.visibility='';
   };
 }
@@ -159,6 +161,7 @@ export function Delivery({name,returning,reduced,ready,error,select,retry,reset,
       <div className="mailbox" aria-hidden="true">
         <div ref={packet} className="delivery-packet">逐光日刊</div>
         <div className="mailbox-front"/>
+        <span className="mailbox-flag" aria-hidden="true"><span className="mailbox-flag-arm"/></span>
       </div>
       <div className="delivery-slip">
         {!name ? <LocationPicker onSelect={select}/> : <>

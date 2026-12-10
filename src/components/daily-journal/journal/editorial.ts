@@ -163,6 +163,7 @@ ${journalTimelineHtml(journal, selectedHour, slots)}
 <div class="journal-editorial-main${body.editorial ? '' : ' journal-editorial-main-placeholder'}">
 ${body.editorial ? `<section class="journal-dispatch" data-reading-anchor="dispatch"><h3 class="column-title">今日总编手记</h3>${body.editorial.frontPage.paragraphs.map(p => paragraph(p)).join('')}</section>` : dispatchPlaceholder(journal)}
 ${bookGuide(body, slots)}
+${body.editorial ? '' : '<div class="journal-col-finial" aria-hidden="true">◆</div>'}
 </div>
 <div class="journal-atlas"><section data-reading-anchor="light">
 <h3 class="column-title">今日光线</h3>
