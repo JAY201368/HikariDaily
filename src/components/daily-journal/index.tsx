@@ -19,6 +19,7 @@ import { WorkspaceAccountProvider, WorkspaceAccountButton } from '../account/acc
 import '../account/account.css';
 import './interactions/desk-light.css';
 import './interactions/instruments-motion.css';
+import './interactions/paper-print.css';
 import { ShootingPlanner } from '../shooting-planner';
 import { editionSlotLabel, scheduledEditionSlot } from '../../shared/journal-schedule';
 

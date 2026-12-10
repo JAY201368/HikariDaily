@@ -14,6 +14,7 @@ import { createDeskLight } from './interactions/desk-light';
 import { createDetailDialog, type DetailSnapshot } from './interactions/detail-dialog';
 import { createEventScope } from './interactions/dom';
 import { createInstrumentControls } from './interactions/instrument-controls';
+import { createPaperPrint } from './interactions/paper-print';
 import { createPaperScene, type PaperSnapshot } from './interactions/paper-scene';
 import { createPeerReader, type PeerSnapshot } from './interactions/peer-reader';
 
@@ -133,6 +134,7 @@ export function mountJournalRuntime(
   instruments.renderReadings();
   paper.setupMode();
   peer.initializeGenre();
+  const stopPaperPrint = createPaperPrint(on, journal, paper, instruments.setHour);
 
   return {
     selectHour: instruments.selectHour,
@@ -155,6 +157,7 @@ export function mountJournalRuntime(
     },
     destroy() {
       destroyed = true;
+      stopPaperPrint();
       paper.stopFold();
       detail.stop();
       peer.stop();

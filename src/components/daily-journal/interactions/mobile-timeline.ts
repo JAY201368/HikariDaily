@@ -96,6 +96,7 @@ export function mobileTimeline(root: HTMLElement) {
   const tuples: [string, number, number][] = JSON.parse(root.dataset.periodBounds!);
   const bounds: Period[] = tuples.map(([key, start, end]) => ({key, start, end}));
   const all = (selector: string, within: Element = root) => [...within.querySelectorAll<HTMLElement>(selector)];
+  const timeline = root.querySelector<HTMLElement>('.sky-timeline')!;
   const now = Number(root.querySelector<HTMLElement>('.tl-now')!.dataset.nowPct);
   let period = bounds.find(p => now >= p.start && (now < p.end || p.end === 100)) ?? bounds[1];
   const mini = root.querySelector<HTMLElement>('.tl-overview-mini')!;
@@ -121,6 +122,8 @@ export function mobileTimeline(root: HTMLElement) {
   }
   function draw(hour: number) {
     active = true;
+    timeline.dataset.activeStartPct = String(period.start);
+    timeline.dataset.activeEndPct = String(period.end);
     if (!mini.childElementCount) {
       const strip = document.createElement('div');
       strip.className = 'mini-sky';
@@ -179,6 +182,8 @@ export function mobileTimeline(root: HTMLElement) {
   function reset(hour: number) {
     if (!active) return;
     active = false;
+    delete timeline.dataset.activeStartPct;
+    delete timeline.dataset.activeEndPct;
     ticks.replaceChildren(...originalTicks);
     for (const [node, style] of originalStyles) {
       if (style === null) node.removeAttribute('style'); else node.setAttribute('style', style);
@@ -186,7 +191,7 @@ export function mobileTimeline(root: HTMLElement) {
       delete node.dataset.continuesAfter;
     }
     all('.tl-opp-coords').forEach(n => n.remove());
-    all('[hidden]').forEach(n => { n.hidden = false; });
+    all('[hidden]:not(.tl-hover-guide)').forEach(n => { n.hidden = false; });
     root.querySelector<HTMLElement>('.tl-period-empty')!.hidden = true;
     root.querySelector<HTMLElement>('.tl-now')!.style.left = now.toFixed(4) + '%';
     root.querySelector<HTMLElement>('.tl-selected')!.style.left = ((hour + .5) / 24 * 100).toFixed(2) + '%';
