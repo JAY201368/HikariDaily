@@ -17,6 +17,7 @@ import { mountJournalRuntime, type ObjectSnapshot } from './runtime';
 import { Delivery } from './delivery/delivery';
 import { WorkspaceAccountProvider, WorkspaceAccountButton } from '../account/account';
 import '../account/account.css';
+import './interactions/desk-light.css';
 import { ShootingPlanner } from '../shooting-planner';
 import { editionSlotLabel, scheduledEditionSlot } from '../../shared/journal-schedule';
 

@@ -64,7 +64,8 @@ export function createPaperScene(on: Listen, {
   let resizeAnchor:{p:number;reading:number|null}|null=null;
   const newspaper = $('#newspaper'), paperObject = $('#paper-object'), folding = $('#folding');
   const watch = $('.pocket-watch');
-  const bag = $('#instruments'), front = $('#bag-front'), journey = $('#journey');
+  const bag = $('#instruments'), front = $('#bag-front'), bagLight = $('#bag-light');
+  const journey = $('#journey'), stage = $('#stage'), world = $('#world');
   const mobileHome = $('#mobile-paper-home');
   let readingDistance = 0;
   const foldedMasthead = '逐光日刊';
@@ -179,6 +180,7 @@ export function createPaperScene(on: Listen, {
     document.body.classList.toggle('static',staticMode);
     document.body.classList.toggle('compact',compact);
     document.body.classList.add('peer-objects');
+    if (bagLight.parentElement === bag) front.after(bagLight);
     updatePeerViewport();
     mobileHome.style.minHeight='';newspaper.style.position='';newspaper.style.top='';
     $('#motion-toggle').setAttribute('aria-pressed',String(staticMode));
@@ -200,7 +202,7 @@ export function createPaperScene(on: Listen, {
         bag.prepend(unfoldButton,canvas);
       }
       bag.append(watch);
-      for (const node of [watch,bag,front,$('#world')]) node.style.removeProperty('transform');
+      for (const node of [watch,bag,front,bagLight,world]) node.style.removeProperty('transform');
       watch.style.setProperty('--watch-ui','1');
       activate(watch,true);
       showMobilePage(mobilePage);
@@ -216,7 +218,7 @@ export function createPaperScene(on: Listen, {
       syncDetailLayout();
       delete document.body.dataset.mobilePage;
       handoff.remove(); foldedButton.remove(); unfoldButton.remove();
-      bag.after(front);
+      bag.after(front, bagLight);
       canvas.replaceWith(...canvas.children);
       $$('.devices [data-device]',bag).forEach(n=>n.removeAttribute('tabindex'));
     }
@@ -238,9 +240,20 @@ export function createPaperScene(on: Listen, {
     if(widePaperFlow)readingDistance*=(desktopBagReady-desktopFoldStart)/(desktopBagReady-overviewFoldStart);
     journey.dataset.readingDistance=String(readingDistance);
     journey.style.height=staticMode?'':`${innerHeight+readingDistance*(compact?.34:desktopBagReady)+2}px`;
-    if(staticMode){bag.append(watch);watch.style.transform=compact?'translate(14px,414px)':'translate(824px,182px)';watch.style.setProperty('--watch-ui','1');activate(watch,true);bag.style.transform='none';front.style.transform='none';activate(bag,true);activate(newspaper,true);}
+    if(staticMode){
+      bag.append(watch, bagLight);
+      watch.style.transform=compact?'translate(14px,414px)':'translate(824px,182px)';
+      watch.style.setProperty('--watch-ui','1');activate(watch,true);
+      bag.style.transform=front.style.transform=bagLight.style.transform='none';
+      activate(bag,true);activate(newspaper,true);
+    }
     else{
-      $('#world').append(watch);$('#world').style.transform=compact?'none':`scale(${cameraScale})`;
+      world.append(watch);world.style.transform=compact?'none':`scale(${cameraScale})`;
+      const viewport = stage.getBoundingClientRect(), camera = world.getBoundingClientRect();
+      const scale = camera.width > 0 && world.offsetWidth > 0 ? camera.width / world.offsetWidth : 1;
+      world.style.setProperty('--bag-light-x', `${(viewport.left - camera.left) / scale - front.offsetLeft}px`);
+      world.style.setProperty('--bag-light-y', `${(viewport.top - camera.top) / scale - front.offsetTop}px`);
+      world.style.setProperty('--bag-light-scale', String(1 / scale));
       buildFolds();measurePaperStart();
       if(anchor&&anchor.p<desktopBagReady)scrollTo({top:anchor.reading!==null?journey.offsetTop*anchor.reading:journey.offsetTop+readingDistance*anchor.p,behavior:'instant'});
       renderScene();
@@ -300,14 +313,16 @@ export function createPaperScene(on: Listen, {
     framePending = false;
     if (mobilePortrait||staticMode||resizeAnchor) return;
     const p = currentProgress();progress=p;
-    $('#stage').dataset.progress=p.toFixed(4);
+    stage.dataset.progress=p.toFixed(4);
     const foldProgress=widePaperFlow ? mix(desktopFoldStart,desktopBagReady,range(p,overviewFoldStart,desktopBagReady)) : p;
     const geo = scenePosition(foldProgress,range(p,0,overviewReady));
     const exit = 0;
     const bagEnter = compact ? mix(650,0,ease(range(p,.04,.29))) : mix(900,0,ease(range(foldProgress,.24,.34)));
     const bagInset = compact ? 0 : -40;
     const bagY = bagEnter + exit*(compact?740:1050) + bagInset;
-    bag.style.transform=bagY===0?'none':`translateY(${bagY}px)`;front.style.transform=`translateY(${bagY}px)`;
+    bag.style.transform=bagY===0?'none':`translateY(${bagY}px)`;
+    front.style.transform=bagLight.style.transform=`translateY(${bagY}px)`;
+    world.style.setProperty('--bag-light-shift', `${bagY}px`);
     const paperY = geo.y + exit*(compact?740:1050) + bagInset*ease(range(foldProgress,.30,.35));
     paperObject.style.clipPath = 'none';
     paperObject.style.transform=`translate(${geo.x}px,${paperY}px) scale(${geo.scale}) rotate(${geo.rotation}deg)`;
@@ -474,6 +489,8 @@ export function createPaperScene(on: Listen, {
     },
     destroy() {
       pocketPaper.remove();
+      bagLight.style.removeProperty('transform');
+      for (const name of ['x', 'y', 'scale', 'shift']) world.style.removeProperty(`--bag-light-${name}`);
       document.body.classList.remove('mobile-portrait','compact','flow-paper','peer-objects','bag-footer-visible');
       document.body.classList.add('static');
     },

@@ -10,6 +10,7 @@ import type { ReadableJournal } from '../../shared/journal-read';
 import { trackFocusModality } from '../shared/focus-modality';
 import { requestPeer } from '../shared/peer-objects';
 import { detailHtml, genreNames, genres, hourDetailHtml } from './adapter';
+import { createDeskLight } from './interactions/desk-light';
 import { createDetailDialog, type DetailSnapshot } from './interactions/detail-dialog';
 import { createEventScope } from './interactions/dom';
 import { createInstrumentControls } from './interactions/instrument-controls';
@@ -34,6 +35,7 @@ export function mountJournalRuntime(
 ) {
   trackFocusModality();
   const { on, abort } = createEventScope();
+  const deskLight = createDeskLight(journal);
   let destroyed = false;
   const isDestroyed = () => destroyed;
   const getHour = (): number => instruments.getHour();
@@ -61,7 +63,10 @@ export function mountJournalRuntime(
     onHour,
     mode: paper,
     markerSheets: paper.markerSheets,
-    selectTimelineHour: paper.selectTimelineHour,
+    selectTimelineHour(hour) {
+      paper.selectTimelineHour(hour);
+      deskLight.selectHour(hour);
+    },
     refreshInstrumentDetail: (): void => detail.refreshInstrumentDetail(),
   });
 
@@ -158,6 +163,7 @@ export function mountJournalRuntime(
       peer.destroy();
       detail.destroy();
       paper.destroy();
+      deskLight.destroy();
     },
   };
 }

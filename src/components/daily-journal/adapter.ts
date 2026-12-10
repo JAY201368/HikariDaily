@@ -72,7 +72,7 @@ export function pageHtml(b: ReadableJournal, hour = Number(time(b.projectedAt).s
         SOURCE: e(`预报 · ${time(b.weatherCheckedAt)}`),
     };
     const html = template.replace(/@@([A-Z_]+)@@/g,(_,key:string)=>replacements[key]?? '') +
-        `<noscript><style>#instruments,#bag-front,#handbook,#book-nav,.subscribe-section,.full-advice-reading,.scroll-caption,dialog{display:none!important}.static-reading{width:min(960px,calc(100% - 48px));overflow-wrap:anywhere}.static-reading nav{display:flex;gap:20px;flex-wrap:wrap}.static-reading section{margin-top:28px}.static-reading .detail-toc,.static-reading .timeline-filter-bar,.static-reading .hm-readout{display:none}.static-reading .detail-shell{display:block}.static-reading h2,.static-reading h3{margin:18px 0 10px}</style>` +
+        `<noscript><style>#instruments,#bag-front,#desk-light,#bag-light,#handbook,#book-nav,.subscribe-section,.full-advice-reading,.scroll-caption,dialog{display:none!important}.static-reading{width:min(960px,calc(100% - 48px));overflow-wrap:anywhere}.static-reading nav{display:flex;gap:20px;flex-wrap:wrap}.static-reading section{margin-top:28px}.static-reading .detail-toc,.static-reading .timeline-filter-bar,.static-reading .hm-readout{display:none}.static-reading .detail-shell{display:block}.static-reading h2,.static-reading h3{margin:18px 0 10px}</style>` +
         `<section class="empty-state static-reading"><h2>静态阅读说明</h2><nav aria-label="完整日刊目录">${genres.map(g=>`<a href="#static-chapter-${g}">${genreNames[g]}手册</a>`).join('')}<a href="#static-timeline">全部时段</a><a href="#static-sunset">晚霞观察</a><a href="#static-sources">数据与出处</a></nav>` +
         `<p>JavaScript 未启用：以下按顺序保留全部字段与来源；地点搜索和小时切换需要脚本。</p>` +
         `${journalStaticEditorialHtml(b)}` +

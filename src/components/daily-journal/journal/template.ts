@@ -6,7 +6,18 @@
  * - 下游依赖：无项目内部模块导入，骨架的选择器供日刊样式和交互使用。
  */
 
+const lightPatches = `<div class="light-patch light-patch-crisp"></div>
+              <div class="light-patch light-patch-soft"></div>
+              <div class="light-lamp"></div>`;
+const bagLightProjection = `<div class="bag-light-projection">${lightPatches}</div>`;
+
 export const template = `<main>
+  <div class="desk-light" id="desk-light" aria-hidden="true">
+    <div class="desk-light-dim"></div>
+    <div class="desk-light-tint"></div>
+    <div class="desk-light-cool"></div>
+    <div class="desk-light-projection">${lightPatches}</div>
+  </div>
   <div id="mobile-paper-home"></div>
   <div class="journey" id="journey">
     <div class="stage" id="stage">
@@ -16,7 +27,9 @@ export const template = `<main>
           <div id="folding" class="folding" aria-hidden="true" inert></div>
         </div>
         <section class="bag-scene" id="instruments" tabindex="-1" aria-label="随身仪表">
-          <div class="bag-art bag-back" aria-hidden="true"></div>
+          <div class="bag-art bag-back" aria-hidden="true">
+            <div class="bag-light-back">${bagLightProjection}</div>
+          </div>
           <div class="devices">
             <button class="device wind-device" type="button" data-device="wind" data-model="HF-96" data-maker="HIKARI FIELD" data-owner="H.K."><img src="/objects/wind-photo-v3.png" alt=""><span class="lcd wind-lcd"><small>风</small><strong data-value="wind-label">@@WIND_LABEL@@</strong><span data-value="wind-short">@@WIND_SHORT@@</span></span></button>
             <button class="device direction-device" type="button" data-device="direction" data-model="SD-21" data-maker="HIKARI FIELD" data-owner="H.K."><img src="/objects/solar-direction-v1.png" alt=""><span class="sun-dial" aria-hidden="true"><i class="north">N</i><i class="east">E</i><i class="south">S</i><i class="west">W</i><span class="sun-hand"></span><small>太阳</small></span><span class="lcd direction-lcd"><span data-value="sun-label">@@SUN_LABEL@@</span></span></button>
@@ -51,6 +64,7 @@ export const template = `<main>
             </div>
         </section>
         <div class="bag-art bag-front" id="bag-front" aria-hidden="true"></div>
+        <div class="bag-art bag-light" id="bag-light" aria-hidden="true">${bagLightProjection}</div>
         <section class="handbook" id="handbook" tabindex="-1" aria-label="当天摄影手册">
           <div class="book-shell" aria-hidden="true"><div class="shell-left"></div><div class="shell-right"></div><div class="binding"></div><div class="paper-stack paper-stack-left"></div><div class="paper-stack paper-stack-right"></div></div><div class="book-block" id="book-block"><div class="spreads" id="spreads">@@BOOK@@</div><div class="turn-leaf" id="turn-leaf" aria-hidden="true" inert><div class="leaf-front"></div><div class="leaf-back"></div></div></div>
           <div class="book-cover" id="book-cover" aria-hidden="true"><div class="cover-front"><p>逐光 · 随身丛书　01</p><h2>外拍<br>手册</h2><div class="cover-band">读懂天气<br>把判断带到现场</div><svg viewBox="0 0 300 110"><path d="M15 88H285M48 88V57H83V88M102 88V25H131V88M155 88V45H185V88M208 88V12H233V88" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="75" cy="23" r="14" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 98H285" stroke="currentColor" stroke-width="1"/></svg><footer>风光 / 人像 / 街拍<br>@@LOCATION_DATE@@</footer></div><div class="cover-back"><span>逐光 · 外拍手册</span><h2>先读天空，<br>再按快门。</h2><p>今日天气，三种拍法。<br>三种题材，同一份天气。</p></div></div>
