@@ -48,6 +48,7 @@ export function mountJournalRuntime(
     endDialGesture: (): void => instruments.endDialGesture(),
     beforeModeChange() {
       instruments.endDialGesture();
+      instruments.syncMotionMode();
       peer.cancelTurn();
     },
     updatePeerViewport: (): void => peer.setupViewport(),
@@ -157,7 +158,7 @@ export function mountJournalRuntime(
       paper.stopFold();
       detail.stop();
       peer.stop();
-      instruments.endDialGesture();
+      instruments.destroy();
       abort();
       paper.stopScheduling();
       peer.destroy();

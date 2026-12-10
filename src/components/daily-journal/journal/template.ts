@@ -11,6 +11,32 @@ const lightPatches = `<div class="light-patch light-patch-crisp"></div>
               <div class="light-lamp"></div>`;
 const bagLightProjection = `<div class="bag-light-projection">${lightPatches}</div>`;
 
+const impeller = `<span class="impeller" aria-hidden="true" hidden>
+  <svg class="impeller-rotor impeller-rotor--sharp" viewBox="0 0 100 100">
+    <defs>
+      <linearGradient id="journal-impeller-metal" x1="0" x2="1" y1="0.35" y2="0.65">
+        <stop stop-color="#817e75"/><stop offset=".25" stop-color="#474745"/><stop offset=".7" stop-color="#242525"/><stop offset="1" stop-color="#42403a"/>
+      </linearGradient>
+      <linearGradient id="journal-impeller-hub" x2="0.8" y2="1">
+        <stop stop-color="#a19a88"/><stop offset=".45" stop-color="#3e3c37"/><stop offset=".74" stop-color="#716b5c"/><stop offset="1" stop-color="#282724"/>
+      </linearGradient>
+      <g id="journal-impeller-blade">
+        <path d="M31 5.8C43 1 56 1.4 66 4.1C75 10.8 69.8 26.5 61 35.3L54 46.2L44 44.5C44 32.3 39.1 16.5 31 5.8Z" fill="url(#journal-impeller-metal)" stroke="#161615" stroke-width=".65"/>
+        <path d="M32.8 6.2C39.7 16.7 44.5 32 45.1 42.4" fill="none" stroke="#c3b9a4" stroke-opacity=".33" stroke-width=".85"/>
+      </g>
+      <g id="journal-impeller-wheel">
+        <use href="#journal-impeller-blade"/><use href="#journal-impeller-blade" transform="rotate(72 50 50)"/>
+        <use href="#journal-impeller-blade" transform="rotate(144 50 50)"/><use href="#journal-impeller-blade" transform="rotate(216 50 50)"/>
+        <use href="#journal-impeller-blade" transform="rotate(288 50 50)"/>
+        <circle cx="50" cy="50" r="11.3" fill="url(#journal-impeller-hub)" stroke="#1c1b18" stroke-width="1.4"/>
+        <circle cx="50" cy="50" r="8.6" fill="#242321" stroke="#c0b49b" stroke-opacity=".55" stroke-width=".8"/>
+      </g>
+    </defs>
+    <use href="#journal-impeller-wheel"/>
+  </svg>
+  <svg class="impeller-rotor impeller-rotor--blur" viewBox="0 0 100 100"><use href="#journal-impeller-wheel"/></svg>
+</span>`;
+
 export const template = `<main>
   <div class="desk-light" id="desk-light" aria-hidden="true">
     <div class="desk-light-dim"></div>
@@ -31,7 +57,7 @@ export const template = `<main>
             <div class="bag-light-back">${bagLightProjection}</div>
           </div>
           <div class="devices">
-            <button class="device wind-device" type="button" data-device="wind" data-model="HF-96" data-maker="HIKARI FIELD" data-owner="H.K."><img src="/objects/wind-photo-v3.png" alt=""><span class="lcd wind-lcd"><small>风</small><strong data-value="wind-label">@@WIND_LABEL@@</strong><span data-value="wind-short">@@WIND_SHORT@@</span></span></button>
+            <button class="device wind-device" type="button" data-device="wind" data-model="HF-96" data-maker="HIKARI FIELD" data-owner="H.K."><img src="/objects/wind-photo-v3.png" alt="">${impeller}<span class="lcd wind-lcd"><small>风</small><strong data-value="wind-label">@@WIND_LABEL@@</strong><span data-value="wind-short">@@WIND_SHORT@@</span></span></button>
             <button class="device direction-device" type="button" data-device="direction" data-model="SD-21" data-maker="HIKARI FIELD" data-owner="H.K."><img src="/objects/solar-direction-v1.png" alt=""><span class="sun-dial" aria-hidden="true"><i class="north">N</i><i class="east">E</i><i class="south">S</i><i class="west">W</i><span class="sun-hand"></span><small>太阳</small></span><span class="lcd direction-lcd"><span data-value="sun-label">@@SUN_LABEL@@</span></span></button>
             <button class="device light-device" type="button" data-device="light" data-model="LM-21" data-maker="HIKARI FIELD" data-owner="H.K."><img src="/objects/light-meter-v2.png" alt=""><span class="lcd light-lcd"><strong data-value="light-label">@@LIGHT_LABEL@@</strong><span data-value="light-short">@@LIGHT_SHORT@@</span></span></button>
             <button class="device weather-card" type="button" data-device="weather" data-model="WC-21" data-maker="逐光记录" data-owner="H.K."><span class="card-heading">气象记录 <small>@@LOCATION_DATE@@</small></span><span class="card-hour"><b class="selected-time">@@HOUR@@</b> 北京时间 · 预报参考</span><span class="lcd card-grid"><span>天色 <b data-value="sky-label">@@SKY_LABEL@@</b></span><span>雨 <b data-value="rain-label">@@RAIN_LABEL@@</b></span><span>远景 <b data-value="visibility-label">@@VISIBILITY_LABEL@@</b></span><span>空气 <b><em data-value="air-label">@@AIR_LABEL@@</em><small>美国标准</small></b></span></span><span class="card-source">@@SOURCE@@</span></button>
@@ -40,7 +66,7 @@ export const template = `<main>
           <button class="planner-pull" type="button" data-peer="planner" aria-label="从背包取出拍摄计划本"><span>逐光</span><strong>拍摄<br>计划本</strong></button>
           <div class="bag-mobile-readouts" aria-label="随身仪表读数">
             <button type="button" class="mobile-readout-cell" data-mobile-device="wind"><span>风温湿</span><strong data-value="wind-label"></strong><small data-value="wind-short"></small></button>
-            <button type="button" class="mobile-readout-cell" data-mobile-device="direction"><span>太阳位置</span><strong data-value="sun-label"></strong><i class="readout-compass" aria-hidden="true"></i></button>
+            <button type="button" class="mobile-readout-cell" data-mobile-device="direction"><span>太阳位置</span><strong data-value="sun-label"></strong><i class="readout-compass" aria-hidden="true"><span class="readout-compass-hand"></span></i></button>
             <button type="button" class="mobile-readout-cell" data-mobile-device="light"><span>光线</span><strong data-value="light-label"></strong><small data-value="light-short"></small></button>
             <button type="button" class="mobile-readout-cell" data-mobile-device="weather"><span>天色与空气</span><strong><b data-value="sky-label"></b> · <b data-value="rain-label"></b></strong><small><span data-value="visibility-label"></span> · <span data-value="air-label"></span></small></button>
           </div>

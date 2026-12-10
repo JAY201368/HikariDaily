@@ -1,0 +1,144 @@
+.hour-dial.dial-ready .watch-hand {
+  transition: transform 260ms cubic-bezier(.3, 1.5, .6, 1);
+}
+
+.hour-dial.dial-ready.dragging.dial-tracking .watch-hand {
+  transition: transform 120ms ease-out;
+}
+
+.dial-ready .dial-marks [data-hour-mark] {
+  transition: stroke 200ms ease, fill 200ms ease;
+}
+
+.dial-marks line.is-selected {
+  stroke: #9c4b37;
+  stroke-width: 2.5;
+}
+
+.dial-marks text.is-selected {
+  fill: #9c4b37;
+  font-weight: 700;
+}
+
+.bag-mobile-readouts .readout-compass:not(.sun-unknown)::after {
+  content: none;
+}
+
+.readout-compass-hand {
+  display: block;
+  width: 5px;
+  height: 14px;
+  background: linear-gradient(var(--red) 50%, #655640 50%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  transform: rotate(var(--sun-angle));
+}
+
+.sun-unknown .readout-compass-hand {
+  display: none;
+}
+
+.wind-device {
+  container-type: size;
+}
+
+.impeller {
+  /* Match the photo's object-fit: contain box, including letterboxing in the detail view. */
+  --photo-width: min(100cqw, calc(100cqh * 899 / 1750));
+  --photo-height: calc(var(--photo-width) * 1750 / 899);
+  position: absolute;
+  left: 49.9%;
+  top: calc(50% - var(--photo-height) * .291);
+  width: calc(var(--photo-width) * .57);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(circle at 44% 36%, #232220, #131312 64%, #34291d 91%, #201911);
+}
+
+.impeller-rotor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(var(--impeller-angle, 0deg));
+}
+
+.impeller-rotor--sharp {
+  opacity: calc(1 - var(--impeller-blur, 0));
+}
+
+.impeller-rotor--blur {
+  opacity: var(--impeller-blur, 0);
+  filter: blur(1.2px);
+}
+
+.impeller::before,
+.impeller::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  border-radius: 50%;
+}
+
+.impeller::before {
+  inset: 0;
+  background: radial-gradient(circle, transparent 80%, #231a12a6 96%, #73604aaa);
+}
+
+.impeller::after {
+  inset: 43%;
+  background:
+    radial-gradient(circle at 53% 51%, #3a3026 12%, #877356 18%, #d1ba96 23%, transparent 28%),
+    radial-gradient(circle at 40% 32%, #eee1c9, #99815d 57%, #514332 69%, #ded0b6 78%, #685646 92%);
+  box-shadow: 0 1px 2px #0b0a09;
+}
+
+.detail-art .impeller,
+body.static .impeller {
+  --impeller-blur: 0 !important;
+}
+
+:is(.wind-lcd, .direction-lcd, .light-lcd).lcd-refresh {
+  animation: lcd-refresh 160ms steps(2);
+}
+
+@keyframes lcd-refresh {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .2; }
+}
+
+body.static :is(.watch-hand, .dial-marks [data-hour-mark]) {
+  transition: none !important;
+}
+
+body.static :is(.wind-lcd, .direction-lcd, .light-lcd).lcd-refresh {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce), print {
+  .hour-dial .watch-hand,
+  .dial-marks [data-hour-mark] {
+    transition: none !important;
+  }
+
+  :is(.wind-lcd, .direction-lcd, .light-lcd).lcd-refresh {
+    animation: none;
+  }
+
+  .impeller {
+    --impeller-blur: 0 !important;
+  }
+}
+
+@media print {
+  .impeller {
+    display: none;
+  }
+
+  .sun-hand,
+  .readout-compass-hand {
+    transform: rotate(var(--sun-angle)) !important;
+  }
+}

@@ -23,10 +23,12 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''
   return node;
 }
 
-export type Listen = <K extends keyof GlobalEventHandlersEventMap>(
+type JournalEvents = DocumentEventMap & WindowEventHandlersEventMap;
+
+export type Listen = <K extends keyof JournalEvents>(
   target: EventTarget,
   type: K,
-  callback: (event: GlobalEventHandlersEventMap[K]) => void,
+  callback: (event: JournalEvents[K]) => void,
   options?: AddEventListenerOptions,
 ) => void;
 
