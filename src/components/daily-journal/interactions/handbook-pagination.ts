@@ -31,6 +31,7 @@ export function paginateJournalHandbook(spreads: HTMLElement, { pagesPerSpread =
             function nextPage() {
                 const page = document.createElement('section');
                 page.className = 'book-page';
+                page.dataset.pageSide = single || faces.length % 2 ? 'right' : 'left';
                 page.append(source.querySelector('.page-running')!.cloneNode(true));
                 if (!faces.length) page.append(source.querySelector('.genre-heading')!.cloneNode(true));
                 content = document.createElement('div');

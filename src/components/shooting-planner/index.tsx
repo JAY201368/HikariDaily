@@ -10,7 +10,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { AUTH_NAVIGATION, ACCOUNT_DELETED } from '../account/navigation';
 import { emptyPlannerSync, useWorkspaceAccount } from '../account/account';
-import { activePeer, dockLift, forgetPeer, objectMotion, preparePeerDock, rectTransform, registerPeer, requestPeer } from '../shared/peer-objects';
+import { activePeer, dockLift, forgetPeer, liftedCover, objectMotion, preparePeerDock, registerPeer, requestPeer, travelBookCover } from '../shared/peer-objects';
 import { trackFocusModality } from '../shared/focus-modality';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
 import type { Genre } from '@/domain/types';
@@ -116,11 +116,12 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
       preparePeerDock();
       trigger = opener?.matches('.planner-pull') ? opener : document.querySelector('.planner-pull');
       lockModalPage(lock);
-      let raised: DOMRect | undefined;
+      reader.dataset.phase = 'extracting';
+      let raised: ReturnType<typeof liftedCover> | undefined;
       if (trigger) {
         const lift = dockLift(trigger);
         await objectMotion(trigger, [{ transform: lift.pose }, { transform: lift.raised }], 220, immediate);
-        trigger.style.transform = lift.raised; raised = trigger.getBoundingClientRect(); trigger.style.visibility = 'hidden';
+        trigger.style.transform = lift.raised; raised = liftedCover(trigger); trigger.style.visibility = 'hidden';
       }
       if (disposed) return;
       root.current?.getElementById('book-scene')?.classList.add('cover-in-motion');
@@ -128,10 +129,14 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
       runtime.current?.showIndex();
       const jacket = cover(), paper = book();
       if (jacket && paper) {
+        reader.dataset.phase = 'travelling';
+        paper.inert = true;
         jacket.hidden = false; paper.style.opacity = '0';
-        if (raised) await objectMotion(jacket, [{ transform: rectTransform(raised, jacket.getBoundingClientRect()) }, { transform: 'none' }], 260, immediate);
+        if (raised) await travelBookCover(jacket, raised, true, immediate || activePeer() !== 'planner');
+        reader.dataset.phase = 'opening';
         paper.style.opacity = '';
-        await turnPlannerCover(jacket, paper, true, immediate);
+        await turnPlannerCover(jacket, paper, true, immediate || activePeer() !== 'planner');
+        paper.inert = false;
       }
       root.current?.getElementById('book-scene')?.classList.remove('cover-in-motion');
       reader.dataset.phase = 'reading';
@@ -139,21 +144,24 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
       if (pendingReference.current && runtime.current) { runtime.current.receiveReference(...pendingReference.current); pendingReference.current = null; }
     }
     async function close(immediate: boolean) {
+      runtime.current?.cancelTurn();
+      reader.dataset.phase = 'closing';
       const jacket = cover(), paper = book();
       root.current?.getElementById('book-scene')?.classList.add('cover-in-motion');
       if (jacket && paper && reader.open) {
+        paper.inert = true;
         await turnPlannerCover(jacket, paper, false, immediate);
         paper.style.opacity = '0';
         const target = document.querySelector<HTMLElement>('.planner-pull');
         if (target) {
           target.style.transform = '';
           const lift = dockLift(target); target.style.transform = lift.raised;
-          await objectMotion(jacket, [{ transform: 'none' }, { transform: rectTransform(target.getBoundingClientRect(), jacket.getBoundingClientRect()) }], 260, immediate);
+          await travelBookCover(jacket, liftedCover(target), false, immediate);
           reader.close(); target.style.visibility = '';
           await objectMotion(target, [{ transform: lift.raised }, { transform: lift.pose }], 220, immediate);
           target.style.transform = '';
         }
-        jacket.hidden = true; paper.style.opacity = ''; paper.style.clipPath = '';
+        jacket.hidden = true; paper.style.opacity = ''; paper.style.clipPath = ''; paper.inert = false;
       }
       reader.close(); root.current?.getElementById('book-scene')?.classList.remove('cover-in-motion'); unlockModalPage(lock);
       if (trigger?.isConnected) { trigger.style.transform = ''; trigger.style.visibility = ''; trigger.focus({ preventScroll: true }); }

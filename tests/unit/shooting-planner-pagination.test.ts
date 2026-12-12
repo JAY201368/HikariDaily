@@ -21,7 +21,7 @@ function harness(mobile = false) {
     document: { createElement: node }, window: { crypto, addEventListener() {}, ...(mobile ? { matchMedia: () => ({ matches: true }) } : {}) },
     options: { notebook: { version: 1, plans: [], trash: [] }, storage: { save() {} } }, renders: [],
   });
-  const start = source.replace(/^import[^\n]+\n/, '').replace('export function', 'function');
+  const start = source.replace(/^(?:import[^\n]+\n)+/, '').replace('export function', 'function');
   const end = start.indexOf("  const unbindPaper =");
   vm.runInContext(start.slice(0, end) + `
     render = (anchor) => { globalThis.renders.push(anchor); };

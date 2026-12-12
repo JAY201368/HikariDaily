@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { riversideNotebook, samplePhotoId } from '../fixtures/riverside-notebook';
+import { checkPaperCorners } from '../fixtures/paper-drag';
 import { browserJournal, openBrowserJournal, openChapterEvidence, readInstruments } from '../fixtures/shared-journal-browser';
 
 const planner = (page: Page) => page.locator('.shooting-reader-host');
@@ -177,6 +178,7 @@ test('continuous writing preserves the control through IME, paste and keyboard r
   await openSample(page);
   const book = planner(page);
   await book.locator('[data-section="笔记"]').click();
+  await expect(book.locator('[data-section="笔记"]')).toHaveAttribute('aria-current', 'true');
   const counter = await book.locator('#page-counter').innerText();
   const visibleText = await paper(page).locator('[data-field="notes"]').inputValue();
   await paper(page).locator('[data-field="notes"]').click();
@@ -336,6 +338,11 @@ test('long directory entries flow across leaves and the native search input surv
   await expect(book.locator('#page-counter')).toHaveText(/^目录 1 \/ [2-9]/);
 });
 
+test('planner corner drag previews, rolls back and turns exactly one sheet', async ({page}) => {
+  await openSample(page);
+  await checkPaperCorners(page, paper(page), planner(page).locator('.turning-leaf'), paper(page).locator('.page'));
+});
+
 test('planner leaf turns around its left edge and reduced motion replaces the page immediately', async ({page}) => {
   test.skip(test.info().project.name === 'wide');
   await openSample(page);
@@ -343,11 +350,14 @@ test('planner leaf turns around its left edge and reduced motion replaces the pa
   for (const forward of [true,false]) {
     const motion = await book.evaluate((host, advance) => {
       const root = host.shadowRoot!;
+      const indicator = () => [root.getElementById('page-counter')!.textContent,
+        ...Array.from(root.querySelectorAll('[data-section][aria-current=true]'), tab => tab.textContent)];
+      const before = indicator();
       root.querySelector<HTMLButtonElement>(advance ? '#next-page' : '#previous-page')!.click();
       const leaf = root.querySelector<HTMLElement>('.turning-leaf');
       if (!leaf) return null;
       const effect = leaf.getAnimations()[0].effect as KeyframeEffect;
-      return { width:leaf.offsetWidth, paperWidth:root.getElementById('book')!.offsetWidth,
+      return { before, after:indicator(), width:leaf.offsetWidth, paperWidth:root.getElementById('book')!.offsetWidth,
         origin:getComputedStyle(leaf).transformOrigin.split(' ')[0], duration:effect.getTiming().duration,
         frames:effect.getKeyframes().map(frame => frame.transform) };
     },forward);
@@ -355,6 +365,7 @@ test('planner leaf turns around its left edge and reduced motion replaces the pa
     else {
       expect(motion).toMatchObject({origin:'0px',duration:340,frames:forward ? ['rotateY(0deg)','rotateY(-180deg)'] : ['rotateY(-180deg)','rotateY(0deg)']});
       expect(motion!.width).toBe(motion!.paperWidth);
+      if (forward) expect(motion!.after).toEqual(motion!.before);
     }
   }
 });
@@ -374,7 +385,9 @@ test('the application saves mobile edits and uploads locally across a navigation
   await paper(page).locator('[data-field=date]').fill('2026-11-29');
   await book.locator('[data-section=安排]').click();
   await paper(page).locator('[data-action=add-schedule]').click();
+  await paper(page).getByRole('button', {name:'拍摄时间 未设置', exact:true}).click();
   await paper(page).locator('[data-field=time]').fill('15:30');
+  await paper(page).locator('[data-field=time]').press('Enter');
   await book.locator('[data-section=参考]').click();
   const chooser = page.waitForEvent('filechooser');
   await paper(page).locator('[data-action=upload]').click();

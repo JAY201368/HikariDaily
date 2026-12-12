@@ -29,6 +29,12 @@ export function paperGestureProtected(target: EventTarget | null, boundary: HTML
   }
   return false;
 }
+
+/** Buttons still accept keyboard navigation, but a drag on a control belongs to that control. */
+export function paperPointerProtected(target: EventTarget | null, boundary: HTMLElement) {
+  return target instanceof Element && !!target.closest('button,a,label,[role="button"],[draggable="true"],canvas,img,video')
+    || paperGestureProtected(target, boundary);
+}
 export function classifyPaperTouchSwipe(startX: number, dx: number, dy: number, viewportWidth: number, edgeGuardPx = 24) {
   if (startX < edgeGuardPx || startX > viewportWidth - edgeGuardPx) return 0;
   return Math.abs(dx) >= 56 && Math.abs(dx) >= Math.abs(dy) * 1.4 ? Math.sign(dx) : 0;
@@ -41,7 +47,9 @@ export function bindPaperGestures(node: HTMLElement, move: (delta: number) => bo
   const compositionStart = () => { composing = true; }, compositionEnd = () => { composing = false; };
   const pointerDown = (event: PointerEvent) => { if (event.pointerType !== 'touch') dragging = true; };
   const pointerUp = () => { dragging = false; };
-  const blocked = (event: Event) => composing || dragging || paperGestureProtected(event.target,node) || !!window.getSelection()?.toString();
+  const blocked = (event: Event) => composing || dragging || node.hasAttribute('data-paper-dragging')
+    || !!window.getSelection()?.toString()
+    || (event.type === 'touchstart' ? paperPointerProtected : paperGestureProtected)(event.target,node);
   const onWheel = (event: WheelEvent) => {
     if (event.ctrlKey || event.metaKey || Math.abs(event.deltaX)>Math.abs(event.deltaY) || blocked(event)) return;
     const delta = wheel.consume(event.deltaY,event.deltaMode,node.clientHeight,event.timeStamp);
@@ -53,7 +61,12 @@ export function bindPaperGestures(node: HTMLElement, move: (delta: number) => bo
     const delta = ['ArrowRight','ArrowDown','PageDown'].includes(event.key) ? 1 : ['ArrowLeft','ArrowUp','PageUp'].includes(event.key) ? -1 : 0;
     if (delta && move(delta)) event.preventDefault();
   };
-  const start = (event: TouchEvent) => { const p=event.touches.length===1?event.touches[0]:null; touch = p ? {x:p.clientX,y:p.clientY,protected:blocked(event)} : null; };
+  const start = (event: TouchEvent) => {
+    const p=event.touches.length===1?event.touches[0]:null;
+    // A corner's pointerdown precedes touchstart. Remember the claim even after
+    // pointerup removes the preview, before the matching touchend arrives.
+    touch = p ? { x:p.clientX, y:p.clientY, protected:blocked(event) } : null;
+  };
   const touchMove=(event:TouchEvent)=>{if(event.touches.length!==1)touch=null;};
   const cancel = () => { touch = null; };
   const end = (event: TouchEvent) => {
@@ -67,6 +80,7 @@ export function bindPaperGestures(node: HTMLElement, move: (delta: number) => bo
   node.addEventListener('wheel',onWheel,{passive:false}); node.addEventListener('keydown',key);
   node.addEventListener('compositionstart',compositionStart); node.addEventListener('compositionend',compositionEnd);
   node.addEventListener('pointerdown',pointerDown); window.addEventListener('pointerup',pointerUp); window.addEventListener('pointercancel',pointerUp);
+  window.addEventListener('blur', pointerUp);
   node.addEventListener('touchstart',start,{passive:true});node.addEventListener('touchend',end,{passive:true});node.addEventListener('touchmove',touchMove,{passive:true});
-  return () => {node.removeEventListener('touchcancel',cancel);node.removeEventListener('wheel',onWheel);node.removeEventListener('keydown',key);node.removeEventListener('compositionstart',compositionStart);node.removeEventListener('compositionend',compositionEnd);node.removeEventListener('pointerdown',pointerDown);window.removeEventListener('pointerup',pointerUp);window.removeEventListener('pointercancel',pointerUp);node.removeEventListener('touchstart',start);node.removeEventListener('touchend',end);node.removeEventListener('touchmove',touchMove);};
+  return () => {node.removeEventListener('touchcancel',cancel);node.removeEventListener('wheel',onWheel);node.removeEventListener('keydown',key);node.removeEventListener('compositionstart',compositionStart);node.removeEventListener('compositionend',compositionEnd);node.removeEventListener('pointerdown',pointerDown);window.removeEventListener('pointerup',pointerUp);window.removeEventListener('pointercancel',pointerUp);window.removeEventListener('blur',pointerUp);node.removeEventListener('touchstart',start);node.removeEventListener('touchend',end);node.removeEventListener('touchmove',touchMove);};
 }

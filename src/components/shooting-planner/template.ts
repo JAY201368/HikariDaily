@@ -23,7 +23,7 @@ export const plannerHtml = `<div class="planner-app">  <main class="workspace" a
           <nav class="section-tabs" id="section-tabs" aria-label="计划栏目"></nav>
           <div class="ribbon" aria-hidden="true"></div>
         </div>
-        <div class="cover" id="cover" hidden>
+        <div class="cover" id="cover" hidden inert aria-hidden="true">
           <div class="cover-front-face">
           <button id="open-book" aria-label="打开拍摄计划本，查看目录">
             <span class="cover-imprint">逐光</span>
