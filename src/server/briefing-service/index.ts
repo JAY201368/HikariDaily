@@ -6,16 +6,27 @@
  * - 下游依赖：geocoding 解析地点，journal/generation/store 与 journal/reader 读取当期日刊，shared-service 封装简报响应，runtime/wake 唤醒 worker。
  */
 import "server-only";
+import { publicDemoEnabled } from "../public-demo";
 import { resolveLocation } from "../providers/geocoding";
 import { createSharedBriefingService } from "./shared-service";
 import { createGenerationStore } from "../journal/generation/store";
 import { createJournalReader } from "../journal/reader";
 import { wakeJournalWorker } from "../journal/runtime/wake";
 
-/** SSR and API read one current shared edition; only the worker fetches weather. */
-export const getBriefing = createSharedBriefingService({ clock: Date.now, resolveLocation,
-  reader: createJournalReader(createGenerationStore({ now: () => new Date() }), { wake: async () => { await wakeJournalWorker(); } }),
-});
+function createService(cacheEntries?: number) {
+  const store = createGenerationStore({ now: () => new Date(), cacheEntries });
+  return createSharedBriefingService({ clock: Date.now, resolveLocation,
+    reader: createJournalReader(store, { wake: async () => { await wakeJournalWorker(); } }),
+  });
+}
+
+// Next can load the page and API in separate module graphs. Share only the
+// public demo service in one production process. Each read still checks the
+// current DB head, clocks and authority. No response or session is cached.
+const runtime = globalThis as typeof globalThis & { hikariDemoBriefing?: ReturnType<typeof createService> };
+export const getBriefing = publicDemoEnabled() && process.env.NODE_ENV === 'production'
+  ? runtime.hikariDemoBriefing ??= createService(3)
+  : createService();
 export { createSharedBriefingService } from "./shared-service";
 export { briefingFailure } from "./result";
 export type { JournalReadResult } from "../../shared/journal-read";

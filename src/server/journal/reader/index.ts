@@ -28,7 +28,7 @@ import {
 import { JOURNAL_PROMPT_VERSION, JOURNAL_VALIDATOR_VERSION, type KnowledgeSelection, type ModelArtifact } from '../generation/contracts';
 import { createSqlKnowledgeAuthority, type PublicKnowledgeAuthority } from '../../workspace/knowledge/retrieval';
 import { readPreparedKnowledge } from '../generation/knowledge';
-import { journalComputationInputs, readPublishedOriginal } from '../generation/persistence';
+import { journalComputationInputs, journalRecipe, readPublishedOriginal } from '../generation/persistence';
 import { DayKeySchema, digest, JournalStoreError, shanghaiDay, type DayKey } from '../store/contracts';
 import { LruCache } from '../store/lru';
 import {
@@ -122,7 +122,7 @@ export function createJournalReader(
     } = {},
 ) {
     const knowledge = options.knowledgeAuthority ?? createSqlKnowledgeAuthority(() => store.pool(), work => store.transaction(work));
-    const verifiedOriginals = new LruCache<string, VerifiedPublishedOriginal>(16);
+    const verifiedOriginals = new LruCache<string, VerifiedPublishedOriginal>(store.options.cacheEntries);
     async function readOnce(
         keyInput: DayKey,
         context: {
@@ -207,17 +207,12 @@ export function createJournalReader(
             parameters: i.parameters,
         });
         if (inputs) {
-            const current = journalComputationInputs(
-                {
-                    ...options.parameters,
-                    evidence: models.evidence,
-                    solar: models.solar,
-                    pointId: models.sunset.input.pointId,
-                    configVersion: inputs.siteConfigVersion,
-                },
-                [],
-            );
-            if (digest(recipe(current)) !== digest(recipe(inputs)))
+            const current = journalRecipe({
+                ...options.parameters,
+                solar: models.solar,
+                pointId: models.sunset.input.pointId,
+            });
+            if (digest(current) !== digest(recipe(inputs)))
                 models = prepareJournalModels({
                     ...options.parameters,
                     evidence: models.evidence,

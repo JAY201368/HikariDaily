@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import corpus from '../../src/content/knowledge/original-fieldcraft.v1.json';
+import { createJournalKnowledge } from '../../src/server/journal/generation/knowledge';
 import { createGenerationStore } from '../../src/server/journal/generation/store';
 import * as persistence from '../../src/server/journal/generation/persistence';
 import * as validation from '../../src/server/journal/generation/validation';
@@ -11,6 +12,8 @@ import { createJournalReader } from '../../src/server/journal/reader';
 import { createJournalScheduler } from '../../src/server/journal/scheduler';
 import { unavailableWeatherRecovery } from '../../src/server/journal/runtime/weather-recovery';
 import * as artifacts from '../../src/server/journal/store/artifacts';
+import { assertPublicJson, digest, parsePublic } from '../../src/server/journal/store/contracts';
+import { z } from 'zod';
 import { LruCache } from '../../src/server/journal/store/lru';
 import * as reuse from '../../src/server/journal/store/reuse';
 import { weatherAvailability } from '../../src/server/source-loader/place-evidence';
@@ -34,6 +37,26 @@ it('recovers transient gaps only when the observer has no usable core weather', 
     expect(recovery()).toEqual({recoverable: false});
     evidence.failures = [{...failure, code: 'QUOTA_EXHAUSTED'}];
     expect(recovery()).toEqual({recoverable: false});
+});
+
+describe('public artifact traversal', () => {
+    it('accepts shared values but rejects cycles, non-data fields and sparse arrays without invoking getters', () => {
+        const data = {labels: ['上午', null, true, 0]};
+        expect(digest([data, data])).toEqual(digest([structuredClone(data), structuredClone(data)]));
+        const cyclic: unknown[] = [];
+        cyclic.push(cyclic);
+        const get = vi.fn(() => 'unexpected');
+        const invalid = [cyclic, new Array(1), Object.assign([1], {extra: true}),
+            Object.defineProperty({}, 'nested', {get}), Object.defineProperty([0], '0', {get}),
+            {[Symbol('hidden')]: 'value'}, Object.create({inherited: true}), {bad: Infinity},
+            {inner: [{api_key: 'private'}]}, JSON.parse('{"__proto__":null}')];
+        for (const value of invalid) expect(() => assertPublicJson(value)).toThrow('INVALID_PUBLIC_PAYLOAD');
+        expect(get).not.toHaveBeenCalled();
+    });
+    it('checks both stripped inputs and transformed outputs', () => {
+        expect(() => parsePublic(z.object({}), {accountId: 'private'})).toThrow('INVALID_PUBLIC_PAYLOAD');
+        expect(() => parsePublic(z.string().transform(() => ({token: 'private'})), 'ok')).toThrow('INVALID_PUBLIC_PAYLOAD');
+    });
 });
 
 describe('LruCache', () => {
@@ -94,6 +117,7 @@ describe.runIf(!!url)('journal artifact caches in isolated PostgreSQL', () => {
         const parameters = {sunsetParameters: fixture.sunsetParameters};
         const scheduler = createJournalScheduler({
             store: writer, synchronizePins: false, parameters,
+            knowledge: createJournalKnowledge(() => pool, work => writer.transaction(work), {mode: 'sql'}),
             callModel: syntheticModel().model, modelProfile: fixtureModelProfile,
             checkConfig: async () => {},
             onError: error => { throw error; },
@@ -119,7 +143,7 @@ describe.runIf(!!url)('journal artifact caches in isolated PostgreSQL', () => {
             throw new Error('Expected a published V2 edition');
         const {evidenceId, checkSequence} = state.latest;
         const {generationAnalysisDigest} = state.edition;
-        const store = createGenerationStore({pool, now});
+        const store = createGenerationStore({pool, now, cacheEntries: 2});
         const reader = createJournalReader(store, {parameters});
         const materialize = vi.spyOn(artifacts, 'readEvidence');
         const reconstruct = vi.spyOn(reuse, 'reconstructVerifiedWeather');

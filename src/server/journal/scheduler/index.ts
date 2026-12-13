@@ -72,7 +72,7 @@ import { assessPublishedContent, projectModelsAt, projectionEvent } from '../rea
 import { prepareDataOnlyCheck } from '../runtime/preparation';
 import { requestUnavailableWeatherRecovery, unavailableWeatherRecovery } from '../runtime/weather-recovery';
 import { synchronizePinnedPlaces } from '../places';
-import { isWeatherOnlyPlace } from '../../public-demo';
+import { isWeatherOnlyPlace, publicDemoEnabled } from '../../public-demo';
 import {
     assertActivePublication,
     nextQueuedPlace,
@@ -119,7 +119,9 @@ export type SchedulerDependencies = GenerationDependencies & {
 export function createJournalScheduler(dependencies: SchedulerDependencies = {}) {
     const store =
         dependencies.store ??
-        createGenerationStore({ now: dependencies.now ?? (() => new Date()) });
+        // The small demo host also runs Next and PostgreSQL. Keep the active
+        // and previous evidence for the serial worker, not all past editions.
+        createGenerationStore({ now: dependencies.now ?? (() => new Date()), cacheEntries: publicDemoEnabled() ? 2 : undefined });
     const knowledge = dependencies.knowledge ?? createJournalKnowledge(() => store.pool(), work => store.transaction(work));
     const load = dependencies.load ?? loadPlaceWeatherEvidence;
     const prepare = dependencies.prepare ?? prepareJournalCheck;
