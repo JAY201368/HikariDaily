@@ -1,4 +1,4 @@
-FROM node:24.3.0-bookworm-slim AS build
+FROM node:24.22.3-bookworm-slim AS build
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@11.26.0 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -9,7 +9,7 @@ ARG HIKARI_BUILD_REVISION=unknown
 ENV HIKARI_BUILD_REVISION=$HIKARI_BUILD_REVISION
 RUN pnpm build
 
-FROM node:24.3.0-bookworm-slim AS runtime
+FROM node:24.22.3-bookworm-slim AS runtime
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends python3 ca-certificates && rm -rf /var/lib/apt/lists/*
 # Fixed native CLI used by the tool-free model supervisor, independently of the

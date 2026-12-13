@@ -214,7 +214,10 @@ export function validateGenreNarrative(input: unknown, base: ReadableJournal, ge
   const topics: Record<keyof GenreNarrative, string[]> = { timing: ["subject", "alternative", "night", "light", "direct"], light: ["light", "direct", "night", "alternative", "viewpoint"], subject: ["subject", "alternative", "night"], composition: ["composition", "alternative"], viewpoint: ["viewpoint", "alternative"], alternative: ["alternative"], film: ["film"] };
   for (const [key, facet] of Object.entries(narrative) as [keyof GenreNarrative, GenreNarrative[keyof GenreNarrative]][]) {
     if (facet.factIds.some(id => !(id in facts))) return { narrative: null, reason: "INVALID_FACT_REFERENCE" };
-    if (facet.knowledge.some(r => !allowed.has(referenceKey(r))) || !facet.knowledge.some(r => allowed.get(referenceKey(r))?.topics.some(t => topics[key].includes(t)))) return { narrative: null, reason: "INVALID_KNOWLEDGE_REFERENCE" };
+    const validKnowledge = allowed.size === 0 ? facet.knowledge.length === 0
+      : facet.knowledge.every(r => allowed.has(referenceKey(r)))
+        && facet.knowledge.some(r => allowed.get(referenceKey(r))?.topics.some(t => topics[key].includes(t)));
+    if (!validKnowledge) return { narrative: null, reason: "INVALID_KNOWLEDGE_REFERENCE" };
     if (unsafeAdviceText(facet.text, context, base) || unsafeAdviceText(facet.short, context, base)) return { narrative: null, reason: "UNSUPPORTED_OR_PROHIBITED_CLAIM" };
     if ((facet.text.match(/彩色负片|黑白负片|彩色反转片/gu) ?? []).some(t => t !== film?.type)
       || (facet.text.match(/较高感|中感|低感/gu) ?? []).some(t => t !== film?.sensitivity)) return { narrative: null, reason: "FILM_CONTRACT_MISMATCH" };

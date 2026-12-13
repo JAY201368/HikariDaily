@@ -8,7 +8,7 @@ export const adviceClaims = ["neutral", "direct-light", "diffuse-light", "night"
 function facet(shortLimit: number) {
   return z.strictObject({ text: plain, short: plain.refine(v => Array.from(v).length <= shortLimit, "短文超出纸面预算"),
     factIds: z.array(z.string().max(100)).min(1).max(12),
-    knowledge: z.array(knowledgeReferenceSchema).min(1).max(5), claims: z.array(z.enum(adviceClaims)).min(1).max(7),
+    knowledge: z.array(knowledgeReferenceSchema).max(5), claims: z.array(z.enum(adviceClaims)).min(1).max(7),
   }).refine(v => v.text.split(/(?<=[。！？])/u).map(s => s.trim()).includes(v.short) && /[。！？]$/u.test(v.short), "短文须是全文中的完整原句");
 }
 /** Separate narrative only; cannot receive a GenreAdvice or mutate rules. */
@@ -19,7 +19,7 @@ export const genreNarrativeSchema = z.strictObject({
 export const adviceNarrativeSchema = z.strictObject({ landscape: z.unknown().optional(), portrait: z.unknown().optional(), street: z.unknown().optional() });
 export type GenreNarrative = z.infer<typeof genreNarrativeSchema>;
 export type NarrativeFacet = GenreNarrative[keyof GenreNarrative];
-export const ADVICE_PROMPT_VERSION = "advice-journal-v3";
+export const ADVICE_PROMPT_VERSION = "advice-journal-v4";
 export const ADVICE_QUALITY_VERSION = "quality-2026-10-v1";
 export const adviceInputSchema = z.strictObject({ place: z.string().regex(/^geonames:[1-9]\d*$/) });
 export const adviceContextSchema = z.strictObject({ ownerId: z.uuid(), configVersion: z.number().int().nonnegative(), enabled: z.boolean(), reason: z.string().nullable() });

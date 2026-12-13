@@ -197,7 +197,7 @@ export function projectJournalWeather(models: ModelArtifact, view: Pick<Readable
         const sentences = hourSentence(reading, hour, hour.risks);
         if (selected.length) {
           const titles = [...new Set(selected.map(window => opportunities.get(window.opportunityId) ?? genreNames[window.genre]))];
-          const detail = `这一小时的主推画面：${titles.join('、')}。`;
+          const detail = `这一小时主推${titles.join('、')}。`;
           if (sentences.length < 3) sentences.push(detail);
           else sentences[1] += detail;
         }

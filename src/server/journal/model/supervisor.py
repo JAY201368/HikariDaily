@@ -9,8 +9,10 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
+from contextlib import contextmanager
 
 
 class Failure(Exception):
@@ -223,6 +225,31 @@ def execute(executable, args, env, cwd, lock_fd, deadline, limit, stdin=b"", on_
                 stream.close()
 
 
+@contextmanager
+def inference_directory(directory, runs, codex_home):
+    if codex_home:
+        # Keep preflight isolated and let the live CLI manage its usual login file.
+        with tempfile.TemporaryDirectory(prefix="local-cli-", dir=directory) as run:
+            for part in ("home", "work", "tmp"):
+                os.mkdir(os.path.join(run, part), 0o700)
+            yield run
+        return
+
+    run = os.path.join(runs, str(uuid.uuid4()))
+    os.mkdir(run, 0o700)
+    for part in ("home", "work", "tmp"):
+        os.mkdir(os.path.join(run, part), 0o700)
+    seed = auth_bytes(os.path.join(directory, "auth.json"))
+    atomic_write(os.path.join(run, "home", "auth.json"), seed)
+    save_manifest(run, {"state": "active", "seedSha256": digest(seed), "policyVersion": "codex-tool-free-v1"})
+    sync_directory(runs)
+    try:
+        yield run
+    finally:
+        # CLI auth refreshes remain on durable storage if this process is killed.
+        promote(directory, run)
+
+
 def main(request):
     # Deadline survives the parent process. OS locks never consult local/remote PIDs.
     deadline = time.monotonic() + max(0, min(request.get("timeoutMs", 180000), 900000) / 1000)
@@ -245,28 +272,34 @@ def main(request):
                 time.sleep(min(remaining(deadline), 0.05))
         if request.get("operation") != "recover":
             emit({"type": "lock_acquired", "waitMs": int((time.monotonic() - lock_start) * 1000)})
+        recovering = request.get("operation") == "recover"
+        codex_home = request["runtime"].get("codexHome")
         runs = os.path.join(directory, "runs")
-        if not os.path.exists(runs):
-            os.mkdir(runs, 0o700)
-            sync_directory(directory)
-        private_directory(runs)
-        recovered = recover(directory, runs, request.get("conflictResolution") if request.get("operation") == "recover" else None)
-        if request.get("operation") == "recover":
-            return recovered
-        run = os.path.join(runs, str(uuid.uuid4()))
-        os.mkdir(run, 0o700)
-        for part in ("home", "work", "tmp"):
-            os.mkdir(os.path.join(run, part), 0o700)
-        seed = auth_bytes(os.path.join(directory, "auth.json"))
-        atomic_write(os.path.join(run, "home", "auth.json"), seed)
-        save_manifest(run, {"state": "active", "seedSha256": digest(seed), "policyVersion": "codex-tool-free-v1"})
-        sync_directory(runs)
-        env = {"PATH": "/usr/bin:/bin:/opt/homebrew/bin", "HOME": os.path.join(run, "home"), "CODEX_HOME": os.path.join(run, "home"), "TMPDIR": os.path.join(run, "tmp"), "LANG": "en_US.UTF-8", "NODE_ENV": "production"}
-        if request["runtime"].get("proxyUrl"):
-            env["HTTPS_PROXY"] = request["runtime"]["proxyUrl"]
-        executable = request["runtime"]["executable"]
-        work = os.path.join(run, "work")
-        try:
+        if codex_home:
+            try:
+                info = os.lstat(codex_home)
+                if not stat.S_ISDIR(info.st_mode) or info.st_mode & 0o022 or info.st_uid != os.getuid():
+                    raise Failure("SITE_MODEL_AUTH_FAILED")
+                auth_bytes(os.path.join(codex_home, "auth.json"))
+            except (OSError, ValueError, AttributeError):
+                raise Failure("SITE_MODEL_AUTH_FAILED") from None
+            if recovering:
+                return {"recoveredRuns": 0, "retainedConflictRuns": 0}
+        else:
+            if not os.path.exists(runs):
+                os.mkdir(runs, 0o700)
+                sync_directory(directory)
+            private_directory(runs)
+            recovered = recover(directory, runs, request.get("conflictResolution") if recovering else None)
+            if recovering:
+                return recovered
+        with inference_directory(directory, runs, codex_home) as run:
+            home = os.path.join(run, "home")
+            env = {"PATH": "/usr/bin:/bin:/opt/homebrew/bin", "HOME": home, "CODEX_HOME": home, "TMPDIR": os.path.join(run, "tmp"), "LANG": "en_US.UTF-8", "NODE_ENV": "production"}
+            if request["runtime"].get("proxyUrl"):
+                env["HTTPS_PROXY"] = request["runtime"]["proxyUrl"]
+            executable = request["runtime"]["executable"]
+            work = os.path.join(run, "work")
             code, stdout, _stderr = execute(executable, ["--version"], env, work, lock_fd, deadline, 4096)
             version = stdout.decode().strip()
             if code or version != request["runtimeVersion"]:
@@ -340,7 +373,8 @@ def main(request):
             def dispatched():
                 emit({"type": "dispatched", "runtimeVersion": version, "isolation": isolation})
 
-            code, stdout, stderr = execute(executable, base + ["exec", "--ignore-user-config", "--ignore-rules", "--ephemeral", "--json", "--sandbox", "read-only", "--skip-git-repo-check", "--output-schema", schema_path, "-"], env, work, lock_fd, deadline, 262144, request["prompt"].encode(), event, dispatched)
+            exec_env = {**env, "CODEX_HOME": codex_home} if codex_home else env
+            code, stdout, stderr = execute(executable, base + ["exec", "--ignore-user-config", "--ignore-rules", "--ephemeral", "--json", "--sandbox", "read-only", "--skip-git-repo-check", "--output-schema", schema_path, "-"], exec_env, work, lock_fd, deadline, 262144, request["prompt"].encode(), event, dispatched)
             if code:
                 raise Failure(classify(stdout, stderr))
             if not result["completed"]:
@@ -349,9 +383,6 @@ def main(request):
             if not result["text"]:
                 raise Failure("SITE_MODEL_INVALID_RESPONSE")
             return {"text": result["text"], "observed": {"model": None, "effort": None}, "runtimeVersion": version, "usage": result["usage"], "isolation": isolation}
-        finally:
-            # CLI auth refreshes already reside on durable storage, even if this process is killed.
-            promote(directory, run)
     finally:
         os.close(lock_fd)
 

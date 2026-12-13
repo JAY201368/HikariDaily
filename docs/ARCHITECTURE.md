@@ -34,12 +34,12 @@ SSR 与 HTTP 读取都直接调用共享服务。真实页面导航登记访问�
 | 上下文校验、光线、风险、小时组装、单题材建议及晚霞 | [photography](../src/domain/photography/)；原 `analyzePhotography` 保留为纯函数组合入口 |
 | 白话解释、时态、分档及胶片内容 | [content](../src/content/)、[interpret](../src/content/interpret/) |
 | URL/记忆、刷新、跨日及迟到请求控制 | [controller.ts](../src/components/briefing-client/controller.ts) |
-| React 宿主、日刊渲染、原生物件动作与出处表 | [prototype-frontend](../src/components/prototype-frontend/) |
+| React 宿主、日刊渲染、原生物件动作与出处表 | [daily-journal](../src/components/daily-journal/) |
 | 拍摄计划本、独立纸页编辑器、本机保存与账户同步 | [shooting-planner](../src/components/shooting-planner/)、[文档契约](../src/domain/planner/)、[私有服务](../src/server/workspace/planner/) |
 | 天气、分析与计划能力 | [服务端天气与分析](../src/server/capabilities/)、[浏览器计划桥](../src/components/shooting-planner/capabilities.ts) |
 | 正式全局样式 | [globals.css](../src/app/globals.css) |
 
-前端来自原型移植后的独立实现：React 管理宿主与请求状态，原生 runtime 管理物件子树、动作与销毁；adapter 安全生成文本与详情，sources-view 组织来源表和单项依据。正式应用不加载 `prototype/data.js`、`solar.js` 或原型全局变量。
+日刊前端分三层。`delivery/` 管理投递入口与地点选择，`journal/` 负责日刊内容、图表和来源视图渲染，`interactions/` 管理报纸与摄影包场景、逐时仪表、手册与订阅预览、详情对话框。顶层 `index.tsx` 管理 React 宿主和请求状态，`adapter.ts` 组合日刊视图，`runtime.ts` 协调原生交互、阅读状态恢复与销毁。日刊与拍摄计划本共用[物件协调模块](../src/components/shared/peer-objects.ts)和[拍摄题材名称](../src/content/journal/genres.ts)。早期离线实现见[视觉原型档案](archive/visual-prototype/README.md)。
 
 ## 当前实现语义
 
@@ -73,7 +73,7 @@ SSR 与 HTTP 读取都直接调用共享服务。真实页面导航登记访问�
 
 命名档案保存提供方设置和密钥，站点单例保存活动档案修订和单调递增的活动版本。CLI 通过档案修订与活动版本比较后提交，派发和发布继续检查活动版本。迁移 028 在同一事务内重包旧启用 HTTP 密钥、验证新绑定并移除单例密文，旧活动版本保持原值。更新 worker 前使用含旧密钥的密钥环运行迁移。命令与密钥轮转见[站点模型操作说明](../src/server/journal/model/README.md#operator-entry-point)。
 
-公共日刊的知识检索分为候选端口与本地权威库。默认 SQL 适配器沿用公开摄影语料和条件关键词排序，后台按题材和窗口回读并核验候选。版本化快照随现有分析对象保存范围、正文摘要、语料世代与检索策略。整期生成复用准备时的快照，读端只调用本地权威校验。旧分析通过已存选择和计算摘要校验，发布事务继续锁定当前来源。补充刷新发现计算输入变化时使用现有权威刷新事务。见[公共知识源与导入](../src/content/knowledge/README.md)。
+公共日刊、私有建议和 `GET /api/workspace/knowledge` 共用公共知识网关。默认 `empty` 模式返回空候选，日刊和私有建议可基于各自的事实输入生成。设置 `HIKARI_KNOWLEDGE_RETRIEVER=sql` 可启用公开摄影语料的条件关键词排序。两种模式均使用本地权威库检查语料世代，候选须经回读、适用性和文本安全校验。日刊按题材和窗口查询，并在分析对象中保存范围、正文摘要、语料世代与检索策略。整期生成复用准备时的快照，读端只调用本地权威校验。旧分析通过已存选择和计算摘要校验，发布事务继续锁定当前来源。补充刷新发现计算输入变化时使用现有权威刷新事务。见[公共知识源与导入](../src/content/knowledge/README.md)。
 
 - Authing 托管邮箱验证码、Better Auth OIDC 会话与本地 UUID 所有者隔离保护账户。模型 Key 由独立密钥环 AES-GCM 加密，更新或删除使旧调用失效。
 - 模型传输固定公共 HTTPS、DNS 解析和实际连接地址，验证 TLS 主机并禁止重定向。天气仍通过固定 provider 获取。

@@ -4,7 +4,7 @@
 
 ## 环境与命令
 
-Node.js `>=24.3.0 <25`，`.nvmrc` 为 `24.3.0`；pnpm `11.26.0`。依赖精确版本由 package 与 lockfile 固定，不以整理文档为由升级。基础环境无需 `.env`；可选服务端设置见 [.env.example](../.env.example)。
+Node.js `>=24.22.3 <25`，`.nvmrc` 为 `24.22.3`。pnpm 使用 `11.26.0`。依赖精确版本由 package 与 lockfile 固定，不以整理文档为由升级。基础环境无需 `.env`。可选服务端设置见 [.env.example](../.env.example)。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -81,7 +81,7 @@ preload 提供测试地名，仅用于非生产检查。fixture 明确标记人�
 
 以 61 点／12 层、23 省会按全天各来源更新频次完整刷新估算，历史高频方案约需 16,569.2 加权单位／日。每日两刊下的实际用量仍待测量。取数失败、修订、首次填充及其他活跃地点另计，生产额度须按实际配置和用量确定。元数据日/月免计量，分钟/小时各保守计1单位。逐源与元数据验证回执保留实际时间、缺口、失败及计量，详见[增强天气运行合同](../src/server/providers/weather-evidence/README.md)。
 
-原型单独离线运行的方法见 [prototype/README](../prototype/README.md)。微信订阅与发送仍未接通；账户模型用于显式私人建议。首页出刊使用站点模型档案。
+早期首页离线原型已退役，旧版查看方式见[视觉原型档案](archive/visual-prototype/README.md)。微信订阅与发送仍未接通；账户模型用于显式私人建议。首页出刊使用站点模型档案。
 
 ## 公开演示与 README 素材
 
@@ -93,13 +93,14 @@ preload 提供测试地名，仅用于非生产检查。fixture 明确标记人�
 
 ```sh
 pnpm workspace:migrate
-pnpm workspace:knowledge import src/content/knowledge/original-fieldcraft.v1.json
 pnpm dev
 ```
 
+公共知识检索默认为 `empty`。若要在本机使用 SQL 语料，运行 `pnpm workspace:knowledge import src/content/knowledge/original-fieldcraft.v1.json`，在 `.env.local` 设置 `HIKARI_KNOWLEDGE_RETRIEVER=sql` 后重启应用和日刊工作进程。
+
 通过主页顶栏登录／注册并设置模型地址、模型名与 API Key。保存配置时先调用用户模型验证文本对话，成功后才写入配置；独立的 `/api/workspace/model/probe` 接口仍可分别检测文本、图像和工具能力。迁移005、013、015分别建立公共知识、来源缓存与账户基础表，运行时不自动迁移或植入样例。旧库已执行的迁移记录与资料继续保留。
 
-模型凭证与私人生成内容按账户隔离。删除 Key 使旧配置调用与迟到结果失效。知识缺失或生成失败时显示具体状态并保留规则建议。
+模型凭证与私人生成内容按账户隔离。删除 Key 使旧配置调用与迟到结果失效。检索成功但没有适用条目时，建议基于事实生成。检索或生成失败时显示具体状态并保留规则建议。
 
 ## 持久数据与备份
 

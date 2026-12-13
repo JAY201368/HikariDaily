@@ -1,6 +1,7 @@
 import type { Hour, Metric, SolarEvents } from "../../domain/types";
 import { hasConflict, present } from "../../domain/photography/shared";
-import { bearingName, rainAmountText, skyReading, windEffect, windLevel, type HourReadings } from "./levels";
+import { airEffect, bearingName, MISSING_PRECIPITATION, rainAmountText, skyReading, windLevel, windLevels, type HourReadings } from "./levels";
+import { activeRiskCodes, distantViewMeaning, joinClauses, precipitationNote, rainChanceNote, riskClause, skyMeaning } from "./hour-conditions";
 
 const number = (value: number) => String(Math.round(value * 10) / 10);
 const degrees = (value: number) => `${number(value)}°`;
@@ -53,14 +54,53 @@ function directionMeaning(light: Hour["light"], sun: HourReadings["sun"]): strin
   return "太阳位置偏高，直射顶光会留下短而硬的影子，拍人像可借屋檐或树荫柔化面部阴影。";
 }
 
+const twilightReference = "晨昏参考：天色亮度变化快，曝光优先保住天空高光层次。";
 const lightReferences: Partial<Record<string, string>> = {
-  blue: "晨昏时段亮度变化快，曝光优先保住天空高光层次。",
-  golden: "晨昏时段亮度变化快，曝光优先保住天空高光层次。",
-  soft: "柔光：云层把阳光铺匀，影子很淡。",
-  hard: "硬光：阳光直射，明暗反差大，影子清楚。",
-  "low-sun": "硬光：阳光直射，明暗反差大，影子清楚。",
-  mixed: "忽明忽暗：云一阵一阵遮住太阳，亮度会跟着变。",
+  blue: twilightReference,
+  golden: twilightReference,
+  soft: "柔光参考：高光不易过曝，适合细腻肤色、花卉与静物质感。",
+  hard: "硬光参考：高反差下可借建筑投影构图，拍人像可退进屋檐或树荫。",
+  "low-sun": "硬光参考：低角度斜射最显材质纹理，留意把长投影收入画面。",
+  mixed: "忽明忽暗参考：提前测好亮部曝光，等云缝光落到主体上再按快门。",
 };
+
+const gustMeanings: Record<number, string> = {
+  3: "阵风起时树梢轻晃，拍人像时发丝和衣角会飘动。",
+  4: "阵风起时树影轻晃，长焦和慢门容易拍虚，拍摄时压低重心或避开风口。",
+  5: "阵风偏强，枝叶明显摇摆，脚架要挂重物，手持长焦容易糊。",
+  6: "阵风刮过时树枝剧烈晃动、撑伞吃力，脚架和灯架注意防倒。",
+  7: "阵风迎面吹来时站立吃力，不适合架三脚架。",
+  8: "强阵风下户外有危险，别在空旷处、海边或高处拍。",
+};
+
+function weatherMeaning(hour: Hour, r: HourReadings, level: number): string {
+  const precipitation = precipitationNote(hour, r);
+  const risks = activeRiskCodes(hour);
+  const rainRisks = risks.filter(code => (code === "thunderstorm" && r.sky.key !== "thunder") || code === "heavy-rain");
+  if (rainRisks.length) {
+    const hazard = joinClauses(rainRisks.map(riskClause));
+    return ["thunder", "snow", "sleet"].includes(r.sky.key) && precipitation ? precipitation + hazard : hazard;
+  }
+  if (precipitation) return precipitation;
+
+  const chance = hour.weather.precipitationProbability;
+  const dry = r.rain.key === "none" && (!present(chance) || chance.value < 20);
+  const clearDry = dry && r.sky.key === "clear";
+  const sky = clearDry && hour.light.phase === "night" ? "晴空干净，夜里几乎不见云影。"
+    : clearDry && ["hard", "low-sun"].includes(r.light.key) ? "晴空干净、几乎不见云影，直射光影拉开画面明暗。"
+    : skyMeaning(hour, r);
+  if (dry) return sky;
+  const rain = r.rain.key === "none" && present(chance) ? rainChanceNote(r.rain, chance.value, level) : r.rain.detail;
+  return sky + rain;
+}
+
+function viewAndAirMeaning(hour: Hour, r: HourReadings): string {
+  const view = distantViewMeaning(hour, r.visibility);
+  if (!present(hour.air.referenceAqi)) return view + r.air.detail;
+  const exposed = activeRiskCodes(hour).some(code => code !== "air-quality") || ["thunder", "sleet"].includes(r.sky.key);
+  const air = exposed && (r.air.key === "good" || r.air.key === "moderate") ? r.air.label : airEffect(hour.air.referenceAqi.value);
+  return r.visibility.key === "unknown" ? `${view}${air}。` : joinClauses([view, air]);
+}
 
 /** Pure device explanations: independent fields keep AQI, distance and PM separate. */
 export function deviceReadings(hour: Hour, readings: HourReadings, solar?: SolarEvents) {
@@ -71,13 +111,12 @@ export function deviceReadings(hour: Hour, readings: HourReadings, solar?: Solar
   const cloudEntries = ([['总云', w.cloudTotal], ['低云', w.cloudLow], ['中云', w.cloudMid], ['高云', w.cloudHigh]] as const)
     .map(([name, metric]) => entry(name, metric, (value) => cloudLayerText(name, value)));
   const weatherEntries = [entry("天色", w.weatherCode, (value) => skyReading({ ...w.weatherCode, value }, w.cloudTotal).label, r.sky.detail),
-    entry("雨量", w.precipitation, rainAmountText, r.rain.detail), entry("降水概率", w.precipitationProbability, percent),
+    entry("雨量", w.precipitation, rainAmountText, MISSING_PRECIPITATION), entry("降水概率", w.precipitationProbability, percent),
     entry("能见度", w.visibility, distance, r.visibility.detail), entry("空气", a.referenceAqi, aqi, r.air.detail),
     entry("PM2.5", a.pm25, pollution), entry("PM10", a.pm10, pollution)];
-  const average = present(w.windSpeed) ? windLevel(w.windSpeed.value) : null;
-  const gust = present(w.windGust) ? windLevel(w.windGust.value) : null;
-  const windMeaning = gust !== null && gust >= 3 && (average === null || gust > average)
-    ? [`阵风 ${gust} 级，${windEffect(gust)}。`] : [r.wind.detail];
+  const { average, strongerGust } = windLevels(w.windSpeed, w.windGust);
+  const windMeaning = strongerGust !== null && strongerGust >= 3
+    ? gustMeanings[Math.min(strongerGust, 8)] : r.wind.detail;
   const sunMissing = r.sun.key === "unknown" ? [r.sun.detail] : [];
   const lightReference = lightReferences[r.light.key];
   if (solar) {
@@ -86,20 +125,18 @@ export function deviceReadings(hour: Hour, readings: HourReadings, solar?: Solar
     const absent = events.filter(([key]) => solar[key] === null).map(([, name]) => name);
     if (absent.length) sunMissing.push(`今天的${absent.join("、")}暂时算不出来，时间先空着。`);
   }
-  const precipitationSky = ["rain", "drizzle", "showers", "snow", "sleet", "thunder"].includes(r.sky.key);
-  const weatherMeaning = precipitationSky && r.rain.key === "none" ? r.sky.detail : `${r.sky.detail}${r.rain.detail}`;
   const skyNotices = notices(weatherEntries.slice(0, 1));
   // A cloud-based sky remains useful when weather codes are missing, but its own
   // cloud provenance (including simultaneous stale/conflict) still matters.
   if (!present(w.weatherCode)) {
-    skyNotices.splice(0, skyNotices.length, ...notices([entry("天色", w.cloudTotal, percent, r.sky.detail)]));
+    skyNotices.splice(0, skyNotices.length, ...notices([present(w.cloudTotal) ? entry("总云", w.cloudTotal, percent) : entry("天色", w.cloudTotal, percent, r.sky.detail)]));
   } else if (present(w.cloudTotal)) {
     skyNotices.push(...notices([entry("总云", w.cloudTotal, percent)]));
   }
   return {
     wind: {
-      fields: fields(windEntries.slice(1)), meaning: windMeaning, notices: notices(windEntries),
-      reference: ["3 级发丝乱 / 4 级脚架抖 / 5 级起要压重"],
+      fields: fields(windEntries.slice(1)), meaning: [windMeaning], notices: notices(windEntries),
+      reference: ["风级参考 · 3 级乱发丝 / 4 级脚架易抖 / 5 级起挂重物"],
       trend: { value: average, key: r.wind.key, label: r.wind.label },
     },
     direction: {
@@ -110,7 +147,7 @@ export function deviceReadings(hour: Hour, readings: HourReadings, solar?: Solar
       trend: { value: hour.light.altitude, key: hour.light.altitude === null ? "unknown" : hour.light.altitude >= 0 ? "above" : "below", label: r.sun.label },
     },
     light: {
-      fields: fields(cloudEntries), meaning: [r.light.detail], notices: [...(r.light.key === "unknown" ? [r.light.detail] : []), ...notices(cloudEntries)],
+      fields: fields(cloudEntries), meaning: [r.light.detail], notices: [...(r.light.key === "unknown" ? [r.light.detail] : []), ...notices([entry("总云", w.cloudTotal, percent), ...cloudEntries.slice(1)])],
       reference: lightReference ? [lightReference] : [],
       trend: { value: r.light.key === "unknown" ? null : 1, key: r.light.key, label: r.light.label },
     },
@@ -118,7 +155,7 @@ export function deviceReadings(hour: Hour, readings: HourReadings, solar?: Solar
       fields: [{ name: "天色", value: r.sky.label }, { name: "雨", value: `${r.rain.label} · ${present(w.precipitation) ? rainAmountText(w.precipitation.value) : "—"}` },
         ...fields(weatherEntries.slice(2)).map((field) => field.name === "能见度" ? { ...field, value: `${r.visibility.label} · ${field.value}` }
           : field.name === "空气" ? { ...field, value: `${r.air.label} · ${field.value}` } : field)],
-      meaning: [weatherMeaning, `${r.visibility.detail}${r.air.detail}`],
+      meaning: [weatherMeaning(hour, r, strongerGust ?? average ?? 0), viewAndAirMeaning(hour, r)],
       notices: [...skyNotices, ...notices(weatherEntries.slice(1))],
       reference: [],
       trend: { value: r.sky.key === "unknown" ? null : 1, key: r.sky.key, label: r.sky.label },

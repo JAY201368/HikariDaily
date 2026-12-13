@@ -20,6 +20,6 @@ export default function AccountReturn() {
   return <main className="account-app account-return"><section className="account-settings">
     <h1>{failed ? "登录未完成" : "正在返回逐光"}</h1>
     <p role="status">{failed ? failureMessage : "正在恢复原页面与阅读位置…"}</p>
-    {failed && <a className="text-button" href={returnTo}>返回原页面</a>}
+    {failed && <a className="account-primary" href={returnTo}>返回原页面</a>}
   </section></main>;
 }

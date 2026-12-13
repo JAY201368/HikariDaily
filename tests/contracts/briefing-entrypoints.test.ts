@@ -13,7 +13,7 @@ vi.mock('../../src/server/briefing-service/navigation', async () => {
 import { renderToStaticMarkup } from "react-dom/server";
 import { GET, dynamic as apiDynamic } from "../../src/app/api/briefing/route";
 import HomePage, { dynamic as pageDynamic } from "../../src/app/page";
-import { pageHtml } from "../../src/components/prototype-frontend/adapter";
+import { pageHtml } from "../../src/components/daily-journal/adapter";
 import { briefingFailure } from "../../src/server/briefing-service/result";
 import { JournalReadEnvelopeSchema } from "../../src/shared/journal-read";
 import { sharedJournalFixture } from "../fixtures/shared-journal";
@@ -47,7 +47,7 @@ describe("T07 SSR/API share the direct service result", () => {
     expect(html).toContain("内容生成");
     expect(html).toContain("数据获取");
     expect(html).toContain("上游发布");
-    expect(html).toContain('data-frontend="prototype"');
+    expect(html).toContain('data-frontend="journal"');
     expect(html).toContain('id="newspaper"');
     expect(html).toContain('id="handbook"');
     expect(html).toContain("拨针选择小时，北京时间");

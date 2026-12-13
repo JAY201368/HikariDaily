@@ -293,8 +293,41 @@ describe("evidence photography goals, light and shared window semantics", () => 
     const e = evidence(); backup(e, field, value);
     const a = analyze(e);
     expect(a.windows.length).toBeGreaterThan(0); expect(a.windows.every((w) => w.qualification === "blocked")).toBe(true);
+    for (const window of a.windows) {
+      const code = field === "weatherCode" ? value === 95 ? "thunderstorm" : "heavy-rain" :
+        field === "precipitation" ? "heavy-rain" : "strong-wind";
+      expect(window.riskIntervals).toContainEqual(expect.objectContaining({ code, blocking: true, range: window.range, sourceIds: ["backup"] }));
+      expect(window.riskIntervals!.filter(interval => interval.blocking).flatMap(interval => interval.messages).sort())
+        .toEqual([...window.blockers].sort());
+    }
     expect(a.selection.main).toEqual([]); expect(a.selection.waiting).toEqual([]);
     expect(createEvidenceInterpretation(a).marks.every((mark) => mark.opportunityIds.length === 0)).toBe(true);
+  });
+  it("splits when blocking hazards change and keeps interrupted health alerts inside a single eligible window", () => {
+    const day = evidence(8, 15);
+    backup(day, "windGust", 3);
+    const gust = day.series.find(s => s.id === "windGust-surface-backup")!;
+    gust.samples[0].value = 10.8;
+    gust.samples[1].value = 13.9;
+    day.series.find(s => s.field === "weatherCode")!.samples[2].value = 66;
+    const air = structuredClone(day.series.find(s => s.field === "visibility")!);
+    Object.assign(air, { id: "slot-aqi", field: "referenceAqi", unit: "USAQI" });
+    air.samples.forEach((sample, i) => { sample.value = [160, 120, 120, 151, 199, 150, 155][i]; });
+    day.series.push(air);
+    const { windows } = analyze(day, day.requestedRange.start, { goals: ["distant-layers"] });
+    const span = ({ start, end }: typeof windows[number]["range"]) => [start.slice(11, 16), end.slice(11, 16)];
+    const intervals = (window: typeof windows[number]) => window.riskIntervals!.map(risk =>
+      [risk.code, risk.blocking, ...span(risk.range), risk.sourceIds]);
+    expect(windows.map(window => [window.qualification, ...span(window.range)])).toEqual([
+      ["blocked", "08:00", "10:00"], ["blocked", "10:00", "11:00"], ["eligible", "11:00", "15:00"],
+    ]);
+    expect(intervals(windows[0])).toEqual([
+      ["air-quality", false, "08:00", "09:00", ["gfs"]], ["strong-wind", true, "08:00", "10:00", ["backup"]],
+    ]);
+    expect(intervals(windows[1])).toEqual([["heavy-rain", true, "10:00", "11:00", ["gfs"]]]);
+    expect(intervals(windows[2])).toEqual([
+      ["air-quality", false, "11:00", "13:00", ["gfs"]], ["air-quality", false, "14:00", "15:00", ["gfs"]],
+    ]);
   });
   it("keeps the exact gust boundary, AQI impact, and unknown risk fields distinct", () => {
     const e = evidence(); backup(e, "windGust", 10.7);

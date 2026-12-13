@@ -1,3 +1,4 @@
+import { hourDetail } from "../../src/content/interpret/hour-detail";
 import { describe, expect, it } from "vitest";
 import type { Genre, RiskNote } from "../../src/domain/types";
 import { RULES_VERSION } from "../../src/domain/schemas";
@@ -166,6 +167,18 @@ describe("T17 distance, glossary and print budgets", () => {
     }
     expect(scene.interpretation.hours.some(hour => hour.sentences.join().includes("最好的时段"))).toBe(true);
     expect(visibleText(scene)).not.toMatch(/空气通透|空气很通透|一天里最好看|几乎不透光|放心/);
+  });
+  it.each(SCENARIOS)("$id keeps the instrument, summary and matrix copy within the wording rules", scenario => {
+    const banned = /空气很?通透|空气很?清晰|一天里最好看|几乎不透光|放心|窗口|本版|模型提示|US_EPA|依据置信度|暂无数据|不适用|漫射|金调|主推荐|非官方预警|不代表|不一定|不意味|不保证|不是保证|启发式|非现场|非区县实测|不随仪表|不收集微信身份|不创建订阅|仅预览文字|medium|以现场为准|实际效果(?:看|仍需)现场|仅供参考|到现场再判断|别抱太大期望|参考价值打折扣/;
+    for (const now of [at(5), at(9), at(21)]) {
+      const scene = run(now, scenario.edit);
+      expect(visibleText(scene)).not.toMatch(banned);
+      for (const [index, reading] of scene.interpretation.hours.entries()) {
+        const { narrative, meta, notices } = hourDetail(scene.hours[index], reading);
+        expect(narrative + meta + notices).not.toMatch(banned);
+        expect(narrative.match(/。/g)!.length).toBeLessThanOrEqual(3);
+      }
+    }
   });
   it.each(SCENARIOS)("$id at 05/09/21 fits all six printed-field budgets", scenario => {
     for (const hour of [5, 9, 21]) {

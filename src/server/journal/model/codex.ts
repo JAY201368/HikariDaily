@@ -11,6 +11,7 @@ export const CODEX_INSTRUCTIONS = "为 HikariDaily 生成结构化的公开摄�
 const CATALOG_EDITS = { tool_mode: null, multi_agent_version: null, experimental_supported_tools: [], apply_patch_tool_type: null, node_repl_disabled: true, model_messages: null, base_instructions: CODEX_INSTRUCTIONS, include_skills_usage_instructions: false, include_plugin_usage_instructions: false, include_apps_usage_instructions: false };
 const runtimeSchema = z.object({
     executable: z.string().refine(path.isAbsolute), authDirectory: z.string().refine(path.isAbsolute),
+    codexHome: z.string().refine(path.isAbsolute).optional(),
     proxyUrl: z.string().refine(value => {
         try {
             const url = new URL(value);
@@ -24,7 +25,11 @@ export type ProviderResult = { text: string; observed: { model: string | null; e
 export type CodexCall = { model: string; effort: string; serviceTier?: "standard" | "fast"; runtimeRef: string; prompt: string; schema: Record<string, unknown>; signal: AbortSignal; deadline?: number; authorize: (dispatch: () => void) => Promise<void>; observe?: (event: CodexObservation) => void };
 export type CodexAdapter = (call: CodexCall) => Promise<ProviderResult>;
 export function resolveCodexRuntime(ref: string): CodexRuntime {
-    try { return runtimeSchema.parse(JSON.parse(process.env.HIKARI_CODEX_RUNTIMES ?? "{}")[ref]); }
+    try {
+        const runtime = runtimeSchema.parse(JSON.parse(process.env.HIKARI_CODEX_RUNTIMES ?? "{}")[ref]);
+        if (runtime.codexHome && process.env.HIKARI_PUBLIC_DEMO === "1") throw new Error("Local Codex login is unavailable in the public demo");
+        return runtime;
+    }
     catch { throw new SiteModelError("SITE_MODEL_RUNTIME_UNAVAILABLE"); }
 }
 /** These exact edits are also sent to the fixed supervisor; bundled tool routing never passes through. */
@@ -73,7 +78,8 @@ function supervise(payload: Record<string, unknown>, signal: AbortSignal, author
         let result: unknown, failure: unknown, size = 0, pending = "";
         let authorization: Promise<void> | undefined;
         const decoder = new StringDecoder("utf8");
-        const child = spawn(python, ["-I", "-S", "-u", script], { detached: true, stdio: ["pipe", "pipe", "pipe"], env: { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8", NODE_ENV: "production" } });
+        // Python is installed by the runtime. The adjacent supervisor is traced via its static URL above.
+        const child = spawn(/* turbopackIgnore: true */ python, ["-I", "-S", "-u", script], { detached: true, stdio: ["pipe", "pipe", "pipe"], env: { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8", NODE_ENV: "production" } });
         const kill = () => { if (child.pid) try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } };
         const stop = (error: unknown) => { failure ??= error; kill(); };
         const onAbort = () => stop(new SiteModelError("SITE_MODEL_CANCELLED"));

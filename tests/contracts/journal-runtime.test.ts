@@ -411,8 +411,27 @@ database('shared journal runtime in isolated PostgreSQL', { timeout: 30000 }, ()
     }
     function sqlKnowledge() {
         const store = createGenerationStore({pool, now});
-        return createJournalKnowledge(() => pool, work => store.transaction(work));
+        return createJournalKnowledge(() => pool, work => store.transaction(work), {mode: 'sql'});
     }
+    it('T02 the default retriever publishes a journal with empty knowledge even when the corpus is populated', async () => {
+        const fixture = knowledgeImportSchema.parse(corpus);
+        await insertKnowledge(fixture);
+        vi.stubEnv('HIKARI_KNOWLEDGE_RETRIEVER', undefined);
+        try {
+            const gateway = createJournalKnowledge(() => pool);
+            expect(gateway.retriever.version).toBe('public-knowledge-empty-v1');
+            const s = setup({knowledge: gateway});
+            await s.visit();
+            await drainChecks(s);
+            await s.scheduler.generateOne();
+            const view = await s.scheduler.reader.read(s.key);
+            expect(view.status).toBe('published');
+            expect(view.body).toMatchObject({knowledgeCoverage: 'empty', knowledge: []});
+        } finally {
+            vi.unstubAllEnvs();
+            await pool.query('DELETE FROM knowledge_sources WHERE id=$1', [fixture.source.id]);
+        }
+    });
     it.each(['snapshot', 'legacy'] as const)('T02 SQL ranking, scope and authority through preparation, publishing and %s reading', async format => {
         const fixture = knowledgeImportSchema.parse(corpus);
         const entries = fixture.chunks.map(chunk => ({...chunk, source: fixture.source}));

@@ -101,7 +101,8 @@ export function mergeEvidenceOpportunities(drafts: DraftOpportunity[], locationI
   const merged: DraftOpportunity[] = [];
   for (const draft of [...drafts].sort((a, b) => a.opportunity.goal.localeCompare(b.opportunity.goal) || Date.parse(a.window.range.start) - Date.parse(b.window.range.start))) {
     const previous = merged.at(-1);
-    if (previous && previous.signature === draft.signature && previous.opportunity.goal === draft.opportunity.goal && Date.parse(previous.window.range.end) === Date.parse(draft.window.range.start)) {
+    if (previous && previous.signature === draft.signature && previous.opportunity.goal === draft.opportunity.goal &&
+        previous.window.qualification === draft.window.qualification && Date.parse(previous.window.range.end) === Date.parse(draft.window.range.start)) {
       previous.window.range = { start: previous.window.range.start, end: draft.window.range.end };
       previous.window.level = Math.max(previous.window.level, draft.window.level) as EvidenceWindow["level"];
       previous.opportunity.level = Math.max(previous.opportunity.level, draft.opportunity.level) as EvidenceOpportunity["level"];

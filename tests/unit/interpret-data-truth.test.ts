@@ -5,9 +5,9 @@ import { photoMetric } from "../fixtures/photography-synthetic";
 
 describe("T14 data truth boundaries", () => {
   it.each([
-    [null, "预报雨量为 0，没有下雨概率的预报。"],
-    [19, "基本不会下雨。"], [20, "下雨可能不大（20%）。"], [39, "下雨可能不大（39%）。"],
-    [40, "有 40% 可能下雨，带把伞。"], [69, "有 69% 可能下雨，带把伞。"], [70, "很可能下雨（70%），带好伞。"],
+    [null, "预报雨量为 0，没有降水概率预报。"],
+    [19, "降水几无可能。"], [20, "降雨可能不大（20%）。"], [39, "降雨可能不大（39%）。"],
+    [40, "有 40% 概率下雨，出门顺手带把伞。"], [69, "有 69% 概率下雨，出门顺手带把伞。"], [70, "很可能转雨（70%），带好雨具。"],
   ] as const)("zero rainfall / probability %s is stated exactly", (chance, detail) => {
     expect(rainReading(photoMetric(0), chance === null ? missing() : photoMetric(chance), photoMetric(1)))
       .toEqual({ label: "无雨", key: "none", detail });

@@ -68,7 +68,7 @@ export function goodNarrative(genre: Genre, evidence: KnowledgeEvidence[], indoo
   return Object.fromEntries(Object.entries(texts).map(([key, text]) => {
     if (indoor && ["subject", "light", "viewpoint"].includes(key)) text = `在室内${text}`;
     const topic = key === "timing" ? "alternative" : key;
-    const e = evidence.find(e => e.topics.includes(topic)) ?? evidence.find(e => e.topics.includes("alternative"))!;
-    return [key, { text, short: text, factIds: [`${genre}:${key === "film" ? "film" : key === "timing" ? "timing" : "context"}`], knowledge: [{ sourceId: e.source.id, version: e.source.version, chunkId: e.id }], claims: ["neutral"] }];
+    const e = evidence.find(e => e.topics.includes(topic)) ?? evidence.find(e => e.topics.includes("alternative"));
+    return [key, { text, short: text, factIds: [`${genre}:${key === "film" ? "film" : key === "timing" ? "timing" : "context"}`], knowledge: e ? [{ sourceId: e.source.id, version: e.source.version, chunkId: e.id }] : [], claims: ["neutral"] }];
   })) as GenreNarrative;
 }

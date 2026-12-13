@@ -13,6 +13,24 @@ export function Settings({ onDeleted, onDirtyChange, providerMessage, clearProvi
   const [section, setSection] = useState<Section>("account");
   const [deleting, setDeleting] = useState(!!owner?.deletionStage), [deleteOpen, setDeleteOpen] = useState(!!owner?.deletionStage), [codeSent, setCodeSent] = useState(false);
   const [editing, setEditing] = useState(false), [saving, setSaving] = useState(false);
+  const [removalConfig, setRemovalConfig] = useState<ModelConfigView | null>(null);
+  const confirmingRemoval = removalConfig !== null && removalConfig === config;
+  const serviceAddress = useRef<HTMLInputElement>(null), editButton = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (editing && section === "model") serviceAddress.current?.focus(); }, [editing, section]);
+  useEffect(() => {
+    if (!confirmingRemoval) return;
+    const dialog = removeButton.current?.closest("dialog");
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !dialog?.open || !dialog.contains(document.activeElement)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setRemovalConfig(null);
+    };
+    const timeout = window.setTimeout(() => setRemovalConfig(null), 5000);
+    document.addEventListener("keydown", cancel, true);
+    return () => { window.clearTimeout(timeout); document.removeEventListener("keydown", cancel, true); };
+  }, [confirmingRemoval]);
   const [resendAt, setResendAt] = useState(0), [clock, setClock] = useState(Date.now);
   const resendSeconds = Math.max(0, Math.ceil((resendAt - clock) / 1000));
   useEffect(() => { if (!resendAt) return; const timer = setInterval(() => setClock(Date.now()), 1000); return () => clearInterval(timer); }, [resendAt]);
@@ -30,7 +48,17 @@ export function Settings({ onDeleted, onDirtyChange, providerMessage, clearProvi
     finally { if (life.current) { setBusy(false); setSaving(false); } }
   }
   const blocked = busy || accountBusy;
-  function selectSection(next: Section) { setSection(next); setMessage(""); clearProviderMessage(); if (next === "planner") void plannerSync.refreshGuestCount(); }
+  function selectSection(next: Section) { setRemovalConfig(null); setSection(next); setMessage(""); clearProviderMessage(); if (next === "planner") void plannerSync.refreshGuestCount(); }
+  function removeModel(current: ModelConfigView) {
+    if (!confirmingRemoval) { setRemovalConfig(current); return; }
+    setRemovalConfig(null);
+    void action(async () => {
+      await workspaceApi("model", "DELETE", { baseVersion: current.version });
+      setKey(""); setUrl(""); setModel("");
+      urlEdited.current = false; modelEdited.current = false;
+      announceWorkspaceChange(); setEditing(false);
+    }, "模型配置已移除");
+  }
   return <section className="account-settings" aria-label="账户设置">
     <nav className="account-tabs" aria-label="设置分类">
       {([["account", "账户"], ["planner", "拍摄计划"], ["model", "模型"]] as const).map(([id, label]) =>
@@ -64,14 +92,21 @@ export function Settings({ onDeleted, onDirtyChange, providerMessage, clearProvi
           {plannerSync.message && <p className="account-feedback" role="status">{plannerSync.message}</p>}
         </>}
       </div>}
-      {section === "model" && <div className="account-content"><h2>共用模型</h2><p className="account-intro">同一配置用于报纸和摄影手册的 AI 摄影建议。</p>
-        <div className="account-model-status">{!config ? <strong>正在读取模型配置…</strong> : config.configured ? <><div className="account-model-summary"><span>已配置</span><strong>{config.model}</strong><small>{config.baseUrl}</small></div><div className="account-model-actions">{!editing && !dirty && <button type="button" className="account-secondary" disabled={blocked} onClick={() => { setEditing(true); setMessage(""); }}>修改配置</button>}<button type="button" className="account-secondary account-danger" disabled={blocked} onClick={() => void action(async () => { await workspaceApi("model", "DELETE", { baseVersion: config.version }); setKey(""); setUrl(""); setModel(""); urlEdited.current = false; modelEdited.current = false; announceWorkspaceChange(); setEditing(false); }, "模型配置已移除")}>移除配置</button></div></> : <strong>当前为规则建议 · 尚未配置模型</strong>}</div>
+      {section === "model" && <div className="account-content"><h2>个人模型</h2><p className="account-intro">公共日刊由站点统一生成。此配置仅用于你主动请求的个人摄影建议。</p>
+        <div className="account-model-status">{!config ? <strong>正在读取模型配置…</strong> : config.configured ? <>
+          <div className="account-model-summary"><span>已配置</span><strong>{config.model}</strong><small>{config.baseUrl}</small></div>
+          <div className="account-model-actions">
+            {!editing && !dirty && <button ref={editButton} type="button" className="account-secondary" disabled={blocked} onClick={() => { setRemovalConfig(null); setEditing(true); setMessage(""); }}>修改配置</button>}
+            <button ref={removeButton} type="button" className={`account-model-remove ${confirmingRemoval ? "account-primary account-primary-danger" : "account-secondary account-danger"}`} disabled={blocked} onClick={() => removeModel(config)}>{confirmingRemoval ? "确认移除" : "移除配置"}</button>
+          </div>
+        </> : <strong>尚未配置个人模型</strong>}</div>
+        <span className="sr-only" role="status">{confirmingRemoval ? "再次点击「确认移除」将删除已保存的个人模型配置，按 Esc 取消。" : ""}</span>
         {config && (!config.configured || editing || dirty) && <form className="account-form account-inline-panel" onSubmit={e => { e.preventDefault(); void action(async () => { await workspaceApi<ModelConfigView>("model", "PUT", { baseVersion: config.version, baseUrl: url, model, apiKey: key }); setKey(""); urlEdited.current = false; modelEdited.current = false; setEditing(false); announceWorkspaceChange(); }, "配置已验证并保存", true); }}>
-          <p>保存时将发送一次对话测试以确认模型可用；生成建议时，相关天气、太阳、摄影规则结果与检索到的摄影知识将发送至你配置的模型服务。</p>
-          <label>服务地址<input type="url" value={url} onChange={e => { urlEdited.current = true; setUrl(e.target.value); }} placeholder="https://api.example.com/v1/chat/completions" required /></label>
+          <p>保存时会向模型服务发送一次对话请求，验证连通性。你请求个人摄影建议时，本站会将相关天气、太阳位置、摄影规则结果与检索到的摄影知识发送至该服务。</p>
+          <label>服务地址<input ref={serviceAddress} type="url" value={url} onChange={e => { urlEdited.current = true; setUrl(e.target.value); }} placeholder="https://api.example.com/v1/chat/completions" required /></label>
           <label>模型名称<input value={model} onChange={e => { modelEdited.current = true; setModel(e.target.value); }} placeholder="例如 deepseek-flash / gpt-6-luna" required maxLength={200} /></label>
           <label>API Key（每次更新需重新输入）<input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} placeholder="输入新的 API Key" required maxLength={4096} /></label>
-          <div className="account-actions"><button className="account-primary" disabled={blocked}>保存配置</button>{config.configured && <button type="button" className="account-secondary" disabled={blocked} onClick={() => { setUrl(config.baseUrl || ""); setModel(config.model || ""); setKey(""); urlEdited.current = false; modelEdited.current = false; setEditing(false); setMessage(""); }}>取消</button>}</div>
+          <div className="account-actions"><button className="account-primary" disabled={blocked}>保存配置</button>{config.configured && <button type="button" className="account-secondary" disabled={blocked} onClick={() => { setUrl(config.baseUrl || ""); setModel(config.model || ""); setKey(""); urlEdited.current = false; modelEdited.current = false; setRemovalConfig(null); setEditing(false); setMessage(""); requestAnimationFrame(() => editButton.current?.focus()); }}>取消</button>}</div>
         </form>}
       </div>}
       <p className="account-feedback" role="status" aria-live="polite">{busy ? saving ? "正在检测并保存…" : "正在处理…" : message || providerMessage}</p>

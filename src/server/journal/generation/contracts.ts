@@ -3,7 +3,7 @@ import { InstantSchema } from '../../../domain/schemas/primitives';
 import { WeatherEvidenceSchema } from '../../../domain/schemas/evidence';
 import { SolarEventsSchema } from '../../../domain/schemas';
 import { knowledgeChunkSchema, knowledgeReferenceSchema, knowledgeSourceSchema } from '../../../domain/workspace/knowledge';
-import { KnowledgeAuthorityRejections } from '../../workspace/knowledge/retrieval';
+import { KnowledgeRejectionReasons } from '../../workspace/knowledge/retrieval';
 import { CandidateHandoffSchema, CandidateRecoverySchema, GenerationVersionsSchema, RunMetadataSchema } from '../store/contracts';
 import { GenerationFailureCodeSchema } from '../store/diagnostics';
 import { PhotographyAnalysisSchema, PhysicalSunsetSchema } from './model-schemas';
@@ -32,7 +32,7 @@ export const KnowledgeSnapshotSchema = z.strictObject({
     policyVersion: text,
     rejections: z.array(z.strictObject({
         reference: knowledgeReferenceSchema.nullable(),
-        reason: z.enum([...KnowledgeAuthorityRejections, 'invalid-candidate', 'inapplicable', 'external-instruction']),
+        reason: z.enum(KnowledgeRejectionReasons),
     })),
 });
 export type KnowledgeSnapshot = z.infer<typeof KnowledgeSnapshotSchema>;

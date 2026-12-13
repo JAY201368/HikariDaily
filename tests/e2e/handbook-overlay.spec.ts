@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { bookHtml } from '../../src/components/prototype-frontend/adapter';
-import { paginateJournalHandbook } from '../../src/components/prototype-frontend/handbook-pagination';
+import { bookHtml } from '../../src/components/daily-journal/adapter';
+import { paginateJournalHandbook } from '../../src/components/daily-journal/interactions/handbook-pagination';
 import { browserJournal, captureStage06, openBrowserJournal } from '../fixtures/shared-journal-browser';
 
 async function capturePocketBook(page: Page, name: string) {
@@ -56,7 +56,10 @@ test('the newspaper guide opens each illustrated chapter and preserves every sec
     await captureStage06(page,`handbook-${genre}-film`);
     const entry=spreads.last().locator('.journal-page-link');
     await entry.press('Enter');
-    await expect(page.locator('#detail .detail-toc-link')).toHaveText(['相关时段','目标模型评估','参考知识']);
+    const detail = page.locator('#detail');
+    await expect(detail.getByRole('heading', { level:2 })).toHaveText(`${['风光','人像','街拍'][index]} · 气象依据与参考知识`);
+    await expect(detail.locator('.detail-toc-link')).toHaveText(['相关时段','参考知识']);
+    await expect(detail.locator('.window-schedule-table .schedule-rating').first()).toBeAttached();
     await page.keyboard.press('Escape');
     await expect(entry).toBeFocused();
     await page.keyboard.press('Escape');

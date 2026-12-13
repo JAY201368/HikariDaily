@@ -4,7 +4,7 @@ import {
     cleanReaderProse, compactTimeRange, contrastLabel, deduplicateTextList, genreDisplayState, humanizeDiagnostic,
     humanizeDiagnostics, isTechnicalDiagnostic, isTelemetryDiagnostic, lightCharacterLabel, mergeTimedNotes, qualificationBadge,
     summarizeDecisionReasons, summarizeTelemetryNotes, transparencyLabel,
-} from '../../src/components/prototype-frontend/journal-format';
+} from '../../src/components/daily-journal/journal/format';
 import type { SharedJournalRead } from '../../src/shared/journal-read';
 
 type Body = NonNullable<SharedJournalRead['body']>;

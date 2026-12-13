@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { shanghaiJournal as journal } from '../fixtures/shanghai-journal/journal';
 import { JournalReadEnvelopeSchema } from '../../src/shared/journal-read';
 import { validateUnitHard } from '../../src/server/journal/generation/v3/validate';
-import { genres, pageHtml } from '../../src/components/prototype-frontend/adapter';
+import { genres, pageHtml } from '../../src/components/daily-journal/adapter';
 vi.mock('server-only', () => ({}));
 
 it('renders every genre from a single synthetic, published Shanghai V3 snapshot', () => {

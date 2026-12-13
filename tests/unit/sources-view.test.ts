@@ -1,6 +1,7 @@
 import { describe,it,expect } from 'vitest';
+import { parseHTML } from 'linkedom';
 import { shanghaiJournal } from '../fixtures/shanghai-journal/journal';
-import { fieldKeys,anomalyRanges,sourceRows,tableValue,varyingSource,sourceMetricHtml,sourceTableHtml,hourMetric } from '../../src/components/prototype-frontend/sources-view';
+import { fieldKeys,anomaliesHtml,anomalyRanges,sourceRows,tableValue,varyingSource,sourceMetricHtml,sourceTableHtml,hourMetric } from '../../src/components/daily-journal/journal/sources';
 describe('source display model',()=>{
  it('covers all normalized fields and keeps 24 hours without mutating input',()=>{
   const b=structuredClone(shanghaiJournal),before=JSON.stringify(b);
@@ -13,6 +14,29 @@ describe('source display model',()=>{
   for(const h of b.weather.hours)h.weather.temperature={value:10,state:'ok',notes:[],sourceIds:['x']};
   for(const [i,note] of [[0,'A'],[1,'A'],[3,'A'],[4,'B']] as const)b.weather.hours[i].weather.temperature={value:null,state:'missing',notes:[note],sourceIds:[]};
   expect(anomalyRanges(b).filter(r=>r.key==='temperature').map(r=>[r.start,r.end])).toEqual([[0,2],[3,4],[4,5]]);
+ });
+ it('prints one row per metric and state with continuous spans across different hourly notes',()=>{
+  const b=structuredClone(shanghaiJournal);
+  for(const h of b.weather.hours)h.weather.cloudTotal.state='ok';
+  const conflictHours=[3,4,5,7,8,9,10,11,12,13,14,15,21,22,23];
+  for(const hour of conflictHours)
+   Object.assign(b.weather.hours[hour].weather.cloudTotal,{state:'conflict',notes:[`差值 ${hour} 个百分点`]});
+  b.weather.hours[6].weather.cloudTotal.state='stale';
+  const ranges=anomalyRanges(b).filter(r=>r.key==='cloudTotal');
+  expect(ranges.filter(r=>r.state==='conflict')).toHaveLength(15);
+  const before=structuredClone(ranges);
+  const {document}=parseHTML(anomaliesHtml(b,ranges));
+  const rows=[...document.querySelectorAll('tbody tr')];
+  expect(rows).toHaveLength(2);
+  expect(rows[0].querySelector('th')?.textContent).toBe('总云量');
+  const spans=[...rows[0].querySelectorAll('.anomaly-span-list button')];
+  expect(spans.map(button=>[button.getAttribute('data-source-hour'),button.textContent])).toEqual([
+   ['3','03:00–06:00 →'],['7','07:00–16:00 →'],['21','21:00–00:00（次日） →'],
+  ]);
+  expect(rows[0].lastElementChild?.textContent).toBe('共 15 小时 · 来源分歧');
+  expect(rows[1].lastElementChild?.textContent).toBe('1 个小时 · 旧数据');
+  expect(ranges).toEqual(before);
+  expect(sourceMetricHtml(b,4,'cloudTotal')).toContain('差值 4 个百分点');
  });
  it('keeps zero, null, old values, conflicts and source changes distinct',()=>{
   const m={value:0,state:'ok' as const,notes:[],sourceIds:['x'],alternatives:[{sourceId:'y',value:8}]};
@@ -81,8 +105,24 @@ describe('source evidence preservation',()=>{
   expect(html).toContain('class="source-locate-btn" data-source-locate');
   expect(html).toContain('<small class="source-risk-badge">⚠ 风险</small>');
   expect(html).toMatch(/<caption>太阳与光线 · \d+ \/ 24 个小时<\/caption>/u);
-  expect(html).not.toMatch(/data-source-back|当前展示|左右滑动|查看光线依据/u);
+  expect(html).not.toMatch(/data-source-back|当前展示|查看光线依据/u);
   expect(sourceMetricHtml(b,0,'light')).not.toContain('data-source-back');
   expect(sourceTableHtml(b,'light',false,-1,false)).not.toContain('source-toolbar');
+ });
+ it('has exactly one hourly table stop at the selected row or the first filtered row',()=>{
+  const b=structuredClone(shanghaiJournal);
+  for(const h of b.weather.hours)for(const k of fieldKeys)hourMetric(h,k).state='ok';
+  b.weather.hours[3].weather.temperature.state='conflict';
+  for(const [onlyAnomalies,initial] of [[false,'9'],[true,'3']] as const){
+   const {document}=parseHTML(sourceTableHtml(b,'weather',onlyAnomalies,9));
+   const cells=document.querySelectorAll('[data-source-cell][tabindex="0"]');
+   expect(cells).toHaveLength(1);
+   expect(cells[0].getAttribute('data-source-hour')).toBe(initial);
+   expect(cells[0].getAttribute('data-source-cell')).toBe('temperature');
+   expect(document.querySelectorAll('[data-source-cell][tabindex="-1"]')).toHaveLength((onlyAnomalies?5:120)-1);
+   expect(document.querySelector('.source-table-scroll')!.getAttribute('tabindex')).toBe('-1');
+   expect(document.querySelector('.source-scroll-hint')!.textContent).toContain('左右滑动');
+  }
+  expect(sourceTableHtml(b,'air',true)).not.toContain('data-source-cell');
  });
 });
