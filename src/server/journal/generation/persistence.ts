@@ -74,18 +74,28 @@ export const journalAnalysisStorageCodec: AnalysisStorageCodec<JournalAnalysis> 
   decode(stored,weather) {
     const value = stored as {models?:{evidence?:unknown}};
     if (!value || typeof value !== 'object' || !value.models || digest(value.models.evidence) !== digest(reference)) fail('INVALID_PUBLIC_PAYLOAD');
-    return parsePublic(JournalAnalysisSchema,{...value,models:{...value.models,evidence:weather}});
+    // materializeEvidence validates the reconstructed analysis with the registered
+    // strict schema immediately after decoding, including the restored weather.
+    return {...value,models:{...value.models,evidence:weather}};
   },
 };
+type RecipeInput = Pick<JournalGenerationInput,'solar'|'pointId'|'photographyParameters'|'sunsetParameters'|'fusionParameters'>;
+
+/** A recipe comparison needs no weather digest or knowledge lookup. */
+export function journalRecipe(input: RecipeInput, goals: PhotographyGoal[] = Object.keys(PHOTOGRAPHY_GOALS) as PhotographyGoal[]) {
+  return {
+    solar:input.solar,observerPointId:input.pointId,goals:[...new Set(goals)].sort(),
+    models:{photography:EVIDENCE_PHOTOGRAPHY_MODEL_VERSION,sunset:PHYSICAL_SUNSET_MODEL_VERSION},
+    parameters:{photography:structuredClone(input.photographyParameters ?? DEFAULT_EVIDENCE_PHOTOGRAPHY_PARAMETERS),sunset:structuredClone(input.sunsetParameters ?? DEFAULT_PHYSICAL_SUNSET_PARAMETERS),fusion:structuredClone(input.fusionParameters ?? DEFAULT_FUSION_PARAMETERS)},
+  };
+}
 /** Trusted preparation inputs, with complete effective defaults, excluding only now.
  * Pass parameters from the exact normal preparation invocation, not version labels.
  * Knowledge selection is the same public selection used by that preparation. */
-export function journalComputationInputs(input: Pick<JournalGenerationInput,'evidence'|'solar'|'pointId'|'configVersion'|'photographyParameters'|'sunsetParameters'|'fusionParameters'>,
-  knowledge: JournalAnalysis['knowledge'], goals: PhotographyGoal[] = Object.keys(PHOTOGRAPHY_GOALS) as PhotographyGoal[]): ComputationInputs {
+export function journalComputationInputs(input: RecipeInput & Pick<JournalGenerationInput,'evidence'|'configVersion'>,
+  knowledge: JournalAnalysis['knowledge'], goals?: PhotographyGoal[]): ComputationInputs {
   return parsePublic(ComputationInputsSchema,{
-    weatherContentIdentity:weatherEvidenceId(input.evidence),solar:input.solar,observerPointId:input.pointId,goals:[...new Set(goals)].sort(),
-    models:{photography:EVIDENCE_PHOTOGRAPHY_MODEL_VERSION,sunset:PHYSICAL_SUNSET_MODEL_VERSION},
-    parameters:{photography:structuredClone(input.photographyParameters ?? DEFAULT_EVIDENCE_PHOTOGRAPHY_PARAMETERS),sunset:structuredClone(input.sunsetParameters ?? DEFAULT_PHYSICAL_SUNSET_PARAMETERS),fusion:structuredClone(input.fusionParameters ?? DEFAULT_FUSION_PARAMETERS)},
+    ...journalRecipe(input, goals), weatherContentIdentity:weatherEvidenceId(input.evidence),
     promptVersion:JOURNAL_PROMPT_VERSION,siteConfigVersion:input.configVersion,knowledgeReferences:knowledgeReferences(knowledge),knowledgeContentDigest:digest(knowledge),
   });
 }

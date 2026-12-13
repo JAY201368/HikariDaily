@@ -95,15 +95,25 @@ export function assertPublicJson(value: unknown, ancestors = new Set<object>()):
   }
   if (typeof value !== 'object') return fail('INVALID_PUBLIC_PAYLOAD');
   if (ancestors.has(value)) return fail('INVALID_PUBLIC_PAYLOAD');
-  if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) fail('INVALID_PUBLIC_PAYLOAD');
+  const array = Array.isArray(value);
+  if (!array && Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) fail('INVALID_PUBLIC_PAYLOAD');
   if (Object.getOwnPropertySymbols(value).length) fail('INVALID_PUBLIC_PAYLOAD');
-  if (Array.isArray(value) && (Object.keys(value).length!==value.length || Object.keys(value).some((k,i) => k!==String(i)))) fail('INVALID_PUBLIC_PAYLOAD');
-  for (const descriptor of Object.values(Object.getOwnPropertyDescriptors(value))) if (descriptor.get || descriptor.set) fail('INVALID_PUBLIC_PAYLOAD');
+  // Read each descriptor once. Building a descriptor map and an entries array
+  // for every sample dominates the cost of large weather and analysis records.
   ancestors.add(value);
-  for (const [key, nested] of Object.entries(value)) {
-    if (privateKeys.has(key.replace(/[_-]/g, '').toLowerCase()) || ['__proto__','prototype','constructor'].includes(key)) fail('INVALID_PUBLIC_PAYLOAD');
-    assertPublicJson(nested, ancestors);
+  let index = 0;
+  for (const key of Object.getOwnPropertyNames(value)) {
+    const field = Object.getOwnPropertyDescriptor(value, key);
+    if (!field || !('value' in field)) return fail('INVALID_PUBLIC_PAYLOAD');
+    if (!field.enumerable) continue;
+    if (array) {
+      if (key !== String(index++)) fail('INVALID_PUBLIC_PAYLOAD');
+    } else if (privateKeys.has(key.replace(/[_-]/g, '').toLowerCase()) || key === '__proto__' || key === 'prototype' || key === 'constructor') {
+      fail('INVALID_PUBLIC_PAYLOAD');
+    }
+    assertPublicJson(field.value, ancestors);
   }
+  if (array && index !== value.length) fail('INVALID_PUBLIC_PAYLOAD');
   ancestors.delete(value);
 }
 /** Stable JSON independent of object key order; no lossy coercion of undefined/NaN/etc. */

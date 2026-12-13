@@ -64,6 +64,8 @@ export type ReadResult<B,P> = { status: 'storage-unavailable' } | { status: 'ava
 export type JournalStoreOptions<B,A,P,G=unknown> = {
   /** null deliberately disables storage; undefined reuses the workspace connection boundary. */
   pool?: Pool | null;
+  /** Bound each artifact cache independently. One full-day analysis can span tens of MB. */
+  cacheEntries?: number;
   now: () => Date;
   /** Pass server-owned strict schemas. Never derive them from an HTTP request. */
   bodySchema: z.ZodType<B>; analysisSchema: z.ZodType<A>; projectionSchema: z.ZodType<P>; generationAnalysisSchema?: z.ZodType<G>;
@@ -91,16 +93,20 @@ function edition<B>(row: QueryResultRow): Edition<B> {
     validation: { status: 'passed', version: row.validation_version, validatedAt: iso(row.validated_at) } };
 }
 export class JournalStore<B,A,P,G=unknown> {
-  private readonly evidenceCache = new LruCache<string, NonNullable<Awaited<ReturnType<typeof readEvidence<A,P>>>>>(16);
+  private readonly evidenceCache: LruCache<string, NonNullable<Awaited<ReturnType<typeof readEvidence<A,P>>>>>;
   private readonly inFlightEvidence = new Map<string, ReturnType<typeof readEvidence<A,P>>>();
-  private readonly completedCheckCache = new LruCache<string, {
+  private readonly completedCheckCache: LruCache<string, {
     projection: unknown;
     verification: unknown;
     check: CompletedCheck<P>;
-  }>(16);
-  private readonly generationAnalysisCache = new LruCache<string, NonNullable<Awaited<ReturnType<JournalStore<B,A,P,G>['readGenerationAnalysis']>>>>(16);
+  }>;
+  private readonly generationAnalysisCache: LruCache<string, NonNullable<Awaited<ReturnType<JournalStore<B,A,P,G>['readGenerationAnalysis']>>>>;
 
-  constructor(readonly options: JournalStoreOptions<B,A,P,G>) {}
+  constructor(readonly options: JournalStoreOptions<B,A,P,G>) {
+    this.evidenceCache = new LruCache(options.cacheEntries);
+    this.completedCheckCache = new LruCache(options.cacheEntries);
+    this.generationAnalysisCache = new LruCache(options.cacheEntries);
+  }
   pool(): Pool {
     if (this.options.pool === null) return fail('STORAGE_UNAVAILABLE');
     if (this.options.pool) return this.options.pool;

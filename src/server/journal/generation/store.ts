@@ -25,7 +25,7 @@ import { JOURNAL_V3_PROTOCOL, runJournalV3, type JournalV3Options, type V3Identi
 import { readPublishedOriginal } from './persistence';
 import { callSiteModel, SiteModelError } from '../model';
 
-export function createGenerationStore(options: {pool?: Pool | null; now: () => Date}) {
+export function createGenerationStore(options: {pool?: Pool | null; cacheEntries?: number; now: () => Date}) {
     return createJournalStore({
         ...options, bodySchema: JournalContentSchema, archivalBodySchema: ArchivalJournalContentSchema, analysisSchema: JournalAnalysisSchema, projectionSchema: JournalProjectionSchema,
         generationAnalysisSchema: JournalGenerationAuditSchema, archivalGenerationAnalysisSchema: ArchivalJournalGenerationAuditSchema,
