@@ -1,3 +1,10 @@
+/**
+ * 文件作用：把确定性天气、光线、太阳时段、拍摄窗口与引用范围整理成 V3 事实包和编辑简报。
+ *
+ * 模块调用关系：
+ * - 上游调用方：v3/director 与 v3/engine 创建编辑输入，v3/index 转出接口。
+ * - 下游依赖：fact-projection 提供事实与绑定，content/journal、content/interpret 格式化摄影判断，domain/photography/evidence-opportunities 提供拍摄主题名称。
+ */
 import { clock, rangeText } from '../../../../content/journal';
 import { contrastLabel, lightCharacterLabel, transparencyLabel } from '../../../../content/journal/wording';
 import type { FusionResult } from '../../../../domain/photography/fusion';

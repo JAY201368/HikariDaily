@@ -1,3 +1,10 @@
+/**
+ * 文件作用：加载共享的模型更新时间元数据，并在向计量端点发请求前完成配额预留，并记录已发出的请求。
+ *
+ * 模块调用关系：
+ * - 上游调用方：source-loader/evidence-service 与 met-retention。
+ * - 下游依赖：cache/weather-runtime 提供租约与配额接口，providers/shared/http 和 weather-evidence/request 发送受控请求，validation 定义元数据凭据。
+ */
 import "server-only";
 import { z } from "zod";
 import { evidenceDigest } from "../cache/evidence-key";

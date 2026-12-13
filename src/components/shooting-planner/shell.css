@@ -1,4 +1,19 @@
-.planner-pull { pointer-events:auto; position:absolute; left:250px; top:340px; width:120px; height:170px; z-index:26; transform:rotate(-7deg); transform-origin:0 0; border:1px solid #a7a38e; border-radius:2px 6px 6px 2px; padding:16px; text-align:left; color:#4b5445; background:#d3cdbb url('/textures/paper-texture.webp') center/300px; box-shadow:inset 4px 0 5px #6e705033,3px 3px 0 #f5f0e5,4px 4px 0 #aaa58e; cursor:pointer; }
+/**
+ * 文件作用：设置计划本的背包入口、阅读弹层外壳及同步提示，适配桌面和移动端。
+ *
+ * 模块调用关系：
+ * - 上游调用方：shooting-planner/index.tsx 导入并渲染相应宿主元素。
+ * - 下游依赖：使用 app/globals.css 的字体变量及 --paper-grain 纸纹素材。
+ */
+
+.planner-pull {
+  pointer-events:auto; position:absolute; left:250px; top:340px; width:120px; height:170px;
+  z-index:26; transform:rotate(-7deg); transform-origin:0 0; border:1px solid #a7a38e;
+  border-radius:2px 6px 6px 2px; padding:16px; text-align:left; color:#434e3d; cursor:pointer;
+  background:linear-gradient(90deg,#665e4680,#fffce340 3%,#6e674c8c 5.5%,#fffef097 6.4%,transparent 9%),
+    linear-gradient(145deg,#d9d6c6c4,#c6c1aeb8),#d3cdbb var(--paper-grain) center/240px;
+  box-shadow:inset 1px 1px 1px #fff9dcac,inset -1px -1px 1px #847a5e6b,2px 2px 1px #dfd9c3,3px 4px 2px #807760,4px 6px 7px #20160952;
+}
 .planner-pull span { display:block; font:8px var(--sans); letter-spacing:.3em; }
 .planner-pull strong { display:block; margin-top:22px; font:19px/1.5 var(--serif); letter-spacing:.15em; }
 .planner-entry-actions { position:relative; z-index:60; text-align:center; padding:10px; }

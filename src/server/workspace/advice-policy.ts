@@ -1,3 +1,10 @@
+/**
+ * 文件作用：从日刊快照提取私人摄影建议的事实与约束，检查生成文本的时态、题材叙述和知识引用。
+ *
+ * 模块调用关系：
+ * - 上游调用方：workspace/advice 执行建议校验，评估脚本 replay_unseen_prose.ts 引用免责声明检测。
+ * - 下游依赖：domain/workspace/advice 定义建议契约，domain/time 计算上海日期，workspace/knowledge 生成引用键与证据引用。
+ */
 import "server-only";
 import type { Genre } from "../../domain/types";
 import { shanghaiDate, windowStatus } from "../../domain/time";

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：把逐时天气、已有推荐和风险拼成短句，供日刊逐小时浏览。
+ *
+ * 模块调用关系：
+ * - 上游调用方：content/interpret/index 调用并转导出 hourSentence。
+ * - 下游依赖：hour-conditions 提供降水、风和风险短句，genres 提供题材名与降水窗口判断，levels 提供风力分档，domain/photography/shared 提供读数和时间格式化。
+ */
 import type { Genre, GenreAdvice, Hour, RiskNote } from "../../domain/types";
 import { present, timeLabel } from "../../domain/photography/shared";
 import { GENRE_NAMES, rainy } from "./genres";

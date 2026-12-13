@@ -1,3 +1,10 @@
+/**
+ * 文件作用：对日刊大产物进行内容寻址与压缩存储，读取时校验摘要并还原逻辑天气证据。
+ *
+ * 模块调用关系：
+ * - 上游调用方：journal/store 和 store/recovery 读写产物，generation/persistence 实现分析编码接口。
+ * - 下游依赖：store/contracts 提供公开数据校验与稳定摘要，domain/schemas/evidence 校验证据，Node.js zlib 压缩和解压。
+ */
 import 'server-only';
 import { gzip, gunzip } from 'node:zlib';
 import { promisify } from 'node:util';

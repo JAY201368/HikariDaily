@@ -1,3 +1,10 @@
+/**
+ * 文件作用：日刊的 PostgreSQL 持久化核心，管理地点、天气检查、生成租约、候选和已发布版本，并在事务中核验发布资格。
+ *
+ * 模块调用关系：
+ * - 上游调用方：generation/store 创建专用实例，briefing-service/shared-service 与 runtime/weather-recovery 使用其辅助接口。
+ * - 下游依赖：workspace/db 提供连接，artifacts、reuse 与 diagnostics 管理产物、复用及诊断，model/config 与 workspace/knowledge 核验配置版本和知识生效状态。
+ */
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';

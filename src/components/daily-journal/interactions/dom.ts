@@ -1,3 +1,11 @@
+/**
+ * 文件作用：提供日刊原生交互共用的 DOM 查询、事件作用域、惰性克隆、焦点启停和阅读锚点工具。
+ *
+ * 模块调用关系：
+ * - 上游调用方：runtime.ts 及 detail-dialog、instrument-controls、paper-scene、peer-reader 使用。
+ * - 下游依赖：无项目内部依赖，使用浏览器 DOM API。
+ */
+
 export function $<T extends Element = HTMLElement>(selector: string, root: Document | Element = document): T {
   const node = root.querySelector<T>(selector);
   if (!node) throw new Error(`Missing journal node: ${selector}`);
@@ -15,10 +23,12 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''
   return node;
 }
 
-export type Listen = <K extends keyof GlobalEventHandlersEventMap>(
+type JournalEvents = DocumentEventMap & WindowEventHandlersEventMap;
+
+export type Listen = <K extends keyof JournalEvents>(
   target: EventTarget,
   type: K,
-  callback: (event: GlobalEventHandlersEventMap[K]) => void,
+  callback: (event: JournalEvents[K]) => void,
   options?: AddEventListenerOptions,
 ) => void;
 
@@ -34,7 +44,7 @@ export const clamp = (value: number, min = 0, max = 1) => Math.max(min, Math.min
 
 export function cloneInert(node: Element) {
   const clone = node.cloneNode(true) as HTMLElement;
-  for (const child of [clone, ...$$('*', clone)]) {
+  for (const child of [clone, ...$$('[id],[for],[aria-labelledby],button,a,input,select,textarea,[tabindex]', clone)]) {
     child.removeAttribute('id');
     child.removeAttribute('for');
     child.removeAttribute('aria-labelledby');
@@ -46,8 +56,9 @@ export function cloneInert(node: Element) {
 }
 
 export function activate(node: HTMLElement, active: boolean) {
-  node.inert = !active;
-  node.setAttribute('aria-hidden', String(!active));
+  if (node.inert !== !active) node.inert = !active;
+  const hidden = String(!active);
+  if (node.getAttribute('aria-hidden') !== hidden) node.setAttribute('aria-hidden', hidden);
 }
 
 export type ReadingAnchor = { key: string; offset: number };

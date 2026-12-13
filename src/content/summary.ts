@@ -1,3 +1,10 @@
+/**
+ * 文件作用：生成基础摄影简报摘要。复用解读层的风险优先标题和天气分段，汇总气温范围、各题材拍摄时间及预报缺项、时效和分歧。
+ *
+ * 模块调用关系：
+ * - 上游调用方：domain/photography/index 在组装基础摄影分析时调用 createSummary。
+ * - 下游依赖：content/interpret 提供标题、时段和题材名称，domain/photography/shared 提供时段格式化、指标可用性、分歧判断与去重，domain/types 定义摘要结构。
+ */
 import type { Hour, GenreAdvice, Summary } from "../domain/types";
 import { hasConflict, present, rangeLabel, unique } from "../domain/photography/shared";
 import type { Interpretation } from "./interpret";

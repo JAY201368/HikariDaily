@@ -1,3 +1,10 @@
+/**
+ * 文件作用：维护日刊固定地点清单，同步省会地点并将有效访问登记为当期检查。
+ *
+ * 模块调用关系：
+ * - 上游调用方：简报导航登记、日刊 HTTP 和调度器，以及 worker 的 cron 与状态脚本。
+ * - 下游依赖：geocoding 的 provider 与 upstream 提供后台地点解析，store/contracts 统一日界，generation/store 提供登记接口。
+ */
 import 'server-only';
 import { z } from 'zod';
 import type { SourceTarget } from '../../../domain/normalization';

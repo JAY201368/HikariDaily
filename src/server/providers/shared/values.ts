@@ -1,3 +1,10 @@
+/**
+ * 文件作用：提供气象供应商共用的目标与数值校验、快照来源字段和不可用结果构造。
+ *
+ * 模块调用关系：
+ * - 上游调用方：MET、GFS、CAMS 适配器、shared/open-meteo 和 cache/met-forecast-store。
+ * - 下游依赖：domain/schemas 与 domain/normalization/snapshot 提供模式与快照，shared/http 提供 HTTP 结果类型。
+ */
 import "server-only";
 import { z } from "zod";
 import { WeatherCodeSchema } from "../../../domain/schemas";

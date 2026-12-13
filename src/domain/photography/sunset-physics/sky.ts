@@ -1,3 +1,10 @@
+/**
+ * 文件作用：将可见天空按方位与仰角分区，在每格的立体角中点取样，沿观测与太阳光路评估各云层的单次散射。按天空格和方向汇总辐亮度及已知覆盖。
+ *
+ * 模块调用关系：
+ * - 上游调用方：sunset-physics/index 逐帧调用 assessSky。
+ * - 下游依赖：domain/solar 计算云层位置的太阳方向，geometry 构造空间光路，evidence 提供云层边界，optics 追踪消光和估计辐亮度，types 与 ../evidence-sampling 提供输出类型及去重。
+ */
 import { calculateSolarPosition } from "../../solar";
 import { uniqueStrings } from "../evidence-sampling";
 import { layerBounds, type FieldContext } from "./evidence";

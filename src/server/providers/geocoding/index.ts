@@ -1,3 +1,10 @@
+/**
+ * 文件作用：地理编码运行入口，按环境选择缓存后端，组装固定上游并暴露地点搜索与解析。
+ *
+ * 模块调用关系：
+ * - 上游调用方：简报、摄影能力、日刊地点维护与 location-service。
+ * - 下游依赖：source-loader/config 读取后端配置，cache/postgres-source-store 与 cache/vercel-source-store 提供共享缓存，geocoding/cache、upstream、provider 负责加载与领域转换。
+ */
 import "server-only";
 import { createPostgresLocationStore } from "../../cache/postgres-source-store";
 import { createVercelLocationStore } from "../../cache/vercel-source-store";

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：把简报失败码映射为稳定的公开错误响应。
+ *
+ * 模块调用关系：
+ * - 上游调用方：shared-service 构造失败响应，briefing-service/index 转出对应接口。
+ * - 下游依赖：shared/journal-read 提供失败结果类型。
+ */
 import "server-only";
 import type { JournalReadResult, SharedJournalRead } from "../../shared/journal-read";
 

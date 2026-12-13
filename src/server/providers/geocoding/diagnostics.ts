@@ -1,3 +1,10 @@
+/**
+ * 文件作用：统一地理编码诊断事件，解析地点供应商的 Retry-After 时间。
+ *
+ * 模块调用关系：
+ * - 上游调用方：geocoding/cache 与 upstream 记录事件，transport 引用事件类型，adapter 转出接口。
+ * - 下游依赖：cache/source-store 提供通用重试时间计算。
+ */
 import "server-only";
 import { retryAfterTime } from "../../cache/source-store";
 

@@ -1,3 +1,11 @@
+/**
+ * 文件作用：生成日刊的太阳时刻、天空和拍摄机会时间轴，以及晚霞方向、云层仰角、热图和光照图表。
+ *
+ * 模块调用关系：
+ * - 上游调用方：adapter.ts、instrument-controls.ts 及 editorial、instruments、light-sunset、schedule 使用。
+ * - 下游依赖：domain/schemas/primitives 与 content/journal/genres 提供角度和题材约定，html、format 和 windows 处理展示数据，shared/journal-read 提供数据类型。
+ */
+
 import { DAY_MS } from '../../../domain/schemas/primitives';
 import type { ReadableJournal, SharedJournalRead } from '../../../shared/journal-read';
 import { genreNames, genres } from '../../../content/journal/genres';
@@ -69,7 +77,7 @@ export function journalSkyTimelineHtml(journal: ReadableJournal, selectedHour: n
     return `<button type="button" class="sky-timeline tl-grid-aligned" data-detail="hours" aria-label="${e(aria)}" aria-description="${marker.label}">
 <span class="tl-solar-strip" aria-hidden="true">${solarLabels.map(item => item.html).join('')}</span>
 <span class="tl-rail" aria-hidden="true">光线</span><span class="tl-light" aria-hidden="true">${light}</span>
-<span class="tl-rail" aria-hidden="true">天色</span><span class="tl-sky" aria-hidden="true">${sky}<b class="tl-now" style="left:${percent(now)}" data-now-pct="${now}" title="现在 ${e(time(projectedAt))}"></b><b class="tl-selected" data-timeline-selected data-selected-hour="${marker.label}" title="${marker.label}" style="left:${marker.left}"></b></span>
+<span class="tl-rail" aria-hidden="true">天色</span><span class="tl-sky" aria-hidden="true">${sky}<b class="tl-now" style="left:${percent(now)}" data-now-pct="${now}" title="现在 ${e(time(projectedAt))}"></b><b class="tl-selected" data-timeline-selected data-selected-hour="${marker.label}" title="${marker.label}" style="left:${marker.left}"></b><span class="tl-hover-guide" hidden aria-hidden="true"><b class="tl-hover-line"></b><span class="tl-hover-tag"></span></span></span>
 <span class="tl-ticks" aria-hidden="true">${[0, 6, 12, 18, 24].map(hour => `<span style="left:${hour / 24 * 100}%">${String(hour).padStart(2, '0')}</span>`).join('')}</span>
 </button>`;
 }

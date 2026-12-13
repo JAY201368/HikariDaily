@@ -1,3 +1,10 @@
+/**
+ * 文件作用：导出日刊专用逻辑备份并验证多代格式；将恢复数据隔离导入并核对候选和发布引用。
+ *
+ * 模块调用关系：
+ * - 上游调用方：当前业务源码与脚本无直接调用；journal-runtime、journal-store 等契约测试调用导出和恢复接口。
+ * - 下游依赖：store/artifacts 解码产物，store/reuse 校验天气和复用凭据，model/config 与 workspace/knowledge 核对恢复时的外部权威记录。
+ */
 import 'server-only';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';

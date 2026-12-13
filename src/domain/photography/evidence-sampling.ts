@@ -1,3 +1,11 @@
+/**
+ * 文件作用：按采样点和时间提取天气证据，按字段、单位及时间语义筛选有效读数，并提供确定性选择、标识和去重。
+ *
+ * 模块调用关系：
+ * - 上游调用方：evidence-analysis、evidence-light、evidence-opportunities、evidence-windows 与 sunset-physics 下的证据、光路和投影模块复用。
+ *   server/briefing-service/weather-view、server/journal/generation/knowledge 和 server/source-loader/place-evidence 也直接取样或生成标识。
+ * - 下游依赖：domain/schemas/evidence 定义天气序列和样本类型，domain/time 格式化北京时间，evidence-types 定义证据时间区间。
+ */
 import type { EvidenceSample, EvidenceSeries, WeatherEvidence } from "../schemas/evidence";
 import { shanghaiIso } from "../time";
 import type { EvidenceRange } from "./evidence-types";

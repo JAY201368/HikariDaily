@@ -1,3 +1,11 @@
+/**
+ * 文件作用：按摄影题材呈现建议等级、可拍时段、风险及知识依据，将日刊分析结果组装为建议详情。
+ *
+ * 模块调用关系：
+ * - 上游调用方：editorial.ts 使用题材状态，view.ts 分派并导出建议详情。
+ * - 下游依赖：evidence-opportunities 和 windows 整理机会，schedule、detail-shell、format 与 html 生成时段表、证据和排版，content/journal/genres 提供题材术语。
+ */
+
 import { genreNames } from '../../../content/journal/genres';
 import { PHOTOGRAPHY_GOALS } from '../../../domain/photography/evidence-opportunities';
 import type { Genre } from '../../../domain/types';

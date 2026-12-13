@@ -26,7 +26,7 @@
    - 共享读响应带 `Cache-Control: no-store`。内置控制器的 GET 不附 `cache: "no-store"` 请求选项，以免本地开发时绕过服务端地点 Data Cache。
    - React 接入方式：直接用 `useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)` 订阅状态快照。
 2. **拍摄计划本双层存储与能力桥**：`src/components/shooting-planner/storage.ts` + `capabilities.ts`
-   - 导出 `PlannerStorage`、`purgePlannerAccount`、`registerPlannerCapabilities`、`getActivePlannerCapabilities`。
+   - 导出 `PlannerStorage`、`purgePlannerAccount`、`registerPlannerCapabilities`、`getActivePlannerCapabilities`。启用账户同步时自动初始化会话，访客在接近或打开计划本、收录资料时按需初始化。能力桥在当前会话就绪后注册。
    - 内置能力：IndexedDB（`hikari-shooting-planner` v2）本机持久保存、访客（`guest`）与多登录账户（`ownerId`）严格分区、SHA-256 去重原图存储与 `URL.createObjectURL` 水合、900ms 防抖自动上传图片并按 `baseVersion + operationId` 幂等同步至服务端、多窗口本机 `clock` CAS 与多设备 `revision` 冲突合并（`merge()`）、访客草稿一键导入账户（`importGuest()`）。
 
 ---
@@ -47,7 +47,7 @@ import { registerBriefingNavigation } from "../server/briefing-service/navigatio
 1. **先登记真实导航，再读取日刊**：
    - 当 `typeof params.place === "string"` 时，先调用 `await registerBriefingNavigation(params.place, navigationHeaders)`，再调用 `await getBriefing(params.place)`。
    - `registerBriefingNavigation` 识别 `Sec-Fetch-Mode: navigate` 或 `Sec-Fetch-Dest: document`，并排除 RSC 及携带预取头的请求。只有用户真实打开页面才会续期该地点 **72 小时后台活跃窗口**并唤醒后台生成队列；预取或 API 轮询不会误续期。
-   - 客户端入口接收 `initialVisitRegistered` 并传入控制器的 `visitRegistered`，避免水合后重复发一次 `/api/journal/visit`。
+   - 客户端入口接收 `initialVisitRegistered` 并传入控制器的 `visitRegistered`，避免水合后重复发一次 `/api/journal/visit`。已登记且成功返回的同地点日刊从 `projectedAt` 起算刷新间隔。水合时若已跨过拍摄窗口、刊期或北京时间零点，或已到刷新时间，立即重读。
 2. **参数容错**：
    - `params.place === undefined`：未选地点空态（**严禁调用 `getBriefing`**，也不得渲染任何虚构天气数值或单位）。
    - `Array.isArray(params.place)`（如 `?place=a&place=b`）：直接判定 `briefingFailure("INVALID_LOCATION")`，不调用 `getBriefing`。

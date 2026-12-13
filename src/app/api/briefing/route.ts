@@ -1,3 +1,11 @@
+/**
+ * 文件作用：读取指定地点的逐光日刊，对 place 参数做单值校验并返回不缓存的简报响应。
+ *
+ * 模块调用关系：
+ * - 上游调用方：Next.js App Router 的 GET /api/briefing，由 briefing-client/controller.ts 读取和刷新日刊。
+ * - 下游依赖：server/briefing-service 提供 getBriefing 和无效地点的错误结果。
+ */
+
 import { briefingFailure, getBriefing } from "../../../server/briefing-service";
 
 export const runtime = "nodejs";

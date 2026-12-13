@@ -1,3 +1,11 @@
+/**
+ * 文件作用：定义逐光日刊的根文档结构、中文语言、站点元数据和视口配置。
+ *
+ * 模块调用关系：
+ * - 上游调用方：Next.js App Router 将各页面渲染为根布局的子内容。
+ * - 下游依赖：globals.css 提供站点全局样式。
+ */
+
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 

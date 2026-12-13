@@ -1,3 +1,10 @@
+/**
+ * 文件作用：沿太阳或观测方向追踪球形大气光路，累积瑞利散射、气溶胶和云的分波段消光，并检查地形与地球遮挡。将三波段相对辐亮度转成颜色及着色分值。
+ *
+ * 模块调用关系：
+ * - 上游调用方：sky 评估云层受光至观测者的路径和相对辐亮度。
+ * - 下游依赖：geometry 提供射线、坐标及最近半径计算，evidence 提供层界与云消光，../evidence-sampling 去重证据标识，types 定义路径和光谱结构。
+ */
 import { uniqueStrings } from "../evidence-sampling";
 import { cloudExtinction, layerBounds, type FieldContext } from "./evidence";
 import { add, coordinates, dot, minimumRadius, norm, scale, type Vec3 } from "./geometry";

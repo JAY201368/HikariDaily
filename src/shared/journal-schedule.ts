@@ -1,3 +1,11 @@
+/**
+ * 文件作用：集中定义北京时间晨刊与午刊的时点、晨刊前访问检查时段及天气有效期，统一服务端调度和前端刊期显示。
+ *
+ * 模块调用关系：
+ * - 上游调用方：server/journal 的 scheduler、reader、store 和 runtime/weather-recovery 使用时点及有效期。journal-read 和日刊前端使用刊期定义与标签。
+ * - 下游依赖：无项目内部依赖，使用 Zod 与原生日期运算。
+ */
+
 import { z } from 'zod';
 
 export const EditionSlotSchema = z.enum(['morning', 'afternoon']);

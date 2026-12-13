@@ -1,4 +1,12 @@
 "use client";
+/**
+ * 文件作用：为日刊和计划本维护同一客户端账户与模型配置状态，提供登录入口、账户菜单及设置弹窗。
+ *
+ * 模块调用关系：
+ * - 上游调用方：daily-journal/index.tsx 挂载提供者和账户按钮，shooting-planner/index.tsx 与 account/settings.tsx 消费账户上下文。
+ * - 下游依赖：api 与 navigation 负责请求和身份跳转，settings 提供面板，shooting-planner/storage 清理账户副本，shared 下的焦点和弹窗工具管理交互。
+ */
+
 import { trackFocusModality } from '../shared/focus-modality';
 import { lockModalPage, unlockModalPage } from "../shared/modal-lock";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";

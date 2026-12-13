@@ -1,3 +1,10 @@
+/**
+ * 文件作用：提供有容量上限的进程内 LRU 缓存，供日刊读版复用近期读取结果。
+ *
+ * 模块调用关系：
+ * - 上游调用方：journal/reader 与 journal/store。
+ * - 下游依赖：无内部模块依赖，使用 Map 保存访问顺序。
+ */
 export class LruCache<K, V> {
   private readonly entries = new Map<K, V>();
 

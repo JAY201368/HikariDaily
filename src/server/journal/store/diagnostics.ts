@@ -1,3 +1,10 @@
+/**
+ * 文件作用：统一日刊生成尝试的阶段、故障和目标变化诊断，并将事件追加到尝试记录。
+ *
+ * 模块调用关系：
+ * - 上游调用方：日刊生成、调度与存储模块，以及 scripts/journal-worker.ts。
+ * - 下游依赖：store/contracts 校验公开数据，model/errors 识别站点模型错误，domain/schemas/primitives 提供基础约束。
+ */
 import 'server-only';
 import { z } from 'zod';
 import type { PoolClient } from 'pg';

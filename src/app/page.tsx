@@ -1,3 +1,11 @@
+/**
+ * 文件作用：服务端解析首页地点和题材，登记初始访问并读取日刊，将首屏快照交给客户端。
+ *
+ * 模块调用关系：
+ * - 上游调用方：Next.js App Router 渲染 /。
+ * - 下游依赖：domain/schemas 校验题材，server/briefing-service 及其 navigation 子模块读取简报和登记访问，daily-journal/index.tsx 接管展示。
+ */
+
 import { GenreSchema } from "../domain/schemas";
 import { getBriefing, briefingFailure } from "../server/briefing-service";
 import { headers } from "next/headers";

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：按源识别雷雨、大雨、大风和空气质量风险，再汇总到小时。户外推荐资格还检查冻雨与更严格的阵风条件，并保留触发来源。
+ *
+ * 模块调用关系：
+ * - 上游调用方：hour-risks、windows、evidence-windows 和 content/advice 评估风险或推荐资格，domain/photography/index 转导出规则，content/interpret/levels 与 components/daily-journal/journal/window-detail 复用阈值。
+ * - 下游依赖：content/interpret/hazard-words 提供风险标记文案，shared 提供读数、冻雨和去重工具，domain/normalization 与 domain/types 提供逐源输入及风险类型。
+ */
 import { HAZARD_WORDS } from "../../content/interpret/hazard-words";
 import type { NormalizedHour, SourceRiskInput } from "../normalization";
 import type { RiskNote } from "../types";

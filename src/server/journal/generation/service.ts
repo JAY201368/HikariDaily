@@ -1,3 +1,10 @@
+/**
+ * 文件作用：从天气证据计算摄影条件和晚霞物理分析，生成版本标识，并投影可在读版时更新的拍摄结果。
+ *
+ * 模块调用关系：
+ * - 上游调用方：generation/store、简报和摄影能力服务、读版器、调度器与 runtime/preparation。
+ * - 下游依赖：domain/photography 的 evidence-analysis、sunset-physics 和 fusion 计算与投影结果，generation/contracts 校验分析产物，generation/knowledge 提供知识引用。
+ */
 import 'server-only';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';

@@ -1,3 +1,11 @@
+/**
+ * 文件作用：定义计划本 Shadow DOM 的静态骨架，包括封面、目录、可翻页区域、编辑弹窗及图片批注工具。
+ *
+ * 模块调用关系：
+ * - 上游调用方：shooting-planner/index.tsx 注入模板，runtime.js 根据骨架节点挂载交互。
+ * - 下游依赖：无项目内部模块导入，模板标记与计划本运行时及 public/planner/planner.css 配套。
+ */
+
 export const plannerHtml = `<div class="planner-app">  <main class="workspace" aria-label="拍摄计划本">
     <div class="book-viewport" id="book-viewport">
       <div class="book-scene" id="book-scene">
@@ -15,7 +23,7 @@ export const plannerHtml = `<div class="planner-app">  <main class="workspace" a
           <nav class="section-tabs" id="section-tabs" aria-label="计划栏目"></nav>
           <div class="ribbon" aria-hidden="true"></div>
         </div>
-        <div class="cover" id="cover" hidden>
+        <div class="cover" id="cover" hidden inert aria-hidden="true">
           <div class="cover-front-face">
           <button id="open-book" aria-label="打开拍摄计划本，查看目录">
             <span class="cover-imprint">逐光</span>

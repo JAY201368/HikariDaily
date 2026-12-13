@@ -1,3 +1,10 @@
+/**
+ * 文件作用：编制 V3 主编润色请求，逐单元校验并应用可接受的修订。
+ *
+ * 模块调用关系：
+ * - 上游调用方：v3/engine 在作者稿完成后调用。
+ * - 下游依赖：v3/contracts 定义主编响应，v3/validate 核验单元和文本，journal/store/contracts 校验公开载荷。
+ */
 import { z } from 'zod';
 import { assertPublicJson } from '../../store/contracts';
 import { genres, ChiefEditorResponseSchema, FrontPageDispatchSchema, GenreColumnSchema, type StablePrefixV3, type UnitDraft, type UnitId } from './contracts';

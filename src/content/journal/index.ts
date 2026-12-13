@@ -1,3 +1,10 @@
+/**
+ * 文件作用：根据天气证据、摄影与晚霞分析、融合结果和可选知识引用构建纯数据日刊。整理题材目标、时间线、晚霞、风险和来源，并提供北京时间区间格式化。
+ *
+ * 模块调用关系：
+ * - 上游调用方：server/briefing-service/shared-service 与 server/journal 的 generation、reader、runtime/preparation 组装或读取日刊，components/daily-journal/journal/format 复用时间格式化。
+ * - 下游依赖：domain/photography/fusion 将融合推荐投影到窗口，domain/time 判断跨日，server/journal/generation/contracts 定义日刊输入输出类型。
+ */
 import { shanghaiDate } from '../../domain/time';
 import { projectFusedWindows, type FusionResult } from '../../domain/photography/fusion';
 import type { JournalContent, KnowledgeSelection, ModelArtifact } from '../../server/journal/generation/contracts';

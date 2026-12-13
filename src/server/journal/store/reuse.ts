@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义天气与计算输入的复用契约，验证加载凭据并重建当前天气证据，保留原始模型产物。
+ *
+ * 模块调用关系：
+ * - 上游调用方：journal/store、store/recovery、store/runtime 和 generation/persistence，调度与适用性模块也引用类型。
+ * - 下游依赖：source-loader/validation 校验加载凭据，cache/evidence-key 重算证据标识，domain/photography 提供模型参数约束。
+ */
 import 'server-only';
 import { z } from 'zod';
 import { SolarEventsSchema } from '../../../domain/schemas';

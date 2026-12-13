@@ -1,4 +1,11 @@
-/** Page-local coordination. No private content or persisted HTML crosses this boundary. */
+/**
+ * 文件作用：在当前页面协调手册、订阅单与计划本的开合顺序，并提供位移和动效工具。协调数据限于物件状态与触发元素。
+ *
+ * 模块调用关系：
+ * - 上游调用方：daily-journal/runtime.ts、interactions/peer-reader.ts、shooting-planner/index.tsx 和 cover-motion.ts 调用。
+ * - 下游依赖：无项目内部依赖，使用浏览器动画与页面事件。
+ */
+
 export type PeerObject = 'handbook' | 'subscription' | 'planner';
 export type PeerPhase = 'docked' | 'extracting' | 'travelling' | 'opening' | 'reading';
 type Handler = { open: (trigger: HTMLElement | null, immediate: boolean) => Promise<void>; close: (immediate: boolean) => Promise<void> };
@@ -48,4 +55,25 @@ export function dockLift(node:HTMLElement){
   // Translate in parent CSS pixels, outside the small object's local scale.
   matrix.f-=Math.max(node.offsetHeight*Math.hypot(matrix.c,matrix.d)+45,160);
   return {pose,raised:matrix.toString()};
+}
+
+export function liftedCover(trigger: HTMLElement) {
+  const matrix = new DOMMatrix(getComputedStyle(trigger).transform);
+  return { box: trigger.getBoundingClientRect(), angle: Math.atan2(matrix.b, matrix.a) };
+}
+
+// Travel is measured in viewport coordinates. Convert through the scaled book
+// scene and account for the bounding box of the tilted cover in the pocket.
+export async function travelBookCover(cover: HTMLElement, lifted: ReturnType<typeof liftedCover>, opening: boolean, immediate: boolean) {
+  const { box, angle } = lifted;
+  const target = cover.getBoundingClientRect();
+  if (!target.width || !target.height || !box.width || !box.height) return;
+  const cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle));
+  const width = (box.width * cos - box.height * sin) / (cos * cos - sin * sin);
+  const height = (box.height * cos - box.width * sin) / (cos * cos - sin * sin);
+  const x = (box.x + box.width / 2 - target.x - target.width / 2) * cover.offsetWidth / target.width;
+  const y = (box.y + box.height / 2 - target.y - target.height / 2) * cover.offsetHeight / target.height;
+  const pocket = { transformOrigin: 'center', transform: `translate(${x}px,${y}px) rotate(${angle}rad) scale(${width / target.width},${height / target.height})` };
+  const desk = { transformOrigin: 'center', transform: 'none' };
+  await objectMotion(cover, opening ? [pocket, desk] : [desk, pocket], 260, immediate);
 }

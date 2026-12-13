@@ -1,3 +1,10 @@
+/**
+ * 文件作用：提供共享 PostgreSQL 连接池、查询和事务，并为工作区写入提供账户级锁。
+ *
+ * 模块调用关系：
+ * - 上游调用方：工作区的身份、模型、知识、计划本和迁移模块，以及日刊、天气缓存与运维脚本。
+ * - 下游依赖：使用 pg 驱动，workspace/errors 报告数据库不可用。
+ */
 import "server-only";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { unavailable, unauthorized } from "./errors";

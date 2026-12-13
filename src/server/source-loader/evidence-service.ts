@@ -1,3 +1,10 @@
+/**
+ * 文件作用：生产天气证据加载的入口，分区获取并验证天气，使用共享租约、预报元数据、配额和缓存组装证据及校验凭据。
+ *
+ * 模块调用关系：
+ * - 上游调用方：source-loader/place-evidence 发起地点级请求，source-loader/index 转出工厂与接口。
+ * - 下游依赖：cache/weather-runtime 与 met-forecast-store 提供持久化，weather-evidence 的分区、请求与适配模块处理供应商数据，metadata、met-retention 和 validation 负责验证及保留。
+ */
 import "server-only";
 import { z } from "zod";
 import { EvidenceFailureSchema, EvidenceSeriesSchema, EvidenceRunSchema, SamplingPlanSchema, WeatherEvidenceSchema, WEATHER_EVIDENCE_VERSION, type EvidenceSeries, type WeatherEvidence } from "../../domain/schemas/evidence";

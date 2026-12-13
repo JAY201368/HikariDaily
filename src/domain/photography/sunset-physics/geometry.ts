@@ -1,3 +1,10 @@
+/**
+ * 文件作用：提供球形地球上的坐标、向量、地平与射线计算，以及从位势高度到几何高度的转换。在球心投影平面上用 Delaunay 三角网求空间插值权重。
+ *
+ * 模块调用关系：
+ * - 上游调用方：sunset-physics/index 布设采样点，evidence 定位天气柱，optics 和 sky 构造、追踪光路。
+ * - 下游依赖：仅从本目录 types 引入坐标类型，运行时使用纯数学运算。
+ */
 import type { Coordinates } from "./types";
 export type Vec3 = [number, number, number];
 export const rad = (x: number) => x * Math.PI / 180;

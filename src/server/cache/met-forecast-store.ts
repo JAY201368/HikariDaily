@@ -1,3 +1,10 @@
+/**
+ * 文件作用：维护 MET 预报的逐日保留记录与 HTTP 验证状态，使用租约栅栏保护合并写入。
+ *
+ * 模块调用关系：
+ * - 上游调用方：source-loader/met-retention 执行读写，evidence-service 与 source-loader/index 注入存储实现。
+ * - 下游依赖：workspace/db 和 weather-runtime 提供连接与事务，domain/time 计算上海日界，providers/shared/http 与 values 提供 HTTP 元数据和目标校验。
+ */
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import type { Pool } from "pg";

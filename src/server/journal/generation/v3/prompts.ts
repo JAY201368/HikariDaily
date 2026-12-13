@@ -1,3 +1,10 @@
+/**
+ * 文件作用：为 V3 作者的头版与各题材栏目编制任务提示和结构化响应模式，包含夜版写作约束。
+ *
+ * 模块调用关系：
+ * - 上游调用方：v3/engine 构造作者请求，v3/director 复用响应模式生成工具。
+ * - 下游依赖：fact-projection 提供事实标签，v3/contracts 提供写作单元与响应约束。
+ */
 import { genreLabels } from '../fact-projection';
 import { z } from 'zod';
 import { FrontPageDispatchSchema, GenreColumnSchema, type EditorialTiming, type Genre, type StablePrefixV3, type UnitId } from './contracts';

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：按批清理过期的天气缓存与运行账目，并从只读快照统计存储量。
+ *
+ * 模块调用关系：
+ * - 上游调用方：scripts/journal-worker.ts 执行清理，scripts/journal-worker-status.ts 读取统计。
+ * - 下游依赖：weather-runtime 提供事务封装，domain/schemas/primitives 提供保留期所需的时间单位。
+ */
 import "server-only";
 import type { Pool } from "pg";
 import { DAY_MS, HOUR_MS } from "../../domain/schemas/primitives";

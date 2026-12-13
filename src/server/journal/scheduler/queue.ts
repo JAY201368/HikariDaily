@@ -1,3 +1,10 @@
+/**
+ * 文件作用：维护生成队列、全站执行互斥、重试时点与发布时间，核验发布目标仍然有效。
+ *
+ * 模块调用关系：
+ * - 上游调用方：journal/scheduler、scripts/journal-worker.ts 与 scripts/journal-worker-status.ts。
+ * - 下游依赖：eligibility 提供任务筛选条件，jobs/policy 提供退避规则，store/contracts 与 diagnostics 处理状态和故障，generation/store 提供访问接口。
+ */
 import 'server-only';
 import type { PoolClient } from 'pg';
 import { CURRENT_JOB_ELIGIBILITY_SQL, CURRENT_REFRESH_ELIGIBILITY_SQL } from './eligibility';

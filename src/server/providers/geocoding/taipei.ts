@@ -1,3 +1,10 @@
+/**
+ * 文件作用：保存经核验的台北 GeoNames 固定记录，并识别台北查询词与记录。
+ *
+ * 模块调用关系：
+ * - 上游调用方：geocoding/provider 执行固定地点处理，normalization 识别地点记录。
+ * - 下游依赖：无内部模块依赖。
+ */
 import 'server-only';
 /** Fixed GeoNames record verified by T10P. These are geographical source facts;
  * Location.timezone continues to express the product's Asia/Shanghai day boundary. */

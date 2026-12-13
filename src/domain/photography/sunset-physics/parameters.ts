@@ -1,3 +1,10 @@
+/**
+ * 文件作用：维护物理晚霞模型的默认参数及验证版本，检查采样和物理参数约束，并按阈值把着色分值转换为一至五级。
+ *
+ * 模块调用关系：
+ * - 上游调用方：sunset-physics/index 校验并转导出参数，time-projection 评定剩余窗口等级，server/journal/generation/persistence 和 store/reuse 引用验证版本。
+ * - 下游依赖：本目录 types 提供物理模型参数及等级类型。
+ */
 import type { PhysicalSunsetParameters, SunsetLevel } from "./types";
 export const PHYSICAL_SUNSET_PARAMETER_VALIDATION_VERSION = "physical-sunset-parameter-validation-v2" as const;
 

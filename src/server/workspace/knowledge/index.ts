@@ -1,3 +1,10 @@
+/**
+ * 文件作用：管理公开摄影知识正文、检索排名、来源导入与撤回，以及发布或返回建议前的来源生效校验。
+ *
+ * 模块调用关系：
+ * - 上游调用方：日刊生成、读版和存储模块，工作区建议与公开检索，以及 scripts/workspace-knowledge.ts。
+ * - 下游依赖：domain/workspace/knowledge 定义资料和引用结构，db 执行事务及查询，errors 统一工作区错误。
+ */
 import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { knowledgeImportSchema, type KnowledgeContext, type KnowledgeEvidence, type KnowledgeReference } from "../../../domain/workspace/knowledge";

@@ -1,3 +1,11 @@
+/**
+ * 文件作用：提供领域层共用的坐标、绝对时间、日期、区间、目标与 MET 留存校验，以及北京时间和时间单位常量。
+ *
+ * 模块调用关系：
+ * - 上游调用方：domain/schemas 的 index、evidence 及 domain/time、domain/solar、domain/normalization 调用基础契约。
+ *   server/cache、server/source-loader、server/journal/store 等服务端模块复用，components/daily-journal/journal/graphics 和 content/interpret/periods 共享常量。
+ * - 下游依赖：无项目内部依赖，使用 Zod 定义基础校验。
+ */
 import { z } from "zod";
 
 export const PRODUCT_TIMEZONE = "Asia/Shanghai" as const;

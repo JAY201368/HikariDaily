@@ -1,3 +1,11 @@
+/**
+ * 文件作用：把手册的胶卷类型和感光度建议配成可读标签及胶卷图示，列出与建议类别相符的示例。
+ *
+ * 模块调用关系：
+ * - 上游调用方：editorial.ts 在渲染摄影手册栏目时调用。
+ * - 下游依赖：shared/journal-editorial 提供胶卷建议字段的类型。
+ */
+
 import type { GenreColumn } from '../../../shared/journal-editorial';
 
 type FilmStock = { brand: string; name: string; speed: string; image: string };
@@ -41,7 +49,7 @@ export function filmIllustrationHtml(film: GenreColumn['film']): string {
  if (!examples.length) return '';
  // Labels and local image paths come from the authored catalogue, never API text.
  return `<div class="film-cans${examples.length > 1 ? ' film-cans--pair' : ''}">${examples.map(stock =>
-  `<img class="film-can" src="/films/illustrated/${stock.image}.webp" width="50" height="67" alt="${stock.brand} ${stock.name} ${stock.speed}" title="${stock.brand} ${stock.name} ${stock.speed}" decoding="async">`
+  `<img class="film-can" src="/films/illustrated/${stock.image}.webp" width="50" height="67" alt="${stock.brand} ${stock.name} ${stock.speed}" title="${stock.brand} ${stock.name} ${stock.speed}" loading="lazy" decoding="async">`
  ).join('')}</div>`;
 }
 

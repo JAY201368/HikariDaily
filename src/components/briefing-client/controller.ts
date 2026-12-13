@@ -1,7 +1,16 @@
+/**
+ * 文件作用：管理日刊客户端的地点、题材、小时选择与刷新状态，协调访问登记、轮询、取消和浏览器偏好。
+ *
+ * 模块调用关系：
+ * - 上游调用方：daily-journal/index.tsx 订阅读刊状态，delivery/location-picker.tsx 使用地点搜索。
+ * - 下游依赖：通过 app/api 的 briefing、locations 和 journal/visit 路由请求数据，使用 domain 的校验和时间工具及 shared/journal-read 的响应契约。
+ */
+
 import { z } from 'zod';
 import { GenreSchema, LocationSchema } from '../../domain/schemas';
 import { shanghaiDate, shanghaiDayBounds } from '../../domain/time';
 import { isReadableJournal, JournalReadEnvelopeSchema, type JournalReadResult } from '../../shared/journal-read';
+import { nextEditionSlotStartMs } from '../../shared/journal-schedule';
 import type { Genre } from '../../domain/types';
 
 export const MEMORY_KEY = 'hikari-daily.preferences.v1';
@@ -88,13 +97,21 @@ export class BriefingController {
     try { stored = runtime.readMemory(); } catch { /* Optional storage. */ }
     const selection = readSelection(runtime.readUrl(), stored);
     const changed = selection.place !== this.state.place;
-    this.update({ genre: selection.genre });
+    if (this.state.genre !== selection.genre) this.update({ genre: selection.genre });
     this.checkedAt ??= runtime.now();
     if (changed) this.changePlace(selection.place);
     this.remember(true);
     if (!changed) {
-      if (this.state.place !== null) void this.enterPlace(this.state.place);
-      else this.check();
+      const journal = this.state.result?.journal;
+      if (this.state.place === null) this.check();
+      else if (this.lastVisit?.status === 'succeeded' && this.state.result?.status === 200 &&
+          isReadableJournal(journal) && journal.location.id === this.state.place &&
+          !this.state.loading && this.checkedAt <= runtime.now()) {
+        // Anchor freshness to the server projection, including boundaries crossed
+        // while the document was in transit or the tab was hidden.
+        this.nextBoundary = Math.min(nextEditionSlotStartMs(this.checkedAt), ...this.boundaries(this.checkedAt));
+        this.check();
+      } else void this.enterPlace(this.state.place);
     }
     return () => this.stop();
   }
@@ -102,7 +119,7 @@ export class BriefingController {
   navigate() {
     if (!this.runtime) return;
     const selection = readSelection(this.runtime.readUrl());
-    this.update({ genre: selection.genre });
+    if (this.state.genre !== selection.genre) this.update({ genre: selection.genre });
     if (selection.place !== this.state.place) this.changePlace(selection.place);
     try { this.runtime.writeMemory(JSON.stringify(selection)); } catch { /* Optional storage. */ }
   }
@@ -175,7 +192,7 @@ export class BriefingController {
     const runtime = this.runtime;
     if (!runtime?.visible() || this.state.place === null) return;
     const now = runtime.now(), midnight = shanghaiDayBounds(shanghaiDate(now)).end;
-    this.nextBoundary = this.readFailures ? midnight : Math.min(midnight, ...this.boundaries(now));
+    this.nextBoundary = this.readFailures ? midnight : Math.min(midnight, nextEditionSlotStartMs(now), ...this.boundaries(now));
     const due = this.request ? midnight : Math.min(this.nextBoundary, (this.checkedAt ?? now) + this.interval());
     this.cancelTimer = runtime.timer(() => this.check(), Math.max(1, due - now));
   }

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：组装独立的天气证据加载器，按运行配置接入共享缓存，并汇集增强证据与地点级加载接口。
+ *
+ * 模块调用关系：
+ * - 上游调用方：当前业务源码和脚本无直接导入方，生产调用方直接引用 place-evidence 等实现。
+ * - 下游依赖：config 与 evidence 组装加载流程，cache 下的 Vercel、PostgreSQL 和 MET 存储模块提供缓存，evidence-service、place-evidence、validation 提供转出接口。
+ */
 import "server-only";
 import { createPostgresMetForecastStore } from "../cache/met-forecast-store";
 import { createPostgresEvidenceStore } from "../cache/postgres-source-store";

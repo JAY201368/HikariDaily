@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义当前生成任务与刷新请求的 SQL 资格条件，使队列和 cron 使用相同口径。
+ *
+ * 模块调用关系：
+ * - 上游调用方：scheduler/queue 查询可执行工作，scripts/journal-worker-cron.ts 计算后台唤醒条件。
+ * - 下游依赖：无内部模块依赖，仅导出供查询拼接的固定 SQL 条件。
+ */
 import 'server-only';
 
 /** Fixed server SQL aliases: jobs j, places p, days d, checks c, queue q.

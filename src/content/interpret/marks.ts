@@ -1,3 +1,10 @@
+/**
+ * 文件作用：为一小时生成时态、题材推荐和风险标记，从既有推荐窗口和风险记录中挑选与该小时重叠的项目。
+ *
+ * 模块调用关系：
+ * - 上游调用方：interpret/index 组装逐时解读，server/briefing-service/weather-view 使用逐时风险标记。
+ * - 下游依赖：domain/time 判断时段状态，periods 和 genres 提供降水、雪情及题材判断，hazard-words 提供风险标签。
+ */
 import { HAZARD_WORDS } from "./hazard-words";
 import type { Genre, GenreAdvice, Hour, RiskNote } from "../../domain/types";
 import { windowStatus } from "../../domain/time";

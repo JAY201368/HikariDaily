@@ -1,3 +1,11 @@
+/**
+ * 文件作用：用日落前后沿日落方向的多点小时云场估计基础晚霞机会。检查采样匹配、来源和时效，再根据分层云受光、近地通透度等条件评出等级。
+ *
+ * 模块调用关系：
+ * - 上游调用方：domain/photography/index 调用并转导出 assessSunsetOpportunity。
+ * - 下游依赖：sunset-input 校验云场并重建采样方案，domain/solar 计算太阳位置，domain/normalization 提供来源标识，domain/time 与 domain/schemas 提供时间处理。
+ *   shared 汇总分歧，content/interpret/sunset-words 提供等级措辞。
+ */
 import { SUNSET_WORDS } from "../../content/interpret/sunset-words";
 import type { NormalizedDay } from "../normalization";
 import { SOURCE_IDS } from "../normalization";

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义工作区通用业务错误、HTTP 状态和公开错误消息。
+ *
+ * 模块调用关系：
+ * - 上游调用方：工作区 HTTP、身份、模型、知识、计划本模块，以及日刊模型和日刊 HTTP 入口。
+ * - 下游依赖：无内部模块依赖。
+ */
 import "server-only";
 export class WorkspaceError extends Error {
     constructor(public code: string, public status: number, message: string, public details?: Record<string, unknown>) {

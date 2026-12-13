@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义天气和摄影分析能力接口的输入、可用性、成功数据与错误结构，限定公开字段。
+ *
+ * 模块调用关系：
+ * - 上游调用方：capabilities/service 校验输入和输出。
+ * - 下游依赖：domain/schemas 提供基础天气约束，journal/generation/contracts 定义分析数据，source-loader/validation 定义天气校验凭据。
+ */
 import { z } from 'zod';
 import { InstantSchema, LocalDateSchema, TimeRangeSchema, PRODUCT_TIMEZONE } from '../../domain/schemas/primitives';
 import { WeatherEvidenceSchema } from '../../domain/schemas/evidence';

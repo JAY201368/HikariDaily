@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义基础晚霞模型的云场输入契约，根据日落方向生成多方向、多距离的采样点和所需小时。
+ *
+ * 模块调用关系：
+ * - 上游调用方：sunset 校验并使用采样方案，domain/photography/index 引用云场类型，content/interpret/verdict 用晚霞源标识区分资料。
+ * - 下游依赖：domain/schemas 和 domain/normalization/snapshot 校验坐标、时间与来源目标，domain/solar 计算日落方位，domain/time 生成小时区间。
+ */
 import { z } from "zod";
 import { CoordinatesSchema, InstantSchema, LocalDateSchema, SourceSchema } from "../schemas";
 import { SourceTargetSchema } from "../normalization/snapshot";

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：日刊站点模型网关，按活动配置选择 HTTP 或 Codex，处理调用预算、同一请求的进程内去重与结构化响应。
+ *
+ * 模块调用关系：
+ * - 上游调用方：generation/service、generation/store、v3/engine 和模型评估脚本。
+ * - 下游依赖：model/config 与 inflight 管理版本和取消，codex、http 适配模型响应，workspace/transport 执行 HTTP 请求。
+ */
 import "server-only";
 import { z } from "zod";
 import type { PoolClient } from "pg";

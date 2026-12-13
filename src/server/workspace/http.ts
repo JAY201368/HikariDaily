@@ -1,3 +1,10 @@
+/**
+ * 文件作用：提供服务端 HTTP 共用的同源校验、请求体解析、数据库限流和错误响应包装。
+ *
+ * 模块调用关系：
+ * - 上游调用方：账户身份路由、工作区建议、模型与计划本处理器，以及摄影能力和日刊 HTTP 模块。
+ * - 下游依赖：auth 识别账户和会话哈希，db 保存限流计数，errors 提供安全错误响应。
+ */
 import "server-only";
 import { tokenHash, requireAccount } from "./auth";
 import { query } from "./db";

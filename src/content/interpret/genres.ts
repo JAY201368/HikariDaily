@@ -1,3 +1,11 @@
+/**
+ * 文件作用：为风光、人像和街拍生成题材短句，按推荐窗口的状态、光线、降水和限制因素选择措辞，并提供夜间与冻雨辅助判断。
+ *
+ * 模块调用关系：
+ * - 上游调用方：content/advice 用于题材建议，interpret/index、marks、sentences 和 verdict 用于题材行、逐时标记与总览。
+ * - 下游依赖：periods 和 levels 提供降水与风力分类，light-context 细分晨昏和夜间，hazard-words 给出风险用词。
+ *   domain/photography/shared 与 domain/time 提供读数判断和时间处理。
+ */
 import { HAZARD_WORDS } from "./hazard-words";
 import type { Genre, GenreAdvice, Hour, RecommendedWindow, SolarEvents } from "../../domain/types";
 import { freezingRain, present, timeLabel } from "../../domain/photography/shared";

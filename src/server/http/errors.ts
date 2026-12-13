@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义地点服务的错误类及错误码到 HTTP 状态和公开消息的映射。
+ *
+ * 模块调用关系：
+ * - 上游调用方：/api/locations、地点搜索与 geocoding 模块，以及简报和摄影能力服务。
+ * - 下游依赖：无内部模块依赖。
+ */
 import "server-only";
 
 const errors = {

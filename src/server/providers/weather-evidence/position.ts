@@ -1,3 +1,10 @@
+/**
+ * 文件作用：按供应商配置计算采样点与参考坐标的距离，识别缺失、超距或错配的返回位置。
+ *
+ * 模块调用关系：
+ * - 上游调用方：weather-evidence/adapter 解析批次时调用。
+ * - 下游依赖：fields 提供供应商配置类型，距离由本模块计算。
+ */
 import "server-only";
 import type { EvidenceProfile } from "./fields";
 

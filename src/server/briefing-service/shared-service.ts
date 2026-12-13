@@ -1,3 +1,10 @@
+/**
+ * 文件作用：从一次当期日刊读取组装已发布简报或纯数据版，按公开契约裁剪模型详情。
+ *
+ * 模块调用关系：
+ * - 上游调用方：briefing-service/index 创建服务。
+ * - 下游依赖：geocoding/adapter 校验地点 ID，journal/reader 读取版面，generation/service 和 domain/photography/fusion 投影并融合模型结果，content/journal 组装纯数据正文，weather-view 与 result 生成天气视图和失败响应。
+ */
 import 'server-only';
 import { LocationSchema } from '../../domain/schemas';
 import { shanghaiDate } from '../../domain/time';
@@ -40,8 +47,8 @@ export function createSharedBriefingService(deps: SharedBriefingDependencies) {
         const target = { locationId: id, latitude: location.latitude, longitude: location.longitude, localDate };
         const models = 'models' in read && read.models ? read.models : emptyJournalModels(target, now);
         const viewLocation = { ...location, latitude: models.evidence.target.latitude, longitude: models.evidence.target.longitude };
-        const fallbackFusion = fuseJournalAnalysis(models.photography, models.sunset, null);
-        const body = read.body ?? createDataOnlyContent(models, fallbackFusion, [], 'empty');
+        const body = read.body ?? createDataOnlyContent(models,
+          fuseJournalAnalysis(models.photography, models.sunset, null), [], 'empty');
         const projection = 'projection' in read && read.projection ? read.projection : projectJournalModels(models, body.fusion);
         const pointId = models.sunset.input.pointId;
         const observerSeries = models.evidence.series.filter(s => s.pointId === pointId);
@@ -83,12 +90,13 @@ export function createSharedBriefingService(deps: SharedBriefingDependencies) {
 /** Select by the public strict schema; never serialize an internal model wholesale. */
 function projectModelDetails(models: import('../journal/generation/contracts').ModelArtifact) {
   const select = (value: object, shape: object) => Object.fromEntries(Object.keys(shape).map(key => [key, (value as Record<string, unknown>)[key]]));
-  return SharedJournalModelDetailsSchema.parse({
+  // SharedJournalReadSchema validates the selected fields with the full snapshot.
+  return {
     photography: select(models.photography, SharedJournalModelDetailsSchema.shape.photography.shape),
     sunset: { ...select(models.sunset, SharedJournalModelDetailsSchema.shape.sunset.shape),
       sequence: models.sunset.sequence.map(frame => ({ ...select(frame, SharedJournalModelDetailsSchema.shape.sunset.shape.sequence.element.shape),
         directions: frame.directions.map(direction => select(direction, SharedJournalModelDetailsSchema.shape.sunset.shape.sequence.element.shape.directions.element.shape)),
       })),
     },
-  });
+  };
 }

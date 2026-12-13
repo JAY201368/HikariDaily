@@ -1,3 +1,10 @@
+/**
+ * 文件作用：集中定义日刊生成版本、知识快照、分析产物、候选、投影与审核记录的校验契约。
+ *
+ * 模块调用关系：
+ * - 上游调用方：日刊生成、存储、调度、读版和 V3 生成模块，以及简报、能力契约与评估脚本。
+ * - 下游依赖：model-schemas 和 v3/contracts、v3/checkpoint 提供模型和 V3 模式，workspace/knowledge/retrieval 与 journal/store 的 contracts、diagnostics 定义知识与审核数据。
+ */
 import { z } from 'zod';
 import { InstantSchema } from '../../../domain/schemas/primitives';
 import { WeatherEvidenceSchema } from '../../../domain/schemas/evidence';

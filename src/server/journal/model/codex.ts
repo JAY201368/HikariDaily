@@ -1,3 +1,10 @@
+/**
+ * 文件作用：日刊的 Codex 订阅适配器，校验无工具运行配置，通过受控子进程转接生成请求和运维恢复。
+ *
+ * 模块调用关系：
+ * - 上游调用方：journal/model/index 发起生成，scripts/journal-model-config.ts 和运行评估脚本调用配置或恢复接口。
+ * - 下游依赖：启动同目录 supervisor.py 并校验其响应，model/errors 统一故障码。
+ */
 import "server-only";
 import { spawn } from "node:child_process";
 import path from "node:path";

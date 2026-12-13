@@ -1,4 +1,12 @@
 "use client";
+/**
+ * 文件作用：在托管身份流程结束后恢复原站内地址，遇到回调错误时展示返回入口。
+ *
+ * 模块调用关系：
+ * - 上游调用方：Next.js App Router 渲染 /auth/return，account/navigation.ts 与服务端 auth-routes 将其设为身份流程的回跳地址。
+ * - 下游依赖：导入 account/account.css，并读取 account/navigation.ts 写入的会话存储。
+ */
+
 import { useEffect, useState } from "react";
 import "@/components/account/account.css";
 export default function AccountReturn() {

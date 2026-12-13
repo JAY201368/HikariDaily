@@ -1,3 +1,11 @@
+/**
+ * 文件作用：驱动日刊详情弹窗的打开、返回、焦点和滚动恢复，处理时段筛选、热图及逐时来源表交互。
+ *
+ * 模块调用关系：
+ * - 上游调用方：daily-journal/runtime.ts 创建并协调详情控制器。
+ * - 下游依赖：journal/sources 提供来源表和单元格详情，dom 与 shared/modal-lock 管理 DOM 和弹窗锁，hour-loupe 提供小时放大镜，shared/journal-read 提供快照类型。
+ */
+
 import type { ReadableJournal } from '../../../shared/journal-read';
 import { lockModalPage, unlockModalPage } from '../../shared/modal-lock';
 import { sourceGroups, sourceRecordHtml, sourceTableHtml, sourceMetricHtml, groupFor, fieldKeys, type FieldKey, type SourceGroup } from '../journal/sources';

@@ -1,3 +1,11 @@
+/**
+ * 文件作用：为日刊详情统一生成身份信息、目录和分区结构，并提供风险、资料缺失、评级和知识条目的展示工具。
+ *
+ * 模块调用关系：
+ * - 上游调用方：advice、editorial、light-sunset、schedule、sources 和 view 复用。
+ * - 下游依赖：shared/journal-read 与 journal-schedule 提供刊期和快照，content/journal/genres 提供题材命名，format、html 和 windows 格式化风险、时段及展示文字。
+ */
+
 import { genreNames } from '../../../content/journal/genres';
 import type { SharedJournalRead } from '../../../shared/journal-read';
 import { editionSlotLabel, scheduledEditionSlot } from '../../../shared/journal-schedule';

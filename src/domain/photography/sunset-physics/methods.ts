@@ -1,3 +1,10 @@
+/**
+ * 文件作用：登记物理晚霞模型的参考资料、近似假设和稳定标识，供分析结果说明光路、云场和时间等建模取舍。
+ *
+ * 模块调用关系：
+ * - 上游调用方：sunset-physics/index 把参考资料与近似清单附到物理晚霞评估。
+ * - 下游依赖：无项目内部依赖。
+ */
 export const PHYSICAL_SUNSET_REFERENCES = [
   { id: "R1", url: "https://sunsetbot.top/halo/posts/2026/huo-shao-yun-yu-bao-jiao-cheng-zhang-jie-yi/", use: "§1.2球面云层/地影几何；§1.3光路消光、瑞利波长关系与指数气溶胶层。已查看原图5、170、172、220、256、264。" },
   { id: "R2", url: "https://earth.gsfc.nasa.gov/climate/data/deep-blue/science", use: "AOD为垂直柱积分；Ångström波长幂律；AOD不能给出实际垂直剖面。" },

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：处理工作区摄影建议与公开知识搜索的 HTTP 请求，执行鉴权和限流并装配请求上下文。
+ *
+ * 模块调用关系：
+ * - 上游调用方：/api/workspace/advice 与 /api/workspace/knowledge。
+ * - 下游依赖：workspace/auth、http 处理账户与请求边界，briefing-service 读取日刊，advice 生成建议，knowledge/retrieval 查询公开资料。
+ */
 import "server-only";
 import { z } from "zod";
 import { isReadableJournal } from "../../shared/journal-read";

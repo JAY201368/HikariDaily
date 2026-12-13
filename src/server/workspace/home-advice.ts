@@ -1,3 +1,10 @@
+/**
+ * 文件作用：提供首页摄影建议入口所需的账户与模型配置状态。
+ *
+ * 模块调用关系：
+ * - 上游调用方：/api/workspace/advice/context。
+ * - 下游依赖：auth 验证账户，config 读取模型配置，http 统一响应。
+ */
 import "server-only";
 import type { AdviceContext } from "../../domain/workspace/advice";
 import { requireAccount } from "./auth";

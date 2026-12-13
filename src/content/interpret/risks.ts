@@ -1,3 +1,10 @@
+/**
+ * 文件作用：将连续出现的同类逐时风险合并为时段提示，描述时段内的峰值和行动建议，并优先展示仍有效的风险。
+ *
+ * 模块调用关系：
+ * - 上游调用方：interpret/index 和 server/briefing-service/weather-view 生成风险列表，interpret/verdict 使用风险时段文案。
+ * - 下游依赖：hazard-words 提供风险标签与行动建议，levels 格式化峰值，periods 和 domain/time 提供小时定位及状态，domain/photography/shared 检查读数。
+ */
 import { HAZARD_WORDS } from "./hazard-words";
 import type { Hour, RiskNote } from "../../domain/types";
 import { present } from "../../domain/photography/shared";

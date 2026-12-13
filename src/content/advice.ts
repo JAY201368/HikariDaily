@@ -1,3 +1,11 @@
+/**
+ * 文件作用：为风光、人像、街拍生成确定性拍摄建议。按已评分窗口、天气风险和数据覆盖组织时间、拍法与胶片建议。
+ *
+ * 模块调用关系：
+ * - 上游调用方：domain/photography/genre 调用以生成各题材建议。
+ * - 下游依赖：domain/photography/windows 生成和筛选窗口，domain/photography/light、risks 和 shared 提供光线、风险和指标状态。
+ *   interpret/genres、light-context、levels、hazard-words 和 sunset-words 提供场景话术，film-types 选择胶片风格。
+ */
 import { HAZARD_WORDS } from "./interpret/hazard-words";
 import { SUNSET_NEAR_ACTION, SUNSET_WORDS } from "./interpret/sunset-words";
 import type { NormalizedDay } from "../domain/normalization";

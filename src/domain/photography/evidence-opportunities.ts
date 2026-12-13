@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义风光、人像和街拍的具体拍摄目标，用光线、云雾、能见度等证据匹配适用目标并给出等级及理由。
+ *
+ * 模块调用关系：
+ * - 上游调用方：evidence-analysis 匹配片段机会，components/daily-journal/journal/advice 和 format、server/journal/generation/persistence 和 v3/truth-packet 复用目标定义。
+ * - 下游依赖：evidence-sampling 筛选字段及合格小时降水，evidence-types 和 domain/types 提供分析参数、目标和题材类型。
+ */
 import type { Genre } from "../types";
 import type { EvidenceLight, EvidencePhotographyParameters, PhotographyGoal } from "./evidence-types";
 import { chooseReading, hourlyPrecipitationReadings, type EvidenceReading } from "./evidence-sampling";

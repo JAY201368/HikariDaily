@@ -1,3 +1,10 @@
+/**
+ * 文件作用：把经过验证码确认的账户注销登记为持久任务，协调本地账户清理、模型调用取消和外部身份删除。
+ *
+ * 模块调用关系：
+ * - 上游调用方：workspace/auth-routes 与 scripts/workspace-resume-deletion.ts。
+ * - 下游依赖：auth 校验身份，authing 验证注销码及删除外部身份，db 管理事务，inflight 取消账户调用。
+ */
 import "server-only";
 import { requireIdentity, type Account } from "./auth";
 import { query, transaction } from "./db";

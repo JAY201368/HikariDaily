@@ -1,3 +1,11 @@
+/**
+ * 文件作用：统一按 Asia/Shanghai 处理日期、带偏移时间戳和整日小时段，提供半开区间的过去、当前和未来判断。计算独立于运行环境时区。
+ *
+ * 模块调用关系：
+ * - 上游调用方：components/briefing-client/controller 和日刊展示层、content/interpret 与 content/journal、domain/normalization、domain/solar 和 domain/photography 复用时间工具。
+ *   server/briefing-service、server/source-loader 与 shared/journal-read 复用同一时间口径。
+ * - 下游依赖：domain/schemas/primitives 提供时间校验、北京时间偏移和时长常量。
+ */
 import {
   DAY_MS, HOUR_MS, InstantSchema, LocalDateSchema, SHANGHAI_OFFSET_MS,
 } from "../schemas/primitives";

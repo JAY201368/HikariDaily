@@ -1,3 +1,10 @@
+/**
+ * 文件作用：持久化并还原日刊分析的证据引用，读取已发布版本的原始分析并重建复用计算输入。
+ *
+ * 模块调用关系：
+ * - 上游调用方：generation/store、journal/reader 和 journal/scheduler。
+ * - 下游依赖：generation/contracts 校验分析，journal/store 的 artifacts、reuse 和 runtime 定义存储与复用输入，cache/evidence-key 为天气内容计算标识。
+ */
 import 'server-only';
 import { JournalAnalysisSchema, JournalContentSchema, JOURNAL_PROMPT_VERSION, type JournalAnalysis, type JournalContent, type JournalGenerationAudit } from './contracts';
 import type { GenerationStore } from './store';

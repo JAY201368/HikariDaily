@@ -1,3 +1,10 @@
+/**
+ * 文件作用：校验 V3 写作单元的结构、文本安全、栏目要求和允许使用的知识引用。
+ *
+ * 模块调用关系：
+ * - 上游调用方：v3/engine、director 与 chief-editor，以及经 v3/index 调用的 generation/validation。
+ * - 下游依赖：v3/contracts 定义规则所用结构，generation/knowledge 检查外部指令，journal/store/contracts 校验公开数据。
+ */
 import { assertPublicJson } from '../../store/contracts';
 import { externalInstruction } from '../knowledge';
 import { FrontPageDispatchSchema, GenreColumnSchema, type UnitDraft, type UnitId } from './contracts';

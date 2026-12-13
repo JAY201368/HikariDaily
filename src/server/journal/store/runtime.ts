@@ -1,3 +1,10 @@
+/**
+ * 文件作用：执行日刊运行态的目标核验、刷新请求登记、版面适用性记录与不活跃任务过期处理。
+ *
+ * 模块调用关系：
+ * - 上游调用方：generation/store 与 persistence、journal/reader、journal/scheduler，以及旧版恢复探查脚本。
+ * - 下游依赖：store/reuse 校验计算输入，store/contracts 与 diagnostics 处理状态、日期和诊断，generation/store 提供数据库访问接口。
+ */
 import 'server-only';
 import type { PoolClient } from 'pg';
 import type { GenerationStore } from '../generation/store';

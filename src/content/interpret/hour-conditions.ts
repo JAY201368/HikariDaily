@@ -1,3 +1,10 @@
+/**
+ * 文件作用：根据逐时读数整理天空、降水概率、风、远景和有效风险的说明片段，供多处逐时解读复用。
+ *
+ * 模块调用关系：
+ * - 上游调用方：components/daily-journal/journal/instruments 使用天气说明，interpret/devices、hour-detail 和 sentences 用于拼装各自文案。
+ * - 下游依赖：levels 格式化天气影响和风力，hazard-words 提供风险用语，domain/photography/shared 检查读数是否可用。
+ */
 import type { Hour, RiskNote } from "../../domain/types";
 import { present } from "../../domain/photography/shared";
 import { HAZARD_WORDS } from "./hazard-words";

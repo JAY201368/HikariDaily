@@ -1,3 +1,11 @@
+/**
+ * 文件作用：为访客或账户维护彼此隔离的计划本副本、图片、草稿和阅读位置，协调本地写入、云端同步及冲突合并。
+ *
+ * 模块调用关系：
+ * - 上游调用方：shooting-planner/index.tsx 创建会话并交给 runtime.js，capabilities.ts 执行会话操作，account/account.tsx 和 settings.tsx 清理注销账户的本地副本。
+ * - 下游依赖：domain/planner 及 operations 提供模型与结构化操作，经 app/api/workspace/planner 及其图片路由同步远端数据。
+ */
+
 import { applyOperation, canonicalRequest, operationResult, parseOperation, PlannerOperationError, readPlans, type OperationResult, type PlannerOperation } from '@/domain/planner/operations';
 import { assetIds, emptyNotebook, importNotebook, notebookSchema, type Notebook, type NotebookSnapshot } from '@/domain/planner';
 

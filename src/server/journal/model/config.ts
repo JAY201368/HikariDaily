@@ -1,3 +1,10 @@
+/**
+ * 文件作用：管理站点级模型配置档和活动版本，以版本校验保护生成及发布，并对外返回脱敏配置。
+ *
+ * 模块调用关系：
+ * - 上游调用方：journal/model/index、generation/store、journal/reader、journal/store 与恢复模块，以及站点模型配置脚本。
+ * - 下游依赖：workspace/db 管理事务，workspace/endpoint 校验地址，profile-settings 解析配置与凭据，inflight 取消受配置变更影响的调用。
+ */
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";

@@ -1,10 +1,20 @@
+/**
+ * 文件作用：挂载日刊原生交互，协调仪表、纸张、详情和手册的事件流，并统一保存、恢复与销毁状态。
+ *
+ * 模块调用关系：
+ * - 上游调用方：journal-sheet.tsx 在快照挂载或替换时调用。
+ * - 下游依赖：adapter 提供渲染内容，interactions 下的 dom、detail-dialog、instrument-controls、paper-scene 和 peer-reader 执行各类交互，shared 工具协调焦点与物件。
+ */
+
 import type { ReadableJournal } from '../../shared/journal-read';
 import { trackFocusModality } from '../shared/focus-modality';
 import { requestPeer } from '../shared/peer-objects';
 import { detailHtml, genreNames, genres, hourDetailHtml } from './adapter';
+import { createDeskLight } from './interactions/desk-light';
 import { createDetailDialog, type DetailSnapshot } from './interactions/detail-dialog';
 import { createEventScope } from './interactions/dom';
 import { createInstrumentControls } from './interactions/instrument-controls';
+import { createPaperPrint } from './interactions/paper-print';
 import { createPaperScene, type PaperSnapshot } from './interactions/paper-scene';
 import { createPeerReader, type PeerSnapshot } from './interactions/peer-reader';
 
@@ -26,6 +36,7 @@ export function mountJournalRuntime(
 ) {
   trackFocusModality();
   const { on, abort } = createEventScope();
+  const deskLight = createDeskLight(journal);
   let destroyed = false;
   const isDestroyed = () => destroyed;
   const getHour = (): number => instruments.getHour();
@@ -38,6 +49,7 @@ export function mountJournalRuntime(
     endDialGesture: (): void => instruments.endDialGesture(),
     beforeModeChange() {
       instruments.endDialGesture();
+      instruments.syncMotionMode();
       peer.cancelTurn();
     },
     updatePeerViewport: (): void => peer.setupViewport(),
@@ -53,7 +65,10 @@ export function mountJournalRuntime(
     onHour,
     mode: paper,
     markerSheets: paper.markerSheets,
-    selectTimelineHour: paper.selectTimelineHour,
+    selectTimelineHour(hour) {
+      paper.selectTimelineHour(hour);
+      deskLight.selectHour(hour);
+    },
     refreshInstrumentDetail: (): void => detail.refreshInstrumentDetail(),
   });
 
@@ -119,6 +134,7 @@ export function mountJournalRuntime(
   instruments.renderReadings();
   paper.setupMode();
   peer.initializeGenre();
+  const stopPaperPrint = createPaperPrint(on, journal, paper, instruments.setHour);
 
   return {
     selectHour: instruments.selectHour,
@@ -141,15 +157,17 @@ export function mountJournalRuntime(
     },
     destroy() {
       destroyed = true;
+      stopPaperPrint();
       paper.stopFold();
       detail.stop();
       peer.stop();
-      instruments.endDialGesture();
+      instruments.destroy();
       abort();
       paper.stopScheduling();
       peer.destroy();
       detail.destroy();
       paper.destroy();
+      deskLight.destroy();
     },
   };
 }

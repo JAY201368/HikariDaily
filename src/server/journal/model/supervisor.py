@@ -1,5 +1,10 @@
 #!/usr/bin/python3
-"""Trusted, tool-free Codex supervisor. Only the server adapter launches this file."""
+"""文件作用：在可信的本地子进程中监督无工具的 Codex CLI，管理进程锁、请求协议、结果回传与运行恢复。仅由服务端适配器启动。
+
+模块调用关系：
+- 上游调用方：journal/model/codex.ts 通过子进程协议启动。
+- 下游依赖：无内部模块导入，使用 Python 标准库调用 Codex CLI 并管理文件与进程。
+"""
 import fcntl
 import hashlib
 import json

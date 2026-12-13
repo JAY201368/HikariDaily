@@ -1,3 +1,10 @@
+/**
+ * 文件作用：用 PostgreSQL 管理天气访问配额、请求预留与扣账、共享缓存和资源租约，按账户串行更新配额。
+ *
+ * 模块调用关系：
+ * - 上游调用方：source-loader/evidence-service 创建运行存储，metadata 使用其接口，cache/maintenance 与 met-forecast-store 复用事务。
+ * - 下游依赖：workspace/db 提供连接池，source-loader/config 提供配额配置类型。
+ */
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";

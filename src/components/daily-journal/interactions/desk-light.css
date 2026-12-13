@@ -1,0 +1,172 @@
+[data-frontend='journal'] > main {
+  --light-strength: 1;
+  --light-duration: 450ms;
+  --light-window-x: clamp(100px, 17vw, 240px);
+  --light-window-y: 38vh;
+}
+
+.desk-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The panes share one viewport across the flow newspaper and the sticky stage.
+   Each tint blends directly with the desk texture in the page stacking context. */
+.desk-light > div {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+.desk-light-projection { overflow: clip; }
+
+#stage { z-index: 1; }
+
+main > .full-advice-reading,
+main > .subscribe-section,
+body.mobile-portrait main > #mobile-paper-home {
+  position: relative;
+  z-index: 1;
+}
+
+.desk-light-dim {
+  background-color: #000;
+  opacity: calc(var(--light-dim, 0) * var(--light-strength));
+  transition: opacity var(--light-duration) ease-out;
+}
+
+.desk-light-tint,
+.desk-light-cool {
+  opacity: var(--light-strength);
+  transition: background-color var(--light-duration) ease-out;
+}
+
+.desk-light-tint {
+  background-color: var(--light-tint, transparent);
+  mix-blend-mode: soft-light;
+}
+
+.desk-light-cool {
+  background-color: var(--light-cool-tint, transparent);
+  mix-blend-mode: multiply;
+}
+
+.light-patch {
+  position: absolute;
+  left: var(--light-window-x);
+  top: var(--light-window-y);
+  width: 560px;
+  height: 380px;
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: var(--light-patch-color, transparent);
+  transform: translate(-50%, -50%) translate(var(--light-x, 0px), var(--light-y, 0px))
+    rotate(var(--light-rotation, 0deg)) scaleX(var(--light-scale-x, 1));
+  transition: transform var(--light-duration) ease-out, opacity var(--light-duration) ease-out,
+    background-color var(--light-duration) ease-out;
+}
+
+.light-patch::before,
+.light-patch::after {
+  content: '';
+  position: absolute;
+  background-color: rgb(48 36 22 / 0.38);
+  opacity: var(--light-mullion, 0);
+  transition: opacity var(--light-duration) ease-out;
+}
+
+.light-patch::before { inset: 0 calc(50% - 3px); }
+.light-patch::after { inset: calc(50% - 3px) 0; }
+
+.light-patch-crisp {
+  filter: blur(2px);
+  opacity: calc(var(--light-crisp, 0) * var(--light-strength));
+}
+
+.light-patch-soft {
+  filter: blur(12px);
+  opacity: calc(var(--light-soft, 0) * var(--light-strength));
+}
+
+.light-lamp {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1040px;
+  height: 1040px;
+  transform: translate(-40%, -40%);
+  background: radial-gradient(circle 520px, var(--light-lamp-color, transparent), transparent);
+  opacity: calc(var(--light-lamp, 0) * var(--light-strength));
+  transition: opacity var(--light-duration) ease-out;
+}
+
+.bag-light,
+.bag-light-back {
+  pointer-events: none;
+  -webkit-mask-image: var(--bag-back);
+  mask-image: var(--bag-back);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  mix-blend-mode: soft-light;
+}
+
+.bag-light-back { position: absolute; inset: 0; }
+
+/* The open part of the bag lights behind the instruments. The pass in
+   front follows the lip's own alpha so it preserves the same occlusion. */
+.bag-light {
+  z-index: 41;
+  -webkit-mask-image: var(--bag-back), var(--bag-front);
+  mask-image: var(--bag-back), var(--bag-front);
+  -webkit-mask-composite: source-in, source-over;
+  mask-composite: intersect;
+}
+
+body:not(.static) .bag-light-projection {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  /* Cancel camera scale and the bag's scroll offset inside its moving mask. */
+  transform: translate(var(--bag-light-x, 0px), calc(var(--bag-light-y, 0px) - var(--bag-light-shift, 0px)))
+    scale(var(--bag-light-scale, 1));
+}
+
+body.static .bag-light-projection {
+  position: absolute;
+  inset: 0;
+  --light-window-x: 34%;
+  --light-window-y: 35%;
+}
+
+main:not([data-light-ready]) :is(.desk-light, .bag-light, .bag-light-back) { opacity: 0; }
+
+body.static :is(.light-patch, .light-lamp, .desk-light-tint, .desk-light-cool, .desk-light-dim),
+body.static .light-patch::before,
+body.static .light-patch::after {
+  transition: none !important;
+}
+
+@media (width < 768px) {
+  .desk-light {
+    --light-strength: 0.5;
+    --light-window-x: 23vw;
+  }
+  .bag-light, .bag-light-back { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .light-patch,
+  .light-patch::before,
+  .light-patch::after,
+  :is(.light-lamp, .desk-light-tint, .desk-light-cool, .desk-light-dim) {
+    transition: none !important;
+  }
+}
+
+@media print {
+  .desk-light, .bag-light, .bag-light-back { display: none !important; }
+}

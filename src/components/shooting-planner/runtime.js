@@ -1,4 +1,14 @@
 import { bindPaperGestures } from "../shared/paper-wheel";
+import { bindPaperCorners, clearPaperDrag } from "../shared/paper-corners";
+import { clonePaperFace, createPaperTurn } from "../shared/paper-turn";
+
+/**
+ * 文件作用：在 Shadow DOM 内驱动计划本的目录、分页、翻页、编辑和图片批注，维护草稿及阅读位置。
+ *
+ * 模块调用关系：
+ * - 上游调用方：shooting-planner/index.tsx 挂载运行时，capabilities.ts 调用它协调编辑提交和快照更新。
+ * - 下游依赖：components/shared 的纸页动效、滚轮和纸角手势，以及宿主注入的 storage 会话和 template 标记。
+ */
 
 export function mountPlanner(root, options) {
   const lifecycle = new AbortController();
@@ -41,7 +51,9 @@ export function mountPlanner(root, options) {
   let inlineBeforeInput = null;
   let logicalSelection = null;
   let breakTarget = null;
-  let pageTurnAnimation = null;
+  let activeTurn = null;
+  let spreadMarkup;
+  let currentSections = [];
   let writingHistory = [];
   let writingFuture = [];
   const uploadErrors = new Set();
@@ -146,18 +158,18 @@ export function mountPlanner(root, options) {
     return `<article class="page ${side}" data-page-id="${escapeHtml(pageId)}" aria-label="${escapeHtml(label)}"><div class="page-body">${content}</div>${endAction}<div class="page-number"><span>${escapeHtml(label)}</span><span>${escapeHtml(number)}</span></div></article>`;
   }
 
-  function indexPages(plans, sheets) {
+  function indexPages(plans, sheets, index = state.spread) {
     if (isMobile()) {
-      const number = state.spread + 1;
+      const number = index + 1;
       const entries = sheets ?? mobileDirectorySheets(plans, mobilePageHeight);
-      const content = directoryContent(plans.length, entries[state.spread], number);
+      const content = directoryContent(plans.length, entries[index], number);
       return [page(content, 'left', number, state.trash ? '回收夹' : '目录', '', `index-${number}`)];
     }
     return [0, 1].map((offset) => {
-      const physicalIndex = state.spread * 2 + offset;
+      const physicalIndex = index * 2 + offset;
       const side = offset === 0 ? 'left' : 'right';
       if (physicalIndex === 0) {
-        const title = `<div class="page-header"><span>HIKARI DAILY</span><span>PHOTOGRAPHY</span></div><h1 class="index-title">拍摄计划本</h1><div class="index-rule"></div><figure class="index-photo"><img src="/textures/riverside-film.webp" alt="江岸光影"><figcaption>江岸光影 · 扉页</figcaption></figure>`;
+        const title = `<div class="page-header"><span>HIKARI DAILY</span><span>PHOTOGRAPHY</span></div><h1 class="index-title">拍摄计划本</h1><div class="index-rule"></div><figure class="index-photo"><img loading="lazy" decoding="async" src="/optimized/v1/riverside-720.webp" alt="江岸光影"><figcaption>江岸光影 · 扉页</figcaption></figure>`;
         return page(title, side, 'I', '拍摄计划本', '', 'index-title');
       }
       const firstEntry = (physicalIndex - 1) * 4;
@@ -575,11 +587,28 @@ export function mountPlanner(root, options) {
     return pages;
   }
 
-  function render(anchor = captureInlineSelection()) {
+  function planSpread(plan, pages, index) {
+    const first = index * pagesPerSpread();
+    return (isMobile() ? [0] : [0, 1]).map((offset) => {
+      const item = pages[first + offset];
+      const isLastPage = first + offset === pages.length - 1;
+      const endAction = isLastPage ? '<button class="page-end-action" data-action="add-page">＋ 加一页</button>' : item?.endAction;
+      return page(item?.content || '<div class="blank-spread"><p>这一页留给下一次灵感。</p></div>', offset === 0 ? 'left' : 'right', String(first + offset + 1).padStart(2, '0'), item?.title || plan.title, endAction, item?.id || 'blank');
+    }).join('');
+  }
+
+  function finishPrintedFields(spread) {
+    fitInlineFields(spread);
+    spread.querySelectorAll('[data-inline]').forEach((input) => {
+      input.classList.toggle('search-match', Boolean(state.query) && input.value.toLocaleLowerCase().includes(state.query.toLocaleLowerCase()));
+    });
+    drawVisibleAnnotations(spread);
+  }
+
+  function render(anchor = captureInlineSelection(), deferIndicators = false) {
     if (inlineComposition || mobileEditor) return;
-    pageTurnAnimation?.cancel();
-    pageTurnAnimation = null;
-    byId('book').querySelectorAll('.turning-leaf, .turning-base').forEach(node => node.remove());
+    cancelTurn();
+    scaleBook();
     const plan = currentPlan();
     document.body?.classList.toggle('mobile-single', isMobile());
     byId('book-scene').classList.toggle('inside-plan', Boolean(plan));
@@ -589,13 +618,13 @@ export function mountPlanner(root, options) {
     byId('previous-page').setAttribute('aria-label', isMobile() ? '上一页' : '上一对页');
     byId('next-page').setAttribute('aria-label', isMobile() ? '下一页' : '下一对页');
     byId('book').hidden = state.closed;
-    byId('cover').hidden = !state.closed;
+    if (!byId('book-scene').classList.contains('cover-in-motion')) byId('cover').hidden = !state.closed;
     byId('back-button').hidden = !plan || state.closed;
     byId('section-tabs').hidden = !plan;
     byId('thumb-toggle').hidden = !plan || state.closed;
     byId('previous-page').hidden = state.closed;
     byId('next-page').hidden = state.closed;
-    let directoryHeight;
+    let directoryHeight, lastSpread, counter;
     if (isMobile()) {
       // Same reserved leaf and writing area used by the visible page and both measuring nodes.
       measuredWidth = byId('book-viewport').clientWidth;
@@ -607,11 +636,13 @@ export function mountPlanner(root, options) {
       const plans = matchingPlans();
       const sheets = isMobile() ? mobileDirectorySheets(plans, directoryHeight) : null;
       const directoryPages = sheets ? sheets.length : Math.max(1, Math.ceil(plans.length / 4));
-      state.spread = Math.max(0, Math.min(state.spread, (isMobile() ? directoryPages - 1 : Math.floor(directoryPages / 2))));
+      lastSpread = isMobile() ? directoryPages - 1 : Math.floor(directoryPages / 2);
+      state.spread = Math.max(0, Math.min(state.spread, lastSpread));
       const firstDirectoryPage = isMobile() ? state.spread + 1 : Math.max(1, state.spread * 2);
       const lastDirectoryPage = isMobile() ? firstDirectoryPage : Math.min(directoryPages, state.spread * 2 + 1);
       const visiblePages = firstDirectoryPage === lastDirectoryPage ? String(firstDirectoryPage) : `${firstDirectoryPage} – ${lastDirectoryPage}`;
-      const markup = indexPages(plans, sheets).join('');
+      spreadMarkup = index => indexPages(plans, sheets, index).join('');
+      const markup = spreadMarkup(state.spread);
       const spread = byId('spread');
       const search = document.activeElement;
       if (isMobile() && spread.childElementCount === 1 && search?.matches('[data-plan-search]') && spread.contains(search)) {
@@ -624,8 +655,9 @@ export function mountPlanner(root, options) {
         spread.firstElementChild.dataset.pageId = next.content.firstElementChild.dataset.pageId;
         search.id = next.content.querySelector('[data-plan-search]').id;
       } else spread.innerHTML = markup;
-      byId('section-tabs').innerHTML = '';
-      byId('page-counter').textContent = state.closed ? '封面' : `${state.trash ? '回收夹' : '目录'} ${visiblePages} / ${directoryPages}`;
+      currentSections = [];
+      byId('section-tabs').replaceChildren();
+      counter = state.closed ? '封面' : `${state.trash ? '回收夹' : '目录'} ${visiblePages} / ${directoryPages}`;
       byId('previous-page').disabled = state.spread === 0;
       byId('next-page').disabled = lastDirectoryPage >= directoryPages;
     } else {
@@ -640,26 +672,22 @@ export function mountPlanner(root, options) {
         const target = preferred >= 0 && (!anchor.key || containsAnchor(pages[preferred])) ? preferred : pages.findIndex(containsAnchor);
         if (target >= 0) state.spread = spreadFor(target);
       }
-      state.spread = Math.max(0, Math.min(state.spread, Math.ceil(pages.length / pagesPerSpread()) - 1));
+      lastSpread = Math.ceil(pages.length / pagesPerSpread()) - 1;
+      state.spread = Math.max(0, Math.min(state.spread, lastSpread));
       const first = state.spread * pagesPerSpread();
-      byId('spread').innerHTML = (isMobile() ? [0] : [0, 1]).map((offset) => {
-        const item = pages[first + offset];
-        const isLastPage = first + offset === pages.length - 1;
-        const endAction = isLastPage ? '<button class="page-end-action" data-action="add-page">＋ 加一页</button>' : item?.endAction;
-        return page(item?.content || '<div class="blank-spread"><p>这一页留给下一次灵感。</p></div>', offset === 0 ? 'left' : 'right', String(first + offset + 1).padStart(2, '0'), item?.title || plan.title, endAction, item?.id || 'blank');
-      }).join('');
-      byId('page-counter').textContent = isMobile() ? `${first + 1} / ${pages.length}` : `${first + 1} – ${Math.min(first + 2, pages.length)} / ${pages.length}`;
+      spreadMarkup = index => planSpread(plan, pages, index);
+      byId('spread').innerHTML = spreadMarkup(state.spread);
+      counter = isMobile() ? `${first + 1} / ${pages.length}` : `${first + 1} – ${Math.min(first + 2, pages.length)} / ${pages.length}`;
       byId('previous-page').disabled = state.spread === 0;
       byId('next-page').disabled = first + pagesPerSpread() >= pages.length;
-      const sections = ['概况', '安排', '参考', '笔记'];
-      byId('section-tabs').innerHTML = sections.map((section) => `<button data-section="${section}" aria-current="${pages[first]?.section === section || (!isMobile() && pages[first + 1]?.section === section)}">${section}</button>`).join('');
+      currentSections = pages.slice(first, first + pagesPerSpread()).map(item => item.section);
+      const tabs = byId('section-tabs');
+      if (!tabs.childElementCount) {
+        tabs.innerHTML = ['概况', '安排', '参考', '笔记'].map(section => `<button data-section="${section}" aria-current="false">${section}</button>`).join('');
+      }
       byId('thumbnail-strip').innerHTML = pages.map((item, index) => `<button class="thumbnail ${spreadFor(index) === state.spread ? 'current' : ''}" data-page="${index}" aria-label="第${index + 1}页，${escapeHtml(item.title)}"><strong>${escapeHtml(item.title)}</strong><i></i><i></i><i></i><i></i><span>${String(index + 1).padStart(2, '0')}</span></button>`).join('');
-      fitInlineFields(byId('spread'));
-      byId('spread').querySelectorAll('[data-inline]').forEach((input) => {
-        input.classList.toggle('search-match', Boolean(state.query) && input.value.toLocaleLowerCase().includes(state.query.toLocaleLowerCase()));
-      });
+      finishPrintedFields(byId('spread'));
       restoreInlineSelection(anchor);
-      drawVisibleAnnotations();
       const visible = byId('spread').querySelector('[data-inline]');
       const position = anchor || (visible ? { key: visible.dataset.inlineKey, start: Number(visible.dataset.start), end: Number(visible.dataset.start) } : {});
       readingPositions.set(plan.id, { ...position, pageId: pages[first].id });
@@ -669,61 +697,170 @@ export function mountPlanner(root, options) {
     if (isMobile()) byId('measure-layout')?.replaceChildren();
     byId('thumbnail-strip').hidden = !state.thumbs || !plan || state.closed;
     byId('thumb-toggle').setAttribute('aria-expanded', String(state.thumbs));
-    scaleBook();
+
+    // Navigation and editing use the live spread immediately. Its printed
+    // number, bookmark and stack depth change when the destination is exposed.
+    const progress = state.spread / Math.max(1, lastSpread);
+    const reveal = () => {
+      if (counter === null) return;
+      byId('page-counter').textContent = counter;
+      counter = null;
+      for (const tab of byId('section-tabs').children) {
+        tab.setAttribute('aria-current', String(currentSections.includes(tab.dataset.section)));
+      }
+      byId('book').style.setProperty('--book-progress', String(progress));
+    };
+    if (deferIndicators) return reveal;
+    reveal();
   }
 
-  function cloneLeaf(node) {
-    if (!node) return null;
-    const copy = node.cloneNode(true);
-    if (isMobile()) {
-      const canvases = copy.querySelectorAll('canvas');
-      node.querySelectorAll('canvas').forEach((source, index) => {
-        if (source.width && source.height) canvases[index].getContext('2d').drawImage(source, 0, 0);
-      });
-    }
-    return copy;
+  function reducedMotion() {
+    return options.reducedMotion?.() ?? window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  }
+
+  function cancelTurn() {
+    clearPaperDrag(byId('spread'));
+    activeTurn?.cancel();
+  }
+
+  function paperLayer(className) {
+    const layer = document.createElement('div');
+    layer.className = className;
+    layer.inert = true;
+    layer.setAttribute('aria-hidden', 'true');
+    byId('book').append(layer);
+    return layer;
+  }
+
+  // Both directions hinge at the same line. A forward leaf carries old right
+  // on its front and new left on its reverse. Only the exposed halves stay flat.
+  function startTurn(old, next, forward, duration, { layers, reveal, intermediate = false }) {
+    const single = isMobile();
+    const leaf = paperLayer('turning-leaf');
+    const early = forward ? old : next, late = forward ? next : old;
+    const motion = createPaperTurn({
+      leaf, front: early[single ? 0 : 1], back: late[0],
+      single, forward, duration, material: 'planner', onReveal: intermediate ? undefined : reveal,
+    });
+    const session = {
+      motion, leaf,
+      cancel(continueJump = false) {
+        if (session !== activeTurn) return;
+        activeTurn = null;
+        if (!continueJump) reveal?.();
+        motion.cancel();
+        session.resize?.cancel();
+        session.tabs?.cancel();
+        leaf.remove();
+        layers.forEach(layer => layer?.remove());
+      },
+    };
+    activeTurn = session;
+    return session;
+  }
+
+  // Print using the same pagination result without triggering render() or
+  // changing the active plan, selection, counter, reading anchor or storage.
+  function previewSpread(index, forward) {
+    const preview = paperLayer('spread turning-base');
+    preview.style.cssText = 'pointer-events:none;z-index:2';
+    preview.innerHTML = spreadMarkup(index);
+    preview.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+    if (state.planId) finishPrintedFields(preview);
+    if (!isMobile()) preview.style.clipPath = forward ? 'inset(0 0 0 50%)' : 'inset(0 50% 0 0)';
+    else if (!forward) preview.style.visibility = 'hidden';
+    return preview;
+  }
+
+  function holdStationaryPage(old, forward) {
+    const single = isMobile();
+    if (single && forward) return;
+    const left = single || forward;
+    const base = clonePaperFace(old[left ? 0 : 1]);
+    base.classList.add('turning-base');
+    base.style.cssText = `position:absolute;top:0;left:${left ? 0 : 50}%;z-index:2;pointer-events:none`;
+    byId('book').append(base);
+    return base;
   }
 
   async function turn(change, direction = 1) {
-    if (mobileEditor) return;
-    const reduced = options.reducedMotion?.() ?? window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    const old = reduced ? null : cloneLeaf(byId('spread').children[!isMobile() && direction > 0 ? 1 : 0]);
+    if (mobileEditor || inlineComposition) return;
+    cancelTurn();
+    const book = byId('book');
+    const single = isMobile(), forward = direction > 0;
+    const previous = state.spread, plan = state.planId;
+    let old = reducedMotion() ? null : [...byId('spread').children];
+    const oldHeight = single && old ? book.offsetHeight : 0;
     change();
-    render();
-    if (old) {
-      const leaf = document.createElement('div');
-      leaf.className = `turning-leaf${direction < 0 ? ' backward' : ''}`;
-      const front = document.createElement('div');
-      front.className = 'leaf-front';
-      front.append(old);
-      const back = document.createElement('div');
-      back.className = 'leaf-back';
-      const next = cloneLeaf(byId('spread').children[isMobile() || direction > 0 ? 0 : 1]);
-      back.append(next);
-      let base;
-      if (isMobile() && direction < 0) {
-        // The outgoing page stays on the desk while the previous leaf settles over it.
-        base = old;
-        base.classList.add('turning-base');
-        base.inert = true;
-        base.setAttribute('aria-hidden', 'true');
-        base.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
-        byId('book').append(base);
-        front.replaceChildren(next);
-      }
-      leaf.append(front, back);
-      leaf.setAttribute('aria-hidden', 'true');
-      leaf.inert = true;
-      leaf.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
-      byId('book').append(leaf);
-      const angles = isMobile() && direction < 0 ? [-180, 0] : [0, direction > 0 ? -180 : 180];
-      const animation = leaf.animate(angles.map(angle => ({ transform: `rotateY(${angle}deg)` })), { duration: isMobile() ? 340 : 620, easing: 'cubic-bezier(.25,.6,.3,1)' });
-      pageTurnAnimation = animation;
-      try { await animation.finished; } catch { /* A closed page can cancel the decorative animation. */ }
-      leaf.remove();
-      base?.remove();
-      if (pageTurnAnimation === animation) pageTurnAnimation = null;
+    const reveal = render(null, Boolean(old?.length));
+    if (!reveal) return;
+    if (plan === state.planId && previous === state.spread) return reveal();
+
+    // A long jump shows one real intermediate spread, never a queue of
+    // animations. A new action can interrupt either leaf using the live page.
+    const jump = !single && plan === state.planId && Math.abs(previous - state.spread) > 1;
+    if (jump) {
+      const middle = previewSpread(previous + direction, forward);
+      const first = startTurn(old, middle.children, forward, 280, {
+        layers: [holdStationaryPage(old, forward), middle], reveal, intermediate: true,
+      });
+      await first.motion.play();
+      if (activeTurn !== first) return;
+      old = [...middle.children];
+      first.cancel(true);
     }
+    const duration = single ? 340 : jump ? 330 : plan !== state.planId ? 540 : 420;
+    const session = startTurn(old, byId('spread').children, forward, duration, {
+      layers: [holdStationaryPage(old, forward)], reveal,
+    });
+    if (single && oldHeight && oldHeight !== book.offsetHeight) {
+      // The section tabs need an extra row above the writing area. Keep the
+      // bottom edge fixed as the directory makes room for that row.
+      const timing = { duration, easing: 'cubic-bezier(.3,.05,.25,1)' };
+      session.resize = book.animate([
+        { transform: `scaleY(${oldHeight / book.offsetHeight})`, transformOrigin: 'bottom' },
+        { transform: 'none', transformOrigin: 'bottom' },
+      ], timing);
+      if (state.planId) session.tabs = byId('section-tabs').animate([
+        { transform: 'translateY(100%)', opacity: 0 }, { transform: 'none', opacity: 1 },
+      ], timing);
+    }
+    await session.motion.play();
+    session.cancel();
+  }
+
+  function canDragPage(direction) {
+    return !destroyed && !state.closed && !mobileEditor && !inlineComposition && !annotation &&
+      !pointerSelection && !logicalSelection && !document.querySelector('dialog[open]') &&
+      !byId('book-scene').classList.contains('cover-in-motion') &&
+      !byId(direction > 0 ? 'next-page' : 'previous-page').disabled;
+  }
+
+  function dragPage(direction) {
+    if (!canDragPage(direction)) return null;
+    activeTurn?.cancel();
+    const target = state.spread + direction;
+    const forward = direction > 0, single = isMobile();
+    let session;
+    if (!reducedMotion()) {
+      const preview = previewSpread(target, forward);
+      session = startTurn(byId('spread').children, preview.children, forward, single ? 340 : 420, { layers: [preview] });
+    }
+    return {
+      move(progress, corner, dy) { session?.motion.seek(progress, corner, dy); },
+      async finish(commit) {
+        if (session) {
+          await session.motion.settle(commit);
+          if (activeTurn !== session) return;
+          session.cancel();
+        }
+        if (commit && canDragPage(direction)) {
+          state.spread = target;
+          render(null);
+        }
+      },
+      cancel() { session?.cancel(); },
+    };
   }
 
   function openPlan(id) {
@@ -886,6 +1023,9 @@ export function mountPlanner(root, options) {
   });
   document.addEventListener('pointercancel', () => { tappedField = null; });
   document.addEventListener('focusin', event => {
+    // A quick tap or Tab can reach a newly uncovered field before the curl
+    // has settled. Show the focused page and its number before editing.
+    if (activeTurn && byId('spread').contains(event.target)) cancelTurn();
     if (event.target !== tappedField) beginMobileWriting(event.target);
   });
   document.addEventListener('click', event => { tappedField = null; beginMobileWriting(event.target); });
@@ -1050,13 +1190,25 @@ export function mountPlanner(root, options) {
     }
   }
 
-  function drawVisibleAnnotations() {
+  function drawVisibleAnnotations(spread = byId('spread')) {
     const plan = currentPlan();
-    document.querySelectorAll('[data-photo-canvas]').forEach((canvas) => {
+    if (!plan) return;
+    spread.querySelectorAll('[data-photo-canvas]').forEach((canvas) => {
       const photo = plan.photos.find((item) => item.id === canvas.dataset.photoCanvas);
       const image = canvas.previousElementSibling;
-      const paint = () => { if (image.naturalWidth && !destroyed) paintAnnotations(canvas, photo.annotations, image.naturalWidth, image.naturalHeight, true, image, photo); };
-      if (image.complete) requestAnimationFrame(paint);
+      const paint = () => {
+        if (!image.naturalWidth || destroyed || !canvas.isConnected) return;
+        paintAnnotations(canvas, photo.annotations, image.naturalWidth, image.naturalHeight, true, image, photo);
+        // An image can decode after its page was mounted on the curling leaf.
+        // Copy the finished print, including crop, rotation and annotations.
+        activeTurn?.leaf.querySelectorAll('[data-photo-canvas]').forEach(copy => {
+          if (copy.dataset.photoCanvas !== photo.id) return;
+          copy.width = canvas.width;
+          copy.height = canvas.height;
+          copy.getContext('2d').drawImage(canvas, 0, 0);
+        });
+      };
+      if (image.complete) paint();
       else image.addEventListener('load', paint, { once: true });
     });
   }
@@ -1602,7 +1754,7 @@ export function mountPlanner(root, options) {
     if (eventName === 'cut') replaceLogicalSelection('');
   });
   document.addEventListener('paste', event => {
-    if (!event.target.matches('input,textarea') && event.clipboardData.files.length && byId('section-tabs').querySelector('[data-section="参考"][aria-current="true"]')) { event.preventDefault(); void uploadPhotos([...event.clipboardData.files]); return; }
+    if (!event.target.matches('input,textarea') && event.clipboardData.files.length && currentSections.includes('参考')) { event.preventDefault(); void uploadPhotos([...event.clipboardData.files]); return; }
     if (selectedTarget()) { event.preventDefault(); replaceLogicalSelection(event.clipboardData.getData('text/plain')); }
   });
   let pointerSelection = null;
@@ -1675,7 +1827,7 @@ export function mountPlanner(root, options) {
       }
       return;
     }
-    if (event.isComposing || inlineComposition || document.querySelector('dialog[open]')) return;
+    if (event.defaultPrevented || event.isComposing || inlineComposition || document.querySelector('dialog[open]')) return;
     const input = event.target;
     if (input.matches('textarea[data-inline]')) {
       const target = inlineTarget(input);
@@ -1728,16 +1880,18 @@ export function mountPlanner(root, options) {
     } else if (event.key === 'Escape' && currentPlan()) backToIndex();
   });
   byId('spread').addEventListener('dragover', event => {
-    if (currentPlan() && byId('section-tabs').querySelector('[data-section="参考"][aria-current="true"]')) event.preventDefault();
+    if (currentPlan() && currentSections.includes('参考')) event.preventDefault();
   });
   byId('spread').addEventListener('drop', event => {
-    if (!currentPlan() || !byId('section-tabs').querySelector('[data-section="参考"][aria-current="true"]')) return;
+    if (!currentPlan() || !currentSections.includes('参考')) return;
     event.preventDefault(); void uploadPhotos([...event.dataTransfer.files]);
   });
   options.trackFocusModality?.(document.body, lifecycle.signal);
   const unbindPaper = bindPaperGestures(byId('spread'), delta => { if (mobileEditor || document.querySelector('dialog[open]')) return false; const button = byId(delta > 0 ? 'next-page' : 'previous-page'); if (button.disabled) return false; button.click(); return true; });
+  const unbindCorners = bindPaperCorners(byId('spread'), { canStart: canDragPage, start: dragPage, single: isMobile });
   function resizePlanner() {
     if (destroyed) return;
+    cancelTurn();
     const changed = lastMobile !== isMobile();
     if (mobileEditor) {
       if (!changed) { syncWritingViewport(); return; }
@@ -1769,7 +1923,7 @@ export function mountPlanner(root, options) {
   window.addEventListener('resize', resizePlanner, { signal: lifecycle.signal });
   for (const event of ['resize', 'scroll']) window.visualViewport?.addEventListener(event, syncWritingViewport, { signal: lifecycle.signal });
   window.addEventListener('pagehide', save, { signal: lifecycle.signal });
-  document.fonts?.ready.then(() => { if (!destroyed) render(); });
+  if (document.fonts?.status === 'loading') document.fonts.ready.then(() => { if (!destroyed) render(); });
   render();
   return {
     async withCapabilities(work) {
@@ -1800,7 +1954,9 @@ export function mountPlanner(root, options) {
         if (!destroyed) restoreInlineSelection(anchor);
       }
     },
+    cancelTurn,
     async prepareNavigation() {
+      cancelTurn();
       document.activeElement?.blur();
       if (annotation) { saveAnnotationDraft(); await options.storage.draft(options.draft); }
       await options.storage.flush();
@@ -1812,7 +1968,7 @@ export function mountPlanner(root, options) {
     setReference(reference) {
       const changed = latestReference?.body !== reference?.body || latestReference?.placeId !== reference?.placeId || latestReference?.localDate !== reference?.localDate;
       latestReference = reference;
-      if (changed && !inlineComposition && !pointerSelection && !annotation && !document.activeElement?.matches('[data-inline]')) render();
+      if (changed && currentPlan() && !inlineComposition && !pointerSelection && !annotation && !document.activeElement?.matches('[data-inline]')) render();
     },
     receiveReference(reference, genre, { hour, scope }) {
       pendingReference = { reference, genre };
@@ -1824,6 +1980,6 @@ export function mountPlanner(root, options) {
       byId('reference-choices').innerHTML = '<button class="new-plan-button" data-reference-new>新建计划并收录</button>' + store.plans.map(plan => `<button class="plan-entry" data-reference-plan="${escapeHtml(plan.id)}">${escapeHtml(plan.title || '未命名拍摄计划')}</button>`).join('');
       byId('reference-dialog').showModal();
     },
-    destroy() { paperSize?.disconnect(); mobileEditor?.events.abort(); for (const cancel of capabilityWaiters) cancel(); capabilityWaiters.clear(); clearTimeout(viewTimer); void options.storage.view(Object.fromEntries(readingPositions)).catch(() => {}); destroyed = true; unbindPaper(); lifecycle.abort(); clearTimeout(toastTimer); pageTurnAnimation?.cancel(); root.querySelectorAll('dialog[open]').forEach(dialog => dialog.close()); }
+    destroy() { paperSize?.disconnect(); mobileEditor?.events.abort(); for (const cancel of capabilityWaiters) cancel(); capabilityWaiters.clear(); clearTimeout(viewTimer); void options.storage.view(Object.fromEntries(readingPositions)).catch(() => {}); destroyed = true; unbindCorners(); unbindPaper(); cancelTurn(); lifecycle.abort(); clearTimeout(toastTimer); root.querySelectorAll('dialog[open]').forEach(dialog => dialog.close()); }
   };
 }

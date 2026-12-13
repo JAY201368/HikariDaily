@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { bookHtml } from '../../src/components/daily-journal/adapter';
 import { paginateJournalHandbook } from '../../src/components/daily-journal/interactions/handbook-pagination';
 import { browserJournal, captureStage06, openBrowserJournal } from '../fixtures/shared-journal-browser';
+import { checkPaperCorners } from '../fixtures/paper-drag';
 
 async function capturePocketBook(page: Page, name: string) {
   if (process.env.HIKARI_P2_CAPTURE === '1') {
@@ -251,6 +252,15 @@ for (const [width,height] of [[375,667],[390,844]]) {
   }
 }
 
+test('handbook corner drag previews, rolls back and turns exactly one sheet', async ({page}) => {
+  await openBrowserJournal(page);
+  await (await desktopChapterGuide(page, 'landscape')).press('Enter');
+  const reader = page.locator('#peer-reader');
+  await expect(reader).toHaveAttribute('data-phase','reading');
+  const spread = reader.locator('#spreads');
+  await checkPaperCorners(page, spread, reader.locator('#turn-leaf'), spread.locator('.spread[aria-hidden=false] .book-page'));
+});
+
 test('pocket book arbitrates touch, jumps directly by chapter and restores the same passage',async ({page},info)=>{
   test.skip(info.project.name==='wide','Single-page reader');
   const result=browserJournal();
@@ -283,6 +293,8 @@ test('pocket book arbitrates touch, jumps directly by chapter and restores the s
   });
   expect(animating).toBe(info.project.name==='narrow'?320:0);
   if (animating) {
+    await expect(reader.locator('.mobile-peer-top h2')).toHaveText('外拍手册 · 风光');
+    await expect(reader.locator('.book-page-counter')).toHaveText(/^1 \/ /);
     await expect(leaf.locator('.leaf-front .genre-heading h2')).toHaveText('风光');
     await expect(leaf.locator('.leaf-back .genre-heading h2')).toHaveText('人像');
     await capturePocketBook(page,'390-midturn');

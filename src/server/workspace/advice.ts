@@ -1,3 +1,10 @@
+/**
+ * 文件作用：基于已读取的日刊和用户设置生成私人摄影建议，检索公开知识、校验模型叙述并确认配置与引用仍有效。
+ *
+ * 模块调用关系：
+ * - 上游调用方：workspace/advice-routes。
+ * - 下游依赖：advice-policy 构造事实并审查叙述，config 与 model 使用账户模型配置，knowledge/retrieval 检索资料，db 与 request-hash 支撑版本核验与请求标识。
+ */
 import "server-only";
 import type { Genre } from "../../domain/types";
 import type { ReadableJournal } from "../../shared/journal-read";

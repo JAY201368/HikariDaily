@@ -10,13 +10,20 @@ vi.mock('../../src/server/briefing-service/navigation', async () => {
   const actual = await vi.importActual<typeof import('../../src/server/briefing-service/navigation')>('../../src/server/briefing-service/navigation');
   return { ...actual, registerBriefingNavigation: actual.createBriefingNavigationRegistration({ visit: entry.visit, wake: entry.wake }) };
 });
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream } from "react-dom/server";
 import { GET, dynamic as apiDynamic } from "../../src/app/api/briefing/route";
 import HomePage, { dynamic as pageDynamic } from "../../src/app/page";
 import { pageHtml } from "../../src/components/daily-journal/adapter";
 import { briefingFailure } from "../../src/server/briefing-service/result";
 import { JournalReadEnvelopeSchema } from "../../src/shared/journal-read";
 import { sharedJournalFixture } from "../fixtures/shared-journal";
+
+// Wait for lazy SSR modules just as the document renderer does, with no client scripts.
+async function renderDocument(page: Awaited<ReturnType<typeof HomePage>>) {
+  const stream = await renderToReadableStream(page);
+  await stream.allReady;
+  return new Response(stream).text();
+}
 
 const fixture = sharedJournalFixture({ variedWeather: true });
 const { location } = fixture;
@@ -41,7 +48,7 @@ describe("T07 SSR/API share the direct service result", () => {
     expect(response.status).toBe(200); expect(response.headers.get("Cache-Control")).toBe("no-store");
     const envelope = JournalReadEnvelopeSchema.parse(await response.json());
     expect(envelope).toEqual({ journal: result.journal, error: null });
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: location.id, genre: "street" }) }));
+    const html = await renderDocument(await HomePage({ searchParams: Promise.resolve({ place: location.id, genre: "street" }) }));
     expect(entry.getBriefing.mock.calls).toEqual([[location.id], [location.id]]);
     expect(html).toContain(result.journal!.body!.editorial!.frontPage.headline);
     expect(html).toContain("内容生成");
@@ -63,7 +70,7 @@ describe("T07 SSR/API share the direct service result", () => {
     const result = briefingFailure(code); entry.getBriefing.mockResolvedValue(result);
     const response = await GET(new Request(`https://local.test/api/briefing?place=${location.id}`));
     expect(response.status).toBe(result.status); expect(await response.json()).toEqual({ journal: null, error: result.error });
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: location.id }) }));
+    const html = await renderDocument(await HomePage({ searchParams: Promise.resolve({ place: location.id }) }));
     expect(html).toContain(result.error!.message); expect(html).toContain(code); expect(html).not.toContain("24 小时天气与光照");
   });
   it("503 unavailable can still render solar and missing indicators", async () => {
@@ -72,18 +79,18 @@ describe("T07 SSR/API share the direct service result", () => {
     entry.getBriefing.mockResolvedValue(result);
     const response = await GET(new Request(`https://local.test/api/briefing?place=${location.id}`));
     expect(response.status).toBe(503); expect((await response.json()).journal.observer.solar).toEqual(result.journal!.observer!.solar);
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: location.id }) }));
+    const html = await renderDocument(await HomePage({ searchParams: Promise.resolve({ place: location.id }) }));
     expect(html).toContain("WEATHER_UNAVAILABLE"); expect(html).toContain("光线时刻 · 天文推算"); expect(html).toContain("天气与空气数据暂不可用");
   });
   it("no location produces no fabricated data or service call; invalid genre defaults", async () => {
-    const html = renderToStaticMarkup(await HomePage({}));
+    const html = await renderDocument(await HomePage({}));
     expect(html).toContain("日刊投递登记单"); expect(html).not.toContain("id=\"newspaper\""); expect(entry.getBriefing).not.toHaveBeenCalled();
     entry.getBriefing.mockResolvedValue(await readFixture());
-    const selected = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: location.id, genre: "invalid" }) }));
+    const selected = await renderDocument(await HomePage({ searchParams: Promise.resolve({ place: location.id, genre: "invalid" }) }));
     expect(selected).toContain("当前题材：风光");
   });
   it("duplicate SSR place is invalid and does not resolve", async () => {
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: [location.id, location.id] }) }));
+    const html = await renderDocument(await HomePage({ searchParams: Promise.resolve({ place: [location.id, location.id] }) }));
     expect(html).toContain("INVALID_LOCATION"); expect(entry.getBriefing).not.toHaveBeenCalled();
   });
   it("renders untrusted text safely and retains long source/missing content in natural flow", async () => {
@@ -108,7 +115,7 @@ describe('T11 shared edition SSR/API contract', () => {
     expect(publicView.journal).toMatchObject({
       edition: { slot: 'morning' }, recordedEdition: { slot: 'morning' },
     });
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: f.location.id }) }));
+    const html = await renderDocument(await HomePage({ searchParams: Promise.resolve({ place: f.location.id }) }));
     expect(html).toContain('data-journal-edition="synthetic-edition-1"');
     expect(html).toContain('aria-label="共享日刊状态"');
     expect(html).toContain(result.journal!.body!.editorial!.frontPage.headline);
@@ -124,7 +131,7 @@ describe('T11 shared edition SSR/API contract', () => {
     const response = await GET(new Request(`https://local.test/api/briefing?place=${f.location.id}`));
     expect((await response.json()).journal).toMatchObject({ status: 'published', backgroundUpdating: true, edition: result.journal!.edition,
       contentGeneratedAt: result.journal!.contentGeneratedAt, weatherCheckedAt: result.journal!.weatherCheckedAt });
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: f.location.id }) }));
+    const html = await renderDocument(await HomePage({ searchParams: Promise.resolve({ place: f.location.id }) }));
     expect(html).toContain('后台正在检查或更新'); expect(html).toContain('data-journal-edition="synthetic-edition-1"');
   });
   it('escapes shared editorial, location and source text in static and no-script outlets', async () => {
@@ -136,7 +143,7 @@ describe('T11 shared edition SSR/API contract', () => {
     f.models.evidence.series[0].provider = '<script>source()</script>';
     const result = await f.service(f.location.id); expect(result.status).toBe(200);
     entry.getBriefing.mockResolvedValue(result);
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: f.location.id }) }));
+    const html = await renderDocument(await HomePage({ searchParams: Promise.resolve({ place: f.location.id }) }));
     expect(html).not.toContain('<script>editorial()'); expect(html).not.toContain('<script>source()'); expect(html).not.toContain('<img src=x');
     expect(html).toContain('&lt;script&gt;editorial()'); expect(html).toContain('&lt;img');
     const noScript = html.slice(html.indexOf('<noscript>'));
@@ -153,7 +160,7 @@ describe('SSR visit registration and no-script preparation', () => {
       reader: { read: async () => ({ status: 'place-not-registered', body: null, edition: null, projectedAt: f.input.now }) } });
     entry.headers = new Headers({ 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' });
     entry.getBriefing.mockImplementation(service);
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ place: f.location.id }) }));
+    const html = await renderDocument(await HomePage({ searchParams: Promise.resolve({ place: f.location.id }) }));
     expect(entry.visit).toHaveBeenCalledExactlyOnceWith(f.location.id); expect(entry.wake).toHaveBeenCalledOnce();
     expect(entry.visit.mock.invocationCallOrder[0]).toBeLessThan(entry.getBriefing.mock.invocationCallOrder[0]);
     expect(html).toContain('正在准备当地天气与首期日刊。');

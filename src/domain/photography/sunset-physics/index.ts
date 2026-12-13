@@ -1,3 +1,12 @@
+/**
+ * 文件作用：物理晚霞模型入口，创建全方位云场采样计划，并用球形大气单次散射逐帧评估云色与覆盖范围。汇总峰值、整体等级、风险资格、等待窗口及证据链。
+ *
+ * 模块调用关系：
+ * - 上游调用方：server/source-loader/place-evidence 生成采样计划，server/journal/generation/service 执行评估。
+ *   domain/photography/index 转导出接口，content/interpret/sunset-words 引用结果类型。
+ * - 下游依赖：evidence 和 geometry 组织空间天气证据，sky 计算天空分区，parameters、methods 和 types 提供参数、依据与契约。
+ *   time-projection 生成窗口，../evidence-windows 判定风险资格，domain/solar 与 domain/schemas/evidence 提供太阳事件和输入校验。
+ */
 import { projectPhysicalSunsetWindows, physicalSunsetTimeSelection, unionExtent } from "./time-projection";
 import { SamplingPlanSchema, WeatherEvidenceSchema } from "../../schemas/evidence";
 import { CoordinatesSchema } from "../../schemas/primitives";

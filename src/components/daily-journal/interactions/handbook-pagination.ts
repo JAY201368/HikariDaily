@@ -1,4 +1,11 @@
-/** Measure authored content at the size of an open, unscaled paper face. */
+/**
+ * 文件作用：以打开且未缩放的纸面实测手册排版，按单页或双页容量拆分和重排内容。
+ *
+ * 模块调用关系：
+ * - 上游调用方：peer-reader.ts 在初始化和重测手册时调用。
+ * - 下游依赖：无项目内部依赖，使用浏览器 DOM 的尺寸和节点操作。
+ */
+
 export function paginateJournalHandbook(spreads: HTMLElement, { pagesPerSpread = 2 }: { pagesPerSpread?: 1 | 2 } = {}) {
     const single = pagesPerSpread === 1;
     const originals = [...spreads.querySelectorAll<HTMLElement>(':scope > .journal-spread')];
@@ -24,6 +31,7 @@ export function paginateJournalHandbook(spreads: HTMLElement, { pagesPerSpread =
             function nextPage() {
                 const page = document.createElement('section');
                 page.className = 'book-page';
+                page.dataset.pageSide = single || faces.length % 2 ? 'right' : 'left';
                 page.append(source.querySelector('.page-running')!.cloneNode(true));
                 if (!faces.length) page.append(source.querySelector('.genre-heading')!.cloneNode(true));
                 content = document.createElement('div');
@@ -46,7 +54,7 @@ export function paginateJournalHandbook(spreads: HTMLElement, { pagesPerSpread =
                 let heading = section.querySelector('h3');
                 for (const originalParagraph of lead ? [section] : section.querySelectorAll('p')) {
                     const text = originalParagraph.textContent;
-                    const ends = Array.from(sentences.segment(text), s => s.index + s.segment.length);
+                    let ends: number[] | undefined;
                     let offset = 0;
                     while (offset < text.length) {
                         const fresh = !fragment;
@@ -68,7 +76,12 @@ export function paginateJournalHandbook(spreads: HTMLElement, { pagesPerSpread =
                             }
                             return best;
                         };
-                        let end = largestFit(ends.filter(n => n > offset));
+                        // Most paragraphs fit in one piece. Only split and measure
+                        // individual sentences on an actual overflow.
+                        p.textContent = text.slice(offset);
+                        if (fits()) { heading = null; break; }
+                        ends ??= Array.from(sentences.segment(text), s => s.index + s.segment.length);
+                        let end = largestFit(ends.filter(n => n > offset && n < text.length));
                         // A single sentence can exceed a whole face (e.g. prose without punctuation).
                         if (end === offset && fresh && content.firstElementChild === (lead ? p : fragment)
                             && (!single || !content.previousElementSibling?.matches('.genre-heading'))) {

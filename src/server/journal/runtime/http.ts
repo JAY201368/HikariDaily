@@ -1,3 +1,10 @@
+/**
+ * 文件作用：实现日刊访问登记与内部 tick 的 HTTP 处理器，校验请求和授权后唤醒后台 worker。
+ *
+ * 模块调用关系：
+ * - 上游调用方：/api/journal/visit 与 /api/internal/journal/tick。
+ * - 下游依赖：workspace/http 解析请求并处理同源与响应，journal/places 与 generation/store 登记访问，runtime/wake 发送唤醒信号。
+ */
 import 'server-only';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';

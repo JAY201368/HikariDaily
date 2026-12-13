@@ -1,3 +1,10 @@
+/**
+ * 文件作用：定义 CAMS 空气质量字段与来源信息，解析并获取 Open-Meteo 提供的空气质量预报。
+ *
+ * 模块调用关系：
+ * - 上游调用方：weather-evidence/fields 复用 CAMS 字段和来源定义。
+ * - 下游依赖：providers/shared/http 请求固定端点，shared/open-meteo 解析和构造查询，domain/normalization/snapshot 提供来源结构。
+ */
 import "server-only";
 import { ADAPTER_VERSIONS, SOURCE_IDS } from "../../../domain/normalization/snapshot";
 import type { SourceTarget } from "../../../domain/normalization/snapshot";

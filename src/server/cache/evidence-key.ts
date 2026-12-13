@@ -1,3 +1,10 @@
+/**
+ * 文件作用：为气象请求及证据内容生成稳定的缓存键和摘要。采集或检查时钟本身不改变分析身份，证据内容和陈旧状态会影响身份。
+ *
+ * 模块调用关系：
+ * - 上游调用方：source-loader 的证据加载、元数据和校验模块，weather-evidence 供应商适配，以及 journal 的读版、调度与持久化模块。
+ * - 下游依赖：weather-evidence/fields 提供供应商字段定义，domain/schemas/evidence 与 domain/normalization/snapshot 提供类型。
+ */
 import "server-only";
 import { createHash } from "node:crypto";
 import type { EvidenceSeries, EvidenceRun, SamplingPlan, WeatherEvidence } from "../../domain/schemas/evidence";

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：按顺序执行并记录工作区 SQL 迁移，并在相应迁移事务中转换旧的站点模型配置档。
+ *
+ * 模块调用关系：
+ * - 上游调用方：scripts/workspace-migrate.ts。
+ * - 下游依赖：db 提供 PostgreSQL 连接，journal/model/profile-migration 迁移模型配置与凭据。
+ */
 import "server-only";
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";

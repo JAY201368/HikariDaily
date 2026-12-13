@@ -1,3 +1,11 @@
+/**
+ * 文件作用：把有效证据读数按来源和模式送入风险规则，区分合格、阻断和缺项未知。合并相邻且条件兼容的机会、证据与风险区间，按当前时刻投影各题材窗口。
+ *
+ * 模块调用关系：
+ * - 上游调用方：evidence-analysis 构建窗口，time-projection 更新时间状态，sunset-physics/index 复用风险资格判定，domain/photography/index 转导出。
+ * - 下游依赖：domain/normalization 提供标准指标结构与缺项构造，risks 判定户外资格。
+ *   evidence-sampling 与 evidence-units 匹配读数，evidence-types 定义输出，domain/time 计算时态和剩余时长。
+ */
 import { AIR_FIELDS, missing, WEATHER_FIELDS, type NormalizedHour } from "../normalization";
 import type { Metric, SolarEvents } from "../types";
 import { shanghaiIso, toEpoch, windowStatus } from "../time";

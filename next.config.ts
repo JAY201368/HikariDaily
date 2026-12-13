@@ -21,6 +21,12 @@ const nextConfig: NextConfig = {
   // Keep repository-owned agent instructions unchanged during local development.
   agentRules: false,
   poweredByHeader: false,
+  async headers() {
+    return [{
+      source: "/optimized/v1/:asset*.webp",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+    }];
+  },
   async redirects() {
     return [{ source: "/showcase/:path*", destination: "/", permanent: true }];
   },

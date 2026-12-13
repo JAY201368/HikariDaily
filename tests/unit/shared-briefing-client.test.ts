@@ -20,11 +20,35 @@ function harness(result = initial, registered = false) {
 const settle = () => vi.advanceTimersByTimeAsync(0);
 afterEach(() => vi.useRealTimers());
 describe('shared reading controller', () => {
-  it('does not repeat the SSR document visit during hydration', async () => {
-    const h = harness(initial, true); h.controller.start(h.runtime); await settle();
+  it('reuses a fresh registered SSR snapshot through hydration and StrictMode until its next refresh', async () => {
+    const h = harness(initial, true);
+    vi.advanceTimersByTime(1200);
+    h.controller.start(h.runtime); h.controller.stop(); h.controller.start(h.runtime); await settle();
+    expect(h.controller.getSnapshot().result).toBe(initial);
+    expect(h.fetcher).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(SHARED_REFRESH_MS - 1200);
     expect(h.fetcher.mock.calls.map(c => c[0])).toEqual([`/api/briefing?place=${encodeURIComponent(base.location.id)}`]);
-    h.controller.stop(); h.controller.start(h.runtime); await settle();
-    expect(h.fetcher.mock.calls.some(c => c[0] === '/api/journal/visit')).toBe(false); h.controller.stop();
+    h.controller.stop();
+  });
+  it('refreshes immediately if hydration crosses a photography window', async () => {
+    const end = initial.journal!.projection!.windows.find(w => Date.parse(w.range.end) > Date.parse(initial.journal!.projectedAt))!.range.end;
+    const result = await sharedJournalFixture({now: new Date(Date.parse(end) - 100).toISOString()}).service(base.location.id);
+    const h = harness(result, true);
+    vi.advanceTimersByTime(101);
+    h.controller.start(h.runtime); await settle();
+    expect(h.fetcher.mock.calls.map(c => c[0])).toEqual([`/api/briefing?place=${encodeURIComponent(base.location.id)}`]);
+    h.controller.stop();
+  });
+  it('keeps fast polling for a registered preparing document and immediately refreshes an expired one', async () => {
+    const result = await sharedJournalFixture({status: 'preparing'}).service(base.location.id);
+    const h = harness(result, true);
+    h.controller.start(h.runtime); await vi.advanceTimersByTimeAsync(PREPARATION_REFRESH_MS - 1);
+    expect(h.fetcher).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1); expect(h.fetcher).toHaveBeenCalledOnce(); h.controller.stop();
+    const expired = harness(initial, true);
+    vi.advanceTimersByTime(SHARED_REFRESH_MS);
+    expired.controller.start(expired.runtime); await settle();
+    expect(expired.fetcher).toHaveBeenCalledOnce(); expired.controller.stop();
   });
   it('registers one browser entry, reuses that visit through StrictMode, and never invokes private models', async () => {
     const h = harness(), visit = deferred<Response>();

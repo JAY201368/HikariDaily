@@ -1,3 +1,10 @@
+/**
+ * 文件作用：执行账户级模型请求，限定运行预算，按配置版本读取密钥并提供提交前的账户锁与版本核验。
+ *
+ * 模块调用关系：
+ * - 上游调用方：workspace/advice 与 probe。
+ * - 下游依赖：config 核对配置版本，credentials 解密凭据，inflight 管理取消，transport 发送请求，db 维护账户事务。
+ */
 import "server-only";
 import { z } from "zod";
 import type { PoolClient } from "pg";

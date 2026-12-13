@@ -1,3 +1,10 @@
+/**
+ * 文件作用：为天气供应商提供固定端点 HTTP 客户端，统一请求超时、取消与文本及缓存元数据获取。
+ *
+ * 模块调用关系：
+ * - 上游调用方：MET、GFS、CAMS、地理编码传输，以及证据加载、元数据与 MET 缓存模块。
+ * - 下游依赖：无内部模块依赖，使用 Web Fetch 和 AbortController。
+ */
 import "server-only";
 /** Endpoint enum is the only entry point: callers cannot supply a proxy URL. */
 export const ENDPOINTS = {

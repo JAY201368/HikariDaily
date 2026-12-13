@@ -1,3 +1,10 @@
+/**
+ * 文件作用：封装 Authing 认证与管理 SDK，处理外部身份校验、注销码发送和验证、外部用户删除。
+ *
+ * 模块调用关系：
+ * - 上游调用方：workspace/auth-routes 与 account-deletion。
+ * - 下游依赖：identity 提供供应商配置与认证实例，auth 提供账户身份信息，errors 统一供应商故障。
+ */
 import "server-only";
 import { AuthenticationClient, ManagementClient, Models } from "authing-node-sdk";
 import { getIdentity, identityConfig } from "./identity";

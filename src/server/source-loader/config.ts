@@ -1,3 +1,10 @@
+/**
+ * 文件作用：读取并校验服务器的天气来源、缓存、环境开关和配额配置，供数据源运行层使用。
+ *
+ * 模块调用关系：
+ * - 上游调用方：天气证据加载与元数据模块、geocoding 运行入口，以及 cache/weather-runtime。
+ * - 下游依赖：providers/met-norway 校验 MET 的 User-Agent。
+ */
 import "server-only";
 import { z } from "zod";
 import { validMetUserAgent } from "../providers/met-norway";

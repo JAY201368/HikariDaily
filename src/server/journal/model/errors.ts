@@ -1,3 +1,10 @@
+/**
+ * 文件作用：统一站点模型错误码、重试分类及安全执行回执格式，供生成和运维记录使用。
+ *
+ * 模块调用关系：
+ * - 上游调用方：Codex 适配器、模型网关、配置及迁移模块，以及日刊调度、诊断和站点模型脚本。
+ * - 下游依赖：codex 提供模型用量类型，模式校验使用 Zod。
+ */
 import "server-only";
 import { z } from "zod";
 import type { ProviderResult, TokenUsage } from "./codex";

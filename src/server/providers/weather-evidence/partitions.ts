@@ -1,3 +1,10 @@
+/**
+ * 文件作用：按服务端策略拆分增强天气请求，保留采样点与气压层，并计算各分区的缓存键和计费单位。
+ *
+ * 模块调用关系：
+ * - 上游调用方：source-loader/evidence-service 规划请求，metadata 引用分区元数据类型。
+ * - 下游依赖：fields 提供证据字段与供应商信息，cache/evidence-key 提供稳定摘要。
+ */
 import "server-only";
 import type { EvidenceRequestIdentity } from "../../cache/evidence-key";
 import { evidenceFields, EVIDENCE_ADAPTER_VERSION, type EvidenceField, type EvidenceProfile } from "./fields";

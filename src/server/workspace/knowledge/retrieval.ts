@@ -1,3 +1,10 @@
+/**
+ * 文件作用：把摄影知识查询拆为候选检索和本地权威校验，核对版本、适用条件与文本安全后返回公开资料。
+ *
+ * 模块调用关系：
+ * - 上游调用方：日刊生成契约、知识准备与读版模块，以及工作区建议路由和建议服务。
+ * - 下游依赖：knowledge/index 提供排序与引用逻辑，db 读取公开知识库，domain/workspace/knowledge 与 content/journal/copy-policy 提供结构和文本规则。
+ */
 import 'server-only';
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';

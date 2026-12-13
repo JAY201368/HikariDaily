@@ -1,3 +1,10 @@
+/**
+ * 文件作用：把天气与摄影分析能力包装成 HTTP 处理器，读取 JSON 并返回结构化响应。
+ *
+ * 模块调用关系：
+ * - 上游调用方：/api/capabilities/weather 和 /api/capabilities/analysis。
+ * - 下游依赖：workspace/http 处理请求与响应，capabilities/service 执行具体能力。
+ */
 import 'server-only';
 import { readJson } from '../workspace/http';
 import { photographyCapabilities, type createPhotographyCapabilities } from './service';

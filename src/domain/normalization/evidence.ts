@@ -1,3 +1,10 @@
+/**
+ * 文件作用：按天气证据序列计算实际覆盖、兼容样本的跨源差值及预报时效，保留覆盖空洞、共同上游和已留存的历史 MET 预报。
+ *
+ * 模块调用关系：
+ * - 上游调用方：server/source-loader 的证据加载模块和 server/providers/weather-evidence/adapter 构建证据，server/briefing-service/weather-view 及 server/journal 的 reader、runtime、scheduler 读取覆盖或时效。
+ * - 下游依赖：domain/schemas/evidence 定义序列和样本类型，domain/schemas 提供标准单位，domain/schemas/primitives 提供小时长度。
+ */
 import type { EvidenceSample, EvidenceSeries, WeatherEvidence } from "../schemas/evidence";
 import { AIR_UNITS, WEATHER_UNITS } from "../schemas";
 import { HOUR_MS } from "../schemas/primitives";

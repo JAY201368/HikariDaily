@@ -1,3 +1,11 @@
+/**
+ * 文件作用：提取拍摄窗口覆盖的天气、天文和风险证据，生成窗口详情的时间轴、条件摘要和分段提示。
+ *
+ * 模块调用关系：
+ * - 上游调用方：schedule.ts 与 light-sunset.ts 用于拍摄窗口和晚霞详情。
+ * - 下游依赖：domain/photography/risks 和 content/interpret 提供风险及等级术语，windows、format、html 与 shared/journal-read 提供时段和展示基础。
+ */
+
 import { HAZARD_WORDS } from '../../../content/interpret/hazard-words';
 import { airLevel, bearingName, windLevel } from '../../../content/interpret/levels';
 import { OUTDOOR_GUST_LIMIT_MS } from '../../../domain/photography/risks';

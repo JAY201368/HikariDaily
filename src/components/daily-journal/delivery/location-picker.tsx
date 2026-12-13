@@ -1,4 +1,12 @@
 "use client";
+/**
+ * 文件作用：处理地点搜索输入、延迟请求、结果和错误状态，并将选中的地点反馈给投递场景。
+ *
+ * 模块调用关系：
+ * - 上游调用方：delivery.tsx 将其渲染在登记单中。
+ * - 下游依赖：briefing-client/controller 的 fetchLocations 查询地点，domain/types 提供地点数据类型。
+ */
+
 import { useEffect,useRef,useState } from "react";
 import type { Location } from "../../../domain/types";
 import { fetchLocations } from "../../briefing-client/controller";

@@ -1,3 +1,10 @@
+/**
+ * 文件作用：识别首页整页文档导航并登记日刊访问，供后台调度使用。RSC 请求与预取不计为访问。
+ *
+ * 模块调用关系：
+ * - 上游调用方：首页 app/page.tsx。
+ * - 下游依赖：geocoding/adapter 校验地点 ID，journal/places 登记访问，generation/store 提供存储，runtime/wake 通知 worker。
+ */
 import 'server-only';
 import { parseLocationId } from '../providers/geocoding/adapter';
 import { createGenerationStore } from '../journal/generation/store';

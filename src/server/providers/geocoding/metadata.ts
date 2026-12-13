@@ -1,3 +1,10 @@
+/**
+ * 文件作用：集中定义地理编码来源版本、缓存时限、回落说明与来源署名。
+ *
+ * 模块调用关系：
+ * - 上游调用方：geocoding/cache 与 provider 使用常量，adapter 和 geocoding/index 转出元数据。
+ * - 下游依赖：无内部模块依赖。
+ */
 import "server-only";
 
 export const GEOCODING_VERSION = "geocoding-v2-taipei";
