@@ -4,7 +4,7 @@
 
 ## 云端日常维护
 
-当前线上镜像（2026-12-03）为 `hikari-public-demo:becc3c1`，由 `codex/public-demo-singapore` 合入本地 `main` 的 `b4ea01a` 后构建。Compose 按私有环境文件中的 `HIKARI_BUILD_REVISION` 选择镜像，原始安装包的 `REVISION` 记录首次部署版本。发布包安装在 `/opt/hikari-public-demo`。私有环境文件为 `/etc/hikari/public-demo.env`，隧道配置和凭据存放在 `/etc/hikari/cloudflared/`，数据库备份在 `/var/backups/hikari/`。凭据、密钥环和数据库转储仅在私有通道保管和传输。
+线上镜像为 `hikari-public-demo:<buildRevision>`，以源站和公网 `/api/health` 的返回值为准。Compose 按私有环境文件中的 `HIKARI_BUILD_REVISION` 选择镜像，原始安装包的 `REVISION` 记录首次部署版本。发布包安装在 `/opt/hikari-public-demo`。私有环境文件为 `/etc/hikari/public-demo.env`，隧道配置和凭据存放在 `/etc/hikari/cloudflared/`，数据库备份在 `/var/backups/hikari/`。凭据、密钥环和数据库转储仅在私有通道保管和传输。
 
 腾讯云 Ubuntu 镜像的登录用户是 `ubuntu`。在 Mac 上将 `DEMO_HOST` 设为实例控制台的公网 IPv4，执行 `ssh -t -i ~/.ssh/tencent_cloud "ubuntu@$DEMO_HOST" 'sudo -i'`。进入云主机的 root shell 后可用以下命令查看正式服务。
 
@@ -22,6 +22,19 @@ curl -fsS https://hikari.jay2312.top/api/health
 公网与回环健康响应应返回相同的 `buildRevision` 和 `startedAt`，以及 `publicDemo: true`、`webOnly: false`。需要重启 Web 和 worker 时执行 `dc restart hikari-app`。出刊后用 `dc exec -T -u node hikari-app node --conditions=react-server --import tsx scripts/journal-worker-status.ts` 查看日刊队列。
 
 切换时的完整备份在云机 `/var/backups/hikari/final-20261203/` 和 Mac 的 `~/.local/share/hikari-public-demo-backups/20261203-singapore-final/`，两处均保留 SHA-256 校验文件和源库核对记录。Mac 上的旧展示站和隧道已停用。若要回切，先停云端隧道及写入端，把最新云库备份恢复到 Mac 的新库并核对，再启动旧站。完整步骤可在源码仓库运行 `git show 2cda672:docs/PUBLIC_DEMO_HOSTING.md` 查看。
+
+## 同步本地改动到新加坡展示站
+
+在实际验收的开发工作区记录 `git rev-parse HEAD`，将输出作为 `SOURCE_REV`。在 `codex/public-demo-singapore` 工作区合入该提交并保留六城、账户隔离与本机计划本配置。构建前核对来源，避免只合入尚未包含本地改动的 `main`。
+
+```sh
+test -z "$(git status --porcelain)" && git merge-base --is-ancestor "${SOURCE_REV:?}" HEAD || exit 1
+git rev-parse --short HEAD
+```
+
+用输出的展示站修订号同时标记镜像与构建参数 `HIKARI_BUILD_REVISION`。在云端保留上一版镜像，确认没有执行中的日刊任务后，仅切换 `hikari-app`。按上节核对健康响应、应用镜像和目标修订号。若应用未通过检查，将私有环境文件中的修订号改回上一版，再执行 `dc up -d --no-deps --wait hikari-app`。
+
+排查访问耗时时，分别从服务器回环和公网读取同一城市，分开记录第一次和再次访问的首字节时间。检查浏览器实际请求的图片路径与传输量，确认版本化 WebP 能访问且有长期缓存，带有效日刊快照的页面在刷新到期前不会立即重复请求简报。留意 `vmstat 1 5` 中持续的换入换出。当前小内存展示站的 Web 进程在页面和 API 间共用读版服务，每类缓存最多 3 项，串行 worker 每类最多 2 项。日刊响应保持动态读取。
 
 ## 其他部署选项
 
