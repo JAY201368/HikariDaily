@@ -7,7 +7,7 @@
  * - 下游依赖：用 template、public/planner/planner.css 和 runtime 初始化 Shadow DOM，storage 和 capabilities 管理会话，account、cover-motion 及 components/shared 协调身份、焦点和物件动效。
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { AUTH_NAVIGATION, ACCOUNT_DELETED } from '../account/navigation';
 import { emptyPlannerSync, useWorkspaceAccount } from '../account/account';
 import { activePeer, dockLift, forgetPeer, liftedCover, objectMotion, preparePeerDock, registerPeer, requestPeer, travelBookCover } from '../shared/peer-objects';
@@ -21,8 +21,7 @@ import type { Reference } from '@/domain/planner';
 import { shanghaiIso } from '@/domain/time';
 import { PlannerStorage, localGet, localPut, type LocalRecord } from './storage';
 import { registerPlannerCapabilities } from './capabilities';
-import { mountPlanner, type PlannerRuntime } from './runtime.js';
-import { plannerHtml } from './template';
+import type { PlannerRuntime } from './runtime.js';
 import { turnPlannerCover } from './cover-motion';
 import './shell.css';
 
@@ -48,6 +47,10 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
   useLayoutEffect(() => { ownerRef.current = owner?.id; }, [owner?.id]);
   const [guestCount, setGuestCount] = useState(0);
   const scope = owner && enabledOwner === owner.id ? owner.id : null;
+  // Account sync still starts in the background. Guest photos, editor code
+  // and the Shadow DOM can wait until there is intent to use the notebook.
+  const [requested, setRequested] = useState(false);
+  const initialize = requested || scope !== null;
 
   useEffect(() => {
     const prepare = (event: Event) => (event as CustomEvent).detail.waitUntil(runtime.current?.prepareNavigation() ?? Promise.resolve());
@@ -62,13 +65,12 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
     let unregisterCapabilities = () => {};
     runtime.current?.destroy(); runtime.current = null;
     storage.current?.destroy(); storage.current = null;
-    if (!host.current) return;
+    if (!initialize || !host.current) return;
     root.current ||= host.current.attachShadow({ mode: 'open' });
     root.current.replaceChildren();
     const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = '/planner/planner.css';
     const loaded = new Promise<void>((resolve, reject) => { link.onload = () => resolve(); link.onerror = () => reject(new Error('计划本样式读取失败，请重试')); });
     root.current.append(link);
-    const content = document.createElement('div'); content.innerHTML = plannerHtml; root.current.append(content);
     const session = new PlannerStorage(scope);
     storage.current = session;
     const online = () => void session.retry();
@@ -81,21 +83,32 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
     queueMicrotask(() => { if (!disposed) { setReady(false); setRemoteChanged(false); setMessage('正在载入计划'); setFailed(false); } });
     void (async () => {
       try {
-        const [notebook, draft, view] = await Promise.all([session.load(), session.draft(), session.view(), loaded]);
-        if (disposed) return;
+        const [notebook, draft, view, { mountPlanner }, { plannerHtml }] = await Promise.all([
+          session.load(), session.draft(), session.view(), import('./runtime.js'), import('./template'), loaded,
+        ]);
+        if (disposed || storage.current !== session) return;
+        const content = document.createElement('div');
+        content.innerHTML = plannerHtml;
+        root.current!.append(content);
         const controller = mountPlanner(root.current!, { trackFocusModality, notebook, draft, view, storage: session, onClose: () => requestPeer(null), onStatus: session.onStatus });
         runtime.current = controller;
         unregisterCapabilities = registerPlannerCapabilities(session, controller);
         setReady(true);
         if (!loadFailed) session.onStatus(scope ? '账户计划 · 已载入本机副本' : '本机计划 · 自动保存到此浏览器');
-        if (pendingReference.current) { controller.receiveReference(...pendingReference.current); pendingReference.current = null; }
+        if (pendingReference.current && dialog.current?.open) { controller.receiveReference(...pendingReference.current); pendingReference.current = null; }
         void session.sync();
       } catch (error) { session.onStatus((error as Error).message, true); }
     })();
     return () => { disposed = true; unregisterCapabilities(); window.removeEventListener('online', online); window.removeEventListener('focus', focus); window.clearInterval(refreshTimer); runtime.current?.destroy(); runtime.current = null; session.destroy(); };
-  }, [scope, reload, owner?.id]);
+  }, [initialize, scope, reload, owner?.id]);
 
-  useLayoutEffect(() => { if (ready) runtime.current?.refresh(); }, [ready]);
+  useLayoutEffect(() => {
+    if (!ready || !dialog.current?.open) return;
+    runtime.current?.refresh();
+    if (dialog.current.dataset.phase === 'reading' && !root.current?.querySelector('dialog[open]')) {
+      root.current?.querySelector<HTMLElement>(window.matchMedia('(max-width: 767px)').matches ? '.index-heading-row h2' : '.search-field input')?.focus({ preventScroll: true });
+    }
+  }, [ready]);
 
   useEffect(() => {
     let disposed = false;
@@ -113,6 +126,7 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
     const book = () => root.current?.getElementById('book');
     async function open(opener: HTMLElement | null, immediate: boolean) {
       if (disposed) return;
+      setRequested(true);
       preparePeerDock();
       trigger = opener?.matches('.planner-pull') ? opener : document.querySelector('.planner-pull');
       lockModalPage(lock);
@@ -172,13 +186,27 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
       const target = (event.target as Element).closest<HTMLElement>('[data-peer="planner"]');
       if (target) requestPeer('planner', target);
     };
+    const warm = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('[data-peer="planner"],[data-collect-planner]')) setRequested(true);
+    };
+    document.addEventListener('pointerover', warm);
+    document.addEventListener('focusin', warm);
+    document.addEventListener('pointerdown', warm);
     document.addEventListener('click', click);
     const observer = new MutationObserver(() => {
+      if (!reader.open) return;
       const dock = document.querySelector<HTMLElement>('.planner-pull');
-      if (dock && reader.open) dock.style.visibility = 'hidden';
+      if (dock) dock.style.visibility = 'hidden';
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    return () => { disposed = true; observer.disconnect(); unregister(); forgetPeer('planner'); document.removeEventListener('click', click); reader.close(); unlockModalPage(lock); };
+    return () => {
+      disposed = true; observer.disconnect(); unregister(); forgetPeer('planner');
+      document.removeEventListener('pointerover', warm);
+      document.removeEventListener('focusin', warm);
+      document.removeEventListener('pointerdown', warm);
+      document.removeEventListener('click', click);
+      reader.close(); unlockModalPage(lock);
+    };
   }, []);
 
   useEffect(() => () => registerPlannerSync(emptyPlannerSync), [registerPlannerSync]);
@@ -230,7 +258,7 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
       } else await storage.current?.retry();
     } catch (error) { setFailed(true); setMessage((error as Error).message); }
   }
-  function makeReference(selectedGenre = genre) {
+  const makeReference = useCallback((selectedGenre = genre) => {
     if (!journal) return null;
     const { location, localDate, projectedAt, weather, contentGeneratedAt } = journal;
     const selectedHour = hour ?? Number(shanghaiIso(projectedAt).slice(11, 13));
@@ -260,8 +288,8 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
       location: location.name, placeId: location.id, localDate, generatedAt: projectedAt, body, sources,
     };
     return { reference, hour: selectedHour, advice: chapter ? '规则建议与 AI 专栏' : '规则建议' };
-  }
-  function collectReference(selectedGenre: Genre, origin: 'handbook' | 'device') {
+  }, [genre, hour, journal]);
+  const collectReference = useCallback((selectedGenre: Genre, origin: 'handbook' | 'device') => {
     const result = makeReference(selectedGenre);
     if (!result) return;
     const { reference, hour, advice } = result;
@@ -270,9 +298,11 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
     pendingReference.current = [reference, title, { hour, scope: `${summary} · ${title}${advice} · 数据出处` }];
     requestPeer('planner');
     if (activePeer() === 'planner' && dialog.current?.open && runtime.current) { runtime.current.receiveReference(...pendingReference.current); pendingReference.current = null; }
-  }
+  }, [makeReference]);
   useEffect(() => {
-    runtime.current?.setReference(makeReference()?.reference ?? null);
+    if (ready) runtime.current?.setReference(makeReference()?.reference ?? null);
+  }, [ready, makeReference]);
+  useEffect(() => {
     const collect = (event: MouseEvent) => {
       const button = event.target instanceof Element && event.target.closest<HTMLElement>('[data-collect-planner]');
       if (!button) return;
@@ -281,7 +311,7 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
     };
     document.addEventListener('click', collect);
     return () => document.removeEventListener('click', collect);
-  });
+  }, [collectReference, genre]);
   const visibleMessage = !owner && message === '本机计划 · 自动保存到此浏览器' ? '未登录，计划保存到本地' : message;
   useLayoutEffect(() => { runtime.current?.setStatus(visibleMessage); }, [ready, visibleMessage]);
   function closeOnGlassClick(event: ReactMouseEvent<HTMLDialogElement>) {

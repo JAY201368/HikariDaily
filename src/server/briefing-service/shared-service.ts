@@ -46,8 +46,8 @@ export function createSharedBriefingService(deps: SharedBriefingDependencies) {
         const target = { locationId: id, latitude: location.latitude, longitude: location.longitude, localDate };
         const models = 'models' in read && read.models ? read.models : emptyJournalModels(target, now);
         const viewLocation = { ...location, latitude: models.evidence.target.latitude, longitude: models.evidence.target.longitude };
-        const fallbackFusion = fuseJournalAnalysis(models.photography, models.sunset, null);
-        const body = read.body ?? createDataOnlyContent(models, fallbackFusion, [], 'empty');
+        const body = read.body ?? createDataOnlyContent(models,
+          fuseJournalAnalysis(models.photography, models.sunset, null), [], 'empty');
         const projection = 'projection' in read && read.projection ? read.projection : projectJournalModels(models, body.fusion);
         const pointId = models.sunset.input.pointId;
         const observerSeries = models.evidence.series.filter(s => s.pointId === pointId);
@@ -88,12 +88,13 @@ export function createSharedBriefingService(deps: SharedBriefingDependencies) {
 /** Select by the public strict schema; never serialize an internal model wholesale. */
 function projectModelDetails(models: import('../journal/generation/contracts').ModelArtifact) {
   const select = (value: object, shape: object) => Object.fromEntries(Object.keys(shape).map(key => [key, (value as Record<string, unknown>)[key]]));
-  return SharedJournalModelDetailsSchema.parse({
+  // SharedJournalReadSchema validates the selected fields with the full snapshot.
+  return {
     photography: select(models.photography, SharedJournalModelDetailsSchema.shape.photography.shape),
     sunset: { ...select(models.sunset, SharedJournalModelDetailsSchema.shape.sunset.shape),
       sequence: models.sunset.sequence.map(frame => ({ ...select(frame, SharedJournalModelDetailsSchema.shape.sunset.shape.sequence.element.shape),
         directions: frame.directions.map(direction => select(direction, SharedJournalModelDetailsSchema.shape.sunset.shape.sequence.element.shape.directions.element.shape)),
       })),
     },
-  });
+  };
 }

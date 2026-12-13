@@ -49,7 +49,7 @@ export function filmIllustrationHtml(film: GenreColumn['film']): string {
  if (!examples.length) return '';
  // Labels and local image paths come from the authored catalogue, never API text.
  return `<div class="film-cans${examples.length > 1 ? ' film-cans--pair' : ''}">${examples.map(stock =>
-  `<img class="film-can" src="/films/illustrated/${stock.image}.webp" width="50" height="67" alt="${stock.brand} ${stock.name} ${stock.speed}" title="${stock.brand} ${stock.name} ${stock.speed}" decoding="async">`
+  `<img class="film-can" src="/films/illustrated/${stock.image}.webp" width="50" height="67" alt="${stock.brand} ${stock.name} ${stock.speed}" title="${stock.brand} ${stock.name} ${stock.speed}" loading="lazy" decoding="async">`
  ).join('')}</div>`;
 }
 

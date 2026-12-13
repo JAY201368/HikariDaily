@@ -53,7 +53,13 @@ export function createInstrumentControls(on: Listen, {
     readyFrame = requestAnimationFrame(() => dial.classList.add('dial-ready'));
   });
 
-  function text(selector:string, value:string) { $$(selector).forEach(n => { n.textContent = value; }); }
+  // These controls move with the bag but keep their identity for the snapshot.
+  const lcds = $$(electronicLcds);
+  const readouts = $$('[data-value]').map(node => ({
+    node, key: node.dataset.value!, electronic: !!node.closest(electronicLcds),
+  }));
+  const times = $$('.selected-time');
+  const devices = $$('[data-device]');
 
   function renderHours() {
     const ns = 'http://www.w3.org/2000/svg';
@@ -189,7 +195,7 @@ export function createInstrumentControls(on: Listen, {
 
   function clearLcdRefresh() {
     clearTimeout(lcdTimer);
-    const refreshing = $$(`:is(${electronicLcds}).lcd-refresh`);
+    const refreshing = lcds.filter(lcd => lcd.classList.contains('lcd-refresh'));
     refreshing.forEach(lcd => lcd.classList.remove('lcd-refresh'));
     return refreshing.length > 0;
   }
@@ -223,27 +229,22 @@ export function createInstrumentControls(on: Listen, {
     renderedHour = hour;
     const restartLcd = clearLcdRefresh();
     const h=journal.weather.hours[hour], r=journal.weather.interpretation.hours[hour], selectedTime=time(h.start);
-    text('.selected-time',selectedTime);
+    for (const node of times) node.textContent = selectedTime;
     const labelsByValue={'wind-label':r.wind.label,'wind-short':r.wind.short,'sun-label':r.sun.label,
       'light-label':r.light.label,'light-short':r.light.short,'sky-label':r.sky.label,
       'rain-label':r.rain.label,'visibility-label':r.visibility.label,'air-label':r.air.label};
-    for (const [key, value] of Object.entries(labelsByValue)) {
-      $$(`[data-value="${key}"]`).forEach(node => {
-        if (!node.closest(electronicLcds)) node.textContent = value;
-      });
-    }
-    commitLcd = () => {
-      for (const lcd of $$(electronicLcds)) {
-        for (const node of $$('[data-value]', lcd)) {
-          const value = labelsByValue[node.dataset.value as keyof typeof labelsByValue];
-          if (value !== undefined) node.textContent = value;
-        }
+    const paintLabels = (deferred: boolean) => {
+      for (const { node, key, electronic } of readouts) {
+        if (electronic !== deferred) continue;
+        const value = labelsByValue[key as keyof typeof labelsByValue];
+        if (value !== undefined && node.textContent !== value) node.textContent = value;
       }
     };
+    paintLabels(false);
+    commitLcd = () => paintLabels(true);
     if (!deferLcd) finishLcdUpdate();
     renderCompass(h.light.azimuth);
     impeller.setWind(h.weather.windSpeed.value, h.weather.windGust.value);
-    text('.card-source',`预报 · ${time(journal.weatherCheckedAt)}`);
     $('.reading-index').innerHTML=selectedHourCardHtml(r);
     const stateNote=$('#state-note');
     const dataNote=visibleDataNote(journal);
@@ -267,10 +268,9 @@ export function createInstrumentControls(on: Listen, {
     }
     selectTimelineHour(hour);
     const labels:Record<string,string>={wind:'风温湿仪',direction:'太阳方位仪',light:'经典测光表',weather:'气象记录卡'};
-    $$('[data-device]').forEach(n=>n.setAttribute('aria-label',`${labels[n.dataset.device!] }，${selectedTime}，打开说明`));
+    devices.forEach(n=>n.setAttribute('aria-label',`${labels[n.dataset.device!] }，${selectedTime}，打开说明`));
     refreshInstrumentDetail();
     if (flicker) {
-      const lcds = $$(electronicLcds);
       // Resolve the removed class before restarting an interrupted CSS animation.
       if (restartLcd && lcds[0]) void getComputedStyle(lcds[0]).animationName;
       lcds.forEach(lcd => lcd.classList.add('lcd-refresh'));

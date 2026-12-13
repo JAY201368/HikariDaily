@@ -57,6 +57,7 @@ export function createPeerReader(on: Listen, {
 
   const authoredSpreads = [...spreads.children];
   let measuredWidth = -1, measuredPortrait = false;
+  let viewportWidth = 0, viewportPortrait = false;
   let retainedPosition: ManualPosition | null = null;
   function manualPosition(): ManualPosition {
     if (retainedPosition) return retainedPosition;
@@ -82,7 +83,7 @@ export function createPeerReader(on: Listen, {
     const width = mode.mobilePortrait ? viewport.clientWidth : 0;
     const portrait = mode.mobilePortrait && viewport.clientHeight > width;
     if (width === measuredWidth && portrait === measuredPortrait) return;
-    const position = manualPosition();
+    const position = measuredWidth === -1 ? { genre, ratio: 0, copy: null } : manualPosition();
     measuredWidth = width;
     measuredPortrait = portrait;
     if (mode.mobilePortrait) {
@@ -99,6 +100,9 @@ export function createPeerReader(on: Listen, {
   }
 
   function setupViewport() {
+    const viewport = document.documentElement;
+    viewportWidth = mode.mobilePortrait ? viewport.clientWidth : 0;
+    viewportPortrait = mode.mobilePortrait && viewport.clientHeight > viewportWidth;
     const scale = Math.min(1, (innerWidth - 72) / 920, (innerHeight - 128) / 610);
     reader.style.setProperty('--compact-book-scale', String(Math.max(.72, scale)));
     const previous = $<HTMLButtonElement>('#prev-page'), next = $<HTMLButtonElement>('#next-page');
@@ -109,12 +113,14 @@ export function createPeerReader(on: Listen, {
     previous.setAttribute('aria-label', mode.mobilePortrait ? '上一页' : '上一对开');
     next.textContent = mode.mobilePortrait ? '下一页 →' : '→';
     next.setAttribute('aria-label', mode.mobilePortrait ? '下一页' : '下一对开');
-    measurePrintedFaces();
+    // Docked, unopened books only show a cover. Defer measuring the prose
+    // until a reader needs pages, then reflow normally on viewport changes.
+    if (measuredWidth !== -1) measurePrintedFaces();
   }
 
   function matchesPortraitMeasurement() {
     const viewport = document.documentElement;
-    return viewport.clientWidth === measuredWidth && (viewport.clientHeight > measuredWidth) === measuredPortrait;
+    return viewport.clientWidth === viewportWidth && (viewport.clientHeight > viewportWidth) === viewportPortrait;
   }
 
   function initializePages() {
@@ -269,6 +275,7 @@ export function createPeerReader(on: Listen, {
       returnScroll = scrollY;
       revealBagForPeer();
     }
+    if (value === 'handbook') measurePrintedFaces();
     const node=value==='handbook'?book:slip;
     returnFocus=trigger;
     if(trigger?.dataset.nav)returnTarget=`${trigger.closest('#newspaper')?'#newspaper':'.site-header'} [data-nav="${trigger.dataset.nav}"]${trigger.dataset.genreTarget ? `[data-genre-target="${trigger.dataset.genreTarget}"]` : ''}`;
@@ -406,9 +413,9 @@ export function createPeerReader(on: Listen, {
     return {
       activeObject: activePeer(),
       genre,
-      spread: spreadIndex,
-      manualAnchor: position.copy,
-      withinGenreRatio: position.ratio,
+      ...(measuredWidth !== -1 ? {
+        spread: spreadIndex, manualAnchor: position.copy, withinGenreRatio: position.ratio,
+      } : {}),
       place: $<HTMLInputElement>('#place').value,
       slot: $<HTMLInputElement>('input[name="slot"]:checked', slip).value,
       preview: !$('#registration').hidden,
@@ -422,6 +429,7 @@ export function createPeerReader(on: Listen, {
   }
 
   function restoreState(saved: PeerSnapshot, detailOpener: string | null | undefined) {
+    if (saved.spread !== undefined || saved.activeObject === 'handbook') measurePrintedFaces();
     genre=saved.genre;goGenre(genre,false);
     if(saved.manualAnchor || saved.withinGenreRatio !== undefined){
       const position={genre:saved.genre,copy:saved.manualAnchor ?? null,ratio:saved.withinGenreRatio ?? 0};

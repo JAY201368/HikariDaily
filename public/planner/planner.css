@@ -44,7 +44,7 @@ h1, h2, h3, p, figure { margin: 0; }
   position:absolute; inset:-8px -12px -13px; border-radius:9px 12px 13px 9px; pointer-events:none;
   background:
     linear-gradient(90deg,transparent 47%,#5b58452b 49%,#f0ead978 49.6%,#615b479c 50%,#cbc5ab 50.5%,transparent 53%),
-    linear-gradient(151deg,#d6d2becc,#b3ae98c9 90%),#d3cdbb url('/textures/paper-texture.webp') center / 420px;
+    linear-gradient(151deg,#d6d2becc,#b3ae98c9 90%),#d3cdbb var(--paper-grain) center / 420px;
   box-shadow:inset 1px 1px 2px #fffbe2db,inset -1px -2px 2px #615e4c91,
     0 2px 1px #777560, 1px 5px 6px #251e144f, 4px 17px 27px #20190f38;
 }
@@ -88,7 +88,7 @@ h1, h2, h3, p, figure { margin: 0; }
     linear-gradient(var(--from-spine,90deg),#5b4b325c,#65583e2b 5px,#7e6b4d12 15px,
       #fffef648 12%,transparent 24%,transparent 91%,#685d4208 98%,#6a5d4323),
     linear-gradient(150deg,#fffdf5de,#f8f5ecdc 63%,#f5f0e5d6),
-    var(--paper) url('/textures/paper-texture.webp') var(--grain-x,0%) 30% / 540px;
+    var(--paper) var(--paper-grain) var(--grain-x,0%) 30% / 540px;
   box-shadow:inset 0 1px 1px #fffef7c4,inset 0 -1px 1px #8d805c52,0 1px 2px #3b331d2e;
 }
 .page.left { --from-spine:270deg; --grain-x:80%; border-radius:5px 0 0 6px; }
@@ -120,7 +120,7 @@ h1, h2, h3, p, figure { margin: 0; }
   width:87px; height:38px; padding:0 11px 0 20px; font:12px var(--sans); letter-spacing:.1em;
   text-align:right; border-radius:0 2px 3px 0; color:#414638; transform:rotate(-1deg); transition:transform .2s;
   background:linear-gradient(var(--tab-light,90deg),#34251354 12%,transparent 49%,#fff9e222 96%,#66523415),
-    linear-gradient(var(--tab-paper),var(--tab-paper)),var(--paper) url('/textures/paper-texture.webp') center/330px;
+    linear-gradient(var(--tab-paper),var(--tab-paper)),var(--paper) var(--paper-grain) center/330px;
   box-shadow:inset 0 1px 1px #ffffff70,inset 0 -1px 1px #5b492431,1px 2px 3px #211e154d;
 }
 .section-tabs button:nth-child(2) { --tab-paper:#bfc9b9de; transform:rotate(1deg); }
@@ -218,7 +218,7 @@ textarea.inline-field { resize: none; overflow: hidden; white-space: pre-wrap; o
 .cover-front-face {
   border-radius:4px 10px 10px 4px;
   background:linear-gradient(90deg,#69675066,#fffce233 2%,#8b876e42 4%,#847d637a 4.8%,#fffcee75 5.4%,transparent 7%),
-    linear-gradient(145deg,#d9d6c6ce,#cec9b6bd 70%,#b8b39bbf),#d3cdbb url('/textures/paper-texture.webp') center/480px;
+    linear-gradient(145deg,#d9d6c6ce,#cec9b6bd 70%,#b8b39bbf),#d3cdbb var(--paper-grain) center/480px;
   box-shadow:inset 1px 1px 2px #fffee9d4, inset -2px -2px 2px #817d6770,2px 4px 3px #524a3870,5px 13px 20px #2c231a54;
   text-shadow:0 1px 1px #fffef18c;
 }
@@ -357,7 +357,7 @@ mark { background: #dfd9ab99; color: inherit; padding: 0 2px; }
   .book-board {
     inset:-4px -8px -9px -6px; border-radius:5px 8px 8px 5px;
     background:linear-gradient(90deg,#908c74dc,#dad5c6cf 2%,#c9c6b3d9),
-      #d3cdbb url('/textures/paper-texture.webp') center/420px;
+      #d3cdbb var(--paper-grain) center/420px;
     box-shadow:inset 0 1px 1px #fffce2e5,0 2px 2px #8f886e,1px 6px 9px #372f1a38;
   }
   .page-edges::before { content:none; }

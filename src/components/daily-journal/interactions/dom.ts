@@ -44,7 +44,7 @@ export const clamp = (value: number, min = 0, max = 1) => Math.max(min, Math.min
 
 export function cloneInert(node: Element) {
   const clone = node.cloneNode(true) as HTMLElement;
-  for (const child of [clone, ...$$('*', clone)]) {
+  for (const child of [clone, ...$$('[id],[for],[aria-labelledby],button,a,input,select,textarea,[tabindex]', clone)]) {
     child.removeAttribute('id');
     child.removeAttribute('for');
     child.removeAttribute('aria-labelledby');
@@ -56,8 +56,9 @@ export function cloneInert(node: Element) {
 }
 
 export function activate(node: HTMLElement, active: boolean) {
-  node.inert = !active;
-  node.setAttribute('aria-hidden', String(!active));
+  if (node.inert !== !active) node.inert = !active;
+  const hidden = String(!active);
+  if (node.getAttribute('aria-hidden') !== hidden) node.setAttribute('aria-hidden', hidden);
 }
 
 export type ReadingAnchor = { key: string; offset: number };

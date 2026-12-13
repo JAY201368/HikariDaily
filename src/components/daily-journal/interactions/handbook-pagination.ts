@@ -54,7 +54,7 @@ export function paginateJournalHandbook(spreads: HTMLElement, { pagesPerSpread =
                 let heading = section.querySelector('h3');
                 for (const originalParagraph of lead ? [section] : section.querySelectorAll('p')) {
                     const text = originalParagraph.textContent;
-                    const ends = Array.from(sentences.segment(text), s => s.index + s.segment.length);
+                    let ends: number[] | undefined;
                     let offset = 0;
                     while (offset < text.length) {
                         const fresh = !fragment;
@@ -76,7 +76,12 @@ export function paginateJournalHandbook(spreads: HTMLElement, { pagesPerSpread =
                             }
                             return best;
                         };
-                        let end = largestFit(ends.filter(n => n > offset));
+                        // Most paragraphs fit in one piece. Only split and measure
+                        // individual sentences on an actual overflow.
+                        p.textContent = text.slice(offset);
+                        if (fits()) { heading = null; break; }
+                        ends ??= Array.from(sentences.segment(text), s => s.index + s.segment.length);
+                        let end = largestFit(ends.filter(n => n > offset && n < text.length));
                         // A single sentence can exceed a whole face (e.g. prose without punctuation).
                         if (end === offset && fresh && content.firstElementChild === (lead ? p : fragment)
                             && (!single || !content.previousElementSibling?.matches('.genre-heading'))) {

@@ -169,7 +169,7 @@ export function mountPlanner(root, options) {
       const physicalIndex = index * 2 + offset;
       const side = offset === 0 ? 'left' : 'right';
       if (physicalIndex === 0) {
-        const title = `<div class="page-header"><span>HIKARI DAILY</span><span>PHOTOGRAPHY</span></div><h1 class="index-title">拍摄计划本</h1><div class="index-rule"></div><figure class="index-photo"><img src="/textures/riverside-film.webp" alt="江岸光影"><figcaption>江岸光影 · 扉页</figcaption></figure>`;
+        const title = `<div class="page-header"><span>HIKARI DAILY</span><span>PHOTOGRAPHY</span></div><h1 class="index-title">拍摄计划本</h1><div class="index-rule"></div><figure class="index-photo"><img loading="lazy" decoding="async" src="/optimized/v1/riverside-720.webp" alt="江岸光影"><figcaption>江岸光影 · 扉页</figcaption></figure>`;
         return page(title, side, 'I', '拍摄计划本', '', 'index-title');
       }
       const firstEntry = (physicalIndex - 1) * 4;
@@ -1923,7 +1923,7 @@ export function mountPlanner(root, options) {
   window.addEventListener('resize', resizePlanner, { signal: lifecycle.signal });
   for (const event of ['resize', 'scroll']) window.visualViewport?.addEventListener(event, syncWritingViewport, { signal: lifecycle.signal });
   window.addEventListener('pagehide', save, { signal: lifecycle.signal });
-  document.fonts?.ready.then(() => { if (!destroyed) render(); });
+  if (document.fonts?.status === 'loading') document.fonts.ready.then(() => { if (!destroyed) render(); });
   render();
   return {
     async withCapabilities(work) {
@@ -1968,7 +1968,7 @@ export function mountPlanner(root, options) {
     setReference(reference) {
       const changed = latestReference?.body !== reference?.body || latestReference?.placeId !== reference?.placeId || latestReference?.localDate !== reference?.localDate;
       latestReference = reference;
-      if (changed && !inlineComposition && !pointerSelection && !annotation && !document.activeElement?.matches('[data-inline]')) render();
+      if (changed && currentPlan() && !inlineComposition && !pointerSelection && !annotation && !document.activeElement?.matches('[data-inline]')) render();
     },
     receiveReference(reference, genre, { hour, scope }) {
       pendingReference = { reference, genre };

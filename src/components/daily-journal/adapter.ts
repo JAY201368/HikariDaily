@@ -2,7 +2,7 @@
  * 文件作用：把可读日刊快照填入页面模板，组装报纸、手册、仪表和详情，并提供无脚本阅读内容。
  *
  * 模块调用关系：
- * - 上游调用方：daily-journal/index.tsx 生成页面，runtime.ts 获取详情及交互所需的渲染入口。
+ * - 上游调用方：journal-sheet.tsx 生成页面，runtime.ts 获取详情及交互所需的渲染入口。
  * - 下游依赖：journal/template 提供骨架，view 汇集栏目与详情，instruments、sources、graphics 和 html 提供仪表、证据、图表与安全插值。
  */
 
@@ -25,8 +25,6 @@ export { deviceHtml, hourDetailHtml, hoursHtml, selectedHourCardHtml, visibleDat
 export { sourcesHtml } from './journal/sources';
 export { diagramHtml, journalBookHtml as bookHtml } from './journal/view';
 
-export const fixture = (b: ReadableJournal) => b.weather.warnings.some(x=>x.includes('演示数据'));
-
 function collectPlanButton(genre: Genre | '' = '') {
     return `<button type="button" class="paper-action" data-collect-planner="${genre}">收进拍摄计划 →</button>`;
 }
@@ -45,7 +43,7 @@ export function newspaperHtml(journal: ReadableJournal, selectedHour = Number(ti
     return journalNewspaperHtml(journal, selectedHour);
 }
 
-export function pageHtml(b: ReadableJournal, hour = Number(time(b.projectedAt).slice(0, 2))) {
+export function interactivePageHtml(b: ReadableJournal, hour = Number(time(b.projectedAt).slice(0, 2))) {
     const r = b.weather.interpretation.hours[hour];
     const dataNote = visibleDataNote(b);
     const replacements: Record<string, string> = {
@@ -71,7 +69,11 @@ export function pageHtml(b: ReadableJournal, hour = Number(time(b.projectedAt).s
         STATE: e(b.weather.state==='ready'?'':dataNote),
         SOURCE: e(`预报 · ${time(b.weatherCheckedAt)}`),
     };
-    const html = template.replace(/@@([A-Z_]+)@@/g,(_,key:string)=>replacements[key]?? '') +
+    return linkReadingSections(template.replace(/@@([A-Z_]+)@@/g,(_,key:string)=>replacements[key]?? ''));
+}
+
+export function pageHtml(b: ReadableJournal, hour = Number(time(b.projectedAt).slice(0, 2))) {
+    const fallback =
         `<noscript><style>#instruments,#bag-front,#desk-light,#bag-light,#handbook,#book-nav,.subscribe-section,.full-advice-reading,.scroll-caption,dialog{display:none!important}.static-reading{width:min(960px,calc(100% - 48px));overflow-wrap:anywhere}.static-reading nav{display:flex;gap:20px;flex-wrap:wrap}.static-reading section{margin-top:28px}.static-reading .detail-toc,.static-reading .timeline-filter-bar,.static-reading .hm-readout{display:none}.static-reading .detail-shell{display:block}.static-reading h2,.static-reading h3{margin:18px 0 10px}</style>` +
         `<section class="empty-state static-reading"><h2>静态阅读说明</h2><nav aria-label="完整日刊目录">${genres.map(g=>`<a href="#static-chapter-${g}">${genreNames[g]}手册</a>`).join('')}<a href="#static-timeline">全部时段</a><a href="#static-sunset">晚霞观察</a><a href="#static-sources">数据与出处</a></nav>` +
         `<p>JavaScript 未启用：以下按顺序保留全部字段与来源；地点搜索和小时切换需要脚本。</p>` +
@@ -83,6 +85,10 @@ export function pageHtml(b: ReadableJournal, hour = Number(time(b.projectedAt).s
         `<section id="static-sources">${staticSourcesHtml(b)}</section>` +
         `<section id="static-hours">${sourcesNoScriptHtml(b)}</section>` +
         `${b.weather.sources.map((_,index)=>`<section id="static-source-${index}">${sourceRecordHtml(b,index)}</section>`).join('')}</section></noscript>`;
+    return interactivePageHtml(b, hour) + linkReadingSections(fallback);
+}
+
+function linkReadingSections(html: string) {
     // Native anchors expose the same complete reading sections without JavaScript.
     return html.replace(/ id="detail-sec-[^"]+"/g,'').replace(/<button\b([^>]*\bdata-detail="([^"]+)"[^>]*)>([\s\S]*?)<\/button>/g,(_,attributes:string,kind:string,content:string)=>`<a${attributes.replace(/\s*type="button"/,'')} href="#static-${kind}">${content}</a>`)
         .replace(/<button\b([^>]*\bdata-nav="book"[^>]*)>([\s\S]*?)<\/button>/g,(_,attributes:string,content:string)=>`<a${attributes.replace(/\s*type="button"/,'')} href="#static-chapter-${/data-genre-target="(landscape|portrait|street)"/.exec(attributes)?.[1] ?? 'landscape'}">${content}</a>`);

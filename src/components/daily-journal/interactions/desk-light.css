@@ -104,8 +104,8 @@ body.mobile-portrait main > #mobile-paper-home {
 .bag-light,
 .bag-light-back {
   pointer-events: none;
-  -webkit-mask-image: url('/objects/backpack-photo-v2.png');
-  mask-image: url('/objects/backpack-photo-v2.png');
+  -webkit-mask-image: var(--bag-back);
+  mask-image: var(--bag-back);
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
@@ -119,8 +119,8 @@ body.mobile-portrait main > #mobile-paper-home {
    front follows the lip's own alpha so it preserves the same occlusion. */
 .bag-light {
   z-index: 41;
-  -webkit-mask-image: url('/objects/backpack-photo-v2.png'), url('/objects/backpack-photo-front.png');
-  mask-image: url('/objects/backpack-photo-v2.png'), url('/objects/backpack-photo-front.png');
+  -webkit-mask-image: var(--bag-back), var(--bag-front);
+  mask-image: var(--bag-back), var(--bag-front);
   -webkit-mask-composite: source-in, source-over;
   mask-composite: intersect;
 }

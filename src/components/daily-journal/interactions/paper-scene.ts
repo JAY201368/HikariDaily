@@ -67,6 +67,11 @@ export function createPaperScene(on: Listen, {
   const bag = $('#instruments'), front = $('#bag-front'), bagLight = $('#bag-light');
   const journey = $('#journey'), stage = $('#stage'), world = $('#world');
   const mobileHome = $('#mobile-paper-home');
+  const caption = $('#scroll-caption'), bagControls = $('.bag-controls'), sceneTitle = $('.scene-title');
+  caption.textContent='打开摄影包 ↓';
+  const chapterLinks = $$('.site-header nav [data-nav]');
+  let panels: ReturnType<typeof buildFoldPanels> | null = null;
+  let paperWidth = 0;
   let readingDistance = 0;
   const foldedMasthead = '逐光日刊';
   const pocketPaper = el('div', 'lower-back static-pocket-paper');
@@ -93,6 +98,19 @@ export function createPaperScene(on: Listen, {
   function scrollPaperObject(target: HTMLElement) {
     target.scrollIntoView({block:'start', behavior:staticMode || reducedQuery.matches ? 'instant' : 'smooth'});
   }
+  // Start the bag artwork as the reader approaches the last part of the paper.
+  // Use the same CSS variables as the masks so DPR selection stays consistent.
+  const warmBag = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    warmBag.disconnect();
+    const style = getComputedStyle(document.documentElement);
+    for (const name of ['--bag-back', '--bag-mid', '--bag-front', '--handbook-art']) {
+      const url = /url\(["']?([^"')]+)["']?\)/.exec(style.getPropertyValue(name))?.[1];
+      if (url) new Image().src = url;
+    }
+    for (const image of $$<HTMLImageElement>('.devices img', bag)) image.loading = 'eager';
+  }, {rootMargin:'400px 0px'});
+  warmBag.observe(handoff);
   let mobilePage: MobilePage = 'paper';
   let cancelFold: (() => void) | null = null;
   const foldLock = Symbol('mobile-paper-fold');
@@ -151,22 +169,32 @@ export function createPaperScene(on: Listen, {
     if (anchor) scrollPaperObject($(`[data-reading-anchor="${anchor.dataset.paperAnchor}"]`, newspaper));
   });
 
-  function buildFolds() {
+  function measureFolds() {
+    panels = null;
     folding.replaceChildren();
     // Layout dimensions, never the dimensions after the scene's camera scale.
     paperHeight = newspaper.offsetHeight;
-    const width = newspaper.offsetWidth;
+    const width = paperWidth = newspaper.offsetWidth;
     paperObject.style.width = `${width}px`; paperObject.style.height = `${paperHeight}px`;
-    paperObject.style.left = compact ? `${($('#world').clientWidth - width) / 2}px` : '0px';
+    paperObject.style.left = compact ? `${(world.clientWidth - width) / 2}px` : '0px';
     folding.style.setProperty('--fold-paper-width', `${width}px`);
     folding.style.setProperty('--fold-paper-height', `${paperHeight}px`);
-    const {reverse} = buildFoldPanels(folding, (row,col) => {
+  }
+
+  // The flat reading view needs dimensions only. Create the four inert copies
+  // on the first fold and reuse their hinges in both scroll directions.
+  function foldPanels() {
+    if (panels) return panels;
+    panels = buildFoldPanels(folding, (row,col) => {
       const clone = cloneInert(newspaper);
       clone.style.visibility='visible';clone.style.position='absolute';
-      clone.style.left = `${-col*width/2}px`;clone.style.top = `${-row*paperHeight/2}px`;
+      clone.style.left = `${-col*paperWidth/2}px`;clone.style.top = `${-row*paperHeight/2}px`;
       return clone;
     });
-    reverse.append(el('span', 'folded-paper-masthead', foldedMasthead));
+    panels.reverse.append(el('span', 'folded-paper-masthead', foldedMasthead));
+    panels.upper.style.zIndex='1';
+    panels.lower.style.zIndex='2';
+    return panels;
   }
 
   function setupMode() {
@@ -179,6 +207,7 @@ export function createPaperScene(on: Listen, {
     document.body.classList.toggle('mobile-portrait', mobilePortrait);
     document.body.classList.toggle('static',staticMode);
     document.body.classList.toggle('compact',compact);
+    if (mobilePortrait) document.body.dataset.mobilePage = mobilePage;
     document.body.classList.add('peer-objects');
     if (bagLight.parentElement === bag) front.after(bagLight);
     updatePeerViewport();
@@ -192,6 +221,7 @@ export function createPaperScene(on: Listen, {
       mobileHome.append(newspaper);
       newspaper.append(handoff);
       newspaper.style.visibility = 'visible';
+      panels = null;
       folding.replaceChildren();
       journey.style.marginTop = ''; journey.style.height = '';
       delete journey.dataset.readingDistance;
@@ -206,7 +236,7 @@ export function createPaperScene(on: Listen, {
       watch.style.setProperty('--watch-ui','1');
       activate(watch,true);
       showMobilePage(mobilePage);
-      $('.bag-controls').style.visibility='visible';
+      bagControls.style.visibility='visible';
       $$('.devices [data-device]',bag).forEach(n=>n.tabIndex=-1);
       timeline?.draw(getHour());
       layoutPeerReader();
@@ -254,18 +284,15 @@ export function createPaperScene(on: Listen, {
       world.style.setProperty('--bag-light-x', `${(viewport.left - camera.left) / scale - front.offsetLeft}px`);
       world.style.setProperty('--bag-light-y', `${(viewport.top - camera.top) / scale - front.offsetTop}px`);
       world.style.setProperty('--bag-light-scale', String(1 / scale));
-      buildFolds();measurePaperStart();
+      measureFolds();measurePaperStart();
       if(anchor&&anchor.p<desktopBagReady)scrollTo({top:anchor.reading!==null?journey.offsetTop*anchor.reading:journey.offsetTop+readingDistance*anchor.p,behavior:'instant'});
       renderScene();
     }
     layoutPeerReader();
   }
 
-  function currentProgress() {
-    return clamp((scrollY - journey.offsetTop) / readingDistance);
-  }
   function measurePaperStart(){
-    const world=$('#world'), worldBounds=world.getBoundingClientRect(), stageBounds=$('#stage').getBoundingClientRect();
+    const worldBounds=world.getBoundingClientRect(), stageBounds=stage.getBoundingClientRect();
     const scale=worldBounds.width/world.offsetWidth;
     if(!compact){
       const fit=Math.min(1,(innerHeight-144)/(paperHeight*scale));
@@ -287,11 +314,11 @@ export function createPaperScene(on: Listen, {
     // Only the separate final descent can cross the actual front leather lip.
     if (compact) {
       const shrink=ease(range(p,0,.10)), align=ease(range(p,.22,.29)), descend=ease(range(p,.29,.34));
-      const storedScale=220/paperHeight, paperLeft=($('#world').clientWidth-newspaper.getBoundingClientRect().width)/2;
+      const storedScale=220/paperHeight, paperLeft=(world.clientWidth-newspaper.getBoundingClientRect().width)/2;
       const fold1=ease(range(p,.035,.13)),fold2=ease(range(p,.14,.22));
       const gatheredScale=Math.min(.6,(innerHeight-200)/paperHeight),scale=mix(1,gatheredScale,shrink);
-      const centreY=93+(innerHeight-93)/2-($('#world').getBoundingClientRect().top-$('#stage').getBoundingClientRect().top);
-      const x=($('#world').clientWidth-newspaper.offsetWidth*(1-fold1/2)*scale)/2-paperObject.offsetLeft;
+      const centreY=93+(innerHeight-93)/2-(world.getBoundingClientRect().top-stage.getBoundingClientRect().top);
+      const x=(world.clientWidth-newspaper.offsetWidth*(1-fold1/2)*scale)/2-paperObject.offsetLeft;
       const y=mix(paperStart.y,centreY-paperHeight*gatheredScale/2,shrink)+paperHeight*gatheredScale*fold2/4;
       return {fold1,fold2,x:mix(x,190-paperLeft,align),y:mix(y,230,align)+32*descend,scale:mix(scale,storedScale,align),rotation:90*align,aligned:align===1};
     }
@@ -312,37 +339,35 @@ export function createPaperScene(on: Listen, {
     if(rafId){cancelAnimationFrame(rafId);rafId=0;}
     framePending = false;
     if (mobilePortrait||staticMode||resizeAnchor) return;
-    const p = currentProgress();progress=p;
-    stage.dataset.progress=p.toFixed(4);
+    const top = journey.offsetTop;
+    const p = clamp((scrollY - top) / readingDistance);
+    const paperReading = (compact||widePaperFlow) ? scrollY<=top : p<=desktopFoldStart;
+    paperReadingFraction=paperReading ? ((compact||widePaperFlow)?clamp(scrollY/Math.max(1,top)):0) : null;
+    progress=p;
     const foldProgress=widePaperFlow ? mix(desktopFoldStart,desktopBagReady,range(p,overviewFoldStart,desktopBagReady)) : p;
     const geo = scenePosition(foldProgress,range(p,0,overviewReady));
-    const exit = 0;
+    stage.dataset.progress=p.toFixed(4);
     const bagEnter = compact ? mix(650,0,ease(range(p,.04,.29))) : mix(900,0,ease(range(foldProgress,.24,.34)));
     const bagInset = compact ? 0 : -40;
-    const bagY = bagEnter + exit*(compact?740:1050) + bagInset;
+    const bagY = bagEnter + bagInset;
     bag.style.transform=bagY===0?'none':`translateY(${bagY}px)`;
     front.style.transform=bagLight.style.transform=`translateY(${bagY}px)`;
     world.style.setProperty('--bag-light-shift', `${bagY}px`);
-    const paperY = geo.y + exit*(compact?740:1050) + bagInset*ease(range(foldProgress,.30,.35));
+    const paperY = geo.y + bagInset*ease(range(foldProgress,.30,.35));
     paperObject.style.clipPath = 'none';
     paperObject.style.transform=`translate(${geo.x}px,${paperY}px) scale(${geo.scale}) rotate(${geo.rotation}deg)`;
     paperObject.style.visibility='visible';
     paperObject.style.zIndex=geo.aligned?'30':'45';
     paperObject.dataset.aligned=String(geo.aligned);
-    const paperReading = (compact||widePaperFlow) ? scrollY<=journey.offsetTop : p<=desktopFoldStart;
-    const foldingNow = !paperReading;
-    paperReadingFraction=paperReading ? ((compact||widePaperFlow)?clamp(scrollY/journey.offsetTop):0) : null;
     newspaper.style.visibility=paperReading?'visible':'hidden';
-    folding.style.display=foldingNow?'block':'none';
-    $$('.fold-panel.right').forEach(n=>{n.style.transform=`rotateY(${-180*geo.fold1}deg)`;});
-    $('.fold-row.lower').style.transform=`rotateX(${180*geo.fold2}deg)`;
-    // Contact shade belongs to the moving surfaces, never a cross above the world.
-    // Zero at both flat endpoints; only the currently bending hinge deepens.
-    folding.style.setProperty('--hinge-v', Math.sin(Math.PI*geo.fold1).toFixed(5));
-    folding.style.setProperty('--hinge-h', Math.sin(Math.PI*geo.fold2).toFixed(5));
-    // Keep the backside above the completed stack without flattening intermediate 3D hinges.
-    $('.fold-row.upper').style.zIndex='1';
-    $('.fold-row.lower').style.zIndex='2';
+    folding.style.display=paperReading?'none':'block';
+    if (!paperReading) {
+      const {right,lower} = foldPanels();
+      for (const panel of right) panel.style.transform=`rotateY(${-180*geo.fold1}deg)`;
+      lower.style.transform=`rotateX(${180*geo.fold2}deg)`;
+      folding.style.setProperty('--hinge-v', Math.sin(Math.PI*geo.fold1).toFixed(5));
+      folding.style.setProperty('--hinge-h', Math.sin(Math.PI*geo.fold2).toFixed(5));
+    }
     const bagReading = p >= (compact?.34:desktopBagReady);
     if (!bagReading) endDialGesture();
     // The watch remains rendered while the bag is inert: occlusion, never visibility,
@@ -360,13 +385,11 @@ export function createPaperScene(on: Listen, {
     activate(watch,bagReading);
     watch.style.setProperty('--watch-ui',String(watchTravel));
     watch.dataset.lift=watchLift.toFixed(5); watch.dataset.travel=watchTravel.toFixed(5);
-    activate(bag,bagReading);$('.bag-controls').style.visibility=bagReading?'visible':'hidden';$('.scene-title').style.visibility=foldProgress> (compact?.26:.34)?'visible':'hidden';
+    activate(bag,bagReading);bagControls.style.visibility=bagReading?'visible':'hidden';sceneTitle.style.visibility=foldProgress> (compact?.26:.34)?'visible':'hidden';
     activate(newspaper,paperReading);
     const chapter=bagReading?'bag':'paper';
-    $$('.site-header nav [data-nav]').forEach(n=>n.toggleAttribute('aria-current',n.dataset.nav===chapter));
-    const scrollCaption=$<HTMLElement>('#scroll-caption');
-    scrollCaption.hidden=bagReading;
-    if(!bagReading)scrollCaption.textContent='打开摄影包 ↓';
+    chapterLinks.forEach(n=>n.toggleAttribute('aria-current',n.dataset.nav===chapter));
+    if (caption.hidden !== bagReading) caption.hidden=bagReading;
     document.body.classList.toggle('bag-footer-visible',bagReading);
   }
 
@@ -376,7 +399,7 @@ export function createPaperScene(on: Listen, {
   on(mobilePortraitQuery,'change',scheduleResize);
   on(compactQuery,'change',scheduleResize);
   on(reducedQuery,'change',()=>{staticMode=reducedQuery.matches;setupMode();});
-  function scheduleScene(){if(!mobilePortrait&&!isDestroyed()&&!framePending&&!resizeAnchor){framePending=true;rafId=requestAnimationFrame(renderScene);}}
+  function scheduleScene(){if(!mobilePortrait&&!staticMode&&!isDestroyed()&&!framePending&&!resizeAnchor){framePending=true;rafId=requestAnimationFrame(renderScene);}}
   on(window,'scroll',scheduleScene,{passive:true});
   let resizeTimer:ReturnType<typeof setTimeout> | undefined;
   function scheduleResize(){
@@ -390,7 +413,12 @@ export function createPaperScene(on: Listen, {
     resizeAnchor??={p:progress,reading:paperReadingFraction};clearTimeout(resizeTimer);resizeTimer=setTimeout(setupMode,100);}
   on(window,'resize',scheduleResize);
 
-  on(window,'load',()=>{if(!mobilePortrait&&!staticMode){buildFolds();measurePaperStart();renderScene();}});
+  on(window,'load',()=>{
+    if(mobilePortrait || staticMode) return;
+    if(newspaper.offsetHeight !== paperHeight || newspaper.offsetWidth !== paperWidth) measureFolds();
+    measurePaperStart();
+    renderScene();
+  });
 
   function navigate(target: MobilePage) {
     if (mobilePortrait) turnMobilePage(target);
@@ -488,6 +516,7 @@ export function createPaperScene(on: Listen, {
       if (rafId) cancelAnimationFrame(rafId);
     },
     destroy() {
+      warmBag.disconnect();
       pocketPaper.remove();
       bagLight.style.removeProperty('transform');
       for (const name of ['x', 'y', 'scale', 'shift']) world.style.removeProperty(`--bag-light-${name}`);

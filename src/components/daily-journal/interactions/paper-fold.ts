@@ -29,7 +29,7 @@ export function buildFoldPanels(sheet: HTMLElement, faceContent: (row: number, c
   const reverse = document.createElement('div');
   reverse.className = 'lower-back';
   rows[1].append(reverse);
-  return {right, lower: rows[1], reverse};
+  return {right, upper: rows[0], lower: rows[1], reverse};
 }
 
 type MobileFold = {
