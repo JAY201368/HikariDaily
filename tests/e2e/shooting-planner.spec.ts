@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { riversideNotebook, samplePhotoId } from '../fixtures/riverside-notebook';
 import { checkPaperCorners } from '../fixtures/paper-drag';
-import { browserJournal, openBrowserJournal, openChapterEvidence, readInstruments } from '../fixtures/shared-journal-browser';
+import { browserJournal, openBrowserJournal, readInstruments } from '../fixtures/shared-journal-browser';
 
 const planner = (page: Page) => page.locator('.shooting-reader-host');
 const paper = (page: Page) => planner(page).locator('#spread');
@@ -13,41 +13,41 @@ async function openBagPlanner(page: Page) {
   await expect(page.locator('.shooting-reader')).toHaveAttribute('data-phase','reading');
   await expect(paper(page).locator('[data-action=new]')).toBeVisible();
 }
-test('collects the current V3 chapter into a saved plan', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const result = browserJournal();
-  await openBrowserJournal(page, result);
-  await openChapterEvidence(page, 'portrait');
-  await page.locator('#detail').getByRole('button', { name: /收进拍摄计划/ }).click();
-  const book = planner(page);
-  await expect(page.locator('.shooting-reader')).toHaveAttribute('data-phase', 'reading');
-  const summary = book.locator('#reference-summary');
-  await expect(summary).toContainText(`${result.journal.location.name} · ${result.journal.localDate}`);
-  await expect(summary).toContainText(/人像 · \d{2}:00/);
-  await expect(summary).toContainText('人像规则建议与 AI 专栏 · 数据出处');
-  await book.getByRole('button', { name: '新建计划并收录' }).click();
-  await expect(paper(page)).toContainText('已收录 1 份资料');
+test('clips an excerpt, places it in a new plan and reopens the inline snapshot', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await openBrowserJournal(page,browserJournal());
+  await page.locator('#newspaper [data-clip=dispatch]').click();
+  await page.locator('.clip-notice').getByText('立即插入').click();
+  await page.locator('.clip-stack [data-new]').click();
+  await paper(page).locator('[data-field=intent]').first().click();
+  await page.locator('.clip-notice').getByText('插入短链接').click();
+  await paper(page).locator('.citation-hit').first().click();
+  await expect(page.locator('.clip-detail')).toContainText('今日总编手记');
+  await page.locator('.clip-head [data-act=close]').click();
   await page.reload();
   await openBagPlanner(page);
-  const entry = paper(page).locator('button[data-open]').filter({ hasText: '人像建议' });
-  await expect(entry).toContainText(' · 人像 · ');
-  await entry.click();
-  await expect(paper(page)).toContainText('已收录 1 份资料');
+  await paper(page).locator('button[data-open]').filter({hasText:'今日总编手记'}).click();
+  await expect(paper(page).locator('.citation-hit').first()).toBeVisible();
+  await expect(paper(page)).not.toContainText('天气引用');
 });
 
-test('instrument collection names the selected hour and data-only contents', async ({page})=>{
+test('clips the selected instrument hour and keeps the reader open', async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
   await openBrowserJournal(page,browserJournal({status:'data-only'}),'street');
   await readInstruments(page);
   await page.locator('#hour-dial').press('End');
   const device=page.locator('body.mobile-portrait [data-mobile-device="weather"]');
   await (await device.count()?device:page.locator('.devices [data-device="weather"]')).click();
-  await page.locator('#detail [data-collect-planner=""]').click();
-  const summary=planner(page).locator('#reference-summary');
-  await expect(summary).toContainText('街拍 · 23:00');
-  await expect(summary).toContainText('当前天气与所选小时光线摘要 · 街拍规则建议 · 数据出处');
-  await planner(page).getByRole('button',{name:'取消',exact:true}).click();
-  await expect(planner(page).locator('#reference-dialog')).toBeHidden();
+  await page.locator('#detail [data-clip="weather|23"]').click();
+  await page.locator('.clip-notice').getByText('剪贴夹',{exact:true}).click();
+  await expect(page.locator('#detail')).toBeVisible();
+  await expect(page.locator('.clip-sheet')).toContainText('23 时气象记录卡');
+  await page.locator('.clip-sheet [data-act=manage]').click();
+  await page.locator('.clip-detail textarea').fill('江边拍摄');
+  await page.locator('.clip-detail input[name=tag]').fill('雨天');
+  await page.locator('.clip-detail button[type=submit]').click();
+  await expect(page.locator('.clip-sheet')).toContainText('江边拍摄');
+  await expect(page.locator('.clip-sheet')).toContainText('雨天');
 });
 
 async function openSampleDirectory(page: Page) {
@@ -405,4 +405,149 @@ test('the application saves mobile edits and uploads locally across a navigation
   await expect(paper(page).locator('[data-field=time]')).toHaveValue('15:30');
   await book.locator('[data-section=参考]').click();
   await expect(paper(page).locator('.photo-card img')).toHaveAttribute('src',/^blob:/);
+});
+
+test('drags a clip across sections into captions and new preparation rows',async ({page})=>{
+  test.skip(test.info().project.name!=='wide');
+  const errors:string[]=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await openSampleDirectory(page);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.shooting-reader')).toBeHidden();
+  await page.locator('#newspaper [data-clip=dispatch]').click();
+  await openBagPlanner(page);
+  await paper(page).locator('[data-open]').first().click();
+  const book=planner(page);
+  await book.locator('#clip-toggle').click();
+  const panel=page.locator('.clip-stack');
+  const grip=panel.locator('.clip-grip');
+  const move=async (target:Locator)=>{
+    const box=(await target.boundingBox())!;
+    await page.mouse.move(box.x+box.width/2, box.y+box.height/2,{steps:9});
+  };
+  await expect(grip).toBeVisible();
+  await expect.poll(async()=> (await book.locator('#book').boundingBox())!.x).toBeGreaterThan((await panel.boundingBox())!.x+(await panel.boundingBox())!.width);
+  await move(grip);await page.mouse.down();
+  await move(book.locator('[data-section=参考]'));
+  await expect(paper(page).locator('.photo-button')).toBeVisible();
+  await move(paper(page).locator('.photo-button'));await page.mouse.up();
+  await expect(paper(page).locator('[data-field=caption]')).toHaveValue(/今日总编手记$/);
+  await expect(panel).toBeVisible();
+  await expect(book.locator('#toast')).toContainText('转为原文');
+  await book.locator('#toast').getByText('转为原文').click();
+  await expect(paper(page).locator('[data-field=caption]').first()).not.toHaveValue(/今日总编手记$/);
+  await book.locator('#toast [data-action=undo]').click();
+  await book.locator('[data-section=安排]').click();
+  if (!await paper(page).locator('[data-action=add-checklist]').count()) await book.locator('#next-page').click();
+  await move(grip);await page.mouse.down();
+  await move(paper(page).locator('[data-action=add-checklist]'));await page.mouse.up();
+  await expect(paper(page).locator('[data-field=label]').last()).toHaveValue('今日总编手记');
+  await expect(panel).toContainText('已用 2 处');
+  await book.locator('[data-section=概况]').click();
+  const intent=paper(page).locator('[data-field=intent]').first();
+  const before=await intent.inputValue();
+  await move(grip);await page.mouse.down();await move(intent);
+  await expect(page.locator('.clip-caret')).toBeVisible();
+  await page.keyboard.press('Escape');await page.mouse.up();
+  await expect(intent).toHaveValue(before);
+  await expect(panel).toBeVisible();
+  await expect(page.locator('.clip-notice')).toBeHidden();
+  await move(grip);await page.mouse.down();await move(intent);await page.mouse.up();
+  await expect(intent).toHaveValue(/今日总编手记/);
+  await expect(panel).toContainText('已用 3 处');
+  await page.setViewportSize({width:1024,height:768});
+  await expect.poll(async()=> (await book.locator('#book').boundingBox())!.x).toBeGreaterThan((await panel.boundingBox())!.x+(await panel.boundingBox())!.width);
+  const tab=await book.locator('[data-section=参考]').boundingBox();
+  expect(tab!.x+tab!.width).toBeLessThanOrEqual(1024);
+  await paper(page).locator('.citation-hit').first().click();
+  await expect(panel.locator('.clip-detail')).toContainText('今日总编手记');
+  expect(errors).toEqual([]);
+});
+
+test('clips selected words, associates existing text and removes only the loose paper',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const errors:string[]=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await openSampleDirectory(page);
+  const book=planner(page);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.shooting-reader')).toBeHidden();
+  if(page.viewportSize()!.width<768) await page.locator('.mobile-unfold-trigger').click();
+  const paragraph=page.locator('#newspaper .journal-dispatch p').first();
+  await paragraph.scrollIntoViewIfNeeded();
+  const selected=await paragraph.evaluate(el=>{
+    const range=document.createRange();range.setStart(el.firstChild!,0);range.setEnd(el.firstChild!,7);
+    window.getSelection()!.removeAllRanges();window.getSelection()!.addRange(range);return range.toString();
+  });
+  await page.locator('.clip-selection [data-clip=selection]').click();
+  await openBagPlanner(page);
+  await paper(page).locator('[data-open]').first().click();
+  const mobile=page.viewportSize()!.width<768;
+  const field=paper(page).locator('[data-field=intent]').first();
+  await field.click();
+  const editor=mobile?book.locator('#mobile-writing-control'):field;
+  await editor.evaluate((el:HTMLTextAreaElement)=>el.setSelectionRange(0,4));
+  await book.locator(mobile?'#mobile-insert-clip':'#insert-clip').click();
+  await expect(page.locator('.clip-sheet')).toContainText(selected);
+  await expect(page.locator('.clip-stack')).toBeInViewport();
+  await page.locator('.clip-stack [data-act=associate]').click();
+  if (mobile) await book.locator('#mobile-writing-done').click();
+  await expect(paper(page).locator('.citation-hit').first()).toBeVisible();
+  await expect(field).toHaveValue(riversideNotebook.plans[0].intent);
+  if(mobile) await book.locator('#mobile-clips').click();
+  await page.locator('.clip-sheet [data-act=manage]').click();
+  await page.locator('.clip-stack [data-act=remove]').click();
+  await page.locator('.clip-stack [data-act=close]').click();
+  await paper(page).locator('.citation-hit').first().click();
+  await expect(page.locator('.clip-detail')).toContainText(selected);
+  expect(errors).toEqual([]);
+});
+
+test('keeps handbook and window clippings separate, opens brass clip on the bag', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await openBrowserJournal(page);
+  await page.locator('#newspaper [data-genre-target=portrait]').click();
+  const handbook=page.locator('#peer-reader[data-phase=reading]');
+  await handbook.locator('#spreads > .spread [data-clip="chapter|portrait"]:visible').first().click();
+  await handbook.locator('.clip-notice').getByText('剪贴夹',{exact:true}).click();
+  await expect(handbook.locator('.clip-sheet')).toContainText('人像专栏');
+  await handbook.locator('[data-act=close]').click();
+  await page.keyboard.press('Escape');
+  await expect(handbook).toBeHidden();
+  await page.locator('#newspaper .window-time-chip[data-detail^=window]:visible').first().click();
+  await page.locator('#detail [data-clip^=window]').click();
+  await page.locator('#detail .clip-access').click();
+  await expect(page.locator('#detail .clip-sheet')).toHaveCount(2);
+  await page.locator('#detail [data-act=close]').click();
+  await page.locator('#close-detail').click();
+  await readInstruments(page);
+  await page.locator('.clip-bag').scrollIntoViewIfNeeded();
+  await page.locator('.clip-bag').click();
+  await expect(page.locator('.clip-sheet')).toHaveCount(2);
+});
+
+test('compares a saved reading with the same hour and updates only on request',async ({page})=>{
+  test.skip(test.info().project.name!=='wide');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const first=browserJournal();
+  const route=await openBrowserJournal(page,first);
+  await readInstruments(page);
+  await page.locator('#hour-dial').press('End');
+  await page.locator('.devices [data-device=wind]').click();
+  await page.locator('#detail [data-clip="wind|23"]').click();
+  await page.locator('#close-detail').click();
+  const next=browserJournal({edition:2,now:'2026-11-17T09:00:00+08:00'});
+  next.journal.weather.interpretation.hours[23].devices.wind.fields[0].value='8.6 m/s';
+  await route.update(next);
+  await expect(page.locator('#newspaper')).toHaveAttribute('data-edition','synthetic-edition-2');
+  await readInstruments(page);
+  await page.locator('#hour-dial').press('Home');
+  await page.locator('.clip-bag').click();
+  await page.locator('.clip-alert').click();
+  await expect(page.locator('.clip-detail > p').first()).not.toContainText('8.6 m/s');
+  await expect(page.locator('.clip-changes')).toContainText('8.6 m/s');
+  await page.locator('.clip-changes [data-act=update]').click();
+  await expect(page.locator('.clip-sheet')).toContainText('8.6 m/s');
+  await expect(page.locator('.clip-alert')).toHaveCount(0);
 });

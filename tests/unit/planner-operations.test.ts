@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyNotebook, importNotebook, notebookSchema, planSchema } from '@/domain/planner';
+import { replaceRange } from '@/domain/planner/citations';
 import { applyOperation, canonicalRequest, parseOperation, preserveContext, readPlans } from '@/domain/planner/operations';
 const plan = () => planSchema.parse({ id: 'one', title: '旧标题', date: '2026-11-16', location: '旧地点', genre: '旧题材', intent: '旧意图', notes: '旧正文', createdAt: 1, updatedAt: 1, schedule: [], checklist: [], photos: [], extraPages: [] });
 const create = () => parseOperation({ schemaVersion: 'planner-operation-v1', operationId: crypto.randomUUID(), baseVersion: { storage: 'local', clock: 0 }, operation: { type: 'plan.create', plan: plan() } });
@@ -68,5 +69,41 @@ describe('structured planner operation contract', () => {
   it('canonicalizes object order without normalizing array order', () => {
     expect(canonicalRequest({ b: 1, a: { d: 3, c: 2 } })).toBe(canonicalRequest({ a: { c: 2, d: 3 }, b: 1 }));
     expect(canonicalRequest([1, 2])).not.toBe(canonicalRequest([2, 1]));
+  });
+});
+
+describe('clipping snapshots and field offsets', () => {
+  const clip = { id:'paper', label:'阵风', kind:'reading' as const, location:'上海', placeId:'sh', localDate:'2026-11-16', generatedAt:'2026-11-16T08:00:00+08:00', body:'8 m/s', sources:[], note:'江岸', tag:'风', color:'#a68a38' };
+  const linked = () => notebookSchema.parse({ ...emptyNotebook(),clips:[clip],plans:[{...plan(),notes:'看阵风',references:[{...clip,id:'use',clipId:clip.id,anchor:{key:'plan/one/notes',start:1,end:3,mode:'link'}}]}]});
+  it('rebinds imported notes to the copy and preserves independently edited papers on conflict',()=>{
+    const local=linked(), remote=emptyNotebook();
+    remote.clips=[{...clip,note:'另一份'}];
+    const result=importNotebook(remote,local,'conflict');
+    const copy=result.plans[0];
+    expect(copy.references[0].anchor?.key).toBe('plan/'+copy.id+'/notes');
+    expect(result.clips?.find(c=>c.id===copy.references[0].clipId)?.note).toBe('江岸');
+    expect(importNotebook(result,local,'conflict')).toEqual(result);
+  });
+  it('keeps manual breaks and adjacent citations aligned through a cross-link replacement', () => {
+    const plan = linked().plans[0], key = 'plan/one/notes';
+    plan.notes = '看阵风和降雨。';
+    plan.breaks[key] = [4, 6];
+    plan.references.push({ ...clip, id: 'rain', anchor: {key, start:4, end:6, mode:'link'} });
+    expect(replaceRange(plan, key, 0, 0, '📷')).toBe(true);
+    expect(plan.breaks[key]).toEqual([6, 8]);
+    expect(replaceRange(plan, key, 4, 7, '与')).toBe(true);
+    expect(plan.notes).toBe('📷看阵与雨。');
+    expect(plan.references.map(ref => ref.anchor)).toMatchObject([
+      {start:3, end:4, custom:true}, {start:5, end:6, custom:true},
+    ]);
+    expect(plan.breaks[key]).toEqual([6]);
+  });
+  it('moves anchors during an operation patch, retaining the clip after removing its text',()=>{
+    const patch = (notes:string)=>parseOperation({schemaVersion:'planner-operation-v1',operationId:crypto.randomUUID(),baseVersion:{storage:'local',clock:0},operation:{type:'plan.update',planId:'one',patch:{notes}}});
+    const moved=applyOperation(linked(),patch('出发前看阵风'),10).notebook;
+    expect(moved.plans[0].references[0].anchor).toMatchObject({start:4,end:6});
+    const removed=applyOperation(moved,patch('出发前看'),11).notebook;
+    expect(removed.plans[0].references).toEqual([]);
+    expect(removed.clips).toEqual([clip]);
   });
 });

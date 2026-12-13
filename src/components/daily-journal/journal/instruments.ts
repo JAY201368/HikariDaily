@@ -54,10 +54,10 @@ export function deviceHtml(b:ReadableJournal,kind:DeviceKind,hour:number){
  const notices=combineMissing?d.notices.filter(notice=>!missingField.test(notice)):d.notices;
  const missingNote=combineMissing?p(`未提供分项预报：${missing.join('、')}（下表以「—」标示）。`,'detail-missing-note'):'';
  const meaning=airAlert?[d.meaning[0],distantViewMeaning(b.weather.hours[hour],r.visibility)]:d.meaning;
- return `<h2>${deviceTitles[kind]}</h2>${p(`${time(b.weather.hours[hour].start)} · 北京时间`,'note')}<section class="device-reading"><h3>读数</h3>${p(main.label,'detail-reading')}${airCallout}${notices.length?`<div class="detail-notices" role="note">${notes(notices)}</div>`:''}${missingNote}<dl class="device-fields">${d.fields.map(f=>`<div><dt>${e(f.name)}</dt><dd>${e(f.value)}</dd></div>`).join('')}</dl></section><section class="device-meaning"><h3>这意味着什么</h3>${meaning.map(x=>p(x)).join('')}${d.reference.map(x=>p(x,'note')).join('')}${kind==='direction'?solarHtml(b):''}</section><section class="device-day"><h3>今天的走势</h3>${deviceStrip(b,kind,hour)}</section>`;
+ return `<h2>${deviceTitles[kind]}</h2>${p(`${time(b.weather.hours[hour].start)} · 北京时间`,'note')}<section class="device-reading"><h3>读数 <button type="button" class="clip-action" data-clip="${kind}|${hour}">剪贴本小时读数</button></h3>${p(main.label,'detail-reading')}${airCallout}${notices.length?`<div class="detail-notices" role="note">${notes(notices)}</div>`:''}${missingNote}<dl class="device-fields">${d.fields.map(f=>`<div><dt>${e(f.name)}</dt><dd>${e(f.value)}<button type="button" class="clip-snips" data-clip="${kind}|${hour}|${e(f.name)}" aria-label="摘录${e(f.name)}"></button></dd></div>`).join('')}</dl></section><section class="device-meaning"><h3>这意味着什么</h3>${meaning.map(x=>p(x)).join('')}${d.reference.map(x=>p(x,'note')).join('')}${kind==='direction'?solarHtml(b):''}</section><section class="device-day"><h3>今天的走势</h3>${deviceStrip(b,kind,hour)}</section>`;
 }
 
-const matrixLabels = {sky:'天色',temperature:'气温',rain:'降水',wind:'风力',light:'光线',visibility:'远景',air:'空气'} as const;
+export const matrixLabels = {sky:'天色',temperature:'气温',rain:'降水',wind:'风力',light:'光线',visibility:'远景',air:'空气'} as const;
 
 type MatrixMetric = keyof typeof matrixLabels;
 
@@ -125,5 +125,6 @@ export function hourDetailHtml(b:ReadableJournal,index:number){
  const hour=b.weather.hours[index],r=b.weather.interpretation.hours[index];
  const {narrative,meta,notices}=hourDetail(hour,r);
  return `<header><h3 id="hour-detail-title" aria-live="polite">${e(time(hour.start))}</h3><span>${e(b.location.name)} · 北京时间</span></header>
- <div class="hour-copy">${p(narrative,'hour-note')}${meta?p(meta,'hour-meta'):''}${notices?p(notices,'hour-notices'):''}</div>`;
+ <button type="button" class="clip-action" data-clip="hours|${index}">剪贴本小时读数</button>
+ <details class="clip-metrics"><summary>剪贴单项</summary>${Object.entries(matrixLabels).map(([key,name])=>`<button type="button" class="clip-action" data-clip="hours|${index}|${key}">${name}</button>`).join('')}</details><div class="hour-copy">${p(narrative,'hour-note')}${meta?p(meta,'hour-meta'):''}${notices?p(notices,'hour-notices'):''}</div>`;
 }

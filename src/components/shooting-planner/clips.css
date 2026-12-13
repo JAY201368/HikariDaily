@@ -1,0 +1,128 @@
+/* A folded brass jaw, wire handle and staggered paper edges. */
+button.clip-brass {
+  position:absolute; z-index:34; width:65px; height:54px; border:1px solid #b1a584;
+  padding:17px 0 0; pointer-events:auto; cursor:pointer; color:#554735;
+  background:repeating-linear-gradient(transparent 0 12px,#a395711e 12px 13px),#faf3dc var(--paper-grain) center/240px;
+  font:600 13px/1.4 var(--serif); letter-spacing:.08em;
+  box-shadow:2px 2px #baae91,5px 4px #e0d7bd,4px 8px 9px #24180966; transform:rotate(-5deg);
+}
+.clip-brass:before,.clip-head i:before {
+  content:"";position:absolute;top:-8px;left:50%; translate:-50%;
+  width:35px;height:19px;border-radius:3px 3px 2px 2px;
+  border:1px solid #6e5026;box-shadow:inset 0 1px #f9e5a8,inset 0 -3px #76532177,0 3px 4px #3f321b55;
+  background:linear-gradient(100deg,#725531,#c39c53 19%,#efcf8b 34%,#ac813e 50%,#947036 78%,#dbb664);
+}
+.clip-brass:after,.clip-head i:after {
+  content:"";position:absolute;left:50%;top:-25px;translate:-50%;height:23px;width:15px;border-radius:10px 10px 3px 3px;
+  border:2px solid #a77d40; border-bottom:0;box-shadow:1px 0 #fff4b8,inset 1px 0 #5f4623;
+}
+.clip-brass:hover { filter:brightness(1.06); }
+.clip-brass.clip-bag {left:216px;top:533px;z-index:43}
+.world > .clip-bag {translate:0 var(--bag-light-shift,0)}
+.compact .clip-brass.clip-bag {left:85px;top:314px;width:55px;height:44px}
+.folding .clip-brass,.peer-docked .clip-book {display:none}
+.clip-paper {right:-47px;top:72px;}
+.clip-book {right:12%;top:-5px;}
+button.clip-action,button.clip-snips,button.clip-access {
+  cursor:pointer;border:0;background:none;color:#695139;min-height:30px;
+  font:500 12px/1.4 var(--sans); padding:4px 6px;vertical-align:middle;letter-spacing:0;
+}
+button.clip-action {text-decoration:underline;text-underline-offset:4px}
+button.clip-snips {font:17px/1 Georgia,serif; min-width:30px;opacity:.78}
+button.clip-snips:hover,button.clip-action:hover {color:#962f1a;opacity:1}
+button.clip-access {margin-left:auto}
+.journal-manual-visual {position:relative}
+.journal-manual-visual .clip-snips {position:absolute;right:0;bottom:0}
+.clip-stack,.clip-notice,.clip-selection {
+  position:fixed;inset:auto;margin:0;box-sizing:border-box;overflow-wrap:anywhere;
+  color:#393b30;background:#eee6d4 var(--paper-grain) center/340px;
+  box-shadow:0 10px 36px #28190751,0 1px 5px #36241436; border:1px solid #c8bca4;
+  font:14px/1.6 var(--serif);text-align:left;letter-spacing:normal;
+}
+.clip-stack {
+  width:286px;height:min(74dvh,690px);top:51%;right:22px;transform:translateY(-50%);padding:0;
+  overflow:visible;box-shadow:2px 3px #bbad94,5px 5px #d5c9b0,0 12px 38px #24190766;
+}
+.clip-stack:popover-open {display:flex;flex-direction:column}
+.clip-stack[data-place=plan] {left:20px;right:auto}
+.clip-stack[data-place=bag] {left:50%;right:auto;translate:-50% 0;width:min(365px,92vw)}
+.clip-stack * {box-sizing:border-box}
+.clip-stack button,.clip-selection button,.clip-notice button {
+  border:0;background:none;cursor:pointer;color:#465747;font:500 13px/1.5 var(--sans);padding:5px 6px;min-height:32px;
+}
+.clip-stack :is(button,summary):hover,.clip-notice button:hover,.clip-selection button:hover {color:#943b2d;text-decoration:underline;text-underline-offset:4px}
+.clip-ui :focus-visible,.clip-selection :focus-visible {outline:2px solid #9c5039;outline-offset:-2px}
+.clip-head,.clip-row,.clip-tools>div,.clip-actions,.clip-tools nav {display:flex;align-items:center;justify-content:space-between;gap:4px}
+.clip-head {flex:none;padding:12px 12px 4px;border-bottom:3px double #948669;touch-action:none}
+.clip-head i {position:absolute;left:50%;top:0;scale:1.3}
+.clip-head button {font:600 16px var(--serif)}
+.clip-head [data-act=close] {font:22px var(--sans)}
+.clip-expand {display:none}
+.clip-tools {padding:9px 14px 0}
+.clip-tools input[type=search],.clip-stack textarea,.clip-stack input[name=tag],.clip-notice input {
+  background:#fffdf44f;border:1px solid #afa48d;border-radius:1px;color:#343b34;
+  min-width:0;width:100%;font:14px/1.6 var(--serif);padding:5px 8px;
+}
+.clip-tools button {flex:none}
+.clip-tools button[aria-pressed=true],.clip-tools button[aria-expanded=true] {border-bottom:2px solid #984532;color:#813f2d}
+.clip-tools .clip-filters {display:grid;grid-template-columns:1fr 1fr;padding:6px 0;font:12px var(--sans)}
+.clip-tools select {max-width:100%;min-width:0;color:inherit;border:1px solid #bbae8f;background:#f7f1e1;padding:4px}
+.clip-scroll {overflow:auto;overscroll-behavior:contain;min-height:0;scrollbar-width:thin;padding:5px 12px 20px;flex:1}
+.clip-stack h4 {margin:9px 3px;font:500 12px/1.5 var(--sans);color:#756a52}
+.clip-sheet {position:relative;padding:6px 10px 14px 19px;margin:0 1px -5px;background:#faf6e9 var(--paper-grain) center/340px;box-shadow:0 -1px 1px #73614552,1px 3px 6px #59472c35; border:1px solid #cdc1a980}
+.clip-sheet:nth-child(odd){margin-inline:4px 0}
+.clip-sheet:before {content:"";position:absolute;top:12px;left:-3px;width:11px;height:23px;background:var(--tag);box-shadow:1px 1px #6a563325}
+.clip-sheet[data-kind=reading] {background:repeating-linear-gradient(transparent 0 19px,#6e785015 19px 20px),#f4f4e9 var(--paper-grain) center/300px}
+.clip-sheet[data-kind=text] {background-color:#fcf6e7}
+.clip-stack small {display:block;font:11px/1.65 var(--sans);color:#736948}
+.clip-sheet .clip-title {display:block;text-align:left;font:600 16px/1.45 var(--serif);padding:0;color:#363c32}
+.clip-row button {font-size:11px;min-height:24px;padding:2px 0}
+.clip-sheet p {display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;margin:3px 0 7px;white-space:pre-line;font:13px/1.6 var(--serif)}
+.clip-sheet .clip-note {color:#725334;font-style:italic}
+.clip-stack .clip-grip {position:absolute;left:-4px;top:38px;bottom:10px;width:24px;cursor:grab;padding:0;color:#a59370;touch-action:none;user-select:none}
+.clip-track {display:block;height:4px;margin:4px 0 8px;background:linear-gradient(90deg,#d8ccb2 var(--from),#b49251 var(--from) var(--to),#d8ccb2 var(--to))}
+.clip-stack .clip-alert,.clip-changes h4 {color:#953c27}
+.clip-actions {justify-content:flex-start;flex-wrap:wrap;border-top:1px solid #9987664a;margin-top:6px}
+.clip-actions button {padding:4px 2px;font-size:12px;text-decoration:underline;text-underline-offset:4px}
+.clip-detail {padding:6px 5px}
+.clip-metrics {display:inline-block;margin-inline:8px;font:13px/1.6 var(--sans)}
+.clip-metrics summary {cursor:pointer}
+.clip-detail .diagram {margin:10px 0}
+.clip-detail .diagram svg {width:100%;height:auto}
+.clip-detail p {white-space:pre-wrap;margin:12px 0;user-select:text}
+.clip-detail h3 {margin:4px 0;font:600 18px/1.5 var(--serif)}
+.clip-detail ul {padding-left:18px;font:12px/1.7 var(--sans)}
+.clip-detail summary {cursor:pointer}
+.clip-detail label {display:block;margin-top:10px}
+.clip-detail input[type=color] {width:44px;vertical-align:middle}
+.clip-detail form,.clip-changes {border-top:1px solid #a58d6755;margin-top:12px;padding:6px 0}
+.clip-detail form button {background:#45503c;color:#fcf6e9;margin-top:10px}
+.clip-stack .clip-jump {display:block;text-align:left;width:100%;padding:12px 2px;border-bottom:1px solid #ac9f8055}
+.clip-notice,.clip-selection {padding:6px 12px;max-width:94vw}
+.clip-notice {bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content}
+.clip-notice button {margin-left:7px;text-decoration:underline;text-underline-offset:4px}
+.clip-ghost,.clip-caret {position:fixed;pointer-events:none;z-index:500}
+.clip-ghost {width:154px;padding:10px 13px;font:14px/1.5 var(--serif);color:#434534;transform:rotate(3deg);background:#f6efdc var(--paper-grain);box-shadow:0 5px 12px #2e17073d}
+.clip-caret {width:2px;background:#b34123}
+@media(max-width:1023px){.clip-stack.dragging {visibility:hidden}}
+@media(max-width:767px){
+  button.clip-paper,button.clip-book,.clip-grip {display:none}
+  .mobile-portrait button.clip-bag {left:29%;top:69%;width:52px;height:44px;font-size:11px}
+  .clip-bag:before {top:-2px;height:13px;width:27px}
+  .clip-bag:after {top:-13px;height:16px;width:13px}
+  button.clip-snips,button.clip-action,button.clip-access,.clip-stack button,.clip-selection button,.clip-notice button {min-height:44px;min-width:44px}
+  .clip-stack,.clip-stack[data-place] {left:0;right:0;bottom:0;top:auto;transform:none;translate:none;width:100%;height:54dvh;max-height:92dvh;padding-bottom:env(safe-area-inset-bottom)}
+  .clip-stack.tall {height:90dvh}
+  .clip-head {padding-top:5px}
+  .clip-head .clip-expand {display:block;margin-left:auto;font:13px var(--sans)}
+  .clip-tools:has(.clip-filters) {overflow:auto;max-height:35dvh}
+  .clip-tools input[type=search],.clip-detail :is(input,textarea) {font-size:16px}
+  .clip-notice {font-size:13px;padding:3px 7px}
+  .clip-notice button {padding:2px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .clip-stack:popover-open {animation:clip-unfold .2s ease-out}
+  @keyframes clip-unfold {from{opacity:.25; margin-top:-8px}}
+}
+.clip-snips:before {content:'✂'}
+@media print { .clip-ui,.clip-brass,.clip-snips,.clip-action,.clip-access {display:none!important} }

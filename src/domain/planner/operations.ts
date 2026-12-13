@@ -6,6 +6,7 @@
  * - 下游依赖：domain/planner/index 提供手册、计划的校验模式及类型。
  */
 import { z } from 'zod';
+import { adjustTextEdit, fieldFor, pruneCitations } from './citations';
 import { notebookSchema, planSchema, type Notebook, type Plan } from './index';
 
 export const versionSchema = z.discriminatedUnion('storage', [
@@ -17,7 +18,10 @@ export const plannerOperationSchema = z.object({
   operation: z.discriminatedUnion('type', [
     z.object({ type: z.literal('plan.create'), plan: planSchema.strict() }).strict(),
     z.object({ type: z.literal('plan.update'), planId: planSchema.shape.id,
-      patch: planSchema.omit({ id: true, createdAt: true, updatedAt: true, copiedFrom: true }).partial().strict()
+      patch: planSchema.omit({ id: true, createdAt: true, updatedAt: true, copiedFrom: true })
+        // Zod also applies nested defaults inside partial objects. An omitted key must stay absent.
+        .extend({ status: planSchema.shape.status.removeDefault(), references: planSchema.shape.references.removeDefault(), breaks: planSchema.shape.breaks.removeDefault() })
+        .partial().strict()
         .refine(value => Object.keys(value).length > 0, '修改内容为空') }).strict(),
   ]),
 }).strict();
@@ -54,7 +58,20 @@ export function applyOperation(notebook: Notebook, input: PlannerOperation, now:
   } else {
     const plan = next.plans.find(plan => plan.id === planId);
     if (!plan) throw new PlannerOperationError('PLAN_NOT_FOUND', '未找到计划');
+    if (!operation.patch.references) {
+      const after = { ...plan, ...operation.patch };
+      const keys = new Set(plan.references.map(ref => ref.anchor?.key));
+      for (const key of keys) {
+        if (!key) continue;
+        const field = key.split('/')[2];
+        const read = (source: Plan) => (fieldFor(source, key) as Record<string, string> | undefined)?.[field];
+        const oldText = read(plan), newText = read(after);
+        if (oldText !== undefined && newText !== undefined && oldText !== newText)
+          adjustTextEdit(plan, key, oldText, newText);
+      }
+    }
     Object.assign(plan, operation.patch);
+    pruneCitations(plan);
     plan.updatedAt = Math.max(now, plan.createdAt, plan.updatedAt + 1);
   }
   // Existing documents may contain repeated child IDs. Validate only the plan this operation writes.

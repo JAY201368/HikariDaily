@@ -95,7 +95,7 @@ export function Settings({ onDeleted, onDirtyChange, providerMessage, clearProvi
       </div>}
       {section === "planner" && <div className="account-content"><h2>拍摄计划</h2>
         {!plannerSync.ready ? <p>拍摄计划本正在准备中，请稍候。</p> : <>
-          <div className="account-model-status"><div className="account-model-summary"><strong>{plannerSync.enabled ? "已开启账户同步" : "当前仅保存于本机"}</strong><p>{plannerSync.enabled ? `本机副本已与账户 ${owner?.username?.trim() || owner?.email} 同步。` : `本机共有 ${plannerSync.guestCount} 份计划。导入后，本机原稿继续保留，账户副本自动同步。`}</p></div></div>
+          <div className="account-model-status"><div className="account-model-summary"><strong>{plannerSync.enabled ? "已开启账户同步" : "当前仅保存于本机"}</strong><p>{plannerSync.enabled ? `本机副本已与账户 ${owner?.username?.trim() || owner?.email} 同步。` : `本机共有 ${plannerSync.guestCount} 份计划。导入会一并复制剪贴夹，本机原稿继续保留，账户副本自动同步。`}</p></div></div>
           <div className="account-actions"><button type="button" className="account-primary" disabled={blocked || plannerSync.busy} onClick={() => void plannerSync.enableSync(true)}>导入本机计划并开启同步</button>{plannerSync.enabled ? <button type="button" className="account-secondary" disabled={blocked || plannerSync.busy} onClick={() => void plannerSync.disableSync()}>切换为仅使用本机计划</button> : <button type="button" className="account-secondary" disabled={blocked || plannerSync.busy} onClick={() => void plannerSync.enableSync(false)}>仅开启账户同步</button>}</div>
           {plannerSync.message && <p className="account-feedback" role="status">{plannerSync.message}</p>}
         </>}

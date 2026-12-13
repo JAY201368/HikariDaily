@@ -7,18 +7,17 @@
  * - 下游依赖：用 template、public/planner/planner.css 和 runtime 初始化 Shadow DOM，storage 和 capabilities 管理会话，account、cover-motion 及 components/shared 协调身份、焦点和物件动效。
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { AUTH_NAVIGATION, ACCOUNT_DELETED } from '../account/navigation';
 import { emptyPlannerSync, useWorkspaceAccount } from '../account/account';
 import { activePeer, dockLift, forgetPeer, liftedCover, objectMotion, preparePeerDock, registerPeer, requestPeer, travelBookCover } from '../shared/peer-objects';
 import { trackFocusModality } from '../shared/focus-modality';
 import { lockModalPage, unlockModalPage } from '../shared/modal-lock';
 import type { Genre } from '@/domain/types';
-import { GenreSchema } from '@/domain/schemas';
-import { genreNames } from '../../content/journal/genres';
+import { clipping, selectedText, updatedClipping } from '../daily-journal/journal/clipping';
 import type { ReadableJournal } from '@/shared/journal-read';
 import type { Reference } from '@/domain/planner';
-import { shanghaiIso } from '@/domain/time';
+import './clips.css';
 import { PlannerStorage, localGet, localPut, type LocalRecord } from './storage';
 import { registerPlannerCapabilities } from './capabilities';
 import type { PlannerRuntime } from './runtime.js';
@@ -26,14 +25,16 @@ import { turnPlannerCover } from './cover-motion';
 import './shell.css';
 
 type Props = { journal: ReadableJournal | null; hour: number | null; genre: Genre };
-export function ShootingPlanner({ journal, hour, genre }: Props) {
+export function ShootingPlanner({ journal }: Props) {
   const { owner, registerPlannerSync } = useWorkspaceAccount();
   const dialog = useRef<HTMLDialogElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const root = useRef<ShadowRoot | null>(null);
   const runtime = useRef<PlannerRuntime | null>(null);
   const storage = useRef<PlannerStorage | null>(null);
-  const pendingReference = useRef<Parameters<PlannerRuntime['receiveReference']> | null>(null);
+  const requests = useRef<Array<(controller: PlannerRuntime) => void>>([]);
+  const live = useRef(journal);
+  useLayoutEffect(() => { live.current = journal; runtime.current?.clips.refreshWeather(); }, [journal]);
   const holder = useRef(Symbol('planner-reader'));
   const [enabledOwner, setEnabledOwner] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -90,12 +91,15 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
         const content = document.createElement('div');
         content.innerHTML = plannerHtml;
         root.current!.append(content);
-        const controller = mountPlanner(root.current!, { trackFocusModality, notebook, draft, view, storage: session, onClose: () => requestPeer(null), onStatus: session.onStatus });
+        const controller = mountPlanner(root.current!, {
+          openPlanner: () => { document.querySelector<HTMLDialogElement>('#detail[open]')?.close(); requestPeer('planner'); },
+          latest: ref => live.current ? updatedClipping(live.current,ref) : null,
+          trackFocusModality, notebook, draft, view, storage: session, onClose: () => requestPeer(null), onStatus: session.onStatus });
         runtime.current = controller;
         unregisterCapabilities = registerPlannerCapabilities(session, controller);
         setReady(true);
         if (!loadFailed) session.onStatus(scope ? '账户计划 · 已载入本机副本' : '本机计划 · 自动保存到此浏览器');
-        if (pendingReference.current && dialog.current?.open) { controller.receiveReference(...pendingReference.current); pendingReference.current = null; }
+        for (const request of requests.current.splice(0)) request(controller);
         void session.sync();
       } catch (error) { session.onStatus((error as Error).message, true); }
     })();
@@ -155,10 +159,10 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
       root.current?.getElementById('book-scene')?.classList.remove('cover-in-motion');
       reader.dataset.phase = 'reading';
       root.current?.querySelector<HTMLElement>(window.matchMedia('(max-width: 767px)').matches ? '.index-heading-row h2' : '.search-field input')?.focus({ preventScroll: true });
-      if (pendingReference.current && runtime.current) { runtime.current.receiveReference(...pendingReference.current); pendingReference.current = null; }
+      runtime.current?.clips.arrive();
     }
     async function close(immediate: boolean) {
-      runtime.current?.cancelTurn();
+      runtime.current?.clips.leave(); runtime.current?.cancelTurn();
       reader.dataset.phase = 'closing';
       const jacket = cover(), paper = book();
       root.current?.getElementById('book-scene')?.classList.add('cover-in-motion');
@@ -187,7 +191,7 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
       if (target) requestPeer('planner', target);
     };
     const warm = (event: Event) => {
-      if (event.target instanceof Element && event.target.closest('[data-peer="planner"],[data-collect-planner]')) setRequested(true);
+      if (event.target instanceof Element && event.target.closest('[data-peer="planner"],[data-clip],[data-clip-open]')) setRequested(true);
     };
     document.addEventListener('pointerover', warm);
     document.addEventListener('focusin', warm);
@@ -258,65 +262,63 @@ export function ShootingPlanner({ journal, hour, genre }: Props) {
       } else await storage.current?.retry();
     } catch (error) { setFailed(true); setMessage((error as Error).message); }
   }
-  const makeReference = useCallback((selectedGenre = genre) => {
-    if (!journal) return null;
-    const { location, localDate, projectedAt, weather, contentGeneratedAt } = journal;
-    const selectedHour = hour ?? Number(shanghaiIso(projectedAt).slice(11, 13));
-    const { interpretation } = weather;
-    const chapter = journal.body.editorial?.chapters[selectedGenre];
-    const reading = interpretation.genres[selectedGenre];
-    const body = [
-      interpretation.weatherLine,
-      ...interpretation.hours[selectedHour].sentences,
-      reading.when, reading.line,
-      ...interpretation.risks.map(risk => risk.text),
-      interpretation.dataNote,
-      chapter?.lead,
-      ...(chapter?.sections.flatMap(section => [section.heading, ...section.paragraphs]) ?? []),
-      chapter && [chapter.film.type, chapter.film.sensitivity, chapter.film.note].join(' · '),
-    ].filter(Boolean).join('\n\n');
-    const sources: Reference['sources'] = weather.sources.map(source => ({
-      name: source.provider,
-      kind: source.kind === 'astronomical' ? '天文计算' : source.kind === 'forecast' ? '预报' : '观测',
-      fetchedAt: source.fetchedAt,
-      status: source.status,
-    }));
-    sources.push({ name: '逐光摄影分析', kind: '摄影推断', fetchedAt: projectedAt, status: '已生成' });
-    if (chapter) sources.push({ name: `逐光日刊 · ${genreNames[selectedGenre]}专栏`, kind: '摄影建议', fetchedAt: contentGeneratedAt, status: '已出版' });
-    const reference: Reference = {
-      id: crypto.randomUUID(), label: `${location.name} · ${selectedHour}时 · ${genreNames[selectedGenre]}建议`,
-      location: location.name, placeId: location.id, localDate, generatedAt: projectedAt, body, sources,
+  useEffect(() => {
+    let selection: Reference | null = null;
+    const menu = document.createElement('div');
+    menu.className = 'clip-selection';
+    menu.popover = 'manual';
+    menu.innerHTML = '<button type="button" data-clip="selection">剪贴到计划本</button><button type="button" data-clip-open>剪贴夹</button>';
+    menu.onpointerdown = event => event.preventDefault();
+    const select = () => {
+      const range = window.getSelection();
+      const el = range?.anchorNode?.parentElement;
+      const source = el?.closest('#newspaper,#handbook,#detail-body,.reading-index');
+      const text = range?.toString().trim();
+      if (!live.current || !source || !text || !range?.rangeCount || !source.contains(range.focusNode) ||
+          el?.closest('input,textarea,button,.clip-stack') || text.length > 500000) {
+        if (!menu.matches(':focus-within')) { menu.remove(); selection = null; }
+        return;
+      }
+      const chapter = el?.closest<HTMLElement>('.journal-spread')?.dataset.genre;
+      const section = el?.closest('.journal-manual-part')?.querySelector('h3')?.textContent;
+      const origin = source.id === 'handbook' ? ['外拍手册',['风光','人像','街拍'][Number(chapter)],section].filter(Boolean).join(' · ')
+        : source.id === 'newspaper' ? '逐光日刊' : source.querySelector('h2')?.textContent ?? '逐时气象';
+      selection = selectedText(live.current, text.slice(0,16)+(text.length>16?'…':''), text, origin.slice(0,200));
+      const rect = range.getRangeAt(0).getBoundingClientRect();
+      const parent = source.closest('dialog') ?? document.body;
+      if (menu.parentElement !== parent) parent.append(menu);
+      if (!menu.matches(':popover-open')) menu.showPopover();
+      menu.style.left = Math.max(6,Math.min(innerWidth-menu.offsetWidth-6,rect.left))+'px';
+      menu.style.top = Math.max(6,rect.bottom+60<innerHeight ? rect.bottom+6 : rect.top-56)+'px';
     };
-    return { reference, hour: selectedHour, advice: chapter ? '规则建议与 AI 专栏' : '规则建议' };
-  }, [genre, hour, journal]);
-  const collectReference = useCallback((selectedGenre: Genre, origin: 'handbook' | 'device') => {
-    const result = makeReference(selectedGenre);
-    if (!result) return;
-    const { reference, hour, advice } = result;
-    const title = genreNames[selectedGenre];
-    const summary = origin === 'device' ? '当前天气与所选小时光线摘要' : '日刊天气与光线摘要';
-    pendingReference.current = [reference, title, { hour, scope: `${summary} · ${title}${advice} · 数据出处` }];
-    requestPeer('planner');
-    if (activePeer() === 'planner' && dialog.current?.open && runtime.current) { runtime.current.receiveReference(...pendingReference.current); pendingReference.current = null; }
-  }, [makeReference]);
-  useEffect(() => {
-    if (ready) runtime.current?.setReference(makeReference()?.reference ?? null);
-  }, [ready, makeReference]);
-  useEffect(() => {
-    const collect = (event: MouseEvent) => {
-      const button = event.target instanceof Element && event.target.closest<HTMLElement>('[data-collect-planner]');
+    const click = (event: MouseEvent) => {
+      const button = (event.target as Element)?.closest<HTMLElement>('[data-clip],[data-clip-open]');
       if (!button) return;
-      const selected = GenreSchema.safeParse(button.dataset.collectPlanner);
-      collectReference(selected.success ? selected.data : genre, selected.success ? 'handbook' : 'device');
+      event.preventDefault();
+      const key = button.dataset.clip;
+      const reference = key === 'selection' ? selection : key && live.current ? clipping(live.current, key) : null;
+      if (key && !reference) return;
+      const opener = button.closest('.clip-selection') ? document.activeElement as HTMLElement : button;
+      if (menu.isConnected) { menu.remove(); window.getSelection()?.removeAllRanges(); }
+      const request = (controller: PlannerRuntime) => controller.clips.collect(reference, opener);
+      if (runtime.current) request(runtime.current);
+      else { requests.current.push(request); setRequested(true); }
     };
-    document.addEventListener('click', collect);
-    return () => document.removeEventListener('click', collect);
-  }, [collectReference, genre]);
+    menu.onclick = ev => ev.stopPropagation();
+    document.addEventListener('selectionchange', select);
+    document.addEventListener('click', click, true);
+    return () => {
+      requests.current = []; menu.remove();
+      document.removeEventListener('click',click,true);
+      document.removeEventListener('selectionchange',select);
+    };
+  }, [owner?.id, scope]);
   const visibleMessage = !owner && message === '本机计划 · 自动保存到此浏览器' ? '未登录，计划保存到本地' : message;
   useLayoutEffect(() => { runtime.current?.setStatus(visibleMessage); }, [ready, visibleMessage]);
   function closeOnGlassClick(event: ReactMouseEvent<HTMLDialogElement>) {
     if (window.matchMedia('(max-width: 767px)').matches || root.current?.querySelector('dialog[open]')) return;
     const path = event.nativeEvent.composedPath();
+    if (path.some(el => el instanceof Element && el.matches('.clip-ui,.clip-stack,#toast'))) return;
     const scene = root.current?.querySelector('.book-scene');
     const statuses = event.currentTarget.querySelectorAll('.shooting-storage-status');
     if ((scene && path.includes(scene)) || Array.from(statuses).some(status => path.includes(status))) return;

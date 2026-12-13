@@ -192,9 +192,6 @@ textarea.inline-field { resize: none; overflow: hidden; white-space: pre-wrap; o
 .page-delete { padding: 0; color: #9a8b7b; font: 10px/1.5 var(--sans); letter-spacing: 0; }
 .note-field { min-height: 115px; }
 .field-block { margin-bottom: 24px; }
-.weather-slip { border-left: 2px solid #b9bf9f; background: #e7e9dc77; padding: 13px 16px; margin-top: 25px; }
-.weather-slip p { font-size: 12px; line-height: 1.9; margin-top: 6px; }
-.weather-slip small { font: 9px var(--sans); color: #90917c; }
 .schedule-entry { display: grid; grid-template-columns: 76px minmax(0, 1fr) 18px; gap: 10px; padding: 17px 0; border-bottom: 1px solid var(--line); }
 .checklist { padding: 0; margin: 19px 0; list-style: none; }
 .checklist li { display: flex; align-items: center; gap: 10px; margin-bottom: 11px; font-size: 13px; color: #626a58; }
@@ -244,12 +241,6 @@ dialog::backdrop { background: #39423466; backdrop-filter: blur(3px); }
 .dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 25px; }
 .dialog-heading h2 { font-size: 23px; font-weight: 500; letter-spacing: .07em; }
 .dialog-heading .eyebrow { display: block; margin-bottom: 8px; }
-.reference-summary { margin-bottom: 12px; padding: 10px 14px; border: 1px solid #b9bf9f; background: #e7e9dc77; font: 13px/1.65 var(--sans); }
-.reference-summary dl { margin: 0; }
-.reference-summary dl > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; }
-.reference-summary dl > div + div { margin-top: 5px; }
-.reference-summary dt { color: #515949; font-weight: 600; }
-.reference-summary dd { margin: 0; overflow-wrap: anywhere; }
 .icon-button { font: 24px/1 var(--sans); padding: 2px 3px 8px 15px; color: #989382; }
 .writing-field { display: block; margin-bottom: 17px; }
 .writing-field > span { display: block; margin-bottom: 7px; color: #81866e; font: 11px var(--sans); }
@@ -416,8 +407,6 @@ mark { background: #dfd9ab99; color: inherit; padding: 0 2px; }
   .plan-basics dt { margin:0; }
   .inline-field::placeholder, .field-label, .plan-basics dt { color:#706f60; }
   .field-block { margin:0; }
-  .weather-slip { margin-top:12px; padding:7px 12px; }
-  .weather-slip p { margin:0; }
   .page-header { margin-bottom:12px; color:#747563; }
   .inline-field, .schedule-time-trigger, .schedule-time input { min-height:44px; }
   .inline-field[type=date], .schedule-time input, .plan-basics dd { font-size:16px; }
@@ -469,3 +458,30 @@ mark { background: #dfd9ab99; color: inherit; padding: 0 2px; }
 }
 
 @media (max-width:767px) and (prefers-reduced-motion:reduce) { *, *::before, *::after { transition:none !important; animation:none !important; } }
+
+/* Keep the paper's scale and line breaks while the clip is beside the book. */
+.planner-clip {
+  position:relative;background:#f4ecd7 var(--paper-grain);color:#514b36;
+  box-shadow:2px 2px #b6aa8e,4px 4px #d7cfb8,0 4px 8px #34281355;
+  transform:rotate(-3deg);padding:10px 11px 4px;font:600 13px/1.5 var(--serif);
+}
+.planner-clip::before,.planner-clip::after {content:"";position:absolute;left:50%;translate:-50%}
+.planner-clip::before {top:-6px;width:31px;height:14px;border:1px solid #6a502f;border-radius:2px;background:linear-gradient(102deg,#805f2d,#f5d798 25%,#bd934e 51%,#92713d 80%,#d5a958);box-shadow:inset 0 -2px #846029,0 2px 3px #3f382336}
+.planner-clip::after {top:-18px;width:13px;height:19px;border:2px solid #cea968;border-bottom:0;border-radius:9px 9px 2px 2px}
+.book-actions #insert-clip {color:inherit}
+.citation-hit {position:absolute;z-index:3;background:#557b6511;border-bottom:1px solid #46664d;border-radius:0;cursor:pointer;padding:0}
+.citation-hit:is(:hover,:focus-visible) {background:#6b997331;outline:1px solid #577259}
+.citation-hit.changed {border-bottom:2px dotted #b34823}
+.citation-hit.changed:after {content:"";position:absolute;top:0;right:-2px;width:6px;height:6px;border-radius:50%;background:#a23d29}
+:host(.clip-dragging) .citation-hit {pointer-events:none}
+:host(.clip-placing) textarea[data-inline]:hover,.clip-target {outline:1px dashed #9c5c43;outline-offset:2px;background-color:#eee3b94a}
+.check-continuation {flex:0 0 12px}
+@media(min-width:1024px) {
+  :host(.has-clips) .book-viewport {translate:calc(max(0px, 325px - (100vw - 960px * var(--scale)) / 2)) 0}
+}
+@media(max-width:767px) {
+  #clip-toggle,#insert-clip {display:none}
+  #mobile-clips {display:inline-block;min-height:44px;position:relative}
+  #mobile-clips::before {content:"";display:inline-block;width:13px;height:9px;margin-right:4px;box-shadow:1px 1px #704d28,2px 3px #e9ddbe;background:linear-gradient(100deg,#947036,#f4d48d,#916731);border-radius:2px}
+  .check-continuation {flex-basis:44px}
+}

@@ -140,7 +140,7 @@ export function journalNewspaperHtml(journal: ReadableJournal, selectedHour: num
     const azimuth = journal.observer.solar.sunset ? calculateSolarPosition(journal.observer.solar.sunset, journal.location).azimuth : null;
     const footerSummary = footerUnknownSummary(journal);
     return `<article class="newspaper plain journal-paper" id="newspaper" tabindex="-1" aria-label="逐光日刊，今天的拍摄天气" data-edition="${e(journal.edition?.id ?? 'data-only')}">
-<div class="masthead">
+<button type="button" class="clip-brass clip-paper" data-clip-open aria-label="打开剪贴夹">剪贴夹</button><div class="masthead">
 <div class="ear">拍摄地点<strong>${e(journal.location.name)}</strong>
 <span>${e(journal.location.administrativePath.join(' · '))}</span>
 </div>
@@ -161,18 +161,19 @@ export function journalNewspaperHtml(journal: ReadableJournal, selectedHour: num
 ${journalTimelineHtml(journal, selectedHour, slots)}
 <div class="journal-editorial-grid">
 <div class="journal-editorial-main${body.editorial ? '' : ' journal-editorial-main-placeholder'}">
-${body.editorial ? `<section class="journal-dispatch" data-reading-anchor="dispatch"><h3 class="column-title">今日总编手记</h3>${body.editorial.frontPage.paragraphs.map(p => paragraph(p)).join('')}</section>` : dispatchPlaceholder(journal)}
+${body.editorial ? `<section class="journal-dispatch" data-reading-anchor="dispatch"><h3 class="column-title">今日总编手记<button type="button" class="clip-snips" aria-label="摘录今日总编手记" data-clip="dispatch"></button></h3>${body.editorial.frontPage.paragraphs.map(p => paragraph(p)).join('')}</section>` : dispatchPlaceholder(journal)}
 ${bookGuide(body, slots)}
 ${body.editorial ? '' : '<div class="journal-col-finial" aria-hidden="true">◆</div>'}
 </div>
 <div class="journal-atlas"><section data-reading-anchor="light">
-<h3 class="column-title">今日光线</h3>
+<h3 class="column-title">今日光线<button type="button" class="clip-snips" aria-label="摘录今日光线" data-clip="overview"></button></h3>
 ${lightMiniTableHtml(body, journal.projectedAt)}
 ${currentWeatherGridHtml(journal)}
+<button type="button" class="clip-action" data-clip="hours|${Number(time(journal.projectedAt).slice(0,2))}">摘录当前天气</button>
 <button type="button" class="paper-action" data-detail="overview">光线变化与辐射图表 →</button>
 </section>
 <section class="sun-column" data-reading-anchor="sunset">
-<h3 class="column-title">晚霞观察</h3>
+<h3 class="column-title">晚霞观察<button type="button" class="clip-snips" aria-label="摘录晚霞观察" data-clip="sunset"></button></h3>
 ${sunset.overall.level === null ? '<strong class="opportunity opportunity-muted state-pill" data-state-tone="muted">资料不足</strong>' :
         `<strong class="opportunity opportunity-assessed state-pill">${e(level(sunset.overall.level))}</strong>`}
 ${sunsetSummaryHtml(sunset, body.risks)}
@@ -192,7 +193,7 @@ ${footerSummary ? `<footer class="paper-footer"><span>${e(footerSummary)}</span>
 }
 
 function chapterSections(genre: Genre, chapter: GenreColumn) {
-    return chapter.sections.map((section, i) => `<section class="journal-manual-part">${heading(section.heading)}${section.paragraphs.map((p, j) => `<p data-copy-id="${genre}:section-${i}-${j}">${e(p)}</p>`).join('')}</section>`).join('');
+    return chapter.sections.map((section, i) => `<section class="journal-manual-part"><h3>${e(section.heading)}<button type="button" data-clip="section|${genre}|${i}" aria-label="摘录本节" class="clip-snips"></button></h3>${section.paragraphs.map((p, j) => `<p data-copy-id="${genre}:section-${i}-${j}">${e(p)}</p>`).join('')}</section>`).join('');
 }
 
 // Authored handbook diagrams are independent of journal weather data.
@@ -217,16 +218,16 @@ export function journalBookHtml(journal: ReadableJournal) {
         const item = body.genres.find(g => g.genre === genre)!;
         const name = genreNames[genre], chapter = body.editorial?.chapters[genre];
         const film = chapter?.film;
-        const visual = `<div class="journal-manual-visual">${diagramHtml(genre)}</div>`;
+        const visual = `<div class="journal-manual-visual">${diagramHtml(genre)}<button type="button" class="clip-snips" aria-label="摘录受光示意图" data-clip="diagram|${genre}"></button></div>`;
         const opening = chapter ? candidateSummary(body, item, slots, true) + `<p class="chapter-lead" data-copy-id="${genre}:lead">${e(chapter.lead)}</p>` + visual
             : visual + `<section class="chapter-candidates">${heading('候选拍摄时段')}${candidateSummary(body, item, slots)}</section>`;
         const article = chapter && film ? chapterSections(genre, chapter) +
-            `<section class="journal-film-card" data-copy-id="${genre}:film">${heading('胶片装填')}<div class="journal-film-row">${filmIllustrationHtml(film)}<div><strong>${e(filmLabel(film))}</strong>${paragraph(film.note)}</div></div></section>`
+            `<section class="journal-film-card" data-copy-id="${genre}:film"><h3>胶片装填<button type="button" data-clip="film|${genre}" aria-label="摘录胶片建议" class="clip-snips"></button></h3><div class="journal-film-row">${filmIllustrationHtml(film)}<div><strong>${e(filmLabel(film))}</strong>${paragraph(film.note)}</div></div></section>`
             : `<aside class="editorial-notice"><strong>${body.editorial ? '本篇待补印' : '天气与摄影数据版'}</strong>${paragraph(body.editorial ? '本期已出刊，题材专栏将单独补印。' : editorialNotice(journal))}</aside>`;
         return `<article class="spread journal-spread" data-genre="${index}" aria-label="${name}，今天怎么拍">
 <section class="book-page">
 <div class="page-running"><span>逐光 / 外拍手册</span><span>${identity}</span></div>
-<div class="genre-heading"><h2>${name}</h2>${genreStateHtml(item, body)}</div>
+<div class="genre-heading"><h2>${name}</h2>${genreStateHtml(item, body)}${chapter ? `<button type="button" class="clip-action" data-clip="chapter|${genre}">摘录整章</button>` : ''}</div>
 <div class="journal-page-content">${opening}</div>
 <div class="page-number"><span>${name} · 外拍专栏</span><span>${index * 2 + 1}</span></div>
 </section>
