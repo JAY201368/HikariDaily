@@ -1,15 +1,20 @@
-# Current workflow
+# 当前开发阶段
 
-**Stage:** 06-editorial-v3-architecture
-**Status:** archived
-**Design:** docs/JOURNAL_PIPELINE_V3_DESIGN.md
-**Requirements:** docs/workflow/archive/06-editorial-v3-architecture/files/docs/workflow/stages/06-editorial-v3-architecture/REQUIREMENTS.md
-**Tasks:** docs/workflow/archive/06-editorial-v3-architecture/files/docs/workflow/stages/06-editorial-v3-architecture/TASKS.md
-**Progress:** docs/workflow/archive/06-editorial-v3-architecture/files/docs/workflow/stages/06-editorial-v3-architecture/PROGRESS.md
-**Acceptance:** docs/workflow/archive/06-editorial-v3-architecture/files/docs/workflow/stages/06-editorial-v3-architecture/ACCEPTANCE.md
-**Prompt:** docs/workflow/archive/06-editorial-v3-architecture/files/docs/workflow/stages/06-editorial-v3-architecture/PROMPT_TEMPLATE.md
-**Architecture:** docs/workflow/archive/06-editorial-v3-architecture/files/docs/ARCHITECTURE.md
-**Decisions:** docs/workflow/archive/06-editorial-v3-architecture/files/docs/DECISIONS.md
-**Instructions:** docs/workflow/archive/06-editorial-v3-architecture/files/AGENTS.md
+阶段 07 和 08 并行启动。两者共用[生产化计划与验收标准](../plans/backend-production.md)，不启动后续性能改造、AI 调优和线上发布。
 
-阶段 06 已于 2026-12-03 归档，当前无进行中的开发阶段。[交接与验收](archive/06-editorial-v3-architecture/HANDOFF.md) · [项目状态与待办](../CURRENT.md#尚未完成) · [现行 V3 设计](../JOURNAL_PIPELINE_V3_DESIGN.md)
+| 阶段 | 任务与验收入口 | 进度 |
+| --- | --- | --- |
+| 07 持续集成与候选版本 | [CI 复跑](../DEVELOPMENT.md#持续集成与展示候选) · [候选版本](../../.github/workflows/public-demo-candidate.yml) | 本地 CI 与镜像演练通过。远端执行待授权 |
+| 08 可观测性与告警 | [巡检、查询与故障处置](../JOURNAL_MONITORING.md) · [只读巡检契约](../../tests/contracts/journal-read-monitor.test.ts) | 本地验收通过。尚未启用线上采集和通知 |
+
+## 验收记录
+
+- **07 成功路径**　干净源码副本使用 Node 24.22.3、pnpm 11.26.0 和 PostgreSQL 18.4，从空库迁移后确认 2,585 项离线测试通过。实时天气和研究测量按设计跳过。Lint、类型检查、生产构建、4 项浏览器测试、5 项 CI 与候选脚本测试通过。两个工作流通过 actionlint，Shell 脚本通过 ShellCheck。
+- **07 阻断路径**　首轮数据库测试捕获 HTTP text 模拟响应未匹配附加 JSON Schema 的请求，验证器拒绝该报告。修正模拟服务后空库复跑通过。负例另覆盖缺失测试库、跳过用例、来源提交不在候选历史、错误修订及账户意外开放。
+- **07 展示分支**　在隔离副本中合并展示分支 `28fe45c` 与主线改动，解决计划本两处既有冲突，保留主线剪贴逻辑与展示版 `localOnly`。两条展示专用契约、巡检契约和展示模式的 4 条 E2E 通过。实际展示分支未修改，正式合并仍需处理这两处冲突并验证最终提交。
+- **07 镜像演练**　Docker Hub 连接超时，容器内 pnpm 缺少离线元数据。仅在临时副本使用同版本 Node 基础镜像与展示站已有的 Linux 依赖层，核对 package.json、pnpm-lock.yaml 和 pnpm-workspace.yaml 的 SHA-256 一致后重新构建。实际执行来源验证、禁网 Web-only 启动、账户关闭检查、镜像导出和归档校验，均通过。仓库 Dockerfile 未改。远端标准构建和实际发布尚未执行。
+- **08 只读与告警**　固定时钟和隔离数据库覆盖头版、缺章、补印、知识失效、午刊切换和天气过期。巡检前后任务、访问、刷新与审计记录不变。6 项宿主测试覆盖日报分母、漏采、通知去重、恢复、保留期限和日志统计。
+- **08 停机演练**　本机生产构建、独立 Worker 与临时 PostgreSQL 连续采样 4 次，HTTP 探测均指向回环服务。停机发现秒级采样主键会漏记快速状态变化，调整时间精度后复测得到一次停机告警、重复检查静默和一次恢复通知。未检查公网连通性或实际邮件投递。
+- 线上数据只从实际启用时起统计。推送、部署、外部通知和付费调用须先取得授权。
+
+[已归档阶段 06](archive/06-editorial-v3-architecture/HANDOFF.md) · [当前状态](../CURRENT.md) · [共享日刊架构](../ARCHITECTURE.md)

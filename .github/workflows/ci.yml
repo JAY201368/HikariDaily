@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_call:
+    inputs:
+      public_demo:
+        description: Also require the six-city demo contracts and local-only planner.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  verify:
+    name: Application and PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18.4
+        env:
+          POSTGRES_DB: hikari_ci_test
+          POSTGRES_PASSWORD: hikari_ci_only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hikari_ci_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - run: node --test tests/ci/*.test.mjs tests/release/*.test.mjs
+      - run: python3 -m unittest discover -s tests/operations -p 'test_*.py'
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - name: Migrate the empty service database and verify all offline tests
+        env:
+          HIKARI_TEST_DATABASE_URL: postgresql://postgres:hikari_ci_only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/hikari_ci_test
+          REQUIRE_DEMO_CONTRACTS: ${{ inputs.public_demo && '1' || '0' }}
+        run: bash scripts/ci/workspace.sh
+      # Type generation and the production build write to the same Next.js directory.
+      - run: pnpm build
+
+  e2e:
+    name: Read, change location and save a local plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Run the browser smoke tests against explicit fixtures
+        env:
+          HIKARI_PUBLIC_DEMO: ${{ inputs.public_demo && '1' || '0' }}
+          HIKARI_SOURCE_MODE: fixture
+          NODE_OPTIONS: --import=./tests/fixtures/briefing-browser-preload.mjs
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/browser.json
+        run: |
+          pnpm test:e2e --test-list=tests/ci/browser.txt --workers=1 --reporter=list,json
+          node scripts/ci/check-results.mjs browser "$PLAYWRIGHT_JSON_OUTPUT_NAME"

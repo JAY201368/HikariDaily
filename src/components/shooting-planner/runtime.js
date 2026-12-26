@@ -1,3 +1,5 @@
+import { adjustCitations, adjustTextEdit, pruneCitations } from '../../domain/planner/citations';
+import { bindClippings } from './clip-board';
 import { bindPaperGestures } from "../shared/paper-wheel";
 import { bindPaperCorners, clearPaperDrag } from "../shared/paper-corners";
 import { clonePaperFace, createPaperTurn } from "../shared/paper-turn";
@@ -44,7 +46,7 @@ export function mountPlanner(root, options) {
   let toastTimer;
   let annotation;
   let pendingConfirm;
-  let pendingReference;
+
   let managedPlanId;
   const pageCounts = new Map();
   let inlineComposition = null;
@@ -61,7 +63,7 @@ export function mountPlanner(root, options) {
   let directorySpread = 0;
   const readingPositions = new Map(Object.entries(options.view || {}));
   let viewTimer;
-  let latestReference = null;
+
   const savedPlans = new Map();
   let store = clone(options.notebook);
   for (const plan of [...store.plans, ...store.trash]) {
@@ -105,7 +107,7 @@ export function mountPlanner(root, options) {
 
   function finishChange(message) {
     const plan = currentPlan();
-    if (plan) plan.updatedAt = Date.now();
+    if (plan) { pruneCitations(plan); plan.updatedAt = Date.now(); }
     save();
     render();
     if (message) toast(message, true);
@@ -375,8 +377,8 @@ export function mountPlanner(root, options) {
     if (inlineComposition) inlineComposition.recorded = true;
     const beforeInput = inlineBeforeInput;
     const oldSelectionStart = beforeInput?.key === input.dataset.inlineKey ? beforeInput.start : start;
-    const oldSelectionEnd = beforeInput?.key === input.dataset.inlineKey ? beforeInput.end : end;
-    shiftBreaks(input.dataset.inlineKey, oldSelectionStart, oldSelectionEnd, after.length - before.length);
+    const edit = adjustTextEdit(currentPlan(),input.dataset.inlineKey,before,after,oldSelectionStart);
+    shiftBreaks(input.dataset.inlineKey, edit.start, edit.end, after.length - before.length);
     target[fieldName] = after;
     input.dataset.end = String(start + input.value.length);
     currentPlan().updatedAt = Date.now();
@@ -478,20 +480,31 @@ export function mountPlanner(root, options) {
       ${checklistStarted ? '' : '<h2 class="section-heading preparation-heading">出发准备</h2>'}
       <ul class="checklist">${rows.join('')}</ul>
       ${isLast ? '<button class="small-link" data-action="add-checklist">＋ 添加准备事项</button>' : ''}`;
-    const items = plan.checklist.map((item) => `<li>
-      <input type="checkbox" data-check="${escapeHtml(item.id)}" ${item.checked ? 'checked' : ''} aria-label="完成 ${escapeHtml(item.label || '准备事项')}">
-      ${inlineField('checklist', item.id, 'label', item.label, { placeholder: '写下准备事项……', label: '准备事项' })}
+    const row = (item, text, start) => `<li>
+      ${start ? '<span class="check-continuation"></span>' : `<input type="checkbox" data-check="${escapeHtml(item.id)}" ${item.checked ? 'checked' : ''} aria-label="完成 ${escapeHtml(item.label || '准备事项')}">`}
+      ${inlineField('checklist', item.id, 'label', item.label, { text, start, multiline: true, placeholder: '写下准备事项……', label: '准备事项' })}
       <button class="row-remove" data-remove-checklist="${escapeHtml(item.id)}" aria-label="删除这条准备事项">×</button>
-    </li>`);
+    </li>`;
     let rows = [];
-    for (const item of items) {
-      if (rows.length && measureMarkup(header() + checklistMarkup([...rows, item], true)) > height) {
-        append(checklistMarkup(rows));
-        checklistStarted = true;
-        flush();
-        rows = [];
+    const nextList = () => {
+      append(checklistMarkup(rows)); checklistStarted = true; flush(); rows = [];
+    };
+    for (const item of plan.checklist) {
+      const key = `checklist/${item.id}/label`;
+      let start = 0;
+      for (const end of [...(plan.breaks?.[key] || []),item.label.length]) {
+        if (start && rows.length) nextList();
+        const all = row(item,item.label.slice(start,end),start);
+        if (rows.length && measureMarkup(header()+checklistMarkup([...rows,all],true)) > height) nextList();
+        if (measureMarkup(header()+checklistMarkup([all],true)) <= height) {
+          rows.push(all); start=end; continue;
+        }
+        while (start < end) {
+          const chunk = splitMarkupText(item.label.slice(start,end), value => header()+checklistMarkup([row(item,value,start)],true),height,1)[0];
+          rows.push(row(item,chunk,start)); start += chunk.length;
+          if (start < end) nextList();
+        }
       }
-      rows.push(item);
     }
     append(checklistMarkup(rows, true));
     flush();
@@ -522,8 +535,7 @@ export function mountPlanner(root, options) {
       </dl>
       <div class="field-block"><span class="field-label">想拍的画面</span>
         ${planField('intent', { ...first, multiline: true, placeholder: '写下这次拍摄的想法……', className: 'field-text' })}
-      </div>
-      <div class="weather-slip"><small>天气引用</small><p>${plan.references?.length ? `已收录 ${plan.references.length} 份资料，见笔记页` : plan.date && plan.date > new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date()) ? '暂无该日预报' : '尚未收录天气与拍摄建议'}</p></div>`;
+      </div>`;
     const intentBreaks = plan.breaks?.[`plan/${plan.id}/intent`] || [];
     const firstIntent = splitMarkupText(plan.intent.slice(0, intentBreaks[0] ?? plan.intent.length), (text) => intro({ text, start: 0 }), pageBudget(558) + (isMobile() ? 44 : 0), 1)[0] || '';
     pages.push({ id: 'overview', section: '概况', title: plan.title || '拍摄计划', content: intro({ text: firstIntent, start: 0 }) });
@@ -568,13 +580,6 @@ export function mountPlanner(root, options) {
         content: `${index === 0 ? '<div class="page-header"><span>FIELD NOTES</span><span>拍摄备注</span></div>' : ''}
         ${planField('notes', { ...segment, multiline: true, placeholder: '写下拍摄备注……', className: 'text-lines note-field' })}`,
     }));
-    for (const reference of plan.references || []) {
-      const body = `${reference.location} · ${reference.localDate}\n收录于 ${referenceTime(reference.generatedAt)} 北京时间\n\n${reference.body}\n\n${reference.sources.map(source => `${source.name} · ${source.kind} · ${source.status} · ${referenceTime(source.fetchedAt)}`).join('\n')}`;
-      textSegments(body, pageBudget(405, 126), pageBudget(538)).forEach((segment, index) => pages.push({
-        id: `${reference.id}-${index}`, section: '笔记', title: reference.label,
-        content: `${index === 0 ? `<h2 class="continuation-title">${escapeHtml(reference.label)}</h2>` : ''}<div class="text-lines">${highlight(segment.text)}</div>${index === 0 && latestReference?.placeId === reference.placeId && latestReference?.localDate === reference.localDate && JSON.stringify(latestReference.body) !== JSON.stringify(reference.body) ? `<button class="small-link" data-update-reference="${escapeHtml(reference.id)}">天气与建议已更新 · 更新这份引用</button>` : ''}`,
-      }));
-    }
     for (const extra of plan.extraPages) {
       textSegments(extra.text, pageBudget(455, 126), pageBudget(500, 66), plan.breaks?.[`extraPages/${extra.id}/text`] || []).forEach((segment, index) => pages.push({
         id: `${extra.id}-${index}`, section: '笔记', title: extra.title || '拍摄资料',
@@ -603,6 +608,7 @@ export function mountPlanner(root, options) {
       input.classList.toggle('search-match', Boolean(state.query) && input.value.toLocaleLowerCase().includes(state.query.toLocaleLowerCase()));
     });
     drawVisibleAnnotations(spread);
+    if (spread === byId('spread')) clips.mark(spread);
   }
 
   function render(anchor = captureInlineSelection(), deferIndicators = false) {
@@ -632,6 +638,7 @@ export function mountPlanner(root, options) {
       directoryHeight = (byId('book').clientHeight || 510) - 88;
       mobilePageHeight = directoryHeight - (plan ? 0 : 43);
     }
+    clips.onRender();
     if (!plan) {
       const plans = matchingPlans();
       const sheets = isMobile() ? mobileDirectorySheets(plans, directoryHeight) : null;
@@ -883,9 +890,11 @@ export function mountPlanner(root, options) {
       if (state.query && plan) {
         const pages = makePlanPages(plan);
         const template = document.createElement('template');
+        const query = state.query.toLocaleLowerCase();
+        const citations = plan.references.filter(ref => ref.anchor && [ref.label, ref.body].some(text => text.toLocaleLowerCase().includes(query)));
         const found = pages.findIndex((item) => {
           template.innerHTML = item.content;
-          return item.content.includes('<mark>') || [...template.content.querySelectorAll('[data-inline]')].some((input) => input.value.toLocaleLowerCase().includes(state.query.toLocaleLowerCase()));
+          return citations.some(({anchor}) => matchingInlineField(template.content, {key:anchor.key, end:anchor.mode === 'quote' ? anchor.end : anchor.start+1})) || item.content.includes('<mark>') || [...template.content.querySelectorAll('[data-inline]')].some((input) => input.value.toLocaleLowerCase().includes(state.query.toLocaleLowerCase()));
         });
         if (found >= 0) state.spread = spreadFor(found);
       }
@@ -903,7 +912,9 @@ export function mountPlanner(root, options) {
       byId('book-viewport').style.height = '';
       return;
     }
-    const scale = Math.min(1, ((window.innerWidth ?? 1440) - 200) / 1035, ((window.innerHeight ?? 900) - 144) / (state.thumbs ? 920 : 790));
+    const width = window.innerWidth ?? 1440;
+    const reserved = width >= 1024 && root.host.classList.contains('has-clips') ? 335 : 200;
+    const scale = Math.min(1, (width - reserved) / 1035, ((window.innerHeight ?? 900) - 144) / (state.thumbs ? 920 : 790));
     const bounded = Math.max(.6, scale);
     document.documentElement.style.setProperty('--scale', bounded);
     byId('book-viewport').style.height = `${790 * bounded + (state.thumbs ? 130 * bounded : 0)}px`;
@@ -955,6 +966,7 @@ export function mountPlanner(root, options) {
     while (end > start && next > start && before[end - 1] === after[next - 1]) { end--; next--; }
     if (!mobileEditor.composing || !mobileEditor.recorded) rememberChange({ planId: state.planId, key, start, end });
     mobileEditor.recorded = mobileEditor.composing;
+    adjustCitations(currentPlan(), key, start, end, after.length - before.length);
     shiftBreaks(key, start, end, after.length - before.length);
     target[field] = after;
     mobileEditor.selection = control.selectionStart;
@@ -996,7 +1008,8 @@ export function mountPlanner(root, options) {
     byId('mobile-field-label').textContent = label;
     control.id = 'mobile-writing-control';
     control.value = target[field] || '';
-    control.maxLength = ['detail', 'intent', 'notes', 'text', 'caption'].includes(field) ? 500000 : 1000;
+    byId('mobile-insert-clip').hidden = !clips.canInsert(key);
+    control.maxLength = ['label','detail', 'intent', 'notes', 'text', 'caption'].includes(field) ? 500000 : 1000;
     control.placeholder = input.placeholder;
     mobileEditor = { key, field, target, control, events, selection: offset, composing: false, recorded: false };
     band.append(control);
@@ -1348,24 +1361,6 @@ export function mountPlanner(root, options) {
       button.setAttribute('aria-hidden', 'true');
       return;
     }
-    if (button.hasAttribute('data-reference-new') || button.dataset.referencePlan) {
-      rememberChange();
-      let plan = store.plans.find(item => item.id === button.dataset.referencePlan);
-      const { reference, genre } = pendingReference;
-      if (!plan) {
-        plan = blankPlan(reference.label);
-        plan.location = reference.location;
-        plan.date = reference.localDate;
-        plan.genre = genre;
-        store.plans.push(plan);
-      }
-      plan.references ||= [];
-      plan.references.push(clone(reference));
-      plan.updatedAt = Date.now();
-      state.planId = plan.id; state.spread = 0;
-      byId('reference-dialog').close(); save(); render(); toast('已收进计划');
-    }
-    if (button.hasAttribute('data-reference-close')) byId('reference-dialog').close();
     if (button.dataset.action) handleAction(button.dataset.action);
     if (button.dataset.open) openPlan(button.dataset.open);
     if (button.dataset.retryImage) {
@@ -1374,15 +1369,6 @@ export function mountPlanner(root, options) {
         if (destroyed) return;
         photo.source = source; delete photo.imageError; render();
       }).catch(error => toast(error.message));
-    }
-    if (button.dataset.updateReference) {
-      const plan = currentPlan();
-      const index = plan.references.findIndex(item => item.id === button.dataset.updateReference);
-      if (latestReference && index >= 0) {
-        rememberChange();
-        plan.references[index] = { ...clone(latestReference), id: plan.references[index].id };
-        finishChange('已更新天气引用');
-      }
     }
     if (button.dataset.annotate) startAnnotation(button.dataset.annotate);
     if (button.dataset.removeSchedule || button.dataset.removeChecklist) {
@@ -1428,6 +1414,7 @@ export function mountPlanner(root, options) {
       rememberChange();
       const plan = store.trash.find((item) => item.id === button.dataset.restore);
       store.plans.push(plan);
+      clips.restoreLegacy([plan]);
       store.trash = store.trash.filter((item) => item.id !== plan.id);
       finishChange('计划已恢复到目录');
     }
@@ -1471,6 +1458,7 @@ export function mountPlanner(root, options) {
       const start = Math.min(selection.anchor, selection.focus), end = Math.max(selection.anchor, selection.focus);
       rememberChange({ planId: state.planId, key: selection.key, start, end });
       target[selection.field] = target[selection.field].slice(0, start) + target[selection.field].slice(end);
+      adjustCitations(currentPlan(), selection.key, start, end, start - end);
       shiftBreaks(selection.key, start, end, start - end);
       input.value = '';
       input.dataset.start = String(start); input.dataset.end = String(start);
@@ -1526,6 +1514,7 @@ export function mountPlanner(root, options) {
     if (!plan) return;
     rememberChange(); const copy = clone(plan); copy.id = uid(); copy.title += ' · 副本'; copy.createdAt = copy.updatedAt = Date.now();
     delete copy.copiedFrom;
+    for (const ref of copy.references) if (ref.anchor) ref.anchor.key = ref.anchor.key.replace(`plan/${plan.id}/`, `plan/${copy.id}/`);
     copy.breaks = Object.fromEntries(Object.entries(copy.breaks || {}).map(([key, offsets]) => [key.replace(`plan/${plan.id}/`, `plan/${copy.id}/`), offsets]));
     store.plans.push(copy); byId('manage-dialog').close(); finishChange('已复制计划');
   });
@@ -1742,6 +1731,7 @@ export function mountPlanner(root, options) {
     rememberChange({ planId: state.planId, key: selection.key, start, end });
     const before = target[selection.field];
     target[selection.field] = before.slice(0, start) + text + before.slice(end);
+    adjustCitations(currentPlan(), selection.key, start, end, text.length - (end - start));
     shiftBreaks(selection.key, start, end, text.length - (end - start));
     logicalSelection = null;
     save(); render({ planId: state.planId, key: selection.key, start: start + text.length, end: start + text.length });
@@ -1768,7 +1758,7 @@ export function mountPlanner(root, options) {
   });
 
   // A short-lived text mirror maps pointer positions to the same wrapped lines.
-  function pointerOffset(input, event) {
+  function pointerOffset(input, event, indicator) {
     const rect = input.getBoundingClientRect();
     const style = getComputedStyle(input);
     const mirror = document.createElement('div');
@@ -1786,6 +1776,11 @@ export function mountPlanner(root, options) {
       const position = range.getBoundingClientRect();
       const score = Math.abs(position.top + position.height / 2 - y) * 1000 + Math.abs(position.left - x);
       if (score < distance) { distance = score; nearest = index; }
+    }
+    if (indicator) {
+      range.setStart(text,nearest); range.collapse(true);
+      const box = range.getBoundingClientRect();
+      indicator.style.cssText = `left:${rect.left + box.left * scale}px;top:${rect.top + box.top * scale}px;height:${Math.max(16,box.height * scale)}px`;
     }
     mirror.remove();
     return Number(input.dataset.start) + safeTextCut(input.value, nearest);
@@ -1924,6 +1919,31 @@ export function mountPlanner(root, options) {
   for (const event of ['resize', 'scroll']) window.visualViewport?.addEventListener(event, syncWritingViewport, { signal: lifecycle.signal });
   window.addEventListener('pagehide', save, { signal: lifecycle.signal });
   if (document.fonts?.status === 'loading') document.fonts.ready.then(() => { if (!destroyed) render(); });
+  const clips = bindClippings({
+    root, byId, signal: lifecycle.signal, options, state, uid, escapeHtml, currentPlan, blankPlan, isMobile,
+    notebook: () => store, save, render, rememberChange, toast, referenceTime, pointerOffset, scaleBook,
+    selection() {
+      if (mobileEditor) {
+        const {control,key} = mobileEditor;
+        return { key, planId:state.planId, start:control.selectionStart, end:control.selectionEnd, mobile:true };
+      }
+      if (logicalSelection) {
+        const {key,anchor,focus} = logicalSelection;
+        return { key, planId:state.planId, start:Math.min(anchor,focus), end:Math.max(anchor,focus) };
+      }
+      return captureInlineSelection();
+    },
+    clearSelection() { logicalSelection = null; pointerSelection = null; finishMobileWriting(); },
+    resume(anchor) {
+      if (!anchor.mobile || !isMobile()) return;
+      const input = matchingInlineField(byId('spread'),anchor);
+      if (input) {
+        beginMobileWriting(input);
+        mobileEditor?.control.setSelectionRange(anchor.start,anchor.end);
+        syncWritingViewport();
+      }
+    },
+  });
   render();
   return {
     async withCapabilities(work) {
@@ -1964,22 +1984,8 @@ export function mountPlanner(root, options) {
     setStatus(message) { byId('mobile-save-status').textContent = message; },
     refresh() { pageCounts.clear(); render(); },
     showIndex() { finishMobileWriting(); state.thumbs = false; pageCounts.clear(); state.closed = false; state.planId = null; state.spread = 0; state.query = ''; state.trash = false; render(); },
-    replace(notebook) { const next = clone(notebook); if (JSON.stringify(store) === JSON.stringify(next)) return; finishMobileWriting(); const anchor = captureInlineSelection(); store = next; savedPlans.clear(); for (const plan of [...store.plans, ...store.trash]) savedPlans.set(plan.id, JSON.stringify({ ...plan, updatedAt: 0 })); if (!currentPlan()) state.planId = null; writingHistory = []; writingFuture = []; render(anchor); },
-    setReference(reference) {
-      const changed = latestReference?.body !== reference?.body || latestReference?.placeId !== reference?.placeId || latestReference?.localDate !== reference?.localDate;
-      latestReference = reference;
-      if (changed && currentPlan() && !inlineComposition && !pointerSelection && !annotation && !document.activeElement?.matches('[data-inline]')) render();
-    },
-    receiveReference(reference, genre, { hour, scope }) {
-      pendingReference = { reference, genre };
-      byId('reference-summary').innerHTML = `<dl>
-        <div><dt>地点与日期</dt><dd>${escapeHtml(reference.location)} · ${escapeHtml(reference.localDate)}</dd></div>
-        <div><dt>题材与时刻</dt><dd>${escapeHtml(genre)} · ${String(hour).padStart(2, '0')}:00</dd></div>
-        <div><dt>收录范围</dt><dd>${escapeHtml(scope)}</dd></div>
-      </dl>`;
-      byId('reference-choices').innerHTML = '<button class="new-plan-button" data-reference-new>新建计划并收录</button>' + store.plans.map(plan => `<button class="plan-entry" data-reference-plan="${escapeHtml(plan.id)}">${escapeHtml(plan.title || '未命名拍摄计划')}</button>`).join('');
-      byId('reference-dialog').showModal();
-    },
-    destroy() { paperSize?.disconnect(); mobileEditor?.events.abort(); for (const cancel of capabilityWaiters) cancel(); capabilityWaiters.clear(); clearTimeout(viewTimer); void options.storage.view(Object.fromEntries(readingPositions)).catch(() => {}); destroyed = true; unbindCorners(); unbindPaper(); cancelTurn(); lifecycle.abort(); clearTimeout(toastTimer); root.querySelectorAll('dialog[open]').forEach(dialog => dialog.close()); }
+    replace(notebook) { const next = clone(notebook); if (JSON.stringify(store) === JSON.stringify(next)) return; finishMobileWriting(); const anchor = captureInlineSelection(); clips.leave(); store = next; clips.restoreLegacy(); savedPlans.clear(); for (const plan of [...store.plans, ...store.trash]) savedPlans.set(plan.id, JSON.stringify({ ...plan, updatedAt: 0 })); if (!currentPlan()) state.planId = null; writingHistory = []; writingFuture = []; render(anchor); },
+    clips,
+    destroy() { clips.leave(); paperSize?.disconnect(); mobileEditor?.events.abort(); for (const cancel of capabilityWaiters) cancel(); capabilityWaiters.clear(); clearTimeout(viewTimer); void options.storage.view(Object.fromEntries(readingPositions)).catch(() => {}); destroyed = true; unbindCorners(); unbindPaper(); cancelTurn(); lifecycle.abort(); clearTimeout(toastTimer); root.querySelectorAll('dialog[open]').forEach(dialog => dialog.close()); }
   };
 }

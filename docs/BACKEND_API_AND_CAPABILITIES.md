@@ -142,6 +142,8 @@ import { registerBriefingNavigation } from "../server/briefing-service/navigatio
 
 ### 3.3 拍摄计划本接口（本机离线优先 + 登录账户同步）
 
+计划本文档的可选 `clips` 保存账户内的剪贴夹，导入与同步随整本计划一起处理。`plans[].references[]` 内的 `anchor` 记录正文字段、UTF-16 起止位置及呈现方式，`clipId` 用于查找使用位置。引用持有独立快照，移除剪贴夹中的原件不删除正文或引用。
+
 所有 `/api/workspace/planner*` 接口均要求：
 1. 已登录有效会话 Cookie；
 2. 携带预期账户 `X-Planner-Owner: <account.id>`。缺该请求头时服务端也接受 `?owner=<account.id>`，内置客户端用它读取图片。预期账户与当前会话不一致时返回 `409 ACCOUNT_CHANGED` 防止多标签切换账号串写。

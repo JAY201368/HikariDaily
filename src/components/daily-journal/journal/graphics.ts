@@ -29,7 +29,7 @@ const solarRanges = [
     ['eveningBlue', '傍晚蓝调', 'blue', 'late'],
 ] as const;
 
-const solarNames = [
+export const solarNames = [
     ['morningBlue', '清晨蓝调时刻'],
     ['morningGolden', '清晨黄金时刻'],
     ['eveningGolden', '傍晚黄金时刻'],
@@ -39,7 +39,7 @@ const solarNames = [
 export function solarHtml(journal: ReadableJournal) {
     const { solar } = journal.observer;
     const sunTimes = paragraph(`日出 ${time(solar.sunrise)} / 日落 ${time(solar.sunset)}`);
-    const rows = solarNames.map(([key, label]) => `<dt>${label}</dt><dd>${e(range(solar[key]))}</dd>`).join('');
+    const rows = solarNames.map(([key, label], index) => `<dt>${label}</dt><dd>${e(range(solar[key]))}${solar[key]?`<button type="button" class="clip-snips" aria-label="摘录${label}" data-clip="phase|${index}"></button>`:''}</dd>`).join('');
     const description = paragraph('蓝调时刻为太阳在地平线下 4°–6°的时段；黄金时刻为太阳高度在 −4°至 6°之间的时段。');
     return `<section class="detail-solar"><h3>光线时刻 · 天文推算</h3>${sunTimes}<dl>${rows}</dl>${description}</section>`;
 }

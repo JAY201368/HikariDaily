@@ -10,6 +10,8 @@ export const plannerHtml = `<div class="planner-app">  <main class="workspace" a
     <div class="book-viewport" id="book-viewport">
       <div class="book-scene" id="book-scene">
         <div class="book-actions">
+          <button id="clip-toggle" aria-label="打开剪贴夹" class="planner-clip">剪贴夹</button>
+          <button id="insert-clip" class="quiet-button">插入摘录</button>
           <strong class="mobile-only" id="directory-title">拍摄计划本</strong>
           <button class="quiet-button back-to-index" id="back-button">← 回到目录</button>
           <span class="mobile-only" id="mobile-save-status" role="status"></span>
@@ -34,12 +36,12 @@ export const plannerHtml = `<div class="planner-app">  <main class="workspace" a
           </div>
           <div class="cover-back-face" aria-hidden="true" inert></div>
         </div>
-        <footer class="book-footer">
+        <footer class="book-footer"><button id="mobile-clips" class="mobile-only quiet-button">剪贴夹</button>
           <button class="quiet-button" id="thumb-toggle" aria-controls="thumbnail-strip" aria-expanded="false">▦ 页览</button>
           <div class="page-navigation"><button id="previous-page" aria-label="上一对页">←</button><span id="page-counter">目录</span><button id="next-page" aria-label="下一对页">→</button></div>
         </footer>
         <section id="mobile-writing" class="mobile-writing" role="region" aria-labelledby="mobile-field-label" hidden>
-          <header><label id="mobile-field-label" for="mobile-writing-control"></label><button id="mobile-writing-done" class="primary-button">完成</button></header>
+          <header><label id="mobile-field-label" for="mobile-writing-control"></label><button id="mobile-insert-clip" class="quiet-button">插入摘录</button><button id="mobile-writing-done" class="primary-button">完成</button></header>
         </section>
         <div class="thumbnail-strip" id="thumbnail-strip" role="region" hidden aria-label="页面缩略图"></div>
       </div>
@@ -91,4 +93,4 @@ export const plannerHtml = `<div class="planner-app">  <main class="workspace" a
 
   <dialog class="small-dialog" id="manage-dialog" aria-label="管理计划"><h2>管理计划</h2><label class="writing-field"><span>计划名称</span><input id="manage-title" maxlength="1000"></label><label class="writing-field"><span>拍摄状态</span><select id="manage-status"><option value="draft">草稿</option><option value="planned">待拍</option><option value="done">已拍</option></select></label><div class="dialog-buttons"><button id="manage-copy">复制计划</button><button id="manage-delete">移入回收夹</button><button id="manage-close">取消</button><button id="manage-save">保存</button></div></dialog>
   <textarea class="inline-field text-lines measure-page" id="measure-page" rows="1" tabindex="-1" aria-hidden="true"></textarea>
-<dialog class="writing-dialog" id="reference-dialog" aria-label="收进拍摄计划" aria-describedby="reference-summary"><div class="dialog-heading"><h2>收进拍摄计划</h2><button type="button" class="quiet-button" data-reference-close>取消</button></div><div id="reference-summary" class="reference-summary"></div><div id="reference-choices"></div></dialog><dialog class="small-dialog" id="break-dialog" aria-label="分页"><h2>从光标处开始新页</h2><p>按 ⌘ / Ctrl + Enter 可插入或取消手动分页。</p><div class="dialog-buttons"><button id="break-cancel">取消</button><button id="break-apply">插入 / 取消分页</button></div></dialog></div>`;
+<dialog class="small-dialog" id="break-dialog" aria-label="分页"><h2>从光标处开始新页</h2><p>按 ⌘ / Ctrl + Enter 可插入或取消手动分页。</p><div class="dialog-buttons"><button id="break-cancel">取消</button><button id="break-apply">插入 / 取消分页</button></div></dialog></div>`;

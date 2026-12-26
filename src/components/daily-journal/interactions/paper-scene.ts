@@ -64,6 +64,7 @@ export function createPaperScene(on: Listen, {
   let resizeAnchor:{p:number;reading:number|null}|null=null;
   const newspaper = $('#newspaper'), paperObject = $('#paper-object'), folding = $('#folding');
   const watch = $('.pocket-watch');
+  const bagClip = $('.clip-bag'), paperClip = $('.clip-paper', newspaper);
   const bag = $('#instruments'), front = $('#bag-front'), bagLight = $('#bag-light');
   const journey = $('#journey'), stage = $('#stage'), world = $('#world');
   const mobileHome = $('#mobile-paper-home');
@@ -214,7 +215,10 @@ export function createPaperScene(on: Listen, {
     mobileHome.style.minHeight='';newspaper.style.position='';newspaper.style.top='';
     $('#motion-toggle').setAttribute('aria-pressed',String(staticMode));
     $('#motion-toggle').textContent=staticMode?'恢复动态':'减少动态';
+    paperClip.style.removeProperty('translate');
     if (mobilePortrait) {
+      if (!canvas.isConnected) bag.append(bagClip);
+      activate(bagClip,true);
       widePaperFlow = false;
       document.body.classList.remove('flow-paper','bag-footer-visible');
       mobileHome.classList.remove('mobile-intro');
@@ -271,14 +275,14 @@ export function createPaperScene(on: Listen, {
     journey.dataset.readingDistance=String(readingDistance);
     journey.style.height=staticMode?'':`${innerHeight+readingDistance*(compact?.34:desktopBagReady)+2}px`;
     if(staticMode){
-      bag.append(watch, bagLight);
+      bag.append(watch, bagLight, bagClip); activate(bagClip,true);
       watch.style.transform=compact?'translate(14px,414px)':'translate(824px,182px)';
       watch.style.setProperty('--watch-ui','1');activate(watch,true);
       bag.style.transform=front.style.transform=bagLight.style.transform='none';
       activate(bag,true);activate(newspaper,true);
     }
     else{
-      world.append(watch);world.style.transform=compact?'none':`scale(${cameraScale})`;
+      world.append(watch,bagClip);world.style.transform=compact?'none':`scale(${cameraScale})`;
       const viewport = stage.getBoundingClientRect(), camera = world.getBoundingClientRect();
       const scale = camera.width > 0 && world.offsetWidth > 0 ? camera.width / world.offsetWidth : 1;
       world.style.setProperty('--bag-light-x', `${(viewport.left - camera.left) / scale - front.offsetLeft}px`);
@@ -382,6 +386,7 @@ export function createPaperScene(on: Listen, {
     // Once its entire case has cleared every front surface, it passes in front
     // of the side wall during travel. At the layer change there is no overlap.
     watch.style.zIndex=watchLift===1?'45':'33';
+    activate(bagClip,bagReading);
     activate(watch,bagReading);
     watch.style.setProperty('--watch-ui',String(watchTravel));
     watch.dataset.lift=watchLift.toFixed(5); watch.dataset.travel=watchTravel.toFixed(5);
@@ -400,6 +405,14 @@ export function createPaperScene(on: Listen, {
   on(compactQuery,'change',scheduleResize);
   on(reducedQuery,'change',()=>{staticMode=reducedQuery.matches;setupMode();});
   function scheduleScene(){if(!mobilePortrait&&!staticMode&&!isDestroyed()&&!framePending&&!resizeAnchor){framePending=true;rafId=requestAnimationFrame(renderScene);}}
+  function pinPaperClip() {
+    if (mobilePortrait) return;
+    const rect = newspaper.getBoundingClientRect();
+    if (rect.bottom < 0) return;
+    const dy = Math.min(Math.max(0,64 - rect.top),Math.max(0,rect.height - 168));
+    paperClip.style.translate = `0 ${dy}px`;
+  }
+  on(window,'scroll',pinPaperClip,{passive:true});
   on(window,'scroll',scheduleScene,{passive:true});
   let resizeTimer:ReturnType<typeof setTimeout> | undefined;
   function scheduleResize(){

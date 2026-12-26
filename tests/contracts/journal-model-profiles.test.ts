@@ -366,7 +366,11 @@ database("named journal model profiles in isolated PostgreSQL", () => {
             const executions: SiteModelResult[] = [];
             const result = await executeLeasedJournalGeneration(store, lease, input, { ...deps, callModel: async request => {
                 const prompt = request.prompt!;
-                const text = `${prompt.system}\n\n${prompt.user}`;
+                // Text mode embeds the schema in the user message. Codex gets it via --output-schema.
+                const suffix = profile === "text"
+                    ? `\n\n请只返回符合以下 JSON Schema 的 JSON 对象。\n${JSON.stringify(request.responseSchema)}`
+                    : "";
+                const text = `${prompt.system}\n\n${prompt.user}${suffix}`;
                 replies.set(text, JSON.stringify(outputFor(request)));
                 if (profile === "runner")
                     await writeFile(join(privateDir!, "outputs.json"), JSON.stringify(Object.fromEntries(replies)), {mode: 0o600});

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { adjustCitations, adjustTextEdit, pruneCitations } from '../../src/domain/planner/citations';
 import { describe, expect, it } from 'vitest';
 
 function harness(mobile = false) {
@@ -17,7 +18,7 @@ function harness(mobile = false) {
     querySelector() { return null; }, querySelectorAll() { return []; },
     addEventListener(type: string, callback: (event: unknown) => void) { listeners.set(type, [...listeners.get(type) || [], callback]); },
   };
-  const context = vm.createContext({ root, AbortController, setTimeout() {}, clearTimeout() {},
+  const context = vm.createContext({ adjustCitations, adjustTextEdit, pruneCitations, root, AbortController, setTimeout() {}, clearTimeout() {},
     document: { createElement: node }, window: { crypto, addEventListener() {}, ...(mobile ? { matchMedia: () => ({ matches: true }) } : {}) },
     options: { notebook: { version: 1, plans: [], trash: [] }, storage: { save() {} } }, renders: [],
   });
@@ -27,7 +28,7 @@ function harness(mobile = false) {
     render = (anchor) => { globalThis.renders.push(anchor); };
     measureMarkup = markup => {
       const values = [...markup.matchAll(/<textarea[^>]*>([\\s\\S]*?)<\\/textarea>/g)].map(match => match[1]);
-      return (markup.includes('weather-slip') ? 330 : 100) + values.reduce((sum, value) => sum + value.length * 2, 0);
+      return (markup.includes('plan-basics') ? 330 : 100) + values.reduce((sum, value) => sum + value.length * 2, 0);
     };
     return { pagesPerSpread, startPointer, movePointer, finishStroke,
       beginStrokeTest(tool) { annotation = {tool, items: [], crop: null, undo: [], redo: [], rotation: 0}; return annotation; },

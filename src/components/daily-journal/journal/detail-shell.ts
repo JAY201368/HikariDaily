@@ -119,8 +119,8 @@ export function knowledgeHtml(body: Body, selected?: readonly string[]) {
     if (!entries.size) return '';
     const sources = new Map([...entries.values()].map(({ source }) =>
         [JSON.stringify([source.title, source.author, source.permission, source.permissionUrl]), source]));
-    return `<ol class="knowledge-list">${[...entries.values()].map((entry, i) =>
-        `<li><span class="knowledge-number" aria-hidden="true">[${i + 1}]</span><div><h4>${e(entry.title)}</h4>${paragraph(entry.text)}</div></li>`).join('')}
+    return `<ol class="knowledge-list">${[...entries.entries()].map(([key, entry], i) =>
+        `<li><span class="knowledge-number" aria-hidden="true">[${i + 1}]</span><div><h4>${e(entry.title)}<button type="button" class="clip-snips" data-clip="knowledge|${e(key)}" aria-label="摘录这条知识"></button></h4>${paragraph(entry.text)}</div></li>`).join('')}
 </ol><footer class="knowledge-attribution">参考来源：${[...sources.values()].map(source =>
         `${e(source.title)}${source.author === source.title ? '' : ` · ${e(source.author)}`}（${safeLink(source.permissionUrl, source.permission)}）`).join('；')}</footer>`;
 }

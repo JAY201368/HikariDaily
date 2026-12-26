@@ -110,6 +110,11 @@ export function targetSnapshot(read: {
           }
         : null;
 }
+type ReadContext = {
+    registerRefresh?: boolean;
+    /** Operational probes must neither enqueue work nor create reuse audit rows. */
+    readOnly?: boolean;
+};
 export function createJournalReader(
     store: GenerationStore,
     options: {
@@ -125,9 +130,7 @@ export function createJournalReader(
     const verifiedOriginals = new LruCache<string, VerifiedPublishedOriginal>(store.options.cacheEntries);
     async function readOnce(
         keyInput: DayKey,
-        context: {
-            registerRefresh?: boolean;
-        } = {},
+        context: ReadContext = {},
         snapshotRetry = true,
     ) {
         const key = DayKeySchema.parse(keyInput);
@@ -135,6 +138,7 @@ export function createJournalReader(
         const now = store.instant().toISOString();
         const currentSlot = scheduledEditionSlot(now);
         const sameDay = shanghaiDay(new Date(now)) === key.localDate;
+        const registerRefresh = !context.readOnly && context.registerRefresh !== false;
         const state = await store.read(key);
         if (state.status !== 'available')
             return {
@@ -321,7 +325,7 @@ export function createJournalReader(
                 );
                 body = result.body;
                 fusion = result.fusion;
-                auditId = await recordApplicability(
+                if (!context.readOnly) auditId = await recordApplicability(
                     store,
                     key,
                     expected,
@@ -334,7 +338,7 @@ export function createJournalReader(
         const legacyNeedsRefresh = legacy && (state.generation.versions?.prompt !== JOURNAL_PROMPT_VERSION || !currentGenerationExists);
         let refreshEventId: string | null = null;
         let weatherRefresh = null;
-        if (expected && active && sameDay && context.registerRefresh !== false) {
+        if (expected && active && sameDay && registerRefresh) {
             const check = {evidenceId: expected.evidenceId, checkSequence: expected.checkSequence};
             const nowMs = Date.parse(now);
             const recovery = !expired && unavailableWeatherRecovery(models.evidence, models.sunset.input.pointId, nowMs, completed?.verification);
@@ -363,7 +367,7 @@ export function createJournalReader(
             active &&
             !expired &&
             sameDay &&
-            context.registerRefresh !== false &&
+            registerRefresh &&
             (legacyNeedsRefresh || !authority ||
                 (result &&
                     !result.applicable &&
@@ -434,7 +438,7 @@ export function createJournalReader(
                             fusion: dataFusion,
                             reasons: [...result.reasons, 'authority-revoked-at-read'],
                         };
-                        auditId = await recordApplicability(
+                        if (!context.readOnly) auditId = await recordApplicability(
                             store,
                             key,
                             expected!,
@@ -442,7 +446,7 @@ export function createJournalReader(
                             result,
                         );
                     }
-                    if (currentSlot !== null && active && context.registerRefresh !== false) {
+                    if (currentSlot !== null && active && registerRefresh) {
                         refreshEventId = await requestRefresh(
                             store,
                             key,
@@ -543,7 +547,7 @@ export function createJournalReader(
         };
     }
     return {
-        async read(key: DayKey, context: {registerRefresh?:boolean} = {}) {
+        async read(key: DayKey, context: ReadContext = {}) {
             return await readOnce(key,context) ?? (await readOnce(key,context,false))!;
         },
     };

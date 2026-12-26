@@ -25,7 +25,21 @@ const annotation = z.object({
 });
 export const referenceSchema = z.object({
   id, label: short, location: short, placeId: short, localDate: short, generatedAt: short,
+  origin: short.optional(), edition: short.optional(), kind: z.enum(['reading', 'window', 'text']).optional(),
+  lookup: z.string().max(8000).optional(), collectedAt: z.number().nonnegative().optional(),
+  diagram: z.enum(['portrait','landscape','street']).optional(),
+  interval: z.tuple([z.int().min(0).max(1439), z.int().min(1).max(1440)]).optional(),
+  clipId: id.optional(),
+  anchor: z.object({
+    key: z.string().regex(/^(plan|photos|schedule|checklist|extraPages)\/[\w:-]{1,200}\/(intent|notes|caption|detail|label|text)$/),
+    start: z.int().nonnegative(), end: z.int().nonnegative(), mode: z.enum(['link', 'quote']),
+    custom: z.boolean().optional(),
+  }).optional(),
   body: text, sources: z.array(z.object({ name: short, kind: short, fetchedAt: short.nullable(), status: short })).max(30),
+});
+export const clipSchema = referenceSchema.omit({ anchor: true, clipId: true }).extend({
+  pinned: z.boolean().optional(), note: text.optional(), tag: short.optional(),
+  color: z.string().regex(/^#[a-fA-F0-9]{6}$/).optional(),
 });
 export const photoSchema = z.object({
   id, assetId: z.string().regex(/^[a-f0-9]{64}$/), name: short, caption: text,
@@ -46,14 +60,16 @@ export const planSchema = z.object({
   id, title: short, date: z.string().max(10), location: short, genre: short,
   intent: text, notes: text, createdAt: z.number().nonnegative(), updatedAt: z.number().nonnegative(),
   schedule: z.array(z.object({ id, time: z.string().max(5), title: short, detail: text })).max(2000),
-  checklist: z.array(z.object({ id, label: short, checked: z.boolean() })).max(2000),
+  checklist: z.array(z.object({ id, label: text, checked: z.boolean() })).max(2000),
   photos: z.array(photoSchema).max(500),
   extraPages: z.array(z.object({ id, title: short, text })).max(2000),
-  references: z.array(referenceSchema).max(100).default([]),
+  references: z.array(referenceSchema).max(2000).default([]),
   breaks: z.record(z.string().max(300), z.array(z.number().int().nonnegative()).max(2000)).default({}),
   copiedFrom: z.object({ id, updatedAt: z.number(), kind: z.enum(['import', 'conflict']) }).optional(),
 });
-export const notebookSchema = z.object({ version: z.literal(1), plans: z.array(planSchema).max(1000), trash: z.array(planSchema).max(1000) }).superRefine((value, ctx) => {
+export const notebookSchema = z.object({ version: z.literal(1), clips: z.array(clipSchema).max(5000).optional(), plans: z.array(planSchema).max(1000), trash: z.array(planSchema).max(1000) }).superRefine((value, ctx) => {
+  if (new Set(value.clips?.map(item => item.id)).size !== (value.clips?.length ?? 0))
+    ctx.addIssue({ code: 'custom', message: '摘录标识重复' });
   const ids = [...value.plans, ...value.trash].map(plan => plan.id);
   if (new Set(ids).size !== ids.length) ctx.addIssue({ code: 'custom', message: '计划标识重复' });
 });
@@ -68,12 +84,28 @@ export function assetIds(notebook: Notebook) { return [...new Set([...notebook.p
 /** Provenance makes retries idempotent while keeping copied identities bounded. */
 export function importNotebook(remote: Notebook, local: Notebook, prefix: 'import' | 'conflict' = 'import'): Notebook {
   const result = structuredClone(remote);
+  const remap = new Map<string, string>();
+  for (const clip of local.clips ?? []) {
+    const clips = result.clips ??= [];
+    const existing = clips.find(item => item.id === clip.id);
+    const same = (item: typeof clip) => JSON.stringify({ ...item, id: '' }) === JSON.stringify({ ...clip, id: '' });
+    if (!existing) clips.push(structuredClone(clip));
+    else if (!same(existing)) {
+      let alt = clips.find(same);
+      if (!alt) { alt = { ...structuredClone(clip), id: crypto.randomUUID() }; clips.push(alt); }
+      remap.set(clip.id, alt.id);
+    }
+  }
   const existing = [...result.plans, ...result.trash];
   for (const collection of ['plans', 'trash'] as const) {
     for (const plan of local[collection]) {
       if (prefix === 'conflict' && existing.some(item => JSON.stringify(item) === JSON.stringify(plan))) continue;
       if (existing.some(item => item.copiedFrom?.id === plan.id && item.copiedFrom.updatedAt === plan.updatedAt && item.copiedFrom.kind === prefix)) continue;
       const copy = { ...structuredClone(plan), id: crypto.randomUUID(), copiedFrom: { id: plan.id, updatedAt: plan.updatedAt, kind: prefix } };
+      for (const ref of copy.references) {
+        if (ref.anchor) ref.anchor.key = ref.anchor.key.replace(`plan/${plan.id}/`, `plan/${copy.id}/`);
+        if (ref.clipId) ref.clipId = remap.get(ref.clipId) ?? ref.clipId;
+      }
       copy.breaks = Object.fromEntries(Object.entries(copy.breaks).map(([key, offsets]) => [key.replace(`plan/${plan.id}/`, `plan/${copy.id}/`), offsets]));
       result[collection].push(copy);
       existing.push(copy);

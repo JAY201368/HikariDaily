@@ -6,7 +6,7 @@
  * - 下游依赖：weather-runtime 提供事务封装，domain/schemas/primitives 提供保留期所需的时间单位。
  */
 import "server-only";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { DAY_MS, HOUR_MS } from "../../domain/schemas/primitives";
 import { transact } from "./weather-runtime";
 
@@ -101,11 +101,7 @@ export async function readStorageTelemetry(pool: Pool, now = Date.now()) {
     }
     let staleRunningV3Runs: number | null = null;
     if (sizes.present.includes("journal_v2_runs") && sizes.present.includes("journal_jobs")) {
-      const { rows: [row] } = await client.query<{ count: number }>(`SELECT count(*)::float8 AS count
-        FROM journal_v2_runs r JOIN journal_jobs j ON j.id=r.job_id
-        WHERE r.protocol_version='journal-pipeline-v3' AND r.status IN ('running','assembled')
-        AND (j.status IN ('failed','superseded','published') OR r.deadline_at <= $1)`, [new Date(now)]);
-      staleRunningV3Runs = row.count;
+      staleRunningV3Runs = await countStaleRuns(client, now);
     }
     await client.query("COMMIT");
     return { databaseBytes: sizes.bytes, relations, weatherEntries, staleRunningV3Runs };
@@ -115,4 +111,13 @@ export async function readStorageTelemetry(pool: Pool, now = Date.now()) {
   } finally {
     client.release();
   }
+}
+
+/** Frequent probes need only this count, never a full storage inventory. */
+export async function countStaleRuns(client: Pool | PoolClient, now: number) {
+  const { rows: [row] } = await client.query<{ count: number }>(`SELECT count(*)::float8 AS count
+        FROM journal_v2_runs r JOIN journal_jobs j ON j.id=r.job_id
+        WHERE r.protocol_version='journal-pipeline-v3' AND r.status IN ('running','assembled')
+        AND (j.status IN ('failed','superseded','published') OR r.deadline_at <= $1)`, [new Date(now)]);
+  return row.count;
 }

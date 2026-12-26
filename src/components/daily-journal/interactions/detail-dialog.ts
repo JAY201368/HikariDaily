@@ -524,10 +524,7 @@ export function createDetailDialog(on: Listen, {
   });
   on($<HTMLDialogElement>('#detail'),'click',e=>{if(e.target===$<HTMLDialogElement>('#detail')){const r=$<HTMLDialogElement>('#detail').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDetail();}});
   function handleClick(event: MouseEvent, target: Element) {
-    if (target.closest('[data-collect-planner]')) {
-      closeDetail();
-      return true;
-    }
+    if (target.closest('[data-clip],[data-clip-open]')) return true;
     if (sourceAction(target)) return true;
     let detail = target.closest<HTMLElement>('[data-detail]');
     if (!detail && !target.closest('a, button, input, select, textarea, summary') && !window.getSelection()?.toString()) {

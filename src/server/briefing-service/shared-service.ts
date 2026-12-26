@@ -6,6 +6,7 @@
  * - 下游依赖：geocoding/adapter 校验地点 ID，journal/reader 读取版面，generation/service 和 domain/photography/fusion 投影并融合模型结果，content/journal 组装纯数据正文，weather-view 与 result 生成天气视图和失败响应。
  */
 import 'server-only';
+import { timedRead } from '../operations/telemetry';
 import { LocationSchema } from '../../domain/schemas';
 import { shanghaiDate } from '../../domain/time';
 import { fuseJournalAnalysis } from '../../domain/photography/fusion';
@@ -28,7 +29,7 @@ export function createSharedBriefingService(deps: SharedBriefingDependencies) {
     try { id = parseLocationId(place); } catch { return briefingFailure('INVALID_LOCATION'); }
     let location;
     try {
-      location = LocationSchema.parse(await deps.resolveLocation(id));
+      location = LocationSchema.parse(await timedRead('lookupMs', () => deps.resolveLocation(id)));
       if (location.id !== id) return briefingFailure('LOCATION_UNAVAILABLE');
     } catch (error) { return briefingFailure(error instanceof LocationError ? error.code : 'LOCATION_UNAVAILABLE'); }
     // A read crossing midnight is discarded as a whole; one new-day retry is
@@ -36,7 +37,7 @@ export function createSharedBriefingService(deps: SharedBriefingDependencies) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const localDate = shanghaiDate(deps.clock());
       try {
-        const read = await deps.reader.read({ placeId: id, localDate });
+        const read = await timedRead('readMs', () => deps.reader.read({ placeId: id, localDate }));
         if (shanghaiDate(deps.clock()) !== localDate) continue;
         const now = read.projectedAt;
         if (read.status === 'storage-unavailable') {

@@ -341,3 +341,14 @@ describe('active formal-host capabilities', () => {
     } finally { cleanup(); }
   });
 });
+
+it('imports a guest clip without any plans, syncs its note and keeps independent owner partitions',async()=>{
+  const network=server();
+  const clips=[{id:'paper1',label:'手记',location:'上海',placeId:'sh',localDate:'2026-11-16',generatedAt:'2026-11-16T08:00:00+08:00',body:'光线',sources:[],note:'私人笔记',pinned:true,color:'#dda922',tag:'江边'}];
+  const local=session();await local.load();await local.save({...emptyNotebook(),clips});
+  expect(network.fetch).not.toHaveBeenCalled();
+  const owner=session('owner');await owner.load();await owner.importGuest();await owner.flush();await owner.sync();
+  expect(network.read().notebook.clips).toEqual(clips);
+  expect((await session().load()).clips).toEqual(clips);
+  expect(await localGet('notebooks','other-owner')).toBeUndefined();
+});

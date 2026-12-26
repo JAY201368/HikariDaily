@@ -17,13 +17,13 @@ export type PlannerRuntime = {
   showIndex(): void;
   refresh(): void;
   replace(notebook: Notebook): void;
-  setReference(reference: Reference | null): void;
-  receiveReference(reference: Reference, genre: string, summary: { hour: number; scope: string }): void;
+  clips: { collect(reference: Reference | null, opener: HTMLElement): void; arrive(): void; leave(): void; refreshWeather(): void };
   destroy(): void;
 };
 export function mountPlanner(root: ShadowRoot, options: {
   trackFocusModality?(mirror: HTMLElement, signal: AbortSignal): void;
   notebook: Notebook; storage: PlannerRuntimeStorage; draft: unknown; view: unknown;
   onClose(): void; onStatus?(message: string, error?: boolean): void;
+  openPlanner?(): void; latest?(ref: Reference): Reference | null;
   reducedMotion?(): boolean;
 }): PlannerRuntime;
