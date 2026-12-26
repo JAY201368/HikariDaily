@@ -16,7 +16,7 @@ Node.js `>=24.22.3 <25`，`.nvmrc` 为 `24.22.3`。pnpm 使用 `11.26.0`。依�
 | `pnpm typecheck` | 生成 Next 路由类型后执行 strict TypeScript |
 | `pnpm lint` | ESLint；警告也视为失败 |
 | `pnpm test` | Vitest：`tests/unit/` 与 `tests/contracts/` |
-| `pnpm test:workspace` | 必须显式指定独立测试库，串行运行完整单元／契约套件，包含真实PostgreSQL验证；不读取.env |
+| `pnpm test:workspace` | 必须显式指定独立测试库，串行运行指定单元和契约测试，包含真实 PostgreSQL 验证。完整 CI 使用下方脚本分组运行 |
 | `pnpm exec vitest run <test-file>` | 只运行相关单元或契约测试 |
 | `pnpm exec playwright install chromium` | 首次需要浏览器检查时安装 Chromium |
 | `pnpm test:e2e` | Playwright，自管 `127.0.0.1:3100` 开发服务；须端口空闲 |
@@ -30,6 +30,26 @@ Node.js `>=24.22.3 <25`，`.nvmrc` 为 `24.22.3`。pnpm 使用 `11.26.0`。依�
 本地启动命令需要 Python 3.10+、已迁移的本机 PostgreSQL 和已保存的站点模型档案。`make start` 默认启用 `default`，也可用 `HIKARI_LOCAL_MODEL_PROFILE` 指定档案；`make codex-start` 和 `make ds-start` 分别默认选择 `default` 与 `local-deepseek`，可用 `CODEX_PROFILE` 和 `DEEPSEEK_PROFILE` 覆盖档案名，例如 `make ds-start DEEPSEEK_PROFILE=deepseek`。Codex 档案使用 Codex `gpt-6-luna` / `max`。按[站点模型说明](../src/server/journal/model/README.md#trusted-codex-runner)配置原生 CLI 和独立登录目录。每次执行启动目标都会应用该目标选择的日刊档案；服务已运行时会保留应用与 worker 进程并切换活动档案。
 
 启动时打印日志目录。此模式只处理本次启动后从网页访问的地点，同一地点重新访问后可沿用已保存的天气、任务和日刊。命令重复执行时复用现有服务。`make stop` 关闭由本工作目录启动的应用及 worker。
+
+## 持续集成与展示候选
+
+[基础 CI](../.github/workflows/ci.yml)在 push 与 pull request 上运行两项独立作业。应用作业按锁文件安装、验证门禁、检查 lint 和类型，在新建 PostgreSQL 18.4 上从空库迁移并跑离线测试，最后执行生产构建。浏览器作业只使用显式人工样例，覆盖桌面读报、换地点、迟到响应与手机计划本本地恢复。
+
+本地复跑使用干净检出和一次性空库，将 `HIKARI_TEST_DATABASE_URL` 指向本机的专用测试库，库名须含 test。脚本拒绝非本机、非空库或带参数的地址。不使用开发库或线上配置。
+
+```sh
+pnpm install --frozen-lockfile
+node --test tests/ci/*.test.mjs tests/release/*.test.mjs
+python3 -B -m unittest discover -s tests/operations -p 'test_*.py'
+pnpm lint && pnpm typecheck
+bash scripts/ci/workspace.sh
+pnpm build
+HIKARI_SOURCE_MODE=fixture NODE_OPTIONS='--import=./tests/fixtures/briefing-browser-preload.mjs' pnpm test:e2e --test-list=tests/ci/browser.txt --workers=1
+```
+
+天气运行库用例要求没有同库的应用连接地址，其他数据库契约要求应用连接指向测试库。[数据库脚本](../scripts/ci/workspace.sh)分两次执行，最后合并核对测试报告。仅显式联网天气探针和独立研究测量可跳过。缺库、空套件、漏跑必需用例、用例失败都会阻断后续作业。
+
+[展示站候选](../.github/workflows/public-demo-candidate.yml)只在 `codex/public-demo-singapore` 手动触发。输入已验收源提交的完整 `source_sha`，流水线确认目标提交包含它，随后复用 CI，额外要求展示站地点限制与访问来源契约，并在展示模式跑浏览器测试。镜像只构建一次，禁网启动 Web 核对修订号、账户入口和接口。产物 `image.tar.gz`、`revision.json` 和 `SHA256SUMS` 保留 7 天，不自动推送镜像或部署。后续预演先用 `sha256sum -c SHA256SUMS` 验证归档，使用同一镜像和候选完整 SHA。Web-only 不验证 Worker，运行状态另见[日刊巡检](JOURNAL_MONITORING.md)。
 
 ## 公网演示站与本地开发
 

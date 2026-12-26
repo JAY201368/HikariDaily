@@ -1,0 +1,4 @@
+[wide] › daily-journal.spec.ts › daily journal structure, authored assets and readable newspaper
+[wide] › daily-journal.spec.ts › changing location folds the reading copy back into the mailbox
+[wide] › daily-journal.spec.ts › late place responses are ignored and failed refreshes preserve the open handbook
+[narrow] › shooting-planner.spec.ts › the application saves mobile edits and uploads locally across a navigation

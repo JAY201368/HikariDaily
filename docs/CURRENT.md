@@ -11,9 +11,9 @@
 - [Public Demo](https://hikari.jay2312.top/) 在新加坡 VPS 运行，通过原域名提供六城出刊和访客本机计划。其他可用地点读取数据版。线上版本与运维见[常驻托管指南](PUBLIC_DEMO_HOSTING.md)。
 - 阶段 06 四项任务已验收，于 2026-12-03 归档。本机迁移和隔离 PostgreSQL 复验记录见[阶段 06 交接与验收](workflow/archive/06-editorial-v3-architecture/HANDOFF.md)。
 
-## 后续开发计划
+## 正在推进
 
-[后端生产化开发计划](plans/backend-production.md)按验收结果划分阶段，覆盖 CI/CD、日刊可观测性与故障恢复、性能与容量优化、AI 日刊评估。展示站继续使用访客本机计划本。登录开放、计划本 Agent、对象存储与晚霞算法优化后置。计划尚未启动，进行中的阶段以[阶段地图](workflow/current.md)为准。
+[后端生产化开发计划](plans/backend-production.md)按验收结果划分阶段，覆盖 CI/CD、日刊可观测性与故障恢复、性能与容量优化、AI 日刊评估。展示站继续使用访客本机计划本。登录开放、计划本 Agent、对象存储与晚霞算法优化后置。阶段 07 和 08 已并行启动，进度和验收证据见[阶段地图](workflow/current.md)。
 
 ## 尚未完成
 

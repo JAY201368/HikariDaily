@@ -5,6 +5,7 @@
  * - 上游调用方：generation/store 经 v3/index 运行租约内的生成。
  * - 下游依赖：journal/model 调用站点模型，checkpoint 定义续跑接口，director、truth-packet、prompts、chief-editor 与 validate 执行各编辑步骤，generation/model-json 校验原始 JSON。
  */
+import { observeModelStep } from '../../../operations/telemetry';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { FusionParameters } from '../../../../domain/photography/fusion';
@@ -132,6 +133,9 @@ class Edition {
                 if (!(error instanceof SiteModelError)) throw error;
                 fault = error;
                 execution = error.execution;
+            } finally {
+                observeModelStep(options.identity.placeId, options.identity.jobId, task.purpose,
+                    output !== undefined, execution?.durationMs ?? null);
             }
             let retry = false;
             try {

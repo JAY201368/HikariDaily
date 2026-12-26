@@ -131,14 +131,14 @@ git rev-parse --short HEAD
 
 ## 源码部署模板的告警与切换验收
 
-`scripts/public-demo-healthcheck.sh` 输出一行 JSON 和退出码，0 表示探针通过。HTTP 状态 000 表示连接或请求失败。可用 `HIKARI_HEALTH_ORIGIN_URL` 调整源站探测地址。加 `--compose` 后从容器内运行只读 worker status，加 `--worker` 则使用宿主仓库的 Node 与该实例环境。返回未关闭的过期 V3 run 数和本档缺少已发布 AI 刊头的城市 ID。按原稿评估时刻判定档期，并核对刊头绑定的活动模型配置版本，凌晨不要求 AI 刊。此检查仅观察已落库的刊头，阅读器还会根据当前气象与知识状态评估适用性。
-
-将下列行写入运维用户的 crontab，给 `MAILTO` 填入已配置投递的告警邮箱，或让现有监控接收非零退出和 JSON。第一条每五分钟检查源站与注册连接，第二条在北京时间 09:30 和 15:30 检查六城出刊，给串行生成留出时间。示例按 **UTC 主机时区** 编排。Mac 使用本机 PATH、当前仓库绝对路径与 `--worker`。探针只告警，由 cloudflared 自行重连。
+新版[六城巡检与故障处置](JOURNAL_MONITORING.md)使用只读 Worker 和共享阅读器。启用前确认镜像与宿主脚本版本一致、运维账户可写监控目录。以下为新加坡展示站的 cron 模板，假定脚本位于 `/opt/hikari`。每五分钟采样，按北京时间自动判断档期。配置好 cron 邮件投递的 `MAILTO` 或由通知服务接收输出。保留恢复消息，替换旧版两条重复巡检任务。
 
 ```cron
 PATH=/usr/local/bin:/usr/bin:/bin
-*/5 * * * * result=$(/opt/hikari/scripts/public-demo-healthcheck.sh) || echo "$result"
-30 1,7 * * * result=$(/opt/hikari/scripts/public-demo-healthcheck.sh --compose) || echo "$result"
+HIKARI_HEALTH_PUBLIC_URL=https://hikari.jay2312.top/api/health
+HIKARI_DEMO_COMPOSE_FILE=/opt/hikari-public-demo/docker-compose.yml
+HIKARI_MONITOR_DB=/var/lib/hikari-monitor/monitor.sqlite3
+*/5 * * * * /opt/hikari/scripts/public-demo-healthcheck.sh --compose --record
 ```
 
 - 比对本机与公网健康响应的修订号，重启后检查 `startedAt`，确认旧笔记本离线时域名仍可访问。

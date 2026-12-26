@@ -3,8 +3,10 @@
  *
  * 模块调用关系：
  * - 上游调用方：journal/reader 与 journal/store。
- * - 下游依赖：无内部模块依赖，使用 Map 保存访问顺序。
+ * - 下游依赖：Map 保存访问顺序，operations/telemetry 汇总读取命中数。
  */
+import { recordCacheLookup } from '../../operations/telemetry';
+
 export class LruCache<K, V> {
   private readonly entries = new Map<K, V>();
 
@@ -17,6 +19,7 @@ export class LruCache<K, V> {
 
   get(key: K): V | undefined {
     const value = this.entries.get(key);
+    recordCacheLookup(value !== undefined);
     if (this.entries.delete(key)) this.entries.set(key, value as V);
     return value;
   }
