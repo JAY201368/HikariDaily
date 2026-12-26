@@ -1,11 +1,35 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkDemo } from '../../scripts/release/check-demo.mjs';
+import { imageIdentity } from '../../scripts/release/image-identity.mjs';
+
+test('verify the saved manifest and config against either local image ID without Buildx metadata', () => {
+  const files = new Map();
+  const blob = value => {
+    const body = Buffer.from(JSON.stringify(value));
+    const hash = createHash('sha256').update(body).digest('hex');
+    files.set(`blobs/sha256/${hash}`, body);
+    return `sha256:${hash}`;
+  };
+  const config = blob({ architecture: 'amd64' });
+  const manifest = blob({ config: { digest: config } });
+  const read = name => files.get(name);
+  files.set('index.json', JSON.stringify({ manifests: [{ digest: manifest }] }));
+  for (const imageId of [manifest, config]) {
+    assert.deepEqual(imageIdentity(read, imageId), { manifest, config, imageId });
+  }
+  assert.throws(() => imageIdentity(read, 'unrelated'), /differs/);
+  files.set(`blobs/sha256/${config.slice(7)}`, '{}');
+  assert.throws(() => imageIdentity(read, manifest));
+  files.set('index.json', '{"manifests":[]}');
+  assert.throws(() => imageIdentity(read, manifest), /Expected one image/);
+});
 
 test('the demo candidate must match the dispatch and contain the full tested commit', t => {
   const cwd = mkdtempSync(join(tmpdir(), 'hikari-candidate-'));
