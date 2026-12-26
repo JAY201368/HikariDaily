@@ -3,7 +3,7 @@ WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@11.26.0 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=hikari-journal-pnpm,target=/root/.local/share/pnpm/store \
-    pnpm --config.fetchTimeout=900000 install --frozen-lockfile
+    pnpm install --frozen-lockfile
 COPY . .
 ARG HIKARI_BUILD_REVISION=unknown
 ENV HIKARI_BUILD_REVISION=$HIKARI_BUILD_REVISION
